@@ -1,0 +1,27 @@
+# 生产环境
+#
+# ⚠️ 本文件中的凭据占位符【没有默认值】。
+# 缺少任何一项环境变量都会导致启动失败 —— 这是刻意的，
+# 避免用本机默认值静默连上生产库。
+
+spring:
+  datasource:
+    # characterEncoding 取 Java 字符集名 UTF-8（非 MySQL 的 utf8mb4），详见 dev 配置中的说明。
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME}?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&sslMode=REQUIRED
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 5
+      connection-timeout: 5000
+      pool-name: pandora-prod-pool
+
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    root: WARN
+    com.pandora.server: INFO
+  file:
+    name: ${LOG_PATH:/var/log/pandora}/server.log

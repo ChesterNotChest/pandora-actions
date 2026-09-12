@@ -1,0 +1,31 @@
+# ═══════════════════════════════════════════════════════════════
+# 换行符策略
+#
+# 本仓库在 Windows 上开发，但 CI 与部署大概率在 Linux 上运行。
+# 换行符不对会导致最难排查的一类问题：脚本在本地能跑，在 CI 上
+# 报 "bad interpreter: No such file or directory"。
+# ═══════════════════════════════════════════════════════════════
+
+# 默认：由 git 自行判断文本/二进制
+* text=auto
+
+# ── 必须 LF ────────────────────────────────────────────────────
+# shell 脚本若以 CRLF 检出，在 POSIX 环境下无法执行。
+*.sh   text eol=lf
+mvnw   text eol=lf
+
+# ── 必须 CRLF ──────────────────────────────────────────────────
+# Windows 批处理以 LF 检出时可能行为异常。
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# ── 二进制，不做任何转换 ───────────────────────────────────────
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.jar   binary
+*.wasm  binary

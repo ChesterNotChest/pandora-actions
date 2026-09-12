@@ -1,0 +1,21 @@
+# 测试环境
+#
+# 指向独立的测试库，绝不与开发库或生产库共用。
+
+spring:
+  datasource:
+    # characterEncoding 取 Java 字符集名 UTF-8（非 MySQL 的 utf8mb4），详见 dev 配置中的说明。
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:pandora_test}?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      pool-name: pandora-test-pool
+
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    com.pandora.server: INFO

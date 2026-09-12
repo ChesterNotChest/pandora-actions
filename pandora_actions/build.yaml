@@ -1,0 +1,35 @@
+# ═══════════════════════════════════════════════════════════════
+# 代码生成配置
+#
+# 从 OpenAPI 契约生成 API 客户端。
+#
+# ⚠️ 生成的代码不手工修改 —— 它是契约的派生物。
+#    契约变了就重新生成，不要直接改生成出来的文件。
+#
+# 输入：openapi/openapi.json
+#       该文件由 pandora_server 导出（scripts/export-openapi.sh），
+#       再经 scripts/generate-clients.sh 同步到本目录。
+#
+# 运行：dart run build_runner build --delete-conflicting-outputs
+#       或直接用 scripts/generate-clients.sh
+#
+# 见 openspec/changes/bootstrap-scaffold/design.md 决策 D6。
+# ═══════════════════════════════════════════════════════════════
+
+targets:
+  $default:
+    builders:
+      swagger_dart_code_generator:
+        options:
+          input_folder: "openapi/"
+          output_folder: "lib/core/api/generated/"
+          # 不允许生成器自行改写调用方式，保持产物可预测
+          with_base_url: false
+          with_converter: true
+          # 用接口路径命名方法，避免契约里未定义 operationId 时生成出无意义的名字
+          use_path_for_request_names: true
+          # 两端共用同一份客户端：契约里只有服务端接口，
+          # 员工端与管理端各自挑选需要的部分调用。
+          build_only_models: false
+          # 中文等非 ASCII 内容保持原样，不做转义
+          include_paths: []

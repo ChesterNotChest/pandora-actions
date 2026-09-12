@@ -1,0 +1,67 @@
+# ═══════════════════════════════════════════════════════════════
+# Pandora Actions — 仓库级忽略规则
+#
+# 本仓库三套工具链共存：Dart/Flutter、Java/Maven、Node。
+# 各子工程另有自己的脚手架生成的 .gitignore，此处只放跨工程的通用规则。
+# ═══════════════════════════════════════════════════════════════
+
+# ── Dart / Flutter ─────────────────────────────────────────────
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+# 注意：pubspec.lock 对应用型工程应当提交，故刻意不忽略
+
+# ── Java / Maven ───────────────────────────────────────────────
+target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+
+# Maven Wrapper 的 jar 属于工程的一部分，需要提交（例外规则必须在忽略规则之后）
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# ── Node / npm ─────────────────────────────────────────────────
+node_modules/
+dist/
+.npm
+.eslintcache
+*.tsbuildinfo
+
+# ── 管理端 Web 构建产物 ────────────────────────────────────────
+# 由 `flutter build web -t lib/main_admin.dart --base-href=/admins/` 产出后
+# 拷贝至此目录。属构建产物，不入版本库。
+# ⚠️ 注意路径是 src/resources 而非 src/main/resources —— 本项目使用
+#    非标准 Maven 布局，资源根是 src/resources（见 design.md 决策 D3）。
+pandora_server/src/resources/static/admins/
+
+# ── IDE ────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# ── 操作系统 ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── 日志与临时文件 ─────────────────────────────────────────────
+*.log
+logs/
+*.tmp
+*.bak
+
+# ── 凭据（严禁提交） ───────────────────────────────────────────
+.env
+.env.local
+*.pem
+*.p12
+*.jks
+*.keystore
+**/android/key.properties

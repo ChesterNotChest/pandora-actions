@@ -1,0 +1,140 @@
+# pandora_server
+
+Pandora Actions 的 **服务端**。Java + Spring Boot + MySQL。
+
+> 管理后台的**界面**不在本工程内 —— 它在 `../pandora_actions/`（Flutter）。
+> 本工程只提供 API 与管理端 Web 产物的静态托管。
+
+---
+
+## 目录结构（非标准布局）
+
+```
+pandora_server/
+├── src/
+│   ├── com/pandora/server/
+│   │   ├── controller/     请求接入层：校验、调用 service、组装响应
+│   │   ├── services/       业务逻辑层：事务边界在这里
+│   │   ├── repositories/   数据访问层：Spring Data JPA
+│   │   ├── schema/         数据形状：实体、DTO、枚举
+│   │   ├── tests/          测试（与上面四层平级）
+│   │   └── PandoraServerApplication.java
+│   └── resources/
+│       ├── application.yml
+│       ├── application-{dev,test,prod}.yml
+│       └── db/migration/   Flyway 迁移脚本
+├── pom.xml
+└── mvnw / mvnw.cmd        Maven Wrapper（无需本机安装 Maven）
+```
+
+### ⚠️ 这不是标准的 Maven 布局
+
+标准布局是 `src/main/java` + `src/test/java`。本工程**有意**改成 `src/` 直接承载源码、
+`tests` 与其他四层平级。`pom.xml` 中通过 `sourceDirectory` / `testSourceDirectory`
+显式配置。
+
+**两条代价，知情后使用：**
+
+1. **IDE 需要手工标记源码根**。在 IntelliJ IDEA 中：
+   - 右键 `src` → Mark Directory as → **Sources Root**
+   - 右键 `src/com/pandora/server/tests` → Mark Directory as → **Test Sources Root**
+
+   不标记的话 IDE 会把所有文件当普通文件，没有代码补全和跳转。
+
+2. **测试类与被测类不在同一个包**，因此**包级私有（package-private）成员的访问权限会丢失**。
+   `com.pandora.server.tests.controller.UserControllerTest` 与
+   `com.pandora.server.controller.UserController` 不同包。现代 Spring 代码普遍使用
+   `public` + 构造器注入，实际影响很小；确有需要时可用 `ReflectionTestUtils` 绕过。
+
+`pom.xml` 中的 `maven-compiler-plugin` 显式排除了 `tests` 包 —— 因为 `sourceDirectory`
+是 `src`，不排除的话测试类会被当成主源码编译一次。
+
+---
+
+## 构建与运行
+
+```bash
+./mvnw compile          # 编译
+./mvnw test             # 测试
+./mvnw spring-boot:run  # 本地启动（默认 dev profile）
+```
+
+不需要本机安装 Maven —— Wrapper 会自行下载。
+
+---
+
+## 数据库
+
+### 迁移由 Flyway 管理，**不靠 JPA 自动建表**
+
+```yaml
+spring.jpa.hibernate.ddl-auto: validate   # 只校验，绝不改动
+```
+
+`ddl-auto: update` 在生产环境是经典事故源：它会悄悄改表、改不动就跳过、且没有回滚。
+本项目用 Flyway 换掉它，代价是改表必须写迁移脚本。
+
+### ⚠️ 迁移脚本只增不改
+
+已执行过的脚本**永不修改**，结构变更一律以新增脚本表达（`V2__xxx.sql`）。
+修改历史脚本会导致各环境数据库状态不一致，且 Flyway 校验会失败。
+
+### 环境变量
+
+生产环境**没有默认值**，缺任何一项都会启动失败 —— 这是刻意的，
+避免用本机默认值静默连上生产库。
+
+| 变量 | 说明 | dev 默认 |
+|---|---|---|
+| `DB_HOST` | 数据库主机 | `localhost` |
+| `DB_PORT` | 端口 | `3306` |
+| `DB_NAME` | 库名 | `pandora` |
+| `DB_USER` | 用户名 | `root` |
+| `DB_PASSWORD` | 口令 | 空 |
+| `SERVER_PORT` | 服务端口 | `8080` |
+
+启动生产环境：
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=prod
+```
+
+---
+
+## 接口
+
+### 统一响应体
+
+成功与失败**同构**，客户端只需一套解析逻辑：
+
+```json
+{ "success": true,  "data": { },  "error": null }
+{ "success": false, "data": null, "error": { "code": "NOT_FOUND", "message": "...", "fields": {} } }
+```
+
+`error.fields` 契约上**永不为 null**，客户端不必做空判断。
+
+### 全局异常处理
+
+任何未捕获的异常都以统一结构返回，响应体中**不含**堆栈、异常类名或内部路径；
+完整堆栈写入服务端日志。
+
+### 健康检查
+
+```
+GET /actuator/health
+```
+
+`show-details: always` 已开启，数据库不可用时可直接定位到是哪个依赖。
+
+---
+
+## 当前状态
+
+服务端目前**只有基础设施**：分层骨架、统一响应体、全局异常处理、健康检查、
+数据库接入、迁移链路。
+
+**没有任何业务实体或接口** —— 需求文档尚在分析中，此处刻意不引入业务假设。
+第一个真实业务表应作为 `V2__` 迁移脚本加入。
+
+见 `../openspec/changes/bootstrap-scaffold/`。

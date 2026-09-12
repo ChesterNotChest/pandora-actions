@@ -1,0 +1,68 @@
+# ═══════════════════════════════════════════════════════════════
+# Pandora Actions 服务端 —— 公共配置
+#
+# 环境相关配置见 application-{dev,test,prod}.yml。
+# 敏感值一律通过环境变量注入，不落版本库。
+#
+# 相关文档：openspec/changes/bootstrap-scaffold/
+# ═══════════════════════════════════════════════════════════════
+
+spring:
+  application:
+    name: pandora-server
+
+  profiles:
+    # 未显式指定 profile 时使用 dev。
+    # 生产部署必须以 --spring.profiles.active=prod 显式指定。
+    default: dev
+
+  jpa:
+    hibernate:
+      # ⚠️ 绝不用 update / create / create-drop。
+      # 表结构由 Flyway 迁移脚本管理；validate 只校验不改动，
+      # 实体与表结构不一致时启动失败，而不是静默通过。
+      # 见 design.md 决策 D5。
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # 文件上传上限（占位值，随业务需求调整）
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoint:
+    health:
+      # 暴露各依赖的详细状态，数据库不可用时可直接定位到是哪个依赖
+      show-details: always
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    # 日志中带上 traceId 的位置预留（链路追踪接入前为空）
+    level: "%5p"
+
+# ── OpenAPI 契约 ──────────────────────────────────────────────
+# 契约由控制器代码派生，是员工端与管理端 API 客户端的唯一真相来源。
+# 导出方式见 scripts/export-openapi.*，不要手工维护第二份定义。
+# 见 design.md 决策 D6。
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    # 按接口路径排序，使导出的契约 diff 稳定可读
+    operations-sorter: method
+  # 契约中只收录实际存在的接口，不生成占位
+  default-produces-media-type: application/json
