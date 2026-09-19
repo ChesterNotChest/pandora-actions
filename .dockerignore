@@ -1,0 +1,40 @@
+# ═══════════════════════════════════════════════════════════════
+# 构建上下文收敛
+#
+# 容器里只需要【一个 jar】—— 客户端产物早在 mvn package 时已进 jar。
+#
+# 不收敛的话，每次构建都要把整个仓库传给容器守护进程：
+#   pandora_actions/                含 17MB 字体与 58MB 构建产物
+#   pandora_server/target/          未压缩约 120MB
+#   pandora_server/src/resources/   部署后的管理端产物 58MB
+# 合计 250MB 以上，而构建只用到其中一个文件。
+# ═══════════════════════════════════════════════════════════════
+
+# ── 版本控制与编辑器 ──
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+
+# ── 规格与文档（容器不需要）──
+openspec
+*.md
+
+# ── 客户端工程：完全不需要 ──
+# 它的产物已经在 jar 里了
+pandora_actions
+
+# ── 仓库级脚本：容器不需要 ──
+scripts
+
+# ── 服务端：只要 target/*.jar，其余都是中间产物 ──
+pandora_server/src
+pandora_server/scripts
+pandora_server/target/classes
+pandora_server/target/test-classes
+pandora_server/target/generated-sources
+pandora_server/target/generated-test-sources
+pandora_server/target/maven-status
+pandora_server/target/surefire-reports
+pandora_server/target/*.jar.original

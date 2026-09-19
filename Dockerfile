@@ -1,0 +1,49 @@
+# ═══════════════════════════════════════════════════════════════
+# Pandora Actions 服务端
+#
+# 【容器内不构建】—— 只装载流水线预先构建好的 jar。
+# 管理端的 Web 产物在 `mvn package` 阶段已打进 jar，因此服务端
+# 只有一个可部署单元。这是架构约束，不是当前取舍：
+# 拆出独立的前端静态资源容器会同时失去同源免 CORS、前后端版本
+# 天然一致、单镜像回滚三项性质。
+# 见 openspec/specs/containerized-deployment/spec.md
+#
+# 构建前提：pandora_server/target/server-*.jar 已存在
+# 构建上下文：仓库根目录（由 .dockerignore 收敛，只保留 jar）
+# ═══════════════════════════════════════════════════════════════
+
+FROM eclipse-temurin:21-jre-alpine
+
+# 非 root 运行
+RUN addgroup -S pandora && adduser -S pandora -G pandora
+
+WORKDIR /app
+
+COPY --chown=pandora:pandora pandora_server/target/server-*.jar app.jar
+
+USER pandora
+
+EXPOSE 8080
+
+# 健康检查 —— 用 busybox 自带的 wget，无需安装 curl。
+# start-period 给到 40s：应用启动含数据库迁移，实测约 10~15s，
+# 留足余量以免启动期间被误判为不健康。
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:8080/actuator/health > /dev/null 2>&1 || exit 1
+
+# ── JVM 参数 ────────────────────────────────────────────────────
+#
+# -XX:MaxRAMPercentage=70
+#     堆按【容器内存上限】计算，而非宿主机内存。
+#     留 30% 给堆外内存（Metaspace、线程栈、直接缓冲）。
+#     ⚠️ 必须配合 `docker run -m` 使用 —— 不设上限时 JVM 会看到
+#        宿主机全部内存（部署目标仅 1.7GB），足以耗尽整机。
+#
+# -Duser.timezone=Asia/Shanghai
+#     容器默认 UTC。alpine 镜像不含 tzdata，而 JVM 自带时区数据库，
+#     因此用 JVM 参数解决时区，无需额外安装系统包。
+#
+ENTRYPOINT ["java", \
+            "-XX:MaxRAMPercentage=70", \
+            "-Duser.timezone=Asia/Shanghai", \
+            "-jar", "/app/app.jar"]

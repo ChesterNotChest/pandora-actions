@@ -1,0 +1,140 @@
+// ═══════════════════════════════════════════════════════════════
+// Pandora Actions 流水线
+//
+// 结构：构建客户端 → 测试并打包服务端 → 部署 → 验证
+//
+// ⚠️ 阶段顺序不可调换
+//    客户端产物必须在服务端打包【之前】拷贝进资源目录。
+//    顺序反了 jar 里会缺少管理端页面 —— 而应用仍能正常启动，
+//    只在访问 /admins 时才失败。这类失败极难定位。
+//    本项目已踩过一次同类问题（产物曾被放到错误的资源根目录）。
+//
+// 凭据处理
+//    本文件提交进版本库，因此【不含任何凭据】，只有凭据标识符。
+//    实际值由平台的凭据管理提供，日志中自动脱敏。
+//    环境相关的值集中在 environment 块，改这些不必动流程。
+//
+// 见 openspec/changes/containerize-and-ci/
+// ═══════════════════════════════════════════════════════════════
+
+pipeline {
+    agent any
+
+    environment {
+        // ── 环境相关的值：集中在此，流程中只引用变量 ──
+        DEPLOY_HOST  = '8.153.105.132'
+        DEPLOY_USER  = 'root'
+        DEPLOY_DIR   = '/opt/pandora'
+        APP_PORT     = '8080'
+        APP_MEMORY   = '512m'          // 部署目标 1.7GB，与数据库容器共享
+        IMAGE_NAME   = 'pandora-server'
+        DOCKER_NET   = 'pandora-net'
+        DB_CONTAINER = 'pandora-mysql' // 应用经容器名访问数据库，不走宿主机端口
+        DB_NAME      = 'pandora'
+    }
+
+    options {
+        timestamps()
+        // 部署不可并发：两个构建同时跑会互相覆盖容器
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+
+    stages {
+
+        stage('构建客户端') {
+            steps {
+                echo '构建管理端 Web 产物并拷贝进服务端资源目录'
+                // 脚本内含自包含约束的校验：CanvasKit 本地化 + 中文字体内嵌。
+                // 任一不满足即失败，避免产出在内网不可用的产物。
+                sh './scripts/build-admin-web.sh'
+            }
+        }
+
+        stage('测试并打包服务端') {
+            steps {
+                dir('pandora_server') {
+                    sh './mvnw -B test'
+                    sh './mvnw -B package -DskipTests'
+                }
+            }
+        }
+
+        stage('部署') {
+            steps {
+                // 秘密①：SSH 私钥 —— 由平台注入到 ssh-agent
+                sshagent(credentials: ['ecs-deploy-key']) {
+                    // 秘密②：数据库口令 —— 注入为环境变量，日志中脱敏
+                    withCredentials([string(
+                        credentialsId: 'pandora-db-password',
+                        variable: 'DB_PASSWORD')]) {
+                        sh '''
+                            set -euo pipefail
+
+                            # ── 传输产物 ──
+                            # 保留目录结构，使 Dockerfile 中的 COPY 路径成立
+                            ssh -o StrictHostKeyChecking=accept-new \
+                                "$DEPLOY_USER@$DEPLOY_HOST" \
+                                "mkdir -p $DEPLOY_DIR/pandora_server/target"
+
+                            scp pandora_server/target/server-*.jar \
+                                "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/pandora_server/target/"
+                            scp Dockerfile .dockerignore \
+                                "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/"
+
+                            # ── 在部署目标构建镜像并重启容器 ──
+                            # 流水线环境无嵌套容器能力，故镜像在部署目标构建。
+                            # 镜像就在运行它的机器上构建，因此不存在分发需求，
+                            # 本项目不引入镜像仓库。
+                            ssh "$DEPLOY_USER@$DEPLOY_HOST" "
+                                set -e
+                                cd $DEPLOY_DIR
+                                docker build -t $IMAGE_NAME:$BUILD_NUMBER .
+                                docker rm -f pandora 2>/dev/null || true
+                                docker run -d --name pandora \\
+                                    --network $DOCKER_NET \\
+                                    --restart unless-stopped \\
+                                    -m $APP_MEMORY \\
+                                    -p $APP_PORT:8080 \\
+                                    -e DB_HOST=$DB_CONTAINER \\
+                                    -e DB_USER=root \\
+                                    -e DB_NAME=$DB_NAME \\
+                                    -e DB_PASSWORD=$DB_PASSWORD \\
+                                    $IMAGE_NAME:$BUILD_NUMBER
+                            "
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('验证') {
+            steps {
+                // 应用启动含数据库迁移，需等待其真正就绪而非只等容器起来
+                sh '''
+                    set -euo pipefail
+                    echo "等待应用就绪..."
+                    for i in $(seq 1 30); do
+                        if curl -fsS "http://$DEPLOY_HOST:$APP_PORT/actuator/health" > /dev/null 2>&1; then
+                            echo "健康检查通过（第 $i 次尝试）"
+                            exit 0
+                        fi
+                        sleep 3
+                    done
+                    echo "!! 健康检查 90 秒内未通过" >&2
+                    ssh "$DEPLOY_USER@$DEPLOY_HOST" "docker logs --tail 50 pandora" >&2 || true
+                    exit 1
+                '''
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo '流水线失败 —— 后续阶段未执行。部署目标上的容器可能仍是上一版。'
+        }
+        success {
+            echo "部署完成：$IMAGE_NAME 已被重新构建并启动（本次标签见构建号）"
+        }
+    }
+}
