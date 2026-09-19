@@ -100,6 +100,10 @@ pipeline {
                                     -e DB_USER=root \\
                                     -e DB_NAME=$DB_NAME \\
                                     -e DB_PASSWORD=$DB_PASSWORD \\
+                                    -e SSL_ENABLED=true \\
+                                    -e SSL_KEYSTORE=file:/certs/pandora.p12 \\
+                                    -e SSL_KEYSTORE_PASSWORD=$DB_PASSWORD \\
+                                    -v $DEPLOY_DIR/certs:/certs:ro \\
                                     $IMAGE_NAME:$BUILD_NUMBER
                             "
                         '''
@@ -114,8 +118,9 @@ pipeline {
                 sh '''
                     set -euo pipefail
                     echo "等待应用就绪..."
+                    # -k：本环境用自签名证书（原因见 application.yml 的 server.ssl 段）
                     for i in $(seq 1 30); do
-                        if curl -fsS "http://$DEPLOY_HOST:$APP_PORT/actuator/health" > /dev/null 2>&1; then
+                        if curl -fsSk "https://$DEPLOY_HOST:$APP_PORT/actuator/health" > /dev/null 2>&1; then
                             echo "健康检查通过（第 $i 次尝试）"
                             exit 0
                         fi

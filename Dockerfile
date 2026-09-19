@@ -26,10 +26,18 @@ USER pandora
 EXPOSE 8080
 
 # 健康检查 —— 用 busybox 自带的 wget，无需安装 curl。
+#
 # start-period 给到 40s：应用启动含数据库迁移，实测约 10~15s，
 # 留足余量以免启动期间被误判为不健康。
+#
+# 先试 HTTPS 再退回 HTTP，使镜像在【开与不开 TLS】两种状态下都能正确探活。
+# --no-check-certificate 是必需的：本环境用自签名证书
+# （原因见 application.yml 的 server.ssl 段）。
+# 端口取 SERVER_PORT，与 server.port 的默认值来源一致。
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD wget -qO- http://127.0.0.1:8080/actuator/health > /dev/null 2>&1 || exit 1
+    CMD wget -qO- --no-check-certificate "https://127.0.0.1:${SERVER_PORT:-8080}/actuator/health" >/dev/null 2>&1 \
+     || wget -qO- "http://127.0.0.1:${SERVER_PORT:-8080}/actuator/health" >/dev/null 2>&1 \
+     || exit 1
 
 # ── JVM 参数 ────────────────────────────────────────────────────
 #

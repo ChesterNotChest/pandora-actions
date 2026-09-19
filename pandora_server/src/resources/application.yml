@@ -38,6 +38,21 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+  # ── TLS ───────────────────────────────────────────────────────
+  # 默认关闭，行为与之前完全一致；启用时经环境变量注入证书与口令。
+  #
+  # 【为什么用自签名】部署目标在阿里云，未备案域名会被网络层拦截
+  # （返回 403 "Non-compliance ICP Filing"），因此只能用 IP 访问 ——
+  # 而公网 CA 不为裸 IP 签发证书。自签名是此环境下唯一可行路径。
+  #
+  # 【为什么证书走挂载卷而非打进镜像】自签名证书会到期（本证书 825 天），
+  # 换证书时不应重建应用镜像，也不应重新走一遍流水线。
+  ssl:
+    enabled: ${SSL_ENABLED:false}
+    key-store: ${SSL_KEYSTORE:}
+    key-store-password: ${SSL_KEYSTORE_PASSWORD:}
+    key-store-type: ${SSL_KEYSTORE_TYPE:PKCS12}
+
 management:
   endpoint:
     health:

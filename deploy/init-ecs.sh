@@ -21,6 +21,15 @@ NET=pandora-net
 DB_CONTAINER=pandora-mysql
 DB_NAME=pandora
 
+# 公网 IP —— 证书的 IP SAN 需要它。
+# 自动探测，失败则要求显式指定（写错会导致证书对不上访问地址）。
+PUBLIC_IP="${PUBLIC_IP:-$(curl -s --max-time 8 https://ifconfig.me 2>/dev/null || true)}"
+if [ -z "${PUBLIC_IP}" ]; then
+  echo "!! 无法自动探测公网 IP，请显式指定：PUBLIC_IP=1.2.3.4 bash -s < deploy/init-ecs.sh" >&2
+  exit 1
+fi
+echo "公网 IP：${PUBLIC_IP}"
+
 # ── 数据库容器资源上限 ────────────────────────────────────────
 # ⚠️ 640m 是实测修正值，不是估算。
 #    最初设 400m，结果 MySQL 在【初始化阶段】被 cgroup OOM 杀掉：
@@ -65,10 +74,51 @@ fi
 # 供 Jenkins 凭据使用：
 #   cat ${DEPLOY_DIR}/.db-password
 
-echo "═══ ④ 容器网络 ═══"
+echo "═══ ④ TLS 自签名证书 ═══"
+#
+# 【为什么自签名】部署目标在阿里云，未备案域名会被网络层拦截
+# （返回 403 "Non-compliance ICP Filing"，Server: Beaver），
+# 因此只能用 IP 访问 —— 而公网 CA 不为裸 IP 签发证书。
+# 自签名是此环境下唯一可行路径。浏览器会显示证书警告，属已知代价。
+#
+# 【为什么证书在挂载卷而非镜像内】自签名证书会到期（本证书 825 天），
+# 换证书时不应重建应用镜像。
+CERT_DIR="${DEPLOY_DIR}/certs"
+# 容器内应用以 uid 100 运行（见 Dockerfile 的 adduser）。
+# ⚠️ 目录与文件【都要】改属主：目录权限为 700 时，uid 100 连进入目录
+#    都不行，文件权限再对也读不到 —— 这个只在真跑时才暴露。
+APP_UID=100
+APP_GID=101
+
+mkdir -p "${CERT_DIR}"
+if [ -f "${CERT_DIR}/pandora.p12" ]; then
+  echo "  证书已存在，跳过生成"
+else
+  # 现代浏览器要求 SAN 中必须有 IP，只写 CN 会被拒
+  openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+      -keyout "${CERT_DIR}/server.key" \
+      -out    "${CERT_DIR}/server.crt" \
+      -subj   "/C=CN/O=Pandora/CN=${PUBLIC_IP}" \
+      -addext "subjectAltName=IP:${PUBLIC_IP},DNS:localhost,IP:127.0.0.1" 2>/dev/null
+
+  # Java 使用 PKCS12 格式
+  openssl pkcs12 -export \
+      -in "${CERT_DIR}/server.crt" -inkey "${CERT_DIR}/server.key" \
+      -name pandora -out "${CERT_DIR}/pandora.p12" \
+      -passout pass:"$(cat "${DEPLOY_DIR}/.db-password")" 2>/dev/null
+  echo "  已生成（含 IP SAN，有效期 825 天）"
+fi
+
+chown "${APP_UID}:${APP_GID}" "${CERT_DIR}"
+chmod 700 "${CERT_DIR}"
+chown "${APP_UID}:${APP_GID}" "${CERT_DIR}"/*
+chmod 600 "${CERT_DIR}"/*
+echo "  属主与权限已设为 ${APP_UID}:${APP_GID} / 700+600"
+
+echo "═══ ⑤ 容器网络 ═══"
 docker network create "${NET}" 2>/dev/null && echo "  已创建 ${NET}" || echo "  ${NET} 已存在"
 
-echo "═══ ⑤ 数据库容器 ═══"
+echo "═══ ⑥ 数据库容器 ═══"
 if docker ps -a --format '{{.Names}}' | grep -qx "${DB_CONTAINER}"; then
   echo "  ${DB_CONTAINER} 已存在，跳过（如需重建请先手动 docker rm -f）"
 else
@@ -99,7 +149,7 @@ else
   done
 fi
 
-echo "═══ ⑥ 验证 ═══"
+echo "═══ ⑦ 验证 ═══"
 PORTS=$(docker port "${DB_CONTAINER}" 2>/dev/null || true)
 if [ -z "${PORTS}" ]; then
   echo "  ✓ 数据库未发布端口到宿主机"
