@@ -1,0 +1,23 @@
+# Jenkins 插件
+#
+# 只列必要的。插件越多，镜像越大、升级时的兼容问题越多。
+#
+# ⚠️ ssh-agent 与 credentials-binding 是必需的 ——
+#    Jenkinsfile 里的 sshagent(credentials: [...]) 和
+#    withCredentials([string(...)]) 分别来自这两个插件，缺则流水线在该步失败。
+
+# ── 流水线本体 ──
+workflow-aggregator
+
+# ── 源码 ──
+git
+
+# ── 凭据 ──
+# ssh-agent            → 提供 sshagent 步骤（SSH 私钥注入 ssh-agent）
+# credentials-binding  → 提供 withCredentials 步骤（把凭据注入为环境变量）
+ssh-agent
+credentials-binding
+
+# ── 可读性 ──
+# 构建日志带时间戳，便于排查「哪一步慢」
+timestamper

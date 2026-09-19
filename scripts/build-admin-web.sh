@@ -14,6 +14,17 @@
 
 set -euo pipefail
 
+# ⚠️ Git Bash（MSYS2）会把 /admins/ 这样的参数当成 POSIX 路径，自动转换成
+#    Windows 路径 —— 结果是 --base-href 收到 "E:/Program Files/Git/admins/"，
+#    构建直接失败。
+#
+#    该变量只被 MSYS2/Git Bash 读取，在 Linux 上是空操作，
+#    因此无条件设置即可（Jenkins 上不受影响）。
+#
+#    注：这个坑的方向和常见情况相反 —— 它只在 Windows 本地出现，
+#    CI 上正常。所以症状是「CI 能过、本地跑不了」。
+export MSYS_NO_PATHCONV=1
+
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 # 管理端挂载路径 —— 必须与 pandora_server 中 AdminWebConfig.ADMIN_PATH 一致。
@@ -27,9 +38,14 @@ TARGET_DIR="${REPO_ROOT}/pandora_server/src/resources/static/admins"
 ENTRYPOINT="lib/main_admin.dart"
 
 FLUTTER_BIN="${FLUTTER_BIN:-flutter}"
-if ! command -v "${FLUTTER_BIN}" >/dev/null 2>&1; then
+# 接受两种情况：
+#   ① 在 PATH 上的命令名        → command -v 能解析（Jenkins/Linux 的情形）
+#   ② 一个存在的完整路径         → Windows 下 Flutter 是 .bat，
+#                                  Git Bash 的 command -v 认不出来，
+#                                  但完整路径依然可以直接执行
+if ! command -v "${FLUTTER_BIN}" >/dev/null 2>&1 && [ ! -f "${FLUTTER_BIN}" ]; then
   echo "!! 找不到 flutter（试过：${FLUTTER_BIN}）" >&2
-  echo "   请将它加入 PATH，或用 FLUTTER_BIN 环境变量指定完整路径，例如：" >&2
+  echo "   请将它加入 PATH，或用 FLUTTER_BIN 指定完整路径，例如：" >&2
   echo "   FLUTTER_BIN=/e/flutter/bin/flutter $0" >&2
   exit 1
 fi

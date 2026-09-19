@@ -19,7 +19,11 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.14.0-224.0.dev
+  # 原为 flutter create 在 master channel 上生成的 ^3.14.0-224.0.dev，
+  # 该约束只能匹配 master 的 Dart 预发布版，在 stable 上无法解析依赖。
+  # 改用与当前 stable（Flutter 3.47.5 / Dart 3.13.4）匹配的约束。
+  # ^3.x 允许同主版本内的后续升级，日后升 stable 无需再改。
+  sdk: ^3.13.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
