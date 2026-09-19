@@ -48,6 +48,7 @@ Pandora Actions 的需求文档目前只有 PPT，部门分析尚未返回，业
 - `server-foundation`: Spring Boot 服务的分层目录结构、统一响应体、全局异常处理与健康检查
 - `data-access`: MySQL 连接、连接池、分环境配置与数据库 schema 演进
 - `api-contract`: OpenAPI 契约的生成、导出与两端消费机制
+- `self-contained-build`: 构建产物不依赖运行时外部网络的架构约束（渲染引擎本地化、中文字体内嵌、CI 校验）。**这是约束而非优化项** —— 违反会导致应用在目标部署环境中不可用
 
 ### Modified Capabilities
 
