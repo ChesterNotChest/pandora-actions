@@ -81,8 +81,10 @@ RUN P="${PROXY_HTTPS:-${PROXY_HTTP}}" ; \
 # ⚠️ 基底【已自带】git / curl / ssh / scp / unzip —— 不要重复安装。
 #    实测确认（`docker run --entrypoint sh <基底> -c 'command -v ...'`）：
 #        ✓ git  ✓ curl  ✓ ssh  ✓ scp  ✓ unzip
-#        ✗ xz   ✗ zip   ✗ wget
-#    唯一需要的是解压 Flutter 的 .tar.xz 所需的 xz-utils。
+#        ✗ xz   ✗ zip   ✗ wget   ✗ nc
+#    只补两样：
+#      xz-utils        解压 Flutter 的 .tar.xz
+#      netcat-openbsd  SSH 经代理隧道用（见下方启动脚本的 ProxyCommand）
 #    安装列表越短，构建时对网络的依赖越少、失败面越小。
 #
 # ⚠️ apt 源改为国内镜像
@@ -96,7 +98,7 @@ RUN . /etc/build-proxy.sh ; \
     sed -i 's|deb.debian.org|mirrors.aliyun.com|g' \
         /etc/apt/sources.list.d/debian.sources \
     && apt-get update \
-    && apt-get install -y --no-install-recommends xz-utils \
+    && apt-get install -y --no-install-recommends xz-utils netcat-openbsd \
     && rm -rf /var/lib/apt/lists/*
 
 # ── Flutter SDK ───────────────────────────────────────────────
@@ -178,8 +180,10 @@ RUN . /etc/build-proxy.sh ; \
 #           curl / flutter   认环境变量        → 无需处理
 #           Jenkins（JVM）   认 -Dxxx.proxyHost → 转成 JAVA_TOOL_OPTIONS
 #           Maven 3.9+       【两个都不认】     → 必须写 settings.xml
-#         实测：只设 JAVA_TOOL_OPTIONS 时 mvnw 仍直连仓库，
-#         被中间人接管（Certificate for <repo.maven.apache.org> ... [*.bjtu.edu.cn]）。
+#           ssh / scp        走裸 TCP，代理管不着 → 用 ProxyCommand 隧道
+#         实测：
+#           · 只设 JAVA_TOOL_OPTIONS 时 mvnw 仍直连仓库被接管
+#           · 直连阿里云 ECS 的 22 端口超时；经代理 CONNECT 可达
 #
 #    用 JAVA_TOOL_OPTIONS 而非 JAVA_OPTS：任何 JVM 都会读它，
 #    因此 Jenkins 自身与流水线里的其它 Java 工具都能受益（Maven 除外，见上）。
@@ -232,7 +236,17 @@ RUN printf '%s\n' \
       '  </proxies>' \
       '</settings>' \
       'XML' \
-      '    echo "==> 代理已应用 ${H}:${T}（JVM 属性 + Maven settings.xml）"' \
+      '    mkdir -p /root/.ssh ; chmod 700 /root/.ssh' \
+      '    cat > /root/.ssh/config <<SSHCFG' \
+      'Host localhost 127.0.0.1 ::1' \
+      '  ProxyCommand none' \
+      '' \
+      'Host *' \
+      '  ProxyCommand nc -X connect -x ${H}:${T} %h %p' \
+      '  StrictHostKeyChecking accept-new' \
+      'SSHCFG' \
+      '    chmod 600 /root/.ssh/config' \
+      '    echo "==> 代理已应用 ${H}:${T}（JVM 属性 + Maven + SSH 隧道）"' \
       'fi' \
       '' \
       '# ⑤ 交给基底的启动脚本（它会 exec java -jar jenkins.war "$@"）' \
