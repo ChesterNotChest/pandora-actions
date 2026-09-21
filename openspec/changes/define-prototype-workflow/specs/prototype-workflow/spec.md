@@ -2,17 +2,31 @@
 
 ### Requirement: 规格与未决问题只存在于 master
 
-规格文档 SHALL 只存在于 master。未决问题的清单与其答案 SHALL 记录在 master 上对应变更的 `proposal.md` 的「未决问题」一节。原型分支 SHALL NOT 承载规格文档，SHALL NOT 承载未决问题及其答案。
+规格文档 SHALL 只存在于 master。未决问题的清单与其答案 SHALL 记录在 master 上仓库根目录的 `QUESTIONS.md`。原型分支 SHALL NOT 承载规格文档，SHALL NOT 承载未决问题及其答案。
 
 原型分支只承载代码。若答案记在分支上，而分支永不合并回 master，答案即随之丢失。
 
 #### Scenario: 未决问题位于 master
 - **WHEN** 查找某条未决问题
-- **THEN** 它在 master 上对应变更的 `proposal.md` 中，而不是在任何分支上
+- **THEN** 它在 master 上仓库根目录的 `QUESTIONS.md` 中，而不是在任何分支上
 
 #### Scenario: 分支不含规格
 - **WHEN** 检查原型分支的内容
 - **THEN** 其中只有代码，没有规格文档，也没有未决问题记录
+
+### Requirement: 未决问题只有一份
+
+未决问题 SHALL 只在 `QUESTIONS.md` 中保存正文。其余位置（含各变更的 `proposal.md`）SHALL NOT 重复问题正文，只 SHALL 保留指向该文件的指针。
+
+两份必然漂移：一处改了、另一处没改，而没人能看出哪份是旧的。一份不会。
+
+#### Scenario: proposal 中只有指针
+- **WHEN** 检查任一变更的 `proposal.md`
+- **THEN** 其中不含未决问题的正文，只含指向 `QUESTIONS.md` 的指针
+
+#### Scenario: 新增问题只有一个落点
+- **WHEN** 提出一条新的未决问题
+- **THEN** 它被写入 `QUESTIONS.md`，并更新该文件的一览表；不写入其它文件
 
 ### Requirement: 合并方向单向
 
