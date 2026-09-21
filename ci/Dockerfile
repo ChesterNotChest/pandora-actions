@@ -174,12 +174,15 @@ RUN . /etc/build-proxy.sh ; \
 #         基底用 ENV 设了 JAVA_HOME 与 PATH，但在平台上没生效。
 #         不补的话 Jenkins 直接启动失败。
 #
-#      ② 代理只以 http_proxy / https_proxy 形式提供
-#         而 Java 不认这两个变量 —— 这正是构建时插件装不上、
-#         运行时 UI 装不了插件、流水线里 Maven 拉不到依赖的同一个原因。
+#      ② 代理只以 http_proxy / https_proxy 形式提供，而各类客户端认法不同：
+#           curl / flutter   认环境变量        → 无需处理
+#           Jenkins（JVM）   认 -Dxxx.proxyHost → 转成 JAVA_TOOL_OPTIONS
+#           Maven 3.9+       【两个都不认】     → 必须写 settings.xml
+#         实测：只设 JAVA_TOOL_OPTIONS 时 mvnw 仍直连仓库，
+#         被中间人接管（Certificate for <repo.maven.apache.org> ... [*.bjtu.edu.cn]）。
 #
 #    用 JAVA_TOOL_OPTIONS 而非 JAVA_OPTS：任何 JVM 都会读它，
-#    因此 Jenkins 本身与流水线里跑的 Maven 都能受益。
+#    因此 Jenkins 自身与流水线里的其它 Java 工具都能受益（Maven 除外，见上）。
 #
 #    脚本自足（不 COPY），与文件其余部分一致。
 RUN printf '%s\n' \
@@ -200,19 +203,39 @@ RUN printf '%s\n' \
       '    export NO_PROXY="$no_proxy"' \
       'fi' \
       '' \
-      '# ③ 代理转成 JVM 系统属性' \
-      'if [ -z "${JAVA_TOOL_OPTIONS:-}" ]; then' \
-      '    P="${https_proxy:-${HTTPS_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}"' \
-      '    if [ -n "$P" ]; then' \
-      '        Q="${P#http://}"; Q="${Q#https://}"; Q="${Q%%/*}"' \
-      '        H="${Q%%:*}"; T="${Q##*:}"' \
-      '        case "$H" in "$T") T=8080 ;; esac' \
-      '        export JAVA_TOOL_OPTIONS="-Dhttp.proxyHost=${H} -Dhttp.proxyPort=${T} -Dhttps.proxyHost=${H} -Dhttps.proxyPort=${T}"' \
-      '        echo "==> 代理已转成 JVM 属性：${H}:${T}"' \
-      '    fi' \
+      '# ③ 解析代理地址（无代理时 H 为空）' \
+      'P="${https_proxy:-${HTTPS_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}"' \
+      'H="" ; T=""' \
+      'if [ -n "$P" ]; then' \
+      '    Q="${P#http://}"; Q="${Q#https://}"; Q="${Q%%/*}"' \
+      '    H="${Q%%:*}"; T="${Q##*:}"' \
+      '    case "$H" in "$T") T=8080 ;; esac' \
       'fi' \
       '' \
-      '# ③ 交给基底的启动脚本（它会 exec java -jar jenkins.war "$@"）' \
+      '# ④ 有代理时：设 JVM 属性 + 生成 Maven settings.xml' \
+      'if [ -n "$H" ]; then' \
+      '    export JAVA_TOOL_OPTIONS="-Dhttp.proxyHost=${H} -Dhttp.proxyPort=${T} -Dhttps.proxyHost=${H} -Dhttps.proxyPort=${T}"' \
+      '    mkdir -p /root/.m2' \
+      '    cat > /root/.m2/settings.xml <<XML' \
+      '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">' \
+      '  <proxies>' \
+      '    <proxy>' \
+      '      <id>env-https</id><active>true</active><protocol>https</protocol>' \
+      '      <host>${H}</host><port>${T}</port>' \
+      '      <nonProxyHosts>localhost|127.0.0.1</nonProxyHosts>' \
+      '    </proxy>' \
+      '    <proxy>' \
+      '      <id>env-http</id><active>true</active><protocol>http</protocol>' \
+      '      <host>${H}</host><port>${T}</port>' \
+      '      <nonProxyHosts>localhost|127.0.0.1</nonProxyHosts>' \
+      '    </proxy>' \
+      '  </proxies>' \
+      '</settings>' \
+      'XML' \
+      '    echo "==> 代理已应用 ${H}:${T}（JVM 属性 + Maven settings.xml）"' \
+      'fi' \
+      '' \
+      '# ⑤ 交给基底的启动脚本（它会 exec java -jar jenkins.war "$@"）' \
       'exec /usr/local/bin/jenkins.sh "$@"' \
     > /usr/local/bin/start-jenkins.sh \
     && chmod +x /usr/local/bin/start-jenkins.sh
