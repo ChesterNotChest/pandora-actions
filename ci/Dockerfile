@@ -216,7 +216,7 @@ RUN printf '%s\n' \
       '    case "$H" in "$T") T=8080 ;; esac' \
       'fi' \
       '' \
-      '# ④ 有代理时：设 JVM 属性 + 生成 Maven settings.xml' \
+      '# ④ 有代理时，按客户端分别应用：JVM 属性 / Maven settings.xml / SSH 隧道' \
       'if [ -n "$H" ]; then' \
       '    export JAVA_TOOL_OPTIONS="-Dhttp.proxyHost=${H} -Dhttp.proxyPort=${T} -Dhttps.proxyHost=${H} -Dhttps.proxyPort=${T}"' \
       '    mkdir -p /root/.m2' \
