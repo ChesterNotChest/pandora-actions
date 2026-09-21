@@ -68,8 +68,12 @@ pipeline {
                     withCredentials([string(
                         credentialsId: 'pandora-db-password',
                         variable: 'DB_PASSWORD')]) {
+                        // ⚠️ 内联 sh 块跑在 /bin/sh 下 —— Debian 上是 dash，
+                        //    而 dash 不支持 `set -o pipefail`，写了会直接报
+                        //      set: Illegal option -o pipefail   (exit 2)
+                        //    仓库里的 .sh 脚本走 bash shebang 不受影响，只有这里要避开。
                         sh '''
-                            set -euo pipefail
+                            set -eu
 
                             # ── 传输产物 ──
                             # 保留目录结构，使 Dockerfile 中的 COPY 路径成立
@@ -115,8 +119,9 @@ pipeline {
         stage('验证') {
             steps {
                 // 应用启动含数据库迁移，需等待其真正就绪而非只等容器起来
+                // 同上：dash 不支持 pipefail，这里只用 set -eu
                 sh '''
-                    set -euo pipefail
+                    set -eu
                     echo "等待应用就绪..."
                     # -k：本环境用自签名证书（原因见 application.yml 的 server.ssl 段）
                     for i in $(seq 1 30); do
