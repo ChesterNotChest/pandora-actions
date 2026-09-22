@@ -11,6 +11,22 @@ spring:
   application:
     name: pandora-server
 
+  # ── 本地开发的 .env ───────────────────────────────────────────
+  # Spring Boot 原生不读 .env。这一行把它当作 properties 文件纳入
+  # 配置树，使 `cp .env.example .env` 之后配的环境变量真正生效。
+  #
+  # 【为什么用 optional】生产部署不经 .env（流水线走 docker run -e），
+  # 容器里没有这个文件。非 optional 会让镜像里的应用直接起不来。
+  #
+  # 【为什么不引入 spring-dotenv】多一个依赖只为省两行配置，不值。
+  #
+  # 两个路径都试：以仓库根为工作目录、或以 pandora_server/ 为工作目录
+  # 启动都能命中。找不到就跳过，不报错。
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+
   profiles:
     # 未显式指定 profile 时使用 dev。
     # 生产部署必须以 --spring.profiles.active=prod 显式指定。
