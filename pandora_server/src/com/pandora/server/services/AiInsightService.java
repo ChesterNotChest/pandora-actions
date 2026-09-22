@@ -3,12 +3,18 @@ package com.pandora.server.services;
 import com.pandora.server.repositories.AiReportRepository;
 import com.pandora.server.repositories.JournalEntryRepository;
 import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalTaskRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.schema.AccessTarget;
 import com.pandora.server.schema.AiDtos;
 import com.pandora.server.schema.AiReport;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.JournalEntry;
+import com.pandora.server.schema.JournalTask;
+import com.pandora.server.schema.PermissionEntity.PermissionOp;
+import com.pandora.server.schema.PermissionEntity.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
@@ -58,24 +64,33 @@ public class AiInsightService {
     private final AiClient aiClient;
     private final JournalRepository journalRepository;
     private final JournalEntryRepository journalEntryRepository;
+    private final JournalTaskRepository journalTaskRepository;
     private final AiReportRepository aiReportRepository;
     private final TaskRepository taskRepository;
     private final TaskUserRepository taskUserRepository;
+    private final UserRepository userRepository;
+    private final PermissionService permissionService;
     private final ObjectMapper objectMapper;
 
     public AiInsightService(AiClient aiClient,
                             JournalRepository journalRepository,
                             JournalEntryRepository journalEntryRepository,
+                            JournalTaskRepository journalTaskRepository,
                             AiReportRepository aiReportRepository,
                             TaskRepository taskRepository,
                             TaskUserRepository taskUserRepository,
+                            UserRepository userRepository,
+                            PermissionService permissionService,
                             ObjectMapper objectMapper) {
         this.aiClient = aiClient;
         this.journalRepository = journalRepository;
         this.journalEntryRepository = journalEntryRepository;
+        this.journalTaskRepository = journalTaskRepository;
         this.aiReportRepository = aiReportRepository;
         this.taskRepository = taskRepository;
         this.taskUserRepository = taskUserRepository;
+        this.userRepository = userRepository;
+        this.permissionService = permissionService;
         this.objectMapper = objectMapper;
     }
 
@@ -100,7 +115,8 @@ public class AiInsightService {
         List<JournalEntry> existing = journalEntryRepository
                 .findByJournalIdAndRecordStatus(journal.getId(), RecordStatus.ACTIVE);
 
-        // 上下文：该日志引用（@）出的任务，以及当前用户可见的任务清单。
+        // 上下文：本条日志引用（@）出的任务、已挂在它下面的日志条所关联的任务，
+        // 以及当前用户可见且未关闭的任务清单。
         // 用户不需要额外描述这些任务是什么 —— 日志里 @ 出来的东西就是上下文。
         List<Task> candidates = candidateTasks(owner, journal, existing);
 
@@ -129,8 +145,28 @@ public class AiInsightService {
         }
     }
 
+    /**
+     * 拆解的候选任务 —— 上下文与「可挂靠范围」是同一份，故只有一个方法。
+     *
+     * <p>三处来源，取并集：
+     * <ol>
+     *   <li><b>本条日志引用（@）出的任务</b> —— 用户勾的那些。规格明文要求
+     *       上下文含这一项，且它是<b>用户的动作</b>而非模型的结果，故只能读
+     *       关联表；这正是它此前缺席的原因：引用当时根本没落库</li>
+     *   <li>本条日志已挂着的日志条所关联的任务 —— 编辑时模型要能改到它们</li>
+     *   <li>当前用户可见且未关闭的任务 —— 拆解只能落在真实存在的任务上</li>
+     * </ol>
+     *
+     * <p>第 1 处不再按第 3 处那两个条件筛：用户已经明确指向了这些任务，
+     * 其中一项已关闭或不是自己创建/经手的，不构成把它排除出上下文的理由。
+     * 引用是用户点出来的，不是模型推出来的。
+     */
     private List<Task> candidateTasks(User owner, Journal journal, List<JournalEntry> existing) {
         Set<Long> ids = new LinkedHashSet<>();
+
+        // 本条日志引用（@）出的任务 —— 用户勾选的，与日志条无关
+        journalTaskRepository.findByJournalIdAndRecordStatus(journal.getId(), RecordStatus.ACTIVE)
+                .stream().map(JournalTask::getTaskId).forEach(ids::add);
 
         // 本条日志已挂着的任务
         existing.forEach(e -> ids.add(e.getTaskId()));
@@ -429,13 +465,23 @@ public class AiInsightService {
      *
      * <p>客观数据由既有记录算出，不需要用户另行录入。报告可能为空 ——
      * 这时不编一份出来，只说明「还没有分析」。
+     *
+     * <p><b>可见范围走 {@code airp} 那一列，不在这里写「只能看自己的」。</b>
+     * 矩阵里 AI 报告看一列管理是完全放行、创始是自己或下级、老总与队长与员工
+     * 是自己 —— 故「一名用户查看另一名用户的分析结果」是有路径的，放行与否
+     * 由矩阵给出。这正是 {@code ai-insight} 那条「SHALL NOT 默认只有本人可见」
+     * 的落点：默认（不传 {@code userId}）看的是自己，但那不是一条规则，
+     * 只是「目标用户缺省为本人」。
+     *
+     * @param userId 目标用户。为 {@code null} 或本人时即以当前用户为目标
      */
     @Transactional(readOnly = true)
-    public AiDtos.InsightView insightOf(User owner) {
-        AiDtos.ObjectiveData objective = objectiveDataOf(owner);
+    public AiDtos.InsightView insightOf(User actor, Long userId) {
+        User target = ownerOf(actor, userId);
+        AiDtos.ObjectiveData objective = objectiveDataOf(target);
 
         AiReport report = aiReportRepository
-                .findFirstByUserIdAndRecordStatusOrderByReportDateDesc(owner.getId(), RecordStatus.ACTIVE)
+                .findFirstByUserIdAndRecordStatusOrderByReportDateDesc(target.getId(), RecordStatus.ACTIVE)
                 .orElse(null);
 
         if (report == null) {
@@ -443,6 +489,26 @@ public class AiInsightService {
                     "还没有分析结果。写一条日志即会自动开展分析。");
         }
         return new AiDtos.InsightView(objective, toView(report), null);
+    }
+
+    /**
+     * 解析目标用户并走一次判定。与日志那边取「某人的某天」同法：
+     * 把目标用户作为资源的<b>归属人</b>交给 {@link PermissionService}，
+     * 而不是在此处另写一套「谁能看谁的报告」的规则。
+     */
+    private User ownerOf(User actor, Long userId) {
+        Long targetId = userId == null ? actor.getId() : userId;
+        User target = Objects.equals(targetId, actor.getId()) ? actor : requireUser(targetId);
+        permissionService.require(actor, PermissionResource.AIRP, PermissionOp.VIEW,
+                AccessTarget.ownedBy(target.getId()), "查看该用户的分析结果");
+        return target;
+    }
+
+    private User requireUser(Long userId) {
+        // 只用仓储按 id 取人，不引入 UserService —— JournalService 已经依赖
+        // 本服务，经 UserService 绕一圈会形成环。
+        return userRepository.findById(userId)
+                .orElseThrow(() -> ApiException.notFound("用户不存在"));
     }
 
     @Transactional(readOnly = true)

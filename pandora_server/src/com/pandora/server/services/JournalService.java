@@ -2,12 +2,14 @@ package com.pandora.server.services;
 
 import com.pandora.server.repositories.JournalEntryRepository;
 import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalTaskRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.JournalDtos;
 import com.pandora.server.schema.JournalEntry;
+import com.pandora.server.schema.JournalTask;
 import com.pandora.server.schema.PermissionEntity.PermissionOp;
 import com.pandora.server.schema.PermissionEntity.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
@@ -45,6 +47,7 @@ public class JournalService {
 
     private final JournalRepository journalRepository;
     private final JournalEntryRepository journalEntryRepository;
+    private final JournalTaskRepository journalTaskRepository;
     private final TaskRepository taskRepository;
     private final TaskUserRepository taskUserRepository;
     private final UserRepository userRepository;
@@ -54,6 +57,7 @@ public class JournalService {
 
     public JournalService(JournalRepository journalRepository,
                           JournalEntryRepository journalEntryRepository,
+                          JournalTaskRepository journalTaskRepository,
                           TaskRepository taskRepository,
                           TaskUserRepository taskUserRepository,
                           UserRepository userRepository,
@@ -62,6 +66,7 @@ public class JournalService {
                           ViewAssembler assembler) {
         this.journalRepository = journalRepository;
         this.journalEntryRepository = journalEntryRepository;
+        this.journalTaskRepository = journalTaskRepository;
         this.taskRepository = taskRepository;
         this.taskUserRepository = taskUserRepository;
         this.userRepository = userRepository;
@@ -107,9 +112,16 @@ public class JournalService {
         journal.setUpdatedAt(now);
         Journal saved = journalRepository.save(journal);
 
-        // 引用（@）出的任务：这里先记为本次拆解的上下文强提示。
-        // 它们最终会以「日志条挂在任务下」的形式沉淀下来 —— 日志条的任务关联
-        // 不可为空，故日志与任务的关联就是它的日志条所挂的那些任务。
+        // 引用（@）出的任务落库 —— 先落库，再拆解：拆解拿它们当上下文之一
+        // （见 ai-insight 的「拆解时自动提供上下文」）。
+        //
+        // 【为什么必须独立落库，而不是留在拆解结果里】
+        //   引用是用户的动作，拆解是模型的结果。用户勾了一项任务而模型没为它
+        //   产出日志条时，若关联只能由日志条反推，这项任务就会从日志里消失，
+        //   二次编辑时勾选也一并丢失。规格要求的是「该任务被加入当天日志，
+        //   且仍与原任务保持关联」—— 关联是存下来的，不是每次算出来的。
+        linkReferencedTasks(saved.getId(), req.taskIds(), now);
+
         aiInsightService.decomposeAndAnalyze(owner, saved, isNew);
 
         return viewOf(owner, saved);
@@ -146,22 +158,27 @@ public class JournalService {
     }
 
     /**
-     * 日志页要展示的「相关任务」。
+     * 日志页要展示的「引用任务」—— 本条日志引用（@）到的任务。
      *
-     * <p>口径是<b>本条日志的日志条所挂的任务</b>，去重后给出。这与展示完全一致：
-     * 日志页把日志条以可展开的形式挂在对应任务之下，任务列表就是这些任务。
+     * <p>口径是<b>关联表里这条日志引用了哪些任务</b>，而不是它的日志条挂了
+     * 哪些任务。两者不是一回事：引用是用户勾的，日志条是模型拆出来的。按日志条
+     * 反推的话，用户勾了而模型没提到的任务会在重进这条日志时凭空消失。
+     *
+     * <p>任务本身已停用（逻辑删除）的不再列出：它在别处也已不可见，留在这张
+     * 卡片上只会是一条取不到名字的死链。「已关闭」是任务的状态而非删除，
+     * 照常列出。
      */
     @Transactional(readOnly = true)
     public List<UserDtos.NamedRef> referencedTasks(Journal journal) {
-        List<JournalEntry> entries = journalEntryRepository
-                .findByJournalIdAndRecordStatus(journal.getId(), RecordStatus.ACTIVE);
-        Set<Long> taskIds = entries.stream().map(JournalEntry::getTaskId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        List<Long> taskIds = journalTaskRepository
+                .findByJournalIdAndRecordStatus(journal.getId(), RecordStatus.ACTIVE)
+                .stream().map(JournalTask::getTaskId).toList();
         if (taskIds.isEmpty()) {
             return List.of();
         }
         return taskRepository.findAll().stream()
-                .filter(t -> taskIds.contains(t.getId()))
+                .filter(t -> t.getRecordStatus().isActive() && taskIds.contains(t.getId()))
+                .sorted(Comparator.comparing(Task::getId))
                 .map(t -> new UserDtos.NamedRef(t.getId(), t.getName()))
                 .toList();
     }
@@ -181,6 +198,64 @@ public class JournalService {
     }
 
     // ── 内部 ──────────────────────────────────────────────────────
+
+    /**
+     * 维护本条日志的引用任务。
+     *
+     * <p>请求里的 {@code taskIds} 是<b>这条日志此刻引用着的全部任务</b>，
+     * 不是增量 —— 与两个内容字段一样，保存提交的是整条日志的状态。故：
+     * <ul>
+     *   <li>在集合里而表里没有 → 新增一条 ACTIVE 的关联</li>
+     *   <li>在集合里而表里是 DISABLED → 置回 ACTIVE（重新勾上）</li>
+     *   <li>不在集合里而表里是 ACTIVE → 置为 DISABLED（编辑时勾掉的，
+     *       正是靠这一步生效）</li>
+     * </ul>
+     * 第三种的记录不删行，只改标记 —— 全系统只做逻辑删除。
+     *
+     * <p>{@code taskIds} 为 null 按空集处理：既然两个内容字段为空即清空，
+     * 关联也照此办理，不另立一套「null 表示不改」的口径。
+     *
+     * <p>取不到的任务（不存在、或已停用）<b>跳过不建关联</b>：规格说的是
+     * 「引用一个<b>已有</b>任务」，关联表里不该留下悬挂行。跳过的后果是可
+     * 见的 —— 返回的 {@code referencedTasks} 就是服务端认定的那一份。
+     */
+    private void linkReferencedTasks(Long journalId, List<Long> taskIds, LocalDateTime now) {
+        Set<Long> desired = taskIds == null
+                ? Set.of()
+                : taskIds.stream().filter(Objects::nonNull)
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        // 能关联的只有真实存在且未停用的任务。
+        Set<Long> linkable = taskRepository.findAll().stream()
+                .filter(t -> t.getRecordStatus().isActive())
+                .map(Task::getId)
+                .collect(Collectors.toSet());
+
+        for (JournalTask link : journalTaskRepository
+                .findByJournalIdAndRecordStatus(journalId, RecordStatus.ACTIVE)) {
+            if (!desired.contains(link.getTaskId())) {
+                link.setRecordStatus(RecordStatus.DISABLED);   // 勾掉：解除引用，行还在
+                link.setUpdatedAt(now);
+                journalTaskRepository.save(link);
+            }
+        }
+
+        for (Long taskId : desired) {
+            if (!linkable.contains(taskId)) {
+                continue;
+            }
+            JournalTask link = journalTaskRepository
+                    .findById(new JournalTask.Key(journalId, taskId))
+                    .orElseGet(() -> {
+                        JournalTask fresh = new JournalTask(journalId, taskId);
+                        fresh.setCreatedAt(now);
+                        return fresh;
+                    });
+            link.setRecordStatus(RecordStatus.ACTIVE);   // 新增，或把勾回来的置回 ACTIVE
+            link.setUpdatedAt(now);
+            journalTaskRepository.save(link);
+        }
+    }
 
     /**
      * 日志的可见范围走 {@code jrnl} 那一列：他人查看时把 owner 作为资源归属人
