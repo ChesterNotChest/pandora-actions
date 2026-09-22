@@ -1,9 +1,11 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.services.AuthService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
@@ -25,6 +27,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = ExceptionProbeController.class)
 class GlobalExceptionHandlerTest {
+
+    /**
+     * 认证拦截器与 {@code WebConfig} 都是 {@code @Component}/{@code @Configuration}，
+     * 属 {@code @WebMvcTest} 的纳入范围，会随切片一起实例化；而它们依赖的
+     * {@link AuthService} 是 {@code @Service}，<b>不在</b>切片内 —— 缺了它，
+     * 上下文起不来，本测试的四个用例会一起报 ApplicationContext 加载失败。
+     *
+     * <p>补一个替身即可。本测试只关心异常处理的对外形状，与认证无关：
+     * 拦截器只挂 {@code /api/**}，探针路径 {@code /test/**} 不在其中，
+     * 因此这个替身不会被真正调用。
+     */
+    @MockitoBean
+    private AuthService authService;
 
     @Autowired
     private MockMvc mockMvc;
