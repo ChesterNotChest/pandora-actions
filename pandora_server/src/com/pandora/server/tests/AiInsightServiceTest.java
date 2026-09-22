@@ -5,6 +5,7 @@ import com.pandora.server.repositories.JournalEntryRepository;
 import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.AiReport;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.JournalEntry;
@@ -17,6 +18,7 @@ import com.pandora.server.schema.User;
 import com.pandora.server.services.AiClient;
 import com.pandora.server.services.AiInsightService;
 import com.pandora.server.services.ApiException;
+import com.pandora.server.services.PermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -75,9 +77,14 @@ class AiInsightServiceTest {
         AiReportRepository aiReportRepository = mock(AiReportRepository.class);
         TaskRepository taskRepository = mock(TaskRepository.class);
         TaskUserRepository taskUserRepository = mock(TaskUserRepository.class);
+        // 本类用例只碰拆解那一半，读报告那条路（含 airp 判定）另有冒烟脚本验，
+        // 两个替身在这里只为把依赖凑齐。
+        UserRepository userRepository = mock(UserRepository.class);
+        PermissionService permissionService = mock(PermissionService.class);
 
         service = new AiInsightService(aiClient, journalRepository, journalEntryRepository,
-                aiReportRepository, taskRepository, taskUserRepository, objectMapper);
+                aiReportRepository, taskRepository, taskUserRepository,
+                userRepository, permissionService, objectMapper);
 
         owner = new User();
         owner.setId(1L);
