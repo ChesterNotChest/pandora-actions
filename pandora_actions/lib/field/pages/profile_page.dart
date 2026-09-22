@@ -267,7 +267,6 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
 
   Widget _statsCard() {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final stats = _stats;
     return Card(
       margin: EdgeInsets.zero,
@@ -297,21 +296,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
               ],
             ),
             const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text('活跃度', style: theme.textTheme.titleSmall),
-                const SizedBox(width: 8),
-                Text(
-                  '按日志条数量 · 近一年',
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: scheme.outline),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _Heatmap(cells: stats?.heatmap ?? const <HeatCell>[]),
+            _ActivitySection(cells: stats?.heatmap ?? const <HeatCell>[]),
           ],
         ),
       ),
@@ -319,13 +304,18 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
   }
 }
 
-/// 贡献热力图 —— 需求方嘴里的「绿墙」。
+/// 活跃度 —— 需求方嘴里的「绿墙」。
 ///
-/// 一格一天，一列一周：起点对齐到所在周的周一，故每列恰为一周。色深按格内
-/// 的日志条数量分档，档位以这批数据里的最大值为标尺 —— 按绝对值分档，在日志
-/// 稀疏的人身上会整墙同色，看不出起伏。
-class _Heatmap extends StatelessWidget {
-  const _Heatmap({required this.cells});
+/// 一格一天，一列一周：最右一列是本周（今天就在那一列里），向左回溯整数周。
+/// **显示多少天由可用宽度算出来**，不写死天数：窄屏少几周，横屏与大屏机多几周，
+/// 格子始终停在看得清的大小上。原先铺满一整年的做法（53 列塞进手机宽度）每格
+/// 小到读不出，故只呈现放得下的「最新那一段」；也不给它横向拖动 —— 放不下的
+/// 部分不是「拖着看」，而是本来就不该塞进来。
+///
+/// 色深按格内的日志条数量分档，档位以**当前可见这批**的最大值为标尺 —— 按绝对
+/// 值分档，在日志稀疏的人身上会整墙同色，看不出起伏。
+class _ActivitySection extends StatelessWidget {
+  const _ActivitySection({required this.cells});
 
   final List<HeatCell> cells;
 
@@ -337,159 +327,275 @@ class _Heatmap extends StatelessWidget {
     Color(0xFF216E39),
   ];
 
-  static const double _size = 11;
   static const double _gap = 3;
+  static const double _minCell = 11; // 再小就数不清了
+  static const double _maxCell = 16; // 再大就不像热力图了
   static const double _gutter = 18; // 左侧星期标签的宽度
+  static const double _labelRoom = 30; // 「12月」这类刻度大约占的宽度
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final byDate = _byDate(cells);
 
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 「放得下多少」得先知道放的地方有多宽。真遇上宽度不受限的宿主
+        // （横向列表一类），退回屏宽估一个，总好过拿无穷去算列数。
+        final avail = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final today = _today();
+
+        if (byDate.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _title(theme, scheme, null),
+              const SizedBox(height: 8),
+              Text(
+                '暂无活跃度数据',
+                style:
+                    theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
+              ),
+            ],
+          );
+        }
+
+        final first = byDate.keys.reduce((a, b) => a.isBefore(b) ? a : b);
+        final lastMonday = _mondayOf(today);
+        // 墙最多回溯到「数据最早那天所在的那一周」：再往左没有数据，铺出来
+        // 只会让人把「没数据」看成「那天没写日志」。
+        final weeksByData = _daysBetween(_mondayOf(first), lastMonday) ~/ 7 + 1;
+
+        var weeks = _fittedWeeks(avail, _minCell, weeksByData);
+        var cell = (avail - _gutter) / weeks - _gap;
+        if (cell > _maxCell) {
+          // 宽屏：格子不再长胖，改回多铺几周（仍以数据覆盖的周数为限）。
+          cell = _maxCell;
+          weeks = _fittedWeeks(avail, _maxCell, weeksByData);
+        }
+        if (cell < 4) cell = 4; // 极窄兜底：宁可挤几像素，也不要零或负的宽度
+
+        // 左端落在周一、右端落在今天：左边若留半截列，七行星期标签就整体
+        // 错位；右边那半列是「本周还没过完」，本该空着。
+        final start = DateTime(
+          lastMonday.year,
+          lastMonday.month,
+          lastMonday.day - (weeks - 1) * 7,
+        );
+        final columns = <List<_HeatDay?>>[];
+        var maxCount = 1;
+        for (var w = 0; w < weeks; w++) {
+          final monday = DateTime(start.year, start.month, start.day + w * 7);
+          final column = List<_HeatDay?>.filled(7, null);
+          for (var row = 0; row < 7; row++) {
+            final day = DateTime(monday.year, monday.month, monday.day + row);
+            // 今天之后的日子（本周还没到的几天）、数据没覆盖到的日子，都空着
+            // 不画：画成灰格会被读成「那天没写日志」，那是另一回事。
+            if (day.isAfter(today) || day.isBefore(first)) continue;
+            final count = byDate[day] ?? 0;
+            column[row] = _HeatDay(day, count);
+            if (count > maxCount) maxCount = count;
+          }
+          columns.add(column);
+        }
+
+        final step = cell + _gap;
+        final wallWidth = _gutter + weeks * step;
+        final labels = _monthLabels(start, weeks, step, wallWidth);
+
+        return Column(
+          key: const ValueKey<String>('heatmap'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _title(theme, scheme, weeks),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: wallWidth,
+              height: 14,
+              child: Stack(
+                children: [
+                  for (final label in labels)
+                    Positioned(
+                      left: _gutter + label.key * step,
+                      top: 0,
+                      child: Text(
+                        '${label.value}月',
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: scheme.outline, fontSize: 10),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  children: [
+                    for (var row = 0; row < 7; row++)
+                      SizedBox(
+                        width: _gutter,
+                        height: step,
+                        child: (row.isEven)
+                            ? Text(
+                                _rowLabels[row],
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.outline,
+                                  fontSize: 9,
+                                ),
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+                for (final column in columns)
+                  Column(
+                    children: [
+                      for (final day in column)
+                        _cell(theme, day, maxCount, cell),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _legend(theme, scheme, cell),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 标题行。「近 N 周」与墙身列数同源，不会出现「说 20 周、画 12 列」
+  /// 这种对不上的情况；没有数据时只说口径。
+  Widget _title(ThemeData theme, ColorScheme scheme, int? weeks) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text('活跃度', style: theme.textTheme.titleSmall),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            weeks == null ? '按日志条数量' : '按日志条数量 · 近 $weeks 周',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 图例：少 → 多。方块跟着格子大小走，看着才是同一套东西。
+  Widget _legend(ThemeData theme, ColorScheme scheme, double size) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '少',
+          style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
+        ),
+        for (final color in [scheme.surfaceContainerHighest, ..._greens])
+          Container(
+            width: size,
+            height: size,
+            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        Text(
+          '多',
+          style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
+        ),
+      ],
+    );
+  }
+
+  /// 这么宽的地方摆得下几周：格子越宽摆得越少，故先按最小格子算，再以数据
+  /// 覆盖的周数封顶。
+  static int _fittedWeeks(double avail, double cell, int weeksByData) {
+    var weeks = ((avail - _gutter) / (cell + _gap)).floor();
+    if (weeks < 1) weeks = 1;
+    if (weeks > weeksByData) weeks = weeksByData;
+    return weeks;
+  }
+
+  /// 月份刻度：落在「这一列里有某月 1 号」的列上，且至少隔四列才落一个，
+  /// 否则会挤成一团；贴到右缘放不下的那个也不落。
+  ///
+  /// 只剩一个刻度时索性全不画 —— 孤零零挂在那儿，反倒像别的月份出了错；
+  /// 范围在标题那句「近 N 周」里说了。
+  static List<MapEntry<int, int>> _monthLabels(
+    DateTime start,
+    int weeks,
+    double step,
+    double wallWidth,
+  ) {
+    final labels = <MapEntry<int, int>>[];
+    var lastLabeled = -4;
+    for (var w = 0; w < weeks; w++) {
+      final monday = DateTime(start.year, start.month, start.day + w * 7);
+      final month = _monthStartingAt(monday);
+      if (month == null || w - lastLabeled < 4) continue;
+      if (_gutter + w * step + _labelRoom > wallWidth) continue;
+      lastLabeled = w;
+      labels.add(MapEntry(w, month));
+    }
+    return labels.length < 2 ? const <MapEntry<int, int>>[] : labels;
+  }
+
+  /// 这一列（周一到周日）里若出现某月 1 号，返回那个月；没有则 null。
+  static int? _monthStartingAt(DateTime monday) {
+    for (var row = 0; row < 7; row++) {
+      final day = DateTime(monday.year, monday.month, monday.day + row);
+      if (day.day == 1) return day.month;
+    }
+    return null;
+  }
+
+  static Map<DateTime, int> _byDate(List<HeatCell> cells) {
     final byDate = <DateTime, int>{};
     for (final cell in cells) {
       final date = DateTime.tryParse(cell.date ?? '');
       if (date == null) continue;
       byDate[DateTime(date.year, date.month, date.day)] = cell.count ?? 0;
     }
-    if (byDate.isEmpty) {
-      return Text(
-        '暂无活跃度数据',
-        style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline),
-      );
-    }
-
-    final dates = byDate.keys.toList()..sort();
-    final first = dates.first;
-    final last = dates.last;
-    // 一律用「构造新日期」而不是 add(Duration)：跨夏令时加一天可能退回前一天，
-    // 而构造法由构造函数自己规范化。
-    var cursor = DateTime(
-      first.year,
-      first.month,
-      first.day - (first.weekday - 1),
-    );
-    final weeks = <List<_HeatDay?>>[];
-    final monthAt = <int, int>{}; // 列号 -> 该列里出现的「1 号」的月份
-    while (!cursor.isAfter(last)) {
-      final row = cursor.weekday - 1; // 周一为第一行
-      if (row == 0 || weeks.isEmpty) weeks.add(List<_HeatDay?>.filled(7, null));
-      final day = DateTime(cursor.year, cursor.month, cursor.day);
-      weeks.last[row] = _HeatDay(day, byDate[day] ?? 0);
-      if (cursor.day == 1) monthAt[weeks.length - 1] = cursor.month;
-      cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
-    }
-
-    final maxCount = byDate.values.fold<int>(1, (a, b) => b > a ? b : a);
-    const step = _size + _gap;
-    final width = _gutter + weeks.length * step;
-
-    // 月份标签至少隔四列才落一个，否则会挤成一团。
-    final labels = <MapEntry<int, int>>[];
-    var lastLabeled = -4;
-    for (var w = 0; w < weeks.length; w++) {
-      final month = monthAt[w];
-      if (month == null || w - lastLabeled < 4) continue;
-      lastLabeled = w;
-      labels.add(MapEntry(w, month));
-    }
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: width,
-            height: 14,
-            child: Stack(
-              children: [
-                for (final label in labels)
-                  Positioned(
-                    left: _gutter + label.key * step,
-                    top: 0,
-                    child: Text(
-                      '${label.value}月',
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: scheme.outline, fontSize: 10),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Column(
-                children: [
-                  for (var row = 0; row < 7; row++)
-                    SizedBox(
-                      width: _gutter,
-                      height: step,
-                      child: (row.isEven)
-                          ? Text(
-                              _rowLabels[row],
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.outline,
-                                fontSize: 9,
-                              ),
-                            )
-                          : null,
-                    ),
-                ],
-              ),
-              for (final week in weeks)
-                Column(
-                  children: [
-                    for (final day in week) _cell(theme, day, maxCount),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '少',
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: scheme.outline),
-              ),
-              for (final color in [
-                scheme.surfaceContainerHighest,
-                ..._greens,
-              ])
-                Container(
-                  width: _size,
-                  height: _size,
-                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              Text(
-                '多',
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: scheme.outline),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+    return byDate;
   }
 
-  Widget _cell(ThemeData theme, _HeatDay? day, int maxCount) {
+  /// 今天零点。墙的右端止于今天，取真实当天。
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  /// 含 [date] 的那一周的周一。
+  static DateTime _mondayOf(DateTime date) =>
+      DateTime(date.year, date.month, date.day - (date.weekday - 1));
+
+  /// 差几天。一律走 UTC 构造：本地时区若逢夏令时切换，[DateTime.difference]
+  /// 会差出几小时，[Duration.inDays] 一截断就少一天。
+  static int _daysBetween(DateTime from, DateTime to) =>
+      DateTime.utc(to.year, to.month, to.day)
+          .difference(DateTime.utc(from.year, from.month, from.day))
+          .inDays;
+
+  Widget _cell(ThemeData theme, _HeatDay? day, int maxCount, double size) {
     if (day == null) {
-      // 首尾不足整周的空位，不画格子，免得看着像「那天没有日志」。
-      return const SizedBox(width: _size, height: _size + _gap);
+      // 空位（数据没覆盖、或本周还没到）不画格子，免得看着像「那天没有
+      // 日志」；但宽高要占满一格，否则这一列会被撑得比别列窄。
+      return SizedBox(width: size + _gap, height: size + _gap);
     }
     return Tooltip(
       message: '${_dateKey(day.date)}：${day.count} 条',
       child: Container(
-        width: _size,
-        height: _size,
+        width: size,
+        height: size,
         margin: const EdgeInsets.only(right: _gap, bottom: _gap),
         decoration: BoxDecoration(
           color: _heatColor(day.count, maxCount, theme.colorScheme),
