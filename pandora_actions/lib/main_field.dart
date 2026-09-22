@@ -13,6 +13,8 @@ import 'field/field_app.dart';
 /// 会导致内网环境下应用无法启动。
 /// 见 openspec/changes/bootstrap-scaffold/design.md 技术验证结论 3.9。
 void main() {
+  // 同 main_admin.dart：先捕获再切策略，否则深链会被拉回首页。
+  final initialLocation = AppRouter.captureInitialLocation();
   AppRouter.usePathRouting();
-  runApp(const FieldApp());
+  runApp(FieldApp(initialLocation: initialLocation));
 }

@@ -15,6 +15,10 @@ import 'core/router/app_router.dart';
 ///
 /// 见 openspec/changes/bootstrap-scaffold/design.md 决策 D2 与结论 3.9。
 void main() {
+  // ⚠️ 顺序不可换：必须在切换 URL 策略之前捕获地址栏里的路径，
+  //    否则深链会被拉回首页（见 AppRouter.captureInitialLocation）。
+  //    '/admins' 与 --base-href、AdminWebConfig.ADMIN_PATH 三处成对。
+  final initialLocation = AppRouter.captureInitialLocation(mountPath: '/admins');
   AppRouter.usePathRouting();
-  runApp(const AdminApp());
+  runApp(AdminApp(initialLocation: initialLocation));
 }

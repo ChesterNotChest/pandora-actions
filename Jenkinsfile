@@ -95,7 +95,15 @@ pipeline {
                                 cd $DEPLOY_DIR
                                 docker build -t $IMAGE_NAME:$BUILD_NUMBER .
                                 docker rm -f pandora 2>/dev/null || true
+                                # AI 的密钥来自部署目标上的 ai.env，不进版本库、
+                                # 不进流水线日志。缺席时建一个空的 —— --env-file
+                                # 指向不存在的文件会让 docker run 直接失败，而
+                                # 「没有 AI 配置」应当是可接受的运行状态：应用照
+                                # 规格抛错拒绝分析，而不是起不来。
+                                # 见 openspec/specs/ai-insight 的「不降级」一条。
+                                [ -f ai.env ] || : > ai.env
                                 docker run -d --name pandora \\
+                                    --env-file $DEPLOY_DIR/ai.env \\
                                     --network $DOCKER_NET \\
                                     --restart unless-stopped \\
                                     -m $APP_MEMORY \\

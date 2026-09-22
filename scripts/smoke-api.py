@@ -21,11 +21,20 @@ BASE_URL 缺省 http://localhost:8080。
 
 import json
 import sys
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080"
+
+# 部署目标是自签名证书（阿里云拦截未备案域名，只能用 IP，而公网 CA 不为裸
+# IP 签发证书，见 openspec/specs/transport-security）。不绕过校验的话，本脚本
+# 对着真实部署根本跑不起来 —— 而"对着真实部署跑"正是它的用途。
+# HTTP 目标用不到这个上下文，留着无害。
+SSL_CTX = ssl.create_default_context()
+SSL_CTX.check_hostname = False
+SSL_CTX.verify_mode = ssl.CERT_NONE
 
 PASS = 0
 FAIL = 0
@@ -45,7 +54,7 @@ def call(method, path, body=None, token=None, expect=200):
 
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
+        with urllib.request.urlopen(req, timeout=300, context=SSL_CTX) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
             status = resp.status
     except urllib.error.HTTPError as e:
