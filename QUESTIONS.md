@@ -25,8 +25,8 @@
 | E | 权限 | 0 |
 | F | AI 分析 | 0 |
 | G | 原型流程 | 0 |
-| H | 实现中暴露的规格缺口 | 8 |
-| | **合计** | **8** |
+| H | 实现中暴露的规格缺口 | 10 |
+| | **合计** | **10** |
 
 ---
 
@@ -200,3 +200,55 @@ $ ssh jenkins 'grep -A2 BranchSpec /var/jenkins_home/jobs/pandora-actions/config
 **代价**：服务端每改一次要等流水线，而不是本地几秒钟出结果；而 APK 必须等本机工具链修好。
 
 **复核方式**：本节的三条命令；以及 Jenkins job 配置里那条分支名。
+
+#### Q-49 本机没有 Android 设备与模拟器
+
+**待答复。**
+
+`prototype-workflow` 要求员工端原型产出**可安装**的 APK，且 APK 由本机构建（需求方已定）。本机能构建出 APK，但**装不上去** —— 没有连接的 Android 设备，也没有模拟器。
+
+复核方式（三条，依次说明缺什么）：
+
+```
+$ flutter devices
+  Windows / Chrome / Edge —— 无 Android 设备
+
+$ flutter emulators
+  Unable to find any emulator sources.
+
+$ ls $ANDROID_SDK
+  build-tools  cmdline-tools  licenses  ndk  platform-tools  platforms
+```
+
+即 SDK 里**没有 emulator 包，也没有任何 system-image**。要能安装运行，需另下载 emulator（约 300 MB）与一个 system-image（约 1.5 GB），再创建 AVD。
+
+**待答复**：本机 APP 验证接受下列哪一种 ——
+
+1. 下载并创建 AVD，用模拟器安装 APK（最忠实，代价约 1.8 GB 下载）
+2. 用 `flutter run -d windows` 作为「本地 APP」验证（能跑真实交互，但不是 APK 本体）
+3. 只交付 APK 产物，不做安装运行验证
+
+收到答复前按 2 执行：可用性用 Windows 桌面构建验证，APK 照常构建并交付。
+
+#### Q-50 契约链路未纳入持续集成
+
+**待实现（补法待定）。**
+
+`api-contract` 有一条要求：持续集成 SHALL 校验契约导出与客户端生成的链路可用，链路失败时 SHALL 阻断构建，契约漂移时 SHALL 失败。
+
+而 `Jenkinsfile` 的四个阶段（构建客户端 → 测试并打包服务端 → 部署 → 验证）**没有契约相关步骤**。当前一致性只靠人工运行 `scripts/generate-clients.sh` 保证。
+
+复核方式：
+
+```
+$ grep -nE "openapi|generate-clients" Jenkinsfile
+  （无输出）
+```
+
+**为什么没有顺手补**：`Jenkinsfile` 是正在使用的部署通道，改它会直接影响交付；而跑生成需要 Flutter 与 pub 依赖，会给每次构建加数分钟。补法有三种，代价差别大：
+
+1. 加一个阶段跑生成并 `git diff --exit-code` 检漂移 —— 最完整，每次多几分钟
+2. 只校验导出的 `openapi.json` 与已提交的一致 —— 便宜，但检不出「契约变了而客户端没重新生成」
+3. 不在流水线做，改为提交前钩子 —— 最便宜，但绕得过去
+
+倾向 1，未定。这是需求方的选择，不由实现者决定。
