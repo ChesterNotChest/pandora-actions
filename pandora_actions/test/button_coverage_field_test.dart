@@ -182,6 +182,41 @@ FakeApi _failsOnce(
     });
 }
 
+/// 一台「新建真的落下来」的假服务端。
+///
+/// `POST /api/tasks` 把送来的那条收下（用 field_server 的 [createdTaskJson] 补
+/// 上只有服务端才定的那几项），此后 `GET /api/journals/tasks` 就带上它 ——
+/// 「保存后退回任务面，新建的那条在列表里」这条断言才有东西可验。列表由服务端
+/// 现算（基线 + 新建的），客户端那边一条都没插过。
+FakeApi _creatingApi() {
+  final created = <Object?>[];
+  return FakeApi(fallback: fieldHandler())
+    ..on('POST', '/api/tasks', (call) {
+      final task = createdTaskJson(call.json);
+      created.add(task);
+      return okJson(task);
+    })
+    ..on('GET', '/api/journals/tasks', (_) {
+      final base = allTasksJson()['data']! as List<Object?>;
+      return okJson(<Object?>[...base, ...created]);
+    });
+}
+
+/// 下拉菜单里点某一项。
+///
+/// 泛型下拉把**全部候选项**都摊在树里、只让选中那个可见，故 `find.text` 会连
+/// 看不见的那些一起命中；菜单拉起来之后新铺的那一份在最后，`.last` 取的就是
+/// 它。与 admin 那份用例同一个写法。
+Future<void> _pickFromMenu(WidgetTester tester, String item) async {
+  final option = find.text(item);
+  if (option.evaluate().isEmpty) {
+    throw StateError('下拉菜单里没有「$item」。'
+        '此刻页面上的字：${visibleTexts(tester).join(' / ')}');
+  }
+  await tester.tap(option.last);
+  await tester.pumpAndSettle();
+}
+
 /// 按标识点一下 —— 只给 [Screen.open] 里「走到这一层」用。
 ///
 /// 登记表里的点按由 coverScreen 自己完成，那里点的必然是登记过的那个控件；
@@ -242,6 +277,21 @@ CheckboxListTile _pickerTile(WidgetTester tester, String name) =>
           widget is CheckboxListTile &&
           widget.title is Text &&
           (widget.title as Text).data == name),
+    );
+
+/// 挑关联人弹层里某个人那一行的勾选态。
+///
+/// 与 [_pickerTile] 同一件事，但那一行按不了 `title is Text` 认：这一行的标题
+/// 要能横向拖看全名（design-language 的头一条），故它是个 `_DragText`，标题不
+/// 是裸 `Text`。改按人名反查所在的那一行。
+CheckboxListTile _memberTile(WidgetTester tester, String name) =>
+    tester.widget<CheckboxListTile>(
+      find
+          .ancestor(
+            of: find.text(name),
+            matching: find.byType(CheckboxListTile),
+          )
+          .first,
     );
 
 /// 点引用任务标签上的那颗叉。
@@ -762,6 +812,12 @@ void _journalScreens() {
   );
   coverScreen(taskFace, <Coverage>[
     _flipCoverage(back: true),
+    Coverage('新建任务', '任务面右上角那颗 ＋：进新建任务表单（还没保存，故不发创建请求）',
+        (c) async {
+      _expectShown('新建任务');
+      _expectShown('任务名');
+      expect(c.api.called('POST', '/api/tasks'), isFalse);
+    }),
     Coverage('容器镜像归属改造', '进任务详情：这一项名下两条日志条', (c) async {
       _expectShown('进度 ×2');
       _expectShown('改完了 image_id 的解析');
@@ -772,6 +828,122 @@ void _journalScreens() {
     }),
     Coverage('导出功能', '进任务详情：同上', (c) async {
       _expectShown('进度 ×0');
+    }),
+  ]);
+
+  // 新建任务表单：任务面上那颗 ＋ 推进去的那一层。它自己取两份取值集合
+  // （优先级、候选关联人），故单独一屏。
+  final createTask = Screen(nested: _noNested,
+    id: '日志页 · 新建任务',
+    api: _creatingApi,
+    open: (tester, session) async {
+      await _pump(tester, session, const FieldJournalPage());
+      await _tapId(tester, _flipId());
+      await _tapId(tester, '新建任务');
+      // 先把任务名填上：不然「保存」那条断言不出「填的值真的送出去了」。
+      await _type(tester, '任务名', '归档旧任务');
+    },
+  );
+  coverScreen(createTask, <Coverage>[
+    Coverage('Back', '不建就退出去：一个字都不上送，回到任务面原来那一态', (c) async {
+      _expectShown('我的任务');
+      _expectGone('任务名');
+      expect(c.api.called('POST', '/api/tasks'), isFalse);
+    }),
+    Coverage('低', '紧急程度默认取服务端给的集合里最后一档（高、低里的「低」）；选「高」后框里随之变',
+        (c) async {
+      await _pickFromMenu(c.tester, '高');
+      _expectShown('高');
+      _expectGone('低');
+    }),
+    Coverage('指定关联人', '打开挑人弹层：候选就是服务端给的那份名单', (c) async {
+      _expectShown('关联人（多对多）');
+      _expectShown('已选 0 人 / 共 3 人');
+    }),
+    Coverage('开始时间·icon:event', '走系统日期/时刻选择器（选择器本身是系统界面，这里只验它被叫起来了）',
+        (c) async {
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    }),
+    Coverage('截止时间·icon:event', '同上', (c) async {
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    }),
+    Coverage('保存', '把填的送 POST /api/tasks；服务端收下即返回，页面随之退回任务面'
+        '并重取一次列表 —— 新建的那条出现在里面（不在本地插一条，口径只归服务端）',
+        (c) async {
+      final call = c.api.lastCall('POST', '/api/tasks');
+      expect(call, isNotNull, reason: '没发出创建请求');
+      expect(call!['name'], '归档旧任务');
+      expect(call['priority'], '低');
+      expect(call['assigneeIds'], isEmpty);
+      _expectGone('保存');
+      _expectShown('我的任务');
+      _expectShown('归档旧任务');
+      expect(c.api.count('GET', '/api/journals/tasks'), 2);
+    }),
+  ]);
+
+  // 挑关联人的弹层。候选**一个都不筛** —— 名单里有当前登录的张三本人：
+  // 谁能被指派由服务端定，员工端不自己造第二条可见范围。
+  final createAssignees = Screen(nested: _noNested,
+    id: '日志页 · 新建任务 · 选关联人',
+    api: () => FakeApi(fallback: fieldHandler()),
+    open: (tester, session) async {
+      await _pump(tester, session, const FieldJournalPage());
+      await _tapId(tester, _flipId());
+      await _tapId(tester, '新建任务');
+      await _tapId(tester, '指定关联人');
+      // 先勾一个：这样「完成」点下去时手上有改动，「选中的带回表单」才有
+      // 东西可验。
+      await _tapId(tester, '李四');
+    },
+  );
+  coverScreen(createAssignees, <Coverage>[
+    Coverage('李四', '开场就勾上的人：点一下取消他（1 人 → 0 人）', (c) async {
+      expect(_memberTile(c.tester, '李四').value, isFalse);
+      _expectShown('已选 0 人 / 共 3 人');
+    }),
+    Coverage('张三', '本人也在候选里（名单原样用）：勾上他既是「自己给自己派活」，'
+        '也是多对多的第二个。这一层由服务端判，客户端不拦也不预先滤掉',
+        (c) async {
+      expect(_memberTile(c.tester, '张三').value, isTrue);
+      _expectShown('已选 2 人 / 共 3 人');
+    }),
+    Coverage('老总', '同上（1 人 → 2 人）', (c) async {
+      expect(_memberTile(c.tester, '老总').value, isTrue);
+      _expectShown('已选 2 人 / 共 3 人');
+    }),
+    Coverage('完成', '选中的带回表单：那颗按钮上的数字跟着变', (c) async {
+      _expectNoSheet(c.tester);
+      _expectShown('关联人 1 人');
+      expect(c.api.called('POST', '/api/tasks'), isFalse);
+    }),
+  ]);
+
+  // 取值集合取不到：不摆表单，只摆服务端那句话与一颗重试。
+  //
+  // 这不是「兜底」的反面 —— 优先级是必填项，没有取值集合就填不出一个合法的
+  // 请求；而摆一张填不了的表单，比把服务端那句话原样说出来更坏。
+  final createFail = _page(
+    '日志页 · 新建任务 · 取数失败',
+    () => const FieldJournalPage(),
+    api: () => _failsOnce('GET', '/api/meta/task-priorities', 500, '取优先级时服务端出错',
+        taskPrioritiesJson()['data']),
+    after: (tester) async {
+      await _tapId(tester, _flipId());
+      await _tapId(tester, '新建任务');
+    },
+  );
+  coverScreen(createFail, <Coverage>[
+    Coverage('Back', '不建就退出去：不发创建请求，回到任务面', (c) async {
+      _expectShown('我的任务');
+      _expectGone('重试');
+      expect(c.api.called('POST', '/api/tasks'), isFalse);
+    }),
+    Coverage('重试', '把取值集合再取一次；取到了才摆出表单（失败时摆的是服务端那句话，'
+        '没有本地拼一句替代，也没有拿旧的一份顶上来）', (c) async {
+      _expectShown('任务名');
+      _expectGone('取优先级时服务端出错');
+      expect(c.api.count('GET', '/api/meta/task-priorities'), 2);
     }),
   ]);
 

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/api/generated/openapi.swagger.dart';
 import '../../core/session/session.dart';
 import '../../core/session/session_scope.dart';
+import 'task_create_page.dart';
 
 /// 日志入口。一个入口两个面：**日志页**与**任务页**。
 ///
@@ -93,6 +94,20 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     );
   }
 
+  /// 新建任务。入口是任务面右上角那颗 ＋（规格「公司成员均可创建任务」，
+  /// 草图上画在「任务」那一面顶部右侧）。
+  ///
+  /// 回来时若存下来了就重取一次列表，新建的那条随之出现 —— 不在本地往
+  /// `_tasks` 里塞一条：这一面对「与我相关的任务」的口径完全归服务端
+  /// （含来源判定），本地插一条就是第二套口径。
+  Future<void> _openTaskCreator() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const FieldTaskCreatePage()),
+    );
+    if (created != true || !mounted) return;
+    await _loadTasks();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -122,6 +137,7 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
             error: _tasksError,
             onReload: _loadTasks,
             onOpenTask: _openTask,
+            onCreate: _openTaskCreator,
           ),
         ],
       ),
@@ -850,6 +866,10 @@ class _RelatedTaskTileState extends State<_RelatedTaskTile> {
 // ── 任务页 ──────────────────────────────────────────────────────
 
 /// 任务面：任务列表。点进去是任务详情。
+///
+/// 右上角那颗 ＋ 是**创建任务的入口**（规格「公司成员均可创建任务」：任一
+/// 公司成员都能创建，不因职位高低被排除）。它只出现在这一面 —— 草图上画的
+/// 就是「任务」那一面的顶部右侧，日志面没有它。
 class _TaskPane extends StatelessWidget {
   const _TaskPane({
     required this.tasks,
@@ -857,6 +877,7 @@ class _TaskPane extends StatelessWidget {
     required this.error,
     required this.onReload,
     required this.onOpenTask,
+    required this.onCreate,
   });
 
   final List<TaskView> tasks;
@@ -864,6 +885,7 @@ class _TaskPane extends StatelessWidget {
   final String? error;
   final Future<void> Function() onReload;
   final void Function(TaskView) onOpenTask;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -887,6 +909,13 @@ class _TaskPane extends StatelessWidget {
               Text(
                 '${tasks.length} 项',
                 style: Theme.of(context).textTheme.bodySmall,
+              ),
+              // 创建任务的入口。图标按钮只有图标，故给它一句 tooltip：那既是
+              // 无障碍读屏要的，也是全量点按用例认它的名字。
+              IconButton(
+                onPressed: onCreate,
+                icon: const Icon(Icons.add_circle_outline),
+                tooltip: '新建任务',
               ),
             ],
           ),

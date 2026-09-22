@@ -5,6 +5,8 @@
 /// 的形式失败。改模型时先来这里改。
 library;
 
+import 'dart:convert';
+
 import 'fake_api.dart';
 
 /// `2026-09-23` 这样的日期键。日历与绿墙都以此为准。
@@ -80,6 +82,96 @@ Map<String, Object?> allTasksJson() => {
         task(2, '导出功能', '低', '个人', creator: '我'),
       ],
     };
+
+/// 任务优先级取值集合。次序照服务端的枚举声明：高在前、低在后 ——
+/// 表单默认取最后一档（低）就是从这里来的。
+Map<String, Object?> taskPrioritiesJson() => {
+      'success': true,
+      'data': ['高', '低'],
+    };
+
+/// 候选关联人。`GET /api/users` 的响应。
+///
+/// 里面**有当前登录的张三本人**，这不是疏忽：谁能被指派由服务端定，员工端
+/// 不自己把人滤掉（滤掉就是客户端自造的第二套可见范围）。自己在名单里，
+/// 「给自己派活」这类组合才走得通 —— 服务端判不判是服务端的事。
+Map<String, Object?> usersJson() => {
+      'success': true,
+      'data': [
+        {
+          'id': 2,
+          'username': 'zhangsan',
+          'name': '张三',
+          'position': '研发工程师',
+          'jobTitle': '中级工程师',
+          'age': 30,
+          'mbti': 'INTJ',
+          'avatarUrl': null,
+          'departments': [
+            {'id': 1, 'name': '研发部'},
+          ],
+          'teams': [
+            {'id': 2, 'name': '平台组'},
+          ],
+        },
+        {
+          'id': 3,
+          'username': 'lisi',
+          'name': '李四',
+          'position': '员工',
+          'jobTitle': '初级工程师',
+          'departments': [
+            {'id': 1, 'name': '研发部'},
+          ],
+          'teams': <Object>[],
+        },
+        {
+          'id': 9,
+          'username': 'laozong',
+          'name': '老总',
+          'position': '部门老总',
+          'departments': [
+            {'id': 1, 'name': '研发部'},
+          ],
+          'teams': <Object>[],
+        },
+      ],
+    };
+
+/// 服务端对 `POST /api/tasks` 的应答：把送来的那条收下，补上**只有服务端
+/// 才定的**那几项 —— id、状态、来源、创建者。来源按「创建者是我自己」判成
+/// 「个人」，与 task-management 里那条判定一致（他人派发的才是「公司」）。
+///
+/// 关联人也由 id 换成名字：`assignees` 在契约里是 [NamedRef]，服务端填的是
+/// 名字，客户端不该自己拿 id 去别处拼一个。
+Map<String, Object?> createdTaskJson(Map<String, Object?> body) {
+  final assigneeIds = <int>[
+    for (final id in (body['assigneeIds'] as List<dynamic>? ?? <dynamic>[]))
+      if (id is num) id.toInt(),
+  ];
+  final byId = <int, String>{
+    for (final user in (usersJson()['data'] as List<Object?>))
+      if ((user as Map<String, Object?>)['id'] is num)
+        (user['id'] as num).toInt(): (user['name'] ?? '') as String,
+  };
+  return {
+    'id': 100,
+    'name': body['name'],
+    'detail': body['detail'],
+    'priority': body['priority'],
+    'status': '进行中',
+    'source': '个人',
+    'creatorId': 2,
+    'creatorName': '张三',
+    'startTime': body['startTime'],
+    'endTime': body['endTime'],
+    'entryCount': 0,
+    'assignees': [
+      for (final id in assigneeIds) {'id': id, 'name': byId[id] ?? '用户 $id'},
+    ],
+    'entries': <Object>[],
+  };
+}
 
 /// 任务 1 下的两条日志条。
 Map<String, Object?> entriesJson() => {
@@ -277,7 +369,22 @@ ApiHandler fieldHandler({
       if (forced != null) return forced;
 
       if (path == '/api/tasks/home') return (200, homeJson());
-      if (path == '/api/tasks') return (200, allTasksJson());
+      // 同一路径两种方法：GET 取清单，POST 建一条。POST 必须回一条**任务**
+      // （契约是 ApiResponseTaskView）—— 回一份清单会让客户端在解析时炸掉，
+      // 那看着像会话失效，排查方向全错。
+      if (path == '/api/tasks' && method == 'GET') return (200, allTasksJson());
+      if (path == '/api/tasks' && method == 'POST') {
+        final decoded = jsonDecode(body);
+        return (
+          200,
+          {
+            'success': true,
+            'data': createdTaskJson(
+              decoded is Map ? decoded.cast<String, Object?>() : <String, Object?>{},
+            ),
+          }
+        );
+      }
       if (path == '/api/tasks/1/entries') return (200, entriesJson());
       if (path.startsWith('/api/tasks/') && path.endsWith('/entries')) {
         // 其余任务一条日志条都没有 —— 有则展示、无则不展示。
@@ -291,6 +398,10 @@ ApiHandler fieldHandler({
         return (200, profileJson(putName));
       }
       if (path == '/api/profile/stats') return (200, statsJson());
+
+      // ── 取值集合与人员 ──
+      if (path == '/api/meta/task-priorities') return (200, taskPrioritiesJson());
+      if (path == '/api/users') return (200, usersJson());
 
       // ── 日志页 ──
       if (path == '/api/journals/tasks') return (200, allTasksJson());
