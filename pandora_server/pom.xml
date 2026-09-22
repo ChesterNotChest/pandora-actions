@@ -52,6 +52,19 @@
 			<artifactId>flyway-mysql</artifactId>
 		</dependency>
 
+		<!--
+			口令散列（BCrypt）。
+
+			只取 spring-security-crypto 这一个模块，不引 spring-boot-starter-security：
+			后者会装上一整套过滤器链与默认登录页，而本项目的认证是自建的极简
+			令牌方案（见 QUESTIONS.md 的 Q-42），两者叠在一起只会互相打架。
+			这里要的只是 BCryptPasswordEncoder。
+		-->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-crypto</artifactId>
+		</dependency>
+
 		<dependency>
 			<groupId>com.mysql</groupId>
 			<artifactId>mysql-connector-j</artifactId>

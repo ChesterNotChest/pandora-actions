@@ -1,6 +1,7 @@
 package com.pandora.server.controller;
 
 import com.pandora.server.schema.ApiResponse;
+import com.pandora.server.services.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -49,6 +50,21 @@ public class GlobalExceptionHandler {
         log.warn("资源不存在: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ApiResponse.fail("NOT_FOUND", "请求的资源不存在"));
+    }
+
+    /**
+     * 业务异常 —— 由业务层抛出，语义与状态码在抛出点就已经定好。
+     *
+     * <p>必须显式接住：兜底那个 {@code Exception} 处理器会把它们变成 500，
+     * 而 403 / 404 / 409 / 502 各自的语义是客户端要用的。
+     *
+     * <p>只记一行 warn，不打堆栈 —— 业务异常是预期的分支，不是故障。
+     */
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiResponse<Void>> handleApi(ApiException ex) {
+        log.warn("业务异常 {}: {}", ex.code(), ex.getMessage());
+        return ResponseEntity.status(ex.status())
+                .body(ApiResponse.fail(ex.code(), ex.getMessage()));
     }
 
     /** 兜底 —— 记录完整堆栈，对外只给通用信息。 */

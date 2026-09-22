@@ -97,3 +97,31 @@ springdoc:
     operations-sorter: method
   # 契约中只收录实际存在的接口，不生成占位
   default-produces-media-type: application/json
+
+# ── 本项目的配置 ──────────────────────────────────────────────
+pandora:
+  auth:
+    # 令牌的 HMAC 签名密钥。留空则退回开发缺省值并在日志中告警。
+    # 生产必须注入 —— 换密钥即让全部已发出的令牌失效。
+    secret: ${AUTH_SECRET:}
+
+  bootstrap-admin:
+    # 引导管理员。规格禁止自助注册（账号由内部人员建立），故第一个账号
+    # 不可能由系统内的人创建 —— 只能从配置进来，这是唯一自洽的起点。
+    # 幂等：用户名已存在则什么都不做，不会覆盖后来改过的口令。
+    # 留空则跳过引导。
+    username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    name: ${BOOTSTRAP_ADMIN_NAME:管理员}
+
+  ai:
+    # 外部大模型服务。规格要求分析由外部模型完成，且不可用时直接失败、不降级 ——
+    # 因此这里没有「关闭 AI」或「使用模拟」一类的开关，缺配置就是启动即不可用。
+    base-url: ${AI_BASE_URL:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    # 推理模型会把思维链计入 max_tokens，给小了会拿到空 content 加
+    # finish_reason=length（实测 20 时全部被推理吃掉）。故取一个宽裕的值。
+    max-tokens: ${AI_MAX_TOKENS:8000}
+    connect-timeout-seconds: ${AI_CONNECT_TIMEOUT:15}
+    read-timeout-seconds: ${AI_READ_TIMEOUT:180}
