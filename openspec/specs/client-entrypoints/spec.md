@@ -1,7 +1,8 @@
 # client-entrypoints Specification
 
 ## Purpose
-TBD - created by archiving change bootstrap-scaffold. Update Purpose after archive.
+Flutter 工程里两个入口如何并存：两个入口文件与各自产物彼此独立，共享目录只放与业务领域无关的通用能力，两端共用的界面元素只实现一份。
+
 ## Requirements
 ### Requirement: 双入口结构
 Flutter 工程 SHALL 提供两个彼此独立的入口文件，并 SHALL 将可复用代码集中在共享目录中。

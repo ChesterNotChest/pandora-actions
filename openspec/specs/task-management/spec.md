@@ -1,7 +1,7 @@
 # task-management Specification
 
 ## Purpose
-TBD - created by archiving change define-field-app-presentation. Update Purpose after archive.
+任务这一对象的业务规定：它有哪些属性与受限取值、状态怎么转，来源为何是相对当前用户的判定；谁可以创建、派发与标记完成；管理端同样提供完整的增删改查。
 
 ## Requirements
 

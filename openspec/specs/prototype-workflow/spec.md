@@ -1,7 +1,7 @@
 # prototype-workflow Specification
 
 ## Purpose
-TBD - created by archiving change define-prototype-workflow. Update Purpose after archive.
+原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端，不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束。
 
 ## Requirements
 

@@ -1,7 +1,7 @@
 # journal Specification
 
 ## Purpose
-TBD - created by archiving change define-field-app-presentation. Update Purpose after archive.
+员工端的日志页：个人日志以「人 + 日期」为一条、记录当天工作与后续计划、可引用任务，并与任务页互为两面可翻转。系统里的「日志」一词专指它，不指程序运行日志。
 
 ## Requirements
 

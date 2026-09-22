@@ -1,7 +1,8 @@
 # self-contained-build Specification
 
 ## Purpose
-TBD - created by archiving change bootstrap-scaffold. Update Purpose after archive.
+产物必须在无外网的内网里可用这一条架构约束：运行时不向任何外部域名发起请求，渲染引擎与中文字体随产物一同分发，且这些构建参数由持续集成守住。
+
 ## Requirements
 ### Requirement: 构建产物不依赖运行时外部网络
 

@@ -1,7 +1,8 @@
 # repo-layout Specification
 
 ## Purpose
-TBD - created by archiving change bootstrap-scaffold. Update Purpose after archive.
+仓库自身的形状与协作约定：顶层只留三个目录、客户端工程同时承载两端、忽略规则覆盖三套工具链，以及提交信息的格式与「不得署名」这一条。
+
 ## Requirements
 ### Requirement: 仓库顶层结构
 仓库根 SHALL 仅包含 `openspec/`、`pandora_actions/`、`pandora_server/` 三个顶层目录，以及仓库级文件（`.git/`、`.gitignore`、`README.md`）。

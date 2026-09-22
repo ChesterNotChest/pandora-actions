@@ -1,7 +1,7 @@
 # ai-insight Specification
 
 ## Purpose
-TBD - created by archiving change define-data-structure. Update Purpose after archive.
+从一条日志到一份分析结果的全过程：把日志拆解成挂在任务下的日志条、再结合个人信息生成画像与建议，以及这条链路的硬约束 —— 分析由外部大模型完成，服务不可用时宁可失败，不降级、不设旁路。
 
 ## Requirements
 

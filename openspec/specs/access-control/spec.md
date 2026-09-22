@@ -1,7 +1,7 @@
 # access-control Specification
 
 ## Purpose
-TBD - created by archiving change define-data-structure. Update Purpose after archive.
+系统里「谁能对什么做什么」的唯一判据。这里定下职位名的取值与上下级、权限实体的三段构成与取值集合，以及由「职位 × 资源 × 操作」组成的权限矩阵；其余 capability 判定访问时都取自这里，不再各自写分支。
 
 ## Requirements
 

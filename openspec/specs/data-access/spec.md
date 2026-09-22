@@ -1,7 +1,8 @@
 # data-access Specification
 
 ## Purpose
-TBD - created by archiving change bootstrap-scaffold. Update Purpose after archive.
+服务端与数据库之间的那层规矩：连接池按环境区分，数据形状集中放在 `schema/`，表结构只由版本化迁移脚本演进 —— 应用启动时不建表、不改表。
+
 ## Requirements
 ### Requirement: MySQL 连接
 服务端 SHALL 通过连接池连接 MySQL，连接参数 SHALL 按环境区分。

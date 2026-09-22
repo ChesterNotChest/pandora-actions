@@ -1,7 +1,7 @@
 # admin-console-shell Specification
 
 ## Purpose
-TBD - created by archiving change define-admin-console-presentation. Update Purpose after archive.
+管理端的整体骨架：左侧导航加右侧工作区的布局、登录后落脚的首页与其上的统计，以及导航按业务闭环分组而非按页面类型罗列。导航里各页面自己有什么，归各自的 capability。
 
 ## Requirements
 

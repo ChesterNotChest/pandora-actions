@@ -1,7 +1,8 @@
 # transport-security Specification
 
 ## Purpose
-TBD - created by archiving change enable-tls. Update Purpose after archive.
+对外流量的加密：以 TLS 提供服务并拒绝明文、证书自签名且 SAN 含实际访问地址、证书与口令经挂载与环境变量注入而不进镜像，未注入时行为与引入本能力前一致。
+
 ## Requirements
 ### Requirement: 对外服务使用加密传输
 

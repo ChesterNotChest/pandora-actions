@@ -1,7 +1,7 @@
 # calendar-view Specification
 
 ## Purpose
-TBD - created by archiving change define-field-app-presentation. Update Purpose after archive.
+视图页面本身的粒度与形态：以任务为内容，只提供月视图（整月网格）与日视图两级，并由月视图点入某一日。外部参考图只作风格取向，不构成本系统的功能要求。
 
 ## Requirements
 

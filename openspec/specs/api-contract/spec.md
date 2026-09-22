@@ -1,7 +1,8 @@
 # api-contract Specification
 
 ## Purpose
-TBD - created by archiving change bootstrap-scaffold. Update Purpose after archive.
+接口定义如何只有一份且不漂移：契约由服务端实现派生并随版本库提交，两端据此生成客户端而不手写，导出与生成的链路本身由持续集成把关。
+
 ## Requirements
 ### Requirement: 契约导出
 服务端 SHALL 能导出机器可读的 OpenAPI 契约文档，并 SHALL 将该文档提交至版本库。

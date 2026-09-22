@@ -1,7 +1,7 @@
 # job-title Specification
 
 ## Purpose
-TBD - created by archiving change define-data-structure. Update Purpose after archive.
+职称这一个概念：4 序列 × 7 层级共 28 个名称，与职位名分属两套取值且不参与权限判定；名称之间只有并列与大小级两种关系，改它只能由管理员在人员管理页面逐人进行。
 
 ## Requirements
 

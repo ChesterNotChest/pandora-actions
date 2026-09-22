@@ -1,7 +1,7 @@
 # field-navigation Specification
 
 ## Purpose
-TBD - created by archiving change define-field-app-presentation. Update Purpose after archive.
+员工端在页面之间怎么走：底部导航的五个入口、顶层页面一律由它到达，以及从主页任一板块进入该板块的完整内容。
 
 ## Requirements
 

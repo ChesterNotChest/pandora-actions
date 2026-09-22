@@ -1,7 +1,7 @@
 # home-dashboard Specification
 
 ## Purpose
-TBD - created by archiving change define-field-app-presentation. Update Purpose after archive.
+主页这一页：四个板块由「谁派的 × 优先级」两维穷尽，每板块的条数与排序、只读但可就地铺满屏幕展开，内容全部由任务与日志自动汇总而来，不需用户另行维护。
 
 ## Requirements
 

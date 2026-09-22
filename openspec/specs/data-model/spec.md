@@ -1,7 +1,7 @@
 # data-model Specification
 
 ## Purpose
-TBD - created by archiving change define-data-structure. Update Purpose after archive.
+全系统持久化的形状：各实体存什么、哪些取值受限，以及哪些看起来像字段的东西其实是由别处算出的判定（任务的来源与进度）。另有两条全局约定 —— 只做逻辑删除，以及为多公司预留位置而当前不启用。
 
 ## Requirements
 

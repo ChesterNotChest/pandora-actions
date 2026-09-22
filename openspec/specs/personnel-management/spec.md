@@ -1,7 +1,7 @@
 # personnel-management Specification
 
 ## Purpose
-TBD - created by archiving change define-admin-console-presentation. Update Purpose after archive.
+管理端的人员与组织：人员的增删与完整生命周期（离职以 `DISABLED` 表达、记录不删）、列表形式的呈现，以及由上级逐级建立并任命、只在本级范围内操作的组织架构树。
 
 ## Requirements
 

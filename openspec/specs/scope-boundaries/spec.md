@@ -1,7 +1,7 @@
 # scope-boundaries Specification
 
 ## Purpose
-TBD - created by archiving change define-scope-boundaries. Update Purpose after archive.
+系统做什么、不做什么：以汇总展示既有信息为主、只服务内部人员、不做审批流转与地图，排期只呈现；并定下单公司前提下预留多公司余地、权限按职位角色判定这两条边界。
 
 ## Requirements
 

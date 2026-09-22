@@ -1,7 +1,7 @@
 # profile Specification
 
 ## Purpose
-TBD - created by archiving change define-field-app-presentation. Update Purpose after archive.
+员工端的「我的」页面：陈列个人信息与职称并提供修改入口，以及以日志条为口径的统计 —— 活跃度热力图与工作量，且数值随当前数据变化。
 
 ## Requirements
 

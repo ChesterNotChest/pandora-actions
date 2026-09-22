@@ -1,7 +1,8 @@
 # admin-web-hosting Specification
 
 ## Purpose
-TBD - created by archiving change bootstrap-scaffold. Update Purpose after archive.
+管理端 Web 产物如何从服务端对外提供：`/admins` 下的静态资源、单页应用深层路由的回退，以及与构建基础路径成对的约定。产物本身不进版本库。
+
 ## Requirements
 ### Requirement: 管理端 Web 产物的托管
 服务端 SHALL 在 `/admins` 路径下提供管理端 Web 产物。

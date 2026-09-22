@@ -1,7 +1,8 @@
 # server-foundation Specification
 
 ## Purpose
-TBD - created by archiving change bootstrap-scaffold. Update Purpose after archive.
+服务端的地基：分层的目录结构与各层职责、所有业务接口共用的统一响应体、集中且不泄露内部信息的异常处理、健康检查端点，以及按环境分离的配置。
+
 ## Requirements
 ### Requirement: 分层目录结构
 服务端工程 SHALL 采用「源码根目录 / 基础包 / 五个平级子目录」的布局，五个子目录分别为 `controller`、`services`、`repositories`、`schema`、`tests`。
