@@ -15,6 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * 外部大模型服务的客户端。
@@ -36,6 +37,12 @@ import java.time.Duration;
  * <p><b>本类不做任何降级。</b>未配置、网络失败、非 2xx、内容为空，一律抛
  * {@link ApiException#upstreamFailed} 向上冒泡 —— 规格对这一块的要求是
  * 「宁可失败，也不要一个看起来能用、实际不是模型产出的结果」。
+ *
+ * <p><b>本类不认识「固定键集合」</b>，那是 {@link AiInsightService} 的事。
+ * 这里只负责把消息发出去、把内容取回来。故「带反馈重试」的语义也不在本类 ——
+ * 本类只提供「发若干轮消息」这个能力，什么时候该重问由调用方决定。
+ * {@code 单次返回}（一次请求得到一个完整 JSON）说的是<b>一轮的形状</b>，
+ * 与本类比并不冲突：每一轮都是完整的 JSON，不存在多轮拼装出同一个结果。
  *
  * <p>用 JDK 自带的 {@link HttpClient} 而不是引入 WebClient：只需要发一个 POST
  * 并读两个字段，多引一个响应式栈不成比例。JSON 的编解码用 Boot 4 自带的
@@ -80,22 +87,47 @@ public class AiClient {
                 && model != null && !model.isBlank();
     }
 
+    /** 一轮消息。{@code role} 取 {@code system} / {@code user} / {@code assistant}。 */
+    public record Turn(String role, String content) {
+
+        public static Turn user(String content) {
+            return new Turn("user", content);
+        }
+
+        public static Turn assistant(String content) {
+            return new Turn("assistant", content);
+        }
+    }
+
     /**
-     * 发一次请求，拿到一个完整的 JSON 对象。
-     *
-     * <p><b>一次性</b>：一次请求得到一个完整 JSON，不采用长链多工具逐个调用的
-     * 形式 —— 后者涉及上下文管理，复杂度不成比例。
+     * 发一次请求，拿到一个完整的 JSON 对象。只有一轮用户消息。
      *
      * @param systemPrompt 系统提示词，其中逐字给出本次允许的键集合
      * @param userPrompt   用户提示词，携带全部上下文
      * @return 模型返回的 JSON，已解析
      */
     public JsonNode completeJson(String systemPrompt, String userPrompt) {
+        return completeJson(systemPrompt, List.of(Turn.user(userPrompt)));
+    }
+
+    /**
+     * 发一次请求，拿到一个完整的 JSON 对象。用户消息可以是多轮。
+     *
+     * <p><b>仍然是一次请求、一个完整 JSON。</b>多轮指的是消息数组里有几条，
+     * 不是「多次请求拼装同一个结果」—— 后者是规格明确禁止的那种形态。
+     * 本项目只在一种情况下给出多条用户消息：上一轮返回未通过校验，把失败
+     * 原因作为追加消息再问一次（见 {@code AiInsightService#completeValidated}）。
+     *
+     * @param systemPrompt 系统提示词，其中逐字给出本次允许的键集合
+     * @param turns        按时间顺序排列的消息，最后一条应当是 {@code user}
+     * @return 模型返回的 JSON，已解析
+     */
+    public JsonNode completeJson(String systemPrompt, List<Turn> turns) {
         if (!configured()) {
             throw ApiException.upstreamFailed(
                     "外部大模型服务未配置（AI_BASE_URL / AI_API_KEY / AI_MODEL），无法开展分析");
         }
-        String raw = post(buildRequestBody(systemPrompt, userPrompt));
+        String raw = post(buildRequestBody(systemPrompt, turns));
         try {
             return objectMapper.readTree(raw);
         } catch (RuntimeException e) {
@@ -104,7 +136,7 @@ public class AiClient {
         }
     }
 
-    private String buildRequestBody(String systemPrompt, String userPrompt) {
+    private String buildRequestBody(String systemPrompt, List<Turn> turns) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("model", model);
         root.put("max_tokens", maxTokens);
@@ -112,7 +144,9 @@ public class AiClient {
 
         var messages = root.putArray("messages");
         messages.addObject().put("role", "system").put("content", systemPrompt);
-        messages.addObject().put("role", "user").put("content", userPrompt);
+        for (Turn turn : turns) {
+            messages.addObject().put("role", turn.role()).put("content", turn.content());
+        }
         return objectMapper.writeValueAsString(root);
     }
 

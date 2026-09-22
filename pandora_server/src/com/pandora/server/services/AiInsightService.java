@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -108,12 +109,23 @@ public class AiInsightService {
                 ? insertUserPrompt(owner, journal, candidates)
                 : modifyUserPrompt(owner, journal, candidates, existing);
 
-        JsonNode result = aiClient.completeJson(system, user);
+        Set<Long> allowed = candidates.stream().map(Task::getId).collect(Collectors.toSet());
+        Map<Long, JournalEntry> byId = existing.stream()
+                .collect(Collectors.toMap(JournalEntry::getId, e -> e, (a, b) -> a));
 
+        // 先「解析成计划」，再「执行计划」，两步之间隔着一次校验。
+        // 这个分法不是为了好看：重试必须建立在「不合格的那一轮什么都没写」
+        // 之上，否则第二轮的写入会叠在第一轮的残留上（同一个事务里，
+        // 被捕获的异常不会回滚已经写下的东西）—— 详见 completeValidated。
+        // 落库时刻仍取在模型返回之后，与改造前一致。
         if (isNew) {
-            applyInsert(journal, result, candidates);
+            List<NewEntry> plan = completeValidated(system, user,
+                    json -> parseInsert(json, allowed));
+            applyInsert(journal, plan, LocalDateTime.now());
         } else {
-            applyModify(journal, result, candidates, existing);
+            ModifyPlan plan = completeValidated(system, user,
+                    json -> parseModify(json, allowed, byId));
+            applyModify(journal, plan, LocalDateTime.now());
         }
     }
 
@@ -142,17 +154,19 @@ public class AiInsightService {
                 .stream().anyMatch(tu -> Objects.equals(tu.getUserId(), userId));
     }
 
-    /** 「插入」形态：{@code {"entries":[{"taskId":n,"content":"..."}]}} */
-    private void applyInsert(Journal journal, JsonNode result, List<Task> candidates) {
+    /**
+     * 「插入」形态：{@code {"entries":[{"taskId":n,"content":"..."}]}}。
+     *
+     * <p><b>纯函数</b>：只读入参，不碰数据库、不产生副作用。
+     */
+    private List<NewEntry> parseInsert(JsonNode result, Set<Long> allowed) {
         requireKeys(result, AiSchemas.INSERT_TOP_LEVEL_KEYS, "拆解（插入）");
         JsonNode entries = result.path(AiSchemas.KEY_ENTRIES);
         if (!entries.isArray()) {
             throw ApiException.upstreamFailed("拆解结果缺少 entries 数组");
         }
 
-        Set<Long> allowed = candidates.stream().map(Task::getId).collect(Collectors.toSet());
-        LocalDateTime now = LocalDateTime.now();
-
+        List<NewEntry> plan = new ArrayList<>();
         for (JsonNode item : entries) {
             requireKeys(item, AiSchemas.INSERT_ENTRY_KEYS, "拆解（插入）的条目");
             Long taskId = longOrNull(item, AiSchemas.KEY_TASK_ID);
@@ -161,39 +175,41 @@ public class AiInsightService {
                         "拆解结果关联了不在上下文里的任务: " + taskId
                                 + " —— 日志条必须挂在真实且可见的任务下");
             }
-            insertEntry(journal.getId(), taskId, textOrEmpty(item, AiSchemas.KEY_CONTENT), now);
+            plan.add(new NewEntry(taskId, textOrEmpty(item, AiSchemas.KEY_CONTENT)));
         }
+        return plan;
     }
 
-    /** 「批量修改」形态：{@code {"add":[],"update":[],"delete":[]}} */
-    private void applyModify(Journal journal, JsonNode result, List<Task> candidates,
-                             List<JournalEntry> existing) {
+    /**
+     * 「批量修改」形态：{@code {"add":[],"update":[],"delete":[]}}。
+     *
+     * <p><b>纯函数</b>：只读入参，不碰数据库、不产生副作用。
+     *
+     * <p>它把整份响应<b>走完</b>才返回 —— 这正是关键：校验不合格时，
+     * 上面一条写入都还没有发生，所以重试是安全的。
+     */
+    private ModifyPlan parseModify(JsonNode result, Set<Long> allowed,
+                                   Map<Long, JournalEntry> byId) {
         requireKeys(result, AiSchemas.MODIFY_TOP_LEVEL_KEYS, "拆解（批量修改）");
 
-        Set<Long> allowed = candidates.stream().map(Task::getId).collect(Collectors.toSet());
-        Map<Long, JournalEntry> byId = existing.stream()
-                .collect(Collectors.toMap(JournalEntry::getId, e -> e, (a, b) -> a));
-        LocalDateTime now = LocalDateTime.now();
-
-        JsonNode delete = result.path(AiSchemas.KEY_DELETE);
-        if (delete.isArray()) {
-            for (JsonNode item : delete) {
+        List<JournalEntry> delete = new ArrayList<>();
+        JsonNode deleteNode = result.path(AiSchemas.KEY_DELETE);
+        if (deleteNode.isArray()) {
+            for (JsonNode item : deleteNode) {
                 requireKeys(item, AiSchemas.MODIFY_DELETE_ENTRY_KEYS, "拆解（删除）的条目");
                 Long entryId = longOrNull(item, AiSchemas.KEY_ENTRY_ID);
                 JournalEntry entry = entryId == null ? null : byId.get(entryId);
                 if (entry == null) {
                     throw ApiException.upstreamFailed("拆解结果要删除一条不存在的日志条: " + entryId);
                 }
-                // 逻辑删除：置 DISABLED，记录仍在
-                entry.setRecordStatus(RecordStatus.DISABLED);
-                entry.setUpdatedAt(now);
-                journalEntryRepository.save(entry);
+                delete.add(entry);
             }
         }
 
-        JsonNode update = result.path(AiSchemas.KEY_UPDATE);
-        if (update.isArray()) {
-            for (JsonNode item : update) {
+        List<EditEntry> update = new ArrayList<>();
+        JsonNode updateNode = result.path(AiSchemas.KEY_UPDATE);
+        if (updateNode.isArray()) {
+            for (JsonNode item : updateNode) {
                 requireKeys(item, AiSchemas.MODIFY_UPDATE_ENTRY_KEYS, "拆解（修改）的条目");
                 Long entryId = longOrNull(item, AiSchemas.KEY_ENTRY_ID);
                 JournalEntry entry = entryId == null ? null : byId.get(entryId);
@@ -201,32 +217,73 @@ public class AiInsightService {
                     throw ApiException.upstreamFailed("拆解结果要修改一条不存在的日志条: " + entryId);
                 }
                 Long taskId = longOrNull(item, AiSchemas.KEY_TASK_ID);
-                if (taskId != null) {
-                    if (!allowed.contains(taskId)) {
-                        throw ApiException.upstreamFailed(
-                                "拆解结果把日志条改挂到不在上下文里的任务: " + taskId);
-                    }
-                    entry.setTaskId(taskId);
+                if (taskId != null && !allowed.contains(taskId)) {
+                    throw ApiException.upstreamFailed(
+                            "拆解结果把日志条改挂到不在上下文里的任务: " + taskId);
                 }
-                if (item.has(AiSchemas.KEY_CONTENT)) {
-                    entry.setContent(textOrEmpty(item, AiSchemas.KEY_CONTENT));
-                }
-                entry.setUpdatedAt(now);
-                journalEntryRepository.save(entry);
+                // 没给 content 是「不改这一项」，与「给了一个空串」不是一回事
+                String content = item.has(AiSchemas.KEY_CONTENT)
+                        ? textOrEmpty(item, AiSchemas.KEY_CONTENT) : null;
+                update.add(new EditEntry(entry, taskId, content));
             }
         }
 
-        JsonNode add = result.path(AiSchemas.KEY_ADD);
-        if (add.isArray()) {
-            for (JsonNode item : add) {
+        List<NewEntry> add = new ArrayList<>();
+        JsonNode addNode = result.path(AiSchemas.KEY_ADD);
+        if (addNode.isArray()) {
+            for (JsonNode item : addNode) {
                 requireKeys(item, AiSchemas.MODIFY_ADD_ENTRY_KEYS, "拆解（新增）的条目");
                 Long taskId = longOrNull(item, AiSchemas.KEY_TASK_ID);
                 if (taskId == null || !allowed.contains(taskId)) {
                     throw ApiException.upstreamFailed(
                             "拆解结果新增的日志条关联了不在上下文里的任务: " + taskId);
                 }
-                insertEntry(journal.getId(), taskId, textOrEmpty(item, AiSchemas.KEY_CONTENT), now);
+                add.add(new NewEntry(taskId, textOrEmpty(item, AiSchemas.KEY_CONTENT)));
             }
+        }
+
+        return new ModifyPlan(delete, update, add);
+    }
+
+    /**
+     * 执行「插入」计划。
+     *
+     * <p>走到这里说明整份响应已经过 {@link #parseInsert}，故此处不再重复校验
+     * —— 校验只在解析处存在一份，避免两处判定各自漂移。
+     */
+    private void applyInsert(Journal journal, List<NewEntry> plan, LocalDateTime now) {
+        for (NewEntry e : plan) {
+            insertEntry(journal.getId(), e.taskId(), e.content(), now);
+        }
+    }
+
+    /**
+     * 执行「批量修改」计划。
+     *
+     * <p>走到这里说明整份响应已经过 {@link #parseModify}，故此处不再重复校验
+     * —— 校验只在解析处存在一份，避免两处判定各自漂移。
+     * 次序与解析前的实现一致：先删、再改、后增。
+     */
+    private void applyModify(Journal journal, ModifyPlan plan, LocalDateTime now) {
+        for (JournalEntry entry : plan.delete()) {
+            // 逻辑删除：置 DISABLED，记录仍在
+            entry.setRecordStatus(RecordStatus.DISABLED);
+            entry.setUpdatedAt(now);
+            journalEntryRepository.save(entry);
+        }
+        for (EditEntry edit : plan.update()) {
+            JournalEntry entry = edit.target();
+            if (edit.taskId() != null) {
+                entry.setTaskId(edit.taskId());
+            }
+            if (edit.content() != null) {
+                entry.setContent(edit.content());
+            }
+            entry.setUpdatedAt(now);
+            journalEntryRepository.save(entry);
+        }
+        for (NewEntry e : plan.add()) {
+            insertEntry(journal.getId(), e.taskId(), e.content(), now);
         }
     }
 
@@ -240,6 +297,82 @@ public class AiInsightService {
         entry.setCreatedAt(now);
         entry.setUpdatedAt(now);
         journalEntryRepository.save(entry);
+    }
+
+    /** 要新增的一条日志条 —— 已校验过 taskId 落在候选任务内。 */
+    private record NewEntry(Long taskId, String content) {
+    }
+
+    /**
+     * 要修改的一项已有日志条。
+     *
+     * <p>{@code taskId} / {@code content} 为 {@code null} 表示模型没给这一项，
+     * 即<b>不改</b>它 —— 与「改成一个空串」是两回事。
+     */
+    private record EditEntry(JournalEntry target, Long taskId, String content) {
+    }
+
+    /** 「批量修改」解析出的计划。执行次序为 delete → update → add。 */
+    private record ModifyPlan(List<JournalEntry> delete, List<EditEntry> update, List<NewEntry> add) {
+    }
+
+    // ── 请求 + 校验 + 反馈重试 ────────────────────────────────────
+
+    /**
+     * 向模型要一份 JSON，用 {@code parse} 校验并解析它；不合格则<b>再问一次</b>。
+     *
+     * <p><b>为什么是重试而不是放宽校验。</b>{@link #requireKeys} 那条注释说得很准：
+     * 「模型的输出是概率性的，今天多一个键，明天就可能是另一个，下游无从依赖」。
+     * 对概率性输出的正确应对是<b>重新采样</b> —— 放宽判据并不能让模型变得更可靠，
+     * 只是让下游把不可靠当作常态。而重试之后判据一个字没动，「键取自固定集合」
+     * 这条不变量原样成立。这条同时解释了为什么不能改成「一律放行」。
+     *
+     * <p><b>只重试一次。</b>再失败就抛出，且错误里同时带上两轮各自的原因 ——
+     * 模型系统性跑偏与偶发抖动因此可以区分，前者不会被重试掩盖成后者。
+     *
+     * <p><b>重试之所以安全，靠的是 {@code parse} 无副作用</b>（见
+     * {@link #parseInsert} / {@link #parseModify}）。这一点不能省：
+     * 本方法在同一个事务里跑，被捕获的异常<b>不会</b>回滚已经写下的东西，
+     * 若第一轮已经写过一半，第二轮的写入就会叠在残留上。
+     * 「解析成计划 → 执行计划」这个分法就是为了让「不合格 ⇒ 零副作用」成立。
+     *
+     * <p>这不是降级、也不是旁路：最终结果仍然完全由模型产出，只是换了一轮。
+     *
+     * @throws ApiException 两轮都不合格时抛出，消息里含两轮的原因
+     */
+    private <T> T completeValidated(String system, String user, Function<JsonNode, T> parse) {
+        JsonNode first = aiClient.completeJson(system, user);
+        try {
+            return parse.apply(first);
+        } catch (ApiException firstFailure) {
+            log.warn("模型返回未通过校验，按反馈重试一次。第一次的原因: {}", firstFailure.getMessage());
+
+            List<AiClient.Turn> turns = List.of(
+                    AiClient.Turn.user(user),
+                    // 把上一轮的原样发回去，模型才知道自己写的是什么形状
+                    AiClient.Turn.assistant(objectMapper.writeValueAsString(first)),
+                    AiClient.Turn.user(retryPrompt(firstFailure.getMessage())));
+
+            try {
+                return parse.apply(aiClient.completeJson(system, turns));
+            } catch (ApiException secondFailure) {
+                log.error("模型返回两轮都不合格。第一次: {}；第二次: {}",
+                        firstFailure.getMessage(), secondFailure.getMessage());
+                throw ApiException.upstreamFailed(
+                        "模型返回两轮都不合格，本次拆解未完成。第一次: " + firstFailure.getMessage()
+                                + "。第二次: " + secondFailure.getMessage());
+            }
+        }
+    }
+
+    /** 重试时追加的那条用户消息。只重申约定与上一次的具体原因，不带别的引导。 */
+    private String retryPrompt(String reason) {
+        return """
+                你上一次的返回未通过校验，原因如下：
+                %s
+
+                请重新输出一个完整的 JSON 对象，严格遵守上面给出的键集合与全部规则。
+                只输出 JSON，不要输出任何解释文字、不要用 markdown 代码块。""".formatted(reason);
     }
 
     // ── 第二步：分析 ──────────────────────────────────────────────
@@ -256,8 +389,13 @@ public class AiInsightService {
         String system = reportSystemPrompt();
         String user = reportUserPrompt(owner, today);
 
-        JsonNode result = aiClient.completeJson(system, user);
-        requireKeys(result, AiSchemas.REPORT_KEYS, "分析报告");
+        // 报告与拆解同属一次日志保存：它不合格同样会让整条保存失败，
+        // 故走同一条「校验 + 反馈重试」的路。这里没有落库动作夹在校验之后，
+        // 所以 parse 直接判完键集合就返回原 JSON。
+        JsonNode result = completeValidated(system, user, json -> {
+            requireKeys(json, AiSchemas.REPORT_KEYS, "分析报告");
+            return json;
+        });
 
         AiReport report = aiReportRepository
                 .findByUserIdAndReportDate(owner.getId(), today)
