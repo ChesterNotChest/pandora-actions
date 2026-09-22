@@ -283,8 +283,10 @@ void main() {
     });
   });
 
-  testWidgets('视图：同一天堆不下的条按优先级取舍，并在行尾说清', (tester) async {
-    // 五条任务全落在同一天、区间完全重叠 —— 一行最多四条车道，必丢一条。
+  testWidgets('视图：同一天堆叠超出该行高度，压住这一行上下拖看得到全部', (tester) async {
+    // 十条任务全落在同一天、区间完全重叠 —— 一条一条占满车道。行高是外层
+    // 等分给的，这一行必定装不下；旧的「只画前四条 + 行尾写一句计数」在这里
+    // 会让后几条永远看不到。
     final day = dateText(today);
     String at(int hour) =>
         '${day}T${hour.toString().padLeft(2, '0')}:00:00';
@@ -316,11 +318,16 @@ void main() {
                 {
                   'date': day,
                   'tasks': [
-                    entry(11, '重叠一', '低'),
-                    entry(12, '重叠二', '低'),
-                    entry(13, '重叠三', '低'),
-                    entry(14, '重叠四', '低'),
-                    entry(15, '重叠高', '高'),
+                    entry(20, '重叠一', '低'),
+                    entry(21, '重叠二', '低'),
+                    entry(22, '重叠三', '低'),
+                    entry(23, '重叠四', '低'),
+                    entry(24, '重叠五', '低'),
+                    entry(25, '重叠六', '低'),
+                    entry(26, '重叠七', '低'),
+                    entry(27, '重叠八', '低'),
+                    entry(28, '重叠九', '低'),
+                    entry(29, '重叠高', '高'),
                   ],
                 },
               ],
@@ -332,18 +339,128 @@ void main() {
     await runWithApi(handler, (session) async {
       await pumpPage(tester, session, const FieldCalendarPage());
 
-      // 四条车道封顶：渲染出来的是四条，不是五条
-      expect(_allBars(), findsNWidgets(4));
-      // 高优先级那条一定在 —— 丢掉的是排序末尾的低优先级
       final row = _weekRowOf(today);
-      expect(find.byKey(ValueKey('bar-15-w$row')), findsOneWidget);
-      // 纵向堆叠：四条各自占一行，没有叠在同一处
-      final tops = <double>{
-        for (final bar in _bars(tester)) tester.getRect(bar).top,
-      };
-      expect(tops.length, 4);
-      // 丢掉的条不静默吞掉
-      expect(find.text('另有 1 条未显示'), findsOneWidget);
+      final rowKey = ValueKey<String>('week-${now.year}-${now.month}-$row');
+      final rowRect = tester.getRect(find.byKey(rowKey));
+
+      // 高优先级那条在，且排在最上面 —— 取舍不因装不下而丢
+      final high = find.byKey(ValueKey('bar-29-w$row'));
+      expect(high, findsOneWidget);
+      for (final bar in _bars(tester)) {
+        expect(tester.getRect(bar).top, greaterThanOrEqualTo(tester.getRect(high).top));
+      }
+      // 不静默吞掉，也不再是行尾一句计数
+      expect(find.textContaining('另有'), findsNothing);
+      expect(find.textContaining('未显示'), findsNothing);
+      // 只画得下前几条：这一行里没有十条齐上
+      expect(_allBars().evaluate().length, lessThan(10));
+      expect(_allBars().evaluate().length, greaterThan(0));
+      // 但要看得出还能往下拖：行的下沿压着一条渐隐边
+      expect(find.byKey(ValueKey('lane-more-below-w$row')), findsOneWidget);
+      expect(find.byKey(ValueKey('lane-more-above-w$row')), findsNothing);
+
+      // 手指压住这一行往上拖，拖到底
+      await tester.drag(find.byKey(rowKey), const Offset(0, -300));
+      await tester.pump();
+
+      // 末尾那几条现在看得到了，且落在这一行的框里（不是溢出到隔壁那一周）
+      final shown = _allBars().evaluate().length;
+      expect(shown, greaterThan(0));
+      for (final bar in _bars(tester)) {
+        final rect = tester.getRect(bar);
+        expect(rect.top, greaterThanOrEqualTo(rowRect.top));
+        expect(rect.bottom, lessThanOrEqualTo(rowRect.bottom));
+      }
+      // 拖到底：提示换到另一头，原来那一头撤掉（提示只在真的还有内容时挂着）
+      expect(find.byKey(ValueKey('lane-more-below-w$row')), findsNothing);
+      expect(find.byKey(ValueKey('lane-more-above-w$row')), findsOneWidget);
+
+      // 纵向拖动没把轻点抢走：拖过之后点这一行里的日子，照旧进日视图
+      await tester.tap(find.byKey(ValueKey('day-${dateText(today)}')));
+      await tester.pumpAndSettle();
+      expect(find.text('视图'), findsNothing);
+      expect(
+        find.text('${today.month} 月 ${today.day} 日 $todayName'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('视图：月网格自上而下铺满，各周等分 —— 任务少的周不缩成一条', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
+
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final grid =
+          tester.getRect(find.byKey(const ValueKey<String>('month-grid')));
+      // 下沿贴着屏幕底，只留页面那 12 的边距：标题以下的高度全归网格
+      expect(grid.bottom, closeTo(screen.height - 12, 1));
+      // 也不再缩在上半屏：整块占掉屏幕的一大半（旧版按内容铺只有两百多高）
+      expect(grid.height, greaterThan(screen.height * 0.6));
+      // 月标题照旧在网格上头
+      expect(
+        find.text('${now.year}.${now.month.toString().padLeft(2, '0')}'),
+        findsOneWidget,
+      );
+      expect(grid.top, greaterThan(screen.height * 0.1));
+
+      // 各周等分：从第一行到最后一行一般高，一路排到网格下沿
+      final lastRow = _weekRowOf(DateTime(now.year, now.month + 1, 0));
+      final rowRects = <Rect>[
+        for (var row = 0; row <= lastRow; row++)
+          tester.getRect(
+            find.byKey(ValueKey('week-${now.year}-${now.month}-$row')),
+          ),
+      ];
+      expect(rowRects.length, lastRow + 1);
+      for (final rect in rowRects) {
+        expect(rect.height, closeTo(rowRects.first.height, 0.01));
+        expect(rect.width, closeTo(rowRects.first.width, 0.01));
+      }
+      // 夹具里只有今天那一周有任务，其余是空的 —— 空的也一样高，且都高过
+      // 「日号那一行 + 一条」那点高度（旧版空周就只有 34）
+      expect(rowRects.first.height, greaterThan(60));
+      expect(rowRects.last.bottom, closeTo(grid.bottom - 6, 1));
+      for (var row = 1; row <= lastRow; row++) {
+        expect(rowRects[row].top, closeTo(rowRects[row - 1].bottom, 0.01));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('视图：六周的月份是六等分，铺满的高度与五周时一样', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
+
+      // 往前翻，翻到一个六行的月份为止 —— 一年之内必有一个。
+      var month = DateTime(now.year, now.month, 1);
+      int rowsOf(DateTime m) => _weekRowOf(DateTime(m.year, m.month + 1, 0)) + 1;
+      for (var i = 0; i < 12 && rowsOf(month) != 6; i++) {
+        await tester.tap(find.byTooltip('上个月'));
+        await tester.pumpAndSettle();
+        month = DateTime(month.year, month.month - 1, 1);
+      }
+      expect(rowsOf(month), 6, reason: '往前翻一年也没翻到六行的月份');
+
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final grid =
+          tester.getRect(find.byKey(const ValueKey<String>('month-grid')));
+      // 铺满的高度与行数无关：六周的月份也贴着屏幕底
+      expect(grid.bottom, closeTo(screen.height - 12, 1));
+
+      // 六行平分：一样高、一路排到网格下沿
+      final rowRects = <Rect>[
+        for (var row = 0; row < 6; row++)
+          tester.getRect(
+            find.byKey(ValueKey('week-${month.year}-${month.month}-$row')),
+          ),
+      ];
+      for (final rect in rowRects) {
+        expect(rect.height, closeTo(rowRects.first.height, 0.01));
+      }
+      expect(rowRects.first.height, greaterThan(60));
+      expect(rowRects.last.bottom, closeTo(grid.bottom - 6, 1));
       expect(tester.takeException(), isNull);
     });
   });

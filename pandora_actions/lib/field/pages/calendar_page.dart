@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -20,6 +21,17 @@ import '../../core/session/session_scope.dart';
 /// 「写日报」、周二「聚会」、周三「去美术馆」正排在同一根横线上），重叠的
 /// 往下错开一条车道。**这不是周视图**：整月仍在一屏里静态铺开、不翻页、
 /// 不提供周粒度，行只是月网格本来就有的行。
+///
+/// 高度上整月**铺满可用高度**：网格占住「月份标题以下、底部导航以上」的
+/// 全部高度，四到六个周行把它**等分** —— 任务少的周也是那么高，不再缩成
+/// 矮矮一条、把下半屏空着。一个月的任务多寡因此不改变网格的形状，只有格内
+/// 的车道多少随之变（见 [_WeekRow]）：排得下就排，排不下在本行内上下拖。
+///
+/// 条的名字是**单行截断**的。设计语言要求「放不下的单行文本可手指按住左右
+/// 拖动查看全部」，这一条与日历有两个冲突，已上报需求方等待裁决，本页**不
+/// 自行择一**：其一，条上的横向拖动与「点某日进日视图」抢同一个手势；其二，
+/// 条的**宽度本身就是信息**（跨了几天），拖动会把这份信息也一起动掉。故此处
+/// 照旧截断，等裁决下来再改。
 ///
 /// 草图上日期格里的农历小字**不做**：工程没有农历库也不引依赖。
 ///
@@ -217,30 +229,53 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
       ),
       body: RefreshIndicator(
         onRefresh: () => _load(silent: true),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-          children: [
-            _monthHeader(),
-            const SizedBox(height: 10),
-            _monthGrid(),
-            // 有旧数据、只是这次刷新失败时才挂横幅；首取就失败的话下面那屏
-            // 「重试」已经把话说完了，不必重复一遍。
-            if (_monthData != null && _error != null)
-              _ErrorBanner(message: _error!),
-            if (_monthData == null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 28),
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _RetryView(
-                        message: _error ?? '没有取到本月任务',
-                        onRetry: () => _load(),
-                      ),
+        // 整页**恰好一屏**：月份标题、月网格依次排下，网格把余下的高度全
+        // 吃掉。外面这层可滚只为下拉刷新留着（内容与视口等高，本身滚不动）。
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: SizedBox(
+              height: constraints.maxHeight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _monthHeader(),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: _monthData != null
+                          ? _monthGrid()
+                          : Column(
+                              children: [
+                                // 还没有本月数据：网格退回按内容铺的那点高度，
+                                // 余下留给下面这屏。反过来的做法（照旧铺满、
+                                // 把那屏盖在格子上）会把日列压住，点不进日视图。
+                                _monthGrid(fill: false),
+                                Expanded(child: _statusView()),
+                              ],
+                            ),
+                    ),
+                    // 有旧数据、只是这次刷新失败时才挂横幅；首取就失败的话
+                    // 下面那屏「重试」已经把话说完了，不必重复一遍。
+                    if (_monthData != null && _error != null)
+                      _ErrorBanner(message: _error!),
+                  ],
+                ),
               ),
-          ],
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  /// 还没取到本月数据时占住余下高度的那一屏。
+  Widget _statusView() {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    return _RetryView(
+      message: _error ?? '没有取到本月任务',
+      onRetry: () => _load(),
     );
   }
 
@@ -311,9 +346,16 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
   /// 星期表头 + 整月网格。网格**静态铺开整月**：不按周翻页、不横向滑动，
   /// 六月行也在同一屏里（草图上正是如此）。
   ///
-  /// 行内先是一排日号，日号下面按**车道**摆任务条。高度随条数长 —— 一个月
-  /// 忙起来，网格就更高，这是刻意的：把条压到看不见等于没画。
-  Widget _monthGrid() {
+  /// 行高**由外层等分**（[fill] 为 true 时每个周行都套一层 `Expanded`），
+  /// 因此与那一周有几条任务无关：五周就是五分之一、六周就是六分之一。任务
+  /// 少的周不再缩成矮矮一条、把下半屏空着 —— 一个月的疏密只改变格内的车道
+  /// 数，不改变网格的形状。格内条数超出那一份高度的部分，在行内上下拖动
+  /// 到达（见 [_WeekRow]）。
+  ///
+  /// [fill] 为 false 时反过来：每行只按日号那一行的高度铺，卡片高由内容定。
+  /// 还没有本月数据时用它 —— 那时该占住余下高度的是「加载 / 重试」那屏，
+  /// 网格退回去当背景板（它还照旧可点，见 [_DayColumn]）。
+  Widget _monthGrid({bool fill = true}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final byDate = _tasksByDate;
@@ -324,6 +366,8 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
       if (span != null) spans.add(span);
     }
     return Card(
+      // 稳定标识：用例靠它量「网格占了多高」。
+      key: const ValueKey<String>('month-grid'),
       margin: EdgeInsets.zero,
       // 日列上的水波纹是整列高的，不裁会溢出到卡片圆角外。
       clipBehavior: Clip.antiAlias,
@@ -347,19 +391,21 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
             ),
             const SizedBox(height: 2),
             for (var row = 0; row < _rowCount; row++)
-              _weekRow(row, spans, byDate, today),
+              if (fill)
+                // 等分：每行拿的是外层分的那一份，与这一周有几条无关。
+                Expanded(child: _weekRow(row, spans, byDate, today))
+              else
+                SizedBox(
+                  height: _dayHeaderHeight,
+                  child: _weekRow(row, spans, byDate, today),
+                ),
           ],
         ),
       ),
     );
   }
 
-  /// 网格的一行（一周）。
-  ///
-  /// 两层叠在一起：底下是七个**整列高**的日列（本月的可点，点了进日视图），
-  /// 上面是任务条那一层。条那层套 [IgnorePointer] —— 按在条上等同于按在它
-  /// 底下那一天上，一格里的可点目标始终只有一个。两层共用同一套七等分，
-  /// 条因此与日号逐列对齐。
+  /// 网格的一行（一周）。裁到本周、按车道打包，呈现交给 [_WeekRow]。
   Widget _weekRow(
     int row,
     List<_TaskSpan> spans,
@@ -388,36 +434,15 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
         ),
       );
     }
-    final packed = _packLanes(segments);
-    final height = _dayHeaderHeight +
-        packed.lanes.length * _laneStride +
-        (packed.dropped > 0 ? _overflowStrip : 0);
-    return SizedBox(
-      height: height,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Row(
-            children: [
-              for (var col = 0; col < 7; col++)
-                Expanded(child: _dayColumn(_gridDate(row * 7 + col), today)),
-            ],
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: _dayHeaderHeight,
-            child: IgnorePointer(
-              child: Column(
-                children: [
-                  for (final lane in packed.lanes) _laneRow(row, lane),
-                  if (packed.dropped > 0) _overflowNote(packed.dropped),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _WeekRow(
+      // 键里带上年月：换月就换一批行，行内的纵向偏移不该跨月继承。
+      key: ValueKey<String>('week-$_year-$_month-$row'),
+      row: row,
+      lanes: _packLanes(segments),
+      dayColumns: (headerHeight) => [
+        for (var col = 0; col < 7; col++)
+          _dayColumn(_gridDate(row * 7 + col), today, headerHeight),
+      ],
     );
   }
 
@@ -426,13 +451,10 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
   /// 一天早于本条开始即可共用。相邻两天的任务因此排在同一根横线上，与草图
   /// 一致。
   ///
-  /// 车道数封顶 [_maxLanes] 条，装不下的按同一顺序丢掉并计数。封顶的理由是
-  /// 高度：一行十条任务就是十条车道，一行高过一屏，整月反而看不出形状了。
-  /// 丢掉的是排完序之后排在末尾的那些 —— 即「低优先级、且开始更晚」，取舍
-  /// 落在高优先级与先到的任务上。
-  ({List<List<_BarSegment>> lanes, int dropped}) _packLanes(
-    List<_BarSegment> segments,
-  ) {
+  /// **不封顶**：一周有几条就排几条车道。超出行高的部分不再丢掉、也不再是
+  /// 行尾那句计数（那等于把后面几条永远藏起来），而是留在车道里由**行内上下
+  /// 拖动**到达 —— 见 [_WeekRow]。
+  List<List<_BarSegment>> _packLanes(List<_BarSegment> segments) {
     final sorted = [...segments]..sort((a, b) {
         final highA = a.span.task.priority == '高' ? 0 : 1;
         final highB = b.span.task.priority == '高' ? 0 : 1;
@@ -443,7 +465,6 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
       });
     final lanes = <List<_BarSegment>>[];
     final laneEnd = <DateTime>[];
-    var dropped = 0;
     for (final segment in sorted) {
       var placed = false;
       for (var i = 0; i < lanes.length; i++) {
@@ -455,112 +476,24 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
         }
       }
       if (placed) continue;
-      if (lanes.length < _maxLanes) {
-        lanes.add([segment]);
-        laneEnd.add(segment.end);
-      } else {
-        dropped++;
-      }
+      lanes.add([segment]);
+      laneEnd.add(segment.end);
     }
-    return (lanes: lanes, dropped: dropped);
-  }
-
-  /// 一条车道上的一段横条。空白格与条都按七等分占位，横向因此与日号对齐。
-  Widget _laneRow(int row, List<_BarSegment> lane) {
-    final sorted = [...lane]..sort((a, b) => a.col - b.col);
-    final children = <Widget>[];
-    var cursor = 0;
-    for (final segment in sorted) {
-      if (segment.col > cursor) {
-        children.add(
-          Expanded(flex: segment.col - cursor, child: const SizedBox.shrink()),
-        );
-      }
-      children.add(Expanded(flex: segment.days, child: _bar(row, segment)));
-      cursor = segment.col + segment.days;
-    }
-    if (cursor < 7) {
-      children.add(Expanded(flex: 7 - cursor, child: const SizedBox.shrink()));
-    }
-    return SizedBox(
-      height: _laneStride,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: _barGap),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
-    );
-  }
-
-  Widget _bar(int row, _BarSegment segment) {
-    final scheme = Theme.of(context).colorScheme;
-    final high = segment.span.task.priority == '高';
-    final color = high ? scheme.error : scheme.primary;
-    final name = segment.span.task.name?.trim();
-    return Padding(
-      // 被切断的那一端不留缝：与相邻行的同一根条接得上。
-      padding: EdgeInsets.only(
-        left: segment.cutLeft ? 0 : 1.5,
-        right: segment.cutRight ? 0 : 1.5,
-      ),
-      child: Container(
-        // 一行的同一条任务只画一段，行号入键才不重复。
-        key: ValueKey<String>('bar-${_taskKey(segment.span.task)}-w$row'),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.horizontal(
-            left: segment.cutLeft ? Radius.zero : const Radius.circular(4),
-            right: segment.cutRight ? Radius.zero : const Radius.circular(4),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        alignment: Alignment.centerLeft,
-        child: Text(
-          (name == null || name.isEmpty) ? '未命名任务' : name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: high ? scheme.onError : scheme.onPrimary,
-            fontSize: 10,
-            height: 1.1,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 这一行装不下的那些：不静默吞掉，在行尾说明白。
-  Widget _overflowNote(int dropped) {
-    final theme = Theme.of(context);
-    return SizedBox(
-      height: _overflowStrip,
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: Text(
-            '另有 $dropped 条未显示',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.outline,
-              fontSize: 9,
-            ),
-          ),
-        ),
-      ),
-    );
+    return lanes;
   }
 
   /// 一根日列。本月的可点（点了进日视图），上下月补齐格不可点 —— 点了会取到
   /// 另一个月的任务，与眼睛看到的本月对不上。
-  Widget _dayColumn(DateTime date, DateTime today) {
+  ///
+  /// [headerHeight] 是日号那一行的高度：整行等分给之后它由行高算出，日号与条
+  /// 因此都从行顶同一个位置起（见 [_WeekRow]）。
+  Widget _dayColumn(DateTime date, DateTime today, double headerHeight) {
     final inMonth = date.year == _year && date.month == _month;
     return _DayColumn(
       date: date,
       today: inMonth && _isSameDay(date, today),
       onTap: inMonth ? () => _openDay(date) : null,
+      headerHeight: headerHeight,
     );
   }
 }
@@ -575,6 +508,7 @@ class _DayColumn extends StatelessWidget {
     required this.date,
     required this.today,
     required this.onTap,
+    required this.headerHeight,
   });
 
   final DateTime date;
@@ -582,6 +516,10 @@ class _DayColumn extends StatelessWidget {
 
   /// 本月的列可点；补齐格为 null。
   final VoidCallback? onTap;
+
+  /// 日号那一行的高度。整月网格等分之后由行高算出（行太矮时先压日号），
+  /// 故不是常量 —— 见 [_WeekRow]。
+  final double headerHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -612,7 +550,7 @@ class _DayColumn extends StatelessWidget {
       ),
     );
     final head = SizedBox(
-      height: _dayHeaderHeight,
+      height: headerHeight,
       child: Center(child: badge),
     );
     if (filler) {
@@ -624,6 +562,228 @@ class _DayColumn extends StatelessWidget {
       key: ValueKey<String>('day-${_dateKey(date)}'),
       onTap: onTap,
       child: Column(children: [head, const Spacer()]),
+    );
+  }
+}
+
+/// 网格里的一行（一周），也是「往下看不到的那些条」的入口。
+///
+/// 两层叠在一起：底下是七个**整列高**的日列（本月的可点，点了进日视图），
+/// 上面是任务条那一层。条那层套 [IgnorePointer] —— 按在条上等同于按在它
+/// 底下那一天上，一格里的可点目标始终只有一个。两层共用同一套七等分，
+/// 条因此与日号逐列对齐。
+///
+/// 行高由外层 `Expanded` 等分给（见 [_FieldCalendarPageState._monthGrid]），
+/// 与这一周有几条任务无关；于是「条叠起来比行高」成了常态。这时**手指压住
+/// 这一行上下拖动**，就能看到这一周的全部任务 —— 车道不封顶，放不下的不再
+/// 丢掉、也不再只在行尾写一句计数（那等于让后面几条永远看不到）。拖动到哪
+/// 一端，哪一端留一条融进卡片底色的渐隐边作提示；到底了提示就撤掉。
+///
+/// 手势因此分工清楚：**纵向拖**在这一行里滚看更多条目（只有真的还有条目
+/// 时才接管纵向手势，见下面 `onVerticalDragUpdate` 的条件），**横向拖**留给
+/// 单行文本看全名（条上的名字目前仍是截断的，见类注释里那条待裁决的冲突）。
+/// 轻点不受影响：日列的 [InkWell] 在更深处注册，抬手时先轮到它。
+class _WeekRow extends StatefulWidget {
+  const _WeekRow({
+    super.key,
+    required this.row,
+    required this.lanes,
+    required this.dayColumns,
+  });
+
+  /// 行号（整月的第几行，0 起）—— 进条的键里，同一条任务跨周就有不同的键。
+  final int row;
+
+  /// 排好的车道，一条一行，顺序即从上到下的呈现顺序。
+  final List<List<_BarSegment>> lanes;
+
+  /// 七个日列。日号那一行多高由这里的行高推出来（行太矮时先压它），交给
+  /// 调用方按这个高度建 —— 见 [_FieldCalendarPageState._dayColumn]。
+  final List<Widget> Function(double headerHeight) dayColumns;
+
+  @override
+  State<_WeekRow> createState() => _WeekRowState();
+}
+
+class _WeekRowState extends State<_WeekRow> {
+  /// 这一行往上滚了多少。夹紧放在 build 里做：行高是屏幕分出来的，随屏幕
+  /// 与月份在变，存下来的值不能反过来当成约束。
+  double _offset = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final rowHeight = constraints.maxHeight;
+        // 行矮到连日号那一行都放不下时先压日号 —— 不让任何一格溢出。
+        final headerHeight = math.min(_dayHeaderHeight, rowHeight);
+        final viewport = math.max(rowHeight - headerHeight, 0.0);
+        final contentHeight = widget.lanes.length * _laneStride;
+        final maxOffset = math.max(contentHeight - viewport, 0.0);
+        final offset = _offset.clamp(0.0, maxOffset);
+        // 提示只在真的还有得看时才挂，且不占住整格：常挂的提示会把末尾那条
+        // 永远盖住，恰好破坏「拖到底看得全」这件事（设计语言那一条的注）。
+        final moreBelow = offset < maxOffset - 0.5;
+        final moreAbove = offset > 0.5;
+        final fadeHeight = math.min(_fadeHeight, viewport / 2);
+        return GestureDetector(
+          // 没有可滚的余地时回调为 null：这一行不注册纵向识别器，页面上别的
+          // 纵向手势（下拉刷新）照旧。
+          onVerticalDragUpdate: maxOffset > 0
+              ? (details) => setState(
+                    () => _offset =
+                        (_offset - details.delta.dy).clamp(0.0, maxOffset),
+                  )
+              : null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Row(
+                children: [
+                  for (final column in widget.dayColumns(headerHeight))
+                    Expanded(child: column),
+                ],
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: headerHeight,
+                bottom: 0,
+                child: IgnorePointer(
+                  // 条这一层自己裁：滚出去的那些压在格线外也不会溢出到
+                  // 相邻那一周上去（Stack 默认就裁）。
+                  child: Stack(
+                    children: [
+                      for (var i = 0; i < widget.lanes.length; i++)
+                        if (_visible(i, offset, viewport))
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: i * _laneStride - offset,
+                            height: _laneStride,
+                            child: _laneRow(widget.lanes[i]),
+                          ),
+                      // 提示垫在最上面一层；不用颜色单独表意 —— 与「没有更多
+                      // 了」的区别是这里多出来一块渐隐，位置固定在上下边缘。
+                      if (moreAbove && fadeHeight > 0)
+                        Positioned(
+                          key: ValueKey<String>(
+                            'lane-more-above-w${widget.row}',
+                          ),
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          height: fadeHeight,
+                          child: _fade(top: true),
+                        ),
+                      if (moreBelow && fadeHeight > 0)
+                        Positioned(
+                          key: ValueKey<String>(
+                            'lane-more-below-w${widget.row}',
+                          ),
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: fadeHeight,
+                          child: _fade(top: false),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// 这一条车道当前是否落在可见区内 —— 露一角也算，全在框外的才不建。
+  bool _visible(int lane, double offset, double viewport) {
+    final top = lane * _laneStride - offset;
+    return top < viewport && top + _laneStride > 0;
+  }
+
+  /// 融进卡片底色的渐隐边。拖到这一端还有内容时，它才存在。
+  Widget _fade({required bool top}) {
+    final theme = Theme.of(context);
+    // 卡片没单独配过色，就是 M3 那个默认容器色 —— 与 Card 自己的底色一致。
+    final surface = theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: top ? Alignment.bottomCenter : Alignment.topCenter,
+          end: top ? Alignment.topCenter : Alignment.bottomCenter,
+          colors: [surface.withValues(alpha: 0), surface],
+        ),
+      ),
+    );
+  }
+
+  /// 一条车道上的一段横条。空白格与条都按七等分占位，横向因此与日号对齐。
+  Widget _laneRow(List<_BarSegment> lane) {
+    final sorted = [...lane]..sort((a, b) => a.col - b.col);
+    final children = <Widget>[];
+    var cursor = 0;
+    for (final segment in sorted) {
+      if (segment.col > cursor) {
+        children.add(
+          Expanded(flex: segment.col - cursor, child: const SizedBox.shrink()),
+        );
+      }
+      children.add(Expanded(flex: segment.days, child: _bar(segment)));
+      cursor = segment.col + segment.days;
+    }
+    if (cursor < 7) {
+      children.add(Expanded(flex: 7 - cursor, child: const SizedBox.shrink()));
+    }
+    return SizedBox(
+      height: _laneStride,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: _barGap),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(_BarSegment segment) {
+    final scheme = Theme.of(context).colorScheme;
+    final high = segment.span.task.priority == '高';
+    final color = high ? scheme.error : scheme.primary;
+    final name = segment.span.task.name?.trim();
+    return Padding(
+      // 被切断的那一端不留缝：与相邻行的同一根条接得上。
+      padding: EdgeInsets.only(
+        left: segment.cutLeft ? 0 : 1.5,
+        right: segment.cutRight ? 0 : 1.5,
+      ),
+      child: Container(
+        // 一行的同一条任务只画一段，行号入键才不重复。
+        key: ValueKey<String>('bar-${_taskKey(segment.span.task)}-w${widget.row}'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.horizontal(
+            left: segment.cutLeft ? Radius.zero : const Radius.circular(4),
+            right: segment.cutRight ? Radius.zero : const Radius.circular(4),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        alignment: Alignment.centerLeft,
+        child: Text(
+          (name == null || name.isEmpty) ? '未命名任务' : name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: high ? scheme.onError : scheme.onPrimary,
+            fontSize: 10,
+            height: 1.1,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -668,7 +828,8 @@ class _BarSegment {
   final bool cutRight;
 }
 
-/// 日号那一行的高度。条那一层从这一高度往下摆。
+/// 日号那一行的高度。条那一层从这一高度往下摆 —— 行矮到放不下时先压它
+/// （见 [_WeekRow]），故这是上限不是定值。
 const double _dayHeaderHeight = 34;
 
 /// 一根条的净高，与条之间的缝。
@@ -676,13 +837,9 @@ const double _barHeight = 14;
 const double _barGap = 3;
 const double _laneStride = _barHeight + _barGap;
 
-/// 一行最多几条车道。封顶是为了高度：一天十条任务就是十条车道，一行高过
-/// 一屏，整月反而看不出形状。装不下的按 [State._packLanes] 的顺序丢掉并
-/// 在行尾说明。
-const int _maxLanes = 4;
-
-/// 行尾那句「另有 N 条未显示」占的高度。
-const double _overflowStrip = 13;
+/// 行内还能往下 / 往上拖时，那一端渐隐边的高度。约合一条车道，够说明「这里
+/// 压着内容」，又不至于把末尾那条挡住（最多半格 —— 见 [_WeekRow]）。
+const double _fadeHeight = 18;
 
 /// 某日的日视图。内容同样只是任务。
 ///
