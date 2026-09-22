@@ -89,9 +89,13 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     });
   }
 
+  /// 进任务详情。回来时列表不自动重取 —— 只有详情页真的把任务改了
+  /// （标记完成 / 重新打开）才会回调过来（见 [_TaskDetailPage.onTaskChanged]）。
   void _openTask(TaskView task) {
     Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => _TaskDetailPage(task: task)),
+      MaterialPageRoute(
+        builder: (_) => _TaskDetailPage(task: task, onTaskChanged: _loadTasks),
+      ),
     );
   }
 
@@ -959,21 +963,45 @@ class _TaskPane extends StatelessWidget {
   }
 }
 
-/// 任务详情：任务自身的信息，以及挂在该任务下的日志条。
+/// 任务详情：任务自身的信息、创建者能做的那个动作，以及挂在该任务下的日志条。
+///
+/// 「标记完成 / 重新打开」是 task-management 里「创建者标记完成」那条：创建者
+/// 能把任务关掉（状态转为「已关闭」），关掉的能再打开。**是不是创建者由服务端
+/// 判**，本页只按服务端给的来源决定那颗按钮摆不摆出来（见 [_createdByMe]）。
 class _TaskDetailPage extends StatefulWidget {
-  const _TaskDetailPage({required this.task});
+  const _TaskDetailPage({required this.task, required this.onTaskChanged});
 
+  /// 这条任务。进这一层时是列表里带过来的那一份，本页自己不就地改它 ——
+  /// 服务端重新给一份时整份换掉（见 [_TaskDetailPageState._task]）。
   final TaskView task;
+
+  /// 任务在服务端变了之后跑一下。外层据此**重取**列表，那一张卡上的状态与
+  /// 关闭时间才跟着变 —— 传的是「你去重取」，不是「改成什么样」，口径归服务端。
+  final Future<void> Function() onTaskChanged;
 
   @override
   State<_TaskDetailPage> createState() => _TaskDetailPageState();
 }
 
 class _TaskDetailPageState extends State<_TaskDetailPage> {
+  /// 任务本体。列表带过来的那份只是**初值**：标记完成 / 重新打开之后，按
+  /// 服务端重新给的一份整份换掉。状态与关闭时间是服务端的事实，不在这里就地
+  /// 改一份「我以为的」出来 —— 改了就是第二套口径，与「新建成功后重取列表」
+  /// 是同一条规矩。
+  late TaskView _task = widget.task;
+
   /// 列表接口不带日志条（契约里说好了「只有展开时才带」），故详情自己拉一次。
   List<JournalEntryView> _entries = const [];
   bool _loading = true;
   String? _error;
+
+  /// 那个动作正跑着。期间把那颗按钮置灰：完成与重开都是写操作，连点两下
+  /// 第二下必然被服务端拒（「该任务已经是已关闭状态」），那不是用户想看的。
+  bool _acting = false;
+
+  /// 动作失败时服务端说的那句话。**原样摆出来**，不换成本地拼的一句 ——
+  /// 判这一条成不成的是服务端，本页在权限上没有判断权（见 [_createdByMe]）。
+  String? _actionError;
 
   bool _started = false;
 
@@ -1018,9 +1046,86 @@ class _TaskDetailPageState extends State<_TaskDetailPage> {
     });
   }
 
+  /// 标记完成 / 重新打开。一个动作的两个方向：任务开着就关掉，关着就重开 ——
+  /// 与 `POST /api/tasks/{id}/finish` 与 `/reopen` 一一对应。
+  ///
+  /// 成不成由服务端说了算（只有创建者能标记完成），本页不自己判这一条：
+  /// 被拒了就把服务端那句话摆出来，任务的状态一个字都不动。
+  Future<void> _toggleFinished() async {
+    if (_acting) return;
+    final taskId = _task.id;
+    if (taskId == null) {
+      setState(() => _actionError = '这条任务没有 id，标记不了完成。');
+      return;
+    }
+
+    final session = SessionScope.of(context);
+    final closed = _isClosed(_task);
+    setState(() {
+      _acting = true;
+      _actionError = null;
+    });
+
+    final res = await _dispatch(
+      session,
+      () => closed
+          ? session.api.apiTasksIdReopenPost(id: taskId)
+          : session.api.apiTasksIdFinishPost(id: taskId),
+    );
+    if (!mounted) return;
+    if (res == null) {
+      // 会话已交回登录页，这一页不必再说什么。
+      setState(() => _acting = false);
+      return;
+    }
+    if (res.body?.success != true) {
+      setState(() {
+        _acting = false;
+        _actionError = _failureOf(res, res.body?.error);
+      });
+      return;
+    }
+
+    // 成功了也只是**重取**：这条任务重新问一次服务端，外层那份列表也一样。
+    await _reloadTask();
+    if (!mounted) return;
+    await widget.onTaskChanged();
+  }
+
+  /// 把这条任务重新问一次服务端，用它的那份换掉手里这份。
+  ///
+  /// 标记完成只回「成功」，改成了什么样以这次重取的为准 —— 客户端的任务是
+  /// 如实呈现，不是替服务端记住状态。
+  Future<void> _reloadTask() async {
+    final taskId = _task.id;
+    if (taskId == null) return;
+
+    final session = SessionScope.of(context);
+    final res = await _dispatch(
+      session,
+      () => session.api.apiTasksIdGet(id: taskId),
+    );
+    if (!mounted) return;
+    if (res == null) {
+      setState(() => _acting = false);
+      return;
+    }
+    if (res.body?.success != true) {
+      setState(() {
+        _acting = false;
+        _actionError = _failureOf(res, res.body?.error);
+      });
+      return;
+    }
+    setState(() {
+      _acting = false;
+      _task = res.body?.data ?? _task;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final task = widget.task;
+    final task = _task;
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -1060,6 +1165,16 @@ class _TaskDetailPageState extends State<_TaskDetailPage> {
                 ),
               ),
             ),
+            // 创建者的那个动作。别人看这一页时这一块根本不出现 —— 见
+            // [_createdByMe]：只按服务端给的那句话决定摆不摆。
+            if (_createdByMe(task)) ...[
+              const SizedBox(height: 12),
+              _actionButton(),
+            ],
+            if (_actionError != null) ...[
+              const SizedBox(height: 12),
+              _actionErrorCard(_actionError!),
+            ],
             const SizedBox(height: 16),
             Row(
               children: [
@@ -1116,6 +1231,54 @@ class _TaskDetailPageState extends State<_TaskDetailPage> {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 那个动作本身。任务关着就是「重新打开」，开着就是「标记完成」——
+  /// 两个方向不会同时出现，故只有一颗按钮。
+  ///
+  /// 关掉是这一页的正事，给实心那颗；重新打开是把关掉撤回，用描边那颗 ——
+  /// 两个方向轻重不同，形态上就该看得出来。文案不随 `_acting` 变（只置灰），
+  /// 免得按钮上的字在点按过程中跳一下。
+  Widget _actionButton() {
+    final closed = _isClosed(_task);
+    final icon = _acting
+        ? const SizedBox(
+            height: 16,
+            width: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(closed ? Icons.refresh : Icons.check_circle_outline, size: 18);
+    final label = Text(closed ? '重新打开' : '标记完成');
+    return SizedBox(
+      width: double.infinity,
+      child: closed
+          ? OutlinedButton.icon(
+              onPressed: _acting ? null : _toggleFinished,
+              icon: icon,
+              label: label,
+            )
+          : FilledButton.icon(
+              onPressed: _acting ? null : _toggleFinished,
+              icon: icon,
+              label: label,
+            ),
+    );
+  }
+
+  /// 服务端把那一次动作拒了时它说的那句话。与编辑器里的报错同一形态 ——
+  /// 这一页的报错只有这一种样子。
+  Widget _actionErrorCard(String message) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          message,
+          style: TextStyle(color: scheme.onErrorContainer),
         ),
       ),
     );
@@ -1614,10 +1777,10 @@ List<Widget> _taskTags(BuildContext context, TaskView task) {
     if (status.isNotEmpty)
       _Tag(
         text: status,
-        background: status == '已关闭'
+        background: _isClosed(task)
             ? scheme.surfaceContainerHighest
             : scheme.primaryContainer,
-        foreground: status == '已关闭'
+        foreground: _isClosed(task)
             ? scheme.onSurfaceVariant
             : scheme.onPrimaryContainer,
       ),
@@ -1633,6 +1796,25 @@ List<Widget> _taskTags(BuildContext context, TaskView task) {
       ),
   ];
 }
+
+/// 这条任务关没关。状态只有「进行中 / 已关闭」两种取值（task-management），
+/// 故不与「已关闭」相等的就是进行中，不存在第三种。
+bool _isClosed(TaskView task) => (task.status ?? '').trim() == '已关闭';
+
+/// 这条任务是不是我创建的 —— 直接读服务端给的「来源」。
+///
+/// task-management 把来源定成**相对当前用户的判定**：自己创建的 → 「个人」，
+/// 他人派发的 → 「公司」，由服务端按**发起这次请求的人**算好放在这个字段上。
+/// 所以「来源是个人」与「创建者是我」是同一件事，客户端不必、也不该自己拿
+/// `creatorId` 与本地记的用户 id 再比一次 —— 那是第二套口径，本地那份用户
+/// 信息没到位时还会判错。
+///
+/// ⚠️ 它只用来决定「标记完成 / 重新打开」那颗按钮**摆不摆出来**，不是权限
+/// 实现：判权限的是服务端（`POST /api/tasks/{id}/finish` 自己认创建者，
+/// 见 task-management 的「非创建者不能标记完成」）。这里判错（数据漂移、
+/// 来源字段缺了）最坏是按钮少摆一颗或多摆一颗；真点下去时服务端若拒了，
+/// 页面把它的那句话照实摆出来（见 [_TaskDetailPageState._toggleFinished]）。
+bool _createdByMe(TaskView task) => (task.source ?? '').trim() == '个人';
 
 /// 一个小圆角标签。
 class _Tag extends StatelessWidget {

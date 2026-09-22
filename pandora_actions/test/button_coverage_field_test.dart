@@ -202,6 +202,74 @@ FakeApi _creatingApi() {
     });
 }
 
+/// 一屏「自己创建的那条任务」的任务详情：先翻到任务面，再点进「导出功能」。
+///
+/// 「标记完成 / 重新打开」只在**当前用户是创建者**时出现，故与这一条能力有关的
+/// 三屏都得从这一条进 —— 基线的三条任务里只有它是「个人」（「来源」是服务端按
+/// 「创建者是不是发起这次请求的人」现判的，见 field_server 的 [task]）。其余
+/// 两条都是老总派的，点进去看不见那颗按钮（那一态由上面那屏「日志页 · 任务详情」
+/// 管着）。
+///
+/// **为什么按状态分屏**：这两个方向不会同时出现 —— 任务开着只有「标记完成」，
+/// 关着只有「重新打开」。枚举只做一遍、做在界面安顿下来那一刻，看不见的按钮
+/// 既不在清单里、也没人点得着。故与「视图 · 翻过月」同一种做法：把界面**开到
+/// 它出现的那一态**再数。
+Screen _mineDetailScreen(String id, FakeApi Function() api) => Screen(
+      nested: _noNested,
+      id: id,
+      api: api,
+      open: (tester, session) async {
+        await _pump(tester, session, const FieldJournalPage());
+        await _tapId(tester, _flipId());
+        await _tapId(tester, '导出功能');
+      },
+    );
+
+/// 一台「标记完成 / 重新打开真的算数」的假服务端。
+///
+/// 关键在**有状态**：那两个动作改的是这一条任务自己，之后 `GET /api/tasks/2`
+/// 与外层的 `GET /api/journals/tasks` 都得照新的样子回 —— 不然「成功后重取」
+/// 这条断言不出任何东西：重取是重取了，拿回来的却还是老样子，看不出区别。
+/// 界面上的状态因此**只可能来自服务端**，客户端本地改没改一目了然。
+///
+/// [closed] 给的是初态（开着 / 已关闭，两个方向各一屏）；[refuse] 让服务端把
+/// 那个动作拒掉 —— 这正是「显隐便利」与「权限判定」交界上的那一态：数据说这条
+/// 是我创建的（按钮因此摆了出来），服务端却说我做不了这件事。
+FakeApi _finishingApi({bool closed = false, bool refuse = false}) {
+  var finished = closed;
+  Map<String, Object?> mine() => task(
+        2,
+        '导出功能',
+        '低',
+        '个人',
+        creator: '我',
+        creatorId: 2,
+        status: finished ? '已关闭' : '进行中',
+        // 关闭时间与状态一起给 —— 两者打架时界面上会同时出现「进行中」与
+        // 「关闭于」，看不出是哪一边错了。
+        finishedAt: finished ? '2026-09-23T21:30:00' : null,
+      );
+
+  return FakeApi(fallback: fieldHandler())
+    ..on('POST', '/api/tasks/2/finish', (_) {
+      if (refuse) return failJson(403, '只有任务的创建者能标记完成');
+      finished = true;
+      return okJson(mine());
+    })
+    ..on('POST', '/api/tasks/2/reopen', (_) {
+      if (refuse) return failJson(403, '只有任务的创建者能重新打开');
+      finished = false;
+      return okJson(mine());
+    })
+    // 动作成功后重取的那一条。
+    ..on('GET', '/api/tasks/2', (_) => okJson(mine()))
+    // 外层那份清单：只把这一条换成此刻的样子，其余照旧。
+    ..on('GET', '/api/journals/tasks', (_) => okJson(<Object?>[
+          for (final item in allTasksJson()['data']! as List<Object?>)
+            (item as Map<String, Object?>)['id'] == 2 ? mine() : item,
+        ]));
+}
+
 /// 下拉菜单里点某一项。
 ///
 /// 泛型下拉把**全部候选项**都摊在树里、只让选中那个可见，故 `find.text` 会连
@@ -950,6 +1018,9 @@ void _journalScreens() {
 
   // 任务详情自己也是一层（从任务面点一项推进去的那一层）。整屏只有一颗返回，
   // 但同样不能因此不数它 —— 那是「新加了一颗按钮没人管」最容易被漏掉的地方。
+  //
+  // 这一屏的任务是「容器镜像归属改造」，来源「公司」= 别人派给我的，故创建者
+  // 那个动作**根本不摆出来**。摆出来的那一态另开三屏（见下）。
   final detail = Screen(nested: _noNested,
     id: '日志页 · 任务详情',
     api: () => FakeApi(fallback: fieldHandler()),
@@ -964,6 +1035,87 @@ void _journalScreens() {
       _expectShown('我的任务');
       _expectShown('3 项');
       _expectGone('进度 ×2');
+    }),
+  ]);
+
+  // 创建者的那个动作（规格 task-management「创建者标记完成」）。**不是创建者
+  // 时它不出现**，故与「视图 · 翻过月」同一个道理：得把界面开到它出现的那一态
+  // 去 —— 枚举只做一遍、做在界面安顿下来那一刻，看不见的按钮既不在清单里、
+  // 也没人点得着。
+  //
+  // 这三屏的任务都是「导出功能」，它在基线数据里就是当前用户自己创建的那一条
+  // （来源「个人」）。区别只在任务此刻关没关、以及服务端答不答应 ——
+  // 「标记完成」与「重新打开」不会同时出现，各占一屏。
+  final canFinish = _mineDetailScreen(
+    '日志页 · 任务详情 · 我是创建者',
+    () => _finishingApi(),
+  );
+  coverScreen(canFinish, <Coverage>[
+    Coverage('Back', '退出任务详情，回到任务面', (c) async {
+      _expectShown('我的任务');
+      _expectGone('标记完成');
+    }),
+    Coverage('标记完成', '把这条任务标成完成：POST /api/tasks/2/finish。服务端收下后'
+        '**重取**这条任务与外面那份清单（状态与关闭时间以服务端给的为准，本地'
+        '一处都没改过），页面随之转成已关闭那一态 —— 这颗按钮自己也翻成'
+        '「重新打开」', (c) async {
+      expect(c.api.called('POST', '/api/tasks/2/finish'), isTrue,
+          reason: '没发出标记完成的请求');
+      expect(c.api.called('GET', '/api/tasks/2'), isTrue,
+          reason: '成功后没有把这条任务重新取一次');
+      _expectShown('已关闭');
+      _expectShown('关闭于');
+      _expectShown('重新打开');
+      _expectGone('标记完成');
+      expect(c.api.count('GET', '/api/journals/tasks'), 2,
+          reason: '外层那份任务清单没有跟着重取');
+    }),
+  ]);
+
+  final canReopen = _mineDetailScreen(
+    '日志页 · 任务详情 · 已关闭',
+    () => _finishingApi(closed: true),
+  );
+  coverScreen(canReopen, <Coverage>[
+    Coverage('Back', '退出任务详情，回到任务面', (c) async {
+      _expectShown('我的任务');
+      _expectGone('重新打开');
+    }),
+    Coverage('重新打开', '把已关闭的那条再打开：走 /reopen（关闭与打开是同一件事'
+        '的两个方向，接口也是两个），同样是重取之后才换样子', (c) async {
+      expect(c.api.called('POST', '/api/tasks/2/reopen'), isTrue,
+          reason: '没发出重新打开的请求');
+      expect(c.api.called('GET', '/api/tasks/2'), isTrue,
+          reason: '成功后没有把这条任务重新取一次');
+      _expectShown('进行中');
+      _expectShown('标记完成');
+      _expectGone('重新打开');
+      _expectGone('关闭于');
+    }),
+  ]);
+
+  // 服务端拒绝那一态。这台假服务端在这一屏上**故意让两边不一致**：数据说这条
+  // 是我创建的（按钮因此摆了出来），服务端却说我做不了这件事。要验的正是这条
+  // 边界上的一句话 —— 摆不摆是客户端的便利，判得成判不成是服务端的事，被拒了
+  // 就把服务端说那句话照实摆出来，状态一个字都不许本地改。
+  final refused = _mineDetailScreen(
+    '日志页 · 任务详情 · 服务端拒绝',
+    () => _finishingApi(refuse: true),
+  );
+  coverScreen(refused, <Coverage>[
+    Coverage('Back', '退出任务详情，回到任务面', (c) async {
+      _expectShown('我的任务');
+      _expectGone('只有任务的创建者能标记完成');
+    }),
+    Coverage('标记完成', '服务端 403 时把它那句话原样摆出来，任务仍是进行中 ——'
+        '不兜底、不替服务端把状态改了、也不把上一次的那份数据换成一份假的',
+        (c) async {
+      _expectShown('只有任务的创建者能标记完成');
+      _expectShown('进行中');
+      _expectShown('标记完成');
+      expect(c.api.called('GET', '/api/tasks/2'), isFalse,
+          reason: '被拒之后不该再去重取这条任务');
+      expect(c.api.called('POST', '/api/tasks/2/reopen'), isFalse);
     }),
   ]);
 
