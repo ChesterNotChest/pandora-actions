@@ -87,18 +87,29 @@ public class PermissionService {
         }
 
         Set<Long> scope = orgService.subordinateIds(actor.getId());
-        // 无下级时 scope 为空 —— 此时下面两行都退化为「只认自己」，正是规格要的。
-        if (target.ownerId() != null && scope.contains(target.ownerId())) {
+        // ⚠️ 「自己或下级」里的**「自己」必须显式判**，不能指望 scope。
+        //    subordinateIds 只返回下级，不含本人；于是当资源挂在本人名下、
+        //    而 creatorId 又为空时（日志正是这种 —— AccessTarget.ownedBy
+        //    不设 creatorId），原来那三行**全部落空**，判否。
+        //
+        //    后果不是「权限偏严」那么轻：员工看不了自己的日志，因而**永远
+        //    写不了第一条** —— 整个日志功能对无下级的用户是死的。
+        //
+        //    规格明写「无下级时 hie 等价于 slf（自己）」，补上这一判即自然成立。
+        final Long actorId = actor.getId();
+        if (target.ownerId() != null
+                && (target.ownerId().equals(actorId) || scope.contains(target.ownerId()))) {
             return true;
         }
-        if (target.creatorId() != null && scope.contains(target.creatorId())) {
+        if (target.creatorId() != null
+                && (target.creatorId().equals(actorId) || scope.contains(target.creatorId()))) {
             return true;
         }
         if (target.relatedUserIds() == null) {
             return false;
         }
         for (Long related : target.relatedUserIds()) {
-            if (related.equals(actor.getId()) || scope.contains(related)) {
+            if (related.equals(actorId) || scope.contains(related)) {
                 return true;
             }
         }
