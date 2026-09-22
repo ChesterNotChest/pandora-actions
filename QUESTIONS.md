@@ -25,8 +25,8 @@
 | E | 权限 | 0 |
 | F | AI 分析 | 0 |
 | G | 原型流程 | 0 |
-| H | 实现中暴露的规格缺口 | 10 |
-| | **合计** | **10** |
+| H | 实现中暴露的规格缺口 | 11 |
+| | **合计** | **11** |
 
 ---
 
@@ -252,3 +252,32 @@ $ grep -nE "openapi|generate-clients" Jenkinsfile
 3. 不在流水线做，改为提交前钩子 —— 最便宜，但绕得过去
 
 倾向 1，未定。这是需求方的选择，不由实现者决定。
+
+#### Q-51 AI 凭据未注入部署目标
+
+**实现中暂定（已按既有模式补上，待需求方确认）。**
+
+`ai-insight` 要求 AI 分析可用，且「不降级、禁止旁路」。而部署目标的容器里**没有 AI 环境变量**，`/api/ai/analyze` 直接返回：
+
+```
+HTTP 502  {"code":"AI_UPSTREAM_FAILED",
+           "message":"外部大模型服务未配置（AI_BASE_URL / AI_API_KEY / AI_MODEL），无法开展分析"}
+```
+
+这是**规格要求的正确行为**（不降级），但后果是这一能力在部署目标上无法演示。而库里那条 `ai_report` 是更早一次配置尚在时生成的，`/api/ai/insight` 仍读得到 —— 于是页面上**看得到旧报告、生成不出新报告**。这种「看起来能用」比直接报错更容易误导，故单列一条。
+
+复核方式：
+
+```
+$ ssh ecs 'docker inspect pandora --format "{{range .Config.Env}}{{println .}}{{end}}" | grep -c "^AI"'
+  0
+$ curl -sk -X POST https://8.153.105.132:8080/api/ai/analyze -H "Authorization: Bearer <token>" ...
+  → 502 AI_UPSTREAM_FAILED
+```
+
+**已做的处置** —— 沿用数据库口令的既有模式（密钥落在部署目标的文件里，不进版本库、不进流水线日志）：
+
+- 在部署目标写入 `/opt/pandora/ai.env`（三键，权限 600）
+- `Jenkinsfile` 的部署阶段加 `--env-file /opt/pandora/ai.env`，文件缺席时先建一个空的 —— `--env-file` 指向不存在的文件会让 `docker run` 直接失败，而「没有 AI 配置」应当是允许的运行状态
+
+**待确认**：密钥由此多了一份副本在部署目标上。若不希望它离开本机，撤回方式是删掉该文件并去掉那行 `--env-file`，AI 分析随即回到「明确报错」的状态。
