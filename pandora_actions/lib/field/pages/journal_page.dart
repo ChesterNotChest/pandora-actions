@@ -404,11 +404,11 @@ class _JournalPaneState extends State<_JournalPane> {
     );
   }
 
-  /// 「引用任务」——本条日志关联到的任务。
+  /// 「引用任务」——本条日志引用（@）到的任务，就是编辑时勾的那些。
   ///
-  /// 这里显示的不是编辑时勾了哪些，而是服务端认定的关联：日志条挂在哪个
-  /// 任务下，任务就出现在这里。因此在拆解还没产出日志条之前，这里是空的，
-  /// 而那是实情，不该由客户端补一个好看的列表出来。
+  /// 服务端把「引用」与「日志条」分开存：引用是用户的动作，日志条是模型拆解
+  /// 的结果，勾了而模型没提到的任务照样在。这里因此不自己算这份清单 —— 服务端
+  /// 给哪几项就摆哪几项，客户端补一个更好看的列表出来只会与服务端不一致。
   Widget _referencedCard(BuildContext context, JournalView journal) {
     final refs = journal.referencedTasks ?? const <NamedRef>[];
     // 卡片没单独配过色，就是 M3 那个默认容器色（与日历里那条渐隐边同一个取法）。
@@ -418,7 +418,7 @@ class _JournalPaneState extends State<_JournalPane> {
     return _SectionCard(
       title: '引用任务',
       child: refs.isEmpty
-          ? const _Hint('这条日志还没有关联任务。关联是拆解的产物：日志条挂到哪个任务下，哪个任务就出现在这里。')
+          ? const _Hint('这条日志还没有引用任务。编辑时勾一项已有任务，它就出现在这里。')
           // 单行横向可拖，不换行。
           //
           // 原先用 Wrap 折行，任务名一长卡片就被撑高、每行个数还不一样，看着
