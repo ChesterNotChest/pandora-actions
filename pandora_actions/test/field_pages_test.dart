@@ -1,99 +1,25 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/core/session/session.dart';
 import 'package:pandora_actions/core/session/session_scope.dart';
 import 'package:pandora_actions/field/pages/calendar_page.dart';
 import 'package:pandora_actions/field/pages/home_page.dart';
 import 'package:pandora_actions/field/pages/profile_page.dart';
 
-/// 临时的员工端三页冒烟：用一层假 HTTP 按路径给应答，不碰网络。
-typedef Handler = (int status, Object body) Function(
-  String method,
-  String path,
-  String requestBody,
-);
+import 'support/fake_api.dart';
+import 'support/field_server.dart';
 
+/// 员工端三页的**行为**测试：页面在各种服务端应答下的样子与反应。
+///
+/// 与它互补的是 test/button_coverage_field_test.dart —— 那份用例保证页面上每个
+/// 可点控件都被点过一遍。两者共用 test/support 下的假 HTTP 层与数据夹具。
 void main() {
-  Map<String, Object?> task(
-    int id,
-    String name,
-    String priority,
-    String source, {
-    int entryCount = 0,
-    String? detail,
-  }) => {
-    'id': id,
-    'name': name,
-    'detail': detail,
-    'priority': priority,
-    'status': '进行中',
-    'source': source,
-    'creatorId': 9,
-    'creatorName': source == '个人' ? '我' : '老总',
-    'startTime': '2026-09-01T09:00:00',
-    'endTime': '2026-09-30T18:00:00',
-    'entryCount': entryCount,
-    'assignees': [
-      {'id': 2, 'name': '我'},
-    ],
-    'entries': <Object>[],
-  };
-
-  /// 四格：公司高、公司低、个人低有任务，个人高为空。
-  final homeJson = {
-    'success': true,
-    'data': {
-      'dispatchedHigh': [
-        task(1, '容器镜像归属改造', '高', '公司',
-            entryCount: 2, detail: '按 image_id 解析镜像'),
-      ],
-      'dispatchedLow': [task(3, '日报汇总', '低', '公司')],
-      'createdHigh': <Object>[],
-      'createdLow': [task(2, '导出功能', '低', '个人')],
-    },
-  };
-
-  final allTasksJson = {
-    'success': true,
-    'data': [
-      task(1, '容器镜像归属改造', '高', '公司', entryCount: 2),
-      task(3, '日报汇总', '低', '公司'),
-      task(2, '导出功能', '低', '个人'),
-    ],
-  };
-
-  final entriesJson = {
-    'success': true,
-    'data': [
-      {
-        'id': 11,
-        'taskId': 1,
-        'taskName': '容器镜像归属改造',
-        'content': '改完了 image_id 的解析',
-        'createdAt': '2026-09-23T20:00:01',
-      },
-      {
-        'id': 12,
-        'taskId': 1,
-        'taskName': '容器镜像归属改造',
-        'content': '补了快照回落',
-        'createdAt': '2026-09-23T20:00:02',
-      },
-    ],
-  };
-
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  const weekdayNames = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-  final todayName = weekdayNames[today.weekday - 1];
+  final todayName = weekdayNameOf(today);
 
   /// 与今天同一周、同一月，但不是今天的那一天 —— 用来验「点日期＝选中」。
   DateTime pickOtherDay() {
-    final monday = _mondayOf(today);
+    final monday = mondayOf(today);
     for (var i = 0; i < 7; i++) {
       final d = DateTime(monday.year, monday.month, monday.day + i);
       if (d.year == today.year && d.month == today.month && d.day != today.day) {
@@ -104,121 +30,10 @@ void main() {
   }
 
   final otherDay = pickOtherDay();
-  final calendarJson = {
-    'success': true,
-    'data': {
-      'year': now.year,
-      'month': now.month,
-      'days': [
-        {
-          'date': _key(today),
-          'tasks': [task(1, '容器镜像归属改造', '高', '公司', entryCount: 2)],
-        },
-      ],
-    },
-  };
-
-  Map<String, Object?> profileJson(String name) => {
-    'success': true,
-    'data': {
-      'id': 1,
-      'username': 'zhangsan',
-      'name': name,
-      'position': '研发工程师',
-      'jobTitle': '中级工程师',
-      'age': 30,
-      'mbti': 'INTJ',
-      'avatarUrl': null,
-      'departments': [
-        {'id': 1, 'name': '研发部'},
-      ],
-      'teams': [
-        {'id': 2, 'name': '平台组'},
-      ],
-    },
-  };
-
-  /// 近一年的绿墙：让四档颜色都出现。
-  final statsJson = {
-    'success': true,
-    'data': {
-      'entryCount': 12,
-      'journalCount': 5,
-      'workTaskCount': 3,
-      'heatmap': [
-        for (var i = 364; i >= 0; i--)
-          {
-            'date': _key(DateTime(now.year, now.month, now.day - i)),
-            'count': i % 6 == 0
-                ? 5
-                : i % 4 == 0
-                    ? 2
-                    : i % 3 == 0
-                        ? 1
-                        : 0,
-          },
-      ],
-    },
-  };
-
-  Future<void> runWith(
-    Handler handler,
-    Future<void> Function(Session) body,
-  ) async {
-    // Session 一构造就把 chopper 客户端建好，故必须在假 HTTP 的 zone 里构造。
-    await HttpOverrides.runZoned(() async {
-      final session = Session();
-      addTearDown(session.dispose);
-      await body(session);
-    }, createHttpClient: (_) => _FakeClient(handler));
-  }
-
-  Future<void> pump(WidgetTester tester, Session session, Widget page) async {
-    tester.view.physicalSize = const Size(1080, 2070);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      SessionScope(session: session, child: MaterialApp(home: page)),
-    );
-    await tester.pumpAndSettle();
-  }
-
-  Handler fieldHandler({
-    Object? home,
-    Object? profile,
-    Object? stats,
-    void Function(String method, String path, String body)? onCall,
-    String putName = '张三丰',
-  }) =>
-      (method, path, body) {
-        onCall?.call(method, path, body);
-        if (path == '/api/tasks/home') return (200, home ?? homeJson);
-        if (path == '/api/tasks') return (200, allTasksJson);
-        if (path == '/api/tasks/1/entries') return (200, entriesJson);
-        if (path.startsWith('/api/tasks/') && path.endsWith('/entries')) {
-          // 其余任务一条日志条都没有 —— 有则展示、无则不展示。
-          return (200, {'success': true, 'data': <Object>[]});
-        }
-        if (path == '/api/tasks/calendar') return (200, calendarJson);
-        if (path == '/api/profile' && method == 'GET') {
-          return (200, profile ?? profileJson('张三'));
-        }
-        if (path == '/api/profile' && method == 'PUT') {
-          return (200, profileJson(putName));
-        }
-        if (path == '/api/profile/stats') return (200, stats ?? statsJson);
-        return (
-          404,
-          {
-            'success': false,
-            'error': {'message': '没这条路径: $path'},
-          }
-        );
-      };
 
   testWidgets('主页：四格齐备，任务就地展开看得到详情与日志条', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldHomePage());
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
       expect(tester.takeException(), isNull);
 
       expect(find.text('他人派发 · 高'), findsOneWidget);
@@ -241,9 +56,97 @@ void main() {
     });
   });
 
+  testWidgets('主页：四格等大、铺满可用区域，空态与满态一般高', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
+
+      // 四个板块的矩形：宽高逐个相同 —— 高度是外层分的那一份，与格里有
+      // 几条任务无关（「自己创建 · 高」是空的，另外三格有货）。
+      final rects = <Rect>[
+        for (final key in _panelKeys)
+          tester.getRect(find.byKey(ValueKey<String>('panel-$key'))),
+      ];
+      for (final rect in rects) {
+        expect(rect.width, closeTo(rects.first.width, 0.01));
+        expect(rect.height, closeTo(rects.first.height, 0.01));
+      }
+      // 两行两列：上行在上、下行在下，同行的两块并排
+      expect(rects[0].top, closeTo(rects[1].top, 0.01));
+      expect(rects[2].top, closeTo(rects[3].top, 0.01));
+      expect(rects[2].top, greaterThan(rects[0].bottom));
+      expect(rects[0].right, lessThan(rects[1].left));
+      // 填满可用区域：四块加中间的缝，把页面横向占满、纵向也占到底
+      final body = tester.getRect(find.byType(Scaffold));
+      expect(rects[0].left, greaterThan(body.left));
+      expect(rects[3].right, lessThan(body.right));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('主页：任务名单行不换行，横向拖得动', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
+
+      final name = tester.widget<Text>(find.text('容器镜像归属改造'));
+      expect(name.maxLines, 1);
+      expect(name.softWrap, isFalse);
+      // 名字包在一个横向滚动区里 —— 拖它就能看完长名字
+      expect(
+        find.ancestor(
+          of: find.text('容器镜像归属改造'),
+          matching: find.byWidgetPredicate(
+            (w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('主页：展开从那一行长到铺满屏幕，点任意处收起，且不是弹窗', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
+
+      final row = find.byKey(const ValueKey<String>('task-1'));
+      final rowRect = tester.getRect(row);
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+
+      await tester.tap(row);
+      // 只泵一帧：动画的起点就是这一行。
+      await tester.pump();
+      final panel = find.byKey(const ValueKey<String>('task-expand-panel'));
+      final started = tester.getRect(panel);
+      expect(started.left, closeTo(rowRect.left, 1));
+      expect(started.top, closeTo(rowRect.top, 1));
+      expect(started.width, closeTo(rowRect.width, 1));
+      // 不是真弹窗：没有 Dialog，也没有多出一层路由（「主页」还压在下头）
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('主页'), findsOneWidget);
+
+      // 播完之后铺满屏幕
+      await tester.pumpAndSettle();
+      final grown = tester.getRect(panel);
+      expect(grown.left, closeTo(0, 1));
+      expect(grown.top, closeTo(0, 1));
+      expect(grown.width, closeTo(screen.width, 1));
+      expect(grown.height, closeTo(screen.height, 1));
+
+      // 点任意处收起（这里点的是面板正中偏下，落在内容里而不是遮罩上）
+      await tester.tapAt(
+        Offset(grown.center.dx, grown.center.dy + screen.height / 6),
+      );
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      // 收起之后那一行还在原处
+      expect(tester.getRect(row), rowRect);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('主页：没有日志条的任务展开后照常显示详情，日志条区域为空', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldHomePage());
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
 
       await tester.tap(find.text('日报汇总'));
       await tester.pumpAndSettle();
@@ -257,8 +160,8 @@ void main() {
   });
 
   testWidgets('主页：点板块标题进该格的完整内容，按来源与优先级筛', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldHomePage());
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
 
       await tester.tap(find.text('他人派发 · 高'));
       await tester.pumpAndSettle();
@@ -275,22 +178,27 @@ void main() {
 
   testWidgets('主页：取数失败给重试，不白屏', (tester) async {
     final handler = fieldHandler(
-      home: {
-        'success': false,
-        'error': {'message': '服务端开小差了'},
+      overrides: {
+        'GET /api/tasks/home': (
+          200,
+          {
+            'success': false,
+            'error': {'message': '服务端开小差了'},
+          }
+        ),
       },
     );
-    await runWith(handler, (session) async {
-      await pump(tester, session, const FieldHomePage());
+    await runWithApi(handler, (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
       // 错的是响应体不是状态码，故这里 200 + success:false 也走失败分支
       expect(find.text('重试'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('视图：月视图是月标题 + 周条 + 当日列表三段', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldCalendarPage());
+  testWidgets('视图：月视图是月标题 + 星期表头 + 整月网格，任务画成横条', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
       expect(tester.takeException(), isNull);
 
       // 大号月标题
@@ -298,78 +206,190 @@ void main() {
         find.text('${now.year}.${now.month.toString().padLeft(2, '0')}'),
         findsOneWidget,
       );
-      // 周条：周一…周日七列
-      for (final name in const ['周一', '周二', '周三', '周四', '周五', '周六', '周日']) {
+      // 星期表头：一…日，周一起（与草图一致）
+      for (final name in _weekdayChars) {
         expect(find.text(name), findsOneWidget);
       }
-      // 有安排的日带圆点：本月只有今天有任务
-      expect(find.byWidgetPredicate(_isDot), findsOneWidget);
-      // 当日列表：选中的是今天
-      expect(find.text('${today.month} 月 ${today.day} 日 $todayName'),
-          findsOneWidget);
-      expect(find.text('共 1 项任务'), findsOneWidget);
-      expect(find.text('容器镜像归属改造'), findsOneWidget);
-      expect(find.text('查看当天'), findsOneWidget);
+      // 整月网格：从 1 号到月末，每一天都在
+      final lastDay = DateTime(now.year, now.month + 1, 0).day;
+      for (final day in [1, 15, lastDay]) {
+        expect(
+          find.byKey(
+            ValueKey('day-${dateText(DateTime(now.year, now.month, day))}'),
+          ),
+          findsOneWidget,
+        );
+      }
+      // 今天那一列带实心方块
+      expect(find.byWidgetPredicate(_isTodayBadge), findsOneWidget);
+      // 有安排的任务画成了横条：小圆点那套已经不在
+      expect(find.byWidgetPredicate(_isDot), findsNothing);
+      // 夹具里那条任务跨整月，跨几周就有几段条
+      expect(_allBars(), findsNWidgets(_fixtureSegments(now)));
+
+      // 周条那三段已经不在：周视图是被规格禁掉的形态
+      expect(find.byTooltip('上一周'), findsNothing);
+      expect(find.byTooltip('下一周'), findsNothing);
+      expect(find.text('查看当天'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('视图：点日期＝选中并就地刷新列表，不跳页', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldCalendarPage());
+  testWidgets('视图：条按真实起止横跨天数列，跨若干周就切若干段', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
 
-      await tester.tap(find.text('${otherDay.day}'));
+      // 夹具那条任务（见 support/field_server.dart）的真实起止，裁到本月。
+      final first = DateTime(now.year, now.month, 1);
+      final last = DateTime(now.year, now.month + 1, 0);
+      final start = _fixtureStart.isBefore(first) ? first : _fixtureStart;
+      final end = _fixtureEnd.isAfter(last) ? last : _fixtureEnd;
+      // 本月不是 2026 年 9 月时这条任务的区间落不到网格上，跳过几何断言。
+      if (start.isAfter(last) || end.isBefore(start)) return;
+
+      // 起始那一天所在的列：条**恰好**从这一列的左边开始（只留 1.5px 的
+      // 圆角缝），不是从它被归档的那一天、也不是整行从头开始。
+      final row = _weekRowOf(start);
+      final bar = tester.getRect(find.byKey(ValueKey('bar-1-w$row')));
+      final startCol =
+          tester.getRect(find.byKey(ValueKey('day-${dateText(start)}')));
+      expect(bar.left, closeTo(startCol.left, 2));
+
+      // 截止那一天所在的列：条的右端也压在这一列的右边（同样只留圆角缝）。
+      final endRow = _weekRowOf(end);
+      final endBar = tester.getRect(find.byKey(ValueKey('bar-1-w$endRow')));
+      final endCol = tester.getRect(find.byKey(ValueKey('day-${dateText(end)}')));
+      expect(endBar.right, closeTo(endCol.right, 2));
+
+      // 被周界切断的那一端不做圆角、也不留缝 —— 两段看上去是一根条断成
+      // 两截，而不是各自独立的两根。起始那一行正是最典型的：左端是任务的
+      // 真开始（圆角），右端被周界切开（方角）。
+      final weekStart =
+          DateTime(start.year, start.month, start.day - (start.weekday - 1));
+      final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+      final head = tester.widget<Container>(find.byKey(ValueKey('bar-1-w$row')));
+      final radius =
+          (head.decoration! as BoxDecoration).borderRadius! as BorderRadius;
+      expect(
+        radius.topLeft,
+        // 任务的真开始落在上月时，这一端才是被切开的。
+        _fixtureStart.isBefore(first) ? Radius.zero : const Radius.circular(4),
+      );
+      expect(
+        radius.topRight,
+        end.isAfter(weekEnd) ? Radius.zero : const Radius.circular(4),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('视图：同一天堆不下的条按优先级取舍，并在行尾说清', (tester) async {
+    // 五条任务全落在同一天、区间完全重叠 —— 一行最多四条车道，必丢一条。
+    final day = dateText(today);
+    String at(int hour) =>
+        '${day}T${hour.toString().padLeft(2, '0')}:00:00';
+    Map<String, Object?> entry(int id, String name, String priority) => {
+          'id': id,
+          'name': name,
+          'detail': null,
+          'priority': priority,
+          'status': '进行中',
+          'source': '公司',
+          'creatorId': 9,
+          'creatorName': '老总',
+          'startTime': at(9),
+          'endTime': at(18),
+          'entryCount': 0,
+          'assignees': <Object>[],
+          'entries': <Object>[],
+        };
+    final handler = fieldHandler(
+      overrides: {
+        'GET /api/tasks/calendar': (
+          200,
+          {
+            'success': true,
+            'data': {
+              'year': today.year,
+              'month': today.month,
+              'days': [
+                {
+                  'date': day,
+                  'tasks': [
+                    entry(11, '重叠一', '低'),
+                    entry(12, '重叠二', '低'),
+                    entry(13, '重叠三', '低'),
+                    entry(14, '重叠四', '低'),
+                    entry(15, '重叠高', '高'),
+                  ],
+                },
+              ],
+            },
+          }
+        ),
+      },
+    );
+    await runWithApi(handler, (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
+
+      // 四条车道封顶：渲染出来的是四条，不是五条
+      expect(_allBars(), findsNWidgets(4));
+      // 高优先级那条一定在 —— 丢掉的是排序末尾的低优先级
+      final row = _weekRowOf(today);
+      expect(find.byKey(ValueKey('bar-15-w$row')), findsOneWidget);
+      // 纵向堆叠：四条各自占一行，没有叠在同一处
+      final tops = <double>{
+        for (final bar in _bars(tester)) tester.getRect(bar).top,
+      };
+      expect(tops.length, 4);
+      // 丢掉的条不静默吞掉
+      expect(find.text('另有 1 条未显示'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('视图：点某一日即进该日的日视图', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
+
+      await tester.tap(find.byKey(ValueKey('day-${dateText(otherDay)}')));
       await tester.pumpAndSettle();
 
-      // 还在月视图这一页
-      expect(find.text('视图'), findsOneWidget);
+      // 月视图整页退出，进的是那一天的日视图
+      expect(find.text('视图'), findsNothing);
       expect(
         find.text(
           '${otherDay.month} 月 ${otherDay.day} 日 '
-          '${weekdayNames[otherDay.weekday - 1]}',
+          '${weekdayNameOf(otherDay)}',
         ),
         findsOneWidget,
       );
+      // 那一天没有任务（夹具里只有今天有）
       expect(find.text('这一天没有任务'), findsOneWidget);
-      expect(find.text('容器镜像归属改造'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('视图：再点已选中的日期进日视图', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldCalendarPage());
+  testWidgets('视图：点今天进今天那一日的日视图，任务在里面', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
 
-      // 初始选中的就是今天，再点一次＝进日视图
-      await tester.tap(find.text('${today.day}'));
+      await tester.tap(find.byKey(ValueKey('day-${dateText(today)}')));
       await tester.pumpAndSettle();
 
       expect(find.text('视图'), findsNothing);
-      expect(
-        find.textContaining('${today.month} 月 ${today.day} 日'),
-        findsNWidgets(2), // AppBar 与列表头各一处
-      );
+      expect(find.text('${today.month} 月 ${today.day} 日 $todayName'),
+          findsOneWidget);
       expect(find.textContaining('共 1 项任务'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  });
-
-  testWidgets('视图：「查看当天」也进日视图', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldCalendarPage());
-      await tester.tap(find.text('查看当天'));
-      await tester.pumpAndSettle();
-      expect(find.text('视图'), findsNothing);
       expect(find.text('容器镜像归属改造'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('视图：周条按周翻页，到本月边界即止', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldCalendarPage());
+  testWidgets('视图：翻月换的是整月网格，回到本月回到当月', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
 
-      // 换到下个月：选中落到 1 号，周条落到本月第一周
       await tester.tap(find.byTooltip('下个月'));
       await tester.pumpAndSettle();
       final next = DateTime(today.year, today.month + 1, 1);
@@ -377,54 +397,59 @@ void main() {
         find.text('${next.year}.${next.month.toString().padLeft(2, '0')}'),
         findsOneWidget,
       );
-      final firstMonday = _mondayOf(DateTime(next.year, next.month, 1));
-      expect(find.text(_rangeLabel(firstMonday)), findsOneWidget);
-      expect(_enabled(tester, '上一周'), isFalse);
-      expect(_enabled(tester, '下一周'), isTrue);
-
-      await tester.tap(find.byTooltip('下一周'));
-      await tester.pumpAndSettle();
-      final second = DateTime(
-        firstMonday.year,
-        firstMonday.month,
-        firstMonday.day + 7,
+      // 新月份的整月网格已铺开：1 号与月末都在
+      expect(find.byKey(ValueKey('day-${dateText(next)}')), findsOneWidget);
+      final nextLast = DateTime(next.year, next.month + 1, 0).day;
+      expect(
+        find.byKey(
+          ValueKey('day-${dateText(DateTime(next.year, next.month, nextLast))}'),
+        ),
+        findsOneWidget,
       );
-      expect(find.text(_rangeLabel(second)), findsOneWidget);
-      expect(_enabled(tester, '上一周'), isTrue);
+      // 上个月的格子已经不在
+      expect(find.byKey(ValueKey('day-${dateText(today)}')), findsNothing);
+
+      await tester.tap(find.text('回到本月'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('${now.year}.${now.month.toString().padLeft(2, '0')}'),
+        findsOneWidget,
+      );
+      expect(find.byKey(ValueKey('day-${dateText(today)}')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
   testWidgets('视图：取数失败不白屏，给重试', (tester) async {
-    (int, Object) failing(String method, String path, String body) {
-      if (path == '/api/tasks/calendar') {
-        return (
+    final handler = fieldHandler(
+      overrides: {
+        'GET /api/tasks/calendar': (
           500,
           {
             'success': false,
             'error': {'message': '服务端开小差了'},
           }
-        );
-      }
-      return fieldHandler()(method, path, body);
-    }
+        ),
+      },
+    );
 
-    await runWith(failing, (session) async {
-      await pump(tester, session, const FieldCalendarPage());
+    await runWithApi(handler, (session) async {
+      await pumpPage(tester, session, const FieldCalendarPage());
       expect(find.text('重试'), findsOneWidget);
       expect(find.text('服务端开小差了'), findsOneWidget);
-      // 月标题与周条照常在那儿
+      // 月标题与整月网格照常在那儿 —— 网格不靠数据也能铺出来
       expect(
         find.text('${now.year}.${now.month.toString().padLeft(2, '0')}'),
         findsOneWidget,
       );
+      expect(find.byKey(ValueKey('day-${dateText(today)}')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
   testWidgets('我的：头像、标识、职称、统计与绿墙都在', (tester) async {
-    await runWith(fieldHandler(), (session) async {
-      await pump(tester, session, const FieldProfilePage());
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldProfilePage());
       expect(tester.takeException(), isNull);
 
       expect(find.text('张三'), findsOneWidget);
@@ -448,10 +473,10 @@ void main() {
 
   testWidgets('我的：改个人信息落库后回到本页即刻可见', (tester) async {
     final seen = <String>[];
-    await runWith(
+    await runWithApi(
       fieldHandler(onCall: (m, p, b) => seen.add('$m $p $b')),
       (session) async {
-        await pump(tester, session, const FieldProfilePage());
+        await pumpPage(tester, session, const FieldProfilePage());
         expect(find.text('张三'), findsOneWidget);
 
         await tester.tap(find.text('修改个人信息'));
@@ -479,7 +504,7 @@ void main() {
         if (p == '/api/profile/stats') statsCalls++;
       },
     );
-    await runWith(handler, (session) async {
+    await runWithApi(handler, (session) async {
       var index = 0;
       late StateSetter setIndex;
       tester.view.physicalSize = const Size(1080, 2070);
@@ -521,22 +546,73 @@ void main() {
   });
 }
 
-String _key(DateTime date) {
-  final month = date.month.toString().padLeft(2, '0');
-  final day = date.day.toString().padLeft(2, '0');
-  return '${date.year}-$month-$day';
+/// 月网格的表头：一…日，周一起 —— 与草图一致。
+const List<String> _weekdayChars = ['一', '二', '三', '四', '五', '六', '日'];
+
+/// 主页四格的稳定标识（见 home_page.dart 的 `_Panel.panelKey`）。
+const List<String> _panelKeys = [
+  'dispatchedHigh',
+  'dispatchedLow',
+  'createdHigh',
+  'createdLow',
+];
+
+/// 夹具里那条任务的真实起止（见 support/field_server.dart 的 `task()`）——
+/// 每一条任务用的都是这两个时刻。
+final DateTime _fixtureStart = DateTime(2026, 9, 1);
+final DateTime _fixtureEnd = DateTime(2026, 9, 30);
+
+/// 夹具那条任务在 [month] 这个月里应当被切成几段条：跨几周就几段。
+///
+/// 与 calendar_page.dart 里的裁切规则是同一套 —— 这里重写一遍是刻意的：
+/// 若实现哪天改了裁切或干脆不按真实起止画（例如只画它在桶里的那一天），
+/// 条数与下面的列对位就会对不上，用例变红。
+int _fixtureSegments(DateTime month) {
+  final first = DateTime(month.year, month.month, 1);
+  final last = DateTime(month.year, month.month + 1, 0);
+  final start = _fixtureStart.isBefore(first) ? first : _fixtureStart;
+  final end = _fixtureEnd.isAfter(last) ? last : _fixtureEnd;
+  if (start.isAfter(last) || end.isBefore(start)) return 0;
+  return _weekRowOf(end) - _weekRowOf(start) + 1;
 }
 
-DateTime _mondayOf(DateTime date) =>
-    DateTime(date.year, date.month, date.day - (date.weekday - 1));
-
-/// 周条上那条范围标签，如「9月28日 – 10月4日」。
-String _rangeLabel(DateTime monday) {
-  final end = DateTime(monday.year, monday.month, monday.day + 6);
-  return '${monday.month}月${monday.day}日 – ${end.month}月${end.day}日';
+/// 某一天落在网格的第几行。行是整周切的，月初那几个补齐格也算在头一行里。
+int _weekRowOf(DateTime date) {
+  final leading = DateTime(date.year, date.month, 1).weekday - 1;
+  return (leading + date.day - 1) ~/ 7;
 }
 
-/// 周条上那个 5×5 的圆点。
+/// 网格里当前渲染出来的全部任务条。
+Finder _allBars() => find.byWidgetPredicate(
+      (w) =>
+          w is Container &&
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('bar-'),
+    );
+
+/// 网格里每一根条对应的 Finder —— 量它们各自的纵向位置用。
+Iterable<Finder> _bars(WidgetTester tester) => [
+      for (final element in tester.allElements)
+        if (element.widget is Container &&
+            element.widget.key is ValueKey<String> &&
+            (element.widget.key! as ValueKey<String>)
+                .value
+                .startsWith('bar-'))
+          find.byKey(element.widget.key!),
+    ];
+
+/// 月网格里今天那一列的实心方块（32×32 圆角底）。
+bool _isTodayBadge(Widget widget) {
+  if (widget is! Container) return false;
+  final decoration = widget.decoration;
+  return widget.constraints?.maxWidth == 32 &&
+      widget.constraints?.maxHeight == 32 &&
+      decoration is BoxDecoration &&
+      decoration.color != null;
+}
+
+/// 旧版月网格那个 5×5 的小圆点。已经不用了，留着是为了断言它确实不在 ——
+/// 点了的位置现在被横条占着，「有一天有安排」这件事由条本身说。
 bool _isDot(Widget widget) {
   if (widget is! Container) return false;
   final decoration = widget.decoration;
@@ -544,143 +620,4 @@ bool _isDot(Widget widget) {
       widget.constraints?.maxHeight == 5 &&
       decoration is BoxDecoration &&
       decoration.shape == BoxShape.circle;
-}
-
-/// 带某个 tooltip 的那个按钮此刻可不可点。
-bool _enabled(WidgetTester tester, String tooltip) {
-  final finder = find.ancestor(
-    of: find.byTooltip(tooltip),
-    matching: find.byType(IconButton),
-  );
-  return tester.widget<IconButton>(finder).onPressed != null;
-}
-
-// ── 假 HTTP ─────────────────────────────────────────────────────
-
-class _FakeClient implements HttpClient {
-  _FakeClient(this.handler);
-
-  final Handler handler;
-
-  @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
-      _FakeRequest(method, url, handler);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('${invocation.memberName} 未实现');
-}
-
-class _FakeRequest implements HttpClientRequest {
-  _FakeRequest(this.method, this.uri, this.handler);
-
-  @override
-  final String method;
-  @override
-  final Uri uri;
-  final Handler handler;
-  final _FakeHeaders _headers = _FakeHeaders();
-  final List<int> _bytes = <int>[];
-
-  @override
-  bool followRedirects = true;
-  @override
-  int maxRedirects = 5;
-  @override
-  int contentLength = -1;
-  @override
-  bool persistentConnection = true;
-
-  @override
-  HttpHeaders get headers => _headers;
-
-  @override
-  Future<void> addStream(Stream<List<int>> stream) async {
-    await stream.forEach(_bytes.addAll);
-  }
-
-  @override
-  Future<HttpClientResponse> close() async {
-    final (status, body) = handler(
-      method,
-      uri.path,
-      utf8.decode(_bytes, allowMalformed: true),
-    );
-    return _FakeResponse(status, jsonEncode(body));
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('${invocation.memberName} 未实现');
-}
-
-class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
-  _FakeResponse(this.statusCode, this.body);
-
-  final String body;
-
-  @override
-  final int statusCode;
-
-  @override
-  final HttpHeaders headers = _FakeHeaders();
-
-  @override
-  int get contentLength => -1;
-
-  @override
-  bool get isRedirect => false;
-
-  @override
-  List<RedirectInfo> get redirects => const <RedirectInfo>[];
-
-  @override
-  HttpClientResponseCompressionState get compressionState =>
-      HttpClientResponseCompressionState.notCompressed;
-
-  @override
-  bool get persistentConnection => false;
-
-  @override
-  String get reasonPhrase => '';
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) =>
-      Stream<List<int>>.value(utf8.encode(body)).listen(
-        onData,
-        onError: onError,
-        onDone: onDone,
-        cancelOnError: cancelOnError,
-      );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('${invocation.memberName} 未实现');
-}
-
-class _FakeHeaders implements HttpHeaders {
-  final Map<String, List<String>> _values = {
-    'content-type': <String>['application/json; charset=utf-8'],
-  };
-
-  @override
-  void set(String name, Object value, {bool preserveHeaderCase = false}) {
-    _values[name.toLowerCase()] = value is List
-        ? value.map((e) => '$e').toList()
-        : <String>['$value'];
-  }
-
-  @override
-  void forEach(void Function(String name, List<String> values) action) {
-    _values.forEach(action);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnsupportedError('${invocation.memberName} 未实现');
 }

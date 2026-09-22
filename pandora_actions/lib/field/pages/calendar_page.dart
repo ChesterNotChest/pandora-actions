@@ -5,19 +5,30 @@ import 'package:flutter/material.dart';
 import '../../core/api/generated/openapi.swagger.dart';
 import '../../core/session/session_scope.dart';
 
-/// 员工端视图页 —— 默认月视图：**月标题 + 周条 + 当日列表**。
+/// 员工端视图页 —— 默认月视图：**月标题 + 星期表头 + 整月日期网格**，
+/// 网格里每一天格不再只是日号加小圆点，而是**把任务画成横条**。
 ///
-/// 这个形态照的是需求材料里作为「月视图好实践」的那张参考图（见
-/// openspec/specs/calendar-view 的「月视图的样子」）：大号月份标题、一条
-/// 周一…周日的横向周条（日号 + 有安排的日带彩色圆点）、以及所选那一日的
-/// 条目列表。参考图里的「日程 / 待办」双分栏与底部「专注 / 统计」入口是
-/// 规格点名的「参考实现不构成要求」，本页没有。
+/// 骨架照视图草图左块：大号月份标题、一行星期表头（一…日）、以及**静态铺开
+/// 的整月网格** —— 七列，每一行就是一周（周一起）。草图上被标为「周视图」的
+/// 右块（带时间轴的按周翻页）**不做**：openspec/specs/calendar-view 明说只
+/// 提供月与日两种粒度，年视图与周视图不作数。故本页没有按周翻页、没有粒度
+/// 切换控件，也没有草图上底部那排「年 / 月 / 周 / 日」。
 ///
-/// 只有月与日两种粒度：周条是**月视图内部的导航**（按周前后翻），不是「周
-/// 视图」，故本页不放粒度切换控件。点日期＝选中并就地刷新下方列表；进日视图
-/// 另有两个入口 —— 列表头上的「查看当天」，以及再点一次已选中的日期。
+/// 格子里的横条照的是草图**中间那一块**：一整月铺开成若干行，每行是一周，
+/// 一条任务按它**真实的起止**横跨对应的天数列 —— 跨天的条是一根连续的条，
+/// 不是每天各画一个；同一周里时间上不重叠的任务共用一条车道（草图上周一
+/// 「写日报」、周二「聚会」、周三「去美术馆」正排在同一根横线上），重叠的
+/// 往下错开一条车道。**这不是周视图**：整月仍在一屏里静态铺开、不翻页、
+/// 不提供周粒度，行只是月网格本来就有的行。
+///
+/// 草图上日期格里的农历小字**不做**：工程没有农历库也不引依赖。
+///
+/// 点某一日即进入该日的日视图 —— 规格「由月视图进入日视图」。可点的是**整
+/// 个日列**（日号连同它下面那一列），不只是日号那块小方块。
 ///
 /// 呈现内容是任务，且排期只做呈现 —— 这里没有、也不会有改动排期的入口。
+/// 条本身也不可点：一格里的可点目标始终只有一个（那一列），点哪都进同一天
+/// 的日视图，不因为按在条上还是按在日号上而分叉。
 class FieldCalendarPage extends StatefulWidget {
   const FieldCalendarPage({super.key});
 
@@ -28,12 +39,6 @@ class FieldCalendarPage extends StatefulWidget {
 class _FieldCalendarPageState extends State<FieldCalendarPage> {
   late int _year;
   late int _month;
-
-  /// 周条上被选中的那一天（当天 00:00）。下方列表跟着它走。
-  late DateTime _selected;
-
-  /// 周条的第一天，恒为周一。按周翻页时整条向前/向后挪一周。
-  late DateTime _weekStart;
 
   CalendarMonth? _monthData;
   bool _loading = true;
@@ -50,7 +55,6 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
     final now = DateTime.now();
     _year = now.year;
     _month = now.month;
-    _resetSelection();
   }
 
   @override
@@ -68,26 +72,6 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
-  }
-
-  /// 换月之后选中哪一天：回到本月就选今天，否则选当月 1 号。
-  void _resetSelection() {
-    final now = DateTime.now();
-    final isCurrent = now.year == _year && now.month == _month;
-    _selected = isCurrent
-        ? DateTime(now.year, now.month, now.day)
-        : DateTime(_year, _month, 1);
-    _weekStart = _weekStartFor(_selected);
-  }
-
-  /// 含 [date] 的那一周，并夹在本月的几周之内。**结果恒为周一** —— 夹的是
-  /// 选中的那一天所属的周，而不是把周一本身夹到月初（那样会得到一个月中
-  /// 日期，七列的星期标签就全错位了）。
-  DateTime _weekStartFor(DateTime date) {
-    var monday = _mondayOf(date);
-    if (monday.isBefore(_firstMonday)) monday = _firstMonday;
-    if (monday.isAfter(_lastMonday)) monday = _lastMonday;
-    return monday;
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -142,34 +126,8 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
       _monthData = null;
       _loading = true;
       _error = null;
-      _resetSelection();
     });
     _load();
-  }
-
-  /// 在月内前后翻一周。选中日跟着挪到新一周的同一列 —— 否则列表里还是上一周
-  /// 那一天，与眼睛看到的周条对不上。
-  void _shiftWeek(int delta) {
-    final index = _weekIndex + delta;
-    if (index < 0 || index > _weekCount - 1) return;
-    final first = _firstMonday;
-    final start = DateTime(first.year, first.month, first.day + index * 7);
-    final offset = _selected.weekday - 1;
-    final moved = DateTime(start.year, start.month, start.day + offset);
-    setState(() {
-      _weekStart = start;
-      // 同一列落在本月之外时（月末那一周的下月几日）退回本月边界日。
-      _selected = _clampTo(_year, _month, moved);
-    });
-  }
-
-  /// 点日期＝选中并就地刷新下方列表；再点一次已选中的那一天＝进日视图。
-  void _selectDate(DateTime date) {
-    if (_isSameDay(date, _selected)) {
-      _openDay(date);
-      return;
-    }
-    setState(() => _selected = date);
   }
 
   void _openDay(DateTime date) {
@@ -179,19 +137,26 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
     );
   }
 
-  DateTime get _firstMonday => _mondayOf(DateTime(_year, _month, 1));
+  /// 本月 1 号在一周里排第几列（周一为第 0 列），也就是网格头上要留几个
+  /// 上月补齐格。
+  int get _leading => DateTime(_year, _month, 1).weekday - 1;
 
-  DateTime get _lastMonday =>
-      _mondayOf(DateTime(_year, _month + 1, 0)); // 0 号即上月最后一天
+  int get _dayCount => DateTime(_year, _month + 1, 0).day; // 0 号即上月最后一天
 
-  int get _weekCount =>
-      ((_lastMonday.difference(_firstMonday).inDays) / 7).round() + 1;
+  /// 网格行数：补齐格数加本月天数，向上取整到整周。四到六行 —— 二月正好
+  /// 从周一开始时是四行，三十一天且不占满时是六行。
+  int get _rowCount => ((_leading + _dayCount) / 7).ceil();
 
-  int get _weekIndex =>
-      ((_weekStart.difference(_firstMonday).inDays) / 7).round();
+  /// 网格第 [index] 格是哪一天。构造法自己规范化跨月，不受时区影响。
+  DateTime _gridDate(int index) => DateTime(_year, _month, 1 - _leading + index);
 
-  /// 服务端已按月给好每天的条目（`CalendarMonth.days`），这里只把它摊平成
-  /// 「日期 → 当天任务」，周条的圆点与下方列表都取自这一份。
+  /// 服务端已按月给好每天的条目（`CalendarMonth.days`），这里把它摊平成
+  /// 「日期 → 当天任务」。
+  ///
+  /// 这份表**不再决定条怎么画** —— 服务端把一条任务只放进它起始日的那个桶里
+  /// （TaskService.dateOf），跨天的任务在桶里只出现一次，而条要横跨它占的
+  /// 每一天。桶只用来回答「这个月有哪些任务」，跨度得按真实起止另算
+  /// （见 [_spanOf]）。
   Map<String, List<TaskView>> get _tasksByDate {
     final map = <String, List<TaskView>>{};
     for (final day in _monthData?.days ?? const <CalendarDay>[]) {
@@ -202,8 +167,38 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
     return map;
   }
 
-  List<TaskView> _tasksOf(DateTime date) =>
-      _tasksByDate[_dateKey(date)] ?? const <TaskView>[];
+  /// 本月要摆上网格的全部任务，按 id 去重。桶里同一条任务只该出现一次，但
+  /// 服务端将来若改成「跨天就进每天的桶」，这里也不会把它画成两根条。
+  List<TaskView> _monthTasks(Map<String, List<TaskView>> byDate) {
+    final seen = <String>{};
+    final all = <TaskView>[];
+    for (final tasks in byDate.values) {
+      for (final task in tasks) {
+        if (seen.add(_taskKey(task))) all.add(task);
+      }
+    }
+    return all;
+  }
+
+  /// 一条任务在网格上占的真实区间，已裁到本月；与本月不沾边的返回 null。
+  ///
+  /// 起止取「开始时间，没有则取结束时间」，与服务端决定它落在哪一天的判据
+  /// 一致（TaskService.dateOf）——两处判据若分叉，条会从它被归的那天旁边
+  /// 长出来。裁到本月是因为条画在本月的格子里：跨到上月或下月的部分没有
+  /// 列可占，只以「被切断的端口」表示（见 [_BarSegment.cutLeft]）。
+  _TaskSpan? _spanOf(TaskView task) {
+    final first = DateTime(_year, _month, 1);
+    final last = DateTime(_year, _month, _dayCount);
+    final rawStart = _dayOf(task.startTime) ?? _dayOf(task.endTime);
+    if (rawStart == null) return null;
+    final rawEnd = _dayOf(task.endTime) ?? rawStart;
+    if (rawStart.isAfter(last) || rawEnd.isBefore(first)) return null;
+    final start = rawStart.isBefore(first) ? first : rawStart;
+    var end = rawEnd.isAfter(last) ? last : rawEnd;
+    // 结束早于开始是数据漂移。退化成一整天，总比画出一根负长度的条好。
+    if (end.isBefore(start)) end = start;
+    return _TaskSpan(task: task, start: start, end: end);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -228,9 +223,21 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
           children: [
             _monthHeader(),
             const SizedBox(height: 10),
-            _weekStrip(),
-            const SizedBox(height: 10),
-            _daySection(),
+            _monthGrid(),
+            // 有旧数据、只是这次刷新失败时才挂横幅；首取就失败的话下面那屏
+            // 「重试」已经把话说完了，不必重复一遍。
+            if (_monthData != null && _error != null)
+              _ErrorBanner(message: _error!),
+            if (_monthData == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 28),
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _RetryView(
+                        message: _error ?? '没有取到本月任务',
+                        onRetry: () => _load(),
+                      ),
+              ),
           ],
         ),
       ),
@@ -301,235 +308,381 @@ class _FieldCalendarPageState extends State<FieldCalendarPage> {
     );
   }
 
-  /// 周条：按周翻页 + 七天各一列（星期、日号、有安排则带彩色圆点）。
-  Widget _weekStrip() {
+  /// 星期表头 + 整月网格。网格**静态铺开整月**：不按周翻页、不横向滑动，
+  /// 六月行也在同一屏里（草图上正是如此）。
+  ///
+  /// 行内先是一排日号，日号下面按**车道**摆任务条。高度随条数长 —— 一个月
+  /// 忙起来，网格就更高，这是刻意的：把条压到看不见等于没画。
+  Widget _monthGrid() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final byDate = _tasksByDate;
-    final end = DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 6);
+    final today = DateTime.now();
+    final spans = <_TaskSpan>[];
+    for (final task in _monthTasks(byDate)) {
+      final span = _spanOf(task);
+      if (span != null) spans.add(span);
+    }
     return Card(
       margin: EdgeInsets.zero,
+      // 日列上的水波纹是整列高的，不裁会溢出到卡片圆角外。
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+        padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
         child: Column(
           children: [
             Row(
               children: [
-                IconButton(
-                  tooltip: '上一周',
-                  visualDensity: VisualDensity.compact,
-                  onPressed:
-                      _weekIndex > 0 ? () => _shiftWeek(-1) : null,
-                  icon: const Icon(Icons.chevron_left, size: 20),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      '${_weekStart.month}月${_weekStart.day}日 – '
-                      '${end.month}月${end.day}日',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: scheme.outline),
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        _weekdayChars[i],
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: scheme.outline),
+                      ),
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: '下一周',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _weekIndex < _weekCount - 1
-                      ? () => _shiftWeek(1)
-                      : null,
-                  icon: const Icon(Icons.chevron_right, size: 20),
-                ),
               ],
             ),
-            Row(
-              children: [
-                for (var i = 0; i < 7; i++) Expanded(child: _cell(i, byDate)),
-              ],
-            ),
+            const SizedBox(height: 2),
+            for (var row = 0; row < _rowCount; row++)
+              _weekRow(row, spans, byDate, today),
           ],
         ),
       ),
     );
   }
 
-  /// 周条里第 [offset] 列（0 = 周一）。
-  Widget _cell(int offset, Map<String, List<TaskView>> byDate) {
-    final date = DateTime(
-      _weekStart.year,
-      _weekStart.month,
-      _weekStart.day + offset,
-    );
-    final inMonth = date.year == _year && date.month == _month;
-    return _DayCell(
-      date: date,
-      // 本月之外的那几列没有数据可取，按「无安排」画，且不可点 ——
-      // 免得给出一个假的「这一天没有任务」。
-      tasks: inMonth
-          ? (byDate[_dateKey(date)] ?? const <TaskView>[])
-          : const <TaskView>[],
-      inMonth: inMonth,
-      selected: _isSameDay(date, _selected),
-      today: _isSameDay(date, DateTime.now()),
-      onTap: inMonth ? () => _selectDate(date) : null,
+  /// 网格的一行（一周）。
+  ///
+  /// 两层叠在一起：底下是七个**整列高**的日列（本月的可点，点了进日视图），
+  /// 上面是任务条那一层。条那层套 [IgnorePointer] —— 按在条上等同于按在它
+  /// 底下那一天上，一格里的可点目标始终只有一个。两层共用同一套七等分，
+  /// 条因此与日号逐列对齐。
+  Widget _weekRow(
+    int row,
+    List<_TaskSpan> spans,
+    Map<String, List<TaskView>> byDate,
+    DateTime today,
+  ) {
+    final weekStart = _gridDate(row * 7);
+    final weekEnd =
+        DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+    final segments = <_BarSegment>[];
+    for (final span in spans) {
+      if (span.start.isAfter(weekEnd) || span.end.isBefore(weekStart)) continue;
+      final from = span.start.isBefore(weekStart) ? weekStart : span.start;
+      final to = span.end.isAfter(weekEnd) ? weekEnd : span.end;
+      segments.add(
+        _BarSegment(
+          span: span,
+          col: _dayDiff(from, weekStart),
+          days: _dayDiff(to, from) + 1,
+          start: from,
+          end: to,
+          // 被周界切断的那一端：真身还在上一行 / 下一行，端口不做圆角，
+          // 左右也不留缝，两段看上去就是一根条断成了两截。
+          cutLeft: span.start.isBefore(weekStart),
+          cutRight: span.end.isAfter(weekEnd),
+        ),
+      );
+    }
+    final packed = _packLanes(segments);
+    final height = _dayHeaderHeight +
+        packed.lanes.length * _laneStride +
+        (packed.dropped > 0 ? _overflowStrip : 0);
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Row(
+            children: [
+              for (var col = 0; col < 7; col++)
+                Expanded(child: _dayColumn(_gridDate(row * 7 + col), today)),
+            ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: _dayHeaderHeight,
+            child: IgnorePointer(
+              child: Column(
+                children: [
+                  for (final lane in packed.lanes) _laneRow(row, lane),
+                  if (packed.dropped > 0) _overflowNote(packed.dropped),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  /// 所选那一日的条目列表。
-  Widget _daySection() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final data = _monthData;
-    final tasks = _tasksOf(_selected);
-    return Card(
-      margin: EdgeInsets.zero,
+  /// 车道分配：先按优先级与时间排好序（高在前；同档开始早的在前；再同则跨度
+  /// 长的在前），再逐条放进**第一条容得下它的车道** —— 车道上已占到的最后
+  /// 一天早于本条开始即可共用。相邻两天的任务因此排在同一根横线上，与草图
+  /// 一致。
+  ///
+  /// 车道数封顶 [_maxLanes] 条，装不下的按同一顺序丢掉并计数。封顶的理由是
+  /// 高度：一行十条任务就是十条车道，一行高过一屏，整月反而看不出形状了。
+  /// 丢掉的是排完序之后排在末尾的那些 —— 即「低优先级、且开始更晚」，取舍
+  /// 落在高优先级与先到的任务上。
+  ({List<List<_BarSegment>> lanes, int dropped}) _packLanes(
+    List<_BarSegment> segments,
+  ) {
+    final sorted = [...segments]..sort((a, b) {
+        final highA = a.span.task.priority == '高' ? 0 : 1;
+        final highB = b.span.task.priority == '高' ? 0 : 1;
+        if (highA != highB) return highA - highB;
+        final byStart = _dayDiff(a.start, b.start);
+        if (byStart != 0) return byStart;
+        return b.days - a.days;
+      });
+    final lanes = <List<_BarSegment>>[];
+    final laneEnd = <DateTime>[];
+    var dropped = 0;
+    for (final segment in sorted) {
+      var placed = false;
+      for (var i = 0; i < lanes.length; i++) {
+        if (_dayDiff(segment.start, laneEnd[i]) >= 1) {
+          lanes[i].add(segment);
+          laneEnd[i] = segment.end;
+          placed = true;
+          break;
+        }
+      }
+      if (placed) continue;
+      if (lanes.length < _maxLanes) {
+        lanes.add([segment]);
+        laneEnd.add(segment.end);
+      } else {
+        dropped++;
+      }
+    }
+    return (lanes: lanes, dropped: dropped);
+  }
+
+  /// 一条车道上的一段横条。空白格与条都按七等分占位，横向因此与日号对齐。
+  Widget _laneRow(int row, List<_BarSegment> lane) {
+    final sorted = [...lane]..sort((a, b) => a.col - b.col);
+    final children = <Widget>[];
+    var cursor = 0;
+    for (final segment in sorted) {
+      if (segment.col > cursor) {
+        children.add(
+          Expanded(flex: segment.col - cursor, child: const SizedBox.shrink()),
+        );
+      }
+      children.add(Expanded(flex: segment.days, child: _bar(row, segment)));
+      cursor = segment.col + segment.days;
+    }
+    if (cursor < 7) {
+      children.add(Expanded(flex: 7 - cursor, child: const SizedBox.shrink()));
+    }
+    return SizedBox(
+      height: _laneStride,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 8, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${_selected.month} 月 ${_selected.day} 日 '
-                        '${_weekdayName(_selected)}',
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      if (data != null)
-                        Text(
-                          tasks.isEmpty ? '这一天没有任务' : '共 ${tasks.length} 项任务',
-                          style: theme.textTheme.labelSmall
-                              ?.copyWith(color: scheme.outline),
-                        ),
-                    ],
-                  ),
-                ),
-                // 进日视图的显式入口。日视图是独立一页，有自己的刷新，
-                // 故这里不做成「展开」，而是照旧 push。
-                TextButton.icon(
-                  onPressed: () => _openDay(_selected),
-                  iconAlignment: IconAlignment.end,
-                  icon: const Icon(Icons.chevron_right, size: 16),
-                  label: const Text('查看当天'),
-                ),
-              ],
-            ),
-            // 有旧数据、只是这次刷新失败时才挂横幅；首取就失败的话下面
-            // 那屏「重试」已经把话说完了，不必重复一遍。
-            if (data != null && _error != null)
-              _ErrorBanner(message: _error!),
-            if (data == null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 28),
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _RetryView(
-                        message: _error ?? '没有取到本月任务',
-                        onRetry: () => _load(),
-                      ),
-              )
-            else
-              for (final task in tasks) _TaskCard(task: task),
-          ],
+        padding: const EdgeInsets.only(bottom: _barGap),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
         ),
       ),
+    );
+  }
+
+  Widget _bar(int row, _BarSegment segment) {
+    final scheme = Theme.of(context).colorScheme;
+    final high = segment.span.task.priority == '高';
+    final color = high ? scheme.error : scheme.primary;
+    final name = segment.span.task.name?.trim();
+    return Padding(
+      // 被切断的那一端不留缝：与相邻行的同一根条接得上。
+      padding: EdgeInsets.only(
+        left: segment.cutLeft ? 0 : 1.5,
+        right: segment.cutRight ? 0 : 1.5,
+      ),
+      child: Container(
+        // 一行的同一条任务只画一段，行号入键才不重复。
+        key: ValueKey<String>('bar-${_taskKey(segment.span.task)}-w$row'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.horizontal(
+            left: segment.cutLeft ? Radius.zero : const Radius.circular(4),
+            right: segment.cutRight ? Radius.zero : const Radius.circular(4),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        alignment: Alignment.centerLeft,
+        child: Text(
+          (name == null || name.isEmpty) ? '未命名任务' : name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: high ? scheme.onError : scheme.onPrimary,
+            fontSize: 10,
+            height: 1.1,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 这一行装不下的那些：不静默吞掉，在行尾说明白。
+  Widget _overflowNote(int dropped) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: _overflowStrip,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: Text(
+            '另有 $dropped 条未显示',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.outline,
+              fontSize: 9,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 一根日列。本月的可点（点了进日视图），上下月补齐格不可点 —— 点了会取到
+  /// 另一个月的任务，与眼睛看到的本月对不上。
+  Widget _dayColumn(DateTime date, DateTime today) {
+    final inMonth = date.year == _year && date.month == _month;
+    return _DayColumn(
+      date: date,
+      today: inMonth && _isSameDay(date, today),
+      onTap: inMonth ? () => _openDay(date) : null,
     );
   }
 }
 
-/// 周条里的一列：星期、日号、有安排则带彩色圆点。
-class _DayCell extends StatelessWidget {
-  const _DayCell({
+/// 网格里的一列日。整列可点（点了进该日的日视图），日号落在列的顶端 ——
+/// 上面那层任务条是 `IgnorePointer`，按在条上也落到这里，一天只有一个目标。
+///
+/// 上下月补齐格（[onTap] 为 null）只把列铺满整周、显个淡日号：它不承载本月
+/// 的安排，也不可点。
+class _DayColumn extends StatelessWidget {
+  const _DayColumn({
     required this.date,
-    required this.tasks,
-    required this.inMonth,
-    required this.selected,
     required this.today,
-    this.onTap,
+    required this.onTap,
   });
 
   final DateTime date;
-  final List<TaskView> tasks;
-  final bool inMonth;
-  final bool selected;
   final bool today;
+
+  /// 本月的列可点；补齐格为 null。
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final labelColor = selected
-        ? scheme.primary
-        : (inMonth ? scheme.onSurfaceVariant : scheme.outlineVariant);
-    final numberColor = selected
-        ? scheme.onPrimaryContainer
-        : (inMonth ? scheme.onSurface : scheme.outlineVariant);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          children: [
-            Text(
-              _weekdayName(date),
-              maxLines: 1,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: labelColor,
-                fontWeight: selected ? FontWeight.w700 : null,
+    final filler = onTap == null;
+    final badge = Container(
+      width: 32,
+      height: 32,
+      alignment: Alignment.center,
+      // 今天照草图那颗实心圆角方块（草图上落在 18 号那一格），白字反白 ——
+      // 整月里一眼找到「今天」。
+      decoration: today
+          ? BoxDecoration(
+              color: scheme.primary,
+              borderRadius: BorderRadius.circular(10),
+            )
+          : null,
+      child: Text(
+        '${date.day}',
+        style: filler
+            ? theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.outlineVariant)
+            : theme.textTheme.titleSmall?.copyWith(
+                color: today ? scheme.onPrimary : scheme.onSurface,
+                fontWeight: FontWeight.w600,
               ),
-            ),
-            const SizedBox(height: 4),
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? scheme.primaryContainer : null,
-                border: (!selected && today)
-                    ? Border.all(color: scheme.primary, width: 1.2)
-                    : null,
-              ),
-              child: Text(
-                '${date.day}',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: numberColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 5),
-            SizedBox(height: 6, child: Row(mainAxisSize: MainAxisSize.min, children: _dots(scheme))),
-          ],
-        ),
       ),
     );
-  }
-
-  /// 最多三个点，按当天任务的优先级着色（高＝红、低＝蓝），与任务卡左侧
-  /// 那根色条同一套颜色。
-  List<Widget> _dots(ColorScheme scheme) {
-    final shown = tasks.length > 3 ? 3 : tasks.length;
-    return [
-      for (var i = 0; i < shown; i++)
-        Container(
-          width: 5,
-          height: 5,
-          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: tasks[i].priority == '高' ? scheme.error : scheme.primary,
-          ),
-        ),
-    ];
+    final head = SizedBox(
+      height: _dayHeaderHeight,
+      child: Center(child: badge),
+    );
+    if (filler) {
+      return Column(children: [head, const Spacer()]);
+    }
+    return InkWell(
+      // 日号在整月里唯一，但补齐格里会出现同样的数字（如 30 号），故用日期
+      // 当键 —— 测试与语义都靠它把「哪一列」说清楚。
+      key: ValueKey<String>('day-${_dateKey(date)}'),
+      onTap: onTap,
+      child: Column(children: [head, const Spacer()]),
+    );
   }
 }
+
+/// 一条任务在本月占的真实区间（只到日，已裁到本月）。
+class _TaskSpan {
+  const _TaskSpan({required this.task, required this.start, required this.end});
+
+  final TaskView task;
+  final DateTime start;
+  final DateTime end;
+}
+
+/// 一根任务条落在**某一行（某一周）**里的那一段。
+///
+/// 跨周的条会被切成若干段：每行一段，行内以 [col] 与 [days] 定位。两端用
+/// [cutLeft] / [cutRight] 记下「这一端不是任务的真正端点，而是被周界切开的」。
+class _BarSegment {
+  const _BarSegment({
+    required this.span,
+    required this.col,
+    required this.days,
+    required this.start,
+    required this.end,
+    required this.cutLeft,
+    required this.cutRight,
+  });
+
+  final _TaskSpan span;
+
+  /// 起始列，0..6（周一为 0）。
+  final int col;
+
+  /// 占几列。
+  final int days;
+
+  /// 本行内的起止（已裁到本周），车道复用与排序按它算。
+  final DateTime start;
+  final DateTime end;
+
+  final bool cutLeft;
+  final bool cutRight;
+}
+
+/// 日号那一行的高度。条那一层从这一高度往下摆。
+const double _dayHeaderHeight = 34;
+
+/// 一根条的净高，与条之间的缝。
+const double _barHeight = 14;
+const double _barGap = 3;
+const double _laneStride = _barHeight + _barGap;
+
+/// 一行最多几条车道。封顶是为了高度：一天十条任务就是十条车道，一行高过
+/// 一屏，整月反而看不出形状。装不下的按 [State._packLanes] 的顺序丢掉并
+/// 在行尾说明。
+const int _maxLanes = 4;
+
+/// 行尾那句「另有 N 条未显示」占的高度。
+const double _overflowStrip = 13;
 
 /// 某日的日视图。内容同样只是任务。
 ///
@@ -793,7 +946,7 @@ class _ErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(top: 4, bottom: 8),
+      margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: scheme.errorContainer,
@@ -834,19 +987,9 @@ class _RetryView extends StatelessWidget {
   }
 }
 
-/// 所在周的周一。一律用「构造新日期」而不是加减 Duration —— 构造法由构造
-/// 函数自己规范化，不受时区偏移影响。
-DateTime _mondayOf(DateTime date) =>
-    DateTime(date.year, date.month, date.day - (date.weekday - 1));
-
-/// 把日期夹回指定的那一个月之内。
-DateTime _clampTo(int year, int month, DateTime date) {
-  final first = DateTime(year, month, 1);
-  final last = DateTime(year, month + 1, 0);
-  if (date.isBefore(first)) return first;
-  if (date.isAfter(last)) return last;
-  return date;
-}
+/// 网格表头。**周一起** —— 与草图一致（草图上本月 1 号在第二列，头一格留白，
+/// 2026 年 9 月 1 日正是周二）。
+const List<String> _weekdayChars = ['一', '二', '三', '四', '五', '六', '日'];
 
 /// 星期表头。周一起 —— 中文日历的默认排法。
 const List<String> _weekdayNames = [
@@ -870,6 +1013,22 @@ String _dateKey(DateTime date) {
   final day = date.day.toString().padLeft(2, '0');
   return '${date.year}-$month-$day';
 }
+
+/// 一条任务在页面上的稳定标识。id 缺席时退回「名字 + 开始时间」——夹具和
+/// 真服务端都必然给 id，这一路只是不让 null 把键撞成一个。
+String _taskKey(TaskView task) =>
+    task.id?.toString() ?? '${task.name}@${task.startTime}';
+
+/// 把时间截到「哪一天」。日历是日期维度的，时分不参与。
+DateTime? _dayOf(DateTime? value) =>
+    value == null ? null : DateTime(value.year, value.month, value.day);
+
+/// 两个「只到日」的日期相差几天。按 UTC 相减：本地时区若实行夏令时，
+/// 差 24 小时会算成 23 小时，整天数跟着少一天 —— 网格里差一天就是差了
+/// 一整列。
+int _dayDiff(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day)
+    .difference(DateTime.utc(b.year, b.month, b.day))
+    .inDays;
 
 String _orDash(String? value) =>
     (value == null || value.isEmpty) ? '—' : value;

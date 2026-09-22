@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -10,6 +11,14 @@ import '../../core/session/session_scope.dart';
 /// 板块口径（「他人派发 / 自己创建」× 「高 / 低」）由服务端 `/api/tasks/home`
 /// 直接给出，本页不自己分桶：分桶是业务判定，客户端再判一次只会多出第二套
 /// 口径。排序同理 —— 服务端已按时间优先级排好并截到十条，本页原样呈现。
+///
+/// 版式是**两行两列的四块等大瓦片，恰好铺满可用区域**：高度由外层给定，
+/// 与格里有几条任务无关 —— 空态与满态一般高。内容装不下时在**格内**滚，
+/// 不把卡片撑高（撑高的话四格会散架：一行的高低全由那一格里最长的那个
+/// 决定）。每格自上而下是：顶边色带 + 标题栏 + 内容区。
+///
+/// 任务名不换行，横向拖看全文（见 [_TaskName]）；点一条就地展开，展开态是
+/// 从那一行长到铺满屏幕的高层图层，不是弹窗（见 [_TaskExpandLayer]）。
 ///
 /// 见 openspec/specs/home-dashboard。
 class FieldHomePage extends StatefulWidget {
@@ -129,67 +138,161 @@ class _FieldHomePageState extends State<FieldHomePage> {
         onRetry: () => _load(),
       );
     }
-    return ListView(
-      // 内容不满一屏时也要能下拉刷新。
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+    return Column(
       children: [
-        if (_error != null) _ErrorBanner(message: _error!),
-        _panelRow(
-          left: _Panel(
-            title: '他人派发 · 高',
-            tasks: panels.dispatchedHigh ?? const <TaskView>[],
-            onOpenAll: () => _openAll('他人派发 · 高', mine: false, high: true),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_pagePad, _pagePad, _pagePad, 0),
+            child: _ErrorBanner(message: _error!),
           ),
-          right: _Panel(
-            title: '他人派发 · 低',
-            tasks: panels.dispatchedLow ?? const <TaskView>[],
-            onOpenAll: () => _openAll('他人派发 · 低', mine: false, high: false),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _panelRow(
-          left: _Panel(
-            title: '自己创建 · 高',
-            tasks: panels.createdHigh ?? const <TaskView>[],
-            onOpenAll: () => _openAll('自己创建 · 高', mine: true, high: true),
-          ),
-          right: _Panel(
-            title: '自己创建 · 低',
-            tasks: panels.createdLow ?? const <TaskView>[],
-            onOpenAll: () => _openAll('自己创建 · 低', mine: true, high: false),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // 瓦片高度由可用区域算出来，**不读内容**：四格因此恒定等高，
+              // 空态与满态一个样。屏矮到算不满 [_minTileHeight] 时退到那个
+              // 下限，整块随之可滚 —— 这时宁可滚，也不把格子压成一条缝。
+              final tileHeight = math.max(
+                (constraints.maxHeight - _pagePad * 2 - _gridGap) / 2,
+                _minTileHeight,
+              );
+              return RefreshIndicator(
+                onRefresh: () => _load(silent: true),
+                child: SingleChildScrollView(
+                  // 撑满时也留着下拉，刷新手势才在。
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(_pagePad),
+                  child: SizedBox(
+                    height: tileHeight * 2 + _gridGap,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: _panelRow(
+                            left: _Panel(
+                              panelKey: 'dispatchedHigh',
+                              title: '他人派发 · 高',
+                              mine: false,
+                              high: true,
+                              tasks:
+                                  panels.dispatchedHigh ?? const <TaskView>[],
+                              onOpenAll: () => _openAll(
+                                '他人派发 · 高',
+                                mine: false,
+                                high: true,
+                              ),
+                            ),
+                            right: _Panel(
+                              panelKey: 'dispatchedLow',
+                              title: '他人派发 · 低',
+                              mine: false,
+                              high: false,
+                              tasks: panels.dispatchedLow ?? const <TaskView>[],
+                              onOpenAll: () => _openAll(
+                                '他人派发 · 低',
+                                mine: false,
+                                high: false,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: _gridGap),
+                        Expanded(
+                          child: _panelRow(
+                            left: _Panel(
+                              panelKey: 'createdHigh',
+                              title: '自己创建 · 高',
+                              mine: true,
+                              high: true,
+                              tasks: panels.createdHigh ?? const <TaskView>[],
+                              onOpenAll: () => _openAll(
+                                '自己创建 · 高',
+                                mine: true,
+                                high: true,
+                              ),
+                            ),
+                            right: _Panel(
+                              panelKey: 'createdLow',
+                              title: '自己创建 · 低',
+                              mine: true,
+                              high: false,
+                              tasks: panels.createdLow ?? const <TaskView>[],
+                              onOpenAll: () => _openAll(
+                                '自己创建 · 低',
+                                mine: true,
+                                high: false,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],
     );
   }
 
-  /// 一横排两格。IntrinsicHeight 让两格等高 —— 否则内容多的一格会把另一格
-  /// 比成半截，四格看着就不成阵了。
+  /// 一横排两格。宽度对半分，高度**不在这里定** —— 由外层那两行 Expanded
+  /// 对半分。所以不再需要 IntrinsicHeight 之类「让两格等高」的手法：四格的
+  /// 高度本来就是同一个式子算出来的。
   Widget _panelRow({required Widget left, required Widget right}) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: left),
-          const SizedBox(width: 12),
-          Expanded(child: right),
-        ],
-      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: left),
+        const SizedBox(width: _gridGap),
+        Expanded(child: right),
+      ],
     );
   }
 }
 
+/// 页面四周的内边距，也是四格与屏幕边缘的间距。
+const double _pagePad = 12;
+
+/// 四格之间的间距。
+const double _gridGap = 12;
+
+/// 一格的最小高度。可用区域再小也不把格子压到这个数以下（宁可整块往下滚）。
+const double _minTileHeight = 150;
+
 /// 一个板块。标题可点，进该格的完整内容 ——
 /// openspec/specs/field-navigation 要求每个板块都有这个入口。
+///
+/// 四格的区分度只落在一条**顶边色带**上：色带按优先级着色（高＝红、低＝主题
+/// 色），上下两行本身已是「他人派发 / 自己创建」的分界。之所以不往标题行里
+/// 塞图标或条数，是因为两列并排时标题行已经很窄（360dp 屏上每格约 146dp），
+/// 再添一个元素就会把「他人派发 · 低」这类标题挤成省略号 —— 而标题正是这一
+/// 格的身份。色带不占宽度。
+///
+/// 内容区固定占满剩下的高度（`Expanded`），条数再多也只在格里滚 —— 卡片高度
+/// 因此恒等于外层分给它的那一份，四格永远等高。
 class _Panel extends StatelessWidget {
   const _Panel({
+    required this.panelKey,
     required this.title,
+    required this.mine,
+    required this.high,
     required this.tasks,
     required this.onOpenAll,
   });
 
+  /// 稳定的标识，只给测试量「哪一格、多大」用。四格的标题会变、位置会挪，
+  /// 拿标题当键不如拿它当键。
+  final String panelKey;
+
   final String title;
+
+  /// 本格「谁派的」口径：true＝自己创建，false＝他人派发。只为空格子的
+  /// 那句说明用；数据分桶仍由服务端给。
+  final bool mine;
+
+  /// 本格的优先级口径。整格同优先级，故任务行不必逐条重复它。
+  final bool high;
+
   final List<TaskView> tasks;
   final VoidCallback onOpenAll;
 
@@ -198,15 +301,22 @@ class _Panel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Card(
+      key: ValueKey<String>('panel-$panelKey'),
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // 顶边色带。Card 已 clip，两角自然跟着圆。
+          Container(
+            height: 3,
+            color: high ? scheme.error : scheme.primary,
+          ),
           InkWell(
             onTap: onOpenAll,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+              // 右边少留一点：那颗 chevron 自带视觉留白。
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
               child: Row(
                 children: [
                   Expanded(
@@ -214,7 +324,8 @@ class _Panel extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
                   Text(
@@ -228,53 +339,380 @@ class _Panel extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
-          if (tasks.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Text(
-                '暂无任务',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: scheme.outline),
-              ),
-            )
-          else
-            for (var i = 0; i < tasks.length; i++) ...[
-              _TaskTile(task: tasks[i]),
-              if (i < tasks.length - 1)
-                const Divider(height: 1, indent: 10, endIndent: 10),
-            ],
+          Expanded(
+            child: tasks.isEmpty
+                ? _EmptyPanel(mine: mine, high: high)
+                : ListView.separated(
+                    // 左右留出与标题栏一致的边距：内容不贴着卡片边框。
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                    itemCount: tasks.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, index) =>
+                        _TaskTile(task: tasks[index], highPanel: high),
+                  ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// 一条任务。点一下就地向下展开：详情 + 挂在该任务下的日志条。
+/// 空格子。四格口径不同，空的原因也不同，故除「暂无任务」外再说一句这一格
+/// 收的是什么 —— 只写四个字的话，用户不知道是没数据还是没找对地方。
 ///
-/// 主页接口为了四格各十条把日志条省掉了，只给了条数，故展开时单独取一次
-/// `/api/tasks/:id/entries`；取过一次就留着，反复展开不再请求。
-class _TaskTile extends StatefulWidget {
-  const _TaskTile({required this.task});
+/// 竖直居中、且套一层滚动：格子高度是外层定的，屏矮到装不下时宁可滚，
+/// 也不冒溢出那条黄黑相间。
+class _EmptyPanel extends StatelessWidget {
+  const _EmptyPanel({required this.mine, required this.high});
+
+  final bool mine;
+  final bool high;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final who = mine ? '你创建的' : '别人派给你的';
+    final priority = high ? '高' : '低';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          children: [
+            Icon(Icons.inbox_outlined, size: 22, color: scheme.outlineVariant),
+            const SizedBox(height: 6),
+            Text(
+              '暂无任务',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall
+                  ?.copyWith(color: scheme.outline),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '$who$priority优先级任务\n会出现在这里',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall
+                  ?.copyWith(color: scheme.outlineVariant, fontSize: 10),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 一条任务。点一下就地展开：详情 + 挂在该任务下的日志条。
+///
+/// 展开**不是弹窗**：没有 push 路由、没有 `showDialog`，只是往 `Overlay` 里
+/// 插一块面板，从这一行此刻的位置与尺寸长到铺满屏幕，再点一下原路缩回来
+/// （见 [_TaskExpandLayer]）。行本身只负责把「起点矩形」量出来交给它。
+///
+/// 一行的横向排布是**恒定一行高**的：名字单行、长了就横向拖（[_TaskName]），
+/// 状态与截止另起一行小字。名字若换行，格子里每一行的高低就会随名字长短
+/// 参差不齐 —— 两列并排时每格只有一百多 dp 宽，长名字几乎必然折行。
+class _TaskTile extends StatelessWidget {
+  const _TaskTile({required this.task, required this.highPanel});
 
   final TaskView task;
 
+  /// 所在格的优先级口径。整格同优先级，故任务行不再逐条重复一个「高 / 低」
+  /// 标签 —— 那是噪音。只有**与所在格不符**时才把它显出来（服务端数据若
+  /// 有漂移，不该因为标签被省掉而无从察觉）。
+  final bool highPanel;
+
+  /// 展开这一条：量出本行在屏幕上的矩形，交给高层图层当起点。
+  void _expand(BuildContext context) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final origin = box.localToGlobal(Offset.zero) & box.size;
+    final overlay = Overlay.of(context);
+    late final OverlayEntry entry;
+    var removed = false;
+    void dismiss() {
+      if (removed) return;
+      removed = true;
+      entry.remove();
+    }
+
+    entry = OverlayEntry(
+      builder: (_) => _TaskExpandLayer(
+        task: task,
+        highPanel: highPanel,
+        origin: origin,
+        onDismissed: dismiss,
+      ),
+    );
+    overlay.insert(entry);
+  }
+
   @override
-  State<_TaskTile> createState() => _TaskTileState();
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final task = this.task;
+    final name = task.name?.trim();
+    final status = task.status?.trim();
+    final priority = task.priority;
+    // 与所在格口径不符时才显示（见 highPanel 的说明）。
+    final offPanel = priority != null &&
+        priority.isNotEmpty &&
+        (priority == '高') != highPanel;
+    final entryCount = task.entryCount ?? 0;
+    return InkWell(
+      key: ValueKey<String>('task-${task.id ?? task.name}'),
+      onTap: () => _expand(context),
+      child: Padding(
+        // 上下留白多一点：一行里名字、状态、截止三层，挤在一起就成了「太挤」
+        // 那条反馈。
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _TaskName(
+                    text: (name == null || name.isEmpty) ? '未命名任务' : name,
+                    // 任务名给最重的一档：一行里先看到的是「是什么事」，
+                    // 状态与截止是它的注脚。
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                    fadeColor: theme.colorScheme.surface,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.open_in_full, size: 13, color: scheme.outline),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (status != null && status.isNotEmpty)
+                  _Tag(
+                    text: status,
+                    // 「已关闭」压成灰色：既已结束，就不该和进行中的抢眼。
+                    color: _isClosed(task) ? scheme.outline : scheme.primary,
+                  ),
+                if (offPanel)
+                  _Tag(
+                    text: priority,
+                    color: priority == '高' ? scheme.error : scheme.outline,
+                  ),
+                Text(
+                  _deadlineText(task),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: _deadlineColor(scheme, task),
+                    fontWeight: _isUrgent(task) ? FontWeight.w600 : null,
+                  ),
+                ),
+              ],
+            ),
+            // 有没有日志条一眼可见 —— 这决定要不要展开看。没有就不占版面。
+            if (entryCount > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(Icons.article_outlined, size: 12, color: scheme.outline),
+                  const SizedBox(width: 3),
+                  Text(
+                    '日志 $entryCount 条',
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: scheme.outline),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _TaskTileState extends State<_TaskTile> {
-  bool _expanded = false;
+/// 任务名：**单行，不换行**，字号再长也横着排。
+///
+/// 名字比格子宽时，手指按上去左右拖就能看完；右边压一层渐隐，提示「还有」。
+/// 渐隐**只在真的还有内容时才出现** —— 一直挂着会把名字末尾那几个字永远
+/// 盖住，拖到底也读不全。判断要在布局之后才有（`maxScrollExtent` 是布局的
+/// 产物），故 build 末尾补一帧再判。
+class _TaskName extends StatefulWidget {
+  const _TaskName({
+    required this.text,
+    required this.style,
+    required this.fadeColor,
+  });
+
+  final String text;
+  final TextStyle? style;
+
+  /// 渐隐要融进的那一层底色 —— 它盖在名字上，颜色必须与名字背后的底色一致。
+  final Color fadeColor;
+
+  @override
+  State<_TaskName> createState() => _TaskNameState();
+}
+
+class _TaskNameState extends State<_TaskName> {
+  final ScrollController _controller = ScrollController();
+  bool _more = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_sync);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _sync() {
+    final more = _hasMore();
+    if (more != _more && mounted) setState(() => _more = more);
+  }
+
+  bool _hasMore() {
+    if (!_controller.hasClients) return false;
+    final position = _controller.position;
+    return position.maxScrollExtent - position.pixels > 0.5;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _sync();
+    });
+    return SizedBox(
+      // 撑满整行：渐隐要贴在格子的右边缘，而不是名字自己的右边缘。
+      width: double.infinity,
+      child: Stack(
+        children: [
+          SingleChildScrollView(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            // 回弹会把名字挪出格子，钳住更稳；纵向的拖动仍交给外面那层列表。
+            physics: const ClampingScrollPhysics(),
+            child: Text(
+              widget.text,
+              maxLines: 1,
+              softWrap: false,
+              style: widget.style,
+            ),
+          ),
+          if (_more)
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Container(
+                  width: 20,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        widget.fadeColor.withValues(alpha: 0),
+                        widget.fadeColor,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 任务展开态的高层图层。
+///
+/// **不是弹窗**：不 push 路由、不用 `showDialog`，只是一块插进 `Overlay` 的
+/// 面板 —— 所以页面栈上什么都没多出来，返回键、路由观察者都不受影响。
+///
+/// 动效的要点是**起点**：[origin] 是那一行此刻在屏幕上的矩形，面板从它长到
+/// 铺满屏幕（[Rect.lerp]），圆角一并从行的小圆角收到零。收的时候原路缩回，
+/// 视觉上就是「收回那一行」。内容始终按终态尺寸排版、只是被外面这层裁出来，
+/// 故整个过程里文字不会重排（重排会看到字在跳）。
+class _TaskExpandLayer extends StatefulWidget {
+  const _TaskExpandLayer({
+    required this.task,
+    required this.highPanel,
+    required this.origin,
+    required this.onDismissed,
+  });
+
+  final TaskView task;
+  final bool highPanel;
+
+  /// 起点：那一行在屏幕坐标系里的矩形。
+  final Rect origin;
+
+  /// 收起动画播完之后才回调 —— 调用方据此把 OverlayEntry 摘掉。
+  final VoidCallback onDismissed;
+
+  @override
+  State<_TaskExpandLayer> createState() => _TaskExpandLayerState();
+}
+
+class _TaskExpandLayerState extends State<_TaskExpandLayer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  );
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
 
   /// null 表示还没取过 —— 与「取到但是空的」是两回事，前者要说话，后者不
   /// 占版面。
   List<JournalEntryView>? _entries;
   bool _loadingEntries = false;
   String? _entriesError;
+  bool _closing = false;
+  bool _started = false;
 
-  void _toggle() {
-    setState(() => _expanded = !_expanded);
-    if (_expanded && _entries == null && !_loadingEntries) _loadEntries();
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // 推迟到本帧结束再取：didChangeDependencies 处在构建期，此刻发起只会让
+    // 加载态和数据在同一帧里打架。见 home_page.dart 里同一处说明。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadEntries();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// 收起。先把动画倒着播完再摘图层 —— 直接摘就是「啪」一下消失，起点那行
+  /// 也就不起作用了。
+  void _dismiss() {
+    if (_closing) return;
+    _closing = true;
+    _controller.reverse().then((_) {
+      if (mounted) widget.onDismissed();
+    });
   }
 
   Future<void> _loadEntries() async {
@@ -318,90 +756,155 @@ class _TaskTileState extends State<_TaskTile> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final task = widget.task;
-    final name = task.name?.trim();
-    final priority = task.priority;
-    return InkWell(
-      onTap: _toggle,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final scheme = Theme.of(context).colorScheme;
+    final full = Offset.zero & MediaQuery.sizeOf(context);
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (context, child) {
+        final t = _t.value;
+        return Stack(
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    (name == null || name.isEmpty) ? '未命名任务' : name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
+            // 遮罩：把下层压暗，面板才是「浮起来」的那一块。点它收起。
+            Positioned.fromRect(
+              rect: full,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _dismiss,
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.45 * t),
+                ),
+              ),
+            ),
+            Positioned.fromRect(
+              rect: Rect.lerp(widget.origin, full, t)!,
+              child: ClipRRect(
+                key: const ValueKey<String>('task-expand-panel'),
+                borderRadius: BorderRadius.lerp(
+                  BorderRadius.circular(12),
+                  BorderRadius.zero,
+                  t,
+                )!,
+                child: Material(
+                  color: scheme.surface,
+                  elevation: 8 * t,
+                  child: GestureDetector(
+                    // 面板上点哪儿都收起 —— 交互是「点击收起」，不设关闭键。
+                    // 拖动不触发 onTap，故内容照样能滚。
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _dismiss,
+                    child: OverflowBox(
+                      // 内容按**终态尺寸**排版，只由外面这层裁出来：整段过程
+                      // 里文字不重排，看着是「长出来」而不是「撑变形」。
+                      alignment: Alignment.topLeft,
+                      minWidth: full.width,
+                      maxWidth: full.width,
+                      minHeight: full.height,
+                      maxHeight: full.height,
+                      child: SizedBox(
+                        width: full.width,
+                        height: full.height,
+                        child: _detail(context),
+                      ),
+                    ),
                   ),
                 ),
-                AnimatedRotation(
-                  turns: _expanded ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 150),
-                  child: Icon(
-                    Icons.expand_more,
-                    size: 18,
-                    color: scheme.outline,
-                  ),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (priority != null)
-                  _Tag(text: priority, emphasis: priority == '高'),
-                if (task.status != null) _Tag(text: task.status!),
-                Text(
-                  _deadlineText(task),
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: scheme.outline),
-                ),
-              ],
-            ),
-            if (_expanded) _detail(context),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _detail(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final task = widget.task;
+    final name = task.name?.trim();
     final detail = task.detail?.trim();
+    final status = task.status?.trim();
+    final priority = task.priority;
     final assignees = <String>[
       for (final a in task.assignees ?? const <NamedRef>[])
         if ((a.name ?? '').isNotEmpty) a.name!,
     ];
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            (detail == null || detail.isEmpty) ? '无详情' : detail,
-            style: theme.textTheme.bodySmall,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  (name == null || name.isEmpty) ? '未命名任务' : name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 10),
+              // 没有关闭键，这句就是那条出路 —— 得让人一眼看到。
+              Text(
+                '点任意处收起',
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: scheme.outline),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          _field(context, '来源', task.source),
-          _field(context, '创建者', task.creatorName),
-          _field(context, '开始', _dateTimeText(task.startTime)),
-          _field(context, '截止', _dateTimeText(task.endTime)),
-          _field(context, '关联人', assignees.isEmpty ? '无' : assignees.join('、')),
-          _field(context, '日志条', '${task.entryCount ?? 0} 条'),
-          _entriesSection(context),
-        ],
-      ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  // 展开到整屏，格子那层「整格同优先级、故不逐条重复」的省
+                  // 略不再成立，这里把优先级明白写出来。
+                  _Tag(
+                    text: (priority == null || priority.isEmpty)
+                        ? (widget.highPanel ? '高' : '低')
+                        : priority,
+                    color: (priority == '高' ||
+                            (priority == null && widget.highPanel))
+                        ? scheme.error
+                        : scheme.primary,
+                  ),
+                  if (status != null && status.isNotEmpty)
+                    _Tag(
+                      text: status,
+                      color: _isClosed(task) ? scheme.outline : scheme.primary,
+                    ),
+                  if (task.source != null)
+                    _Tag(text: task.source!, color: scheme.outline),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                (detail == null || detail.isEmpty) ? '无详情' : detail,
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              _field(context, '来源', task.source),
+              _field(context, '创建者', task.creatorName),
+              _field(context, '开始', _dateTimeText(task.startTime)),
+              _field(context, '截止', _dateTimeText(task.endTime)),
+              _field(
+                context,
+                '关联人',
+                assignees.isEmpty ? '无' : assignees.join('、'),
+              ),
+              _field(context, '日志条', '${task.entryCount ?? 0} 条'),
+              _entriesSection(context),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -409,10 +912,10 @@ class _TaskTileState extends State<_TaskTile> {
     final theme = Theme.of(context);
     final text = (value == null || value.isEmpty) ? '—' : value;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Text(
         '$label：$text',
-        style: theme.textTheme.labelSmall
+        style: theme.textTheme.bodySmall
             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
     );
@@ -425,7 +928,7 @@ class _TaskTileState extends State<_TaskTile> {
     final scheme = theme.colorScheme;
     if (_loadingEntries) {
       return const Padding(
-        padding: EdgeInsets.only(top: 6),
+        padding: EdgeInsets.only(top: 10),
         child: Row(
           children: [
             SizedBox(
@@ -442,14 +945,13 @@ class _TaskTileState extends State<_TaskTile> {
     final error = _entriesError;
     if (error != null) {
       return Padding(
-        padding: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.only(top: 4),
         child: Row(
           children: [
             Expanded(
               child: Text(
                 error,
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: scheme.error),
+                style: theme.textTheme.labelSmall?.copyWith(color: scheme.error),
               ),
             ),
             TextButton(
@@ -465,8 +967,8 @@ class _TaskTileState extends State<_TaskTile> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 8),
-        Text('日志条', style: theme.textTheme.labelMedium),
+        const SizedBox(height: 12),
+        Text('日志条', style: theme.textTheme.titleSmall),
         for (final entry in entries) _entryCard(context, entry),
       ],
     );
@@ -477,11 +979,11 @@ class _TaskTileState extends State<_TaskTile> {
     final content = entry.content?.trim();
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.all(8),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -630,7 +1132,8 @@ class _PanelTasksPageState extends State<_PanelTasksPage> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: tasks.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (_, index) => _TaskTile(task: tasks[index]),
+      itemBuilder: (_, index) =>
+          _TaskTile(task: tasks[index], highPanel: widget.high),
     );
   }
 }
@@ -641,34 +1144,74 @@ bool _isMine(TaskView task) => task.source == '个人';
 bool _isHigh(TaskView task) => task.priority == '高';
 
 /// 一行里最要紧的是截止：排期比优先级更能说明「什么时候要」。
+///
+/// 逼近的截止直接说人话 —— 「今天截止」「明天截止」「逾期 3 天」一眼就知道
+/// 该先看哪条；远期的才退回「截止 9-30」这种绝对日期。
 String _deadlineText(TaskView task) {
   final end = task.endTime;
   if (end == null) return '无截止';
+  final days = _daysFromToday(end);
+  if (days < 0) {
+    return _isClosed(task) ? '已于 ${end.month}-${end.day} 截止' : '逾期 ${-days} 天';
+  }
+  if (days == 0) return '今天截止';
+  if (days == 1) return '明天截止';
   return '截止 ${end.month}-${end.day}';
 }
 
-/// 标签。优先级为「高」时着色 —— 四个板块只是按优先级分了上下，格内仍有
-/// 高有低，不着色的话一眼看不出哪条更急。
+/// 截止的着色：逾期＝红（已关闭的不算逾期，它已经结束了），今明两天＝主题色
+/// （值得先看），其余保持灰。
+Color _deadlineColor(ColorScheme scheme, TaskView task) {
+  final end = task.endTime;
+  if (end == null) return scheme.outline;
+  final days = _daysFromToday(end);
+  if (days < 0) return _isClosed(task) ? scheme.outline : scheme.error;
+  if (days <= 1) return scheme.primary;
+  return scheme.outline;
+}
+
+/// 今明两天截止、或已逾期未关闭 —— 这一档的截止文本再加粗，扫一眼就能挑出来。
+bool _isUrgent(TaskView task) {
+  final end = task.endTime;
+  if (end == null) return false;
+  final days = _daysFromToday(end);
+  if (days < 0) return !_isClosed(task);
+  return days <= 1;
+}
+
+bool _isClosed(TaskView task) => task.status == '已关闭';
+
+/// 距今还有几天（只到日）。按 UTC 相减：本地时区若实行夏令时，差 24 小时
+/// 会算成 23 小时，整天数跟着少一天。
+int _daysFromToday(DateTime end) {
+  final now = DateTime.now();
+  final a = DateTime.utc(end.year, end.month, end.day);
+  final b = DateTime.utc(now.year, now.month, now.day);
+  return a.difference(b).inDays;
+}
+
+/// 标签。底色按 [color] 浅填 —— 只描边的话在浅底与窄栏里都太弱。
 class _Tag extends StatelessWidget {
-  const _Tag({required this.text, this.emphasis = false});
+  const _Tag({required this.text, required this.color});
 
   final String text;
-  final bool emphasis;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = emphasis ? scheme.error : scheme.outline;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        border: Border.all(color: color),
+        color: color.withValues(alpha: 0.10),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         text,
-        style: theme.textTheme.labelSmall?.copyWith(color: color),
+        style: Theme.of(context)
+            .textTheme
+            .labelSmall
+            ?.copyWith(color: color),
       ),
     );
   }
