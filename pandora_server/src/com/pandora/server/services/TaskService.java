@@ -145,6 +145,14 @@ public class TaskService {
      *
      * <p>排期<b>只做呈现</b>：这里没有、也不会有任何改动排期的接口 ——
      * 对任务的改动发生在任务上。
+     *
+     * <p>每条任务进**它覆盖的每一天**，而不是只进一个「归桶日」。需求方明确
+     * 要求「点某一天应命中所有 start ≤ 那天 ≤ end 的任务」—— 一条跨 21→27
+     * 的任务，在这七天里任意一天点进去都该看到它。
+     *
+     * <p>原先按「开始时间所在的那一天，否则结束时间那一天」归入**单一**日桶，
+     * 带来两个后果，都被这一改修掉：跨越某天的任务在别的日子点不到；以及从
+     * 上月开始、本月结束的任务整个月都不出现（归桶日落在上月，不在本月）。
      */
     @Transactional(readOnly = true)
     public TaskDtos.CalendarMonth calendar(User actor, int year, int month) {
@@ -157,9 +165,10 @@ public class TaskService {
             byDay.put(d, new ArrayList<>());
         }
         for (Task t : visible) {
-            LocalDate day = dateOf(t);
-            if (day != null && byDay.containsKey(day)) {
-                byDay.get(day).add(t);
+            for (LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
+                if (covers(t, d)) {
+                    byDay.get(d).add(t);
+                }
             }
         }
 
@@ -173,20 +182,24 @@ public class TaskService {
     }
 
     /**
-     * 任务落在哪一天：先看开始时间，没有则看结束时间。
+     * 任务是否覆盖某一天（闭区间）。
      *
-     * <p>视图以日期维度组织任务，而任务有两个时间。取开始时间是更符合直觉的
-     * 选择（任务从那天开始）；只有截止时间的任务退而取截止时间，
-     * 否则它会在日历上彻底消失。
+     * <p>两个时间各有缺失时的退化：只有开始时间 → 就那一天；只有结束时间 →
+     * 也是那一天（否则它会在日历上彻底消失）；两个都没有 → 不覆盖任何一天。
      */
-    private LocalDate dateOf(Task task) {
-        if (task.getStartTime() != null) {
-            return task.getStartTime().toLocalDate();
+    private boolean covers(Task task, LocalDate day) {
+        LocalDate start = task.getStartTime() == null ? null : task.getStartTime().toLocalDate();
+        LocalDate end = task.getEndTime() == null ? null : task.getEndTime().toLocalDate();
+        if (start == null && end == null) {
+            return false;
         }
-        if (task.getEndTime() != null) {
-            return task.getEndTime().toLocalDate();
+        if (start == null) {
+            return end.equals(day);
         }
-        return null;
+        if (end == null) {
+            return start.equals(day);
+        }
+        return !day.isBefore(start) && !day.isAfter(end);
     }
 
     // ── 写 ────────────────────────────────────────────────────────
