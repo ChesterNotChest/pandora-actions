@@ -28,6 +28,20 @@
 - **WHEN** 提出一条新的未决问题
 - **THEN** 它被写入 `QUESTIONS.md`，并更新该文件的一览表；不写入其它文件
 
+### Requirement: 答复后条目从台账清除
+
+一条未决问题被答复后，其结论 SHALL 落入对应的 capability 规格，理由 SHALL 以该规格的说明或变更的 Why 承载；该条目 SHALL 随后**从台账中清除**，SHALL NOT 在台账与规格中各留一份。
+
+台账是**待办的清单，不是决定的档案**。决定的档案是规格本身与版本历史。
+
+#### Scenario: 答复后不留副本
+- **WHEN** 一条未决问题已答复且结论已落入规格
+- **THEN** 该条目从 `QUESTIONS.md` 中移除，不在台账中保留副本
+
+#### Scenario: 台账回到空
+- **WHEN** 全部未决问题都已答复并落入规格
+- **THEN** 台账的一览为全零，不保留已答复条目的清单
+
 ### Requirement: 合并方向单向
 
 代码 SHALL 只从 master 流向原型分支。原型分支 SHALL NOT 合并回 master。
