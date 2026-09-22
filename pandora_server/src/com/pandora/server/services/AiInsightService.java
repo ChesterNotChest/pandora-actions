@@ -353,8 +353,12 @@ public class AiInsightService {
                     AiClient.Turn.assistant(objectMapper.writeValueAsString(first)),
                     AiClient.Turn.user(retryPrompt(firstFailure.getMessage())));
 
+            // 请求本身<b>在 try 之外</b>：第二轮要是压根没发成（上游不可达、超时、
+            // 内容为空），原因与「模型返回不合格」是两回事，必须原样抛出。
+            // 包进 try 会把一次网络超时粉饰成「两轮都不合格」，正是要避免的误导。
+            JsonNode second = aiClient.completeJson(system, turns);
             try {
-                return parse.apply(aiClient.completeJson(system, turns));
+                return parse.apply(second);
             } catch (ApiException secondFailure) {
                 log.error("模型返回两轮都不合格。第一次: {}；第二次: {}",
                         firstFailure.getMessage(), secondFailure.getMessage());

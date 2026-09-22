@@ -221,6 +221,23 @@ class AiInsightServiceTest {
         assertThat(entry7.getContent()).isEqualTo("改过的");
     }
 
+    @Test
+    @DisplayName("重试那一轮请求本身就没发成：如实报上游不可达，不粉饰成「两轮都不合格」")
+    void transportFailureOnRetryIsReportedAsSuch() {
+        stubSingleTurn("""
+                {"add":[{"taskId":4,"content":"做完了甲","entryId":7}],
+                 "update":[],"delete":[]}""", REPORT_JSON);
+        when(aiClient.completeJson(anyString(), anyList()))
+                .thenThrow(ApiException.upstreamFailed("外部大模型服务不可达: request timed out"));
+
+        assertThatThrownBy(() -> service.decomposeAndAnalyze(owner, journal, false))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("不可达")
+                .hasMessageNotContaining("两轮都不合格");
+
+        assertThat(savedNewEntries()).isEmpty();
+    }
+
     // ── 桩与断言用的辅助 ──────────────────────────────────────────
 
     /** 单轮调用的返回，按次序给出：先是拆解那一轮，然后是报告那一轮。 */
