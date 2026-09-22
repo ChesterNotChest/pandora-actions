@@ -86,6 +86,10 @@ class _DragStripState extends State<DragStrip> {
           ),
           if (_more)
             Positioned(
+              // 用例按它认「右边还压着内容」这件事（日历里那两条纵向提示同理）。
+              // 没有这个键，用例只能按「一个带渐变的 Container」去猜 —— 换一种
+              // 画法它就认不出了，而这正是本条最该被钉住的地方。
+              key: const ValueKey<String>('drag-more'),
               right: 0,
               top: 0,
               bottom: 0,

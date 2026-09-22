@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/session/session_scope.dart';
+import 'package:pandora_actions/core/widgets/drag_text.dart';
 import 'package:pandora_actions/field/pages/calendar_page.dart';
 import 'package:pandora_actions/field/pages/home_page.dart';
 import 'package:pandora_actions/field/pages/profile_page.dart';
@@ -102,6 +103,81 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('主页：任务名放得下时不出现拖动提示', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
+
+      // 这条名字只占格子的一小半。依 design-language 的「未超出时不出现拖动
+      // 提示」，此刻 SHALL NOT 有任何提示 —— 那不是可有可无的细节：常挂的提示
+      // 会把末尾那几个字永远盖住，拖到底也读不全。
+      final strip = _taskNameStrip(1);
+      expect(strip, findsOneWidget);
+      expect(_moreHintOf(strip), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('主页：任务名放不下时右缘压着渐隐，拖到底就撤掉', (tester) async {
+    // 同一条任务，只把名字换成长得放不下的一句：单行不折行，远远超出格子。
+    await runWithApi(
+      fieldHandler(
+        overrides: {
+          'GET /api/tasks/home': (
+            200,
+            {
+              'success': true,
+              'data': {
+                'dispatchedHigh': [
+                  task(1, _longName, '高', '公司', entryCount: 2),
+                ],
+                'dispatchedLow': <Object>[],
+                'createdHigh': <Object>[],
+                'createdLow': <Object>[],
+              },
+            }
+          ),
+        },
+      ),
+      (session) async {
+        await pumpPage(tester, session, const FieldHomePage());
+
+        final strip = _taskNameStrip(1);
+        expect(strip, findsOneWidget);
+        expect(find.text(_longName), findsOneWidget);
+        // 右边确实还压着内容：提示在
+        expect(_moreHintOf(strip), findsOneWidget);
+
+        final scroll = _stripScroll(tester, strip);
+        expect(scroll.maxScrollExtent, greaterThan(0));
+
+        // 拖一小段：后头还有大半没看到，提示跟着留在右缘 —— 它挂不挂看的是
+        // 「右边还剩没剩」，不是「拖过了没有」。（先认下确实拖动了，否则这句
+        // 「提示还在」什么也没验到。）
+        await tester.drag(strip, const Offset(-80, 0));
+        await tester.pumpAndSettle();
+        expect(scroll.pixels, greaterThan(0));
+        expect(_moreHintOf(strip), findsOneWidget);
+
+        // 一直拖到底：末尾那几个字露出来了，提示这时才撤。距离按滚动区自己
+        // 报的余量取，不写死数字 —— 名字多长、格子多宽都会变，唯独「到底」
+        // 是这条要钉住的那件事。
+        await tester.drag(
+          strip,
+          Offset(-(scroll.maxScrollExtent - scroll.pixels) - 40, 0),
+        );
+        await tester.pumpAndSettle();
+        // 确实到底了 —— 下一条「提示撤了」是由此而来的，不是碰巧
+        expect(scroll.pixels, closeTo(scroll.maxScrollExtent, 0.01));
+
+        // 末尾那几个字读得到了，提示随之撤掉 —— 提示只在真的还有内容时挂着，
+        // 拖到底还挂着就等于把那几个字永久盖住
+        expect(find.text(_longName), findsOneWidget);
+        expect(_moreHintOf(strip), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   testWidgets('主页：展开从那一行长到铺满屏幕，点任意处收起，且不是弹窗', (tester) async {
@@ -778,6 +854,33 @@ void main() {
     });
   });
 }
+
+/// 一条放不下的任务名：五十来个汉字，主页那块格子（约 380 宽）差得远。
+/// 用来验「放不下时才有提示、拖到底就撤掉」—— 夹具里那条名字只占格子一小半，
+/// 永远验不到这一面。
+const String _longName =
+    '容器镜像归属改造，连带镜像名回落、快照边界复核、权限口径统一与旧快照清理一并走完再收口，另附件说明同批';
+
+/// 某一行任务名外面那层横拖壳（共用件 `DragStrip`）。
+Finder _taskNameStrip(int taskId) => find.descendant(
+      of: find.byKey(ValueKey<String>('task-$taskId')),
+      matching: find.byType(DragStrip),
+    );
+
+/// 「右边还压着内容」那层渐隐。
+///
+/// 按共用件挂的那个键认，不按「一个带渐变的 Container」去猜 —— 后者换一种画法
+/// 就认不出了，而「提示只在真的还有内容时挂着」正是最该被钉住的一条。
+Finder _moreHintOf(Finder strip) =>
+    find.descendant(of: strip, matching: find.byKey(const ValueKey<String>('drag-more')));
+
+/// 横拖壳里那个滚动位置 —— 用例按它算「还剩多少没拖到」，好把「拖到底」这件事
+/// 说清楚，而不是写死一个刚好够长的距离。
+ScrollPosition _stripScroll(WidgetTester tester, Finder strip) => tester
+    .state<ScrollableState>(
+      find.descendant(of: strip, matching: find.byType(Scrollable)),
+    )
+    .position;
 
 /// 月网格的表头：一…日，周一起 —— 与草图一致。
 const List<String> _weekdayChars = ['一', '二', '三', '四', '五', '六', '日'];
