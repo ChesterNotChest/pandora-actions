@@ -18,8 +18,18 @@
 
 targets:
   $default:
+    # 必须显式声明输入来源，否则生成器读不到 openapi/ ——
+    # build_runner 默认只把 lib/** 与 $package$ 纳入 target，
+    # openapi/ 不在其中，表现为「wrote 0 outputs」（builder 压根没跑）。
+    sources:
+      - lib/**
+      - openapi/**
+      - $package$
     builders:
       swagger_dart_code_generator:
+        # 显式启用。生成器虽声明 auto_apply: dependents，但在本工程的
+        # 依赖解析结果下不会被自动应用，同样表现为「wrote 0 outputs」。
+        enabled: true
         options:
           input_folder: "openapi/"
           output_folder: "lib/core/api/generated/"

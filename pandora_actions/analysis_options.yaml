@@ -16,6 +16,10 @@ analyzer:
     - web/**
     - windows/**
     - linux/**
+    # 契约生成的客户端。它是派生物，不手工修改（见 openspec/specs/api-contract），
+    # 因此不必对它报的 lint 负责 —— 留着只会让真问题淹没在生成物的噪声里。
+    # 契约变了重新生成即可，不是靠改这里。
+    - lib/core/api/generated/**
 
 linter:
   # The lint rules applied to this project can be customized in the
