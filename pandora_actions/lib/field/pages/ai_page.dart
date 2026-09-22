@@ -143,6 +143,7 @@ class _FieldAiPageState extends State<FieldAiPage> {
     }
 
     final report = insight.report;
+    final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -154,15 +155,32 @@ class _FieldAiPageState extends State<FieldAiPage> {
           if (report == null)
             _reportMissingCard(context, insight.reportUnavailableReason)
           else ...[
-            _reportCard(context, '画像', report.portrait),
-            const SizedBox(height: 12),
-            _reportCard(context, '近期建议', report.recentAdvice),
-            const SizedBox(height: 12),
-            _reportCard(context, '职业规划建议', report.careerAdvice),
+            // 一行日期把下面三节收成「同一天的那一份报告」。原先它挂在末尾，
+            // 读者读到那儿才知道看的是哪天的 —— 它其实是这三节的抬头。
+            _reportDateLine(context, report),
             const SizedBox(height: 8),
-            Text(
-              '报告日期 ${_ymd(report.reportDate)}',
-              style: Theme.of(context).textTheme.bodySmall,
+            _ReportSection(
+              title: '画像',
+              caption: '模型依据你的日志，结合年龄、职位、职称与 MBTI 写出',
+              icon: Icons.face_outlined,
+              accent: scheme.primary,
+              body: report.portrait,
+            ),
+            const SizedBox(height: 12),
+            _ReportSection(
+              title: '近期建议',
+              caption: '针对手头这些事给出的下一步',
+              icon: Icons.tips_and_updates_outlined,
+              accent: scheme.tertiary,
+              body: report.recentAdvice,
+            ),
+            const SizedBox(height: 12),
+            _ReportSection(
+              title: '职业规划建议',
+              caption: '面向更长一段时间的走向',
+              icon: Icons.route_outlined,
+              accent: scheme.secondary,
+              body: report.careerAdvice,
             ),
           ],
           if (_analyzeError != null) ...[
@@ -194,6 +212,7 @@ class _FieldAiPageState extends State<FieldAiPage> {
 
     return _SectionCard(
       title: '客观数据',
+      caption: '由系统中的任务与日志算出，不需要你另行录入',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -215,6 +234,22 @@ class _FieldAiPageState extends State<FieldAiPage> {
           _TaskSeriesChart(series: objective.taskSeries ?? const <DayCount>[]),
         ],
       ),
+    );
+  }
+
+  /// 报告日期。三节共用一个抬头，故它落在三节之前。
+  Widget _reportDateLine(BuildContext context, ReportView report) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Icon(Icons.event_note_outlined, size: 14, color: theme.colorScheme.outline),
+        const SizedBox(width: 6),
+        Text(
+          '报告日期 ${_ymd(report.reportDate)}',
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.outline),
+        ),
+      ],
     );
   }
 
@@ -242,17 +277,6 @@ class _FieldAiPageState extends State<FieldAiPage> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _reportCard(BuildContext context, String title, String? body) {
-    final text = (body ?? '').trim();
-    return _SectionCard(
-      title: title,
-      child: text.isEmpty
-          // 模型给了空串也是事实，照实说「这一段为空」而不是替它写一段。
-          ? const _Hint('（模型这次没有给出内容）')
-          : Text(text, style: const TextStyle(height: 1.6)),
     );
   }
 
@@ -384,24 +408,412 @@ class _TaskSeriesChart extends StatelessWidget {
   }
 }
 
+// ── 报告的排版 ──────────────────────────────────────────────────
+
+/// 报告的一节：抬头（图标 + 标题 + 一句话说明 + 本色）+ 排过版的正文。
+///
+/// 报告的构成（客观数据、画像、近期建议、职业规划建议）由 ai-insight 规格
+/// 定死，这里只是让每一节长得像「一节」—— 有抬头、有边界、正文有层次 ——
+/// 而不是三块平铺的长文本。每节一个本色（画像＝主题色、近期建议＝第三色、
+/// 职业规划＝第二色），三节因此一眼分得开。
+class _ReportSection extends StatelessWidget {
+  const _ReportSection({
+    required this.title,
+    required this.caption,
+    required this.icon,
+    required this.accent,
+    required this.body,
+  });
+
+  final String title;
+  final String caption;
+  final IconData icon;
+  final Color accent;
+  final String? body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = (body ?? '').trim();
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            color: accent.withValues(alpha: 0.06),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 17, color: accent),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(color: accent, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        caption,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: text.isEmpty
+                // 模型给了空串也是事实，照实说「这一段为空」而不是替它写一段。
+                ? const _Hint('（模型这次没有给出内容）')
+                : _ReportBody(text: text, accent: accent),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 报告正文的排版。
+///
+/// 模型返回的是**一次性 JSON 里的一段长字符串**（键固定为 portrait /
+/// recentAdvice / careerAdvice，见 ai-insight 规格），原样铺在一个 Text 里
+/// 就是三面墙。它内部其实常自带结构 —— 小标题、分点、编号 —— 只是换行与
+/// 记号混在同一个字符串里。
+///
+/// 这里**只重排，不改写**：不增删一个字、不把任何一句挪到别处、不替模型起
+/// 标题或改写要点。认得出的结构照着排，认不出的原样成段；万一某一版模型输出
+/// 换了个写法，最坏的结果是排版朴素，绝不是内容对不上。规格末两条的
+/// 「不降级、禁止旁路」管的是数据来源，这里连呈现也不越界。
+class _ReportBody extends StatelessWidget {
+  const _ReportBody({required this.text, required this.accent});
+
+  final String text;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final blocks = _reportBlocks(text);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < blocks.length; i++)
+          _block(context, theme, blocks[i], first: i == 0),
+      ],
+    );
+  }
+
+  Widget _block(
+    BuildContext context,
+    ThemeData theme,
+    _Block block, {
+    required bool first,
+  }) {
+    final scheme = theme.colorScheme;
+    switch (block.kind) {
+      case _BlockKind.divider:
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Divider(height: 1),
+        );
+      case _BlockKind.heading:
+        return Padding(
+          padding: EdgeInsets.only(top: first ? 0 : 12, bottom: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 一小段色条：小标题与正文因此不必靠字号差去分。
+              Container(
+                width: 3,
+                height: 15,
+                margin: const EdgeInsets.only(top: 2, right: 8),
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Expanded(
+                child: _rich(
+                  block.text,
+                  theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  scheme,
+                ),
+              ),
+            ],
+          ),
+        );
+      case _BlockKind.bullet:
+        return Padding(
+          padding: EdgeInsets.only(top: first ? 0 : 7),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (block.marker.isEmpty)
+                Container(
+                  width: 5,
+                  height: 5,
+                  margin: const EdgeInsets.only(top: 9, left: 3, right: 11),
+                  decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                )
+              else
+                // 模型自己编的号原样带出（一、／1.／(2)），不替它重排。
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    block.marker,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w600,
+                      height: 1.7,
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: _rich(
+                  block.text,
+                  theme.textTheme.bodyMedium?.copyWith(height: 1.7),
+                  scheme,
+                ),
+              ),
+            ],
+          ),
+        );
+      case _BlockKind.paragraph:
+        return Padding(
+          padding: EdgeInsets.only(top: first ? 0 : 11),
+          child: _rich(
+            block.text,
+            theme.textTheme.bodyMedium?.copyWith(height: 1.7),
+            scheme,
+          ),
+        );
+    }
+  }
+
+  Widget _rich(String text, TextStyle? style, ColorScheme scheme) {
+    final base = (style ?? const TextStyle()).copyWith(color: scheme.onSurface);
+    return Text.rich(TextSpan(children: _inlineSpans(text, base, accent)));
+  }
+}
+
+/// 正文里的一段文本切成的形态。
+enum _BlockKind {
+  /// 小标题：Markdown 的井号，或短到像标题、且不以句末标点收尾的一行。
+  heading,
+
+  /// 分点：行首带记号，或一行里挤着多个中文序数/数字序数。
+  bullet,
+
+  /// 其余按段落。
+  paragraph,
+
+  /// 分隔线（`---` / `***`）。
+  divider,
+}
+
+class _Block {
+  const _Block(this.kind, this.text, [this.marker = '']);
+
+  final _BlockKind kind;
+  final String text;
+
+  /// 分点自带的记号（`一、`、`1.`、`(2)`）。原样带出，不替模型重编号。
+  final String marker;
+}
+
+/// 把一段文本切成块。空行只用来断段，不进块 —— 除此之外一个字符都不动。
+List<_Block> _reportBlocks(String raw) {
+  final blocks = <_Block>[];
+  for (final rawLine in raw.replaceAll('\r\n', '\n').split('\n')) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    blocks.addAll(_blocksOfLine(line));
+  }
+  return blocks;
+}
+
+List<_Block> _blocksOfLine(String line) {
+  if (_dividerLine.hasMatch(line)) {
+    return const [_Block(_BlockKind.divider, '')];
+  }
+
+  final hashed = _hashHeading.firstMatch(line);
+  if (hashed != null) {
+    final text = hashed.group(1)!.trim();
+    return text.isEmpty ? const [] : [_Block(_BlockKind.heading, text)];
+  }
+
+  final ordered = _splitByOrdinals(line);
+  if (ordered != null) return ordered;
+
+  final dash = _dashBullet.firstMatch(line);
+  if (dash != null) {
+    final text = dash.group(1)!.trim();
+    return text.isEmpty ? const [] : [_Block(_BlockKind.bullet, text)];
+  }
+
+  if (_looksLikeHeading(line)) return [_Block(_BlockKind.heading, line)];
+  return [_Block(_BlockKind.paragraph, line)];
+}
+
+/// 一行里挤着的中文序数／数字序数分点，拆成一条条。
+///
+/// 模型有时把三四个分点写成一行（「一、… 二、… 三、…」），原样铺出来就是
+/// 一段看不出分点的长文。这里只在**行首**或**句末标点之后**的记号处切开，
+/// 且记号必须是 `一、`／`1.`／`(2)` 这类形态；认不出就返回 null，交给
+/// 单行的那几条路。切开也只是多几个换行，不会多出或少掉一个字。
+List<_Block>? _splitByOrdinals(String line) {
+  final marks = <RegExpMatch>[];
+  for (final match in _ordinal.allMatches(line)) {
+    if (!_atClauseStart(line, match.start)) continue;
+    marks.add(match);
+  }
+  if (marks.isEmpty) return null;
+
+  final blocks = <_Block>[];
+  final lead = line.substring(0, marks.first.start).trim();
+  if (lead.isNotEmpty) blocks.add(_Block(_BlockKind.paragraph, lead));
+
+  for (var i = 0; i < marks.length; i++) {
+    final end = i + 1 < marks.length ? marks[i + 1].start : line.length;
+    final text = line.substring(marks[i].end, end).trim();
+    final marker = marks[i].group(0)!.trim();
+    if (text.isNotEmpty) blocks.add(_Block(_BlockKind.bullet, text, marker));
+  }
+  return blocks.isEmpty ? null : blocks;
+}
+
+/// 这个位置算不算一个条款的开头 —— 行首，或紧跟句末标点之后。
+bool _atClauseStart(String line, int index) {
+  if (index == 0) return true;
+  return '。！？；：.!?;:'.contains(line[index - 1]);
+}
+
+/// 短、且不以句末标点收尾的一行，按小标题排。除此以外一律当段落 ——
+/// 宁可把标题排成段落，也不要把一句话排成标题。
+bool _looksLikeHeading(String line) {
+  if (line.length > 24) return false;
+  final body = line.endsWith('：') || line.endsWith(':')
+      ? line.substring(0, line.length - 1)
+      : line;
+  if (body.isEmpty) return false;
+  return !body.contains(RegExp(r'[。！？；;!?]'));
+}
+
+/// 行内的一点强调。两处，都不改一个字：
+///
+/// - 模型自己标的重：Markdown 的 `**…**`。记号去掉，那一段加粗。
+/// - 模型自己写出的可量化处：`3 个月`、`20%` 这样的数字带量词 —— 一段建议里
+///   的抓手就是这些，给主题色。
+///
+/// 认不出记号时原样返回，文本一个字符不差。
+List<TextSpan> _inlineSpans(String text, TextStyle base, Color accent) {
+  final spans = <TextSpan>[];
+  var index = 0;
+  for (final match in _bold.allMatches(text)) {
+    if (match.start > index) {
+      spans.addAll(_quantities(text.substring(index, match.start), base, accent));
+    }
+    spans.add(
+      TextSpan(
+        text: match.group(1),
+        style: base.copyWith(fontWeight: FontWeight.w700),
+      ),
+    );
+    index = match.end;
+  }
+  if (index < text.length) {
+    spans.addAll(_quantities(text.substring(index), base, accent));
+  }
+  if (spans.isEmpty) spans.add(TextSpan(text: text, style: base));
+  return spans;
+}
+
+List<TextSpan> _quantities(String text, TextStyle base, Color accent) {
+  final spans = <TextSpan>[];
+  var index = 0;
+  for (final match in _quantity.allMatches(text)) {
+    if (match.start > index) {
+      spans.add(TextSpan(text: text.substring(index, match.start), style: base));
+    }
+    spans.add(
+      TextSpan(
+        text: match.group(0),
+        style: base.copyWith(color: accent, fontWeight: FontWeight.w600),
+      ),
+    );
+    index = match.end;
+  }
+  if (index < text.length) {
+    spans.add(TextSpan(text: text.substring(index), style: base));
+  }
+  return spans;
+}
+
+final RegExp _dividerLine = RegExp(r'^([-*_]\s*){3,}$');
+final RegExp _hashHeading = RegExp(r'^#{1,6}\s*(.+)$');
+final RegExp _dashBullet = RegExp(r'^[-*•·]\s+(.*)$');
+final RegExp _bold = RegExp(r'\*\*(.+?)\*\*');
+final RegExp _ordinal = RegExp(
+  r'[一二三四五六七八九十]{1,3}、'
+  r'|\d{1,2}[、．](?=[^\d\s])'
+  r'|\d{1,2}\.\s'
+  r'|[（(]\d{1,2}[)）]',
+);
+final RegExp _quantity = RegExp(
+  r'\d+(?:\.\d+)?\s*'
+  r'(?:%|％|个月|小时|分钟|阶段|个|项|条|次|天|周|月|年|分|秒|人|倍|步)',
+);
+
 // ── 共用的小件 ──────────────────────────────────────────────────
 
 /// 一节带标题的卡片。
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.child});
+  const _SectionCard({required this.title, required this.child, this.caption});
 
   final String title;
   final Widget child;
 
+  /// 标题下的一句话说明。有它一节才说得清「这里是什么、从哪来」。
+  final String? caption;
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Text(title, style: theme.textTheme.titleMedium),
+            if (caption != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                caption!,
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
             const SizedBox(height: 12),
             child,
           ],
