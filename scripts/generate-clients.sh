@@ -47,6 +47,18 @@ cp "${CONTRACT_SRC}" "${CONTRACT_DST}"
 echo "==> 生成 API 客户端"
 cd "${CLIENT_DIR}"
 "${FLUTTER_BIN}" pub get >/dev/null
+
+# ⚠️ 先清掉 build_runner 的缓存图（.dart_tool/build）再生成 —— 这一步不能省。
+#
+#    实测：缓存还在时，即便 openapi/openapi.json 的内容已经变了，build_runner
+#    也判定「无需重建」，打印 "wrote 0 outputs" 就返回 —— 生成器一次都没跑，
+#    产物还是上一次的。而症状与「生成成功」一模一样：退出码 0、文件列表照常
+#    打印、最后一行仍是「完成」。契约变更后重新生成正是本脚本的唯一用途，
+#    所以这里无条件清一次：多花约三十秒，换「跑过就真的生成过」。
+#
+#    注：build.yaml 里已声明 sources 包含 openapi/**，但缓存图的失效判定
+#    并不随该文件的内容变化 —— 故不能指望它。
+dart run build_runner clean
 dart run build_runner build --delete-conflicting-outputs
 
 if [ ! -d "${GENERATED_DIR}" ] || [ -z "$(ls -A "${GENERATED_DIR}" 2>/dev/null)" ]; then

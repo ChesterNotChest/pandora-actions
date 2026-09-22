@@ -65,6 +65,10 @@ fi
 echo "==> 校验产物不含外部运行时依赖"
 # 这是本项目的一条硬约束：内网环境下 Google 域名不可达，
 # 产物中若残留运行时引用会导致应用无法启动或中文显示为豆腐块。
+#
+# 这里只做两条定点断言（改动构建参数会立刻在这里现形）。
+# 完整的外部域名扫描在 scripts/check-self-contained.sh —— 由流水线的
+# 「自足校验」阶段对这里产出的目录再跑一遍。
 if grep -q 'useLocalCanvasKit":true' build/web/flutter_bootstrap.js 2>/dev/null; then
   echo "    CanvasKit 已本地化 ✓"
 else

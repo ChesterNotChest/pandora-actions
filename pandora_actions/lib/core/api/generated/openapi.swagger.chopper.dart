@@ -45,6 +45,7 @@ final class _$Openapi extends Openapi {
 
   @override
   Future<Response<ApiResponseInsightView>> _apiAiInsightGet({
+    int? userId,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -57,10 +58,12 @@ final class _$Openapi extends Openapi {
     ),
   }) {
     final Uri $url = Uri.parse('/api/ai/insight');
+    final Map<String, dynamic> $params = <String, dynamic>{'userId': userId};
     final Request $request = Request(
       'GET',
       $url,
       client.baseUrl,
+      parameters: $params,
       tag: swaggerMetaData,
     );
     return client.send<ApiResponseInsightView, ApiResponseInsightView>(

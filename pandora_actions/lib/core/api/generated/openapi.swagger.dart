@@ -81,18 +81,23 @@ abstract class Openapi extends ChopperService {
   });
 
   ///
-  Future<chopper.Response<ApiResponseInsightView>> apiAiInsightGet() {
+  ///@param userId
+  Future<chopper.Response<ApiResponseInsightView>> apiAiInsightGet({
+    int? userId,
+  }) {
     generatedMapping.putIfAbsent(
       ApiResponseInsightView,
       () => ApiResponseInsightView.fromJsonFactory,
     );
 
-    return _apiAiInsightGet();
+    return _apiAiInsightGet(userId: userId);
   }
 
   ///
+  ///@param userId
   @GET(path: '/api/ai/insight')
   Future<chopper.Response<ApiResponseInsightView>> _apiAiInsightGet({
+    @Query('userId') int? userId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',

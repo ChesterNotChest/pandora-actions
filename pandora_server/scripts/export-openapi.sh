@@ -100,7 +100,9 @@ with open(src, encoding='utf-8') as f:
 # http://localhost:8080。契约要提交进版本库并用于生成两端客户端，
 # 固化开发机地址会让生成的客户端指向错误目标。
 # 服务端地址由部署环境决定，客户端应在运行时配置 baseUrl。
-# 注：此处删除是确定性的，CI 用同一脚本导出，不会误报契约漂移。
+# 注：此处删除是确定性的。CI 侧由 scripts/check-contract-drift.sh 取
+#     /v3/api-docs 后与已提交的契约比对，比对器（scripts/contract-diff.dart）
+#     同样剔除 servers 再逐键对照，因此这一段不会在 CI 里被报成契约漂移。
 spec.pop('servers', None)
 
 with open(dst, 'w', encoding='utf-8') as f:
