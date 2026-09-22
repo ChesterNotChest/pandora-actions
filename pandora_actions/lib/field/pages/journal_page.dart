@@ -138,7 +138,16 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
 
 // ── 日志页 ──────────────────────────────────────────────────────
 
-/// 日志面：日志原文、按日期切换、历史查询，以及本条日志拆解出的日志条。
+/// 日志面：日志原文、按日期切换、历史查询，以及与当前用户相关的任务。
+///
+/// 这一面上「原文 → 日志条」的关系只走**任务**这一层中介：
+/// 上面是这条日志的原文（当天的工作 + 未来的计划），下面是与我相关的任务，
+/// **点开一项任务就地展开它挂着的日志条**。看的人因此能看到这样一条线：
+/// 写下的原文 → 被拆到哪几项任务上 → 展开那行看到具体拆出了什么。
+///
+/// 日志条此前在这上面另有一个聚合区块，与任务下的列表是同一份数据的两种
+/// 呈现 —— 冗余之外，还让「这些条目是从上面那段原文拆出来的」这件事更难看
+/// 出来：它们看着像凭空挂在任务下的几条备注。故只留任务这一处。
 class _JournalPane extends StatefulWidget {
   const _JournalPane({
     required this.tasks,
@@ -325,13 +334,9 @@ class _JournalPaneState extends State<_JournalPane> {
           if (journal == null) ...[
             _EmptyDayCard(date: _date, onWrite: _openEditor),
           ] else ...[
-            _TextCard(title: '当天的工作', body: journal.contentToday),
-            const SizedBox(height: 12),
-            _TextCard(title: '未来的计划', body: journal.contentPlan),
+            _originalCard(context, journal),
             const SizedBox(height: 12),
             _referencedCard(context, journal),
-            const SizedBox(height: 12),
-            _entriesSection(context, journal),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
@@ -345,7 +350,34 @@ class _JournalPaneState extends State<_JournalPane> {
           const SizedBox(height: 20),
           _relatedTasksHeader(context),
           const SizedBox(height: 8),
-          ..._relatedTaskTiles(),
+          ..._relatedTaskTiles(journal),
+        ],
+      ),
+    );
+  }
+
+  /// 日志原文 —— 当天的工作与未来的计划两段，合起来才是这条日志的正文。
+  ///
+  /// 两段合成一张卡，是因为**拆解针对的是整条日志**，不是其中某一段：把它
+  /// 拆成两张卡，读者会以为日志条是从某一张里出来的。规格把日志定死为这两
+  /// 部分，故缺哪一段都明写「（未填写）」，不藏起来。
+  ///
+  /// 段内的换行照用户写的原样分段（只吃掉空行与首尾空白），一段一行地摆 ——
+  /// 原文本身是几百字的一坨时，不分段读不下去。
+  Widget _originalCard(BuildContext context, JournalView journal) {
+    return _SectionCard(
+      title: '日志原文',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _OriginalPart(title: '当天的工作', body: journal.contentToday),
+          const SizedBox(height: 14),
+          _OriginalPart(title: '未来的计划', body: journal.contentPlan),
+          const SizedBox(height: 14),
+          const _Hint(
+            '保存时服务端把这条原文交给大模型，拆成日志条后按任务挂到下面 —— '
+            '展开一项任务，就看得见这段原文拆到它名下的条目。',
+          ),
         ],
       ),
     );
@@ -362,123 +394,71 @@ class _JournalPaneState extends State<_JournalPane> {
       title: '引用任务',
       child: refs.isEmpty
           ? const _Hint('这条日志还没有关联任务。关联是拆解的产物：日志条挂到哪个任务下，哪个任务就出现在这里。')
-          : Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final ref in refs)
-                  Chip(
-                    avatar: const Icon(Icons.link, size: 16),
-                    // 任务名可能很长，标签宽度受 Wrap 限制，故截断而不是撑破。
-                    label: Text(
-                      ref.name ?? '任务 ${ref.id}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+          // 单行横向可拖，不换行。
+          //
+          // 原先用 Wrap 折行，任务名一长卡片就被撑高、每行个数还不一样，看着
+          // 参差；而截断成省略号又看不到全名。横向可拖两头都顾上：行高恒定，
+          // 内容一个不少。手势与主页的任务名一致 —— 同一种「放不下」在两端
+          // 应当是同一个动作。
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < refs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Chip(
+                      avatar: const Icon(Icons.link, size: 16),
+                      label: Text(refs[i].name ?? '任务 ${refs[i].id}'),
                     ),
-                  ),
-              ],
+                  ],
+                ],
+              ),
             ),
     );
-  }
-
-  /// 拆解出的日志条 —— **以可展开的形式挂在对应任务之下**。
-  ///
-  /// 规格要求的形态就是「任务 + 进度 × n 展开成 n 条」，故分组键是任务，
-  /// 条数写在折叠标题上，展开才看得到每条的内容。
-  Widget _entriesSection(BuildContext context, JournalView journal) {
-    final groups = _groupEntries(journal);
-    if (groups.isEmpty) {
-      return _SectionCard(
-        title: '拆解出的日志条',
-        child: const _Hint('还没有拆解出日志条。日志保存后服务端即自动拆解 —— 拆解由大模型完成，条数与内容以它的返回为准。'),
-      );
-    }
-    return _SectionCard(
-      title: '拆解出的日志条',
-      padded: false,
-      child: Column(
-        children: [
-          for (final group in groups)
-            ExpansionTile(
-              tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-              title: Text(group.taskName),
-              subtitle: Text('进度 ×${group.entries.length}'),
-              childrenPadding: const EdgeInsets.only(bottom: 8),
-              children: [
-                for (final entry in group.entries)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.notes_outlined, size: 18),
-                    title: Text(entry.content ?? ''),
-                    subtitle: entry.createdAt == null
-                        ? null
-                        : Text('记于 ${_stamp(entry.createdAt)}'),
-                  ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// 日志条按任务归组。先按服务端给的引用任务定序，再补上没被引用的任务
-  /// —— 免得某条日志条因为引用清单不全而凭空消失。
-  List<_EntryGroup> _groupEntries(JournalView journal) {
-    final entries = journal.entries ?? const <JournalEntryView>[];
-    final byTask = <int, List<JournalEntryView>>{};
-    for (final entry in entries) {
-      final taskId = entry.taskId;
-      if (taskId == null) continue;
-      byTask.putIfAbsent(taskId, () => <JournalEntryView>[]).add(entry);
-    }
-
-    final names = <int, String>{};
-    final order = <int>[];
-    for (final ref in journal.referencedTasks ?? const <NamedRef>[]) {
-      final id = ref.id;
-      if (id == null) continue;
-      names[id] = ref.name ?? '任务 $id';
-      if (byTask.containsKey(id)) order.add(id);
-    }
-
-    final groups = <_EntryGroup>[];
-    for (final taskId in order) {
-      groups.add(_EntryGroup(names[taskId] ?? '任务 $taskId', byTask[taskId]!));
-    }
-    for (final taskId in byTask.keys) {
-      if (order.contains(taskId)) continue;
-      final first = byTask[taskId]!.first;
-      groups.add(
-        _EntryGroup(
-          names[taskId] ?? first.taskName ?? '任务 $taskId',
-          byTask[taskId]!,
-        ),
-      );
-    }
-    return groups;
   }
 
   Widget _relatedTasksHeader(BuildContext context) {
-    return Row(
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('与我相关的任务', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(width: 8),
-        if (widget.tasksLoading)
-          const SizedBox(
-            height: 14,
-            width: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        else
-          Text(
-            '${widget.tasks.length} 项',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+        Row(
+          children: [
+            Text('与我相关的任务', style: theme.textTheme.titleMedium),
+            const SizedBox(width: 8),
+            if (widget.tasksLoading)
+              const SizedBox(
+                height: 14,
+                width: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Text('${widget.tasks.length} 项', style: theme.textTheme.bodySmall),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '点一项任务即展开：任务自身的信息，加上本页这条日志拆给它的日志条。',
+          style: theme.textTheme.bodySmall,
+        ),
       ],
     );
   }
 
-  List<Widget> _relatedTaskTiles() {
+  /// 与我相关的任务，一行一项，**点开就地展开它挂着的日志条**。
+  ///
+  /// 日志条不再单独成区块。此前它既在这里（任务 + 进度 × n）又在上面列一遍，
+  /// 同一份数据两种呈现，看的人反而不明白那些条目与上面的原文是什么关系。
+  /// 现在关系只有一条路径：**原文 → 被拆到哪些任务 → 展开那行看到拆出了什么**。
+  ///
+  /// 展开的内容只取**本页这条日志**的日志条（`journal.entries` 里 taskId 相符
+  /// 的那些），不取任务的全部。理由就是上面那条路径：这一天看到的东西，应当
+  /// 是这一天的原文拆出来的。任务累计了多少条另有交代（见 [_RelatedTaskTile]），
+  /// 不至于被误读成「这项任务只有这几条」。
+  ///
+  /// 服务端给的关联清单若漏了某条日志条的任务，这里补一行出来 —— 日志条不该
+  /// 因为清单不全而凭空消失（那一行没有任务可展示，只有名字与条目）。
+  List<Widget> _relatedTaskTiles(JournalView? journal) {
     if (widget.tasksError != null) {
       return [
         _SectionCard(
@@ -496,25 +476,375 @@ class _JournalPaneState extends State<_JournalPane> {
         ),
       ];
     }
-    if (!widget.tasksLoading && widget.tasks.isEmpty) {
+    if (widget.tasksLoading) return const [];
+
+    final entriesByTask = <int, List<JournalEntryView>>{};
+    for (final entry in journal?.entries ?? const <JournalEntryView>[]) {
+      final taskId = entry.taskId;
+      if (taskId == null) continue;
+      entriesByTask.putIfAbsent(taskId, () => <JournalEntryView>[]).add(entry);
+    }
+
+    final rows = <Widget>[];
+    final listed = <int>{};
+    for (final task in widget.tasks) {
+      final id = task.id;
+      if (id != null) listed.add(id);
+      final entries = id == null
+          ? const <JournalEntryView>[]
+          : (entriesByTask[id] ?? const <JournalEntryView>[]);
+      rows.add(
+        _row(
+          name: task.name ?? '未命名任务',
+          task: task,
+          entries: entries,
+          journalWritten: journal != null,
+        ),
+      );
+    }
+    for (final taskId in entriesByTask.keys) {
+      if (listed.contains(taskId)) continue;
+      rows.add(
+        _row(
+          name: entriesByTask[taskId]!.first.taskName ?? '任务 $taskId',
+          task: null,
+          entries: entriesByTask[taskId]!,
+          journalWritten: true,
+        ),
+      );
+    }
+
+    if (rows.isEmpty) {
       return const [_SectionCard(child: _Hint('当前没有与你相关的任务。'))];
     }
-    return [
-      for (final task in widget.tasks)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _TaskCard(task: task, onTap: () => widget.onOpenTask(task)),
-        ),
-    ];
+    return rows;
+  }
+
+  Widget _row({
+    required String name,
+    required TaskView? task,
+    required List<JournalEntryView> entries,
+    required bool journalWritten,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: _RelatedTaskTile(
+        name: name,
+        task: task,
+        entries: entries,
+        journalWritten: journalWritten,
+        onOpenTask: task == null ? null : () => widget.onOpenTask(task),
+      ),
+    );
   }
 }
 
-/// 一条日志条按任务归组的结果。
-class _EntryGroup {
-  const _EntryGroup(this.taskName, this.entries);
+/// 日志原文里的一段（当天的工作 / 未来的计划）。
+///
+/// 用户写的换行原样保留：几百字的原文不分段读不下去，而分段只吃掉空行与
+/// 首尾空白，一个字不改。
+class _OriginalPart extends StatelessWidget {
+  const _OriginalPart({required this.title, required this.body});
 
-  final String taskName;
+  final String title;
+  final String? body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final paragraphs = <String>[
+      for (final line in (body ?? '').split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 3,
+              height: 13,
+              margin: const EdgeInsets.only(right: 7),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Text(
+              title,
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(color: theme.colorScheme.primary),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (paragraphs.isEmpty)
+          const _Hint('（未填写）')
+        else
+          for (var i = 0; i < paragraphs.length; i++)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+              child: Text(
+                paragraphs[i],
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// 「与我相关的任务」里的一行。点一下就地展开：任务自身的信息 + 本页日志
+/// 拆给它的日志条。
+///
+/// 交互与员工端主页的任务行**是同一套**（点行展开、箭头翻转、浅底托住展开的
+/// 内容）—— 两处做的本来就是同一件事：看一项任务挂着的日志条。差别只在本行
+/// 展开的日志条限于本页这一天（见 [_JournalPaneState._relatedTaskTiles]）。
+class _RelatedTaskTile extends StatefulWidget {
+  const _RelatedTaskTile({
+    required this.name,
+    required this.task,
+    required this.entries,
+    required this.journalWritten,
+    required this.onOpenTask,
+  });
+
+  /// 行上显示的名字。任务本体不在 [task] 里时（关联清单不全的那种），
+  /// 名字取自它名下的日志条。
+  final String name;
+
+  /// 任务本体。null 表示这一行只为日志条而存在，没有任务可展示。
+  final TaskView? task;
+
+  /// **本页这条日志**拆出来、挂在这项任务下的日志条。
   final List<JournalEntryView> entries;
+
+  /// 这一天有没有日志。没有时不摆「这条没有被拆到」的说法。
+  final bool journalWritten;
+
+  final VoidCallback? onOpenTask;
+
+  @override
+  State<_RelatedTaskTile> createState() => _RelatedTaskTileState();
+}
+
+class _RelatedTaskTileState extends State<_RelatedTaskTile> {
+  bool _expanded = false;
+
+  int get _fromJournal => widget.entries.length;
+
+  /// 任务名下的日志条总数。服务端给了 entryCount 就用它 —— 那才是全量；
+  /// 没给就退回本页拆出的条数，不假装知道更多。
+  int get _totalEntries => widget.task?.entryCount ?? _fromJournal;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final task = widget.task;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setState(() => _expanded = !_expanded),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(widget.name, style: theme.textTheme.titleMedium),
+                  ),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(
+                      Icons.expand_more,
+                      size: 18,
+                      color: scheme.outline,
+                    ),
+                  ),
+                ],
+              ),
+              if (task != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _taskTags(context, task),
+                ),
+              ],
+              const SizedBox(height: 6),
+              // 有没有本页的日志条一眼可见 —— 这决定要不要展开看。
+              Row(
+                children: [
+                  Icon(
+                    _fromJournal > 0 ? Icons.notes_outlined : Icons.remove,
+                    size: 12,
+                    color: scheme.outline,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _entriesSummary(),
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: scheme.outline),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child: _expanded
+                    ? _detail(context)
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 收起时那一行小字：本页这条日志在这项任务上拆出了几条。
+  String _entriesSummary() {
+    if (_fromJournal > 0) return '本页日志拆出 ×$_fromJournal';
+    if (!widget.journalWritten) return '这一天还没有日志';
+    return '本页日志未拆到这项任务';
+  }
+
+  Widget _detail(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final task = widget.task;
+    final detail = (task?.detail ?? '').trim();
+    final assignees = <String>[
+      for (final a in task?.assignees ?? const <NamedRef>[])
+        if ((a.name ?? '').isNotEmpty) a.name!,
+    ];
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        // 浅底一块：展开的内容与收起时那一行在视觉上分开。
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (task == null)
+            const _Hint('这项任务不在上面的相关任务列表里 —— 服务端给的关联里没有它，但本页日志确实有拆到它名下的日志条，故照实列出。')
+          else ...[
+            Text(
+              detail.isEmpty ? '无详情' : detail,
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            _meta(context, '来源', task.source),
+            _meta(context, '创建者', task.creatorName),
+            _meta(context, '开始', _stamp(task.startTime)),
+            _meta(context, '截止', _stamp(task.endTime)),
+            _meta(context, '关联人', assignees.isEmpty ? '无' : assignees.join('、')),
+          ],
+          const SizedBox(height: 8),
+          Text('本页日志拆出的日志条', style: theme.textTheme.labelMedium),
+          if (widget.entries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: _Hint(_noEntryHint()),
+            )
+          else ...[
+            for (final entry in widget.entries) _entryCard(context, entry),
+            // 任务累计的条数与本页拆出的条数往往不等 —— 说清楚差在哪，
+            // 免得被读成「这项任务只有这几条」。
+            if (_totalEntries > _fromJournal)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '这项任务名下共 $_totalEntries 条，其余来自其它日期的日志。',
+                  style: theme.textTheme.labelSmall
+                      ?.copyWith(color: scheme.outline),
+                ),
+              ),
+          ],
+          if (widget.onOpenTask != null) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: widget.onOpenTask,
+                child: const Text('打开任务详情'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 这一项任务下没有本页拆出的日志条时的那句话。
+  ///
+  /// 三种情形分开说：这一天没写日志、这条日志没拆到它、以及它名下的条目
+  /// 都来自别的日期 —— 都指向「为什么这里空着」，比一句「暂无」有用。
+  String _noEntryHint() {
+    if (!widget.journalWritten) {
+      return '这一天还没有日志，也就还没有从原文拆出的日志条。';
+    }
+    if (_totalEntries > 0) {
+      return '这条日志没有拆到这项任务。它名下的 $_totalEntries 条来自其它日期的日志。';
+    }
+    return '这条日志没有拆到这项任务。';
+  }
+
+  Widget _meta(BuildContext context, String label, String? value) {
+    final theme = Theme.of(context);
+    final text = (value == null || value.isEmpty) ? '—' : value;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Text(
+        '$label：$text',
+        style: theme.textTheme.labelSmall
+            ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+
+  /// 一条日志条：记于何时 + 内容。它是这条日志被拆解出的产物，
+  /// 故用页面底色从浅底里反衬出来，与任务信息分得开。
+  Widget _entryCard(BuildContext context, JournalEntryView entry) {
+    final theme = Theme.of(context);
+    final content = (entry.content ?? '').trim();
+    final at = entry.createdAt;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            at == null ? '（无时间）' : '记于 ${_stamp(at)}',
+            style: theme.textTheme.labelSmall
+                ?.copyWith(color: theme.colorScheme.outline),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            content.isEmpty ? '（无内容）' : content,
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ── 任务页 ──────────────────────────────────────────────────────
@@ -1143,14 +1473,12 @@ class _JournalHistoryPageState extends State<_JournalHistoryPage> {
 
 // ── 共用的小件 ──────────────────────────────────────────────────
 
-/// 一节带标题的卡片。`padded` 为 false 时把内边距交给内容自己安排
-/// —— 展开列表要把自己的标题栏贴到卡片边缘。
+/// 一节带标题的卡片。
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.child, this.title, this.padded = true});
+  const _SectionCard({required this.child, this.title});
 
   final Widget child;
   final String? title;
-  final bool padded;
 
   @override
   Widget build(BuildContext context) {
@@ -1167,37 +1495,17 @@ class _SectionCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-          if (padded)
-            Padding(padding: const EdgeInsets.all(16), child: child)
-          else
-            child,
+          Padding(padding: const EdgeInsets.all(16), child: child),
         ],
       ),
     );
   }
 }
 
-/// 日志正文的一段。空内容照实说「未填写」，不隐藏这一段
-/// —— 日志的两部分是规格定死的，缺哪部分都该看得见。
-class _TextCard extends StatelessWidget {
-  const _TextCard({required this.title, required this.body});
-
-  final String title;
-  final String? body;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = (body ?? '').trim();
-    return _SectionCard(
-      title: title,
-      child: text.isEmpty
-          ? const _Hint('（未填写）')
-          : Text(text, style: const TextStyle(height: 1.5)),
-    );
-  }
-}
-
-/// 一条任务。日志页与任务页共用。
+/// 一条任务。任务面用它 —— 点进去是该任务的详情。
+///
+/// 日志面的「与我相关的任务」不再用它：那边的行点开是**就地展开**（见
+/// [_RelatedTaskTile]），与员工端主页的任务行是同一套交互。
 class _TaskCard extends StatelessWidget {
   const _TaskCard({required this.task, required this.onTap});
 
