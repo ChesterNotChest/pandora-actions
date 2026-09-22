@@ -147,9 +147,21 @@ git worktree add ../pandora-proto prototype
 
 员工端的原型 SHALL 构建出可安装的 APK，使「上手用一用」在员工端同样成立，而不是只能看图。
 
+该 APK SHALL 由**本机**构建。CI SHALL NOT 构建 APK，SHALL NOT 为此增设构建阶段、Android SDK 或任何等价物。
+
+这是需求方的决定，不是当前的取舍：**不考虑让 CI 承担 APK**。本机构建若遇障碍，SHALL 排除该障碍，SHALL NOT 把这件事移交给 CI。
+
 #### Scenario: 员工端可上手
 - **WHEN** 需要试用员工端的原型
 - **THEN** 有一个可安装到手机的 APK 可用
+
+#### Scenario: APK 的构建位置
+- **WHEN** 需要产出 APK
+- **THEN** 在本机构建，不通过 CI
+
+#### Scenario: 本机构建受阻时
+- **WHEN** 本机的 Flutter/Dart 工具链无法完成 APK 构建
+- **THEN** 排除本机的障碍，而不是改为由 CI 构建
 
 ### Requirement: 原型覆盖全部能力，不构建旁路
 

@@ -160,7 +160,7 @@ $ curl -s -o /dev/null -w '%{http_code}' http://10.126.59.25:20001/login  → 20
 
 #### Q-48 本机 Flutter/Dart 工具链的编译崩溃
 
-**实现中暂定（不阻塞，改走流水线）。**
+**实现中暂定（服务端不阻塞；APK 一项受阻）。**
 
 本机的 Dart 工具链在**编译**阶段崩溃，导致客户端代码生成与 Web 构建无法在本地完成。这与代码无关 —— 一个 hello world 同样崩溃。
 
@@ -185,13 +185,18 @@ $ dart compile js t.dart -o t.js     # dart2js
 
 顺带记一条同类陷阱：`bin/internal/update_dart_sdk.ps1` 在 `engine-dart-sdk.stamp` 与 `engine.stamp` 一致时会**直接返回**，删了 `dart-sdk` 目录但不删 stamp，脚本就是一次静默空跑。要它真下载，两个 stamp 都得清。
 
-**应对**：不阻塞。客户端构建与部署改由流水线完成 —— 那是 Linux 环境，Flutter 3.47.5 健康，且 `pandora-actions` 这个 job 的拉取分支**已经**是 `*/prototype`（含 `H/5 * * * *` 轮询），推送到 prototype 即自动构建并部署到部署目标。
+**应对**：分两路，不混同 ——
+
+- **服务端**的构建与部署走流水线。那是 Linux 环境，Flutter 3.47.5 健康，且 `pandora-actions` 这个 job 的拉取分支**已经**是 `*/prototype`（含 `H/5 * * * *` 轮询），推送到 prototype 即自动构建并部署到部署目标。
+- **APK 不走流水线。** 按需求方的决定，APK SHALL 由本机构建，CI 不考虑构建 APK（见 `prototype-workflow` 的「员工端原型产出可安装的 APK」）。原先把「客户端构建」整体交给流水线是错的 —— 流水线只跑 `scripts/build-admin-web.sh`，其入口是 `lib/main_admin.dart`，**员工端根本不在其中**。
+
+因此本节列出的工具链崩溃，对 **P7 的 APK 一项构成阻塞**，须在本机排除，不能改道。
 
 ```
 $ ssh jenkins 'grep -A2 BranchSpec /var/jenkins_home/jobs/pandora-actions/config.xml'
     <name>*/prototype</name>
 ```
 
-**代价**：界面的本地迭代速度 —— 每改一次要等流水线，而不是本地几秒钟出结果。
+**代价**：服务端每改一次要等流水线，而不是本地几秒钟出结果；而 APK 必须等本机工具链修好。
 
 **复核方式**：本节的三条命令；以及 Jenkins job 配置里那条分支名。
