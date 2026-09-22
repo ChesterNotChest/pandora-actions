@@ -25,8 +25,8 @@
 | E | 权限 | 0 |
 | F | AI 分析 | 0 |
 | G | 原型流程 | 0 |
-| H | 实现中暴露的规格缺口 | 7 |
-| | **合计** | **7** |
+| H | 实现中暴露的规格缺口 | 8 |
+| | **合计** | **8** |
 
 ---
 
@@ -60,7 +60,7 @@ $ curl -s -o /dev/null -w '%{http_code}' http://10.126.59.25:20001/login  → 20
 
 ### H 组 —— 实现中暴露的规格缺口
 
-以下 7 条都是**规格未规定、而实现必须落一个取值**的地方。处理方式统一为：**先按最小且可复核的暂定取值把链路打通，并把该取值记在此处**，等需求方答复后再回头对齐规格与实现。它们不是「用假数据绕过」—— 数据全部真实，只是口径由实现者暂定。每一处的现况都可复核：接口层跑 `python scripts/smoke-api.py`，通过 75 项、失败 0 项。
+以下 8 条都是**规格未规定、而实现必须落一个取值**的地方。处理方式统一为：**先按最小且可复核的暂定取值把链路打通，并把该取值记在此处**，等需求方答复后再回头对齐规格与实现。它们不是「用假数据绕过」—— 数据全部真实，只是口径由实现者暂定。每一处的现况都可复核：接口层跑 `python scripts/smoke-api.py`，通过 75 项、失败 0 项。
 
 #### Q-41 团队资源没有权限规则
 
@@ -157,3 +157,41 @@ $ curl -s -o /dev/null -w '%{http_code}' http://10.126.59.25:20001/login  → 20
 代价是多了一步；收益是「只在本级范围内进行」这条要求在实现里有了可核验的判据 —— 否则它只是一句话。
 
 **复核方式**：`OrgAdminService.createTeam`；`scripts/smoke-api.py` 里对应的三条检查。
+
+#### Q-48 本机 Flutter/Dart 工具链的编译崩溃
+
+**实现中暂定（不阻塞，改走流水线）。**
+
+本机的 Dart 工具链在**编译**阶段崩溃，导致客户端代码生成与 Web 构建无法在本地完成。这与代码无关 —— 一个 hello world 同样崩溃。
+
+复核方式（三项，依次缩小范围）：
+
+```
+$ dart compile exe t.dart            # t.dart 只有一行 print
+  Crash occurred when compiling ..._removeLast in AOT mode in unknown pass
+  Error: AOT compilation failed
+  Bad state: Generating AOT snapshot failed!
+
+$ dart run t.dart                    # 同一份文件，JIT
+  hi                                 # ← 正常
+
+$ dart compile js t.dart -o t.js     # dart2js
+  Compiled 10,737,536 input bytes ... # ← 正常
+```
+
+**只有 AOT 崩，JIT 与 dart2js 都正常。** `flutter build web` 的失败点也在 wasm 预检（同属 AOT 路径），加 `--no-wasm-dry-run` 跳过它之后仍然失败。
+
+已排除的可能：**不是 SDK 损坏**。删掉 `bin/cache/dart-sdk` 后从 `storage.flutter-io.cn` 重新下载官方 3.13.3 归档（209.6 MB，HTTP 200）并解压，崩溃现象一字不变。故问题在本机环境（杀软注入一类），不在 SDK。
+
+顺带记一条同类陷阱：`bin/internal/update_dart_sdk.ps1` 在 `engine-dart-sdk.stamp` 与 `engine.stamp` 一致时会**直接返回**，删了 `dart-sdk` 目录但不删 stamp，脚本就是一次静默空跑。要它真下载，两个 stamp 都得清。
+
+**应对**：不阻塞。客户端构建与部署改由流水线完成 —— 那是 Linux 环境，Flutter 3.47.5 健康，且 `pandora-actions` 这个 job 的拉取分支**已经**是 `*/prototype`（含 `H/5 * * * *` 轮询），推送到 prototype 即自动构建并部署到部署目标。
+
+```
+$ ssh jenkins 'grep -A2 BranchSpec /var/jenkins_home/jobs/pandora-actions/config.xml'
+    <name>*/prototype</name>
+```
+
+**代价**：界面的本地迭代速度 —— 每改一次要等流水线，而不是本地几秒钟出结果。
+
+**复核方式**：本节的三条命令；以及 Jenkins job 配置里那条分支名。
