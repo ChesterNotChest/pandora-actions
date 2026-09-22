@@ -701,7 +701,7 @@ void main() {
 
       expect(find.text('张三'), findsOneWidget);
       expect(find.textContaining('@zhangsan'), findsOneWidget);
-      expect(find.text('职称：中级工程师'), findsOneWidget);
+      expect(find.text('职称：工程师'), findsOneWidget);
       expect(find.text('职位：研发工程师'), findsOneWidget);
       expect(find.textContaining('研发部'), findsOneWidget);
 

@@ -20,6 +20,15 @@ public class ExceptionProbeController {
         throw new IllegalStateException(INTERNAL_SECRET);
     }
 
+    /**
+     * 模拟「入参取值不在集合内」—— 与 {@code JobTitle.of("中级工程师")} 抛出的
+     * 是同一个类型与同一句措辞。它是请求的问题，应当得到 400 而不是 500。
+     */
+    @GetMapping("/test/bad-input")
+    public String badInput() {
+        throw new IllegalArgumentException("职称网格中没有该名称: 中级工程师");
+    }
+
     @GetMapping("/test/ok")
     public String ok() {
         return "ok";

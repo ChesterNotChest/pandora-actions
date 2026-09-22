@@ -32,7 +32,7 @@ class GlobalExceptionHandlerTest {
      * 认证拦截器与 {@code WebConfig} 都是 {@code @Component}/{@code @Configuration}，
      * 属 {@code @WebMvcTest} 的纳入范围，会随切片一起实例化；而它们依赖的
      * {@link AuthService} 是 {@code @Service}，<b>不在</b>切片内 —— 缺了它，
-     * 上下文起不来，本测试的四个用例会一起报 ApplicationContext 加载失败。
+     * 上下文起不来，本测试的五个用例会一起报 ApplicationContext 加载失败。
      *
      * <p>补一个替身即可。本测试只关心异常处理的对外形状，与认证无关：
      * 拦截器只挂 {@code /api/**}，探针路径 {@code /test/**} 不在其中，
@@ -56,6 +56,19 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString(
                         ExceptionProbeController.INTERNAL_SECRET))))
                 .andExpect(content().string(not(containsString("IllegalStateException"))));
+    }
+
+    @Test
+    @DisplayName("入参取值非法：返回 400，而不是兜底的 500")
+    void illegalArgumentIsBadRequest() throws Exception {
+        mockMvc.perform(get("/test/bad-input"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data").isEmpty())
+                .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"))
+                // 消息回显的是「哪个取值不在集合内」，客户端据此能指出送错的字段值
+                .andExpect(jsonPath("$.error.message").value("职称网格中没有该名称: 中级工程师"))
+                .andExpect(jsonPath("$.error.fields").exists());
     }
 
     @Test

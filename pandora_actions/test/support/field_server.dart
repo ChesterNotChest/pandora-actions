@@ -106,7 +106,9 @@ Map<String, Object?> usersJson() => {
           'username': 'zhangsan',
           'name': '张三',
           'position': '研发工程师',
-          'jobTitle': '中级工程师',
+          // 职称一律取自 `job-title` 的 28 格表。夹具编一个听着像的表外名称
+          // （如「中级工程师」「初级工程师」），等于替规格禁止的取值背书。
+          'jobTitle': '工程师',
           'age': 30,
           'mbti': 'INTJ',
           'avatarUrl': null,
@@ -122,7 +124,7 @@ Map<String, Object?> usersJson() => {
           'username': 'lisi',
           'name': '李四',
           'position': '员工',
-          'jobTitle': '初级工程师',
+          'jobTitle': '技术员',
           'departments': [
             {'id': 1, 'name': '研发部'},
           ],
@@ -219,7 +221,7 @@ Map<String, Object?> profileJson(String name) => {
         'username': 'zhangsan',
         'name': name,
         'position': '研发工程师',
-        'jobTitle': '中级工程师',
+        'jobTitle': '工程师',
         'age': 30,
         'mbti': 'INTJ',
         'avatarUrl': null,
@@ -344,7 +346,7 @@ Map<String, Object?> currentUserJson({String position = '研发工程师'}) => {
         'username': 'zhangsan',
         'name': '张三',
         'position': position,
-        'jobTitle': '中级工程师',
+        'jobTitle': '工程师',
         'age': 30,
         'mbti': 'INTJ',
         'avatarUrl': null,

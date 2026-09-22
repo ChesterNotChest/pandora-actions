@@ -345,7 +345,7 @@ void _userScreens() {
       expect(textOnTop('变更人员：王五'), findsOneWidget);
       expect(textOnTop('管理员（本人不可改）'), findsOneWidget);
     }),
-    Coverage('技术 · 中级工程师', '逐人改职称：选「技术 · 高级工程师」后送 PUT 并报结果',
+    Coverage('技术 · 工程师', '逐人改职称：选「技术 · 高级工程师」后送 PUT 并报结果',
         (c) async {
       await _pickFromMenu(c.tester, '技术 · 高级工程师');
       final call = c.api.lastCall('PUT', '/api/users/{id}');

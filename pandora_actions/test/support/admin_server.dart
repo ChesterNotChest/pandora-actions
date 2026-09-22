@@ -74,7 +74,9 @@ List<Map<String, Object?>> usersJson() => [
             {'id': 10, 'name': '研发部'}
           ]),
       _user(3, 'lisi', '李四', '研发工程师',
-          jobTitle: '中级工程师',
+          // 职称一律取自 `job-title` 的 28 格表。夹具编一个听着像的表外名称
+          // （如「中级工程师」），等于替一份规格明令禁止的取值背书。
+          jobTitle: '工程师',
           age: 28,
           mbti: 'INTP',
           departments: [
@@ -93,12 +95,16 @@ List<Map<String, Object?>> positionsJson() => [
       {'label': '员工', 'level': 1},
     ];
 
-/// 职称网格：两条序列各两档，够下拉框用。
+/// 职称网格：技术、业务两条序列各两档，够下拉框用。
+///
+/// 名称与层级都照 `job-title` 那张 28 格表取，不照「看着像」编 —— 规格写的是
+/// 「SHALL NOT 出现表外的名称」。先前这里摆的是「中级工程师」「一级专员」，
+/// 表里没有这两个；且「技术 3 层」在表里是「工程师」，不是「高级工程师」。
 List<Map<String, Object?>> jobTitlesJson() => [
-      {'label': '高级工程师', 'level': 3, 'track': '技术'},
-      {'label': '中级工程师', 'level': 2, 'track': '技术'},
-      {'label': '一级专员', 'level': 2, 'track': '业务'},
-      {'label': '二级专员', 'level': 1, 'track': '业务'},
+      {'label': '工程师', 'level': 3, 'track': '技术'},
+      {'label': '业务经理', 'level': 3, 'track': '业务'},
+      {'label': '高级工程师', 'level': 5, 'track': '技术'},
+      {'label': '业务总监', 'level': 5, 'track': '业务'},
     ];
 
 List<Map<String, Object?>> departmentsJson() => [

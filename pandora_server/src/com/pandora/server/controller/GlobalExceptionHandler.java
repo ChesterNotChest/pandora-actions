@@ -44,6 +44,27 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail("VALIDATION_FAILED", "请求参数校验失败", fields));
     }
 
+    /**
+     * 入参的取值不在既定的取值集合内 —— 例如职称、职位名、任务状态这类由
+     * {@code schema} 里的枚举 {@code of(...)} 查找的字符串。
+     *
+     * <p>它是<b>请求的问题，不是服务端出了故障</b>：客户端送了一个规格里不存在的
+     * 取值，应当得到 400。此前没有这个处理器，异常落到兜底那个，客户端拿到的是
+     * 500 —— 状态码把「你送错了」说成了「我坏了」。
+     *
+     * <p>只认这一个异常类型，兜底的 500 语义不变 —— 其余未预期的运行时异常
+     * 照旧返回 500。
+     *
+     * <p>消息原样回给客户端：这些消息说的就是「哪个取值不在集合内」，例如
+     * 「职称网格中没有该名称: 中级工程师」，不含堆栈、类名或内部路径。
+     */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException ex) {
+        log.warn("入参取值非法: {}", ex.getMessage());
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("BAD_REQUEST", ex.getMessage()));
+    }
+
     /** 请求的资源不存在 —— 不回显内部路径细节。 */
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNotFound(NoResourceFoundException ex) {
