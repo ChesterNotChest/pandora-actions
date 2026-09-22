@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- ⚠️ 必须声明在 main 里，不能只靠 debug 清单。
+         Flutter 只在 src/debug 那份清单里加了 INTERNET（那是给热重载用的），
+         于是 debug 包能联网、**release 包不能** —— 症状是装到真机上一切正常，
+         一登录就 SocketException: Operation not permitted (errno = 1)，
+         而那个错误看起来像证书或防火墙问题，很容易查错方向。
+         员工端要连服务端，这条权限是硬需求。 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="pandora_actions"
         android:name="${applicationName}"
