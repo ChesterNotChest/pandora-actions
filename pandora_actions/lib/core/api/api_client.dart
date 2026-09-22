@@ -4,6 +4,7 @@ import 'package:chopper/chopper.dart';
 import 'package:flutter/foundation.dart';
 
 import 'generated/openapi.swagger.dart';
+import 'pinned_client.dart';
 
 /// 契约生成的客户端的**唯一装配处**。
 ///
@@ -22,8 +23,12 @@ class ApiClient {
   /// [readToken] 每次请求时才取值，而不是构造时取一次 —— 登录发生在
   /// 构造之后，且登出后必须立刻不再带旧令牌。
   static ApiClient create({required String? Function() readToken, String? baseUrl}) {
+    final resolved = baseUrl ?? resolveBaseUrl();
     final client = Openapi.create(
-      baseUrl: Uri.parse(baseUrl ?? resolveBaseUrl()),
+      baseUrl: Uri.parse(resolved),
+      // 部署目标是自签名证书，系统信任库不认 —— 移动端需要按指纹固定，
+      // 否则握手就失败。见 pinned_client.dart。
+      httpClient: createPinnedClient(resolved),
       interceptors: [_AuthInterceptor(readToken)],
     );
     return ApiClient._(client);

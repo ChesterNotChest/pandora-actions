@@ -53,6 +53,11 @@ dependencies:
   chopper: ^8.0.3
   json_annotation: ^4.9.0
 
+  # 证书固定所需。部署目标是自签名证书，系统信任库不认，移动端会握手失败；
+  # 见 lib/core/api/pinned_client.dart。
+  http: ^1.2.0
+  crypto: ^3.0.6
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
