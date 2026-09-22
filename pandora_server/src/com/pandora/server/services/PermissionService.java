@@ -2,12 +2,14 @@ package com.pandora.server.services;
 
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.schema.AccessTarget;
+import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionEntity;
 import com.pandora.server.schema.PermissionEntity.PermissionOp;
 import com.pandora.server.schema.PermissionEntity.PermissionPrefix;
 import com.pandora.server.schema.PermissionEntity.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.RolePermission;
+import com.pandora.server.schema.Team;
 import com.pandora.server.schema.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,6 +129,116 @@ public class PermissionService {
         if (!allows(actor, resource, op, target)) {
             throw ApiException.forbidden("无权" + action);
         }
+    }
+
+    // ── 组织架构的逐级建立 ────────────────────────────────────────
+    //
+    // personnel-management：「组织架构 SHALL 由上级对下级逐级建立：创始人 SHALL 能
+    // 创立部门并任命部门负责人；部门负责人 SHALL 能在本部门内创建团队并任命团队
+    // 负责人；团队负责人 SHALL 能将人员加入本团队。」以及「组织架构的建立与任命
+    // SHALL 只在本级范围内进行，SHALL NOT 允许跨出本级。」
+    //
+    // 「本级」不是一套独立于矩阵的判据：能增改哪个部门，矩阵的 dept:edit 一格已经
+    // 写明 —— 管理/创始 mng、老总 crt（创建者取该部门的负责人，理由见 QUESTIONS.md
+    // 的 Q-46）、队长/员工 stp。故下面只做一件事：把「本级」翻译成那次判定要交出去
+    // 的资源事实（对哪个部门、目标是谁），准则本身照旧从判定表读。
+    //
+    // ⚠️ 矩阵没有「团队」一列 —— 这是 access-control 自陈的已知缺口，处置见 Q-41。
+    //    这里不新造矩阵取值，而是把团队折到「它所属部门」的那一格上：团队的归属
+    //    恰由负责人的部门推出（data-model：团队不持部门字段），两者本就是同一件事。
+
+    /**
+     * 对某个部门的「本级」判定：查矩阵的 {@code dept:edit}，把该部门作为目标
+     * 资源交出去（创建者 = 该部门的负责人，见 Q-46）。
+     *
+     * <p>于是「部门负责人管本部门」这句话在实现里是一次矩阵判定，而不是一段
+     * 代码分支：老总那一行是 {@code crt}，只有该部门的负责人才命中。
+     */
+    @Transactional(readOnly = true)
+    public boolean allowsDepartment(User actor, Department department) {
+        return allows(actor, PermissionResource.DEPT, PermissionOp.EDIT,
+                AccessTarget.createdBy(department.getLeaderId()));
+    }
+
+    /** 不放行即抛 403。{@code action} 例如「修改该部门」。 */
+    @Transactional(readOnly = true)
+    public void requireDepartment(User actor, Department department, String action) {
+        if (!allowsDepartment(actor, department)) {
+            throw ApiException.forbidden("无权" + action + "：组织架构只在本级范围内建立");
+        }
+    }
+
+    /**
+     * 创立部门 —— 新部门还没有负责人，故这次判定没有可交出去的目标资源。
+     * 矩阵里只有<b>完全放行</b>的职位成立，即管理员与创始人。
+     */
+    @Transactional(readOnly = true)
+    public void requireNewDepartment(User actor, String action) {
+        require(actor, PermissionResource.DEPT, PermissionOp.EDIT, null, action);
+    }
+
+    /**
+     * 对某个团队的「本级」判定。两条来源，都不是自有分支：
+     *
+     * <ol>
+     *   <li><b>我是这个团队的负责人</b> —— 落在 personnel-management 的「团队负责人
+     *       SHALL 能将人员加入本团队」上。矩阵没有团队一格，这一条由该要求直接
+     *       管辖，取值与理由见 Q-41。</li>
+     *   <li><b>该团队所属部门的那一格放行</b> —— 团队归属由负责人推出，故「本部门
+     *       内的团队」就是「所属部门的 dept:edit 对我放行」的那些。管理员与创始人
+     *       在这一格是 mng，故仍然完全放行。</li>
+     * </ol>
+     *
+     * <p>团队无所属部门时（负责人的部门归属为空），第 2 条退化为
+     * {@code require(..., null)}：只有完全放行的职位能碰 —— 没有可落的本级，
+     * 就没有可判的本级。
+     */
+    @Transactional(readOnly = true)
+    public boolean allowsTeam(User actor, Team team) {
+        if (team.getLeaderId() != null && team.getLeaderId().equals(actor.getId())) {
+            return true;
+        }
+        Long owningDepartmentLeader = orgService.departmentOfTeam(team.getId())
+                .flatMap(orgService::activeDepartment)
+                .map(Department::getLeaderId)
+                .orElse(null);
+        return allows(actor, PermissionResource.DEPT, PermissionOp.EDIT,
+                AccessTarget.createdBy(owningDepartmentLeader));
+    }
+
+    /** 不放行即抛 403。{@code action} 例如「修改该团队」。 */
+    @Transactional(readOnly = true)
+    public void requireTeam(User actor, Team team, String action) {
+        if (!allowsTeam(actor, team)) {
+            throw ApiException.forbidden("无权" + action + "：组织架构只在本级范围内建立");
+        }
+    }
+
+    /**
+     * 任命团队负责人 —— 被任命者必须已经落在我的本级范围内。
+     *
+     * <p>团队没有部门字段，一个团队归属哪个部门由它的负责人推出，所以「在本部门内
+     * 任命团队负责人」这件事只能落在<b>被任命者的部门归属</b>上：他得先是某个
+     * 我在矩阵下可增改的部门的成员 —— 新团队会随他落到那个部门下。这与
+     * {@code createTeam} 时代的那条判据是同一条，而不是新加的一条。
+     *
+     * <p>被任命者没有任何部门归属时没有可落的本级，故交给
+     * {@code require(..., null)}：只有矩阵里完全放行的职位（管理员、创始人）能任命。
+     */
+    @Transactional(readOnly = true)
+    public void requireTeamLeaderAppointment(User actor, Long leaderId, String action) {
+        Set<Long> candidates = orgService.departmentIdsOf(leaderId);
+        if (candidates.isEmpty()) {
+            require(actor, PermissionResource.DEPT, PermissionOp.EDIT, null, action);
+            return;
+        }
+        for (Long departmentId : candidates) {
+            Department department = orgService.activeDepartment(departmentId).orElse(null);
+            if (department != null && allowsDepartment(actor, department)) {
+                return;
+            }
+        }
+        throw ApiException.forbidden("无权" + action + "：被任命者不在你负责的部门内");
     }
 
     /** 查一条准则。查不到即 403 —— 没有规则就是不放行，不是默认放行。 */

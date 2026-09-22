@@ -198,7 +198,7 @@ public class UserService {
         user.setUpdatedAt(now);
         User saved = userRepository.save(user);
 
-        applyAffiliations(saved.getId(), req.departmentIds(), req.teamIds());
+        applyAffiliations(actor, saved.getId(), req.departmentIds(), req.teamIds());
         return summaries(List.of(reload(saved.getId()))).get(0);
     }
 
@@ -249,7 +249,7 @@ public class UserService {
         userRepository.save(target);
 
         if (req.departmentIds() != null || req.teamIds() != null) {
-            applyAffiliations(userId, req.departmentIds(), req.teamIds());
+            applyAffiliations(actor, userId, req.departmentIds(), req.teamIds());
         }
         return summaries(List.of(reload(userId))).get(0);
     }
@@ -338,8 +338,19 @@ public class UserService {
     /**
      * 重设归属。多对多：<b>解除不删行</b>，只把关联行的 record_status 置为
      * DISABLED；重新归属则把这行置回 ACTIVE。
+     *
+     * <p><b>这是一次「组织架构的建立与任命」</b>，故只有在本级范围内才能做：
+     * 每一条<b>被加上或被去掉</b>的归属，都要对那个部门/团队过一次判定，判据在
+     * {@link PermissionService}（部门走矩阵的 {@code dept:edit}，团队折到它所属
+     * 部门的同一格上，见 {@code requireTeam}）。此前这里不看权限，于是本人可以
+     * 自行加入任意部门、任意团队 —— 那正是「逐级建立」被绕开的地方。
+     *
+     * <p><b>没有变化的归属不判定</b>：请求原样回送（例如管理端表单每次都把当前
+     * 归属一并送来）时，不该因为「我恰好对这些部门没有增改权」而被拒。判定的
+     * 对象是这次改动本身。
      */
-    private void applyAffiliations(Long userId, List<Long> departmentIds, List<Long> teamIds) {
+    private void applyAffiliations(User actor, Long userId,
+                                   List<Long> departmentIds, List<Long> teamIds) {
         LocalDateTime now = LocalDateTime.now();
 
         if (departmentIds != null) {
@@ -347,6 +358,8 @@ public class UserService {
             Map<Long, UserDepartment> existing = new HashMap<>();
             userDepartmentRepository.findByUserIdAndRecordStatus(userId, RecordStatus.ACTIVE)
                     .forEach(ud -> existing.put(ud.getDepartmentId(), ud));
+
+            requireDepartmentAffiliation(actor, wanted, existing.keySet());
 
             // 全部关联行（含已停用的）都要看得到，才能把停用过的重新激活
             for (Long deptId : wanted) {
@@ -380,6 +393,8 @@ public class UserService {
             userTeamRepository.findByUserIdAndRecordStatus(userId, RecordStatus.ACTIVE)
                     .forEach(ut -> existing.put(ut.getTeamId(), ut));
 
+            requireTeamAffiliation(actor, wanted, existing.keySet());
+
             for (Long teamId : wanted) {
                 if (existing.containsKey(teamId)) {
                     continue;
@@ -404,6 +419,33 @@ public class UserService {
                 }
             }
         }
+    }
+
+    /** 归属的增与减都算一次「建立」，都要过判定；没变的不算。 */
+    private void requireDepartmentAffiliation(User actor, Set<Long> wanted, Set<Long> current) {
+        for (Long deptId : changedOnly(wanted, current)) {
+            Department dept = departmentRepository.findById(deptId).orElse(null);
+            if (dept != null) {
+                permissionService.requireDepartment(actor, dept, "变更该人员的部门归属");
+            }
+        }
+    }
+
+    private void requireTeamAffiliation(User actor, Set<Long> wanted, Set<Long> current) {
+        for (Long teamId : changedOnly(wanted, current)) {
+            Team team = teamRepository.findById(teamId).orElse(null);
+            if (team != null) {
+                permissionService.requireTeam(actor, team, "变更该人员的团队归属");
+            }
+        }
+    }
+
+    /** 两边的<b>差集</b>：要加上的与要去掉的，并集返回。交集即「没变」。 */
+    private Set<Long> changedOnly(Set<Long> wanted, Set<Long> current) {
+        Set<Long> changed = new HashSet<>(wanted);
+        changed.addAll(current);
+        changed.removeIf(id -> wanted.contains(id) && current.contains(id));
+        return changed;
     }
 
     private List<UserDtos.UserSummary> summaries(List<User> users) {

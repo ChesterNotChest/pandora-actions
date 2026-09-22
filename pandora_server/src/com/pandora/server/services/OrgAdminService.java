@@ -36,15 +36,20 @@ import java.util.stream.Collectors;
  * <p><b>只在本级范围内进行</b>：任何一步都不得跨出本级。这里的「本级」不用
  * 部门对团队的包含关系来判断 —— 团队<b>没有</b>部门字段。判据落在人员关系上：
  * <ul>
- *   <li>建团队时，被任命的团队负责人必须<b>已经是我所负责部门的成员</b></li>
- *   <li>加成员时，我必须是<b>该团队的负责人</b></li>
+ *   <li>建团队与改派团队负责人时，被任命者必须<b>已经是我所负责部门的成员</b></li>
+ *   <li>动一个团队时，我必须是<b>该团队的负责人</b>，或该团队在我负责的部门内</li>
  * </ul>
  * 这正是 {@code data-model} 那句「上下级来自人员关系，而不是来自部门对团队的
  * 包含」在写操作上的样子。
  *
- * <p><b>团队没有权限矩阵规则</b>（权威矩阵没有「团队」一列，见 {@code access-control}
- * 的已知缺口）。故这里的放行不查矩阵，而由上面两条本级判据直接管辖 ——
- * 取值与理由记在仓库根 {@code QUESTIONS.md} 的 Q-41。
+ * <p><b>放行判定不在这里</b>：上面两条判据全部由 {@link PermissionService} 给出
+ * （{@code requireDepartment} / {@code requireNewDepartment} / {@code requireTeam} /
+ * {@code requireTeamLeaderAppointment}），本类只负责取实体、装配视图。之所以
+ * 收口到那一处：{@code access-control} 要求权限判定来自「职位名 — 权限实体名」
+ * 的对应关系，而散在本类里的分支曾让「改派团队负责人」与「自改归属」两条路径
+ * 绕过了矩阵 —— 判定只要散开，就会有人漏判。团队没有矩阵格（见 Q-41），故
+ * 团队那一格折到它所属部门的 {@code dept:edit} 上，理由写在
+ * {@link PermissionService#allowsTeam}。
  */
 @Service
 public class OrgAdminService {
@@ -55,19 +60,22 @@ public class OrgAdminService {
     private final UserDepartmentRepository userDepartmentRepository;
     private final UserTeamRepository userTeamRepository;
     private final OrgService orgService;
+    private final PermissionService permissionService;
 
     public OrgAdminService(DepartmentRepository departmentRepository,
                            TeamRepository teamRepository,
                            UserRepository userRepository,
                            UserDepartmentRepository userDepartmentRepository,
                            UserTeamRepository userTeamRepository,
-                           OrgService orgService) {
+                           OrgService orgService,
+                           PermissionService permissionService) {
         this.departmentRepository = departmentRepository;
         this.teamRepository = teamRepository;
         this.userRepository = userRepository;
         this.userDepartmentRepository = userDepartmentRepository;
         this.userTeamRepository = userTeamRepository;
         this.orgService = orgService;
+        this.permissionService = permissionService;
     }
 
     // ── 部门 ──────────────────────────────────────────────────────
@@ -81,7 +89,7 @@ public class OrgAdminService {
     /** 创立部门并任命负责人。创世人或管理员。 */
     @Transactional
     public OrgDtos.DepartmentView createDepartment(User actor, OrgDtos.SaveDepartmentRequest req) {
-        requireFounderLevel(actor, "创立部门");
+        permissionService.requireNewDepartment(actor, "创立部门");
         requireUserIfPresent(req.leaderId());
 
         LocalDateTime now = LocalDateTime.now();
@@ -106,7 +114,7 @@ public class OrgAdminService {
                                                   OrgDtos.SaveDepartmentRequest req) {
         Department dept = requireDepartment(deptId);
         // 增改部门走矩阵的 dept:edit 一列（管理员 mng、创始人 mng、老总 crt…）
-        requireDepartmentEdit(actor, dept);
+        permissionService.requireDepartment(actor, dept, "修改该部门");
 
         if (req.name() != null && !req.name().isBlank()) {
             dept.setName(req.name());
@@ -125,7 +133,7 @@ public class OrgAdminService {
     @Transactional
     public void disableDepartment(User actor, Long deptId) {
         Department dept = requireDepartment(deptId);
-        requireDepartmentEdit(actor, dept);
+        permissionService.requireDepartment(actor, dept, "删除该部门");
         dept.setRecordStatus(RecordStatus.DISABLED);   // 逻辑删除
         dept.setUpdatedAt(LocalDateTime.now());
         departmentRepository.save(dept);
@@ -135,9 +143,7 @@ public class OrgAdminService {
     @Transactional
     public OrgDtos.DepartmentView addDepartmentMember(User actor, Long deptId, Long userId) {
         Department dept = requireDepartment(deptId);
-        if (!canManageDepartment(actor, dept)) {
-            throw ApiException.forbidden("只能为自己负责的部门添加成员");
-        }
+        permissionService.requireDepartment(actor, dept, "把人员加入该部门");
         requireUser(userId);
         linkUserDepartment(userId, deptId, true, LocalDateTime.now());
         return toDepartmentView(dept);
@@ -146,9 +152,7 @@ public class OrgAdminService {
     @Transactional
     public OrgDtos.DepartmentView removeDepartmentMember(User actor, Long deptId, Long userId) {
         Department dept = requireDepartment(deptId);
-        if (!canManageDepartment(actor, dept)) {
-            throw ApiException.forbidden("只能为自己负责的部门移除成员");
-        }
+        permissionService.requireDepartment(actor, dept, "把人员移出该部门");
         linkUserDepartment(userId, deptId, false, LocalDateTime.now());
         return toDepartmentView(dept);
     }
@@ -166,25 +170,13 @@ public class OrgAdminService {
      *
      * <p>「本部门」不是团队上的一个字段，而是<b>被任命者的归属</b>：要任命的
      * 团队负责人必须已经是我所负责部门的成员。这样「部门负责人只能在本部门内
-     * 建团队」这条约束无需团队的部门字段就能成立。
+     * 建团队」这条约束无需团队的部门字段就能成立。判据在
+     * {@link PermissionService#requireTeamLeaderAppointment}。
      */
     @Transactional
     public OrgDtos.TeamView createTeam(User actor, OrgDtos.SaveTeamRequest req) {
         requireUser(req.leaderId());
-
-        if (!isTopLevel(actor)) {
-            Set<Long> myDepartments = orgService.departmentIdsOf(actor.getId()).stream()
-                    .filter(d -> orgService.leadsDepartment(actor.getId(), d))
-                    .collect(Collectors.toSet());
-            if (myDepartments.isEmpty()) {
-                throw ApiException.forbidden("只有部门负责人能在本部门内创建团队");
-            }
-            Set<Long> leaderDepartments = orgService.departmentIdsOf(req.leaderId());
-            boolean within = leaderDepartments.stream().anyMatch(myDepartments::contains);
-            if (!within) {
-                throw ApiException.forbidden("团队负责人必须来自你负责的部门");
-            }
-        }
+        permissionService.requireTeamLeaderAppointment(actor, req.leaderId(), "在本部门内创建团队");
 
         LocalDateTime now = LocalDateTime.now();
         Team team = new Team();
@@ -199,18 +191,29 @@ public class OrgAdminService {
         return toTeamView(saved);
     }
 
+    /**
+     * 改团队 —— 名字、负责人。
+     *
+     * <p><b>改派负责人是一次「本级」内的动作</b>，与建团队时的那次任命同理：
+     * 团队归属由负责人决定（{@code OrgService.departmentOfTeam}），所以换一个
+     * 别的部门的人当负责人，就等于把团队挪出本部门。故这里两道判定：
+     * ① 我能不能动这个团队（团队负责人本人，或该团队所属部门的
+     * {@code dept:edit}）；② 被任命者是不是我本级范围内的人。负责人没变时
+     * 第②道不做 —— 没有任命发生，就没有可判的任命。
+     */
     @Transactional
     public OrgDtos.TeamView updateTeam(User actor, Long teamId, OrgDtos.SaveTeamRequest req) {
         Team team = requireTeam(teamId);
-        if (!canManageTeam(actor, team)) {
-            throw ApiException.forbidden("只能修改自己负责的团队");
-        }
+        permissionService.requireTeam(actor, team, "修改该团队");
         if (req.name() != null && !req.name().isBlank()) {
             team.setName(req.name());
         }
         LocalDateTime now = LocalDateTime.now();
         if (req.leaderId() != null) {
             requireUser(req.leaderId());
+            if (!Objects.equals(team.getLeaderId(), req.leaderId())) {
+                permissionService.requireTeamLeaderAppointment(actor, req.leaderId(), "任命该团队的负责人");
+            }
             team.setLeaderId(req.leaderId());
             linkUserTeam(req.leaderId(), teamId, true, now);
         }
@@ -222,9 +225,7 @@ public class OrgAdminService {
     @Transactional
     public void disableTeam(User actor, Long teamId) {
         Team team = requireTeam(teamId);
-        if (!canManageTeam(actor, team)) {
-            throw ApiException.forbidden("只能删除自己负责的团队");
-        }
+        permissionService.requireTeam(actor, team, "删除该团队");
         team.setRecordStatus(RecordStatus.DISABLED);   // 逻辑删除
         team.setUpdatedAt(LocalDateTime.now());
         teamRepository.save(team);
@@ -234,9 +235,7 @@ public class OrgAdminService {
     @Transactional
     public OrgDtos.TeamView addTeamMember(User actor, Long teamId, Long userId) {
         Team team = requireTeam(teamId);
-        if (!canManageTeam(actor, team)) {
-            throw ApiException.forbidden("只能把人员加入自己负责的团队");
-        }
+        permissionService.requireTeam(actor, team, "把人员加入该团队");
         requireUser(userId);
         linkUserTeam(userId, teamId, true, LocalDateTime.now());
         return toTeamView(team);
@@ -245,9 +244,7 @@ public class OrgAdminService {
     @Transactional
     public OrgDtos.TeamView removeTeamMember(User actor, Long teamId, Long userId) {
         Team team = requireTeam(teamId);
-        if (!canManageTeam(actor, team)) {
-            throw ApiException.forbidden("只能从自己负责的团队移除人员");
-        }
+        permissionService.requireTeam(actor, team, "把人员移出该团队");
         linkUserTeam(userId, teamId, false, LocalDateTime.now());
         return toTeamView(team);
     }
@@ -379,38 +376,6 @@ public class OrgAdminService {
     private String nameOf(Map<Long, User> users, Long id) {
         User u = id == null ? null : users.get(id);
         return u == null ? "未指定" : u.getName();
-    }
-
-    // ── 放行判据 ──────────────────────────────────────────────────
-
-    private boolean isTopLevel(User actor) {
-        return actor.getPosition() == Position.ADMIN || actor.getPosition() == Position.FOUNDER;
-    }
-
-    private void requireFounderLevel(User actor, String action) {
-        if (!isTopLevel(actor)) {
-            throw ApiException.forbidden("无权" + action + "：该操作仅限创始人或管理员");
-        }
-    }
-
-    /** 部门的增改走矩阵的 dept:edit。老总一行是「创建者」，落在负责人的判定上。 */
-    private void requireDepartmentEdit(User actor, Department dept) {
-        if (isTopLevel(actor)) {
-            return;
-        }
-        if (actor.getPosition() == Position.DEPT_HEAD
-                && Objects.equals(dept.getLeaderId(), actor.getId())) {
-            return;
-        }
-        throw ApiException.forbidden("无权修改该部门");
-    }
-
-    private boolean canManageDepartment(User actor, Department dept) {
-        return isTopLevel(actor) || Objects.equals(dept.getLeaderId(), actor.getId());
-    }
-
-    private boolean canManageTeam(User actor, Team team) {
-        return isTopLevel(actor) || Objects.equals(team.getLeaderId(), actor.getId());
     }
 
     // ── 关联的增删（一律逻辑删除） ────────────────────────────────

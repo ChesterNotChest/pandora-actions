@@ -37,11 +37,25 @@ public class AdminWebConfig implements WebMvcConfigurer {
     /** 单页应用入口页。 */
     private static final String ADMIN_INDEX = "/static/admins/index.html";
 
+    /**
+     * 尾斜杠形式 —— 与 {@link #ADMIN_PATH} 只差一个斜杠，但它的路径匹配结果
+     * <b>是空的</b>：{@code /admins/**} 匹配 {@code /admins/} 时，模式内的那段
+     * 是空串，而 {@code ResourceHttpRequestHandler} 见到空路径直接判「没有资源」
+     * 返回 404，<b>根本轮不到下面的回退解析器</b>。于是尾斜杠这一种形式成了
+     * 唯一 404 的入口 —— 而它恰恰是浏览器地址栏补全、书签与 {@code <base href>}
+     * 的常见形式。
+     *
+     * <p>解法是把 {@code /admins/} 单独登记成一个<b>字面量</b>路径：没有模式语法，
+     * 它就落在直接匹配表里，此时框架交给处理器的路径是整段查找路径
+     * （{@code /admins/}，非空），回退解析器因而能照常接手。
+     */
+    private static final String ADMIN_TRAILING_SLASH_PATH = ADMIN_PATH + "/";
+
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // 同时注册 /admins 与 /admins/** —— 前者用于直接访问挂载根路径。
-        // 只注册 /** 的话 /admins 本身不会被匹配，会走到 404。
-        registry.addResourceHandler(ADMIN_PATH, ADMIN_PATH + "/**")
+        // 同时注册 /admins、/admins/ 与 /admins/** —— 前两者用于直接访问挂载根路径
+        // （有无尾斜杠各一种写法），后者用于深链与静态资源。
+        registry.addResourceHandler(ADMIN_PATH, ADMIN_TRAILING_SLASH_PATH, ADMIN_PATH + "/**")
                 .addResourceLocations(ADMIN_LOCATION)
                 .resourceChain(true)
                 .addResolver(new PathResourceResolver() {

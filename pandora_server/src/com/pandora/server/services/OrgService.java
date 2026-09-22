@@ -143,6 +143,13 @@ public class OrgService {
                 .orElse(false);
     }
 
+    /** 单个在职部门。放行判定要拿部门的负责人当目标资源，故取实体而非 id。 */
+    @Transactional(readOnly = true)
+    public Optional<Department> activeDepartment(Long departmentId) {
+        return departmentRepository.findById(departmentId)
+                .filter(d -> d.getRecordStatus().isActive());
+    }
+
     /** 某人是否直接负责某个团队。 */
     @Transactional(readOnly = true)
     public boolean leadsTeam(Long userId, Long teamId) {
