@@ -144,6 +144,60 @@ void main() {
     });
   });
 
+  testWidgets('主页：展开层铺满整屏，但内容让开系统栏', (tester) async {
+    // 真机上撞见过：面板铺到状态栏底下，标题与右上角那句提示跟系统的时间、
+    // 电量叠在一起。修法是给**内容**让出安全区 —— 面板与遮罩照旧铺满整屏。
+    //
+    // 这里给的是**物理**像素（`MediaQueryData` 会按 devicePixelRatio 折成
+    // 逻辑像素，见 `EdgeInsets.fromViewPadding`），故断言也换算回逻辑像素：
+    // 顶 132 物理 = 44 逻辑（状态栏），底 72 物理 = 24 逻辑（手势条）。
+    tester.view.padding = const FakeViewPadding(top: 132, bottom: 72);
+    addTearDown(tester.view.resetPadding);
+    await runWithApi(fieldHandler(), (session) async {
+      await pumpPage(tester, session, const FieldHomePage());
+
+      final row = find.byKey(const ValueKey<String>('task-1'));
+      final rowRect = tester.getRect(row);
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final insets = EdgeInsets.fromViewPadding(
+        tester.view.padding,
+        tester.view.devicePixelRatio,
+      );
+
+      await tester.tap(row);
+      // 起点仍是那一行的矩形：安全区只加在内容上，不加在起点上。
+      await tester.pump();
+      final panel = find.byKey(const ValueKey<String>('task-expand-panel'));
+      expect(tester.getRect(panel).top, closeTo(rowRect.top, 1));
+
+      await tester.pumpAndSettle();
+      final grown = tester.getRect(panel);
+      expect(grown.top, closeTo(0, 1));
+      expect(grown.height, closeTo(screen.height, 1));
+
+      // 标题落在状态栏下方
+      final title = find.descendant(
+        of: panel,
+        matching: find.text('容器镜像归属改造'),
+      );
+      expect(tester.getRect(title).top, greaterThanOrEqualTo(insets.top));
+      // 右上角那句提示同理
+      expect(
+        tester.getRect(find.descendant(
+          of: panel,
+          matching: find.text('点任意处收起'),
+        )).top,
+        greaterThanOrEqualTo(insets.top),
+      );
+      // 底部那条也留出来：列表尾巴不钻到手势条底下
+      final list = tester.widget<ListView>(
+        find.descendant(of: panel, matching: find.byType(ListView)),
+      );
+      expect(list.padding, EdgeInsets.fromLTRB(20, 14, 20, 28 + insets.bottom));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('主页：没有日志条的任务展开后照常显示详情，日志条区域为空', (tester) async {
     await runWithApi(fieldHandler(), (session) async {
       await pumpPage(tester, session, const FieldHomePage());
@@ -581,10 +635,72 @@ void main() {
       expect(find.text('3'), findsOneWidget);
       expect(find.text('12'), findsOneWidget);
 
-      // 绿墙：一年 365 格
+      // 绿墙：只画手机宽度放得下的最近那一段，不再是一整年
       expect(find.text('活跃度'), findsOneWidget);
-      expect(find.textContaining('近一年'), findsOneWidget);
+      expect(find.textContaining('近 '), findsOneWidget); // 范围随宽度算出来
+      final cells = _heatCells(tester);
+      expect(cells, lessThan(365)); // 不是一年了
+      expect(cells, greaterThanOrEqualTo(28)); // 也不是只剩一两周
+      // 左端落在整周上：不足一周的只有右端（本周还没过完）
+      expect((cells - today.weekday) % 7, 0);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('我的：绿墙按宽度定铺几周，机器越窄铺得越少，且不横向滚', (tester) async {
+    await runWithApi(fieldHandler(), (session) async {
+      // 400 逻辑像素宽
+      await pumpPage(
+        tester,
+        session,
+        const FieldProfilePage(),
+        size: const Size(1200, 2070),
+      );
+      expect(tester.takeException(), isNull);
+      final wide = _heatCells(tester);
+
+      // 320 逻辑像素宽：同一份数据，能铺的周数跟着少
+      await pumpPage(
+        tester,
+        session,
+        const FieldProfilePage(),
+        size: const Size(960, 2070),
+      );
+      expect(tester.takeException(), isNull);
+      final narrow = _heatCells(tester);
+
+      expect(narrow, lessThan(wide));
+      expect((wide - today.weekday) % 7, 0);
+      expect((narrow - today.weekday) % 7, 0);
+
+      // 宽到能铺下整整一年：封顶在数据覆盖的范围内，一天不多画
+      await pumpPage(
+        tester,
+        session,
+        const FieldProfilePage(),
+        size: const Size(4800, 2070),
+      );
+      expect(tester.takeException(), isNull);
+      expect(_heatCells(tester), 365); // 夹具正好给了 365 天
+
+      // 最右一列是本周，今天那一格就在墙里（夹具里今天 5 条）
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == '${dateText(today)}：5 条',
+        ),
+        findsOneWidget,
+      );
+
+      // 放不下不是靠拖动解决：墙里没有可滚的东西
+      final wall = find.byKey(const ValueKey<String>('heatmap'));
+      expect(wall, findsOneWidget);
+      expect(
+        find.descendant(of: wall, matching: find.byType(Scrollable)),
+        findsNothing,
+      );
+      // 图例照旧在
+      expect(find.text('少'), findsOneWidget);
+      expect(find.text('多'), findsOneWidget);
     });
   });
 
@@ -726,6 +842,18 @@ bool _isTodayBadge(Widget widget) {
       widget.constraints?.maxHeight == 32 &&
       decoration is BoxDecoration &&
       decoration.color != null;
+}
+
+/// 绿墙上当前画出来的格子数。只认 Tooltip 这一层，不数它里面那个
+/// RawTooltip —— 一个格子算一格。
+int _heatCells(WidgetTester tester) =>
+    find.byWidgetPredicate(_isHeatCell).evaluate().length;
+
+/// 绿墙的一格：带「yyyy-MM-dd：N 条」提示的那个方块。
+bool _isHeatCell(Widget widget) {
+  if (widget is! Tooltip) return false;
+  final message = widget.message ?? '';
+  return message.endsWith(' 条') && message.contains('：');
 }
 
 /// 旧版月网格那个 5×5 的小圆点。已经不用了，留着是为了断言它确实不在 ——

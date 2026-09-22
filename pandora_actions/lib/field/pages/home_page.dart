@@ -640,6 +640,11 @@ class _TaskNameState extends State<_TaskName> {
 /// 铺满屏幕（[Rect.lerp]），圆角一并从行的小圆角收到零。收的时候原路缩回，
 /// 视觉上就是「收回那一行」。内容始终按终态尺寸排版、只是被外面这层裁出来，
 /// 故整个过程里文字不会重排（重排会看到字在跳）。
+///
+/// 铺满屏幕指的是**面板与遮罩铺满**，内容不跟着顶到边：面板自身铺到状态栏
+/// 底下，标题与右上角那句提示就会和系统的时间、电量叠在一起（真机上撞见过）。
+/// 故内容按 [MediaQuery.paddingOf] 让开安全区 —— 只加内边距，图层本身不缩，
+/// 起点矩形 [origin] 也不含这份内边距（含了动画就会从错位的地方长出来）。
 class _TaskExpandLayer extends StatefulWidget {
   const _TaskExpandLayer({
     required this.task,
@@ -819,6 +824,10 @@ class _TaskExpandLayerState extends State<_TaskExpandLayer>
   Widget _detail(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // 面板铺满整屏（含状态栏、底部手势条那两条），内容得自己让开：标题落在
+    // 状态栏下方，列表尾巴不钻进底部那条。加在内容这一侧，面板与遮罩照旧
+    // 铺满，`Rect.lerp` 的起点仍是那一行的矩形。
+    final insets = MediaQuery.paddingOf(context);
     final task = widget.task;
     final name = task.name?.trim();
     final detail = task.detail?.trim();
@@ -832,7 +841,7 @@ class _TaskExpandLayerState extends State<_TaskExpandLayer>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          padding: EdgeInsets.fromLTRB(20, 18 + insets.top, 20, 12),
           child: Row(
             children: [
               Expanded(
@@ -857,7 +866,7 @@ class _TaskExpandLayerState extends State<_TaskExpandLayer>
         const Divider(height: 1),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 28 + insets.bottom),
             children: [
               Wrap(
                 spacing: 6,
