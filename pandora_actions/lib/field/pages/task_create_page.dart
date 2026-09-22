@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/api/generated/openapi.swagger.dart';
 import '../../core/session/session.dart';
 import '../../core/session/session_scope.dart';
+import '../../core/widgets/drag_text.dart';
 
 /// 新建任务。入口在日志页任务面右上角那颗 ＋（草图上画在「任务」那一面的
 /// 顶部右侧）。
@@ -311,8 +312,9 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
         if (assigneeNames.isNotEmpty) ...[
           const SizedBox(height: 6),
           // 一行摆不下就按住横向拖。与主页的任务名、日志页的引用任务是同一套
-          // 手势与同一套提示（见 openspec/specs/design-language）。
-          _DragText(
+          // 手势与同一套提示（见 openspec/specs/design-language）——
+          // 那三处共用 [DragText]，不再是各写一份。
+          DragText(
             text: assigneeNames.join('、'),
             style: theme.textTheme.bodySmall,
             fadeColor: scheme.surface,
@@ -481,12 +483,12 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                       if (id == null) return const SizedBox.shrink();
                       return CheckboxListTile(
                         value: _picked.contains(id),
-                        title: _DragText(
+                        title: DragText(
                           text: user.name ?? '未命名',
                           style: theme.textTheme.bodyLarge,
                           fadeColor: widget.fadeColor,
                         ),
-                        subtitle: _DragText(
+                        subtitle: DragText(
                           text: _subtitleOf(user),
                           style: theme.textTheme.bodySmall,
                           fadeColor: widget.fadeColor,
@@ -523,108 +525,6 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
 }
 
 // ── 共用的小件 ──────────────────────────────────────────────────
-
-/// 一行放不下的文本：保持单行，**按住左右拖**看全部。
-///
-/// 与员工端主页的任务名（home_page.dart 的 `_TaskName`）是同一套：单行不换行、
-/// 钳住回弹、还有内容时右缘渐隐。design-language 要求「同一种内容放不下的
-/// 情形在各页面用同一种手势与同一套视觉提示」，故这里是照着那一份写的第二
-/// 份，而不是另发明一种（比如打省略号 —— 那正是那条要求禁掉的）。
-///
-/// 渐隐只在**真的还有内容**时出现（拖到底就消失）：常挂的提示会把末尾几个
-/// 字永远盖住，恰好破坏本条要保障的东西。而「还有内容」按拖动位置的剩余量
-/// 算，不按颜色 —— 提示不靠颜色单独表意。
-class _DragText extends StatefulWidget {
-  const _DragText({
-    required this.text,
-    required this.style,
-    required this.fadeColor,
-  });
-
-  final String text;
-  final TextStyle? style;
-
-  /// 渐隐要融进的那一层底色 —— 它盖在文字上，颜色必须与文字背后的底色一致。
-  final Color fadeColor;
-
-  @override
-  State<_DragText> createState() => _DragTextState();
-}
-
-class _DragTextState extends State<_DragText> {
-  final ScrollController _controller = ScrollController();
-  bool _more = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_sync);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _sync() {
-    final more = _hasMore();
-    if (more != _more && mounted) setState(() => _more = more);
-  }
-
-  bool _hasMore() {
-    if (!_controller.hasClients) return false;
-    final position = _controller.position;
-    return position.maxScrollExtent - position.pixels > 0.5;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _sync();
-    });
-    return SizedBox(
-      // 撑满整行：渐隐要贴在这一行的右边缘，而不是文字自己的右边缘。
-      width: double.infinity,
-      child: Stack(
-        children: [
-          SingleChildScrollView(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            physics: const ClampingScrollPhysics(),
-            child: Text(
-              widget.text,
-              maxLines: 1,
-              softWrap: false,
-              style: widget.style,
-            ),
-          ),
-          if (_more)
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: Container(
-                  width: 20,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [
-                        widget.fadeColor.withValues(alpha: 0),
-                        widget.fadeColor,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 /// 一句说明性的小字。空态与解释都走它，免得每处各写一套样式。
 class _Hint extends StatelessWidget {

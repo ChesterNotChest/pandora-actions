@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/api/generated/openapi.swagger.dart';
 import '../../core/session/session.dart';
 import '../../core/session/session_scope.dart';
+import '../../core/widgets/drag_text.dart';
 import 'task_create_page.dart';
 
 /// 日志入口。一个入口两个面：**日志页**与**任务页**。
@@ -406,6 +407,10 @@ class _JournalPaneState extends State<_JournalPane> {
   /// 而那是实情，不该由客户端补一个好看的列表出来。
   Widget _referencedCard(BuildContext context, JournalView journal) {
     final refs = journal.referencedTasks ?? const <NamedRef>[];
+    // 卡片没单独配过色，就是 M3 那个默认容器色（与日历里那条渐隐边同一个取法）。
+    final theme = Theme.of(context);
+    final cardColor =
+        theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow;
     return _SectionCard(
       title: '引用任务',
       child: refs.isEmpty
@@ -414,10 +419,14 @@ class _JournalPaneState extends State<_JournalPane> {
           //
           // 原先用 Wrap 折行，任务名一长卡片就被撑高、每行个数还不一样，看着
           // 参差；而截断成省略号又看不到全名。横向可拖两头都顾上：行高恒定，
-          // 内容一个不少。手势与主页的任务名一致 —— 同一种「放不下」在两端
-          // 应当是同一个动作。
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+          // 内容一个不少。手势与提示都交给主页任务名同款的那一份实现
+          // （[DragStrip]，见 openspec/specs/design-language）—— 同一种
+          // 「放不下」在各处应当是同一个动作、同一套提示。
+          //
+          // 底色取卡片自己的：渐隐盖在标签条上，融不进卡片底色就会显出一块
+          // 脏印子。
+          : DragStrip(
+              fadeColor: cardColor,
               child: Row(
                 children: [
                   for (var i = 0; i < refs.length; i++) ...[

@@ -282,8 +282,9 @@ CheckboxListTile _pickerTile(WidgetTester tester, String name) =>
 /// 挑关联人弹层里某个人那一行的勾选态。
 ///
 /// 与 [_pickerTile] 同一件事，但那一行按不了 `title is Text` 认：这一行的标题
-/// 要能横向拖看全名（design-language 的头一条），故它是个 `_DragText`，标题不
-/// 是裸 `Text`。改按人名反查所在的那一行。
+/// 要能横向拖看全名（design-language 的头一条），故它是个 `DragText`（共用件，
+/// 见 lib/core/widgets/drag_text.dart），标题不是裸 `Text`。改按人名反查所在
+/// 的那一行。
 CheckboxListTile _memberTile(WidgetTester tester, String name) =>
     tester.widget<CheckboxListTile>(
       find

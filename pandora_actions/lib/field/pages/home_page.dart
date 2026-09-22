@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/generated/openapi.swagger.dart';
 import '../../core/session/session_scope.dart';
+import '../../core/widgets/drag_text.dart';
 
 /// 员工端主页 —— 四个板块的只读总览。
 ///
@@ -17,7 +18,7 @@ import '../../core/session/session_scope.dart';
 /// 不把卡片撑高（撑高的话四格会散架：一行的高低全由那一格里最长的那个
 /// 决定）。每格自上而下是：顶边色带 + 标题栏 + 内容区。
 ///
-/// 任务名不换行，横向拖看全文（见 [_TaskName]）；点一条就地展开，展开态是
+/// 任务名不换行，横向拖看全文（见 [DragText]）；点一条就地展开，展开态是
 /// 从那一行长到铺满屏幕的高层图层，不是弹窗（见 [_TaskExpandLayer]）。
 ///
 /// 见 openspec/specs/home-dashboard。
@@ -407,7 +408,7 @@ class _EmptyPanel extends StatelessWidget {
 /// 插一块面板，从这一行此刻的位置与尺寸长到铺满屏幕，再点一下原路缩回来
 /// （见 [_TaskExpandLayer]）。行本身只负责把「起点矩形」量出来交给它。
 ///
-/// 一行的横向排布是**恒定一行高**的：名字单行、长了就横向拖（[_TaskName]），
+/// 一行的横向排布是**恒定一行高**的：名字单行、长了就横向拖（[DragText]），
 /// 状态与截止另起一行小字。名字若换行，格子里每一行的高低就会随名字长短
 /// 参差不齐 —— 两列并排时每格只有一百多 dp 宽，长名字几乎必然折行。
 class _TaskTile extends StatelessWidget {
@@ -471,7 +472,7 @@ class _TaskTile extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _TaskName(
+                  child: DragText(
                     text: (name == null || name.isEmpty) ? '未命名任务' : name,
                     // 任务名给最重的一档：一行里先看到的是「是什么事」，
                     // 状态与截止是它的注脚。
@@ -527,105 +528,6 @@ class _TaskTile extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// 任务名：**单行，不换行**，字号再长也横着排。
-///
-/// 名字比格子宽时，手指按上去左右拖就能看完；右边压一层渐隐，提示「还有」。
-/// 渐隐**只在真的还有内容时才出现** —— 一直挂着会把名字末尾那几个字永远
-/// 盖住，拖到底也读不全。判断要在布局之后才有（`maxScrollExtent` 是布局的
-/// 产物），故 build 末尾补一帧再判。
-class _TaskName extends StatefulWidget {
-  const _TaskName({
-    required this.text,
-    required this.style,
-    required this.fadeColor,
-  });
-
-  final String text;
-  final TextStyle? style;
-
-  /// 渐隐要融进的那一层底色 —— 它盖在名字上，颜色必须与名字背后的底色一致。
-  final Color fadeColor;
-
-  @override
-  State<_TaskName> createState() => _TaskNameState();
-}
-
-class _TaskNameState extends State<_TaskName> {
-  final ScrollController _controller = ScrollController();
-  bool _more = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_sync);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _sync() {
-    final more = _hasMore();
-    if (more != _more && mounted) setState(() => _more = more);
-  }
-
-  bool _hasMore() {
-    if (!_controller.hasClients) return false;
-    final position = _controller.position;
-    return position.maxScrollExtent - position.pixels > 0.5;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _sync();
-    });
-    return SizedBox(
-      // 撑满整行：渐隐要贴在格子的右边缘，而不是名字自己的右边缘。
-      width: double.infinity,
-      child: Stack(
-        children: [
-          SingleChildScrollView(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            // 回弹会把名字挪出格子，钳住更稳；纵向的拖动仍交给外面那层列表。
-            physics: const ClampingScrollPhysics(),
-            child: Text(
-              widget.text,
-              maxLines: 1,
-              softWrap: false,
-              style: widget.style,
-            ),
-          ),
-          if (_more)
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: Container(
-                  width: 20,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [
-                        widget.fadeColor.withValues(alpha: 0),
-                        widget.fadeColor,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
