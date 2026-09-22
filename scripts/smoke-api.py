@@ -302,6 +302,11 @@ def main():
                   token=staff_token, expect=403)
     check("非创建者不能标记完成", d is None and err is not None, err or "")
 
+    # 先归位再断言。本脚本对「建任务」是幂等的（存在就复用），于是二次运行时
+    # 这条任务可能已是关闭态，直接 finish 会被服务端按「任务已经处于已关闭状态」
+    # 拒掉 —— 那是**被测行为的正确表现**，却会让脚本从第二次运行起必然报假失败。
+    # 重开一次即回到可测的初态；它自身失败无所谓（已是开启态时会被拒），故不校验。
+    call("POST", f"/api/tasks/{t2['id']}/reopen", {}, token=admin_token)
     d, err = call("POST", f"/api/tasks/{t2['id']}/finish", {}, token=admin_token)
     check("创建者可标记完成", d is not None and d["status"] == "已关闭", err or "")
     check("完成时间被记录", d and d["finishedAt"] is not None, "")
