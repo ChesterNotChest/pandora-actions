@@ -3,12 +3,14 @@ package com.pandora.server.tests;
 import com.pandora.server.repositories.AiReportRepository;
 import com.pandora.server.repositories.JournalEntryRepository;
 import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalTaskRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.AiReport;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.JournalEntry;
+import com.pandora.server.schema.JournalTask;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Task;
@@ -61,6 +63,8 @@ class AiInsightServiceTest {
 
     private AiClient aiClient;
     private JournalEntryRepository journalEntryRepository;
+    private JournalTaskRepository journalTaskRepository;
+    private TaskRepository taskRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     private AiInsightService service;
@@ -74,8 +78,9 @@ class AiInsightServiceTest {
         aiClient = mock(AiClient.class);
         JournalRepository journalRepository = mock(JournalRepository.class);
         journalEntryRepository = mock(JournalEntryRepository.class);
+        journalTaskRepository = mock(JournalTaskRepository.class);
         AiReportRepository aiReportRepository = mock(AiReportRepository.class);
-        TaskRepository taskRepository = mock(TaskRepository.class);
+        taskRepository = mock(TaskRepository.class);
         TaskUserRepository taskUserRepository = mock(TaskUserRepository.class);
         // 本类用例只碰拆解那一半，读报告那条路（含 airp 判定）另有冒烟脚本验，
         // 两个替身在这里只为把依赖凑齐。
@@ -83,7 +88,7 @@ class AiInsightServiceTest {
         PermissionService permissionService = mock(PermissionService.class);
 
         service = new AiInsightService(aiClient, journalRepository, journalEntryRepository,
-                aiReportRepository, taskRepository, taskUserRepository,
+                journalTaskRepository, aiReportRepository, taskRepository, taskUserRepository,
                 userRepository, permissionService, objectMapper);
 
         owner = new User();
@@ -117,6 +122,10 @@ class AiInsightServiceTest {
                 .thenReturn(List.of(entry7));
         when(journalEntryRepository.save(any(JournalEntry.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
+        // 本条日志没有引用任务 —— 候选任务只由「已挂着的日志条」与
+        // 「可见且进行中的任务」两处给出，与这些用例的桩一致。
+        when(journalTaskRepository.findByJournalIdAndRecordStatus(100L, RecordStatus.ACTIVE))
+                .thenReturn(List.of());
 
         when(journalRepository.findByUserIdAndRecordStatusOrderByLogDateDesc(any(), any()))
                 .thenReturn(List.of(journal));
@@ -245,6 +254,48 @@ class AiInsightServiceTest {
         assertThat(savedNewEntries()).isEmpty();
     }
 
+    @Test
+    @DisplayName("本条日志引用的任务进上下文：即便它已关闭、且不是自己创建或经手的")
+    void referencedTaskEntersContextEvenWhenClosedAndForeign() {
+        // 任务 9 是「已关闭 + 他人创建 + 与本人无关」：另两处来源都取不到它
+        // （已挂着的日志条里只有任务 4；「可见且进行中」那一处把它按状态滤掉了）。
+        // 唯一能把它带进上下文的就是「本条日志引用的任务」这一处 —— 少了它，
+        // 模型把日志条挂到 9 下面会被判成「关联了不在上下文里的任务」。
+        when(journalTaskRepository.findByJournalIdAndRecordStatus(100L, RecordStatus.ACTIVE))
+                .thenReturn(List.of(link(100L, 9L)));
+        when(taskRepository.findAll()).thenReturn(
+                List.of(task(4L, "任务甲"), task(5L, "任务乙"), foreignClosedTask(9L, "任务丙")));
+        stubSingleTurn("""
+                {"add":[{"taskId":9,"content":"按引用的那项写的"}],"update":[],"delete":[]}""",
+                REPORT_JSON);
+
+        service.decomposeAndAnalyze(owner, journal, false);
+
+        assertThat(savedNewEntries()).extracting(JournalEntry::getTaskId).containsExactly(9L);
+    }
+
+    @Test
+    @DisplayName("没有引用关系的日志：任务 9 不进上下文，挂到它下面照样被拦下")
+    void unreferencedForeignClosedTaskStaysOutOfContext() {
+        // 上一条的对照组 —— 同一次调用、同一份 findAll，只把引用那一处去掉。
+        // 有了这一条，「任务 9 出现在上下文里」才确实归因于引用，而不是别处漏进来的。
+        when(journalTaskRepository.findByJournalIdAndRecordStatus(100L, RecordStatus.ACTIVE))
+                .thenReturn(List.of());
+        when(taskRepository.findAll()).thenReturn(
+                List.of(task(4L, "任务甲"), task(5L, "任务乙"), foreignClosedTask(9L, "任务丙")));
+        stubSingleTurn("""
+                {"add":[{"taskId":9,"content":"按引用的那项写的"}],"update":[],"delete":[]}""",
+                REPORT_JSON);
+        stubRetryAttempt("""
+                {"add":[{"taskId":9,"content":"按引用的那项写的"}],"update":[],"delete":[]}""");
+
+        assertThatThrownBy(() -> service.decomposeAndAnalyze(owner, journal, false))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("不在上下文里的任务");
+
+        assertThat(savedNewEntries()).isEmpty();
+    }
+
     // ── 桩与断言用的辅助 ──────────────────────────────────────────
 
     /** 单轮调用的返回，按次序给出：先是拆解那一轮，然后是报告那一轮。 */
@@ -292,6 +343,23 @@ class AiInsightServiceTest {
         t.setCreatorId(1L);
         t.setCreatedAt(LocalDateTime.now());
         return t;
+    }
+
+    /** 已关闭、他人创建、与本人无关的任务 —— 另两处来源都取不到它。 */
+    private Task foreignClosedTask(Long id, String name) {
+        Task t = task(id, name);
+        t.setStatus(TaskStatus.CLOSED);
+        t.setCreatorId(999L);
+        return t;
+    }
+
+    /** 一条「日志引用了某任务」的关联。 */
+    private JournalTask link(Long journalId, Long taskId) {
+        JournalTask link = new JournalTask(journalId, taskId);
+        link.setRecordStatus(RecordStatus.ACTIVE);
+        link.setCreatedAt(LocalDateTime.now());
+        link.setUpdatedAt(LocalDateTime.now());
+        return link;
     }
 
     private JournalEntry entry(Long id, Long taskId, String content) {

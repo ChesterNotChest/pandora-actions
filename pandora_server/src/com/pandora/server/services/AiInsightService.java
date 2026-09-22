@@ -3,6 +3,7 @@ package com.pandora.server.services;
 import com.pandora.server.repositories.AiReportRepository;
 import com.pandora.server.repositories.JournalEntryRepository;
 import com.pandora.server.repositories.JournalRepository;
+import com.pandora.server.repositories.JournalTaskRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.UserRepository;
@@ -11,6 +12,7 @@ import com.pandora.server.schema.AiDtos;
 import com.pandora.server.schema.AiReport;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.JournalEntry;
+import com.pandora.server.schema.JournalTask;
 import com.pandora.server.schema.PermissionEntity.PermissionOp;
 import com.pandora.server.schema.PermissionEntity.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
@@ -62,6 +64,7 @@ public class AiInsightService {
     private final AiClient aiClient;
     private final JournalRepository journalRepository;
     private final JournalEntryRepository journalEntryRepository;
+    private final JournalTaskRepository journalTaskRepository;
     private final AiReportRepository aiReportRepository;
     private final TaskRepository taskRepository;
     private final TaskUserRepository taskUserRepository;
@@ -72,6 +75,7 @@ public class AiInsightService {
     public AiInsightService(AiClient aiClient,
                             JournalRepository journalRepository,
                             JournalEntryRepository journalEntryRepository,
+                            JournalTaskRepository journalTaskRepository,
                             AiReportRepository aiReportRepository,
                             TaskRepository taskRepository,
                             TaskUserRepository taskUserRepository,
@@ -81,6 +85,7 @@ public class AiInsightService {
         this.aiClient = aiClient;
         this.journalRepository = journalRepository;
         this.journalEntryRepository = journalEntryRepository;
+        this.journalTaskRepository = journalTaskRepository;
         this.aiReportRepository = aiReportRepository;
         this.taskRepository = taskRepository;
         this.taskUserRepository = taskUserRepository;
@@ -110,7 +115,8 @@ public class AiInsightService {
         List<JournalEntry> existing = journalEntryRepository
                 .findByJournalIdAndRecordStatus(journal.getId(), RecordStatus.ACTIVE);
 
-        // 上下文：该日志引用（@）出的任务，以及当前用户可见的任务清单。
+        // 上下文：本条日志引用（@）出的任务、已挂在它下面的日志条所关联的任务，
+        // 以及当前用户可见且未关闭的任务清单。
         // 用户不需要额外描述这些任务是什么 —— 日志里 @ 出来的东西就是上下文。
         List<Task> candidates = candidateTasks(owner, journal, existing);
 
@@ -139,8 +145,28 @@ public class AiInsightService {
         }
     }
 
+    /**
+     * 拆解的候选任务 —— 上下文与「可挂靠范围」是同一份，故只有一个方法。
+     *
+     * <p>三处来源，取并集：
+     * <ol>
+     *   <li><b>本条日志引用（@）出的任务</b> —— 用户勾的那些。规格明文要求
+     *       上下文含这一项，且它是<b>用户的动作</b>而非模型的结果，故只能读
+     *       关联表；这正是它此前缺席的原因：引用当时根本没落库</li>
+     *   <li>本条日志已挂着的日志条所关联的任务 —— 编辑时模型要能改到它们</li>
+     *   <li>当前用户可见且未关闭的任务 —— 拆解只能落在真实存在的任务上</li>
+     * </ol>
+     *
+     * <p>第 1 处不再按第 3 处那两个条件筛：用户已经明确指向了这些任务，
+     * 其中一项已关闭或不是自己创建/经手的，不构成把它排除出上下文的理由。
+     * 引用是用户点出来的，不是模型推出来的。
+     */
     private List<Task> candidateTasks(User owner, Journal journal, List<JournalEntry> existing) {
         Set<Long> ids = new LinkedHashSet<>();
+
+        // 本条日志引用（@）出的任务 —— 用户勾选的，与日志条无关
+        journalTaskRepository.findByJournalIdAndRecordStatus(journal.getId(), RecordStatus.ACTIVE)
+                .stream().map(JournalTask::getTaskId).forEach(ids::add);
 
         // 本条日志已挂着的任务
         existing.forEach(e -> ids.add(e.getTaskId()));

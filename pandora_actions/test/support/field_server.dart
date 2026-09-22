@@ -38,6 +38,7 @@ Map<String, Object?> task(
   int entryCount = 0,
   String? detail,
   String status = '进行中',
+  String? finishedAt,
   String creator = '老总',
   int creatorId = 9,
 }) =>
@@ -52,6 +53,8 @@ Map<String, Object?> task(
       'creatorName': creator,
       'startTime': '2026-09-01T09:00:00',
       'endTime': '2026-09-30T18:00:00',
+      // 关闭时间只在该任务已关闭时才有 —— 与状态一起给，别让两者打架。
+      'finishedAt': finishedAt,
       'entryCount': entryCount,
       'assignees': [
         {'id': 2, 'name': '我'},
@@ -389,6 +392,20 @@ ApiHandler fieldHandler({
       if (path.startsWith('/api/tasks/') && path.endsWith('/entries')) {
         // 其余任务一条日志条都没有 —— 有则展示、无则不展示。
         return (200, {'success': true, 'data': <Object>[]});
+      }
+      // 单条任务：员工端在「标记完成 / 重新打开」成功之后重取这一条用
+      // （GET /api/tasks/{id}）。这里按基线清单里那一条原样回 —— 动作真的
+      // 改变了状态的那几屏要的是**有状态**的假服务端，那些在
+      // test/button_coverage_field_test.dart 里各自搭（见 _finishingApi）。
+      final single = RegExp(r'^/api/tasks/(\d+)$').firstMatch(path);
+      if (single != null && method == 'GET') {
+        final id = int.parse(single.group(1)!);
+        for (final item in allTasksJson()['data']! as List<Object?>) {
+          if ((item as Map<String, Object?>)['id'] == id) {
+            return (200, {'success': true, 'data': item});
+          }
+        }
+        return noRoute(path);
       }
       if (path == '/api/tasks/calendar') return (200, calendarJson());
       if (path == '/api/profile' && method == 'GET') {
