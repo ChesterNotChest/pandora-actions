@@ -105,17 +105,36 @@ public class TaskService {
     /**
      * 主页的四个板块。
      *
-     * <p>两个维度：「他人派发 / 自己创建」×「高 / 低」。四格不重不漏。
+     * <p>两个维度：「他人派发 / 自己创建」×「高 / 低」。
      *
-     * <p>注意上面的两格是<b>他人派发给当前用户</b>的任务、下面的两格是
-     * <b>当前用户自己创建</b>的任务 —— 判定看的是创建者，不是关联人。
-     * 因此一名上级派发出去的任务会落在<b>下方</b>两格（创建者是他本人），
-     * 这是需求方明确确认的预期行为。
+     * <p><b>「他人派发给当前用户」＝ 关联人里有当前用户，且创建者不是他。</b>
+     * 这是 {@code home-dashboard} 的「分区归属」一句的字面口径 ——
+     * 派发在这里就是「被写进关联人」（见 {@link #replaceAssignees}）。
+     *
+     * <p>⚠️ 判据不能简写成「创建者不是当前用户」。可见范围与派发是两件事：
+     * {@link #visibleTaskIds} 对 {@code hie} 把下级并进了 scope，于是下级自建的
+     * 私人待办、下级派给另一个下级的任务，对上级<b>都可见</b> —— 但它们从未
+     * 派发给这个上级，不该落进上方的两格。可见只是「能看到」，够不上「派给我」。
+     *
+     * <p>因此会出现既不在任何一格里的任务（对我可见，但既不是我建的、也没派给
+     * 我）。这是有意的：四格不重不漏指的是<b>进了格子的那些</b>归属唯一，
+     * 不是「凡可见者必进格子」。
+     *
+     * <p>下面两格仍是<b>当前用户自己创建</b>的任务，判据只看创建者 ——
+     * 故一名上级派发出去的任务会落在<b>下方</b>两格（创建者是他本人），
+     * 哪怕关联人里没有他。这是需求方明确确认的预期行为。
      */
     @Transactional(readOnly = true)
     public TaskDtos.HomePanels homePanels(User actor) {
         List<Task> all = visibleTasks(actor);
         all.sort(timePriorityOrder());
+
+        // 派发给我的：经「任务—用户关系」关联到我。取 ACTIVE 的那一批，
+        // 与 visibleTaskIds 里 relatedToMe 的口径一致 —— 解除派发是置 DISABLED，
+        // 解除之后就不该再算派给我。
+        Set<Long> assignedToMe = taskUserRepository
+                .findByUserIdAndRecordStatus(actor.getId(), RecordStatus.ACTIVE)
+                .stream().map(TaskUser::getTaskId).collect(Collectors.toSet());
 
         List<Task> dispatchedHigh = new ArrayList<>();
         List<Task> dispatchedLow = new ArrayList<>();
@@ -124,6 +143,10 @@ public class TaskService {
 
         for (Task t : all) {
             boolean mine = Objects.equals(t.getCreatorId(), actor.getId());
+            boolean dispatchedToMe = !mine && assignedToMe.contains(t.getId());
+            if (!mine && !dispatchedToMe) {
+                continue;
+            }
             boolean high = t.getPriority() == TaskPriority.HIGH;
             List<Task> bucket = mine
                     ? (high ? createdHigh : createdLow)
