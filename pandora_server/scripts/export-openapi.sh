@@ -23,13 +23,39 @@ MAX_WAIT=120
 
 cd "$(dirname "$0")/.."
 
-echo "==> 启动服务（日志：${LOG}）"
-mkdir -p target
-./mvnw -B spring-boot:run > "${LOG}" 2>&1 &
-APP_PID=$!
+# ⚠️ 不在这里起服务：
+#   原实现用 `mvnw spring-boot:run` 起一个临时实例，但那个生命周期会跑
+#   test-compile，而增量编译在重编 PermissionService 时会先删掉上次生成的
+#   合成类 $1 又不重建它 —— 结果是服务起来了、接口却在首次调用时抛
+#   NoClassDefFoundError: PermissionService$1。契约导出恰好会碰遍所有接口，
+#   于是每一次导出都撞上它。
+#
+#   改为：本机已有服务在跑就直接取（开发时的常态，改完接口热重启即可）；
+#   否则构建 jar 再跑，绕开 spring-boot:run 的生命周期。
+if curl -sf -o /dev/null "${BASE_URL}/actuator/health" 2>/dev/null; then
+  echo "==> 复用已在运行的服务（${BASE_URL}）"
+  APP_PID=""
+else
+  echo "==> 构建可执行 jar（日志：${LOG}）"
+  mkdir -p target
+  # maven.test.skip：跳过测试的编译与执行。契约导出不需要测试，
+  # 而 surefire 在离线环境下可能缺依赖，平白挡住导出。
+  ./mvnw -B package -Dmaven.test.skip=true >> "${LOG}" 2>&1
+
+  JAR="$(ls -1 target/server-*.jar | grep -v '\.original$' | head -1)"
+  if [ -z "${JAR}" ]; then
+    echo "!! 没找到可执行 jar，构建输出尾部：" >&2
+    tail -40 "${LOG}" >&2
+    exit 1
+  fi
+
+  echo "==> 启动服务（${JAR}）"
+  java -jar "${JAR}" >> "${LOG}" 2>&1 &
+  APP_PID=$!
+fi
 
 cleanup() {
-  if kill -0 "${APP_PID}" 2>/dev/null; then
+  if [ -n "${APP_PID}" ] && kill -0 "${APP_PID}" 2>/dev/null; then
     echo "==> 停止服务"
     kill "${APP_PID}" 2>/dev/null || true
     wait "${APP_PID}" 2>/dev/null || true
@@ -43,7 +69,7 @@ for i in $(seq 1 "${MAX_WAIT}"); do
     echo "    就绪（${i}s）"
     break
   fi
-  if ! kill -0 "${APP_PID}" 2>/dev/null; then
+  if [ -n "${APP_PID}" ] && ! kill -0 "${APP_PID}" 2>/dev/null; then
     echo "!! 服务已退出，日志尾部：" >&2
     tail -40 "${LOG}" >&2
     exit 1
@@ -87,4 +113,4 @@ else
 fi
 
 echo "==> 已导出：${OUTPUT}"
-echo "    路径数：$(grep -c '"paths"' "${OUTPUT}" 2>/dev/null || echo '?')"
+echo "    接口数：$(python -c "import json;print(len(json.load(open('${OUTPUT}',encoding='utf-8')).get('paths',{})))" 2>/dev/null || echo '?')"

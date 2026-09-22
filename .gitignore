@@ -76,3 +76,8 @@ logs/
 *.jks
 *.keystore
 **/android/key.properties
+
+# 契约在客户端工程里的副本。
+# 它是 scripts/generate-clients.sh 从 pandora_server/openapi.json 拷过来的中间件，
+# 不是第二份定义 —— 提交它等于让同一份契约在仓库里存两处，两处必然漂移。
+pandora_actions/openapi/
