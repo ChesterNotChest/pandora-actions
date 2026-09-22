@@ -24,7 +24,8 @@
 | E | 权限 | 0 |
 | F | AI 分析 | 0 |
 | G | 原型流程 | 0 |
-| | **合计** | **0** |
+| H | 原型构建的凭据阻塞 | 2 |
+| | **合计** | **2** |
 
 ---
 
@@ -46,4 +47,52 @@
 
 ## 未决问题
 
-（空）
+### H 组 —— 原型构建的凭据阻塞
+
+原型构建（`build-prototype`）的 P1 ~ P6 不需要外部凭据，P7「真实部署」需要。以下两条同源：**本机没有任何通往部署链路的凭据**。
+
+#### Q-39 部署目标的 SSH 私有钥不在本机
+
+**待答复。**
+
+原型要求连接真实后端并部署到既有目标，而部署目标 `8.153.105.132` 的 SSH 认证在本机不通过。
+
+复核方式与实测输出：
+
+```
+$ ssh -o BatchMode=yes root@8.153.105.132 hostname
+root@8.153.105.132: Permission denied (publickey,password).
+
+$ ssh -i ~/.ssh/id_ed25519 root@8.153.105.132 hostname
+root@8.153.105.132: Permission denied (publickey,password).
+
+$ ssh -i ~/.ssh/id_ed25519_training_server_backend root@8.153.105.132 hostname
+root@8.153.105.132: Permission denied (publickey,password).
+```
+
+本机 `~/.ssh/` 只有两把私钥：`id_ed25519`（通用）与 `id_ed25519_training_server_backend`（`~/.ssh/config` 指向 `39.105.95.40`，非本目标）。**没有一把能登录部署目标**。
+
+目标本身是活的 —— 这不是网络问题：
+
+```
+$ curl -k -s https://8.153.105.132:8080/actuator/health
+{"components":{"db":{...,"status":"UP"},...},"status":"UP"}
+```
+
+**影响**：P7 无法执行。既有部署是 master 的构建（骨架，无业务接口），原型无法上机。
+
+**需要**：部署目标的 SSH 私钥（对应 Jenkins 凭据 `ecs-deploy-key` 的那把），或等效的部署通道。
+
+#### Q-40 部署流水线的拉取分支需切到原型分支
+
+**待答复。**
+
+`prototype-workflow` 要求「部署流水线的拉取分支 SHALL 相应切换到原型所在分支」。该切换在 Jenkins 平台上完成，而本机不可达 Jenkins。
+
+复核方式：仓库内无 Jenkins 地址，`ci/Dockerfile` 的注释只说明它跑在学校的 Ubuntu 宿主机上。
+
+**影响**：同 Q-39，属 P7。切换动作本身是平台操作，不在版本库内，无法由提交完成。
+
+**需要**：Jenkins 的访问方式，或由需求方代为把流水线的拉取分支切到 `prototype`。
+
+> **两条均未以假数据或旁路绕过。** 原型连接真实后端这一约束不因部署受阻而放宽 —— 本机可运行服务端并与真实数据库、真实模型服务连通，故 P1 ~ P6 的正常验证路径成立，无需降级。
