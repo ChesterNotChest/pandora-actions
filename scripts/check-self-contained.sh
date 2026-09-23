@@ -10,6 +10,7 @@
 #   ② 引导脚本里本地渲染引擎为启用状态（useLocalCanvasKit）
 #   ③ 内嵌中文字体随产物分发
 #   ④ 本地渲染引擎文件随产物分发（canvaskit/）
+#   ⑤ index.html 引用的每一条本地资源都在产物里 ——「构建成功」不等于「产物自洽」
 #
 # 【为什么是清单（fail-closed）而不是黑名单】
 # 规格要求是「产物中不含外部域名引用」。黑名单只挡得住已知的几个 CDN，挡不住
@@ -154,6 +155,36 @@ else
   echo "!! 产物里没有 canvaskit/ 或它是空的 —— 引擎将只能从 CDN 取" >&2
   echo "   见 openspec/specs/self-contained-build/ 的「引擎资源随产物一同部署」。" >&2
   FAIL=1
+fi
+
+# ── ⑤ index.html 的每一条本地引用都在产物里 ────────────────────
+# 前四条看的是「产物里有什么」，这一条看的是「入口要的东西在不在」。两者不等价：
+# index.html 引用的脚本少一个，浏览器里就是一块白屏，而构建照样成功、前四条也
+# 照样通过（缺的是 main.dart.js 一类的资源时，①②③④ 都不管）。
+INDEX_HTML="${DIR}/index.html"
+if [ ! -f "${INDEX_HTML}" ]; then
+  echo "!! 找不到入口页面：${INDEX_HTML}" >&2
+  FAIL=1
+else
+  MISSING_REFS=""
+  # 用 sed 把 attrib="value" 剥成 value：只去闭引号会把开引号留在值里，
+  # 于是站内绝对路径（--base-href）会被当成相对路径去找，全是假报警。
+  REFS="$(grep -oE '(src|href)="[^"]+"' "${INDEX_HTML}" | sed -E 's/^[a-z]+="//; s/"$//' || true)"
+  for ref in ${REFS}; do
+    [ -n "${ref}" ] || continue
+    case "${ref}" in
+      # 绝对网址、协议相对网址、站内绝对路径（--base-href）、data: 与锚点都不是产物内的文件
+      http://*|https://*|//*|/*|data:*|'#'*) continue ;;
+    esac
+    [ -f "${DIR}/${ref}" ] || MISSING_REFS="${MISSING_REFS} ${ref}"
+  done
+  if [ -n "${MISSING_REFS}" ]; then
+    echo "!! index.html 引用了产物中不存在的资源：${MISSING_REFS}" >&2
+    echo "   浏览器打开时会因缺文件而白屏，而构建本身不会报错。" >&2
+    FAIL=1
+  else
+    echo "    ⑤ 入口页面的引用：都在产物里 ✓"
+  fi
 fi
 
 if [ "${FAIL}" -ne 0 ]; then
