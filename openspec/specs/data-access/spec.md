@@ -36,6 +36,28 @@
 - **WHEN** 接口的请求或响应形状发生变化
 - **THEN** 变化体现在 `requests/` 中，导出的契约随之更新，而实体不受影响
 
+### Requirement: 一个表一个文件
+
+`repositories/` 与 `schema/` 中，每张表 SHALL 各自对应一个仓储文件与一个实体文件，SHALL NOT 把多张表的访问或实体合并到一个文件里。
+
+关联表（多对多的中间表，如 `task_user`、`user_department`、`user_team`、`journal_task`）SHALL 同样各自成文件 —— 它们也是表，不因「只是关联」而降格。
+
+文件名 SHALL 用领域的 PascalCase 名，而不是表名（`UserRepository` 对应 `app_user`）：表名是存储侧的事，代码里认的是领域概念。
+
+> 为什么不合并且：一一对应让「改一张表要动哪些代码」有一个机械的答案 —— 恰好一个仓储文件加一个实体文件。这条能被核对，而「按需合并」不能。
+
+#### Scenario: 一一对应
+- **WHEN** 列出全部表，与 `repositories/`、`schema/` 中的文件对照
+- **THEN** 每张表都有且仅有一个对应的仓储文件与实体文件
+
+#### Scenario: 关联表不例外
+- **WHEN** 检查多对多的中间表
+- **THEN** 它们各自有独立的仓储与实体文件，未被并入两侧的任何一方
+
+#### Scenario: 不承载单表访问的文件不是例外
+- **WHEN** 检查 `repositories/` 中不对应任何表的文件
+- **THEN** 只有基类（如 `LogicalRepository`）与 `package-info` 这类基础设施文件
+
 ### Requirement: 表结构由版本化迁移脚本演进
 数据库表结构 SHALL 由版本化的迁移脚本管理，应用启动时 SHALL NOT 自动创建或修改表结构。
 
