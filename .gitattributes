@@ -14,6 +14,12 @@
 *.sh   text eol=lf
 mvnw   text eol=lf
 
+# git 钩子【没有扩展名】，上面那条 *.sh 覆盖不到它。
+# 少了这条，Windows 上会以 CRLF 检出，Linux 上执行时报
+#   bad interpreter: No such file or directory
+# ——本项目已因同一类问题踩过一次，见 LOCAL-NOTES 的换行符一节。
+githooks/*  text eol=lf
+
 # ── 必须 CRLF ──────────────────────────────────────────────────
 # Windows 批处理以 LF 检出时可能行为异常。
 *.cmd  text eol=crlf
