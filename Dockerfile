@@ -6,7 +6,7 @@
 # 只有一个可部署单元。这是架构约束，不是当前取舍：
 # 拆出独立的前端静态资源容器会同时失去同源免 CORS、前后端版本
 # 天然一致、单镜像回滚三项性质。
-# 见 openspec/specs/containerized-deployment/spec.md
+# 见 openspec/specs/backend--containerized-deployment/spec.md
 #
 # 构建前提：pandora_server/target/server-*.jar 已存在
 # 构建上下文：仓库根目录（由 .dockerignore 收敛，只保留 jar）

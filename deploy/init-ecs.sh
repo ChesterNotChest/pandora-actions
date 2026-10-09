@@ -12,7 +12,7 @@
 #   这些都只做一次，而应用容器每次部署都要重建（由 Jenkins 负责）。
 #   把一次性动作放进流水线，只会增加每次构建的时间和失败面。
 #
-# 见 openspec/changes/containerize-and-ci/design.md 决策 D4。
+# 见 openspec/changes/archive/2026-10-09-containerize-and-ci/design.md 决策 D4。
 
 set -euo pipefail
 

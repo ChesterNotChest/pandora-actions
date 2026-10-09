@@ -14,7 +14,7 @@
 //    实际值由平台的凭据管理提供，日志中自动脱敏。
 //    环境相关的值集中在 environment 块，改这些不必动流程。
 //
-// 见 openspec/changes/containerize-and-ci/
+// 见 openspec/specs/procedure--ci-pipeline/spec.md
 // ═══════════════════════════════════════════════════════════════
 
 pipeline {

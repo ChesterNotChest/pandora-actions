@@ -24,7 +24,7 @@
 #       -v jenkins-home:/root/jenkins_home \
 #       pandora-jenkins:local
 #
-# 见 openspec/changes/containerize-and-ci/
+# 见 openspec/specs/procedure--ci-pipeline/spec.md
 # ═══════════════════════════════════════════════════════════════
 
 # ⚠️ 基础镜像走国内镜像源，不使用 Docker Hub 的原始名字。

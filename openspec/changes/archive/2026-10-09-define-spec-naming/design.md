@@ -45,7 +45,7 @@ openspec/specs/backend/server-foundation/spec.md
 
 - 规格正文里的互相引用（`code-style` 指向 `repo-layout`、`repo-layout` 指向 `code-style`）
 - `QUESTIONS.md`、`Dockerfile`、`.env.example`、`githooks/commit-msg` 注释中的路径
-- 未归档的 `containerize-and-ci` 里的两个 delta 目录
+- `containerize-and-ci` 里的两个 delta 目录
 
 这与「立规矩」是两件事。合在一起做，出问题时无法判断是规则本身不对，还是迁移漏了一处。
 
