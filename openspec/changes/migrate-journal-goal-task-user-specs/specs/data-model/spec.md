@@ -29,4 +29,3 @@
 ### Requirement: 日志原文保存独立于报告生成
 **Reason**: 按表迁移日志合同，统一至日志模块。
 **Migration**: 使用 backend--journal 的对应日志合同。
-

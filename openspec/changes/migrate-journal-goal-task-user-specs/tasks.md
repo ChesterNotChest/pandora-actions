@@ -18,10 +18,9 @@
 ## 3. 整体验收
 
 - [x] 3.1 校验全部规格与变更，运行 openspec validate --all --strict --json 通过并核对 delta 与主规格内容
-- [ ] 3.2 审查修改范围，核对前端要求、代码、归档历史未被本轮修改，形成符合 githook 的文档提交
+- [x] 3.2 审查修改范围，核对前端要求、代码、归档历史未被本轮修改，形成符合 githook 的文档提交
 
 ## Workflow follow-up
 
 - 业务代码实现与数据库迁移由后续 apply 变更另行组织。
 - 文档提交完成后，仅 fetch origin/spec-hsxx，不合并或切换当前分支。
-

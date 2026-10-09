@@ -32,4 +32,3 @@
 ## Impact
 
 涉及 openspec/specs、对应变更 artifacts 与 QUESTIONS.md。后续业务实现按这些合同拆分服务、实体和仓储；本轮不新增业务 Java 文件或数据库迁移。月周年视图布局、四宫格外观、页面拆分、APP 审核入口与 UI 美化不在本轮前端改动范围。未决问题统一记录于 QUESTIONS.md。
-
