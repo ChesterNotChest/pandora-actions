@@ -54,7 +54,7 @@
 - **THEN** 在两面之间切换
 
 ### Requirement: 日志的新增与历史查询
-日志页面 SHALL 支持新增日志与查询历史日志。原文保存 SHALL 遵循 `data-model` 的日志持久化合同；报告生成失败 SHALL NOT 导致用户原文丢失，页面 SHALL 分别表达原文保存结果与报告生成失败。
+日志页面 SHALL 支持新增日志与查询历史日志。原文保存 SHALL 遵循 `backend--journal` 的日志持久化合同；报告生成失败 SHALL NOT 导致用户原文丢失，页面 SHALL 分别表达原文保存结果与报告生成失败。
 
 #### Scenario: 新增
 - **WHEN** 用户提交一条新日志
