@@ -4,7 +4,7 @@
 # 环境相关配置见 application-{dev,test,prod}.yml。
 # 敏感值一律通过环境变量注入，不落版本库。
 #
-# 相关文档：openspec/changes/bootstrap-scaffold/
+# 相关文档：openspec/changes/archive/2026-09-19-bootstrap-scaffold/
 # ═══════════════════════════════════════════════════════════════
 
 spring:

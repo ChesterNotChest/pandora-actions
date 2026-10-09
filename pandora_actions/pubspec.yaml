@@ -73,7 +73,7 @@ flutter:
 
   # 内嵌中文字体，避免 Flutter Web 在运行时向 fonts.gstatic.com
   # 请求 Noto 回退字体（内网环境不可达时会显示豆腐块）。
-  # 见 openspec/changes/bootstrap-scaffold/design.md 决策 D2。
+  # 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D2。
   fonts:
     - family: NotoSansSC
       fonts:

@@ -50,7 +50,7 @@ flutter run -t lib/main_admin.dart     # 跑管理端
 去掉它们的后果是应用在内网环境下**完全不可用**。
 
 这两条结论来自本项目的技术验证（spike），详见
-`openspec/changes/bootstrap-scaffold/design.md` 的「技术验证结论」。
+`openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md` 的「技术验证结论」。
 
 ### `--no-web-resources-cdn`
 
@@ -98,6 +98,6 @@ HTML renderer（真 DOM）已在 Flutter 3.29 移除，**无退回真 DOM 的选
 
 ## 相关文档
 
-- 变更提案与设计：`openspec/changes/bootstrap-scaffold/`
-- 能力规范：`openspec/changes/bootstrap-scaffold/specs/`
+- 变更提案与设计：`openspec/changes/archive/2026-09-19-bootstrap-scaffold/`
+- 能力规范：`openspec/changes/archive/2026-09-19-bootstrap-scaffold/specs/`
 - 服务端工程：`../pandora_server/`

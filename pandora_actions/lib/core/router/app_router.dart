@@ -21,7 +21,7 @@ class AppRouter {
   /// 管理端选路径路由，因为后台地址常被复制粘贴分享。代价是服务端
   /// 必须实现 SPA 深链回退，否则直接访问深层地址会 404。
   ///
-  /// 见 openspec/changes/bootstrap-scaffold/design.md 决策 D2。
+  /// 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D2。
   static void usePathRouting() => usePathUrlStrategy();
 }
 

@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 /// 中国网络环境下该域名不可达，届时**页面中文将永久显示为豆腐块**。
 ///
 /// 该字体经 pubspec.yaml 的 fonts 段落打包进产物，不产生任何外部请求。
-/// 见 openspec/changes/bootstrap-scaffold/design.md 技术验证结论 3.10。
+/// 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 技术验证结论 3.10。
 class AppTheme {
   const AppTheme._();
 

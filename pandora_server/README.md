@@ -137,4 +137,4 @@ GET /actuator/health
 **没有任何业务实体或接口** —— 需求文档尚在分析中，此处刻意不引入业务假设。
 第一个真实业务表应作为 `V2__` 迁移脚本加入。
 
-见 `../openspec/changes/bootstrap-scaffold/`。
+见 `../openspec/changes/archive/2026-09-19-bootstrap-scaffold/`。

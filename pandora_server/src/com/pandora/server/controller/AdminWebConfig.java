@@ -20,7 +20,7 @@ import java.io.IOException;
  * 两者是成对修改的关系，改一处必须改另一处，否则全部静态资源 404。
  * 客户端侧的对应位置：{@code pandora_actions/lib/main_admin.dart}。
  *
- * <p>见 openspec/changes/bootstrap-scaffold/design.md 决策 D2。
+ * <p>见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D2。
  *
  * <p>注：本类是 Web 层配置，暂置于 {@code controller} 包。若日后配置类增多，
  * 可考虑单开 {@code config} 包。
