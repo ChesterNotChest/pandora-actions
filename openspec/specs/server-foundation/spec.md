@@ -5,7 +5,7 @@
 
 ## Requirements
 ### Requirement: 分层目录结构
-服务端工程 SHALL 采用「源码根目录 / 基础包 / 五个平级子目录」的布局，五个子目录分别为 `controller`、`services`、`repositories`、`schema`、`tests`。
+服务端工程 SHALL 采用「源码根目录 / 基础包 / 六个平级子目录」的布局，六个子目录分别为 `controller`、`services`、`repositories`、`schema`、`requests`、`tests`。
 
 #### Scenario: 目录层级符合约定
 - **WHEN** 检查服务端源码目录
@@ -18,6 +18,38 @@
 #### Scenario: 分层职责清晰
 - **WHEN** 审查各层目录中的类
 - **THEN** `controller` 只负责请求接入与响应组装，`services` 承载业务逻辑，`repositories` 只负责数据访问
+
+### Requirement: 服务层分为门面与模块
+
+每个领域 SHALL 有一个 `XxxService` 充当**门面**：对 `controller` 提供入口，并持有事务边界。
+
+当该领域的逻辑复杂到需要拆分时，实现 SHALL 抽到同一领域的 `XxxModule`；此时 `Service` 只保留入口、事务边界与编排，实现落在 `Module`。逻辑不复杂时可以不拆 —— 那时 `Service` 兼作实现。
+
+#### Scenario: 门面是 controller 的唯一入口
+- **WHEN** 检查任一 `controller`
+- **THEN** 它只调用 `Service`，不直接调用 `Module` 或 `repositories`
+
+#### Scenario: 拆分后对外行为不变
+- **WHEN** 一个 `Service` 被拆成门面与 `Module`
+- **THEN** 其对外方法签名与行为不变，`controller` 无需改动
+
+#### Scenario: 事务边界在门面
+- **WHEN** 检查事务注解的位置
+- **THEN** 它标在 `Service` 的公开方法上，`Module` 不自行开启事务
+
+### Requirement: 跨领域调用走实现层
+
+一个领域调用另一个领域时，SHALL 调到对方的**实现** —— 对方有 `Module` 的调 `Module`，没有 `Module` 的调其 `Service`（它此时就是实现）。
+
+SHALL NOT 为了调用而先穿过对方的门面再转一手：那会让门面退化成纯转发，并在调用链上平白多一层。
+
+#### Scenario: 调用已拆分的领域
+- **WHEN** 一个 Service 需要另一个已拆分的领域的能力
+- **THEN** 它注入并调用对方的 `Module`
+
+#### Scenario: 调用未拆分的领域
+- **WHEN** 一个 Service 需要另一个未拆分领域的能力
+- **THEN** 它注入并调用对方的 `Service`（该领域没有 `Module`）
 
 ### Requirement: 统一响应体
 所有业务接口 SHALL 返回统一结构的响应体，包含状态标识、数据载荷与错误信息字段。
