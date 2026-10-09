@@ -46,8 +46,8 @@ cp "${CONTRACT_SRC}" "${CONTRACT_DST}"
 
 echo "==> 生成 API 客户端"
 cd "${CLIENT_DIR}"
-"${FLUTTER_BIN}" pub get >/dev/null
-dart run build_runner build --delete-conflicting-outputs
+"${FLUTTER_BIN}" pub get --enforce-lockfile >/dev/null
+dart run build_runner build
 
 if [ ! -d "${GENERATED_DIR}" ] || [ -z "$(ls -A "${GENERATED_DIR}" 2>/dev/null)" ]; then
   echo "!! 生成目录为空：${GENERATED_DIR}" >&2

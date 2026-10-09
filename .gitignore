@@ -43,6 +43,11 @@ dist/
 .eslintcache
 *.tsbuildinfo
 
+# CI reports are generated; the measured baseline is tracked separately.
+.ci-artifacts/
+__pycache__/
+*.pyc
+
 # ── 管理端 Web 构建产物 ────────────────────────────────────────
 # 由 `flutter build web -t lib/main_admin.dart --base-href=/admins/` 产出后
 # 拷贝至此目录。属构建产物，不入版本库。

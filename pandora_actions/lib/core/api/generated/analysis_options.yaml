@@ -1,0 +1,7 @@
+# Generator emits imports before any business paths/models exist. Ignore only
+# unused imports within generated output; retain all type and URI errors.
+include: ../../../../analysis_options.yaml
+
+analyzer:
+  errors:
+    unused_import: ignore

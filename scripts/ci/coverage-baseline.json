@@ -1,0 +1,28 @@
+{
+  "source_revision": "a9f4018",
+  "measured_at": "2026-10-10",
+  "mode": "report-only",
+  "scope": "JaCoCo compiled server classes; Flutter LCOV instrumented production files reached by the existing six entrypoint tests. Generated Dart files excluded; branch absent means not collected, not zero. This is a bootstrap baseline, not evidence of complete business coverage.",
+  "coverage": {
+    "backend": {
+      "line": {
+        "covered": 16,
+        "total": 39,
+        "percent": 41.03
+      },
+      "branch": {
+        "covered": 0,
+        "total": 6,
+        "percent": 0.0
+      }
+    },
+    "frontend": {
+      "line": {
+        "covered": 83,
+        "total": 105,
+        "percent": 79.05
+      },
+      "branch": null
+    }
+  }
+}

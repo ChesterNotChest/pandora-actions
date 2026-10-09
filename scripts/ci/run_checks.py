@@ -1,0 +1,77 @@
+"""Shared local, Actions and Jenkins checks; execute arguments without a shell."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+ARTIFACTS = ROOT / '.ci-artifacts'
+
+
+def executable(name):
+    found = shutil.which(name)
+    if not found:
+        raise RuntimeError(f'{name} is required on PATH')
+    return found
+
+
+def run(args, cwd=ROOT, env=None):
+    print('Running: ' + ' '.join(map(str, args)), flush=True)
+    subprocess.run(list(map(str, args)), cwd=cwd, env=env, check=True)
+
+
+def bash_script(path):
+    env = os.environ.copy()
+    if os.name == 'nt':
+        git = Path(executable('git'))
+        bash = git.parent.parent / 'bin/bash.exe'
+        if not bash.is_file():
+            raise RuntimeError('Git Bash required on Windows')
+        env['FLUTTER_BIN'] = str(Path(executable('flutter')).with_suffix('')).replace('\\', '/')
+    else:
+        bash = executable('bash')
+    run([bash, path], env=env)
+
+
+def maven(*args):
+    directory = ROOT / 'pandora_server'
+    wrapper = directory / ('mvnw.cmd' if os.name == 'nt' else 'mvnw')
+    run([wrapper, '-B', '-ntp', *args], cwd=directory)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('check', choices=['specs', 'infrastructure', 'backend', 'frontend', 'frontend-build', 'contract'])
+    args = parser.parse_args()
+    try:
+        if args.check == 'specs':
+            run([executable('openspec'), 'validate', '--all', '--strict'])
+        elif args.check == 'infrastructure':
+            run([sys.executable, '-m', 'unittest', 'discover', '-s', 'scripts/ci/tests'])
+        elif args.check == 'backend':
+            maven('verify')
+            run([sys.executable, 'scripts/ci/report_coverage.py', '--jacoco', 'pandora_server/target/site/jacoco/jacoco.xml', '--output', '.ci-artifacts/backend-coverage.json'])
+        elif args.check == 'frontend':
+            flutter = executable('flutter')
+            directory = ROOT / 'pandora_actions'
+            run([flutter, 'pub', 'get', '--enforce-lockfile'], cwd=directory)
+            run([flutter, 'analyze', '--no-pub'], cwd=directory)
+            # Dart's test process uses loopback HTTP. Preserve download proxies,
+            # but never send the local test connection through an HTTP proxy.
+            env = os.environ.copy()
+            existing = env.get('NO_PROXY', env.get('no_proxy', ''))
+            env['NO_PROXY'] = env['no_proxy'] = ','.join(filter(None, [existing, 'localhost,127.0.0.1,::1']))
+            run([flutter, 'test', '--no-pub', '--coverage'], cwd=directory, env=env)
+            run([sys.executable, 'scripts/ci/report_coverage.py', '--lcov', 'pandora_actions/coverage/lcov.info', '--output', '.ci-artifacts/frontend-coverage.json'])
+        elif args.check == 'frontend-build':
+            bash_script('scripts/build-admin-web.sh')
+        elif args.check == 'contract':
+            run([sys.executable, 'scripts/ci/check_contract.py'])
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        parser.exit(1, f'Check failed: {exc}\n')
+
+
+if __name__ == '__main__':
+    main()
