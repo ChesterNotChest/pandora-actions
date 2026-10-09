@@ -46,7 +46,7 @@ PowerShell 用 `$env:CI_DB_HOST='127.0.0.1'` 等形式设置；Windows 不保留
 
 ## PR 描述和仓库规则
 
-模板见 [.github/pull_request_template.md](../../.github/pull_request_template.md)。NEW/FIX 至少一栏有有效条目；不适用的栏可以省略或填“无”。写明验证方式和结果；未执行时说明原因。没有 COMING 必填项。标题不受 commit hook 的条目格式约束。
+模板见 [.github/pull_request_template.md](../../.github/pull_request_template.md)。NEW/FIX 至少一栏有有效条目；不适用的栏可以省略或填“无”。验证说明、通过率和 COMING 均不必填写，也不要求放在末尾。执行结果由 Actions 检查提供，正文可以按需补充验证信息。标题不受 commit hook 的条目格式约束。
 
 ```sh
 python scripts/ci/check_pr.py --body-file /path/to/pr-body.md
