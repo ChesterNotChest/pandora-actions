@@ -271,19 +271,18 @@ class ValidateBodyTests(unittest.TestCase):
             )
         )
 
-    def test_missing_verification_fails(self):
-        self.assert_invalid(
+    def test_missing_verification_is_valid(self):
+        self.assert_valid(
             _body(
                 """
                 ## NEW | 新增内容
                 - 新增功能 A
                 """
-            ),
-            keyword="验证",
+            )
         )
 
-    def test_verification_with_only_code_block_fails(self):
-        self.assert_invalid(
+    def test_optional_verification_with_only_code_block_is_valid(self):
+        self.assert_valid(
             _body(
                 """
                 ## NEW | 新增内容
@@ -294,12 +293,11 @@ class ValidateBodyTests(unittest.TestCase):
                 python -m unittest discover -s scripts/ci/tests -p test_check_pr.py
                 ```
                 """
-            ),
-            keyword="验证",
+            )
         )
 
-    def test_verification_with_only_html_comment_fails(self):
-        self.assert_invalid(
+    def test_optional_verification_with_only_html_comment_is_valid(self):
+        self.assert_valid(
             _body(
                 """
                 ## NEW | 新增内容
@@ -308,9 +306,22 @@ class ValidateBodyTests(unittest.TestCase):
                 验证：
                 <!-- 已在本地运行 python -m unittest，全部通过 -->
                 """
-            ),
-            keyword="验证",
+            )
         )
+
+    def test_new_or_fix_needs_no_suffix(self):
+        for heading in ("NEW | 新增内容", "FIX | 修复漏洞"):
+            with self.subTest(heading=heading):
+                self.assert_valid(heading + "\n- 更新了对应的规格\n")
+
+    def test_optional_verification_placeholder_is_not_required(self):
+        self.assert_valid("FIX | 修复漏洞\n- 修正字段定义\n\n验证：待填写\n")
+
+    def test_verification_bullet_cannot_replace_delivery_item(self):
+        self.assert_invalid("NEW | 新增内容\n- TODO\n\n验证：\n- 测试全部通过\n")
+
+    def test_pass_rate_bullet_cannot_replace_delivery_item(self):
+        self.assert_invalid("NEW | 新增内容\n- TODO\n\n通过率：\n- 100%\n")
 
     # ---- CLI 与 event 输入 ---------------------------------------------
 
@@ -378,7 +389,6 @@ class ValidateBodyTests(unittest.TestCase):
             ## NEW | 新增内容
             - 新增功能 A
 
-            验证：未执行，原因：仅文档改动。
             """
         )
         bad = _body(
@@ -434,7 +444,7 @@ class ValidateBodyTests(unittest.TestCase):
         normalized = re.sub(r"\s*\|\s*", "|", text)
         self.assertIn("NEW|新增内容", normalized)
         self.assertIn("FIX|修复漏洞", normalized)
-        self.assertIn("验证", text)
+        self.assertNotIn("## 验证", text)
 
     def test_checker_does_not_eval_or_shell_out(self):
         with open(os.path.join(_CI_DIR, "check_pr.py"), encoding="utf-8") as handle:

@@ -13,7 +13,7 @@ master 当前有 Jenkins 构建部署流水线、八个 Java 测试和六个 Flu
 ## Decisions
 
 - Actions 以 Linux 运行规格、Python 校验器测试、Java verify、Flutter analyze/test/Web 构建及契约检查。PR 创建/更新触发回归，正文 edited 只触发独立 PR 格式工作流，避免文案修改重跑构建。push master 和手动触发支持代码检查。两份工作流均不定义 merge queue；该机制需要另行约定 PR 元数据检查策略，防止队列等待一个只监听 PR 的必需检查。
-- PR 格式校验使用 Python 标准库读取事件 JSON；不插值 PR 文本到 shell。NEW/FIX 至少一个栏目有非占位条目，栏目可省略，允许另一栏写无；验证说明可以记录未执行及原因，不要求 COMING。注释和 fenced 示例不能满足内容要求。Git hook 继续校验 commit 的 NEW/AMEND/FIX，不把 PR 格式套在 commit 上。
+- PR 格式校验使用 Python 标准库读取事件 JSON；不插值 PR 文本到 shell。NEW/FIX 至少一个栏目有非占位条目，栏目可省略，允许另一栏写无；验证说明、通过率和 COMING 均为可选内容，不要求正文末尾补充；实际执行结果由 Actions 提供。注释和 fenced 示例不能满足内容要求。Git hook 继续校验 commit 的 NEW/AMEND/FIX，不把 PR 格式套在 commit 上。
 - 共享入口使用 scripts/ci，Java verify 生成 JaCoCo XML/HTML，Flutter test --coverage 生成 LCOV。报告记录行覆盖率，后端另外记录分支覆盖率；没有采集到的指标标为缺席。初期 report-only，基线来自实际执行，不加入拍脑袋的全仓阈值。生成代码排除范围明确，普通业务代码不排除。
 - 契约检查要求独立测试数据库，比较服务端导出和客户端输入与版本控制中的规范化 JSON，并调用既有生成脚本。生成物纳入版本控制并在 CI 重新生成，静态分析检查产物，漂移阻断检查；不通过新增手写 DTO 或决定共享目录问题来解决 Q-59。
 - Jenkins 调用共享的规格、脚本测试、Flutter 与服务端检查，再沿用先构建客户端、后打包服务端、部署与健康验证。完整契约链路由 Actions 的独立 MySQL 服务承接；Jenkins 没有嵌套 Docker，不强制新增数据库服务或借用部署数据库。结果与源码版本相联系，测试失败不部署。

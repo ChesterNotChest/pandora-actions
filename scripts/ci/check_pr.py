@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""校验 PR 正文是否符合 NEW / FIX 栏目与“验证：”说明的结构约定。
+"""校验 PR 正文的 NEW / FIX 栏目；验证说明和通过率为可选内容。
 
 只使用 Python 3 标准库。被校验的正文一律当作数据处理：既不求值其中的
 表达式，也不调用 shell。退出码：0 通过；1 校验失败或输入不可用；
@@ -19,21 +19,19 @@ EXIT_INVALID = 1
 
 SECTION_NEW = "NEW"
 SECTION_FIX = "FIX"
-SECTION_VERIFY = "VERIFY"
 _OTHER_HEADING = "__other_heading__"
 
 _SECTION_LABELS = {
     SECTION_NEW: "NEW | 新增内容",
     SECTION_FIX: "FIX | 修复漏洞",
-    SECTION_VERIFY: "验证：",
 }
 
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s*(.*)$")
 _NEW_FIX_HEADING_RE = re.compile(
     r"^(NEW|FIX)\s*[:：]?\s*(?:\|\s*(.*))?$", re.IGNORECASE
 )
-_VERIFY_INLINE_RE = re.compile(r"^验证(?:说明|结果)?\s*[:：]\s*(.*)$")
-_VERIFY_BARE_RE = re.compile(r"^验证(?:说明|结果)?\s*[:：]?\s*$")
+_OPTIONAL_INLINE_RE = re.compile(r"^(?:验证(?:说明|结果)?|通过率)\s*[:：]\s*(.*)$")
+_OPTIONAL_BARE_RE = re.compile(r"^(?:验证(?:说明|结果)?|通过率)\s*[:：]?\s*$")
 _BULLET_RE = re.compile(r"^\s*[-*+](?:\s+(.*))?\s*$")
 _FENCE_OPEN_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 
@@ -77,7 +75,7 @@ _PLACEHOLDER_HINT_WORDS = ("填写", "补充", "说明", "示例", "请")
 def preprocess(body):
     """去掉 HTML 注释与围栏代码块，返回剩余行。
 
-    注释和代码块里的文字既不构成栏目条目，也不构成验证说明。
+    注释和代码块里的文字不构成栏目条目。
     """
     if not body:
         return []
@@ -151,11 +149,10 @@ def _match_section_heading(line):
     if not core:
         return None
 
-    verify = _VERIFY_INLINE_RE.match(core)
-    if verify:
-        return (SECTION_VERIFY, verify.group(1).strip())
-    if _VERIFY_BARE_RE.match(core):
-        return (SECTION_VERIFY, "")
+    if _OPTIONAL_INLINE_RE.match(core):
+        return (_OTHER_HEADING, "")
+    if _OPTIONAL_BARE_RE.match(core):
+        return (_OTHER_HEADING, "")
 
     new_fix = _NEW_FIX_HEADING_RE.match(core)
     if new_fix:
@@ -174,7 +171,7 @@ def _match_section_heading(line):
 
 
 def is_placeholder(text):
-    """判断一段文字是否只是占位，不能充当条目或验证说明。"""
+    """判断一段文字是否只是占位，不能充当交付条目。"""
     if text is None:
         return True
     raw = text.strip()
@@ -218,9 +215,6 @@ def validate_body(body):
 
     present = set()
     items = {SECTION_NEW: [], SECTION_FIX: []}
-    verify_inline = []
-    verify_body = []
-    verify_present = False
     current = None
 
     for line in lines:
@@ -229,13 +223,8 @@ def validate_body(body):
             continue
         heading = _match_section_heading(stripped)
         if heading is not None:
-            kind, inline = heading
-            if kind == SECTION_VERIFY:
-                verify_present = True
-                current = SECTION_VERIFY
-                if inline:
-                    verify_inline.append(inline)
-            elif kind in (SECTION_NEW, SECTION_FIX):
+            kind, _ = heading
+            if kind in (SECTION_NEW, SECTION_FIX):
                 present.add(kind)
                 current = kind
             else:
@@ -246,12 +235,6 @@ def validate_body(body):
             bullet = _BULLET_RE.match(stripped)
             if bullet:
                 items[current].append(bullet.group(1) or "")
-        elif current == SECTION_VERIFY:
-            bullet = _BULLET_RE.match(stripped)
-            if bullet:
-                verify_body.append(bullet.group(1) or "")
-            else:
-                verify_body.append(stripped)
 
     errors = []
     if not present:
@@ -274,15 +257,6 @@ def validate_body(body):
                 "栏目 "
                 + names
                 + " 没有有效条目；-、- ...、- TODO、- 待填写、- 无 等占位不计入"
-            )
-
-    if not verify_present:
-        errors.append("缺少“验证：”说明；请补充验证方式与结果，未执行时写明原因")
-    else:
-        candidates = list(verify_inline) + verify_body
-        if not any(not is_placeholder(text) for text in candidates):
-            errors.append(
-                "“验证：”说明为空、只有占位或只有代码块，无法作为验证说明"
             )
 
     return errors
@@ -329,7 +303,7 @@ def main(argv=None):
     _use_utf8_stdio()
     parser = argparse.ArgumentParser(
         prog="check_pr.py",
-        description="校验 PR 正文是否符合 NEW / FIX 栏目与“验证：”说明的结构约定。",
+        description="校验 PR 正文的 NEW / FIX 栏目；验证说明和通过率为可选内容。",
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
