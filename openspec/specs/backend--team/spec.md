@@ -30,7 +30,7 @@
 - **THEN** 经 `backend--user-department` 读取该团队负责人所属的部门关系，不从团队本身读取部门 id
 
 ### Requirement: 部门负责人创建团队并任命负责人
-部门负责人 SHALL 能在本部门内创建团队并任命团队负责人。
+部门负责人 SHALL 能在本部门内创建团队并任命团队负责人；团队查看与增改 SHALL 引用 `backend--role-permission` 中的 `team` 配置。
 
 #### Scenario: 部门负责人创建团队
 - **WHEN** 部门负责人在其部门内创建团队并任命团队负责人
@@ -56,4 +56,4 @@
 
 ## 边界与依赖
 
-团队成员见 `backend--user-team`，负责人部门关系见 `backend--user-department`，树形呈现仍见 `personnel-management`。Q-41 与 Q-59 第 9 项的团队矩阵缺口、Q-47 的任命前提继续未决，不把实现中「先加入部门」的要求写成正式约束。本表遵循 `data-model` 的全局实体逻辑删除要求。
+团队成员见 `backend--user-team`，负责人部门关系见 `backend--user-department`，树形呈现仍见 `personnel-management`。团队权限使用 `backend--role-permission` 的权威团队列。Q-47 的任命前提继续未决，不把实现中「先加入部门」的要求写成正式约束。本表遵循 `data-model` 的全局实体逻辑删除要求。

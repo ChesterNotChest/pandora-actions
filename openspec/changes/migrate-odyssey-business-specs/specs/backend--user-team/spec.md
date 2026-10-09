@@ -1,8 +1,4 @@
-# backend--user-team Specification
-
-## Purpose
-
-定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队负责人将人员加入本团队的行为。团队的名称、负责人和部门推导由团队表规格负责，成员关系不会代替团队负责人的实体字段。
+# Spec Delta
 
 ## ADDED Requirements
 
@@ -25,7 +21,7 @@
 - **THEN** 该团队可以关联这些用户，已有成员关系不被覆盖
 
 ### Requirement: 团队负责人将人员加入本团队
-团队负责人 SHALL 能将人员加入本团队。组织架构的建立与任命 SHALL 只在本级范围内进行，SHALL NOT 允许跨出本级。
+团队负责人 SHALL 能将人员加入本团队，访问判定 SHALL 引用 `backend--role-permission` 的团队增改配置并使用团队负责人事实。组织架构的建立与任命 SHALL 只在本级范围内进行，SHALL NOT 允许跨出本级。
 
 #### Scenario: 团队负责人加入成员
 - **WHEN** 团队负责人将一名人员加入其团队
@@ -49,7 +45,3 @@
 #### Scenario: 双向查询一致
 - **WHEN** 分别按用户 id和团队 id查询同一条关系
 - **THEN** 两个查询结果均包含该关系，不根据查询方向改变归属事实
-
-## 边界与依赖
-
-本表迁入的是旧 `personnel-management` 已规定的组织操作，不为 `team` 添加权限矩阵列。Q-41、Q-59 第 9 项仍见 `QUESTIONS.md`；未指定的关系移除与其他职位写权限不补写。用户与团队实体的生命周期分别见 `backend--user`、`backend--team`。

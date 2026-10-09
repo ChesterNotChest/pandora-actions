@@ -1,8 +1,4 @@
-# backend--team Specification
-
-## Purpose
-
-定义团队这一张实体表的标识、名称与负责人，以及由部门负责人在本部门范围内创建和任命的行为。团队没有部门字段，其部门归属经负责人和用户—部门关系推导；成员关系由独立用户—团队关系表维护。
+# Spec Delta
 
 ## ADDED Requirements
 
@@ -30,7 +26,7 @@
 - **THEN** 经 `backend--user-department` 读取该团队负责人所属的部门关系，不从团队本身读取部门 id
 
 ### Requirement: 部门负责人创建团队并任命负责人
-部门负责人 SHALL 能在本部门内创建团队并任命团队负责人。
+部门负责人 SHALL 能在本部门内创建团队并任命团队负责人；团队查看与增改 SHALL 引用 `backend--role-permission` 中的 `team` 配置。
 
 #### Scenario: 部门负责人创建团队
 - **WHEN** 部门负责人在其部门内创建团队并任命团队负责人
@@ -53,7 +49,3 @@
 #### Scenario: 负责人多部门归属保持原事实
 - **WHEN** 团队负责人关联多个部门
 - **THEN** 将这些部门关系提供给调用方，不自行写入或挑选团队部门字段
-
-## 边界与依赖
-
-团队成员见 `backend--user-team`，负责人部门关系见 `backend--user-department`，树形呈现仍见 `personnel-management`。Q-41 与 Q-59 第 9 项的团队矩阵缺口、Q-47 的任命前提继续未决，不把实现中「先加入部门」的要求写成正式约束。本表遵循 `data-model` 的全局实体逻辑删除要求。
