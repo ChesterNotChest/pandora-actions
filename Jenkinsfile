@@ -42,21 +42,26 @@ pipeline {
 
     stages {
 
+        stage('质量检查') {
+            steps {
+                sh 'npm exec --yes --package=@fission-ai/openspec@1.14.1 -- python3 scripts/ci/run_checks.py specs'
+                sh 'python3 scripts/ci/run_checks.py infrastructure'
+                sh 'python3 scripts/ci/run_checks.py frontend'
+            }
+        }
+
         stage('构建客户端') {
             steps {
                 echo '构建管理端 Web 产物并拷贝进服务端资源目录'
                 // 脚本内含自包含约束的校验：CanvasKit 本地化 + 中文字体内嵌。
                 // 任一不满足即失败，避免产出在内网不可用的产物。
-                sh './scripts/build-admin-web.sh'
+                sh 'python3 scripts/ci/run_checks.py frontend-build'
             }
         }
 
         stage('测试并打包服务端') {
             steps {
-                dir('pandora_server') {
-                    sh './mvnw -B test'
-                    sh './mvnw -B package -DskipTests'
-                }
+                sh 'python3 scripts/ci/run_checks.py backend'
             }
         }
 
@@ -140,6 +145,10 @@ pipeline {
     }
 
     post {
+        always {
+            junit testResults: 'pandora_server/target/surefire-reports/*.xml', allowEmptyResults: true
+            archiveArtifacts artifacts: 'pandora_server/target/site/jacoco/**,pandora_actions/coverage/lcov.info,.ci-artifacts/*coverage.json', allowEmptyArchive: true
+        }
         failure {
             echo '流水线失败 —— 后续阶段未执行。部署目标上的容器可能仍是上一版。'
         }

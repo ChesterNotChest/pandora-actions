@@ -10,7 +10,7 @@
 #       该文件由 pandora_server 导出（scripts/export-openapi.sh），
 #       再经 scripts/generate-clients.sh 同步到本目录。
 #
-# 运行：dart run build_runner build --delete-conflicting-outputs
+# 运行：dart run build_runner build
 #       或直接用 scripts/generate-clients.sh
 #
 # 见 openspec/changes/bootstrap-scaffold/design.md 决策 D6。
@@ -18,6 +18,14 @@
 
 targets:
   $default:
+    # build_runner 默认只把约定目录视为输入；契约目录必须显式纳入。
+    sources:
+      - "$package$"
+      - "lib/**"
+      - "test/**"
+      - "web/**"
+      - "openapi/**"
+      - "pubspec.yaml"
     builders:
       swagger_dart_code_generator:
         options:
