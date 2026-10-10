@@ -117,3 +117,41 @@
 - 场景覆盖核对：backend--role-permission 的 29 个 Scenario 与 frontend--admin-shell「管理端登录须具备职位准入资格」的 3 个 Scenario 均有对应验收条目；admin-shell 其余两条（布局、导航）不在本模块场景范围。
 - 联合归属核对：管理端登录准入的前后端行为在同一 Story 内联合 `sources`，未在两个 Story 重复；user 模块已移除 `frontend--admin-shell` 来源，本模块为唯一承载方。
 - 待父代理审查：Feature 划分（3 个）、Story 粒度（9 个）、Q-42 / Q-67 的保留位置、跨模块依赖集合与「矩阵关系记录」边界是否需增减。
+
+## 七、真实远端录入结果（第二阶段，已授权执行）
+
+草稿已通过主代理人工验收并授权录入。执行命令与结果：
+
+```powershell
+python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/role-permission/draft.json --apply
+python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/role-permission/remote.json
+```
+
+- 目标项目：`63a38a7675b34b5a8dfec42659837fe6`（爱与正义的火箭队），`remote.json` 记录 `project_id` 与之一致；未写入其他项目。
+- 模块分类（CodeArts 模块）：**`module_id=6020447`**，远端名 `职位-权限实体关系`（Unicode 破折号 `—` 按脚本官方规则转为 ASCII `-`），`display_name=职位—权限实体关系`，状态 `verified`。
+- 层级：严格 Epic > Feature > Story，逐级父项均为 `verified`；未创建 Task / Bug，未设 assignee、迭代、期限，状态为「新建」、优先级为「中」。
+- 命名沿用脚本的「来源标识」去重与 checkpoint 恢复，未盲重建；`remote.json` 已由脚本落盘，未手工改动。
+
+| 源 key | 层级 | 远端 ID | 远端名称 | 验证 |
+|---|---|---|---|---|
+| role-permission.epic | Epic | 71163315 | 职位—权限实体关系业务表模块 | verified |
+| role-permission.feature.entity-config | Feature | 71163318 | 权限实体与配置记录 | verified |
+| role-permission.story.entity-triple | Story | 71163321 | 权限实体三段与取值集合 | verified |
+| role-permission.story.config-storage | Story | 71163324 | 以职位与权限实体对应关系存储且唯一 | verified |
+| role-permission.story.jrpc-retired | Story | 71163327 | 日志条资源停用与历史保留 | verified |
+| role-permission.feature.matrix-decision | Feature | 71163330 | 权威矩阵与访问判定 | verified |
+| role-permission.story.authority-matrix | Story | 71163333 | 权威矩阵决定放行结果 | verified |
+| role-permission.story.decision-facts | Story | 71163336 | 权限判定使用调用模块提供的资源事实 | verified |
+| role-permission.story.subordinate-hierarchy | Story | 71163340 | 下级依职位层级判定与无下级退化 | verified |
+| role-permission.feature.access-boundary | Feature | 71163343 | 审核资格与准入边界 | verified |
+| role-permission.story.audit-qualification | Story | 71163346 | 任务审核资格独立核验上级关系 | verified |
+| role-permission.story.system-report-exemption | Story | 71163348 | 系统自动报告生成不受用户报告增改拦截 | verified |
+| role-permission.story.admin-login-access | Story | 71163351 | 管理端登录职位准入校验与准入结果呈现 | verified |
+
+- 计数核对：Epic 1、Feature 3、Story 9，共 13 项；`tracker_id` 分布 5×1 / 6×3 / 7×9，与草稿层级完全一致。
+- 各层验证结果：`ensure` 逐项 `verified`，`verify --checkpoint` 独立回读 13 / 13 全部 `verified`，`problems` 均为空，退出码 0；无 `created_unverified`、无 `conflict`、无 `unknown_outcome`。
+- 详情链接：`remote.json` 的 `url` 均未写入 —— 工作项详情 URL 路由仍未确证（cli-evidence §5），脚本拒绝构造；真实 URL 待用户样本确认后由后续环节处理。
+- 未决事项保留：Q-42、Q-67 仍保留在草稿与本模块 `pending_questions`，未定值；Q-62 等跨模块边界维持第五节所述归属。
+- 本阶段未写任何 SPEC 关联区（真实 URL 待确认），`backend--role-permission` 与 `frontend--admin-shell` 的关联区由后续环节补齐，共享前端页面关联由唯一整合代理串行负责。
+- 本阶段仅写 `modules/role-permission/remote.json` 与本文；草稿设计未擅改，未改共享脚本，未做 Git / 认证 / 新子代理 / 无关项目写入。
+- 第五节第 11、12 条为第一阶段（草稿期）的当时边界陈述，现第二阶段已按授权完成模块与工作项录入；其余边界继续有效。

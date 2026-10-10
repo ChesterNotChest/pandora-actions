@@ -123,7 +123,7 @@
 6. 不从后端改密能力反推前端改密入口；`frontend--field-profile` 未要求该入口，本模块不新增页面要求。
 7. 管理端布局、导航分组、按钮与列表的公共视觉规范不在本模块立项，归 common。
 8. 不声称覆盖管理端组织架构整页：本模块只承担 `frontend--admin-organization`「组织架构以树形结构呈现」中的人员身份与字段事实分段，树形上下级呈现、部门与团队节点、成员关系及团队部门归属推导由 department、team、user-department、user-team 负责。
-9. 不创建 Task；本阶段不执行任何远端写操作，不修改共享 SPEC / README / 脚本，不 Git 暂存、提交或切换分支。
+9. 不创建 Task；草稿阶段不执行任何远端写操作，不修改共享 SPEC / README / 脚本，不 Git 暂存、提交或切换分支。（远端录入已于第 3 阶段经独立授权执行，见第七节。）
 
 ## 六、校验结果
 
@@ -135,3 +135,47 @@
 - `user.story.roster-read` 验收条目 6 条，覆盖用户字段事实、查看放行、非管理员改他人被拒、多部门多团队保留、个人信息变更不覆盖归属、组织树人员分段不构造职称层级。
 - `sources` 中的 spec 与 Requirement 精确名均取自现存主规格文件，未使用模板占位或猜测 ID。
 - 待父代理审查：Story 粒度、Feature 划分、跨模块依赖，以及「管理端准入移交 role-permission」「组织树部门团队分段由四张关系/组织表模块承担」是否需在对应模块草稿中登记反向条目。
+
+## 七、真实远端录入结果（第 3 阶段，已授权）
+
+执行命令（父代理授权，逐字使用）：
+`python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/user/draft.json --apply`
+回读命令：`python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/user/remote.json`
+checkpoint：`openspec/codearts/modules/user/remote.json`（`schema_version=2`，`module_key=user`，`project_id=63a38a7675b34b5a8dfec42659837fe6`，`updated_at=2026-10-10T10:21:47+00:00`）
+
+### 7.1 分类模块（真实 ID）
+
+| 项 | 值 |
+|---|---|
+| 模块中文名（官方规则归一后） | 用户 |
+| `display_name` | 用户 |
+| 分类 `module_id` | **6020448** |
+| 模块 state | `verified`（`verified_at=2026-10-10T10:21:18+00:00`，`problems` 为空） |
+| 远端 description | `用户 / backend--user, frontend--admin-personnel, frontend--field-profile, frontend--admin-organization` |
+| 父模块 | `parent_module_id=null`（顶层分类） |
+
+### 7.2 各层真实 ID 与计数
+
+| 层级 | tracker | 数量 | 真实 ID |
+|---|---|---|---|
+| Epic | 5 | 1 | `user.epic` = **71163316**「用户业务表模块」 |
+| Feature | 6 | 3 | `user.feature.identity` = **71163319**；`user.feature.profile` = **71163337**；`user.feature.session` = **71163349** |
+| Story | 7 | 10 | `roster-write`=**71163322**、`roster-list`=**71163325**、`roster-read`=**71163328**、`phone-text`=**71163331**、`position-facts`=**71163334**、`profile-view-edit`=**71163339**、`activity-workload-pending`=**71163342**、`password-self`=**71163345**、`logout-session`=**71163352**、`login-authorization`=**71163354** |
+
+合计 **14** 个工作项（1 Epic + 3 Feature + 10 Story），与 `verify` 返回的 14 项一一对应。
+
+层级严格性：每个 Feature 的 `parent_issue.id` 均为 Epic 71163316；每个 Story 的 `parent_issue.id` 为其所属 Feature（identity→71163319，profile→71163337，session→71163349）。未创建 Task（tracker 2）或 Bug（tracker 3）；未设置 assignee、迭代（`iteration=null`）或期限（`begin_time`/`end_time` 为空）。
+
+### 7.3 各层验证结果
+
+- `verify --checkpoint` 退出码 **0**。
+- 逐项结果：Epic 1/1、Feature 3/3、Story 10/10，共 **14/14 `verified`**，`problems` 全为空数组，无 `created_unverified`、无 `unknown_outcome`、无 `conflict`、无重复 source key。
+- 回读比对项：`tracker.id`、`parent_issue.id`、`module.id=6020448`、`name`、完整 `description` 均与草稿期望一致；描述中 `来源标识` 与 `覆盖 Requirement`（`spec :: Requirement`）渲染正确，规格链接为可点击 `<a href>` 且未被二次转义。
+- 未出现既有项冲突，未发生盲重建，未修改共享脚本，未触碰其他项目。
+
+### 7.4 本阶段未做与保留事项
+
+- **未写任何 SPEC**：`backend--user` / 各 `frontend--` 主规格的 `## CodeArts 关联` 关联区本轮不写入，真实详情 URL 等待用户提供样本确认路由后统一处理（工具 `DETAIL_ROUTE_TEMPLATE=None`，拒绝构造推测链接；CHECKPOINT 中 `url` 字段为空）。
+- 共享前端 SPEC 的关联条目交由后续唯一整合代理串行写入。
+- 未决事项原样保留：**Q-42**（随 `password-self` / `logout-session` / `login-authorization`）、**Q-63**（随 `roster-write` / `roster-read` / `profile-view-edit`）、**Q-60**（随 `activity-workload-pending`），远端描述中已写入「待确认事项（未定值）」，未擅自定值。
+- 跨模块依赖以模块 key 写入远端描述（如 `role-permission`、`user-department`、`user-team`），未在远端创建其他模块的对象。

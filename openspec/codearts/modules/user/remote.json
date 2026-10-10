@@ -1,0 +1,1410 @@
+{
+  "schema_version": 2,
+  "module_key": "user",
+  "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+  "updated_at": "2026-10-10T10:21:47+00:00",
+  "modules": {
+    "用户": {
+      "remote_name": "用户",
+      "state": "verified",
+      "display_name": "用户",
+      "intent": {
+        "operation": "CreateProjectModule",
+        "module_name": "用户",
+        "parent_module_id": null
+      },
+      "intent_at": "2026-10-10T10:21:17+00:00",
+      "module_id": 6020448,
+      "remote_name_actual": "用户",
+      "response": {
+        "module_id": 6020448,
+        "module_name": "用户",
+        "owner": {
+          "user_name": "ChesterNotChest",
+          "user_num_id": 1667266,
+          "user_id": "e7db896178df43ae802c585376b2a7f9",
+          "nick_name": "卫煜文24301105"
+        },
+        "description": "用户 / backend--user, frontend--admin-personnel, frontend--field-profile, frontend--admin-organization",
+        "deepth": 1,
+        "is_parent": false,
+        "children": []
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T10:21:18+00:00"
+    }
+  },
+  "items": {
+    "user.epic": {
+      "source_key": "user.epic",
+      "state": "verified",
+      "tracker_id": 5,
+      "name": "用户业务表模块",
+      "parent_source_key": null,
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.epic</strong></p><p>用户这一张实体表的身份与个人信息、职位取值与层级、人员录入与离职生命周期，以及用户资源的查看增改、本人改密、退出登录与会话失效、首次登录的授权事实；部门与团队归属由关系表表达，管理端登录准入的判定与前端准入行为归 role-permission。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. department</p><p>2. role-permission</p><p>3. team</p><p>4. user-department</p><p>5. user-team</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 5,
+        "name": "用户业务表模块",
+        "parent_issue_id": null,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:19+00:00",
+      "issue_id": 71163316,
+      "response": {
+        "id": 71163316,
+        "name": "用户业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:19",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:19",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.epic</strong></p><p>用户这一张实体表的身份与个人信息、职位取值与层级、人员录入与离职生命周期，以及用户资源的查看增改、本人改密、退出登录与会话失效、首次登录的授权事实；部门与团队归属由关系表表达，管理端登录准入的判定与前端准入行为归 role-permission。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. department</p><p>2. role-permission</p><p>3. team</p><p>4. user-department</p><p>5. user-team</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:19+00:00",
+      "verified_at": "2026-10-10T10:21:20+00:00"
+    },
+    "user.feature.identity": {
+      "source_key": "user.feature.identity",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "人员身份与个人信息",
+      "parent_source_key": "user.epic",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.feature.identity</strong></p><p>用户记录的字段范围、职位取值、人员录入变更离职生命周期与管理员限制，以及电话号码作为文本基础信息的保存读取。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "人员身份与个人信息",
+        "parent_issue_id": 71163316,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:21+00:00",
+      "issue_id": 71163319,
+      "response": {
+        "id": 71163319,
+        "name": "人员身份与个人信息",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:21",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163316,
+          "name": "用户业务表模块"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:21",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.feature.identity</strong></p><p>用户记录的字段范围、职位取值、人员录入变更离职生命周期与管理员限制，以及电话号码作为文本基础信息的保存读取。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:21+00:00",
+      "verified_at": "2026-10-10T10:21:22+00:00"
+    },
+    "user.story.roster-write": {
+      "source_key": "user.story.roster-write",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "管理员录入与变更人员",
+      "parent_source_key": "user.feature.identity",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.roster-write</strong></p><p>具备管理员角色的操作者新增、修改与停用（离职）人员，覆盖完整生命周期而非单个示意按钮；新增与删除仅限管理员，其余角色被拦截。人员记录写入选定的姓名、年龄、职位、电话号码与 MBTI，不写入职称字段。除电话以外的字段范围仍待确认，本轮不追加身份证、地址等字段。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 用户记录职位联系信息与个人信息</p><p>2. backend--user :: 人员增删仅限管理员</p><p>3. backend--user :: 完整的人员生命周期</p><p>4. frontend--admin-personnel :: 人员增删仅限管理员</p><p>5. frontend--admin-personnel :: 完整的人员生命周期</p><p><strong>验收条件</strong></p><p>1. 管理员新增一名人员后，该人员记录包含姓名、年龄、职位、电话号码与 MBTI，且不存在职称字段</p><p>2. 非管理员角色的用户尝试新增或删除人员时被系统拦截，人员数据不发生变化</p><p>3. 检查人员管理能力时可看到录入、变更与离职，而不是仅有一个添加按钮</p><p>4. 将一名人员标记离职后，其记录以 DISABLED 表达并保留在存储中，不做物理删除</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "管理员录入与变更人员",
+        "parent_issue_id": 71163319,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:23+00:00",
+      "issue_id": 71163322,
+      "response": {
+        "id": 71163322,
+        "name": "管理员录入与变更人员",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:23",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163319,
+          "name": "人员身份与个人信息"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:23",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.roster-write</strong></p><p>具备管理员角色的操作者新增、修改与停用（离职）人员，覆盖完整生命周期而非单个示意按钮；新增与删除仅限管理员，其余角色被拦截。人员记录写入选定的姓名、年龄、职位、电话号码与 MBTI，不写入职称字段。除电话以外的字段范围仍待确认，本轮不追加身份证、地址等字段。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 用户记录职位联系信息与个人信息</p><p>2. backend--user :: 人员增删仅限管理员</p><p>3. backend--user :: 完整的人员生命周期</p><p>4. frontend--admin-personnel :: 人员增删仅限管理员</p><p>5. frontend--admin-personnel :: 完整的人员生命周期</p><p><strong>验收条件</strong></p><p>1. 管理员新增一名人员后，该人员记录包含姓名、年龄、职位、电话号码与 MBTI，且不存在职称字段</p><p>2. 非管理员角色的用户尝试新增或删除人员时被系统拦截，人员数据不发生变化</p><p>3. 检查人员管理能力时可看到录入、变更与离职，而不是仅有一个添加按钮</p><p>4. 将一名人员标记离职后，其记录以 DISABLED 表达并保留在存储中，不做物理删除</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:23+00:00",
+      "verified_at": "2026-10-10T10:21:24+00:00"
+    },
+    "user.story.roster-list": {
+      "source_key": "user.story.roster-list",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "人员列表与生命周期呈现",
+      "parent_source_key": "user.feature.identity",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.roster-list</strong></p><p>管理端人员管理页以列表形式呈现人员，并在列表上提供录入、变更与离职的人员生命周期入口；列表的可用性优先，职位与资料内容来自用户表事实。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--admin-personnel :: 人员管理以列表形式呈现</p><p>2. frontend--admin-personnel :: 完整的人员生命周期</p><p><strong>验收条件</strong></p><p>1. 管理员进入人员管理时，人员以列表形式呈现</p><p>2. 列表上可发起人员录入、变更与离职，离职状态在列表中可辨认</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "人员列表与生命周期呈现",
+        "parent_issue_id": 71163319,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:24+00:00",
+      "issue_id": 71163325,
+      "response": {
+        "id": 71163325,
+        "name": "人员列表与生命周期呈现",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:25",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163319,
+          "name": "人员身份与个人信息"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:25",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.roster-list</strong></p><p>管理端人员管理页以列表形式呈现人员，并在列表上提供录入、变更与离职的人员生命周期入口；列表的可用性优先，职位与资料内容来自用户表事实。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--admin-personnel :: 人员管理以列表形式呈现</p><p>2. frontend--admin-personnel :: 完整的人员生命周期</p><p><strong>验收条件</strong></p><p>1. 管理员进入人员管理时，人员以列表形式呈现</p><p>2. 列表上可发起人员录入、变更与离职，离职状态在列表中可辨认</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:25+00:00",
+      "verified_at": "2026-10-10T10:21:25+00:00"
+    },
+    "user.story.roster-read": {
+      "source_key": "user.story.roster-read",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "查看人员资料",
+      "parent_source_key": "user.feature.identity",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.roster-read</strong></p><p>查看人员资料按用户资源查看准则判定，任一职位用户查看另一名用户资料时放行；读取结果返回姓名、年龄、职位、电话号码与 MBTI，不返回职称字段，也不返回密码内容。用户资料变更不改变其部门与团队关系。组织架构树的人员分段同样引用本表身份与字段事实，部门与团队归属读取关系表，不构造职称或晋升层级。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 用户记录职位联系信息与个人信息</p><p>2. backend--user :: 用户读写采用用户资源权限</p><p>3. frontend--admin-personnel :: 人员管理以列表形式呈现</p><p>4. frontend--admin-organization :: 组织架构以树形结构呈现</p><p><strong>验收条件</strong></p><p>1. 非管理员用户请求修改另一名用户的个人信息时按用户增改的「自己」准则被拦截，目标用户资料保持不变</p><p>2. 非管理员用户通过一般资料修改接口指定他人账号时请求被拒绝，且不因目录中可见该用户而放行</p><p>3. 任一职位用户查看另一名用户的资料时按完全放行准则得到资料，且响应中不含密码内容</p><p>4. 同一用户归属多个部门或多个团队时，其全部归属均由对应关系表保留，不被覆盖为单个部门或团队</p><p>5. 修改一名用户的姓名、年龄或 MBTI 后，其已有多个部门与团队关系全部保持不变</p><p>6. 组织架构树中的人员展示引用用户记录的身份与字段事实，其部门与团队归属读取对应关系表，树中不构造职称或晋升层级</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p>2. user-department</p><p>3. user-team</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "查看人员资料",
+        "parent_issue_id": 71163319,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:26+00:00",
+      "issue_id": 71163328,
+      "response": {
+        "id": 71163328,
+        "name": "查看人员资料",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:27",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163319,
+          "name": "人员身份与个人信息"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:27",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.roster-read</strong></p><p>查看人员资料按用户资源查看准则判定，任一职位用户查看另一名用户资料时放行；读取结果返回姓名、年龄、职位、电话号码与 MBTI，不返回职称字段，也不返回密码内容。用户资料变更不改变其部门与团队关系。组织架构树的人员分段同样引用本表身份与字段事实，部门与团队归属读取关系表，不构造职称或晋升层级。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 用户记录职位联系信息与个人信息</p><p>2. backend--user :: 用户读写采用用户资源权限</p><p>3. frontend--admin-personnel :: 人员管理以列表形式呈现</p><p>4. frontend--admin-organization :: 组织架构以树形结构呈现</p><p><strong>验收条件</strong></p><p>1. 非管理员用户请求修改另一名用户的个人信息时按用户增改的「自己」准则被拦截，目标用户资料保持不变</p><p>2. 非管理员用户通过一般资料修改接口指定他人账号时请求被拒绝，且不因目录中可见该用户而放行</p><p>3. 任一职位用户查看另一名用户的资料时按完全放行准则得到资料，且响应中不含密码内容</p><p>4. 同一用户归属多个部门或多个团队时，其全部归属均由对应关系表保留，不被覆盖为单个部门或团队</p><p>5. 修改一名用户的姓名、年龄或 MBTI 后，其已有多个部门与团队关系全部保持不变</p><p>6. 组织架构树中的人员展示引用用户记录的身份与字段事实，其部门与团队归属读取对应关系表，树中不构造职称或晋升层级</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p>2. user-department</p><p>3. user-team</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:27+00:00",
+      "verified_at": "2026-10-10T10:21:27+00:00"
+    },
+    "user.story.phone-text": {
+      "source_key": "user.story.phone-text",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "电话号码按文本保存读取",
+      "parent_source_key": "user.feature.identity",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.phone-text</strong></p><p>在人员录入与资料变更时保存并读取电话号码，以文本保持号码内容，不因整数转换丢失前导零或国际区号；电话读写遵守用户资源权限，且不因被录入而自动成为登录名。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 电话号码属于用户基础信息</p><p><strong>验收条件</strong></p><p>1. 录入带国际区号或前导零的电话号码后，读取到原号码，未发生整数转换</p><p>2. 录入电话号码后，该用户的登录凭据未被自动改写为其电话号码</p><p>3. 无用户资源相应权限的操作者读写电话号码时按权限准则拦截</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "电话号码按文本保存读取",
+        "parent_issue_id": 71163319,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:28+00:00",
+      "issue_id": 71163331,
+      "response": {
+        "id": 71163331,
+        "name": "电话号码按文本保存读取",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:29",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163319,
+          "name": "人员身份与个人信息"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:29",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.phone-text</strong></p><p>在人员录入与资料变更时保存并读取电话号码，以文本保持号码内容，不因整数转换丢失前导零或国际区号；电话读写遵守用户资源权限，且不因被录入而自动成为登录名。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 电话号码属于用户基础信息</p><p><strong>验收条件</strong></p><p>1. 录入带国际区号或前导零的电话号码后，读取到原号码，未发生整数转换</p><p>2. 录入电话号码后，该用户的登录凭据未被自动改写为其电话号码</p><p>3. 无用户资源相应权限的操作者读写电话号码时按权限准则拦截</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:29+00:00",
+      "verified_at": "2026-10-10T10:21:29+00:00"
+    },
+    "user.story.position-facts": {
+      "source_key": "user.story.position-facts",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "职位取值与层级事实",
+      "parent_source_key": "user.feature.identity",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.position-facts</strong></p><p>用户职位固定为管理员、创始人、部门老总、团队长、员工五个取值，层级为「管理员 = 创始人 &gt; 部门老总 &gt; 团队长 &gt; 员工」；管理员与创始人同级但保持两个独立取值，不合并、不恢复职称或晋升通道结构。该层级事实供权限模块判定下级与管理端准入使用。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 职位集合与分层</p><p>2. frontend--admin-personnel :: 人员管理以列表形式呈现</p><p><strong>验收条件</strong></p><p>1. 创建或查看用户时，职位为上述五个取值之一，不出现职称取值</p><p>2. 判定两个职位的上下级关系时按「管理员 = 创始人 &gt; 部门老总 &gt; 团队长 &gt; 员工」得出结论，管理员与创始人互不为下级</p><p>3. 检查职位取值集合时，管理员与创始人是两个独立取值，未合并为一个</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "职位取值与层级事实",
+        "parent_issue_id": 71163319,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:30+00:00",
+      "issue_id": 71163334,
+      "response": {
+        "id": 71163334,
+        "name": "职位取值与层级事实",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:31",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163319,
+          "name": "人员身份与个人信息"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:31",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.position-facts</strong></p><p>用户职位固定为管理员、创始人、部门老总、团队长、员工五个取值，层级为「管理员 = 创始人 &gt; 部门老总 &gt; 团队长 &gt; 员工」；管理员与创始人同级但保持两个独立取值，不合并、不恢复职称或晋升通道结构。该层级事实供权限模块判定下级与管理端准入使用。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 职位集合与分层</p><p>2. frontend--admin-personnel :: 人员管理以列表形式呈现</p><p><strong>验收条件</strong></p><p>1. 创建或查看用户时，职位为上述五个取值之一，不出现职称取值</p><p>2. 判定两个职位的上下级关系时按「管理员 = 创始人 &gt; 部门老总 &gt; 团队长 &gt; 员工」得出结论，管理员与创始人互不为下级</p><p>3. 检查职位取值集合时，管理员与创始人是两个独立取值，未合并为一个</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:31+00:00",
+      "verified_at": "2026-10-10T10:21:32+00:00"
+    },
+    "user.feature.profile": {
+      "source_key": "user.feature.profile",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "个人资料与本人操作",
+      "parent_source_key": "user.epic",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.feature.profile</strong></p><p>员工端「我的」页的个人信息陈列与修改入口、活跃度与工作量待定展示区域，以及本人密码修改。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "个人资料与本人操作",
+        "parent_issue_id": 71163316,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:33+00:00",
+      "issue_id": 71163337,
+      "response": {
+        "id": 71163337,
+        "name": "个人资料与本人操作",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:34",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163316,
+          "name": "用户业务表模块"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:34",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.feature.profile</strong></p><p>员工端「我的」页的个人信息陈列与修改入口、活跃度与工作量待定展示区域，以及本人密码修改。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:34+00:00",
+      "verified_at": "2026-10-10T10:21:35+00:00"
+    },
+    "user.story.profile-view-edit": {
+      "source_key": "user.story.profile-view-edit",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "陈列并修改个人信息",
+      "parent_source_key": "user.feature.profile",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.profile-view-edit</strong></p><p>员工从底部导航进入「我的」时陈列当前用户的头像与标识信息，并提供进入个人信息修改的入口，供本人修改姓名、年龄、电话或 MBTI 等已确认字段；不展示职称，不建立晋升通道。个人信息变更不影响部门与团队关系。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-profile :: 陈列个人信息</p><p>2. frontend--field-profile :: 修改个人信息</p><p>3. backend--user :: 用户读写采用用户资源权限</p><p><strong>验收条件</strong></p><p>1. 用户进入「我的」时页面呈现本人的头像与标识信息</p><p>2. 「我的」页存在可进入个人信息修改的入口，且修改后资料按已确认字段更新</p><p>3. 页面不出现职称字段或晋升通道结构</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "陈列并修改个人信息",
+        "parent_issue_id": 71163337,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:35+00:00",
+      "issue_id": 71163339,
+      "response": {
+        "id": 71163339,
+        "name": "陈列并修改个人信息",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:36",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163337,
+          "name": "个人资料与本人操作"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:36",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.profile-view-edit</strong></p><p>员工从底部导航进入「我的」时陈列当前用户的头像与标识信息，并提供进入个人信息修改的入口，供本人修改姓名、年龄、电话或 MBTI 等已确认字段；不展示职称，不建立晋升通道。个人信息变更不影响部门与团队关系。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-profile :: 陈列个人信息</p><p>2. frontend--field-profile :: 修改个人信息</p><p>3. backend--user :: 用户读写采用用户资源权限</p><p><strong>验收条件</strong></p><p>1. 用户进入「我的」时页面呈现本人的头像与标识信息</p><p>2. 「我的」页存在可进入个人信息修改的入口，且修改后资料按已确认字段更新</p><p>3. 页面不出现职称字段或晋升通道结构</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-63</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:36+00:00",
+      "verified_at": "2026-10-10T10:21:36+00:00"
+    },
+    "user.story.activity-workload-pending": {
+      "source_key": "user.story.activity-workload-pending",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "活跃度与工作量待定展示",
+      "parent_source_key": "user.feature.profile",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.activity-workload-pending</strong></p><p>「我的」页保留活跃度贡献热力图与工作量展示位置；统计口径以 Q-60 答复为准，未确认前明确显示「统计口径待定」，不生成虚构热力图或零值指标，也不自行选用任务完成率、日志数量等替代公式；口径确认后展示数值须与当前数据一致。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-profile :: 展示活跃度与工作量</p><p>2. frontend--field-profile :: 统计随数据变化</p><p><strong>验收条件</strong></p><p>1. 审查「我的」页时仍有活跃度贡献热力图与工作量展示位置，并明确标注「统计口径待定」</p><p>2. 口径未确认前页面不生成虚构热力图或零值指标，也不出现未确认的计算公式</p><p>3. 口径确认后，所需数据变化再回到「我的」时展示数值与当前数据一致，不呈现过期数值</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-60</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "活跃度与工作量待定展示",
+        "parent_issue_id": 71163337,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:37+00:00",
+      "issue_id": 71163342,
+      "response": {
+        "id": 71163342,
+        "name": "活跃度与工作量待定展示",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:38",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163337,
+          "name": "个人资料与本人操作"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:38",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.activity-workload-pending</strong></p><p>「我的」页保留活跃度贡献热力图与工作量展示位置；统计口径以 Q-60 答复为准，未确认前明确显示「统计口径待定」，不生成虚构热力图或零值指标，也不自行选用任务完成率、日志数量等替代公式；口径确认后展示数值须与当前数据一致。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-profile :: 展示活跃度与工作量</p><p>2. frontend--field-profile :: 统计随数据变化</p><p><strong>验收条件</strong></p><p>1. 审查「我的」页时仍有活跃度贡献热力图与工作量展示位置，并明确标注「统计口径待定」</p><p>2. 口径未确认前页面不生成虚构热力图或零值指标，也不出现未确认的计算公式</p><p>3. 口径确认后，所需数据变化再回到「我的」时展示数值与当前数据一致，不呈现过期数值</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-60</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:38+00:00",
+      "verified_at": "2026-10-10T10:21:38+00:00"
+    },
+    "user.story.password-self": {
+      "source_key": "user.story.password-self",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "本人修改密码",
+      "parent_source_key": "user.feature.profile",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.password-self</strong></p><p>经认证的用户可修改本人密码，服务端核验当前身份与目标账号一致；新密码不以明文持久化，也不出现在资料读取响应中，失败不改变有效密码。凭据形式、验证方式及改密后的会话处理按 Q-42 确认后的合同实现。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 用户可修改自己的密码</p><p><strong>验收条件</strong></p><p>1. 已认证用户通过身份校验成功修改本人密码后，后续密码登录接受新密码、不再接受旧密码，响应不返回密码内容</p><p>2. 用户通过本人改密能力指定另一个账号时请求被拒绝，不以一般资料修改权限代替密码身份校验</p><p>3. 改密失败时原有效密码保持不变</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-42</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "本人修改密码",
+        "parent_issue_id": 71163337,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:39+00:00",
+      "issue_id": 71163345,
+      "response": {
+        "id": 71163345,
+        "name": "本人修改密码",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:40",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163337,
+          "name": "个人资料与本人操作"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:40",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.password-self</strong></p><p>经认证的用户可修改本人密码，服务端核验当前身份与目标账号一致；新密码不以明文持久化，也不出现在资料读取响应中，失败不改变有效密码。凭据形式、验证方式及改密后的会话处理按 Q-42 确认后的合同实现。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 用户可修改自己的密码</p><p><strong>验收条件</strong></p><p>1. 已认证用户通过身份校验成功修改本人密码后，后续密码登录接受新密码、不再接受旧密码，响应不返回密码内容</p><p>2. 用户通过本人改密能力指定另一个账号时请求被拒绝，不以一般资料修改权限代替密码身份校验</p><p>3. 改密失败时原有效密码保持不变</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-42</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:40+00:00",
+      "verified_at": "2026-10-10T10:21:40+00:00"
+    },
+    "user.feature.session": {
+      "source_key": "user.feature.session",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "登录会话与退出",
+      "parent_source_key": "user.epic",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.feature.session</strong></p><p>退出登录使服务端当前会话失效，以及首次登录与后续登录使用同一权限来源、不采用客户端声明职位。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "登录会话与退出",
+        "parent_issue_id": 71163316,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:41+00:00",
+      "issue_id": 71163349,
+      "response": {
+        "id": 71163349,
+        "name": "登录会话与退出",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:42",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163316,
+          "name": "用户业务表模块"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:42",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.feature.session</strong></p><p>退出登录使服务端当前会话失效，以及首次登录与后续登录使用同一权限来源、不采用客户端声明职位。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:42+00:00",
+      "verified_at": "2026-10-10T10:21:42+00:00"
+    },
+    "user.story.logout-session": {
+      "source_key": "user.story.logout-session",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "退出登录与会话失效",
+      "parent_source_key": "user.feature.session",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.logout-session</strong></p><p>退出登录的同一需求两侧一并覆盖：「我的」页内容底部提供红色「退出登录」按钮，点击后弹出确认提示，提供取消与确认退出；取消关闭提示并保持登录状态，确认前不清除凭据或个人数据缓存；确认后清除本机登录凭据、当前用户状态及个人数据缓存并返回登录页，返回导航或重新打开应用不恢复已退出状态或上一用户缓存。服务端同时使当前会话失效，退出成功后该会话凭据不再允许访问需认证资源，重复退出不重新启用该会话，不以客户端清除页面作为唯一退出效果；该操作不删除账号、任务、日志或其他业务记录。凭据与会话的具体存储机制按 Q-42 确认。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 退出登录使当前会话失效</p><p>2. frontend--field-profile :: 页面底部提供红色退出登录按钮</p><p>3. frontend--field-profile :: 退出前确认</p><p>4. frontend--field-profile :: 退出后不能恢复原登录状态</p><p><strong>验收条件</strong></p><p>1. 已登录用户查看「我的」页内容底部时可见文案为「退出登录」的红色按钮，不依赖颜色猜测用途</p><p>2. 点击退出后选择取消时提示关闭，当前凭据、用户状态及个人数据缓存保持不变</p><p>3. 确认退出后本机凭据、用户状态及个人数据缓存已清理并显示登录页</p><p>4. 退出后使用返回导航或重新打开应用时不进入已登录状态，也不显示上一用户的个人缓存</p><p>5. 用户成功退出后再次使用该会话凭据请求业务资源时被拒绝认证访问，重复退出同一会话不会使该会话重新可用</p><p>6. 退出后重新登录查看原业务数据时，账号、任务、日志或其他业务记录仍然存在且未被删除</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-42</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "退出登录与会话失效",
+        "parent_issue_id": 71163349,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:43+00:00",
+      "issue_id": 71163352,
+      "response": {
+        "id": 71163352,
+        "name": "退出登录与会话失效",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:44",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163349,
+          "name": "登录会话与退出"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:44",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.logout-session</strong></p><p>退出登录的同一需求两侧一并覆盖：「我的」页内容底部提供红色「退出登录」按钮，点击后弹出确认提示，提供取消与确认退出；取消关闭提示并保持登录状态，确认前不清除凭据或个人数据缓存；确认后清除本机登录凭据、当前用户状态及个人数据缓存并返回登录页，返回导航或重新打开应用不恢复已退出状态或上一用户缓存。服务端同时使当前会话失效，退出成功后该会话凭据不再允许访问需认证资源，重复退出不重新启用该会话，不以客户端清除页面作为唯一退出效果；该操作不删除账号、任务、日志或其他业务记录。凭据与会话的具体存储机制按 Q-42 确认。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 退出登录使当前会话失效</p><p>2. frontend--field-profile :: 页面底部提供红色退出登录按钮</p><p>3. frontend--field-profile :: 退出前确认</p><p>4. frontend--field-profile :: 退出后不能恢复原登录状态</p><p><strong>验收条件</strong></p><p>1. 已登录用户查看「我的」页内容底部时可见文案为「退出登录」的红色按钮，不依赖颜色猜测用途</p><p>2. 点击退出后选择取消时提示关闭，当前凭据、用户状态及个人数据缓存保持不变</p><p>3. 确认退出后本机凭据、用户状态及个人数据缓存已清理并显示登录页</p><p>4. 退出后使用返回导航或重新打开应用时不进入已登录状态，也不显示上一用户的个人缓存</p><p>5. 用户成功退出后再次使用该会话凭据请求业务资源时被拒绝认证访问，重复退出同一会话不会使该会话重新可用</p><p>6. 退出后重新登录查看原业务数据时，账号、任务、日志或其他业务记录仍然存在且未被删除</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-42</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:44+00:00",
+      "verified_at": "2026-10-10T10:21:44+00:00"
+    },
+    "user.story.login-authorization": {
+      "source_key": "user.story.login-authorization",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "首次登录与后续登录使用同一权限来源",
+      "parent_source_key": "user.feature.session",
+      "module_remote_name": "用户",
+      "expected_description": "<p><strong>来源标识：user.story.login-authorization</strong></p><p>后端在第一次成功登录时依据持久化用户的职位和有效权限配置提供权限事实，每个受保护操作都执行服务端授权，不把首次登录当作默认管理员或完全放行，也不采用客户端声明的职位。本 Story 仅承载该后端授权行为；管理端登录界面的职位准入前端行为不在本模块，由 role-permission 的专门准入 Story 承载。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 首次登录与后续登录使用同一权限来源</p><p><strong>验收条件</strong></p><p>1. 员工首次登录后尝试修改目标内容时按员工对应目标增改的拦截配置被拒绝，不因第一次登录放行</p><p>2. 员工在请求中声称自己是管理员时仍使用经认证并由用户模块确认的职位，不采用客户端声明</p><p>3. 首次登录与后续登录取得的权限事实一致，均来自持久化职位与有效权限配置，而非登录次数</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-42</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "首次登录与后续登录使用同一权限来源",
+        "parent_issue_id": 71163349,
+        "module_id": 6020448
+      },
+      "intent_at": "2026-10-10T10:21:46+00:00",
+      "issue_id": 71163354,
+      "response": {
+        "id": 71163354,
+        "name": "首次登录与后续登录使用同一权限来源",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:21:47",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163349,
+          "name": "登录会话与退出"
+        },
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:47",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.story.login-authorization</strong></p><p>后端在第一次成功登录时依据持久化用户的职位和有效权限配置提供权限事实，每个受保护操作都执行服务端授权，不把首次登录当作默认管理员或完全放行，也不采用客户端声明的职位。本 Story 仅承载该后端授权行为；管理端登录界面的职位准入前端行为不在本模块，由 role-permission 的专门准入 Story 承载。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--user :: 首次登录与后续登录使用同一权限来源</p><p><strong>验收条件</strong></p><p>1. 员工首次登录后尝试修改目标内容时按员工对应目标增改的拦截配置被拒绝，不因第一次登录放行</p><p>2. 员工在请求中声称自己是管理员时仍使用经认证并由用户模块确认的职位，不采用客户端声明</p><p>3. 首次登录与后续登录取得的权限事实一致，均来自持久化职位与有效权限配置，而非登录次数</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-42</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:21:47+00:00",
+      "verified_at": "2026-10-10T10:21:47+00:00"
+    }
+  }
+}
