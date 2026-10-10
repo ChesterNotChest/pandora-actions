@@ -131,3 +131,29 @@
 - verify 结果：6 / 6 个 items（Epic 1 + Feature 2 + Story 3）`verified = true`、`problems` 为空；ensure 阶段 module 与全部 items 状态均为 `verified`，无 `unknown_outcome` / `conflict` / `created_unverified`。
 - 产物：`openspec/codearts/modules/user-department/remote.json`（脚本生成）与本文；未修改 `draft.json`、共享 SPEC / README / 脚本、认证，未 Git 暂存、提交或切换分支，未新开子代理。
 - 详情链接：本批 `remote.json` 均未记录 `detail_url`（与其他模块一致，检索无该字段）；真实详情链接待用户样本/父代理串行整合时写入 SPEC 关联区，不以猜测 URL 冒充有效关联。
+  （该条为第八阶段当时的真实状态；已由第九节阶段执行取代。）
+
+## 九、追踪链接与 SPEC 关联阶段记录（本地执行，未调用远端写）
+
+- 路由依据：用户提供真实 Story 详情 URL 样本 `https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314`；CLI 支持与 audit 助手已审查 `/task/detail/` 路由及严格项目 + ID 校验后，本模块才据此生成链接，未自行猜测路由。
+- `detail_url` 记录方式：`importlib` 加载 `openspec/codearts/scripts/codearts_req.py`（加载前将模块注册进 `sys.modules`），用 `Checkpoint` 读取 `remote.json`，对每条真实 `issue_id` 调 `derive_detail_url(project_id, issue_id)` 生成链接，再经 `Checkpoint.record_detail_url(source_key, url)` 落盘；未手写 JSON、未绕过 `validate_detail_url` 校验。
+- URL 项数量：**6 / 6** 已 `verified` 条目（Epic 1、Feature 2、Story 3）全部补齐 `detail_url` + `detail_url_issue_id` + `detail_url_checked_at`。
+
+| source_key | issue_id | detail_url |
+|---|---|---|
+| user-department.epic | 71163556 | /task/detail/71163556 |
+| user-department.feature.membership | 71163559 | /task/detail/71163559 |
+| user-department.story.link-create | 71163560 | /task/detail/71163560 |
+| user-department.story.link-integrity | 71163562 | /task/detail/71163562 |
+| user-department.feature.facts | 71163564 | /task/detail/71163564 |
+| user-department.story.query-and-tree | 71163567 | /task/detail/71163567 |
+
+- 校验与保留：全部 URL 精确匹配 `/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/<完整 issue_id>`（官方控制台主机、无端口/片段/凭据参数）；写入前后逐值比对 `state` / `issue_id` / `tracker_id` / `name` / `parent_source_key` / `module_remote_name` / `expected_description` / `response` / `intent` / `intent_at` / `problems` / `created_at` / `verified_at` 一致，条目键集合恰为原 14 键 + 3 个 `detail_url` 字段；仅 `updated_at` 随落盘更新。
+- SPEC 关联区：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--user-department --owner user-department --write` → `appended`（**6 行**，归属 user-department），failures=0；未运行 `plan`（避免共享快照相互抢写）。
+- SPEC 关联行数量：**6 行** = Epic 1 + Feature 2 + Story 3，仅按 `draft.json` 已映射来源生成，未改覆盖归属、未新增或改名 Story。
+- 幂等检查：`check` → `identical`（行 6，failures=0）；二次 `apply --write` → `identical`（failures=0）；两次操作前后 SPEC 文件 SHA256 不变（`0480F369…71C4`）。
+- 正文完整性：原正文 1213 字符为新增内容前缀（`prefix_intact=True`），代码围栏 0 → 0，`## CodeArts 关联` 标题 1 处；业务正文、QUESTIONS 引用与未决内容未被改动。
+- 共享前端 `frontend--admin-organization` 关联区由 audit 串行负责，本次未触碰；`draft.json`、共享脚本、认证、Git 均未改动，未新开子代理。
+- 本阶段未调用 `ensure --apply`，未新建或更新任何 CodeArts 远端对象，未读取凭据或修改配置。
+- 未决业务问题仍原状保留：Q-47（团队负责人任命前提）及无编号边界（关系移除方式、负责人多部门时的具体展示、未明确的写权限），未因链接录入而定值。
+- 本阶段产物：`openspec/codearts/modules/user-department/remote.json`（仅补 3 个 URL 字段与 `updated_at`）、`openspec/specs/backend--user-department/spec.md`（仅追加关联区）、本文。

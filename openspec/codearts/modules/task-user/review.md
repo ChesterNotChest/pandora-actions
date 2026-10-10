@@ -143,3 +143,30 @@
 - 描述回填：每项的「来源规格」反向链接指向本分支 SPEC 路径，「覆盖 Requirement」「验收条件」「跨模块依赖」「待确认事项（未定值）」与 `draft.json` 一致；Q-44 保留在 `task-user.story.my-tasks-top-ten`，Q-62 保留在 `task-user.story.write-with-task-review`。
 - 详情链接：本次 `remote.json` 未返回 CodeArts 需求项详情 URL（文件中的 URL 仅为 4 类 GitHub 规格反向链接）。按可追溯标准不猜测 URL，`backend--task-user` 等 SPEC 的 `## CodeArts 关联` 详情链接留待共享页面关联串行整合任务用真实详情页链接写入。
 - 未对已存在对象做重复创建，未发生不明确返回，未做盲重试；`draft.json` 与任何 SPEC 均未改动。
+
+## 八、本地追踪链接与后端 SPEC 关联区（第三阶段）
+
+> 本节为第三阶段追加记录；第一至第七节为该阶段之前的真实历史，未作改写。第七节当时「详情链接未返回」的状态已由本节落实。
+
+- 前置：用户从 CodeArts 复制真实 Story 71163314 详情链接 `…/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314`；CLI 支持与 audit 助手已审查并配置真实 `/task/detail/` 路由、严格项目与 ID 校验（`DETAIL_ROUTE_TEMPLATE = "projectman/scrum/{project_id}/task/detail/{issue_id}"`）。
+- 本阶段未调用 `ensure --apply`，未新建/更新任何 CodeArts 远端对象，未读凭据、未改配置、未 Git 提交、未新开子代理。
+
+### 8.1 remote.json 详情链接（13 / 13）
+
+- 方式：`importlib` 按文件路径加载 `openspec/codearts/scripts/codearts_req.py` 并在 `sys.modules` 正确注册后 `exec_module`；用 `Checkpoint(remote.json, module_key="task-user", project_id=…)`、`derive_detail_url(project_id, issue_id)` 逐条构造，再 `Checkpoint.record_detail_url(source_key, url)` 落盘；未手写字段绕过校验。每条 URL 均经 `validate_detail_url` 校验（https、官方控制台主机、路径精确含本项目 ID、末段详情 ID 与 `issue_id` 精确一致、无凭据/临时授权参数）。
+- 结果：13 个 `verified` 条目全部补齐 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at`，`updated_at` 随之刷新；`detail_url_issue_id` 与各自真实 `issue_id` 逐条一致，`bad/mismatched = []`。
+- 保真核对：剥离 `detail_url*` 与 `updated_at` 后对整份 checkpoint 取 sha256，写入前后一致（`05a09031f9a8c0840dc55a4db8cf0a8593a0e37eae93d01de20a8c8c74690368`）——即真实响应、描述、ID、状态逐值保留，只增链接与核对字段；13 项 `state` 仍全为 `verified`。
+- 本模块 URL 形态：`https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/<issue_id>`，对应 71163525 / 71163528 / 71163531 / 71163534 / 71163538 / 71163542 / 71163545 / 71163547 / 71163548 / 71163549 / 71163550 / 71163551 / 71163552。
+
+### 8.2 backend--task-user 关联区（append → identical → identical）
+
+- 命令：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--task-user --owner task-user --write`（未运行 `plan`，避免共享快照相互抢写）。
+- 首轮 `appended`（归属 task-user），随后 `check` 报 `identical`，二次 `apply` 仍报 `identical`：文件大小 8,523 字节、sha256 `9EF2B506773C7DEDAEAC428575B207801B9BF1B75D3D985CA786AD8F92231D5B` 两次完全一致，幂等成立。
+- 关联行数：**12 行**（1 Epic + 4 Feature + 7 Story），只按已映射来源生成，未擅自改覆盖归属、未新增 Story。`task-user.story.home-tile-framing`（71163549）只覆盖 `frontend--field-home`，故不出现在本后端 SPEC 关联区，符合「一份规格只列实际关联项」。
+- 正文与围栏保真：改动后文件首 4,972 字节与改动前逐字节相同；`git diff --numstat` 为 **19 added / 0 removed**，唯一 hunk `@@ -75,3 +75,22 @@` 位于文末；Markdown 代码围栏计数 0 → 0。原业务正文、Requirement、Scenario、`## 边界与依赖` 均未改动。
+
+### 8.3 边界与保留
+
+- 共享前端规格（`frontend--field-home`、`frontend--field-task`、`frontend--field-task-detail`）的关联区由 audit 代理负责，本模块未触碰。
+- 未决业务问题原样保留：Q-44（主页时间优先级排序，保留在 `task-user.story.my-tasks-top-ten`）、Q-62（审核后变更与再次提交，保留在 `task-user.story.write-with-task-review`）；本阶段只补链接与关联区，未改任何业务取值或验收结论。
+- 本阶段修改 `modules/task-user/remote.json`、`modules/task-user/review.md` 与 `specs/backend--task-user/spec.md`（仅文末关联区）；`draft.json` 未改，无 Git 提交。

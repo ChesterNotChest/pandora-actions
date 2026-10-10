@@ -126,3 +126,34 @@
 未决与边界保持原状：Q-47 仍只保留在模块级 `pending_questions` 与 `lead-add-member` 的 `pending_questions`，远端描述以「待确认事项（未定值）1. Q-47」原样记录，未定值；`frontend--admin-organization` 的团队组织树分段仍只由 `key-query-tree` 承接，公共树布局归 common，本模块未改动其他模块的页面归属。
 
 未触碰：未修改 `draft.json`、任何 SPEC、README、共享脚本与认证；未 Git 暂存、提交或切换分支；未新开子代理。本轮脚本未持久化需求详情 URL，仅记录可核对的 Issue ID；真实详情链接待按用户样本另行补入，本阶段不写入 draft／SPEC。
+
+## 九、真实详情链接与本 SPEC 关联区（第三阶段，已授权）
+
+- 路由证据：用户提供真实 Story `71163314` 详情 URL，CLI 支持与 audit 助手已确证 `/projectman/scrum/<project_id>/task/detail/<issue_id>` 路由并加严格项目与 ID 校验；本轮**未调用 `ensure --apply`**，未新建/更新任何 CodeArts 远端对象，未读凭据、未改配置。
+- 链接回填：以 `importlib` 加载 `openspec/codearts/scripts/codearts_req.py`（`sys.modules` 正确注册），用 `Checkpoint` + `derive_detail_url(project_id, item.issue_id)` 生成链接，再由 `Checkpoint.record_detail_url(source_key, url)` 落盘并记录核对时间；**未手写绕过校验**。
+
+| # | source_key | Issue ID | detail_url（末段一致） | detail_url_checked_at |
+|---|---|---|---|---|
+| 1 | `user-team.epic` | 71163555 | 一致 | 已记录 |
+| 2 | `user-team.feature.membership` | 71163557 | 一致 | 已记录 |
+| 3 | `user-team.story.membership-write` | 71163561 | 一致 | 已记录 |
+| 4 | `user-team.feature.lead-add` | 71163563 | 一致 | 已记录 |
+| 5 | `user-team.story.lead-add-member` | 71163565 | 一致 | 已记录 |
+| 6 | `user-team.feature.key-query` | 71163566 | 一致 | 已记录 |
+| 7 | `user-team.story.key-query-tree` | 71163568 | 一致 | 已记录 |
+
+- URL 项数量：**7 / 7**（全部 `verified` 条目）；URL 前缀 `https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/<issue_id>`。
+- 逐值保留证据：回填前后对每条目除 `detail_url*` 外的全部字段（`response`、`expected_description`、`issue_id`、`state`、`intent`、时间戳等）取规范化哈希比对，`preserved_before_after = true`（7/7）；`updated_at` 更新为 2026-10-10T11:13:26+00:00，另加 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at` 三个字段。
+- 本地复核：逐条再次 `validate_detail_url(project_id, issue_id)`，`recheck_bad = []`；未调用远端 API。
+
+SPEC 关联区（`openspec/specs/backend--user-team/spec.md` 末尾）：
+
+- 命令：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--user-team --owner user-team --write`（**未运行 `plan`**，避免共享快照抢写）。
+- 生成行数：**7 行**（Epic 1、Feature 3、Story 3），仅按已映射来源生成，未改覆盖归属、未新 Story；表头为「模块 / 层级 / CodeArts 链接 / 本 SPEC 覆盖范围」，链接文字含真实 ID 与标题。
+- 幂等：首次 `apply --write` → `appended`（failures=0）；随后 `check` → `identical`（failures=0）；二次 `apply --write` → `identical`（failures=0），字节不再变化。
+- 正文完整性：写入前 `spec.md` 无关联区、sha256 `7167530d…0ab5`；写入后 sha256 `c6975d62…955b`，原正文为其前缀（`body_prefix_preserved = true`）；该规格围栏代码块写入前后均为 0 个，工具 `code_fence_spans` 比对一致，未改动任何正文与代码围栏。
+- 共享文件未动：`audit/assoc-plan.json`、`audit/assoc-plan.md` 的 mtime 仍为 18:52:07（非本模块写入）；共享 frontend 关联区归 audit，本模块未触碰。
+
+本轮修改文件：`openspec/codearts/modules/user-team/remote.json`（仅补 `detail_url` 等三字段与 `updated_at`）、`openspec/codearts/modules/user-team/review.md`（本节）、`openspec/specs/backend--user-team/spec.md`（末尾追加关联区）。`draft.json` mtime 仍为 17:53:48，未改；未 Git 提交，未新开子代理。
+
+未决业务问题保持原状：Q-47 未定值仍保留在模块级与 `lead-add-member`；「未指定的关系移除方式不补写」仍为规格边界；组织树团队分段归属不变。
