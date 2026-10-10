@@ -1,0 +1,136 @@
+{
+  "checked_at": "2026-10-10T12:15:09.361190+00:00",
+  "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+  "read_only": true,
+  "work_items": 205,
+  "plans": [
+    {
+      "name": "项目需求总览",
+      "plan_id": "61107cb2bddd4fc0877879a8231f2054",
+      "type": "mind",
+      "epic_ids": [
+        71163304,
+        71163315,
+        71163316,
+        71163317,
+        71163452,
+        71163458,
+        71163459,
+        71163523,
+        71163524,
+        71163525,
+        71163555,
+        71163556
+      ],
+      "ok": true
+    },
+    {
+      "name": "四周整组走向（暂定）",
+      "plan_id": "5ed23b7f6669474583a8cb9b33599ea8",
+      "type": "gantt",
+      "epic_ids": [
+        71163304,
+        71163315,
+        71163316,
+        71163317,
+        71163452,
+        71163458,
+        71163459,
+        71163523,
+        71163524,
+        71163525,
+        71163555,
+        71163556
+      ],
+      "ok": true
+    }
+  ],
+  "epic_dates": [
+    {
+      "issue_id": 71163304,
+      "begin_time": "2026-10-19",
+      "end_time": "2026-10-25",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163315,
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-25",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163316,
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-25",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163317,
+      "begin_time": "2026-10-12",
+      "end_time": "2026-11-08",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163452,
+      "begin_time": "2026-10-19",
+      "end_time": "2026-11-01",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163458,
+      "begin_time": "2026-10-26",
+      "end_time": "2026-11-08",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163459,
+      "begin_time": "2026-10-26",
+      "end_time": "2026-11-08",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163523,
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-18",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163524,
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-18",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163525,
+      "begin_time": "2026-10-26",
+      "end_time": "2026-11-01",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163555,
+      "begin_time": "2026-10-19",
+      "end_time": "2026-10-25",
+      "other_fields_unchanged": true,
+      "ok": true
+    },
+    {
+      "issue_id": 71163556,
+      "begin_time": "2026-10-19",
+      "end_time": "2026-10-25",
+      "other_fields_unchanged": true,
+      "ok": true
+    }
+  ],
+  "failures": [],
+  "ok": true
+}

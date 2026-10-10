@@ -2,6 +2,13 @@
 
 项目：[爱与正义的火箭队](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/list)。在「需求管理 → 规划」中查看思维导图和甘特图。
 
+两个原生规划已创建并经过只读回读验收：
+
+| 规划名称 | 类型 | 真实规划 ID |
+|---|---|---|
+| 项目需求总览 | 思维导图 | `61107cb2bddd4fc0877879a8231f2054` |
+| 四周整组走向（暂定） | 甘特图 | `5ed23b7f6669474583a8cb9b33599ea8` |
+
 思维导图沿用现有 12 个 Epic → 56 个 Feature → 137 个 Story 的需求层级；模块同时包含所关联的后端与前端需求。
 
 甘特图按 Epic 给出大致周区间。5 人每周各有 3 个完整工作日，整组每周可投入约 15 人天，四周约 60 人天。日期暂按 **2026-10-12 至 2026-11-08** 展示；这是容量参考和推进方向，尚未估算各模块工作量。
@@ -15,4 +22,4 @@
 
 公共能力贯穿四周，已完成的基础设施不重复安排。各模块可以并行推进；此图不分配个人，不给 Story 或 Task 排日期。
 
-具体 Epic 周区间见 [排期草稿](schedule/schedule-draft.json)。真实规划 ID、关联回读和日期写入结果以 `api/remote-plans.json` 为准；只有回读成功的部分才算已录入。原需求内容与待决问题仍以 SPEC 和 QUESTIONS.md 为准，归档由其他成员另行处理。
+具体 Epic 周区间见 [排期草稿](schedule/schedule-draft.md)。真实规划 ID、关联回读和日期写入结果见 `api/remote-plans.json`；统筹代理的独立只读验收见 [live-acceptance.json](live-acceptance.json)，两个规划、12 个 Epic 日期及其他字段、205 项需求层级全部通过。原需求内容与待决问题仍以 SPEC 和 QUESTIONS.md 为准，归档由其他成员另行处理。

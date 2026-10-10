@@ -1,0 +1,3375 @@
+{
+  "schema_version": 2,
+  "module_key": null,
+  "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+  "updated_at": "2026-10-10T12:18:19+00:00",
+  "modules": {},
+  "items": {
+    "plan.mind": {
+      "source_key": "plan.mind",
+      "state": "verified",
+      "name": "项目需求总览",
+      "type": "mind",
+      "intent": "create_plan",
+      "intent_at": "2026-10-10T12:10:08+00:00",
+      "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+      "plan_id": "61107cb2bddd4fc0877879a8231f2054",
+      "response": {
+        "result": {
+          "id": "61107cb2bddd4fc0877879a8231f2054",
+          "name": "项目需求总览",
+          "type": "mind",
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "creator": {
+            "user_id": "e7db896178df43ae802c585376b2a7f9",
+            "domain_id": "db587c1206174702acf86bdbfab4d107",
+            "nick_name": "卫煜文24301105",
+            "first_name": "ChesterNotChest"
+          }
+        },
+        "status": "success"
+      },
+      "created_at": "2026-10-10T12:10:09+00:00",
+      "verified_at": "2026-10-10T12:10:40+00:00",
+      "info_response": {
+        "result": {
+          "id": "61107cb2bddd4fc0877879a8231f2054",
+          "name": "项目需求总览",
+          "type": "mind",
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "creator": {
+            "user_id": "e7db896178df43ae802c585376b2a7f9",
+            "domain_id": "db587c1206174702acf86bdbfab4d107",
+            "nick_name": "卫煜文24301105",
+            "first_name": "ChesterNotChest"
+          },
+          "updater": {
+            "user_id": "e7db896178df43ae802c585376b2a7f9",
+            "domain_id": "db587c1206174702acf86bdbfab4d107",
+            "nick_name": "卫煜文24301105",
+            "first_name": "ChesterNotChest"
+          },
+          "created_on": "1791634209000",
+          "updated_on": "1791634209000"
+        },
+        "status": "success"
+      }
+    },
+    "assoc.plan.mind": {
+      "source_key": "assoc.plan.mind",
+      "state": "created_unverified",
+      "plan_id": "61107cb2bddd4fc0877879a8231f2054",
+      "issue_ids": [
+        71163304,
+        71163315,
+        71163316,
+        71163317,
+        71163452,
+        71163458,
+        71163459,
+        71163523,
+        71163524,
+        71163525,
+        71163555,
+        71163556
+      ],
+      "intent": "import_issues_to_plan",
+      "intent_at": "2026-10-10T12:10:45+00:00",
+      "response": {
+        "status": "success"
+      },
+      "created_at": "2026-10-10T12:10:46+00:00"
+    },
+    "readback.plan.mind": {
+      "source_key": "readback.plan.mind",
+      "state": "verified",
+      "read_at": "2026-10-10T12:18:01+00:00",
+      "plan_id": "61107cb2bddd4fc0877879a8231f2054",
+      "readback_counts": {
+        "total": 0,
+        "epic": 0,
+        "feature": 0,
+        "story": 0
+      },
+      "expected_counts": {
+        "total": 205,
+        "epic": 12,
+        "feature": 56,
+        "story": 137
+      },
+      "missing_ids": [
+        71163304,
+        71163305,
+        71163306,
+        71163307,
+        71163308,
+        71163309,
+        71163311,
+        71163312,
+        71163313,
+        71163314,
+        71163315,
+        71163316,
+        71163317,
+        71163318,
+        71163319,
+        71163320,
+        71163321,
+        71163322,
+        71163323,
+        71163324,
+        71163325,
+        71163326,
+        71163327,
+        71163328,
+        71163329,
+        71163330,
+        71163331,
+        71163332,
+        71163333,
+        71163334,
+        71163335,
+        71163336,
+        71163337,
+        71163338,
+        71163339,
+        71163340,
+        71163341,
+        71163342,
+        71163343,
+        71163344,
+        71163345,
+        71163346,
+        71163347,
+        71163348,
+        71163349,
+        71163350,
+        71163351,
+        71163352,
+        71163353,
+        71163354,
+        71163355,
+        71163356,
+        71163357,
+        71163408,
+        71163409,
+        71163410,
+        71163411,
+        71163412,
+        71163413,
+        71163414,
+        71163415,
+        71163416,
+        71163417,
+        71163418,
+        71163419,
+        71163420,
+        71163421,
+        71163422,
+        71163423,
+        71163425,
+        71163427,
+        71163428,
+        71163429,
+        71163430,
+        71163431,
+        71163433,
+        71163434,
+        71163435,
+        71163436,
+        71163437,
+        71163438,
+        71163439,
+        71163440,
+        71163442,
+        71163443,
+        71163444,
+        71163445,
+        71163446,
+        71163447,
+        71163448,
+        71163449,
+        71163450,
+        71163451,
+        71163452,
+        71163453,
+        71163454,
+        71163455,
+        71163456,
+        71163457,
+        71163458,
+        71163459,
+        71163460,
+        71163461,
+        71163462,
+        71163463,
+        71163464,
+        71163465,
+        71163466,
+        71163467,
+        71163468,
+        71163469,
+        71163470,
+        71163471,
+        71163473,
+        71163474,
+        71163475,
+        71163476,
+        71163477,
+        71163478,
+        71163479,
+        71163480,
+        71163481,
+        71163482,
+        71163483,
+        71163484,
+        71163485,
+        71163486,
+        71163487,
+        71163488,
+        71163489,
+        71163490,
+        71163491,
+        71163492,
+        71163493,
+        71163494,
+        71163495,
+        71163496,
+        71163497,
+        71163498,
+        71163499,
+        71163500,
+        71163501,
+        71163502,
+        71163503,
+        71163504,
+        71163505,
+        71163506,
+        71163507,
+        71163508,
+        71163509,
+        71163510,
+        71163511,
+        71163512,
+        71163513,
+        71163514,
+        71163515,
+        71163516,
+        71163517,
+        71163518,
+        71163519,
+        71163520,
+        71163521,
+        71163523,
+        71163524,
+        71163525,
+        71163526,
+        71163527,
+        71163528,
+        71163529,
+        71163530,
+        71163531,
+        71163532,
+        71163533,
+        71163534,
+        71163535,
+        71163536,
+        71163537,
+        71163538,
+        71163539,
+        71163540,
+        71163541,
+        71163542,
+        71163543,
+        71163544,
+        71163545,
+        71163546,
+        71163547,
+        71163548,
+        71163549,
+        71163550,
+        71163551,
+        71163552,
+        71163555,
+        71163556,
+        71163557,
+        71163559,
+        71163560,
+        71163561,
+        71163562,
+        71163563,
+        71163564,
+        71163565,
+        71163566,
+        71163567,
+        71163568
+      ],
+      "unexpected_ids": [],
+      "plan_item_ids": [
+        71163304,
+        71163315,
+        71163316,
+        71163317,
+        71163452,
+        71163458,
+        71163459,
+        71163523,
+        71163524,
+        71163525,
+        71163555,
+        71163556
+      ],
+      "missing_epic_ids": [],
+      "unexpected_plan_ids": [],
+      "hierarchy": {
+        "project_total_epic_feature_story": 205,
+        "reachable_from_plan_epics": {
+          "feature": 56,
+          "story": 137,
+          "total": 193
+        },
+        "expected": {
+          "feature": 56,
+          "story": 137,
+          "total": 193
+        }
+      }
+    },
+    "plan.gantt": {
+      "source_key": "plan.gantt",
+      "state": "verified",
+      "name": "四周整组走向（暂定）",
+      "type": "gantt",
+      "intent": "create_plan",
+      "intent_at": "2026-10-10T12:12:26+00:00",
+      "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+      "plan_id": "5ed23b7f6669474583a8cb9b33599ea8",
+      "response": {
+        "result": {
+          "id": "5ed23b7f6669474583a8cb9b33599ea8",
+          "name": "四周整组走向（暂定）",
+          "type": "gantt",
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "creator": {
+            "user_id": "e7db896178df43ae802c585376b2a7f9",
+            "domain_id": "db587c1206174702acf86bdbfab4d107",
+            "nick_name": "卫煜文24301105",
+            "first_name": "ChesterNotChest"
+          }
+        },
+        "status": "success"
+      },
+      "created_at": "2026-10-10T12:12:27+00:00",
+      "info_response": {
+        "result": {
+          "id": "5ed23b7f6669474583a8cb9b33599ea8",
+          "name": "四周整组走向（暂定）",
+          "type": "gantt",
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "creator": {
+            "user_id": "e7db896178df43ae802c585376b2a7f9",
+            "domain_id": "db587c1206174702acf86bdbfab4d107",
+            "nick_name": "卫煜文24301105",
+            "first_name": "ChesterNotChest"
+          },
+          "updater": {
+            "user_id": "e7db896178df43ae802c585376b2a7f9",
+            "domain_id": "db587c1206174702acf86bdbfab4d107",
+            "nick_name": "卫煜文24301105",
+            "first_name": "ChesterNotChest"
+          },
+          "created_on": "1791634347000",
+          "updated_on": "1791634347000"
+        },
+        "status": "success"
+      },
+      "verified_at": "2026-10-10T12:12:27+00:00"
+    },
+    "assoc.plan.gantt": {
+      "source_key": "assoc.plan.gantt",
+      "state": "created_unverified",
+      "plan_id": "5ed23b7f6669474583a8cb9b33599ea8",
+      "issue_ids": [
+        71163304,
+        71163315,
+        71163316,
+        71163317,
+        71163452,
+        71163458,
+        71163459,
+        71163523,
+        71163524,
+        71163525,
+        71163555,
+        71163556
+      ],
+      "intent": "import_issues_to_plan",
+      "intent_at": "2026-10-10T12:12:31+00:00",
+      "response": {
+        "status": "success"
+      },
+      "created_at": "2026-10-10T12:12:32+00:00"
+    },
+    "dates.epic.71163304": {
+      "source_key": "dates.epic.71163304",
+      "state": "verified",
+      "issue_id": 71163304,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:12:51+00:00",
+      "target": {
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25"
+      },
+      "before_non_date": {
+        "id": 71163304,
+        "name": "目标业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:38",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.epic</strong></p><p>目标这一张实体表的记录合同（目标 id、目标原文、创建者、最近编辑时间、目标状态）、新建与修改的身份与时间保留、按 role-permission 的 goal 查看与增改配置进行读写，以及公司十大动向以目标记录作为数据来源。目标状态作为记录字段保存，本轮不套用任务审核状态、不新增状态枚举；不为十大动向另建公告实体表，也不写入任务表。员工端主页左上「公司十大目标」标题与空区由本模块承接，数据接入按 Q-66 保持搁置。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. user</p>"
+      },
+      "response": {
+        "id": 71163304,
+        "name": "目标业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:12:51",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:38",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-19",
+      "end_time": "2026-10-25",
+      "after_non_date": {
+        "id": 71163304,
+        "name": "目标业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:38",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.epic</strong></p><p>目标这一张实体表的记录合同（目标 id、目标原文、创建者、最近编辑时间、目标状态）、新建与修改的身份与时间保留、按 role-permission 的 goal 查看与增改配置进行读写，以及公司十大动向以目标记录作为数据来源。目标状态作为记录字段保存，本轮不套用任务审核状态、不新增状态枚举；不为十大动向另建公告实体表，也不写入任务表。员工端主页左上「公司十大目标」标题与空区由本模块承接，数据接入按 Q-66 保持搁置。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:12:52+00:00"
+    },
+    "dates.epic.71163315": {
+      "source_key": "dates.epic.71163315",
+      "state": "verified",
+      "issue_id": 71163315,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:12:53+00:00",
+      "target": {
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-25"
+      },
+      "before_non_date": {
+        "id": 71163315,
+        "name": "职位—权限实体关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020447,
+          "name": "职位-权限实体关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:19",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：role-permission.epic</strong></p><p>这一张配置表的记录形式与唯一性、权限实体三段语义（放行准则/操作类别/作用资源）、权威权限矩阵及判定所需的调用方资源事实、下级职位层级判定、任务审核资格、系统自动报告生成的调用主体豁免、管理端登录职位准入的前后端承载，以及日志条资源的停用与历史保留。职位的取值由 user 表规格维护；权限矩阵只是关系记录的二维表达，不另建矩阵表、不另开矩阵 SPEC，也不得以另一套常量规则代替关系配置作为权威来源；各业务表具体操作 Story 不在本模块重复创建。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--role-permission/spec.md\">openspec/specs/backend--role-permission/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-shell/spec.md\">openspec/specs/frontend--admin-shell/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. common</p><p>3. department</p><p>4. goal</p><p>5. journal</p><p>6. task</p><p>7. task-user</p><p>8. team</p><p>9. user</p>"
+      },
+      "response": {
+        "id": 71163315,
+        "name": "职位—权限实体关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:12:53",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-25",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020447,
+          "name": "职位-权限实体关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:19",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-25",
+      "after_non_date": {
+        "id": 71163315,
+        "name": "职位—权限实体关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020447,
+          "name": "职位-权限实体关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:19",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：role-permission.epic</strong></p><p>这一张配置表的记录形式与唯一性、权限实体三段语义（放行准则/操作类别/作用资源）、权威权限矩阵及判定所需的调用方资源事实、下级职位层级判定、任务审核资格、系统自动报告生成的调用主体豁免、管理端登录职位准入的前后端承载，以及日志条资源的停用与历史保留。职位的取值由 user 表规格维护；权限矩阵只是关系记录的二维表达，不另建矩阵表、不另开矩阵 SPEC，也不得以另一套常量规则代替关系配置作为权威来源；各业务表具体操作 Story 不在本模块重复创建。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--role-permission/spec.md\">openspec/specs/backend--role-permission/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-shell/spec.md\">openspec/specs/frontend--admin-shell/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. common</p><p>3. department</p><p>4. goal</p><p>5. journal</p><p>6. task</p><p>7. task-user</p><p>8. team</p><p>9. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:12:54+00:00"
+    },
+    "dates.epic.71163316": {
+      "source_key": "dates.epic.71163316",
+      "state": "verified",
+      "issue_id": 71163316,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:12:54+00:00",
+      "target": {
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-25"
+      },
+      "before_non_date": {
+        "id": 71163316,
+        "name": "用户业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:19",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.epic</strong></p><p>用户这一张实体表的身份与个人信息、职位取值与层级、人员录入与离职生命周期，以及用户资源的查看增改、本人改密、退出登录与会话失效、首次登录的授权事实；部门与团队归属由关系表表达，管理端登录准入的判定与前端准入行为归 role-permission。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. department</p><p>2. role-permission</p><p>3. team</p><p>4. user-department</p><p>5. user-team</p>"
+      },
+      "response": {
+        "id": 71163316,
+        "name": "用户业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:12:55",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-25",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:19",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-25",
+      "after_non_date": {
+        "id": 71163316,
+        "name": "用户业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020448,
+          "name": "用户"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:19",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user.epic</strong></p><p>用户这一张实体表的身份与个人信息、职位取值与层级、人员录入与离职生命周期，以及用户资源的查看增改、本人改密、退出登录与会话失效、首次登录的授权事实；部门与团队归属由关系表表达，管理端登录准入的判定与前端准入行为归 role-permission。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user/spec.md\">openspec/specs/backend--user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-personnel/spec.md\">openspec/specs/frontend--admin-personnel/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-profile/spec.md\">openspec/specs/frontend--field-profile/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. department</p><p>2. role-permission</p><p>3. team</p><p>4. user-department</p><p>5. user-team</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:12:55+00:00"
+    },
+    "dates.epic.71163317": {
+      "source_key": "dates.epic.71163317",
+      "state": "verified",
+      "issue_id": 71163317,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:12:56+00:00",
+      "target": {
+        "begin_time": "2026-10-12",
+        "end_time": "2026-11-08"
+      },
+      "before_non_date": {
+        "id": 71163317,
+        "name": "公共能力模块（非业务表）",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020449,
+          "name": "公共能力"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:20",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：common.epic</strong></p><p>服务端基础、数据访问与接口契约、容器化部署与传输安全、内网自包含构建与流水线覆盖率、员工端与管理端公共界面体验、主页四格框架与摘要只读、规格与协作规范、原型流程。业务表字段与业务操作归各业务模块；本条只承载公共基础设施、跨页面公共体验与流程规范。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--server-foundation/spec.md\">openspec/specs/backend--server-foundation/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--data-access/spec.md\">openspec/specs/backend--data-access/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--data-model-common/spec.md\">openspec/specs/backend--data-model-common/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--api-contract/spec.md\">openspec/specs/backend--api-contract/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--admin-web-hosting/spec.md\">openspec/specs/backend--admin-web-hosting/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--containerized-deployment/spec.md\">openspec/specs/backend--containerized-deployment/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--transport-security/spec.md\">openspec/specs/backend--transport-security/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--code-style/spec.md\">openspec/specs/standard--code-style/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--repo-layout/spec.md\">openspec/specs/standard--repo-layout/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--pull-request-format/spec.md\">openspec/specs/standard--pull-request-format/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--scope-boundaries/spec.md\">openspec/specs/standard--scope-boundaries/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--self-contained-build/spec.md\">openspec/specs/standard--self-contained-build/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--test-coverage/spec.md\">openspec/specs/standard--test-coverage/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--codearts-traceability/spec.md\">openspec/specs/standard--codearts-traceability/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/procedure--ci-pipeline/spec.md\">openspec/specs/procedure--ci-pipeline/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/procedure--prototype-workflow/spec.md\">openspec/specs/procedure--prototype-workflow/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/procedure--spec-naming/spec.md\">openspec/specs/procedure--spec-naming/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--client-entrypoints/spec.md\">openspec/specs/frontend--client-entrypoints/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--design-language/spec.md\">openspec/specs/frontend--design-language/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-navigation/spec.md\">openspec/specs/frontend--field-navigation/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-shell/spec.md\">openspec/specs/frontend--admin-shell/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-system/spec.md\">openspec/specs/frontend--admin-system/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. goal</p><p>3. journal</p><p>4. role-permission</p><p>5. task</p><p>6. task-user</p><p>7. user</p>"
+      },
+      "response": {
+        "id": 71163317,
+        "name": "公共能力模块（非业务表）",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:12:56",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-11-08",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020449,
+          "name": "公共能力"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:20",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-12",
+      "end_time": "2026-11-08",
+      "after_non_date": {
+        "id": 71163317,
+        "name": "公共能力模块（非业务表）",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020449,
+          "name": "公共能力"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:21:20",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：common.epic</strong></p><p>服务端基础、数据访问与接口契约、容器化部署与传输安全、内网自包含构建与流水线覆盖率、员工端与管理端公共界面体验、主页四格框架与摘要只读、规格与协作规范、原型流程。业务表字段与业务操作归各业务模块；本条只承载公共基础设施、跨页面公共体验与流程规范。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--server-foundation/spec.md\">openspec/specs/backend--server-foundation/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--data-access/spec.md\">openspec/specs/backend--data-access/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--data-model-common/spec.md\">openspec/specs/backend--data-model-common/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--api-contract/spec.md\">openspec/specs/backend--api-contract/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--admin-web-hosting/spec.md\">openspec/specs/backend--admin-web-hosting/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--containerized-deployment/spec.md\">openspec/specs/backend--containerized-deployment/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--transport-security/spec.md\">openspec/specs/backend--transport-security/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--code-style/spec.md\">openspec/specs/standard--code-style/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--repo-layout/spec.md\">openspec/specs/standard--repo-layout/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--pull-request-format/spec.md\">openspec/specs/standard--pull-request-format/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--scope-boundaries/spec.md\">openspec/specs/standard--scope-boundaries/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--self-contained-build/spec.md\">openspec/specs/standard--self-contained-build/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--test-coverage/spec.md\">openspec/specs/standard--test-coverage/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/standard--codearts-traceability/spec.md\">openspec/specs/standard--codearts-traceability/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/procedure--ci-pipeline/spec.md\">openspec/specs/procedure--ci-pipeline/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/procedure--prototype-workflow/spec.md\">openspec/specs/procedure--prototype-workflow/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/procedure--spec-naming/spec.md\">openspec/specs/procedure--spec-naming/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--client-entrypoints/spec.md\">openspec/specs/frontend--client-entrypoints/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--design-language/spec.md\">openspec/specs/frontend--design-language/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-navigation/spec.md\">openspec/specs/frontend--field-navigation/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-shell/spec.md\">openspec/specs/frontend--admin-shell/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-system/spec.md\">openspec/specs/frontend--admin-system/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. goal</p><p>3. journal</p><p>4. role-permission</p><p>5. task</p><p>6. task-user</p><p>7. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:12:57+00:00"
+    },
+    "dates.epic.71163452": {
+      "source_key": "dates.epic.71163452",
+      "state": "verified",
+      "issue_id": 71163452,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:12:57+00:00",
+      "target": {
+        "begin_time": "2026-10-19",
+        "end_time": "2026-11-01"
+      },
+      "before_non_date": {
+        "id": 71163452,
+        "name": "任务业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020455,
+          "name": "任务"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:42",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：task.epic</strong></p><p>任务表的持久化字段与四状态审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；来源是相对当前用户的判定而非存储列，进度不落列且展示口径待定。含管理端任务增删改查、公司十大任务设置与主页呈现、管理端首页统计，员工端任务列表、详情、日历月周日视图以及主页公司任务区域。个人关联任务与关联人记录归 task-user。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--task/spec.md\">openspec/specs/backend--task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-home/spec.md\">openspec/specs/frontend--admin-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-task/spec.md\">openspec/specs/frontend--admin-task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-calendar/spec.md\">openspec/specs/frontend--field-calendar/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task/spec.md\">openspec/specs/frontend--field-task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task-detail/spec.md\">openspec/specs/frontend--field-task-detail/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. department</p><p>3. role-permission</p><p>4. task-user</p><p>5. team</p><p>6. user</p>"
+      },
+      "response": {
+        "id": 71163452,
+        "name": "任务业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:12:58",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-11-01",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020455,
+          "name": "任务"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:42",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-19",
+      "end_time": "2026-11-01",
+      "after_non_date": {
+        "id": 71163452,
+        "name": "任务业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020455,
+          "name": "任务"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:42",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：task.epic</strong></p><p>任务表的持久化字段与四状态审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；来源是相对当前用户的判定而非存储列，进度不落列且展示口径待定。含管理端任务增删改查、公司十大任务设置与主页呈现、管理端首页统计，员工端任务列表、详情、日历月周日视图以及主页公司任务区域。个人关联任务与关联人记录归 task-user。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--task/spec.md\">openspec/specs/backend--task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-home/spec.md\">openspec/specs/frontend--admin-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-task/spec.md\">openspec/specs/frontend--admin-task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-calendar/spec.md\">openspec/specs/frontend--field-calendar/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task/spec.md\">openspec/specs/frontend--field-task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task-detail/spec.md\">openspec/specs/frontend--field-task-detail/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. department</p><p>3. role-permission</p><p>4. task-user</p><p>5. team</p><p>6. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:12:59+00:00"
+    },
+    "dates.epic.71163458": {
+      "source_key": "dates.epic.71163458",
+      "state": "verified",
+      "issue_id": 71163458,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:12:59+00:00",
+      "target": {
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-08"
+      },
+      "before_non_date": {
+        "id": 71163458,
+        "name": "AI 分析报告业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020456,
+          "name": "AI分析报告"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:47",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：ai-report.epic</strong></p><p>AI 分析报告以「用户 + 日期」为唯一记录，承载由系统在日志原文保存后自动触发的画像与建议生成：只读已保存原文并结合用户个人信息，由外部大模型一次性输出固定键集合的 JSON，校验通过后整体写入，过时结果不覆盖新原文对应的报告；模型不可用时按「不降级、禁止旁路」抛异常，报告生成或报告写入失败不回滚已保存原文，原文保存失败不触发报告。读取按 airp 权限矩阵判定，缺席、拦截与失败可区分。员工端 AI 分析页保留任务与日志客观数据，分别呈现个人画像、近期建议、职业规划建议三个可独立展开的板块；完成率分子仅取已关闭，分母与日期窗口保留 Q-64 未决。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--ai-report/spec.md\">openspec/specs/backend--ai-report/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-ai/spec.md\">openspec/specs/frontend--field-ai/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. journal</p><p>3. role-permission</p><p>4. task</p><p>5. user</p>"
+      },
+      "response": {
+        "id": 71163458,
+        "name": "AI 分析报告业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:12:59",
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-08",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020456,
+          "name": "AI分析报告"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:47",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-26",
+      "end_time": "2026-11-08",
+      "after_non_date": {
+        "id": 71163458,
+        "name": "AI 分析报告业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020456,
+          "name": "AI分析报告"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:47",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：ai-report.epic</strong></p><p>AI 分析报告以「用户 + 日期」为唯一记录，承载由系统在日志原文保存后自动触发的画像与建议生成：只读已保存原文并结合用户个人信息，由外部大模型一次性输出固定键集合的 JSON，校验通过后整体写入，过时结果不覆盖新原文对应的报告；模型不可用时按「不降级、禁止旁路」抛异常，报告生成或报告写入失败不回滚已保存原文，原文保存失败不触发报告。读取按 airp 权限矩阵判定，缺席、拦截与失败可区分。员工端 AI 分析页保留任务与日志客观数据，分别呈现个人画像、近期建议、职业规划建议三个可独立展开的板块；完成率分子仅取已关闭，分母与日期窗口保留 Q-64 未决。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--ai-report/spec.md\">openspec/specs/backend--ai-report/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-ai/spec.md\">openspec/specs/frontend--field-ai/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. journal</p><p>3. role-permission</p><p>4. task</p><p>5. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:13:00+00:00"
+    },
+    "dates.epic.71163459": {
+      "source_key": "dates.epic.71163459",
+      "state": "verified",
+      "issue_id": 71163459,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:13:01+00:00",
+      "target": {
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-08"
+      },
+      "before_non_date": {
+        "id": 71163459,
+        "name": "日志业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:47",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.epic</strong></p><p>日志以「创建人 + 业务日期」为唯一记录，覆盖逐日原文写入与保护（同一人同一天一条、当天可改写、历史只读、先存原文再触发报告、不做 AI 拆解），授权与查询（jrnl 查看增改配置、最近十天查询与主页显示），以及页面阅读与任务引用（历史全量只读阅读、原文中手动引用任务）。任务引用只保留用户手动引用能力，本轮不新增或迁移独立关系表，不产生衍生日志表记录。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. common</p><p>3. role-permission</p><p>4. task</p><p>5. user</p>"
+      },
+      "response": {
+        "id": 71163459,
+        "name": "日志业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:13:01",
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-08",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:47",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-26",
+      "end_time": "2026-11-08",
+      "after_non_date": {
+        "id": 71163459,
+        "name": "日志业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:47",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.epic</strong></p><p>日志以「创建人 + 业务日期」为唯一记录，覆盖逐日原文写入与保护（同一人同一天一条、当天可改写、历史只读、先存原文再触发报告、不做 AI 拆解），授权与查询（jrnl 查看增改配置、最近十天查询与主页显示），以及页面阅读与任务引用（历史全量只读阅读、原文中手动引用任务）。任务引用只保留用户手动引用能力，本轮不新增或迁移独立关系表，不产生衍生日志表记录。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. common</p><p>3. role-permission</p><p>4. task</p><p>5. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:13:02+00:00"
+    },
+    "dates.epic.71163523": {
+      "source_key": "dates.epic.71163523",
+      "state": "verified",
+      "issue_id": 71163523,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:13:02+00:00",
+      "target": {
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-18"
+      },
+      "before_non_date": {
+        "id": 71163523,
+        "name": "部门业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020458,
+          "name": "部门"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:14",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：department.epic</strong></p><p>部门这一张实体表的标识、名称与负责人，负责人引用有效用户且不新增创建者列；管理员或创始人创立部门并任命负责人，部门老总仅能修改自己负责的部门（`crt:edit:dept` 按部门负责人 id 判定，合并的 `edit` 配置不取消创建与修改边界）；管理端组织架构树的部门节点使用部门名与负责人事实，团队归属经 team 模块推导而不硬含。成员归属归 user-department，部门操作判定归 role-permission，不恢复职称与晋升通道，不做 AI 日志拆解或衍生表。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--department/spec.md\">openspec/specs/backend--department/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. team</p><p>4. user</p><p>5. user-department</p>"
+      },
+      "response": {
+        "id": 71163523,
+        "name": "部门业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:13:03",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-18",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020458,
+          "name": "部门"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:14",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-18",
+      "after_non_date": {
+        "id": 71163523,
+        "name": "部门业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020458,
+          "name": "部门"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:14",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：department.epic</strong></p><p>部门这一张实体表的标识、名称与负责人，负责人引用有效用户且不新增创建者列；管理员或创始人创立部门并任命负责人，部门老总仅能修改自己负责的部门（`crt:edit:dept` 按部门负责人 id 判定，合并的 `edit` 配置不取消创建与修改边界）；管理端组织架构树的部门节点使用部门名与负责人事实，团队归属经 team 模块推导而不硬含。成员归属归 user-department，部门操作判定归 role-permission，不恢复职称与晋升通道，不做 AI 日志拆解或衍生表。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--department/spec.md\">openspec/specs/backend--department/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. team</p><p>4. user</p><p>5. user-department</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:13:04+00:00"
+    },
+    "dates.epic.71163524": {
+      "source_key": "dates.epic.71163524",
+      "state": "verified",
+      "issue_id": 71163524,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:13:04+00:00",
+      "target": {
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-18"
+      },
+      "before_non_date": {
+        "id": 71163524,
+        "name": "团队业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020459,
+          "name": "团队"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:14",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：team.epic</strong></p><p>团队这一张实体表的标识、名称与负责人，团队不持部门字段、归属经负责人与其用户—部门关系推导，负责人多部门时保留全部事实，以及部门负责人在本级范围内创建团队并任命负责人的行为；团队查看与增改引用 role-permission 的团队配置。成员关系由 user-team 维护，团队不以负责人字段替代成员；组织树中的团队节点与归属呈现归本模块，树的公共布局与其他模块节点不重复归属。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--team/spec.md\">openspec/specs/backend--team/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. department</p><p>3. role-permission</p><p>4. user</p><p>5. user-department</p><p>6. user-team</p>"
+      },
+      "response": {
+        "id": 71163524,
+        "name": "团队业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:13:05",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-18",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020459,
+          "name": "团队"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:14",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-12",
+      "end_time": "2026-10-18",
+      "after_non_date": {
+        "id": 71163524,
+        "name": "团队业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020459,
+          "name": "团队"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:14",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：team.epic</strong></p><p>团队这一张实体表的标识、名称与负责人，团队不持部门字段、归属经负责人与其用户—部门关系推导，负责人多部门时保留全部事实，以及部门负责人在本级范围内创建团队并任命负责人的行为；团队查看与增改引用 role-permission 的团队配置。成员关系由 user-team 维护，团队不以负责人字段替代成员；组织树中的团队节点与归属呈现归本模块，树的公共布局与其他模块节点不重复归属。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--team/spec.md\">openspec/specs/backend--team/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. department</p><p>3. role-permission</p><p>4. user</p><p>5. user-department</p><p>6. user-team</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:13:05+00:00"
+    },
+    "dates.epic.71163525": {
+      "source_key": "dates.epic.71163525",
+      "state": "verified",
+      "issue_id": 71163525,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:13:06+00:00",
+      "target": {
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-01"
+      },
+      "before_non_date": {
+        "id": 71163525,
+        "name": "任务—用户关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020460,
+          "name": "任务-用户关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:16",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：task-user.epic</strong></p><p>任务—用户关联表的独立持久化与语义：每条关系记录任务 id 与关联人 id 两端标识，与任务创建者字段区分，多对多且以两端为逻辑唯一键；关联可指定上级或跨部门用户，不免除任务增改权限与上级审核，不授予关联人审核资格；按用户查询本人关联任务去重、核验查看权限、最多十条并如实返回审核状态，供主页左下格与任务面使用；任务面两类关联任务与任务详情页关联人展示只引用本表关系事实，整页框架与共享展开交互归 task 与 common。任务自身字段、状态机与进度口径不在本模块。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--task-user/spec.md\">openspec/specs/backend--task-user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task/spec.md\">openspec/specs/frontend--field-task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task-detail/spec.md\">openspec/specs/frontend--field-task-detail/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. task</p><p>4. user</p><p>5. user-department</p>"
+      },
+      "response": {
+        "id": 71163525,
+        "name": "任务—用户关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:13:06",
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-01",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020460,
+          "name": "任务-用户关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:16",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-26",
+      "end_time": "2026-11-01",
+      "after_non_date": {
+        "id": 71163525,
+        "name": "任务—用户关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020460,
+          "name": "任务-用户关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:26:16",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：task-user.epic</strong></p><p>任务—用户关联表的独立持久化与语义：每条关系记录任务 id 与关联人 id 两端标识，与任务创建者字段区分，多对多且以两端为逻辑唯一键；关联可指定上级或跨部门用户，不免除任务增改权限与上级审核，不授予关联人审核资格；按用户查询本人关联任务去重、核验查看权限、最多十条并如实返回审核状态，供主页左下格与任务面使用；任务面两类关联任务与任务详情页关联人展示只引用本表关系事实，整页框架与共享展开交互归 task 与 common。任务自身字段、状态机与进度口径不在本模块。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--task-user/spec.md\">openspec/specs/backend--task-user/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task/spec.md\">openspec/specs/frontend--field-task/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-task-detail/spec.md\">openspec/specs/frontend--field-task-detail/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. task</p><p>4. user</p><p>5. user-department</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:13:07+00:00"
+    },
+    "dates.epic.71163555": {
+      "source_key": "dates.epic.71163555",
+      "state": "verified",
+      "issue_id": 71163555,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:13:07+00:00",
+      "target": {
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25"
+      },
+      "before_non_date": {
+        "id": 71163555,
+        "name": "用户—团队关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020461,
+          "name": "用户-团队关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:27:55",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user-team.epic</strong></p><p>用户—团队关系这一张关联表的成员归属：每条关系记录用户 id 与团队 id、同一用户可归属多个团队的多对多事实、团队负责人将人员加入本团队时的团队增改配置引用与本级范围约束、以「用户 id、团队 id」为逻辑唯一键并支持按任一端双向查询，以及团队成员归属事实供管理端组织架构树呈现。团队名称、负责人与部门推导由团队表承载，负责人字段不替代成员记录；未指定的关系移除方式不补写，用户与团队实体的生命周期分别见 user、team 模块。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user-team/spec.md\">openspec/specs/backend--user-team/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p>2. team</p><p>3. user</p>"
+      },
+      "response": {
+        "id": 71163555,
+        "name": "用户—团队关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:13:08",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020461,
+          "name": "用户-团队关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:27:55",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-19",
+      "end_time": "2026-10-25",
+      "after_non_date": {
+        "id": 71163555,
+        "name": "用户—团队关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020461,
+          "name": "用户-团队关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:27:55",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user-team.epic</strong></p><p>用户—团队关系这一张关联表的成员归属：每条关系记录用户 id 与团队 id、同一用户可归属多个团队的多对多事实、团队负责人将人员加入本团队时的团队增改配置引用与本级范围约束、以「用户 id、团队 id」为逻辑唯一键并支持按任一端双向查询，以及团队成员归属事实供管理端组织架构树呈现。团队名称、负责人与部门推导由团队表承载，负责人字段不替代成员记录；未指定的关系移除方式不补写，用户与团队实体的生命周期分别见 user、team 模块。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user-team/spec.md\">openspec/specs/backend--user-team/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p>2. team</p><p>3. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:13:08+00:00"
+    },
+    "dates.epic.71163556": {
+      "source_key": "dates.epic.71163556",
+      "state": "verified",
+      "issue_id": 71163556,
+      "issue_type": 5,
+      "intent": "update_issue_dates",
+      "intent_at": "2026-10-10T12:13:09+00:00",
+      "target": {
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25"
+      },
+      "before_non_date": {
+        "id": 71163556,
+        "name": "用户—部门关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020462,
+          "name": "用户-部门关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:27:55",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user-department.epic</strong></p><p>用户—部门关系这一张关联表的独立持久化、两端标识与多对多归属：同一用户可归属多个部门、同一部门可包含多名用户，以「用户 id、部门 id」为逻辑唯一键，写入时两端必须对应已存在的用户与部门记录，按任一端查询返回该端的完整关系集合供调用模块引用；管理端组织架构页的部门成员归属分段使用这些关系事实，团队部门归属由 team 模块经团队负责人读取本表推导。不恢复用户单值 department_id，不承载人员生命周期与部门实体负责人事实，关系移除方式、负责人多部门时的具体展示与未明确的写权限保留待详细化。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user-department/spec.md\">openspec/specs/backend--user-department/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. department</p><p>3. role-permission</p><p>4. team</p><p>5. user</p>"
+      },
+      "response": {
+        "id": 71163556,
+        "name": "用户—部门关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": null,
+        "env": null,
+        "updated_time": "2026-10-10 20:13:10",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020462,
+          "name": "用户-部门关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:27:55",
+        "custom_fields": [],
+        "new_custom_fields": null,
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null
+      },
+      "begin_time": "2026-10-19",
+      "end_time": "2026-10-25",
+      "after_non_date": {
+        "id": 71163556,
+        "name": "用户—部门关系业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020462,
+          "name": "用户-部门关系"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:27:55",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：user-department.epic</strong></p><p>用户—部门关系这一张关联表的独立持久化、两端标识与多对多归属：同一用户可归属多个部门、同一部门可包含多名用户，以「用户 id、部门 id」为逻辑唯一键，写入时两端必须对应已存在的用户与部门记录，按任一端查询返回该端的完整关系集合供调用模块引用；管理端组织架构页的部门成员归属分段使用这些关系事实，团队部门归属由 team 模块经团队负责人读取本表推导。不恢复用户单值 department_id，不承载人员生命周期与部门实体负责人事实，关系移除方式、负责人多部门时的具体展示与未明确的写权限保留待详细化。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--user-department/spec.md\">openspec/specs/backend--user-department/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--admin-organization/spec.md\">openspec/specs/frontend--admin-organization/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. department</p><p>3. role-permission</p><p>4. team</p><p>5. user</p>"
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T12:13:10+00:00"
+    },
+    "readback.plan.gantt": {
+      "source_key": "readback.plan.gantt",
+      "state": "verified",
+      "read_at": "2026-10-10T12:18:04+00:00",
+      "plan_id": "5ed23b7f6669474583a8cb9b33599ea8",
+      "plan_item_ids": [
+        71163304,
+        71163315,
+        71163316,
+        71163317,
+        71163452,
+        71163458,
+        71163459,
+        71163523,
+        71163524,
+        71163525,
+        71163555,
+        71163556
+      ],
+      "missing_epic_ids": [],
+      "unexpected_plan_ids": [],
+      "hierarchy": {
+        "project_total_epic_feature_story": 205,
+        "reachable_from_plan_epics": {
+          "feature": 56,
+          "story": 137,
+          "total": 193
+        },
+        "expected": {
+          "feature": 56,
+          "story": 137,
+          "total": 193
+        }
+      }
+    }
+  },
+  "summary": {
+    "generated_at": "2026-10-10T12:18:19+00:00",
+    "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+    "scope_statement": {
+      "created_work_items": 0,
+      "deleted_work_items": 0,
+      "assignee_changes": 0,
+      "status_or_title_or_description_changes": 0,
+      "date_writes": [
+        71163304,
+        71163315,
+        71163316,
+        71163317,
+        71163452,
+        71163458,
+        71163459,
+        71163523,
+        71163524,
+        71163525,
+        71163555,
+        71163556
+      ],
+      "date_scope": "仅 12 个既有 Epic 的 begin_time / end_time",
+      "dates_are": "暂定周区间，仅代表整组四周走向；60 人天是可用容量，不是估算或承诺"
+    },
+    "plans": [
+      {
+        "key": "plan.mind",
+        "name": "项目需求总览",
+        "type": "mind",
+        "plan_id": "61107cb2bddd4fc0877879a8231f2054",
+        "state": "verified",
+        "verified_at": "2026-10-10T12:10:40+00:00"
+      },
+      {
+        "key": "plan.gantt",
+        "name": "四周整组走向（暂定）",
+        "type": "gantt",
+        "plan_id": "5ed23b7f6669474583a8cb9b33599ea8",
+        "state": "verified",
+        "verified_at": "2026-10-10T12:12:27+00:00"
+      }
+    ],
+    "associations": [
+      {
+        "key": "readback.plan.mind",
+        "state": "verified",
+        "plan_id": "61107cb2bddd4fc0877879a8231f2054",
+        "plan_item_ids": [
+          71163304,
+          71163315,
+          71163316,
+          71163317,
+          71163452,
+          71163458,
+          71163459,
+          71163523,
+          71163524,
+          71163525,
+          71163555,
+          71163556
+        ],
+        "missing_epic_ids": [],
+        "unexpected_plan_ids": [],
+        "hierarchy": {
+          "project_total_epic_feature_story": 205,
+          "reachable_from_plan_epics": {
+            "feature": 56,
+            "story": 137,
+            "total": 193
+          },
+          "expected": {
+            "feature": 56,
+            "story": 137,
+            "total": 193
+          }
+        },
+        "read_at": "2026-10-10T12:18:01+00:00"
+      },
+      {
+        "key": "readback.plan.gantt",
+        "state": "verified",
+        "plan_id": "5ed23b7f6669474583a8cb9b33599ea8",
+        "plan_item_ids": [
+          71163304,
+          71163315,
+          71163316,
+          71163317,
+          71163452,
+          71163458,
+          71163459,
+          71163523,
+          71163524,
+          71163525,
+          71163555,
+          71163556
+        ],
+        "missing_epic_ids": [],
+        "unexpected_plan_ids": [],
+        "hierarchy": {
+          "project_total_epic_feature_story": 205,
+          "reachable_from_plan_epics": {
+            "feature": 56,
+            "story": 137,
+            "total": 193
+          },
+          "expected": {
+            "feature": 56,
+            "story": 137,
+            "total": 193
+          }
+        },
+        "read_at": "2026-10-10T12:18:04+00:00"
+      }
+    ],
+    "dates": [
+      {
+        "issue_id": 71163304,
+        "module": "goal",
+        "name": "目标业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25",
+        "problems": [],
+        "verified_at": "2026-10-10T12:12:52+00:00"
+      },
+      {
+        "issue_id": 71163315,
+        "module": "role-permission",
+        "name": "职位—权限实体关系业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-25",
+        "problems": [],
+        "verified_at": "2026-10-10T12:12:54+00:00"
+      },
+      {
+        "issue_id": 71163316,
+        "module": "user",
+        "name": "用户业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-25",
+        "problems": [],
+        "verified_at": "2026-10-10T12:12:55+00:00"
+      },
+      {
+        "issue_id": 71163317,
+        "module": "common",
+        "name": "公共能力模块（非业务表）",
+        "state": "verified",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-11-08",
+        "problems": [],
+        "verified_at": "2026-10-10T12:12:57+00:00"
+      },
+      {
+        "issue_id": 71163452,
+        "module": "task",
+        "name": "任务业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-11-01",
+        "problems": [],
+        "verified_at": "2026-10-10T12:12:59+00:00"
+      },
+      {
+        "issue_id": 71163458,
+        "module": "ai-report",
+        "name": "AI 分析报告业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-08",
+        "problems": [],
+        "verified_at": "2026-10-10T12:13:00+00:00"
+      },
+      {
+        "issue_id": 71163459,
+        "module": "journal",
+        "name": "日志业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-08",
+        "problems": [],
+        "verified_at": "2026-10-10T12:13:02+00:00"
+      },
+      {
+        "issue_id": 71163523,
+        "module": "department",
+        "name": "部门业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-18",
+        "problems": [],
+        "verified_at": "2026-10-10T12:13:04+00:00"
+      },
+      {
+        "issue_id": 71163524,
+        "module": "team",
+        "name": "团队业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-12",
+        "end_time": "2026-10-18",
+        "problems": [],
+        "verified_at": "2026-10-10T12:13:05+00:00"
+      },
+      {
+        "issue_id": 71163525,
+        "module": "task-user",
+        "name": "任务—用户关系业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-26",
+        "end_time": "2026-11-01",
+        "problems": [],
+        "verified_at": "2026-10-10T12:13:07+00:00"
+      },
+      {
+        "issue_id": 71163555,
+        "module": "user-team",
+        "name": "用户—团队关系业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25",
+        "problems": [],
+        "verified_at": "2026-10-10T12:13:08+00:00"
+      },
+      {
+        "issue_id": 71163556,
+        "module": "user-department",
+        "name": "用户—部门关系业务表模块",
+        "state": "verified",
+        "begin_time": "2026-10-19",
+        "end_time": "2026-10-25",
+        "problems": [],
+        "verified_at": "2026-10-10T12:13:10+00:00"
+      }
+    ]
+  }
+}
