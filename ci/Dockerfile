@@ -82,9 +82,10 @@ RUN P="${PROXY_HTTPS:-${PROXY_HTTP}}" ; \
 #    实测确认（`docker run --entrypoint sh <基底> -c 'command -v ...'`）：
 #        ✓ git  ✓ curl  ✓ ssh  ✓ scp  ✓ unzip
 #        ✗ xz   ✗ zip   ✗ wget   ✗ nc
-#    只补两样：
+#    补充构建和质量检查工具：
 #      xz-utils        解压 Flutter 的 .tar.xz
 #      netcat-openbsd  SSH 经代理隧道用（见下方启动脚本的 ProxyCommand）
+#      python3         共享 CI 检查与覆盖率报告（仅标准库）
 #    安装列表越短，构建时对网络的依赖越少、失败面越小。
 #
 # ⚠️ apt 源改为国内镜像
@@ -98,8 +99,20 @@ RUN . /etc/build-proxy.sh ; \
     sed -i 's|deb.debian.org|mirrors.aliyun.com|g' \
         /etc/apt/sources.list.d/debian.sources \
     && apt-get update \
-    && apt-get install -y --no-install-recommends xz-utils netcat-openbsd \
+    && apt-get install -y --no-install-recommends xz-utils netcat-openbsd python3 \
     && rm -rf /var/lib/apt/lists/*
+
+# OpenSpec 1.14.1 需要现代 Node。固定官方 Node 22 LTS 版本并校验归档。
+# 保持镜像自足，不依赖宿主机或 COPY/ADD；OpenSpec 由 Jenkins npm exec 调用。
+ARG NODE_VERSION=22.23.3
+RUN . /etc/build-proxy.sh ; \
+    cd /tmp \
+    && curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+    && curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" \
+    && grep " node-v${NODE_VERSION}-linux-x64.tar.xz$" SHASUMS256.txt | sha256sum -c - \
+    && tar -xJf "node-v${NODE_VERSION}-linux-x64.tar.xz" --strip-components=1 -C /usr/local \
+    && rm "node-v${NODE_VERSION}-linux-x64.tar.xz" SHASUMS256.txt \
+    && node --version && npm --version && python3 --version
 
 # ── Flutter SDK ───────────────────────────────────────────────
 #
@@ -151,9 +164,10 @@ RUN flutter --version \
 #    （首次启动后从 UI 安装 /usr/share/jenkins/ref/plugins.txt 里的插件）
 #    始终有效。构建日志里出现下面那行提示即走这条退路。
 #
-# 必需的两项：
+# 流水线直接使用的插件：
 #   ssh-agent            → 提供 sshagent 步骤（注入 SSH 私钥）
 #   credentials-binding  → 提供 withCredentials 步骤（凭据注入环境变量）
+#   junit                → 发布 Maven 测试结果
 # 缺任一，流水线会在对应那一步失败。
 RUN . /etc/build-proxy.sh ; \
     printf '%s\n' \
@@ -161,6 +175,7 @@ RUN . /etc/build-proxy.sh ; \
         git \
         ssh-agent \
         credentials-binding \
+        junit \
         timestamper \
     > /usr/share/jenkins/ref/plugins.txt \
     && ( jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt \

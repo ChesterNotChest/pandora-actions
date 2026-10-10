@@ -1,0 +1,10 @@
+{
+  "components": {},
+  "info": {
+    "description": "Pandora Actions 服务端接口。员工端与管理端共用。",
+    "title": "Pandora Actions API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {}
+}
