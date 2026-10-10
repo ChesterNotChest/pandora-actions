@@ -77,7 +77,7 @@
 
 拒绝时 SHALL 输出四个门类各自的管辖与一个合规范例，使提议者无需另查文档即可改名重试。这是「引导」而非「惩罚」—— 读到拒绝信息的人，应当已经知道怎么改。
 
-> 钩子的换行与执行位遵循 `code-style` 的「脚本以 LF 检出并带执行位」：Windows 上 `core.filemode` 为 false，本地 `chmod +x` 有效而入库仍是 `100644`，Linux 上报 exit 126。
+> 钩子的换行与执行位遵循 `standard--code-style` 的「脚本以 LF 检出并带执行位」：Windows 上 `core.filemode` 为 false，本地 `chmod +x` 有效而入库仍是 `100644`，Linux 上报 exit 126。
 
 #### Scenario: 新增的无前缀 capability 被拒
 - **WHEN** 提交中新增了一个不带四类前缀的 capability

@@ -1,8 +1,8 @@
-# code-style Specification
+# standard--code-style Specification
 
 ## Purpose
 
-代码、提交与业务规格的书写规范：提交信息和脚本的入库要求，以及后端业务按表、前端业务按页面的 SPEC 粒度。非业务规格保持其既有边界；业务规格按分工逐批迁移。
+仓库级的提交、脚本与业务规格书写规范：提交信息的内容与格式、保证规范生效的 Git 钩子、脚本入库时的换行与执行位，以及后端业务按表、前端业务按页面的 SPEC 粒度。非业务规格保持既有边界；业务规格按分工逐批迁移。它不规定 Java 或 Dart 源码的缩进、排版与命名；仓库布局与忽略规则引用 `repo-layout`。
 
 ## Requirements
 
