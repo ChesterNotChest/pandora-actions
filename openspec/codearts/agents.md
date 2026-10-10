@@ -17,6 +17,7 @@
 | 职位—权限实体关系 | 3e9d8cbc-38a4-4867-b508-eb3453a1a6a2 | modules/role-permission/ | 修订、远端录入、backend--role-permission 关联区 |
 | AI 分析报告 | b184714b-2f69-416b-98ff-c53048ccf1a3 | modules/ai-report/ | 修订、远端录入、backend--ai-report 关联区 |
 | 公共能力 | b8aca348-c85b-4755-854d-7c126c1cbe92 | modules/common/ | 修订、远端录入、公共规格关联区 |
+| 公共能力协作：跨模块验收与页面关联 | 463384b2-d3a4-4bb4-a55a-d1785d691889 | audit/ | 全量草稿/远端覆盖核验；串行整合共享页面关联区 |
 
 ## 观察方式
 
