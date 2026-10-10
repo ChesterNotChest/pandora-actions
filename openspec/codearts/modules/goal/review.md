@@ -69,3 +69,26 @@
 - 处置：按约定**立即停止，未重试、未改脚本、未改业务设计、未新建替代项**。待 CLI 支持代理修复后，用原命令重跑
   `ensure --draft openspec/codearts/modules/goal/draft.json --apply`，随后 `verify --checkpoint openspec/codearts/modules/goal/remote.json`。
 - 本轮未修改任何 SPEC（真实详情 URL 仍待确证），未做 Git／认证／共享文件写入，未新开子代理。
+- **后续**：CLI 支持修复传输层（空 request 不带 `--cli-jsonInput`；`[USE_ERROR]` 不再被 exit 0 静默吞掉）后，本模块已重跑成功，见第七节。
+
+## 七、远端录入结果（已完成，全部 verified）
+
+项目 `63a38a7675b34b5a8dfec42659837fe6`。分类模块：`目标`，`module_id=6020446`。checkpoint `modules/goal/remote.json`（schema 2）。
+
+| source_key | 类型 | issue_id | 父级 source_key | 远端父 id | 模块 id | 状态 |
+|---|---|---|---|---|---|---|
+| `goal.epic` | Epic | 71163304 | — | — | 6020446 | verified |
+| `goal.feature.record` | Feature | 71163305 | `goal.epic` | 71163304 | 6020446 | verified |
+| `goal.story.record-persist` | Story | 71163306 | `goal.feature.record` | 71163305 | 6020446 | verified |
+| `goal.story.create-edit-identity` | Story | 71163307 | `goal.feature.record` | 71163305 | 6020446 | verified |
+| `goal.feature.permission` | Feature | 71163308 | `goal.epic` | 71163304 | 6020446 | verified |
+| `goal.story.goal-permission` | Story | 71163309 | `goal.feature.permission` | 71163308 | 6020446 | verified |
+| `goal.feature.company-trends` | Feature | 71163311 | `goal.epic` | 71163304 | 6020446 | verified |
+| `goal.story.trends-goal-source` | Story | 71163312 | `goal.feature.company-trends` | 71163311 | 6020446 | verified |
+| `goal.feature.home-slot` | Feature | 71163313 | `goal.epic` | 71163304 | 6020446 | verified |
+| `goal.story.home-goal-blank` | Story | 71163314 | `goal.feature.home-slot` | 71163313 | 6020446 | verified |
+
+- 规模与计划一致：1 分类模块 + 1 Epic + 4 Feature + 5 Story；`Task=0`、`Bug=0`，无迭代、无期限，未设置受派人。
+- `verify --checkpoint modules/goal/remote.json` 退出码 0，10 项全部 `verified`，逐项 `problems=[]`；回读比对了 name／tracker.id／parent_issue.id／module.id／完整 description／来源标识。
+- 写入形状与官方一致：响应顶层 `id`、具名 `tracker.id`／`parent_issue.id`／`module.id`；正文按 HTML 归一化后与期望一致，无漂移。
+- 未创建 Task／Bug、未删除任何远端对象；未记录详情 URL（路由仍待确证），本轮未改任何 SPEC，未做 Git／认证／共享文件写入，未新开子代理。

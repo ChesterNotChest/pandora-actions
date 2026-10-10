@@ -1,0 +1,1011 @@
+{
+  "schema_version": 2,
+  "module_key": "goal",
+  "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+  "updated_at": "2026-10-10T10:19:57+00:00",
+  "modules": {
+    "目标": {
+      "remote_name": "目标",
+      "state": "verified",
+      "display_name": "目标",
+      "intent": {
+        "operation": "CreateProjectModule",
+        "module_name": "目标",
+        "parent_module_id": null
+      },
+      "intent_at": "2026-10-10T10:19:35+00:00",
+      "module_id": 6020446,
+      "remote_name_actual": "目标",
+      "response": {
+        "module_id": 6020446,
+        "module_name": "目标",
+        "owner": {
+          "user_name": "ChesterNotChest",
+          "user_num_id": 1667266,
+          "user_id": "e7db896178df43ae802c585376b2a7f9",
+          "nick_name": "卫煜文24301105"
+        },
+        "description": "目标 / backend--goal, frontend--field-home",
+        "deepth": 1,
+        "is_parent": false,
+        "children": []
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T10:19:36+00:00"
+    }
+  },
+  "items": {
+    "goal.epic": {
+      "source_key": "goal.epic",
+      "state": "verified",
+      "tracker_id": 5,
+      "name": "目标业务表模块",
+      "parent_source_key": null,
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.epic</strong></p><p>目标这一张实体表的记录合同（目标 id、目标原文、创建者、最近编辑时间、目标状态）、新建与修改的身份与时间保留、按 role-permission 的 goal 查看与增改配置进行读写，以及公司十大动向以目标记录作为数据来源。目标状态作为记录字段保存，本轮不套用任务审核状态、不新增状态枚举；不为十大动向另建公告实体表，也不写入任务表。员工端主页左上「公司十大目标」标题与空区由本模块承接，数据接入按 Q-66 保持搁置。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. user</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 5,
+        "name": "目标业务表模块",
+        "parent_issue_id": null,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:37+00:00",
+      "issue_id": 71163304,
+      "response": {
+        "id": 71163304,
+        "name": "目标业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:38",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:38",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.epic</strong></p><p>目标这一张实体表的记录合同（目标 id、目标原文、创建者、最近编辑时间、目标状态）、新建与修改的身份与时间保留、按 role-permission 的 goal 查看与增改配置进行读写，以及公司十大动向以目标记录作为数据来源。目标状态作为记录字段保存，本轮不套用任务审核状态、不新增状态枚举；不为十大动向另建公告实体表，也不写入任务表。员工端主页左上「公司十大目标」标题与空区由本模块承接，数据接入按 Q-66 保持搁置。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. common</p><p>2. role-permission</p><p>3. user</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:38+00:00",
+      "verified_at": "2026-10-10T10:19:38+00:00"
+    },
+    "goal.feature.record": {
+      "source_key": "goal.feature.record",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "目标记录与编辑合同",
+      "parent_source_key": "goal.epic",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.feature.record</strong></p><p>目标的五个记录字段、创建者存在性、新建以认证操作者为创建者、修改保留标识与创建者并由服务端记录最近编辑时间，失败不改变既有记录。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "目标记录与编辑合同",
+        "parent_issue_id": 71163304,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:39+00:00",
+      "issue_id": 71163305,
+      "response": {
+        "id": 71163305,
+        "name": "目标记录与编辑合同",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:40",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163304,
+          "name": "目标业务表模块"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:40",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.feature.record</strong></p><p>目标的五个记录字段、创建者存在性、新建以认证操作者为创建者、修改保留标识与创建者并由服务端记录最近编辑时间，失败不改变既有记录。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:40+00:00",
+      "verified_at": "2026-10-10T10:19:40+00:00"
+    },
+    "goal.story.record-persist": {
+      "source_key": "goal.story.record-persist",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "持久化目标标识原文创建者时间与状态",
+      "parent_source_key": "goal.feature.record",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.story.record-persist</strong></p><p>每条目标独立持久化为包含目标 id、目标原文、创建者 id、最近编辑时间和目标状态的记录。创建者指向 backend--user 中存在的用户，创建者身份数据由 user 模块提供，本模块只保存引用；目标状态作为记录字段原样保存与返回，本轮不擅自套用任务审核状态、不新增状态取值。新建目标以经认证的操作者作为创建者，客户端传入的他人身份不作为创建者。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 目标记录原文创建者编辑时间和状态</p><p><strong>验收条件</strong></p><p>1. 读取一条目标时返回其目标 id、目标原文、创建者、最近编辑时间和已保存的目标状态，字段不缺失</p><p>2. 创建目标所引用的用户不存在时写入失败，不生成创建者缺失或指向不存在用户的目标记录</p><p>3. 目标状态以记录字段原样保存与读回，不因本轮初始化被改写为任务审核状态或任何新增枚举取值</p><p><strong>跨模块依赖</strong></p><p>1. user</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "持久化目标标识原文创建者时间与状态",
+        "parent_issue_id": 71163305,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:41+00:00",
+      "issue_id": 71163306,
+      "response": {
+        "id": 71163306,
+        "name": "持久化目标标识原文创建者时间与状态",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:41",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163305,
+          "name": "目标记录与编辑合同"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:41",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.story.record-persist</strong></p><p>每条目标独立持久化为包含目标 id、目标原文、创建者 id、最近编辑时间和目标状态的记录。创建者指向 backend--user 中存在的用户，创建者身份数据由 user 模块提供，本模块只保存引用；目标状态作为记录字段原样保存与返回，本轮不擅自套用任务审核状态、不新增状态取值。新建目标以经认证的操作者作为创建者，客户端传入的他人身份不作为创建者。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 目标记录原文创建者编辑时间和状态</p><p><strong>验收条件</strong></p><p>1. 读取一条目标时返回其目标 id、目标原文、创建者、最近编辑时间和已保存的目标状态，字段不缺失</p><p>2. 创建目标所引用的用户不存在时写入失败，不生成创建者缺失或指向不存在用户的目标记录</p><p>3. 目标状态以记录字段原样保存与读回，不因本轮初始化被改写为任务审核状态或任何新增枚举取值</p><p><strong>跨模块依赖</strong></p><p>1. user</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:41+00:00",
+      "verified_at": "2026-10-10T10:19:42+00:00"
+    },
+    "goal.story.create-edit-identity": {
+      "source_key": "goal.story.create-edit-identity",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "新建与修改目标保留标识和创建者",
+      "parent_source_key": "goal.feature.record",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.story.create-edit-identity</strong></p><p>新建目标以经认证的操作者作为创建者；修改目标原文或状态时保留目标 id 与创建者，只更新原文、状态与最近编辑时间。最近编辑时间由服务端在成功保存时记录，不以客户端提交的时间为准。写入被拒绝或未能提交时，原有内容、状态、创建者与最近编辑时间保持不变，不产生半提交结果。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 目标编辑保留身份并记录时间</p><p><strong>验收条件</strong></p><p>1. 有写权限的用户成功修改目标原文后，原文与最近编辑时间被更新，目标 id 与创建者保持不变</p><p>2. 最近编辑时间由服务端在成功保存时记录，请求中携带的客户端时间不改变该结果</p><p>3. 目标写入被拒绝或未能提交时，原有内容、状态、创建者和最近编辑时间全部保持不变</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p>2. user</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "新建与修改目标保留标识和创建者",
+        "parent_issue_id": 71163305,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:43+00:00",
+      "issue_id": 71163307,
+      "response": {
+        "id": 71163307,
+        "name": "新建与修改目标保留标识和创建者",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:43",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163305,
+          "name": "目标记录与编辑合同"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:43",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.story.create-edit-identity</strong></p><p>新建目标以经认证的操作者作为创建者；修改目标原文或状态时保留目标 id 与创建者，只更新原文、状态与最近编辑时间。最近编辑时间由服务端在成功保存时记录，不以客户端提交的时间为准。写入被拒绝或未能提交时，原有内容、状态、创建者与最近编辑时间保持不变，不产生半提交结果。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 目标编辑保留身份并记录时间</p><p><strong>验收条件</strong></p><p>1. 有写权限的用户成功修改目标原文后，原文与最近编辑时间被更新，目标 id 与创建者保持不变</p><p>2. 最近编辑时间由服务端在成功保存时记录，请求中携带的客户端时间不改变该结果</p><p>3. 目标写入被拒绝或未能提交时，原有内容、状态、创建者和最近编辑时间全部保持不变</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p>2. user</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:43+00:00",
+      "verified_at": "2026-10-10T10:19:44+00:00"
+    },
+    "goal.feature.permission": {
+      "source_key": "goal.feature.permission",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "目标读写权限",
+      "parent_source_key": "goal.epic",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.feature.permission</strong></p><p>目标查看与增改引用 role-permission 中 goal 的配置：五种职位可查看，管理员与创始人可增改，部门老总、团队长、员工被拦截，创建者身份不带来额外写权限。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "目标读写权限",
+        "parent_issue_id": 71163304,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:45+00:00",
+      "issue_id": 71163308,
+      "response": {
+        "id": 71163308,
+        "name": "目标读写权限",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:45",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163304,
+          "name": "目标业务表模块"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:45",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.feature.permission</strong></p><p>目标查看与增改引用 role-permission 中 goal 的配置：五种职位可查看，管理员与创始人可增改，部门老总、团队长、员工被拦截，创建者身份不带来额外写权限。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:45+00:00",
+      "verified_at": "2026-10-10T10:19:46+00:00"
+    },
+    "goal.story.goal-permission": {
+      "source_key": "goal.story.goal-permission",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "目标读写按 goal 资源配置判定",
+      "parent_source_key": "goal.feature.permission",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.story.goal-permission</strong></p><p>目标模块的查看与新增、修改、逻辑删除引用 backend--role-permission 中 goal 的查看与增改配置，由权限模块按操作者职位判定，目标模块不另建自身权限规则。五种职位均可查看目标；管理员与创始人可新增、修改或逻辑删除；部门老总、团队长和员工被拦截增改。创建者本人不因创建者身份获得额外写权限，也不以一般资料修改等其它资源权限代替目标增改判定。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 目标读写采用目标资源权限</p><p><strong>验收条件</strong></p><p>1. 员工读取已有目标时按 goal 查看的完全放行配置返回内容</p><p>2. 管理员或创始人编辑已有目标时按 goal 增改的完全放行配置允许保存</p><p>3. 部门老总请求修改目标时按 goal 增改的拦截配置被拒绝，该目标记录保持不变</p><p>4. 团队长或员工请求新增、修改或逻辑删除目标时被拦截，且创建者本人同样被拦截，目标记录保持不变</p><p>5. 目标读写判定取自 role-permission 的 goal 配置，未新增目标自身的角色或例外规则</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "目标读写按 goal 资源配置判定",
+        "parent_issue_id": 71163308,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:46+00:00",
+      "issue_id": 71163309,
+      "response": {
+        "id": 71163309,
+        "name": "目标读写按 goal 资源配置判定",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:47",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163308,
+          "name": "目标读写权限"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:47",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.story.goal-permission</strong></p><p>目标模块的查看与新增、修改、逻辑删除引用 backend--role-permission 中 goal 的查看与增改配置，由权限模块按操作者职位判定，目标模块不另建自身权限规则。五种职位均可查看目标；管理员与创始人可新增、修改或逻辑删除；部门老总、团队长和员工被拦截增改。创建者本人不因创建者身份获得额外写权限，也不以一般资料修改等其它资源权限代替目标增改判定。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 目标读写采用目标资源权限</p><p><strong>验收条件</strong></p><p>1. 员工读取已有目标时按 goal 查看的完全放行配置返回内容</p><p>2. 管理员或创始人编辑已有目标时按 goal 增改的完全放行配置允许保存</p><p>3. 部门老总请求修改目标时按 goal 增改的拦截配置被拒绝，该目标记录保持不变</p><p>4. 团队长或员工请求新增、修改或逻辑删除目标时被拦截，且创建者本人同样被拦截，目标记录保持不变</p><p>5. 目标读写判定取自 role-permission 的 goal 配置，未新增目标自身的角色或例外规则</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:47+00:00",
+      "verified_at": "2026-10-10T10:19:48+00:00"
+    },
+    "goal.feature.company-trends": {
+      "source_key": "goal.feature.company-trends",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "公司十大动向的数据来源",
+      "parent_source_key": "goal.epic",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.feature.company-trends</strong></p><p>管理端编辑的公司十大动向以目标表为数据来源，不保存为任务、不另建公告实体表；十条的选取、排布与状态表现不由本模块定义。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "公司十大动向的数据来源",
+        "parent_issue_id": 71163304,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:49+00:00",
+      "issue_id": 71163311,
+      "response": {
+        "id": 71163311,
+        "name": "公司十大动向的数据来源",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:49",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163304,
+          "name": "目标业务表模块"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:49",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.feature.company-trends</strong></p><p>管理端编辑的公司十大动向以目标表为数据来源，不保存为任务、不另建公告实体表；十条的选取、排布与状态表现不由本模块定义。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:49+00:00",
+      "verified_at": "2026-10-10T10:19:50+00:00"
+    },
+    "goal.story.trends-goal-source": {
+      "source_key": "goal.story.trends-goal-source",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "管理端公司十大动向落在目标记录",
+      "parent_source_key": "goal.feature.company-trends",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.story.trends-goal-source</strong></p><p>管理端编辑和公司十大动向使用的数据来自目标表：目标模块提供受 goal 权限约束的读取与写入，管理端编辑的变动落在目标记录上。本轮不把这些内容保存为任务，不另建相同内容的公告实体表，也不改写任务—用户关系。展示十条的选取、排布、顺序与状态表现不由本后端合同定义；在需求方确认前不定义选择、排序与展示机制，不自行补接口或补数据。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 公司十大动向使用目标记录</p><p><strong>验收条件</strong></p><p>1. 管理员成功编辑公司十大动向对应内容后，变动落在目标记录，任务表与任务—用户关系不被改写</p><p>2. 系统中不存在承载公司十大动向的公告实体表，该内容也不以任务记录形式保存</p><p>3. 本轮不定义十条的选取规则、排序字段与状态表现，审查时未出现自行补入的选择、排序或展示机制</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "管理端公司十大动向落在目标记录",
+        "parent_issue_id": 71163311,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:51+00:00",
+      "issue_id": 71163312,
+      "response": {
+        "id": 71163312,
+        "name": "管理端公司十大动向落在目标记录",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:51",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163311,
+          "name": "公司十大动向的数据来源"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:51",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.story.trends-goal-source</strong></p><p>管理端编辑和公司十大动向使用的数据来自目标表：目标模块提供受 goal 权限约束的读取与写入，管理端编辑的变动落在目标记录上。本轮不把这些内容保存为任务，不另建相同内容的公告实体表，也不改写任务—用户关系。展示十条的选取、排布、顺序与状态表现不由本后端合同定义；在需求方确认前不定义选择、排序与展示机制，不自行补接口或补数据。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--goal :: 公司十大动向使用目标记录</p><p><strong>验收条件</strong></p><p>1. 管理员成功编辑公司十大动向对应内容后，变动落在目标记录，任务表与任务—用户关系不被改写</p><p>2. 系统中不存在承载公司十大动向的公告实体表，该内容也不以任务记录形式保存</p><p>3. 本轮不定义十条的选取规则、排序字段与状态表现，审查时未出现自行补入的选择、排序或展示机制</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:51+00:00",
+      "verified_at": "2026-10-10T10:19:53+00:00"
+    },
+    "goal.feature.home-slot": {
+      "source_key": "goal.feature.home-slot",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "主页公司十大目标标题与空区",
+      "parent_source_key": "goal.epic",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.feature.home-slot</strong></p><p>员工端主页左上保留「公司十大目标」大标题并留空内容，不用任务、日志或假数据替代，不新增目标详情页面或自动填入目标数据。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "主页公司十大目标标题与空区",
+        "parent_issue_id": 71163304,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:54+00:00",
+      "issue_id": 71163313,
+      "response": {
+        "id": 71163313,
+        "name": "主页公司十大目标标题与空区",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:54",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163304,
+          "name": "目标业务表模块"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:54",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.feature.home-slot</strong></p><p>员工端主页左上保留「公司十大目标」大标题并留空内容，不用任务、日志或假数据替代，不新增目标详情页面或自动填入目标数据。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--goal/spec.md\">openspec/specs/backend--goal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:54+00:00",
+      "verified_at": "2026-10-10T10:19:55+00:00"
+    },
+    "goal.story.home-goal-blank": {
+      "source_key": "goal.story.home-goal-blank",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "主页保留公司十大目标标题并留空",
+      "parent_source_key": "goal.feature.home-slot",
+      "module_remote_name": "目标",
+      "expected_description": "<p><strong>来源标识：goal.story.home-goal-blank</strong></p><p>员工端主页保持四宫格，左上格使用大标题「公司十大目标」，位置与其余三格一致，不沿用旧的来源、优先级或重要紧急标题。本轮该区域保留标题且内容留空，不用任务、日志或模拟目标数据代替，不新增目标详情页面，也不自动填入目标数据，主页不提供目标内容的直接编辑。目标如何接入主页按 Q-66 保持搁置，目标表字段在页面上的呈现方式本轮不确定。其余三格的公司十大任务、相关任务与最近日志分别归 task、task-user 与 journal 模块。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-home :: 主页四格固定标题与位置</p><p>2. frontend--field-home :: 主页摘要允许详情阅读</p><p><strong>验收条件</strong></p><p>1. 用户进入主页时，左上格显示大标题「公司十大目标」，位置与其余三格一致，且不出现旧的来源、优先级或重要紧急分区标题</p><p>2. 左上目标区域保留标题且内容留空，不展示任务、日志或模拟目标数据作为替代</p><p>3. 主页不新增目标详情页面，也不自动填入目标数据；未确认的选择、排序与展示机制未被定义</p><p>4. 主页不提供直接编辑目标内容的能力</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-66</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "主页保留公司十大目标标题并留空",
+        "parent_issue_id": 71163313,
+        "module_id": 6020446
+      },
+      "intent_at": "2026-10-10T10:19:56+00:00",
+      "issue_id": 71163314,
+      "response": {
+        "id": 71163314,
+        "name": "主页保留公司十大目标标题并留空",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:19:56",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163313,
+          "name": "主页公司十大目标标题与空区"
+        },
+        "module": {
+          "id": 6020446,
+          "name": "目标"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:19:56",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：goal.story.home-goal-blank</strong></p><p>员工端主页保持四宫格，左上格使用大标题「公司十大目标」，位置与其余三格一致，不沿用旧的来源、优先级或重要紧急标题。本轮该区域保留标题且内容留空，不用任务、日志或模拟目标数据代替，不新增目标详情页面，也不自动填入目标数据，主页不提供目标内容的直接编辑。目标如何接入主页按 Q-66 保持搁置，目标表字段在页面上的呈现方式本轮不确定。其余三格的公司十大任务、相关任务与最近日志分别归 task、task-user 与 journal 模块。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-home :: 主页四格固定标题与位置</p><p>2. frontend--field-home :: 主页摘要允许详情阅读</p><p><strong>验收条件</strong></p><p>1. 用户进入主页时，左上格显示大标题「公司十大目标」，位置与其余三格一致，且不出现旧的来源、优先级或重要紧急分区标题</p><p>2. 左上目标区域保留标题且内容留空，不展示任务、日志或模拟目标数据作为替代</p><p>3. 主页不新增目标详情页面，也不自动填入目标数据；未确认的选择、排序与展示机制未被定义</p><p>4. 主页不提供直接编辑目标内容的能力</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-66</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:19:56+00:00",
+      "verified_at": "2026-10-10T10:19:57+00:00"
+    }
+  }
+}
