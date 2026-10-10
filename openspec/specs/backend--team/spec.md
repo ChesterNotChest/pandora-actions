@@ -57,3 +57,17 @@
 ## 边界与依赖
 
 团队成员见 `backend--user-team`，负责人部门关系见 `backend--user-department`，树形呈现仍见 `frontend--admin-organization`。团队权限使用 `backend--role-permission` 的权威团队列。Q-47 的任命前提继续未决，不把实现中「先加入部门」的要求写成正式约束。本表遵循 `backend--data-model-common` 的全局实体逻辑删除要求。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 团队 | Epic | [71163524 团队业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 团队记录标识名称与负责人、团队与部门之间没有硬关联、部门负责人创建团队并任命负责人、组织架构的上下级越权、团队模块提供组织关系推导事实 |
+| 团队 | Feature | [71163527 团队实体与归属事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163527) | 团队记录标识名称与负责人、团队与部门之间没有硬关联、团队模块提供组织关系推导事实 |
+| 团队 | Story | [71163530 团队记录的标识、名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163530) | 团队记录标识名称与负责人 |
+| 团队 | Story | [71163533 团队不持部门字段且归属经负责人推导](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163533) | 团队与部门之间没有硬关联 |
+| 团队 | Story | [71163536 对外提供负责人与部门归属推导事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163536) | 团队模块提供组织关系推导事实 |
+| 团队 | Feature | [71163537 本级创建与任命](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163537) | 部门负责人创建团队并任命负责人、组织架构的上下级越权 |
+| 团队 | Story | [71163540 部门负责人本级创建团队并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163540) | 部门负责人创建团队并任命负责人、组织架构的上下级越权 |

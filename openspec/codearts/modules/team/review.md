@@ -81,3 +81,14 @@
 1. 远端录入已完成（见第六节）。剩余：`backend--team` 与 `frontend--admin-organization` 的 `## CodeArts 关联` 区真实详情链接写入，待用户提供详情 URL 样本后由串行整合任务处理。
 2. `frontend--admin-organization` 为共享页面，其关联条目由共享页面关联区串行整合任务写入；本模块仅提供团队节点相关条目，不与其他模块同时修改同一页面文件。
 3. Q-47 待需求方答复后，需复核 `team.story.scoped-create-appoint` 的越权判定与验收前提是否随之更新；答复前不改写为确定规则。原有边界与待决问题（团队无部门硬关联、成员归 `user-team`、负责人多部门保留事实）保持不变。
+
+## 八、追踪链接与 SPEC 关联区（第三阶段，仅本地）
+
+- 路由证据：用户提供真实 Story 详情样例 `https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314`；CLI 支持与 audit 助手已配置真实 `/task/detail/` 路由与严格项目／ID 校验（`DETAIL_ROUTE_TEMPLATE = projectman/scrum/{project_id}/task/detail/{issue_id}`）。
+- 追踪链接：以 importlib 正确注册 `sys.modules` 加载 `codearts_req.py`，用 `derive_detail_url(project_id, issue_id)` 为 `remote.json` 全部 **9 个 `verified` 条目**生成链接，逐条调用 `Checkpoint.record_detail_url` 落盘 `detail_url`／`detail_url_issue_id`／`detail_url_checked_at`（2026-10-10T11:10:41+00:00）；未手写 JSON、未绕过校验。
+- 逐值保留：变更前／后全量递归比对，差异 **28 项＝9×3 新增字段＋1 个 `updated_at`，unexpected=0**；全部真实响应、描述、ID、状态、父子关系、受派人等原值逐值保留。
+- SPEC 关联区：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--team --owner team --write` → `appended`（行 7，归属 team，failures=0）。7 行即已映射到 `backend--team` 的条目；`team.feature.org-tree` 与 `team.story.org-tree-team-node` 仅映射 `frontend--admin-organization`，按「只按已映射来源生成、不擅自改覆盖归属」不入本后端关联区，由 audit 的共享前端整合负责。
+- 正文完整：与原工作树文件比对（HEAD blob 的 CRLF 视图，sha256 `22E27425…C31148`，3339 B），正文字节完全保留，仅在末尾追加 1 个空行分隔与关联区（现 5446 B）；代码围栏跨度不变（工具自检通过，未判 `would_modify_body`）。
+- 幂等：`check --spec backend--team` → `identical`（failures=0）；二次 `apply --write` 仍 `identical`，两次后 sha256 一致 `2A68E7AB…B7E254`。
+- 本轮未调用 `ensure --apply`、未新建／更新任何 CodeArts 远端对象、未读凭据／改配置、未 Git 提交、未新开子代理、未碰共享前端与共享脚本；未改 `draft.json` 与已验收的远端层级。
+- 未决业务问题仍保留：Q-47（任命前提）、负责人多部门时的展示待详细化、团队无部门硬关联与成员归 `user-team` 的边界不变。

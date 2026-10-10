@@ -108,9 +108,36 @@
 - 受派人：未显式指定；API 默认将 `assigned_user` 记为当前创建者 `ChesterNotChest`，此为平台默认而非业务指派，需在验收中如实区分；未设置迭代与截止时间。
 - 描述核对：远端描述包含来源标识、来源规格链接、覆盖 Requirement、验收条件、跨模块依赖与待确认事项；三个报告板块、Q-43／Q-51／Q-59／Q-64 均已写入对应 Story。
 
-## 七、遗留缺口（待后续派发）
+## 八、追踪链接与后端 SPEC 关联（本阶段完成）
+
+本阶段仅本地追踪与关联，未调用 `ensure --apply`，未新建／更新任何 CodeArts 远端对象，未读凭据、未改配置、未 Git 提交、未新开子代理。
+
+**详情链接（`remote.json`）**
+- 详情路由样本（用户提供）：`.../projectman/scrum/<project_id>/task/detail/71163314`；脚本模板已配置为该真实路由。
+- 通过 `importlib` 加载 `codearts_req.py`（`sys.modules["codearts_req"]` 正确注册）→ `Checkpoint` → `derive_detail_url(project_id, issue_id)` → `Checkpoint.record_detail_url(source_key, url)` 落盘，未手写绕过校验。
+- **URL 项数量：17/17**（全部 `verified` 条目），每项 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at` 由工具写入；逐条 `validate_detail_url(project_id, issue_id)` 通过，无失败。
+- 逐值保留核对：`business_content_unchanged=True`（除新增 detail_url 三字段与顶层 `updated_at` 外，真实响应／描述／ID／状态／父子关系完全一致）、`ids_and_states_unchanged=True`；`remote.json` 更新时间 `2026-10-10T11:09:18+00:00`。
+
+**后端 SPEC 关联区（`backend--ai-report`）**
+- 命令：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--ai-report --owner ai-report --write`（未运行 `plan`，避免共享快照抢写）。
+- 结果：`appended`，归属 `ai-report`，**关联行数量 13**（Epic 1 + Feature 4 + Story 8；仅含映射到 backend--ai-report 的来源，页面 Feature／Story 4 项只映射 frontend--field-ai，不在本表关联区，由 audit 的共享前端关联负责）。
+- 全部链接为真实 `/task/detail/<issue_id>` 路由，ID 与 `remote.json` 完全一致；未擅自改覆盖归属、未新增 Story。
+
+**幂等与正文保护**
+- `check`：`state=identical`、`rows=13`、`blockers=[]`、`failures=0`。
+- 二次 `apply`：`identical`，无重复行、无追加；两次落盘 SHA256 相同（`5918C816…0F4FB`）。
+- 原正文完全不变：`body_preserved_prefix=True`（追加前内容为落盘后内容前缀）、Requirement 仍 **12** 条、代码围栏数追加前后均为 **0**，未改历史阶段记录。
+
+**本阶段修改文件清单**
+- `openspec/codearts/modules/ai-report/remote.json`（补 17 项 `detail_url` 及核对时间）
+- `openspec/specs/backend--ai-report/spec.md`（末尾新增 `## CodeArts 关联` 区，13 行）
+- `openspec/codearts/modules/ai-report/review.md`（本记录）
+
+**未决业务问题仍保留**：Q-43（JSON 固定键集合）、Q-51（部署目标 AI 凭据）、Q-59 第 6 项（服务端不外联 vs 外部分析服务）、Q-64（任务完成率分母与日期窗口）；三个报告板块与「不降级、禁止旁路」约束均未改动。
+
+## 九、遗留缺口（待后续派发）
 
 1. ~~远端录入与 ID 回填~~ 已完成：`remote.json` 已写入真实 `module_id`／`issue_id` 并回读核验。
-2. `backend--ai-report` 末尾 `## CodeArts 关联` 区的真实详情链接写入：**等一个真实详情 URL 样本**，确认链接格式后写入，不猜测 URL；同时核对 CodeArts 反向规格引用。
-3. `frontend--field-ai` 关联条目由共享页面关联区串行整合任务写入，本模块仅提供条目，不与其他模块同时改同一页面文件。
+2. ~~`backend--ai-report` 末尾 `## CodeArts 关联` 区~~ 已完成：13 行真实详情链接与覆盖范围，`check`／二次 `apply` 均 `identical`。
+3. `frontend--field-ai` 关联条目由共享页面关联区串行整合任务写入，本模块不碰共享前端 SPEC。
 4. Q-43 固定键集合裁决后，需回填 `model-json-once` 的确认键名并同步远端描述与关联覆盖。

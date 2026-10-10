@@ -111,3 +111,15 @@
 - 链接：`remote.json` 未包含详情 URL；按用户要求不改 SPEC、不使用详情 URL 样本，故本说明不写未提供的链接，不虚构 URL。详情链接待用户样本后再串行维护关联区。
 - 本阶段文件所有权：仅 `remote.json` 与本文；`draft.json` 设计未改，未改任何共享 SPEC / README / 脚本、未改认证、未新开代理、未执行 Git 暂存 / 提交 / 切换分支。
 - 边界与未决问题保持不变：第五节边界全部继续有效，Q-47 继续保留在模块级与 `department.story.org-tree-dept-segment`。
+
+## 八、追踪链接与后端 SPEC 关联区（第三阶段，2026-10-10）
+
+- 范围：仅本地追踪链接与 `backend--department` 末尾关联区。未调用 `ensure --apply`，未新建或更新任何 CodeArts 远端对象，未读取凭据、未改配置，未执行 Git 提交，未新开子代理。
+- 用真实路由样例（用户从 CodeArts 复制的 Story 71163314 详情 URL）确认 `/projectman/scrum/<project_id>/task/detail/<issue_id>`；样例工作项不属于本模块，本模块 ID 一律取自 `remote.json`，未替换、未伪造。
+- 详情链接：对本模块 8 条已 `verified` 条目，用 `importlib` 加载 `openspec/codearts/scripts/codearts_req.py`（以 `sys.modules` 正确注册）后，按 `derive_detail_url(project_id, issue_id)` 构造并逐个通过 `validate_detail_url` 校验，再以 `Checkpoint.record_detail_url(source_key, url)` 落盘。8 / 8 条均写入 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at`（2026-10-10T11:10:37+00:00），checkpoint `updated_at` 同步更新，无手写绕过校验。
+  - `department.epic` → 71163523｜`department.feature.record-and-head` → 71163526｜`department.story.record-fields` → 71163529｜`department.feature.create-and-scope` → 71163532｜`department.story.create-and-appoint` → 71163535｜`department.story.head-edit-scope` → 71163539｜`department.feature.org-tree-presentation` → 71163541｜`department.story.org-tree-dept-segment` → 71163544
+  - 逐值保留核对：`schema_version` / `module_key` / `project_id` / `modules` 全部相同，`items` 的每个原有键值（真实响应、描述、ID、状态、父子来源）逐一比对一致，仅新增上述三个链接字段与 `updated_at`。
+- 后端 SPEC 关联区：执行 `python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--department --owner department --write`，结果为 `appended`（6 行：1 Epic + 2 Feature + 3 Story），仅按已映射来源生成，未改覆盖归属、未新增 Story；`check --spec backend--department` 为 `identical`（failures=0），二次 `apply --write` 仍为 `identical`，SPEC 正文与代码围栏完全不变（关联区之前的前缀逐字节一致，围栏 0 → 0）。
+  - 关联行与本 SPEC 的覆盖：Epic 覆盖三条 Requirement；`record-and-head`／`record-fields` 覆盖「部门记录标识名称与负责人」；`create-and-scope`／`create-and-appoint`／`head-edit-scope` 覆盖「创始人创立部门并任命负责人」「部门老总只能修改自己负责的部门」。
+  - `department.feature.org-tree-presentation` 与 `department.story.org-tree-dept-segment` 的来源是共享前端 `frontend--admin-organization`，其关联区由 audit 代理串行整合；本模块不碰共享前端 SPEC。
+- 本阶段修改文件：`openspec/codearts/modules/department/remote.json`、`openspec/specs/backend--department/spec.md`（仅末尾关联区）、`openspec/codearts/modules/department/review.md`（本记录）。`draft.json` 未改；QUESTIONS.md 与 Q-47 等未决业务问题、第五节边界全部保留不变。
