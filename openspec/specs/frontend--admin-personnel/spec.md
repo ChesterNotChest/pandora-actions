@@ -2,7 +2,7 @@
 
 ## Purpose
 
-管理端人员管理页面保留列表与人员生命周期入口，用户资料与服务端权限来自 backend--user；不再展示、录入或编辑职称，不建立职业序列或晋升通道结构。已确认的电话号码属于用户数据，其他新增信息仍待确定。
+管理端人员管理页面保留列表与人员生命周期入口，用户资料与服务端权限来自 backend--user；不再展示、录入或编辑职称，不建立职业序列或晋升通道结构。密码重置是独立授权动作，资料编辑不指定他人新密码，初始与重置密码一次性交付。已确认的电话号码属于用户数据，其他新增信息仍待确定。
 
 ## Scope
 
@@ -38,6 +38,21 @@
 - **WHEN** 一名人员离职
 - **THEN** 其记录被标记为 `DISABLED` 并保留
 
+### Requirement: 重置他人密码是独立授权动作
+管理端人员管理 SHALL 提供独立的密码重置动作，只对具备管理员权限的操作者可见并执行；SHALL NOT 在资料编辑表单中提供或接受他人新密码，资料编辑 SHALL NOT 改写密码。重置 SHALL 由系统自动生成新密码并一次性展示给操作者用于交付，SHALL NOT 在人员列表或详情中显示、回显或再次读出；SHALL NOT 依赖邮箱或短信等外部通道。新建人员 SHALL 同样不录入初始密码，由系统生成并一次性交付。服务端合同见 `backend--user`。
+
+#### Scenario: 独立重置入口
+- **WHEN** 管理员在人员管理中重置某人员的密码
+- **THEN** 通过独立动作完成，资料编辑表单内不存在新密码字段
+
+#### Scenario: 一次性交付
+- **WHEN** 新建人员或重置密码完成
+- **THEN** 操作者当次可见自动生成的密码用于交付，人员列表与详情此后不显示该密码
+
+#### Scenario: 非管理员不可重置
+- **WHEN** 不具备管理员权限的操作者查看或尝试重置他人密码
+- **THEN** 不提供该入口，且服务端按管理员限制拒绝
+
 ### Requirement: 人员管理以列表形式呈现
 人员管理 SHALL 以列表形式呈现。当前阶段以可用性优先。
 
@@ -51,9 +66,11 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Epic | [71163316 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 人员增删仅限管理员、完整的人员生命周期、人员管理以列表形式呈现 |
+| 用户 | Epic | [71163316 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 人员增删仅限管理员、完整的人员生命周期、重置他人密码是独立授权动作、人员管理以列表形式呈现 |
 | 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 人员增删仅限管理员、完整的人员生命周期、人员管理以列表形式呈现 |
 | 用户 | Story | [71163322 管理员录入与变更人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163322) | 人员增删仅限管理员、完整的人员生命周期 |
 | 用户 | Story | [71163325 人员列表与生命周期呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163325) | 完整的人员生命周期、人员管理以列表形式呈现 |
 | 用户 | Story | [71163328 查看人员资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163328) | 人员管理以列表形式呈现 |
 | 用户 | Story | [71163334 职位取值与层级事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163334) | 人员管理以列表形式呈现 |
+
+尚未录入：重置他人密码是独立授权动作 尚无对应的 Feature 或 Story 需求项（服务端合同与 71163345 同属用户模块），待父代理录入后补齐关联并更新覆盖范围。
