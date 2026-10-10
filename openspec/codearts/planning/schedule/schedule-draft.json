@@ -1,0 +1,867 @@
+{
+  "schema_version": 1,
+  "document": "schedule-draft.json",
+  "title": "CodeArts 项目四周粗粒度总体甘特草稿（草稿，未承诺）",
+  "status": "tentative-overall-plan",
+  "granularity": "epic-level",
+  "local_only": true,
+  "remote_writes_performed": false,
+  "remote_write_policy": "仅允许为既有12个Epic录入暂定开始和结束日期；真实执行证据见 ../api/remote-plans.json。不分配个人，不改其他字段。",
+  "project": {
+    "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+    "project_name": "爱与正义的火箭队"
+  },
+  "planning_window": {
+    "start": "2026-10-12",
+    "end": "2026-11-08",
+    "weeks": 4,
+    "start_date_status": "unconfirmed_assumption",
+    "start_date_note": "2026-10-12 是父代理提议的暂定开始日，用户尚未确认；拿到确认前整个窗口都按假设计算，不据此做独立远端写入。"
+  },
+  "assumptions": [
+    "开始日 2026-10-12 为父代理提议的暂定值，未经用户确认；本文件按假设排布，确认前不发起独立远端写入。",
+    "人员规模 5 人、每人每周 3 个完整空闲天，即每周 15 人天、四周共 60 人天。",
+    "按整组资源估算，不逐人、不逐日细化；不为各 Epic 分配固定人天。",
+    "本轮只按 12 个既有 Epic 粗排周区间，不逐 Story 排日期。",
+    "前端需求已按业务页面挂在既有业务表模块下，不创建任何新需求或 Task。",
+    "未估算工作量：12 个 Epic 全部不给出工时。60 人天不足以声称可完成全部 243 条 Requirement / 205 个工作项。",
+    "依赖顺序来自各模块 draft.json 的 dependencies 字段；其中跨模块环按既定事实处理，不重排既有依赖声明。",
+    "common 公共能力含已完成基础设施（初始化与录入阶段已完成），本条主要承载剩余联调与维护，不重复排已完成实施。"
+  ],
+  "out_of_scope": [
+    "不改主 spec、不改 CodeArts 工作项、不做归档或 Git 操作。",
+    "不重新审查详细 SPEC，不新增产品规则，不为未决问题定值。",
+    "不新建代理，不按每个模块重复消耗一个代理。",
+    "不指定真实负责人：不擅自从未提供的项目成员里选择 assigned_id。",
+    "不设置 Story 级日期，不设置迭代，不写远端日期字段。"
+  ],
+  "dependency_structure": {
+    "nodes": [
+      "user",
+      "role-permission",
+      "department",
+      "team",
+      "user-department",
+      "user-team",
+      "goal",
+      "task",
+      "task-user",
+      "journal",
+      "ai-report",
+      "common"
+    ],
+    "edges": {
+      "user": [
+        "department",
+        "role-permission",
+        "team",
+        "user-department",
+        "user-team"
+      ],
+      "role-permission": [
+        "ai-report",
+        "common",
+        "department",
+        "goal",
+        "journal",
+        "task",
+        "task-user",
+        "team",
+        "user"
+      ],
+      "department": [
+        "common",
+        "role-permission",
+        "team",
+        "user",
+        "user-department"
+      ],
+      "team": [
+        "common",
+        "department",
+        "role-permission",
+        "user",
+        "user-department",
+        "user-team"
+      ],
+      "user-department": [
+        "common",
+        "department",
+        "role-permission",
+        "team",
+        "user"
+      ],
+      "user-team": [
+        "role-permission",
+        "team",
+        "user"
+      ],
+      "goal": [
+        "common",
+        "role-permission",
+        "user"
+      ],
+      "task": [
+        "common",
+        "department",
+        "role-permission",
+        "task-user",
+        "team",
+        "user"
+      ],
+      "task-user": [
+        "common",
+        "role-permission",
+        "task",
+        "user",
+        "user-department"
+      ],
+      "journal": [
+        "ai-report",
+        "common",
+        "role-permission",
+        "task",
+        "user"
+      ],
+      "ai-report": [
+        "common",
+        "journal",
+        "role-permission",
+        "task",
+        "user"
+      ],
+      "common": [
+        "ai-report",
+        "goal",
+        "journal",
+        "role-permission",
+        "task",
+        "task-user",
+        "user"
+      ]
+    },
+    "strongly_connected_components": [
+      [
+        "ai-report",
+        "common",
+        "department",
+        "goal",
+        "journal",
+        "role-permission",
+        "task",
+        "task-user",
+        "team",
+        "user",
+        "user-department",
+        "user-team"
+      ]
+    ],
+    "graph_is_irreducible": true,
+    "mutual_pairs_inside_the_single_scc": [
+      [
+        "user",
+        "user-department"
+      ],
+      [
+        "user",
+        "user-team"
+      ],
+      [
+        "department",
+        "user-department"
+      ],
+      [
+        "team",
+        "user-department"
+      ],
+      [
+        "team",
+        "user-team"
+      ]
+    ],
+    "dependency_waves_after_collapsing_cycles": {
+      "0": [
+        "ai-report",
+        "common",
+        "department",
+        "goal",
+        "journal",
+        "role-permission",
+        "task",
+        "task-user",
+        "team",
+        "user",
+        "user-department",
+        "user-team"
+      ]
+    },
+    "cycle_note": "来源依赖不可分层：全部 12 个模块互相可达，强连通分量只有一个 （role-permission 与其余模块互指，且 user-department / user-team 又反过来依赖 role-permission 与 department / team）。因此这份依赖图对排序不提供任何可用约束 —— 本排期的阶段顺序不来自依赖拓扑，而来自业务事实方向：先身份/权限/组织事实，后任务审核/关联/日志报告依赖。本草稿不修改来源里的任何依赖声明，也不据此判定业务规则。",
+    "ordering_rule": "先按 dependencies 求强连通分量并折叠成凝聚图（结果：12 个模块同属一个强连通分量，凝聚图只有一个节点，无法产生分层，依赖波次全部为 0）。因此阶段顺序改用业务事实方向归并：身份/权限/组织事实 → 归属关系与目标来源 → 任务审核/关联/日志与报告 → AI 读取、公共联调与回归缓冲。这是显式的排序假设，可在本文件中被审阅，不是从依赖拓扑推导出来的结论。"
+  },
+  "capacity": {
+    "people": 5,
+    "free_full_days_per_person_per_week": 3,
+    "person_days_per_week": 15,
+    "weeks": 4,
+    "total_person_days": 60,
+    "statement": "该数字是整组可投入容量，不是已承诺工作量，也不是对各 Epic 的工时分配；本轮不把 60 人天摊成每个 Epic 的固定天数。",
+    "not_a_commitment": true
+  },
+  "phases": [
+    {
+      "id": "P1",
+      "name": "基础身份与授权（身份 / 职位 / 权限 / 组织定义）",
+      "weeks": [
+        1
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-18",
+      "main_line": "先把「谁是谁、什么职位、五取值层级、谁能对哪个资源做什么」变成可判定的事实，再让任何人去写业务数据。本条覆盖用户身份与职位层级、权威权限矩阵与判定、以及部门与团队的实体定义与基线。",
+      "milestone": "用户身份与职位层级事实可用；权限矩阵判定入口可核验；部门/团队实体与负责人事实可控。",
+      "parallel_note": "四个 Epic 在整组容量内并行；user 独立事实（记录/字段/职位取值）不等待权限矩阵，涉及判定的写入串到 role-permission 判定入口之后。",
+      "epics": [
+        "user",
+        "role-permission",
+        "department",
+        "team"
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "关系事实与任务主链路启动（归属关系 / 目标来源 / 任务记录）",
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25",
+      "main_line": "在身份与组织定义之上建立「归属关系」事实，并同时启动任务主链路的最小可用面：任务的持久化字段、来源判定与创建进入待审核/进行中。",
+      "milestone": "用户—部门/团队双向归属查询一致；目标记录与身份约束成立；任务可创建并进入正确初始状态。",
+      "parallel_note": "user-department 与 user-team 是彼此的对偶关系，可并行；task 核心不等待审核通过，但审核/驳回子路径依赖 role-permission 的资格判定。",
+      "epics": [
+        "user-department",
+        "user-team",
+        "goal",
+        "task"
+      ]
+    },
+    {
+      "id": "P3",
+      "name": "任务审核与关联、日志与报告生成（审核闭环 / 关联人 / 日志 / AI 生成）",
+      "weeks": [
+        3
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-01",
+      "main_line": "把任务从「能创建」推到「能审核、能终止、能按角色看」，补上关联人这一多对多事实，再让日志原文保存成为 AI 报告的触发源。",
+      "milestone": "任务四状态审核合同可核验；关联人记录与详情关联人段一致；日志每人每天一条且原文保存优先；AI 报告可被触发并以固定键集合整体写入。",
+      "parallel_note": "task 本条收尾（审核/终止/管理端/日历），与 task-user 并行；journal 与 ai-report 的生成侧并行，ai-report 读取侧留在 P4。",
+      "epics": [
+        "task",
+        "task-user",
+        "journal",
+        "ai-report"
+      ]
+    },
+    {
+      "id": "P4",
+      "name": "AI 报告读取、公共联调与全组回归缓冲（横切 / 联调 / 缓冲）",
+      "weeks": [
+        4
+      ],
+      "start_date": "2026-11-02",
+      "end_date": "2026-11-08",
+      "main_line": "收口 AI 报告的读取侧与页面三板块，把公共能力的剩余部分（联调、页面框架、部署与流水线维护）与全组回归放在同一个缓冲周；common 的已完成基础设施不重复排实施。",
+      "milestone": "AI 报告读取权限可区分缺席/拦截/失败；主页四格与导航可完整走通；全组回归与容量缓冲完成，未估算范围明确记录为遗留。",
+      "parallel_note": "common 按整组资源贯穿四周，P4 只保留剩余联调与维护；该周同时承担未完成工作的缓冲，不承诺所有 243 条 Requirement 收口。",
+      "epics": [
+        "ai-report",
+        "common"
+      ]
+    }
+  ],
+  "weekly_capacity": [
+    {
+      "index": 1,
+      "start": "2026-10-12",
+      "end": "2026-10-18",
+      "capacity_person_days": 15
+    },
+    {
+      "index": 2,
+      "start": "2026-10-19",
+      "end": "2026-10-25",
+      "capacity_person_days": 15
+    },
+    {
+      "index": 3,
+      "start": "2026-10-26",
+      "end": "2026-11-01",
+      "capacity_person_days": 15
+    },
+    {
+      "index": 4,
+      "start": "2026-11-02",
+      "end": "2026-11-08",
+      "capacity_person_days": 15
+    }
+  ],
+  "epics": [
+    {
+      "epic_key": "user.epic",
+      "epic_name": "用户业务表模块",
+      "issue_id": 71163316,
+      "module_id": 6020448,
+      "module_name": "用户",
+      "primary_phase": "P1",
+      "phases_spanned": [
+        "P1",
+        "P2"
+      ],
+      "weeks": [
+        1,
+        2
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-25",
+      "declared_dependencies": [
+        "department",
+        "role-permission",
+        "team",
+        "user-department",
+        "user-team"
+      ],
+      "dependency_wave": 0,
+      "features": 3,
+      "stories": 10,
+      "distinct_requirement_refs": 20,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "身份与个人信息事实、五个职位取值与层级、人员录入/变更/离职生命周期、本人改密与退出登录、首次登录授权事实",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "role-permission.epic",
+      "epic_name": "职位—权限实体关系业务表模块",
+      "issue_id": 71163315,
+      "module_id": 6020447,
+      "module_name": "职位-权限实体关系",
+      "primary_phase": "P1",
+      "phases_spanned": [
+        "P1",
+        "P2"
+      ],
+      "weeks": [
+        1,
+        2
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-25",
+      "declared_dependencies": [
+        "ai-report",
+        "common",
+        "department",
+        "goal",
+        "journal",
+        "task",
+        "task-user",
+        "team",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 3,
+      "stories": 9,
+      "distinct_requirement_refs": 16,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "权限实体三段语义、权威权限矩阵与判定事实、下级职位层级、任务审核资格、系统报告生成豁免、管理端登录职位准入",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "department.epic",
+      "epic_name": "部门业务表模块",
+      "issue_id": 71163523,
+      "module_id": 6020458,
+      "module_name": "部门",
+      "primary_phase": "P1",
+      "phases_spanned": [
+        "P1"
+      ],
+      "weeks": [
+        1
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-18",
+      "declared_dependencies": [
+        "common",
+        "role-permission",
+        "team",
+        "user",
+        "user-department"
+      ],
+      "dependency_wave": 0,
+      "features": 3,
+      "stories": 4,
+      "distinct_requirement_refs": 4,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "部门记录与负责人、部门创建与范围约束、组织架构树部门分段",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "team.epic",
+      "epic_name": "团队业务表模块",
+      "issue_id": 71163524,
+      "module_id": 6020459,
+      "module_name": "团队",
+      "primary_phase": "P1",
+      "phases_spanned": [
+        "P1"
+      ],
+      "weeks": [
+        1
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-18",
+      "declared_dependencies": [
+        "common",
+        "department",
+        "role-permission",
+        "user",
+        "user-department",
+        "user-team"
+      ],
+      "dependency_wave": 0,
+      "features": 3,
+      "stories": 5,
+      "distinct_requirement_refs": 6,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "团队实体事实（无部门字段）、按部门范围创建与任命、组织树团队节点与推导事实",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "user-department.epic",
+      "epic_name": "用户—部门关系业务表模块",
+      "issue_id": 71163556,
+      "module_id": 6020462,
+      "module_name": "用户-部门关系",
+      "primary_phase": "P2",
+      "phases_spanned": [
+        "P2"
+      ],
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25",
+      "declared_dependencies": [
+        "common",
+        "department",
+        "role-permission",
+        "team",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 2,
+      "stories": 3,
+      "distinct_requirement_refs": 4,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "用户—部门多对多成员关系写入与完整性、双向查询与组织树事实",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "user-team.epic",
+      "epic_name": "用户—团队关系业务表模块",
+      "issue_id": 71163555,
+      "module_id": 6020461,
+      "module_name": "用户-团队关系",
+      "primary_phase": "P2",
+      "phases_spanned": [
+        "P2"
+      ],
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25",
+      "declared_dependencies": [
+        "role-permission",
+        "team",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 3,
+      "stories": 3,
+      "distinct_requirement_refs": 5,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "用户—团队多对多成员关系、团队负责人补入成员、关系键查询与树事实",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "goal.epic",
+      "epic_name": "目标业务表模块",
+      "issue_id": 71163304,
+      "module_id": 6020446,
+      "module_name": "目标",
+      "primary_phase": "P2",
+      "phases_spanned": [
+        "P2"
+      ],
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25",
+      "declared_dependencies": [
+        "common",
+        "role-permission",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 4,
+      "stories": 5,
+      "distinct_requirement_refs": 6,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "目标记录持久化、创建编辑的身份约束、目标权限判定、公司十大动向来源与主页槽位",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "task.epic",
+      "epic_name": "任务业务表模块",
+      "issue_id": 71163452,
+      "module_id": 6020455,
+      "module_name": "任务",
+      "primary_phase": "P2",
+      "phases_spanned": [
+        "P2",
+        "P3"
+      ],
+      "weeks": [
+        2,
+        3
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-11-01",
+      "declared_dependencies": [
+        "common",
+        "department",
+        "role-permission",
+        "task-user",
+        "team",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 8,
+      "stories": 18,
+      "distinct_requirement_refs": 31,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "任务持久化四状态审核合同、来源判定、审核接受驳回、终止、进度展示口径、管理端增删改查与十大任务设置、管理端首页统计、员工端列表/详情/日历与主页任务区",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "task-user.epic",
+      "epic_name": "任务—用户关系业务表模块",
+      "issue_id": 71163525,
+      "module_id": 6020460,
+      "module_name": "任务-用户关系",
+      "primary_phase": "P3",
+      "phases_spanned": [
+        "P3"
+      ],
+      "weeks": [
+        3
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-01",
+      "declared_dependencies": [
+        "common",
+        "role-permission",
+        "task",
+        "user",
+        "user-department"
+      ],
+      "dependency_wave": 0,
+      "features": 4,
+      "stories": 8,
+      "distinct_requirement_refs": 11,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "任务—用户关联两端记录与唯一键、跨部门上级判定、随任务审核的写入、我的任务前十、主页磁贴框架、任务面两态与详情关联人段",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "journal.epic",
+      "epic_name": "日志业务表模块",
+      "issue_id": 71163459,
+      "module_id": 6020457,
+      "module_name": "日志",
+      "primary_phase": "P3",
+      "phases_spanned": [
+        "P3",
+        "P4"
+      ],
+      "weeks": [
+        3,
+        4
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-08",
+      "declared_dependencies": [
+        "ai-report",
+        "common",
+        "role-permission",
+        "task",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 3,
+      "stories": 8,
+      "distinct_requirement_refs": 15,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "日志字段与每人每天一条、当天编辑、保存原文优先于报告、不拆解 AI 日志、资源权限、最近日志查询、历史全文阅读、任务引用面",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "ai-report.epic",
+      "epic_name": "AI 分析报告业务表模块",
+      "issue_id": 71163458,
+      "module_id": 6020456,
+      "module_name": "AI分析报告",
+      "primary_phase": "P3",
+      "phases_spanned": [
+        "P3",
+        "P4"
+      ],
+      "weeks": [
+        3,
+        4
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-08",
+      "declared_dependencies": [
+        "common",
+        "journal",
+        "role-permission",
+        "task",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 5,
+      "stories": 11,
+      "distinct_requirement_refs": 17,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "用户+日期唯一记录、保存后自动触发、固定键集合 JSON 校验与整体写入、过时结果不覆盖、失败不降级、读取权限判定、页面三板块与客观数据",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    },
+    {
+      "epic_key": "common.epic",
+      "epic_name": "公共能力模块（非业务表）",
+      "issue_id": 71163317,
+      "module_id": 6020449,
+      "module_name": "公共能力",
+      "primary_phase": "P4",
+      "phases_spanned": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ],
+      "weeks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-11-08",
+      "declared_dependencies": [
+        "ai-report",
+        "goal",
+        "journal",
+        "role-permission",
+        "task",
+        "task-user",
+        "user"
+      ],
+      "dependency_wave": 0,
+      "features": 15,
+      "stories": 53,
+      "distinct_requirement_refs": 119,
+      "effort_estimate": null,
+      "effort_estimate_note": "未估算工作量：来源未提供任何工作量、故事点或工时口径，本轮不捏造时长。",
+      "main_line": "服务端分层与统一响应/异常/健康检查、数据访问与接口契约、容器化部署与传输安全、自包含构建与流水线、两端入口与公共界面体验、主页四格框架与摘要只读、规格与协作规范（已完成基础设施为主，剩余联调与维护）",
+      "group_priority": "先身份/权限/组织事实，后任务审核/关联/日志报告依赖"
+    }
+  ],
+  "major_pending_dependencies": [
+    {
+      "question": "Q-43",
+      "topic": "AI 输出固定键集合未列举",
+      "impact": "影响 ai-report 的生成与校验合同（报告 JSON 键集合）；未确认前只排到「生成能力」阶段，不定键值。",
+      "affected_epics": [
+        "ai-report",
+        "common"
+      ],
+      "status": "实现中暂定，待需求方确认"
+    },
+    {
+      "question": "Q-42",
+      "topic": "登录与凭据形式未规定（口令、令牌、引导管理员）",
+      "impact": "影响 user 的登录/退出/改密与会话失效，以及 role-permission 的管理端登录职位准入；鉴权机制未定值前只排接口位置，不锁定实现。",
+      "affected_epics": [
+        "user",
+        "role-permission"
+      ],
+      "status": "实现中暂定，待需求方确认"
+    },
+    {
+      "question": "Q-51",
+      "topic": "AI 凭据未注入部署目标",
+      "impact": "影响 ai-report 在部署目标上的可演示性：生成侧可能直接失败（规格要求不降级）。",
+      "affected_epics": [
+        "ai-report",
+        "common"
+      ],
+      "status": "实现中暂定，待需求方确认"
+    },
+    {
+      "question": "Q-52",
+      "topic": "客户端如何信任自签名证书未规定",
+      "impact": "影响前端与后端 TLS 联调，是「前后端联调」阶段的硬空档。",
+      "affected_epics": [
+        "common",
+        "user"
+      ],
+      "status": "实现中暂定，待需求方确认"
+    },
+    {
+      "question": "Q-59",
+      "topic": "管理端与横切审计的五处规格冲突（含共享目录契约生成物、两端客户端产出）",
+      "impact": "影响 common 的接口契约与入口结构，以及联调阶段的目录边界。",
+      "affected_epics": [
+        "common",
+        "role-permission"
+      ],
+      "status": "待答复（逐条）"
+    },
+    {
+      "question": "Q-62",
+      "topic": "任务审核后的变更与再次提交未定义",
+      "impact": "影响 task 的状态机与 task-user 随审核写入的路径；当前不提供已驳回再次提交转换。",
+      "affected_epics": [
+        "task",
+        "task-user"
+      ],
+      "status": "待答复"
+    },
+    {
+      "question": "Q-61 / Q-64 / Q-60",
+      "topic": "任务进度、任务完成率、活跃度与工作量的统计口径未定义",
+      "impact": "影响 task、ai-report、user 与 common 页面上的展示口径；未确认前只保留展示位置并标注待定。",
+      "affected_epics": [
+        "task",
+        "ai-report",
+        "user",
+        "common"
+      ],
+      "status": "待答复"
+    },
+    {
+      "question": "Q-66 / Q-67 / Q-68 / Q-69",
+      "topic": "公司十大目标数据定义与接入、十大任务设置权限与显示机制、周视图时间轴细节",
+      "impact": "影响 goal、task 与 common 主页区域；搁置期间不补接口、不补展示机制。",
+      "affected_epics": [
+        "goal",
+        "task",
+        "common"
+      ],
+      "status": "搁置"
+    },
+    {
+      "question": "Q-47",
+      "topic": "团队负责人任命前提",
+      "impact": "影响 team、user-team 的写入顺序（先把人加入本部门，再任命负责人）。",
+      "affected_epics": [
+        "team",
+        "user-team",
+        "user-department"
+      ],
+      "status": "实现中暂定，待需求方确认"
+    },
+    {
+      "question": "Q-48 / Q-49",
+      "topic": "本机 Flutter 工具链编译崩溃、无 Android 设备与模拟器",
+      "impact": "影响 common 的 APK 产出与原型流程验证；不阻塞服务端。",
+      "affected_epics": [
+        "common"
+      ],
+      "status": "待答复"
+    }
+  ],
+  "open_question_census": {
+    "source": "openspec/codearts/modules/*/draft.json 的 pending_questions 及 QUESTIONS.md",
+    "total_numbered_questions": 21,
+    "retained_in_full": true,
+    "counts_by_story_reference": {
+      "Q-42": 4,
+      "Q-43": 2,
+      "Q-44": 1,
+      "Q-45": 1,
+      "Q-47": 5,
+      "Q-48": 1,
+      "Q-49": 1,
+      "Q-51": 1,
+      "Q-52": 1,
+      "Q-56": 6,
+      "Q-58": 5,
+      "Q-59": 6,
+      "Q-60": 1,
+      "Q-61": 2,
+      "Q-62": 3,
+      "Q-63": 4,
+      "Q-64": 3,
+      "Q-66": 1,
+      "Q-67": 2,
+      "Q-68": 1,
+      "Q-69": 1
+    },
+    "note": "仅列出重大影响项作为待定依赖；其余问题原样保留在 QUESTIONS.md，不在本排期定值或重审。"
+  },
+  "scope_reality_check": {
+    "epics": 12,
+    "features": 56,
+    "stories": 137,
+    "work_items": 205,
+    "requirements_total": 243,
+    "business_table_backend_requirements": 83,
+    "statement": "205 个工作项 / 243 条 Requirement 未估算；本排期只给阶段与周区间，不声称 60 人天可完成上述全部范围。"
+  },
+  "evidence_sources": [
+    {
+      "path": "openspec/codearts/inventory.md",
+      "use": "12 模块、12 Epic、56 Feature、137 Story、205 工作项与模块 ID"
+    },
+    {
+      "path": "openspec/codearts/modules/<module>/draft.json",
+      "use": "跨模块依赖、Feature/Story 结构、来源 Requirement 与待确认问题"
+    },
+    {
+      "path": "openspec/codearts/modules/<module>/remote.json",
+      "use": "真实 Epic issue_id 与分类 module_id"
+    },
+    {
+      "path": "QUESTIONS.md",
+      "use": "21 个未决问题现状（重大影响项见 major_pending_dependencies）"
+    },
+    {
+      "path": "openspec/codearts/agents.md",
+      "use": "模块责任代理的既有责任划分（不含真实姓名）"
+    }
+  ]
+}
