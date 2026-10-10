@@ -113,11 +113,14 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进、密码的散列转换与持久化集中在一处、读取按场景选择字段并分页 |
+| 用户 | Epic | [71163316 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 密码的散列转换与持久化集中在一处（用户 段） |
+| 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 密码的散列转换与持久化集中在一处 |
+| 用户 | Story | [71163345 本人修改密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163345) | 密码的散列转换与持久化集中在一处 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进、读取按场景选择字段并分页（公共能力 段） |
 | 公共能力 | Feature | [71163355 数据访问与迁移](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163355) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进 |
 | 公共能力 | Story | [71163356 MySQL 连接池按环境区分](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163356) | MySQL 连接 |
 | 公共能力 | Story | [71163357 实体与通讯形状分处两个目录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163357) | 数据实体与通讯形状分处两个目录 |
 | 公共能力 | Story | [71163408 一个表一个仓储与实体文件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163408) | 一个表一个文件 |
 | 公共能力 | Story | [71163409 表结构由版本化迁移脚本演进](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163409) | 表结构由版本化迁移脚本演进 |
-
-尚未录入：密码的散列转换与持久化集中在一处、读取按场景选择字段并分页 两条 Requirement 尚无对应的 Feature 或 Story 需求项，待父代理录入后补齐关联并更新覆盖范围。
+| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 读取按场景选择字段并分页 |
+| 公共能力 | Story | [71163950 读取契约：分页摘要与单对象详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163950) | 读取按场景选择字段并分页 |

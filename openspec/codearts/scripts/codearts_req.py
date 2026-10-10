@@ -70,8 +70,44 @@ SOURCE_KEY_LABEL = "来源标识"
 SOURCE_KEY_RE = re.compile(SOURCE_KEY_LABEL + r"[：:]\s*([A-Za-z0-9._\-]+)")
 
 #: 反向引用固定到共同基线的提交，而不是会移动的分支名：SPEC 里的链接长期有效。
-DEFAULT_REPO_URL = "https://github.com/ChesterNotChest/pandora-actions/blob/90b0673acd9cb0b6306ea674bd905bccc2073d00"
+#: 维护说明：**不要在这里写死某个提交**。基线随同步演进，写死会重演「初始 90b anchor 被误当
+#: 永久反链」。默认值改为按需从 ``openspec/codearts/manifest.json`` 的 ``source_revision``
+#: 解析（见 :func:`current_repo_url`），显式 ``--repo-url`` / ``repo_url=`` 仍然最高优先。
+REPO_BASE = "https://github.com/ChesterNotChest/pandora-actions"
 DEFAULT_REPO_SPEC_DIR = "openspec/specs"
+DEFAULT_MANIFEST_PATH = Path(__file__).resolve().parents[1] / "manifest.json"
+_REPO_URL_CACHE: dict[str, str] = {}
+
+
+def current_repo_url(manifest_path: Path | str | None = None) -> str:
+    """反链基址 = 清单 ``source_revision``（40 位提交），不写死具体提交。
+
+    顺序：显式传入的 ``repo_url``（调用方）→ 本函数。清单缺失或 revision 不是 40 位十六进制时
+    直接报错，而不是悄悄退回某个旧 anchor——旧的固定提交会让「反链指向的内容」与当前合同脱节。
+    """
+    path = Path(manifest_path or DEFAULT_MANIFEST_PATH)
+    key = str(path)
+    if key in _REPO_URL_CACHE:
+        return _REPO_URL_CACHE[key]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise PreconditionError(
+            f"无法从清单解析反链基址：{path}（{exc}）；请在调用处显式传 repo_url") from exc
+    revision = data.get("source_revision")
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+        raise PreconditionError(
+            f"清单 {path} 的 source_revision={revision!r} 不是 40 位提交，"
+            "拒绝用分支或不明确的基址生成反链")
+    _REPO_URL_CACHE[key] = f"{REPO_BASE}/blob/{revision}"
+    return _REPO_URL_CACHE[key]
+
+
+def __getattr__(name: str) -> Any:
+    """兼容旧调用 ``cr.DEFAULT_REPO_URL``：按清单**动态**解析，不再是写死常量。"""
+    if name == "DEFAULT_REPO_URL":
+        return current_repo_url()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 #: 校验上限。模块 description 是短字段（255），长内容一律放在工作项描述里。
 MAX_MODULE_DESCRIPTION_CHARS = 255
@@ -284,10 +320,12 @@ def build_description(*, source_key: str, specs: Sequence[str] = (),
                       requirement_pairs: Sequence[tuple] = (), summary: Optional[str] = None,
                       confirmed: Sequence[str] = (), pending: Sequence[str] = (),
                       acceptance: Sequence[str] = (), dependencies: Sequence[str] = (),
-                      repo_url: Optional[str] = DEFAULT_REPO_URL,
+                      repo_url: Optional[str] = None,
                       spec_dir: str = DEFAULT_REPO_SPEC_DIR) -> str:
     """工作项描述（HTML 段落）。完整消费 README 的 description / acceptance /
     sources(逐 spec.Requirement) / pending_questions / dependencies 与规格反向引用。"""
+    if repo_url is None:
+        repo_url = current_repo_url()
     parts: list[str] = [html_paragraph(f"{SOURCE_KEY_LABEL}：{source_key}", strong=True)]
     if summary:
         parts.append(html_paragraph(summary))
@@ -1293,7 +1331,7 @@ def _sources_of(node: dict) -> tuple[list[str], list[tuple]]:
 
 
 def ensure_draft(client: HcloudClient, checkpoint: Checkpoint, project_id: str, draft: dict, *,
-                 apply: bool = False, repo_url: Optional[str] = DEFAULT_REPO_URL) -> dict:
+                 apply: bool = False, repo_url: Optional[str] = None) -> dict:
     """按 draft.json 录入：模块 → Epic → Feature → Story（严格逐级，Task 暂缓）。
 
     完整消费 README 字段：description/summary、acceptance、sources(逐 spec.Requirement)、
@@ -1508,7 +1546,8 @@ def build_parser() -> argparse.ArgumentParser:
     ensure.add_argument("--draft", required=True)
     ensure.add_argument("--apply", action="store_true")
     ensure.add_argument("--checkpoint", default=None)
-    ensure.add_argument("--repo-url", default=DEFAULT_REPO_URL)
+    ensure.add_argument("--repo-url", default=None,
+                        help="反向引用基址；默认取 manifest.source_revision（不写死提交）")
     ensure.set_defaults(func=cmd_ensure)
 
     record = sub.add_parser(

@@ -53,4 +53,8 @@
 
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
-尚未录入：本规格为新建 `frontend--admin-goal-archive` capability，尚无对应 CodeArts 需求项。待录入范围：归档页只展示已归档目标、归档页只读且不提供恢复、归档查询权限与编辑权限分开。后端合同来源为 71163304 目标业务表模块，其覆盖范围不含本页行为。链接与层级由父代理统一录入后补齐，本规格不虚构需求项 ID 或 URL。
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 目标 | Epic | [71163304 目标业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 归档页只展示已归档目标、归档页只读且不提供恢复、归档查询权限与编辑权限分开 |
+| 目标 | Feature | [71163946 管理端目标展示配置与归档](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163946) | 归档页只展示已归档目标、归档页只读且不提供恢复、归档查询权限与编辑权限分开 |
+| 目标 | Story | [71163954 归档目标只读页与查询权限分离](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163954) | 归档页只展示已归档目标、归档页只读且不提供恢复、归档查询权限与编辑权限分开 |

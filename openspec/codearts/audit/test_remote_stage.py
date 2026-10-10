@@ -760,17 +760,77 @@ class CacheEvidenceTest(unittest.TestCase):
         self.assertIsNotNone(issue)
         self.assertEqual(issue.severity, "FAIL")
 
+    def write_manifest_for(self, case: dict, specs: list[str]) -> Path:
+        """为给定 specs 目录生成一份结构完整、覆盖完整的离线清单（规模不写死）。"""
+        module = V._load_manifest_module()
+        known = module.spec_requirements(case["specs_dir"])
+        sources = [{"spec": spec, "requirements": known[spec]}
+                   for spec in specs if known.get(spec)]
+        data = {
+            "schema_version": 1,
+            "project": {"id": PROJECT, "name": "爱与正义的火箭队"},
+            "source_revision": "90b0673acd9cb0b6306ea674bd905bccc2073d00",
+            "modules": [{"key": "user", "id": 9001, "name": "用户", "epic_id": 100}],
+            "items": [
+                {"key": "user.epic", "id": 100, "tracker_id": 5, "module": "user",
+                 "parent_id": None, "name": "用户业务表模块", "sources": []},
+                {"key": "user.feature.x", "id": 101, "tracker_id": 6, "module": "user",
+                 "parent_id": 100, "name": "特性", "sources": []},
+                {"key": "user.story.x", "id": 102, "tracker_id": 7, "module": "user",
+                 "parent_id": 101, "name": "故事", "sources": sources},
+            ],
+            "plans": [],
+        }
+        path = case["base"] / "manifest.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
+        return path
+
     def test_valid_manifest_without_checkpoints_is_not_live_checked(self) -> None:
-        case = self.build("manifest-static", {}, specs=[], to_cache=False)
-        audit = V.run(V.DEFAULT_SPECS_DIR, case["modules_dir"], QUESTIONS,
+        case = self.build("manifest-static", {}, specs=self.SPECS, to_cache=False)
+        manifest = self.write_manifest_for(case, self.SPECS)
+        audit = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
                       strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"],
-                      manifest_path=V.DEFAULT_MANIFEST)
-        self.assertIsNotNone(issue_for(audit, "manifest_ok"), "持久清单本身必须通过结构校验")
+                      manifest_path=manifest)
+        self.assertIsNotNone(issue_for(audit, "manifest_ok"), "清单本身必须通过结构与覆盖校验")
         issue = issue_for(audit, "manifest_not_live_checked")
         self.assertIsNotNone(issue, "没有 checkpoint 时必须报告未实时核验")
         self.assertEqual(issue.severity, "REVIEW")
         self.assertEqual(codes(audit, prefix="manifest_checkpoint"), [],
                          "没有 checkpoint 时不得声称永久映射已核对")
+
+    def test_manifest_not_covering_current_specs_is_fail(self) -> None:
+        """当前 SPEC inventory 有未录入项时必须 FAIL，不能因为「规模随便」而静默通过。"""
+        case = self.build("manifest-uncovered", {}, specs=self.SPECS, to_cache=False)
+        manifest = self.write_manifest_for(case, self.SPECS)
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["items"][2]["sources"] = []                      # 覆盖被掏空
+        manifest.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8",
+                            newline="\n")
+        audit = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                      strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"],
+                      manifest_path=manifest)
+        issue = issue_for(audit, "manifest_invalid")
+        self.assertIsNotNone(issue, "SPEC Requirement 未覆盖必须报 FAIL")
+        self.assertEqual(issue.severity, "FAIL")
+
+    def test_manifest_frozen_baseline_drift_is_fail(self) -> None:
+        """显式传入冻结基线时，规模/字段漂移必须 FAIL（默认不比对固定规模）。"""
+        case = self.build("manifest-baseline", {}, specs=self.SPECS, to_cache=False)
+        manifest = self.write_manifest_for(case, self.SPECS)
+        module = V._load_manifest_module()
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        frozen = module.freeze_baseline(data, specs_dir=case["specs_dir"],
+                                        frozen_at="2026-10-11T00:00:00+00:00")
+        frozen["items"]["9999"] = {"key": "user.story.gone", "tracker_id": 7, "module": "user",
+                                   "parent_id": 101, "name": "已撤下的故事"}
+        baseline = case["base"] / "baseline.json"
+        module.save_baseline(baseline, frozen)
+        audit = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                      strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"],
+                      manifest_path=manifest, manifest_baseline=baseline)
+        issue = issue_for(audit, "manifest_invalid")
+        self.assertIsNotNone(issue, "相对冻结基线的缺失必须 FAIL")
+        self.assertEqual(issue.severity, "FAIL")
 
     def test_legacy_repo_ref_is_not_treated_as_description_drift(self) -> None:
         legacy = SUPPORT.DEFAULT_REPO_URL.replace("90b0673acd9cb0b6306ea674bd905bccc2073d00",

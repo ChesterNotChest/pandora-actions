@@ -131,7 +131,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 目标 | Epic | [71163304 目标业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 目标记录原文创建者编辑时间和状态、目标编辑保留身份并记录时间、已归档目标退出未结束集合并与展示配置同事务生效、目标读写采用目标资源权限、公司十大动向使用目标记录、目标集合读取与目标数计数、目标业务异常按统一错误族映射 |
+| 目标 | Epic | [71163304 目标业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 目标记录原文创建者编辑时间和状态、目标编辑保留身份并记录时间、已归档目标退出未结束集合并与展示配置同事务生效、目标读写采用目标资源权限、公司十大动向使用目标记录（目标 段） |
 | 目标 | Feature | [71163305 目标记录与编辑合同](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163305) | 目标记录原文创建者编辑时间和状态、目标编辑保留身份并记录时间 |
 | 目标 | Story | [71163306 持久化目标标识原文创建者时间与状态](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163306) | 目标记录原文创建者编辑时间和状态 |
 | 目标 | Story | [71163307 新建与修改目标保留标识和创建者](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163307) | 目标编辑保留身份并记录时间 |
@@ -139,5 +139,10 @@
 | 目标 | Story | [71163309 目标读写按 goal 资源配置判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163309) | 目标读写采用目标资源权限 |
 | 目标 | Feature | [71163311 公司十大动向的数据来源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163311) | 公司十大动向使用目标记录 |
 | 目标 | Story | [71163312 管理端公司十大动向落在目标记录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163312) | 公司十大动向使用目标记录 |
-
-> 本轮新增要求「已归档目标退出未结束集合并与展示配置同事务生效」「目标集合读取与目标数计数」「目标业务异常按统一错误族映射」尚无对应的 Feature 或 Story 需求项，当前只记入 Epic 覆盖范围并标注**尚未录入**；其条目与层级由父代理统一录入，本规格不新造需求 ID 或 URL。「目标记录原文创建者编辑时间和状态」「目标编辑保留身份并记录时间」「目标读写采用目标资源权限」「公司十大动向使用目标记录」四条要求名保留，覆盖范围文字已随正文同步。
+| 目标 | Feature | [71163946 管理端目标展示配置与归档](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163946) | 已归档目标退出未结束集合并与展示配置同事务生效 |
+| 目标 | Story | [71163955 目标展示配置选取排序与归档动作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163955) | 已归档目标退出未结束集合并与展示配置同事务生效 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 目标集合读取与目标数计数、目标业务异常按统一错误族映射（公共能力 段） |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 目标业务异常按统一错误族映射 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 目标业务异常按统一错误族映射 |
+| 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 目标集合读取与目标数计数 |
+| 公共能力 | Story | [71163947 管理端首页五项指标取自各表真实计数](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163947) | 目标集合读取与目标数计数 |

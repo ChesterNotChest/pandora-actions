@@ -21,9 +21,10 @@
 
 归属
 ----
-11 份业务表后端规格 → 各自模块代理；7 份非业务后端 + 10 份 standard/procedure
-→ common 代理；16 份 frontend → ``audit``（串行整合）。``--owner`` 必须与计划一致，
-避免跨模块写别人独占的规格。本工具不联远端、不建远端项、不改 ``modules/``。
+业务表后端规格 → 各自模块代理；非业务后端与 standard/procedure → common 代理；
+frontend → ``audit``（串行整合）。归属从 ``draft.json`` 派生（不写死份数）。
+``--owner`` 必须与计划一致，避免跨模块写别人独占的规格。本工具不联远端、不建远端项、
+不改 ``modules/``。
 """
 
 from __future__ import annotations

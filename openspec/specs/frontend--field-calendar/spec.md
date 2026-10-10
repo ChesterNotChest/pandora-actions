@@ -175,7 +175,5 @@
 | 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 默认进入月视图、视图呈现的内容为任务、参考实现不构成要求、月周日三级视图与逐级返回、月格最多三个任务行并可进入所在周、年月选择面板确认后生效、周视图按周一开始、日视图按日期筛选并覆盖该日完整任务 |
 | 任务 | Feature | [71163516 员工端日历视图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163516) | 默认进入月视图、视图呈现的内容为任务、参考实现不构成要求、月周日三级视图与逐级返回、月格最多三个任务行并可进入所在周、年月选择面板确认后生效、周视图按周一开始、日视图按日期筛选并覆盖该日完整任务 |
 | 任务 | Story | [71163517 默认月视图与月周日三级视图导航](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163517) | 默认进入月视图、视图呈现的内容为任务、参考实现不构成要求、月周日三级视图与逐级返回、周视图按周一开始、日视图按日期筛选并覆盖该日完整任务 |
-| 任务 | Story | [71163518 月格最多三条并显示剩余数量](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163518) | 月格最多三个任务行并可进入所在周 |
+| 任务 | Story | [71163518 月格最多三个任务行并可进入所在周](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163518) | 月格最多三个任务行并可进入所在周 |
 | 任务 | Story | [71163519 年月选择面板确认后生效](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163519) | 年月选择面板确认后生效 |
-
-> 「月格最多三条并显示剩余数量」已改名并改写为「月格最多三个任务行并可进入所在周」（剩余数量写法 `+n` 改为下方省略号提示）；CodeArts 条目 71163518 的现有名称仍写「剩余数量」，其名称与来源清单由父代理统一同步。「日视图按日期筛选并覆盖该日完整任务」为本轮新增要求，尚无独立 CodeArts 条目，当前只记入 Epic、Feature 与 71163517 的覆盖范围并标注**尚未录入**；不在此新造需求 ID。

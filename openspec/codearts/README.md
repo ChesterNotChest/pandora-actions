@@ -2,13 +2,13 @@
 
 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`）。
 
-需求初始化已完成：12 个分类模块 / 205 个工作项（12 Epic + 56 Feature + 137 Story）已真实录入，44 份主规格的 243 条 Requirement 全部映射，双向关联（主 SPEC 关联区 ↔ 工作项描述反链）已建立。本目录保留**日常维护**需要的轻量清单、说明和共享工具；初始化批次的一次性过程记录与一次性迁移工具已移出跟踪，只留在本地忽略缓存。关联规范见 [standard--codearts-traceability](../specs/standard--codearts-traceability/spec.md)。
+需求初始化与 **43ab430c 同步**已完成：12 个分类模块 / 217 个工作项（12 Epic + 59 Feature + 146 Story）已真实录入，49 份主规格的 319 条 Requirement 全部映射，双向关联（主 SPEC 关联区 ↔ 工作项描述反链）已建立。相对初始化批次（12 Epic + 56 Feature + 137 Story / 44 份 SPEC / 243 条 Requirement），本轮只增不删：新建 12 项、改写 205 项、迁移 1 项。**这些是快照，不是永久上限**：工具默认只校验与规模无关的结构与覆盖契约，规模要按快照核对时显式传期望或冻结基线（见下）。本目录保留**日常维护**需要的轻量清单、说明和共享工具；初始化批次的一次性过程记录与一次性迁移工具已移出跟踪，只留在本地忽略缓存。关联规范见 [standard--codearts-traceability](../specs/standard--codearts-traceability/spec.md)。
 
 ## 仓库里有什么、缓存里有什么
 
 仓库**只提交**可读的轻量资料与可复用的共享工具：
 
-- [`manifest.json`](manifest.json)：12 模块 / 205 工作项的永久映射（source key、真实 ID、tracker、父级、模块、名称）与来源 SPEC Requirement，schema_version=1。**不要把 ID 映射当草稿手工改写**。
+- [`manifest.json`](manifest.json)：12 模块 / 217 工作项的永久映射（source key、真实 ID、tracker、父级、模块、名称）与来源 SPEC Requirement，schema_version=1。**不要把 ID 映射当草稿手工改写**。
 - [`inventory.md`](inventory.md)：交付状态、真实模块 ID 表、范围与未决事项、验收证据入口。
 - [`modules/README.md`](modules/README.md)：各模块审查结论与未决范围的精简说明。
 - [`audit/`](audit/)：只读核验（`verify.py`）与主 SPEC 关联区维护工具（`assoc_footer.py`）及其离线测试。
@@ -22,8 +22,13 @@
 以下命令均为离线或只读；写远端只在明确需要时手工执行。
 
 ```powershell
-python -B openspec/codearts/scripts/manifest_store.py check             # 清单结构 + SPEC 覆盖（最常用，离线）
+python -B openspec/codearts/scripts/manifest_store.py check             # 清单结构 + 当前 SPEC 覆盖（最常用，离线）
+python -B openspec/codearts/scripts/manifest_store.py check --lenient   # 同上，另跳过模块登记表一致性
+python -B openspec/codearts/scripts/manifest_store.py check --expect-profile initialization-items  # 额外按历史快照核对规模
+python -B openspec/codearts/scripts/manifest_store.py freeze --out .cache/codearts/baseline-<日期>.json  # 冻结本次基线
+python -B openspec/codearts/scripts/manifest_store.py check --baseline .cache/codearts/baseline-<日期>.json  # 与冻结基线逐项比对
 python -B openspec/codearts/audit/verify.py --no-cache                  # 只读仓库：缺证据只报「未实时核验」
+python -B openspec/codearts/audit/verify.py --no-cache --manifest-baseline .cache/codearts/baseline-<日期>.json
 python -B openspec/codearts/audit/verify.py --require-remote --strict   # 严格验收（读缓存 checkpoint）
 python -B openspec/codearts/audit/assoc_footer.py check                 # 主 SPEC 关联区与工作项链接比对
 python -B openspec/codearts/planning/api/plan_tool.py status            # 只读：规划列表与期望树规模
@@ -36,6 +41,12 @@ python -B openspec/codearts/audit/test_remote_stage.py
 python -B openspec/codearts/audit/test_assoc_footer.py
 python -B openspec/codearts/planning/api/tests/test_plan_tool.py
 ```
+
+**计数不是永久契约**：`check` 默认只校验 ID 唯一、层级闭合、模块↔Epic、每级齐全与
+**当前 SPEC inventory 完整覆盖**（有新增 SPEC 未录入会 FAIL，不会因为"条数随便"而通过）；
+`12/205/44/243` 只在 `--expect-profile` 或 `--baseline` 显式给出时才比对（当前 217 项按初始化快照核对必须失败）。
+规划侧同理：`plan_tool` 默认只校验层级完整性，规模要按 `INITIALIZATION_COUNTS` 之类的冻结快照显式核对。
+`freeze` 产出的基线是"每次冻结"的完整性凭据，放在 `.cache/`（已 gitignore，不进版本库）；43ab430c 同步后的冻结基线是 `.cache/codearts/baseline-history/after-43ab430c.json`。
 
 需要有意重建永久映射时（例如 SPEC 覆盖确实变化后）：
 
@@ -75,7 +86,8 @@ python -B openspec/codearts/scripts/manifest_store.py build --source-revision <4
 - 新增需求沿用既有录入机制：同一 `codearts_req.py` 的查重、结果记录与失败恢复；不创建 Task，不删除已有远端对象；同名或同一来源需求须核对后复用；写入返回不明确时先查询，不盲重试。
 - CodeArts 描述须包含来源 SPEC、Requirement 与验收条件；跨模块依赖与未决事项单独记录。
 - 管理默认值（新建状态、中优先级、不显式指定受派人/迭代/截止时间）不代表产品业务枚举或团队分工；平台实测默认将受派人设为当前创建者。
-- 反向引用链接固定到共同基线提交，不用会移动的分支名：`codearts_req.py` 的 `DEFAULT_REPO_URL` = `90b0673acd9cb0b6306ea674bd905bccc2073d00`。
+- 反向引用链接固定到**不可移动的提交**，不用会移动的分支名：`codearts_req.py` 不再硬编码提交，`current_repo_url()` 默认从 `manifest.json` 的 `source_revision` 读取（当前为 `43ab430caab7581a6404d875cc646d751836ee6d`）；传入 `--repo-url` 可显式覆盖，manifest 缺失或 `source_revision` 非法时直接报错，不猜默认值。
+- 跨模块横切覆盖与迁移 key 是**显式登记**而不是放宽校验：公共能力对业务表的横切聚合登记在 `audit/verify.py` 的 `CROSS_MODULE_AGGREGATES`（表所有权与全量覆盖仍属原模块），迁移后保留的历史 source key 登记在 `LEGACY_NODE_KEYS`；未登记的同名情形仍报 REVIEW。
 - 初始化期的一次性派发约束（每业务表一个独立代理、共享前端 SPEC 串行写入、共享 CLI 支持代理）已随批次结束，过程记录在缓存。
 
 ## 产物约定

@@ -253,10 +253,10 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有起止时间、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作、任务业务异常按统一错误族映射、任务进度展示口径待定 |
+| 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有起止时间、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作、任务进度展示口径待定（任务 段） |
 | 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、任务的来源是相对当前用户的判定、任务具有起止时间 |
 | 任务 | Story | [71163456 任务完整记录与起止时间](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163456) | 任务以总体为单位持久化、任务具有起止时间 |
-| 任务 | Story | [71163460 任务三组受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务的两组取值集合 |
+| 任务 | Story | [71163460 任务两组受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务的两组取值集合 |
 | 任务 | Story | [71163464 来源由创建者与当前用户判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163464) | 来源不是任务的存储列、任务的来源是相对当前用户的判定 |
 | 任务 | Feature | [71163468 创建与审核状态机](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163468) | 任务状态、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作 |
 | 任务 | Story | [71163473 公司成员创建与向下级派发任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163473) | 公司成员均可创建任务、上级可向下级无条件派发任务 |
@@ -267,5 +267,10 @@
 | 任务 | Story | [71163493 完成率分子仅计已关闭任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163493) | 完成率分子仅统计已关闭任务 |
 | 任务 | Feature | [71163497 进度不落列与口径待定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163497) | 进度不由任务承载、任务进度展示口径待定 |
 | 任务 | Story | [71163501 任务不持久化进度且展示口径待定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163501) | 进度不由任务承载、任务进度展示口径待定 |
-
-> 「任务查询先过滤后排序」「任务业务异常按统一错误族映射」为本轮新增要求，尚无独立 CodeArts 条目，当前只记入 Epic 覆盖范围并标注**尚未录入**；其条目与层级由父代理统一录入，不在此新造需求 ID。「任务的三组取值集合」「任务具有优先级」为废除项：前者改名为「任务的两组取值集合」，后者不再对应任何要求，CodeArts 条目 71163460（任务三组受限取值）的名称与来源清单由父代理同步。「来源不是任务的存储列」与「任务的来源是相对当前用户的判定」未改名，仅「任务以总体为单位持久化」正文修正为来源不落列、读取时派生返回，CodeArts 条目 71163456 的名称与来源清单由父代理同步。
+| 任务 | Feature | [71163504 管理端任务管理、公司十大任务与首页统计](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163504) | 任务查询先过滤后排序 |
+| 任务 | Story | [71163506 管理端任务完整增删改查](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163506) | 任务查询先过滤后排序 |
+| 任务 | Feature | [71163512 员工端任务列表与详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 任务查询先过滤后排序 |
+| 任务 | Story | [71163514 个人十大任务列表框架与进入详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163514) | 任务查询先过滤后排序 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 任务业务异常按统一错误族映射（公共能力 段） |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 任务业务异常按统一错误族映射 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 任务业务异常按统一错误族映射 |

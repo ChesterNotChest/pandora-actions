@@ -25,8 +25,19 @@ python -B openspec/codearts/audit/assoc_footer.py plan                  # 计划
 
 `assoc-plan.json` / `assoc-plan.md`（完整关联区计划）、`audit-notes.md`、`coverage.md`（上一轮严格验收报告）都在 `.cache/codearts/audit/`。仓库只保留本说明与工具源码；结论摘要见 [`../inventory.md`](../inventory.md)。排期与规划的远端证据在 `.cache/codearts/planning/`。
 
+## 已登记的决策（不是放宽校验）
+
+两处需要人工决策、且已被明确登记的情形，工具按登记判定，未登记时仍报 REVIEW：
+
+| 登记 | 位置 | 语义 |
+|---|---|---|
+| `CROSS_MODULE_AGGREGATES` | `verify.py` 顶部 | 模块对业务主规格的**横切聚合**（公共能力承担各表的计数/统一错误族要求）；表的所有权与全量 Requirement 覆盖仍属原模块，未登记的跨模块覆盖仍报 REVIEW。 |
+| `LEGACY_NODE_KEYS` | `verify.py` 顶部 | 迁移后**保留的历史 source key**（改父级/模块但不重命名来源标识，保证可追溯）；未登记的 key 前缀不符仍报 REVIEW。 |
+
 ## 稳定反链与缓存衔接（历史事实）
 
-205 个工作项的反向引用已真实改为固定提交 `90b0673acd9cb0b6306ea674bd905bccc2073d00`（只读核验 `link-migration/reports/verification.json`：checked 205 / failures 0）；迁移前基线完整冻结在 `.cache/codearts/baseline-history/pre-stable-links/`（逐文件 SHA256，不可覆盖）。缓存 checkpoint 的 `response`/`expected_description`/`verified_at` 按已核验 after 的实测读取快照衔接，意图/源键/ID 不变；规划非日期基线仅 description 推进。复制 after 快照只是缓存读取记录，不代表远端改字段；`live-verification.json` 未伪造新的实时调用。
+初始化批次曾把 205 个工作项的反向引用统一改为固定提交 `90b0673acd9cb0b6306ea674bd905bccc2073d00`（只读核验 `link-migration/reports/verification.json`：checked 205 / failures 0）；迁移前基线完整冻结在 `.cache/codearts/baseline-history/pre-stable-links/`（逐文件 SHA256，不可覆盖）。
+
+**43ab430c 同步**把全部 217 个工作项的来源规格反链与描述文本一起重写为 `43ab430caab7581a6404d875cc646d751836ee6d`（`codearts_req.py` 不再硬编码提交，默认读 `manifest.json` 的 `source_revision`），并用 `ShowIssueV4` 逐项回读核对描述 SHA256、名称、模块与父级（217/217，`problems=[]`），再用 `ListIssuesV4` 核对项目级 ID 集合（217/217，无缺失/多余）。同步前的清单与 12 个 checkpoint 冻结在 `.cache/codearts/baseline-history/pre-43ab430c/`（完整逐字节副本随批次保存在缓存）；本轮实时回读与 checkpoint SHA256 见 `.cache/codearts/live-verification.json`，逐文件校验见 `.cache/codearts/CACHE-MANIFEST.json`（旧哈希保留在 `previous_hashes`，历史条目只追加）。初始化批次的长报告原文未改，只在末尾附批次说明。
 
 一次性迁移工具（`scripts/stabilize_links.py` 及其测试）已随批次迁出跟踪，只读保留在 `.cache/codearts/tool-retirement/`；完整过程叙述见该目录 `history-notes.md`。

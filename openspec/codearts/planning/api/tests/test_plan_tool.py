@@ -10,7 +10,7 @@
 * 写后逐项比对**除日期外**的全部字段；漂移必须被发现；
 * ``skip`` 也要保存/核验首次非日期基线，且**不覆盖**原基线掩盖漂移；dry-run 不写 checkpoint；
 * ``--only`` 严格正整数白名单校验，且在**任何远端请求之前**完成；
-* 期望树优先读轻量清单 manifest，并完整校验 12/56/137/205；
+* 期望树优先读轻量清单 manifest，并做完整性校验（规模只在显式传入冻结快照时比对）；
 * 本机 KooCLI 元数据只做**只读上报 + 提示**（仓库工具不写本机缓存）。
 """
 
@@ -362,6 +362,13 @@ class TestDateWrites(BaseCase):
         self.assertEqual(pt.diff_non_date_fields(before, after),
                          ["status: {'id': 1} -> {'id': 5}"])
 
+    def test_non_date_advance_is_read_strictly(self):
+        """推进记录只读展示：非 dict 一律当没有，绝不参与放行判定。"""
+        self.assertEqual(pt.non_date_advance_of({}), {})
+        self.assertEqual(pt.non_date_advance_of({"non_date_advance": ["x"]}), {})
+        self.assertEqual(pt.non_date_advance_of({"non_date_advance": {"approved": ["d"]}}),
+                         {"approved": ["d"]})
+
 
 class TestSkipBaseline(BaseCase):
     """item 3：skip 也必须保存/核验首次非日期基线，且不能覆盖原基线掩盖漂移。"""
@@ -546,7 +553,7 @@ class TestPlanIssueExtraction(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------- #
-# 5. 期望树（12/56/137）与排期读取
+# 5. 期望树（由清单/镜像派生）与排期读取
 # --------------------------------------------------------------------------- #
 
 
@@ -620,7 +627,7 @@ class TestExpectedTree(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------- #
-# 6. 轻量清单 manifest（优先来源，完整校验 12/56/137/205）
+# 6. 轻量清单 manifest（优先来源；默认完整性校验，规模可显式按冻结快照核对）
 # --------------------------------------------------------------------------- #
 
 
@@ -652,7 +659,7 @@ def tiny_manifest_payload(*, epics=2, stories_per_feature=1,
 
 
 def full_manifest_payload(**overrides):
-    """精确构造 12 Epic / 56 Feature / 137 Story / 205 项的轻量清单。"""
+    """精确构造 12 Epic / 56 Feature / 137 Story / 205 项 + 12 模块的轻量清单（初始化快照）。"""
     payload = tiny_manifest_payload(epics=0)
     epic_ids, feature_ids = [], []
     next_id = 100000
@@ -663,6 +670,8 @@ def full_manifest_payload(**overrides):
         payload["items"].append({"key": f"m{e}.epic", "id": epic_id, "tracker_id": 5,
                                  "module": f"m{e}", "parent_id": None, "name": f"Epic {e}",
                                  "sources": []})
+    payload["modules"] = [{"key": f"m{e}", "id": 9000 + e, "name": f"模块{e}",
+                           "epic_id": epic_ids[e]} for e in range(12)]
     for f in range(56):
         feature_id = next_id
         next_id += 1
@@ -701,25 +710,28 @@ class TestManifestTree(unittest.TestCase):
         self.assertEqual(len(expected["feature_ids"]), 56)
         self.assertEqual(len(expected["story_ids"]), 137)
         self.assertEqual(len(expected["all_ids"]), 205)
+        # 显式按初始化快照核对（规模不是默认契约，但历史基线仍可验证）
+        pt.validate_full_tree(expected, expect=pt.INITIALIZATION_COUNTS)
+        self.assertEqual(pt.tree_counts(expected), pt.INITIALIZATION_COUNTS)
         self.assertEqual(expected["source_revision"],
                          "90b0673acd9cb0b6306ea674bd905bccc2073d00")
         self.assertEqual(expected["origin"], str(path))
         self.assertEqual(sorted(expected["features_by_epic"]), expected["epic_ids"])
 
-    def test_wrong_scale_is_rejected(self):
+    def test_default_validation_accepts_evolved_scale(self):
+        """去掉一个 Story 后结构仍完整：默认校验必须通过（不把 205 当永久上限），
+        但显式按初始化快照核对时要拒绝。"""
         payload = full_manifest_payload()
-        payload["items"] = payload["items"][:-1]                  # 204 项，层级仍闭合
+        payload["items"] = payload["items"][:-1]                 # 204 项，层级仍完整
         path = self.write_manifest(payload)
+        expected = pt.load_expected_tree(manifest_path=path)
+        self.assertEqual(pt.tree_counts(expected)["total"], 204)
         with self.assertRaises(cr.PreconditionError) as ctx:
-            pt.load_expected_tree(manifest_path=path)
+            pt.validate_full_tree(expected, expect=pt.INITIALIZATION_COUNTS)
         self.assertIn("拒绝作为验收基线", str(ctx.exception))
 
-    def test_wrong_scale_from_small_manifest_is_rejected(self):
-        path = self.write_manifest(tiny_manifest_payload(epics=2))
-        with self.assertRaises(cr.PreconditionError):
-            pt.load_expected_tree(manifest_path=path)
-
-    def test_orphan_feature_is_rejected(self):
+    def test_incomplete_tree_is_rejected(self):
+        """规模不变、层级悬空：必须拒绝（真实缺失/悬空不能靠计数掩盖）。"""
         payload = full_manifest_payload()
         feature = next(item for item in payload["items"] if item["tracker_id"] == 6)
         feature["parent_id"] = 999999                             # 规模不变，层级悬空
@@ -727,6 +739,47 @@ class TestManifestTree(unittest.TestCase):
         with self.assertRaises(cr.PreconditionError) as ctx:
             pt.load_expected_tree(manifest_path=path)
         self.assertIn("层级不闭合", str(ctx.exception))
+
+    def test_module_without_feature_or_story_is_rejected(self):
+        payload = full_manifest_payload()
+        payload["items"] = [item for item in payload["items"]
+                            if not (item["tracker_id"] == 6 and item["key"] == "m0.feature.0")]
+        path = self.write_manifest(payload)
+        with self.assertRaises(cr.PreconditionError) as ctx:
+            pt.load_expected_tree(manifest_path=path)
+        self.assertIn("拒绝作为验收基线", str(ctx.exception))
+
+    def test_extra_epic_in_registered_module_is_rejected(self):
+        """同模块的额外 Epic 必须拒绝：每个模块恰好一个登记 Epic（不看总数也要拦住）。"""
+        payload = full_manifest_payload()
+        payload["items"].append({"key": "m0.epic.extra", "id": 999999, "tracker_id": 5,
+                                 "module": "m0", "parent_id": None, "name": "额外 Epic",
+                                 "sources": []})
+        path = self.write_manifest(payload)
+        with self.assertRaises(cr.PreconditionError) as ctx:
+            pt.load_expected_tree(manifest_path=path)
+        self.assertIn("未登记为任何模块 Epic", str(ctx.exception))
+
+    def test_manifest_without_modules_is_rejected_as_baseline(self):
+        """清单未声明 modules 时无法核对模块↔Epic：不得当验收基线。"""
+        path = self.write_manifest(full_manifest_payload(modules=[]))
+        with self.assertRaises(cr.PreconditionError) as ctx:
+            pt.load_expected_tree(manifest_path=path)
+        self.assertIn("模块", str(ctx.exception))
+
+    def test_small_manifest_is_valid_without_count_expectation(self):
+        """小规模但完整的清单默认可作为结构基线；按初始化快照核对时才拒绝。"""
+        path = self.write_manifest(tiny_manifest_payload(epics=2))
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["modules"] = [{"key": item["module"], "id": 500 + index,
+                               "name": f"模块{index}", "epic_id": item["id"]}
+                              for index, item in enumerate(payload["items"])
+                              if item["tracker_id"] == 5]
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        expected = pt.load_expected_tree(manifest_path=path)
+        self.assertEqual(pt.tree_counts(expected)["total"], 6)
+        with self.assertRaises(cr.PreconditionError):
+            pt.load_expected_tree(manifest_path=path, expect=pt.INITIALIZATION_COUNTS)
 
     def test_bad_schema_or_project_is_rejected(self):
         bad_schema = self.write_manifest(tiny_manifest_payload(schema_version=2),
@@ -750,11 +803,18 @@ class TestManifestTree(unittest.TestCase):
     def test_repo_manifest_if_present_is_a_valid_full_baseline(self):
         if not pt.MANIFEST.exists():
             self.skipTest(f"仓库尚未生成轻量清单：{pt.MANIFEST}")
-        expected = pt.load_expected_tree()
+        expected = pt.load_expected_tree()          # 默认只做完整性校验（规模可演进）
         pt.validate_full_tree(expected)
-        self.assertEqual(len(expected["all_ids"]), 205)
+        counts = pt.tree_counts(expected)
+        self.assertEqual(counts["epic"], 12, "12 个模块各一个 Epic，不得增减")
+        self.assertGreaterEqual(counts["total"], 205, "初始化 205 项是下限，只增不减")
+        # 历史快照仍可验证，但当前清单已随同步演进：按 12/56/137/205 核对必须失败。
+        with self.assertRaises(Exception) as ctx:
+            pt.validate_full_tree(expected, expect=pt.INITIALIZATION_COUNTS)
+        self.assertIn("拒绝作为验收基线", str(ctx.exception))
+        self.assertIn("217 != 期望 205", str(ctx.exception))
         self.assertEqual(expected["source_revision"],
-                         "90b0673acd9cb0b6306ea674bd905bccc2073d00")
+                         "43ab430caab7581a6404d875cc646d751836ee6d")
 
 
 # --------------------------------------------------------------------------- #
@@ -901,7 +961,7 @@ class TestVerifyLive(unittest.TestCase):
                            manifest_path=self.manifest)
         self.assertIn("项目", str(ctx.exception))
 
-    def test_load_inputs_requires_full_manifest_scale(self):
+    def test_load_inputs_requires_module_declared_full_manifest(self):
         baseline = self.root / "remote-plans.json"
         baseline.write_text(json.dumps({"project_id": pt.PROJECT_ID, "items": {"a": {}}}),
                             encoding="utf-8")
@@ -939,6 +999,72 @@ class TestVerifyLive(unittest.TestCase):
         rc = vl.main(["--cache-dir", str(cache), "--baseline", str(self.root / "nope.json"),
                       "--manifest", str(self.manifest)])
         self.assertEqual(rc, 2)
+        self.assertFalse(cache.exists())
+
+    def _baseline(self, extra: dict | None = None) -> Path:
+        baseline = self.root / "remote-plans.json"
+        payload = {"project_id": pt.PROJECT_ID,
+                   "items": {"plan.mind": {"plan_id": "M1"}, **(extra or {})}}
+        baseline.write_text(json.dumps(payload), encoding="utf-8")
+        return baseline
+
+    def _manifest_with_module(self, *, source_revision: str) -> Path:
+        """带 1 个已声明模块的完整小清单（require_full=True 能通过）。"""
+        payload = tiny_manifest_payload(epics=1)
+        payload["modules"] = [{"key": "m0", "id": 1, "name": "M0", "epic_id": 1000}]
+        payload["source_revision"] = source_revision
+        path = self.root / "manifest-with-module.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return path
+
+    def test_default_manifest_is_the_repo_manifest_not_the_cache(self):
+        """不传 ``--manifest`` 时必须用仓库清单（当前锚点），不能退化成缓存镜像树。"""
+        inputs = vl.load_inputs(cache_dir=self.root / "cache",
+                                baseline_path=self._baseline())
+        expected = inputs["expected"]
+        repo = json.loads(pt.MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual(expected["origin"], str(pt.MANIFEST))
+        self.assertEqual(expected["source_revision"], repo["source_revision"])
+        self.assertRegex(expected["source_revision"], r"^[0-9a-f]{40}$")
+        self.assertEqual(sorted(expected["all_ids"]), sorted(e["id"] for e in repo["items"]))
+        # 显式传 None（=跳过清单）不能冒充验收基线
+        with self.assertRaises(cr.PreconditionError) as ctx:
+            vl.load_inputs(cache_dir=self.root / "cache", baseline_path=self._baseline(),
+                           manifest_path=None)
+        self.assertIn("完整清单", str(ctx.exception))
+        self.assertIn("source_revision", str(ctx.exception))
+
+    def test_explicit_other_manifest_is_respected(self):
+        other = self._manifest_with_module(source_revision="a" * 40)
+        inputs = vl.load_inputs(cache_dir=self.root / "cache", baseline_path=self._baseline(),
+                                manifest_path=other)
+        self.assertEqual(inputs["expected"]["origin"], str(other))
+        self.assertEqual(inputs["expected"]["source_revision"], "a" * 40)
+        self.assertEqual(len(inputs["expected"]["all_ids"]), 3)
+        # 显式路径缺模块声明时仍然拒绝（不放宽成"有清单就过"）
+        broken = self.root / "broken.json"
+        broken.write_text(json.dumps({"schema_version": 1,
+                                      "project": {"id": pt.PROJECT_ID}}), encoding="utf-8")
+        with self.assertRaises(cr.PreconditionError):
+            vl.load_inputs(cache_dir=self.root / "cache", baseline_path=self._baseline(),
+                           manifest_path=broken)
+
+    def test_main_defaults_to_repo_manifest_without_manifest_flag(self):
+        """命令行不带 --manifest 时也走仓库清单（回归：曾把 None 当"跳过清单"）。"""
+        cache = self.root / "cache"
+        seen = {}
+        real_load = vl.load_inputs
+
+        def spy(**kwargs):
+            seen.update(kwargs)
+            return real_load(**kwargs)
+
+        with mock.patch.object(vl, "load_inputs", side_effect=spy), \
+                mock.patch.object(vl.plan.cr, "HcloudClient",
+                                  side_effect=cr.PreconditionError("stop")):
+            rc = vl.main(["--cache-dir", str(cache), "--baseline", str(self._baseline())])
+        self.assertEqual(rc, 2)
+        self.assertIs(seen.get("manifest_path"), vl.plan._UNSET)
         self.assertFalse(cache.exists())
 
 

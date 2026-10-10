@@ -59,7 +59,5 @@
 |---|---|---|---|
 | 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 所有实体只做逻辑删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 所有实体只做逻辑删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
-| 公共能力 | Story | [71163332 全体实体只做逻辑删除](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163332) | 所有实体只做逻辑删除 |
+| 公共能力 | Story | [71163332 全体实体只做逻辑删除](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163332) | 所有实体只做逻辑删除、服务端创建时间是共用的不可变生命周期元数据 |
 | 公共能力 | Story | [71163335 单公司前提与多公司预留](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163335) | 数据模型预留多公司的余地 |
-
-尚未录入：本轮新增要求「服务端创建时间是共用的不可变生命周期元数据」尚无对应的 Feature 或 Story 需求项，当前只记入 Epic 与 Feature 覆盖范围并标注**尚未录入**；其条目与层级由父代理统一录入，本规格不新造需求 ID 或 URL。

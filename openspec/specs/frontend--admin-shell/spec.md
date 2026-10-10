@@ -68,7 +68,5 @@
 | 职位-权限实体关系 | Feature | [71163343 审核资格与准入边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163343) | 管理端登录须具备职位准入资格 |
 | 职位-权限实体关系 | Story | [71163351 管理端登录职位准入校验与准入结果呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163351) | 管理端登录须具备职位准入资格 |
 | 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口（公共能力 段） |
-| 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织 |
-| 公共能力 | Story | [71163440 管理端左导航右工作区与闭环分组](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163440) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织 |
-
-> 本轮新增要求「管理端导航提供目标管理入口」尚无对应的 Feature 或 Story 需求项，当前只记入 Epic 覆盖范围并标注**尚未录入**；其条目与层级由父代理统一录入，本规格不新造需求 ID 或 URL。既有 71163317、71163437、71163440、71163343、71163351 链接继续复用，覆盖范围文字已随正文同步。目标页与归档页的页面行为分别见 `frontend--admin-goal`、`frontend--admin-goal-archive`。
+| 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |
+| 公共能力 | Story | [71163440 管理端左导航右工作区与闭环分组](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163440) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |

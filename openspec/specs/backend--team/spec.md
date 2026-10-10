@@ -116,12 +116,15 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 团队 | Epic | [71163524 团队业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 团队记录标识名称与负责人、团队与部门之间没有硬关联、部门负责人创建团队并任命负责人、团队组织操作按团队权限判定、团队模块提供组织关系事实、团队集合读取与团队数计数、团队业务异常按统一错误族映射 |
+| 团队 | Epic | [71163524 团队业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 团队记录标识名称与负责人、团队与部门之间没有硬关联、部门负责人创建团队并任命负责人、团队组织操作按团队权限判定、团队模块提供组织关系事实（团队 段） |
 | 团队 | Feature | [71163527 团队实体与归属事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163527) | 团队记录标识名称与负责人、团队与部门之间没有硬关联、团队模块提供组织关系事实 |
 | 团队 | Story | [71163530 团队记录的标识、名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163530) | 团队记录标识名称与负责人 |
-| 团队 | Story | [71163533 团队不持部门字段且归属经负责人推导](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163533) | 团队与部门之间没有硬关联 |
-| 团队 | Story | [71163536 对外提供负责人与部门归属推导事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163536) | 团队模块提供组织关系事实 |
+| 团队 | Story | [71163533 团队不持部门字段且不绑定部门归属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163533) | 团队与部门之间没有硬关联 |
+| 团队 | Story | [71163536 对外提供负责人与组织关系事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163536) | 团队模块提供组织关系事实 |
 | 团队 | Feature | [71163537 本级创建与任命](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163537) | 部门负责人创建团队并任命负责人、团队组织操作按团队权限判定 |
-| 团队 | Story | [71163540 部门负责人本级创建团队并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163540) | 部门负责人创建团队并任命负责人、团队组织操作按团队权限判定 |
-
-> 本轮答复改名两处要求：「组织架构的上下级越权」→「团队组织操作按团队权限判定」，「团队模块提供组织关系推导事实」→「团队模块提供组织关系事实」；「团队与部门之间没有硬关联」的要求名保留但语义已从「强制经负责人推导部门归属」改为「不绑定部门」。上述要求的条目名称与来源清单（71163527、71163533、71163536、71163537、71163540）由父代理统一同步，本规格不新造需求 ID。「团队集合读取与团队数计数」「团队业务异常按统一错误族映射」为本轮新增要求，尚无对应的 Feature 或 Story 需求项，当前只记入 Epic 覆盖范围并标注**尚未录入**，其条目与层级由父代理统一录入。
+| 团队 | Story | [71163540 部门负责人创建团队并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163540) | 部门负责人创建团队并任命负责人、团队组织操作按团队权限判定 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 团队集合读取与团队数计数、团队业务异常按统一错误族映射（公共能力 段） |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 团队业务异常按统一错误族映射 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 团队业务异常按统一错误族映射 |
+| 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 团队集合读取与团队数计数 |
+| 公共能力 | Story | [71163947 管理端首页五项指标取自各表真实计数](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163947) | 团队集合读取与团队数计数 |

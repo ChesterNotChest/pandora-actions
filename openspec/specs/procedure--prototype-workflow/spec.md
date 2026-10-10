@@ -246,5 +246,4 @@ APK 是否已在设备或模拟器上安装运行 SHALL 如实记录：未实际
 | 公共能力 | Story | [71163491 原型同构、连真实后端且不设旁路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163491) | 原型按正式内容构建，置于独立分支、原型连接真实后端、原型覆盖全部能力，不构建旁路 |
 | 公共能力 | Story | [71163494 员工端原型产出可安装 APK](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163494) | 员工端原型产出可安装的 APK |
 | 公共能力 | Story | [71163499 goal 描述优先与不可读约束源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163499) | goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
-
-> 尚未录入：「原型的校验以入库脚本为入口」为本轮新增要求，尚无独立的 Story 需求项；其条目与层级由父代理统一录入后补齐，不在此新造需求 ID。
+| 公共能力 | Story | [71163953 原型校验以入库脚本为入口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163953) | 原型的校验以入库脚本为入口 |

@@ -191,5 +191,4 @@ SHALL NOT 把截断（省略号、硬裁）或折行当作唯一手段：前者�
 | 公共能力 | Story | [71163434 单行文本横向拖动与方向分工](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163434) | 放不下的单行文本可横向拖动查看、两个拖动方向各有所指 |
 | 公共能力 | Story | [71163435 堆叠超出内容纵向拖动](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163435) | 多行文本块以独立纵向滚动呈现且不截断、堆叠超出的内容可纵向拖动查看 |
 | 公共能力 | Story | [71163436 拖动手势一致与非颜色提示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163436) | 拖动手势在各处一致、提示不得依赖颜色单独表意 |
-
-> 「多行文本块以独立纵向滚动呈现且不截断」「日期与星期的显示格式统一」「分页列表按视口可见需求加载」为本轮新增要求，尚无独立 CodeArts 条目，当前只记入 Epic 与 Feature 覆盖范围并标注**尚未录入**；其条目与层级由父代理统一录入，不在此新造需求 ID。
+| 公共能力 | Story | [71163952 日期星期格式与按视口加载列表](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163952) | 日期与星期的显示格式统一、分页列表按视口可见需求加载 |

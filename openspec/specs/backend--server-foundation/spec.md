@@ -158,10 +158,8 @@ SHALL NOT 为了调用而先穿过对方的门面再转一手：那会让门面�
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成、健康检查端点、分环境配置 |
-| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置 |
-| 公共能力 | Story | [71163323 服务端分层与门面模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163323) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层 |
-| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 统一响应体、全局异常处理 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置、业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成 |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置、业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成 |
+| 公共能力 | Story | [71163323 服务端分层与门面模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163323) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、身份校验、权限判定与事务在服务层完成 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 统一响应体、全局异常处理、业务失败按统一错误族映射 |
 | 公共能力 | Story | [71163329 健康检查端点与分环境配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163329) | 健康检查端点、分环境配置 |
-
-尚未录入：业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成 两条 Requirement 尚无对应的 Feature 或 Story 需求项（错误族逐表映射由后续任务落点），待父代理录入后补齐关联并更新覆盖范围。

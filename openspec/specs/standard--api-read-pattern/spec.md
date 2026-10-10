@@ -77,4 +77,8 @@
 
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
-尚未录入：本规格为新建 `standard--` capability，尚未纳入 CodeArts 需求管理的录入范围；是否录入及层级由父代理确认后补齐，本规格不虚构需求项 ID 或 URL。
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 读取分场景分页摘要与单对象详情两类、列表与详情使用同一资源权限、过滤与排序稳定可复现、分页结束、空结果与不存在有明确判据、命名不限定为 list/detail |
+| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 读取分场景分页摘要与单对象详情两类、列表与详情使用同一资源权限、过滤与排序稳定可复现、分页结束、空结果与不存在有明确判据、命名不限定为 list/detail |
+| 公共能力 | Story | [71163950 读取契约：分页摘要与单对象详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163950) | 读取分场景分页摘要与单对象详情两类、列表与详情使用同一资源权限、过滤与排序稳定可复现、分页结束、空结果与不存在有明确判据、命名不限定为 list/detail |
