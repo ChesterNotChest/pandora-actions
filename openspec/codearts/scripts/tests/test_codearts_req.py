@@ -516,6 +516,140 @@ class TestReuseConflictAndVerify(BaseCase):
         self.assertTrue(any("非 verified" in p for p in out[0]["problems"]))
 
 
+class FakeProc:
+    def __init__(self, stdout=b"", stderr=b"", returncode=0):
+        self.stdout, self.stderr, self.returncode = stdout, stderr, returncode
+
+
+class TestRealRunner(unittest.TestCase):
+    """针对真实 ``_subprocess_runner`` 的离线测试：patch ``subprocess.run``，不触网、不执行外部程序。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.exe = self.tmp / "hcloud.exe"
+        self.exe.write_bytes(b"stub")            # 仅通过存在性检查
+        self.seen = []
+        self._real_run = cr.subprocess.run
+
+    def tearDown(self):
+        cr.subprocess.run = self._real_run
+        self._tmp.cleanup()
+
+    @staticmethod
+    def _json_arg(argv):
+        for arg in argv:
+            if arg.startswith("--cli-jsonInput="):
+                return arg.split("=", 1)[1]
+        return None
+
+    def _patch(self, *procs):
+        queue = list(procs)
+
+        def fake_run(argv, capture_output=True, timeout=None):
+            path = self._json_arg(argv)
+            self.seen.append({
+                "argv": list(argv), "json": path,
+                "exists": Path(path).exists() if path else None,
+                "text": Path(path).read_text(encoding="utf-8") if path else None,
+            })
+            return queue.pop(0) if queue else FakeProc()
+
+        cr.subprocess.run = fake_run
+        return cr.HcloudClient(exe=str(self.exe))
+
+    # -- argv / 临时文件 ---------------------------------------------------- #
+
+    def test_empty_request_omits_cli_json_input(self):
+        """无 path/query/body 的操作不能带 --cli-jsonInput（否则 KooCLI 报位置不能为空）。"""
+        client = self._patch(FakeProc(stdout=b'{"user_id": "x"}'))
+        result = client.call("ShowCurUserInfo")
+        argv = self.seen[0]["argv"]
+        self.assertEqual(argv[:3], [str(self.exe), "ProjectMan", "ShowCurUserInfo"])
+        self.assertFalse([a for a in argv if a.startswith("--cli-jsonInput")], argv)
+        self.assertIn("--cli-profile=default", argv)
+        self.assertIn("--cli-region=cn-north-4", argv)
+        self.assertIsNone(self.seen[0]["json"])
+        self.assertTrue(result.ok)
+
+    def test_nonempty_request_uses_utf8_temp_file_then_removes_it(self):
+        client = self._patch(FakeProc(stdout=b'{"project": {"name": "x"}}'))
+        result = client.call("ShowProjectInfoV4", path={"project_id": "P"})
+        seen = self.seen[0]
+        self.assertIsNotNone(seen["json"])
+        self.assertTrue(seen["exists"], "调用期间临时 JSON 文件应存在")
+        self.assertEqual(json.loads(seen["text"]), {"path": {"project_id": "P"}})
+        self.assertFalse(Path(seen["json"]).exists(), "调用后应清理临时文件")
+        self.assertTrue(result.ok)
+
+    # -- 退出码 / 失败文本 -------------------------------------------------- #
+
+    def test_exit_zero_with_use_error_is_a_failure(self):
+        """复现试点 bug：exit 0 + [USE_ERROR] 不得当作成功空响应。"""
+        client = self._patch(FakeProc(
+            stdout="[USE_ERROR] cli-jsonInput中位置不能为空\n".encode("utf-8")))
+        with self.assertRaises(cr.HcloudError) as ctx:
+            client.call("ShowCurUserInfo")
+        message = str(ctx.exception)
+        self.assertIn("USE_ERROR", message)
+        self.assertNotIn("位置不能为空", message, "错误信息不得回显原始输出")
+
+    def test_nonzero_exit_with_use_error_is_definitive_and_not_retried(self):
+        client = self._patch(FakeProc(stderr="[USE_ERROR]不正确的参数".encode("utf-8"),
+                                      returncode=255))
+        with self.assertRaises(cr.HcloudError):
+            client.call("ShowCurUserInfo", attempts=3)
+        self.assertEqual(len(self.seen), 1)
+
+    def test_exit_zero_without_json_is_a_failure(self):
+        client = self._patch(FakeProc(stdout=b"just human readable text\n"))
+        with self.assertRaises(cr.HcloudError):
+            client.call("ShowCurUserInfo")
+        self.assertEqual(len(self.seen), 1)
+
+    def test_notice_prefix_with_valid_json_succeeds(self):
+        payload = {"user_id": "0" * 32}
+        stdout = ("[NOTICE] 使用默认 profile\n" + json.dumps(payload)).encode("utf-8")
+        client = self._patch(FakeProc(stdout=stdout))
+        result = client.call("ShowCurUserInfo")
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.parsed, payload)
+
+    def test_error_marker_inside_json_body_is_not_a_failure(self):
+        payload = {"id": 1, "name": "x", "description": "[API_ERROR] 只是正文里的字样"}
+        client = self._patch(FakeProc(stdout=json.dumps(payload, ensure_ascii=False).encode("utf-8")))
+        result = client.call("ShowIssueV4", path={"project_id": "P", "issue_id": 1})
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.parsed, payload)
+
+    def test_api_error_reports_category_without_raw_text(self):
+        client = self._patch(FakeProc(stderr=b"[API_ERROR] status=404, not found", returncode=1))
+        with self.assertRaises(cr.HcloudError) as ctx:
+            client.call("ShowIssueV4", path={"project_id": "P", "issue_id": 1})
+        self.assertIn("API_ERROR", str(ctx.exception))
+        self.assertNotIn("not found", str(ctx.exception))
+
+    # -- 写请求：绝不自动重试 ----------------------------------------------- #
+
+    def test_network_error_on_write_is_unknown_and_not_retried(self):
+        client = self._patch(FakeProc(stderr=b"[NETWORK_ERROR] connection reset", returncode=1))
+        with self.assertRaises(cr.UnknownOutcome):
+            client.create_issue("P", tracker_id=cr.TRACKER_EPIC, name="E")
+        self.assertEqual(len(self.seen), 1, "写请求不得重试")
+
+    def test_write_exit_zero_without_json_is_unknown_not_success(self):
+        client = self._patch(FakeProc(stdout=b""))
+        with self.assertRaises(cr.UnknownOutcome):
+            client.create_issue("P", tracker_id=cr.TRACKER_EPIC, name="E")
+        self.assertEqual(len(self.seen), 1)
+
+    def test_server_side_api_error_on_write_is_unknown(self):
+        client = self._patch(FakeProc(stderr=b"[API_ERROR] status=500 internal error", returncode=1))
+        with self.assertRaises(cr.UnknownOutcome):
+            client.create_issue("P", tracker_id=cr.TRACKER_EPIC, name="E")
+        self.assertEqual(len(self.seen), 1)
+
+
 class TestDetailUrl(BaseCase):
     def test_derive_refuses_without_route_evidence(self):
         self.assertIsNone(cr.DETAIL_ROUTE_TEMPLATE)

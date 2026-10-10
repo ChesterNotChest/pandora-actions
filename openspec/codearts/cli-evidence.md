@@ -56,6 +56,8 @@
 | `UpdateIssueV4` | 同 Create 系列 | body |
 
 所有请求经 `--cli-jsonInput=<utf8 文件>`，外层必须分区：`path` / `query` / `body`（body 字段不能放顶层）。
+**例外**：无 path/query/body 的操作（如 `ShowCurUserInfo`）**不能带 `--cli-jsonInput`** ——
+KooCLI 7.2.12 对 `{}` 会回 `[USE_ERROR] cli-jsonInput中位置不能为空`（见 §7.2）。
 
 ---
 
@@ -171,6 +173,17 @@ CLI 支持据此判定并（如证据充分）启用构造。
 | f | `cmd_verify` 恒返回 0 | 抽出 `verify_checkpoint()`：任何一项未 `verified` 或存在问题（含 `expected_description` 与远端正文不一致）即 `failed=True`，`cmd_verify` 返回非零 |
 | g | 未在 intent 保存期望正文 | `ensure_issue` 在 `creating` 意图与各 `record_item` 中写入 `expected_description`，供后续回读比对 |
 
+### 7.2 传输层修复（真实试点暴露）
+
+| 现象 | 根因 | 修复 |
+|---|---|---|
+| 模块 owner 步骤阻塞：`[USE_ERROR] cli-jsonInput中位置不能为空`，且**进程 exit_code=0** | `ShowCurUserInfo` 无 path/query/body，runner 仍写 `{}` 并传 `--cli-jsonInput`；分类逻辑"exit 0 即成功"把失败当成空响应 | `build_argv()`：**空 request 不带 `--cli-jsonInput`**（也不再创建临时文件）；非空 request 仍走 UTF-8 临时文件并在 finally 清理 |
+| 失败文本被当作成功 | 只看退出码 | `_classify()`：`[USE_ERROR]` / `[API_ERROR]` / `[ERROR]` / 网络类 与"exit 0 但无合法 JSON"均判为失败；失败文本只在**合法 JSON 之外**的文本里识别（工作项正文里出现 `[API_ERROR]` 字样不会误判） |
+| 写请求结果可能被误判并可被重试 | 未区分确定性失败与结果不明确 | 写操作恒为单次尝试；`[NETWORK_ERROR]`、无标记的非零退出、`[API_ERROR]` 且含 5xx、exit 0 无 JSON → `UnknownOutcome`（先查询，绝不自动重试）；4xx `[API_ERROR]` / `[USE_ERROR]` 为确定性失败 |
+| 错误信息可能回显敏感输出 | 异常里拼了 `raw[:200]` | `_failure_summary()` 只输出类别与退出码，**不回显原始输出**；错误文本不再进入任何消息 |
+
+实测：修复后直接 `ShowCurUserInfo`（无 jsonInput）返回真实合法 32 位十六进制 UUID（只校验形状，不输出用户信息）。
+
 ---
 
 ## 8. 脚本调用方式（含验收命令）
@@ -209,7 +222,7 @@ cd 'E:\AI\pandora-actions\openspec\codearts\scripts'
 ## 9. 测试结果
 
 ```
-Ran 41 tests in 0.170s
+Ran 52 tests in 0.196s
 OK
 ```
 
@@ -221,6 +234,12 @@ OK
 模块名官方规则（中文保留、`.` 拒绝、1..30）、draft 全字段消费、**真实 `<a href>` 未被二次转义**、
 **source→Requirement 关联渲染**、**Show 中断后 id 已落盘**、**复用冲突停止且不覆盖**、
 **`verify_checkpoint` 在描述漂移或状态非 verified 时失败**、URL 校验与拒绝构造。
+
+其中 `TestRealRunner` 针对**真实 `_subprocess_runner`**（patch `subprocess.run`，不触网）：
+空 request 的 argv **不含** `--cli-jsonInput`、非空 request 的 UTF-8 临时文件内容与用后清理、
+exit 0 + `[USE_ERROR]` 判失败且不回显原文、非零退出不重试、exit 0 无 JSON 判失败、
+`[NOTICE]` 前缀 + 合法 JSON 可解析、JSON 正文内的错误字样不误判、`[API_ERROR]` 只报类别、
+写请求遇网络/5xx/空输出 → `UnknownOutcome` 且**恰好调用一次**。
 
 另有真实 CLI 只读冒烟：`status` 退出码 0，UTF-8 中文正常，`modules_total=0`、`issues_total=0`。
 

@@ -138,26 +138,36 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def parse_json_blob(text: str) -> Any:
-    """从混有提示行的输出中取**第一个合法 JSON 值**（raw_decode 扫描）。
-
-    不采用"从最早的 ``[`` 截断"：那会在 ``[NOTICE] …`` 这类前缀上产生错误切片。
-    """
+def _scan_json(text: str) -> tuple[Any, int, int]:
+    """返回 (值, 起始, 结束)：扫描**第一个合法 JSON 值**（raw_decode，容忍提示行前缀）。"""
     if not text:
-        return None
+        return None, -1, -1
     decoder = json.JSONDecoder()
     for index, char in enumerate(text):
         if char in "{[":
             try:
-                value, _ = decoder.raw_decode(text, index)
-                return value
+                value, end = decoder.raw_decode(text, index)
+                return value, index, end
             except json.JSONDecodeError:
                 continue
-    return None
+    return None, -1, -1
+
+
+def parse_json_blob(text: str) -> Any:
+    """从混有提示行的输出中取第一个合法 JSON 值。
+
+    不采用"从最早的 ``[`` 截断"：那会在 ``[NOTICE] …`` 这类前缀上产生错误切片。
+    """
+    return _scan_json(text)[0]
 
 
 def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _failure_summary(result: CallResult) -> str:
+    """失败摘要：只给类别/退出码，**不回显原始输出**（可能含敏感数据）。"""
+    return result.error or f"exit {result.exit_code}"
 
 
 def _dict_of(node: Any, key: str) -> Optional[dict]:
@@ -494,55 +504,96 @@ class HcloudClient:
         self._runner = runner or self._subprocess_runner
 
     # -- 传输层 ------------------------------------------------------------ #
+    def build_argv(self, operation: str, request: dict,
+                   json_path: Optional[str] = None) -> list:
+        """构造 argv。**空 request 不带 ``--cli-jsonInput``**：
+
+        KooCLI 7.2.12 对 ``{}`` 会回 ``[USE_ERROR] cli-jsonInput中位置不能为空``
+        （无 path/query/body 的操作如 ``ShowCurUserInfo`` 必须走无 jsonInput 形态）。
+        """
+        argv = [self.exe, SERVICE, operation]
+        if json_path:
+            argv.append(f"--cli-jsonInput={json_path}")
+        argv.extend([f"--cli-profile={self.profile}", f"--cli-region={self.region}"])
+        return argv
+
     def _subprocess_runner(self, operation: str, request: dict, write: bool) -> CallResult:
         if not Path(self.exe).exists():
             raise HcloudError(f"未找到 hcloud.exe：{self.exe}")
-        fd, tmp_path = tempfile.mkstemp(prefix="codearts-req-", suffix=".json")
-        os.close(fd)
+        tmp_path: Optional[str] = None
         try:
-            Path(tmp_path).write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
-            argv = [self.exe, SERVICE, operation, f"--cli-jsonInput={tmp_path}",
-                    f"--cli-profile={self.profile}", f"--cli-region={self.region}"]
+            if request:
+                fd, tmp_path = tempfile.mkstemp(prefix="codearts-req-", suffix=".json")
+                os.close(fd)
+                Path(tmp_path).write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+            argv = self.build_argv(operation, request, tmp_path)
             try:
                 proc = subprocess.run(argv, capture_output=True, timeout=self.timeout)
-            except subprocess.TimeoutExpired as exc:
-                return CallResult(operation, exit_code=-1, raw=str(exc), request=request,
-                                  unknown=True, error="timeout")
+            except subprocess.TimeoutExpired:
+                result = CallResult(operation, exit_code=-1, request=request,
+                                    unknown=True, error="timeout")
+                self._classify(result, write=write)
+                return result
             raw = _decode(proc.stdout) + _decode(proc.stderr)
-            result = CallResult(operation, exit_code=proc.returncode,
-                                parsed=parse_json_blob(raw), raw=raw, request=request)
+            result = CallResult(operation, exit_code=proc.returncode, raw=raw, request=request,
+                                parsed=parse_json_blob(raw))
             self._classify(result, write=write)
             return result
         finally:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
+            if tmp_path:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
     @staticmethod
     def _classify(result: CallResult, *, write: bool) -> None:
+        """结果分类。
+
+        失败文本只在**合法 JSON 之外**的文本里识别，避免把工作项描述里的
+        ``[API_ERROR]`` 之类字样误判为失败；错误信息只保留类别，**不回显原始输出**
+        （可能含敏感数据）。
+        """
         if result.unknown:
             return
         text = result.raw or ""
-        if result.exit_code == 0:
-            if isinstance(result.parsed, (dict, list)):
-                return
-            if write:
+        value, start, end = _scan_json(text)
+        outside = (text[:start] + text[end:]) if start >= 0 else text
+        upper = outside.upper()
+        has_json = isinstance(value, (dict, list))
+        result.parsed = value if has_json else None
+
+        if "[USE_ERROR]" in upper:
+            result.error = "usage error ([USE_ERROR])"
+            return
+        if "[API_ERROR]" in upper:
+            if write and re.search(r"(?i)\b5\d\d\b", outside):
+                # 服务端 5xx：写请求可能已产生副作用 → 结果不明确，禁止自动重试
                 result.unknown = True
-                result.error = "exit 0 but no JSON body"
+                result.error = "api error with server-side status (outcome unknown)"
+            else:
+                result.error = "api error ([API_ERROR])"
             return
-        if "[USE_ERROR]" in text:
-            result.error = "usage error"
-            return
-        if "[NETWORK_ERROR]" in text.upper() or "network" in text.lower():
+        if ("[NETWORK_ERROR]" in upper or "TIMEOUT" in upper
+                or "CONNECTION" in upper or "NETWORK" in upper):
             result.unknown = True
             result.error = "network error (outcome unknown)"
             return
-        if write:
-            result.unknown = True
-            result.error = f"exit {result.exit_code} without a definitive error marker"
-        else:
-            result.error = f"exit {result.exit_code}"
+        if "[ERROR]" in upper:
+            result.error = "cli error ([ERROR])"
+            return
+        if result.exit_code != 0:
+            if write:
+                result.unknown = True
+                result.error = f"exit {result.exit_code} without a definitive error marker"
+            else:
+                result.error = f"exit {result.exit_code}"
+            return
+        if not has_json:
+            # exit 0 但没有合法 JSON：绝不当成"成功空响应"
+            result.error = "exit 0 but no parseable JSON body"
+            if write:
+                result.unknown = True
 
     # -- 调用 -------------------------------------------------------------- #
     def call(self, operation: str, *, path: Optional[dict] = None,
@@ -562,11 +613,12 @@ class HcloudClient:
             if last.ok:
                 return last
             if not write and not last.unknown:
-                raise HcloudError(f"{operation} 失败：{last.error or last.raw[:200]}")
+                raise HcloudError(f"{operation} 失败：{_failure_summary(last)}")
         assert last is not None
         if write and last.unknown:
-            raise UnknownOutcome(f"{operation} 结果不明确：{last.error or last.raw[:200]}")
-        raise HcloudError(f"{operation} 失败：{last.error or last.raw[:200]}")
+            # 写请求：结果不明确，绝不自动重试
+            raise UnknownOutcome(f"{operation} 结果不明确（未重试）：{_failure_summary(last)}")
+        raise HcloudError(f"{operation} 失败：{_failure_summary(last)}")
 
     # -- 只读 -------------------------------------------------------------- #
     def project_info(self, project_id: str) -> dict:

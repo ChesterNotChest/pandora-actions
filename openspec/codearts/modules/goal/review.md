@@ -53,3 +53,19 @@
 3. `frontend--field-home` 的关联条目由共享页面关联区串行整合任务写入，本模块仅提供目标相关条目，避免与 task、journal 模块同时修改同一页面文件。
 4. 管理端编辑十大动向的前端承载规格（页面行为归属）尚未在现有前端主规格中找到对应条目，需父代理确认是归入既有管理端规格还是标为未录入；本轮不虚构。
 5. Q-66 解除前，主页目标区域保持空区，不安排任何目标数据接入的前端 Story。
+
+## 六、远端录入试点结果（已停止，零写入）
+
+- 阶段：真实 `ensure --apply`（非 dry-run），项目 `63a38a7675b34b5a8dfec42659837fe6`，模块 `goal`。
+- 结果：在**建模块前的取 owner 步骤**中止，**未创建任何远端对象**，**无新增 ID**，**未生成 `remote.json`**。
+- 远端现状回读：`modules_total=0`、`issues_total=0`（与录入前一致）。
+- 中止原因（工具层前置条件，非业务设计问题）：`ShowCurUserInfo` 经脚本的 `--cli-jsonInput={}` 调用被 KooCLI 拒绝，报
+  `[USE_ERROR] cli-jsonInput 中位置（path/query/body/formData/header/cookie）不能为空 … 文件内容不符合要求`；
+  脚本随后读到空响应，`current_user_id()` 抛 `PreconditionError: ShowCurUserInfo.user_id 不是 32 位 UUID`。
+  已用只读方式确证：该操作是 **GET 且仅需 `--cli-region`**（无 path/query/body），**不经 jsonInput 直接调用返回官方形状**
+  （含 32 位十六进制 `user_id`，仅核形状、不落值）。即：环境与凭据正常，阻塞在参数为空的调用被强制套用 jsonInput。
+- 附带观察：该 `[USE_ERROR]` 文本出现时 KooCLI 退出码为 `0`，脚本对"exit 0 但无 JSON"的读调用不置错，因此异常被静默转为空响应后才在前置条件处暴露。
+- 依赖约束：`CreateProjectModule` 的 `--owner.user_id` 为 **required（body，32 位字符串）**，故本模块写入必须能取到该值。
+- 处置：按约定**立即停止，未重试、未改脚本、未改业务设计、未新建替代项**。待 CLI 支持代理修复后，用原命令重跑
+  `ensure --draft openspec/codearts/modules/goal/draft.json --apply`，随后 `verify --checkpoint openspec/codearts/modules/goal/remote.json`。
+- 本轮未修改任何 SPEC（真实详情 URL 仍待确证），未做 Git／认证／共享文件写入，未新开子代理。
