@@ -11,7 +11,8 @@
    **模块 0、工作项 0**；当前账号 `user_role=-1` = **项目创建者**（官方响应表：`-1` CREATOR）。
 2. 录入工具已按官方**真实响应形状**收紧：模块 id 只取顶层 `module_id`，工作项 id 只取顶层 `id`，
    嵌套一律具名（`tracker.id` / `parent_issue.id` / `module.id`），**不做递归任取 id**。
-3. 查重改为**解析 description 的来源标识后精确相等**；整体 JSON 子串匹配已删除（引用他人 key 不再误命中）。
+3. 查重按**解析 description 的来源标识精确相等**（不做整体 JSON 子串匹配）；由于列表对象不含
+   `description`，来源标识必须经 `ShowIssueV4` 详情判定（见 §7.3）。
 4. 复用与回读 `verified` 需逐项比对 `tracker.id` / `parent_issue.id` / `module.id` / `name` /
    完整 `description`；`created_unverified` **不能**充当上级，也不代表验证通过。
 5. 写前先落 `creating` 意图；`creating` / `unknown_outcome` 状态在续跑时**阻断盲目重建**。
@@ -146,6 +147,15 @@ CLI 支持据此判定并（如证据充分）启用构造。
 **干扰项警示**：`creator.id`、`assigned_user.id`、`developer.id`、`domain.id`、`order.id` 都是整数 id。
 因此工作项 id **只能**取顶层 `id`，嵌套 id **只能**走具名路径。
 
+**实测补充（205 项真实数据）**：`ListIssuesV4` 的列表对象**不含 `description`**。真实元素键为
+`id`、`name`、`tracker`、`status`、`priority`、`severity`、`module`、`parent_issue`、`iteration`、
+`project`、`creator`、`assigned_user`、`assigned_cc_user`、`developer`、`custom_fields`、
+`new_custom_fields`、`order`、`domain`、`env`、`deleted`、`done_ratio`、`begin_time`、`end_time`、
+`created_time`、`updated_time`、`closed_time`、`expected_work_hours`、`actual_work_hours`、
+`release_dev`、`find_release_dev`、`security_level`、`story_point`、`tag_list`。
+→ **来源标识无法从列表取得**，只能靠 `ShowIssueV4` 详情（详情含 `description`，实测可解析出来源标识）。
+因此**不得**声称"列表直接源 key 匹配成立"（见 §7.3）。
+
 ### 6.3 受派人 `assigned_user`：**未显式分配 ≠ 无人受派**
 
 - 官方 CreateIssueV4 请求体（Table 3，<https://support.huaweicloud.com/intl/en-us/api-projectman/CreateIssueV4.html>）：
@@ -203,6 +213,28 @@ CLI 支持据此判定并（如证据充分）启用构造。
 
 实测：修复后直接 `ShowCurUserInfo`（无 jsonInput）返回真实合法 32 位十六进制 UUID（只校验形状，不输出用户信息）。
 
+### 7.3 恢复/去重改为"详情水合"（真实 List 不含 description）
+
+**问题**：`ListIssuesV4` 列表对象不含 `description`，因此"用列表做源 key 匹配"实际永远看不到源标识
+（先前虽未产生重复，但那是靠名称匹配 + 完整 Show 兜住的，**不能**宣称列表源 key 匹配成立）。
+
+**修复**：新增 `IssueIndex`（一次进程内的列表 + 详情缓存）与 `_locate_existing()`：
+
+| 场景 | 行为 |
+|---|---|
+| checkpoint 已有 `issue_id`（`verified` **或** `created_unverified`） | **直接 `ShowIssueV4` 该真实 ID** 核对全文/来源标识/父级/模块/名称；**不查列表**。远端被改名或改动 → 记 `conflict` 并**停止**，绝不新建 |
+| 无 ID 的恢复（`creating` / `unknown_outcome`） | 先 `invalidate()` 作废缓存，**刷新真实列表**找新增项，再经 Show 判定；仍无法确认（含被改名）→ 停止，禁止盲目重建 |
+| 从空 checkpoint 复用（常规查重） | **先做一次全源扫描**（进程内缓存）确定该 key 的命中数与唯一性，再看同名候选的来源标识；命中即复用并全字段核对 |
+| 唯一性判定 | 不能因为"首个同名候选 key 相同"就宣称唯一 —— 全源扫描发现**同 key 多条一律拒绝**；同名但 key 不同也拒绝 |
+| 准备新建前的"不存在"证明 | 全量 hydrate 后按源 key 建索引；**任一工作项取不到详情（gap）→ 停止，不新建**；同 key 多条 → 拒绝 |
+| **模块**：checkpoint 已有 `module_id` | 只按真实列表里的 **`module_id`** 核对（不按名字）：远端改名或列表中找不到该 ID → 记 `conflict` 并**停止，不新建** |
+| **模块**：无 ID 且处于 `creating` / `unknown_outcome` | 只允许查询恢复（按名查真实列表）；查不到 → 停止，**绝不新建** |
+| **模块**：创建响应的 `module_id` | **先落盘 `module_id`（`created_unverified`）再做列表回读** —— 回读失败也不丢 ID |
+| 网络开销 | 同一 ID 在一次扫描内**最多 hydrate 一次**（进程级缓存），避免每条草稿全量 Show 造成 n²；列表也只取一次 |
+| 写结果不明确 | `invalidate()` 后重新拉真实列表（**缓存不得用于证明远端不存在**），用新出现的 ID 恢复 |
+
+判定原则：**"查不到" ≠ "不存在"**。只要无法取得完整详情，就不允许宣称"无源匹配"并新建。
+
 ---
 
 ## 8. 脚本调用方式（含验收命令）
@@ -241,7 +273,7 @@ cd 'E:\AI\pandora-actions\openspec\codearts\scripts'
 ## 9. 测试结果
 
 ```
-Ran 52 tests in 0.196s
+Ran 66 tests in 0.229s
 OK
 ```
 
@@ -260,6 +292,18 @@ exit 0 + `[USE_ERROR]` 判失败且不回显原文、非零退出不重试、exi
 `[NOTICE]` 前缀 + 合法 JSON 可解析、JSON 正文内的错误字样不误判、`[API_ERROR]` 只报类别、
 写请求遇网络/5xx/空输出 → `UnknownOutcome` 且**恰好调用一次**。
 
+`TestHydratedRecovery` 使用**真实 List 形状**（列表对象无 `description`）回归：
+同名但远端**改名**且 checkpoint 有真实 ID → 记 conflict 且**不新建**、不查列表；
+`created_unverified` 中断后按已知 ID 恢复为 verified；
+同名候选取不到详情 / 非同名条目取不到详情 → **停止不新建**；
+同 key 多条 → 拒绝；**首个同名候选命中但另有一项同 key → 仍拒绝**；
+`unknown_outcome` 后**新 ID** 经刷新列表 + Show 恢复；
+同一进程内每个 ID **只 hydrate 一次**（2 条扫描共 2 次 Show、列表仅 1 次）。
+
+`TestModuleRecovery` 覆盖模块恢复边界：`unknown_outcome`/`creating` 无 ID 且远端按名查不到 → 停止且
+**零 CreateProjectModule**；已有 `module_id` 但远端**改名**或**列表中不存在该 ID** → 记 conflict、
+零新建；创建响应含 `module_id` 而列表回读失败 → 磁盘上仍已保存该 `module_id`。
+
 另有真实 CLI 只读冒烟：`status` 退出码 0，UTF-8 中文正常，`modules_total=0`、`issues_total=0`。
 
 ---
@@ -272,5 +316,7 @@ exit 0 + `[USE_ERROR]` 判失败且不回显原文、非零退出不重试、exi
 - **未确认**：模块 `description` 的 255 上限按"短字段"处理，长内容一律放工作项描述。
 - **受派人默认值**：`assigned_id` 官方非必填且未文档化默认；实测不传时服务默认归当前项目创建者
   （§6.3）。报告与验收文案禁止表述为"无人受派"。
+- **列表不含 description**：来源标识只能经 `ShowIssueV4` 判定（§7.3）。因此"准备新建"前需要一次
+  全量详情水合（进程内缓存，每 ID 一次）；已有 checkpoint `issue_id` 的正常续跑**不需要**列表与全量水合。
 - 本模块拒绝创建 Task/Bug、拒绝未验证上级、拒绝无模块工作项、拒绝删除任何远端对象。
 - 无 pip 依赖、无密钥读取/落盘/打印。

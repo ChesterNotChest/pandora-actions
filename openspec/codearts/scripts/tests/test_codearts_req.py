@@ -53,6 +53,13 @@ def issue(issue_id=1234, name="人员录入", source_key="user.story.create",
     }
 
 
+def list_item(**kwargs):
+    """真实 ``ListIssuesV4`` 列表对象：**不含 description**（实测只有 id/name/tracker/…）。"""
+    item = issue(**kwargs)
+    item.pop("description", None)
+    return item
+
+
 def ok(operation, parsed):
     return cr.CallResult(operation, 0, parsed=parsed, raw=json.dumps(parsed, ensure_ascii=False))
 
@@ -281,17 +288,19 @@ class TestRecovery(BaseCase):
     def test_unknown_outcome_recovers_when_remote_has_it(self):
         self.cp.record_item("user.epic", state="unknown_outcome", name="人员录入",
                             tracker_id=cr.TRACKER_EPIC)
-        recovered = issue(source_key="user.epic", tracker=cr.TRACKER_EPIC,
-                          parent_id=None, module_id=None)
-        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 1, "issues": [recovered]}))
-        self.runner.push("ShowIssueV4", ok("ShowIssueV4", recovered))
+        detail = issue(source_key="user.epic", tracker=cr.TRACKER_EPIC,
+                       parent_id=None, module_id=None)
+        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 1, "issues": [
+            list_item(source_key="user.epic", tracker=cr.TRACKER_EPIC,
+                      parent_id=None, module_id=None)]}))
+        self.runner.push("ShowIssueV4", ok("ShowIssueV4", detail))
         entry = cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic",
                                 name="人员录入", tracker_id=cr.TRACKER_EPIC,
                                 module_remote_name=None,
-                                description=recovered["description"], apply=True)
+                                description=detail["description"], apply=True)
         self.assertEqual(entry["state"], "verified")
         self.assertEqual(entry["issue_id"], 1234)
-        self.assertEqual(entry["recovered_from"], "unknown_outcome")
+        self.assertEqual(entry["recovered_from"], "recovered")
         self.assertEqual(self.runner.count("CreateIssueV4"), 0)
 
     def test_intent_recorded_before_write(self):
@@ -468,9 +477,15 @@ class TestReuseConflictAndVerify(BaseCase):
         return issue(source_key="user.epic", tracker=cr.TRACKER_EPIC,
                      parent_id=None, module_id=None)
 
+    def _remote_listed(self):
+        """列表里看到的那一条：没有 description，来源标识只能靠 Show 取。"""
+        return list_item(source_key="user.epic", tracker=cr.TRACKER_EPIC,
+                         parent_id=None, module_id=None)
+
     def test_reuse_conflict_stops_and_is_not_overwritten(self):
         remote = self._remote()
-        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 1, "issues": [remote]}))
+        self.runner.push("ListIssuesV4",
+                         ok("ListIssuesV4", {"total": 1, "issues": [self._remote_listed()]}))
         self.runner.push("ShowIssueV4", ok("ShowIssueV4", remote))
         with self.assertRaises(cr.PreconditionError):
             cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic", name="人员录入",
@@ -484,7 +499,8 @@ class TestReuseConflictAndVerify(BaseCase):
     def test_reused_item_is_still_checked_without_description_param(self):
         """prior_state=reused 不得用 description=None 跳过核对。"""
         remote = self._remote()
-        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 1, "issues": [remote]}))
+        self.runner.push("ListIssuesV4",
+                         ok("ListIssuesV4", {"total": 1, "issues": [self._remote_listed()]}))
         self.runner.push("ShowIssueV4", ok("ShowIssueV4", remote))
         with self.assertRaises(cr.PreconditionError):
             cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic", name="人员录入",
@@ -648,6 +664,182 @@ class TestRealRunner(unittest.TestCase):
         with self.assertRaises(cr.UnknownOutcome):
             client.create_issue("P", tracker_id=cr.TRACKER_EPIC, name="E")
         self.assertEqual(len(self.seen), 1)
+
+
+class TestHydratedRecovery(BaseCase):
+    """真实 ListIssuesV4 **不含 description**：来源标识只能靠 ShowIssueV4 详情判定。"""
+
+    def _detail(self, issue_id=1234, name="人员录入", source_key="user.epic"):
+        return issue(issue_id=issue_id, name=name, source_key=source_key,
+                     tracker=cr.TRACKER_EPIC, parent_id=None, module_id=None)
+
+    def _listed(self, issue_id=1234, name="人员录入"):
+        return list_item(issue_id=issue_id, name=name, tracker=cr.TRACKER_EPIC,
+                         parent_id=None, module_id=None)
+
+    def test_list_object_really_has_no_description(self):
+        self.assertNotIn("description", self._listed())
+        self.assertNotIn("description", cr.issue_object_of(self._listed()))
+
+    def test_renamed_item_with_known_id_is_not_recreated(self):
+        self.cp.record_item("user.epic", state="verified", issue_id=1234, name="人员录入",
+                            tracker_id=cr.TRACKER_EPIC,
+                            expected_description=self._detail()["description"])
+        self.runner.push("ShowIssueV4", ok("ShowIssueV4", self._detail(name="远端已改名")))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic", name="人员录入",
+                            tracker_id=cr.TRACKER_EPIC, apply=True,
+                            description=self._detail()["description"])
+        self.assertEqual(self.cp.item_entry("user.epic")["state"], "conflict")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0, "改名不得触发新建")
+        self.assertEqual(self.runner.count("ListIssuesV4"), 0, "已有真实 id 时无需列表")
+
+    def test_known_id_recovers_after_interrupted_show(self):
+        self.cp.record_item("user.epic", state="created_unverified", issue_id=1234,
+                            name="人员录入", tracker_id=cr.TRACKER_EPIC,
+                            expected_description=self._detail()["description"])
+        self.runner.push("ShowIssueV4", ok("ShowIssueV4", self._detail()))
+        entry = cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic",
+                                name="人员录入", tracker_id=cr.TRACKER_EPIC, apply=True,
+                                description=self._detail()["description"])
+        self.assertEqual(entry["state"], "verified")
+        self.assertEqual(entry["recovered_from"], "known_id")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0)
+        self.assertEqual(self.runner.count("ListIssuesV4"), 0, "优先 Show 已知真实 ID")
+
+    def test_same_name_candidate_without_detail_stops(self):
+        """同名候选取不到详情 → 无法判定来源标识 → 停止，不新建。"""
+        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 1, "issues": [self._listed()]}))
+        self.runner.push("ShowIssueV4", ok("ShowIssueV4", {}))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic", name="人员录入",
+                            tracker_id=cr.TRACKER_EPIC, apply=True, description="<p>d</p>")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0)
+
+    def test_unhydratable_item_blocks_creation(self):
+        """非同名条目也取不到详情 → 无法证明来源标识不存在 → 停止，不新建。"""
+        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 1, "issues": [
+            self._listed(issue_id=22, name="别的条目")]}))
+        self.runner.push("ShowIssueV4", ok("ShowIssueV4", {}))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic", name="人员录入",
+                            tracker_id=cr.TRACKER_EPIC, apply=True, description="<p>d</p>")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0)
+
+    def test_duplicate_source_key_is_refused(self):
+        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 2, "issues": [
+            self._listed(issue_id=11, name="甲"), self._listed(issue_id=22, name="乙")]}))
+        self.runner.push("ShowIssueV4",
+                         ok("ShowIssueV4", self._detail(issue_id=11, name="甲")),
+                         ok("ShowIssueV4", self._detail(issue_id=22, name="乙")))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic", name="人员录入",
+                            tracker_id=cr.TRACKER_EPIC, apply=True, description="<p>d</p>")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0)
+
+    def test_unknown_outcome_with_new_id_is_recovered(self):
+        """写结果未知后刷新真实列表，用**新出现的 id** 经 Show 判定并恢复。"""
+        self.cp.record_item("user.epic", state="unknown_outcome", name="人员录入",
+                            tracker_id=cr.TRACKER_EPIC)
+        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 1, "issues": [
+            self._listed(issue_id=4242)]}))
+        self.runner.push("ShowIssueV4", ok("ShowIssueV4", self._detail(issue_id=4242)))
+        entry = cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic",
+                                name="人员录入", tracker_id=cr.TRACKER_EPIC, apply=True,
+                                description=self._detail()["description"])
+        self.assertEqual(entry["state"], "verified")
+        self.assertEqual(entry["issue_id"], 4242)
+        self.assertEqual(entry["recovered_from"], "recovered")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0)
+
+    def test_name_candidate_match_does_not_hide_second_same_key(self):
+        """首个同名候选 key 相同也不能立刻宣称唯一：另有一项同 key 必须拒绝。"""
+        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 2, "issues": [
+            self._listed(issue_id=11, name="人员录入"), self._listed(issue_id=22, name="别的条目")]}))
+        self.runner.push("ShowIssueV4",
+                         ok("ShowIssueV4", self._detail(issue_id=11, name="人员录入")),
+                         ok("ShowIssueV4", self._detail(issue_id=22, name="别的条目")))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_issue(self.client, self.cp, "P", source_key="user.epic", name="人员录入",
+                            tracker_id=cr.TRACKER_EPIC, apply=True, description="<p>d</p>")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0)
+
+    def test_each_id_is_hydrated_at_most_once_per_process(self):
+        """一次进程内共用缓存：n 条扫描共 hydrate 每个 ID 一次，不做 n²。"""
+        items = [self._listed(issue_id=11, name="甲"), self._listed(issue_id=22, name="乙")]
+        self.runner.push("ListIssuesV4", ok("ListIssuesV4", {"total": 2, "issues": items}),
+                         ok("ListIssuesV4", {"total": 2, "issues": items}))
+        self.runner.push("ShowIssueV4",
+                         ok("ShowIssueV4", self._detail(issue_id=11, name="甲", source_key="a.one")),
+                         ok("ShowIssueV4", self._detail(issue_id=22, name="乙", source_key="b.two")))
+        index = cr.IssueIndex(self.client, "P")
+        for source_key in ("user.epic", "user.feature"):
+            cr.ensure_issue(self.client, self.cp, "P", source_key=source_key, name="无同名条目",
+                            tracker_id=cr.TRACKER_EPIC, apply=False, description="<p>d</p>",
+                            index=index)
+        self.assertEqual(self.runner.count("ShowIssueV4"), 2, "每个 ID 只 hydrate 一次")
+        self.assertEqual(self.runner.count("ListIssuesV4"), 1, "列表也只取一次")
+        self.assertEqual(self.runner.count("CreateIssueV4"), 0)
+
+
+class TestModuleRecovery(BaseCase):
+    """模块侧的恢复边界：绝不因改名/结果不明而重复创建。"""
+
+    OWNER = "a" * 32
+
+    def test_unknown_outcome_without_id_is_not_recreated(self):
+        self.cp.record_module("user", state="unknown_outcome", display_name="用户")
+        self.runner.push("ListProjectModules",
+                         ok("ListProjectModules", {"total": 0, "modules": []}))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_module(self.client, self.cp, "P", display_name="user", module_key="user",
+                             owner_user_id=self.OWNER, apply=True)
+        self.assertEqual(self.runner.count("CreateProjectModule"), 0)
+
+    def test_creating_without_id_and_empty_remote_is_not_recreated(self):
+        self.cp.record_module("user", state="creating", display_name="用户")
+        self.runner.push("ListProjectModules",
+                         ok("ListProjectModules", {"total": 0, "modules": []}))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_module(self.client, self.cp, "P", display_name="user", module_key="user",
+                             owner_user_id=self.OWNER, apply=True)
+        self.assertEqual(self.runner.count("CreateProjectModule"), 0)
+
+    def test_renamed_module_with_known_id_is_not_recreated(self):
+        self.cp.record_module("user", state="verified", module_id=46691, display_name="用户")
+        renamed = dict(MODULE_ITEM, module_name="用户")
+        self.runner.push("ListProjectModules",
+                         ok("ListProjectModules", {"total": 1, "modules": [renamed]}))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_module(self.client, self.cp, "P", display_name="user", module_key="user",
+                             owner_user_id=self.OWNER, apply=True)
+        self.assertEqual(self.cp.module_entry("user")["state"], "conflict")
+        self.assertEqual(self.runner.count("CreateProjectModule"), 0)
+
+    def test_known_module_id_missing_from_list_is_not_recreated(self):
+        self.cp.record_module("user", state="verified", module_id=46691, display_name="用户")
+        self.runner.push("ListProjectModules",
+                         ok("ListProjectModules", {"total": 0, "modules": []}))
+        with self.assertRaises(cr.PreconditionError):
+            cr.ensure_module(self.client, self.cp, "P", display_name="user", module_key="user",
+                             owner_user_id=self.OWNER, apply=True)
+        self.assertEqual(self.cp.module_entry("user")["state"], "conflict")
+        self.assertEqual(self.runner.count("CreateProjectModule"), 0)
+
+    def test_module_id_is_persisted_before_list_readback(self):
+        """创建响应已含 module_id：列表回读失败也必须先落盘 ID。"""
+        self.runner.push("ListProjectModules",
+                         ok("ListProjectModules", {"total": 0, "modules": []}),
+                         use_error("ListProjectModules"))
+        self.runner.push("CreateProjectModule", ok("CreateProjectModule", CREATE_MODULE_RESP))
+        with self.assertRaises(cr.HcloudError):
+            cr.ensure_module(self.client, self.cp, "P", display_name="user", module_key="user",
+                             owner_user_id=self.OWNER, apply=True)
+        on_disk = json.loads(self.cp.path.read_text(encoding="utf-8"))
+        entry = on_disk["modules"]["user"]
+        self.assertEqual(entry["module_id"], 46691)
+        self.assertEqual(entry["state"], "created_unverified")
+        self.assertEqual(self.runner.count("CreateProjectModule"), 1)
 
 
 class TestDetailUrl(BaseCase):

@@ -816,6 +816,67 @@ def compare_issue(obj: dict, *, name: str, tracker_id: int,
     return problems
 
 
+class IssueIndex:
+    """一次进程内的真实列表 + 详情缓存。
+
+    **实测：``ListIssuesV4`` 的列表对象不含 ``description``**（只有 id/name/tracker/
+    parent_issue/module/project 等），所以来源标识只能靠 ``ShowIssueV4`` 取得。
+    本类保证"同一次扫描每个 ID 最多 hydrate 一次"，避免"每条草稿都全量 Show"的 n² 网络往返。
+    """
+
+    def __init__(self, client: "HcloudClient", project_id: str):
+        self._client = client
+        self._project_id = project_id
+        self._items: Optional[list] = None
+        self._details: dict = {}
+
+    def invalidate(self) -> None:
+        """写结果不明确后调用：列表与详情缓存都**不能**再用来证明"远端不存在"。"""
+        self._items = None
+        self._details = {}
+
+    def items(self, *, refresh: bool = False) -> list:
+        if self._items is None or refresh:
+            self._items = self._client.list_issues(self._project_id)
+        return self._items
+
+    def hydrate(self, issue_id: int) -> Optional[dict]:
+        """取详情；同一 ID 在一次扫描内只取一次。"""
+        if issue_id not in self._details:
+            self._details[issue_id] = self._client.show_issue(self._project_id, issue_id)
+        return self._details[issue_id]
+
+    def candidates_by_name(self, name: str, tracker_id: Optional[int]) -> list:
+        """列表里有 name，可先按同名候选缩小 Show 次数（不解引用 description）。"""
+        hits = []
+        for item in self.items():
+            obj = issue_object_of(item)
+            if not obj or issue_name_of(obj) != name:
+                continue
+            if tracker_id is not None and nested_id_of(obj, "tracker") != tracker_id:
+                continue
+            hits.append(obj)
+        return hits
+
+    def source_key_map(self) -> tuple[dict, list]:
+        """返回 (来源标识 -> [id], 取不到详情的 id 列表)。每 ID 最多 hydrate 一次。"""
+        keys: dict = {}
+        gaps: list = []
+        for item in self.items():
+            issue_id = issue_id_of(issue_object_of(item))
+            if not _is_int(issue_id):
+                gaps.append(issue_id)
+                continue
+            detail = self.hydrate(issue_id)
+            if detail is None:
+                gaps.append(issue_id)
+                continue
+            key = extract_source_key(detail.get("description"))
+            if key:
+                keys.setdefault(key, []).append(issue_id)
+        return keys, gaps
+
+
 # --------------------------------------------------------------------------- #
 # 创建流程
 # --------------------------------------------------------------------------- #
@@ -831,15 +892,56 @@ def ensure_module(client: HcloudClient, checkpoint: Checkpoint, project_id: str,
     remote_name = normalize_module_name(display_name, module_key)
     validate_module_description(description)
 
-    existing = match_module_by_name(client.list_modules(project_id), remote_name)
-    if existing is not None:
-        module_id = module_id_of(existing)
+    entry = checkpoint.module_entry(remote_name) or {}
+    known_id = entry.get("module_id") if _is_int(entry.get("module_id")) else None
+
+    def _by_id(modules: Sequence[Any], target_id: int) -> Optional[dict]:
+        hits = [m for m in modules if isinstance(m, dict) and module_id_of(m) == target_id]
+        if len(hits) > 1:
+            raise PreconditionError(f"远端有 {len(hits)} 个 module_id={target_id} 的模块：停止")
+        return hits[0] if hits else None
+
+    # (a) checkpoint 已有 module_id：只按真实列表里的 **ID** 核对（改名/ID 不存在一律停止）
+    if known_id is not None:
+        listed = _by_id(client.list_modules(project_id), known_id)
+        if listed is None:
+            checkpoint.record_module(remote_name, state="conflict", module_id=known_id,
+                                     display_name=display_name,
+                                     problems=[f"远端列表找不到 module_id={known_id}"],
+                                     conflict_at=_now())
+            raise PreconditionError(
+                f"模块 {remote_name!r} 的 checkpoint 记录 module_id={known_id}，但远端列表找不到："
+                "停止（不新建）")
+        actual_name = module_name_of(listed)
+        if actual_name != remote_name:
+            checkpoint.record_module(remote_name, state="conflict", module_id=known_id,
+                                     display_name=display_name, remote_name_actual=actual_name,
+                                     response=listed,
+                                     problems=[f"module_name 不一致：远端={actual_name!r} "
+                                               f"期望={remote_name!r}"],
+                                     conflict_at=_now())
+            raise PreconditionError(
+                f"模块 {remote_name!r} 在远端已被改名为 {actual_name!r}：停止（不新建）")
+        return checkpoint.record_module(
+            remote_name, state="verified", module_id=known_id, display_name=display_name,
+            remote_name_actual=actual_name, reused=True, response=listed, verified_at=_now())
+
+    # (b) 尚无 module_id：按名称在真实列表中查找
+    listed = match_module_by_name(client.list_modules(project_id), remote_name)
+    if listed is not None:
+        module_id = module_id_of(listed)
         if module_id is None:
             raise PreconditionError(f"远端模块 {remote_name!r} 缺少顶层 module_id，无法安全复用")
         return checkpoint.record_module(
             remote_name, state="verified", module_id=module_id, display_name=display_name,
-            remote_name_actual=module_name_of(existing), reused=True, response=existing,
+            remote_name_actual=module_name_of(listed), reused=True, response=listed,
             verified_at=_now())
+
+    if entry.get("state") in BLOCKING_STATES:
+        # creating / unknown_outcome 且无 ID：只允许查询恢复，查不到就停，绝不新建
+        raise PreconditionError(
+            f"模块 {remote_name!r} 处于 {entry.get('state')!r} 且无 module_id，远端按名查不到："
+            "禁止盲目重建，需人工确认后再录")
 
     if not apply:
         return {"remote_name": remote_name, "display_name": display_name, "state": "planned",
@@ -871,19 +973,22 @@ def ensure_module(client: HcloudClient, checkpoint: Checkpoint, project_id: str,
                                  verified_at=_now())
         raise PreconditionError(f"CreateProjectModule 响应缺少顶层 module_id：{remote_name!r}")
 
-    again = match_module_by_name(client.list_modules(project_id), remote_name)
+    # 先把创建响应里的真实 module_id 落盘，**再**做列表回读：回读失败也不丢 ID
+    checkpoint.record_module(remote_name, state="created_unverified", module_id=created_id,
+                             display_name=display_name, remote_name_actual=remote_name,
+                             response=created, problems=["尚未完成列表回读"], created_at=_now())
+
+    again = _by_id(client.list_modules(project_id), created_id)
     problems: list[str] = []
     if again is None:
-        problems.append("回读模块列表未找到该模块")
-    else:
-        if module_id_of(again) != created_id:
-            problems.append(f"module_id 不一致：回读={module_id_of(again)} 期望={created_id}")
-        if module_name_of(again) != remote_name:
-            problems.append(f"module_name 不一致：回读={module_name_of(again)!r} 期望={remote_name!r}")
+        problems.append(f"回读模块列表未找到 module_id={created_id}")
+    elif module_name_of(again) != remote_name:
+        problems.append(f"module_name 不一致：回读={module_name_of(again)!r} 期望={remote_name!r}")
     state = "verified" if not problems else "created_unverified"
     return checkpoint.record_module(
         remote_name, state=state, module_id=created_id, display_name=display_name,
-        remote_name_actual=remote_name, response=again if again is not None else created,
+        remote_name_actual=module_name_of(again) if again is not None else remote_name,
+        response=again if again is not None else created,
         problems=problems, verified_at=_now())
 
 
@@ -895,7 +1000,8 @@ def ensure_issue(client: HcloudClient, checkpoint: Checkpoint, project_id: str, 
                  acceptance: Sequence[str] = (),
                  priority_id: int = DEFAULT_PRIORITY_ID,
                  status_id: int = DEFAULT_STATUS_ID,
-                 apply: bool = False) -> dict:
+                 apply: bool = False,
+                 index: Optional[IssueIndex] = None) -> dict:
     validate_source_key(source_key)
     tracker_name = TRACKER_NAMES.get(tracker_id, str(tracker_id))
     expected_parent_tracker = ALLOWED_PARENT_TRACKER.get(tracker_id)
@@ -923,32 +1029,50 @@ def ensure_issue(client: HcloudClient, checkpoint: Checkpoint, project_id: str, 
                     f"模块 {module_remote_name!r} 不是 verified，拒绝录入无分类工作项")
             module_resolved = False
 
-    # 上一次写结果未知/意图未闭合 → 先核实，禁止盲目重建
+    index = index or IssueIndex(client, project_id)
+    entry = checkpoint.item_entry(source_key) or {}
+    known_id = entry.get("issue_id") if _is_int(entry.get("issue_id")) else None
+
+    # (1) checkpoint 已有真实 ID：优先 Show 该 ID 核对全文/来源标识/父级。
+    #     远端被改名或改动 → 记冲突并停止，**绝不新建**。
+    if known_id is not None:
+        detail = index.hydrate(known_id)
+        if detail is None:
+            raise PreconditionError(
+                f"{source_key} 的 checkpoint 记录 issue_id={known_id}，但 ShowIssueV4 取不到详情："
+                "停止（不新建、不覆盖）")
+        return _verify_detail(checkpoint, detail, remote_id=known_id, source_key=source_key,
+                              name=name, tracker_id=tracker_id,
+                              parent_source_key=parent_source_key, parent_issue_id=parent_issue_id,
+                              module_id=module_id, module_remote_name=module_remote_name,
+                              description=description, prior_state="known_id",
+                              acceptance=acceptance)
+
+    # (2) 无 ID 的恢复（creating / unknown_outcome）：缓存不能证明"远端不存在"，先刷新真实列表
     blocking = checkpoint.blocking_state(source_key)
     if blocking:
-        found = match_issue_by_source_key(client.list_issues(project_id), source_key)
+        index.invalidate()
+        found = _locate_existing(index, source_key, name=name, tracker_id=tracker_id)
         if found is None:
             raise PreconditionError(
-                f"checkpoint 中 {source_key} 处于 {blocking}，远端查不到：禁止盲目重建，"
-                "需人工确认后再录")
-        remote_id = issue_id_of(found)
-        if remote_id is None:
-            raise PreconditionError(f"{source_key} 远端对象缺少顶层 id，需人工确认")
-        return _verify_after_found(client, checkpoint, project_id, found, source_key=source_key,
-                                   name=name, tracker_id=tracker_id, parent_source_key=parent_source_key,
-                                   parent_issue_id=parent_issue_id, module_id=module_id,
-                                   description=description, prior_state=blocking,
-                                   acceptance=acceptance)
+                f"checkpoint 中 {source_key} 处于 {blocking}，刷新真实列表后仍无法确认"
+                "（含被改名的情况）：禁止盲目重建，需人工确认后再录")
+        return _verify_detail(checkpoint, found, remote_id=_detail_id(found, source_key),
+                              source_key=source_key, name=name, tracker_id=tracker_id,
+                              parent_source_key=parent_source_key, parent_issue_id=parent_issue_id,
+                              module_id=module_id, module_remote_name=module_remote_name,
+                              description=description, prior_state="recovered",
+                              acceptance=acceptance)
 
-    remote_issues = client.list_issues(project_id)
-    existing = (match_issue_by_source_key(remote_issues, source_key)
-                or match_issue_by_name(remote_issues, name, tracker_id))
+    # (3) 常规查重：来源标识必须经真实 Show 取得后才能判定
+    existing = _locate_existing(index, source_key, name=name, tracker_id=tracker_id)
     if existing is not None:
-        return _verify_after_found(client, checkpoint, project_id, existing, source_key=source_key,
-                                   name=name, tracker_id=tracker_id, parent_source_key=parent_source_key,
-                                   parent_issue_id=parent_issue_id, module_id=module_id,
-                                   description=description, prior_state="reused",
-                                   acceptance=acceptance)
+        return _verify_detail(checkpoint, existing, remote_id=_detail_id(existing, source_key),
+                              source_key=source_key, name=name, tracker_id=tracker_id,
+                              parent_source_key=parent_source_key, parent_issue_id=parent_issue_id,
+                              module_id=module_id, module_remote_name=module_remote_name,
+                              description=description, prior_state="reused",
+                              acceptance=acceptance)
 
     if not apply:
         return {"source_key": source_key, "state": "planned",
@@ -974,13 +1098,24 @@ def ensure_issue(client: HcloudClient, checkpoint: Checkpoint, project_id: str, 
                                       description=description, parent_issue_id=parent_issue_id,
                                       module_id=module_id).parsed
     except UnknownOutcome as exc:
-        found = (match_issue_by_source_key(client.list_issues(project_id), source_key)
-                 or match_issue_by_name(client.list_issues(project_id), name, tracker_id))
+        # 写结果不明确：作废缓存并**刷新真实列表**找新增项；找不到则停在 unknown_outcome
+        index.invalidate()
+        try:
+            found = _locate_existing(index, source_key, name=name, tracker_id=tracker_id)
+        except PreconditionError as inner:
+            checkpoint.record_item(source_key, state="unknown_outcome", tracker_id=tracker_id,
+                                   name=name, error=str(inner))
+            raise
         if found is None:
             checkpoint.record_item(source_key, state="unknown_outcome", tracker_id=tracker_id,
                                    name=name, error=str(exc))
             raise
-        created = found
+        return _verify_detail(checkpoint, found, remote_id=_detail_id(found, source_key),
+                              source_key=source_key, name=name, tracker_id=tracker_id,
+                              parent_source_key=parent_source_key, parent_issue_id=parent_issue_id,
+                              module_id=module_id, module_remote_name=module_remote_name,
+                              description=description, prior_state="recovered",
+                              acceptance=acceptance)
 
     created_obj = issue_object_of(created)
     created_id = issue_id_of(created_obj)
@@ -1015,30 +1150,70 @@ def ensure_issue(client: HcloudClient, checkpoint: Checkpoint, project_id: str, 
         expected_description=description, response=detail, problems=problems, verified_at=_now())
 
 
-def _verify_after_found(client: HcloudClient, checkpoint: Checkpoint, project_id: str, found: dict, *,
-                        source_key: str, name: str, tracker_id: int,
-                        parent_source_key: Optional[str], parent_issue_id: Optional[int],
-                        module_id: Optional[int], description: Optional[str],
-                        prior_state: str, acceptance: Sequence[str] = ()) -> dict:
-    remote_id = issue_id_of(found)
-    if remote_id is None:
-        raise PreconditionError(f"{source_key} 远端对象缺少顶层 id，需人工确认")
+def _detail_id(detail: Optional[dict], source_key: str) -> int:
+    issue_id = issue_id_of(detail)
+    if not _is_int(issue_id):
+        raise PreconditionError(f"{source_key} 的远端详情缺少顶层 id：停止（不新建、不覆盖）")
+    return issue_id
+
+
+def _locate_existing(index: IssueIndex, source_key: str, *, name: str,
+                     tracker_id: Optional[int]) -> Optional[dict]:
+    """在真实远端定位属于本 source key 的工作项，返回**详情对象**或 ``None``。
+
+    列表对象没有 ``description``，所以来源标识必须 hydrate 后才能判定。
+    先做**一次全源扫描**（进程内缓存后不再产生额外 Show）再判唯一性 ——
+    不能因为"首个同名候选相同"就宣称唯一，否则会漏掉另一个同 key 的工作项。
+    任何"取不到详情/无法判定"的情形一律抛错停止 —— **绝不把"查不到"当成"不存在"去新建**。
+    """
+    keys, gaps = index.source_key_map()
+    if gaps:
+        raise PreconditionError(
+            f"有 {len(gaps)} 个工作项取不到详情（id={gaps[:5]}），无法证明来源标识不存在：停止，不新建")
+    hits = keys.get(source_key) or []
+    if len(hits) > 1:
+        raise PreconditionError(f"有 {len(hits)} 个工作项的来源标识都是 {source_key!r}：拒绝自动复用")
+
+    for candidate in index.candidates_by_name(name, tracker_id):
+        candidate_id = issue_id_of(candidate)
+        detail = index.hydrate(candidate_id) if _is_int(candidate_id) else None
+        if detail is None:
+            raise PreconditionError(
+                f"远端存在同名工作项 id={candidate_id}，但取不到详情（无法判定来源标识）：停止")
+        remote_key = extract_source_key(detail.get("description"))
+        if remote_key != source_key:
+            raise PreconditionError(
+                f"远端同名工作项 id={candidate_id} 的来源标识为 {remote_key!r}，与本条 "
+                f"{source_key!r} 不同：拒绝自动复用，也不新建")
+
+    return index.hydrate(hits[0]) if hits else None
+
+
+def _verify_detail(checkpoint: Checkpoint, detail: dict, *, remote_id: int, source_key: str,
+                   name: str, tracker_id: int, parent_source_key: Optional[str],
+                   parent_issue_id: Optional[int], module_id: Optional[int],
+                   module_remote_name: Optional[str], description: Optional[str],
+                   prior_state: str, acceptance: Sequence[str] = ()) -> dict:
+    """按**已取得的真实详情**核对（不再额外 Show）。冲突即停止，不新建、不覆盖。"""
     entry = checkpoint.item_entry(source_key) or {}
     expected = description if description is not None else entry.get("expected_description")
-    detail = client.show_issue(project_id, remote_id) or found
     problems = compare_issue(detail, name=name, tracker_id=tracker_id,
                              parent_issue_id=parent_issue_id, module_id=module_id,
                              description=expected, source_key=source_key, acceptance=acceptance)
-    if problems and prior_state == "reused":
-        # 复用冲突：报告并停止，绝不擅自定义覆盖（不写远端、不当作本模块工作项）
+    if problems and prior_state in ("reused", "known_id"):
+        stop = True
+    else:
+        stop = False
+    if problems and stop:
         checkpoint.record_item(source_key, state="conflict", tracker_id=tracker_id, name=name,
                                issue_id=remote_id, expected_description=expected,
                                response=detail, problems=problems, conflict_at=_now())
-        raise PreconditionError(f"{source_key} 与远端既有对象冲突，已停止且未覆盖："
-                                + "；".join(problems))
+        raise PreconditionError(f"{source_key} 与远端既有对象（id={remote_id}）冲突，"
+                                "已停止且未新建/未覆盖：" + "；".join(problems))
     state = "verified" if not problems else "created_unverified"
     return checkpoint.record_item(source_key, state=state, tracker_id=tracker_id, name=name,
                                   issue_id=remote_id, parent_source_key=parent_source_key,
+                                  module_remote_name=module_remote_name,
                                   expected_description=expected,
                                   reused=prior_state == "reused", recovered_from=prior_state,
                                   response=detail, problems=problems, verified_at=_now())
@@ -1076,6 +1251,7 @@ def ensure_draft(client: HcloudClient, checkpoint: Checkpoint, project_id: str, 
     epic = draft.get("epic") or {}
 
     validate_source_key(f"{module_key}.module")
+    index = IssueIndex(client, project_id)   # 一次进程内共用：每个 ID 最多 Show 一次
     module_entry = ensure_module(
         client, checkpoint, project_id, display_name=display_name, module_key=module_key,
         apply=apply,
@@ -1112,7 +1288,7 @@ def ensure_draft(client: HcloudClient, checkpoint: Checkpoint, project_id: str, 
             parent_source_key=parent_source_key,
             module_remote_name=normalize_module_name(display_name, module_key),
             description=description, acceptance=node.get("acceptance", []) or [],
-            apply=apply))
+            apply=apply, index=index))
     return results
 
 
