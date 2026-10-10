@@ -655,5 +655,132 @@ class RemoteStageTest(unittest.TestCase):
         self.assertEqual(issue.severity, "PENDING")
 
 
+@unittest.skipUnless(SUPPORT is not None, "支持脚本不可导入：无法按真实录入格式构造 fixture")
+class CacheEvidenceTest(unittest.TestCase):
+    """缓存参数、仓库优先、缺证据不冒充完成，以及清单校验的关键回归。"""
+
+    maxDiff = None
+
+    def setUp(self) -> None:
+        RUN_DIR.mkdir(parents=True, exist_ok=True)
+
+    def tearDown(self) -> None:
+        problem = remove_run_dir(RUN_DIR)
+        if problem:
+            self.fail(problem)
+
+    def build(self, name: str, modules: dict[str, tuple[dict, dict | None]], *,
+              specs: list[str], to_cache: bool) -> dict:
+        """构造仓库/缓存证据；返回路径集合（仓库目录始终存在，可为空）。"""
+        base = RUN_DIR / name
+        specs_dir = base / "specs"
+        for spec in specs:
+            text = (FIXTURES / "specs" / spec / "spec.md").read_text(encoding="utf-8")
+            (specs_dir / spec).mkdir(parents=True, exist_ok=True)
+            (specs_dir / spec / "spec.md").write_text(text, encoding="utf-8", newline="\n")
+        modules_dir = base / "repo-modules"
+        modules_dir.mkdir(parents=True, exist_ok=True)
+        cache_dir = base / "cache"
+        target = (cache_dir / "modules") if to_cache else modules_dir
+        for key, (module_draft, remote) in modules.items():
+            folder = target / key
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "draft.json").write_text(
+                json.dumps(module_draft, ensure_ascii=False), encoding="utf-8", newline="\n")
+            if remote is not None:
+                (folder / "remote.json").write_text(
+                    json.dumps(remote, ensure_ascii=False), encoding="utf-8", newline="\n")
+        return {"base": base, "specs_dir": specs_dir, "modules_dir": modules_dir,
+                "cache_dir": cache_dir}
+
+    def covered(self) -> dict[str, tuple[dict, dict]]:
+        return {"user": (USER_DRAFT, build_checkpoint(USER_DRAFT, module_id=9001,
+                                                      issue_start=100001)),
+                "task": (TASK_DRAFT, build_checkpoint(TASK_DRAFT, module_id=9002,
+                                                      issue_start=200001))}
+
+    SPECS = ["backend--user", "frontend--field-profile"]
+
+    def test_cache_supplies_evidence_when_repo_modules_are_empty(self) -> None:
+        case = self.build("cache-live", self.covered(), specs=self.SPECS, to_cache=True)
+        audit = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                      strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"])
+        for module in ("user", "task"):
+            self.assertEqual(codes(audit, module=module, prefix="remote_"), [],
+                             f"{module} 的缓存证据应被采纳：" + str(codes(audit, module=module)))
+        self.assertEqual(len([i for i in audit.issues if i.code == "remote_missing_final"]), 10)
+        self.assertEqual(audit.remote["modules"]["user"]["evidence_source"], "cache",
+                         "证据来源必须如实标注为本地缓存")
+
+    def test_repo_copy_takes_precedence_over_cache(self) -> None:
+        case = self.build("cache-precedence", self.covered(), specs=self.SPECS, to_cache=True)
+        # 仓库放一份未 verified 的坏副本：应以仓库为准，缓存不能把它“洗白”
+        broken = json.loads(json.dumps(self.covered()["user"][1]))
+        for item in broken["items"].values():
+            item["state"] = "creating"
+        folder = case["modules_dir"] / "user"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "remote.json").write_text(json.dumps(broken, ensure_ascii=False),
+                                            encoding="utf-8", newline="\n")
+        audit = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                      strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"])
+        self.assertNotEqual(codes(audit, module="user", prefix="remote_"), [],
+                            "仓库坏副本必须被核验为失败，不能被缓存覆盖")
+        self.assertEqual(audit.remote["modules"]["user"]["evidence_source"], "modules")
+
+    def test_missing_cache_and_repo_reports_unverified_never_pass(self) -> None:
+        case = self.build("no-evidence", {}, specs=self.SPECS, to_cache=False)
+        strict = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                       strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"])
+        self.assertEqual(len([i for i in strict.issues if i.code == "remote_missing_final"]), 12)
+        draft = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                      strict_remote=False, project_id=PROJECT, cache_dir=case["cache_dir"])
+        pending = issue_for(draft, "remote_json_missing", "user")
+        self.assertIsNotNone(pending)
+        self.assertEqual(pending.severity, "PENDING")
+        self.assertEqual(codes(draft, prefix="remote_missing_final"), [],
+                         "草稿模式不得把缺证据升级成 FAIL，也不得当作通过")
+        messages = [i.message for i in draft.issues if i.code == "module_draft_missing"]
+        self.assertTrue(any("未实时核验" in m for m in messages),
+                        "缺缓存时草稿缺失必须写明未实时核验")
+
+    def test_manifest_missing_is_review_and_corrupt_is_fail(self) -> None:
+        case = self.build("manifest-bad", self.covered(), specs=self.SPECS, to_cache=True)
+        missing = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                        project_id=PROJECT, cache_dir=case["cache_dir"],
+                        manifest_path=case["base"] / "no-manifest.json")
+        issue = issue_for(missing, "manifest_missing")
+        self.assertIsNotNone(issue)
+        self.assertEqual(issue.severity, "REVIEW")
+        corrupt = case["base"] / "corrupt.json"
+        corrupt.write_text("{ 不是 JSON", encoding="utf-8")
+        audit = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                      project_id=PROJECT, cache_dir=case["cache_dir"], manifest_path=corrupt)
+        issue = issue_for(audit, "manifest_invalid")
+        self.assertIsNotNone(issue)
+        self.assertEqual(issue.severity, "FAIL")
+
+    def test_valid_manifest_without_checkpoints_is_not_live_checked(self) -> None:
+        case = self.build("manifest-static", {}, specs=[], to_cache=False)
+        audit = V.run(V.DEFAULT_SPECS_DIR, case["modules_dir"], QUESTIONS,
+                      strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"],
+                      manifest_path=V.DEFAULT_MANIFEST)
+        self.assertIsNotNone(issue_for(audit, "manifest_ok"), "持久清单本身必须通过结构校验")
+        issue = issue_for(audit, "manifest_not_live_checked")
+        self.assertIsNotNone(issue, "没有 checkpoint 时必须报告未实时核验")
+        self.assertEqual(issue.severity, "REVIEW")
+        self.assertEqual(codes(audit, prefix="manifest_checkpoint"), [],
+                         "没有 checkpoint 时不得声称永久映射已核对")
+
+    def test_legacy_repo_ref_is_not_treated_as_description_drift(self) -> None:
+        legacy = SUPPORT.DEFAULT_REPO_URL.replace("90b0673acd9cb0b6306ea674bd905bccc2073d00",
+                                                  "spec-codearts-init")
+        text = f'<a href="{legacy}/openspec/specs/backend--user/spec.md">来源</a>'
+        self.assertEqual(V.recorded_repo_url(text, SUPPORT), legacy)
+        self.assertIsNone(V.recorded_repo_url("没有链接的正文", SUPPORT))
+        # 显式 --repo-url 由调用方直接采用：recorded 只用于「未显式指定」时的回退
+        self.assertIsNone(V.recorded_repo_url("", SUPPORT))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

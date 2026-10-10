@@ -460,6 +460,14 @@ class TestNamingAndDraft(BaseCase):
         self.assertIn("role-permission", desc)
         self.assertIn("已确认行为", desc)
 
+    def test_default_repo_url_is_pinned_to_a_commit_not_a_branch(self) -> None:
+        """反向引用必须固定到共同基线的提交；分支名会移动，不能当稳定反链。"""
+        match = re.fullmatch(
+            r"https://github\.com/[^/\s]+/[^/\s]+/blob/([0-9a-fA-F]{40})",
+            cr.DEFAULT_REPO_URL)
+        self.assertIsNotNone(match, f"必须固定 40 位提交：{cr.DEFAULT_REPO_URL!r}")
+        self.assertEqual(match.group(1), "90b0673acd9cb0b6306ea674bd905bccc2073d00")
+
     def test_acceptance_is_escaped_html(self):
         desc = cr.build_description(source_key="user.story.create", acceptance=["<script>x</script>"])
         self.assertNotIn("<script>", desc)

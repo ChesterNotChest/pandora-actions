@@ -4,12 +4,20 @@
 职责边界
 --------
 * ``plan``：从 ``draft.sources`` → **真实 checkpoint** 映射出每份 SPEC 的关联区计划，
-  写 ``audit/assoc-plan.json`` 与 ``audit/assoc-plan.md``；**只读，不碰任何 SPEC**。
+  写 ``<cache-dir>/audit/assoc-plan.json`` 与 ``.md``（默认 ``.cache/codearts/audit/``，
+  不再往仓库堆一次性长报告）；**只读，不碰任何 SPEC**。
 * ``render``：打印将要写入的关联区文本；任一被引用工作项缺「已确证 detail_url
   （带 detail_url_checked_at 且 ID 正确）」即拒绝，**不生成占位链接冒充真实**。
 * ``apply``：把关联区写到 SPEC **末尾**；正文（含规格内的围栏模板）逐字节不变；
   重复执行只更新实际 footer，不重复追加；默认 dry-run，须显式 ``--write``。
 * ``check``：把 SPEC 现有 footer 与计划比对（absent / identical / differs）。
+
+证据来源
+--------
+``draft.json`` / ``remote.json`` 的完整内容不进版本库，镜像在 ``.cache/codearts/modules/``。
+本工具按 **仓库 modules/ 优先、本地镜像回退** 读取：``--cache-dir`` 指定镜像目录
+（默认 ``.cache/codearts``，可用 ``CODEARTS_CACHE_DIR``）。缓存缺失时只能出计划并报告
+「未实时核验」，绝不声称可写；此时计划里的「可写」判定自然为 0。
 
 归属
 ----
@@ -36,9 +44,11 @@ import verify as V  # noqa: E402  （同目录，唯一实现来源）
 
 PROJECT_ID = V.PROJECT_ID
 AUDIT_OWNER = "audit"
-DEFAULT_PLAN_JSON = HERE / "assoc-plan.json"
-DEFAULT_PLAN_MD = HERE / "assoc-plan.md"
-DEFAULT_NOTES = HERE / "assoc-notes.json"
+#: 计划/笔记默认写进本地镜像的 audit/ 子目录，不再往仓库里堆一次性长报告。
+CACHE_AUDIT_DIR = V.DEFAULT_CACHE_DIR / "audit"
+DEFAULT_PLAN_JSON = CACHE_AUDIT_DIR / "assoc-plan.json"
+DEFAULT_PLAN_MD = CACHE_AUDIT_DIR / "assoc-plan.md"
+DEFAULT_NOTES = CACHE_AUDIT_DIR / "assoc-notes.json"
 REQUIREMENT_RE = re.compile(r"^###\s+Requirement:\s*(.+?)\s*$", re.MULTILINE)
 LEVEL_LABEL = {"epic": "Epic", "feature": "Feature", "story": "Story"}
 
@@ -90,14 +100,15 @@ def spec_requirements(specs_dir: Path, spec: str) -> list[str]:
     return [match.group(1).strip() for match in REQUIREMENT_RE.finditer(body)]
 
 
-def load_drafts(modules_dir: Path) -> tuple[dict[str, dict], list[str]]:
+def load_drafts(modules_dir: Path,
+                cache_dir: Optional[Path] = None) -> tuple[dict[str, dict], list[str]]:
     drafts: dict[str, dict] = {}
     problems: list[str] = []
     for module in V.MODULES:
         key = module["key"]
-        path = modules_dir / key / "draft.json"
-        if not path.is_file():
-            problems.append(f"{key}: 缺 draft.json")
+        path, _source = V._resolve_evidence(modules_dir, cache_dir, key, "draft.json")
+        if path is None:
+            problems.append(f"{key}: 缺 draft.json（仓库 modules/ 与本地镜像都没有）")
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -131,15 +142,17 @@ def walk_nodes(draft: dict) -> list[dict]:
     return out
 
 
-def load_checkpoints(modules_dir: Path) -> tuple[dict[str, dict], list[str]]:
+def load_checkpoints(modules_dir: Path,
+                     cache_dir: Optional[Path] = None) -> tuple[dict[str, dict], list[str]]:
     """读取真实 checkpoint；返回 {module_key: {items, remote_name, module_id, project_names}}。"""
     out: dict[str, dict] = {}
     problems: list[str] = []
     for module in V.MODULES:
         key = module["key"]
-        path = modules_dir / key / "remote.json"
-        if not path.is_file():
-            problems.append(f"{key}: 缺 remote.json（该模块暂不可写关联区）")
+        path, source = V._resolve_evidence(modules_dir, cache_dir, key, "remote.json")
+        if path is None:
+            problems.append(f"{key}: 缺 remote.json（该模块暂不可写关联区；"
+                            "缓存缺失即未实时核验）")
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -163,6 +176,7 @@ def load_checkpoints(modules_dir: Path) -> tuple[dict[str, dict], list[str]]:
                     "project_id": data.get("project_id"),
                     "project_names": project_names,
                     "updated_at": data.get("updated_at"),
+                    "evidence_source": source,
                     "path": str(path), "sha256": sha256_prefix(path), "mtime": mtime(path)}
     return out, problems
 
@@ -255,10 +269,19 @@ def build_footer(entry: dict, project_name: str, project_id: str, eol: str = "\n
     return eol.join(lines)
 
 
+def relative_to_repo(path: Any, repo_root: Path) -> str:
+    """证据里只记仓库相对路径，避免把本机绝对路径写进文档/计划。"""
+    try:
+        return Path(path).resolve().relative_to(Path(repo_root).resolve()).as_posix()
+    except (ValueError, OSError):
+        return str(path)
+
+
 def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
-               notes: dict[str, dict]) -> dict:
-    drafts, draft_problems = load_drafts(modules_dir)
-    checkpoints, checkpoint_problems = load_checkpoints(modules_dir)
+               notes: dict[str, dict], *, cache_dir: Optional[Path] = None,
+               notes_path: Optional[Path] = None) -> dict:
+    drafts, draft_problems = load_drafts(modules_dir, cache_dir)
+    checkpoints, checkpoint_problems = load_checkpoints(modules_dir, cache_dir)
     support = V._load_support_module()
     owners = owners_of(drafts)
     declared = {spec for draft in drafts.values() for spec in draft.get("specs") or []}
@@ -397,14 +420,20 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
         "generated_at": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z"),
         "project": {"name": project_name, "id": PROJECT_ID, "name_evidence": name_evidence},
         "evidence": {
-            "specs_dir": str(specs_dir), "modules_dir": str(modules_dir),
-            "support_script": {"path": str(V.SUPPORT_SCRIPT), "sha256": sha256_prefix(V.SUPPORT_SCRIPT)},
+            "specs_dir": relative_to_repo(specs_dir, repo_root),
+            "modules_dir": relative_to_repo(modules_dir, repo_root),
+            "cache_dir": relative_to_repo(cache_dir, repo_root) if cache_dir else None,
+            "support_script": {"path": relative_to_repo(V.SUPPORT_SCRIPT, repo_root),
+                               "sha256": sha256_prefix(V.SUPPORT_SCRIPT)},
             "support_module_loaded": support is not None,
             "checkpoints": {key: {"sha256": entry["sha256"], "mtime": entry["mtime"],
                                   "project_id": entry.get("project_id"),
                                   "module_id": entry.get("module_id"),
+                                  "evidence_source": entry.get("evidence_source"),
                                   "items": len(entry["items"])}
                             for key, entry in sorted(checkpoints.items())},
+            "live_check": ("有真实 checkpoint 可供核对" if checkpoints
+                           else "无 checkpoint：只能出计划，未实时核验"),
             "rules": [
                 "行只引用**实际覆盖该规格**的 Epic/Feature/Story（来自 draft.sources）",
                 "Feature 的覆盖范围 = 其 Story 来源需求并集；Epic 的覆盖范围 = 该模块对本规格的需求并集",
@@ -422,7 +451,7 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
         },
         "owners": {owner: sorted(s for s, o in owners.items() if o == owner)
                    for owner in sorted({o for o in owners.values() if o})},
-        "notes_hook": {"path": str(DEFAULT_NOTES),
+        "notes_hook": {"path": relative_to_repo(notes_path or DEFAULT_NOTES, repo_root),
                        "format": {"<spec>": {"<source_key>": "行内备注（逐字采用）"}}},
         "problems": draft_problems + checkpoint_problems,
         "specs": specs_plan,
@@ -608,29 +637,39 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--owner", default=None, help="写入者归属（必须与计划一致；前端固定 audit）")
     parser.add_argument("--specs-dir", default=str(V.DEFAULT_SPECS_DIR))
     parser.add_argument("--modules-dir", default=str(V.DEFAULT_MODULES_DIR))
-    parser.add_argument("--plan-json", default=str(DEFAULT_PLAN_JSON))
-    parser.add_argument("--plan-md", default=str(DEFAULT_PLAN_MD))
-    parser.add_argument("--notes", default=str(DEFAULT_NOTES))
+    parser.add_argument("--cache-dir", default=str(V.DEFAULT_CACHE_DIR),
+                        help="本地完整状态镜像（默认 .cache/codearts）：仓库 modules/ 缺 draft/remote "
+                             "时从这里读取；给一个空目录即只读仓库（缺证据只报告未实时核验）")
+    parser.add_argument("--plan-json", default=None, help="默认写入 <cache-dir>/audit/assoc-plan.json")
+    parser.add_argument("--plan-md", default=None, help="默认写入 <cache-dir>/audit/assoc-plan.md")
+    parser.add_argument("--notes", default=None, help="默认 <cache-dir>/audit/assoc-notes.json")
     parser.add_argument("--write", action="store_true", help="apply 时真正写入 SPEC（默认 dry-run）")
     parser.add_argument("--json", action="store_true", help="stdout 输出 JSON（提示走 stderr）")
     args = parser.parse_args(argv)
 
     specs_dir = Path(args.specs_dir)
     modules_dir = Path(args.modules_dir)
-    notes_path = Path(args.notes)
+    cache_dir = Path(args.cache_dir) if args.cache_dir else None
+    cache_audit = (cache_dir / "audit") if cache_dir else HERE
+    plan_json = Path(args.plan_json) if args.plan_json else cache_audit / "assoc-plan.json"
+    plan_md = Path(args.plan_md) if args.plan_md else cache_audit / "assoc-plan.md"
+    notes_path = Path(args.notes) if args.notes else cache_audit / "assoc-notes.json"
     notes = json.loads(notes_path.read_text(encoding="utf-8")) if notes_path.is_file() else {}
-    plan = build_plan(specs_dir, modules_dir, V.REPO_ROOT, notes)
+    plan = build_plan(specs_dir, modules_dir, V.REPO_ROOT, notes, cache_dir=cache_dir,
+                      notes_path=notes_path)
     specs = plan["specs"]
 
     if args.command == "plan":
-        Path(args.plan_json).write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n",
-                                        encoding="utf-8", newline="\n")
-        Path(args.plan_md).write_text(render_plan_md(plan), encoding="utf-8", newline="\n")
+        plan_json.parent.mkdir(parents=True, exist_ok=True)
+        plan_md.parent.mkdir(parents=True, exist_ok=True)
+        plan_json.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n",
+                             encoding="utf-8", newline="\n")
+        plan_md.write_text(render_plan_md(plan), encoding="utf-8", newline="\n")
         banner = sys.stderr if args.json else sys.stdout
-        print(f"计划已写入：{args.plan_json} 与 {args.plan_md}", file=banner)
+        print(f"计划已写入：{plan_json} 与 {plan_md}", file=banner)
         if args.json:
-            print(json.dumps({"summary": plan["summary"], "plan_json": args.plan_json,
-                              "plan_md": args.plan_md}, ensure_ascii=False, indent=2))
+            print(json.dumps({"summary": plan["summary"], "plan_json": str(plan_json),
+                              "plan_md": str(plan_md)}, ensure_ascii=False, indent=2))
         return 0
 
     targets = [args.spec] if args.spec else sorted(specs)

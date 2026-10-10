@@ -1,6 +1,6 @@
 # DSH 责任登记
 
-工作区：`E:\AI\pandora-actions`。模型：`aliyun-maas / deepseek-v4.1-flash`，`high`，标准 preset；权限按用户要求为 `danger-full-access`。文件所有权仍受任务约束。
+工作区：仓库根。模型：`aliyun-maas / deepseek-v4.1-flash`，`high`，标准 preset；权限按用户要求为 `danger-full-access`。文件所有权仍受任务约束。
 
 | 职责 | 代理 ID | 文件所有权 | 审查后下一步 |
 |---|---|---|---|

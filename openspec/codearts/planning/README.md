@@ -22,4 +22,14 @@
 
 公共能力贯穿四周，已完成的基础设施不重复安排。各模块可以并行推进；此图不分配个人，不给 Story 或 Task 排日期。
 
-具体 Epic 周区间见 [排期草稿](schedule/schedule-draft.md)。真实规划 ID、关联回读和日期写入结果见 `api/remote-plans.json`；统筹代理的独立只读验收见 [live-acceptance.json](live-acceptance.json)，两个规划、12 个 Epic 日期及其他字段、205 项需求层级全部通过。原需求内容与待决问题仍以 SPEC 和 QUESTIONS.md 为准，归档由其他成员另行处理。
+具体 Epic 周区间见 [排期草稿](schedule/schedule-draft.md) 与轻量 JSON `schedule/schedule-draft.json`；需求层级（12 Epic / 56 Feature / 137 Story / 205 工作项）来自 [`../manifest.json`](../manifest.json)。
+
+真实规划 ID、关联回读与日期写入结果、统筹代理的独立只读验收都在本地缓存镜像（仓库不提交完整 API 响应）：
+
+| 证据 | 缓存路径（仓库根相对） |
+|---|---|
+| 规划 checkpoint（2 个真实规划 ID、Epic 关联、日期写入） | `.cache/codearts/planning/api/remote-plans.json` |
+| 独立只读验收（2 个规划、12 个 Epic 日期、205 项层级） | `.cache/codearts/planning/live-acceptance.json` |
+| CLI 覆盖缺口与实测证据 | `.cache/codearts/planning/api/api-evidence.md` |
+
+原需求内容与待决问题仍以 SPEC 和 QUESTIONS.md 为准；归档由其他成员另行处理。

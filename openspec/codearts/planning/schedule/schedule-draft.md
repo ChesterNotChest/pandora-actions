@@ -28,4 +28,4 @@
 
 模块来源的依赖声明形成循环，因此周区间是基于业务基础先行的统筹安排，不代表从依赖图推导出的严格先后关系。原有未决问题保留，未在本规划补定产品规则。
 
-JSON 保留来源与待定依赖供核对。实际远端规划、关联和日期结果见 `../api/remote-plans.json`。
+JSON 保留五人四周容量假设、四阶段与 12 个 Epic 的周区间供核对（含 `issue_id` / `start_date` / `end_date` 等工具字段）。完整原排期草稿（含逐 Epic 依赖与依据）在缓存 `.cache/codearts/planning/schedule/schedule-draft.json`；实际远端规划、关联和日期结果见 `.cache/codearts/planning/api/remote-plans.json`。

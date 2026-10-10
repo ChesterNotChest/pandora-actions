@@ -37,6 +37,14 @@ from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
 
 SERVICE = "ProjectMan"
 
+#: 完整状态（checkpoint/API 响应）的本地镜像：仓库只留轻量 manifest，
+#: checkpoint 默认落在 ``.cache/codearts/modules/<key>/remote.json``（已 gitignore）。
+#: 与规划工具使用同一个环境变量名，避免多套开关。
+CODEARTS_DIR = Path(__file__).resolve().parents[1]          # openspec/codearts
+REPO_ROOT = CODEARTS_DIR.parents[1]                         # 仓库根
+DEFAULT_CACHE_DIR = Path(os.environ.get("CODEARTS_CACHE_DIR")
+                         or (REPO_ROOT / ".cache" / "codearts"))
+
 DEFAULT_PROJECT_ID = "63a38a7675b34b5a8dfec42659837fe6"  # 爱与正义的火箭队
 DEFAULT_PROFILE = "default"
 DEFAULT_REGION = "cn-north-4"
@@ -61,7 +69,8 @@ ALLOWED_PARENT_TRACKER = {TRACKER_FEATURE: TRACKER_EPIC, TRACKER_STORY: TRACKER_
 SOURCE_KEY_LABEL = "来源标识"
 SOURCE_KEY_RE = re.compile(SOURCE_KEY_LABEL + r"[：:]\s*([A-Za-z0-9._\-]+)")
 
-DEFAULT_REPO_URL = "https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init"
+#: 反向引用固定到共同基线的提交，而不是会移动的分支名：SPEC 里的链接长期有效。
+DEFAULT_REPO_URL = "https://github.com/ChesterNotChest/pandora-actions/blob/90b0673acd9cb0b6306ea674bd905bccc2073d00"
 DEFAULT_REPO_SPEC_DIR = "openspec/specs"
 
 #: 校验上限。模块 description 是短字段（255），长内容一律放在工作项描述里。
@@ -1390,12 +1399,24 @@ def cmd_issues(args: argparse.Namespace) -> int:
     return 0
 
 
+def _default_checkpoint_path(codearts_dir: str, module_key: str) -> Path:
+    """默认 checkpoint：仓库 ``modules/<key>/remote.json``；仓库没有时用本地镜像同构路径。
+
+    仓库只保留轻量清单，完整 checkpoint 在 ``.cache/codearts``（可用 ``CODEARTS_CACHE_DIR``
+    覆盖）；显式 ``--checkpoint`` 仍优先。恢复/续跑逻辑不因换目录而改变。
+    """
+    repo_path = Path(codearts_dir) / "modules" / module_key / "remote.json"
+    if repo_path.exists():
+        return repo_path
+    return DEFAULT_CACHE_DIR / "modules" / module_key / "remote.json"
+
+
 def cmd_ensure(args: argparse.Namespace) -> int:
     client = _client(args)
     draft = json.loads(Path(args.draft).read_text(encoding="utf-8"))
     module_key = draft.get("module_key") or "module"
-    path = Path(args.checkpoint) if args.checkpoint else (
-        Path(args.codearts_dir) / "modules" / module_key / "remote.json")
+    path = Path(args.checkpoint) if args.checkpoint else _default_checkpoint_path(
+        args.codearts_dir, module_key)
     checkpoint = Checkpoint(path, module_key=module_key, project_id=args.project_id)
     result = ensure_draft(client, checkpoint, args.project_id, draft, apply=args.apply,
                           repo_url=args.repo_url)
@@ -1471,7 +1492,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--region", default=DEFAULT_REGION)
     parser.add_argument("--project-id", default=DEFAULT_PROJECT_ID)
     parser.add_argument("--timeout", type=int, default=120)
-    parser.add_argument("--codearts-dir", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--codearts-dir", default=str(CODEARTS_DIR),
+                        help="仓库 codearts 目录；默认 checkpoint 先看这里，缺失再回退 "
+                             ".cache/codearts（CODEARTS_CACHE_DIR 可覆盖镜像位置）")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("status", help="只读：项目、角色、模块与工作项数量").set_defaults(func=cmd_status)

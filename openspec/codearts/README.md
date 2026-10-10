@@ -4,6 +4,18 @@
 
 目标：基于当前已确认的主规格建立业务表模块及 Epic → Feature → Story，Task 暂缓。每张业务表由独立 DSH 代理负责；主代理负责协调、审查、验收和 Git 提交。关联规范见 [standard--codearts-traceability](../specs/standard--codearts-traceability/spec.md)。
 
+## 仓库里有什么、缓存里有什么
+
+仓库**只提交**可读的轻量资料，避免把过程稿和一次性证据变成版本库内容：
+
+- [`manifest.json`](manifest.json)：12 模块 / 205 工作项的永久映射（source key、真实 ID、tracker、父级、模块、名称）与来源 SPEC Requirement，schema_version=1。
+- [`inventory.md`](inventory.md)：交付状态、真实模块 ID 表、范围与未决事项、验收证据。
+- [`modules/README.md`](modules/README.md)：各模块审查结论与未决范围的精简说明。
+- [`audit/`](audit/)：只读核验与关联区工具及其测试。
+- [`planning/`](planning/)：四周整组走向的轻量排期与规划工具。
+
+完整 `draft.json` / `remote.json` checkpoint / API 响应 / 审计计划 / 实时验证与审查日志镜像在仓库根 `.cache/codearts/`（同构目录 + `CACHE-MANIFEST.json` 逐文件 SHA256，已 gitignore；位置可用 `CODEARTS_CACHE_DIR` 覆盖）。缓存是离线记录：缺失时工具只报告「未实时核验」，不声称完成。业务合同的唯一来源仍是 `openspec/specs/` 下的主 SPEC。
+
 ## 模块与责任
 
 | 模块键 | 业务表 | 主规格 | 代理职责 |
@@ -31,44 +43,21 @@
 - CodeArts 初始化统一使用新建状态与中优先级作为管理默认值，不代表产品业务枚举或最终排期；请求不显式指定受派人、迭代或截止时间。平台实测默认将受派人设为当前创建者，该默认值不表示团队分工。
 - 不创建 Task，不删除已有远端对象；同名或同一来源需求须核对后复用，遇写入返回不明确先查询而非盲重试。
 - CodeArts 描述须包含来源 SPEC、Requirement 与验收条件；跨模块依赖与未决事项单独记录。
+- 反向引用链接固定到共同基线的提交（见支持脚本 `DEFAULT_REPO_URL`），不用会移动的分支名。
 
 ## 产物约定
 
-每个模块仅写 `modules/<模块键>/`，包含 `draft.json`（机器可读草稿）、`review.md`（归属、覆盖与未决事项）及后续 `remote.json`（真实模块与工作项 ID、详情链接和核验结果）。主代理维护责任登记和跨模块验收记录。
-
-`draft.json` 基本结构：
-
-```json
-{
-  "schema_version": 1,
-  "module_key": "user",
-  "module_name": "用户",
-  "specs": ["backend--user"],
-  "dependencies": ["role-permission"],
-  "pending_questions": ["Q-42"],
-  "epic": {
-    "key": "user.epic",
-    "name": "用户业务表模块",
-    "summary": "模块职责",
-    "features": [{
-      "key": "user.feature.identity",
-      "name": "人员身份与生命周期",
-      "summary": "能力边界",
-      "stories": [{
-        "key": "user.story.create",
-        "name": "管理员录入人员",
-        "description": "已确认行为",
-        "acceptance": ["可核验的结果"],
-        "sources": [{"spec": "backend--user", "requirements": ["人员增删仅限管理员"]}],
-        "dependencies": [],
-        "pending_questions": []
-      }]
-    }]
-  }
-}
-```
+模块草稿（`draft.json`）与真实 checkpoint（`remote.json`）按模块写入 `.cache/codearts/modules/<模块键>/`；仓库只从它们派生 `manifest.json`。草稿结构为 `schema_version` / `module_key` / `module_name` / `specs` / `dependencies` / `pending_questions` / `epic`；`epic.features[].stories[]` 的每个 Story 带 `key` / `name` / `description` / `acceptance` / `sources[{spec, requirements}]` / `dependencies` / `pending_questions`（完整实例见缓存镜像）。
 
 每条主规格 Requirement 至少由一个 Story 的 sources 覆盖，Story 验收应涵盖相关场景；一个行为可覆盖多个 Requirement。前端按具体行为归属，公共呈现交给 common；不为每个字段机械建 Story。未决事项写入相关 Story 的 pending_questions，并在描述明确已确认范围与待确认部分，不擅自定值。
+
+派生与校验：
+
+```powershell
+python -B openspec/codearts/scripts/manifest_store.py build --source-revision <40 位提交>   # 从缓存重建清单
+python -B openspec/codearts/scripts/manifest_store.py check                                # 结构 + SPEC 覆盖
+python -B openspec/codearts/audit/verify.py --require-remote --strict                      # 严格验收（读缓存）
+```
 
 ## 验收要求
 

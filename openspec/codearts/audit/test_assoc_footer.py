@@ -109,18 +109,21 @@ class AssocFooterTest(unittest.TestCase):
         (modules_dir / "user" / "remote.json").write_text(
             json.dumps(checkpoint, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
         return {"base": base, "specs_dir": specs_dir, "modules_dir": modules_dir,
+                # 隔离用空缓存目录：绝不读仓库真实 .cache/codearts（缓存缺失即未实时核验）
+                "cache_dir": base / "cache",
                 "spec_path": specs_dir / "backend--user" / "spec.md",
                 "plan_json": base / "plan.json", "plan_md": base / "plan.md",
                 "draft": draft}
 
     def plan_args(self, case: dict, *extra: str) -> list[str]:
         return ["plan", "--specs-dir", str(case["specs_dir"]), "--modules-dir",
-                str(case["modules_dir"]), "--plan-json", str(case["plan_json"]),
+                str(case["modules_dir"]), "--cache-dir", str(case["cache_dir"]),
+                "--plan-json", str(case["plan_json"]),
                 "--plan-md", str(case["plan_md"]), *extra]
 
     def apply_args(self, case: dict, *extra: str) -> list[str]:
         return ["--specs-dir", str(case["specs_dir"]), "--modules-dir",
-                str(case["modules_dir"]), *extra]
+                str(case["modules_dir"]), "--cache-dir", str(case["cache_dir"]), *extra]
 
     def load_plan(self, case: dict) -> dict:
         return json.loads(case["plan_json"].read_text(encoding="utf-8"))
@@ -379,12 +382,47 @@ class AssocFooterTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = V.main(["--specs-dir", str(case["specs_dir"]), "--modules-dir",
-                           str(case["modules_dir"]), "--json", "--write-report", str(report)])
+                           str(case["modules_dir"]), "--cache-dir", str(case["cache_dir"]),
+                           "--no-manifest", "--json", "--write-report", str(report)])
         self.assertEqual(code, 0)
         payload = json.loads(out.getvalue())
         self.assertIn("counts", payload)
         self.assertIn("报告已写入", err.getvalue())
         self.assertTrue(report.is_file())
+
+
+# -- 缓存证据：显式 --cache-dir 与「缓存缺失不冒充完成」 ------------------ #
+
+    def test_cache_fallback_supplies_checkpoint_evidence(self) -> None:
+        case = self.make_case("cache-evidence", specs=["frontend--field-profile"])
+        source = case["modules_dir"] / "user"
+        target = case["cache_dir"] / "modules" / "user"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source.rename(target)          # 仓库 modules 里不再有 user，证据只在缓存
+        self.assertEqual(AF.main(self.plan_args(case)), 0)
+        plan = self.load_plan(case)
+        self.assertEqual(plan["summary"]["specs"], 2)
+        self.assertEqual(plan["summary"]["writable"], 2)
+        self.assertEqual(len(plan["specs"]["backend--user"]["rows"]), 4)
+        self.assertFalse([p for p in plan["problems"] if p.startswith("user:")],
+                         "缓存回退后 user 不应再报缺证据：" + str(plan["problems"]))
+        self.assertEqual(sorted({c["evidence_source"]
+                                 for c in plan["evidence"]["checkpoints"].values()}), ["cache"])
+        # 证据里只记仓库相对路径，不再泄露本机绝对路径
+        self.assertFalse(plan["evidence"]["cache_dir"].startswith(("E:", "C:", "/")),
+                         plan["evidence"]["cache_dir"])
+        self.assertIn("cache-evidence", plan["evidence"]["cache_dir"])
+
+    def test_missing_cache_and_modules_reports_no_writable(self) -> None:
+        case = self.make_case("no-evidence")
+        import shutil
+        shutil.rmtree(case["modules_dir"] / "user")
+        self.assertEqual(AF.main(self.plan_args(case)), 0)
+        plan = self.load_plan(case)
+        self.assertEqual(plan["summary"]["writable"], 0)
+        self.assertEqual(plan["summary"]["rows"], 0)
+        self.assertIn("未实时核验", plan["evidence"]["live_check"])
+        self.assertEqual(len(plan["problems"]), 24, "12 个模块的 draft 与 remote 都必须报缺")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,14 @@
 
 只用 Python 标准库。核验对象是**真实当前草稿**，不写镜像实现测试：
 
+证据来源（仓库只留轻量清单，完整证据在本地镜像）
+------------------------------------------------
+``modules/<key>/draft.json`` 与 ``modules/<key>/remote.json`` 的完整内容不进版本库，
+镜像在 ``.cache/codearts/modules/``（已 gitignore）。本工具按**仓库 modules/ 优先、
+本地镜像回退**的顺序读取：``--cache-dir`` 指定镜像目录（默认 ``.cache/codearts``，
+也可用 ``CODEARTS_CACHE_DIR``），``--no-cache`` 表示只读仓库。缓存缺失时只能报告
+「未实时核验」，绝不据此声称通过。
+
 * draft 阶段（当前）：``modules/<key>/draft.json`` 的结构、key 唯一性、
   dependencies 合法性、来源 Requirement 精确存在、主规格 Requirement 覆盖、
   业务表一对一、前端多模块分段与重复行为人工审核、pending_questions 对应
@@ -14,7 +22,9 @@
     issue_id、``verified`` 状态、无 problems、远端模块 ID、确证详情 URL，并且纳入范围主 SPEC 的
     ``## CodeArts 关联`` 关联区符合 standard--codearts-traceability 的 norm；缺任一证据记 FAIL，
     **绝不因为「大部分已录入」而放行**。
-  两种模式都只核对离线证据（checkpoint 与 SPEC 关联区），**不代替实时 API 回读**；
+* 轻量清单：``manifest.json`` 提供 12 模块 / 205 工作项的永久映射与来源 Requirement；
+  有 checkpoint 时逐条对照（ID、tracker、父级、名称），无 checkpoint 时只报告未实时核验。
+  两种模式都只核对离线证据（checkpoint、清单与 SPEC 关联区），**不代替实时 API 回读**；
   线上回读由主代理调用 ``scripts/codearts_req.py verify``。
   字段与判据全部取自 ``scripts/codearts_req.py`` 的当前实现（Checkpoint.SCHEMA_VERSION=2、
   items 字段集、compare_issue、validate_detail_url、build_description），不猜测 schema。
@@ -31,10 +41,12 @@
 
 用法::
 
-    python openspec/codearts/audit/verify.py                  # 文本报告
+    python openspec/codearts/audit/verify.py                  # 文本报告（含清单校验）
     python openspec/codearts/audit/verify.py --json           # 机器可读
     python openspec/codearts/audit/verify.py --markdown       # Markdown
-    python openspec/codearts/audit/verify.py --write-report openspec/codearts/audit/coverage.md
+    python openspec/codearts/audit/verify.py --write-report .cache/codearts/audit/coverage.md
+    python openspec/codearts/audit/verify.py --cache-dir <镜像>    # 指定本地完整状态镜像
+    python openspec/codearts/audit/verify.py --no-cache          # 只读仓库（缺证据即未实时核验）
     python openspec/codearts/audit/verify.py --modules-dir <临时目录>   # 故障注入探测
 """
 
@@ -45,6 +57,7 @@ import difflib
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -64,7 +77,14 @@ DEFAULT_SPECS_DIR = OPENSPEC_DIR / "specs"
 DEFAULT_MODULES_DIR = CODEARTS_DIR / "modules"
 QUESTIONS_PATH = REPO_ROOT / "QUESTIONS.md"
 SUPPORT_SCRIPT = CODEARTS_DIR / "scripts" / "codearts_req.py"
+MANIFEST_SCRIPT = CODEARTS_DIR / "scripts" / "manifest_store.py"
+DEFAULT_MANIFEST = CODEARTS_DIR / "manifest.json"
 PROJECT_ID = "63a38a7675b34b5a8dfec42659837fe6"  # README 记录的项目 ID
+
+#: 本地完整状态镜像：仓库只留轻量清单，draft/checkpoint 等运行证据默认从这里读回。
+#: 可用 ``--cache-dir`` 或环境变量 ``CODEARTS_CACHE_DIR`` 覆盖。
+DEFAULT_CACHE_DIR = Path(os.environ.get("CODEARTS_CACHE_DIR")
+                         or (REPO_ROOT / ".cache" / "codearts"))
 
 # --------------------------------------------------------------------------- #
 # 模块登记（README「模块与责任」＋本轮公共协作分工）
@@ -274,11 +294,11 @@ def story_key_prefix_ok(key: str, module_key: str, level: str) -> bool:
     return key.startswith(f"{module_key}.{level}.")
 
 
-def load_drafts(modules_dir: Path, audit: Audit, problems: list[str]) -> None:
-    if not modules_dir.is_dir():
-        problems.append(f"模块目录不存在：{modules_dir}")
-        return
-    dir_keys = sorted(p.name for p in modules_dir.iterdir() if p.is_dir())
+def load_drafts(modules_dir: Path, audit: Audit, problems: list[str],
+                cache_dir: Optional[Path] = None) -> None:
+    roots = _evidence_roots(modules_dir, cache_dir)
+    dir_keys = sorted({p.name for root, _ in roots if root.is_dir()
+                       for p in root.iterdir() if p.is_dir()})
     for key in dir_keys:
         if key not in MODULE_KEYS:
             audit.add("REVIEW", "unknown_module_dir", key, "模块目录不在登记表中，归属需人工确认")
@@ -286,47 +306,53 @@ def load_drafts(modules_dir: Path, audit: Audit, problems: list[str]) -> None:
         record: dict[str, Any] = {
             "module_key": key, "dir_key": key, "exists": False, "parse_ok": False,
             "error": "", "json": None, "path": modules_dir / key / "draft.json",
-            "sha256": "", "mtime": "", "declared_specs": [], "source_specs": {},
+            "evidence_source": "", "sha256": "", "mtime": "", "declared_specs": [],
+            "source_specs": {},
             "story_keys": [], "feature_keys": [], "epic_key": "",
             "pending": [], "pending_story_level": [],
             "dep_missing_labels": {},
             "features": 0, "stories": 0, "acceptance": 0,
             "covered": {}, "uncovered": {},
         }
-        if key not in dir_keys:
+        draft_path, source_label = _resolve_evidence(modules_dir, cache_dir, key, "draft.json")
+        source_exists = any((root / key / "review.md").is_file() for root, _ in roots)
+        if draft_path is not None:
+            record["path"] = draft_path
+            record["evidence_source"] = source_label
+            record["exists"] = True
+            record["sha256"] = _sha256_prefix(draft_path)
+            record["mtime"] = _mtime(draft_path)
+            try:
+                data = json.loads(draft_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                record["error"] = str(exc)
+                audit.drafts[key] = record
+                audit.add("FAIL", "draft_json_invalid", key, f"draft.json 不是合法 JSON：{exc}")
+                continue
+            except OSError as exc:
+                record["error"] = str(exc)
+                audit.drafts[key] = record
+                audit.add("FAIL", "draft_read_error", key, f"draft.json 读取失败：{exc}")
+                continue
+            if not isinstance(data, dict):
+                record["error"] = "顶层不是对象"
+                audit.drafts[key] = record
+                audit.add("FAIL", "draft_not_object", key, "draft.json 顶层必须是 JSON 对象")
+                continue
+            record["parse_ok"] = True
+            record["json"] = data
             audit.drafts[key] = record
             continue
-        source_exists = (modules_dir / key / "review.md").is_file()
-        draft_path = record["path"]
-        if not draft_path.is_file():
-            audit.drafts[key] = record
+        audit.drafts[key] = record
+        if key in dir_keys or source_exists:
             audit.add("PENDING", "module_draft_missing", key,
                       "模块目录存在但没有 draft.json（未生成稿）",
-                      evidence=f"{draft_path} 不存在；review.md {'存在' if source_exists else '不存在'}")
-            continue
-        record["exists"] = True
-        record["sha256"] = _sha256_prefix(draft_path)
-        record["mtime"] = _mtime(draft_path)
-        try:
-            data = json.loads(draft_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            record["error"] = str(exc)
-            audit.drafts[key] = record
-            audit.add("FAIL", "draft_json_invalid", key, f"draft.json 不是合法 JSON：{exc}")
-            continue
-        except OSError as exc:
-            record["error"] = str(exc)
-            audit.drafts[key] = record
-            audit.add("FAIL", "draft_read_error", key, f"draft.json 读取失败：{exc}")
-            continue
-        if not isinstance(data, dict):
-            record["error"] = "顶层不是对象"
-            audit.drafts[key] = record
-            audit.add("FAIL", "draft_not_object", key, "draft.json 顶层必须是 JSON 对象")
-            continue
-        record["parse_ok"] = True
-        record["json"] = data
-        audit.drafts[key] = record
+                      evidence=f"{draft_path or (modules_dir / key / 'draft.json')} 不存在；"
+                               f"review.md {'存在' if source_exists else '不存在'}")
+        else:
+            audit.add("PENDING", "module_draft_missing", key,
+                      "仓库与本地镜像都没有 draft.json：未实时核验，不是通过",
+                      evidence=f"检查位置：{'、'.join(str(r / key / 'draft.json') for r, _ in roots)}")
 
 
 # --------------------------------------------------------------------------- #
@@ -939,17 +965,16 @@ GAP_BUCKETS = {
 }
 
 
-def _load_support_module() -> Any:
-    """按真实存在的支持脚本加载其校验函数；失败则返回 None（不猜规则）。
+def _load_py_module(path: Path, name: str) -> Any:
+    """按真实存在的脚本加载其校验函数；失败则返回 None（不猜规则）。
 
-    必须先注册到 ``sys.modules``：支持脚本用 ``@dataclass``，dataclasses 反查
+    必须先注册到 ``sys.modules``：脚本用 ``@dataclass``，dataclasses 反查
     ``sys.modules[cls.__module__]``，直接 exec_module 会抛 AttributeError。
     """
-    if not SUPPORT_SCRIPT.is_file():
+    if not Path(path).is_file():
         return None
-    name = "codearts_req_support"
     try:
-        spec = importlib.util.spec_from_file_location(name, SUPPORT_SCRIPT)
+        spec = importlib.util.spec_from_file_location(name, path)
         if spec is None or spec.loader is None:
             return None
         module = importlib.util.module_from_spec(spec)
@@ -960,8 +985,49 @@ def _load_support_module() -> Any:
             sys.modules.pop(name, None)
             raise
         return module
-    except Exception:  # 支持脚本不可导入时不阻断核验
+    except Exception:  # 脚本不可导入时不阻断核验
         return None
+
+
+def _load_support_module() -> Any:
+    return _load_py_module(SUPPORT_SCRIPT, "codearts_req_support")
+
+
+def _load_manifest_module() -> Any:
+    return _load_py_module(MANIFEST_SCRIPT, "codearts_manifest_store")
+
+
+# --------------------------------------------------------------------------- #
+# 证据来源解析：仓库 modules/（若有）优先，其次本地镜像 .cache/codearts/modules
+# --------------------------------------------------------------------------- #
+
+
+def _evidence_roots(modules_dir: Path, cache_dir: Optional[Path]) -> list[tuple[Path, str]]:
+    roots: list[tuple[Path, str]] = [(Path(modules_dir), "modules")]
+    if cache_dir:
+        roots.append((Path(cache_dir) / "modules", "cache"))
+    return roots
+
+
+def _resolve_evidence(modules_dir: Path, cache_dir: Optional[Path], key: str,
+                      filename: str) -> tuple[Optional[Path], str]:
+    """返回 ``(路径, 来源标签)``；两处都没有时返回 ``(None, "")``。"""
+    for root, label in _evidence_roots(modules_dir, cache_dir):
+        path = root / key / filename
+        if path.is_file():
+            return path, label
+    return None, ""
+
+
+def _collect_checkpoints(modules_dir: Path,
+                         cache_dir: Optional[Path]) -> dict[str, tuple[Path, str]]:
+    """``{module_key: (remote.json 路径, 来源标签)}``；仓库副本优先于本地镜像。"""
+    found: dict[str, tuple[Path, str]] = {}
+    for root, label in reversed(_evidence_roots(modules_dir, cache_dir)):
+        for path in sorted(root.glob("*/remote.json")):
+            if path.is_file():
+                found[path.parent.name] = (path, label)
+    return found
 
 
 def _escape(text: Any) -> str:
@@ -1029,6 +1095,22 @@ def draft_conditions(node: dict[str, Any]) -> tuple[list[str], list[tuple[str, s
             if isinstance(req, str) and req:
                 pairs.append((spec, req))
     return specs, pairs
+
+
+def recorded_repo_url(description: Optional[str], support: Any) -> Optional[str]:
+    """从已记录的描述里取回反向引用所用的仓库基址（owner/repo + ``blob/<ref>``）。
+
+    ``DEFAULT_REPO_URL`` 已把 ref 固定到共同基线的提交，旧记录可能仍指向当时的分支名。
+    重建期望描述时沿用**记录自身的 ref**，只对正文内容漂移判定失败；否则「分支名 → 提交」
+    这次稳定化会被误报成 205 条漂移，而本轮不读写远端、无法回改远端描述。
+    记录中的 ref 与当前基线不同时另有 INFO 观察项，不隐藏事实；显式 ``--repo-url`` 仍然优先。
+    """
+    base = getattr(support, "DEFAULT_REPO_URL", None) if support is not None else None
+    if not isinstance(base, str) or "/blob/" not in base or not isinstance(description, str):
+        return None
+    prefix = base.rsplit("/blob/", 1)[0]
+    match = re.search(re.escape(prefix) + r"/blob/([0-9A-Za-z._\-]+)", description)
+    return f"{prefix}/blob/{match.group(1)}" if match else None
 
 
 def expected_description_for(audit: Audit, key: str, node: dict[str, Any],
@@ -1218,9 +1300,10 @@ def _expected_remote_module_name(audit: Audit, key: str, support: Any,
 
 def audit_remote(audit: Audit, modules_dir: Path, *, strict: bool = False,
                  project_id: str = PROJECT_ID, specs_dir: Path = DEFAULT_SPECS_DIR,
-                 repo_url: Optional[str] = None) -> None:
+                 repo_url: Optional[str] = None,
+                 cache_dir: Optional[Path] = None) -> None:
     support = _load_support_module()
-    files = {p.parent.name: p for p in modules_dir.glob("*/remote.json") if p.is_file()}
+    files = _collect_checkpoints(modules_dir, cache_dir)
     if files and not strict:
         stage = "draft+remote"
     elif files and strict:
@@ -1233,7 +1316,9 @@ def audit_remote(audit: Audit, modules_dir: Path, *, strict: bool = False,
         "stage": stage, "strict": strict, "project_id": project_id,
         "evidence": (f"支持脚本 {'存在' if SUPPORT_SCRIPT.is_file() else '不存在'}：{SUPPORT_SCRIPT}；"
                      "Checkpoint SCHEMA_VERSION=2 / modules+items / compare_issue / "
-                     "validate_detail_url 均取自该文件（不猜 schema）"),
+                     "validate_detail_url 均取自该文件（不猜 schema）；"
+                     f"运行证据来源：{'仓库 modules/ 与本地镜像 .cache/codearts/modules' if cache_dir else '仅仓库 modules/'}"
+                     "（仓库优先）；缓存缺失时只能报告未实时核验"),
         "support_module_loaded": support is not None,
         "detail_route_template": detail_route_template_of(support),
         "console_host": console_host_of(support),
@@ -1241,7 +1326,8 @@ def audit_remote(audit: Audit, modules_dir: Path, *, strict: bool = False,
     }
     if not files:
         result["notes"].append("无 remote.json：远端覆盖结论未知"
-                               + ("；--require-remote 下记为 FAIL（最终证据缺失）" if strict else ""))
+                               + ("；--require-remote 下记为 FAIL（最终证据缺失）" if strict else "")
+                               + "；缓存缺失即未实时核验，不得声称完成")
 
     for module in MODULES:
         key = module["key"]
@@ -1249,7 +1335,7 @@ def audit_remote(audit: Audit, modules_dir: Path, *, strict: bool = False,
                                  "project_id": None, "module_remote_name": None,
                                  "module_id": None, "items": 0, "verified": 0,
                                  "detail_urls": 0, "problems": [], "path": None,
-                                 "sha256": "", "mtime": ""}
+                                 "evidence_source": "", "sha256": "", "mtime": ""}
         result["modules"][key] = entry
         if key not in files:
             severity = "FAIL" if strict else "PENDING"
@@ -1257,8 +1343,9 @@ def audit_remote(audit: Audit, modules_dir: Path, *, strict: bool = False,
                        if strict else "remote.json 未生成：远端模块与工作项 ID、详情链接、核验结果尚未录入")
             audit.add(severity, "remote_missing_final" if strict else "remote_json_missing", key, message)
             continue
-        path = files[key]
+        path, source_label = files[key]
         entry["path"] = str(path)
+        entry["evidence_source"] = source_label
         entry["sha256"] = _sha256_prefix(path)
         entry["mtime"] = _mtime(path)
         try:
@@ -1429,7 +1516,14 @@ def check_remote_item(audit: Audit, key: str, node: dict[str, Any], item: Any,
         for problem in check_description_content(description, node):
             audit.add("FAIL", "remote_description_reverse_reference", key,
                       f"{source_key} 描述反向引用不合规：{problem}")
-        rebuilt = expected_description_for(audit, key, node, support, repo_url)
+        effective_repo = repo_url or recorded_repo_url(description, support)
+        rebuilt = expected_description_for(audit, key, node, support, effective_repo)
+        baseline_repo = getattr(support, "DEFAULT_REPO_URL", None)
+        if (effective_repo and isinstance(baseline_repo, str) and effective_repo != baseline_repo):
+            audit.add("INFO", "reverse_reference_ref_legacy", key,
+                      f"{source_key} 反向引用仍指向 "
+                      f"{effective_repo.rsplit('/blob/', 1)[-1]}；当前基线为 "
+                      f"{baseline_repo.rsplit('/blob/', 1)[-1]}（本轮不改远端描述）")
         if rebuilt is not None and rebuilt != description:
             severity = "FAIL" if strict else "REVIEW"
             first = next((i for i, (a, b) in enumerate(zip(rebuilt, description)) if a != b),
@@ -1536,6 +1630,92 @@ def check_remote_cross_module(audit: Audit, result: dict[str, Any], project_id: 
     elif distinct and project_id not in distinct:
         audit.add("FAIL", "remote_project_mismatch", "-",
                   f"远端证据项目 {sorted(distinct)} 与项目 {project_id!r} 不一致")
+
+
+# --------------------------------------------------------------------------- #
+# 轻量清单（manifest.json）核验：永久映射 + SPEC 覆盖
+# --------------------------------------------------------------------------- #
+
+
+def _checkpoint_summary(modules_dir: Optional[Path],
+                        cache_dir: Optional[Path]) -> dict[str, dict[str, Any]]:
+    """把本地 checkpoint 归一成清单对照所需的形状（只读）。"""
+    out: dict[str, dict[str, Any]] = {}
+    if modules_dir is None:
+        return out
+    for key, (path, label) in _collect_checkpoints(modules_dir, cache_dir).items():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        modules = data.get("modules") if isinstance(data.get("modules"), dict) else {}
+        module_entry = next(iter(modules.values()), {}) if len(modules) == 1 else {}
+        items_raw = data.get("items") if isinstance(data.get("items"), dict) else {}
+        key_to_id = {k: v.get("issue_id") for k, v in items_raw.items() if isinstance(v, dict)}
+        items: dict[str, dict[str, Any]] = {}
+        for source_key, value in items_raw.items():
+            if not isinstance(value, dict):
+                continue
+            parent_key = value.get("parent_source_key")
+            parent_id = key_to_id.get(parent_key) if parent_key else None
+            if parent_id is None:
+                response = value.get("response") if isinstance(value.get("response"), dict) else {}
+                parent_id = (response.get("parent_issue") or {}).get("id")
+            items[source_key] = {"issue_id": value.get("issue_id"),
+                                 "tracker_id": value.get("tracker_id"),
+                                 "parent_id": parent_id, "name": value.get("name")}
+        out[key] = {"module_id": module_entry.get("module_id"),
+                    "module_name": (module_entry.get("remote_name_actual")
+                                    or module_entry.get("remote_name")),
+                    "items": items, "source": label}
+    return out
+
+
+def check_manifest(audit: Audit, manifest_path: Path, *,
+                   modules_dir: Optional[Path] = None, cache_dir: Optional[Path] = None,
+                   specs_dir: Path = DEFAULT_SPECS_DIR) -> None:
+    """用 manifest 校验永久映射（ID/层级/tracker）与 SPEC Requirement 覆盖。
+
+    清单只提供静态期望；只有同时存在真实 checkpoint 时才核对「永久映射」。
+    缺清单或缺 checkpoint 都只报告未核验，绝不据此声称完成。
+    """
+    module = _load_manifest_module()
+    if module is None:
+        audit.add("REVIEW", "manifest_checker_unavailable", "-",
+                  f"清单校验脚本不可用：{MANIFEST_SCRIPT}（无法核对永久映射与 SPEC 覆盖）")
+        return
+    path = Path(manifest_path)
+    if not path.is_file():
+        audit.add("REVIEW", "manifest_missing", "-",
+                  f"缺少轻量清单 {path}：永久映射与 SPEC 覆盖无法核对")
+        return
+    try:
+        data = module.load(path, specs_dir=specs_dir)
+        summary = module.validate(data, specs_dir=specs_dir)
+    except Exception as exc:  # ManifestError 及任何解析错误都算清单不可用
+        audit.add("FAIL", "manifest_invalid", "-", f"清单校验失败：{exc}")
+        return
+    audit.add("INFO", "manifest_ok", "-",
+              f"清单结构通过：{summary['modules']} 模块 / {summary['items']} 工作项 / "
+              f"{summary['plans']} 规划；SPEC 覆盖 {summary['specs']} 份 / "
+              f"{summary['requirements']} 条 Requirement")
+
+    checkpoints = _checkpoint_summary(modules_dir, cache_dir)
+    if not checkpoints:
+        audit.add("REVIEW", "manifest_not_live_checked", "-",
+                  "仓库 modules/ 与本地镜像都缺 remote.json：清单只能证明静态期望与 SPEC 覆盖，"
+                  "不能证明永久映射已实时核验（缓存缺失即未核验）")
+        return
+    problems = module.cross_check_checkpoints(data, checkpoints)
+    if problems:
+        for problem in problems:
+            audit.add("FAIL", "manifest_checkpoint_mismatch", "-", problem)
+    else:
+        audit.add("INFO", "manifest_checkpoint_ok", "-",
+                  f"清单永久映射与 {len(checkpoints)} 个真实 checkpoint 完全一致"
+                  f"（来源：{'、'.join(sorted({c['source'] for c in checkpoints.values()}))}）")
 
 
 # --------------------------------------------------------------------------- #
@@ -1989,12 +2169,13 @@ def collapse_pending(audit: Audit, keep: int = 3) -> None:
 
 def run(specs_dir: Path, modules_dir: Path, questions_path: Path, *,
         strict_remote: bool = False, project_id: str = PROJECT_ID,
-        repo_url: Optional[str] = None) -> Audit:
+        repo_url: Optional[str] = None, cache_dir: Optional[Path] = None,
+        manifest_path: Optional[Path] = None) -> Audit:
     audit = Audit(started_at=datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z"))
     problems: list[str] = []
     load_specs(specs_dir, audit, problems)
     load_questions(questions_path, audit, problems)
-    load_drafts(modules_dir, audit, problems)
+    load_drafts(modules_dir, audit, problems, cache_dir)
     for key in [m["key"] for m in MODULES]:
         check_module_structure(audit, key)
         check_source_key_validity(audit, key)
@@ -2007,7 +2188,10 @@ def run(specs_dir: Path, modules_dir: Path, questions_path: Path, *,
     audit.coverage_summary = evaluate_coverage(audit)  # type: ignore[attr-defined]
     check_duplicate_behaviour(audit)
     audit_remote(audit, modules_dir, strict=strict_remote, project_id=project_id,
-                 specs_dir=specs_dir, repo_url=repo_url)
+                 specs_dir=specs_dir, repo_url=repo_url, cache_dir=cache_dir)
+    if manifest_path is not None:
+        check_manifest(audit, Path(manifest_path), modules_dir=modules_dir,
+                       cache_dir=cache_dir, specs_dir=specs_dir)
     for problem in problems:
         audit.add("FAIL", "environment", "-", problem)
     collapse_info(audit)
@@ -2345,11 +2529,13 @@ def render_markdown(audit: Audit) -> str:
     out.append("python openspec/codearts/audit/verify.py                    # 文本报告，FAIL 时退出码 1")
     out.append("python openspec/codearts/audit/verify.py --json             # 机器可读")
     out.append("python openspec/codearts/audit/verify.py --require-remote   # 最终严格模式（证据不全即 FAIL）")
-    out.append("python openspec/codearts/audit/verify.py --require-remote --write-report openspec/codearts/audit/coverage.md")
+    out.append("python openspec/codearts/audit/verify.py --require-remote --strict   # REVIEW 也退出码 1")
+    out.append("python openspec/codearts/audit/verify.py --cache-dir .cache/codearts  # 指定本地完整状态镜像")
+    out.append("python openspec/codearts/audit/verify.py --no-cache          # 只读仓库；缺证据只报告未实时核验")
+    out.append("python openspec/codearts/audit/verify.py --write-report .cache/codearts/audit/coverage.md")
+    out.append("python openspec/codearts/scripts/manifest_store.py check    # 清单结构 + SPEC 覆盖")
     out.append("python openspec/codearts/audit/test_remote_stage.py         # 离线 fixture 验证（audit 内）")
-    out.append("python openspec/codearts/audit/assoc_footer.py plan        # 关联区计划（只读，写 audit/assoc-plan.*）")
-    out.append("python openspec/codearts/audit/assoc_footer.py render --spec <spec>       # 打印将写入的关联区（需 URL 确证）")
-    out.append("python openspec/codearts/audit/assoc_footer.py apply  --spec <spec> --owner <key> --write")
+    out.append("python openspec/codearts/audit/assoc_footer.py plan --cache-dir .cache/codearts")
     out.append("python openspec/codearts/audit/test_assoc_footer.py        # 关联区助手 fixture 验证")
     out.append("```")
     out.append("")
@@ -2370,6 +2556,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="verify", description="CodeArts 初始化跨模块验收（只读）")
     parser.add_argument("--specs-dir", default=str(DEFAULT_SPECS_DIR))
     parser.add_argument("--modules-dir", default=str(DEFAULT_MODULES_DIR))
+    parser.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR),
+                        help="本地完整状态镜像（默认 .cache/codearts，可用 CODEARTS_CACHE_DIR 覆盖）："
+                             "仓库 modules/ 缺失的 draft/checkpoint 从这里读回")
+    parser.add_argument("--no-cache", action="store_true",
+                        help="只读仓库 modules/，不使用本地镜像；缺证据时只报告未实时核验")
+    parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST),
+                        help="轻量清单路径：校验永久映射与 SPEC 覆盖；不存在时记 REVIEW")
+    parser.add_argument("--no-manifest", action="store_true", help="跳过清单校验")
     parser.add_argument("--questions", default=str(QUESTIONS_PATH))
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--markdown", action="store_true", help="输出 Markdown")
@@ -2402,7 +2596,9 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     audit = run(Path(args.specs_dir), Path(args.modules_dir), Path(args.questions),
                 strict_remote=args.require_remote, project_id=args.project_id,
-                repo_url=args.repo_url)
+                repo_url=args.repo_url,
+                cache_dir=None if args.no_cache else Path(args.cache_dir),
+                manifest_path=None if args.no_manifest else Path(args.manifest))
 
     markdown = render_markdown(audit)
     if args.write_report:

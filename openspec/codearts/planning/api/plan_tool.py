@@ -13,22 +13,25 @@
 * 每个 Epic 写日期前先 ``ShowIssueV4`` 快照，已存在其它起止值则**停下报告**，不覆盖；
 * 写日期后用 ``ShowIssueV4`` 逐项比对**除日期以外的所有字段**，确认原样保留。
 
-CLI 覆盖缺口（实测证据见 ``api-evidence.md``）：KooCLI 7.2.12 的 ProjectMan 元数据
-**不含** ``ImportScrumIssueToPlan`` / ``ListIssuesInPlanByCondition`` / ``ListPlanInfo``
-（``[USE_ERROR]不支持的operation``）。本工具可在**显式确认**下，把这三个**官方文档化**接口的
-端点与参数写入本机 KooCLI 元数据缓存（``~/.hcloud/metaRepo/template/projectman/``），
-以便继续用官方 CLI + 现有认证发起请求；不改认证配置、不读凭据、不输出 token。
-``metadata revert`` 可一键还原（备份为 ``apis_cn.json.planning-backup``）。
+数据来源与证据：期望 ID 树**优先**读轻量清单 ``openspec/codearts/manifest.json``（只有可读 ID，
+不需要仓库保留完整 ``remote.json``）；真实响应、基线与验收证据全部落在本地完整状态镜像
+``.cache/codearts/``（已 gitignore）。清单是静态期望，**不能**当作实时核验：实时核对仍必须回读远端。
+
+CLI 覆盖缺口（实测证据见 ``.cache/codearts/planning/api/api-evidence.md``）：KooCLI 7.2.12 的
+ProjectMan 元数据 **不含** ``ImportScrumIssueToPlan`` / ``ListIssuesInPlanByCondition`` /
+``ListPlanInfo``（``[USE_ERROR]不支持的operation``）。本仓库工具**不再改动本机 KooCLI 缓存**：
+缺操作时只给提示，登记/回滚交给本机 skill 工具
+``~/.codex/skills/codearts-req-setup/scripts/planning_metadata.py``（先备份、逐文件哈希归属、
+CLI 版本保护，回滚只撤销它可证明拥有且未被后续修改的内容）。本文件不改认证配置、不读凭据、不输出 token。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import shutil
+import os
+import re
 import sys
-import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 
@@ -44,10 +47,23 @@ if str(_SCRIPTS) not in sys.path:
 import codearts_req as cr  # noqa: E402  (path 注入后再导入)
 
 PROJECT_ID = cr.DEFAULT_PROJECT_ID
+REPO_ROOT = _HERE.parents[4]                     # 仓库根
 PLANNING_DIR = _HERE.parents[1]                  # openspec/codearts/planning
-MODULES_DIR = _HERE.parents[2] / "modules"       # openspec/codearts/modules
-SCHEDULE_DRAFT = PLANNING_DIR / "schedule" / "schedule-draft.json"
-REMOTE_PLANS = _HERE.parent / "remote-plans.json"
+MODULES_DIR = _HERE.parents[2] / "modules"       # openspec/codearts/modules（只读回退来源）
+SCHEDULE_DRAFT = PLANNING_DIR / "schedule" / "schedule-draft.json"   # 简化排期 JSON：位置不变
+
+#: 本地完整状态镜像（.gitignore）：轻量清单只放可读 ID，真实响应/基线/证据全部落这里。
+CACHE_DIR = Path(os.environ.get("CODEARTS_CACHE_DIR") or (REPO_ROOT / ".cache" / "codearts"))
+CACHE_MODULES_DIR = CACHE_DIR / "modules"
+MANIFEST = REPO_ROOT / "openspec" / "codearts" / "manifest.json"
+MANIFEST_SCHEMA_VERSION = 1
+REMOTE_PLANS = CACHE_DIR / "planning" / "api" / "remote-plans.json"
+
+#: 完整期望树的既定规模：任何一条对不上都拒绝把该基线当验收依据。
+EXPECTED_COUNTS = {"epic": 12, "feature": 56, "story": 137, "total": 205}
+
+#: 参数默认值哨兵：``manifest_path=_UNSET`` 用仓库清单，显式 ``None`` 表示跳过清单。
+_UNSET = object()
 
 TRACKER_EPIC = 5
 TRACKER_FEATURE = 6
@@ -61,110 +77,50 @@ MAX_IMPORT_ISSUES = 100                          # 官方：关联数量最大�
 VOLATILE_KEYS = {"updated_time", "begin_time", "end_time"}
 
 # --------------------------------------------------------------------------- #
-# KooCLI 元数据缺口：官方文档化接口（本机 CLI 未内置）
+# KooCLI 元数据缺口：本仓库工具只**只读上报 + 提示**，绝不改动本机缓存
 # --------------------------------------------------------------------------- #
 
 META_DIR = Path.home() / ".hcloud" / "metaRepo" / "template" / "projectman"
 META_APIS = META_DIR / "apis_cn.json"
-META_BACKUP = META_DIR / "apis_cn.json.planning-backup"
 
-#: 每个条目都逐字对应官方文档的 URI / Method（见 api-evidence.md §2）。
-CLI_GAP_OPERATIONS: dict[str, dict[str, Any]] = {
-    "ListPlanInfo": {
-        "path": "/v3/plan/{{project_id}}/{{plan_id}}/info",
-        "method": "GET",
-        "params": [("project_id", "path"), ("plan_id", "path")],
-        "has_body": False,
-        "summary": "查询单个规划",
-    },
-    "ListIssuesInPlanByCondition": {
-        "path": "/v3/plan/{{project_id}}/{{plan_id}}/issues",
-        "method": "POST",
-        "params": [("project_id", "path"), ("plan_id", "path"),
-                   ("ListIssuesInPlanByConditionRequestBody", "body")],
-        "has_body": True,
-        "summary": "查询规划下的工作项",
-    },
-    "ImportScrumIssueToPlan": {
-        "path": "/v3/plan/{{project_id}}/{{plan_id}}/issue",
-        "method": "POST",
-        "params": [("project_id", "path"), ("plan_id", "path"),
-                   ("ImportScrumIssueToPlanRequestBody", "body")],
-        "has_body": True,
-        "summary": "建立工作项与规划的关联关系",
-    },
-}
-META_GROUP_ID = "831a052f38064621a295a3717740c202"
+#: 官方文档化、但 KooCLI 7.2.12 未内置的规划接口
+#: （见 ``.cache/codearts/planning/api/api-evidence.md`` §2）。
+CLI_GAP_OPERATIONS: tuple[str, ...] = (
+    "ListPlanInfo", "ListIssuesInPlanByCondition", "ImportScrumIssueToPlan",
+)
+
+#: 本机 skill 工具：登记/回滚这些接口（先备份、逐文件哈希归属、CLI 版本保护）。
+LOCAL_METADATA_TOOL = (Path.home() / ".codex" / "skills" / "codearts-req-setup"
+                       / "scripts" / "planning_metadata.py")
 
 
 def metadata_status() -> dict:
-    installed = sorted(name for name in CLI_GAP_OPERATIONS
-                       if (META_DIR / f"{name}_cn.yaml").exists())
+    """只读：这三个接口是否已在 KooCLI 元数据里登记（不备份、不写、不改本机缓存）。"""
     registered: list[str] = []
     if META_APIS.exists():
         try:
-            api_list = json.loads(META_APIS.read_text(encoding="utf-8")).get("apiList", {})
+            api_list = json.loads(META_APIS.read_text(encoding="utf-8")).get("apiList") or {}
         except (OSError, ValueError):
             api_list = {}
         registered = sorted(name for name in CLI_GAP_OPERATIONS if name.lower() in api_list)
-    return {"meta_dir": str(META_DIR), "installed": installed, "registered": registered,
-            "backup": META_BACKUP.exists()}
+    return {"meta_dir": str(META_DIR), "registered": registered,
+            "missing": sorted(set(CLI_GAP_OPERATIONS) - set(registered)),
+            "local_tool": str(LOCAL_METADATA_TOOL),
+            "note": "本工具不修改本机 KooCLI 缓存；登记/回滚请用上面的 local_tool"}
 
 
-def ensure_local_api_metadata() -> dict:
-    """把官方文档化的 3 个接口登记进本机 KooCLI 元数据缓存（幂等，先备份）。"""
-    if not META_APIS.exists():
-        raise cr.PreconditionError(f"未找到 KooCLI 元数据缓存：{META_APIS}")
-    if not META_BACKUP.exists():
-        shutil.copy2(META_APIS, META_BACKUP)
-    api_list = json.loads(META_APIS.read_text(encoding="utf-8"))
-    api_list.setdefault("apiList", {})
-    added: list[str] = []
-    for name, spec in CLI_GAP_OPERATIONS.items():
-        params = []
-        for pname, position in spec["params"]:
-            param = {"Name": [pname], "Required": True, "Position": position,
-                     "ParamType": "string", "Usage": pname if position != "body" else "",
-                     "Format": "common"}
-            if position == "body":
-                param["IsPlaceholder"] = True
-            params.append(param)
-        doc = {
-            "Params": params,
-            "Description": spec["summary"],
-            "Request": {"Scheme": "https", "Path": spec["path"], "Method": spec["method"],
-                        "Query": "", "Body": None, "HasBodyParams": spec["has_body"],
-                        "XApiExplorerAuth": True,
-                        "ContentType": "application/json;charset=UTF-8"},
-            "GroupId": META_GROUP_ID,
-            "UpdateTime": int(time.time()),
-            "CLIVersion": "7.2.12",
-        }
-        (META_DIR / f"{name}_cn.yaml").write_text(
-            json.dumps(doc, ensure_ascii=False, indent="\t"), encoding="utf-8")
-        if name.lower() not in api_list["apiList"]:
-            api_list["apiList"][name.lower()] = {
-                "Name": name, "Versions": ["v4"], "Suggests": {"v4": spec["summary"]}}
-            added.append(name)
-    META_APIS.write_text(json.dumps(api_list, ensure_ascii=False, indent="\t"),
-                         encoding="utf-8")
-    return {"added": added, "status": metadata_status()}
+def metadata_hint(operation: Optional[str] = None) -> str:
+    """缺 CLI 操作时的接入提示：交给本机 skill 工具，本仓库工具不动本机缓存。"""
+    names = [operation] if operation else list(CLI_GAP_OPERATIONS)
+    return ("KooCLI 缺少规划接口 " + "、".join(names)
+            + f"；请在本机运行元数据登记工具：{LOCAL_METADATA_TOOL} ensure "
+            "（会先备份并按哈希记录归属；本仓库工具不写本机缓存、也不整体还原旧索引）")
 
 
-def revert_local_api_metadata() -> dict:
-    """还原被扩展的元数据（删除模板 + 还原 apis_cn.json），便于审计与回到原生状态。"""
-    removed = []
-    for name in CLI_GAP_OPERATIONS:
-        target = META_DIR / f"{name}_cn.yaml"
-        if target.exists():
-            target.unlink()
-            removed.append(target.name)
-    restored = False
-    if META_BACKUP.exists():
-        shutil.copy2(META_BACKUP, META_APIS)
-        META_BACKUP.unlink()
-        restored = True
-    return {"removed": removed, "apis_restored": restored}
+def is_unsupported_operation_error(exc: BaseException) -> bool:
+    """识别 KooCLI 的 ``[USE_ERROR]不支持的operation`` 一类失败，用于给出准确提示。"""
+    text = str(exc)
+    return "不支持的operation" in text or "unsupported operation" in text.lower()
 
 
 # --------------------------------------------------------------------------- #
@@ -172,9 +128,51 @@ def revert_local_api_metadata() -> dict:
 # --------------------------------------------------------------------------- #
 
 
-def load_expected_tree(modules_dir: Path = MODULES_DIR) -> dict:
-    """从既有模块 checkpoint 重建 12 Epic → 56 Feature → 137 Story 的真实 ID 树。"""
-    epics: dict[str, dict] = {}
+def _manifest_snapshot(path: Path) -> dict:
+    """读取轻量清单并做结构校验；清单只提供 ID/层级，不是实时核验。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise cr.PreconditionError(f"manifest 无法读取：{path}（{exc}）") from exc
+    if not isinstance(data, dict):
+        raise cr.PreconditionError(f"manifest 不是 JSON 对象：{path}")
+    if data.get("schema_version") != MANIFEST_SCHEMA_VERSION:
+        raise cr.PreconditionError(
+            f"manifest schema_version={data.get('schema_version')!r}，"
+            f"期望 {MANIFEST_SCHEMA_VERSION}：{path}")
+    project = data.get("project") or {}
+    if isinstance(project, dict) and project.get("id") and project["id"] != PROJECT_ID:
+        raise cr.PreconditionError(
+            f"manifest 属于项目 {project['id']}，与 {PROJECT_ID} 不一致：拒绝作为基线")
+    if not isinstance(data.get("items"), list):
+        raise cr.PreconditionError(f"manifest 缺少 items 数组：{path}")
+    return data
+
+
+def _nodes_from_manifest(data: dict) -> dict[int, dict]:
+    nodes: dict[int, dict] = {}
+    for entry in data["items"]:
+        if not isinstance(entry, dict):
+            raise cr.PreconditionError(f"manifest item 不是对象：{entry!r}")
+        issue_id = entry.get("id")
+        if not cr._is_int(issue_id):
+            raise cr.PreconditionError(f"manifest item {entry.get('key')!r} 缺少整数 id")
+        tracker_id = entry.get("tracker_id")
+        if not cr._is_int(tracker_id):
+            raise cr.PreconditionError(f"manifest item {entry.get('key')!r} 缺少 tracker_id")
+        parent = entry.get("parent_id")
+        value = int(issue_id)
+        if value in nodes:
+            raise cr.PreconditionError(f"manifest 出现重复 id：{value}")
+        nodes[value] = {
+            "issue_id": value, "source_key": entry.get("key"), "module": entry.get("module"),
+            "name": entry.get("name"), "tracker_id": int(tracker_id),
+            "parent_id": int(parent) if cr._is_int(parent) else None,
+        }
+    return nodes
+
+
+def _nodes_from_modules(modules_dir: Path) -> dict[int, dict]:
     nodes: dict[int, dict] = {}
     for path in sorted(modules_dir.glob("*/remote.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -186,30 +184,38 @@ def load_expected_tree(modules_dir: Path = MODULES_DIR) -> dict:
                 continue
             response = entry.get("response") or {}
             parent = (response.get("parent_issue") or {}).get("id")
-            nodes[issue_id] = {
-                "issue_id": issue_id,
+            nodes[int(issue_id)] = {
+                "issue_id": int(issue_id),
                 "source_key": key,
                 "module": path.parent.name,
                 "name": entry.get("name"),
                 "tracker_id": entry.get("tracker_id") or (response.get("tracker") or {}).get("id"),
                 "parent_id": parent,
             }
-            if (entry.get("tracker_id") or (response.get("tracker") or {}).get("id")) == TRACKER_EPIC:
-                epics[key] = nodes[issue_id]
+    return nodes
 
-    features: dict[int, list[int]] = {e["issue_id"]: [] for e in epics.values()}
-    stories: dict[int, list[int]] = {}
-    for node in nodes.values():
-        if node["tracker_id"] == TRACKER_FEATURE and node["parent_id"] in features:
+
+def _tree_from_nodes(nodes: dict[int, dict], *, origin: str,
+                     source_revision: Optional[str] = None,
+                     project: Optional[dict] = None) -> dict:
+    epics = {n["source_key"]: n for n in nodes.values() if n["tracker_id"] == TRACKER_EPIC}
+    epic_ids = sorted(n["issue_id"] for n in nodes.values() if n["tracker_id"] == TRACKER_EPIC)
+    feature_nodes = [n for n in nodes.values() if n["tracker_id"] == TRACKER_FEATURE]
+    story_nodes = [n for n in nodes.values() if n["tracker_id"] == TRACKER_STORY]
+
+    features: dict[int, list[int]] = {epic_id: [] for epic_id in epic_ids}
+    for node in feature_nodes:
+        if node["parent_id"] in features:
             features[node["parent_id"]].append(node["issue_id"])
-            stories.setdefault(node["issue_id"], [])
-    for node in nodes.values():
-        if node["tracker_id"] == TRACKER_STORY and node["parent_id"] in stories:
+    stories: dict[int, list[int]] = {node["issue_id"]: [] for node in feature_nodes}
+    for node in story_nodes:
+        if node["parent_id"] in stories:
             stories[node["parent_id"]].append(node["issue_id"])
 
-    epic_ids = sorted(e["issue_id"] for e in epics.values())
-    feature_ids = sorted(i for ids in features.values() for i in ids)
-    story_ids = sorted(i for ids in stories.values() for i in ids)
+    feature_ids = sorted(node["issue_id"] for node in feature_nodes)
+    story_ids = sorted(node["issue_id"] for node in story_nodes)
+    placed = (set(epic_ids) | {i for ids in features.values() for i in ids}
+              | {i for ids in stories.values() for i in ids})
     return {
         "epics": epics,
         "epic_ids": epic_ids,
@@ -217,8 +223,62 @@ def load_expected_tree(modules_dir: Path = MODULES_DIR) -> dict:
         "story_ids": story_ids,
         "features_by_epic": features,
         "stories_by_feature": stories,
-        "all_ids": sorted(epic_ids + feature_ids + story_ids),
+        # all_ids 取**全部节点**：有条目没挂进层级时不会被静默丢掉，而是被下面的校验抓到。
+        "all_ids": sorted(nodes),
+        "unattached_ids": sorted(i for i in feature_ids + story_ids if i not in placed),
+        "origin": origin,
+        "source_revision": source_revision,
+        "project": project,
     }
+
+
+def validate_full_tree(expected: dict) -> None:
+    """完整基线校验：12 Epic / 56 Feature / 137 Story / 205 项，且层级全部闭合。
+
+    任何一条对不上都直接报错 —— 不把规模不符或有条目悬空的树当验收依据。
+    """
+    actual = {"epic": len(expected["epic_ids"]), "feature": len(expected["feature_ids"]),
+              "story": len(expected["story_ids"]), "total": len(expected["all_ids"])}
+    if actual != EXPECTED_COUNTS:
+        raise cr.PreconditionError(
+            f"期望树规模 {actual} 与既定 {EXPECTED_COUNTS} 不一致：拒绝作为验收基线")
+    unattached = list(expected.get("unattached_ids") or [])
+    if unattached:
+        raise cr.PreconditionError(
+            f"期望树层级不闭合：{len(unattached)} 条 Feature/Story 未挂到 12/56/137 层级，"
+            f"例如 {unattached[:5]}")
+
+
+def load_expected_tree(modules_dir: Optional[Path] = None, *, manifest_path: Any = _UNSET,
+                       require_full: bool = True) -> dict:
+    """重建 12 Epic → 56 Feature → 137 Story 的 ID 树。
+
+    来源优先级：轻量清单 ``manifest.json`` → 本地镜像 ``.cache/codearts/modules`` →
+    仓库 ``modules/``。真实使用（``require_full=True``）必须通过 12/56/137/205 完整校验；
+    显式传 ``manifest_path=None`` 可跳过清单，只用模块镜像。
+    """
+    if manifest_path is _UNSET:
+        manifest_path = MANIFEST
+    if manifest_path and Path(manifest_path).exists():
+        data = _manifest_snapshot(Path(manifest_path))
+        expected = _tree_from_nodes(_nodes_from_manifest(data), origin=str(manifest_path),
+                                    source_revision=data.get("source_revision"),
+                                    project=data.get("project"))
+    else:
+        root = Path(modules_dir) if modules_dir is not None else None
+        if root is None:
+            for candidate in (CACHE_MODULES_DIR, MODULES_DIR):
+                if candidate.exists() and list(candidate.glob("*/remote.json")):
+                    root = candidate
+                    break
+        if root is None or not list(root.glob("*/remote.json")):
+            raise cr.PreconditionError(
+                "没有可用的期望树来源：manifest 缺失，且本地镜像/仓库模块均无 remote.json；"
+                f"先运行清单生成或恢复 {CACHE_MODULES_DIR}")
+        expected = _tree_from_nodes(_nodes_from_modules(root), origin=str(root))
+    if require_full:
+        validate_full_tree(expected)
+    return expected
 
 
 def load_schedule(path: Path = SCHEDULE_DRAFT) -> dict:
@@ -522,6 +582,22 @@ def _checkpoint() -> cr.Checkpoint:
     return cr.Checkpoint(REMOTE_PLANS, project_id=PROJECT_ID)
 
 
+def require_baseline(path: Optional[Path] = None) -> Path:
+    """本地完整基线必须存在才能谈"已验证"：fresh clone 缺缓存时明确报错，不伪造状态。"""
+    target = Path(path) if path is not None else REMOTE_PLANS
+    if not target.exists():
+        raise cr.PreconditionError(
+            f"缺少本地完整基线 {target}：fresh clone 没有缓存，无法证明任何已验证状态；"
+            "请在联网且有授权时先运行 ensure-plan/assoc/dates 生成基线，再执行只读核对")
+    return target
+
+
+def _baseline_of(entry: dict) -> Optional[dict]:
+    """取首次观测到的非日期基线；只有 dict 才有效（绝不把缺失当通过）。"""
+    stored = entry.get("before_non_date")
+    return stored if isinstance(stored, dict) else None
+
+
 def ensure_plan(client: cr.HcloudClient, cp: cr.Checkpoint, *, key: str, name: str,
                 plan_type: str, apply: bool) -> dict:
     """先查后写：优先复用同名规划；否则在 ``creating`` 意图落盘后再单次创建并回读。"""
@@ -734,7 +810,11 @@ def build_summary(cp: cr.Checkpoint, expected: dict, schedule: dict) -> dict:
 
 def verify_everything(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict,
                       schedule: dict) -> dict:
-    """最终只读回读：规划确实存在、规划项确实是 12 Epic、日期与快照一致。"""
+    """最终只读回读：规划确实存在、规划项确实是 12 Epic、日期与快照一致。
+
+    基线缺失（``dates.epic.*.before_non_date`` 没有记录）**必须**算问题：
+    没有首次基线就无法判断非日期字段是否漂移，不能默默跳过当成功。
+    """
     problems: list[str] = []
     plans = list_plans(client, PROJECT_ID)
     by_id = {p.get("id"): p for p in plans}
@@ -763,19 +843,74 @@ def verify_everything(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict
             problems.append(f"{issue_id} begin_time 漂移")
         if _date_value(snapshot.get("end_time")) != target.get("end_date"):
             problems.append(f"{issue_id} end_time 漂移")
-        stored = (cp.item_entry(f"dates.epic.{issue_id}") or {}).get("before_non_date")
-        if isinstance(stored, dict):
-            drift = diff_non_date_fields(stored, snapshot)
-            if drift:
-                problems.append(f"{issue_id} 非日期字段漂移：{drift}")
+        stored = _baseline_of(cp.item_entry(f"dates.epic.{issue_id}") or {})
+        if stored is None:
+            problems.append(f"{issue_id} 缺少非日期基线（dates.epic.{issue_id} 无 before_non_date）："
+                            "无法判断是否漂移，拒绝当通过")
+            continue
+        drift = diff_non_date_fields(stored, snapshot)
+        if drift:
+            problems.append(f"{issue_id} 非日期字段相对首次基线漂移：{drift}")
     return {"checked_at": cr._now(), "problems": problems, "ok": not problems}
+
+
+_ONLY_TOKEN_RE = re.compile(r"^[1-9][0-9]*$")
+
+
+def _validate_only_ids(values: Sequence[Any], allowed_ids: Iterable[int], *,
+                       option: str = "--only") -> list[int]:
+    """`--only` 的严格白名单校验：正整数、非空、必须**全部**落在 12 Epic 白名单内。"""
+    allowed = {int(i) for i in allowed_ids}
+    if not values:
+        raise cr.PreconditionError(f"{option} 不能为空：需要逗号分隔的正整数工作项 ID")
+    unique: list[int] = []
+    for raw in values:
+        if not cr._is_int(raw):
+            raise cr.PreconditionError(f"{option} 含非整数 ID：{raw!r}")
+        value = int(raw)
+        if value <= 0:
+            raise cr.PreconditionError(f"{option} 只接受正整数 ID（收到 {value}）")
+        if value not in unique:
+            unique.append(value)
+    outsiders = [i for i in unique if i not in allowed]
+    if outsiders:
+        raise cr.PreconditionError(
+            f"{option} 含 12 Epic 白名单外的 ID，拒绝任何远端请求：{outsiders}")
+    return unique
+
+
+def parse_only_spec(text: Any, allowed_ids: Iterable[int], *, option: str = "--only") -> list[int]:
+    """解析 `--only` 文本：空串、空段、非正整数一律失败；返回去重后的白名单子集。"""
+    if text is None:
+        raise cr.PreconditionError(f"{option} 需要一个正整数 ID 列表")
+    tokens = [token.strip() for token in str(text).split(",")]
+    if not str(text).strip() or any(not token for token in tokens):
+        raise cr.PreconditionError(f"{option} 不能为空：需要逗号分隔的正整数工作项 ID")
+    values: list[int] = []
+    for token in tokens:
+        if not _ONLY_TOKEN_RE.match(token):
+            raise cr.PreconditionError(f"{option} 含非正整数 ID：{token!r}")
+        values.append(int(token))
+    return _validate_only_ids(values, allowed_ids, option=option)
 
 
 def apply_epic_dates(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict, schedule: dict,
                      *, apply: bool, only: Optional[Sequence[int]] = None) -> list[dict]:
-    """只给白名单内、且真实类型是 Epic 的工作项写 begin_time/end_time。"""
+    """只给白名单内、且真实类型是 Epic 的工作项写 begin_time/end_time。
+
+    规则：
+    * ``--only`` 必须是 12 Epic 的正整数子集，校验在任何远端请求之前完成；
+    * ``dry-run``（``apply=False``）**不写 checkpoint**，只报告决定；
+    * ``skip`` 也核验基线：首次保存当时快照为基线，之后只读比对，**不覆盖**原基线掩盖漂移。
+    """
     dates = schedule["dates"]
-    epic_ids = [i for i in expected["epic_ids"] if only is None or i in set(only)]
+    epic_ids = list(expected["epic_ids"])
+    if only is not None:
+        requested = _validate_only_ids(only, epic_ids)
+        selected = [i for i in epic_ids if i in set(requested)]
+        if not selected:
+            raise cr.PreconditionError("--only 过滤后为空：拒绝把空结果当成功")
+        epic_ids = selected
     results: list[dict] = []
     for issue_id in epic_ids:
         target = dates.get(issue_id)
@@ -793,20 +928,33 @@ def apply_epic_dates(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict,
         if issue_id not in expected["epic_ids"]:
             results.append({"issue_id": issue_id, "action": "stop", "reason": "不在 12 Epic 白名单"})
             continue
+        current_non_date = {k: v for k, v in before.items() if k not in VOLATILE_KEYS}
+        stored = _baseline_of(cp.item_entry(key) or {})
+        baseline = stored if stored is not None else current_non_date
+        baseline_drift = diff_non_date_fields(stored, before) if stored is not None else []
         decision = plan_date_write(before, start=target["start_date"], end=target["end_date"])
         record = {"issue_id": issue_id, "date_decision": decision,
-                  "before_non_date": {k: v for k, v in before.items() if k not in VOLATILE_KEYS}}
+                  "before_non_date": baseline,
+                  "baseline_source": "existing" if stored is not None else "captured",
+                  "baseline_drift": baseline_drift}
         if decision["action"] == "stop":
-            cp.record_item(key, state="conflict", issue_id=issue_id,
-                           problems=[decision["reason"]], snapshot=before, checked_at=cr._now())
+            if apply:
+                cp.record_item(key, state="conflict", issue_id=issue_id,
+                               problems=[decision["reason"]] + baseline_drift,
+                               before_non_date=baseline, snapshot=before, checked_at=cr._now())
             record.update(action="stop", reason=decision["reason"])
             results.append(record)
             continue
         if decision["action"] == "skip":
-            cp.record_item(key, state="verified", issue_id=issue_id, issue_type=tracker_id,
-                           skipped=True, begin_time=target["start_date"],
-                           end_time=target["end_date"], checked_at=cr._now())
-            record.update(action="skip")
+            problems = list(baseline_drift)
+            if apply:
+                cp.record_item(key, state="conflict" if problems else "verified",
+                               issue_id=issue_id, issue_type=tracker_id, skipped=True,
+                               begin_time=target["start_date"], end_time=target["end_date"],
+                               before_non_date=baseline, problems=problems, checked_at=cr._now())
+            record.update(action="skip", problems=problems,
+                          reason="起止日期已等于目标值" + ("；但与首次基线相比非日期字段已漂移"
+                                                          if problems else ""))
             results.append(record)
             continue
         if not apply:
@@ -815,19 +963,19 @@ def apply_epic_dates(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict,
             continue
         cp.record_item(key, state="creating", issue_id=issue_id, issue_type=tracker_id,
                        intent="update_issue_dates", intent_at=cr._now(),
-                       target=decision["target"], before_non_date=record["before_non_date"])
+                       target=decision["target"], before_non_date=baseline)
         try:
             result = update_issue_dates(client, PROJECT_ID, issue_id,
                                         start=target["start_date"], end=target["end_date"],
                                         snapshot=before)
         except cr.UnknownOutcome as exc:
             cp.record_item(key, state="unknown_outcome", issue_id=issue_id,
-                           problems=[str(exc)], intent_at=cr._now())
+                           problems=[str(exc)], before_non_date=baseline, intent_at=cr._now())
             record.update(action="unknown", reason=str(exc))
             results.append(record)
             continue
         after = snapshot_issue(client, PROJECT_ID, issue_id)
-        problems = diff_non_date_fields(before, after)
+        problems = list(baseline_drift) + diff_non_date_fields(before, after)
         if _date_value(after.get("begin_time")) != target["start_date"]:
             problems.append(f"begin_time 回读为 {after.get('begin_time')!r}，期望 {target['start_date']}")
         if _date_value(after.get("end_time")) != target["end_date"]:
@@ -835,7 +983,7 @@ def apply_epic_dates(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict,
         cp.record_item(key, state="verified" if not problems else "conflict", issue_id=issue_id,
                        issue_type=tracker_id, response=result.parsed,
                        begin_time=after.get("begin_time"), end_time=after.get("end_time"),
-                       before_non_date=record["before_non_date"],
+                       before_non_date=baseline,
                        after_non_date={k: v for k, v in after.items() if k not in VOLATILE_KEYS},
                        problems=problems, verified_at=cr._now())
         record.update(action="written" if not problems else "drift", problems=problems,
@@ -853,16 +1001,6 @@ def _client(args: argparse.Namespace) -> cr.HcloudClient:
     return cr.HcloudClient()
 
 
-def cmd_metadata(args: argparse.Namespace) -> int:
-    if args.action == "ensure":
-        print(json.dumps(ensure_local_api_metadata(), ensure_ascii=False, indent=2))
-    elif args.action == "revert":
-        print(json.dumps(revert_local_api_metadata(), ensure_ascii=False, indent=2))
-    else:
-        print(json.dumps(metadata_status(), ensure_ascii=False, indent=2))
-    return 0
-
-
 def cmd_status(args: argparse.Namespace) -> int:
     client = _client(args)
     expected = load_expected_tree()
@@ -870,6 +1008,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     summary = [{"id": p.get("id"), "name": p.get("name"), "type": p.get("type"),
                 "creator": (p.get("creator") or {}).get("nick_name")} for p in plans]
     print(json.dumps({"project_id": PROJECT_ID,
+                      "baseline": str(require_baseline()) if REMOTE_PLANS.exists() else None,
                       "expected": {"epic": len(expected["epic_ids"]),
                                    "feature": len(expected["feature_ids"]),
                                    "story": len(expected["story_ids"])},
@@ -890,6 +1029,7 @@ def cmd_ensure_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_assoc(args: argparse.Namespace) -> int:
+    require_baseline()
     client = _client(args)
     cp = _checkpoint()
     expected = load_expected_tree()
@@ -899,6 +1039,7 @@ def cmd_assoc(args: argparse.Namespace) -> int:
 
 
 def cmd_readback(args: argparse.Namespace) -> int:
+    require_baseline()
     client = _client(args)
     cp = _checkpoint()
     expected = load_expected_tree()
@@ -908,17 +1049,22 @@ def cmd_readback(args: argparse.Namespace) -> int:
 
 
 def cmd_dates(args: argparse.Namespace) -> int:
-    client = _client(args)
-    cp = _checkpoint()
+    # 校验全部在任何远端请求之前完成：期望树与排期都是本地只读来源。
     expected = load_expected_tree()
     schedule = load_schedule()
-    only = [int(x) for x in args.only.split(",")] if args.only else None
+    only = parse_only_spec(args.only, expected["epic_ids"]) if args.only is not None else None
+    client = _client(args)
+    cp = _checkpoint()
     results = apply_epic_dates(client, cp, expected, schedule, apply=args.apply, only=only)
     print(json.dumps(results, ensure_ascii=False, indent=2, default=str))
+    if not results:
+        print("ERROR: dates 过滤后没有任何可处理项，空结果不算成功", file=sys.stderr)
+        return 3
     return 0 if all(r.get("action") in ("written", "skip", "dry-run-write") for r in results) else 3
 
 
 def cmd_report(args: argparse.Namespace) -> int:
+    require_baseline()
     cp = _checkpoint()
     summary = build_summary(cp, load_expected_tree(), load_schedule())
     cp.data["summary"] = summary
@@ -928,6 +1074,7 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
+    require_baseline()
     client = _client(args)
     cp = _checkpoint()
     result = verify_everything(client, cp, load_expected_tree(), load_schedule())
@@ -938,10 +1085,6 @@ def cmd_verify(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="CodeArts Req 需求规划（mind/gantt）工具")
     sub = parser.add_subparsers(dest="command", required=True)
-
-    p_meta = sub.add_parser("metadata", help="管理 KooCLI 元数据缺口扩展")
-    p_meta.add_argument("action", choices=["ensure", "status", "revert"], nargs="?", default="status")
-    p_meta.set_defaults(func=cmd_metadata)
 
     p_status = sub.add_parser("status", help="只读：项目规划列表与期望树规模")
     p_status.set_defaults(func=cmd_status)
@@ -964,10 +1107,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_dates = sub.add_parser("dates", help="写入 12 个 Epic 的暂定起止日期")
     p_dates.add_argument("--apply", action="store_true")
-    p_dates.add_argument("--only", help="逗号分隔的 issue id 子集（仅用于分批/复跑）")
+    p_dates.add_argument("--only", help="逗号分隔的正整数 issue id 子集（必须是 12 Epic 白名单子集）")
     p_dates.set_defaults(func=cmd_dates)
 
-    p_report = sub.add_parser("report", help="把真实结果汇总写入 remote-plans.json 的 summary")
+    p_report = sub.add_parser("report", help="把真实结果汇总写入本地基线 remote-plans.json 的 summary")
     p_report.set_defaults(func=cmd_report)
 
     p_verify = sub.add_parser("verify", help="最终只读回读：规划存在性、规划项、日期与非日期字段")
@@ -982,6 +1125,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except (cr.HcloudError, cr.PreconditionError, cr.UnknownOutcome,
             cr.CheckpointConflict) as exc:
         print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
+        if is_unsupported_operation_error(exc):
+            print(f"HINT: {metadata_hint()}", file=sys.stderr)
         return 2
 
 
