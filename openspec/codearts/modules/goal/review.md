@@ -92,3 +92,17 @@
 - `verify --checkpoint modules/goal/remote.json` 退出码 0，10 项全部 `verified`，逐项 `problems=[]`；回读比对了 name／tracker.id／parent_issue.id／module.id／完整 description／来源标识。
 - 写入形状与官方一致：响应顶层 `id`、具名 `tracker.id`／`parent_issue.id`／`module.id`；正文按 HTML 归一化后与期望一致，无漂移。
 - 未创建 Task／Bug、未删除任何远端对象；未记录详情 URL（路由仍待确证），本轮未改任何 SPEC，未做 Git／认证／共享文件写入，未新开子代理。
+
+## 八、详情链接与 backend--goal 关联区（已完成，仅本地追踪）
+
+真实详情路由已由用户样例确证（Story 71163314），本轮**未调用 `ensure --apply`，未新建／更新任何远端对象**。
+
+1. **详情链接**：经 `importlib` 加载 `codearts_req`（`sys.modules` 正确注册）后，用 `Checkpoint` + `derive_detail_url(project_id, issue_id)` 为 `modules/goal/remote.json` 全部 **10** 个 `verified` 条目生成链接，再经 `Checkpoint.record_detail_url(source_key, url)` 落盘，未手写绕过校验。
+   - 新增字段仅 `detail_url`／`detail_url_issue_id`／`detail_url_checked_at`，顶层仅 `updated_at`；逐值比对旧字段**无漂移**，`response`／`expected_description`／ID／状态原样保留。
+   - 10 条 URL 均通过 `validate_detail_url`（官方主机 + `/projectman/scrum/<本项目 ID>/task/detail/<完整 issue_id>` 精确匹配，含 71163314 样例）。
+2. **SPEC 关联区**：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--goal --owner goal --write` → `appended`，写入 **8 行**（Epic 1 + Feature 3 + Story 4），覆盖 `backend--goal` 全部 4 条 Requirement；只按已映射来源生成，未改覆盖归属、未新 Story。
+   - 幂等：随后 `check` = `identical`；二次 `apply` 亦 = `identical`，`failures=0`。
+   - 正文保护：写入前 3331 字节、写入后 5509 字节，**原文件字节是新文件的精确前缀**，正文与代码围栏逐字节不变（工具内 `code_fence_spans` 亦有同位校验）。
+   - 归属说明：`frontend--field-home` 的 `home-slot`／`home-goal-blank` 只引用前端规格，未出现在本后端关联区；共享前端关联区由 audit 串行整合，本模块不碰。
+3. **未决业务问题仍保留**：Q-66（公司十大目标的数据定义与接入）保持搁置，主页目标区域仍留空；目标状态不套任务状态、不新增枚举；无 Task／迭代／受派人／期限；未建公告表。
+4. 本轮修改文件仅：`modules/goal/remote.json`、`openspec/specs/backend--goal/spec.md`（仅末尾追加关联区）、`modules/goal/review.md`。未读凭据、未改配置、未 Git 提交、未新开子代理。

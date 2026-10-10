@@ -116,3 +116,22 @@
 ## 边界与依赖
 
 Q-42 的登录、凭据及管理员引导方式仍在 `QUESTIONS.md`，本次只确认改密、退出和首次登录授权行为，不把用户名、口令或令牌追加为确认字段。除电话号码外，新增基础信息的具体字段范围见 Q-63；不擅自追加身份证、地址等字段。职位层级按本规格用于权限上下级判定，见 `backend--role-permission`。逻辑删除和多公司预留仍引用 `backend--data-model-common` 的全局约定。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 用户 | Epic | [71163316 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 用户记录职位联系信息与个人信息、职位集合与分层、人员增删仅限管理员、完整的人员生命周期、用户读写采用用户资源权限、电话号码属于用户基础信息、用户可修改自己的密码、退出登录使当前会话失效、首次登录与后续登录使用同一权限来源 |
+| 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 用户记录职位联系信息与个人信息、职位集合与分层、人员增删仅限管理员、完整的人员生命周期、用户读写采用用户资源权限、电话号码属于用户基础信息 |
+| 用户 | Story | [71163322 管理员录入与变更人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163322) | 用户记录职位联系信息与个人信息、人员增删仅限管理员、完整的人员生命周期 |
+| 用户 | Story | [71163328 查看人员资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163328) | 用户记录职位联系信息与个人信息、用户读写采用用户资源权限 |
+| 用户 | Story | [71163331 电话号码按文本保存读取](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163331) | 电话号码属于用户基础信息 |
+| 用户 | Story | [71163334 职位取值与层级事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163334) | 职位集合与分层 |
+| 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 用户读写采用用户资源权限、用户可修改自己的密码 |
+| 用户 | Story | [71163339 陈列并修改个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163339) | 用户读写采用用户资源权限 |
+| 用户 | Story | [71163345 本人修改密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163345) | 用户可修改自己的密码 |
+| 用户 | Feature | [71163349 登录会话与退出](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163349) | 退出登录使当前会话失效、首次登录与后续登录使用同一权限来源 |
+| 用户 | Story | [71163352 退出登录与会话失效](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163352) | 退出登录使当前会话失效 |
+| 用户 | Story | [71163354 首次登录与后续登录使用同一权限来源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163354) | 首次登录与后续登录使用同一权限来源 |

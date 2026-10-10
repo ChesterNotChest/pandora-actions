@@ -179,3 +179,51 @@ checkpoint：`openspec/codearts/modules/user/remote.json`（`schema_version=2`�
 - 共享前端 SPEC 的关联条目交由后续唯一整合代理串行写入。
 - 未决事项原样保留：**Q-42**（随 `password-self` / `logout-session` / `login-authorization`）、**Q-63**（随 `roster-write` / `roster-read` / `profile-view-edit`）、**Q-60**（随 `activity-workload-pending`），远端描述中已写入「待确认事项（未定值）」，未擅自定值。
 - 跨模块依赖以模块 key 写入远端描述（如 `role-permission`、`user-department`、`user-team`），未在远端创建其他模块的对象。
+
+## 八、详情链接与 `backend--user` 关联区（第 4 阶段，本地追踪）
+
+本阶段只做本地追踪链接与 SPEC 关联，**未调用 `ensure --apply`、未新建或更新任何 CodeArts 远端对象、未读凭据、未改配置、未 Git 提交、未新开子代理**。第七节记录的当时状态（URL 未确证、SPEC 未写）是上一阶段的真实历史，本阶段对其推进。
+
+### 8.1 详情链接录入（真实 ID 逐值保留）
+
+- 真实路由样本：用户提供的 Story `71163314` 详情 URL 为
+  `https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314`，
+  据此 CLI 支持与 audit 已配置 `/task/detail/` 模板（`DETAIL_ROUTE_TEMPLATE = "projectman/scrum/{project_id}/task/detail/{issue_id}"`）。
+- 录入方式：以 `importlib` 正确注册 `sys.modules` 加载 `openspec/codearts/scripts/codearts_req.py`，使用 `Checkpoint` 与
+  `derive_detail_url(project_id, item.issue_id)` 逐条构造，再经 `Checkpoint.record_detail_url(source_key, url)` 落盘；
+  **未手写 URL、未绕过校验**（工具按 URL 中的详情 ID 与该条真实 `issue_id` 精确一致校验）。
+- 结果：**14 / 14** 个 `verified` 条目全部补上 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at`；
+  `checkpoint.updated_at = 2026-10-10T11:05:37+00:00`。
+- 逐值保留核对（脚本内比对）：顶层键集合、`modules` 整块、`items` 键集合均未变；每条既有字段（真实响应、`name`、`description`、`expected_description`、`tracker_id`、`parent_source_key`、`module_remote_name`、`issue_id`、`state`、`problems` 等）逐值相等；仅新增上述三键。结论 `problems: 无`，脚本退出码 0。
+- URL 形态：`https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/<issue_id>`，与用户提供的真实样本同路由同项目。
+
+### 8.2 `backend--user` 关联区（只写自己的后端 SPEC）
+
+- 执行：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--user --owner user --write`
+  → `[backend--user] appended（行 12，归属 user）`，`failures=0`（**未运行 `plan`**，避免共享快照抢写）。
+- 关联行 **12 行**（1 Epic + 3 Feature + 8 Story）：
+  - Epic `71163316`；Feature `71163319` / `71163337` / `71163349`；
+  - Story `71163322` / `71163328` / `71163331` / `71163334` / `71163339` / `71163345` / `71163352` / `71163354`。
+- 行只按已映射来源生成：未引用 `backend--user` 的 `user.story.roster-list`、`user.story.activity-workload-pending` 两条**未出现在关联区**（它们只来自前端规格），未擅自改覆盖归属、未新增 Story。
+- Epic 行覆盖 `backend--user` 全部 9 个 Requirement，与第一节的 9 / 9 覆盖一致。
+
+### 8.3 幂等与正文不变验证
+
+| 检查 | 命令 / 方式 | 结果 |
+|---|---|---|
+| 首次写入 | `apply --spec backend--user --owner user --write` | `appended`，failures=0 |
+| 幂等检查 | `check --spec backend--user` | `identical`，failures=0，退出码 0 |
+| 二次写入 | `apply --spec backend--user --owner user --write` | `identical`，failures=0，退出码 0 |
+| 正文逐字节不变 | 写入前备份原文件，与新文件做原始字节比对 | 原 7372 字节**是新文件的严格前缀**（`new[:7372] == orig`），差异起点恰为原文件末尾 `\r\n` 之后；CRLF 未被改写（137 = 118 + 新增行的 CRLF） |
+| 代码围栏不变 | `code_fence_spans` 原文片段比对 | 前后均为 **0** 个围栏，片段列表相等 |
+| 关联区唯一 | `real_footer_matches` | 命中 1 处，无重复追加 |
+| 正文语义未动 | 改动仅在 `## CodeArts 关联` 之后 | 全部 Requirement / 场景 / 边界与依赖段落保持原样 |
+
+### 8.4 本阶段文件清单与保留事项
+
+- 修改文件（仅本模块与独占 SPEC）：`openspec/codearts/modules/user/remote.json`（补 14 条 `detail_url`）、
+  `openspec/specs/backend--user/spec.md`（末尾追加 `## CodeArts 关联`）、`openspec/codearts/modules/user/review.md`（本节）。
+- `openspec/codearts/modules/user/draft.json` **未改动**；已验收的草稿层级与远端 14 项层级/ID/状态**未改**。
+- 临时脚本（录入用）用后即删，不留存。
+- 共享前端 SPEC（`frontend--admin-personnel` / `frontend--field-profile` / `frontend--admin-organization` / `frontend--admin-shell`）的关联区由 audit 整合代理负责，**本模块未触碰**。
+- 未决业务问题仍保留并可直接核对：**Q-42**（`password-self` / `logout-session` / `login-authorization`）、**Q-63**（`roster-write` / `roster-read` / `profile-view-edit`）、**Q-60**（`activity-workload-pending`）——远端描述中的「待确认事项（未定值）」与 `QUESTIONS.md` 正文均未改动。

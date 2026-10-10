@@ -2,7 +2,7 @@
   "schema_version": 2,
   "module_key": "goal",
   "project_id": "63a38a7675b34b5a8dfec42659837fe6",
-  "updated_at": "2026-10-10T10:19:57+00:00",
+  "updated_at": "2026-10-10T11:05:36+00:00",
   "modules": {
     "目标": {
       "remote_name": "目标",
@@ -126,7 +126,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:38+00:00",
-      "verified_at": "2026-10-10T10:19:38+00:00"
+      "verified_at": "2026-10-10T10:19:38+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304",
+      "detail_url_issue_id": 71163304,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.feature.record": {
       "source_key": "goal.feature.record",
@@ -222,7 +225,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:40+00:00",
-      "verified_at": "2026-10-10T10:19:40+00:00"
+      "verified_at": "2026-10-10T10:19:40+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163305",
+      "detail_url_issue_id": 71163305,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.story.record-persist": {
       "source_key": "goal.story.record-persist",
@@ -321,7 +327,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:41+00:00",
-      "verified_at": "2026-10-10T10:19:42+00:00"
+      "verified_at": "2026-10-10T10:19:42+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163306",
+      "detail_url_issue_id": 71163306,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.story.create-edit-identity": {
       "source_key": "goal.story.create-edit-identity",
@@ -420,7 +429,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:43+00:00",
-      "verified_at": "2026-10-10T10:19:44+00:00"
+      "verified_at": "2026-10-10T10:19:44+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163307",
+      "detail_url_issue_id": 71163307,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.feature.permission": {
       "source_key": "goal.feature.permission",
@@ -516,7 +528,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:45+00:00",
-      "verified_at": "2026-10-10T10:19:46+00:00"
+      "verified_at": "2026-10-10T10:19:46+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163308",
+      "detail_url_issue_id": 71163308,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.story.goal-permission": {
       "source_key": "goal.story.goal-permission",
@@ -615,7 +630,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:47+00:00",
-      "verified_at": "2026-10-10T10:19:48+00:00"
+      "verified_at": "2026-10-10T10:19:48+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163309",
+      "detail_url_issue_id": 71163309,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.feature.company-trends": {
       "source_key": "goal.feature.company-trends",
@@ -711,7 +729,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:49+00:00",
-      "verified_at": "2026-10-10T10:19:50+00:00"
+      "verified_at": "2026-10-10T10:19:50+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163311",
+      "detail_url_issue_id": 71163311,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.story.trends-goal-source": {
       "source_key": "goal.story.trends-goal-source",
@@ -810,7 +831,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:51+00:00",
-      "verified_at": "2026-10-10T10:19:53+00:00"
+      "verified_at": "2026-10-10T10:19:53+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163312",
+      "detail_url_issue_id": 71163312,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.feature.home-slot": {
       "source_key": "goal.feature.home-slot",
@@ -906,7 +930,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:54+00:00",
-      "verified_at": "2026-10-10T10:19:55+00:00"
+      "verified_at": "2026-10-10T10:19:55+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163313",
+      "detail_url_issue_id": 71163313,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     },
     "goal.story.home-goal-blank": {
       "source_key": "goal.story.home-goal-blank",
@@ -1005,7 +1032,10 @@
       },
       "problems": [],
       "created_at": "2026-10-10T10:19:56+00:00",
-      "verified_at": "2026-10-10T10:19:57+00:00"
+      "verified_at": "2026-10-10T10:19:57+00:00",
+      "detail_url": "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314",
+      "detail_url_issue_id": 71163314,
+      "detail_url_checked_at": "2026-10-10T11:05:36+00:00"
     }
   }
 }

@@ -155,3 +155,56 @@ python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec
 - 本阶段未写任何 SPEC 关联区（真实 URL 待确认），`backend--role-permission` 与 `frontend--admin-shell` 的关联区由后续环节补齐，共享前端页面关联由唯一整合代理串行负责。
 - 本阶段仅写 `modules/role-permission/remote.json` 与本文；草稿设计未擅改，未改共享脚本，未做 Git / 认证 / 新子代理 / 无关项目写入。
 - 第五节第 11、12 条为第一阶段（草稿期）的当时边界陈述，现第二阶段已按授权完成模块与工作项录入；其余边界继续有效。
+
+## 八、本地追踪链接与后端 SPEC 关联区（第三阶段）
+
+真实详情路由已由用户样本确证（`/projectman/scrum/<project_id>/task/detail/<issue_id>`），CLI 支持与 audit 助手完成路由配置与严格项目/ID 校验。本轮只做本地追踪链接回填与本人后端 SPEC 关联区，**未调用 `ensure --apply`，未新建或更新任何 CodeArts 远端对象，未读凭据/改配置，未 Git 提交，未新开子代理**。
+
+### 8.1 `remote.json` 详情链接回填（13 / 13）
+
+- 方式：`importlib` 加载 `openspec/codearts/scripts/codearts_req.py`（`sys.modules` 正确注册后 `exec_module`），使用 `Checkpoint` 打开本模块 checkpoint，对每条 `verified` 条目调用 `derive_detail_url(project_id, item.issue_id)` 生成链接，再经 `Checkpoint.record_detail_url(source_key, url)` 校验并落盘；**未手写 JSON、未绕过校验**。
+- 结果：13 条 `verified` 条目全部写入 `detail_url`，`detail_url_issue_id` 与各自 `issue_id` 精确一致，`detail_url_checked_at` 均为核对时间，链接互不重复。
+- 对比证明（回读后逐值比对）：所有非 URL 字段（含 `state` / `issue_id` / `tracker_id` / `parent_source_key` / `module_remote_name` / `expected_description` / `response` / `intent` / `created_at` / `verified_at` / `problems`）**完全不变**；`modules` 段逐字节不变；仅新增三个 URL 字段与 checkpoint 的 `updated_at`。
+- 链接前缀统一为 `https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/`，项目 ID 与既有 `project_id` 一致。
+
+| 源 key | issue_id | detail_url 末段 |
+|---|---|---|
+| role-permission.epic | 71163315 | 71163315 |
+| role-permission.feature.entity-config | 71163318 | 71163318 |
+| role-permission.story.entity-triple | 71163321 | 71163321 |
+| role-permission.story.config-storage | 71163324 | 71163324 |
+| role-permission.story.jrpc-retired | 71163327 | 71163327 |
+| role-permission.feature.matrix-decision | 71163330 | 71163330 |
+| role-permission.story.authority-matrix | 71163333 | 71163333 |
+| role-permission.story.decision-facts | 71163336 | 71163336 |
+| role-permission.story.subordinate-hierarchy | 71163340 | 71163340 |
+| role-permission.feature.access-boundary | 71163343 | 71163343 |
+| role-permission.story.audit-qualification | 71163346 | 71163346 |
+| role-permission.story.system-report-exemption | 71163348 | 71163348 |
+| role-permission.story.admin-login-access | 71163351 | 71163351 |
+
+### 8.2 `backend--role-permission` 末尾关联区
+
+```powershell
+python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--role-permission --owner role-permission --write
+python -B openspec/codearts/audit/assoc_footer.py check --spec backend--role-permission
+python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--role-permission --owner role-permission --write
+```
+
+- 写入前：`check` 为 `absent`（行 13，归属 role-permission），SPEC 无 `## CodeArts 关联`。
+- 第一次 `apply --write`：`appended`（行 13，归属 role-permission），共 **13 行**（Epic 1 + Feature 3 + Story 9），每行链接均为本轮真实 `detail_url`，覆盖范围仅列 `backend--role-permission` 的 Requirement；未新增 Story、未改覆盖归属。
+- `check` 复检：`identical`（行 13），`failures=0`。
+- 第二次 `apply --write`（幂等）：`identical`，退出码 0，SPEC 字节级不变（写后 SHA256 `19AFAA580F106131FFEC1B7A24F9B47F69A24ADB064C888FD43E862B711625B5` 两次相同）。
+- 原正文完整性：写入后文件正文前缀与写入前原文件**完全一致**（`StartsWith` 为真），原有代码围栏计数 0 → 0，未改动任何业务正文、Requirement 或场景。
+- 共享前端 `frontend--admin-shell` 关联区**未触碰**，由 audit 整合代理负责。
+
+### 8.3 本轮修改文件清单
+
+| 文件 | 变更 |
+|---|---|
+| `openspec/codearts/modules/role-permission/remote.json` | 13 条 `verified` 条目补 `detail_url` / `detail_url_issue_id` / `detail_url_checked_at` 与 `updated_at`；其余字段逐值保留 |
+| `openspec/specs/backend--role-permission/spec.md` | 末尾追加 `## CodeArts 关联` 区 13 行；正文与代码围栏零改动 |
+| `openspec/codearts/modules/role-permission/review.md` | 追加本节第三阶段记录；历史阶段文字未伪改 |
+
+- 未改动 `draft.json`（层级与设计保持已验收状态），未改共享脚本 / 计划快照 / 其他模块文件，未调用 `ensure --apply`，未做远端写、Git、认证或子代理操作。
+- 未决业务问题保留：Q-42（登录与凭据形式）、Q-67（公司十大任务设置权限）仍在草稿与本模块 `pending_questions` 中保持未定值；Q-62 等跨模块边界归属不变。
