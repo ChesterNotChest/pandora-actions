@@ -1,0 +1,1249 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""CodeArts Req 录入支持模块（官方 KooCLI ``hcloud``）。
+
+设计约束（与 ``openspec/codearts/README.md``、``standard--codearts-traceability`` 一致）：
+
+* 只用官方 CLI 与 Python 标准库；不依赖 pip，不读取、不打印、不落盘任何密钥。
+* 请求统一走 UTF-8 JSON 文件 + ``--cli-jsonInput``；外层必须是 ``path`` / ``query`` / ``body`` 分区。
+* **响应字段严格读取**（依官方响应表）：模块响应取顶层 ``module_id``；
+  工作项取顶层 ``id``，嵌套一律走 ``tracker.id`` / ``parent_issue.id`` / ``module.id`` 等具名路径，
+  **绝不做"递归任取一个 id"**（响应里还有 ``owner.user_num_id``、``creator.id`` 等干扰项）。
+* 写操作**绝不盲目重试**；结果不明确先查询；写前先落 ``creating`` 意图，崩溃/超时后阻断盲目重建。
+* 查重按**解析 description 后的精确 source key**（不做整体 JSON 子串匹配），其次按顶层名称，
+  同名多项且无法区分时**拒绝自动复用**。
+* 复用/回读 verified 必须逐项比对 ``tracker.id``、``parent_issue.id``、``module.id``、``name`` 与完整
+  ``description``；任何"非空响应"都不算验证通过。
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
+
+# --------------------------------------------------------------------------- #
+# 常量
+# --------------------------------------------------------------------------- #
+
+SERVICE = "ProjectMan"
+
+DEFAULT_PROJECT_ID = "63a38a7675b34b5a8dfec42659837fe6"  # 爱与正义的火箭队
+DEFAULT_PROFILE = "default"
+DEFAULT_REGION = "cn-north-4"
+
+DEFAULT_EXE = str(Path(os.environ.get("LOCALAPPDATA", r"C:\Users\Default\AppData\Local"))
+                  / "Programs" / "HuaweiCloudKooCLI" / "hcloud.exe")
+
+TRACKER_TASK = 2
+TRACKER_BUG = 3
+TRACKER_EPIC = 5
+TRACKER_FEATURE = 6
+TRACKER_STORY = 7
+TRACKER_NAMES = {2: "Task", 3: "Bug", 5: "Epic", 6: "Feature", 7: "Story"}
+
+DEFAULT_STATUS_ID = 1      # 新建
+DEFAULT_PRIORITY_ID = 2    # 中（官方：1 低 / 2 中 / 3 高）
+
+#: 官方 CreateIssueV4 页：严格逐级 Epic → Feature → Story → Task/Bug
+ALLOWED_PARENT_TRACKER = {TRACKER_FEATURE: TRACKER_EPIC, TRACKER_STORY: TRACKER_FEATURE,
+                          TRACKER_TASK: TRACKER_STORY, TRACKER_BUG: TRACKER_STORY}
+
+SOURCE_KEY_LABEL = "来源标识"
+SOURCE_KEY_RE = re.compile(SOURCE_KEY_LABEL + r"[：:]\s*([A-Za-z0-9._\-]+)")
+
+DEFAULT_REPO_URL = "https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init"
+DEFAULT_REPO_SPEC_DIR = "openspec/specs"
+
+#: 校验上限。模块 description 是短字段（255），长内容一律放在工作项描述里。
+MAX_MODULE_DESCRIPTION_CHARS = 255
+MAX_MODULE_NAME_CHARS = 30          # 官方 module_name 长度 1..30
+MAX_ASCII_NAME_CHARS = 64
+MAX_SOURCE_KEY_CHARS = 64
+ASCII_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+#: 官方 module_name：中英文/数字/-/_（**不含 '.'**），长度 1..30
+MODULE_NAME_RE = re.compile(r"^[A-Za-z0-9_\-\u4e00-\u9fff]+$")
+
+#: 控制台入口（真实，由用户提供）：<base>/projectman/scrum/<project_id>/workitem/list
+CONSOLE_BASE = "https://devcloud.cn-north-4.huaweicloud.com"
+CONSOLE_LIST_ROUTE = "projectman/scrum/{project_id}/workitem/list"
+
+#: 工作项详情路由模板：**未确证**。控制台未登录时只返回登录跳转脚本（804 字节），
+#: 静态 JS 取不到，因此没有路由表证据证明详情路由的参数就是工作项 id。
+#: 拿到一个真实详情链接样例并核对后，再把它写成例如
+#: "projectman/scrum/{project_id}/workitem/detail/{issue_id}"，本模块即可自动构造；
+#: 在此之前 derive_detail_url() 一律拒绝构造（不猜测）。
+DETAIL_ROUTE_TEMPLATE: Optional[str] = None
+
+# --------------------------------------------------------------------------- #
+# 异常
+# --------------------------------------------------------------------------- #
+
+
+class HcloudError(RuntimeError):
+    """调用被明确拒绝或参数错误（请求确定没有产生副作用）。"""
+
+
+class UnknownOutcome(RuntimeError):
+    """写操作结果不明确（超时/无输出/网络类错误）。禁止盲重试。"""
+
+
+class PreconditionError(RuntimeError):
+    """层级、查重、校验或前置条件不满足，操作未执行。"""
+
+
+class IncompleteScan(RuntimeError):
+    """分页未取全（达到 max_pages 或提前空页但 total 未尽）。"""
+
+
+class CheckpointConflict(RuntimeError):
+    """checkpoint 已属于其它项目，拒绝覆盖。"""
+
+
+# --------------------------------------------------------------------------- #
+# 结果与响应解析（严格）
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class CallResult:
+    operation: str
+    exit_code: int
+    parsed: Any = None
+    raw: str = ""
+    request: dict = field(default_factory=dict)
+    unknown: bool = False
+    error: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.exit_code == 0 and not self.unknown and self.error == ""
+
+
+def _decode(data: bytes) -> str:
+    for enc in ("utf-8", "gbk", "cp936"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
+def parse_json_blob(text: str) -> Any:
+    """从混有提示行的输出中取**第一个合法 JSON 值**（raw_decode 扫描）。
+
+    不采用"从最早的 ``[`` 截断"：那会在 ``[NOTICE] …`` 这类前缀上产生错误切片。
+    """
+    if not text:
+        return None
+    decoder = json.JSONDecoder()
+    for index, char in enumerate(text):
+        if char in "{[":
+            try:
+                value, _ = decoder.raw_decode(text, index)
+                return value
+            except json.JSONDecodeError:
+                continue
+    return None
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _dict_of(node: Any, key: str) -> Optional[dict]:
+    value = node.get(key) if isinstance(node, dict) else None
+    return value if isinstance(value, dict) else None
+
+
+# --- 模块响应（官方 CreateProjectModule 200：顶层 module_id / module_name） --- #
+
+def module_id_of(payload: Any) -> Optional[int]:
+    value = payload.get("module_id") if isinstance(payload, dict) else None
+    return value if _is_int(value) else None
+
+
+def module_name_of(payload: Any) -> Optional[str]:
+    value = payload.get("module_name") if isinstance(payload, dict) else None
+    return value if isinstance(value, str) else None
+
+
+# --- 工作项对象（官方 ListIssuesV4 元素 / ShowIssueV4 响应体：顶层 id / name） --- #
+
+def issue_object_of(payload: Any) -> Optional[dict]:
+    """取工作项对象：官方直出（顶层 ``id``）或 ``{"issue": {...}}`` 外壳。
+
+    **不递归**：响应里 ``creator.id``、``assigned_user.id``、``owner.user_num_id`` 都是干扰项。
+    """
+    if not isinstance(payload, dict):
+        return None
+    inner = payload.get("issue")
+    if isinstance(inner, dict) and _is_int(inner.get("id")):
+        return inner
+    if _is_int(payload.get("id")):
+        return payload
+    return None
+
+
+def issue_id_of(obj: Any) -> Optional[int]:
+    value = obj.get("id") if isinstance(obj, dict) else None
+    return value if _is_int(value) else None
+
+
+def issue_name_of(obj: Any) -> Optional[str]:
+    value = obj.get("name") if isinstance(obj, dict) else None
+    return value if isinstance(value, str) else None
+
+
+def nested_id_of(obj: Any, key: str) -> Optional[int]:
+    """严格读 ``obj[key]["id"]``（``tracker`` / ``parent_issue`` / ``module`` / ``status`` …）。"""
+    nested = _dict_of(obj, key)
+    value = nested.get("id") if nested else None
+    return value if _is_int(value) else None
+
+
+def nested_name_of(obj: Any, key: str) -> Optional[str]:
+    nested = _dict_of(obj, key)
+    value = nested.get("name") if nested else None
+    return value if isinstance(value, str) else None
+
+
+def extract_source_key(description: Any) -> Optional[str]:
+    if not isinstance(description, str):
+        return None
+    match = SOURCE_KEY_RE.search(description)
+    return match.group(1) if match else None
+
+
+# --------------------------------------------------------------------------- #
+# 描述（HTML）构造
+# --------------------------------------------------------------------------- #
+
+
+class SafeHtml(str):
+    """已正确转义的受控 HTML 片段：包装时不再二次转义（否则链接会变成字面 ``&lt;a&gt;``）。"""
+
+
+def escape(text: Any) -> str:
+    return html.escape(str(text if text is not None else ""), quote=True)
+
+
+def html_paragraph(text: Any, *, strong: bool = False) -> str:
+    body = text if isinstance(text, SafeHtml) else escape(text)
+    if strong:
+        body = f"<strong>{body}</strong>"
+    return f"<p>{body}</p>"
+
+
+def html_list_paragraphs(items: Iterable[Any]) -> str:
+    return "".join(html_paragraph(f"{index}. {item}")
+                   for index, item in enumerate(items, start=1))
+
+
+def spec_reference(spec: str, *, repo_url: Optional[str] = None,
+                   spec_dir: str = DEFAULT_REPO_SPEC_DIR) -> SafeHtml:
+    rel = f"{spec_dir}/{spec}/spec.md"
+    if repo_url:
+        return SafeHtml(f'<a href="{escape(repo_url.rstrip("/"))}/{escape(rel)}">{escape(rel)}</a>')
+    return SafeHtml(escape(rel))
+
+
+def build_description(*, source_key: str, specs: Sequence[str] = (),
+                      requirement_pairs: Sequence[tuple] = (), summary: Optional[str] = None,
+                      confirmed: Sequence[str] = (), pending: Sequence[str] = (),
+                      acceptance: Sequence[str] = (), dependencies: Sequence[str] = (),
+                      repo_url: Optional[str] = DEFAULT_REPO_URL,
+                      spec_dir: str = DEFAULT_REPO_SPEC_DIR) -> str:
+    """工作项描述（HTML 段落）。完整消费 README 的 description / acceptance /
+    sources(逐 spec.Requirement) / pending_questions / dependencies 与规格反向引用。"""
+    parts: list[str] = [html_paragraph(f"{SOURCE_KEY_LABEL}：{source_key}", strong=True)]
+    if summary:
+        parts.append(html_paragraph(summary))
+    if specs:
+        parts.append(html_paragraph("来源规格", strong=True))
+        for spec in specs:
+            parts.append(html_paragraph(spec_reference(spec, repo_url=repo_url, spec_dir=spec_dir)))
+    if requirement_pairs:
+        parts.append(html_paragraph("覆盖 Requirement", strong=True))
+        parts.append(html_list_paragraphs(
+            f"{spec} :: {requirement}" if spec else requirement
+            for spec, requirement in requirement_pairs))
+    if confirmed:
+        parts.append(html_paragraph("已确认范围", strong=True))
+        parts.append(html_list_paragraphs(confirmed))
+    if acceptance:
+        parts.append(html_paragraph("验收条件", strong=True))
+        parts.append(html_list_paragraphs(acceptance))
+    if dependencies:
+        parts.append(html_paragraph("跨模块依赖", strong=True))
+        parts.append(html_list_paragraphs(sorted({str(d) for d in dependencies})))
+    if pending:
+        parts.append(html_paragraph("待确认事项（未定值）", strong=True))
+        parts.append(html_list_paragraphs(pending))
+    return "".join(parts)
+
+
+# --------------------------------------------------------------------------- #
+# 名称 / 长度校验
+# --------------------------------------------------------------------------- #
+
+_DASHES = "—–－‒―ー"
+
+
+def normalize_module_name(display_name: Optional[str], module_key: Optional[str] = None) -> str:
+    """官方 module_name 规则：中英文/数字/``-``/``_``，长度 1..30。
+
+    只把 Unicode 破折号替换为 ASCII ``-``，**保留中文表名**（如 用户、用户-部门关系）；
+    不把中文改成 module_key，也不套 ASCII/64 上限。``module_key`` 仅用于报错提示。
+    """
+    candidate = (display_name or "").strip()
+    if not candidate:
+        raise PreconditionError(
+            f"模块名不能为空：请在 draft 中提供 module_name（module_key={module_key!r}）")
+    for dash in _DASHES:
+        candidate = candidate.replace(dash, "-")
+    return validate_module_name(candidate)
+
+
+def validate_module_name(name: str) -> str:
+    if not 1 <= len(name) <= MAX_MODULE_NAME_CHARS:
+        raise PreconditionError(
+            f"module_name 长度必须为 1..{MAX_MODULE_NAME_CHARS}：当前 {len(name)}（{name!r}）")
+    if not MODULE_NAME_RE.match(name):
+        raise PreconditionError(f"module_name 只允许中英文/数字/-/_（不含 '.'）：{name!r}")
+    return name
+
+
+def validate_source_key(source_key: str) -> str:
+    if not source_key or len(source_key) > MAX_SOURCE_KEY_CHARS or not ASCII_NAME_RE.match(source_key):
+        raise PreconditionError(f"source key 非法（ASCII，≤{MAX_SOURCE_KEY_CHARS}）：{source_key!r}")
+    return source_key
+
+
+def validate_module_description(description: Optional[str]) -> Optional[str]:
+    if description and len(description) > MAX_MODULE_DESCRIPTION_CHARS:
+        raise PreconditionError(
+            f"模块 description 超过 {MAX_MODULE_DESCRIPTION_CHARS} 字符：{len(description)}；"
+            "长内容请放在工作项描述中")
+    return description
+
+
+# --------------------------------------------------------------------------- #
+# 详情链接：只校验/记录；无路由证据时拒绝构造
+# --------------------------------------------------------------------------- #
+
+
+def validate_detail_url(url: str, *, project_id: Optional[str] = None) -> dict:
+    from urllib.parse import parse_qs, urlparse
+
+    parsed = urlparse(url or "")
+    problems: list[str] = []
+    if parsed.scheme != "https":
+        problems.append("必须是 https 链接")
+    if not parsed.netloc:
+        problems.append("缺少域名")
+    banned = {"access_token", "token", "ak", "sk", "x-auth-token", "signature",
+              "expires", "ticket", "auth"}
+    hits = sorted({key.lower() for key in parse_qs(parsed.query)} & banned)
+    if hits:
+        problems.append("包含疑似凭据/临时授权参数：" + ", ".join(hits))
+    if project_id and project_id not in url:
+        problems.append("链接中未出现本项目 ID")
+    return {"url": url, "ok": not problems, "problems": problems}
+
+
+def derive_detail_url(project_id: str, issue_id: int,
+                      template: Optional[str] = None) -> str:
+    """在**有路由证据**时构造详情链接；无证据则拒绝（不猜测）。"""
+    route = template or DETAIL_ROUTE_TEMPLATE
+    if not route:
+        raise PreconditionError(
+            "尚无工作项详情路由证据，拒绝构造 URL；请提供真实详情链接样例或在确认后设置 "
+            "DETAIL_ROUTE_TEMPLATE")
+    url = f"{CONSOLE_BASE}/{route.format(project_id=project_id, issue_id=issue_id)}"
+    check = validate_detail_url(url, project_id=project_id)
+    if not check["ok"]:
+        raise PreconditionError("构造出的链接未通过校验：" + "；".join(check["problems"]))
+    return url
+
+
+# --------------------------------------------------------------------------- #
+# Checkpoint
+# --------------------------------------------------------------------------- #
+
+#: 这些状态说明"上一次写操作可能已生效/结果未知"，续跑时必须先查询核实，禁止直接重建。
+BLOCKING_STATES = ("creating", "unknown_outcome")
+
+
+class Checkpoint:
+    """JSON 落盘：写入前记 intent，成功后回读校验；项目不同直接拒绝。"""
+
+    SCHEMA_VERSION = 2
+
+    def __init__(self, path: Path | str, *, module_key: Optional[str] = None,
+                 project_id: Optional[str] = None):
+        self.path = Path(path)
+        self.data: dict = {
+            "schema_version": self.SCHEMA_VERSION,
+            "module_key": module_key,
+            "project_id": project_id,
+            "updated_at": None,
+            "modules": {},
+            "items": {},
+        }
+        if self.path.exists():
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            if not isinstance(loaded, dict):
+                raise CheckpointConflict(f"checkpoint 不是 JSON 对象：{self.path}")
+            existing_pid = loaded.get("project_id")
+            if project_id and existing_pid and existing_pid != project_id:
+                raise CheckpointConflict(
+                    f"checkpoint 属于项目 {existing_pid}，拒绝用 {project_id} 覆盖：{self.path}")
+            self.data.update(loaded)
+            self.data.setdefault("modules", {})
+            self.data.setdefault("items", {})
+        if module_key:
+            self.data["module_key"] = module_key
+        if project_id:
+            self.data["project_id"] = project_id
+
+    # -- 读 ---------------------------------------------------------------- #
+    def module_entry(self, remote_name: str) -> Optional[dict]:
+        return self.data["modules"].get(remote_name)
+
+    def item_entry(self, source_key: str) -> Optional[dict]:
+        return self.data["items"].get(source_key)
+
+    def verified_issue_id(self, source_key: str) -> Optional[int]:
+        """只有 ``verified`` 才能作为上级（``created_unverified`` 不算）。"""
+        entry = self.item_entry(source_key) or {}
+        if entry.get("state") != "verified":
+            return None
+        issue_id = entry.get("issue_id")
+        return issue_id if _is_int(issue_id) else None
+
+    def verified_module_id(self, remote_name: str) -> Optional[int]:
+        entry = self.module_entry(remote_name) or {}
+        if entry.get("state") != "verified":
+            return None
+        module_id = entry.get("module_id")
+        return module_id if _is_int(module_id) else None
+
+    def blocking_state(self, source_key: str) -> Optional[str]:
+        entry = self.item_entry(source_key)
+        if entry and entry.get("state") in BLOCKING_STATES:
+            return entry.get("state")
+        return None
+
+    # -- 写 ---------------------------------------------------------------- #
+    def save(self) -> Path:
+        self.data["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(self.data, ensure_ascii=False, indent=2)
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        tmp.write_text(payload, encoding="utf-8")
+        os.replace(tmp, self.path)
+        return self.path
+
+    def record_module(self, remote_name: str, **fields: Any) -> dict:
+        entry = self.data["modules"].setdefault(remote_name, {"remote_name": remote_name})
+        entry.update(fields)
+        self.save()
+        return entry
+
+    def record_item(self, source_key: str, **fields: Any) -> dict:
+        entry = self.data["items"].setdefault(source_key, {"source_key": source_key})
+        entry.update(fields)
+        self.save()
+        return entry
+
+    def record_detail_url(self, source_key: str, url: str,
+                          *, project_id: Optional[str] = None) -> dict:
+        check = validate_detail_url(url, project_id=project_id or self.data.get("project_id"))
+        if not check["ok"]:
+            raise PreconditionError("详情链接校验未通过：" + "；".join(check["problems"]))
+        return self.record_item(source_key, detail_url=url, detail_url_checked_at=_now())
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# --------------------------------------------------------------------------- #
+# 客户端
+# --------------------------------------------------------------------------- #
+
+
+class HcloudClient:
+    def __init__(self, *, exe: Optional[str] = None, profile: str = DEFAULT_PROFILE,
+                 region: str = DEFAULT_REGION, timeout: int = 120,
+                 runner: Optional[Callable[[str, dict, bool], CallResult]] = None):
+        self.exe = str(exe or DEFAULT_EXE)
+        self.profile = profile
+        self.region = region
+        self.timeout = timeout
+        self._runner = runner or self._subprocess_runner
+
+    # -- 传输层 ------------------------------------------------------------ #
+    def _subprocess_runner(self, operation: str, request: dict, write: bool) -> CallResult:
+        if not Path(self.exe).exists():
+            raise HcloudError(f"未找到 hcloud.exe：{self.exe}")
+        fd, tmp_path = tempfile.mkstemp(prefix="codearts-req-", suffix=".json")
+        os.close(fd)
+        try:
+            Path(tmp_path).write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+            argv = [self.exe, SERVICE, operation, f"--cli-jsonInput={tmp_path}",
+                    f"--cli-profile={self.profile}", f"--cli-region={self.region}"]
+            try:
+                proc = subprocess.run(argv, capture_output=True, timeout=self.timeout)
+            except subprocess.TimeoutExpired as exc:
+                return CallResult(operation, exit_code=-1, raw=str(exc), request=request,
+                                  unknown=True, error="timeout")
+            raw = _decode(proc.stdout) + _decode(proc.stderr)
+            result = CallResult(operation, exit_code=proc.returncode,
+                                parsed=parse_json_blob(raw), raw=raw, request=request)
+            self._classify(result, write=write)
+            return result
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+    @staticmethod
+    def _classify(result: CallResult, *, write: bool) -> None:
+        if result.unknown:
+            return
+        text = result.raw or ""
+        if result.exit_code == 0:
+            if isinstance(result.parsed, (dict, list)):
+                return
+            if write:
+                result.unknown = True
+                result.error = "exit 0 but no JSON body"
+            return
+        if "[USE_ERROR]" in text:
+            result.error = "usage error"
+            return
+        if "[NETWORK_ERROR]" in text.upper() or "network" in text.lower():
+            result.unknown = True
+            result.error = "network error (outcome unknown)"
+            return
+        if write:
+            result.unknown = True
+            result.error = f"exit {result.exit_code} without a definitive error marker"
+        else:
+            result.error = f"exit {result.exit_code}"
+
+    # -- 调用 -------------------------------------------------------------- #
+    def call(self, operation: str, *, path: Optional[dict] = None,
+             query: Optional[dict] = None, body: Optional[dict] = None,
+             write: bool = False, attempts: int = 1) -> CallResult:
+        request: dict = {}
+        if path:
+            request["path"] = path
+        if query:
+            request["query"] = query
+        if body is not None:
+            request["body"] = body
+        tries = 1 if write else max(1, attempts)
+        last: Optional[CallResult] = None
+        for _ in range(tries):
+            last = self._runner(operation, request, write)
+            if last.ok:
+                return last
+            if not write and not last.unknown:
+                raise HcloudError(f"{operation} 失败：{last.error or last.raw[:200]}")
+        assert last is not None
+        if write and last.unknown:
+            raise UnknownOutcome(f"{operation} 结果不明确：{last.error or last.raw[:200]}")
+        raise HcloudError(f"{operation} 失败：{last.error or last.raw[:200]}")
+
+    # -- 只读 -------------------------------------------------------------- #
+    def project_info(self, project_id: str) -> dict:
+        payload = self.call("ShowProjectInfoV4", path={"project_id": project_id},
+                            attempts=2).parsed or {}
+        project = payload.get("project") if isinstance(payload, dict) else None
+        return project if isinstance(project, dict) else {}
+
+    def current_user(self) -> dict:
+        payload = self.call("ShowCurUserInfo", attempts=2).parsed or {}
+        return payload if isinstance(payload, dict) else {}
+
+    def current_user_id(self) -> str:
+        user_id = self.current_user().get("user_id")
+        if not isinstance(user_id, str) or not re.fullmatch(r"[0-9a-fA-F]{32}", user_id):
+            raise PreconditionError("ShowCurUserInfo.user_id 不是 32 位 UUID，不能用于 owner.user_id")
+        return user_id
+
+    def user_role(self, project_id: str) -> Any:
+        payload = self.call("ShowCurUserRole", path={"project_id": project_id},
+                            attempts=2).parsed or {}
+        return payload.get("user_role")
+
+    def all_pages(self, operation: str, *, path: Optional[dict] = None,
+                  query: Optional[dict] = None, body: Optional[dict] = None,
+                  page_in: str = "body", limit: int = 100, max_pages: int = 50) -> list:
+        """全量分页。取不全时抛 :class:`IncompleteScan`，不假装查全。"""
+        if page_in not in ("body", "query"):
+            raise ValueError("page_in 只能是 'body' 或 'query'")
+        collected: list = []
+        offset = 0
+        for page_index in range(max_pages):
+            q = dict(query or {})
+            b = dict(body or {})
+            (q if page_in == "query" else b).update({"limit": limit, "offset": offset})
+            payload = self.call(operation, path=path, query=q or None,
+                                body=(b if page_in == "body" or body is not None else None),
+                                attempts=2).parsed
+            page = _first_list(payload) or []
+            collected.extend(page)
+            total = _int_field(payload, "total")
+            offset += limit
+            if not page:
+                if total is None or len(collected) >= total:
+                    return collected
+                raise IncompleteScan(
+                    f"{operation} 在 offset={offset - limit} 提前返回空页，但 total={total}，"
+                    f"已取 {len(collected)} 条：结果不完整")
+            if total is not None and len(collected) >= total:
+                return collected
+            if total is None and len(page) < limit:
+                return collected
+            if page_index == max_pages - 1:
+                raise IncompleteScan(
+                    f"{operation} 达到 max_pages={max_pages}（limit={limit}），仅取 {len(collected)} 条，"
+                    f"total={total}：结果不完整")
+        raise IncompleteScan(f"{operation} 分页未完成")
+
+    def list_modules(self, project_id: str) -> list:
+        return self.all_pages("ListProjectModules", path={"project_id": project_id},
+                              page_in="query")
+
+    def list_issues(self, project_id: str, *, tracker_ids: Optional[Sequence[int]] = None,
+                    include_deleted: bool = False) -> list:
+        body: dict = {}
+        if tracker_ids:
+            body["tracker_ids"] = list(tracker_ids)
+        if include_deleted:
+            body["include_deleted"] = True
+        return self.all_pages("ListIssuesV4", path={"project_id": project_id},
+                              body=body or None, page_in="body")
+
+    def show_issue(self, project_id: str, issue_id: int) -> Optional[dict]:
+        payload = self.call("ShowIssueV4", path={"project_id": project_id, "issue_id": issue_id},
+                            attempts=2).parsed
+        return issue_object_of(payload)
+
+    # -- 写（单次尝试） ---------------------------------------------------- #
+    def create_module(self, project_id: str, *, remote_name: str, owner_user_id: str,
+                      description: Optional[str] = None,
+                      parent_module_id: Optional[int] = None) -> CallResult:
+        body: dict = {"module_name": remote_name, "owner": {"user_id": owner_user_id}}
+        if description:
+            body["description"] = description
+        if parent_module_id is not None:
+            body["parent_module_id"] = parent_module_id
+        return self.call("CreateProjectModule", path={"project_id": project_id},
+                         body=body, write=True)
+
+    def create_issue(self, project_id: str, *, tracker_id: int, name: str,
+                     priority_id: int = DEFAULT_PRIORITY_ID,
+                     status_id: int = DEFAULT_STATUS_ID,
+                     description: Optional[str] = None,
+                     parent_issue_id: Optional[int] = None,
+                     module_id: Optional[int] = None) -> CallResult:
+        if tracker_id in (TRACKER_TASK, TRACKER_BUG):
+            raise PreconditionError("本期不创建 Task/Bug 工作项")
+        body: dict = {"tracker_id": tracker_id, "name": name,
+                      "priority_id": priority_id, "status_id": status_id}
+        if description:
+            body["description"] = description
+        if parent_issue_id is not None:
+            body["parent_issue_id"] = parent_issue_id
+        if module_id is not None:
+            body["module_id"] = module_id
+        return self.call("CreateIssueV4", path={"project_id": project_id}, body=body, write=True)
+
+
+def _first_list(payload: Any) -> Optional[list]:
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        for value in payload.values():
+            if isinstance(value, list):
+                return value
+    return None
+
+
+def _int_field(payload: Any, key: str) -> Optional[int]:
+    value = payload.get(key) if isinstance(payload, dict) else None
+    return value if _is_int(value) else None
+
+
+# --------------------------------------------------------------------------- #
+# 匹配（严格、可拒绝）
+# --------------------------------------------------------------------------- #
+
+
+def match_module_by_name(modules: Sequence[Any], remote_name: str) -> Optional[dict]:
+    """只在**顶层 module_name** 上比较；多个同名 → 拒绝自动复用。"""
+    hits = [m for m in modules if isinstance(m, dict) and module_name_of(m) == remote_name]
+    if len(hits) > 1:
+        raise PreconditionError(f"远端存在 {len(hits)} 个同名模块 {remote_name!r}，拒绝自动复用")
+    return hits[0] if hits else None
+
+
+def match_issue_by_source_key(issues: Sequence[Any], source_key: str) -> Optional[dict]:
+    """解析每个工作项自己的 description 里的来源标识并**精确相等**。
+
+    绝不把整段 JSON 当字符串做子串匹配 —— dependencies / 引用文本里出现别的 key 不算命中。
+    """
+    hits: list[dict] = []
+    for item in issues:
+        obj = issue_object_of(item)
+        if obj and extract_source_key(obj.get("description")) == source_key:
+            hits.append(obj)
+    if len(hits) > 1:
+        raise PreconditionError(f"有 {len(hits)} 个工作项的来源标识都是 {source_key!r}，拒绝自动复用")
+    return hits[0] if hits else None
+
+
+def match_issue_by_name(issues: Sequence[Any], name: str,
+                        tracker_id: Optional[int]) -> Optional[dict]:
+    """只在**顶层 name**（可加 tracker.id）上比较；同名且无法区分 → 拒绝。"""
+    hits = []
+    for item in issues:
+        obj = issue_object_of(item)
+        if not obj or issue_name_of(obj) != name:
+            continue
+        if tracker_id is not None and nested_id_of(obj, "tracker") != tracker_id:
+            continue
+        hits.append(obj)
+    if len(hits) > 1:
+        raise PreconditionError(f"远端存在 {len(hits)} 个同名工作项 {name!r}，且来源标识无法区分，"
+                                "拒绝自动复用")
+    return hits[0] if hits else None
+
+
+def compare_issue(obj: dict, *, name: str, tracker_id: int,
+                  parent_issue_id: Optional[int], module_id: Optional[int],
+                  description: Optional[str], source_key: Optional[str] = None,
+                  acceptance: Sequence[str] = ()) -> list[str]:
+    """回读核对：任何一项不符即视为未通过验证（description 缺失也**不能**放过）。"""
+    problems: list[str] = []
+    if issue_name_of(obj) != name:
+        problems.append(f"name 不一致：远端={issue_name_of(obj)!r} 期望={name!r}")
+    if nested_id_of(obj, "tracker") != tracker_id:
+        problems.append(f"tracker.id 不一致：远端={nested_id_of(obj, 'tracker')} 期望={tracker_id}")
+    if nested_id_of(obj, "parent_issue") != (parent_issue_id or None):
+        problems.append(f"parent_issue.id 不一致：远端={nested_id_of(obj, 'parent_issue')} "
+                        f"期望={parent_issue_id}")
+    if nested_id_of(obj, "module") != (module_id or None):
+        problems.append(f"module.id 不一致：远端={nested_id_of(obj, 'module')} 期望={module_id}")
+    if description is None:
+        problems.append("缺少期望 description（checkpoint 无 expected_description），无法判定等价")
+    elif obj.get("description") != description:
+        problems.append("description 与期望不一致")
+    if source_key is not None and extract_source_key(obj.get("description")) != source_key:
+        problems.append(f"来源标识不一致：远端={extract_source_key(obj.get('description'))!r} "
+                        f"期望={source_key!r}")
+    remote_text = obj.get("description") or ""
+    for item in acceptance:
+        if item and escape(str(item)) not in remote_text:
+            problems.append(f"验收条件未出现在远端描述中：{item!r}")
+    return problems
+
+
+# --------------------------------------------------------------------------- #
+# 创建流程
+# --------------------------------------------------------------------------- #
+
+
+def ensure_module(client: HcloudClient, checkpoint: Checkpoint, project_id: str, *,
+                  display_name: str, module_key: Optional[str] = None,
+                  owner_user_id: Optional[str] = None,
+                  description: Optional[str] = None,
+                  parent_module_id: Optional[int] = None,
+                  apply: bool = False) -> dict:
+    """建模块：远端名遵循官方规则（中文/ASCII/数字/-/_，1..30）；写前记 intent；写后回读比对 module_id/module_name。"""
+    remote_name = normalize_module_name(display_name, module_key)
+    validate_module_description(description)
+
+    existing = match_module_by_name(client.list_modules(project_id), remote_name)
+    if existing is not None:
+        module_id = module_id_of(existing)
+        if module_id is None:
+            raise PreconditionError(f"远端模块 {remote_name!r} 缺少顶层 module_id，无法安全复用")
+        return checkpoint.record_module(
+            remote_name, state="verified", module_id=module_id, display_name=display_name,
+            remote_name_actual=module_name_of(existing), reused=True, response=existing,
+            verified_at=_now())
+
+    if not apply:
+        return {"remote_name": remote_name, "display_name": display_name, "state": "planned",
+                "plan": {"operation": "CreateProjectModule", "module_name": remote_name,
+                         "parent_module_id": parent_module_id}}
+
+    owner = owner_user_id or client.current_user_id()
+    checkpoint.record_module(remote_name, state="creating", display_name=display_name,
+                             intent={"operation": "CreateProjectModule",
+                                     "module_name": remote_name,
+                                     "parent_module_id": parent_module_id},
+                             intent_at=_now())
+    try:
+        created = client.create_module(project_id, remote_name=remote_name,
+                                       owner_user_id=owner, description=description,
+                                       parent_module_id=parent_module_id).parsed
+    except UnknownOutcome as exc:
+        found = match_module_by_name(client.list_modules(project_id), remote_name)
+        if found is None:
+            checkpoint.record_module(remote_name, state="unknown_outcome", error=str(exc),
+                                     display_name=display_name)
+            raise
+        created = found
+
+    created_id = module_id_of(created)
+    if created_id is None:
+        checkpoint.record_module(remote_name, state="created_unverified", display_name=display_name,
+                                 response=created, problems=["创建响应缺少顶层 module_id"],
+                                 verified_at=_now())
+        raise PreconditionError(f"CreateProjectModule 响应缺少顶层 module_id：{remote_name!r}")
+
+    again = match_module_by_name(client.list_modules(project_id), remote_name)
+    problems: list[str] = []
+    if again is None:
+        problems.append("回读模块列表未找到该模块")
+    else:
+        if module_id_of(again) != created_id:
+            problems.append(f"module_id 不一致：回读={module_id_of(again)} 期望={created_id}")
+        if module_name_of(again) != remote_name:
+            problems.append(f"module_name 不一致：回读={module_name_of(again)!r} 期望={remote_name!r}")
+    state = "verified" if not problems else "created_unverified"
+    return checkpoint.record_module(
+        remote_name, state=state, module_id=created_id, display_name=display_name,
+        remote_name_actual=remote_name, response=again if again is not None else created,
+        problems=problems, verified_at=_now())
+
+
+def ensure_issue(client: HcloudClient, checkpoint: Checkpoint, project_id: str, *,
+                 source_key: str, name: str, tracker_id: int,
+                 parent_source_key: Optional[str] = None,
+                 module_remote_name: Optional[str] = None,
+                 description: Optional[str] = None,
+                 acceptance: Sequence[str] = (),
+                 priority_id: int = DEFAULT_PRIORITY_ID,
+                 status_id: int = DEFAULT_STATUS_ID,
+                 apply: bool = False) -> dict:
+    validate_source_key(source_key)
+    tracker_name = TRACKER_NAMES.get(tracker_id, str(tracker_id))
+    expected_parent_tracker = ALLOWED_PARENT_TRACKER.get(tracker_id)
+    if expected_parent_tracker is not None and not parent_source_key:
+        raise PreconditionError(
+            f"{tracker_name} 必须有上级（官方约束：父 tracker 必须为 "
+            f"{TRACKER_NAMES[expected_parent_tracker]}）")
+
+    parent_issue_id = None
+    parent_resolved = True
+    if parent_source_key:
+        parent_issue_id = checkpoint.verified_issue_id(parent_source_key)
+        if parent_issue_id is None:
+            if apply:
+                raise PreconditionError(f"上级 {parent_source_key} 不是 verified，不能作为父级")
+            parent_resolved = False
+
+    module_id = None
+    module_resolved = True
+    if module_remote_name:
+        module_id = checkpoint.verified_module_id(module_remote_name)
+        if module_id is None:
+            if apply:
+                raise PreconditionError(
+                    f"模块 {module_remote_name!r} 不是 verified，拒绝录入无分类工作项")
+            module_resolved = False
+
+    # 上一次写结果未知/意图未闭合 → 先核实，禁止盲目重建
+    blocking = checkpoint.blocking_state(source_key)
+    if blocking:
+        found = match_issue_by_source_key(client.list_issues(project_id), source_key)
+        if found is None:
+            raise PreconditionError(
+                f"checkpoint 中 {source_key} 处于 {blocking}，远端查不到：禁止盲目重建，"
+                "需人工确认后再录")
+        remote_id = issue_id_of(found)
+        if remote_id is None:
+            raise PreconditionError(f"{source_key} 远端对象缺少顶层 id，需人工确认")
+        return _verify_after_found(client, checkpoint, project_id, found, source_key=source_key,
+                                   name=name, tracker_id=tracker_id, parent_source_key=parent_source_key,
+                                   parent_issue_id=parent_issue_id, module_id=module_id,
+                                   description=description, prior_state=blocking,
+                                   acceptance=acceptance)
+
+    remote_issues = client.list_issues(project_id)
+    existing = (match_issue_by_source_key(remote_issues, source_key)
+                or match_issue_by_name(remote_issues, name, tracker_id))
+    if existing is not None:
+        return _verify_after_found(client, checkpoint, project_id, existing, source_key=source_key,
+                                   name=name, tracker_id=tracker_id, parent_source_key=parent_source_key,
+                                   parent_issue_id=parent_issue_id, module_id=module_id,
+                                   description=description, prior_state="reused",
+                                   acceptance=acceptance)
+
+    if not apply:
+        return {"source_key": source_key, "state": "planned",
+                "plan": {"operation": "CreateIssueV4", "tracker_id": tracker_id, "name": name,
+                         "priority_id": priority_id, "status_id": status_id,
+                         "parent_source_key": parent_source_key,
+                         "parent_resolved": parent_resolved,
+                         "parent_issue_id": parent_issue_id,
+                         "module_remote_name": module_remote_name,
+                         "module_resolved": module_resolved, "module_id": module_id,
+                         "description": description}}
+
+    checkpoint.record_item(source_key, state="creating", tracker_id=tracker_id, name=name,
+                           parent_source_key=parent_source_key, module_remote_name=module_remote_name,
+                           expected_description=description,
+                           intent={"operation": "CreateIssueV4", "tracker_id": tracker_id,
+                                   "name": name, "parent_issue_id": parent_issue_id,
+                                   "module_id": module_id},
+                           intent_at=_now())
+    try:
+        created = client.create_issue(project_id, tracker_id=tracker_id, name=name,
+                                      priority_id=priority_id, status_id=status_id,
+                                      description=description, parent_issue_id=parent_issue_id,
+                                      module_id=module_id).parsed
+    except UnknownOutcome as exc:
+        found = (match_issue_by_source_key(client.list_issues(project_id), source_key)
+                 or match_issue_by_name(client.list_issues(project_id), name, tracker_id))
+        if found is None:
+            checkpoint.record_item(source_key, state="unknown_outcome", tracker_id=tracker_id,
+                                   name=name, error=str(exc))
+            raise
+        created = found
+
+    created_obj = issue_object_of(created)
+    created_id = issue_id_of(created_obj)
+    if created_id is None:
+        checkpoint.record_item(source_key, state="created_unverified", tracker_id=tracker_id,
+                               name=name, response=created,
+                               problems=["创建响应缺少顶层 id"], verified_at=_now())
+        raise PreconditionError(f"CreateIssueV4 响应缺少顶层 id：{source_key}")
+
+    # 官方 CreateIssueV4 已回真实 id：**先落盘**再回读；Show 中断也不丢 id
+    checkpoint.record_item(source_key, state="created_unverified", tracker_id=tracker_id,
+                           name=name, issue_id=created_id,
+                           expected_description=description,
+                           response=created_obj, problems=["尚未完成回读核对"],
+                           created_at=_now())
+
+    detail = client.show_issue(project_id, created_id)
+    if detail is None:
+        return checkpoint.record_item(source_key, state="created_unverified", tracker_id=tracker_id,
+                                      name=name, issue_id=created_id, response=created_obj,
+                                      expected_description=description,
+                                      problems=["ShowIssueV4 未返回工作项对象"], verified_at=_now())
+
+    problems = compare_issue(detail, name=name, tracker_id=tracker_id,
+                             parent_issue_id=parent_issue_id, module_id=module_id,
+                             description=description, source_key=source_key,
+                             acceptance=acceptance)
+    return checkpoint.record_item(
+        source_key, state="verified" if not problems else "created_unverified",
+        tracker_id=tracker_id, name=name, issue_id=created_id,
+        parent_source_key=parent_source_key, module_remote_name=module_remote_name,
+        expected_description=description, response=detail, problems=problems, verified_at=_now())
+
+
+def _verify_after_found(client: HcloudClient, checkpoint: Checkpoint, project_id: str, found: dict, *,
+                        source_key: str, name: str, tracker_id: int,
+                        parent_source_key: Optional[str], parent_issue_id: Optional[int],
+                        module_id: Optional[int], description: Optional[str],
+                        prior_state: str, acceptance: Sequence[str] = ()) -> dict:
+    remote_id = issue_id_of(found)
+    if remote_id is None:
+        raise PreconditionError(f"{source_key} 远端对象缺少顶层 id，需人工确认")
+    entry = checkpoint.item_entry(source_key) or {}
+    expected = description if description is not None else entry.get("expected_description")
+    detail = client.show_issue(project_id, remote_id) or found
+    problems = compare_issue(detail, name=name, tracker_id=tracker_id,
+                             parent_issue_id=parent_issue_id, module_id=module_id,
+                             description=expected, source_key=source_key, acceptance=acceptance)
+    if problems and prior_state == "reused":
+        # 复用冲突：报告并停止，绝不擅自定义覆盖（不写远端、不当作本模块工作项）
+        checkpoint.record_item(source_key, state="conflict", tracker_id=tracker_id, name=name,
+                               issue_id=remote_id, expected_description=expected,
+                               response=detail, problems=problems, conflict_at=_now())
+        raise PreconditionError(f"{source_key} 与远端既有对象冲突，已停止且未覆盖："
+                                + "；".join(problems))
+    state = "verified" if not problems else "created_unverified"
+    return checkpoint.record_item(source_key, state=state, tracker_id=tracker_id, name=name,
+                                  issue_id=remote_id, parent_source_key=parent_source_key,
+                                  expected_description=expected,
+                                  reused=prior_state == "reused", recovered_from=prior_state,
+                                  response=detail, problems=problems, verified_at=_now())
+
+
+# --------------------------------------------------------------------------- #
+# draft.json 驱动
+# --------------------------------------------------------------------------- #
+
+
+def _sources_of(node: dict) -> tuple[list[str], list[tuple]]:
+    """返回 (spec 列表, [(spec, requirement)])：保留"哪个 Requirement 属于哪个 spec"。"""
+    specs: list[str] = []
+    pairs: list[tuple] = []
+    for source in node.get("sources", []) or []:
+        spec = source.get("spec")
+        if spec and spec not in specs:
+            specs.append(spec)
+        for requirement in source.get("requirements", []) or []:
+            pairs.append((spec, requirement))
+    return specs, pairs
+
+
+def ensure_draft(client: HcloudClient, checkpoint: Checkpoint, project_id: str, draft: dict, *,
+                 apply: bool = False, repo_url: Optional[str] = DEFAULT_REPO_URL) -> dict:
+    """按 draft.json 录入：模块 → Epic → Feature → Story（严格逐级，Task 暂缓）。
+
+    完整消费 README 字段：description/summary、acceptance、sources(逐 spec.Requirement)、
+    pending_questions、dependencies，并写入规格反向引用链接。
+    """
+    module_key = draft.get("module_key") or "module"
+    display_name = draft.get("module_name") or module_key
+    draft_specs = draft.get("specs", []) or []
+    draft_deps = draft.get("dependencies", []) or []
+    epic = draft.get("epic") or {}
+
+    validate_source_key(f"{module_key}.module")
+    module_entry = ensure_module(
+        client, checkpoint, project_id, display_name=display_name, module_key=module_key,
+        apply=apply,
+        description=validate_module_description(
+            f"{display_name} / {', '.join(draft_specs)}"[:MAX_MODULE_DESCRIPTION_CHARS]))
+
+    results = {"module": module_entry, "items": []}
+    epic_key = epic.get("key") or f"{module_key}.epic"
+
+    for level, node in _iter_levels(epic):
+        source_key = validate_source_key(node.get("key") or f"{module_key}.{level}")
+        tracker_id = {"epic": TRACKER_EPIC, "feature": TRACKER_FEATURE,
+                      "story": TRACKER_STORY}[level]
+        parent_source_key = epic_key if level == "feature" else (
+            _parent_feature_key(epic, node) if level == "story" else None)
+
+        specs, requirement_pairs = _sources_of(node)
+        if not specs:
+            specs = list(draft_specs)
+        description = build_description(
+            source_key=source_key,
+            specs=specs,
+            requirement_pairs=requirement_pairs,
+            summary=node.get("summary") or node.get("description"),
+            confirmed=node.get("confirmed", []) or [],
+            acceptance=node.get("acceptance", []) or [],
+            dependencies=(node.get("dependencies", []) or []) + (list(draft_deps) if level == "epic" else []),
+            pending=node.get("pending_questions", []) or [],
+            repo_url=repo_url)
+
+        results["items"].append(ensure_issue(
+            client, checkpoint, project_id, source_key=source_key,
+            name=node.get("name") or source_key, tracker_id=tracker_id,
+            parent_source_key=parent_source_key,
+            module_remote_name=normalize_module_name(display_name, module_key),
+            description=description, acceptance=node.get("acceptance", []) or [],
+            apply=apply))
+    return results
+
+
+def _iter_levels(epic: dict) -> Iterator[tuple]:
+    yield "epic", epic
+    for feature in epic.get("features", []) or []:
+        yield "feature", feature
+        for story in feature.get("stories", []) or []:
+            yield "story", story
+
+
+def _parent_feature_key(epic: dict, story: dict) -> Optional[str]:
+    for feature in epic.get("features", []) or []:
+        for candidate in feature.get("stories", []) or []:
+            if candidate is story:
+                return feature.get("key")
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# 命令行
+# --------------------------------------------------------------------------- #
+
+
+def _client(args: argparse.Namespace) -> HcloudClient:
+    return HcloudClient(exe=args.exe, profile=args.profile, region=args.region,
+                        timeout=args.timeout)
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    client = _client(args)
+    print(json.dumps({
+        "project_id": args.project_id,
+        "project": client.project_info(args.project_id),
+        "user_role": client.user_role(args.project_id),
+        "modules_total": len(client.list_modules(args.project_id)),
+        "issues_total": len(client.list_issues(args.project_id)),
+        "issues_by_tracker": {TRACKER_NAMES[t]: len(client.list_issues(
+            args.project_id, tracker_ids=[t])) for t in
+            (TRACKER_EPIC, TRACKER_FEATURE, TRACKER_STORY, TRACKER_TASK, TRACKER_BUG)},
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_modules(args: argparse.Namespace) -> int:
+    print(json.dumps(_client(args).list_modules(args.project_id), ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_issues(args: argparse.Namespace) -> int:
+    print(json.dumps(_client(args).list_issues(args.project_id, tracker_ids=args.tracker or None),
+                     ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_ensure(args: argparse.Namespace) -> int:
+    client = _client(args)
+    draft = json.loads(Path(args.draft).read_text(encoding="utf-8"))
+    module_key = draft.get("module_key") or "module"
+    path = Path(args.checkpoint) if args.checkpoint else (
+        Path(args.codearts_dir) / "modules" / module_key / "remote.json")
+    checkpoint = Checkpoint(path, module_key=module_key, project_id=args.project_id)
+    result = ensure_draft(client, checkpoint, args.project_id, draft, apply=args.apply,
+                          repo_url=args.repo_url)
+    if not args.apply:
+        print("DRY-RUN（未写入任何远端对象）")
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(f"checkpoint: {checkpoint.path}")
+    return 0
+
+
+def cmd_record_url(args: argparse.Namespace) -> int:
+    checkpoint = Checkpoint(args.checkpoint, project_id=args.project_id)
+    entry = checkpoint.record_detail_url(args.source_key, args.url, project_id=args.project_id)
+    print(json.dumps({"source_key": args.source_key, "detail_url": entry["detail_url"]},
+                     ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_derive_url(args: argparse.Namespace) -> int:
+    print(derive_detail_url(args.project_id, args.issue_id, template=args.template))
+    return 0
+
+
+def verify_checkpoint(client: HcloudClient, checkpoint: Checkpoint,
+                      project_id: str) -> tuple[list, bool]:
+    """回读核对 checkpoint（含 ``expected_description`` 与远端正文比对）。
+
+    任何一项未 ``verified`` 或存在问题 → 返回 ``failed=True``（调用方非零退出）。
+    """
+    out: list = []
+    failed = False
+    for source_key, entry in (checkpoint.data.get("items") or {}).items():
+        issue_id = entry.get("issue_id")
+        if not _is_int(issue_id):
+            out.append({"source_key": source_key, "state": entry.get("state"),
+                        "verified": False, "problems": ["checkpoint 缺少 issue_id"]})
+            failed = True
+            continue
+        detail = client.show_issue(project_id, issue_id)
+        expected = entry.get("expected_description")
+        if detail is None:
+            problems = ["ShowIssueV4 未返回工作项对象"]
+        else:
+            problems = compare_issue(
+                detail, name=entry.get("name"), tracker_id=entry.get("tracker_id"),
+                parent_issue_id=checkpoint.verified_issue_id(entry.get("parent_source_key") or ""),
+                module_id=checkpoint.verified_module_id(entry.get("module_remote_name") or ""),
+                description=expected, source_key=source_key)
+        if entry.get("state") != "verified":
+            problems.append(f"checkpoint 状态为 {entry.get('state')!r}，非 verified")
+        if problems:
+            failed = True
+        out.append({"source_key": source_key, "issue_id": issue_id, "state": entry.get("state"),
+                    "remote_name": issue_name_of(detail) if detail else None,
+                    "problems": problems, "verified": not problems})
+    return out, failed
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    client = _client(args)
+    checkpoint = Checkpoint(args.checkpoint)
+    out, failed = verify_checkpoint(client, checkpoint, args.project_id)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 1 if failed else 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="codearts_req",
+                                     description="CodeArts Req 录入支持（官方 hcloud）")
+    parser.add_argument("--exe", default=DEFAULT_EXE)
+    parser.add_argument("--profile", default=DEFAULT_PROFILE)
+    parser.add_argument("--region", default=DEFAULT_REGION)
+    parser.add_argument("--project-id", default=DEFAULT_PROJECT_ID)
+    parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--codearts-dir", default=str(Path(__file__).resolve().parents[1]))
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("status", help="只读：项目、角色、模块与工作项数量").set_defaults(func=cmd_status)
+    sub.add_parser("modules", help="只读：全量模块列表").set_defaults(func=cmd_modules)
+
+    issues = sub.add_parser("issues", help="只读：全量工作项列表")
+    issues.add_argument("--tracker", type=int, action="append")
+    issues.set_defaults(func=cmd_issues)
+
+    ensure = sub.add_parser("ensure", help="按 draft.json 录入（默认 dry-run）")
+    ensure.add_argument("--draft", required=True)
+    ensure.add_argument("--apply", action="store_true")
+    ensure.add_argument("--checkpoint", default=None)
+    ensure.add_argument("--repo-url", default=DEFAULT_REPO_URL)
+    ensure.set_defaults(func=cmd_ensure)
+
+    record = sub.add_parser("record-url", help="记录真实详情链接（人工复制或自动获取）")
+    record.add_argument("--checkpoint", required=True)
+    record.add_argument("--source-key", required=True)
+    record.add_argument("--url", required=True)
+    record.set_defaults(func=cmd_record_url)
+
+    derive = sub.add_parser("derive-url", help="在有路由证据时构造详情链接（当前无证据则报错）")
+    derive.add_argument("--issue-id", type=int, required=True)
+    derive.add_argument("--template", default=None)
+    derive.set_defaults(func=cmd_derive_url)
+
+    verify = sub.add_parser("verify", help="按 checkpoint 回读核对")
+    verify.add_argument("--checkpoint", required=True)
+    verify.set_defaults(func=cmd_verify)
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except (HcloudError, UnknownOutcome, PreconditionError, IncompleteScan,
+            CheckpointConflict) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
