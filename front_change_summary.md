@@ -2,6 +2,8 @@
 
 日期：2026-10-09（东八区）。
 
+同步状态更新：2026-10-10（东八区）。
+
 本文件汇总本轮对话中确认的前端调整、相关后端规格依赖，以及明确搁置或暂时隐藏的事项。以下状态依据当前本地文件；“已同步”只表示主规格已更新，不表示代码、页面或后端功能已经实现。
 
 ## 1. 当前进度
@@ -11,7 +13,7 @@
 | [improve-calendar-views](openspec/changes/improve-calendar-views/proposal.md) | 月格摘要、年月选择、月周日视图 | 已创建方案并同步主规格 |
 | [improve-home-quadrants](openspec/changes/improve-home-quadrants/proposal.md) | 主页四格标题、数据口径和只读摘要 | 已创建方案并同步主规格 |
 | [simplify-journal-workflow](openspec/changes/simplify-journal-workflow/proposal.md) | 日志阅读与修改、紧凑任务、退休日志条、直接 AI 分析 | 已创建方案并同步主规格 |
-| [improve-ai-report-presentation](openspec/changes/improve-ai-report-presentation/proposal.md) | AI 三板块摘要与独立展开、文字层级 | **仅创建方案，尚未同步主规格** |
+| [improve-ai-report-presentation](openspec/changes/improve-ai-report-presentation/proposal.md) | AI 三板块摘要与独立展开、文字层级 | 已创建方案并同步主规格 |
 | [add-profile-logout](openspec/changes/add-profile-logout/proposal.md) | 我的页退出登录 | 已创建方案并同步主规格 |
 | [restrict-admin-login](openspec/changes/restrict-admin-login/proposal.md) | 管理端登录职位准入 | 已创建方案并同步主规格 |
 
@@ -116,7 +118,7 @@
 - 不生成本地模拟、规则兜底或其他替代分析结果。
 - 原外部模型、固定键 JSON、个人信息上下文、报告按人天归属和权限要求保留；不新增重试次数、队列等策略。
 
-### 已确认但未同步：报告展示
+### 已同步：报告展示
 
 方案：[improve-ai-report-presentation](openspec/changes/improve-ai-report-presentation/proposal.md)。目标主规格：[frontend--field-ai](openspec/specs/frontend--field-ai/spec.md)。
 
@@ -129,7 +131,7 @@
 - 原文没有小节时不编造“优势”“行动”“阶段”等语义结构；若确实需要后端输出格式调整，先说明并另行确认，不自行增加字段。
 - 客观数据展示、分析逻辑及权限保持不变。
 
-当前 `frontend--field-ai` 主规格尚未合入这四项展示要求，不能把这部分记为已经同步。
+当前 `frontend--field-ai` 主规格已合入这四项展示要求；只完成规格同步，尚未实施页面代码。
 
 ## 6. 我的页面与退出登录
 
@@ -192,7 +194,7 @@
 - Q-64、Q-65 原台账仍写“尚未同步”，这是记录时的状态；现在相关主规格已同步，但代码仍未实现。后续统一整理台账时应校正状态，不能据旧句子重复提问。
 - 日志条相关旧台账（如 Q-53）及保存失败问题（Q-54）的前提已因本轮决定改变；后续按实际规格逐条判断是否清除，不在本次汇总中批量改写旧记录。
 - [OpenSpec 目录索引](openspec/README.md)仍保留原日志条链接，尚未列入新任务详情页。本轮同步被限定为主规格，因此索引未改，后续需要单独清理。
-- AI 报告展示变更尚未同步；其余五项变更已同步。所有六个变更都未归档，不能将文档齐备或规格校验通过等同于开发验收完成。
+- 包括 AI 报告展示在内的六项变更均已同步。所有六个变更都未归档，不能将文档齐备或规格校验通过等同于开发验收完成。
 
 ## 10. 更早的规格目录整理与上传边界
 
@@ -200,7 +202,7 @@
 
 那次目录整理提交为 `b4ee67f`，提交信息“openspec文件目录整理”，已按用户明确要求上传到远程 `spec-hsxx`，没有上传到 master。scripts 及两个 pandora 目录当时仅更新了注释／README 中的文档路径，没有改变运行逻辑。
 
-本文件所列后续页面与业务规格调整，以及台账新增记录，目前只在本地，尚未再次提交或上传。除非用户明确要求上传，后续继续本地工作。
+本文件记录本轮页面、业务规格及台账内容，具体提交与推送状态以 `spec-hsxx` 的 Git 历史为准。除非用户明确要求上传，后续继续本地工作；PR 创建与合并也分别按用户授权执行。
 
 ## 11. 验证及文件边界
 
