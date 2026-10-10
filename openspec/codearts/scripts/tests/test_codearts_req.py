@@ -843,28 +843,102 @@ class TestModuleRecovery(BaseCase):
 
 
 class TestDetailUrl(BaseCase):
+    """详情路由已由用户真实样本确证（Story 71163314）。"""
+
+    PID = cr.DEFAULT_PROJECT_ID
+    SAMPLE = cr.ROUTE_EVIDENCE_URL
+
+    def _url(self, issue_id=71163314, project_id=None, host=None, view="task"):
+        return (f"https://{host or cr.CONSOLE_HOST}/projectman/scrum/"
+                f"{project_id or self.PID}/{view}/detail/{issue_id}")
+
+    def test_confirmed_route_template_matches_user_sample(self):
+        self.assertEqual(cr.DETAIL_ROUTE_TEMPLATE,
+                         "projectman/scrum/{project_id}/task/detail/{issue_id}")
+        self.assertEqual(self.SAMPLE, self._url())
+        self.assertEqual(cr.derive_detail_url(self.PID, cr.ROUTE_EVIDENCE_ISSUE_ID), self.SAMPLE)
+
     def test_derive_refuses_without_route_evidence(self):
-        self.assertIsNone(cr.DETAIL_ROUTE_TEMPLATE)
+        """显式传 template=None 表示无证据：仍必须拒绝构造。"""
         with self.assertRaises(cr.PreconditionError):
-            cr.derive_detail_url("P" * 32, 1234)
+            cr.derive_detail_url(self.PID, 71163314, template=None)
+        with self.assertRaises(cr.PreconditionError):
+            cr.derive_detail_url(self.PID, 71163314, template="")
 
-    def test_derive_with_confirmed_template(self):
-        url = cr.derive_detail_url("63a3" + "0" * 28, 1234,
-                                   template="projectman/scrum/{project_id}/workitem/detail/{issue_id}")
-        self.assertTrue(url.startswith(cr.CONSOLE_BASE))
-        self.assertIn("1234", url)
-        self.assertIn("63a3", url)
-        self.assertTrue(cr.validate_detail_url(url, project_id="63a3" + "0" * 28)["ok"])
+    def test_sample_validates_with_project_and_issue_id(self):
+        check = cr.validate_detail_url(self.SAMPLE, project_id=self.PID,
+                                       issue_id=cr.ROUTE_EVIDENCE_ISSUE_ID)
+        self.assertTrue(check["ok"], check["problems"])
+        # 未确证的其它路由不能冒充有效详情链接。
+        self.assertFalse(cr.validate_detail_url(self._url(view="workitem"),
+                                               project_id=self.PID, issue_id=71163314)["ok"])
 
-    def test_validation_and_persistence(self):
-        self.assertFalse(cr.validate_detail_url("http://example.invalid/x")["ok"])
+    def test_issue_id_must_be_a_complete_path_segment(self):
+        for bad in ("711633141", "171163314"):
+            check = cr.validate_detail_url(self._url(issue_id=bad), project_id=self.PID,
+                                           issue_id=71163314)
+            self.assertFalse(check["ok"], bad)
+            self.assertTrue(any("完整" in p for p in check["problems"]), check["problems"])
+
+    def test_other_hosts_are_rejected(self):
+        for host in ("devcloud.cn-north-1.huaweicloud.com", "devcloud.cn-north-4.huaweicloud.com.evil.io",
+                     "console.huaweicloud.com"):
+            self.assertFalse(cr.validate_detail_url(self._url(host=host), project_id=self.PID,
+                                                    issue_id=71163314)["ok"], host)
+        self.assertFalse(cr.validate_detail_url(self._url().replace("https://", "http://"),
+                                                project_id=self.PID)["ok"])
+
+    def test_wrong_project_is_rejected(self):
+        other = "0" * 32
+        check = cr.validate_detail_url(self._url(), project_id=other, issue_id=71163314)
+        self.assertFalse(check["ok"])
+        self.assertTrue(any("projectman/scrum" in p for p in check["problems"]))
+
+    def test_list_entry_url_is_rejected_for_detail_recording(self):
+        listing = f"https://{cr.CONSOLE_HOST}/projectman/scrum/{self.PID}/workitem/list"
+        check = cr.validate_detail_url(listing, project_id=self.PID, issue_id=71163314)
+        self.assertFalse(check["ok"])
+        self.assertFalse(cr.validate_detail_url(listing, project_id=self.PID)["ok"])
+
+    def test_id_elsewhere_cannot_impersonate_detail_id(self):
+        for suffix in ("/71163314", "#71163314"):
+            self.assertFalse(cr.validate_detail_url(self._url(issue_id=71163315) + suffix,
+                                                    project_id=self.PID, issue_id=71163314)["ok"])
+        self.assertFalse(cr.validate_detail_url(self._url().replace("/projectman/", "/prefix/projectman/"),
+                                                project_id=self.PID, issue_id=71163314)["ok"])
+
+    def test_sensitive_parameters_are_rejected(self):
+        for query in ("?access_token=abc", "?token=abc", "&signature=xyz"):
+            check = cr.validate_detail_url(self._url() + query, project_id=self.PID,
+                                           issue_id=71163314)
+            self.assertFalse(check["ok"], query)
         self.assertFalse(cr.validate_detail_url(
-            "https://example.invalid/x?access_token=abc")["ok"])
-        self.assertTrue(cr.validate_detail_url(
-            "https://example.invalid/any/P/detail/1", project_id="P")["ok"])
-        self.cp.record_detail_url("user.epic", "https://example.invalid/any/P/detail/1")
-        on_disk = json.loads(self.cp.path.read_text(encoding="utf-8"))
-        self.assertIn("detail_url", on_disk["items"]["user.epic"])
+            self._url().replace("https://", "https://user:pw@"), project_id=self.PID)["ok"])
+
+    def test_record_requires_known_issue_id_and_exact_match(self):
+        cp = cr.Checkpoint(self.tmp / "remote-real.json", module_key="user", project_id=self.PID)
+        with self.assertRaises(cr.PreconditionError):          # 未知 key
+            cp.record_detail_url("user.unknown", self._url())
+
+        cp.record_item("user.epic", state="verified", issue_id=71163314, name="E",
+                       tracker_id=cr.TRACKER_EPIC)
+        with self.assertRaises(cr.PreconditionError):          # ID 冲突
+            cp.record_detail_url("user.epic", self._url(issue_id=71163315))
+        with self.assertRaises(cr.PreconditionError):          # 子串冒充
+            cp.record_detail_url("user.epic", self._url(issue_id=711633141))
+        self.assertIsNone(cp.item_entry("user.epic").get("detail_url"))
+
+        entry = cp.record_detail_url("user.epic", self._url())
+        self.assertEqual(entry["detail_url"], self._url())
+        self.assertEqual(entry["detail_url_issue_id"], 71163314)
+        on_disk = json.loads(cp.path.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk["items"]["user.epic"]["detail_url"], self._url())
+
+    def test_record_refuses_item_without_issue_id(self):
+        cp = cr.Checkpoint(self.tmp / "remote-real.json", module_key="user", project_id=self.PID)
+        cp.record_item("user.epic", state="planned", name="E")
+        with self.assertRaises(cr.PreconditionError):
+            cp.record_detail_url("user.epic", self._url())
 
 
 if __name__ == "__main__":

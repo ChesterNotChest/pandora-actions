@@ -73,16 +73,20 @@ ASCII_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 #: 官方 module_name：中英文/数字/-/_（**不含 '.'**），长度 1..30
 MODULE_NAME_RE = re.compile(r"^[A-Za-z0-9_\-\u4e00-\u9fff]+$")
 
-#: 控制台入口（真实，由用户提供）：<base>/projectman/scrum/<project_id>/workitem/list
-CONSOLE_BASE = "https://devcloud.cn-north-4.huaweicloud.com"
+#: 控制台入口（真实）：<base>/projectman/scrum/<project_id>/workitem/list
+CONSOLE_HOST = "devcloud.cn-north-4.huaweicloud.com"
+CONSOLE_BASE = f"https://{CONSOLE_HOST}"
 CONSOLE_LIST_ROUTE = "projectman/scrum/{project_id}/workitem/list"
 
-#: 工作项详情路由模板：**未确证**。控制台未登录时只返回登录跳转脚本（804 字节），
-#: 静态 JS 取不到，因此没有路由表证据证明详情路由的参数就是工作项 id。
-#: 拿到一个真实详情链接样例并核对后，再把它写成例如
-#: "projectman/scrum/{project_id}/workitem/detail/{issue_id}"，本模块即可自动构造；
-#: 在此之前 derive_detail_url() 一律拒绝构造（不猜测）。
-DETAIL_ROUTE_TEMPLATE: Optional[str] = None
+#: 工作项详情路由：**已由用户真实样本确证**（2026-10-10 用户从 CodeArts 复制 Story 71163314）：
+#: https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314
+#: → 详情路由参数是**工作项 id**，故可结合 API 返回的真实 id 批量构造；证据见 cli-evidence §5。
+DETAIL_ROUTE_TEMPLATE: Optional[str] = "projectman/scrum/{project_id}/task/detail/{issue_id}"
+
+#: 上述结论所依据的真实样本（只读，用于校验与回归）。
+ROUTE_EVIDENCE_URL = ("https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/"
+                      "63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314")
+ROUTE_EVIDENCE_ISSUE_ID = 71163314
 
 # --------------------------------------------------------------------------- #
 # 异常
@@ -352,35 +356,65 @@ def validate_module_description(description: Optional[str]) -> Optional[str]:
 # --------------------------------------------------------------------------- #
 
 
-def validate_detail_url(url: str, *, project_id: Optional[str] = None) -> dict:
+def validate_detail_url(url: str, *, project_id: Optional[str] = None,
+                        issue_id: Optional[int] = None) -> dict:
+    """按用户确证的详情路由校验链接：
+
+    * https + **官方控制台主机**（精确匹配，且不得带用户名/密码）；
+    * 给了 ``project_id`` → 路径必须精确出现 ``/projectman/scrum/<project_id>/``；
+    * 路径必须精确匹配 ``/projectman/scrum/<project_id>/task/detail/<issue_id>``；
+    * 给了 ``issue_id`` → 详情末段数字必须精确一致（拒绝 ``711633141`` 这类子串）；
+    * 拒绝疑似凭据/临时授权参数。
+    """
     from urllib.parse import parse_qs, urlparse
 
     parsed = urlparse(url or "")
     problems: list[str] = []
     if parsed.scheme != "https":
         problems.append("必须是 https 链接")
-    if not parsed.netloc:
-        problems.append("缺少域名")
+    host = (parsed.hostname or "").lower()
+    if host != CONSOLE_HOST:
+        problems.append(f"必须使用官方控制台主机 {CONSOLE_HOST}（实际：{host or '空'}）")
+    if parsed.username or parsed.password:
+        problems.append("链接不得包含用户名/密码信息")
+    if parsed.netloc != CONSOLE_HOST or parsed.fragment:
+        problems.append("详情链接不得含额外端口或片段")
+    path = parsed.path or ""
+    match = re.fullmatch(r"/projectman/scrum/([A-Za-z0-9]{32})/task/detail/([1-9][0-9]*)", path)
+    if match is None:
+        problems.append("路径必须是已确证的 /projectman/scrum/<project_id>/task/detail/<完整详情 ID>")
+    if project_id:
+        if match is None or match.group(1) != str(project_id):
+            problems.append(f"路径必须精确包含 /projectman/scrum/{project_id}/")
+    if issue_id is not None:
+        if not _is_int(issue_id):
+            problems.append("issue_id 必须是整数")
+        elif match is None or match.group(2) != str(issue_id):
+            problems.append(f"路径中必须出现完整的详情 ID {issue_id}（不接受子串或其它编号）")
     banned = {"access_token", "token", "ak", "sk", "x-auth-token", "signature",
               "expires", "ticket", "auth"}
     hits = sorted({key.lower() for key in parse_qs(parsed.query)} & banned)
     if hits:
         problems.append("包含疑似凭据/临时授权参数：" + ", ".join(hits))
-    if project_id and project_id not in url:
-        problems.append("链接中未出现本项目 ID")
-    return {"url": url, "ok": not problems, "problems": problems}
+    return {"url": url, "ok": not problems, "problems": problems,
+            "issue_id": int(match.group(2)) if match else None}
 
 
-def derive_detail_url(project_id: str, issue_id: int,
-                      template: Optional[str] = None) -> str:
-    """在**有路由证据**时构造详情链接；无证据则拒绝（不猜测）。"""
-    route = template or DETAIL_ROUTE_TEMPLATE
+_UNSET: Any = object()
+
+
+def derive_detail_url(project_id: str, issue_id: int, template: Any = _UNSET) -> str:
+    """按**已确证**的详情路由构造链接。
+
+    ``template`` 不传则用模块默认模板；显式传 ``None`` 表示"没有路由证据" → 拒绝构造（不猜测）。
+    """
+    route = DETAIL_ROUTE_TEMPLATE if template is _UNSET else template
     if not route:
         raise PreconditionError(
             "尚无工作项详情路由证据，拒绝构造 URL；请提供真实详情链接样例或在确认后设置 "
             "DETAIL_ROUTE_TEMPLATE")
     url = f"{CONSOLE_BASE}/{route.format(project_id=project_id, issue_id=issue_id)}"
-    check = validate_detail_url(url, project_id=project_id)
+    check = validate_detail_url(url, project_id=project_id, issue_id=issue_id)
     if not check["ok"]:
         raise PreconditionError("构造出的链接未通过校验：" + "；".join(check["problems"]))
     return url
@@ -478,10 +512,22 @@ class Checkpoint:
 
     def record_detail_url(self, source_key: str, url: str,
                           *, project_id: Optional[str] = None) -> dict:
-        check = validate_detail_url(url, project_id=project_id or self.data.get("project_id"))
+        """记录真实详情链接：必须**已知该条的真实 issue_id**，且 URL 中的详情 ID 与之精确一致。
+
+        不使用 ID 子串匹配，也不接受未知 key —— 避免把链接挂到错误的工作项上。
+        """
+        entry = self.item_entry(source_key)
+        if entry is None:
+            raise PreconditionError(f"checkpoint 中没有 {source_key!r}：未知条目，拒绝记录详情链接")
+        issue_id = entry.get("issue_id")
+        if not _is_int(issue_id):
+            raise PreconditionError(f"{source_key!r} 尚无真实 issue_id：拒绝记录详情链接")
+        check = validate_detail_url(url, project_id=project_id or self.data.get("project_id"),
+                                    issue_id=issue_id)
         if not check["ok"]:
             raise PreconditionError("详情链接校验未通过：" + "；".join(check["problems"]))
-        return self.record_item(source_key, detail_url=url, detail_url_checked_at=_now())
+        return self.record_item(source_key, detail_url=url, detail_url_issue_id=issue_id,
+                                detail_url_checked_at=_now())
 
 
 def _now() -> str:
@@ -1369,7 +1415,8 @@ def cmd_record_url(args: argparse.Namespace) -> int:
 
 
 def cmd_derive_url(args: argparse.Namespace) -> int:
-    print(derive_detail_url(args.project_id, args.issue_id, template=args.template))
+    template: Any = _UNSET if args.template is None else (args.template or None)
+    print(derive_detail_url(args.project_id, args.issue_id, template=template))
     return 0
 
 
@@ -1441,15 +1488,22 @@ def build_parser() -> argparse.ArgumentParser:
     ensure.add_argument("--repo-url", default=DEFAULT_REPO_URL)
     ensure.set_defaults(func=cmd_ensure)
 
-    record = sub.add_parser("record-url", help="记录真实详情链接（人工复制或自动获取）")
+    record = sub.add_parser(
+        "record-url",
+        help="记录真实详情链接（人工复制或自动采集）；要求该条已有真实 issue_id 且与链接精确一致")
     record.add_argument("--checkpoint", required=True)
     record.add_argument("--source-key", required=True)
     record.add_argument("--url", required=True)
     record.set_defaults(func=cmd_record_url)
 
-    derive = sub.add_parser("derive-url", help="在有路由证据时构造详情链接（当前无证据则报错）")
+    derive = sub.add_parser(
+        "derive-url",
+        help=("按已确证路由构造详情链接："
+              + (DETAIL_ROUTE_TEMPLATE or "<无证据>")
+              + "（模板为 None 时拒绝构造）"))
     derive.add_argument("--issue-id", type=int, required=True)
-    derive.add_argument("--template", default=None)
+    derive.add_argument("--template", default=None,
+                        help="覆盖模板；传空字符串表示'无证据'，用于验证拒绝行为")
     derive.set_defaults(func=cmd_derive_url)
 
     verify = sub.add_parser("verify", help="按 checkpoint 回读核对")

@@ -7,8 +7,10 @@
 
 ## 0. 结论摘要
 
-1. 目标项目 `63a38a7675b34b5a8dfec42659837fe6`（爱与正义的火箭队，`project_type=scrum`）当前
-   **模块 0、工作项 0**；当前账号 `user_role=-1` = **项目创建者**（官方响应表：`-1` CREATOR）。
+1. 目标项目 `63a38a7675b34b5a8dfec42659837fe6`（爱与正义的火箭队，`project_type=scrum`），
+   当前账号 `user_role=-1` = **项目创建者**（官方响应表：`-1` CREATOR）。
+   *（§1 记录的"0 模块 / 0 工作项"是**工程开始时**的只读快照；录入完成后项目已有
+   12 个模块 / 205 个工作项，均经独立 `ShowIssueV4` 回读核对，见 §10。）*
 2. 录入工具已按官方**真实响应形状**收紧：模块 id 只取顶层 `module_id`，工作项 id 只取顶层 `id`，
    嵌套一律具名（`tracker.id` / `parent_issue.id` / `module.id`），**不做递归任取 id**。
 3. 查重按**解析 description 的来源标识精确相等**（不做整体 JSON 子串匹配）；由于列表对象不含
@@ -19,18 +21,23 @@
 6. `module_id` 必须有效：模块未 `verified` 时拒绝录入该模块工作项（不允许无分类工作项）。
 7. 远端模块名遵循官方规则：**中英文/数字/`-`/`_`，长度 1..30**（Unicode 破折号统一为 ASCII `-`，
    中文表名如"用户""用户-部门关系"原样保留）；业务展示名同时记录在 `display_name`。
-8. 详情链接：**仍未确证**路由参数（见 §5）。工具**拒绝构造**，但接受来自任何途径（人工复制或
-   自动化采集）的真实链接并校验落盘。拿到真实样例确认路由后，改一行常量即可自动构造。
+8. 详情链接：**路由已由用户真实样本确证**（§5）——`projectman/scrum/{project_id}/task/detail/{issue_id}`，
+   末段参数即工作项 id，可结合 API 真实 `id` 批量构造。校验收紧为：官方主机 + 项目精确路径 +
+   详情 ID **完整路径段**匹配 + 拒绝敏感参数；记录链接必须与该条真实 `issue_id` 精确一致。
+   "无路由证据"路径仍保留（显式传空模板 → 拒绝构造，有回归测试）。
 
 ---
 
-## 1. 只读现状核实（本轮实测，全量分页）
+## 1. 工程开始时的只读快照（全量分页）
+
+> **口径提醒**：本表是 CLI 支持开工时的只读快照（当时项目为空）。录入完成后项目已有
+> **12 个模块 / 205 个工作项**（§10），因此**不得**把本表的 0 当作当前状态。
 
 | 项 | 结果 | 口径 |
 |---|---|---|
 | `ShowProjectInfoV4` | `project_type=scrum`，`project_num_id=13650682` | 项目级 |
-| `ListProjectModules` | **0**（offset=0 返回 0，total=0） | limit=100 翻页终止 |
-| `ListIssuesV4` | **0** | 7 种筛选口径全为 total=0 |
+| `ListProjectModules` | **0**（offset=0 返回 0，total=0）—— 开工快照 | limit=100 翻页终止 |
+| `ListIssuesV4` | **0** —— 开工快照 | 7 种筛选口径全为 total=0 |
 | `ShowCurUserRole` | `{"user_role": -1}` | 官方表：创建者 |
 | `ShowCurUserInfo` | `user_id` 为 String/32 位 UUID；`user_num_id` 为 Int32 | 仅 `user_id` 可用于 `owner.user_id` |
 | `ListProjectMembersV4` | total 10 | 只读 |
@@ -81,38 +88,54 @@ KooCLI 7.2.12 对 `{}` 会回 `[USE_ERROR] cli-jsonInput中位置不能为空`�
 - **严格逐级**（官方 CreateIssueV4 页）：Epic → Feature → Story → Task/Bug；
   帮助文本里的"父不能为 2,3"只是必要条件，不充分。
 - `priority_id`：1 低 / 2 中 / 3 高。
-- 默认取值：`priority_id=2`、`status_id=1`（新建）；不设人员、迭代、Task/Bug。
+- 默认取值：`priority_id=2`、`status_id=1`（新建）；不设迭代、不建 Task/Bug；
+  受派人默认值见 §6.3（实测不传即归项目创建者，**不是**"无人受派"）。
 
 ---
 
-## 5. 工作项详情 URL：证据与结论（**未确证，工具拒绝构造**）
+## 5. 工作项详情 URL：**已确证**（用户真实样本）
 
-### 5.1 已获得的真实证据
+### 5.1 路由证据（确证）
 
-- 用户提供的**真实控制台入口**（列表页）：
-  `https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/list`
-  → 证明实际前端路由形如 `projectman/scrum/{project_id}/workitem/<视图>`。
-- 未登录探测该入口（普通 GET，无凭据、无 Cookie）：HTTP 200，但响应体仅 **804 字节**，
-  内容是把浏览器重定向到 `auth.huaweicloud.com/authui/login?service=...` 的脚本。
-  **结论：控制台外壳与静态 JS 均在登录墙后，匿名无法取得路由表。**
-- 直接探测候选详情 URL 无鉴别力：无论路径是否存在，未登录都只返回同一段登录跳转脚本，
-  因此**无法用探测证明参数是工作项 id**。
-- 官方 API 文档只描述 REST 端点与"复制链接"功能，未发布控制台详情 URL 模板；
-  本轮所有只读响应（Module/Issue/Member/Status 等）**均无任何 URL/link 字段**。
+- **样本来源**：用户本人于 **2026-10-10** 在 CodeArts Req 控制台对已录入的 Story 使用"复制链接"
+  取得的**真实详情 URL**（非推测、非拼接）。
+- **样本**（Story `71163314`）：
 
-### 5.2 工具行为（不伪造、也不阻断自动化）
+  ```
+  https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314
+  ```
 
-- `DETAIL_ROUTE_TEMPLATE = None`：`derive-url` 会**明确报错拒绝构造**，绝不猜测。
-- `record-url`：接受**任何来源**的真实链接（人工复制、浏览器采集、自动化脚本），
-  校验 https、无凭据/临时授权参数、且包含本项目 ID，校验通过后落盘到 checkpoint。
-- 一旦有真实详情样例确认路由（例如确认参数为工作项 id），只需把模板写入
-  `DETAIL_ROUTE_TEMPLATE`（如 `projectman/scrum/{project_id}/workitem/detail/{issue_id}`），
-  即可结合 API 返回的真实 `id` 批量生成链接，**不需要真人逐个复制**。
+- **结论**：详情路由形如
+  `projectman/scrum/{project_id}/task/detail/{issue_id}`，
+  **末段参数就是工作项 id**（与 `ShowIssueV4` 返回的顶层 `id` 同域）。
+  因此可结合 API 返回的真实 `id` **批量构造**详情链接，无需真人逐个复制。
+- **已确证配置**：`DETAIL_ROUTE_TEMPLATE = "projectman/scrum/{project_id}/task/detail/{issue_id}"`，
+  且 `derive_detail_url(项目, 71163314)` 的输出与上述样本**逐字节一致**（回归测试断言相等）。
+- 早前匿名探测的结论（登录墙后取不到静态 JS、探测无鉴别力）仍成立，但不影响本结论 ——
+  本结论的依据是**登录用户的真实链接样本**，不是匿名探测。
 
-### 5.3 待办
+### 5.2 校验规则（`validate_detail_url`）
 
-主代理协调获取**一个真实详情链接样例**（登录状态下从 UI"复制链接"一次即可）；
-CLI 支持据此判定并（如证据充分）启用构造。
+- 必须 **https**，且主机**精确等于**官方控制台主机 `devcloud.cn-north-4.huaweicloud.com`
+  （拒绝 `cn-north-1`、`console.huaweicloud.com`、`…huaweicloud.com.evil.io` 等）；
+  链接不得包含用户名/密码。
+- 路径完整匹配 `/projectman/scrum/<project_id>/task/detail/<issue_id>`，项目与详情末段 ID 精确一致；拒绝列表入口、额外路径、端口、片段及子串编号。
+- 拒绝疑似凭据/临时授权参数（`access_token`/`token`/`ak`/`sk`/`signature`/`ticket`…）。
+- 只接受用户确证的 `task/detail` 路由；旧合成 fixture 的 `workitem/detail` 由验收代理更新，不作为有效路由的证据。
+
+### 5.3 记录链接必须与真实 ID 精确对应
+
+`Checkpoint.record_detail_url(source_key, url)`：
+
+- `source_key` **必须已存在于 checkpoint**（未知条目直接拒绝）；
+- 该条目**必须已有真实 `issue_id`**（`planned` 等无 ID 状态直接拒绝）；
+- URL 中的详情 ID 必须与 `issue_id` **精确一致**（不使用子串匹配），并写入
+  `detail_url_issue_id` 与 `detail_url_checked_at` 供审计核对。
+
+### 5.4 无证据时的行为（保留）
+
+路由模板仍可被显式置空以表达"没有路由证据"：`derive_detail_url(..., template=None)`
+（CLI：`derive-url --issue-id N --template=`）**仍然拒绝构造并报错**，绝不猜测 —— 该行为有回归测试保留。
 
 ---
 
@@ -188,7 +211,7 @@ CLI 支持据此判定并（如证据充分）启用构造。
 | 5 | 远端模块名 ASCII 化（Unicode 破折号 → `-`），中文展示名另存 `display_name`；`MAX_MODULE_DESCRIPTION_CHARS=255`、ASCII 名 ≤64、source key ≤64 校验 | `normalize_ascii_module_name`、各 `validate_*` |
 | 6 | `ensure_draft` 完整消费 `description`/`summary`、`acceptance`、`sources` 逐条 Requirement、`pending_questions`、`dependencies`，并写入规格反向引用（默认 repo base `…/blob/spec-codearts-init`）；dry-run 输出完整计划含描述 | `build_description`、`ensure_draft` |
 | 7 | 测试改用官方真实 JSON 形状，覆盖 `module_id` 不被 `owner.user_num_id` 冒充、`id` 不被 `creator.id` 冒充、引用他人 key 不误命中、父/模块/tracker/描述不符即未通过 | `tests/test_codearts_req.py`（35 项） |
-| 8 | 详情 URL 如实保留"未确证"，并说明路由证据获取途径；工具拒绝构造但不阻断自动化采集 | §5、`derive_detail_url`、`record-url` |
+| 8 | 详情 URL 路由**已由用户真实样本确证**（§5）；校验收紧为官方主机 + 项目精确路径 + 详情 ID 完整段匹配；无证据路径仍拒绝构造 | §5、`derive_detail_url`、`record-url` |
 
 ### 7.1 复审后修复（4 项）
 
@@ -253,8 +276,9 @@ $s  = 'E:\AI\pandora-actions\openspec\codearts\scripts\codearts_req.py'
 & $py $s ensure --draft ..\modules\user\draft.json --apply
 
 # 详情链接
+& $py $s derive-url --issue-id 71163314    # 按已确证路由构造（§5），与用户样本逐字节一致
+& $py $s derive-url --issue-id 71163314 --template=   # 显式"无证据" → 报错拒绝（非零退出）
 & $py $s record-url --checkpoint ..\modules\user\remote.json --source-key user.epic --url <真实链接>
-& $py $s derive-url --issue-id 1234        # 无路由证据时明确报错
 
 # 回读核对
 & $py $s verify --checkpoint ..\modules\user\remote.json
@@ -273,7 +297,7 @@ cd 'E:\AI\pandora-actions\openspec\codearts\scripts'
 ## 9. 测试结果
 
 ```
-Ran 66 tests in 0.229s
+Ran 74 tests in 0.322s
 OK
 ```
 
@@ -304,16 +328,28 @@ exit 0 + `[USE_ERROR]` 判失败且不回显原文、非零退出不重试、exi
 **零 CreateProjectModule**；已有 `module_id` 但远端**改名**或**列表中不存在该 ID** → 记 conflict、
 零新建；创建响应含 `module_id` 而列表回读失败 → 磁盘上仍已保存该 `module_id`。
 
-另有真实 CLI 只读冒烟：`status` 退出码 0，UTF-8 中文正常，`modules_total=0`、`issues_total=0`。
+`TestDetailUrl` 覆盖已确证详情路由：`derive-url` 输出与**用户真实样本逐字节一致**；
+显式无证据模板 → 拒绝构造；ID 前后附加字符（`711633141` / `171163314`）拒绝；
+其它主机（`cn-north-1`、`console.huaweicloud.com`、伪后缀域名）拒绝；错项目拒绝；
+列表入口无论是否给 `issue_id` 都拒绝；
+敏感参数与 URL 内嵌用户名/密码拒绝；`record-url` 未知 key、缺 `issue_id`、ID 冲突/子串冒充一律拒绝，
+正确链接落盘且记录 `detail_url_issue_id`；未确证路由、额外路径及出现在其它位置的 ID 均拒绝。
+
+`status` 只读冒烟：退出码 0、UTF-8 中文正常。**注意** §1 的"0 / 0"是工程开始时的快照；
+完成录入后的实况是 **12 个模块 / 205 个工作项**（本次只读复核仍为 12 / 205），
+两者不可混用表述。
 
 ---
 
-## 10. 边界与未定项
+## 10. 边界与已定/未定项
 
-- **未确证**：工作项详情 URL 路由参数（§5）。工具不构造、不落盘推测链接。
-- **未确证**：`ListProjectModules` 元素字段名按同族接口采用 `module_id`/`module_name`；
-  首个真实响应到达时以实际字段复核（若不符，匹配会 fail-closed 报错而非静默错配）。
-- **未确认**：模块 `description` 的 255 上限按"短字段"处理，长内容一律放工作项描述。
+- **已确证**：工作项详情 URL 路由（§5），来自用户真实样本，`derive-url` 可直接构造。
+- **已确证**：`ListProjectModules` 元素字段为顶层 `module_id` / `module_name`
+  （`CreateProjectModule` 200 示例与后续真实回读一致）；`ListIssuesV4` 元素字段见 §6.2。
+- **已确证（工程后期实况）**：项目当前 **12 个模块 / 205 个工作项**，全部经独立 `ShowIssueV4`
+  回读核对，真实响应已存入各模块 checkpoint（`remote.json`）。
+  §1 的"0 / 0"仅为**工程开始时的只读快照**，不代表当前状态 —— 两者不可混用表述。
+- **已确证**：模块 `description` 的上限为 255 字符，[CreateProjectModule 中国站官方文档](https://support.huaweicloud.com/api-projectman/CreateProjectModule.html)请求 Body 参数表明确标注 `0~255`（2026-10-10 复核；英文站简表未列长度，不能据此认定没有依据）。长内容放工作项描述。
 - **受派人默认值**：`assigned_id` 官方非必填且未文档化默认；实测不传时服务默认归当前项目创建者
   （§6.3）。报告与验收文案禁止表述为"无人受派"。
 - **列表不含 description**：来源标识只能经 `ShowIssueV4` 判定（§7.3）。因此"准备新建"前需要一次
