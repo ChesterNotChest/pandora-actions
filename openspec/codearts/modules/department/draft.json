@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "module_key": "department",
+  "module_name": "部门",
+  "specs": ["backend--department", "frontend--admin-organization"],
+  "dependencies": ["role-permission", "user", "user-department", "team", "common"],
+  "pending_questions": ["Q-47"],
+  "epic": {
+    "key": "department.epic",
+    "name": "部门业务表模块",
+    "summary": "部门这一张实体表的标识、名称与负责人，负责人引用有效用户且不新增创建者列；管理员或创始人创立部门并任命负责人，部门老总仅能修改自己负责的部门（`crt:edit:dept` 按部门负责人 id 判定，合并的 `edit` 配置不取消创建与修改边界）；管理端组织架构树的部门节点使用部门名与负责人事实，团队归属经 team 模块推导而不硬含。成员归属归 user-department，部门操作判定归 role-permission，不恢复职称与晋升通道，不做 AI 日志拆解或衍生表。",
+    "features": [
+      {
+        "key": "department.feature.record-and-head",
+        "name": "部门记录与负责人事实",
+        "summary": "部门 id、部门名与负责人 id 的持久化，负责人引用一名存在的用户，创建者列不新增。",
+        "stories": [
+          {
+            "key": "department.story.record-fields",
+            "name": "部门记录标识名称与负责人",
+            "description": "每条部门持久化为包含部门 id、部门名与部门负责人 id 的记录，负责人 id 对应一名用户。创建或修改时指定的负责人用户不存在则拒绝写入并报告该用户不存在，已有部门记录保持修改前的值。负责人是部门修改的唯一资源关联事实，存储中不新增创建者列。负责人取值由 user 模块的用户事实提供，本模块只保存引用。",
+            "acceptance": [
+              "创立一个部门后，该部门记录包含其标识、名称与负责人，负责人指向一名存在的用户",
+              "创建或修改部门时指定不存在的负责人用户，写入被拒绝并如实报告该用户不存在，已存在的部门记录保持修改前的值",
+              "部门记录不包含创建者字段，判定部门归属时使用负责人而不是创建者"
+            ],
+            "sources": [
+              {"spec": "backend--department", "requirements": ["部门记录标识名称与负责人"]}
+            ],
+            "dependencies": ["user"],
+            "pending_questions": []
+          }
+        ]
+      },
+      {
+        "key": "department.feature.create-and-scope",
+        "name": "创立、任命与操作边界",
+        "summary": "管理员或创始人创立部门并任命负责人；部门老总按负责人 id 仅修改自己负责的部门，创建与修改边界不因 `edit` 合并而消失。",
+        "stories": [
+          {
+            "key": "department.story.create-and-appoint",
+            "name": "管理员或创始人创立部门并任命负责人",
+            "description": "部门创建由管理员或创始人执行；创始人创立部门并任命该部门负责人时，被任命者成为该部门负责人。部门操作的访问判定引用 role-permission 的部门配置（`dept` 资源）。部门老总不能创建部门：其部门增改准则为 `crt`，不派生创建能力；将部门「增改」合为 `edit` 的配置不取消创建与修改的操作边界。管理端组织架构页使用这些后端事实提供创立与任命操作，不自行构造创建者字段或部门对团队的包含层级。",
+            "acceptance": [
+              "创始人创立一个部门并任命负责人后，该部门存在且被任命者成为该部门负责人",
+              "管理员创立部门时按部门资源的完全放行配置放行，部门存在并已指定负责人",
+              "部门老总尝试创建部门时被系统拦截，并给出部门须由管理员或创始人建立并委派负责人的结果",
+              "增改合并为 `edit` 配置后，创建与修改仍分别核验，老总的 `crt` 准则不产生创建部门的能力"
+            ],
+            "sources": [
+              {"spec": "backend--department", "requirements": ["创始人创立部门并任命负责人", "部门老总只能修改自己负责的部门"]}
+            ],
+            "dependencies": ["role-permission", "user"],
+            "pending_questions": []
+          },
+          {
+            "key": "department.story.head-edit-scope",
+            "name": "部门老总仅修改自己负责的部门",
+            "description": "部门老总的 `crt:edit:dept` 按部门负责人 id 判定：修改自己负责的部门放行，修改其他负责人所负责的部门拦截。判定使用部门负责人事实，不要求部门具有创建者字段，也不因经成员关系产生的关联人放行。放行结论由 role-permission 按本模块提供的负责人事实判定，本模块不重复实现权限矩阵。",
+            "acceptance": [
+              "部门老总修改自己负责的部门时系统放行，修改结果落在该部门记录上",
+              "部门老总尝试修改其他负责人所负责的部门时系统拦截，目标部门记录不发生变化",
+              "非负责人的部门成员不因成员关系被当作部门本身关联人而获得该部门的修改放行",
+              "判定依据是部门负责人字段，存储中不存在用于放行的创建者字段"
+            ],
+            "sources": [
+              {"spec": "backend--department", "requirements": ["部门老总只能修改自己负责的部门"]}
+            ],
+            "dependencies": ["role-permission", "user-department"],
+            "pending_questions": []
+          }
+        ]
+      },
+      {
+        "key": "department.feature.org-tree-presentation",
+        "name": "组织架构树的部门分段",
+        "summary": "管理端组织架构页树形呈现，本模块承担部门分段：部门节点使用部门名与负责人事实，成员经 user-department，团队归属经 team 推导，不构造部门硬包含团队。",
+        "stories": [
+          {
+            "key": "department.story.org-tree-dept-segment",
+            "name": "组织架构树的部门节点与负责人呈现",
+            "description": "管理端组织架构页以树形结构呈现上下级关系。本模块只承担该要求中部门部分的验收：部门以树形节点呈现，节点使用部门名与负责人事实，引用 backend--department；人员事实引用 user，团队归属使用 team 模块由团队负责人经 user-department 推导的结果，不把团队硬挂在部门节点下；部门成员来自 user-department 关系，不在部门记录上增加成员列或单值部门字段。组织树要求的完整验收由 user、team、user-department、user-team 各模块分段共同完成，本 Story 不重复验收其它分段，也不因页面存在而假设实现或原型已定业务。团队负责人的任命前提仍见 Q-47：被任命者是否必须先是本部门成员未决，未决期间不写成正式部门成员约束。",
+            "acceptance": [
+              "管理员查看组织架构时，部门以树形节点呈现，节点使用部门名与负责人，不显示创建者或职称晋升层级",
+              "树的部门分段不持有团队部门硬外键：需要知道团队归属时使用 team 模块按团队负责人经 user-department 推导的结果",
+              "部门下的成员来自 user-department 关系事实，部门记录上不增加成员列或单值部门字段",
+              "该组织树要求的验收由各模块分段共同完成，本 Story 仅对部门节点与负责人分段给出结论，不声称已覆盖人员、团队分段"
+            ],
+            "sources": [
+              {"spec": "frontend--admin-organization", "requirements": ["组织架构以树形结构呈现"]}
+            ],
+            "dependencies": ["team", "user-department", "user", "common"],
+            "pending_questions": ["Q-47"]
+          }
+        ]
+      }
+    ]
+  }
+}

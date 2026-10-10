@@ -8,6 +8,15 @@
 | 用户 | 0e83f552-82cb-4abc-a225-fca0f0140f4c | modules/user/ | 修订、远端录入、backend--user 关联区 |
 | 任务 | bf8a2251-6584-486f-9bd1-12d582c33404 | modules/task/ | 修订、远端录入、backend--task 关联区 |
 | 日志 | 7a5bebbb-e838-43fb-bab2-391c15c6b839 | modules/journal/ | 修订、远端录入、backend--journal 关联区 |
+| 目标 | 98f0212e-c37d-471d-aaf7-a02d9a80acad | modules/goal/ | 修订、远端录入、backend--goal 关联区 |
+| 部门 | a5efd025-1925-488e-93d0-2ec1a1d3fa0b | modules/department/ | 修订、远端录入、backend--department 关联区 |
+| 团队 | 9de95e8a-1f92-429e-a7fe-791099f4506c | modules/team/ | 修订、远端录入、backend--team 关联区 |
+| 任务—用户关系 | bfd019d3-ec6f-4469-b00b-91dbea598e27 | modules/task-user/ | 修订、远端录入、backend--task-user 关联区 |
+| 用户—部门关系 | 737cfb88-74d1-4289-894e-972dbb69c3b3 | modules/user-department/ | 修订、远端录入、backend--user-department 关联区 |
+| 用户—团队关系 | 3ed3aa3f-7611-4be0-a0fe-39fffcba1d59 | modules/user-team/ | 修订、远端录入、backend--user-team 关联区 |
+| 职位—权限实体关系 | 3e9d8cbc-38a4-4867-b508-eb3453a1a6a2 | modules/role-permission/ | 修订、远端录入、backend--role-permission 关联区 |
+| AI 分析报告 | b184714b-2f69-416b-98ff-c53048ccf1a3 | modules/ai-report/ | 修订、远端录入、backend--ai-report 关联区 |
+| 公共能力 | b8aca348-c85b-4755-854d-7c126c1cbe92 | modules/common/ | 修订、远端录入、公共规格关联区 |
 
 ## 观察方式
 

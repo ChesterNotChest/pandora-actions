@@ -1,0 +1,92 @@
+# 部门模块（department）草稿审查说明
+
+- 模块键：`department`｜模块名：部门｜责任人（DSH 代理）：`a5efd025-1925-488e-93d0-2ec1a1d3fa0b`
+- 主规格：`openspec/specs/backend--department/spec.md`
+- 关联前端规格：`frontend--admin-organization`（组织架构页，只见部门分段；页面规格自身标注「未实施页面」，故本模块行为一律从规格 Requirement 读取，不以实现或原型猜业务）
+- 阶段：第一阶段草稿（仅 `draft.json` 与本文），未执行任何远端写操作
+- 产物：`openspec/codearts/modules/department/draft.json`、`openspec/codearts/modules/department/review.md`
+- 规模：1 个 Epic、3 个 Feature、4 个 Story
+- 文件所有权：仅本模块目录；未修改共享 SPEC / README / 脚本，未 Git 暂存、提交或切换分支，未改认证，未新开子代理
+
+## 一、Requirement 到 Story 覆盖
+
+### backend--department（3 / 3，全部 Requirement 至少覆盖一次）
+
+| # | Requirement（精确名） | 覆盖 Story | 场景是否被验收涵盖 |
+|---|---|---|---|
+| 1 | 部门记录标识名称与负责人 | department.story.record-fields | 是（「部门有负责人」→ 记录含标识、名称、负责人；「负责人引用有效用户」→ 无效负责人拒绝写入且已有记录不变） |
+| 2 | 创始人创立部门并任命负责人 | department.story.create-and-appoint | 是（「创始人创立部门」→ 部门存在且被任命者成为负责人；访问判定引用 role-permission 部门配置） |
+| 3 | 部门老总只能修改自己负责的部门 | department.story.create-and-appoint（创建边界）、department.story.head-edit-scope（修改范围） | 是（「上级委派」→ 老总创建被拦截；「老总修改本部门」→ 放行；「老总修改其他部门」→ 拦截；`crt:edit:dept` 按负责人判定、不新增创建者列、`edit` 合并不取消边界） |
+
+说明：Requirement 3 同一条含创建边界与修改范围两类可验收行为，故由两个 Story 共同覆盖 —— 创建边界与「创始人创立部门并任命负责人」的创建行为同源，修改范围单独成 Story。未为部门 id、部门名、负责人 id 逐字段拆 Story。
+
+### frontend--admin-organization（1 / 1，跨模块分段）
+
+| Requirement（精确名） | 覆盖 Story | 分段说明 |
+|---|---|---|
+| 组织架构以树形结构呈现 | department.story.org-tree-dept-segment | 该 Requirement 的验收由 user、department、team、user-department、user-team 分段共同完成。本模块只负责部门分段：部门节点用部门名与负责人事实；团队归属使用 team 模块的推导结果（团队不持部门字段），不出现部门硬包含团队；组织树的人员与其它分段不在本 Story 声称已覆盖 |
+
+## 二、相关页面行为归属
+
+| 页面行为 | 归属 | 理由 |
+|---|---|---|
+| 管理端组织架构页的部门节点（部门名、负责人） | 本模块（department.story.org-tree-dept-segment） | 页面呈现的正是部门表的标识、名称与负责人事实 |
+| 管理端组织架构页的部门创立与负责人任命操作入口 | 本模块（department.story.create-and-appoint） | 页面行为与后端「管理员或创始人创立部门并任命负责人」是同一需求的前后端两面 |
+| 管理端组织架构页的团队节点与团队部门归属推导 | team | 团队实体、负责人与部门推导由 team 规格承载 |
+| 管理端组织架构页的部门成员展开 | user-department | 多对多归属由关系表承载，部门记录不加成员列 |
+| 管理端组织架构页的团队成员展开 | user-team | 同上，成员关系归用户—团队关系模块 |
+| 组织树的人员事实与职位显示 | user | 人员字段与职位取值归用户模块 |
+| 组织页公共外壳、树容器公共呈现与公共布局规范 | common | 跨页面公共体验，不随部门分段重复归属；本模块只负责部门分段的事实与行为 |
+| 部门访问判定与权限矩阵（含 `crt:edit:dept`、`mng:edit:dept` 的准则定义） | role-permission | 本模块只提供负责人事实并引用判定结果，不另建权限 Story |
+| 管理端首页「部门数」等统计的指标与口径 | 管理端首页相关模块（边界见 Q-45），不属本模块 | 本模块只提供部门的存储事实与逻辑删除状态 |
+
+## 三、依赖（跨表协作，按模块 key 引用）
+
+| 依赖模块 | 依赖点 |
+|---|---|
+| role-permission | 部门资源（`dept`）的 `view` / `edit` 配置；`crt` 判据取部门负责人；`edit` 覆盖新增与修改且删除为逻辑删除；创建边界不由合并的 `edit` 派生 |
+| user | 部门负责人 id 必须对应一名存在的用户；组织树中的人员事实 |
+| user-department | 部门成员事实；团队部门归属推导的一端；部门老总修改范围判定中「成员不算资源本身关联人」需要成员关系加以区分 |
+| team | 组织树中团队节点与其部门归属使用 team 模块按负责人推导的结果；团队不持部门字段，部门不硬包含团队 |
+| common | 全局逻辑删除口径（`backend--data-model-common`）与组织页公共外壳、公共呈现规范；本模块不重复建立公共能力 Story |
+
+说明：`department.story.record-fields` 只依赖 user；`department.story.create-and-appoint` 依赖 role-permission 与 user；`department.story.head-edit-scope` 依赖 role-permission 与 user-department；`department.story.org-tree-dept-segment` 依赖 team、user-department、user 与 common。
+
+## 四、未决问题（原样保留，未擅自定值）
+
+| 问题 | 保留位置 | 草稿中明确未定的内容 |
+|---|---|---|
+| Q-47 团队负责人的任命前提 | 模块级 `pending_questions`；department.story.org-tree-dept-segment | 被任命的团队负责人是否必须先是本人所负责部门的成员未决；不得据此在部门记录或组织树中写成正式部门成员约束，也不把实现中「先加入部门」的临时取值当业务要求 |
+
+相关但归属其他模块的问题（仅记录边界，不写入本模块 `pending_questions`，避免重复归属）：
+
+- Q-45「管理端首页展示哪些统计」中的部门数口径 —— 展示归管理端首页相关模块，本模块只提供部门事实。
+- Q-56 / Q-58 的界面呈现与格式裁决 —— 涉及员工端日志页、日历与员工端呈现，与部门无关。
+- Q-67「公司十大任务设置权限」—— 归 role-permission 与任务范围，本模块不引入部门之外的管理端权限。
+
+无编号的规格边界说明（不是 `QUESTIONS.md` 条目，仅原样保留，不自行编号、不定值）：
+
+- `backend--user-department` 尾部写明「关系移除方式、负责人多部门时的具体展示和未明确的写权限留待后续详细化」；本模块不据此发明部门成员移除入口、负责人多部门展示规则或额外写权限。
+- `backend--department` 尾部写明本表遵循 `backend--data-model-common` 的全局逻辑删除要求；本模块不新增物理删除行为，也不在部门上新增创建者列。
+
+## 五、边界（明确不做）
+
+1. 不恢复职称字段、职称枚举、职业序列或晋升通道结构；组织树验收明确不出现职称晋升层级。
+2. 不新增或恢复 AI 日志拆解、衍生日志表与任何衍生表；部门模块无相关入口与验收。
+3. 不把团队硬含进部门：部门记录不持团队字段，团队归属一律由 team 模块按团队负责人经 user-department 推导。
+4. 不在部门记录上增加成员列或单值部门字段；成员归属一律经 user-department 关系表。
+5. 不新增创建者字段，部门修改的关联事实是负责人；不把权限矩阵、`crt` 判据或准入判定搬进本模块，全部引用 role-permission。
+6. 不为部门 id、部门名、负责人 id 逐字段机械拆 Story；不为补齐层级虚构 Feature 或 Story。
+7. 不把 `frontend--admin-organization` 的完整 Requirement 说成已整条覆盖；本模块只声明部门分段，其余分段归对应模块。
+8. 本阶段不执行任何远端写操作，不创建 Task，不修改共享 SPEC / README / 脚本，不改认证，不 Git 暂存、提交或切换分支，不新开子代理。
+9. 模块独有后端录入、远端模块与需求项创建、`backend--department` 与 `frontend--admin-organization` 关联区链接，待父代理审查通过后在同一会话继续。
+
+## 六、校验结果
+
+- JSON 解析：通过（`Get-Content -Raw -Encoding UTF8 | ConvertFrom-Json`）。
+- 结构合规：`schema_version` / `module_key` / `module_name` / `specs` / `dependencies` / `pending_questions` / `epic.features.stories` 齐备；4 个 Story 均含 `key` / `name` / `description` / `acceptance` / `sources` / `dependencies` / `pending_questions`（脚本核对无缺失字段）。
+- backend--department 精确覆盖：3 / 3 个 Requirement 名称均出现在某 Story 的 `sources[].requirements` 中，无错名、无漏项。
+- frontend--admin-organization 覆盖：1 / 1，且以部门分段形式覆盖，未声称整条完成。
+- `sources` 中的 spec 名称（`backend--department`、`frontend--admin-organization`）与 Requirement 精确名均取自现存主规格文件，未使用模板占位、猜测 ID 或引用不存在的 Requirement。
+- 场景覆盖核对：backend--department 的 6 个 Scenario 与 frontend--admin-organization 的 1 个 Scenario 均有对应验收条目。
+- 待父代理审查：Story 粒度、Feature 划分、Q-47 保留位置、跨模块依赖与组织树分段边界是否需增减。

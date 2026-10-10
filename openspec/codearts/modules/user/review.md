@@ -1,0 +1,120 @@
+# 用户模块（user）草稿审查说明
+
+- 模块键：`user`｜模块名：用户｜责任人（DSH 代理）：`0e83f552-82cb-4abc-a225-fca0f0140f4c`
+- 主规格：`openspec/specs/backend--user/spec.md`
+- 关联前端规格：`frontend--admin-personnel`（全页业务）、`frontend--field-profile`（资料 / 退出 / 活跃度工作量待定展示）
+- 阶段：第一阶段草稿（仅 `draft.json` 与本文），未执行任何远端写操作
+- 产物：`openspec/codearts/modules/user/draft.json`、`openspec/codearts/modules/user/review.md`
+- 规模：1 个 Epic、3 个 Feature、10 个 Story
+
+本次修订（第 2 版，对应父代理 4 点审查意见）：
+
+1. 原 `user.story.session-logout` 与 `user.story.logout-cleanup` 合并为 `user.story.logout-session`（同一需求的前后端两面不再各建一条），`sources` 联合保留 `backend--user`「退出登录使当前会话失效」与 `frontend--field-profile` 三条退出要求，并纳入业务数据保留场景。
+2. `user.story.roster-read` 补充「非管理员修改他人资料被拒绝且目标资料不变」验收（后端场景「非管理员修改他人资料」）。
+3. `user.story.roster-read` 补充「同一用户多个部门与多个团队均由关系表保留、不被覆盖为单值」验收（后端场景「归属通过关系表表达」），不再只以「个人修改不覆盖关系」代替。
+4. `user.story.password-self` 的 `sources` 仅保留 `backend--user`「用户可修改自己的密码」，删除 `frontend--field-profile`「修改个人信息」（不再暗示页面已要求改密入口）；管理端准入前端行为从 `user.story.login-authorization` 移出，该 Story 更名并只保留 `backend--user`「首次登录与后续登录使用同一权限来源」，`frontend--admin-shell`「管理端登录须具备职位准入资格」整体移交 role-permission 的专门准入 Story。
+
+## 一、Requirement 到 Story 覆盖
+
+### backend--user（全部 Requirement 至少覆盖一次）
+
+| # | Requirement（精确名） | 覆盖 Story | 场景是否被验收涵盖 |
+|---|---|---|---|
+| 1 | 用户记录职位联系信息与个人信息 | user.story.roster-write、user.story.roster-read | 是（字段集合；「归属通过关系表表达」由读 Story 的「多部门/多团队由关系表保留、不被覆盖为单值」验收承接） |
+| 2 | 职位集合与分层 | user.story.position-facts | 是（三个场景：取值、层级比较、两取值不合并） |
+| 3 | 人员增删仅限管理员 | user.story.roster-write | 是（管理员执行、非管理员拦截） |
+| 4 | 完整的人员生命周期 | user.story.roster-write（后端与页面入口）、user.story.roster-list（列表呈现） | 是（覆盖录入变更离职、离职标 `DISABLED` 保留） |
+| 5 | 用户读写采用用户资源权限 | user.story.roster-read、user.story.profile-view-edit | 是（非管理员改他人被拒且资料不变、查看他人放行、个人信息变更不覆盖归属） |
+| 6 | 电话号码属于用户基础信息 | user.story.phone-text | 是（文本保存读取、不改写登录凭据、遵守用户资源权限） |
+| 7 | 用户可修改自己的密码 | user.story.password-self | 是（本人成功改密、指定他人账号被拒、失败不改有效密码） |
+| 8 | 退出登录使当前会话失效 | user.story.logout-session | 是（退出后复用凭据被拒、重复退出不复活；并入前端业务数据保留验收） |
+| 9 | 首次登录与后续登录使用同一权限来源 | user.story.login-authorization | 是（员工首次登录被拦截、伪造客户端职位无效、前后登录权限来源一致） |
+
+### frontend--admin-personnel
+
+| Requirement | 覆盖 Story |
+|---|---|
+| 人员增删仅限管理员 | user.story.roster-write（与 backend--user 同名条目并列引用，`spec` 字段区分） |
+| 完整的人员生命周期 | user.story.roster-list（列表上的录入变更离职入口与离职状态） |
+| 人员管理以列表形式呈现 | user.story.roster-list |
+
+### frontend--field-profile
+
+| Requirement | 覆盖 Story |
+|---|---|
+| 陈列个人信息 | user.story.profile-view-edit |
+| 修改个人信息 | user.story.profile-view-edit（仅此一处；本模块未把它当作改密入口的依据） |
+| 页面底部提供红色退出登录按钮 | user.story.logout-session |
+| 退出前确认 | user.story.logout-session |
+| 退出后不能恢复原登录状态 | user.story.logout-session |
+| 展示活跃度与工作量 | user.story.activity-workload-pending |
+| 统计随数据变化 | user.story.activity-workload-pending |
+
+### frontend--admin-shell
+
+| Requirement | 归属 | 说明 |
+|---|---|---|
+| 管理端登录须具备职位准入资格 | role-permission（专门准入 Story） | 自本模块 `user.story.login-authorization` 移出。本模块只承载 `backend--user` 的「首次登录授权事实」；准入名单判定、凭据校验与授权配置、管理端登录页的拒绝提示均由 role-permission 立项，本模块不重复建 Story、不重复计入覆盖率 |
+| 管理端采用左侧导航加右侧工作区 | common | 跨页面公共布局 |
+| 导航按业务闭环组织 | common | 跨页面公共导航 |
+
+因此本模块 Story 级不再引用 `frontend--admin-shell`；该规格的关联条目由 role-permission 模块与 common 模块分别维护。
+
+## 二、相关页面行为归属
+
+| 页面行为 | 归属 | 理由 |
+|---|---|---|
+| 管理端人员管理页（列表、录入、变更、离职入口） | 本模块（user.story.roster-list / roster-write） | 页面即用户表的生命周期操作面，行为与表合同同源 |
+| 「我的」页个人信息陈列与修改入口 | 本模块（user.story.profile-view-edit） | 展示与修改的对象是用户表已确认字段 |
+| 「我的」页底部退出按钮、确认提示、退出清理、返回登录，以及会话失效 | 本模块（user.story.logout-session） | 合并为同一需求的一条 Story，前后端两面由同一工作项承载 |
+| 「我的」页活跃度热力图与工作量展示区域（口径待定） | 本模块（user.story.activity-workload-pending） | 属个人页面业务行为，保留区域与待定说明可独立验收 |
+| 本人改密能力（服务端） | 本模块（user.story.password-self），无页面入口条目 | 前端规格未要求改密入口，不凭后端能力反推页面要求 |
+| 管理端登录表单的职位准入、拒绝提示与凭据校验配置 | role-permission（专门准入 Story） | 准入授权与判定归 role-permission，避免与本模块 `login-authorization` 重复 |
+| 管理端左侧导航与右侧工作区布局、导航分组 | common | 跨页面公共体验，不随登录 Story 重复归属 |
+| 员工端底部导航容器、登录页容器样式 | common | 公共呈现，不重复 |
+| 职位—权限矩阵、资源 `view` / `edit` 判定实现 | role-permission | 本模块仅引用其判定结果，不另建录入 Story |
+| 部门 / 团队归属、组织页成员关系 | department、team、user-department、user-team | 用户表以关系表表达归属，本模块只声明「多归属保留」与「个人信息变更不覆盖归属」 |
+
+## 三、依赖（跨表协作，按模块 key 引用）
+
+| 依赖模块 | 依赖点 |
+|---|---|
+| role-permission | 用户资源 `view` / `edit` 准则；职位层级用于下级判定；管理端准入判定与授权配置（含其准入 Story）；首次登录权限事实来源 |
+| user-department | 多对多部门归属由关系表表达并保留，个人资料变更不得覆盖 |
+| user-team | 多对多团队归属由关系表表达并保留，个人资料变更不得覆盖 |
+| department | 部门事实与负责人（`crt` 判据），本模块不持有 |
+| team | 团队事实与负责人（`crt` 判据），本模块不持有 |
+
+说明：`user.story.roster-write`、`user.story.roster-list`、`user.story.activity-workload-pending` 的 Story 级依赖为空，因其行为不依赖其他模块事实；其余 Story 的依赖见 `draft.json`。
+
+## 四、未决问题（原样保留，未擅自定值）
+
+| 问题 | 保留位置 | 草稿中明确未定的内容 |
+|---|---|---|
+| Q-42 登录与凭据形式未规定 | 模块级 `pending_questions`；user.story.password-self、user.story.logout-session、user.story.login-authorization | 凭据形式、验证方式、令牌机制、改密后的会话处理与初始管理员引导方式均未写入验收，仅落实「核验本人身份」「退出后原凭据不可用」等已确认行为 |
+| Q-63 电话以外的用户基础信息范围 | 模块级；user.story.roster-write、user.story.roster-read、user.story.profile-view-edit | 除姓名、年龄、职位、MBTI、电话外不追加任何字段，验收不含必填、格式、唯一性要求 |
+| Q-60 活跃度与工作量的统计口径 | 模块级；user.story.activity-workload-pending | 不选用任务完成率、日志数量或任何替代公式；口径未确认时展示「统计口径待定」，不生成虚构热力图或零值指标 |
+
+未采纳的相关问题（归属其他模块，仅记录边界）：
+- Q-45「管理端首页展示哪些统计」中的在岗人员数口径——展示归 frontend--admin-home，本模块只提供用户的 `DISABLED` 事实。
+- Q-67 / Q-68「公司十大任务设置权限」——归 role-permission 与任务/首页范围，本模块不引入准入之外的管理端权限。
+
+## 五、边界（明确不做）
+
+1. 不恢复职称字段、职称枚举、职业序列或晋升通道结构；人员相关验收均要求不出现职称取值。
+2. 不新增 AI 日志拆解或任何衍生表；人员管理与「我的」页不做日志拆解入口。
+3. 不以单值部门 id 或团队 id 表达归属；归属一律经 user-department / user-team 关系表，本模块声明「多部门/多团队保留、不被覆盖为单值」与「个人信息变更不改变归属」。
+4. 管理端准入名单的判定、前端准入行为与拒绝提示不在本模块立项，归 role-permission；本模块只提供「首次登录授权事实」，且不把准入名单当作全系统权限矩阵。
+5. 不建立本模块独立的权限矩阵或资源后缀 Story，权限配置与准入判定全部引用 role-permission。
+6. 不从后端改密能力反推前端改密入口；`frontend--field-profile` 未要求该入口，本模块不新增页面要求。
+7. 管理端布局、导航分组、按钮与列表的公共视觉规范不在本模块立项，归 common。
+8. 不创建 Task；本阶段不执行任何远端写操作，不修改共享 SPEC / README / 脚本，不 Git 暂存、提交或切换分支。
+
+## 六、校验结果
+
+- JSON 解析：通过（UTF-8 读取后 `ConvertFrom-Json`）。
+- 结构合规：`schema_version` / `module_key` / `module_name` / `specs` / `dependencies` / `pending_questions` / `epic.features.stories` 齐备；每 Story 含 `key` / `name` / `description` / `acceptance` / `sources` / `dependencies` / `pending_questions`，无重复 Story key。
+- backend--user 精确覆盖：9 / 9 个 Requirement 名称均出现在某 Story 的 `sources[].requirements` 中，无错名、无漏项、无多余引用。
+- 其余被引用规格覆盖：`frontend--admin-personnel` 3 / 3、`frontend--field-profile` 7 / 7；`frontend--admin-shell` 本模块 Story 级 0 引用（按第 4 点移交 role-permission）。
+- `sources` 中的 spec 与 Requirement 精确名均取自现存主规格文件，未使用模板占位或猜测 ID。
+- 待父代理审查：Story 粒度、Feature 划分、跨模块依赖，以及「管理端准入移交 role-permission」是否需在该模块草稿中登记反向条目。
