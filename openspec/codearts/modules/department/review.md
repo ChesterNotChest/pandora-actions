@@ -90,3 +90,24 @@
 - `sources` 中的 spec 名称（`backend--department`、`frontend--admin-organization`）与 Requirement 精确名均取自现存主规格文件，未使用模板占位、猜测 ID 或引用不存在的 Requirement。
 - 场景覆盖核对：backend--department 的 6 个 Scenario 与 frontend--admin-organization 的 1 个 Scenario 均有对应验收条目。
 - 待父代理审查：Story 粒度、Feature 划分、Q-47 保留位置、跨模块依赖与组织树分段边界是否需增减。
+
+## 七、远端初始化结果（第二阶段，2026-10-10）
+
+- 执行命令：`python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/department/draft.json --apply`；随后 `python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/department/remote.json`。
+- 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`）。
+- 远端模块：`部门`，`module_id = 6020458`（CreateProjectModule，deepth=1，owner = ChesterNotChest / 1667266）。
+- 层级与真实 ID：
+  - Epic `department.epic` → `71163523`（tracker 5，部门业务表模块）
+  - Feature `department.feature.record-and-head` → `71163526`
+  - Story `department.story.record-fields` → `71163529`
+  - Feature `department.feature.create-and-scope` → `71163532`
+  - Story `department.story.create-and-appoint` → `71163535`
+  - Story `department.story.head-edit-scope` → `71163539`
+  - Feature `department.feature.org-tree-presentation` → `71163541`
+  - Story `department.story.org-tree-dept-segment` → `71163544`
+- 计数：1 Epic、3 Feature、4 Story，全部归属分类 `部门`；未创建 Task / Bug、未创建或指定迭代、未填写期限、未显式分配受派人。
+- verify 核对状态：8 / 8 项 `verified = true`，`problems` 全为空；父子关系与草稿一致（3 个 Feature 的父项为 Epic 71163523；4 个 Story 的父项分别为 71163526 / 71163532 / 71163532 / 71163541）。
+- 平台默认值如实记录（非本模块设置）：状态 `新建`、优先级 `中`；`assigned_user` 为 API 默认的当前创建者 `ChesterNotChest`（id 1667266），本模块未主动指定受派人；Story 上出现 CodeArts 默认故事点（`story_point` id 3 / 名称「1」），Epic 与 Feature 为空，草稿未定义故事点。
+- 链接：`remote.json` 未包含详情 URL；按用户要求不改 SPEC、不使用详情 URL 样本，故本说明不写未提供的链接，不虚构 URL。详情链接待用户样本后再串行维护关联区。
+- 本阶段文件所有权：仅 `remote.json` 与本文；`draft.json` 设计未改，未改任何共享 SPEC / README / 脚本、未改认证、未新开代理、未执行 Git 暂存 / 提交 / 切换分支。
+- 边界与未决问题保持不变：第五节边界全部继续有效，Q-47 继续保留在模块级与 `department.story.org-tree-dept-segment`。

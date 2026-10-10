@@ -112,4 +112,34 @@
 - `sources` 中的 spec 与 Requirement 精确名均取自现存主规格文件，未使用模板占位、猜测 ID 或虚构 URL；本阶段无远端链接。
 - 父代理边界裁定已采纳（第 2 版）：(a) 具体任务的就地展开机制与 Q-58 第 4 条模态歧义主归 task，common 仅四格框架与共用阅读，`task-user.story.home-tile-framing` 的验收与依赖改为 task 引用，不重复建立展开 Story；(b) 共享 `frontend--field-task` 的「两类关联任务」与 `frontend--field-task-detail` 的「关联人」由本模块分段负责，task 只负责框架与其他属性，双方不重复覆盖；(c) Q-44 继续保留，不把原型暂定比较器或「可复现」当作 `backend--task` 已定义的排序合同。
 - 仍待父代理审查：Story 粒度与 Feature 合并是否符合收敛要求，`specs` 中列出三份共享前端规格（仅部分页面行为）是否需改为只列 `backend--task-user`。
-- 本轮仅完成上述修订与 JSON 来源校验（未执行远端写操作、未修改 `modules/task-user/` 之外的文件），按父代理要求在此停止。
+- 第 2 版修订轮仅完成上述边界修订与 JSON 来源校验；当轮未执行远端写操作、未修改 `modules/task-user/` 之外的文件。
+
+## 七、远端初始化与核验（第二阶段）
+
+- 执行命令：`python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/task-user/draft.json --apply`，随后 `python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/task-user/remote.json`。
+- 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`）。checkpoint `updated_at`：2026-10-10T10:26:50+00:00。
+- 分类模块：`module_id = 6020460`，远程模块名「任务-用户关系」（项目内按模块分类，层级为 Epic > Feature > Story）。
+- 层级计数：**1 Epic + 4 Feature + 8 Story = 13**，与 `draft.json` 完全一致；未合并、未遗漏、未新建 Task / Bug / 迭代。
+
+| 层级 | source_key | 远端 ID | 父项 ID |
+|---|---|---|---|
+| Epic | task-user.epic | 71163525 | — |
+| Feature | task-user.feature.record | 71163528 | 71163525 |
+| Story | task-user.story.record-two-ends | 71163531 | 71163528 |
+| Story | task-user.story.unique-key-query | 71163534 | 71163528 |
+| Feature | task-user.feature.write-guard | 71163538 | 71163525 |
+| Story | task-user.story.cross-dept-superior | 71163542 | 71163538 |
+| Story | task-user.story.write-with-task-review | 71163545 | 71163538 |
+| Feature | task-user.feature.my-tasks | 71163547 | 71163525 |
+| Story | task-user.story.my-tasks-top-ten | 71163548 | 71163547 |
+| Story | task-user.story.home-tile-framing | 71163549 | 71163547 |
+| Feature | task-user.feature.relation-display | 71163550 | 71163525 |
+| Story | task-user.story.task-face-two-kinds | 71163551 | 71163550 |
+| Story | task-user.story.detail-assignees | 71163552 | 71163550 |
+
+- `verify` 核对状态：13 / 13 `verified = true`、`problems` 均为空，无冲突、无待确认、无失败项。
+- 管理默认值：全部为状态「新建」、优先级「中」；Story 点取默认 1；`begin_time` / `end_time` 为空，未设期限；未创建 Task / Bug，未关联迭代。
+- 受派人：未显式分配受派人。按 API 默认，13 项的 `assigned_user` 均为当前创建者 `ChesterNotChest`（`id = 1667266`，与 `creator` 同一人）——这是接口默认行为，非人工指派，如实记录。
+- 描述回填：每项的「来源规格」反向链接指向本分支 SPEC 路径，「覆盖 Requirement」「验收条件」「跨模块依赖」「待确认事项（未定值）」与 `draft.json` 一致；Q-44 保留在 `task-user.story.my-tasks-top-ten`，Q-62 保留在 `task-user.story.write-with-task-review`。
+- 详情链接：本次 `remote.json` 未返回 CodeArts 需求项详情 URL（文件中的 URL 仅为 4 类 GitHub 规格反向链接）。按可追溯标准不猜测 URL，`backend--task-user` 等 SPEC 的 `## CodeArts 关联` 详情链接留待共享页面关联串行整合任务用真实详情页链接写入。
+- 未对已存在对象做重复创建，未发生不明确返回，未做盲重试；`draft.json` 与任何 SPEC 均未改动。

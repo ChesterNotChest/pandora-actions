@@ -8,10 +8,16 @@
   dependencies 合法性、来源 Requirement 精确存在、主规格 Requirement 覆盖、
   业务表一对一、前端多模块分段与重复行为人工审核、pending_questions 对应
   当前 ``QUESTIONS.md`` 编号。
-* remote 阶段（可选）：仅当 ``modules/<key>/remote.json`` **真实存在**时，按
-  ``scripts/codearts_req.py`` 中实际存在的落盘格式（``Checkpoint`` 字段、
-  ``validate_detail_url``）做证据驱动的核对。不猜测该文件的最终 schema；
-  形状无法与支持脚本对应时不判定通过/失败，只报人工确认。
+* remote 阶段（可选）：
+  - 非严格：``modules/<key>/remote.json`` 存在时核验其证据，缺失记 PENDING；
+  - ``--require-remote`` 最终严格模式：12 个模块的每个草稿 Epic/Feature/Story 都必须有真实
+    issue_id、``verified`` 状态、无 problems、远端模块 ID、确证详情 URL，并且纳入范围主 SPEC 的
+    ``## CodeArts 关联`` 关联区符合 standard--codearts-traceability 的 norm；缺任一证据记 FAIL，
+    **绝不因为「大部分已录入」而放行**。
+  两种模式都只核对离线证据（checkpoint 与 SPEC 关联区），**不代替实时 API 回读**；
+  线上回读由主代理调用 ``scripts/codearts_req.py verify``。
+  字段与判据全部取自 ``scripts/codearts_req.py`` 的当前实现（Checkpoint.SCHEMA_VERSION=2、
+  items 字段集、compare_issue、validate_detail_url、build_description），不猜测 schema。
 
 判定分级
 --------
@@ -170,6 +176,7 @@ class Audit:
     coverage: dict[str, dict[str, list[tuple[str, str]]]] = field(default_factory=dict)
     issues: list[Issue] = field(default_factory=list)
     remote: dict[str, Any] = field(default_factory=dict)
+    spec_footers: dict[str, Any] = field(default_factory=dict)
     started_at: str = ""
     auxiliary_probes: list[str] = field(default_factory=list)
 
@@ -538,6 +545,27 @@ def check_question_refs(audit: Audit, key: str, pending: list[Any], where: str) 
                       f"{where} 引用 {q!r}，但当前 QUESTIONS.md 无此编号")
 
 
+def check_source_key_validity(audit: Audit, key: str) -> None:
+    """来源标识必须能作为支持脚本的 source key 使用（ASCII、≤64、首字符字母数字）。
+
+    证据：scripts/codearts_req.py 的 validate_source_key / ASCII_NAME_RE / MAX_SOURCE_KEY_CHARS。
+    """
+    record = audit.drafts[key]
+    if not record["parse_ok"]:
+        return
+    pattern = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    for node in draft_nodes(audit, key):
+        skey = node["key"]
+        if not skey:
+            continue
+        if len(skey) > 64:
+            audit.add("FAIL", "source_key_too_long", key,
+                      f"{node['level']} key 超过 64 字符：{skey[:80]!r}")
+        elif not pattern.match(skey):
+            audit.add("FAIL", "source_key_invalid", key,
+                      f"{node['level']} key 不能作为来源标识（需 ASCII 字母数字开头，仅 . _ -）：{skey!r}")
+
+
 def check_cross_module_keys(audit: Audit) -> None:
     seen: dict[str, str] = {}
     for key, record in audit.drafts.items():
@@ -859,129 +887,820 @@ def story_names(audit: Audit) -> dict[str, str]:
 
 
 # --------------------------------------------------------------------------- #
-# remote 阶段（证据驱动，不猜 schema）
+# remote 阶段（证据驱动；最终严格模式 --require-remote）
 # --------------------------------------------------------------------------- #
+#
+# 证据来源：openspec/codearts/scripts/codearts_req.py 的当前版本，不猜测 schema：
+#   * Checkpoint.SCHEMA_VERSION = 2；顶层 schema_version/module_key/project_id/
+#     updated_at/modules/items（modules 为 {远端模块名: 条目}，items 为 {来源标识: 条目}）。
+#   * items 条目字段：source_key / state / tracker_id / name / parent_source_key /
+#     module_remote_name / expected_description / response / problems / issue_id /
+#     detail_url / detail_url_checked_at / verified_at。
+#   * modules 条目字段：remote_name / state / module_id / display_name / response / problems。
+#   * 状态集合：planned / creating / verified / created_unverified / unknown_outcome / conflict；
+#     只有 verified 才算通过（`verified_issue_id` 只认 verified）。
+#   * 回读判据直接复用支持脚本的 compare_issue（name/tracker.id/parent_issue.id/module.id/
+#     description 等价/来源标识/验收条件），不自造第二套规则。
+#
+# 本模块只核对 checkpoint 与 SPEC 关联区的**离线证据**，不代替实时 API 回读：
+# 主代理验收时仍须调用 `codearts_req.py verify` 做线上回读。
+
+CHECKPOINT_SCHEMA_VERSION = 2
+REMOTE_STATES = ("planned", "creating", "verified", "created_unverified",
+                 "unknown_outcome", "conflict")
+VERIFIED_STATE = "verified"
+TRACKER_BY_LEVEL = {"epic": 5, "feature": 6, "story": 7}
+TRACKER_LABEL = {2: "Task", 3: "Bug", 5: "Epic", 6: "Feature", 7: "Story"}
+SOURCE_KEY_LABEL = "来源标识"
+SOURCE_KEY_RE = re.compile(SOURCE_KEY_LABEL + r"[：:]\s*([A-Za-z0-9._\-]+)")
+FOOTER_SECTION = "## CodeArts 关联"
+FOOTER_HEADING_RE = re.compile(r"^##\s+CodeArts 关联\s*$", re.MULTILINE)
+FOOTER_COLUMNS = ["模块", "层级", "CodeArts 链接", "本 SPEC 覆盖范围"]
+LEVEL_LABEL = {"Epic": "epic", "Feature": "feature", "Story": "story"}
+
+#: 最终阶段需要补齐的证据（--require-remote 门槛）到人类可读桶的映射
+GAP_BUCKETS = {
+    "remote_missing_final": "模块缺 remote.json",
+    "remote_items_empty": "模块 items 为空",
+    "remote_modules_empty": "模块 modules 为空",
+    "remote_module_entry_missing": "缺远端模块条目",
+    "remote_module_not_verified": "远端模块未 verified",
+    "remote_module_id_missing": "远端模块缺 module_id",
+    "remote_item_missing": "草稿节点缺 items 条目",
+    "remote_item_not_verified": "条目未达 verified",
+    "remote_issue_id_missing": "条目缺 issue_id",
+    "remote_item_problems": "条目 problems 非空",
+    "remote_description_missing": "条目缺 expected_description",
+    "remote_response_missing": "条目缺 response（无回读证据）",
+    "remote_detail_url_missing": "条目缺详情 URL",
+    "remote_detail_url_unchecked": "详情 URL 未记录核对时间",
+    "spec_footer_missing": "主 SPEC 缺 CodeArts 关联区",
+    "spec_footer_pending_marked": "关联区标注尚未录入",
+}
 
 
 def _load_support_module() -> Any:
-    """按真实存在的支持脚本加载其校验函数；失败则返回 None（不猜规则）。"""
+    """按真实存在的支持脚本加载其校验函数；失败则返回 None（不猜规则）。
+
+    必须先注册到 ``sys.modules``：支持脚本用 ``@dataclass``，dataclasses 反查
+    ``sys.modules[cls.__module__]``，直接 exec_module 会抛 AttributeError。
+    """
     if not SUPPORT_SCRIPT.is_file():
         return None
+    name = "codearts_req_support"
     try:
-        spec = importlib.util.spec_from_file_location("codearts_req_support", SUPPORT_SCRIPT)
+        spec = importlib.util.spec_from_file_location(name, SUPPORT_SCRIPT)
         if spec is None or spec.loader is None:
             return None
         module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            sys.modules.pop(name, None)
+            raise
         return module
     except Exception:  # 支持脚本不可导入时不阻断核验
         return None
 
 
-def audit_remote(audit: Audit, modules_dir: Path) -> None:
-    files = sorted(p for p in modules_dir.glob("*/remote.json") if p.is_file())
+def _escape(text: Any) -> str:
+    import html as _html
+    return _html.escape(str(text if text is not None else ""), quote=True)
+
+
+def _extract_source_key(description: Any) -> Optional[str]:
+    if not isinstance(description, str):
+        return None
+    match = SOURCE_KEY_RE.search(description)
+    return match.group(1) if match else None
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+# --------------------------------------------------------------------------- #
+# 草稿侧期望（与支持脚本 ensure_draft 一一对应）
+# --------------------------------------------------------------------------- #
+
+
+def draft_nodes(audit: Audit, key: str) -> list[dict[str, Any]]:
+    """把草稿摊平成录入顺序的节点列表：epic → feature → story，含期望父级与来源。"""
+    record = audit.drafts.get(key) or {}
+    if not record.get("parse_ok"):
+        return []
+    data = record["json"]
+    epic = data.get("epic") if isinstance(data.get("epic"), dict) else None
+    if not epic:
+        return []
+    epic_key = epic.get("key") or f"{key}.epic"
+    nodes: list[dict[str, Any]] = [{"level": "epic", "key": epic_key, "name": epic.get("name") or epic_key,
+                                    "parent_key": None, "node": epic, "feature_key": None}]
+    for feature in epic.get("features") or []:
+        if not isinstance(feature, dict):
+            continue
+        fkey = feature.get("key") or ""
+        nodes.append({"level": "feature", "key": fkey, "name": feature.get("name") or fkey,
+                      "parent_key": epic_key, "node": feature, "feature_key": None})
+        for story in feature.get("stories") or []:
+            if not isinstance(story, dict):
+                continue
+            skey = story.get("key") or ""
+            nodes.append({"level": "story", "key": skey, "name": story.get("name") or skey,
+                          "parent_key": fkey, "node": story, "feature_key": fkey})
+    return nodes
+
+
+def draft_conditions(node: dict[str, Any]) -> tuple[list[str], list[tuple[str, str]]]:
+    """与支持脚本 _sources_of 同构：specs 列表与 (spec, requirement) 对。"""
+    sources = node["node"].get("sources") or []
+    specs: list[str] = []
+    pairs: list[tuple[str, str]] = []
+    for source in sources:
+        if not isinstance(source, dict):
+            continue
+        spec = source.get("spec")
+        if not isinstance(spec, str) or not spec:
+            continue
+        if spec not in specs:
+            specs.append(spec)
+        for req in source.get("requirements") or []:
+            if isinstance(req, str) and req:
+                pairs.append((spec, req))
+    return specs, pairs
+
+
+def expected_description_for(audit: Audit, key: str, node: dict[str, Any],
+                             support: Any, repo_url: Optional[str]) -> Optional[str]:
+    """按支持脚本 build_description 重建期望描述；支持脚本不可用时返回 None（不猜格式）。"""
+    if support is None or not hasattr(support, "build_description"):
+        return None
+    record = audit.drafts.get(key) or {}
+    draft_specs = list(record.get("declared_specs") or [])
+    draft_deps = list((record.get("json") or {}).get("dependencies") or [])
+    specs, pairs = draft_conditions(node)
+    if not specs:
+        specs = draft_specs
+    kwargs: dict[str, Any] = {}
+    try:
+        kwargs["repo_url"] = repo_url if repo_url is not None else support.DEFAULT_REPO_URL
+    except AttributeError:
+        pass
+    body = node["node"]
+    try:
+        return support.build_description(
+            source_key=node["key"], specs=specs, requirement_pairs=pairs,
+            summary=body.get("summary") or body.get("description"),
+            confirmed=body.get("confirmed") or [],
+            acceptance=body.get("acceptance") or [],
+            dependencies=(body.get("dependencies") or []) + (draft_deps if node["level"] == "epic" else []),
+            pending=body.get("pending_questions") or [], **kwargs)
+    except Exception:
+        return None
+
+
+def check_description_content(description: Any, node: dict[str, Any]) -> list[str]:
+    """反向引用与内容保留：来源标识、可点击仓库规格链接、逐 spec 的 Requirement、验收条件。"""
+    problems: list[str] = []
+    if not isinstance(description, str) or not description.strip():
+        return ["缺少 expected_description"]
+    if _extract_source_key(description) != node["key"]:
+        problems.append(f"来源标识不符：描述中为 {_extract_source_key(description)!r}，"
+                        f"期望 {node['key']!r}")
+    urls = re.findall(r'href="([^"]+)"', description)
+    specs, pairs = draft_conditions(node)
+    for spec in specs:
+        needle = f"openspec/specs/{spec}/spec.md"
+        if not any(needle in url for url in urls):
+            problems.append(f"缺少可点击仓库链接：{spec}（期望含 {needle} 的 <a href>）")
+    for spec, requirement in pairs:
+        if requirement not in description and _escape(requirement) not in description:
+            problems.append(f"描述未保留 {spec} 的 Requirement：{requirement!r}")
+    for item in node["node"].get("acceptance") or []:
+        if item and str(item) not in description and _escape(item) not in description:
+            problems.append(f"描述未保留验收条件：{item!r}")
+    return problems
+
+
+def _fallback_compare_issue(response: Any, *, name: str, tracker_id: int,
+                            parent_issue_id: Optional[int], module_id: Optional[int],
+                            description: Optional[str], source_key: str,
+                            acceptance: list[str]) -> list[str]:
+    if not isinstance(response, dict):
+        return ["response 不是对象"]
+    problems: list[str] = []
+
+    def nested(obj: dict, field: str) -> Optional[int]:
+        value = obj.get(field)
+        return value.get("id") if isinstance(value, dict) else None
+
+    if response.get("name") != name:
+        problems.append(f"name 不一致：远端={response.get('name')!r} 期望={name!r}")
+    if nested(response, "tracker") != tracker_id:
+        problems.append(f"tracker.id 不一致：远端={nested(response, 'tracker')} 期望={tracker_id}")
+    if nested(response, "parent_issue") != (parent_issue_id or None):
+        problems.append(f"parent_issue.id 不一致：远端={nested(response, 'parent_issue')} "
+                        f"期望={parent_issue_id}")
+    if nested(response, "module") != (module_id or None):
+        problems.append(f"module.id 不一致：远端={nested(response, 'module')} 期望={module_id}")
+    if description is None:
+        problems.append("缺少期望 description，无法判定等价")
+    elif response.get("description") != description:
+        problems.append("description 与期望不一致")
+    if _extract_source_key(response.get("description")) != source_key:
+        problems.append(f"来源标识不一致：远端={_extract_source_key(response.get('description'))!r} "
+                        f"期望={source_key!r}")
+    remote_text = response.get("description") or ""
+    for item in acceptance:
+        if item and _escape(item) not in remote_text:
+            problems.append(f"验收条件未出现在远端描述中：{item!r}")
+    return problems
+
+
+def compare_issue_problems(response: Any, node: dict[str, Any], *, module_id: Optional[int],
+                           parent_issue_id: Optional[int], description: Optional[str],
+                           support: Any) -> list[str]:
+    """优先用支持脚本自己的 compare_issue（同一判据），否则用等价回退实现。"""
+    acceptance = [str(x) for x in (node["node"].get("acceptance") or [])]
+    if support is not None and hasattr(support, "compare_issue"):
+        try:
+            return list(support.compare_issue(
+                response, name=node["name"], tracker_id=TRACKER_BY_LEVEL[node["level"]],
+                parent_issue_id=parent_issue_id, module_id=module_id,
+                description=description, source_key=node["key"], acceptance=acceptance))
+        except Exception as exc:  # 支持脚本内部异常按未通过处理（不静默放过）
+            return [f"compare_issue 无法执行：{exc}"]
+    return _fallback_compare_issue(
+        response, name=node["name"], tracker_id=TRACKER_BY_LEVEL[node["level"]],
+        parent_issue_id=parent_issue_id, module_id=module_id, description=description,
+        source_key=node["key"], acceptance=acceptance)
+
+
+def _issue_id_of(payload: Any, support: Any) -> Optional[int]:
+    if support is not None and hasattr(support, "issue_id_of"):
+        try:
+            return support.issue_id_of(payload)
+        except Exception:
+            return None
+    value = payload.get("id") if isinstance(payload, dict) else None
+    return value if _is_int(value) else None
+
+
+def _check_detail_url(url: str, project_id: Optional[str], support: Any) -> dict:
+    if support is not None and hasattr(support, "validate_detail_url"):
+        try:
+            return support.validate_detail_url(url, project_id=project_id)
+        except Exception:
+            pass
+    return _fallback_detail_url_check(url, project_id)
+
+
+def _expected_remote_module_name(audit: Audit, key: str, support: Any,
+                                 result: dict[str, Any]) -> str:
+    record = audit.drafts.get(key) or {}
+    display = str((record.get("json") or {}).get("module_name") or key)
+    if support is not None and hasattr(support, "normalize_module_name"):
+        try:
+            return support.normalize_module_name(display, key)
+        except Exception as exc:
+            audit.add("REVIEW", "remote_module_name_unverifiable", key,
+                      f"module_name 无法按支持脚本规则归一：{exc}")
+    return display
+
+
+# --------------------------------------------------------------------------- #
+# 单模块 checkpoint 核验
+# --------------------------------------------------------------------------- #
+
+
+def audit_remote(audit: Audit, modules_dir: Path, *, strict: bool = False,
+                 project_id: str = PROJECT_ID, specs_dir: Path = DEFAULT_SPECS_DIR,
+                 repo_url: Optional[str] = None) -> None:
     support = _load_support_module()
+    files = {p.parent.name: p for p in modules_dir.glob("*/remote.json") if p.is_file()}
+    if files and not strict:
+        stage = "draft+remote"
+    elif files and strict:
+        stage = "remote-final-strict"
+    elif strict:
+        stage = "remote-final-strict（证据未就绪）"
+    else:
+        stage = "draft-only"
     result: dict[str, Any] = {
-        "stage": "draft-only" if not files else "draft+remote",
-        "evidence": (f"支持脚本 {'存在' if SUPPORT_SCRIPT.is_file() else '不存在'}："
-                     f"{SUPPORT_SCRIPT}；Checkpoint 字段见 scripts/codearts_req.py:325-346"),
-        "files": [], "support_module_loaded": support is not None,
-        "notes": [],
+        "stage": stage, "strict": strict, "project_id": project_id,
+        "evidence": (f"支持脚本 {'存在' if SUPPORT_SCRIPT.is_file() else '不存在'}：{SUPPORT_SCRIPT}；"
+                     "Checkpoint SCHEMA_VERSION=2 / modules+items / compare_issue / "
+                     "validate_detail_url 均取自该文件（不猜 schema）"),
+        "support_module_loaded": support is not None,
+        "files": [], "modules": {}, "project_ids": {}, "notes": [],
     }
     if not files:
-        missing = [key for key in audit.drafts if audit.drafts[key]["exists"]]
-        if missing:
-            audit.add("PENDING", "remote_json_missing", ",".join(missing),
-                      f"{len(missing)} 个已生成草稿的模块尚无 remote.json：远端模块与工作项 ID、"
-                      "详情链接、核验结果尚未录入",
-                      evidence="、".join(f"{k} (draft {audit.drafts[k]['sha256'][:8]})" for k in missing))
-        result["notes"].append("无 remote.json：本轮只核验 draft 阶段，远端覆盖结论未知")
-        audit.remote = result
-        return
+        result["notes"].append("无 remote.json：远端覆盖结论未知"
+                               + ("；--require-remote 下记为 FAIL（最终证据缺失）" if strict else ""))
 
-    observed_states = {"planned", "verified", "created_unverified", "unknown_outcome"}
-    for path in files:
-        module_dir_key = path.parent.name
-        entry: dict[str, Any] = {"path": str(path), "module_dir": module_dir_key,
-                                 "sha256": _sha256_prefix(path), "mtime": _mtime(path)}
+    for module in MODULES:
+        key = module["key"]
+        entry: dict[str, Any] = {"module_dir": key, "exists": key in files, "shape": None,
+                                 "project_id": None, "module_remote_name": None,
+                                 "module_id": None, "items": 0, "verified": 0,
+                                 "detail_urls": 0, "problems": [], "path": None,
+                                 "sha256": "", "mtime": ""}
+        result["modules"][key] = entry
+        if key not in files:
+            severity = "FAIL" if strict else "PENDING"
+            message = ("--require-remote：模块缺 remote.json，最终验收证据缺失"
+                       if strict else "remote.json 未生成：远端模块与工作项 ID、详情链接、核验结果尚未录入")
+            audit.add(severity, "remote_missing_final" if strict else "remote_json_missing", key, message)
+            continue
+        path = files[key]
+        entry["path"] = str(path)
+        entry["sha256"] = _sha256_prefix(path)
+        entry["mtime"] = _mtime(path)
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
             entry["shape"] = "invalid-json"
-            audit.add("FAIL", "remote_json_invalid", module_dir_key,
-                      f"remote.json 不是合法 JSON：{exc}")
+            audit.add("FAIL", "remote_json_invalid", key, f"remote.json 不是合法 JSON：{exc}")
             result["files"].append(entry)
             continue
         if not isinstance(data, dict):
             entry["shape"] = "non-object"
-            audit.add("FAIL", "remote_json_shape", module_dir_key,
-                      "remote.json 顶层不是对象，且不支持脚本中不存在该形状")
+            audit.add("FAIL", "remote_json_shape", key, "remote.json 顶层不是对象")
             result["files"].append(entry)
             continue
-        entry["top_keys"] = sorted(data)
-        if isinstance(data.get("items"), dict) and isinstance(data.get("modules"), dict):
-            entry["shape"] = "checkpoint-like（与 scripts/codearts_req.py Checkpoint 字段一致）"
-            check_remote_checkpoint(audit, module_dir_key, data, path, observed_states, support)
-        else:
+        if not (isinstance(data.get("items"), dict) and isinstance(data.get("modules"), dict)):
             entry["shape"] = "未在支持脚本中找到对应形状"
-            audit.add("REVIEW", "remote_json_schema_unconfirmed", module_dir_key,
-                      "remote.json 存在但其 schema 未在支持脚本中找到证据，不判定通过/失败",
-                      evidence=f"顶层键：{sorted(data)}；支持脚本证据文件：{SUPPORT_SCRIPT.name}")
+            audit.add("FAIL" if strict else "REVIEW", "remote_json_schema_unconfirmed", key,
+                      "remote.json 形状与支持脚本 Checkpoint 不一致，不判定通过/失败",
+                      evidence=f"顶层键：{sorted(data)}")
+            result["files"].append(entry)
+            continue
+        entry["shape"] = "checkpoint-like（Checkpoint SCHEMA_VERSION=2）"
+        check_remote_module(audit, key, data, entry, support, strict, project_id, repo_url)
         result["files"].append(entry)
+
+    check_remote_cross_module(audit, result, project_id)
+    check_spec_associations(audit, specs_dir, result, strict, project_id, support)
+    result["gaps"] = collect_final_gaps(audit)
     audit.remote = result
 
 
-def check_remote_checkpoint(audit: Audit, module_dir_key: str, data: dict, path: Path,
-                            observed_states: set[str], support: Any) -> None:
-    if data.get("schema_version") != 1:
-        audit.add("REVIEW", "remote_schema_version", module_dir_key,
-                  f"remote.json schema_version={data.get('schema_version')!r}，"
-                  f"支持脚本 Checkpoint.SCHEMA_VERSION=1")
-    if data.get("module_key") and data["module_key"] != module_dir_key:
-        audit.add("FAIL", "remote_module_key_mismatch", module_dir_key,
-                  f"remote.json module_key={data['module_key']!r} 与目录不一致")
-    record = audit.drafts.get(module_dir_key, {})
-    draft_keys = set(record.get("story_keys") or []) | set(record.get("feature_keys") or [])
-    if record.get("epic_key"):
-        draft_keys.add(record["epic_key"])
-    draft_keys.add(f"{module_dir_key}.module")
+def check_remote_module(audit: Audit, key: str, data: dict, entry: dict[str, Any],
+                        support: Any, strict: bool, project_id: str,
+                        repo_url: Optional[str]) -> None:
+    missing = "FAIL" if strict else "PENDING"  # 证据缺失：最终模式记 FAIL，草稿模式记 PENDING
 
-    items = data.get("items") or {}
-    verified = 0
-    for source_key, item in items.items():
-        if not isinstance(item, dict):
-            audit.add("FAIL", "remote_item_shape", module_dir_key,
-                      f"items[{source_key}] 不是对象")
-            continue
-        state = item.get("state")
-        if state not in observed_states:
-            audit.add("REVIEW", "remote_state_unobserved", module_dir_key,
-                      f"items[{source_key}].state={state!r} 不在支持脚本出现的状态集合中",
-                      evidence=f"已观察状态：{sorted(observed_states)}")
-        if source_key not in draft_keys:
-            audit.add("REVIEW", "remote_source_key_unknown", module_dir_key,
-                      f"items 的 source_key {source_key!r} 未对应草稿中的 key",
-                      evidence="支持脚本用 key/<module>.<level> 作为来源标识")
-        if state in ("verified", "created_unverified"):
-            if not isinstance(item.get("issue_id"), int):
-                severity = "FAIL" if state == "verified" else "REVIEW"
-                audit.add(severity, "remote_issue_id_missing", module_dir_key,
-                          f"items[{source_key}] 状态 {state} 但没有整数 issue_id")
-            else:
-                verified += 1
-            if not str(item.get("detail_url") or "").strip():
-                audit.add("REVIEW", "remote_detail_url_missing", module_dir_key,
-                          f"items[{source_key}] 状态 {state} 但缺 detail_url（详情链接）")
-        url = str(item.get("detail_url") or "").strip()
-        if url:
-            check = support.validate_detail_url(url, project_id=data.get("project_id")) if support \
-                else _fallback_detail_url_check(url, data.get("project_id"))
-            if not check["ok"]:
-                audit.add("FAIL", "remote_detail_url_invalid", module_dir_key,
-                          f"items[{source_key}].detail_url 未通过校验：" + "；".join(check["problems"]),
-                          evidence=url)
+    if data.get("schema_version") != CHECKPOINT_SCHEMA_VERSION:
+        audit.add("FAIL" if strict else "REVIEW", "remote_schema_version", key,
+                  f"remote.json schema_version={data.get('schema_version')!r}，"
+                  f"支持脚本 Checkpoint.SCHEMA_VERSION={CHECKPOINT_SCHEMA_VERSION}")
+    if data.get("module_key") and data["module_key"] != key:
+        audit.add("FAIL", "remote_module_key_mismatch", key,
+                  f"remote.json module_key={data['module_key']!r} 与目录不一致")
+    entry["project_id"] = data.get("project_id")
+    if data.get("project_id") != project_id:
+        audit.add("FAIL", "remote_project_mismatch", key,
+                  f"remote.json project_id={data.get('project_id')!r} 与项目 {project_id!r} 不一致")
+
+    modules = data.get("modules") if isinstance(data.get("modules"), dict) else {}
+    items = data.get("items") if isinstance(data.get("items"), dict) else {}
+    if not modules:
+        audit.add(missing, "remote_modules_empty", key, "checkpoint modules 为空，没有远端模块证据")
     if not items:
-        audit.add("REVIEW", "remote_items_empty", module_dir_key, "remote.json 的 items 为空")
+        audit.add(missing, "remote_items_empty", key, "checkpoint items 为空，没有工作项证据")
+
+    remote_name = _expected_remote_module_name(audit, key, support, entry)
+    entry["module_remote_name"] = remote_name
+    module_entry = modules.get(remote_name) if isinstance(modules, dict) else None
+    if module_entry is None:
+        audit.add(missing, "remote_module_entry_missing", key,
+                  f"modules 中没有期望的远端模块名 {remote_name!r}",
+                  evidence=f"modules 键：{sorted(modules)}")
+    elif not isinstance(module_entry, dict):
+        audit.add("FAIL", "remote_module_entry_shape", key, f"modules[{remote_name!r}] 不是对象")
+    else:
+        if module_entry.get("state") != VERIFIED_STATE:
+            audit.add(missing, "remote_module_not_verified", key,
+                      f"远端模块 {remote_name!r} 状态 {module_entry.get('state')!r}，非 verified")
+        if not _is_int(module_entry.get("module_id")):
+            audit.add(missing, "remote_module_id_missing", key,
+                      f"远端模块 {remote_name!r} 缺整数 module_id")
+        else:
+            entry["module_id"] = module_entry["module_id"]
+        problems = module_entry.get("problems")
+        if isinstance(problems, list) and problems:
+            audit.add("FAIL", "remote_module_problems", key,
+                      f"远端模块 {remote_name!r} 的 problems 非空", evidence="；".join(map(str, problems)))
+
+    nodes = draft_nodes(audit, key)
+    level_by_key = {node["key"]: node["level"] for node in nodes}
+    entry["items"] = len(items)
+    item_keys = set(items)
+    for node in nodes:
+        item = items.get(node["key"])
+        if item is None:
+            audit.add(missing, "remote_item_missing", key,
+                      f"{node['level']} {node['key']!r} 在 items 中没有条目（未录入或未验证）")
+            continue
+        check_remote_item(audit, key, node, item, entry, support, strict, project_id,
+                          repo_url, items, level_by_key)
+    for source_key in sorted(item_keys - {n["key"] for n in nodes}):
+        audit.add("REVIEW", "remote_extra_item", key,
+                  f"items 存在草稿中没有的 source_key：{source_key!r}（可能是旧录入或键漂移）")
+
+
+def check_remote_item(audit: Audit, key: str, node: dict[str, Any], item: Any,
+                      entry: dict[str, Any], support: Any, strict: bool,
+                      project_id: str, repo_url: Optional[str],
+                      items: dict[str, Any], level_by_key: dict[str, str]) -> None:
+    missing = "FAIL" if strict else "PENDING"
+    source_key = node["key"]
+    if not isinstance(item, dict):
+        audit.add("FAIL", "remote_item_shape", key, f"items[{source_key!r}] 不是对象")
+        return
+
+    state = item.get("state")
+    verified = state == VERIFIED_STATE
+    # 未达 verified 的条目属于「证据未完成」，内容差异记为待补证据；
+    # 只有 verified 条目出现矛盾（回读不符、字段不符）才判 FAIL。
+    content = "FAIL" if verified else missing
+    if state == "conflict":
+        audit.add("FAIL", "remote_item_conflict", key,
+                  f"{source_key} 状态 conflict：支持脚本判定复用内容冲突",
+                  evidence="；".join(map(str, item.get("problems") or [])))
+    elif not verified:
+        audit.add(missing, "remote_item_not_verified", key,
+                  f"{source_key} 状态 {state!r}，非 verified（不得当作已验收）")
+    problems = item.get("problems")
+    if isinstance(problems, list) and problems:
+        audit.add("FAIL" if verified else missing, "remote_item_problems", key,
+                  f"{source_key} 的 problems 非空（支持脚本回读未通过）",
+                  evidence="；".join(map(str, problems)))
+
+    issue_id = item.get("issue_id")
+    if not _is_int(issue_id):
+        audit.add(missing, "remote_issue_id_missing", key, f"{source_key} 缺整数 issue_id")
+        issue_id = None
+    else:
+        entry["verified"] = entry["verified"] + 1
+
+    tracker_id = item.get("tracker_id")
+    expected_tracker = TRACKER_BY_LEVEL[node["level"]]
+    if tracker_id != expected_tracker:
+        audit.add(content, "remote_tracker_mismatch", key,
+                  f"{source_key} tracker_id={tracker_id!r}，按草稿层级应为 "
+                  f"{expected_tracker}（{TRACKER_LABEL[expected_tracker]}）")
+    if item.get("parent_source_key") != node["parent_key"]:
+        audit.add(content, "remote_parent_mismatch", key,
+                  f"{source_key} parent_source_key={item.get('parent_source_key')!r}，"
+                  f"期望 {node['parent_key']!r}")
+    parent_issue_id: Optional[int] = None
+    if node["parent_key"]:
+        parent_item = items.get(node["parent_key"])
+        if not isinstance(parent_item, dict):
+            audit.add(content, "remote_parent_missing", key,
+                      f"{source_key} 的父级 {node['parent_key']!r} 不在 items 中")
+        else:
+            if parent_item.get("state") != VERIFIED_STATE:
+                audit.add(content, "remote_parent_not_verified", key,
+                          f"{source_key} 的父级 {node['parent_key']!r} 状态 "
+                          f"{parent_item.get('state')!r}，非 verified")
+            if _is_int(parent_item.get("issue_id")):
+                parent_issue_id = parent_item["issue_id"]
+            else:
+                audit.add(content, "remote_parent_issue_id_missing", key,
+                          f"{source_key} 的父级 {node['parent_key']!r} 缺 issue_id")
+    if item.get("module_remote_name") != entry.get("module_remote_name"):
+        audit.add(content, "remote_module_classification_mismatch", key,
+                  f"{source_key} module_remote_name={item.get('module_remote_name')!r}，"
+                  f"期望 {entry.get('module_remote_name')!r}")
+
+    description = item.get("expected_description")
+    if not isinstance(description, str) or not description.strip():
+        audit.add(missing, "remote_description_missing", key,
+                  f"{source_key} 缺 expected_description（无法核对反向引用与验收保留）")
+        description = None
+    else:
+        for problem in check_description_content(description, node):
+            audit.add("FAIL", "remote_description_reverse_reference", key,
+                      f"{source_key} 描述反向引用不合规：{problem}")
+        rebuilt = expected_description_for(audit, key, node, support, repo_url)
+        if rebuilt is not None and rebuilt != description:
+            severity = "FAIL" if strict else "REVIEW"
+            first = next((i for i, (a, b) in enumerate(zip(rebuilt, description)) if a != b),
+                         min(len(rebuilt), len(description)))
+            audit.add(severity, "remote_description_drift", key,
+                      f"{source_key} 描述与支持脚本 build_description 重建结果不一致"
+                      "（需重新录入或更新记录）",
+                      evidence=f"差异位置 {first}：重建…{rebuilt[max(0, first - 40):first + 40]!r} / "
+                               f"记录…{description[max(0, first - 40):first + 40]!r}")
+
+    response = item.get("response")
+    if not isinstance(response, dict):
+        audit.add(missing, "remote_response_missing", key,
+                  f"{source_key} 缺 response（没有回读证据）")
+    else:
+        if issue_id is not None and _issue_id_of(response, support) != issue_id:
+            audit.add("FAIL", "remote_issue_id_mismatch", key,
+                      f"{source_key} response.id={_issue_id_of(response, support)!r} 与 "
+                      f"issue_id={issue_id!r} 不一致")
+        readback = compare_issue_problems(response, node, module_id=entry.get("module_id"),
+                                          parent_issue_id=parent_issue_id,
+                                          description=description, support=support)
+        if entry.get("module_id") is None:
+            # 模块条目本身未达 verified：模块级缺口已单独报告，此处不重复判失败
+            readback = [p for p in readback if not p.startswith("module.id 不一致")]
+        if parent_issue_id is None and node["parent_key"]:
+            readback = [p for p in readback if not p.startswith("parent_issue.id 不一致")]
+        for problem in readback:
+            audit.add("FAIL", "remote_readback_mismatch", key, f"{source_key}：{problem}")
+
+    url = str(item.get("detail_url") or "").strip()
+    if not url:
+        audit.add(missing, "remote_detail_url_missing", key,
+                  f"{source_key} 缺 detail_url（详情链接未确证补入）")
+    else:
+        entry["detail_urls"] = entry["detail_urls"] + 1
+        check = _check_detail_url(url, project_id, support)
+        if not check.get("ok"):
+            audit.add("FAIL", "remote_detail_url_invalid", key,
+                      f"{source_key} 的 detail_url 未通过校验：" + "；".join(check.get("problems") or []),
+                      evidence=url)
+        if not str(item.get("detail_url_checked_at") or "").strip():
+            audit.add(missing, "remote_detail_url_unchecked", key,
+                      f"{source_key} 的 detail_url 未记录 detail_url_checked_at（未确证）")
+
+
+def check_remote_cross_module(audit: Audit, result: dict[str, Any], project_id: str) -> None:
+    issue_owner: dict[int, list[str]] = {}
+    key_owner: dict[str, list[str]] = {}
+    module_name_owner: dict[str, list[str]] = {}
+    module_id_owner: dict[int, list[str]] = {}
+    for key, entry in result["modules"].items():
+        if not entry.get("exists"):
+            continue
+        pid = entry.get("project_id")
+        if pid is not None:
+            result["project_ids"][key] = pid
+        name = entry.get("module_remote_name")
+        if name:
+            module_name_owner.setdefault(name, []).append(key)
+        mid = entry.get("module_id")
+        if _is_int(mid):
+            module_id_owner.setdefault(mid, []).append(key)
+    # items 由各模块条目在此汇总（path 已记录，重新读同一文件即可避免二次解析歧义）
+    for key, entry in result["modules"].items():
+        path = entry.get("path")
+        if not path:
+            continue
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        items = data.get("items") if isinstance(data.get("items"), dict) else {}
+        for source_key, item in items.items():
+            if isinstance(item, dict) and _is_int(item.get("issue_id")):
+                issue_owner.setdefault(item["issue_id"], []).append(f"{key}:{source_key}")
+            key_owner.setdefault(source_key, []).append(key)
+    for issue_id, holders in sorted(issue_owner.items()):
+        if len(holders) > 1:
+            audit.add("FAIL", "remote_issue_id_duplicate", ",".join(sorted({h.split(':')[0] for h in holders})),
+                      f"工作项 ID {issue_id} 被多个来源标识共用：{holders}（同 ID 不能对应两个 Story）")
+    for source_key, holders in sorted(key_owner.items()):
+        if len(set(holders)) > 1:
+            owner_modules = sorted(set(holders))
+            audit.add("FAIL", "remote_source_key_duplicate_ownership",
+                      ",".join(owner_modules),
+                      f"来源标识 {source_key!r} 同时出现在多个模块的 checkpoint：{owner_modules}；"
+                      "共享前端来源分段必须保持原归属，禁止重复创建同一来源 key",
+                      evidence=f"出现位置：{holders}")
+    for name, holders in sorted(module_name_owner.items()):
+        if len(set(holders)) > 1:
+            audit.add("FAIL", "remote_module_name_duplicate", ",".join(sorted(set(holders))),
+                      f"远端模块名 {name!r} 被多个模块共用：{sorted(set(holders))}（分类模块必须唯一）")
+    for module_id, holders in sorted(module_id_owner.items()):
+        if len(set(holders)) > 1:
+            audit.add("FAIL", "remote_module_id_duplicate", ",".join(sorted(set(holders))),
+                      f"远端模块 ID {module_id} 被多个模块共用：{sorted(set(holders))}")
+    distinct = {pid for pid in result["project_ids"].values()}
+    if len(distinct) > 1:
+        audit.add("FAIL", "remote_project_inconsistent", "-",
+                  f"各 remote.json 的项目不一致：{sorted(distinct)}")
+    elif distinct and project_id not in distinct:
+        audit.add("FAIL", "remote_project_mismatch", "-",
+                  f"远端证据项目 {sorted(distinct)} 与项目 {project_id!r} 不一致")
+
+
+# --------------------------------------------------------------------------- #
+# 主 SPEC 关联区（standard--codearts-traceability norm）
+# --------------------------------------------------------------------------- #
+
+
+def strip_code_fences(text: str) -> str:
+    """去掉 ``` 围栏代码块：模板示例不是真实关联区。"""
+    return re.sub(r"^[ \t]*```.*?^[ \t]*```[ \t]*$", "", text, flags=re.MULTILINE | re.DOTALL)
+
+
+def parse_spec_footer(text: str) -> dict[str, Any]:
+    """解析末尾 `## CodeArts 关联`：项目行、四列表头与关联行（忽略围栏示例）。"""
+    footer: dict[str, Any] = {"present": False, "project_name": "", "project_id": None,
+                              "columns": [], "rows": [], "problems": []}
+    body = strip_code_fences(text)
+    matches = list(FOOTER_HEADING_RE.finditer(body))
+    if not matches:
+        return footer
+    footer["present"] = True
+    section = body[matches[-1].start():]
+    project = re.search(r"项目[：:]\s*([^（(\n]*)[（(]\s*([A-Za-z0-9]+)\s*[）)]", section)
+    if project:
+        footer["project_name"] = project.group(1).strip()
+        footer["project_id"] = project.group(2)
+    else:
+        footer["problems"].append("缺少「项目：<名称>（<项目 ID>）」行")
+    header_seen = False
+    for raw in section.splitlines():
+        line = raw.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if not header_seen:
+            footer["columns"] = cells
+            header_seen = True
+            continue
+        if all(set(cell) <= set("-: ") for cell in cells):
+            continue
+        if len(cells) < 4:
+            footer["problems"].append(f"关联行列数不足 4：{line}")
+            continue
+        link = re.search(r"\[([^\]]*)\]\(([^)]+)\)", cells[2])
+        footer["rows"].append({
+            "module": cells[0], "level": cells[1],
+            "link_text": link.group(1).strip() if link else "",
+            "url": link.group(2).strip() if link else "",
+            "coverage": cells[3], "raw": line,
+            "has_link": bool(link),
+        })
+    if not footer["columns"]:
+        footer["problems"].append("缺少关联表表头")
+    return footer
+
+
+def in_scope_specs(audit: Audit) -> list[str]:
+    """纳入范围 = 各草稿声明的 specs ∪ 实际来源 specs ∪ 登记表主的业务/前端规格。"""
+    scope: set[str] = set()
+    for key, record in audit.drafts.items():
+        if record.get("parse_ok"):
+            scope.update(record.get("declared_specs") or [])
+            scope.update(record.get("source_specs") or {})
+    for module in MODULES:
+        if module.get("primary"):
+            scope.add(module["primary"])
+        scope.update(module.get("frontend") or [])
+        scope.update(module.get("nonbiz") or [])
+    return sorted(spec for spec in scope if spec in audit.specs)
+
+
+def check_spec_associations(audit: Audit, specs_dir: Path, result: dict[str, Any],
+                            strict: bool, project_id: str, support: Any) -> None:
+    """核对每份纳入范围主 SPEC 末尾关联区是否符合 norm，并交叉核对 checkpoint。"""
+    missing = "FAIL" if strict else "PENDING"
+    issue_index: dict[int, list[str]] = {}
+    url_index: dict[str, str] = {}
+    for key, entry in result["modules"].items():
+        for source_key, item in remote_items_of(result, key).items():
+            if not isinstance(item, dict):
+                continue
+            issue_id = item.get("issue_id")
+            if _is_int(issue_id):
+                issue_index.setdefault(issue_id, []).append(f"{key}:{source_key}")
+            url = str(item.get("detail_url") or "").strip()
+            if url:
+                url_index[url] = f"{key}:{source_key}"
+    spec_summaries: dict[str, Any] = {}
+    for spec in in_scope_specs(audit):
+        spec_info = audit.specs[spec]
+        footer = parse_spec_footer(spec_info["path"].read_text(encoding="utf-8"))
+        summary: dict[str, Any] = {"present": footer["present"], "rows": len(footer["rows"]),
+                                   "problems": list(footer["problems"]), "covered": [],
+                                   "uncovered": []}
+        spec_summaries[spec] = summary
+        if not footer["present"]:
+            audit.add(missing, "spec_footer_missing", spec,
+                      f"{spec} 缺 `{FOOTER_SECTION}` 关联区（纳入范围主规格须在末尾记录关联）")
+            summary["uncovered"] = list(spec_info["titles"])
+            continue
+        if footer["project_id"] != project_id:
+            audit.add("FAIL", "spec_footer_project_mismatch", spec,
+                      f"{spec} 关联区的项目 ID {footer['project_id']!r} 与项目 {project_id!r} 不一致")
+        if footer["columns"] != FOOTER_COLUMNS:
+            audit.add("FAIL", "spec_footer_columns", spec,
+                      f"{spec} 关联区表头不符 norm：{footer['columns']}",
+                      evidence=f"期望：{FOOTER_COLUMNS}")
+        if not footer["rows"]:
+            audit.add(missing, "spec_footer_empty", spec, f"{spec} 关联区没有关联行")
+        covered_titles: set[str] = set()
+        for row in footer["rows"]:
+            problems: list[str] = []
+            if re.search(r"<[^<>\n]{0,48}>", row["coverage"] + " " + row["link_text"]):
+                problems.append("含尖括号模板占位")
+            if "尚未录入" in row["coverage"] or "尚未录入" in row["link_text"]:
+                audit.add(missing, "spec_footer_pending_marked", spec,
+                          f"{spec} 关联区仍标注「尚未录入」：{row['module']} / {row['level']}")
+            level = LEVEL_LABEL.get(row["level"])
+            if level is None:
+                problems.append(f"层级 {row['level']!r} 不是 Epic/Feature/Story")
+            if not row["has_link"]:
+                problems.append("CodeArts 链接不是 [ID 与标题](URL) 形式")
+            elif not re.search(r"\d", row["link_text"]):
+                problems.append("链接文字缺少需求项 ID")
+            url = row["url"]
+            if url:
+                check = _check_detail_url(url, project_id, support)
+                if not check.get("ok"):
+                    problems.append("链接未通过校验：" + "；".join(check.get("problems") or []))
+            owner = None
+            if url and url in url_index:
+                owner = url_index[url]
+            elif url:
+                for issue_id, holders in issue_index.items():
+                    if str(issue_id) in url:
+                        owner = holders[0]
+                        break
+            if owner is None:
+                audit.add(missing, "spec_footer_link_not_in_checkpoint", spec,
+                          f"{spec} 关联行链接未对应任何 checkpoint 工作项："
+                          f"{row['module']} / {row['level']} / {url or '（无 URL）'}",
+                          evidence=row["raw"])
+            else:
+                owner_module, owner_key = owner.split(":", 1)
+                expected_level = level_of_source_key(audit, owner_module, owner_key)
+                if level and expected_level and level != expected_level:
+                    problems.append(f"层级与 checkpoint 不一致：页面写 {row['level']}，"
+                                    f"实际 {TRACKER_LABEL[TRACKER_BY_LEVEL[expected_level]]}")
+                expected_module_name = (result["modules"].get(owner_module) or {}).get(
+                    "module_remote_name")
+                draft_name = ((audit.drafts.get(owner_module) or {}).get("json") or {}).get("module_name")
+                if row["module"] not in {expected_module_name, draft_name}:
+                    problems.append(f"模块列 {row['module']!r} 与归属模块 "
+                                    f"{expected_module_name or draft_name!r} 不一致")
+                for requirement in requirements_covered_by(audit, owner_module, owner_key, spec):
+                    if requirement in row["coverage"]:
+                        covered_titles.add(requirement)
+                    else:
+                        problems.append(f"覆盖范围未写出该行承载的 Requirement：{requirement!r}")
+            if not row["coverage"].strip():
+                problems.append("覆盖范围为空")
+            if problems:
+                audit.add("FAIL", "spec_footer_nonconforming", spec,
+                          f"{spec} 关联行不符合 norm：" + "；".join(problems),
+                          evidence=row["raw"][:200])
+        summary["covered"] = sorted(covered_titles)
+        summary["uncovered"] = [t for t in spec_info["titles"] if t not in covered_titles]
+        for requirement in summary["uncovered"]:
+            audit.add(missing, "spec_footer_requirement_missing", spec,
+                      f"{spec} 的 Requirement 未被关联区任何行覆盖：{requirement}")
+    audit.spec_footers = spec_summaries  # type: ignore[attr-defined]
+
+
+def remote_items_of(result: dict[str, Any], key: str) -> dict[str, Any]:
+    path = (result["modules"].get(key) or {}).get("path")
+    if not path:
+        return {}
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    items = data.get("items") if isinstance(data, dict) else None
+    return items if isinstance(items, dict) else {}
+
+
+def level_of_source_key(audit: Audit, module_key: str, source_key: str) -> Optional[str]:
+    for node in draft_nodes(audit, module_key):
+        if node["key"] == source_key:
+            return node["level"]
+    return None
+
+
+def requirements_covered_by(audit: Audit, module_key: str, source_key: str, spec: str) -> list[str]:
+    for node in draft_nodes(audit, module_key):
+        if node["key"] == source_key:
+            specs, pairs = draft_conditions(node)
+            return [req for s, req in pairs if s == spec]
+    return []
+
+
+def collect_final_gaps(audit: Audit) -> dict[str, list[str]]:
+    gaps: dict[str, list[str]] = {bucket: [] for bucket in GAP_BUCKETS.values()}
+    for issue in audit.issues:
+        bucket = GAP_BUCKETS.get(issue.code)
+        if bucket and issue.severity in ("FAIL", "PENDING"):
+            item = f"[{issue.module}] {issue.message}"
+            if item not in gaps[bucket]:
+                gaps[bucket].append(item)
+    return {bucket: items for bucket, items in gaps.items() if items}
 
 
 def _fallback_detail_url_check(url: str, project_id: Optional[str]) -> dict:
@@ -1036,7 +1755,38 @@ def collapse_info(audit: Audit, keep: int = 3) -> None:
     audit.issues = others + merged
 
 
-def run(specs_dir: Path, modules_dir: Path, questions_path: Path) -> Audit:
+def collapse_pending(audit: Audit, keep: int = 3) -> None:
+    """把同类 PENDING 按 (code, module) 合并展示；第 5.1 节仍保留逐条缺口明细。"""
+    groups: dict[tuple[str, str], list[Issue]] = {}
+    order: list[tuple[str, str]] = []
+    others: list[Issue] = []
+    for issue in audit.issues:
+        if issue.severity != "PENDING":
+            others.append(issue)
+            continue
+        gkey = (issue.code, issue.module)
+        if gkey not in groups:
+            groups[gkey] = []
+            order.append(gkey)
+        groups[gkey].append(issue)
+    merged: list[Issue] = []
+    for gkey in order:
+        issues = groups[gkey]
+        if len(issues) == 1:
+            merged.append(issues[0])
+            continue
+        examples = "；".join(i.message for i in issues[:keep])
+        evidence = " ｜ ".join(i.evidence for i in issues[:keep] if i.evidence)
+        merged.append(Issue("PENDING", gkey[0], gkey[1],
+                            f"{len(issues)} 条同类待补证据：{examples}"
+                            + (f"；…另 {len(issues) - keep} 条" if len(issues) > keep else ""),
+                            evidence))
+    audit.issues = others + merged
+
+
+def run(specs_dir: Path, modules_dir: Path, questions_path: Path, *,
+        strict_remote: bool = False, project_id: str = PROJECT_ID,
+        repo_url: Optional[str] = None) -> Audit:
     audit = Audit(started_at=datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z"))
     problems: list[str] = []
     load_specs(specs_dir, audit, problems)
@@ -1044,6 +1794,7 @@ def run(specs_dir: Path, modules_dir: Path, questions_path: Path) -> Audit:
     load_drafts(modules_dir, audit, problems)
     for key in [m["key"] for m in MODULES]:
         check_module_structure(audit, key)
+        check_source_key_validity(audit, key)
         check_declarations_match_sources(audit, key)
         check_declared_business_primary(audit, key)
         check_story_dependency_missing(audit, key)
@@ -1052,10 +1803,12 @@ def run(specs_dir: Path, modules_dir: Path, questions_path: Path) -> Audit:
     build_coverage(audit)
     audit.coverage_summary = evaluate_coverage(audit)  # type: ignore[attr-defined]
     check_duplicate_behaviour(audit)
-    audit_remote(audit, modules_dir)
+    audit_remote(audit, modules_dir, strict=strict_remote, project_id=project_id,
+                 specs_dir=specs_dir, repo_url=repo_url)
     for problem in problems:
         audit.add("FAIL", "environment", "-", problem)
     collapse_info(audit)
+    collapse_pending(audit)
     return audit
 
 
@@ -1084,8 +1837,10 @@ def render_text(audit: Audit) -> str:
     lines: list[str] = []
     lines.append("CodeArts 初始化跨模块验收（draft 阶段核验，只读）")
     lines.append(f"运行时间：{audit.started_at}")
-    lines.append(f"阶段：{audit.remote['stage']}｜规格 {len(audit.specs)} 份｜"
-                 f"模块目录 {len(audit.drafts)} 个｜QUESTIONS 编号 {len(audit.questions)} 条")
+    lines.append(f"阶段：{audit.remote['stage']}｜模式："
+                 f"{'最终严格（--require-remote）' if audit.remote.get('strict') else '草稿/draft+remote'}｜"
+                 f"规格 {len(audit.specs)} 份｜模块目录 {len(audit.drafts)} 个｜"
+                 f"QUESTIONS 编号 {len(audit.questions)} 条")
     lines.append(f"结论：FAIL {c['FAIL']}｜REVIEW {c['REVIEW']}｜PENDING {c['PENDING']}｜INFO {c['INFO']}")
     lines.append("")
     lines.append("模块总览：")
@@ -1117,10 +1872,38 @@ def render_text(audit: Audit) -> str:
             if issue.evidence:
                 lines.append(f"        证据：{issue.evidence}")
         lines.append("")
+    lines.append("")
+    lines.append("remote 阶段证据：")
+    for m in MODULES:
+        entry = (audit.remote.get("modules") or {}).get(m["key"]) or {}
+        lines.append(f"  {m['key']:<16} remote.json {'有' if entry.get('exists') else '无'} "
+                     f"模块ID {entry.get('module_id') if entry.get('module_id') is not None else '—'} "
+                     f"items {entry.get('items', 0)} verified {entry.get('verified', 0)} "
+                     f"详情URL {entry.get('detail_urls', 0)}")
+    footers = getattr(audit, "spec_footers", {}) or {}
+    if footers:
+        lines.append("")
+        lines.append("主 SPEC 关联区（norm）：")
+        for spec in sorted(footers):
+            info = footers[spec]
+            lines.append(f"  {spec:<34} 关联区={'有' if info['present'] else '无'} "
+                         f"行数={info['rows']} 已覆盖Req={len(info['covered'])}/"
+                         f"{len(info['covered']) + len(info['uncovered'])}")
+    gaps = audit.remote.get("gaps") or {}
+    if gaps:
+        lines.append("")
+        lines.append("最终阶段需补的证据：")
+        for bucket, items in gaps.items():
+            lines.append(f"  {bucket}（{len(items)}）")
+            for item in items[:6]:
+                lines.append(f"      · {item}")
+            if len(items) > 6:
+                lines.append(f"      · …另有 {len(items) - 6} 条")
     if audit.remote["files"]:
+        lines.append("")
         lines.append("remote.json：")
         for f in audit.remote["files"]:
-            lines.append(f"  {f['path']}  shape={f.get('shape')}  读取 {f['mtime']}")
+            lines.append(f"  {f.get('path')}  shape={f.get('shape')}  读取 {f.get('mtime')}")
     return "\n".join(lines)
 
 
@@ -1149,6 +1932,7 @@ def render_json(audit: Audit) -> str:
         "questions": audit.questions,
         "question_ledger_total": audit.question_total,
         "remote": audit.remote,
+        "spec_footers": getattr(audit, "spec_footers", {}),
         "issues": [vars(i) for i in sorted(audit.issues, key=lambda i: SEVERITY_ORDER[i.severity])],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
@@ -1171,8 +1955,13 @@ def render_markdown(audit: Audit) -> str:
     out.append("## 1. 运行信息与阶段")
     out.append("")
     out.append(f"- 运行时间：`{audit.started_at}`")
-    out.append(f"- 阶段：`{audit.remote['stage']}`（draft 阶段为当前结论；remote 阶段仅在 "
-               "`modules/<key>/remote.json` 真实存在时核验）")
+    out.append(f"- 模式：**{'最终严格 `--require-remote`' if audit.remote.get('strict') else '草稿 / draft+remote'}**"
+               f"；阶段：`{audit.remote['stage']}`")
+    out.append("- 阶段说明：draft 模式只核验草稿；`remote.json` 存在时附带核验远端证据；"
+               "`--require-remote` 要求 12 个模块的全部草稿节点都有真实 ID、verified、无 problems、"
+               "模块 ID、确证详情 URL，且主 SPEC 关联区符合 norm——任一缺失即 FAIL。"
+               "**本脚本只核对离线证据，不代替实时 API 回读**；线上回读由主代理调用 "
+               "`codearts_req.py verify`。")
     out.append(f"- 结论计数：FAIL **{c['FAIL']}**｜REVIEW **{c['REVIEW']}**｜"
                f"PENDING **{c['PENDING']}**｜INFO {c['INFO']}")
     out.append(f"- 规格：`openspec/specs` 共 {len(audit.specs)} 份；模块草稿目录 {len(audit.drafts)} 个；"
@@ -1237,6 +2026,40 @@ def render_markdown(audit: Audit) -> str:
     out.append("非业务后端、`standard--` 与 `procedure--` 的 Requirement 不要求逐条挂到业务表，"
                "上表只作为观察值（`观察（不要求逐条挂表）` / `不在逐条挂表范围`）。")
     out.append("")
+    out.append("### 3.2 remote 阶段证据（最终门槛）")
+    out.append("")
+    out.append("| 模块 | remote.json | 形状 | 模块 ID | items | verified | 详情 URL | 读取时间 |")
+    out.append("|---|---|---|---|---|---|---|---|")
+    for m in MODULES:
+        entry = (audit.remote.get("modules") or {}).get(m["key"]) or {}
+        out.append(f"| {m['key']} | {'有' if entry.get('exists') else '**无**'} | "
+                   f"{entry.get('shape') or '—'} | "
+                   f"{entry.get('module_id') if entry.get('module_id') is not None else '—'} | "
+                   f"{entry.get('items', 0)} | {entry.get('verified', 0)} | "
+                   f"{entry.get('detail_urls', 0)} | {entry.get('mtime') or '—'} |")
+    out.append("")
+    footers = getattr(audit, "spec_footers", {}) or {}
+    out.append("### 3.3 主 SPEC 关联区（norm）")
+    out.append("")
+    if footers:
+        out.append("| SPEC | 关联区 | 关联行 | 已覆盖 Requirement | 未覆盖 Requirement |")
+        out.append("|---|---|---|---|---|")
+        for spec in sorted(footers):
+            info = footers[spec]
+            out.append(f"| `{spec}` | {'有' if info['present'] else '**无**'} | {info['rows']} | "
+                       f"{len(info['covered'])} | {len(info['uncovered'])} |")
+        out.append("")
+        out.append("未覆盖明细：")
+        any_missing = False
+        for spec in sorted(footers):
+            if footers[spec]["uncovered"]:
+                any_missing = True
+                out.append(f"- `{spec}`：" + "；".join(footers[spec]["uncovered"]))
+        if not any_missing:
+            out.append("- 无。")
+    else:
+        out.append("- 未解析到关联区（无纳入范围规格或未运行）。")
+    out.append("")
     out.append("## 4. 未决问题集")
     out.append("")
     out.append("| 模块 | 模块级 pending_questions | Story 级引用 | 台账状态 |")
@@ -1256,13 +2079,25 @@ def render_markdown(audit: Audit) -> str:
     out.append("")
     out.append("## 5. 缺口与待生成稿（PENDING，不当作已完成）")
     out.append("")
+    gaps = audit.remote.get("gaps") or {}
+    if gaps:
+        out.append("### 5.1 最终阶段（`--require-remote`）需补的证据")
+        out.append("")
+        for bucket, items in gaps.items():
+            out.append(f"**{bucket}**（{len(items)}）")
+            out.append("")
+            for item in items:
+                out.append(f"- {item}")
+            out.append("")
     pending = audit.by_severity("PENDING")
     if pending:
+        out.append("### 5.2 PENDING 明细")
+        out.append("")
         for issue in pending:
             out.append(f"- [{issue.module}] `{issue.code}`：{issue.message}"
                        + (f"（{issue.evidence}）" if issue.evidence else ""))
     else:
-        out.append("- 无。")
+        out.append("- PENDING：无。")
     out.append("")
     out.append("## 6. 失败项（FAIL）")
     out.append("")
@@ -1299,7 +2134,9 @@ def render_markdown(audit: Audit) -> str:
     out.append("```powershell")
     out.append("python openspec/codearts/audit/verify.py                    # 文本报告，FAIL 时退出码 1")
     out.append("python openspec/codearts/audit/verify.py --json             # 机器可读")
-    out.append("python openspec/codearts/audit/verify.py --write-report openspec/codearts/audit/coverage.md")
+    out.append("python openspec/codearts/audit/verify.py --require-remote   # 最终严格模式（证据不全即 FAIL）")
+    out.append("python openspec/codearts/audit/verify.py --require-remote --write-report openspec/codearts/audit/coverage.md")
+    out.append("python openspec/codearts/audit/test_remote_stage.py         # 离线 fixture 验证（audit 内）")
     out.append("```")
     out.append("")
     return "\n".join(out)
@@ -1324,9 +2161,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--markdown", action="store_true", help="输出 Markdown")
     parser.add_argument("--write-report", default=None, help="把 Markdown 报告写入指定文件")
     parser.add_argument("--strict", action="store_true", help="REVIEW 也导致退出码 1")
+    parser.add_argument("--require-remote", action="store_true",
+                        help="最终严格模式：12 模块全部草稿节点须有真实 ID、verified、"
+                             "无 problems、模块 ID、确证详情 URL，且主 SPEC 关联区符合 norm；"
+                             "证据缺失记为 FAIL")
+    parser.add_argument("--project-id", default=PROJECT_ID, help="期望的 CodeArts 项目 ID")
+    parser.add_argument("--repo-url", default=None,
+                        help="反向引用期望的仓库基址（默认取支持脚本 DEFAULT_REPO_URL）")
     args = parser.parse_args(argv)
 
-    audit = run(Path(args.specs_dir), Path(args.modules_dir), Path(args.questions))
+    audit = run(Path(args.specs_dir), Path(args.modules_dir), Path(args.questions),
+                strict_remote=args.require_remote, project_id=args.project_id,
+                repo_url=args.repo_url)
 
     markdown = render_markdown(audit)
     if args.write_report:

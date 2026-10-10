@@ -107,4 +107,27 @@
 3. Q-47 保留位置：模块级与两个 Story；是否需与 team、department 模块的 Q-47 条目对齐。
 4. 组织树分段边界：本模块声称「部门成员归属分段」，与 department 的「部门节点与负责人分段」、team 的「团队节点与推导分段」、user-team 的成员分段是否存在重叠或空档。
 5. 依赖项 `role-permission`、`common` 仅为「写权限待详细化」与「组织页公共呈现」的引用；是否需要在模块级 `dependencies` 中保留，请父代理确认。
-6. 远端动作（模块独有后端录入、SPEC 关联区链接）未执行，待审查通过后由同一会话继续。
+6. 远端录入已按授权执行（见第八节）；`backend--user-department` 与 `frontend--admin-organization` 的 SPEC 关联区链接仍未写入，待真实详情链接样本与串行整合步骤。
+
+## 八、真实初始化记录（本地已授权执行）
+
+- 执行命令（本地，无远端写以外副作用）：
+  - `python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/user-department/draft.json --apply` → 退出码 0
+  - `python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/user-department/remote.json` → 退出码 0
+- 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`），无跨项目写入。
+- 模块分类：`用户-部门关系`，`module_id = 6020462`（Epic 直属模块，deepth=1）。
+- 层级与计数（Epic > Feature > Story，本模块分类下）：
+
+| 层级 | 计数 | 远端 ID |
+|---|---|---|
+| Epic | 1 | 71163556（用户—部门关系业务表模块） |
+| Feature | 2 | 71163559（多对多归属关系的建立与约束）、71163564（归属事实的按端查询与组织树呈现） |
+| Story | 3 | 71163560（link-create）、71163562（link-integrity）、71163567（query-and-tree） |
+
+- 父级关系：两个 Feature 的父为 Epic 71163556；三个 Story 分别挂在 71163559（前两条）与 71163564 之下。
+- 未创建 Task / Bug，未设置迭代、起止期限、故事点或工时；未显式指定受派人。远端返回的 `assigned_user` 与 `creator` 均为 API 默认的当前创建者 `ChesterNotChest`（user_num_id 1667266）——如实报告，本模块未做人工指派。
+- 状态与优先级：全部为「新建」与「中」，系管理默认值，不代表产品业务枚举或最终排期。
+- 平台回填字段：三个 Story 远端返回 `story_point = "1"`（id 3），为 CodeArts 建单默认，draft 未要求、本模块未指定。
+- verify 结果：6 / 6 个 items（Epic 1 + Feature 2 + Story 3）`verified = true`、`problems` 为空；ensure 阶段 module 与全部 items 状态均为 `verified`，无 `unknown_outcome` / `conflict` / `created_unverified`。
+- 产物：`openspec/codearts/modules/user-department/remote.json`（脚本生成）与本文；未修改 `draft.json`、共享 SPEC / README / 脚本、认证，未 Git 暂存、提交或切换分支，未新开子代理。
+- 详情链接：本批 `remote.json` 均未记录 `detail_url`（与其他模块一致，检索无该字段）；真实详情链接待用户样本/父代理串行整合时写入 SPEC 关联区，不以猜测 URL 冒充有效关联。

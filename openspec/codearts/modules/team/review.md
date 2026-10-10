@@ -63,9 +63,21 @@
 - frontend--admin-organization 覆盖：1 / 1 个 Requirement（组织架构以树形结构呈现）已覆盖，且仅承接团队相关行为。
 - `sources` 中的 spec 与 Requirement 精确名均取自现存主规格文件，未使用模板占位或猜测 ID；未决事项 Q-47 原样保留。
 
-## 六、遗留缺口（待父代理审查后派发）
+## 六、远端录入结果（第二阶段，真实执行）
 
-1. 远端录入：Epic／Feature／Story 的 CodeArts 创建与 ID 回填（`remote.json`）。
-2. `backend--team` 末尾 `## CodeArts 关联` 区的真实详情链接写入（本轮未修改共享 SPEC）。
-3. `frontend--admin-organization` 为共享页面，其关联条目由共享页面关联区串行整合任务写入；本模块仅提供团队节点相关条目，不与其他模块同时修改同一页面文件。
-4. Q-47 待需求方答复后，需复核 `team.story.scoped-create-appoint` 的越权判定与验收前提是否随之更新；答复前不改写为确定规则。
+- 命令一：`python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/team/draft.json --apply` → exit 0，模块与全部工作项 `state=verified`，`problems` 全空。
+- 命令二：`python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/team/remote.json` → exit 0，9/9 项 `verified=true`，`problems` 全空。
+- 项目：`63a38a7675b34b5a8dfec42659837fe6`（爱与正义的火箭队）。
+- 模块：`团队`，`module_id=6020459`，deepth 1，`is_parent=false`。
+- 计数：Epic 1（tracker 5）、Feature 3（tracker 6）、Story 5（tracker 7），合计 9；无 Task／Bug，无迭代，无 begin/end time。
+- ID 清单：Epic `71163524`；Feature `71163527`／`71163537`／`71163543`；Story `71163530`／`71163533`／`71163536`／`71163540`／`71163546`。父子关系与草稿一致（Feature→Epic，Story→所属 Feature）。
+- 状态与优先级：全部 `新建`／`中`（管理默认值，非业务枚举）；`iteration=null`；Story 的 `story_point=1` 为 CodeArts 对 Story 的默认，不是本模块设定。
+- 受派人如实说明：未显式分配受派人；CodeArts API 将 `assigned_user` 默认为当前创建者 `ChesterNotChest`（`卫煜文24301105`，id `1667266`），`creator` 为同一人。该默认值不代表产品排期或业务分派。
+- 详情链接：`remote.json`（`schema_version=2`，CLI 生成，未手工改写）不含详情 URL 字段；本轮不写入猜测 URL，详情链接按用户样本后续提供，因此未改动任何 SPEC。
+- 本轮未改 `draft.json` 设计、未改共享脚本／认证／Git、未新开代理；`backend--team`／`frontend--admin-organization` 未改动。
+
+## 七、遗留缺口（更新）
+
+1. 远端录入已完成（见第六节）。剩余：`backend--team` 与 `frontend--admin-organization` 的 `## CodeArts 关联` 区真实详情链接写入，待用户提供详情 URL 样本后由串行整合任务处理。
+2. `frontend--admin-organization` 为共享页面，其关联条目由共享页面关联区串行整合任务写入；本模块仅提供团队节点相关条目，不与其他模块同时修改同一页面文件。
+3. Q-47 待需求方答复后，需复核 `team.story.scoped-create-appoint` 的越权判定与验收前提是否随之更新；答复前不改写为确定规则。原有边界与待决问题（团队无部门硬关联、成员归 `user-team`、负责人多部门保留事实）保持不变。

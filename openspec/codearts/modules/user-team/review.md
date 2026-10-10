@@ -96,3 +96,33 @@
 - frontend--admin-organization 精确覆盖：1 / 1（仅本模块承担的 Requirements，精确名取自现存主规格）。
 - `sources` 中所有 Requirement 名均来自现存主规格文件，未使用模板占位、猜测 ID 或虚构链接；本阶段无任何远端对象引用。
 - 待父代理审查：3 个 Feature／3 个 Story 的粒度是否需再拆（尤其 `membership-write` 合并两条 Requirement）、组织树共享页面的关联条目是否由整合任务串行写入，以及 Q-47 的保留方式。
+
+## 八、真实初始化与核验（第二阶段，已授权）
+
+- 执行：`python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/user-team/draft.json --apply`，随后 `python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/user-team/remote.json`
+- 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`，project_num_id 13650682），未跨项目。
+- 写入产物：`remote.json`（`schema_version: 2`，`updated_at` 2026-10-10T10:28:13+00:00）由脚本生成；`draft.json` 未改动。
+- 分类模块：远端名 `用户-团队关系`（module_id **6020461**，deepth 1），显示名 `用户—团队关系`，描述含 `backend--user-team, frontend--admin-organization`。
+- 层级与数量：**Epic 1 / Feature 3 / Story 3**；未创建 Task、Bug；父子挂载为 Epic → Feature → Story。
+
+| source_key | 层级 | Issue ID | 远端名称 | 父项 |
+|---|---|---|---|---|
+| `user-team.epic` | Epic (tracker 5) | 71163555 | 用户—团队关系业务表模块 | — |
+| `user-team.feature.membership` | Feature (tracker 6) | 71163557 | 团队成员归属记录与多对多 | 71163555 |
+| `user-team.story.membership-write` | Story (tracker 7) | 71163561 | 记录团队成员归属与多对多事实 | 71163557 |
+| `user-team.feature.lead-add` | Feature (tracker 6) | 71163563 | 团队负责人加入本团队人员 | 71163555 |
+| `user-team.story.lead-add-member` | Story (tracker 7) | 71163565 | 团队负责人加入成员并受本级范围约束 | 71163563 |
+| `user-team.feature.key-query` | Feature (tracker 6) | 71163566 | 关系键、双向查询与组织树成员归属 | 71163555 |
+| `user-team.story.key-query-tree` | Story (tracker 7) | 71163568 | 关系键唯一、双向查询与组织树成员呈现 | 71163566 |
+
+核验结果：`verify` 返回 **7/7 `verified: true`**，逐条 `problems: []`，无 unknown／conflict／API 失败；回读 `remote.json` 的 `module_id`、`issue_id`、`parent_issue`、`module` 与上表一致，无孤儿项、无跨模块挂载，Epic 用 `—` 而 Feature／Story 同名，符合预期。
+
+平台默认值（如实报告，均非本模块显式设置）：
+
+- 状态 `新建`、优先级 `中`、严重程度 `一般`、order 1、`expected_work_hours` 0.0；`iteration` / `domain` 为 null，`begin_time` / `end_time` 为空 —— 未加迭代与期限，与 README 管理默认值一致。
+- 受派人：请求未显式指定，API 默认 `assigned_user = ChesterNotChest（id 1667266，卫煜文24301105）`，与 `creator` 相同；如需改派由父代理决定。
+- Story 上出现 `story_point = 1（id 3）`，非本模块意图、非显式设置，判定为 CodeArts Story 类型的平台默认取值；如需清空请父代理确认，本模块未擅自清除。
+
+未决与边界保持原状：Q-47 仍只保留在模块级 `pending_questions` 与 `lead-add-member` 的 `pending_questions`，远端描述以「待确认事项（未定值）1. Q-47」原样记录，未定值；`frontend--admin-organization` 的团队组织树分段仍只由 `key-query-tree` 承接，公共树布局归 common，本模块未改动其他模块的页面归属。
+
+未触碰：未修改 `draft.json`、任何 SPEC、README、共享脚本与认证；未 Git 暂存、提交或切换分支；未新开子代理。本轮脚本未持久化需求详情 URL，仅记录可核对的 Issue ID；真实详情链接待按用户样本另行补入，本阶段不写入 draft／SPEC。
