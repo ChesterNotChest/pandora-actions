@@ -66,3 +66,4 @@
 - 关联区计划：缓存 `audit/assoc-plan.{json,md}`（44 份规格按实际覆盖引用 292 行需求项）。
 - 离线测试：CLI 75 项 + 远端阶段 31 项 + 关联区助手 16 项 + 清单存储 12 项 = 134 项通过（原本 74/25/14 项之外，新增固定提交反链、缓存回退/缺失与清单持久化回归）。
 - 严格验收：`python -B openspec/codearts/audit/verify.py --require-remote --strict` 在本地缓存下 FAIL 0 / REVIEW 0 / PENDING 0：12 个模块、205 个工作项、44 份规格、243 条 Requirement 全部覆盖，并附清单永久映射比对；21 个业务设计问题仍未定值。
+- 稳定反链：205 个工作项的反向引用已由链接代理真实改为固定提交 `90b0673acd9cb0b6306ea674bd905bccc2073d00`（`link-migration/reports/verification.json`：checked 205 / failures 0）。缓存随之衔接：模块 checkpoint 的 `response` 采用已核验 after 的实测读取快照，意图/ID 不变；规划非日期基线仅 description 推进。迁移前基线冻结在 `baseline-history/pre-stable-links/`；严格验收中的旧分支反链观察项已归零。
