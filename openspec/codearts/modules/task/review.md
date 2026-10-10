@@ -1,10 +1,10 @@
-# 任务模块（task）草稿审查
+# 任务模块（task）草稿审查与远端初始化
 
 - 模块键：`task`；业务表：任务；主规格：`backend--task`。
-- 产物：`draft.json`（本目录）。本阶段仅草稿，未做任何远端写操作，未改共享 SPEC/README/脚本，未 Git 暂存或提交。
+- 产物：`draft.json`、`remote.json`（本目录）。草稿已通过人工验收并完成真实录入（第七节）；未改共享 SPEC/README/脚本/认证，未 Git 暂存或提交。
 - 覆盖统计（第 3 稿）：1 个 Epic、**8 个 Feature**、**18 个 Story**、**76 条验收**；`backend--task` 的 15 条 Requirement 仍全部被 Story 的 `sources` 精确覆盖（每条至少一次，无臆造名称）。
 - 来源元数据：`specs` 已改为全部实际 `sources` spec 的去重清单，共 **7 份** —— `backend--task`、`frontend--admin-home`、`frontend--admin-task`、`frontend--field-calendar`、`frontend--field-home`、`frontend--field-task`、`frontend--field-task-detail`。
-- 本稿修订：`specs` 补全前端主规格声明；Story 与验收未改动。
+- 远端状态：模块分类「任务」`module_id=6020455`；27 个对象（1 Epic / 8 Feature / 18 Story）全部 `verified`，`problems=[]`。
 
 ## 一、backend--task Requirement → Story 覆盖
 
@@ -88,7 +88,7 @@
 - **状态严格四种**：待审核、已驳回、进行中、已关闭；驳回不得记作已关闭/完成，已驳回与已关闭不可再审核或终止。所有 Story 的验收不引入第五种状态。
 - **公司十大设置与任务表字段的矛盾**：`frontend--admin-task` 已确认手选名单、顺序与显示方式，但未确认设置权限、存储字段与接口；与 `backend--task` 不新增任务列的边界存在张力。本模块不自行解决，列为 Q-68（权限部分 Q-67 交 role-permission），draft 任务字段清单保持 `backend--task` 原样，不虚构设置持久表。
 - **已知缺口（非本次阻塞）**：`backend--task` 的 `Related Specifications` 指向 `backend--data-model-common`、`backend--task-user`、`backend--role-permission`；本模块 `dependencies` 含 `user`、`department`、`team`、`task-user`、`role-permission`、`common`。`backend--data-model-common` 非业务表模块、无对应模块 key，列级实现以其为准，未计入 dependencies 也不重复定义。
-- **远端与链接**：本阶段未创建任何远端对象，`remote.json` 与 `backend--task` 的 CodeArts 关联区留待父代理审查后由同一会话执行；届时需回读远端对象核对描述、来源与父子类型，并核对反向规格引用。
+- **远端与链接**：远端初始化已执行（见第七节）。`backend--task` 的 CodeArts 关联区仍待串行整合写入；详情 URL 尚无真实样本，暂不填链接，仅登记 issue ID。
 
 ## 六、自检结果
 
@@ -96,4 +96,53 @@
 - `sources` 中 Requirement 名称全部为实际存在的精确名（backend--task 15 条与本模块相关的前端 Requirement 已逐条比对）。
 - `specs` 与 Story `sources` 中出现的 spec 集合完全一致（7 份去重），无遗漏声明、无未引用声明。
 - 合并/删除 Story（top-ten-config 与 home-top-ten、calendar-levels 与 calendar-default）均完整保留原验收场景，未凭 Story 数量削减场景。
-- 未恢复职称、晋升通道、AI 日志拆解或衍生表；未创建 Task；未执行远端写操作。
+- 未恢复职称、晋升通道、AI 日志拆解或衍生表；未创建 Task，未创建 Bug、迭代或期限字段。
+
+## 七、远端初始化结果（真实录入）
+
+执行命令（用户已授权的 active goal）：
+
+```
+python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/task/draft.json --apply
+python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/task/remote.json
+```
+
+- 项目：`63a38a7675b34b5a8dfec42659837fe6`（爱与正义的火箭队）；模块分类：**任务**（`module_id=6020455`）。
+- 层级计数：**Epic 1（tracker 5）、Feature 8（tracker 6）、Story 18（tracker 7）**，共 **27** 个对象，全部 `state=verified`、`problems=[]`、verify `verified=true`。
+- 未创建 Task/Bug/迭代/期限；`iteration=null`、`begin_time`/`end_time` 为空。
+- 受派人：未显式分配，API 默认 `assigned_user = ChesterNotChest`（id 1667266，当前创建者）；`creator` 同为该账号。此项为平台默认，非需求排期或人员指派。
+- 描述均含来源标识、来源规格链接（`spec-codearts-init` 分支）、覆盖 Requirement、验收条件、跨模块依赖与未定值问题；Epic/Feature/Story 父子关系与 `parent_issue` 一致。
+- 详情 URL：`remote.json` 未记录 CodeArts 需求详情页链接，仓库内亦无既有真实样本可比对；按 traceability 规格不得使用猜测 URL，故本文件不填任何链接，只登记 `issue_id`。待拿到一个真实详情 URL 样本后，再按样本格式补 `backend--task` 等主规格关联区的稳定链接。
+- 待办：`backend--task` 等主规格的 CodeArts 关联区写入由共享页面关联区任务串行整合，不在本模块直接改 SPEC。
+
+| 层级 | 对象 | issue_id |
+|---|---|---|
+| Epic | 任务业务表模块 | 71163452 |
+| Feature | 任务记录与受限取值 | 71163454 |
+| Story | 任务完整记录与起止时间 | 71163456 |
+| Story | 任务三组受限取值 | 71163460 |
+| Story | 来源由创建者与当前用户判定 | 71163464 |
+| Feature | 创建与审核状态机 | 71163468 |
+| Story | 公司成员创建与向下级派发任务 | 71163473 |
+| Story | 审核起始层集中配置 | 71163477 |
+| Story | 任务状态与上级审核独立动作 | 71163481 |
+| Feature | 终止与完成率 | 71163485 |
+| Story | 创建者终止进行中的任务 | 71163489 |
+| Story | 完成率分子仅计已关闭任务 | 71163493 |
+| Feature | 进度不落列与口径待定 | 71163497 |
+| Story | 任务不持久化进度且展示口径待定 | 71163501 |
+| Feature | 管理端任务管理、公司十大任务与首页统计 | 71163504 |
+| Story | 管理端任务完整增删改查 | 71163506 |
+| Story | 公司十大任务设置与主页呈现闭环 | 71163508 |
+| Story | 管理端首页展示统计信息 | 71163510 |
+| Feature | 员工端任务列表与详情 | 71163512 |
+| Story | 员工端任务列表框架与进入详情 | 71163514 |
+| Story | 任务详情可见属性与真实状态 | 71163515 |
+| Feature | 员工端日历视图 | 71163516 |
+| Story | 默认月视图与月周日三级视图导航 | 71163517 |
+| Story | 月格最多三条并显示剩余数量 | 71163518 |
+| Story | 年月选择面板确认后生效 | 71163519 |
+| Feature | 主页公司任务区域 | 71163520 |
+| Story | 主页公司任务只读与就地展开 | 71163521 |
+
+全部待决问题（Q-45、Q-56、Q-58、Q-61、Q-62、Q-64、Q-67、Q-68、Q-69）与跨模块分段覆盖（task-user 关联业务、common 四格框架与公共呈现）在远端描述中如实保留，未擅自定值。

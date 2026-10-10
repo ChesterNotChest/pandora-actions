@@ -78,9 +78,39 @@
 - 报告板块保留：个人画像、近期建议、职业规划建议三板块清晰简短，内容来自模型真实产出，前端不编造、不新增后端字段或额外摘要调用。
 - 不改认证机制；CodeArts 远端初始化统一使用新建状态与中优先级管理默认值，不代表业务枚举；不自动分配人员、迭代、截止时间。
 
-## 六、遗留缺口（待父代理审查后派发）
+## 六、远端初始化结果（第一阶段录入）
 
-1. 远端录入：Epic／Feature／Story 的 CodeArts 创建与 ID 回填（`remote.json`）。
-2. `backend--ai-report` 末尾 `## CodeArts 关联` 区的真实详情链接写入，并核对 CodeArts 反向规格引用。
+执行：`python -B openspec/codearts/scripts/codearts_req.py ensure --draft .../draft.json --apply`，随后 `verify --checkpoint .../remote.json`。
+
+- 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`），仅本模块。
+- 远端分类（module）：**AI分析报告**，`module_id=6020456`，`state=verified`。
+- 层级计数：Epic **1**、Feature **5**、Story **11**，共 **17** 个需求项；无 Task／Bug；无迭代、无期限。
+- Epic：`ai-report.epic` → **71163458**（tracker 5 = Epic）。
+- Feature（tracker 6 = Feature，均直属 Epic 71163458）：
+  - `ai-report.feature.record` → **71163463**
+  - `ai-report.feature.generation` → **71163471**
+  - `ai-report.feature.model-contract` → **71163486**
+  - `ai-report.feature.read` → **71163503**
+  - `ai-report.feature.page` → **71163507**
+- Story（tracker 7 = Story，均直属各 Feature）：
+  - `ai-report.story.record-granularity` → **71163467**（← feature.record）
+  - `ai-report.story.system-triggered` → **71163476**（← feature.generation）
+  - `ai-report.story.saved-source-context` → **71163480**（← feature.generation）
+  - `ai-report.story.generate-three-sections` → **71163482**（← feature.generation）
+  - `ai-report.story.model-json-once` → **71163492**（← feature.model-contract）
+  - `ai-report.story.external-no-fallback` → **71163495**（← feature.model-contract）
+  - `ai-report.story.stale-result` → **71163500**（← feature.model-contract）
+  - `ai-report.story.read-permission` → **71163505**（← feature.read）
+  - `ai-report.story.page-objective-data` → **71163509**（← feature.page）
+  - `ai-report.story.page-reader` → **71163511**（← feature.page）
+  - `ai-report.story.page-no-fabrication` → **71163513**（← feature.page）
+- 核验结果：`verify` 回读 **17/17** 全部 `state=verified`、`problems=[]`；无 `unknown_outcome`、无 conflict、无未 verified 项、无 API 失败；未发生盲重试。
+- 受派人：未显式指定；API 默认将 `assigned_user` 记为当前创建者 `ChesterNotChest`，此为平台默认而非业务指派，需在验收中如实区分；未设置迭代与截止时间。
+- 描述核对：远端描述包含来源标识、来源规格链接、覆盖 Requirement、验收条件、跨模块依赖与待确认事项；三个报告板块、Q-43／Q-51／Q-59／Q-64 均已写入对应 Story。
+
+## 七、遗留缺口（待后续派发）
+
+1. ~~远端录入与 ID 回填~~ 已完成：`remote.json` 已写入真实 `module_id`／`issue_id` 并回读核验。
+2. `backend--ai-report` 末尾 `## CodeArts 关联` 区的真实详情链接写入：**等一个真实详情 URL 样本**，确认链接格式后写入，不猜测 URL；同时核对 CodeArts 反向规格引用。
 3. `frontend--field-ai` 关联条目由共享页面关联区串行整合任务写入，本模块仅提供条目，不与其他模块同时改同一页面文件。
-4. Q-43 固定键集合裁决后，需回填 `model-json-once` 的确认键名并同步关联描述。
+4. Q-43 固定键集合裁决后，需回填 `model-json-once` 的确认键名并同步远端描述与关联覆盖。

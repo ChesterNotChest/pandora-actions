@@ -94,4 +94,26 @@
 
 - `draft.json` JSON 可解析，结构符合 README：`schema_version`／`module_key`／`module_name`／`specs`／`dependencies`／`pending_questions`／`epic.features.stories`；每 Story 含 `key`／`name`／`description`／`acceptance`／`sources`／`dependencies`／`pending_questions`。
 - `backend` 7 份 33／33 条 Requirement 精确覆盖；`standard--`／`procedure--` 全部条目覆盖；`sources` 名称均取自现存主规格，无错名、无占位。
-- 未恢复职称、晋升通道、AI 日志拆解或衍生表；未创建 Task；未执行远端写操作。远端录入与 SPEC 关联区留待父代理审查后由同一会话执行。
+- 未恢复职称、晋升通道、AI 日志拆解或衍生表；未创建 Task。
+
+## 八、真实远端录入结果（已授权阶段）
+
+命令：`python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/common/draft.json --apply`，随后 `verify --checkpoint openspec/codearts/modules/common/remote.json`。项目 `63a38a7675b34b5a8dfec42659837fe6`（爱与正义的火箭队）。草稿设计未改动。
+
+| 项 | 值 |
+|---|---|
+| 分类模块 | **6020449**，远端名「公共能力」（`display_name` 同） |
+| Epic | **71163317**「公共能力模块（非业务表）」 |
+| Feature | **15**（tracker 6），全部挂在 Epic 之下 |
+| Story | **53**（tracker 7），全部挂在对应 Feature 之下 |
+| 合计工作项 | **69**，`state` 全部 `verified`，`problems` 全空 |
+
+- 逐层验证：`verify` 退出码 **0**；69/69 项 `verified=true`；父级、tracker、module 与完整 description 逐项比对通过；无 `creating`／`unknown_outcome`／`conflict`，未触发任何重建。
+- 约束遵守：无 Task／Bug；`intent` 仅含 `operation`／`tracker_id`／`name`／`parent_issue_id`／`module_id`，未设置 assignee、迭代、期限；`priority_id=2`、`status_id=1`（管理默认，不代表业务枚举）；响应中的 `assigned_user` 为服务端默认（创建者），`iteration` 为 null。
+- 未决事项原样保留：Q-48、Q-49、Q-52、Q-56、Q-58、Q-59 已随对应 Story 描述与「待确认事项」字段进入远端，未擅自定值。
+
+## 九、遗留（不属于本模块范围）
+
+- **SPEC 关联区**：真实详情链接路由尚未确证（cli-evidence §5），等待用户提供真实链接样本后由 CLI 支持代理启用构造；在此之前不写任何 SPEC、不写入推测链接。
+- **共享 frontend 关联**：`frontend--` 公共规格的关联条目由唯一整合代理串行负责，本模块不处理。
+- 已有 ID 保留：模块 6020449、Epic 71163317 及 15／53 个工作项 ID 已落 `remote.json`，后续增补复用不重建。

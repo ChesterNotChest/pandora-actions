@@ -1,0 +1,1212 @@
+{
+  "schema_version": 2,
+  "module_key": "journal",
+  "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+  "updated_at": "2026-10-10T10:24:16+00:00",
+  "modules": {
+    "日志": {
+      "remote_name": "日志",
+      "state": "verified",
+      "display_name": "日志",
+      "intent": {
+        "operation": "CreateProjectModule",
+        "module_name": "日志",
+        "parent_module_id": null
+      },
+      "intent_at": "2026-10-10T10:23:45+00:00",
+      "module_id": 6020457,
+      "remote_name_actual": "日志",
+      "response": {
+        "module_id": 6020457,
+        "module_name": "日志",
+        "owner": {
+          "user_name": "ChesterNotChest",
+          "user_num_id": 1667266,
+          "user_id": "e7db896178df43ae802c585376b2a7f9",
+          "nick_name": "卫煜文24301105"
+        },
+        "description": "日志 / backend--journal, frontend--field-journal, frontend--field-home",
+        "deepth": 1,
+        "is_parent": false,
+        "children": []
+      },
+      "problems": [],
+      "verified_at": "2026-10-10T10:23:46+00:00"
+    }
+  },
+  "items": {
+    "journal.epic": {
+      "source_key": "journal.epic",
+      "state": "verified",
+      "tracker_id": 5,
+      "name": "日志业务表模块",
+      "parent_source_key": null,
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.epic</strong></p><p>日志以「创建人 + 业务日期」为唯一记录，覆盖逐日原文写入与保护（同一人同一天一条、当天可改写、历史只读、先存原文再触发报告、不做 AI 拆解），授权与查询（jrnl 查看增改配置、最近十天查询与主页显示），以及页面阅读与任务引用（历史全量只读阅读、原文中手动引用任务）。任务引用只保留用户手动引用能力，本轮不新增或迁移独立关系表，不产生衍生日志表记录。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. common</p><p>3. role-permission</p><p>4. task</p><p>5. user</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 5,
+        "name": "日志业务表模块",
+        "parent_issue_id": null,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:23:47+00:00",
+      "issue_id": 71163459,
+      "response": {
+        "id": 71163459,
+        "name": "日志业务表模块",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 5,
+          "name": "Epic"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:23:47",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": null,
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:47",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.epic</strong></p><p>日志以「创建人 + 业务日期」为唯一记录，覆盖逐日原文写入与保护（同一人同一天一条、当天可改写、历史只读、先存原文再触发报告、不做 AI 拆解），授权与查询（jrnl 查看增改配置、最近十天查询与主页显示），以及页面阅读与任务引用（历史全量只读阅读、原文中手动引用任务）。任务引用只保留用户手动引用能力，本轮不新增或迁移独立关系表，不产生衍生日志表记录。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. common</p><p>3. role-permission</p><p>4. task</p><p>5. user</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:23:47+00:00",
+      "verified_at": "2026-10-10T10:23:47+00:00"
+    },
+    "journal.feature.daily-write": {
+      "source_key": "journal.feature.daily-write",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "逐日日志写入与保护",
+      "parent_source_key": "journal.epic",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.feature.daily-write</strong></p><p>日志身份与唯一键、当天写入窗口、原文保存与报告生成隔离，以及不做 AI 拆解。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "逐日日志写入与保护",
+        "parent_issue_id": 71163459,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:23:49+00:00",
+      "issue_id": 71163462,
+      "response": {
+        "id": 71163462,
+        "name": "逐日日志写入与保护",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:23:49",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163459,
+          "name": "日志业务表模块"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:49",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.feature.daily-write</strong></p><p>日志身份与唯一键、当天写入窗口、原文保存与报告生成隔离，以及不做 AI 拆解。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:23:49+00:00",
+      "verified_at": "2026-10-10T10:23:50+00:00"
+    },
+    "journal.story.record-fields": {
+      "source_key": "journal.story.record-fields",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "记录日志原文、业务日期与创建人",
+      "parent_source_key": "journal.feature.daily-write",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.record-fields</strong></p><p>每条日志持久化为包含日志 id、日志原文、业务日期和创建人 id 的记录。创建人指向 backend--user 中存在的用户；日期是业务日期而非原文文本中的日期；原文保持用户提交的内容，不用 AI 改写结果替换。创建人身份数据由 user 模块提供，本模块只保存引用。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志记录标识原文日期和创建人</p><p><strong>验收条件</strong></p><p>1. 读取一条日志时能确定其标识、原文、业务日期与创建人，原文与已接受的用户输入一致</p><p>2. 新建日志所指向的用户不存在时写入失败，不生成孤立日志</p><p><strong>跨模块依赖</strong></p><p>1. user</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "记录日志原文、业务日期与创建人",
+        "parent_issue_id": 71163462,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:23:51+00:00",
+      "issue_id": 71163466,
+      "response": {
+        "id": 71163466,
+        "name": "记录日志原文、业务日期与创建人",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:23:52",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163462,
+          "name": "逐日日志写入与保护"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:52",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.record-fields</strong></p><p>每条日志持久化为包含日志 id、日志原文、业务日期和创建人 id 的记录。创建人指向 backend--user 中存在的用户；日期是业务日期而非原文文本中的日期；原文保持用户提交的内容，不用 AI 改写结果替换。创建人身份数据由 user 模块提供，本模块只保存引用。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志记录标识原文日期和创建人</p><p><strong>验收条件</strong></p><p>1. 读取一条日志时能确定其标识、原文、业务日期与创建人，原文与已接受的用户输入一致</p><p>2. 新建日志所指向的用户不存在时写入失败，不生成孤立日志</p><p><strong>跨模块依赖</strong></p><p>1. user</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:23:52+00:00",
+      "verified_at": "2026-10-10T10:23:53+00:00"
+    },
+    "journal.story.day-edit-record": {
+      "source_key": "journal.story.day-edit-record",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "当天日志写入、改写与历史原文保护",
+      "parent_source_key": "journal.feature.daily-write",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.day-edit-record</strong></p><p>同一人同一天只保留一条日志，当天编辑区对该条做保存、修改或整篇重写，历史原文保持只读。后端以「创建人 id、日期」为逻辑唯一键，以服务端配置的东八区（UTC+08:00）业务时区确定当前日期；新建归属当前日期，只有当前日期的日志可修改或重写，不通过修改日期或创建人绕过，权限矩阵放行仍须满足日期限制，客户端本地日期不作为写入判据。前端日志面只展示日志：上方为当天日志编辑区，下方为全部历史日志摘要列表；每人每天至多一条，再次进入进入已有当日日志；一条日志记录当天工作与未来计划两部分，既有内容结构保持不变；当天编辑区保留保存及修改、重写同一条日志的操作，日期栏右侧不保留修改按钮。界面文案与代码标识中的「日志」指用户个人日志（Journal／个人面板），程序运行日志使用其它命名。日志页日期显示格式（Q-56 第 6 项：日志页 `2026-09-23 周三`、历史日志 `2026-09-22 周二` 与视图页 `2026.09` 两套并存）尚未裁决，本条不自行统一或改格式。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志以人加日期为单位持久化</p><p>2. backend--journal :: 日志当天可改写历史原文只读</p><p>3. frontend--field-journal :: 每人每天一条</p><p>4. frontend--field-journal :: 日志记录当天工作与未来计划</p><p>5. frontend--field-journal :: 当天编辑与历史阅读分区</p><p>6. frontend--field-journal :: 「日志」指个人日志而非运行日志</p><p><strong>验收条件</strong></p><p>1. 同一创建人在同一天已有日志并再次提交时，在允许改写的情况下更新已有记录，不产生第二条</p><p>2. 同一创建人同一天的两个写入同时到达时，存储中仍只有一条该人该日的日志</p><p>3. 有写权限的操作者重写当天日志时更新该日志原文，记录身份与日期保持不变</p><p>4. 操作者请求修改此前日期的日志原文（包括管理员请求）时拒绝改写，历史原文保持不变</p><p>5. 客户端在前一天打开编辑、而写入时服务端业务日期已变更时，按写入时的业务日期拒绝改写，不以客户端打开时间放行</p><p>6. 用户在已有当日日志的情况下再次进入日志页面时，系统进入该条已有日志，而不是新建第二条</p><p>7. 用户填写一条日志时，其中包含当天工作的记录与后续计划的记录，既有当天工作与未来计划内容结构保持不变</p><p>8. 用户在当天已有日志的情况下修改或重写并保存时，更新当天同一条日志，不创建第二条</p><p>9. 切换到日志面时，上方显示当天日志、下方显示历史摘要，不混入任务列表或日志条，允许在原文中手动引用任务，也没有日期栏右侧修改按钮</p><p>10. 检查界面文案与代码标识时，「日志」均指个人日志；程序运行日志使用其它命名，不与之混用</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-56</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "当天日志写入、改写与历史原文保护",
+        "parent_issue_id": 71163462,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:23:54+00:00",
+      "issue_id": 71163470,
+      "response": {
+        "id": 71163470,
+        "name": "当天日志写入、改写与历史原文保护",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:23:55",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163462,
+          "name": "逐日日志写入与保护"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:55",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.day-edit-record</strong></p><p>同一人同一天只保留一条日志，当天编辑区对该条做保存、修改或整篇重写，历史原文保持只读。后端以「创建人 id、日期」为逻辑唯一键，以服务端配置的东八区（UTC+08:00）业务时区确定当前日期；新建归属当前日期，只有当前日期的日志可修改或重写，不通过修改日期或创建人绕过，权限矩阵放行仍须满足日期限制，客户端本地日期不作为写入判据。前端日志面只展示日志：上方为当天日志编辑区，下方为全部历史日志摘要列表；每人每天至多一条，再次进入进入已有当日日志；一条日志记录当天工作与未来计划两部分，既有内容结构保持不变；当天编辑区保留保存及修改、重写同一条日志的操作，日期栏右侧不保留修改按钮。界面文案与代码标识中的「日志」指用户个人日志（Journal／个人面板），程序运行日志使用其它命名。日志页日期显示格式（Q-56 第 6 项：日志页 `2026-09-23 周三`、历史日志 `2026-09-22 周二` 与视图页 `2026.09` 两套并存）尚未裁决，本条不自行统一或改格式。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志以人加日期为单位持久化</p><p>2. backend--journal :: 日志当天可改写历史原文只读</p><p>3. frontend--field-journal :: 每人每天一条</p><p>4. frontend--field-journal :: 日志记录当天工作与未来计划</p><p>5. frontend--field-journal :: 当天编辑与历史阅读分区</p><p>6. frontend--field-journal :: 「日志」指个人日志而非运行日志</p><p><strong>验收条件</strong></p><p>1. 同一创建人在同一天已有日志并再次提交时，在允许改写的情况下更新已有记录，不产生第二条</p><p>2. 同一创建人同一天的两个写入同时到达时，存储中仍只有一条该人该日的日志</p><p>3. 有写权限的操作者重写当天日志时更新该日志原文，记录身份与日期保持不变</p><p>4. 操作者请求修改此前日期的日志原文（包括管理员请求）时拒绝改写，历史原文保持不变</p><p>5. 客户端在前一天打开编辑、而写入时服务端业务日期已变更时，按写入时的业务日期拒绝改写，不以客户端打开时间放行</p><p>6. 用户在已有当日日志的情况下再次进入日志页面时，系统进入该条已有日志，而不是新建第二条</p><p>7. 用户填写一条日志时，其中包含当天工作的记录与后续计划的记录，既有当天工作与未来计划内容结构保持不变</p><p>8. 用户在当天已有日志的情况下修改或重写并保存时，更新当天同一条日志，不创建第二条</p><p>9. 切换到日志面时，上方显示当天日志、下方显示历史摘要，不混入任务列表或日志条，允许在原文中手动引用任务，也没有日期栏右侧修改按钮</p><p>10. 检查界面文案与代码标识时，「日志」均指个人日志；程序运行日志使用其它命名，不与之混用</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-56</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:23:55+00:00",
+      "verified_at": "2026-10-10T10:23:55+00:00"
+    },
+    "journal.story.save-before-report": {
+      "source_key": "journal.story.save-before-report",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "先保存原文再触发报告，报告失败不回滚",
+      "parent_source_key": "journal.feature.daily-write",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.save-before-report</strong></p><p>用户提交的日志原文在报告模型调用前保存。原文保存失败不触发报告；报告生成或报告写入失败不回滚原文保存。自动生成流程由 ai-report 模块负责，本模块只保证保存结果与生成失败分别可识别。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志原文保存独立于报告生成</p><p><strong>验收条件</strong></p><p>1. 已保存日志后报告生成失败时，日志原文和日期归属仍可查询，报告失败单独如实反馈</p><p>2. 日志写入因权限、日期或存储失败而未提交时，不用未保存内容触发报告，也不返回原文保存成功</p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "先保存原文再触发报告，报告失败不回滚",
+        "parent_issue_id": 71163462,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:23:57+00:00",
+      "issue_id": 71163475,
+      "response": {
+        "id": 71163475,
+        "name": "先保存原文再触发报告，报告失败不回滚",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:23:57",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163462,
+          "name": "逐日日志写入与保护"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:23:57",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.save-before-report</strong></p><p>用户提交的日志原文在报告模型调用前保存。原文保存失败不触发报告；报告生成或报告写入失败不回滚原文保存。自动生成流程由 ai-report 模块负责，本模块只保证保存结果与生成失败分别可识别。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志原文保存独立于报告生成</p><p><strong>验收条件</strong></p><p>1. 已保存日志后报告生成失败时，日志原文和日期归属仍可查询，报告失败单独如实反馈</p><p>2. 日志写入因权限、日期或存储失败而未提交时，不用未保存内容触发报告，也不返回原文保存成功</p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:23:57+00:00",
+      "verified_at": "2026-10-10T10:23:58+00:00"
+    },
+    "journal.story.no-ai-split": {
+      "source_key": "journal.story.no-ai-split",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "原文整体保存不做 AI 拆解",
+      "parent_source_key": "journal.feature.daily-write",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.no-ai-split</strong></p><p>已保存的原文直接作为报告输入；不调用 AI 对原文分条、拆解任务或生成衍生日志表记录。用户引用任务的能力不依赖 AI 拆解，AI 也不自动建立任务关联。不恢复 AI 日志拆解与衍生表。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志不产生 AI 拆解的衍生记录</p><p><strong>验收条件</strong></p><p>1. 用户保存含多个工作事项的原文时，原文整体保存并供报告分析，不产生 AI 拆出的日志条</p><p>2. 不新增日志分条、AI 衍生记录或任务关系衍生表</p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. task</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "原文整体保存不做 AI 拆解",
+        "parent_issue_id": 71163462,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:23:59+00:00",
+      "issue_id": 71163478,
+      "response": {
+        "id": 71163478,
+        "name": "原文整体保存不做 AI 拆解",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:24:00",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163462,
+          "name": "逐日日志写入与保护"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:24:00",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.no-ai-split</strong></p><p>已保存的原文直接作为报告输入；不调用 AI 对原文分条、拆解任务或生成衍生日志表记录。用户引用任务的能力不依赖 AI 拆解，AI 也不自动建立任务关联。不恢复 AI 日志拆解与衍生表。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志不产生 AI 拆解的衍生记录</p><p><strong>验收条件</strong></p><p>1. 用户保存含多个工作事项的原文时，原文整体保存并供报告分析，不产生 AI 拆出的日志条</p><p>2. 不新增日志分条、AI 衍生记录或任务关系衍生表</p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p>2. task</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:24:00+00:00",
+      "verified_at": "2026-10-10T10:24:01+00:00"
+    },
+    "journal.feature.access-and-query": {
+      "source_key": "journal.feature.access-and-query",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "授权与查询",
+      "parent_source_key": "journal.epic",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.feature.access-and-query</strong></p><p>按 jrnl 查看与增改配置判定日志读写，并按创建人与业务日期区间查询、供主页最近日志区域显示。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "授权与查询",
+        "parent_issue_id": 71163459,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:24:02+00:00",
+      "issue_id": 71163484,
+      "response": {
+        "id": 71163484,
+        "name": "授权与查询",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:24:03",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163459,
+          "name": "日志业务表模块"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:24:03",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.feature.access-and-query</strong></p><p>按 jrnl 查看与增改配置判定日志读写，并按创建人与业务日期区间查询、供主页最近日志区域显示。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:24:03+00:00",
+      "verified_at": "2026-10-10T10:24:03+00:00"
+    },
+    "journal.story.resource-permission": {
+      "source_key": "journal.story.resource-permission",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "日志读写权限与资源归属",
+      "parent_source_key": "journal.feature.access-and-query",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.resource-permission</strong></p><p>日志模块根据创建人提供资源归属事实，并引用 backend--role-permission 的 `jrnl` 查看与增改配置。查看按职位层级与日志创建人比较放行，不以共同部门替代职位比较；非管理员只能写自己的日志，且不得通过请求参数伪造创建人，日志归属取自经过认证的操作者身份。管理员的日志增改在权限矩阵中为完全放行，本模块不新增禁止管理员写他人日志的限制；日期限制仍适用于所有放行者。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志读写采用日志资源权限</p><p><strong>验收条件</strong></p><p>1. 配置为自己或下级的操作者读取严格低于其职位的用户日志时，按职位层级和日志创建人放行，无需以共同部门替代职位比较</p><p>2. 非管理员请求创建或改写另一名用户的日志时，按日志增改的自己准则拒绝，不保存原文、不触发报告</p><p>3. 非管理员不得通过请求参数伪造创建人；日志归属取自经过认证的操作者身份，请求参数中的创建人不能使非管理员改写他人日志</p><p>4. 管理员按其 jrnl 增改配置（完全放行）创建或改写他人当天日志时，不被本模块的创建人限制拦截，仍受业务日期只读限制约束</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "日志读写权限与资源归属",
+        "parent_issue_id": 71163484,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:24:05+00:00",
+      "issue_id": 71163487,
+      "response": {
+        "id": 71163487,
+        "name": "日志读写权限与资源归属",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:24:05",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163484,
+          "name": "授权与查询"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:24:05",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.resource-permission</strong></p><p>日志模块根据创建人提供资源归属事实，并引用 backend--role-permission 的 `jrnl` 查看与增改配置。查看按职位层级与日志创建人比较放行，不以共同部门替代职位比较；非管理员只能写自己的日志，且不得通过请求参数伪造创建人，日志归属取自经过认证的操作者身份。管理员的日志增改在权限矩阵中为完全放行，本模块不新增禁止管理员写他人日志的限制；日期限制仍适用于所有放行者。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志读写采用日志资源权限</p><p><strong>验收条件</strong></p><p>1. 配置为自己或下级的操作者读取严格低于其职位的用户日志时，按职位层级和日志创建人放行，无需以共同部门替代职位比较</p><p>2. 非管理员请求创建或改写另一名用户的日志时，按日志增改的自己准则拒绝，不保存原文、不触发报告</p><p>3. 非管理员不得通过请求参数伪造创建人；日志归属取自经过认证的操作者身份，请求参数中的创建人不能使非管理员改写他人日志</p><p>4. 管理员按其 jrnl 增改配置（完全放行）创建或改写他人当天日志时，不被本模块的创建人限制拦截，仍受业务日期只读限制约束</p><p><strong>跨模块依赖</strong></p><p>1. role-permission</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:24:05+00:00",
+      "verified_at": "2026-10-10T10:24:06+00:00"
+    },
+    "journal.story.recent-journal-query": {
+      "source_key": "journal.story.recent-journal-query",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "最近十天查询与主页最近日志显示",
+      "parent_source_key": "journal.feature.access-and-query",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.recent-journal-query</strong></p><p>后端支持按创建人和业务日期区间查询并逐条核验查看权限；「最近十天」取当前业务日期及此前九天，按日期倒序返回实际存在的日志，没有日志的日期不伪造记录。同一合同供员工端主页右下区域使用：展示当前用户最近十个自然日（今天及之前九天，包含今天）的个人日志，按日期从近到远排列，无日志的日期跳过、不向更早日期取记录补足十条，数据来自本人既有日志而非程序运行日志。点击摘要进入只读全文的行为属历史阅读 Story。主页日志区域所在的两面翻转等公共外壳由 common 模块负责。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志按创建人及日期区间查询</p><p>2. frontend--field-home :: 本人日志展示近十个自然日</p><p><strong>验收条件</strong></p><p>1. 查询本人最近十天且只有四个日期保存了日志时，返回这四条及各自日期，不把十天解释为任意最近十条，也不为没有日志的日期伪造记录补齐十条</p><p>2. 日期区间起点晚于终点时返回可识别的参数失败，不返回无边界的全部日志</p><p>3. 当前用户在近十个自然日内有多条日志时，仅展示该日期范围内本人的日志，并按日期倒序排列</p><p>4. 近十个自然日内只有四天有日志、而更早日期仍有日志时，只展示这四天的日志，不展示更早记录补足十条</p><p><strong>跨模块依赖</strong></p><p>1. common</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "最近十天查询与主页最近日志显示",
+        "parent_issue_id": 71163484,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:24:07+00:00",
+      "issue_id": 71163490,
+      "response": {
+        "id": 71163490,
+        "name": "最近十天查询与主页最近日志显示",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:24:08",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163484,
+          "name": "授权与查询"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:24:08",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.recent-journal-query</strong></p><p>后端支持按创建人和业务日期区间查询并逐条核验查看权限；「最近十天」取当前业务日期及此前九天，按日期倒序返回实际存在的日志，没有日志的日期不伪造记录。同一合同供员工端主页右下区域使用：展示当前用户最近十个自然日（今天及之前九天，包含今天）的个人日志，按日期从近到远排列，无日志的日期跳过、不向更早日期取记录补足十条，数据来自本人既有日志而非程序运行日志。点击摘要进入只读全文的行为属历史阅读 Story。主页日志区域所在的两面翻转等公共外壳由 common 模块负责。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. backend--journal :: 日志按创建人及日期区间查询</p><p>2. frontend--field-home :: 本人日志展示近十个自然日</p><p><strong>验收条件</strong></p><p>1. 查询本人最近十天且只有四个日期保存了日志时，返回这四条及各自日期，不把十天解释为任意最近十条，也不为没有日志的日期伪造记录补齐十条</p><p>2. 日期区间起点晚于终点时返回可识别的参数失败，不返回无边界的全部日志</p><p>3. 当前用户在近十个自然日内有多条日志时，仅展示该日期范围内本人的日志，并按日期倒序排列</p><p>4. 近十个自然日内只有四天有日志、而更早日期仍有日志时，只展示这四天的日志，不展示更早记录补足十条</p><p><strong>跨模块依赖</strong></p><p>1. common</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:24:08+00:00",
+      "verified_at": "2026-10-10T10:24:08+00:00"
+    },
+    "journal.feature.page-reading": {
+      "source_key": "journal.feature.page-reading",
+      "state": "verified",
+      "tracker_id": 6,
+      "name": "页面阅读与任务引用",
+      "parent_source_key": "journal.epic",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.feature.page-reading</strong></p><p>全部历史摘要与只读全文阅读，以及在原文中手动引用任务。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 6,
+        "name": "页面阅读与任务引用",
+        "parent_issue_id": 71163459,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:24:10+00:00",
+      "issue_id": 71163496,
+      "response": {
+        "id": 71163496,
+        "name": "页面阅读与任务引用",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 6,
+          "name": "Feature"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:24:11",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163459,
+          "name": "日志业务表模块"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": null,
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:24:11",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.feature.page-reading</strong></p><p>全部历史摘要与只读全文阅读，以及在原文中手动引用任务。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/backend--journal/spec.md\">openspec/specs/backend--journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:24:11+00:00",
+      "verified_at": "2026-10-10T10:24:11+00:00"
+    },
+    "journal.story.history-read": {
+      "source_key": "journal.story.history-read",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "全部历史摘要与只读全文阅读",
+      "parent_source_key": "journal.feature.page-reading",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.history-read</strong></p><p>日志页面支持保存当天日志与查询当前用户全部历史日志。历史日志按日期倒序展示摘要并提供滚动条，可打开阅读全文，但不可修改；报告生成失败时如实提示，原文仍可只读查询。主页亦按同一只读合同提供日志全文阅读，不在主页改写历史日志。历史摘要的日期显示格式沿用 Q-56 第 6 项的待裁决状态，本条不自行统一。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-journal :: 日志的新增与历史查询</p><p>2. frontend--field-journal :: 当天编辑与历史阅读分区</p><p>3. frontend--field-home :: 主页摘要允许详情阅读</p><p><strong>验收条件</strong></p><p>1. 用户提交一条新日志后，该日志被保存并可在历史中查到</p><p>2. 用户查看历史日志时，系统以日期倒序呈现本人全部历史日志摘要，可滚动查看并打开只读全文</p><p>3. 用户打开某条历史日志摘要时可以阅读全文，但没有修改、重写或保存历史变更的操作</p><p>4. 用户已保存日志而后续报告生成失败时，系统如实提示报告失败，原文仍可在历史中只读查询</p><p>5. 用户点击主页右下已有日志摘要时可阅读对应日志全文，但不可在主页改写历史日志</p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-56</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "全部历史摘要与只读全文阅读",
+        "parent_issue_id": 71163496,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:24:13+00:00",
+      "issue_id": 71163498,
+      "response": {
+        "id": 71163498,
+        "name": "全部历史摘要与只读全文阅读",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:24:13",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163496,
+          "name": "页面阅读与任务引用"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:24:13",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.history-read</strong></p><p>日志页面支持保存当天日志与查询当前用户全部历史日志。历史日志按日期倒序展示摘要并提供滚动条，可打开阅读全文，但不可修改；报告生成失败时如实提示，原文仍可只读查询。主页亦按同一只读合同提供日志全文阅读，不在主页改写历史日志。历史摘要的日期显示格式沿用 Q-56 第 6 项的待裁决状态，本条不自行统一。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-home/spec.md\">openspec/specs/frontend--field-home/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-journal :: 日志的新增与历史查询</p><p>2. frontend--field-journal :: 当天编辑与历史阅读分区</p><p>3. frontend--field-home :: 主页摘要允许详情阅读</p><p><strong>验收条件</strong></p><p>1. 用户提交一条新日志后，该日志被保存并可在历史中查到</p><p>2. 用户查看历史日志时，系统以日期倒序呈现本人全部历史日志摘要，可滚动查看并打开只读全文</p><p>3. 用户打开某条历史日志摘要时可以阅读全文，但没有修改、重写或保存历史变更的操作</p><p>4. 用户已保存日志而后续报告生成失败时，系统如实提示报告失败，原文仍可在历史中只读查询</p><p>5. 用户点击主页右下已有日志摘要时可阅读对应日志全文，但不可在主页改写历史日志</p><p><strong>跨模块依赖</strong></p><p>1. ai-report</p><p><strong>待确认事项（未定值）</strong></p><p>1. Q-56</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:24:13+00:00",
+      "verified_at": "2026-10-10T10:24:14+00:00"
+    },
+    "journal.story.page-task-reference": {
+      "source_key": "journal.story.page-task-reference",
+      "state": "verified",
+      "tracker_id": 7,
+      "name": "在原文中手动引用任务",
+      "parent_source_key": "journal.feature.page-reading",
+      "module_remote_name": "日志",
+      "expected_description": "<p><strong>来源标识：journal.story.page-task-reference</strong></p><p>日志支持通过引用任务的方式把已有任务快速加入当天日志。引用关系来自用户手动操作，不依赖 AI 拆解，不生成衍生日志条，AI 也不自动建立任务关联。本轮只保留引用能力，不新增或迁移日志与任务的独立关系表（跨表协作引用 task 模块）。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-journal :: 可以关联任务</p><p><strong>验收条件</strong></p><p>1. 用户在日志中引用一个已有任务时，该任务被加入当天日志，且仍与原任务保持关联</p><p>2. 引用由用户手动发起，AI 不自动建立任务关联，也不生成衍生日志条</p><p><strong>跨模块依赖</strong></p><p>1. task</p>",
+      "intent": {
+        "operation": "CreateIssueV4",
+        "tracker_id": 7,
+        "name": "在原文中手动引用任务",
+        "parent_issue_id": 71163496,
+        "module_id": 6020457
+      },
+      "intent_at": "2026-10-10T10:24:15+00:00",
+      "issue_id": 71163502,
+      "response": {
+        "id": 71163502,
+        "name": "在原文中手动引用任务",
+        "done_ratio": 0,
+        "tracker": {
+          "id": 7,
+          "name": "Story"
+        },
+        "priority": {
+          "id": 2,
+          "name": "中"
+        },
+        "security_level": null,
+        "order": {
+          "id": 1,
+          "name": "1"
+        },
+        "severity": {
+          "id": 12,
+          "name": "一般"
+        },
+        "status": {
+          "id": 1,
+          "name": "新建"
+        },
+        "release_dev": "",
+        "find_release_dev": "",
+        "env": null,
+        "updated_time": "2026-10-10 18:24:16",
+        "begin_time": "",
+        "end_time": "",
+        "project": {
+          "project_num_id": 13650682,
+          "project_id": "63a38a7675b34b5a8dfec42659837fe6",
+          "project_name": "爱与正义的火箭队"
+        },
+        "parent_issue": {
+          "id": 71163496,
+          "name": "页面阅读与任务引用"
+        },
+        "module": {
+          "id": 6020457,
+          "name": "日志"
+        },
+        "domain": null,
+        "iteration": null,
+        "story_point": {
+          "id": 3,
+          "name": "1"
+        },
+        "expected_work_hours": 0.0,
+        "actual_work_hours": 0.0,
+        "created_time": "2026-10-10 18:24:16",
+        "custom_fields": [],
+        "new_custom_fields": [],
+        "assigned_cc_user": null,
+        "assigned_user": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "creator": {
+          "user_id": null,
+          "user_num_id": null,
+          "id": 1667266,
+          "name": "ChesterNotChest",
+          "nick_name": "卫煜文24301105",
+          "first_name": "ChesterNotChest"
+        },
+        "developer": null,
+        "closed_time": null,
+        "tag_list": null,
+        "accessories": null,
+        "description": "<p><strong>来源标识：journal.story.page-task-reference</strong></p><p>日志支持通过引用任务的方式把已有任务快速加入当天日志。引用关系来自用户手动操作，不依赖 AI 拆解，不生成衍生日志条，AI 也不自动建立任务关联。本轮只保留引用能力，不新增或迁移日志与任务的独立关系表（跨表协作引用 task 模块）。</p><p><strong>来源规格</strong></p><p><a href=\"https://github.com/ChesterNotChest/pandora-actions/blob/spec-codearts-init/openspec/specs/frontend--field-journal/spec.md\">openspec/specs/frontend--field-journal/spec.md</a></p><p><strong>覆盖 Requirement</strong></p><p>1. frontend--field-journal :: 可以关联任务</p><p><strong>验收条件</strong></p><p>1. 用户在日志中引用一个已有任务时，该任务被加入当天日志，且仍与原任务保持关联</p><p>2. 引用由用户手动发起，AI 不自动建立任务关联，也不生成衍生日志条</p><p><strong>跨模块依赖</strong></p><p>1. task</p>"
+      },
+      "problems": [],
+      "created_at": "2026-10-10T10:24:16+00:00",
+      "verified_at": "2026-10-10T10:24:16+00:00"
+    }
+  }
+}

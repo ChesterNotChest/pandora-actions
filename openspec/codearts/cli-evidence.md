@@ -146,6 +146,25 @@ CLI 支持据此判定并（如证据充分）启用构造。
 **干扰项警示**：`creator.id`、`assigned_user.id`、`developer.id`、`domain.id`、`order.id` 都是整数 id。
 因此工作项 id **只能**取顶层 `id`，嵌套 id **只能**走具名路径。
 
+### 6.3 受派人 `assigned_user`：**未显式分配 ≠ 无人受派**
+
+- 官方 CreateIssueV4 请求体（Table 3，<https://support.huaweicloud.com/intl/en-us/api-projectman/CreateIssueV4.html>）：
+  `assigned_id` **非必填**（Mandatory = No，Integer），说明为
+  "Handler ID, which corresponds to the numeric ID of the user information"（即用户**数字 ID** / `user_num_id`）。
+- 该页**没有文档化默认值**，也没有给出"未分配 / 无受派人"的表示法（无 `-1` / `0` / `null` 之类说明）。
+- **实测（本项目真实试点）**：脚本从未传 `assigned_id`，但创建结果响应中
+  `assigned_user.id = 1667266`，即**当前项目创建者的数字 ID** → 服务端默认把受派人置为创建者。
+- 因此对外表述只能是：**"未显式分配受派人（未传 `assigned_id`），服务默认归当前项目创建者"**；
+  **不得**写成"远端无人受派 / 无受派人"。同理，模块 `owner` 是我们显式传入的，与工作项受派人无关。
+- 默认 vs 显式动作的差别：
+  - **不传** `assigned_id` → 服务端默认（实测 = 当前创建者），字段**非空**；
+  - **显式传** `assigned_id=<user_num_id>` → 指派该数字 ID 用户（注意是数字 ID，不是 UUID）；
+  - 若将来确需真正的"未分配"，必须先确认官方是否接受某个特定取值（本页未记载），
+    **不得猜测后写入**。
+- 该页另有一处标签错位：`assigned_cc_user` 描述写 "Copy To"、`assigned_user` 描述写 "Cc recipient"
+  （与字段名不符），引用时以**字段名**为准。
+- 本工具**行为不变**：仍不传任何受派人参数，也不做任何远端更新；本条只是如实记录该默认差异。
+
 ---
 
 ## 7. 本轮修复清单（对应审查意见 1–8）
@@ -251,5 +270,7 @@ exit 0 + `[USE_ERROR]` 判失败且不回显原文、非零退出不重试、exi
 - **未确证**：`ListProjectModules` 元素字段名按同族接口采用 `module_id`/`module_name`；
   首个真实响应到达时以实际字段复核（若不符，匹配会 fail-closed 报错而非静默错配）。
 - **未确认**：模块 `description` 的 255 上限按"短字段"处理，长内容一律放工作项描述。
+- **受派人默认值**：`assigned_id` 官方非必填且未文档化默认；实测不传时服务默认归当前项目创建者
+  （§6.3）。报告与验收文案禁止表述为"无人受派"。
 - 本模块拒绝创建 Task/Bug、拒绝未验证上级、拒绝无模块工作项、拒绝删除任何远端对象。
 - 无 pip 依赖、无密钥读取/落盘/打印。

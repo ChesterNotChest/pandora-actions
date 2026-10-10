@@ -83,7 +83,41 @@
 
 ## 六、遗留缺口（待父代理审查后派发）
 
-1. 远端录入：Epic／Feature／Story 的 CodeArts 创建与 ID 回填（`remote.json`）。
-2. `backend--journal` 末尾 `## CodeArts 关联` 区的真实详情链接写入。
+1. ~~远端录入：Epic／Feature／Story 的 CodeArts 创建与 ID 回填（`remote.json`）。~~ 已完成，见第七节。
+2. `backend--journal` 末尾 `## CodeArts 关联` 区的真实详情链接写入（待一个真实详情 URL 样本，不改 SPEC）。
 3. `frontend--field-journal`、`frontend--field-home` 关联条目由共享页面关联区串行整合任务写入，本模块仅提供条目。
 4. `frontend--field-home` 的 `主页摘要允许详情阅读` 由本模块 `history-read` 覆盖日志场景，需与 task 模块确认由哪个 Story 主承担该需求项的 CodeArts 引用，避免重复创建同一需求项。
+
+## 七、远端初始化结果（真实录入，2026-10-10）
+
+执行命令：
+
+```
+python -B openspec/codearts/scripts/codearts_req.py ensure --draft openspec/codearts/modules/journal/draft.json --apply
+python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec/codearts/modules/journal/remote.json
+```
+
+- 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`）——全部对象仅在此项目。
+- 远端模块：`日志`，`module_id=6020457`，state=`verified`。
+- 层级计数：**1 Epic ＋ 3 Feature ＋ 8 Story = 12 项**；全部 `新建`／`中`；无 Task／Bug／迭代／期限。
+- 校验结果：12/12 `state=verified`、`problems=0`；`unknown_outcome=0`、`conflict=0`、`unverified=0`，无 API 失败，未发生重试创建。
+- 受派人：未显式指定，API 默认 `assigned_user=ChesterNotChest`（当前创建者），非业务分配决定。
+
+| 层级 | 名称 | source_key | issue_id |
+|---|---|---|---|
+| Epic | 日志业务表模块 | `journal.epic` | 71163459 |
+| Feature | 逐日日志写入与保护 | `journal.feature.daily-write` | 71163462 |
+| Story | 记录日志原文、业务日期与创建人 | `journal.story.record-fields` | 71163466 |
+| Story | 当天日志写入、改写与历史原文保护 | `journal.story.day-edit-record` | 71163470 |
+| Story | 先保存原文再触发报告，报告失败不回滚 | `journal.story.save-before-report` | 71163475 |
+| Story | 原文整体保存不做 AI 拆解 | `journal.story.no-ai-split` | 71163478 |
+| Feature | 授权与查询 | `journal.feature.access-and-query` | 71163484 |
+| Story | 日志读写权限与资源归属 | `journal.story.resource-permission` | 71163487 |
+| Story | 最近十天查询与主页最近日志显示 | `journal.story.recent-journal-query` | 71163490 |
+| Feature | 页面阅读与任务引用 | `journal.feature.page-reading` | 71163496 |
+| Story | 全部历史摘要与只读全文阅读 | `journal.story.history-read` | 71163498 |
+| Story | 在原文中手动引用任务 | `journal.story.page-task-reference` | 71163502 |
+
+父子关系核验：3 个 Feature 的 `parent_issue` 均为 Epic 71163459；8 个 Story 的 `parent_issue` 分别为所属 Feature（71163462／71163484／71163496）；全部对象 `module=日志`。
+
+未决与分段保留：Q-56 仍为待裁决项，随 `day-edit-record`、`history-read` 的描述进入远端；跨模块依赖（user／role-permission／ai-report／task／common）按 Story 分别记录，未合并成全局依赖。本轮只改 `modules/journal/remote.json` 与 `review.md`，未改 draft 设计、未改 SPEC、未动共享脚本／认证／Git。
