@@ -11,4 +11,4 @@
 ## 3. 验证与规格对齐
 
 - [ ] 3.1 用现有测试方式覆盖两端登录、五种职位、直接调用和原业务权限，运行适用检查；记录通过、失败或环境阻塞，不安装未授权依赖。
-- [ ] 3.2 经授权同步时仅更新 frontend--admin-shell、backend--access-control 的新增要求及 Purpose；运行 `openspec.cmd validate restrict-admin-login --strict`，同步后再运行 `openspec.cmd validate --specs --strict`。
+- [ ] 3.2 经授权同步时仅更新 frontend--admin-shell、backend--role-permission 的新增要求及 Purpose；运行 `openspec.cmd validate restrict-admin-login --strict`，同步后再运行 `openspec.cmd validate --specs --strict`。

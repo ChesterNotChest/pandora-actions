@@ -18,7 +18,7 @@
 ### Modified Capabilities
 
 - `frontend--admin-shell`：管理端登录准入及失败时不进入工作区。
-- `backend--access-control`：管理端登录时的职位校验，独立于原资源操作权限。
+- `backend--role-permission`：管理端登录时的职位校验，独立于原资源操作权限。
 
 ## Impact
 

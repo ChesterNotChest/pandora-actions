@@ -30,9 +30,10 @@
 # 当日起拒绝一切提交 —— 而一个把正常提交也拦下的钩子，实际后果是所有
 # 人都改去用 --no-verify，规则随之作废。
 #
-# 判据取 spec.md 被【新增】：一个 capability 首次出现，必然伴随一份
-# spec.md 被新增。用文件而非目录做判据，是因为 git 不追踪空目录，
-# 目录的新增在 diff 里不显式出现。
+# 主规格以 spec.md 被新增为判据；变更中的 delta 则先检查 HEAD 是否
+# 已有对应主规格。delta 文件新增不等于 capability 新增，否则对旧
+# capability 的第一次修改也会被错误拦截。用文件而非目录做判据，
+# 是因为 git 不追踪空目录。
 #
 # 由此自动放行的三类：
 #   · 改存量正文   —— 记为 M，不是 A
@@ -64,6 +65,11 @@ while IFS= read -r path; do
       cap=${path#openspec/changes/}
       cap=${cap#*/specs/}
       cap=${cap%/spec.md}
+      # 修改或移除既有 capability 的 delta 保留既有标识。
+      # 查 HEAD 而非工作区：本次迁移可能已删除旧主规格。
+      if git cat-file -e "HEAD:openspec/specs/$cap/spec.md" 2>/dev/null; then
+        continue
+      fi
       ;;
     *)
       continue

@@ -73,5 +73,5 @@ AI 分析页面 SHALL 使用“个人画像”“近期建议”“职业规划�
 
 ## Related Specifications
 
-- [画像与建议的生成、呈现要求](../backend--ai-analysis/spec.md)
+- [画像与建议的生成、呈现要求](../backend--ai-report/spec.md)
 - [报告与可见范围](../backend--ai-report/spec.md)

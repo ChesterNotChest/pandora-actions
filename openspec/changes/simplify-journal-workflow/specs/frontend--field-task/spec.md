@@ -1,8 +1,8 @@
 ## REMOVED Requirements
 
 ### Requirement: 任务的可见属性
-**Reason**: 列表改为紧凑摘要，完整属性由独立详情页承载且进度暂隐藏。
-**Migration**: 参见 frontend--field-task-detail，任务本身字段不变。
+**Reason**: 完整属性归详情页。
+**Migration**: 参见 frontend--field-task-detail，保留进度位置但口径待定。
 
 ## MODIFIED Requirements
 
@@ -16,7 +16,7 @@
 ## ADDED Requirements
 
 ### Requirement: 任务面保留两类关联任务
-任务面 SHALL 展示与当前用户相关的公司任务和个人任务，不因日志面取消任务列表而取消任务面或排除任一来源。列表 SHALL NOT 展示任务进度，完整信息由详情页呈现。
+任务面 SHALL 展示与当前用户相关的公司任务和个人任务，不因日志面取消任务列表而取消任务面或排除任一来源。列表保持名称与详情的紧凑展示，进度及其他完整信息由详情页按已确认口径呈现。
 
 #### Scenario: 两类任务保留
 - **WHEN** 当前用户同时有关联公司任务与个人任务

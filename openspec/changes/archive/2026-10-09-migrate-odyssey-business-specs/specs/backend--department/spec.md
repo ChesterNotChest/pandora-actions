@@ -1,0 +1,36 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: 部门记录标识名称与负责人
+系统 SHALL 持久化部门，每条部门记录 SHALL 包含部门 id、部门名与部门负责人 id。部门负责人 id SHALL 对应一名用户。
+
+#### Scenario: 部门有负责人
+- **WHEN** 一个部门被创立
+- **THEN** 该部门记录中包含其标识、名称与负责人
+
+#### Scenario: 负责人引用有效用户
+- **WHEN** 创建或修改部门时指定的负责人用户不存在
+- **THEN** 拒绝写入并报告该用户不存在，已有部门记录不被修改
+
+### Requirement: 创始人创立部门并任命负责人
+创始人 SHALL 能创立部门并任命部门负责人；部门操作的访问判定 SHALL 引用 `backend--role-permission` 中的部门配置。
+
+#### Scenario: 创始人创立部门
+- **WHEN** 创始人创立一个部门并任命该部门负责人
+- **THEN** 该部门存在，且被任命者成为该部门负责人
+
+### Requirement: 部门老总只能修改自己负责的部门
+部门创建 SHALL 由管理员或创始人执行，部门老总 SHALL NOT 创建部门。部门老总 SHALL 能修改自己负责的部门，其 `crt:edit:dept` SHALL 按部门负责人 id 判定，不要求部门具有创建者字段。将部门「增改」合为 `edit` 的配置 SHALL NOT 取消创建与修改的操作边界。
+
+#### Scenario: 上级委派
+- **WHEN** 部门老总尝试创建部门
+- **THEN** 系统拦截，部门须由管理员或创始人建立并委派负责人
+
+#### Scenario: 老总修改本部门
+- **WHEN** 部门老总修改自己负责的部门
+- **THEN** 系统放行修改
+
+#### Scenario: 老总修改其他部门
+- **WHEN** 部门老总尝试修改其他负责人所负责的部门
+- **THEN** 系统拦截
