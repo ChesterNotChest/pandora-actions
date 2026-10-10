@@ -25,6 +25,8 @@ python -B openspec/codearts/audit/assoc_footer.py plan                  # 计划
 
 `assoc-plan.json` / `assoc-plan.md`（完整关联区计划）、`audit-notes.md`、`coverage.md`（上一轮严格验收报告）都在 `.cache/codearts/audit/`。仓库只保留本说明与工具源码；结论摘要见 [`../inventory.md`](../inventory.md)。排期与规划的远端证据在 `.cache/codearts/planning/`。
 
-## 稳定反链迁移衔接（本地缓存事实）
+## 稳定反链与缓存衔接（历史事实）
 
-205 个工作项的反向引用已由链接代理真实改为固定提交 `90b0673acd9cb0b6306ea674bd905bccc2073d00`（证据 `link-migration/reports/verification.json`：checked 205 / failures 0）。缓存衔接按该证据推进：模块 checkpoint 的 `response` 采用已核验 after 的**实测读取快照**（含 12 个 Epic 的真实排期日期），`expected_description`/`verified_at` 同步；意图/源键/ID 等其余字段不变。规划 12 个 Epic 的非日期基线**仅 description 推进**，其他字段不刷新。复制已有 after 快照只是缓存读取记录，不代表远端改字段。迁移前基线完整冻结在 `.cache/codearts/baseline-history/pre-stable-links/`（逐文件 SHA256，不可覆盖）；`live-verification.json` 只更新 checkpoint 哈希并如实记录回读来源，未伪造新的实时调用。此后 strict 验收不再出现旧分支反链观察项。
+205 个工作项的反向引用已真实改为固定提交 `90b0673acd9cb0b6306ea674bd905bccc2073d00`（只读核验 `link-migration/reports/verification.json`：checked 205 / failures 0）；迁移前基线完整冻结在 `.cache/codearts/baseline-history/pre-stable-links/`（逐文件 SHA256，不可覆盖）。缓存 checkpoint 的 `response`/`expected_description`/`verified_at` 按已核验 after 的实测读取快照衔接，意图/源键/ID 不变；规划非日期基线仅 description 推进。复制 after 快照只是缓存读取记录，不代表远端改字段；`live-verification.json` 未伪造新的实时调用。
+
+一次性迁移工具（`scripts/stabilize_links.py` 及其测试）已随批次迁出跟踪，只读保留在 `.cache/codearts/tool-retirement/`；完整过程叙述见该目录 `history-notes.md`。

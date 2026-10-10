@@ -31,7 +31,7 @@
 
 ## 模块与真实 ID
 
-每个业务表模块均由独立 DSH 会话负责，公共能力另设专属代理与协作验收代理，见 [责任登记](agents.md)。每个模块有且仅有一个 Epic；Feature 与 Story 按能力与可验收行为划分。
+初始化批次由 14 个 DSH 会话分工完成（每个业务表模块一个会话，公共能力另设专属与协作验收会话）；该责任登记已随批次结束移出跟踪，原件在 `.cache/codearts/tool-retirement/openspec/codearts/agents.md`。每个模块有且仅有一个 Epic；Feature 与 Story 按能力与可验收行为划分。
 
 | 模块 | 分类 module_id | Epic ID | Feature | Story |
 |---|---:|---:|---:|---:|
@@ -64,6 +64,6 @@
 - 覆盖报告：缓存 `audit/coverage.md`（绑定草稿与 checkpoint 哈希的来源、层级、描述和链接核验）。
 - CLI 与规划 API 证据：缓存 `cli-evidence.md`、`planning/api/api-evidence.md`、`planning/api/remote-plans.json`。
 - 关联区计划：缓存 `audit/assoc-plan.{json,md}`（44 份规格按实际覆盖引用 292 行需求项）。
-- 离线测试：CLI 75 项 + 远端阶段 31 项 + 关联区助手 16 项 + 清单存储 12 项 = 134 项通过（原本 74/25/14 项之外，新增固定提交反链、缓存回退/缺失与清单持久化回归）。
+- 离线测试（不触网、不写远端）：CLI 75 项 + 清单存储 12 项 + 远端阶段 31 项 + 关联区助手 16 项 + 规划工具 63 项 = 197 项通过。命令见 [`README.md`](README.md) 的「日常维护入口」。
 - 严格验收：`python -B openspec/codearts/audit/verify.py --require-remote --strict` 在本地缓存下 FAIL 0 / REVIEW 0 / PENDING 0：12 个模块、205 个工作项、44 份规格、243 条 Requirement 全部覆盖，并附清单永久映射比对；21 个业务设计问题仍未定值。
-- 稳定反链：205 个工作项的反向引用已由链接代理真实改为固定提交 `90b0673acd9cb0b6306ea674bd905bccc2073d00`（`link-migration/reports/verification.json`：checked 205 / failures 0）。缓存随之衔接：模块 checkpoint 的 `response` 采用已核验 after 的实测读取快照，意图/ID 不变；规划非日期基线仅 description 推进。迁移前基线冻结在 `baseline-history/pre-stable-links/`；严格验收中的旧分支反链观察项已归零。
+- 稳定反链：205 个工作项的反向引用已真实改为固定提交 `90b0673acd9cb0b6306ea674bd905bccc2073d00`；迁移过程与逐项核验见缓存 `link-migration/reports/verification.json` 与 `.cache/codearts/tool-retirement/`（一次性迁移工具已随批次迁出跟踪，迁移前基线冻结在 `baseline-history/pre-stable-links/`）。
