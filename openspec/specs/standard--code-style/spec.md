@@ -158,3 +158,15 @@ git update-index --chmod=+x <脚本>
 
 - **`standard--repo-layout`** —— 提交规范原在该 capability 下。移到此处是因为它讲的是**书写规范**而非**仓库形状**，与「脚本的换行与执行位」同类。移动而非复制：两处必然漂移。
 - **`procedure--prototype-workflow`** —— 该 capability 规定原型的提交不审不查，与本 capability 的格式要求并行不悖：不审的是**代码**，格式仍照此执行。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 提交信息禁止署名尾注、提交信息采用条目式格式、规范由入库的钩子执行、脚本以 LF 检出并带执行位、后端业务规格按表拆分、前端业务规格按页面拆分、业务规格迁移遵循分工边界 |
+| 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | 提交信息禁止署名尾注、提交信息采用条目式格式、规范由入库的钩子执行、脚本以 LF 检出并带执行位、后端业务规格按表拆分、前端业务规格按页面拆分、业务规格迁移遵循分工边界 |
+| 公共能力 | Story | [71163447 提交条目式格式与入库钩子](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163447) | 提交信息禁止署名尾注、提交信息采用条目式格式、规范由入库的钩子执行 |
+| 公共能力 | Story | [71163448 脚本 LF 检出与执行位](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163448) | 脚本以 LF 检出并带执行位 |
+| 公共能力 | Story | [71163449 业务规格按表按页面拆分](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163449) | 后端业务规格按表拆分、前端业务规格按页面拆分、业务规格迁移遵循分工边界 |

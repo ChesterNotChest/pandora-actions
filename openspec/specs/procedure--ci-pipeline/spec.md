@@ -121,3 +121,14 @@ CI SHALL 保存测试与覆盖率报告，失败时保留已有诊断产物。�
 #### Scenario: 工作流首次落库
 - **WHEN** 仓库新增工作流且尚无远端运行
 - **THEN** 验收记录区分本地验证、静态检查和远端结果，不宣称已在 GitHub 成功运行
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 构建在流水线环境完成、构建顺序、镜像在部署目标构建、凭据不落版本库、流水线失败即阻断、Actions 提供合入前回归反馈、平台复用检查且部署责任明确、契约链路检查阻断漂移、检查报告与必需检查分离 |
+| 公共能力 | Feature | [71163427 流水线、回归反馈与覆盖率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163427) | 构建在流水线环境完成、构建顺序、镜像在部署目标构建、凭据不落版本库、流水线失败即阻断、Actions 提供合入前回归反馈、平台复用检查且部署责任明确、契约链路检查阻断漂移、检查报告与必需检查分离 |
+| 公共能力 | Story | [71163428 流水线编译、顺序、镜像与凭据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163428) | 构建在流水线环境完成、构建顺序、镜像在部署目标构建、凭据不落版本库、流水线失败即阻断、平台复用检查且部署责任明确 |
+| 公共能力 | Story | [71163429 Actions 回归反馈与契约漂移阻断](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163429) | Actions 提供合入前回归反馈、契约链路检查阻断漂移、检查报告与必需检查分离 |

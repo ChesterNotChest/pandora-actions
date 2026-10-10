@@ -201,3 +201,18 @@ git worktree add ../pandora-proto prototype
 #### Scenario: 遇到不可读的约束源
 - **WHEN** 某份外部文档被声明为约束源但无法读取
 - **THEN** 不据其判断，并向需求方索取该文档或其相关部分
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
+| 公共能力 | Feature | [71163474 原型流程](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163474) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
+| 公共能力 | Story | [71163479 规格与未决问题只留在 master](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163479) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除 |
+| 公共能力 | Story | [71163483 单向合并与 worktree 收割](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163483) | 合并方向单向、同步 master 只用 merge、收割时使用 worktree |
+| 公共能力 | Story | [71163488 原型豁免不越过原型且有期限](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163488) | 不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束 |
+| 公共能力 | Story | [71163491 原型同构、连真实后端且不设旁路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163491) | 原型按正式内容构建，置于独立分支、原型连接真实后端、原型覆盖全部能力，不构建旁路 |
+| 公共能力 | Story | [71163494 员工端原型产出可安装 APK](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163494) | 员工端原型产出可安装的 APK |
+| 公共能力 | Story | [71163499 goal 描述优先与不可读约束源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163499) | goal 的描述优先于本规格、不可读的约束源不作为判断依据 |

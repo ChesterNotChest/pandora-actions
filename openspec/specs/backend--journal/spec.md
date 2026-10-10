@@ -86,3 +86,19 @@
 ## 边界与依赖
 
 用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `backend--data-model-common`；物理字段、实体和仓储拆分遵循 `backend--data-access`。业务时区须显式配置并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 日志 | Epic | [71163459 日志业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志当天可改写历史原文只读、日志读写采用日志资源权限、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录、日志按创建人及日期区间查询 |
+| 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志当天可改写历史原文只读、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录 |
+| 日志 | Story | [71163466 记录日志原文、业务日期与创建人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163466) | 日志记录标识原文日期和创建人 |
+| 日志 | Story | [71163470 当天日志写入、改写与历史原文保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 日志以人加日期为单位持久化、日志当天可改写历史原文只读 |
+| 日志 | Story | [71163475 先保存原文再触发报告，报告失败不回滚](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163475) | 日志原文保存独立于报告生成 |
+| 日志 | Story | [71163478 原文整体保存不做 AI 拆解](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163478) | 日志不产生 AI 拆解的衍生记录 |
+| 日志 | Feature | [71163484 授权与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 日志读写采用日志资源权限、日志按创建人及日期区间查询 |
+| 日志 | Story | [71163487 日志读写权限与资源归属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163487) | 日志读写采用日志资源权限 |
+| 日志 | Story | [71163490 最近十天查询与主页最近日志显示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163490) | 日志按创建人及日期区间查询 |

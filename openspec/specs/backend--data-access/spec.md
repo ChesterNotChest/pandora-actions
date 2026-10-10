@@ -78,3 +78,16 @@
 #### Scenario: 迁移脚本只增不改
 - **WHEN** 查看已提交的迁移脚本历史
 - **THEN** 已执行过的脚本文件未被修改，结构变更以新增脚本的方式表达
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进 |
+| 公共能力 | Feature | [71163355 数据访问与迁移](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163355) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进 |
+| 公共能力 | Story | [71163356 MySQL 连接池按环境区分](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163356) | MySQL 连接 |
+| 公共能力 | Story | [71163357 实体与通讯形状分处两个目录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163357) | 数据实体与通讯形状分处两个目录 |
+| 公共能力 | Story | [71163408 一个表一个仓储与实体文件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163408) | 一个表一个文件 |
+| 公共能力 | Story | [71163409 表结构由版本化迁移脚本演进](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163409) | 表结构由版本化迁移脚本演进 |

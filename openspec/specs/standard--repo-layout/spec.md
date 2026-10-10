@@ -36,3 +36,13 @@
 #### Scenario: IDE 与系统文件不被追踪
 - **WHEN** 使用 IntelliJ IDEA 或 VS Code 打开工程、并在操作系统中浏览过目录后执行 `git status`
 - **THEN** `.idea/` 中的用户级配置、`.vscode/` 以及 `.DS_Store`、`Thumbs.db` 等系统文件均不出现在未追踪文件列表中
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则 |
+| 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则 |
+| 公共能力 | Story | [71163455 仓库顶层结构与忽略规则](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163455) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则 |

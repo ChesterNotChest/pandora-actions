@@ -121,3 +121,34 @@ python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec
 父子关系核验：3 个 Feature 的 `parent_issue` 均为 Epic 71163459；8 个 Story 的 `parent_issue` 分别为所属 Feature（71163462／71163484／71163496）；全部对象 `module=日志`。
 
 未决与分段保留：Q-56 仍为待裁决项，随 `day-edit-record`、`history-read` 的描述进入远端；跨模块依赖（user／role-permission／ai-report／task／common）按 Story 分别记录，未合并成全局依赖。本轮只改 `modules/journal/remote.json` 与 `review.md`，未改 draft 设计、未改 SPEC、未动共享脚本／认证／Git。
+
+## 八、追踪链接与后端 SPEC 关联（本地，2026-10-10）
+
+用户提供真实 Story 详情链接样本后，CLI 支持与 audit 助手已配置真实 `/projectman/scrum/<project_id>/task/detail/<issue_id>` 路由与严格项目、ID 校验。本阶段只做本地链接登记与 SPEC 关联区，**未调用 `ensure --apply`，未新建或更新任何 CodeArts 远端对象，未读凭据、未改配置、未 Git 提交**。
+
+链接登记方式（经工具校验，未手写 URL）：
+
+```
+importlib 加载 openspec/codearts/scripts/codearts_req.py（sys.modules 注册）
+derive_detail_url("63a38a7675b34b5a8dfec42659837fe6", item.issue_id)
+Checkpoint.record_detail_url(source_key, url)   # 逐条落盘并记 detail_url_checked_at
+```
+
+- 详情链接：**12/12 已 `verified` 条目**全部登记 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at`；逐条 `validate_detail_url` 通过，项目与完整 ID 精确一致，无子串匹配。
+- 保真核对：12 条的 `issue_id`、`state=verified`、`problems=[]`、真实 `response`、`expected_description` 全部逐值保留，仅新增 `detail_url*` 字段与 `updated_at`。
+- 样本 URL：`https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459`
+
+后端 SPEC 关联区：
+
+```
+python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--journal --owner journal --write
+```
+
+- `openspec/specs/backend--journal/spec.md` 末尾追加 `## CodeArts 关联`，**9 行**关联（按已映射来源生成）：Epic 71163459、Feature 71163462／71163484、Story 71163466／71163470／71163475／71163478／71163487／71163490。
+- 未进入后端关联区的 3 项（Feature 71163496、Story 71163498、71163502）只覆盖前端页面行为，无 backend--journal Requirement 映射，按工具映射规则自然排除；其关联条目由共享页面前端整合任务处理，本模块不改覆盖归属、不新造 Story。
+- 覆盖范围列已覆盖 backend--journal 全部 7 条 Requirement（脚本核对 `missing=NONE`），9 行链接全部通过 `validate_detail_url`。
+- 幂等与正文保护：`check` 结果为 `identical`；第二次 `apply --write` 文件哈希不变（`FBEB6AB96AA9A823A4E06B385AD9F942458B44654369244E090387E4B51F848A`），`git diff --numstat` 为 `16 0`（仅新增、无删除），唯一 hunk 为 `@@ -88,0 +89,16 @@`，正文为 HEAD 内容的精确前缀，代码围栏 span 数量与内容一致。
+
+未决业务问题保留：Q-56（日志页／历史日期格式两套并存）仍为待裁决项，未在本阶段定值；QUESTIONS.md 未改动，业务正文未改动。
+
+修改文件清单（本阶段）：`openspec/codearts/modules/journal/remote.json`（补 12 条 `detail_url*` 与 `updated_at`）、`openspec/specs/backend--journal/spec.md`（仅追加末尾关联区）、`openspec/codearts/modules/journal/review.md`（本节）。未触碰共享 frontend SPEC。

@@ -99,3 +99,14 @@ TLS 配置 SHALL 默认关闭，SHALL 经环境变量注入启用参数，SHALL 
 #### Scenario: 启用 TLS 时探活成功
 - **WHEN** 容器以加密模式启动
 - **THEN** 健康检查判定为健康，而不是因协议不符误判为不健康
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 对外服务使用加密传输、明文请求不可用、证书为自签名且包含访问地址、证书不内嵌于镜像、配置默认关闭且经环境变量启用、健康检查兼容两种状态 |
+| 公共能力 | Feature | [71163420 传输安全](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163420) | 对外服务使用加密传输、明文请求不可用、证书为自签名且包含访问地址、证书不内嵌于镜像、配置默认关闭且经环境变量启用、健康检查兼容两种状态 |
+| 公共能力 | Story | [71163421 TLS 对外服务并拒绝明文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163421) | 对外服务使用加密传输、明文请求不可用、健康检查兼容两种状态 |
+| 公共能力 | Story | [71163422 自签名证书、外置与默认关闭](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163422) | 证书为自签名且包含访问地址、证书不内嵌于镜像、配置默认关闭且经环境变量启用 |

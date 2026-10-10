@@ -50,3 +50,15 @@
 #### Scenario: 契约漂移被检出
 - **WHEN** 服务端接口已变更但提交的契约文件未同步更新
 - **THEN** 持续集成任务失败，指出契约与实现不一致
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 契约导出、两端由契约生成 API 客户端、契约链路纳入持续集成 |
+| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 契约导出、两端由契约生成 API 客户端、契约链路纳入持续集成 |
+| 公共能力 | Story | [71163411 服务端派生并提交契约](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163411) | 契约导出 |
+| 公共能力 | Story | [71163412 两端由契约生成客户端](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163412) | 两端由契约生成 API 客户端 |
+| 公共能力 | Story | [71163413 契约链路纳入持续集成](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163413) | 契约链路纳入持续集成 |

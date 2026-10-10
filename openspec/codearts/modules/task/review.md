@@ -146,3 +146,24 @@ python -B openspec/codearts/scripts/codearts_req.py verify --checkpoint openspec
 | Story | 主页公司任务只读与就地展开 | 71163521 |
 
 全部待决问题（Q-45、Q-56、Q-58、Q-61、Q-62、Q-64、Q-67、Q-68、Q-69）与跨模块分段覆盖（task-user 关联业务、common 四格框架与公共呈现）在远端描述中如实保留，未擅自定值。
+
+## 八、追踪链接与本模块 SPEC 关联区（第三阶段，仅本地）
+
+本阶段未调用 `ensure --apply`，未新建或更新任何 CodeArts 远端对象，未读取凭据或改配置，未 Git 提交，未新开子代理。以上第一至七节为历史记录，保持原样不追改；第五节末「详情 URL 尚无真实样本」一句已由本节取代。
+
+**真实详情 URL 样本（用户提供）**：Story `71163314` 的
+`https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314`。
+CLI 支持已按该样本配置 `/task/detail/` 路由并做严格项目与 ID 校验。
+
+1. **remote.json 补 detail_url**：以 `importlib` 加载 `openspec/codearts/scripts/codearts_req.py` 并注册 `sys.modules`，实例化 `Checkpoint(modules/task/remote.json, module_key="task", project_id=63a38a…)`；对全部 **27** 条 `verified` 条目用 `derive_detail_url(project_id, item.issue_id)` 生成链接，再经 `Checkpoint.record_detail_url(source_key, url)` 落盘（工具内校验路径、项目 ID 与完整 issue_id，未手写绕过）。
+   - 结果：`recorded=27`、URL 不一致 **0**、保留字段被改写 **0**（`response`/`expected_description`/`intent`/`issue_id`/`state`/`verified_at` 等逐值不变），仅新增 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at` 并更新 `updated_at`（`2026-10-10T11:07:45+00:00`）。
+   - 样本核对：Epic 71163452 → `…/task/detail/71163452`，`detail_url_issue_id=71163452`，`state=verified`，描述长度与远端响应一致（1676 字符）。
+
+2. **backend--task SPEC 关联区**：`python -B openspec/codearts/audit/assoc_footer.py apply --spec backend--task --owner task --write`，只按已映射来源生成，未改覆盖归属、未新增 Story，未运行 `plan`。
+   - 追加 **14 行**（1 Epic + 4 Feature + 9 Story），均带真实 `/task/detail/` 链接；未覆盖 backend--task 的纯前端 Story 不写入，共享前端关联区由 audit 负责，本模块不碰。
+   - 幂等：首次 `appended`，`check` 为 `identical`；二次 `apply` 仍为 `identical`（failures=0）。
+   - 正文保护：原 11621 字节内容为写入后内容的前缀（`StartsWith=True`），代码围栏数 0→0，正文与业务条款一字未改；文件 11621→15886 字节、194→215 行，净增仅为关联区。
+
+3. **修改文件清单**：`openspec/codearts/modules/task/remote.json`（补 27 条追踪链接）、`openspec/specs/backend--task/spec.md`（末尾关联区）、`openspec/codearts/modules/task/review.md`（本节）。草稿 `draft.json`、远端层级与各对象业务正文/描述未改。
+
+4. **未决业务问题仍保留**：Q-45、Q-56、Q-58、Q-61、Q-62、Q-64、Q-67、Q-68、Q-69 原样保留，未因补链接而收敛或定值；跨模块分段覆盖（task-user 关联业务、common 四格框架与公共呈现、role-permission 设置权限）不变。

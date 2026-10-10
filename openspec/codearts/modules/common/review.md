@@ -117,3 +117,44 @@
 - **SPEC 关联区**：真实详情链接路由尚未确证（cli-evidence §5），等待用户提供真实链接样本后由 CLI 支持代理启用构造；在此之前不写任何 SPEC、不写入推测链接。
 - **共享 frontend 关联**：`frontend--` 公共规格的关联条目由唯一整合代理串行负责，本模块不处理。
 - 已有 ID 保留：模块 6020449、Epic 71163317 及 15／53 个工作项 ID 已落 `remote.json`，后续增补复用不重建。
+
+## 十、追踪链接与 SPEC 关联完成记录（本轮）
+
+本轮只做本地追踪链接与 SPEC 末尾关联区：**未调用 `ensure --apply`，未新建或更新任何 CodeArts 远端对象，未读凭据、未改配置、未 Git 提交、未新开子代理**；草稿与远端层级（Epic 71163317／15 Feature／53 Story）未改动。
+
+### 10.1 remote.json 详情链接（69 项）
+
+- 方式：`importlib` 加载 `codearts_req.py`（正确注册 `sys.modules`），用 `Checkpoint` 与 `derive_detail_url(project_id, issue_id)` 构造，再经 `Checkpoint.record_detail_url(source_key, url)` 落盘与校验，**未手写绕过校验**。
+- 样例核对：用户提供的真实 Story 71163314 链接与工具按 `/task/detail/{issue_id}` 路由构造的结果**完全一致**（`sample_matches_tool=True`）。
+- 结果：**69/69** 条 `verified` 条目均写入 `detail_url`、`detail_url_issue_id`、`detail_url_checked_at`；69 条 URL 互不相同且均以 `/task/detail/<issue_id>` 结尾，`detail_url_issue_id` 与条目 `issue_id` 逐条相等。
+- 逐值保留：真实响应、描述、ID、状态与父级字段均未改动，仅新增上述三项与文件级 `updated_at`；`state` 仍全部 `verified`。
+
+### 10.2 SPEC 末尾关联区（17 份非前端主规格）
+
+- 命令：`python -B openspec/codearts/audit/assoc_footer.py apply --owner common --write`（未运行 `plan`，避免共享快照抢写）。
+- 写入 **17 份**（7 份公共 backend ＋ 6 份 standard ＋ 3 份 procedure ＋ codearts-traceability），共 **79 行**关联：
+
+| SPEC | 行 | SPEC | 行 |
+|---|---|---|---|
+| backend--admin-web-hosting | 3 | standard--code-style | 5 |
+| backend--api-contract | 5 | standard--codearts-traceability | 4 |
+| backend--containerized-deployment | 5 | standard--pull-request-format | 3 |
+| backend--data-access | 6 | standard--repo-layout | 3 |
+| backend--data-model-common | 4 | standard--scope-boundaries | 9 |
+| backend--server-foundation | 5 | standard--self-contained-build | 3 |
+| backend--transport-security | 4 | standard--test-coverage | 3 |
+| procedure--ci-pipeline | 4 | procedure--prototype-workflow | 8 |
+| procedure--spec-naming | 5 | | |
+
+- 幂等与完整性：`check --owner common` → **17 identical，failures=0，退出码 0**；第二次 `apply --owner common --write` → **17 identical**，且 17 份文件 SHA256 前后一致（17/17 unchanged）。`git diff --numstat` 显示全部为**纯新增（删除 0 行）**，原正文与代码围栏未变。
+- 边界：未创建 `backend--common`（不存在该文件，`Test-Path=False`）；只写归属 `common` 的 17 份非前端 SPEC，全部 16 份 frontend（含本模块覆盖的页面）由 audit 串行负责，本模块未触碰；覆盖归属与 Story 数量未改，未新增 Story。
+
+### 10.3 本轮修改文件
+
+- `openspec/codearts/modules/common/remote.json`（补 69 项 `detail_url`／`detail_url_issue_id`／`detail_url_checked_at`／`updated_at`）
+- `openspec/codearts/modules/common/review.md`（本节）
+- 上述 17 份非前端主规格 `spec.md` 末尾 `## CodeArts 关联` 区（工具生成，纯追加）
+
+### 10.4 未决业务问题仍保留
+
+Q-48、Q-49、Q-52、Q-56、Q-58、Q-59 未解决、未定值；草案业务正文与 `QUESTIONS.md` 未改。共享 frontend 关联、以及真实链接样本以外的其他 SPEC 关联，均由 audit 整合代理负责。
