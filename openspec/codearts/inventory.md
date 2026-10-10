@@ -6,7 +6,7 @@
 
 12 个分类模块及 205 个工作项已真实录入；主代理独立实时回读全部工作项，核对标题、类型、父级、分类模块、完整描述与来源标识。项目级实时列表的 ID 集合与全部 checkpoint 完全一致，无额外或重复项。
 
-**尚未完成**：205 个工作项的真实详情链接和 44 份主规格的末尾关联区。正在等待一个真实详情链接样本以核验路由；工作项列表入口不作为详情链接。最终严格验收因此仍未通过，goal 尚未完成。
+**初始化已完成**：205 个工作项的详情链接与全部 44 份主规格关联区均已补齐，共 292 行关联。用户复制的实际工作项 71163314 确证了 `/task/detail/{issue_id}` 路由；所有链接结合已回读的真实 ID 生成，精确核对项目、主机与编号。11 份业务表后端、17 份公共规格和 16 份前端均保留原正文与页面边界。
 
 ## 模块与真实 ID
 
@@ -14,18 +14,18 @@
 
 | 模块 | 分类 module_id | Epic ID | Feature | Story | 记录 |
 |---|---:|---:|---:|---:|---|
-| 用户 | 6020448 | 71163316 | 3 | 10 | [user](modules/user/remote.json) |
-| 任务 | 6020455 | 71163452 | 8 | 18 | [task](modules/task/remote.json) |
-| 日志 | 6020457 | 71163459 | 3 | 8 | [journal](modules/journal/remote.json) |
-| 目标 | 6020446 | 71163304 | 4 | 5 | [goal](modules/goal/remote.json) |
-| 任务—用户关系 | 6020460 | 71163525 | 4 | 8 | [task-user](modules/task-user/remote.json) |
-| 部门 | 6020458 | 71163523 | 3 | 4 | [department](modules/department/remote.json) |
-| 用户—部门关系 | 6020462 | 71163556 | 2 | 3 | [user-department](modules/user-department/remote.json) |
-| 团队 | 6020459 | 71163524 | 3 | 5 | [team](modules/team/remote.json) |
-| 用户—团队关系 | 6020461 | 71163555 | 3 | 3 | [user-team](modules/user-team/remote.json) |
-| 职位—权限实体关系 | 6020447 | 71163315 | 3 | 9 | [role-permission](modules/role-permission/remote.json) |
-| AI 分析报告 | 6020456 | 71163458 | 5 | 11 | [ai-report](modules/ai-report/remote.json) |
-| 公共能力（非业务表） | 6020449 | 71163317 | 15 | 53 | [common](modules/common/remote.json) |
+| 用户 | 6020448 | [71163316](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 3 | 10 | [user](modules/user/remote.json) |
+| 任务 | 6020455 | [71163452](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 8 | 18 | [task](modules/task/remote.json) |
+| 日志 | 6020457 | [71163459](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 3 | 8 | [journal](modules/journal/remote.json) |
+| 目标 | 6020446 | [71163304](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 4 | 5 | [goal](modules/goal/remote.json) |
+| 任务—用户关系 | 6020460 | [71163525](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 4 | 8 | [task-user](modules/task-user/remote.json) |
+| 部门 | 6020458 | [71163523](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 3 | 4 | [department](modules/department/remote.json) |
+| 用户—部门关系 | 6020462 | [71163556](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163556) | 2 | 3 | [user-department](modules/user-department/remote.json) |
+| 团队 | 6020459 | [71163524](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 3 | 5 | [team](modules/team/remote.json) |
+| 用户—团队关系 | 6020461 | [71163555](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163555) | 3 | 3 | [user-team](modules/user-team/remote.json) |
+| 职位—权限实体关系 | 6020447 | [71163315](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163315) | 3 | 9 | [role-permission](modules/role-permission/remote.json) |
+| AI 分析报告 | 6020456 | [71163458](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | 5 | 11 | [ai-report](modules/ai-report/remote.json) |
+| 公共能力（非业务表） | 6020449 | [71163317](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 15 | 53 | [common](modules/common/remote.json) |
 | 合计 | 12 个模块 | 12 个 Epic | 56 | 137 | 205 个工作项 |
 
 ## 范围与未决事项
@@ -39,8 +39,10 @@
 ## 验收证据
 
 - [跨模块审查](review.md)：人工语义审查及独立实时回读记录。
+- [最终实时回读证据](live-verification.json)：收尾时重新读取全部 205 个工作项，并精确核对 12 个分类模块的 ID 与名称；记录核验时间及 checkpoint 哈希。
 - [覆盖报告](audit/coverage.md)：绑定草稿与 checkpoint 哈希的来源、层级、描述和链接核验。
 - [CLI 证据](cli-evidence.md)：官方接口、实际响应及恢复边界。
-- [关联区计划](audit/assoc-plan.md)：44 份规格按实际覆盖引用 292 行需求项，来源覆盖完整；全部尚待详情链接确证。
-- 本次 OpenSpec 全量严格校验 51 项通过；CLI、远端证据和关联区助手合计 98 个离线测试通过，包含未知结果恢复、防重复、围栏模板及 CRLF 字节保留。
-- 真实详情链接确证后，各模块补其独占后端关联区；公共代理补公共规格，页面整合代理串行补共享前端。最后运行 `python -B openspec/codearts/audit/verify.py --require-remote` 验收全部链接与覆盖。
+- [关联区计划](audit/assoc-plan.md)：44 份规格按实际覆盖引用 292 行需求项，来源覆盖完整。
+- CLI、远端证据和关联区助手合计 113 个离线测试通过，包含未知结果恢复、防重复、围栏模板、CRLF 字节保留和精确详情 ID。OpenSpec 全量严格校验 51 项通过、0 项失败。
+- `python -B openspec/codearts/audit/verify.py --require-remote --strict` 最终验收通过，FAIL 0 / REVIEW 0 / PENDING 0：12 个模块、205 个工作项、44 份规格、243 条 Requirement 全部覆盖；该结果表示初始化及追踪证据完整，21 个业务设计问题仍未定值。
+- 主代理分别比较所有 checkpoint 既有字段及规格正文，确认这轮关联回填只补链接和末尾关联区；`QUESTIONS.md` 原样保留。前端关联区由单一页面整合代理串行写入，没有并发抢写页面。
