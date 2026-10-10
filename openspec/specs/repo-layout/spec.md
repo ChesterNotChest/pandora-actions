@@ -3,7 +3,7 @@
 ## Purpose
 仓库自身的形状：顶层只留三个目录、客户端工程同时承载两端、忽略规则覆盖三套工具链。
 
-> 提交信息的格式与「不得署名」两条**已移至 `code-style`**。移而不是复制：那边讲的是「人写东西时的规矩」，这边讲的是「仓库的形状」，两处都放会漂移。见 `openspec/specs/code-style/spec.md`。
+> 提交信息的格式与「不得署名」两条**已移至 `standard--code-style`**。移而不是复制：那边讲的是「人写东西时的规矩」，这边讲的是「仓库的形状」，两处都放会漂移。见 `openspec/specs/standard--code-style/spec.md`。
 
 ## Requirements
 ### Requirement: 仓库顶层结构

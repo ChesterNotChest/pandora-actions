@@ -19,7 +19,7 @@
 #    漏了的症状：本地好好的，别人克隆后报 Permission denied（exit 126）。
 #    核对：git ls-files -s githooks/commit-msg 应为 100755。
 #
-# 约定见 CLAUDE.md 与 openspec/specs/code-style/spec.md
+# 约定见 CLAUDE.md 与 openspec/specs/standard--code-style/spec.md
 #
 # 绕过（仅在确有理由时）：
 #     git commit --no-verify
@@ -46,7 +46,7 @@ fi
 # ── ② 每行须为「- 空格 关键字 空格 中文」 ──────────────────────
 #
 # 关键字限定为 NEW / AMEND / FIX 三者之一 —— 规格
-# （openspec/specs/code-style/spec.md）明写「关键字为三者之一」。
+# （openspec/specs/standard--code-style/spec.md）明写「关键字为三者之一」。
 #
 # ⚠️ 这里曾写作 `^- [A-Z]+ .+$`，任何大写词都放行，于是
 #    `- GITIGINORE 添加了 ignore 内容` 这类拼写错误能一路提交进去。

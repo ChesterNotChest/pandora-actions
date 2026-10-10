@@ -32,7 +32,7 @@ PR 创建、提交更新及正文修改 SHALL 触发格式检查，失败 SHALL 
 - **THEN** 格式检查重新执行，并可据修正后的正文通过
 
 ### Requirement: PR 与 commit 格式分别维护
-PR 格式 SHALL 独立于 code-style 的 commit 条目格式，SHALL NOT 用 PR 的 NEW/FIX 栏目替代 commit 的 NEW/AMEND/FIX 约定。
+PR 格式 SHALL 独立于 `standard--code-style` 的 commit 条目格式，SHALL NOT 用 PR 的 NEW/FIX 栏目替代 commit 的 NEW/AMEND/FIX 约定。
 
 #### Scenario: 修改既有行为的提交
 - **WHEN** PR 内含符合 commit 规范的 AMEND 提交
