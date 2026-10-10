@@ -1,0 +1,92 @@
+{
+  "feature": {
+    "key": "common.feature.server-foundation",
+    "name": "服务端基础与公共数据约束",
+    "summary": "服务端分层目录、门面与模块、跨领域调用实现层；统一响应体与集中异常处理；健康检查端点与分环境配置；全体实体只做逻辑删除；单公司前提下的多公司预留。",
+    "stories": [
+      {
+        "key": "common.story.layering",
+        "name": "服务端分层与门面模块",
+        "description": "服务端采用「源码根 / 基础包 / controller、services、repositories、schema、requests、tests 六个平级子目录」布局。每个领域有 XxxService 门面，controller 只调用 Service，事务边界标在 Service 公开方法；逻辑复杂时抽同领域 XxxModule，Service 保留入口与编排。跨领域调用直达对方实现：有 Module 调 Module，无 Module 调其 Service，不为调用先穿门面再转一手。",
+        "acceptance": [
+          "检查服务端源码目录时 controller、services、repositories、schema、requests、tests 位于同一层级之下",
+          "执行服务端构建时主源码与测试源码均被正确编译，不出现找不到源文件或测试未被发现的错误",
+          "审查各层时 controller 只负责请求接入与响应组装，services 承载业务逻辑，repositories 只负责数据访问",
+          "检查任一 controller 时它只调用 Service，不直接调用 Module 或 repositories",
+          "一个 Service 被拆成门面与 Module 后其对外方法签名与行为不变，controller 无需改动",
+          "检查事务注解时它标在 Service 的公开方法上，Module 不自行开启事务",
+          "一个 Service 需要已拆分领域能力时注入并调用对方的 Module；需要未拆分领域时注入并调用对方的 Service"
+        ],
+        "sources": [
+          {"spec": "backend--server-foundation", "requirements": ["分层目录结构", "服务层分为门面与模块", "跨领域调用走实现层"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.response-errors",
+        "name": "统一响应体与集中异常处理",
+        "description": "所有业务接口返回统一结构的响应体，含状态标识、数据载荷与错误信息字段，成功与失败同构且 HTTP 状态码语义正确。未捕获异常由全局处理集中收口，不向客户端泄露堆栈、异常类名或内部实现细节，服务端日志保留完整堆栈；参数校验失败指明具体字段，资源不存在返回 404 语义且不暴露内部路径或查询细节。",
+        "acceptance": [
+          "调用任一成功返回数据的接口时响应体为统一结构，数据位于约定的数据字段中",
+          "调用任一以失败告终的接口时响应体与成功响应同构、错误信息位于约定的错误字段，且 HTTP 状态码语义正确",
+          "任一接口抛出未预期运行时异常时返回统一结构的失败响应，响应体不含堆栈或异常类名，服务端日志中记录了完整堆栈",
+          "请求参数不满足校验规则时返回统一结构的失败响应，并指明校验失败的具体字段",
+          "请求一个不存在的资源时返回统一结构的失败响应，HTTP 状态码为 404 语义，且不暴露内部路径或查询细节"
+        ],
+        "sources": [
+          {"spec": "backend--server-foundation", "requirements": ["统一响应体", "全局异常处理"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.health-config",
+        "name": "健康检查端点与分环境配置",
+        "description": "服务端提供健康检查端点用于探活与部署验证：依赖均可用时返回健康，数据库连接失败时返回不健康并指明是哪一个依赖不可用。配置按环境分离并依运行时环境标识选择生效，未被覆盖的公共配置依然生效；敏感信息不落版本库，口令与密钥只来自环境变量。",
+        "acceptance": [
+          "请求健康检查端点且全部依赖可用时返回表示健康的状态",
+          "请求健康检查端点但数据库连接失败时返回表示不健康的状态，并指明是哪一个依赖不可用",
+          "以不同环境标识启动服务时加载对应环境的配置，且未被覆盖的公共配置依然生效",
+          "检索版本库中的配置文件时不存在明文的数据库口令、密钥或其他凭据，此类值均来自环境变量"
+        ],
+        "sources": [
+          {"spec": "backend--server-foundation", "requirements": ["健康检查端点", "分环境配置"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.logical-delete",
+        "name": "全体实体只做逻辑删除",
+        "description": "全系统所有实体表只允许逻辑删除，以 DISABLED 一类标记表达，不做物理删除；数据访问层不提供针对实体表的物理删除能力，使误用无从发生。各业务表模块引用本约束，不另行定义删除方式。",
+        "acceptance": [
+          "删除任一实体时该实体被标记为已停用，记录仍在存储中",
+          "检查数据访问层暴露的接口时不存在针对实体表的物理删除方法"
+        ],
+        "sources": [
+          {"spec": "backend--data-model-common", "requirements": ["所有实体只做逻辑删除"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.tenant-reserve",
+        "name": "单公司前提与多公司预留",
+        "description": "系统只服务单个公司，当前不启用跨公司或多租户数据隔离，不提供公司或租户切换入口；数据模型与接口为将来支持多公司预留位置，预留的具体形式属设计决定。数据模型「留有位置」与设计记录「不加租户列」两种落点互相否定，按 Q-59 第 5 项保留，不自行择一。",
+        "acceptance": [
+          "用户登录后查看任何界面时不存在公司或租户的切换入口",
+          "审查数据模型与接口时存在将来可用于区分租户的位置，即使当前不启用",
+          "当前版本不启用跨公司或多租户的数据隔离",
+          "预留的具体形式未确认前不新增租户列、不定义跨公司隔离规则，保留 Q-59 第 5 项的两种落点"
+        ],
+        "sources": [
+          {"spec": "backend--data-model-common", "requirements": ["数据模型预留多公司的余地"]},
+          {"spec": "standard--scope-boundaries", "requirements": ["只服务单个公司，但预留多公司的余地"]}
+        ],
+        "dependencies": [],
+        "pending_questions": ["Q-59"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "feature": {
+    "key": "common.feature.home-frame",
+    "name": "主页四格框架与摘要只读",
+    "summary": "主页四宫格的大标题与位置作为共享框架固定，左上目标区保留标题且内容为空；主页摘要保持只读、不新增「全部」入口、不直接编辑业务内容。四格各自数据口径归 goal、task、task-user、journal，任务就地展开合同归 task。",
+    "stories": [
+      {
+        "key": "common.story.home-grid",
+        "name": "主页四格框架与固定标题位置",
+        "description": "主页保持四宫格，使用大标题与位置：左上「公司十大目标」、右上「公司十大任务」、左下「与自己有关联的任务」、右下「最近十天的日志」，不沿用旧的来源、优先级或重要紧急标题。左上保留「公司十大目标」标题且内容为空，不用任务、日志或假数据代替目标，本次不定义目标表字段。本 Story 只固定四格框架与标题位置；四格各自的数据来源、选取与排序口径分别归 goal、task、task-user、journal 模块，不在此重复。",
+        "acceptance": [
+          "用户进入主页时四格使用上述大标题及位置，不出现旧的来源与优先级分区标题",
+          "本次版本展示左上区域时显示「公司十大目标」标题、内容留空，不展示替代或模拟目标，不定义目标表字段"
+        ],
+        "sources": [
+          {"spec": "frontend--field-home", "requirements": ["主页四格固定标题与位置"]}
+        ],
+        "dependencies": ["goal", "task", "task-user", "journal"],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.home-summary",
+        "name": "主页摘要只读与四格保持",
+        "description": "主页保留四格标题及各自已确认的数据口径，本次恢复详情交互后四格保持不变；页面整体只读，不允许直接编辑业务内容，也不新增「全部」或完整列表按钮。任务就地展开合同归 task，日志摘要全文阅读的实际行为归 journal.story.history-read，本 Story 均不重复；目标区域留空与接入由 goal 按其未决项保留，本 Story 不新增假接口或页面职责。",
+        "acceptance": [
+          "本次恢复详情交互后查看主页时四个标题和各自数据来源仍保留，不恢复来源乘优先级的旧分类",
+          "主页整体不允许直接编辑业务内容，也不新增「全部」或完整列表按钮",
+          "任务就地展开合同归 task、日志摘要全文阅读归 journal.story.history-read，本 Story 不重复其行为，也不新增页面职责或接口",
+          "目标区域仍留空，不新增目标详情页面、不自动填入目标数据，由 goal 按其未决项保留"
+        ],
+        "sources": [
+          {"spec": "frontend--field-home", "requirements": ["主页摘要允许详情阅读"]}
+        ],
+        "dependencies": ["journal", "goal", "task"],
+        "pending_questions": []
+      }
+    ]
+  }
+}

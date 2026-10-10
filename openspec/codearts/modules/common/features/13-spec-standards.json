@@ -1,0 +1,127 @@
+{
+  "feature": {
+    "key": "common.feature.spec-standards",
+    "name": "提交、规格与仓库规范",
+    "summary": "提交条目式格式与入库钩子、脚本 LF 与执行位；后端按表、前端按页面的规格粒度与迁移边界；CodeArts 双向关联格式与归属；PR 交付条目结构校验；仓库顶层结构与忽略规则。",
+    "stories": [
+      {
+        "key": "common.story.commit-format",
+        "name": "提交条目式格式与入库钩子",
+        "description": "提交信息不含任何署名或生成标记，作者身份只有实际提交者本人。提交信息由若干行条目组成，每行为「连字符 + 空格 + 大写英文关键字 + 空格 + 中文短句」，关键字限于 NEW、AMEND、FIX，每条自足可读、不出现无信息量条目，技术名词保留原文。上述规范由入版本控制的 git 钩子执行，钩子位于 githooks/ 且执行位 100755，新克隆执行一次 git config core.hooksPath githooks 即可启用；钩子能真正拒绝不合规提交而不只打印提示，合并提交放行。",
+        "acceptance": [
+          "检查任一提交的完整信息时不包含 Co-Authored-By: 形式的尾注，也不包含任何标明由某工具生成的文本或图标；检查仓库中全部提交时无一包含上述两类内容",
+          "检查提交信息中的每一行时均以「连字符 + 空格 + 大写英文关键字 + 空格」开头后接中文短句，关键字为 NEW、AMEND、FIX 三者之一，不存在「更新了若干文件」这类无信息量条目，标识符保持原样",
+          "检查仓库内容时存在 githooks/ 目录且其内容被版本控制，而不是只有 .git/hooks/ 里的一份本地副本",
+          "新克隆一份仓库后执行一次 git config core.hooksPath githooks 即可启用，无需手工拷贝文件",
+          "提交信息不符合条目格式、用了集合外的关键字或含署名尾注时提交被拒绝且不产生提交；进行合并时钩子放行"
+        ],
+        "sources": [
+          {"spec": "standard--code-style", "requirements": ["提交信息禁止署名尾注", "提交信息采用条目式格式", "规范由入库的钩子执行"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.script-exec",
+        "name": "脚本 LF 检出与执行位",
+        "description": "入库的 shell 脚本以 LF 换行检出并带可执行位。Windows 上 core.filemode 为 false、git 不跟踪执行位，本地 chmod +x 有效而入库仍是 100644，Linux 上执行报 Permission denied，故执行位须以 git update-index --chmod=+x 显式补，核对 git ls-files -s 为 100755；githooks/ 下无扩展名文件的 LF 由 .gitattributes 的单独规则保证；CRLF 检出的脚本在 POSIX 下报 bad interpreter，可据以定位到换行符。",
+        "acceptance": [
+          "检查仓库中全部 .sh 与钩子脚本的执行位时均为 100755，不存在 100644",
+          "检查 githooks/ 下文件时以 LF 检出，且存在针对无扩展名钩子的 .gitattributes 规则",
+          "一个以 CRLF 检出的脚本在 POSIX 环境下被直接执行时报 bad interpreter: No such file or directory，能据此定位到换行符而非脚本内容"
+        ],
+        "sources": [
+          {"spec": "standard--code-style", "requirements": ["脚本以 LF 检出并带执行位"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.spec-granularity",
+        "name": "业务规格按表按页面拆分",
+        "description": "后端业务 capability 以表结构为粒度：一张实体表或关联表对应一个 backend--<名称>/spec.md，不合并多表；权限矩阵随职位—权限实体关系表规格承载，不另建表或重复维护；表规格承载该表字段、取值、关系、操作与约束以及业务职责、输入输出和跨表衔接。前端业务 capability 以页面为粒度：一个业务页面对应一个 frontend--<名称>/spec.md，同一页面访问多张表时引用相应后端规格，同一张表被多个页面使用时不以表为单位合并页面规格。迁移规则只约束业务规格，部署、传输安全、接口契约、构建、代码风格、跨页面设计约定与开发流程等非业务规格不被强制拆分或改名；存量按分工逐批处理，完全迁出的旧主规格删除、仅部分迁出保留未迁出要求，历史归档不追改。",
+        "acceptance": [
+          "撰写用户表、部门表和团队表的后端业务规格时三张表各自有一个 backend-- 规格，不合并为组织数据规格；撰写任务—用户、用户—部门或用户—团队关系规格时每张关系表各自有一份后端业务规格",
+          "撰写职位—权限实体配置及其权限矩阵时由该表的同一份后端规格维护，矩阵格对应关系记录，不另建表或重复维护规则",
+          "撰写 AI 报告模块的触发、生成和失败规则时归入 AI 报告表规格，日志模块通过已规定的输入输出衔接，不单独拆成每段逻辑一份规格",
+          "撰写人员管理页面和 AI 分析页面的规格时各有一份前端页面规格；一张组织架构页面同时呈现用户、部门和团队时页面仍对应一份前端规格，后端分别引用各表规格",
+          "进行业务表或页面规格迁移时非业务规格不被按业务粒度重组",
+          "某旧主规格的全部要求均已有明确迁移去向时删除该旧主规格而历史归档仍保留；仅部分迁出时只移除已迁出条款、保留未迁出要求"
+        ],
+        "sources": [
+          {"spec": "standard--code-style", "requirements": ["后端业务规格按表拆分", "前端业务规格按页面拆分", "业务规格迁移遵循分工边界"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.codearts-linkage",
+        "name": "CodeArts 关联格式与真实链接",
+        "description": "纳入 CodeArts 需求管理的 backend-- 与 frontend-- 主规格在文件末尾设置 ## CodeArts 关联，记录项目名称、项目 ID，以及列为「模块」「层级」「CodeArts 链接」「本 SPEC 覆盖范围」的关联表；每行表示一个实际关联的 Epic、Feature 或 Story，覆盖范围指向本规格的 Requirement 名称或明确的页面行为，不以项目首页代替需求项链接。链接使用实际需求项详情页的稳定链接并记录可核对的需求项 ID 与标题，不含 AK、SK、访问令牌或临时认证票据。关联的 CodeArts 需求项在描述或关联资料中反向引用仓库主规格路径及其覆盖的 Requirement 或页面行为，可用时提供可点击的仓库链接；业务合同由 OpenSpec 主规格维护，CodeArts 承载需求规划、跟踪与验收。规格改名、覆盖范围改变或需求项替换时更新双向关联，既有正确需求项复用。",
+        "acceptance": [
+          "查看任一纳入管理的主规格末尾时存在 ## CodeArts 关联 区，使用统一表头并填写真实项目名称与项目 ID，每行对应一个实际关联的 Epic、Feature 或 Story",
+          "添加一个 Story 的关联时复制其实际详情页链接、核对项目与 ID，并用 ID 和标题作为链接文字，不以项目首页代替需求项链接",
+          "关联链接不包含 AK、SK、访问令牌或临时认证票据，也不使用依赖临时授权的 URL 作为持久关联",
+          "关联的 CodeArts 需求项在描述或关联资料中反向引用仓库主规格路径及其覆盖的 Requirement 或页面行为，可用时提供可点击的仓库链接，不以外部链接替代规格正文",
+          "主规格改名而需求项继续有效时更新 CodeArts 中的规格引用、保留有效需求项链接并核对覆盖范围；原 Story 被合并到另一有效 Story 时关联更新为承接需求的 Story 并保留历史追溯"
+        ],
+        "sources": [
+          {"spec": "standard--codearts-traceability", "requirements": ["主规格末尾统一记录 CodeArts 关联", "链接直接定位真实需求项", "需求项反向引用规格并同步维护"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.codearts-ownership",
+        "name": "需求归属与未录入状态",
+        "description": "业务需求以数据表及其关联逻辑为模块，模块对应 Epic，Feature 与 Story 按业务能力和可验收行为细分，不为补齐层级把每个字段机械拆成 Story；后端业务规格关联所属表模块，前端业务规格保留一页一规格、可关联多个模块的需求项，同一 Story 有一个主要归属模块，跨模块协作通过覆盖范围和依赖引用表达，不为每份 SPEC 重复创建相同需求项。服务端基础设施、跨页面公共界面等非业务规格按实际职责关联公共模块或相关业务需求，不因 backend-- 或 frontend-- 前缀强行归属一张业务表；standard-- 与 procedure-- 规格仅在纳入需求管理范围时设置关联区，历史归档不为补链接而追改。尚未建立需求项的规格在关联区标明「尚未录入」及待录入范围，部分录入时只列已存在的关联并说明未覆盖部分，不使用虚构 ID、猜测 URL 或模板占位冒充有效关联；已列入 QUESTIONS.md 的未决内容引用原问题，不擅自确定业务取值或验收结论，存量规格随录入逐批补齐。",
+        "acceptance": [
+          "员工首页展示目标、关联任务和日志时首页规格仍为一份，在关联区分别引用目标、任务关联和日志模块的相关需求项，并标明各项覆盖的页面行为",
+          "日志当天重写 Story 同时涉及日志表合同与日志页面交互时，两份规格引用同一个日志模块 Story，各自说明所覆盖的服务端约束或页面行为",
+          "将接口契约规格纳入 CodeArts 管理时关联承载该公共能力的需求项，保留原规格职责，不虚构接口契约业务表；standard-- 与 procedure-- 规格仅在纳入需求管理范围时设置关联区",
+          "已存在模块 Epic 而详细行为尚未建立时只链接真实 Epic，并标明哪些行为尚未录入，不声称 Story 覆盖已完成",
+          "展示要求已录入但统计口径仍有未决问题时保留展示需求的真实链接，引用对应问题并标明口径待确认，不填入推测公式",
+          "关联区不使用虚构 ID、猜测 URL 或模板占位冒充有效关联；历史归档不为补链接而追改"
+        ],
+        "sources": [
+          {"spec": "standard--codearts-traceability", "requirements": ["需求关联保留表模块与页面边界", "公共能力按实际职责关联", "未录入内容明确保留待办状态"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.pr-format",
+        "name": "PR 交付条目与结构校验",
+        "description": "PR 正文用 NEW | 新增内容和 FIX | 修复漏洞描述本次交付，至少一个栏目有非占位条目，无内容栏目可省略或写无、不要求 COMING；验证说明和通过率是可选内容、省略不导致校验失败。模板引导填写有效交付条目、不放置必填的验证说明或通过率栏；自动校验忽略 HTML 注释和 fenced 示例中的占位说明，空条目、仅省略号或待填写文字不视为有效交付内容。PR 创建、提交更新及正文修改触发格式检查，失败给出可操作的说明；自动校验仅判断结构与非占位内容、不宣称业务描述已核实，PR 文本作为数据读取而不作为执行命令。PR 格式独立于 standard--code-style 的 commit 条目格式，不用 PR 的 NEW/FIX 栏目替代 commit 的 NEW/AMEND/FIX 约定。",
+        "acceptance": [
+          "PR 只有修复并列出 FIX 条目而不附验证说明或通过率时校验通过，不要求补 NEW 或 COMING",
+          "PR 至少一个 NEW/FIX 栏目有有效条目、未写验证说明时格式校验通过，实际检查结果由 CI 提供",
+          "PR 仅保留占位交付条目时校验失败并指出需要补充的内容；空条目、仅省略号或待填写文字不被视为有效交付内容",
+          "提交者将占位交付条目替换成有效 NEW/FIX 条目时格式检查重新执行并可据修正后的正文通过；只修改 PR 描述时只需重跑格式检查",
+          "PR 内含符合 commit 规范的 AMEND 提交时 PR 根据本次交付内容撰写，commit 不因 PR 栏目而被改成其他关键字"
+        ],
+        "sources": [
+          {"spec": "standard--pull-request-format", "requirements": ["PR 描述本次交付", "模板内容不能冒充交付说明", "PR 修改触发结构重验", "PR 与 commit 格式分别维护"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      },
+      {
+        "key": "common.story.repo-layout",
+        "name": "仓库顶层结构与忽略规则",
+        "description": "仓库根仅包含 openspec/、pandora_actions/、pandora_server/ 三个顶层目录，以及仓库级文件（.git/、.gitignore、README.md）；pandora_server/ 下不存在 backend/ 或 frontend/ 目录。pandora_actions/ 是 Flutter 客户端工程的唯一位置，同时承载员工端与管理端的界面代码，README 明确说明管理后台 UI 位于本工程内并指出入口文件与构建命令。仓库根提供 .gitignore，覆盖 Dart、Java、Node 三套工具链的构建产物以及 IDE 与操作系统生成的临时文件。",
+        "acceptance": [
+          "列出仓库根目录时除仓库级文件外仅存在 openspec/、pandora_actions/、pandora_server/ 三个目录；检查 pandora_server/ 内容时不存在 backend/ 或 frontend/ 目录",
+          "阅读 pandora_actions/README.md 时文档明确说明管理后台 UI 位于本工程内，并指出其入口文件与构建命令",
+          "本地完成一次 Flutter 构建与一次服务端构建后执行 git status 时，build/、.dart_tool/、target/、node_modules/ 等构建产物均不出现在未追踪文件列表中",
+          "使用 IntelliJ IDEA 或 VS Code 打开工程并在操作系统中浏览过目录后执行 git status 时，.idea/ 中的用户级配置、.vscode/ 以及 .DS_Store、Thumbs.db 等系统文件均不出现在未追踪文件列表中"
+        ],
+        "sources": [
+          {"spec": "standard--repo-layout", "requirements": ["仓库顶层结构", "客户端工程承载两个端", "版本控制忽略规则"]}
+        ],
+        "dependencies": [],
+        "pending_questions": []
+      }
+    ]
+  }
+}

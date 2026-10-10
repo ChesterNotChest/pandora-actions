@@ -2,7 +2,8 @@
 
 - 模块键：`user`｜模块名：用户｜责任人（DSH 代理）：`0e83f552-82cb-4abc-a225-fca0f0140f4c`
 - 主规格：`openspec/specs/backend--user/spec.md`
-- 关联前端规格：`frontend--admin-personnel`（全页业务）、`frontend--field-profile`（资料 / 退出 / 活跃度工作量待定展示）
+- 关联前端规格：`frontend--admin-personnel`（全页业务）、`frontend--field-profile`（资料 / 退出 / 活跃度工作量待定展示）、`frontend--admin-organization`（仅组织树的人员身份与字段事实分段）
+- 覆盖声明（`draft.json` 的 `specs`）：`backend--user`、`frontend--admin-personnel`、`frontend--field-profile`、`frontend--admin-organization`——即全部被 `sources` 实际引用的 SPEC；未引用的 `frontend--admin-shell` 不列入
 - 阶段：第一阶段草稿（仅 `draft.json` 与本文），未执行任何远端写操作
 - 产物：`openspec/codearts/modules/user/draft.json`、`openspec/codearts/modules/user/review.md`
 - 规模：1 个 Epic、3 个 Feature、10 个 Story
@@ -13,6 +14,11 @@
 2. `user.story.roster-read` 补充「非管理员修改他人资料被拒绝且目标资料不变」验收（后端场景「非管理员修改他人资料」）。
 3. `user.story.roster-read` 补充「同一用户多个部门与多个团队均由关系表保留、不被覆盖为单值」验收（后端场景「归属通过关系表表达」），不再只以「个人修改不覆盖关系」代替。
 4. `user.story.password-self` 的 `sources` 仅保留 `backend--user`「用户可修改自己的密码」，删除 `frontend--field-profile`「修改个人信息」（不再暗示页面已要求改密入口）；管理端准入前端行为从 `user.story.login-authorization` 移出，该 Story 更名并只保留 `backend--user`「首次登录与后续登录使用同一权限来源」，`frontend--admin-shell`「管理端登录须具备职位准入资格」整体移交 role-permission 的专门准入 Story。
+
+本次修订（第 3 版，对应父代理全量审查的元数据与组织树补充）：
+
+5. `specs` 数组补齐为被 `sources` 实际引用的全部 SPEC（增加 `frontend--admin-personnel`、`frontend--field-profile`、`frontend--admin-organization`），作为覆盖声明；未引用的 `frontend--admin-shell` 保持不列入。
+6. `user.story.roster-read` 增加 `frontend--admin-organization`「组织架构以树形结构呈现」的 `sources` 条目与一条验收（树中人员展示引用用户记录身份与字段事实、部门团队归属读取关系表、不构造职称晋升层级），不新开 Story；部门与团队关系分段由 department、team、user-department、user-team 负责，本模块不声称覆盖整页。
 
 ## 一、Requirement 到 Story 覆盖
 
@@ -50,6 +56,12 @@
 | 展示活跃度与工作量 | user.story.activity-workload-pending |
 | 统计随数据变化 | user.story.activity-workload-pending |
 
+### frontend--admin-organization（仅人员事实分段）
+
+| Requirement | 覆盖 Story | 覆盖范围与不覆盖部分 |
+|---|---|---|
+| 组织架构以树形结构呈现 | user.story.roster-read | 仅覆盖该 Requirement 中「树所用的人员事实引用 backend--user」的**人员身份与字段事实分段**：树中人员展示引用用户记录身份、部门团队归属读取关系表、不构造职称或晋升层级。**不覆盖**「上下级关系树形呈现」的整页行为，也不覆盖部门、团队事实与两张归属关系表、团队部门归属推导——这些由 department、team、user-department、user-team 模块分别覆盖，本模块不声称整页由 user 覆盖 |
+
 ### frontend--admin-shell
 
 | Requirement | 归属 | 说明 |
@@ -69,6 +81,8 @@
 | 「我的」页底部退出按钮、确认提示、退出清理、返回登录，以及会话失效 | 本模块（user.story.logout-session） | 合并为同一需求的一条 Story，前后端两面由同一工作项承载 |
 | 「我的」页活跃度热力图与工作量展示区域（口径待定） | 本模块（user.story.activity-workload-pending） | 属个人页面业务行为，保留区域与待定说明可独立验收 |
 | 本人改密能力（服务端） | 本模块（user.story.password-self），无页面入口条目 | 前端规格未要求改密入口，不凭后端能力反推页面要求 |
+| 组织架构树中的人员身份与字段展示 | 本模块（user.story.roster-read 的人员事实分段） | 树上人员节点引用用户记录身份，归属读关系表；树形上下级呈现与部门、团队分段不归本模块 |
+| 组织架构树中的部门 / 团队节点、成员关系与团队部门归属推导 | department、team、user-department、user-team | 组织树是跨模块共享页面，各表按事实来源分段覆盖，本模块不声称整页 |
 | 管理端登录表单的职位准入、拒绝提示与凭据校验配置 | role-permission（专门准入 Story） | 准入授权与判定归 role-permission，避免与本模块 `login-authorization` 重复 |
 | 管理端左侧导航与右侧工作区布局、导航分组 | common | 跨页面公共体验，不随登录 Story 重复归属 |
 | 员工端底部导航容器、登录页容器样式 | common | 公共呈现，不重复 |
@@ -108,13 +122,16 @@
 5. 不建立本模块独立的权限矩阵或资源后缀 Story，权限配置与准入判定全部引用 role-permission。
 6. 不从后端改密能力反推前端改密入口；`frontend--field-profile` 未要求该入口，本模块不新增页面要求。
 7. 管理端布局、导航分组、按钮与列表的公共视觉规范不在本模块立项，归 common。
-8. 不创建 Task；本阶段不执行任何远端写操作，不修改共享 SPEC / README / 脚本，不 Git 暂存、提交或切换分支。
+8. 不声称覆盖管理端组织架构整页：本模块只承担 `frontend--admin-organization`「组织架构以树形结构呈现」中的人员身份与字段事实分段，树形上下级呈现、部门与团队节点、成员关系及团队部门归属推导由 department、team、user-department、user-team 负责。
+9. 不创建 Task；本阶段不执行任何远端写操作，不修改共享 SPEC / README / 脚本，不 Git 暂存、提交或切换分支。
 
 ## 六、校验结果
 
 - JSON 解析：通过（UTF-8 读取后 `ConvertFrom-Json`）。
 - 结构合规：`schema_version` / `module_key` / `module_name` / `specs` / `dependencies` / `pending_questions` / `epic.features.stories` 齐备；每 Story 含 `key` / `name` / `description` / `acceptance` / `sources` / `dependencies` / `pending_questions`，无重复 Story key。
+- `specs` 覆盖声明：4 项（`backend--user`、`frontend--admin-personnel`、`frontend--field-profile`、`frontend--admin-organization`）与全部 `sources[].spec` 实际取值集合完全一致，无多列、无漏列。
 - backend--user 精确覆盖：9 / 9 个 Requirement 名称均出现在某 Story 的 `sources[].requirements` 中，无错名、无漏项、无多余引用。
-- 其余被引用规格覆盖：`frontend--admin-personnel` 3 / 3、`frontend--field-profile` 7 / 7；`frontend--admin-shell` 本模块 Story 级 0 引用（按第 4 点移交 role-permission）。
+- 其余被引用规格覆盖：`frontend--admin-personnel` 3 / 3、`frontend--field-profile` 7 / 7、`frontend--admin-organization` 1 / 1（仅 `user.story.roster-read` 的人员事实分段，已在 review 声明不覆盖整页）；`frontend--admin-shell` 本模块 Story 级 0 引用（按第 4 点移交 role-permission）。
+- `user.story.roster-read` 验收条目 6 条，覆盖用户字段事实、查看放行、非管理员改他人被拒、多部门多团队保留、个人信息变更不覆盖归属、组织树人员分段不构造职称层级。
 - `sources` 中的 spec 与 Requirement 精确名均取自现存主规格文件，未使用模板占位或猜测 ID。
-- 待父代理审查：Story 粒度、Feature 划分、跨模块依赖，以及「管理端准入移交 role-permission」是否需在该模块草稿中登记反向条目。
+- 待父代理审查：Story 粒度、Feature 划分、跨模块依赖，以及「管理端准入移交 role-permission」「组织树部门团队分段由四张关系/组织表模块承担」是否需在对应模块草稿中登记反向条目。

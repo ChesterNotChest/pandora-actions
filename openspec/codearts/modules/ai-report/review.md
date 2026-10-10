@@ -1,0 +1,86 @@
+# ai-report（AI分析报告）模块草稿审查
+
+- 模块：`ai-report` / AI分析报告（业务表模块，Epic `ai-report.epic`）
+- 阶段：第一阶段，仅本地草稿（`draft.json`）。未执行任何远端写操作；未修改共享 SPEC／README／脚本；未 Git 暂存、提交或切换分支；未改认证；未新开子代理。
+- 主规格：`openspec/specs/backend--ai-report/spec.md`（全部 Requirement）、`openspec/specs/frontend--field-ai/spec.md`（全页）
+- 最终结构：1 Epic、**5 Feature、11 Story**。
+- 业务来源：仅使用已确认 OpenSpec；未据实现或原型猜业务。Q-43 的具体 JSON 键、Q-64 分母与窗口等未决项一律保留，不写实现暂定值。
+
+## 一、最终结构
+
+| Feature | Story | Story 性质 |
+|---|---|---|
+| 报告记录与人日唯一写入 | `record-granularity` | 记录标识/内容/持有者/日期 + 用户加日期唯一 + 经校验整体写入（合并 3 条 Requirement） |
+| 系统触发与输入上下文 | `system-triggered` | 日志原文保存后系统自动触发（调用主体为系统） |
+| | `saved-source-context` | 只读已保存原文 + 个人信息上下文；报告生成或报告写入失败不回滚已保存原文、原文保存失败不触发报告；持有者取自被分析用户 |
+| | `generate-three-sections` | **前后端联合**：生成画像/近期建议/职业规划建议 + 页面三板块呈现 |
+| 模型输出合同与失败约束 | `model-json-once` | 一次性 JSON、固定键集合、清晰简短（保留 Q-43） |
+| | `external-no-fallback` | 外部大模型服务 + 不降级、禁止旁路（保留 Q-51、Q-59） |
+| | `stale-result` | 过时结果不覆盖新原文对应的报告 |
+| 报告读取与可见范围 | `read-permission` | airp view 矩阵判定 + 缺席/拦截/失败可区分 |
+| AI 分析页面呈现 | `page-objective-data` | 客观数据（任务时间状态、日志记录；分子仅 closed，保留 Q-64） |
+| | `page-reader` | 三板块摘要预览、独立展开、统一阅读层级（合并 2 条 Requirement） |
+| | `page-no-fabrication` | 预览与排版不编造分析内容 |
+
+合并说明（按能力，不按字段机械拆）：
+- `record-granularity` 把「报告字段与持有者」「人日唯一粒度」「经校验后整体写入」合成同一张表的数据合同，唯一键、并发与更新保身份同属一个可验收行为。
+- `generate-three-sections` 是同一前后端业务行为的联合 Story：后端生成三类分析内容、前端以三个板块呈现，sources 同时引用两份主规格，不重复建两条需求项。
+- `page-reader` 合并「默认摘要并独立展开全文」与「全文统一且可完整阅读的层级」，同属阅读交互。
+- 客观数据区域不重复 `task`／`journal` 的数据合同，仅引用完成率分子口径与页面呈现责任。
+
+## 二、backend--ai-report Requirement → Story 精确覆盖
+
+| # | Requirement（精确名） | 覆盖 Story | 场景落点（验收条） |
+|---|---|---|---|
+| 1 | AI 分析报告记录内容与持有者 | `ai-report.story.record-granularity` | 读取报告可识别标识、内容、被分析用户与日期 |
+| 2 | AI 分析报告以用户加日期为粒度 | `ai-report.story.record-granularity` | 每人每天一份；当天首次新建；当天再次编辑已有 |
+| 3 | 分析结果的可见范围由权限矩阵决定 | `ai-report.story.read-permission` | 本人可见；依矩阵放行；上级不因上下级自动可见 |
+| 4 | 由日志与个人信息生成画像与建议 | `ai-report.story.generate-three-sections` | 生成画像与建议；MBTI 与年龄职位同作上下文；建议随近期数据调整 |
+| 5 | 触发时机为日志变动之后 | `ai-report.story.system-triggered` | 新增日志自动触发；编辑当天日志自动重跑；调用主体为系统 |
+| 6 | 报告生成读取已保存的日志原文 | `ai-report.story.saved-source-context` | 原文保存先于模型调用；模型失败保留原文；持有者来自被分析用户 |
+| 7 | 模型输出为一次性 JSON，键为固定集合 | `ai-report.story.model-json-once` | 键在固定集合内；单次返回；清晰简短（Q-43 保留） |
+| 8 | 分析由外部大模型服务完成 | `ai-report.story.external-no-fallback` | 分析调用外部服务产出，非本地规则模拟 |
+| 9 | 不降级，禁止旁路 | `ai-report.story.external-no-fallback` | 服务不可用抛异常；不存在模拟实现 |
+| 10 | 报告内容经校验后整体写入 | `ai-report.story.record-granularity` | 不合格输出不写入；当天更新保留身份；并发保持人日唯一；固定键集合内容以 Q-43 待裁决，仅核对「键取自预先固定的集合」，不以暂定键名为验收事实 |
+| 11 | 报告读取显式区分缺席与失败 | `ai-report.story.read-permission` | 当天没有报告；访问被拦截；三态可区分 |
+| 12 | 报告更新只采用当前已保存原文 | `ai-report.story.stale-result` | 较早分析晚到；过时结果不写为当前报告 |
+
+覆盖结论：backend--ai-report 全部 **12/12** 条 Requirement 进入 `sources`，`uncovered=[]`、`phantom=[]`；每条 Requirement 的全部 Scenario 均有对应验收条，无场景减少。
+
+## 三、前端相关页面行为 → Story 覆盖
+
+| 主规格 | Requirement（精确名） | 覆盖 Story | 覆盖范围 |
+|---|---|---|---|
+| frontend--field-ai | 呈现客观数据 | `ai-report.story.page-objective-data` | 卡片/图表呈现任务时间状态与日志记录；数据来自既有记录 |
+| frontend--field-ai | 分析结果分为三个独立板块 | `ai-report.story.generate-three-sections` | 三板块标题与各自内容，与后端生成行为联合 |
+| frontend--field-ai | 默认摘要并独立展开全文 | `ai-report.story.page-reader` | 初始摘要；多板块同时展开；独立收起 |
+| frontend--field-ai | 全文采用统一且可完整阅读的层级 | `ai-report.story.page-reader` | 已有层级呈现；纯文本与长内容可滚动读完 |
+| frontend--field-ai | 预览与排版不编造分析内容 | `ai-report.story.page-no-fabrication` | 摘要来自原文片段；输出结构不足先说明不新增字段 |
+
+覆盖结论：frontend--field-ai 全部 **5/5** 条 Requirement 进入 `sources`，`uncovered=[]`、`phantom=[]`；本页全页归本模块，不重复公共体验。
+
+## 四、未决问题
+
+| 问题 | 处理 | 落点 |
+|---|---|---|
+| Q-43 AI 输出的固定键集合未列举（历史暂定 `portrait` / `recentAdvice` / `careerAdvice`） | 保留未决，不写成已确认合同，不采用实现暂定键名；`record-granularity` 只确认「键取自预先固定的集合、集合外的键不写入」，不把暂定键名当验收事实 | 模块级；`ai-report.story.record-granularity`、`ai-report.story.model-json-once` |
+| Q-51 AI 凭据未注入部署目标 | 保留未决；规格「不降级」行为正确，部署目标可能「看得到旧报告、生成不出新报告」，不引入本地兜底 | 模块级；`ai-report.story.external-no-fallback` |
+| Q-59 第 6 项「服务端不外联」vs「外部分析服务」 | 保留未决，不据此改变「不降级、禁止旁路」已确认约束 | 模块级；`ai-report.story.external-no-fallback` |
+| Q-64 任务完成率的统计分母与日期窗口 | 保留未决；分子仅取 `backend--task` 已关闭状态合同，不自行选定分母或日期过滤公式；来源旧注释的「已关闭占比」不构成完整公式 | 模块级；`ai-report.story.page-objective-data` |
+
+未决问题在 Story 描述中已区分「已确认范围」与「待确认部分」，未擅自定值；其余 Q-44／Q-56／Q-60／Q-61／Q-62／Q-63／Q-66 等分属 task／journal／user／profile／goal 等模块，不在本模块。
+
+## 五、边界与依赖
+
+- 模块依赖 key：`journal`（已保存原文输入与原文保存事务边界）、`user`（被分析用户身份与年龄/职位/MBTI 个人上下文）、`role-permission`（airp 的 view／edit 矩阵与系统调用主体约束）、`task`（客观数据中任务时间、状态与完成率分子合同）、`common`（全局逻辑删除约定）。
+- 跨表协作以模块 key 表达，不复制其他模块的 Story，不为同一需求项重复创建需求。
+- 明确不做：恢复职称、晋升通道；AI 日志拆解或衍生表；为「职业规划建议」板块改名为已废除的晋升通道，或因废除晋升通道而删除该报告板块。
+- 报告板块保留：个人画像、近期建议、职业规划建议三板块清晰简短，内容来自模型真实产出，前端不编造、不新增后端字段或额外摘要调用。
+- 不改认证机制；CodeArts 远端初始化统一使用新建状态与中优先级管理默认值，不代表业务枚举；不自动分配人员、迭代、截止时间。
+
+## 六、遗留缺口（待父代理审查后派发）
+
+1. 远端录入：Epic／Feature／Story 的 CodeArts 创建与 ID 回填（`remote.json`）。
+2. `backend--ai-report` 末尾 `## CodeArts 关联` 区的真实详情链接写入，并核对 CodeArts 反向规格引用。
+3. `frontend--field-ai` 关联条目由共享页面关联区串行整合任务写入，本模块仅提供条目，不与其他模块同时改同一页面文件。
+4. Q-43 固定键集合裁决后，需回填 `model-json-once` 的确认键名并同步关联描述。

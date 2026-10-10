@@ -2,7 +2,7 @@
   "schema_version": 1,
   "module_key": "task",
   "module_name": "任务",
-  "specs": ["backend--task"],
+  "specs": ["backend--task", "frontend--admin-home", "frontend--admin-task", "frontend--field-calendar", "frontend--field-home", "frontend--field-task", "frontend--field-task-detail"],
   "dependencies": ["user", "department", "team", "task-user", "role-permission", "common"],
   "pending_questions": ["Q-45", "Q-56", "Q-58", "Q-61", "Q-62", "Q-64", "Q-67", "Q-68", "Q-69"],
   "epic": {

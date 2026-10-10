@@ -2,8 +2,9 @@
 
 - 模块键：`task`；业务表：任务；主规格：`backend--task`。
 - 产物：`draft.json`（本目录）。本阶段仅草稿，未做任何远端写操作，未改共享 SPEC/README/脚本，未 Git 暂存或提交。
-- 覆盖统计（第 2 稿）：1 个 Epic、**8 个 Feature**、**18 个 Story**；`backend--task` 的 15 条 Requirement 仍全部被 Story 的 `sources` 精确覆盖（每条至少一次，无臆造名称）。
-- 本稿修订：新增管理端首页统计 Story；公司十大任务设置与主页呈现合一；日历默认视图并入三级视图导航；任务列表只保留框架与进入详情；补 Q-45/Q-56/Q-58 未决项。
+- 覆盖统计（第 3 稿）：1 个 Epic、**8 个 Feature**、**18 个 Story**、**76 条验收**；`backend--task` 的 15 条 Requirement 仍全部被 Story 的 `sources` 精确覆盖（每条至少一次，无臆造名称）。
+- 来源元数据：`specs` 已改为全部实际 `sources` spec 的去重清单，共 **7 份** —— `backend--task`、`frontend--admin-home`、`frontend--admin-task`、`frontend--field-calendar`、`frontend--field-home`、`frontend--field-task`、`frontend--field-task-detail`。
+- 本稿修订：`specs` 补全前端主规格声明；Story 与验收未改动。
 
 ## 一、backend--task Requirement → Story 覆盖
 
@@ -29,7 +30,7 @@
 
 ## 二、相关页面行为归属
 
-本模块 `specs` 仍按 README 记后端主规格，前端行为经 Story `sources` 关联：
+本模块 `specs` 为全部实际 `sources` spec 的去重清单（1 份后端 + 6 份前端），前端行为经 Story `sources` 逐条关联：
 
 | 前端主规格 | Requirement（精确名） | 归属 Story | 说明 |
 |---|---|---|---|
@@ -93,5 +94,6 @@
 
 - `draft.json` JSON 可解析，字段符合 README 约定：`schema_version`/`module_key`/`module_name`/`specs`/`dependencies`/`pending_questions`/`epic.features.stories`；每个 Story 含 `key`/`name`/`description`/`acceptance`/`sources`/`dependencies`/`pending_questions`。
 - `sources` 中 Requirement 名称全部为实际存在的精确名（backend--task 15 条与本模块相关的前端 Requirement 已逐条比对）。
+- `specs` 与 Story `sources` 中出现的 spec 集合完全一致（7 份去重），无遗漏声明、无未引用声明。
 - 合并/删除 Story（top-ten-config 与 home-top-ten、calendar-levels 与 calendar-default）均完整保留原验收场景，未凭 Story 数量削减场景。
 - 未恢复职称、晋升通道、AI 日志拆解或衍生表；未创建 Task；未执行远端写操作。
