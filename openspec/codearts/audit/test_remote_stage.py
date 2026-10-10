@@ -45,6 +45,29 @@ def environment_problems(audit) -> list:
     return [i for i in audit.issues if i.code == "environment"]
 
 
+def check_cleanup_target(candidate: Path) -> tuple[Path | None, str]:
+    """删除前核对：解析后的绝对目标必须**就是** ``audit/fixtures/_run``。
+
+    返回 ``(可删路径, "")``；不安全时返回 ``(None, 原因)``。任何软链/相对路径都先
+    ``resolve()``，只允许 fixtures 下名为 ``_run`` 的目录被删除。
+    """
+    root = FIXTURES.resolve()
+    target = Path(candidate).resolve()
+    if target.parent != root or target.name != "_run":
+        return None, f"拒绝清理 audit/fixtures/_run 之外的路径：{target}"
+    return target, ""
+
+
+def remove_run_dir(candidate: Path) -> str:
+    """用 Python（shutil）删除运行时目录；不满足边界则不删并返回原因。"""
+    target, reason = check_cleanup_target(candidate)
+    if target is None:
+        print(reason, file=sys.stderr)
+        return reason
+    shutil.rmtree(target, ignore_errors=True)
+    return ""
+
+
 def codes(audit, *, module: str | None = None, prefix: str | None = None) -> list[str]:
     out = []
     for issue in audit.issues:
@@ -239,7 +262,9 @@ class RemoteStageTest(unittest.TestCase):
         RUN_DIR.mkdir(parents=True, exist_ok=True)
 
     def tearDown(self) -> None:
-        shutil.rmtree(RUN_DIR, ignore_errors=True)
+        problem = remove_run_dir(RUN_DIR)
+        if problem:
+            self.fail(problem)
 
     # -- 基础设施 --------------------------------------------------------- #
 

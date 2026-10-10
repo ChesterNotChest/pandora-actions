@@ -1504,12 +1504,79 @@ def strip_code_fences(text: str) -> str:
     return re.sub(r"^[ \t]*```.*?^[ \t]*```[ \t]*$", "", text, flags=re.MULTILINE | re.DOTALL)
 
 
+FENCE_RE = re.compile(r"^[ \t]*```.*?^[ \t]*```[ \t]*\r?$", re.MULTILINE | re.DOTALL)
+
+
+def code_fence_spans(text: str) -> list[tuple[int, int]]:
+    """围栏代码块在**原文**中的偏移区间（用于证明写入没有改动正文）。"""
+    return [(m.start(), m.end()) for m in FENCE_RE.finditer(text)]
+
+
+def mask_code_fences(text: str) -> str:
+    """把围栏代码块内容替换为空格（保留换行与长度）：解析表格时跳过示例。"""
+    spans = code_fence_spans(text)
+    if not spans:
+        return text
+    chars = list(text)
+    for start, end in spans:
+        for index in range(start, end):
+            if chars[index] != "\n":
+                chars[index] = " "
+    return "".join(chars)
+
+
+def real_footer_matches(text: str) -> list[re.Match]:
+    """原文中**不在围栏内**的 `## CodeArts 关联` 标题（保持原文偏移，可安全切片）。"""
+    spans = code_fence_spans(text)
+    out: list[re.Match] = []
+    for match in FOOTER_HEADING_RE.finditer(text):
+        if not any(start <= match.start() < end for start, end in spans):
+            out.append(match)
+    return out
+
+
+def unescape_md_cell(text: str) -> str:
+    """还原 Markdown 单元格里的转义管线：``\\|`` → ``|``。"""
+    return text.replace("\\|", "|")
+
+
+def split_md_row(line: str) -> list[str]:
+    """按**未转义**的 ``|`` 切分 Markdown 表格行，并还原 ``\\|``（单元格合法管线）。
+
+    生成端把单元格内的 ``|`` 转义为 ``\\|``、换行折叠为空格；解析端必须用同一规则，
+    否则转义管线会被当成列分隔符，导致列数错位。
+    """
+    body = line.strip()
+    if body.startswith("|"):
+        body = body[1:]
+    if body.endswith("|") and not body.endswith("\\|"):
+        body = body[:-1]
+    cells: list[str] = []
+    buf: list[str] = []
+    i = 0
+    while i < len(body):
+        char = body[i]
+        if char == "\\" and i + 1 < len(body) and body[i + 1] == "|":
+            buf.append("|")
+            i += 2
+            continue
+        if char == "|":
+            cells.append("".join(buf))
+            buf = []
+            i += 1
+            continue
+        buf.append(char)
+        i += 1
+    cells.append("".join(buf))
+    return [cell.strip() for cell in cells]
+
+
 def parse_spec_footer(text: str) -> dict[str, Any]:
     """解析末尾 `## CodeArts 关联`：项目行、四列表头与关联行（忽略围栏示例）。"""
     footer: dict[str, Any] = {"present": False, "project_name": "", "project_id": None,
                               "columns": [], "rows": [], "problems": []}
-    body = strip_code_fences(text)
-    matches = list(FOOTER_HEADING_RE.finditer(body))
+    body = mask_code_fences(text)
+    matches = real_footer_matches(text)
     if not matches:
         return footer
     footer["present"] = True
@@ -1525,7 +1592,7 @@ def parse_spec_footer(text: str) -> dict[str, Any]:
         line = raw.strip()
         if not line.startswith("|"):
             continue
-        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        cells = split_md_row(line)
         if not header_seen:
             footer["columns"] = cells
             header_seen = True
@@ -2137,6 +2204,10 @@ def render_markdown(audit: Audit) -> str:
     out.append("python openspec/codearts/audit/verify.py --require-remote   # 最终严格模式（证据不全即 FAIL）")
     out.append("python openspec/codearts/audit/verify.py --require-remote --write-report openspec/codearts/audit/coverage.md")
     out.append("python openspec/codearts/audit/test_remote_stage.py         # 离线 fixture 验证（audit 内）")
+    out.append("python openspec/codearts/audit/assoc_footer.py plan        # 关联区计划（只读，写 audit/assoc-plan.*）")
+    out.append("python openspec/codearts/audit/assoc_footer.py render --spec <spec>       # 打印将写入的关联区（需 URL 确证）")
+    out.append("python openspec/codearts/audit/assoc_footer.py apply  --spec <spec> --owner <key> --write")
+    out.append("python openspec/codearts/audit/test_assoc_footer.py        # 关联区助手 fixture 验证")
     out.append("```")
     out.append("")
     return "\n".join(out)
@@ -2179,7 +2250,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         target = Path(args.write_report)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(markdown, encoding="utf-8", newline="\n")
-        print(f"报告已写入：{target}")
+        # 机器可读输出时提示必须走 stderr，stdout 只能有单一可解析载荷
+        banner = sys.stderr if (args.json or args.markdown) else sys.stdout
+        print(f"报告已写入：{target}", file=banner)
     if args.json:
         print(render_json(audit))
     elif args.markdown:

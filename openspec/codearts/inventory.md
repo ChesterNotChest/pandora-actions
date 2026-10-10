@@ -41,4 +41,6 @@
 - [跨模块审查](review.md)：人工语义审查及独立实时回读记录。
 - [覆盖报告](audit/coverage.md)：绑定草稿与 checkpoint 哈希的来源、层级、描述和链接核验。
 - [CLI 证据](cli-evidence.md)：官方接口、实际响应及恢复边界。
+- [关联区计划](audit/assoc-plan.md)：44 份规格按实际覆盖引用 292 行需求项，来源覆盖完整；全部尚待详情链接确证。
+- 本次 OpenSpec 全量严格校验 51 项通过；CLI、远端证据和关联区助手合计 98 个离线测试通过，包含未知结果恢复、防重复、围栏模板及 CRLF 字节保留。
 - 真实详情链接确证后，各模块补其独占后端关联区；公共代理补公共规格，页面整合代理串行补共享前端。最后运行 `python -B openspec/codearts/audit/verify.py --require-remote` 验收全部链接与覆盖。
