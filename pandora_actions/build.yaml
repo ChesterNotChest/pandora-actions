@@ -13,7 +13,7 @@
 # 运行：dart run build_runner build
 #       或直接用 scripts/generate-clients.sh
 #
-# 见 openspec/changes/bootstrap-scaffold/design.md 决策 D6。
+# 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D6。
 # ═══════════════════════════════════════════════════════════════
 
 targets:

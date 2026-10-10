@@ -12,7 +12,7 @@ import 'pages/admin_system_page.dart';
 ///        --base-href=/admins/ --no-web-resources-cdn`
 ///
 /// ⚠️ `--base-href` 的值必须与服务端挂载路径完全一致，否则全部静态资源
-/// 会 404。见 openspec/changes/bootstrap-scaffold/design.md 决策 D2。
+/// 会 404。见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D2。
 ///
 /// 本入口的路由表与产物**不包含**员工端任何代码。
 class AdminApp extends StatelessWidget {

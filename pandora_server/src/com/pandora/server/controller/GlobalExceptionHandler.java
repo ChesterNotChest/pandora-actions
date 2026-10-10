@@ -24,7 +24,7 @@ import java.util.Map;
  *   <li>完整堆栈始终写入服务端日志</li>
  * </ol>
  *
- * <p>见 openspec/changes/bootstrap-scaffold/specs/server-foundation/spec.md。
+ * <p>见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/specs/server-foundation/spec.md。
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {

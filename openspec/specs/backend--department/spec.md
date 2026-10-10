@@ -41,4 +41,4 @@
 
 ## 边界与依赖
 
-成员归属见 `backend--user-department`，组织树呈现仍见 `personnel-management`。本表遵循 `data-model` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列。
+成员归属见 `backend--user-department`，组织树呈现仍见 `frontend--admin-organization`。本表遵循 `backend--data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列。

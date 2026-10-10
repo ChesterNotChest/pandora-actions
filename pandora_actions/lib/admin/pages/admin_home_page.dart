@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 ///
 /// ⚠️ 管理端必须在应用内提供搜索能力：浏览器原生 Ctrl+F 对 Flutter Web
 /// 无效（页面文字渲染在 canvas 上，不存在于 DOM 中，经实测确认）。
-/// 见 openspec/changes/bootstrap-scaffold/design.md 技术验证结论 3.5。
+/// 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 技术验证结论 3.5。
 class AdminHomePage extends StatelessWidget {
   const AdminHomePage({super.key});
 

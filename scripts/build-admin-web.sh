@@ -10,7 +10,7 @@
 #
 # ⚠️ 两个参数不可省略，原因见 pandora_actions/README.md。
 #
-# 见 openspec/changes/bootstrap-scaffold/tasks.md 第 8 组。
+# 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/tasks.md 第 8 组。
 
 set -euo pipefail
 

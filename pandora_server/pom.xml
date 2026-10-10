@@ -100,7 +100,7 @@
 		代价：偏离 Maven 约定，IDE 需手工标记源码根；
 		      测试类与被测类不同包，包级私有访问权限会丢失（影响很小）。
 
-		参见 openspec/changes/bootstrap-scaffold/design.md 决策 D3。
+		参见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D3。
 	-->
 	<build>
 		<sourceDirectory>src</sourceDirectory>

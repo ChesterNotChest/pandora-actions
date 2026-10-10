@@ -56,4 +56,4 @@
 
 ## 边界与依赖
 
-团队成员见 `backend--user-team`，负责人部门关系见 `backend--user-department`，树形呈现仍见 `personnel-management`。团队权限使用 `backend--role-permission` 的权威团队列。Q-47 的任命前提继续未决，不把实现中「先加入部门」的要求写成正式约束。本表遵循 `data-model` 的全局实体逻辑删除要求。
+团队成员见 `backend--user-team`，负责人部门关系见 `backend--user-department`，树形呈现仍见 `frontend--admin-organization`。团队权限使用 `backend--role-permission` 的权威团队列。Q-47 的任命前提继续未决，不把实现中「先加入部门」的要求写成正式约束。本表遵循 `backend--data-model-common` 的全局实体逻辑删除要求。

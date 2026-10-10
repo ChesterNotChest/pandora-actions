@@ -17,7 +17,7 @@
 # 若 flutter 不在 PATH 上：
 #   FLUTTER_BIN=/e/flutter/bin/flutter ./scripts/generate-clients.sh
 #
-# 见 openspec/changes/bootstrap-scaffold/design.md 决策 D6。
+# 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D6。
 
 set -euo pipefail
 

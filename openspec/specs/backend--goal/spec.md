@@ -52,4 +52,4 @@
 
 ## 边界与依赖
 
-创建者身份引用 `backend--user`，读写准则引用 `backend--role-permission`，逻辑删除和多公司预留引用 `data-model`。本轮不定义前端状态取值、展示数量限制或排序字段；也不将目标状态与任务审核状态共用。物理实体和仓储按 `data-access` 的一表一文件约定拆分。
+创建者身份引用 `backend--user`，读写准则引用 `backend--role-permission`，逻辑删除和多公司预留引用 `backend--data-model-common`。本轮不定义前端状态取值、展示数量限制或排序字段；也不将目标状态与任务审核状态共用。物理实体和仓储按 `backend--data-access` 的一表一文件约定拆分。

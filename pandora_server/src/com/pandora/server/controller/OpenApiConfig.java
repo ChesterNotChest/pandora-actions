@@ -21,7 +21,7 @@ import java.util.List;
  * <p>因此这里显式置空：<b>服务端地址由部署环境决定，不属于契约内容</b>。
  * 客户端应在运行时配置 baseUrl。
  *
- * <p>见 openspec/changes/bootstrap-scaffold/design.md 决策 D6。
+ * <p>见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D6。
  */
 @Configuration
 public class OpenApiConfig {

@@ -10,7 +10,7 @@ import 'pages/field_home_page.dart';
 /// 构建：`flutter build apk -t lib/main_field.dart --no-web-resources-cdn`
 ///
 /// 本入口的路由表与产物**不包含**管理端任何代码 —— 见
-/// openspec/changes/bootstrap-scaffold/specs/client-entrypoints/spec.md。
+/// openspec/changes/archive/2026-09-19-bootstrap-scaffold/specs/client-entrypoints/spec.md。
 class FieldApp extends StatelessWidget {
   const FieldApp({super.key});
 

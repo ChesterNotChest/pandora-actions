@@ -13,7 +13,7 @@ import 'core/router/app_router.dart';
 /// - `--base-href=/admins/` 必须与服务端挂载路径一致，否则静态资源 404
 /// - `--no-web-resources-cdn` 阻止渲染引擎走 Google CDN，否则内网不可用
 ///
-/// 见 openspec/changes/bootstrap-scaffold/design.md 决策 D2 与结论 3.9。
+/// 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D2 与结论 3.9。
 void main() {
   AppRouter.usePathRouting();
   runApp(const AdminApp());
