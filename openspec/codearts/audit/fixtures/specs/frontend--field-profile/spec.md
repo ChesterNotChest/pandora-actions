@@ -23,5 +23,5 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Story | [100006 个人页面展示热力图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/detail/100006) | 个人页面展示热力图（用户段） |
-| 任务 | Story | [200003 个人页面展示任务热力图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/detail/200003) | 个人页面展示热力图（任务段） |
+| 用户 | Story | [100006 个人页面展示热力图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/100006) | 个人页面展示热力图（用户段） |
+| 任务 | Story | [200003 个人页面展示任务热力图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/200003) | 个人页面展示热力图（任务段） |

@@ -17,7 +17,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -202,6 +201,23 @@ class AssocFooterTest(unittest.TestCase):
                             if "user.story.create" in line)
         self.assertIn("未确证（missing_url）", blocked_line)
         self.assertNotIn("https://", blocked_line, "未确证的行不得出现真实链接")
+
+    def test_footer_writer_rejects_colliding_detail_id(self) -> None:
+        """末段 ID 只是子串（100003 vs 9100003）时必须判 url_id_mismatch 并拒绝写入。"""
+        case = self.make_case("collision", defect={
+            "user.story.create": {"detail_url": stage.TASK_URL.format(pid=PROJECT, iid=9100003)}})
+        before = case["spec_path"].read_text(encoding="utf-8")
+        self.assertEqual(AF.main(self.apply_args(case, "apply", "--spec", "backend--user",
+                                                "--owner", "user", "--write")), 1)
+        self.assertEqual(case["spec_path"].read_text(encoding="utf-8"), before,
+                         "碰撞 ID 不得写入关联区")
+        self.assertEqual(AF.main(self.plan_args(case)), 0)
+        entry = self.load_plan(case)["specs"]["backend--user"]
+        self.assertFalse(entry["writable"])
+        row = next(r for r in entry["rows"] if r["source_key"] == "user.story.create")
+        self.assertEqual(row["url_state"], "url_id_mismatch")
+        self.assertEqual(row["url"], "")
+        self.assertTrue(any("不一致" in b for b in entry["blockers"]), entry["blockers"])
 
     def test_unchecked_url_alone_blocks_write(self) -> None:
         case = self.make_case("unchecked", defect={"user.epic": {"detail_url_checked_at": stage.DELETE}})

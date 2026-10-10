@@ -33,7 +33,8 @@ import verify as V  # noqa: E402  （同目录脚本，非第三方依赖）
 
 SUPPORT = V._load_support_module()
 PROJECT = V.PROJECT_ID
-TASK_URL = "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/{pid}/workitem/detail/{iid}"
+#: 已确证的真实详情路由（用户提供 Story 71163314 样例，2026-10-10 确认；旧假例 /workitem/detail/ 已废弃）
+TASK_URL = "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/{pid}/task/detail/{iid}"
 QUESTIONS = V.QUESTIONS_PATH
 
 #: 注入故障时表示「删除该字段」的哨兵
@@ -467,6 +468,87 @@ class RemoteStageTest(unittest.TestCase):
         audit = self.run_case("project", {"user": (USER_DRAFT, checkpoint)},
                               specs=["backend--user", "frontend--field-profile"], strict=False)
         self.assertEqual(issue_for(audit, "remote_project_mismatch").severity, "FAIL")
+
+    # -- 6.1 详情链接：完整 ID 精确一致（子串碰撞必须拒绝） ---------------- #
+
+    def test_detail_url_issue_id_is_exact_last_segment(self) -> None:
+        """纯函数：取最后一段完整数字，绝不做子串包含判断。"""
+        self.assertEqual(V.detail_url_issue_id(TASK_URL.format(pid=PROJECT, iid=71163314)),
+                         71163314)
+        self.assertEqual(V.detail_url_issue_id(TASK_URL.format(pid=PROJECT, iid=91234)), 91234)
+        self.assertIsNone(V.detail_url_issue_id(
+            TASK_URL.format(pid=PROJECT, iid=1).replace("/detail/1", "/task/list")))
+        self.assertIsNone(V.detail_url_issue_id("https://example.com/x/detail/abc"))
+
+    def test_detail_url_id_collision_is_rejected(self) -> None:
+        """``123`` 不得接受 ``/detail/91234``/``1234``；真实尺度的 ``7116331`` 亦然。"""
+        pairs = [(123, 91234), (123, 1234), (1234, 91234), (7116331, 71163314)]
+        for expected_id, actual_id in pairs:
+            with self.subTest(expected=expected_id, actual=actual_id):
+                self.assertIn(str(expected_id), str(actual_id),
+                              "用例本身必须构成子串碰撞")
+                check = V._check_detail_url(TASK_URL.format(pid=PROJECT, iid=actual_id),
+                                            PROJECT, SUPPORT, issue_id=expected_id)
+                self.assertFalse(check["ok"], f"{expected_id} 不应接受 {actual_id}")
+                self.assertTrue(any(f"完整的 {expected_id}" in p or "路由不一致" in p
+                                    for p in check["problems"]), check["problems"])
+        # 反向：ID 正确时必须通过（避免修成一律拒绝）
+        self.assertTrue(V._check_detail_url(TASK_URL.format(pid=PROJECT, iid=71163314),
+                                            PROJECT, SUPPORT, issue_id=71163314)["ok"])
+
+    def test_collision_rejected_even_without_support_script(self) -> None:
+        """审计侧精确判据独立成立：支持脚本不可用时同样拒绝子串碰撞。"""
+        collision = TASK_URL.format(pid=PROJECT, iid=91234)
+        self.assertFalse(V._fallback_detail_url_check(collision, PROJECT, 123)["ok"])
+        self.assertTrue(V._fallback_detail_url_check(TASK_URL.format(pid=PROJECT, iid=123),
+                                                     PROJECT, 123)["ok"])
+
+    def test_detail_url_end_to_end_collision_is_fail(self) -> None:
+        checkpoint = build_checkpoint(USER_DRAFT, module_id=9001, issue_start=100001)
+        item = checkpoint["items"]["user.story.create"]  # issue_id = 100003
+        item["detail_url"] = TASK_URL.format(pid=PROJECT, iid=9100003)
+        audit = self.run_case("collision", {"user": (USER_DRAFT, checkpoint)},
+                              specs=["backend--user", "frontend--field-profile"], strict=True)
+        issue = issue_for(audit, "remote_detail_url_invalid", "user")
+        self.assertIsNotNone(issue, "端到端也必须拒绝子串碰撞：" + str(codes(audit, module="user")))
+        self.assertEqual(issue.severity, "FAIL")
+        self.assertIn("9100003", issue.evidence or "")
+
+    def test_detail_url_wrong_host_project_and_entry_list_rejected(self) -> None:
+        good = TASK_URL.format(pid=PROJECT, iid=100003)
+        bad_urls = {
+            "错误主机": good.replace("devcloud.cn-north-4.huaweicloud.com", "evil.example.com"),
+            "相似主机": good.replace("devcloud.cn-north-4.huaweicloud.com",
+                                     "devcloud.cn-north-4.huaweicloud.com.evil.example.com"),
+            "错误项目": good.replace(PROJECT, "0123456789abcdef0123456789abcdef"),
+            "入口列表": good.replace("/task/detail/100003", "/task/list"),
+            "列表带ID": good.replace("/task/detail/", "/task/list/"),
+            "旧假路由": good.replace("/task/detail/", "/workitem/detail/"),
+            "多余路径段": good + "/extra",
+            "片段参数": good + "?access_token=SECRET",
+            "非https": good.replace("https://", "http://"),
+        }
+        for label, url in bad_urls.items():
+            with self.subTest(case=label):
+                check = V._check_detail_url(url, PROJECT, SUPPORT, issue_id=100003)
+                self.assertFalse(check["ok"], f"{label} 应被拒绝：{url}")
+
+    def test_footer_link_with_colliding_id_is_not_matched(self) -> None:
+        """关联区里的链接 ID 撞车时不得被当成 checkpoint 项（回归旧的子串匹配）。"""
+        text = (FIXTURES / "specs" / "backend--user" / "spec.md").read_text(encoding="utf-8")
+        tampered = text.replace(TASK_URL.format(pid=PROJECT, iid=100003),
+                                TASK_URL.format(pid=PROJECT, iid=9100003))
+        self.assertNotEqual(tampered, text)
+        audit = self.run_case("footer-collision", {"user": (USER_DRAFT, build_checkpoint(
+            USER_DRAFT, module_id=9001, issue_start=100001))},
+            specs=["backend--user", "frontend--field-profile"], strict=True,
+            spec_overrides={"backend--user": tampered})
+        self.assertIsNotNone(issue_for(audit, "spec_footer_link_not_in_checkpoint",
+                                       "backend--user"))
+        # 撞车链接不得被算作 100003 的覆盖证据：该行承载的 Requirement 仍应报未覆盖
+        uncovered = [i for i in audit.issues if i.code == "spec_footer_requirement_missing"]
+        self.assertTrue(any("人员身份与生命周期" in i.message for i in uncovered),
+                        "碰撞链接不得作为覆盖证据：" + str([i.message for i in uncovered]))
 
     # -- 7. 描述反向引用（纯函数） ---------------------------------------- #
 

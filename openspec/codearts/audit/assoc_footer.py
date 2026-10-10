@@ -219,11 +219,12 @@ def url_state(item: Any, project_id: str, support: Any) -> tuple[str, Optional[s
         return "missing_url", None
     if not str(item.get("detail_url_checked_at") or "").strip():
         return "unchecked_url", None
-    check = V._check_detail_url(url, project_id, support)
+    # 完整 ID 精确一致（末段路径），绝不做子串匹配：123 不得接受 /detail/91234
+    if V.detail_url_issue_id(url) != issue_id:
+        return "url_id_mismatch", None
+    check = V._check_detail_url(url, project_id, support, issue_id=issue_id)
     if not check.get("ok"):
         return "invalid_url", None
-    if str(issue_id) not in url:
-        return "url_id_mismatch", None
     return "confirmed", url
 
 

@@ -32,7 +32,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Epic | [100001 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/detail/100001) | 本规格整体范围 |
-| 用户 | Feature | [100002 人员身份与生命周期](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/detail/100002) | 人员身份与生命周期 |
-| 用户 | Story | [100003 管理员录入人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/detail/100003) | 人员身份与生命周期 |
-| 用户 | Story | [100004 人员名单仅管理员可增删](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/detail/100004) | 人员增删仅限管理员 |
+| 用户 | Epic | [100001 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/100001) | 本规格整体范围 |
+| 用户 | Feature | [100002 人员身份与生命周期](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/100002) | 人员身份与生命周期 |
+| 用户 | Story | [100003 管理员录入人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/100003) | 人员身份与生命周期 |
+| 用户 | Story | [100004 人员名单仅管理员可增删](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/100004) | 人员增删仅限管理员 |

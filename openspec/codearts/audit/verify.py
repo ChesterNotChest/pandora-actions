@@ -1147,13 +1147,55 @@ def _issue_id_of(payload: Any, support: Any) -> Optional[int]:
     return value if _is_int(value) else None
 
 
-def _check_detail_url(url: str, project_id: Optional[str], support: Any) -> dict:
+def _check_detail_url(url: str, project_id: Optional[str], support: Any,
+                      issue_id: Optional[int] = None) -> dict:
+    """详情链接校验：**本地精确判据为准**，再叠加支持脚本的判据（两者都必须通过）。
+
+    本地判据（不放松、无 fallback 放宽）：
+      * https + 官方控制台主机精确匹配（主机名取自支持脚本常量，取不到则用已确证主机）；
+      * 不得带用户名/密码/端口/片段，不得带疑似凭据参数；
+      * 路径必须与**已确证详情路由**逐段一致（``projectman/scrum/<pid>/task/detail/<id>``，
+        路由模板优先取支持脚本的 ``DETAIL_ROUTE_TEMPLATE``）——入口列表等页面不通过；
+      * 给了 ``issue_id`` 时，路径最后一段必须是该 **完整** 数字（``123`` 不接受 ``91234``/``1234``）。
+    """
+    problems = detail_url_problems(url, project_id=project_id, issue_id=issue_id, support=support)
+    source = ["exact"]
     if support is not None and hasattr(support, "validate_detail_url"):
         try:
-            return support.validate_detail_url(url, project_id=project_id)
-        except Exception:
-            pass
-    return _fallback_detail_url_check(url, project_id)
+            script = _support_validate_detail_url(support, url, project_id=project_id,
+                                                  issue_id=issue_id)
+        except Exception as exc:  # 支持脚本判据不可用：如实记录，不放宽本地判据
+            script = {"ok": False, "problems": [f"支持脚本 validate_detail_url 调用失败：{exc}"]}
+        if isinstance(script, dict):
+            source.append("support")
+            for problem in script.get("problems") or []:
+                if problem not in problems:
+                    problems.append(problem)
+            if script.get("ok") is False and not (script.get("problems") or []):
+                problems.append("支持脚本判定链接不合法（未给出原因）")
+            # 支持脚本若在返回值里回带 ID，则与期望 ID 交叉核对
+            if issue_id is not None:
+                for field in ("issue_id", "detail_issue_id", "path_issue_id"):
+                    value = script.get(field)
+                    if value is not None and value != issue_id:
+                        problems.append(f"支持脚本回带的 {field}={value!r} 与期望 ID {issue_id} 不一致")
+    return {"url": url, "ok": not problems, "problems": problems, "source": "+".join(source),
+            "issue_id": issue_id}
+
+
+def _support_validate_detail_url(support: Any, url: str, *, project_id: Optional[str],
+                                 issue_id: Optional[int]) -> dict:
+    """按支持脚本的**当前签名**调用：新签名收 ``issue_id``，旧签名只收 ``project_id``。"""
+    import inspect
+    keywords: dict[str, Any] = {"project_id": project_id}
+    if issue_id is not None:
+        try:
+            parameters = inspect.signature(support.validate_detail_url).parameters
+        except (TypeError, ValueError):
+            parameters = {}
+        if "issue_id" in parameters:
+            keywords["issue_id"] = issue_id
+    return support.validate_detail_url(url, **keywords)
 
 
 def _expected_remote_module_name(audit: Audit, key: str, support: Any,
@@ -1193,6 +1235,8 @@ def audit_remote(audit: Audit, modules_dir: Path, *, strict: bool = False,
                      "Checkpoint SCHEMA_VERSION=2 / modules+items / compare_issue / "
                      "validate_detail_url 均取自该文件（不猜 schema）"),
         "support_module_loaded": support is not None,
+        "detail_route_template": detail_route_template_of(support),
+        "console_host": console_host_of(support),
         "files": [], "modules": {}, "project_ids": {}, "notes": [],
     }
     if not files:
@@ -1422,7 +1466,7 @@ def check_remote_item(audit: Audit, key: str, node: dict[str, Any], item: Any,
                   f"{source_key} 缺 detail_url（详情链接未确证补入）")
     else:
         entry["detail_urls"] = entry["detail_urls"] + 1
-        check = _check_detail_url(url, project_id, support)
+        check = _check_detail_url(url, project_id, support, issue_id=issue_id)
         if not check.get("ok"):
             audit.add("FAIL", "remote_detail_url_invalid", key,
                       f"{source_key} 的 detail_url 未通过校验：" + "；".join(check.get("problems") or []),
@@ -1684,18 +1728,38 @@ def check_spec_associations(audit: Audit, specs_dir: Path, result: dict[str, Any
             elif not re.search(r"\d", row["link_text"]):
                 problems.append("链接文字缺少需求项 ID")
             url = row["url"]
+            owner: Optional[str] = None
             if url:
-                check = _check_detail_url(url, project_id, support)
+                # 先按 URL 与 checkpoint 的 detail_url 精确相等匹配，再按「完整末段 ID」匹配
+                owner = url_index.get(url)
+                if owner is None:
+                    actual_id = detail_url_issue_id(url)
+                    holders = issue_index.get(actual_id) if actual_id is not None else None
+                    if holders:
+                        owner = holders[0]
+            owner_issue_id: Optional[int] = None
+            recorded_url = ""
+            if owner is not None:
+                owner_module, owner_key = owner.split(":", 1)
+                item = remote_items_of(result, owner_module).get(owner_key) or {}
+                if _is_int(item.get("issue_id")):
+                    owner_issue_id = item.get("issue_id")
+                recorded_url = str(item.get("detail_url") or "").strip()
+            if url:
+                check = _check_detail_url(url, project_id, support, issue_id=owner_issue_id)
                 if not check.get("ok"):
                     problems.append("链接未通过校验：" + "；".join(check.get("problems") or []))
-            owner = None
-            if url and url in url_index:
-                owner = url_index[url]
-            elif url:
-                for issue_id, holders in issue_index.items():
-                    if str(issue_id) in url:
-                        owner = holders[0]
-                        break
+                elif owner_issue_id is None:
+                    # checkpoint 里没有该 ID：不冒充已确证（下面按「未对应工作项」报告）
+                    pass
+                elif detail_url_issue_id(url) != owner_issue_id:
+                    problems.append(f"链接末段 ID 与 checkpoint 工作项 ID {owner_issue_id} 不一致")
+                if recorded_url and url != recorded_url:
+                    problems.append(f"链接与 checkpoint 记录的 detail_url 不一致：{recorded_url}")
+                text_id = re.match(r"\s*(\d+)", row["link_text"] or "")
+                if text_id and owner_issue_id is not None and int(text_id.group(1)) != owner_issue_id:
+                    problems.append(f"链接文字 ID {text_id.group(1)} 与 URL/工作项 ID "
+                                    f"{owner_issue_id} 不一致")
             if owner is None:
                 audit.add(missing, "spec_footer_link_not_in_checkpoint", spec,
                           f"{spec} 关联行链接未对应任何 checkpoint 工作项："
@@ -1770,22 +1834,94 @@ def collect_final_gaps(audit: Audit) -> dict[str, list[str]]:
     return {bucket: items for bucket, items in gaps.items() if items}
 
 
-def _fallback_detail_url_check(url: str, project_id: Optional[str]) -> dict:
+def _fallback_detail_url_check(url: str, project_id: Optional[str],
+                               issue_id: Optional[int] = None) -> dict:
+    """无支持脚本时的兜底：仍用与主判据同一套精确规则（不放宽）。"""
+    problems = detail_url_problems(url, project_id=project_id, issue_id=issue_id, support=None)
+    return {"url": url, "ok": not problems, "problems": problems, "source": "exact",
+            "issue_id": issue_id}
+
+
+#: 已确证详情路由（用户提供真实样例 71163314；支持脚本的 DETAIL_ROUTE_TEMPLATE 优先）
+CONFIRMED_DETAIL_ROUTE = "projectman/scrum/{project_id}/task/detail/{issue_id}"
+DEFAULT_CONSOLE_HOST = "devcloud.cn-north-4.huaweicloud.com"
+BANNED_DETAIL_QUERY_KEYS = frozenset({"access_token", "token", "ak", "sk", "x-auth-token",
+                                      "signature", "expires", "ticket", "auth"})
+
+
+def console_host_of(support: Any) -> str:
+    if support is not None:
+        host = getattr(support, "CONSOLE_HOST", None)
+        if isinstance(host, str) and host:
+            return host
+    return DEFAULT_CONSOLE_HOST
+
+
+def detail_route_template_of(support: Any) -> str:
+    """已确证详情路由模板：支持脚本有则用它的（CLI 代理独占确证），否则用本地已确证路由。"""
+    if support is not None:
+        route = getattr(support, "DETAIL_ROUTE_TEMPLATE", None)
+        if isinstance(route, str) and route:
+            return route
+    return CONFIRMED_DETAIL_ROUTE
+
+
+def detail_url_issue_id(url: str) -> Optional[int]:
+    """详情链接**最后一段路径**的完整 ID；不是数字段则返回 None。
+
+    绝不做子串匹配：``/detail/91234`` 对 ID 123 返回 91234，从而不可能被当成 123。
+    """
+    from urllib.parse import urlparse
+    segments = [s for s in (urlparse(url or "").path or "").split("/") if s]
+    if not segments or not segments[-1].isdigit():
+        return None
+    return int(segments[-1])
+
+
+def detail_url_problems(url: str, *, project_id: Optional[str], issue_id: Optional[int],
+                        support: Any) -> list[str]:
+    """本地精确判据：主机、路由逐段一致、完整 ID、无凭据参数。"""
     from urllib.parse import parse_qs, urlparse
-    parsed = urlparse(url)
     problems: list[str] = []
+    parsed = urlparse(url or "")
     if parsed.scheme != "https":
         problems.append("必须是 https 链接")
-    if not parsed.netloc:
+    host = (parsed.hostname or "").lower()
+    expected_host = console_host_of(support).lower()
+    if not host:
         problems.append("缺少域名")
-    banned = {"access_token", "token", "ak", "sk", "x-auth-token", "signature",
-              "expires", "ticket", "auth"}
-    hits = sorted({k.lower() for k in parse_qs(parsed.query)} & banned)
+    elif host != expected_host:
+        problems.append(f"必须是官方控制台主机 {expected_host}（实际：{host}）")
+    if parsed.username or parsed.password:
+        problems.append("链接不得包含用户名/密码信息")
+    if parsed.port not in (None, 443):
+        problems.append(f"链接不得使用非标准端口（实际：{parsed.port}）")
+    if parsed.fragment:
+        problems.append("链接不得带 # 片段")
+    hits = sorted({key.lower() for key in parse_qs(parsed.query)} & BANNED_DETAIL_QUERY_KEYS)
     if hits:
         problems.append("包含疑似凭据/临时授权参数：" + ", ".join(hits))
-    if project_id and project_id not in url:
-        problems.append("链接中未出现本项目 ID")
-    return {"url": url, "ok": not problems, "problems": problems}
+    segments = [s for s in (parsed.path or "").split("/") if s]
+    template = detail_route_template_of(support)
+    if project_id and issue_id is not None:
+        expected = [s for s in template.format(project_id=project_id, issue_id=issue_id)
+                    .split("/") if s]
+        if segments != expected:
+            problems.append("路径与已确证详情路由不一致：期望 /" + "/".join(expected)
+                            + "，实际 /" + "/".join(segments))
+    else:
+        # 没有 ID 可比时仍要求「详情页路径」形状：…/<路由段>/detail/<数字 ID>
+        if len(segments) < 2 or segments[-2] != "detail" or not segments[-1].isdigit():
+            problems.append("路径不是详情页形状（应形如 …/detail/<工作项 ID>）")
+        if project_id and not re.search(
+                rf"(?:^|/)projectman/scrum/{re.escape(str(project_id))}(?:/|$)", parsed.path or ""):
+            problems.append(f"路径必须精确包含 /projectman/scrum/{project_id}/")
+    if issue_id is not None:
+        actual = detail_url_issue_id(url)
+        if actual != issue_id:
+            problems.append(f"详情路径最后一段必须是完整的 {issue_id}"
+                            f"（实际：{actual if actual is not None else '非数字段'}）")
+    return problems
 
 
 # --------------------------------------------------------------------------- #
@@ -2105,6 +2241,13 @@ def render_markdown(audit: Audit) -> str:
                    f"{entry.get('items', 0)} | {entry.get('verified', 0)} | "
                    f"{entry.get('detail_urls', 0)} | {entry.get('mtime') or '—'} |")
     out.append("")
+    out.append(f"- 详情链接判据：主机 `{audit.remote.get('console_host')}`；"
+               f"已确证路由模板 `{audit.remote.get('detail_route_template')}`；"
+               "路径须与模板逐段一致、末段为该工作项**完整** ID（拒绝 `/detail/91234` 冒充 `123`），"
+               "入口列表/错误主机/错误项目一律不通过。"
+               + ("" if audit.remote.get("support_module_loaded")
+                  else "⚠ 支持脚本未载入：判据由 audit 侧等价实现执行（不做放松）。"))
+    out.append("")
     footers = getattr(audit, "spec_footers", {}) or {}
     out.append("### 3.3 主 SPEC 关联区（norm）")
     out.append("")
@@ -2239,7 +2382,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--project-id", default=PROJECT_ID, help="期望的 CodeArts 项目 ID")
     parser.add_argument("--repo-url", default=None,
                         help="反向引用期望的仓库基址（默认取支持脚本 DEFAULT_REPO_URL）")
+    parser.add_argument("--check-url", default=None,
+                        help="只校验一个详情链接（不读草稿/不写任何文件）："
+                             "配合 --issue-id 校验完整 ID、主机、项目与已确证路由")
+    parser.add_argument("--issue-id", type=int, default=None,
+                        help="--check-url 的期望工作项 ID（不给则只校验详情页形状与主机）")
     args = parser.parse_args(argv)
+
+    if args.check_url:
+        support = _load_support_module()
+        check = _check_detail_url(args.check_url, args.project_id, support, issue_id=args.issue_id)
+        payload = {"url": args.check_url, "project_id": args.project_id,
+                   "issue_id": args.issue_id, "path_issue_id": detail_url_issue_id(args.check_url),
+                   "ok": bool(check.get("ok")), "problems": check.get("problems") or [],
+                   "source": check.get("source"),
+                   "route_template": detail_route_template_of(support)}
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0 if payload["ok"] else 1
 
     audit = run(Path(args.specs_dir), Path(args.modules_dir), Path(args.questions),
                 strict_remote=args.require_remote, project_id=args.project_id,
