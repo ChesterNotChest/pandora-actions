@@ -12,21 +12,19 @@
 
 | 模块 | 主规格（声明范围） | Feature / Story | 未决问题（Q 编号） |
 |---|---|---:|---|
-| user | `backend--user` + 2 非业务后端（data-access/security）+ 3 前端 | 3 / 11 | Q-60 |
-| task | `backend--task` + 5 前端（含个人十大任务列表框架） | 8 / 17 | Q-61、Q-62、Q-64、Q-66、Q-67、Q-68 |
+| user | `backend--user` + 2 非业务后端（data-access/security）+ 3 前端 | 3 / 11 | — |
+| task | `backend--task` + 5 前端（含个人十大任务列表框架） | 8 / 17 | — |
 | journal | `backend--journal` + 2 前端（日志页、首页分段） | 3 / 8 | — |
-| goal | `backend--goal` + 3 前端（首页分段、管理端目标页/归档页） | 5 / 7 | Q-66 |
-| task-user | `backend--task-user` + 3 前端（关联人事实、个人十大任务、任务详情分段） | 4 / 9 | Q-66 |
+| goal | `backend--goal` + 3 前端（首页分段、管理端目标页/归档页） | 5 / 7 | — |
+| task-user | `backend--task-user` + 3 前端（关联人事实、个人十大任务、任务详情分段） | 4 / 9 | — |
 | department | `backend--department` + 1 前端（组织页分段） | 3 / 4 | — |
 | user-department | `backend--user-department` + 1 前端（组织页分段） | 2 / 3 | — |
 | team | `backend--team` + 1 前端（组织页分段） | 3 / 5 | — |
 | user-team | `backend--user-team` + 1 前端（组织页分段） | 3 / 3 | — |
 | role-permission | `backend--role-permission` + 1 前端（管理端外壳） | 3 / 9 | — |
-| ai-report | `backend--ai-report` + 1 前端 | 5 / 11 | Q-64 |
-| common | 8 非业务后端 + 11 张业务表的横切聚合 + 7 前端 + 12 标准/流程 | 17 / 59 | Q-62、Q-66 |
+| ai-report | `backend--ai-report` + 1 前端 | 5 / 11 | — |
+| common | 8 非业务后端 + 11 张业务表的横切聚合 + 7 前端 + 12 标准/流程 | 17 / 59 | — |
 
-## 未决范围（原样保留）
+## 未决范围
 
-当前 `QUESTIONS.md` 的 10 个编号问题全部保留：Q-59、Q-60、Q-61、Q-62、Q-63、Q-64、Q-66、Q-67、Q-68、Q-69。它们分别挂在相关 Story 的 `pending_questions` 与模块顶层 `pending_questions`（明细见 `manifest.json` 的来源与缓存草稿），描述中只写已确认范围与待确认编号，未擅自确定公式、枚举、鉴权机制或界面取值。已关闭的编号不再出现在描述与关联区。
-
-未决问题以 `QUESTIONS.md` 为准；本轮未改动 `QUESTIONS.md`，也未改动任何主 SPEC 正文（关联区除外）。
+`QUESTIONS.md` 中 Q-59 至 Q-69 的十个问题已全部清退，结论已落入对应主规格与活动变更；当前台账合计为 0。`manifest.json` 的来源映射已同步到定案后的 Requirement 名称。

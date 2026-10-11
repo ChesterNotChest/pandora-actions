@@ -7,7 +7,7 @@ import 'pages/field_home_page.dart';
 
 /// 员工端应用根。入口文件为 `lib/main_field.dart`。
 ///
-/// 构建：`flutter build apk -t lib/main_field.dart --no-web-resources-cdn`
+/// 构建：`flutter build apk -t lib/main_field.dart`
 ///
 /// 本入口的路由表与产物**不包含**管理端任何代码 —— 见
 /// openspec/changes/archive/2026-09-19-bootstrap-scaffold/specs/client-entrypoints/spec.md。

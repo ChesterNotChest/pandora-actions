@@ -13,7 +13,7 @@
 | [backend--data-access](specs/backend--data-access/spec.md) | 服务端与数据库之间的那层规矩：连接池按环境区分，数据形状按其变更原因分处 `schema/`（实体）与 `requests/`（通讯形状），表结构只由版本化迁移脚本演进 —— 应用启动时不建表、不改表 |
 | [backend--data-model-common](specs/backend--data-model-common/spec.md) | 全体实体共同适用的逻辑删除与多公司预留约束 |
 | [backend--department](specs/backend--department/spec.md) | 定义部门这一张实体表的标识、名称和负责人，以及创始人建立部门并任命负责人的行为 |
-| [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段、进行中/已归档两态状态及读取、编辑、归档合同，展示顺序作为表内可空元数据持久化；员工主页接入仍按 Q-66 搁置 |
+| [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段、进行中/已归档两态状态及读取、编辑、归档合同；公司十大目标由独立有序配置选取并接入员工主页 |
 | [backend--journal](specs/backend--journal/spec.md) | 定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录 |
 | [backend--role-permission](specs/backend--role-permission/spec.md) | 定义职位—权限实体关系这一张配置表的记录形式、权限实体三段语义及权威矩阵，作为各业务表判定访问的共同配置来源 |
 | [backend--security](specs/backend--security/spec.md) | 登录凭据的安全合同：失败结果对外统一、失败尝试的频控与防护、认证事件可观测、凭据只经不可逆散列校验，以及会话凭据退出后在服务端失效；技术阈值取安全默认值并保留部署可配置，不修改职位与资源权限矩阵 |
@@ -25,23 +25,23 @@
 | [backend--user](specs/backend--user/spec.md) | 定义用户这一张实体表的身份与个人信息、职位枚举和联系信息，以及人员录入、变更和离职时的服务端约束 |
 | [backend--user-department](specs/backend--user-department/spec.md) | 定义用户—部门关系这一张关联表的两端标识和多对多归属，以独立记录支持同一用户加入多个部门 |
 | [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队负责人将人员加入本团队的行为 |
-| [frontend--admin-goal](specs/frontend--admin-goal/spec.md) | 管理端目标管理页：公司十大目标展示配置与未结束目标池两个列区，展示顺序持久化在目标记录自身，并提供新建、编辑与归档；员工主页接入仍按 Q-66 搁置 |
+| [frontend--admin-goal](specs/frontend--admin-goal/spec.md) | 管理端目标管理页：公司十大目标展示配置与未结束目标池两个列区，独立保存有序配置，并提供新建、编辑与归档 |
 | [frontend--admin-goal-archive](specs/frontend--admin-goal-archive/spec.md) | 管理端归档目标页：只读查看已归档目标，查询按目标查看权限放行而与编辑权限分开，本轮不提供恢复、编辑或删除 |
-| [frontend--admin-home](specs/frontend--admin-home/spec.md) | 管理员登录后的首页与统计信息：展示在岗人数、部门数、团队数、目标数与绿墙五项真实计数，只在读取时跨来源聚合；个人「我的」页活跃度与工作量口径仍按 Q-60 待定 |
+| [frontend--admin-home](specs/frontend--admin-home/spec.md) | 管理员登录后的首页与统计信息：展示在岗人数、部门数、团队数、目标数与绿墙五项真实计数，只在读取时跨来源聚合；个人「我的」页统计按当前自然月口径独立计算 |
 | [frontend--admin-organization](specs/frontend--admin-organization/spec.md) | 管理端组织架构页面以树形呈现人员、部门、团队及其关系 |
 | [frontend--admin-personnel](specs/frontend--admin-personnel/spec.md) | 管理端人员管理页面保留列表与人员生命周期入口，用户资料与服务端权限来自 backend--user；不再展示、录入或编辑职称，不建立职业序列或晋升通道结构 |
 | [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，导航按业务闭环组织并含目标管理入口；登录时仅允许管理员、创始人和部门老总通过后端职位准入，团队长与员工不能进入 |
 | [frontend--admin-system](specs/frontend--admin-system/spec.md) | 管理端现有 /system 系统信息页：列出运行平台、构建模式与渲染器信息，并可返回首页 |
 | [frontend--admin-task](specs/frontend--admin-task/spec.md) | 管理端任务页面提供原有完整增删改查及两端一致的来源判定，并为员工端主页设置公司十大任务的选取、展示顺序与显示方式 |
-| [frontend--client-entrypoints](specs/frontend--client-entrypoints/spec.md) | Flutter 工程里两个入口如何并存：两个入口文件与各自产物彼此独立，共享目录只放与业务领域无关的通用能力，两端共用的界面元素只实现一份 |
+| [frontend--client-entrypoints](specs/frontend--client-entrypoints/spec.md) | Flutter 工程里两个入口如何并存：两个入口文件与各自产物彼此独立，共享目录允许两端共同引用的契约生成物但不容纳端特有业务逻辑 |
 | [frontend--design-language](specs/frontend--design-language/spec.md) | 员工端跨页面共用的呈现与交互约定 |
 | [frontend--field-ai](specs/frontend--field-ai/spec.md) | 员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；各板块默认原文摘要，独立展开或收起，全文采用统一阅读层级 |
 | [frontend--field-calendar](specs/frontend--field-calendar/spec.md) | 员工端视图页面以任务为内容，提供月、周、日三级子视图：月格最多三个任务行、更多以下方省略号提示，支持年月确认选择与按需出现的「回到本月」；周与日点任务项进入完整详情并逐级返回 |
-| [frontend--field-home](specs/frontend--field-home/spec.md) | 员工端主页保持公司目标、公司任务、个人关联任务和近期日志四宫格；任务可就地展开且主页只读，目标区域暂空、接入仍待 Q-66 |
+| [frontend--field-home](specs/frontend--field-home/spec.md) | 员工端主页保持公司目标、公司任务、个人关联任务和近期日志四宫格；任务可就地展开且主页只读，公司目标按管理端配置接入 |
 | [frontend--field-journal](specs/frontend--field-journal/spec.md) | 日志页面保留当天编辑、全部历史摘要倒序滚动和只读全文，恢复用户手动引用任务，引用不依赖 AI 拆解、不生成衍生日志条；翻转的另一面是个人十大任务，本页不再承载任务列表 |
 | [frontend--field-navigation](specs/frontend--field-navigation/spec.md) | 员工端跨页面共用导航与日志入口的双面切换：日志面呈现当天编辑和历史阅读，另一面为个人十大任务且翻转控件带文字说明；未选中的顶层页不产生常驻加载态与无效请求 |
 | [frontend--field-personal-top-tasks](specs/frontend--field-personal-top-tasks/spec.md) | 日志入口翻转的另一面：本人从有效关联任务中自选最多十条并持久保存展示顺序，标题进入既有完整详情页；不承接全任务浏览、过滤或创建 |
-| [frontend--field-profile](specs/frontend--field-profile/spec.md) | 我的页面保留个人信息与修改入口、确认退出登录，活跃度与工作量口径仍按 Q-60 待定；取消职称和晋升通道 |
+| [frontend--field-profile](specs/frontend--field-profile/spec.md) | 我的页面保留个人信息与修改入口、确认退出登录，活跃度与工作量按当前自然月真实数据统计；取消职称和晋升通道 |
 | [frontend--field-task-detail](specs/frontend--field-task-detail/spec.md) | 独立任务详情页面呈现名称、详情、关联人、截止时间及真实四状态，进度保留位置但计算口径未确定时展示待定说明；不恢复日志条、职称或已废除的任务优先级与紧急程度，任务审核与终止遵循后端合同 |
 | [procedure--ci-pipeline](specs/procedure--ci-pipeline/spec.md) | 流水线怎么跑：编译在流水线完成而部署目标不承担编译、客户端产物先于服务端打包、镜像在部署目标构建、凭据不落版本库，以及任一阶段失败即阻断后续 |
 | [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |

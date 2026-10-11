@@ -29,7 +29,7 @@ pandora_actions/
 
 ```bash
 # 员工端 → Android APK
-flutter build apk -t lib/main_field.dart --no-web-resources-cdn
+flutter build apk -t lib/main_field.dart
 
 # 管理端 → Web 静态产物（由 pandora_server 托管于 /admins）
 flutter build web -t lib/main_admin.dart --base-href=/admins/ --no-web-resources-cdn
@@ -44,15 +44,17 @@ flutter run -t lib/main_admin.dart     # 跑管理端
 
 ---
 
-## ⚠️ 两个参数不可省略
+## ⚠️ 管理端 Web 的两个参数不可省略
 
-`--no-web-resources-cdn` 与 `--base-href=/admins/` **都不是优化项，是必需项**。
+管理端 Web 的 `--no-web-resources-cdn` 与 `--base-href=/admins/` **都不是优化项，是必需项**。
 去掉它们的后果是应用在内网环境下**完全不可用**。
 
 这两条结论来自本项目的技术验证（spike），详见
 `openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md` 的「技术验证结论」。
 
 ### `--no-web-resources-cdn`
+
+本参数只用于 `flutter build web`。员工端 APK 是原生产物，不支持也不需要该 Web 专属参数；将它传给 `flutter build apk` 会直接报参数不存在。
 
 Flutter Web 默认从 `www.gstatic.com` 加载 CanvasKit 渲染引擎（约 7MB）。
 该 flag **默认为 on**，必须显式关闭才能改用产物内的本地副本。

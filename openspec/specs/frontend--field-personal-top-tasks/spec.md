@@ -124,7 +124,7 @@
 - 翻转控件与两面关系归 `frontend--field-navigation`；日志面内容归 `frontend--field-journal`；全任务浏览归 `frontend--field-calendar` 的月周日视图；完整任务详情归 `frontend--field-task-detail`。
 - 关联事实、关联资格与查看权限归 `backend--task-user` 与 `backend--task`。名单的入选与展示顺序由 `backend--task-user` 的「个人十大任务展示顺序存于任务—用户关系」与「个人名单写入只改本人展示顺序」承载；候选读取按 `standard--api-read-pattern` 分页。个人选择只改本人关系行的展示顺序，不要求任务编辑权，也不绕过查看权限。
 - 与主页「个人关联任务展示前十条」的区别：主页左下自动按既有顺序取前十条，不由本人维护；本规格的名单由本人自选并持久保存，两者互不替代，也不互为默认值。
-- 与「公司十大任务」的区别：公司十大任务由管理端从全公司范围设置，归 `frontend--admin-task` 与 `frontend--field-home`，其设置权限与显示机制未决见 QUESTIONS.md Q-67、Q-68；本规格的个人名单不读取管理端设置，也不需要管理端权限。
+- 与「公司十大任务」的区别：公司十大任务由管理员或创始人从全公司范围设置，归 `frontend--admin-task` 与 `frontend--field-home`；本规格的个人名单不读取管理端设置，也不需要管理端权限。
 - `backend--task-user` 的「本人关联任务查询最多返回十条」只约束主页自动前十条，不限制本规格的候选读取；候选按 `standard--api-read-pattern` 分页，本规格的名单顺序为本人个人的展示顺序，两者互不覆盖。
 
 ## CodeArts 关联

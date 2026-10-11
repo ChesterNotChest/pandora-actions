@@ -6,11 +6,10 @@ import 'field/field_app.dart';
 /// 员工端入口。
 ///
 /// 构建：
-///   flutter build apk -t lib/main_field.dart --no-web-resources-cdn
+///   flutter build apk -t lib/main_field.dart
 ///
-/// ⚠️ `--no-web-resources-cdn` 不可省略。Flutter Web 默认从
-/// www.gstatic.com 加载渲染引擎；员工端若需 Web 形态或离线包，该默认值
-/// 会导致内网环境下应用无法启动。
+/// APK 是原生产物，不支持 Web 专属的 `--no-web-resources-cdn` 参数。
+/// 员工端将来若另行提供 Web 形态，其 Web 构建仍须显式禁用 CDN 资源。
 /// 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 技术验证结论 3.9。
 void main() {
   AppRouter.usePathRouting();

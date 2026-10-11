@@ -2,7 +2,7 @@
 
 ## Purpose
 
-管理员登录后的首页和统计信息。首页 SHALL 展示在岗人数、部门数、团队数、目标数与绿墙五项真实数据，SHALL NOT 展示任务统计，也不设效率指标。指标只在读取时跨来源聚合，各来源表各自负责计数。跨页面布局与导航由 frontend--admin-shell 承载；个人「我的」页的活跃度与工作量口径仍按 Q-60 待定，不被本页指标代替。
+管理员登录后的首页和统计信息。首页 SHALL 展示在岗人数、部门数、团队数、目标数与绿墙五项真实数据，SHALL NOT 展示任务统计，也不设效率指标。指标只在读取时跨来源聚合，各来源表各自负责计数。跨页面布局与导航由 frontend--admin-shell 承载；个人「我的」页按当前自然月统计活跃度与工作量，不被本页指标代替。
 
 ## Scope
 
@@ -70,7 +70,7 @@
 
 ## 边界与依赖
 
-任务统计已从首页移除。各指标来源见 `backend--user`、`backend--department`、`backend--team`、`backend--goal`、`backend--journal`，查看权限引用 `backend--role-permission`，管理端准入与导航见 `frontend--admin-shell`。本页指标是管理端口径，SHALL NOT 代替 `frontend--field-profile` 的活跃度贡献热力图与工作量口径；Q-60 仍待答复，本规格不据此关闭或改写该问题，也不据此定义任务完成率（Q-64）。
+任务统计已从首页移除。各指标来源见 `backend--user`、`backend--department`、`backend--team`、`backend--goal`、`backend--journal`，查看权限引用 `backend--role-permission`，管理端准入与导航见 `frontend--admin-shell`。本页指标是管理端口径，SHALL NOT 代替 `frontend--field-profile` 的当前自然月活跃度与工作量口径，也不承担 `backend--task` 的自然月任务完成率统计。
 
 ## CodeArts 关联
 

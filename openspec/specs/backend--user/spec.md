@@ -207,7 +207,7 @@
 
 ## 边界与依赖
 
-本规格统一使用「密码」一词。登录标识与令牌的具体形式由实现选择，受 `backend--security` 合同约束并在接口契约中固定。除电话号码外，新增基础信息范围见 Q-63。管理端职位准入校验与职位权限引用 `backend--role-permission`，凭据失败与准入拒绝的区分引用 `backend--security`；密码安全转换与持久化引用 `backend--data-access`；实体逻辑删除与多公司预留引用 `backend--data-model-common`。
+本规格统一使用「密码」一词。登录标识与令牌的具体形式由实现选择，受 `backend--security` 合同约束并在接口契约中固定。用户基础信息以姓名、年龄、职位名、电话号码和 MBTI 为闭集，本轮不追加身份证、地址、邮箱、工号等字段，也不从组织关系反推新的用户列。管理端职位准入校验与职位权限引用 `backend--role-permission`，凭据失败与准入拒绝的区分引用 `backend--security`；密码安全转换与持久化引用 `backend--data-access`；实体逻辑删除与多公司预留引用 `backend--data-model-common`。
 
 ## CodeArts 关联
 
