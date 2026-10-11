@@ -157,3 +157,23 @@ JSON 的字段 SHALL 键值对应，且键 SHALL 取自一个固定集合，SHAL
 `backend--journal` 提供已经保存的原文，报告模块结合用户个人上下文完成分析；页面呈现仍见 `frontend--field-ai`。原文保存与报告生成的事务边界独立，保留原文属于输入持久化，不属于模型输出的降级或旁路。
 
 Q-43 的报告具体 JSON 键、Q-51 的部署配置及 Q-59 第 6 项的外部模型与构建约束关系继续未决，不采用实现中的暂定答案。报告写入遵循 `backend--data-model-common` 的全局逻辑删除约定。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| AI分析报告 | Epic | [71163458 AI 分析报告业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | AI 分析报告记录内容与持有者、AI 分析报告以用户加日期为粒度、分析结果的可见范围由权限矩阵决定、由日志与个人信息生成画像与建议、触发时机为日志变动之后、报告生成读取已保存的日志原文、模型输出为一次性 JSON，键为固定集合、分析由外部大模型服务完成、不降级，禁止旁路、报告内容经校验后整体写入、报告读取显式区分缺席与失败、报告更新只采用当前已保存原文 |
+| AI分析报告 | Feature | [71163463 报告记录与人日唯一写入](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163463) | AI 分析报告记录内容与持有者、AI 分析报告以用户加日期为粒度、报告内容经校验后整体写入 |
+| AI分析报告 | Story | [71163467 报告记录、人日唯一粒度与经校验整体写入](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163467) | AI 分析报告记录内容与持有者、AI 分析报告以用户加日期为粒度、报告内容经校验后整体写入 |
+| AI分析报告 | Feature | [71163471 系统触发与输入上下文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163471) | 由日志与个人信息生成画像与建议、触发时机为日志变动之后、报告生成读取已保存的日志原文 |
+| AI分析报告 | Story | [71163476 日志原文保存后由系统自动触发分析](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163476) | 触发时机为日志变动之后 |
+| AI分析报告 | Story | [71163480 只读已保存原文生成报告，失败不回滚原文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163480) | 报告生成读取已保存的日志原文 |
+| AI分析报告 | Story | [71163482 生成并分板块呈现画像、近期建议与职业规划建议](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163482) | 由日志与个人信息生成画像与建议 |
+| AI分析报告 | Feature | [71163486 模型输出合同与失败约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163486) | 模型输出为一次性 JSON，键为固定集合、分析由外部大模型服务完成、不降级，禁止旁路、报告更新只采用当前已保存原文 |
+| AI分析报告 | Story | [71163492 一次性 JSON 输出且键取自固定集合](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163492) | 模型输出为一次性 JSON，键为固定集合 |
+| AI分析报告 | Story | [71163495 外部分析服务且不降级、禁止旁路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163495) | 分析由外部大模型服务完成、不降级，禁止旁路 |
+| AI分析报告 | Story | [71163500 过时生成结果不覆盖新原文对应的报告](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163500) | 报告更新只采用当前已保存原文 |
+| AI分析报告 | Feature | [71163503 报告读取与可见范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163503) | 分析结果的可见范围由权限矩阵决定、报告读取显式区分缺席与失败 |
+| AI分析报告 | Story | [71163505 按 airp 权限读取并区分缺席、拦截与失败](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163505) | 分析结果的可见范围由权限矩阵决定、报告读取显式区分缺席与失败 |

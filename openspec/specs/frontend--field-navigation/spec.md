@@ -32,3 +32,14 @@
 #### Scenario: 翻转
 - **WHEN** 用户点击右下角的翻转控件
 - **THEN** 在两面之间切换
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 员工端底部导航、无导航不可达的顶层页面、日志页与任务页互为两面，可翻转切换 |
+| 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 员工端底部导航、无导航不可达的顶层页面、日志页与任务页互为两面，可翻转切换 |
+| 公共能力 | Story | [71163438 员工端底部导航与顶层可达](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163438) | 员工端底部导航、无导航不可达的顶层页面 |
+| 公共能力 | Story | [71163439 日志入口两面与翻转控件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163439) | 日志页与任务页互为两面，可翻转切换 |

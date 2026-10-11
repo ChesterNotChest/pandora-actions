@@ -44,6 +44,7 @@
 | [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端，不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |
 | [procedure--spec-naming](specs/procedure--spec-naming/spec.md) | 规格库自身的命名、分类与迁移规则：四类门类前缀、后端一表一规格、前端一页一规格、公共能力独立、只依已确认内容划分，以及迁移记录与历史归档的要求 |
 | [standard--code-style](specs/standard--code-style/spec.md) | 仓库级的提交、脚本与业务规格书写规范：提交信息的内容与格式、保证规范生效的 Git 钩子、脚本入库时的换行与执行位，以及后端业务按表、前端业务按页面的 SPEC 粒度 |
+| [standard--codearts-traceability](specs/standard--codearts-traceability/spec.md) | backend/frontend 主规格末尾的 CodeArts 需求项链接、跨模块页面归属、待录入状态与双向追溯维护 |
 | [standard--pull-request-format](specs/standard--pull-request-format/spec.md) | 规定团队 PR 如何表达本次新增与修复，让模板和自动校验共享清晰边界；栏目不要求凑数，自动检查负责结构，评审继续确认描述是否符合实际变更 |
 | [standard--repo-layout](specs/standard--repo-layout/spec.md) | 仓库自身的形状：顶层只留三个目录、客户端工程同时承载两端、忽略规则覆盖三套工具链 |
 | [standard--scope-boundaries](specs/standard--scope-boundaries/spec.md) | 系统做什么、不做什么：以汇总展示既有信息为主、只服务内部人员、提供任务上级审核、不做通用流程执行与地图，排期只呈现；并定下单公司前提下预留多公司余地、权限按职位角色判定这两条边界 |

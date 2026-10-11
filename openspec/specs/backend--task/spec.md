@@ -191,3 +191,24 @@
 - [关联用户](../backend--task-user/spec.md)
 - [权限与审核资格](../backend--role-permission/spec.md)
 - [全局数据约定](../backend--data-model-common/spec.md)
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的三组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务具有优先级、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有起止时间、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作、任务进度展示口径待定 |
+| 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务的三组取值集合、来源不是任务的存储列、任务的来源是相对当前用户的判定、任务具有优先级、任务具有起止时间 |
+| 任务 | Story | [71163456 任务完整记录与起止时间](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163456) | 任务以总体为单位持久化、任务具有起止时间 |
+| 任务 | Story | [71163460 任务三组受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务的三组取值集合、任务具有优先级 |
+| 任务 | Story | [71163464 来源由创建者与当前用户判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163464) | 来源不是任务的存储列、任务的来源是相对当前用户的判定 |
+| 任务 | Feature | [71163468 创建与审核状态机](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163468) | 任务状态、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作 |
+| 任务 | Story | [71163473 公司成员创建与向下级派发任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163473) | 公司成员均可创建任务、上级可向下级无条件派发任务 |
+| 任务 | Story | [71163477 审核起始层集中配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163477) | 审核范围按职位起始层配置 |
+| 任务 | Story | [71163481 任务状态与上级审核独立动作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163481) | 任务状态、上级审核是有状态约束的独立动作 |
+| 任务 | Feature | [71163485 终止与完成率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163485) | 创建者终止进行中的任务、完成率分子仅统计已关闭任务 |
+| 任务 | Story | [71163489 创建者终止进行中的任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163489) | 创建者终止进行中的任务 |
+| 任务 | Story | [71163493 完成率分子仅计已关闭任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163493) | 完成率分子仅统计已关闭任务 |
+| 任务 | Feature | [71163497 进度不落列与口径待定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163497) | 进度不由任务承载、任务进度展示口径待定 |
+| 任务 | Story | [71163501 任务不持久化进度且展示口径待定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163501) | 进度不由任务承载、任务进度展示口径待定 |

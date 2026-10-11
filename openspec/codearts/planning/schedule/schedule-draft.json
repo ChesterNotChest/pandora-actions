@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "document": "schedule-draft",
+  "title": "四周整组走向（暂定）",
+  "status": "tentative-overall-plan",
+  "granularity": "epic-week",
+  "local_only": true,
+  "remote_writes_performed": false,
+  "project": {
+    "id": "63a38a7675b34b5a8dfec42659837fe6",
+    "name": "爱与正义的火箭队"
+  },
+  "planning_window": {
+    "start": "2026-10-12",
+    "end": "2026-11-08",
+    "weeks": 4,
+    "capacity_person_days": 60,
+    "assumption": "5 人 × 每周 3 个完整工作日 × 4 周 = 60 人天可用容量；未估算模块工作量。",
+    "start_date_status": "unconfirmed_assumption"
+  },
+  "phases": [
+    {
+      "id": "P1",
+      "name": "基础身份与授权（身份 / 职位 / 权限 / 组织定义）",
+      "weeks": [
+        1
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-18",
+      "modules": [
+        "user",
+        "role-permission",
+        "department",
+        "team"
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "关系事实与任务主链路启动（归属关系 / 目标来源 / 任务记录）",
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25",
+      "modules": [
+        "user-department",
+        "user-team",
+        "goal",
+        "task"
+      ]
+    },
+    {
+      "id": "P3",
+      "name": "任务审核与关联、日志与报告生成（审核闭环 / 关联人 / 日志 / AI 生成）",
+      "weeks": [
+        3
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-01",
+      "modules": [
+        "task",
+        "task-user",
+        "journal",
+        "ai-report"
+      ]
+    },
+    {
+      "id": "P4",
+      "name": "AI 报告读取、公共联调与全组回归缓冲（横切 / 联调 / 缓冲）",
+      "weeks": [
+        4
+      ],
+      "start_date": "2026-11-02",
+      "end_date": "2026-11-08",
+      "modules": [
+        "ai-report",
+        "common"
+      ]
+    }
+  ],
+  "epics": [
+    {
+      "epic_key": "user.epic",
+      "module": "user",
+      "name": "用户业务表模块",
+      "issue_id": 71163316,
+      "weeks": [
+        1,
+        2
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-25"
+    },
+    {
+      "epic_key": "role-permission.epic",
+      "module": "role-permission",
+      "name": "职位—权限实体关系业务表模块",
+      "issue_id": 71163315,
+      "weeks": [
+        1,
+        2
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-25"
+    },
+    {
+      "epic_key": "department.epic",
+      "module": "department",
+      "name": "部门业务表模块",
+      "issue_id": 71163523,
+      "weeks": [
+        1
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-18"
+    },
+    {
+      "epic_key": "team.epic",
+      "module": "team",
+      "name": "团队业务表模块",
+      "issue_id": 71163524,
+      "weeks": [
+        1
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-10-18"
+    },
+    {
+      "epic_key": "user-department.epic",
+      "module": "user-department",
+      "name": "用户—部门关系业务表模块",
+      "issue_id": 71163556,
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25"
+    },
+    {
+      "epic_key": "user-team.epic",
+      "module": "user-team",
+      "name": "用户—团队关系业务表模块",
+      "issue_id": 71163555,
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25"
+    },
+    {
+      "epic_key": "goal.epic",
+      "module": "goal",
+      "name": "目标业务表模块",
+      "issue_id": 71163304,
+      "weeks": [
+        2
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-10-25"
+    },
+    {
+      "epic_key": "task.epic",
+      "module": "task",
+      "name": "任务业务表模块",
+      "issue_id": 71163452,
+      "weeks": [
+        2,
+        3
+      ],
+      "start_date": "2026-10-19",
+      "end_date": "2026-11-01"
+    },
+    {
+      "epic_key": "task-user.epic",
+      "module": "task-user",
+      "name": "任务—用户关系业务表模块",
+      "issue_id": 71163525,
+      "weeks": [
+        3
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-01"
+    },
+    {
+      "epic_key": "journal.epic",
+      "module": "journal",
+      "name": "日志业务表模块",
+      "issue_id": 71163459,
+      "weeks": [
+        3,
+        4
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-08"
+    },
+    {
+      "epic_key": "ai-report.epic",
+      "module": "ai-report",
+      "name": "AI 分析报告业务表模块",
+      "issue_id": 71163458,
+      "weeks": [
+        3,
+        4
+      ],
+      "start_date": "2026-10-26",
+      "end_date": "2026-11-08"
+    },
+    {
+      "epic_key": "common.epic",
+      "module": "common",
+      "name": "公共能力模块（非业务表）",
+      "issue_id": 71163317,
+      "weeks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "start_date": "2026-10-12",
+      "end_date": "2026-11-08"
+    }
+  ],
+  "notes": [
+    "只给 12 个既有 Epic 的暂定周区间：不分配个人，不给 Story/Task 排日期，不指定受派人或迭代。",
+    "2026-10-12 是暂定开始日，用户尚未确认；确认前整个窗口都按假设计算。",
+    "模块依赖声明存在循环，周区间按业务基础先行统筹，不代表严格的依赖推导顺序。",
+    "真实规划 ID、Epic 关联与日期写入证据在本地镜像 .cache/codearts/planning/api/remote-plans.json；业务合同与未决问题仍以 SPEC 和 QUESTIONS.md 为准。"
+  ]
+}

@@ -49,3 +49,13 @@
 #### Scenario: 产物目录被忽略
 - **WHEN** 构建产物已放置到服务端的静态资源目录后执行 `git status`
 - **THEN** 该产物目录不出现在未追踪文件列表中
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 管理端 Web 产物的托管、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库 |
+| 公共能力 | Feature | [71163414 管理端产物托管](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163414) | 管理端 Web 产物的托管、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库 |
+| 公共能力 | Story | [71163415 管理端托管、深链回退与路径一致](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163415) | 管理端 Web 产物的托管、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库 |

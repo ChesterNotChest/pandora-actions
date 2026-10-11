@@ -53,3 +53,18 @@
 ## 边界与依赖
 
 创建者身份引用 `backend--user`，读写准则引用 `backend--role-permission`，逻辑删除和多公司预留引用 `backend--data-model-common`。本轮不定义前端状态取值、展示数量限制或排序字段；也不将目标状态与任务审核状态共用。物理实体和仓储按 `backend--data-access` 的一表一文件约定拆分。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 目标 | Epic | [71163304 目标业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 目标记录原文创建者编辑时间和状态、目标编辑保留身份并记录时间、目标读写采用目标资源权限、公司十大动向使用目标记录 |
+| 目标 | Feature | [71163305 目标记录与编辑合同](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163305) | 目标记录原文创建者编辑时间和状态、目标编辑保留身份并记录时间 |
+| 目标 | Story | [71163306 持久化目标标识原文创建者时间与状态](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163306) | 目标记录原文创建者编辑时间和状态 |
+| 目标 | Story | [71163307 新建与修改目标保留标识和创建者](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163307) | 目标编辑保留身份并记录时间 |
+| 目标 | Feature | [71163308 目标读写权限](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163308) | 目标读写采用目标资源权限 |
+| 目标 | Story | [71163309 目标读写按 goal 资源配置判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163309) | 目标读写采用目标资源权限 |
+| 目标 | Feature | [71163311 公司十大动向的数据来源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163311) | 公司十大动向使用目标记录 |
+| 目标 | Story | [71163312 管理端公司十大动向落在目标记录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163312) | 公司十大动向使用目标记录 |

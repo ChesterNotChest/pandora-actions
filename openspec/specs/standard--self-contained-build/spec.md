@@ -81,3 +81,13 @@ Flutter Web 不内嵌中日韩字形，遇到未覆盖字符时会在运行时�
 #### Scenario: 字体配置被移除
 - **WHEN** 客户端配置中的内嵌字体声明被删除
 - **THEN** 持续集成失败，而不是静默产生一个在内网不可用的产物
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 构建产物不依赖运行时外部网络、渲染引擎本地化、中文字体内嵌、约束由持续集成校验 |
+| 公共能力 | Feature | [71163423 内网自包含构建](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163423) | 构建产物不依赖运行时外部网络、渲染引擎本地化、中文字体内嵌、约束由持续集成校验 |
+| 公共能力 | Story | [71163425 内网自包含构建与产物本地化](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163425) | 构建产物不依赖运行时外部网络、渲染引擎本地化、中文字体内嵌、约束由持续集成校验 |

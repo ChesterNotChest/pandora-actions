@@ -33,3 +33,13 @@
 #### Scenario: 执行了分支但没有验证结果
 - **WHEN** 测试运行某条业务分支却未断言它的结果
 - **THEN** 覆盖记录不能据此宣称该业务场景验收完成
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 各端覆盖率分别报告、覆盖率报告必须来自有效执行数据、初始基线不擅自形成阻断阈值、测试语义与覆盖率分别验收 |
+| 公共能力 | Feature | [71163427 流水线、回归反馈与覆盖率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163427) | 各端覆盖率分别报告、覆盖率报告必须来自有效执行数据、初始基线不擅自形成阻断阈值、测试语义与覆盖率分别验收 |
+| 公共能力 | Story | [71163430 覆盖率如实报告且初期不设阈值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163430) | 各端覆盖率分别报告、覆盖率报告必须来自有效执行数据、初始基线不擅自形成阻断阈值、测试语义与覆盖率分别验收 |

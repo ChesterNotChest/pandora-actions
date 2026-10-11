@@ -75,3 +75,22 @@
 ## 边界与依赖
 
 本表提供 `backend--role-permission` 的 `hie`、`slf` 关联事实，不在关系记录中添加审批人或审批状态。任务状态及审核业务合同由 `backend--task` 承载，审核资格引用职位层级；关系写入同时核验任务增改权限。关联修改后的再次审核及人员变动期间的审核有效性见 QUESTIONS.md Q-62。物理主外键和索引由后续实现按逻辑唯一键落实。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 任务-用户关系 | Epic | [71163525 任务—用户关系业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 任务用户关系记录两端标识、任务与用户的关联为多对多、任务用户关系键与查询、关联上级与跨部门用户不受组织同级限制、关系写入不能绕过任务审核、本人关联任务查询最多返回十条 |
+| 任务-用户关系 | Feature | [71163528 关联记录与唯一键](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163528) | 任务用户关系记录两端标识、任务与用户的关联为多对多、任务用户关系键与查询 |
+| 任务-用户关系 | Story | [71163531 关联记录两端标识与多对多持久化](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163531) | 任务用户关系记录两端标识、任务与用户的关联为多对多 |
+| 任务-用户关系 | Story | [71163534 两端唯一键、去重与双向查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163534) | 任务用户关系键与查询 |
+| 任务-用户关系 | Feature | [71163538 关联写入的组织范围与审核边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163538) | 关联上级与跨部门用户不受组织同级限制、关系写入不能绕过任务审核 |
+| 任务-用户关系 | Story | [71163542 可关联上级与跨部门用户且不免除审核](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163542) | 关联上级与跨部门用户不受组织同级限制 |
+| 任务-用户关系 | Story | [71163545 关系写入核验权限并与任务变更同事务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163545) | 关系写入不能绕过任务审核 |
+| 任务-用户关系 | Feature | [71163547 本人关联任务查询与主页呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 本人关联任务查询最多返回十条 |
+| 任务-用户关系 | Story | [71163548 本人关联任务去重查询与主页前十条](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163548) | 本人关联任务查询最多返回十条 |
+| 任务-用户关系 | Feature | [71163550 任务面与详情页的关联人呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 任务用户关系记录两端标识、任务与用户的关联为多对多 |
+| 任务-用户关系 | Story | [71163551 任务面保留两类关联任务与关联人事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163551) | 任务与用户的关联为多对多 |
+| 任务-用户关系 | Story | [71163552 任务详情页可见关联人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163552) | 任务用户关系记录两端标识 |
