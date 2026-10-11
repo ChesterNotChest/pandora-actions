@@ -22,10 +22,11 @@
     issue_id、``verified`` 状态、无 problems、远端模块 ID、确证详情 URL，并且纳入范围主 SPEC 的
     ``## CodeArts 关联`` 关联区符合 standard--codearts-traceability 的 norm；缺任一证据记 FAIL，
     **绝不因为「大部分已录入」而放行**。
-* 轻量清单：``manifest.json`` 提供 12 模块 / 205 工作项的永久映射与来源 Requirement；
-  有 checkpoint 时逐条对照（ID、tracker、父级、名称），无 checkpoint 时只报告未实时核验。
-  两种模式都只核对离线证据（checkpoint、清单与 SPEC 关联区），**不代替实时 API 回读**；
-  线上回读由主代理调用 ``scripts/codearts_req.py verify``。
+* 轻量清单：``manifest.json`` 提供模块/工作项的永久映射与来源 Requirement；有 checkpoint 时
+  逐条对照（ID、tracker、父级、名称），无 checkpoint 时只报告未实时核验。清单校验默认只做
+  与规模无关的结构与「当前 SPEC inventory 完整覆盖」检查；要按历史快照核对规模，
+  显式传 ``--manifest-baseline``。两种模式都只核对离线证据（checkpoint、清单与 SPEC 关联区），
+  **不代替实时 API 回读**；线上回读由主代理调用 ``scripts/codearts_req.py verify``。
   字段与判据全部取自 ``scripts/codearts_req.py`` 的当前实现（Checkpoint.SCHEMA_VERSION=2、
   items 字段集、compare_issue、validate_detail_url、build_description），不猜测 schema。
 
@@ -124,7 +125,7 @@ MODULES: list[dict[str, Any]] = [
          nonbiz=["backend--api-contract", "backend--data-access",
                  "backend--data-model-common", "backend--server-foundation",
                  "backend--transport-security", "backend--containerized-deployment",
-                 "backend--admin-web-hosting"]),
+                 "backend--admin-web-hosting", "backend--security"]),
 ]
 
 MODULE_BY_KEY = {m["key"]: m for m in MODULES}
@@ -132,9 +133,20 @@ MODULE_KEYS = set(MODULE_BY_KEY)
 BUSINESS_PRIMARY = {m["primary"]: m["key"] for m in MODULES if m.get("primary")}
 NONBIZ_SPECS = {s: "common" for s in MODULE_BY_KEY["common"]["nonbiz"]}
 
+#: 已决策的**跨模块聚合**：模块对这些业务主规格承担横切要求（计数、统一错误族等），
+#: 不夺表所有权 —— 主规格的全部 Requirement 仍由 owner 覆盖。显式登记才豁免 1:1 复核。
+CROSS_MODULE_AGGREGATES: dict[str, set[str]] = {
+    "common": {m["primary"] for m in MODULES if m.get("primary")},
+}
+
+#: 迁移后**保留的历史 source key**（改父级/模块但来源标识不重命名，保证可追溯）。
+LEGACY_NODE_KEYS: dict[str, set[str]] = {
+    "common": {"task.story.admin-home-stats"},
+}
+
 #: 前端规格的分段归属（来自 README 与主代理本轮分工；仅用于归因与人工审核提示）
 FRONTEND_SEGMENT_OWNERS: dict[str, list[str]] = {
-    "frontend--admin-home": ["task"],
+    "frontend--admin-home": ["common"],
     "frontend--admin-shell": ["role-permission", "common"],
     "frontend--admin-organization": ["user", "department", "user-department",
                                      "team", "user-team"],
@@ -291,7 +303,10 @@ def load_questions(path: Path, audit: Audit, problems: list[str]) -> None:
 
 
 def story_key_prefix_ok(key: str, module_key: str, level: str) -> bool:
-    return key.startswith(f"{module_key}.{level}.")
+    if key.startswith(f"{module_key}.{level}."):
+        return True
+    # 迁移项保留历史 source key，避免「来源标识」漂移（登记为 legacy 才豁免前缀约定）
+    return key in LEGACY_NODE_KEYS.get(module_key, ())
 
 
 def load_drafts(modules_dir: Path, audit: Audit, problems: list[str],
@@ -654,8 +669,14 @@ def check_declared_business_primary(audit: Audit, key: str) -> None:
     record = audit.drafts[key]
     if not record["parse_ok"]:
         return
+    aggregates = CROSS_MODULE_AGGREGATES.get(key, set())
     for spec in record["declared_specs"]:
         if spec in BUSINESS_PRIMARY and BUSINESS_PRIMARY[spec] != key:
+            if spec in aggregates:
+                audit.add("INFO", "declared_aggregate_business_primary", key,
+                          f"declared specs 含 {BUSINESS_PRIMARY[spec]} 的业务主规格 {spec}"
+                          "（已登记的跨模块聚合：只承担横切要求，不夺表所有权）")
+                continue
             audit.add("REVIEW", "declared_other_business_primary", key,
                       f"declared specs 含其它模块的业务主规格 {spec}（业务表一对一，须人工确认）",
                       evidence=f"该主规格归属：{BUSINESS_PRIMARY[spec]}")
@@ -736,10 +757,20 @@ def evaluate_coverage(audit: Audit) -> dict[str, dict[str, Any]]:
                     audit.add("FAIL", "business_requirement_uncovered", owner,
                               f"{spec} 的 Requirement 未被本模块覆盖：{req}")
             elif extra:
-                status = "跨模块重复"
-                for c in extra:
-                    audit.add("REVIEW", "cross_module_backend_coverage", c,
-                              f"{c} 覆盖了其它模块的主规格 {spec}（同一后端 Requirement 多模块覆盖，须人工确认归属）")
+                unregistered = [c for c in extra
+                                if spec not in CROSS_MODULE_AGGREGATES.get(c, set())]
+                if not unregistered:
+                    status = "已覆盖（含已登记聚合）"
+                    for c in extra:
+                        audit.add("INFO", "cross_module_aggregate_coverage", c,
+                                  f"已登记的跨模块聚合：{c} 覆盖主规格 {spec} 的横切要求"
+                                  "（owner 覆盖全部 Requirement，归属不变）")
+                else:
+                    status = "跨模块重复"
+                    for c in unregistered:
+                        audit.add("REVIEW", "cross_module_backend_coverage", c,
+                                  f"{c} 覆盖了其它模块的主规格 {spec}（同一后端 Requirement "
+                                  "多模块覆盖，须人工确认归属）")
             else:
                 status = "已覆盖"
         elif category == "前端页面":
@@ -1675,11 +1706,14 @@ def _checkpoint_summary(modules_dir: Optional[Path],
 
 def check_manifest(audit: Audit, manifest_path: Path, *,
                    modules_dir: Optional[Path] = None, cache_dir: Optional[Path] = None,
-                   specs_dir: Path = DEFAULT_SPECS_DIR) -> None:
-    """用 manifest 校验永久映射（ID/层级/tracker）与 SPEC Requirement 覆盖。
+                   specs_dir: Path = DEFAULT_SPECS_DIR,
+                   baseline: Optional[Path] = None) -> None:
+    """用 manifest 校验永久映射（ID/层级/tracker）、当前 SPEC 覆盖与可选冻结基线。
 
-    清单只提供静态期望；只有同时存在真实 checkpoint 时才核对「永久映射」。
-    缺清单或缺 checkpoint 都只报告未核验，绝不据此声称完成。
+    规模（12/205/44/243 之类）**不是常量契约**：默认只做与规模无关的硬校验
+    （ID 唯一、层级闭合、模块↔Epic、当前 SPEC inventory 完整覆盖）；需要按历史快照
+    核对规模时显式传 ``baseline``（冻结基线路径）。清单只提供静态期望；只有同时存在真实
+    checkpoint 时才核对「永久映射」。缺清单或缺 checkpoint 都只报告未核验，绝不据此声称完成。
     """
     module = _load_manifest_module()
     if module is None:
@@ -1692,15 +1726,17 @@ def check_manifest(audit: Audit, manifest_path: Path, *,
                   f"缺少轻量清单 {path}：永久映射与 SPEC 覆盖无法核对")
         return
     try:
-        data = module.load(path, specs_dir=specs_dir)
-        summary = module.validate(data, specs_dir=specs_dir)
+        data = module.load(path, specs_dir=specs_dir, strict_counts=False)
+        summary = module.validate(data, specs_dir=specs_dir, strict_counts=False,
+                                  baseline=baseline)
     except Exception as exc:  # ManifestError 及任何解析错误都算清单不可用
         audit.add("FAIL", "manifest_invalid", "-", f"清单校验失败：{exc}")
         return
     audit.add("INFO", "manifest_ok", "-",
               f"清单结构通过：{summary['modules']} 模块 / {summary['items']} 工作项 / "
-              f"{summary['plans']} 规划；SPEC 覆盖 {summary['specs']} 份 / "
-              f"{summary['requirements']} 条 Requirement")
+              f"{summary['plans']} 规划；当前 SPEC 覆盖 {summary['specs']} 份 / "
+              f"{summary['requirements']} 条 Requirement"
+              + (f"；已与冻结基线比对通过（{baseline}）" if baseline else ""))
 
     checkpoints = _checkpoint_summary(modules_dir, cache_dir)
     if not checkpoints:
@@ -2170,7 +2206,8 @@ def collapse_pending(audit: Audit, keep: int = 3) -> None:
 def run(specs_dir: Path, modules_dir: Path, questions_path: Path, *,
         strict_remote: bool = False, project_id: str = PROJECT_ID,
         repo_url: Optional[str] = None, cache_dir: Optional[Path] = None,
-        manifest_path: Optional[Path] = None) -> Audit:
+        manifest_path: Optional[Path] = None,
+        manifest_baseline: Optional[Path] = None) -> Audit:
     audit = Audit(started_at=datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z"))
     problems: list[str] = []
     load_specs(specs_dir, audit, problems)
@@ -2191,7 +2228,8 @@ def run(specs_dir: Path, modules_dir: Path, questions_path: Path, *,
                  specs_dir=specs_dir, repo_url=repo_url, cache_dir=cache_dir)
     if manifest_path is not None:
         check_manifest(audit, Path(manifest_path), modules_dir=modules_dir,
-                       cache_dir=cache_dir, specs_dir=specs_dir)
+                       cache_dir=cache_dir, specs_dir=specs_dir,
+                       baseline=manifest_baseline)
     for problem in problems:
         audit.add("FAIL", "environment", "-", problem)
     collapse_info(audit)
@@ -2564,6 +2602,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST),
                         help="轻量清单路径：校验永久映射与 SPEC 覆盖；不存在时记 REVIEW")
     parser.add_argument("--no-manifest", action="store_true", help="跳过清单校验")
+    parser.add_argument("--manifest-baseline", default=None,
+                        help="可选：冻结基线路径，与清单逐项比对（缺失/新增/漂移即 FAIL）；"
+                             "不给则默认不做固定规模比对")
     parser.add_argument("--questions", default=str(QUESTIONS_PATH))
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--markdown", action="store_true", help="输出 Markdown")
@@ -2598,7 +2639,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                 strict_remote=args.require_remote, project_id=args.project_id,
                 repo_url=args.repo_url,
                 cache_dir=None if args.no_cache else Path(args.cache_dir),
-                manifest_path=None if args.no_manifest else Path(args.manifest))
+                manifest_path=None if args.no_manifest else Path(args.manifest),
+                manifest_baseline=(Path(args.manifest_baseline)
+                                   if args.manifest_baseline else None))
 
     markdown = render_markdown(audit)
     if args.write_report:

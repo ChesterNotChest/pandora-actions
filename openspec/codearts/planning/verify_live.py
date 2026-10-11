@@ -1,7 +1,8 @@
 """只读验收两个规划、既有层级和 12 个 Epic 日期。
 
 运行输入是**本地完整基线**（``.cache/codearts/planning/api/remote-plans.json``）与轻量清单
-``openspec/codearts/manifest.json``（12/56/137/205 完整校验）；输出只写
+``openspec/codearts/manifest.json``（规模由清单自身给出，不写死 12/56/137/205；模块与 Epic
+仍按 12 个模块一一对应校验）；输出只写
 ``.cache/codearts/planning/live-acceptance.json``（已 gitignore）。
 
 约定：
@@ -19,8 +20,14 @@ sys.path.insert(0, str(HERE / "api"))
 import plan_tool as plan  # noqa: E402
 
 
-def load_inputs(*, cache_dir=None, baseline_path=None, manifest_path=None) -> dict:
-    """读取本地完整基线 + 期望树；任何缺证据都抛 PreconditionError（明确报错）。"""
+def load_inputs(*, cache_dir=None, baseline_path=None, manifest_path=plan._UNSET) -> dict:
+    """读取本地完整基线 + 期望树；任何缺证据都抛 PreconditionError（明确报错）。
+
+    ``manifest_path`` 不传（或显式传 ``plan._UNSET``）时使用**当前仓库清单**
+    ``openspec/codearts/manifest.json``；显式给别的路径时尊重该路径。规划验收必须
+    有完整清单（含 ``source_revision`` 与清单来源），否则报告会退化成"看起来通过"
+    的缓存镜像树，所以这里直接拒绝。
+    """
     cache = Path(cache_dir) if cache_dir else plan.CACHE_DIR
     baseline = Path(baseline_path) if baseline_path else plan.REMOTE_PLANS
     if not baseline.exists():
@@ -39,6 +46,10 @@ def load_inputs(*, cache_dir=None, baseline_path=None, manifest_path=None) -> di
     if not checkpoint.get("items"):
         raise plan.cr.PreconditionError(f"基线没有任何 items，缺日期/规划证据：{baseline}")
     expected = plan.load_expected_tree(manifest_path=manifest_path, require_full=True)
+    if not expected.get("source_revision") or not expected.get("origin"):
+        raise plan.cr.PreconditionError(
+            "规划验收需要完整清单：期望树退化成了不含 source_revision 的镜像来源"
+            f"（origin={expected.get('origin')!r}）；请传 manifest.json 或不要显式传 None")
     return {"cache_dir": cache, "baseline_path": baseline, "checkpoint": checkpoint,
             "expected": expected}
 
@@ -57,7 +68,11 @@ def build_report(client, expected: dict, checkpoint: dict) -> dict:
         if issue_id is not None:
             by_id[issue_id] = item
     if set(by_id) != set(expected["all_ids"]):
-        failures.append("项目工作项 ID 集合与原有 205 项不一致")
+        missing = sorted(set(expected["all_ids"]) - set(by_id))
+        extra = sorted(set(by_id) - set(expected["all_ids"]))
+        failures.append(
+            f"项目工作项 ID 集合与清单不一致（清单 {len(expected['all_ids'])} 项，"
+            f"实时 {len(by_id)} 项；缺 {missing[:5]}，多 {extra[:5]}）")
 
     parent_of = {child: parent for parent, children in expected["features_by_epic"].items()
                  for child in children}
@@ -112,6 +127,7 @@ def build_report(client, expected: dict, checkpoint: dict) -> dict:
                       "end_time": item.get("end_time"), "expected_begin": target.get("start_date"),
                       "expected_end": target.get("end_date"),
                       "dates_match": date_ok, "other_fields_unchanged": other_ok,
+                      "baseline_advance": plan.non_date_advance_of(entry),
                       "drift": drift_note, "ok": ok})
         if not target:
             failures.append(f"{issue_id}: 排期草稿没有该 Epic 的起止日期（缺证据）")
@@ -132,7 +148,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="只读验收两个规划、层级与 12 个 Epic 日期")
     parser.add_argument("--cache-dir", help="本地镜像目录（默认 .cache/codearts）")
     parser.add_argument("--baseline", help="本地完整基线 remote-plans.json 路径")
-    parser.add_argument("--manifest", help="轻量清单 manifest.json 路径")
+    parser.add_argument("--manifest", default=plan._UNSET,
+                        help="轻量清单 manifest.json 路径（默认使用仓库 openspec/codearts/manifest.json）")
     args = parser.parse_args(argv)
     try:
         inputs = load_inputs(cache_dir=args.cache_dir, baseline_path=args.baseline,
@@ -140,8 +157,8 @@ def main(argv=None) -> int:
     except plan.cr.PreconditionError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-    client = plan.cr.HcloudClient()
     try:
+        client = plan.cr.HcloudClient()
         report = build_report(client, inputs["expected"], inputs["checkpoint"])
     except (plan.cr.HcloudError, plan.cr.PreconditionError) as exc:
         print(f"ERROR: 实时只读回读失败：{exc}", file=sys.stderr)
@@ -150,8 +167,12 @@ def main(argv=None) -> int:
     output = inputs["cache_dir"] / "planning" / "live-acceptance.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"ok": report["ok"], "plans": len(report["plans"]),
-                      "epic_dates": len(report["epic_dates"]), "failures": report["failures"],
+    print(json.dumps({"ok": report["ok"], "source_revision": report["source_revision"],
+                      "expected_tree_origin": report["expected_tree_origin"],
+                      "work_items": report["work_items"], "plans": len(report["plans"]),
+                      "epic_dates": len(report["epic_dates"]),
+                      "failures": report["failures"][:3],
+                      "failure_count": len(report["failures"]),
                       "evidence": str(output)}, ensure_ascii=False))
     return 0 if report["ok"] else 3
 

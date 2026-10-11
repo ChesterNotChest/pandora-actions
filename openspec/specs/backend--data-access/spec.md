@@ -2,7 +2,7 @@
 
 ## Purpose
 
-服务端与数据库之间的那层规矩：连接池按环境区分，数据形状按其变更原因分处 `schema/`（实体）与 `requests/`（通讯形状），表结构只由版本化迁移脚本演进 —— 应用启动时不建表、不改表。
+服务端与数据库之间的那层规矩：连接池按环境区分，数据形状按其变更原因分处 `schema/`（实体）与 `requests/`（通讯形状），表结构只由版本化迁移脚本演进 —— 应用启动时不建表、不改表。密码的散列转换与持久化在此层有唯一落点，集合读取与单对象读取按场景选择字段并分页。
 
 ## Requirements
 
@@ -79,15 +79,48 @@
 - **WHEN** 查看已提交的迁移脚本历史
 - **THEN** 已执行过的脚本文件未被修改，结构变更以新增脚本的方式表达
 
+### Requirement: 密码的散列转换与持久化集中在一处
+仓储层 SHALL 统一承担密码的散列转换与持久化，使人员建立、引导创建、本人改密与管理员重置都经同一入口完成，SHALL NOT 各路径各写一套。服务层 SHALL 调用该仓储入口，不自行先行散列；仓储层 SHALL NOT 以明文或可逆形式写入存储，也 SHALL NOT 对已散列值再次散列。领域实体中的密码字段 SHALL NOT 随资料读取形状带出到接口层；建立人员或管理员重置时对系统刚生成密码的一次性交付是独立动作，不构成读取形状的一部分。密码原文（含一次性交付值）SHALL NOT 落日志。
+
+#### Scenario: 所有写入路径同一入口
+- **WHEN** 检查人员建立、引导创建、本人改密与管理员重置四条路径
+- **THEN** 它们调用同一个散列转换与持久化入口，不存在各自实现的散列代码
+
+#### Scenario: 不双重散列
+- **WHEN** 沿任一写入路径跟踪一次密码写入
+- **THEN** 密码原文只被转换一次，落库的是带盐散列
+
+#### Scenario: 读取不带出散列
+- **WHEN** 从仓储读取用户实体并组装资料读取形状
+- **THEN** 接口形状中不含密码散列或明文
+
+散列算法性质与凭据校验合同见 `backend--security`；仓储入口统一执行安全转换，服务层负责业务授权与事务。
+
+### Requirement: 读取按场景选择字段并分页
+仓储的数据访问 SHALL 支持按使用场景选择字段：集合读取以分页方式取回摘要字段，单对象读取取回详情字段；SHALL NOT 为省事把所有列一律取回再在接口层裁剪。读取形状、权限、稳定排序与分页结束判据的共享合同引用 `standard--api-read-pattern`。
+
+#### Scenario: 集合读取分页取摘要
+- **WHEN** 仓储为一个集合读取提供数据
+- **THEN** 查询按页取回该场景的摘要字段，并带稳定排序所需的键
+
+#### Scenario: 单对象读取取详情
+- **WHEN** 仓储为一个单对象读取提供数据
+- **THEN** 查询取回该场景的详细字段，而不是摘要的重复
+
 ## CodeArts 关联
 
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进 |
+| 用户 | Epic | [71163316 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 密码的散列转换与持久化集中在一处（用户 段） |
+| 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 密码的散列转换与持久化集中在一处 |
+| 用户 | Story | [71163345 本人修改密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163345) | 密码的散列转换与持久化集中在一处 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进、读取按场景选择字段并分页（公共能力 段） |
 | 公共能力 | Feature | [71163355 数据访问与迁移](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163355) | MySQL 连接、数据实体与通讯形状分处两个目录、一个表一个文件、表结构由版本化迁移脚本演进 |
 | 公共能力 | Story | [71163356 MySQL 连接池按环境区分](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163356) | MySQL 连接 |
 | 公共能力 | Story | [71163357 实体与通讯形状分处两个目录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163357) | 数据实体与通讯形状分处两个目录 |
 | 公共能力 | Story | [71163408 一个表一个仓储与实体文件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163408) | 一个表一个文件 |
 | 公共能力 | Story | [71163409 表结构由版本化迁移脚本演进](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163409) | 表结构由版本化迁移脚本演进 |
+| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 读取按场景选择字段并分页 |
+| 公共能力 | Story | [71163950 读取契约：分页摘要与单对象详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163950) | 读取按场景选择字段并分页 |

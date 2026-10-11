@@ -123,10 +123,10 @@
 
 #### Scenario: 冲突配置
 - **WHEN** 同一职位、资源与操作被配置两个不同准则
-- **THEN** 配置写入失败，既有有效配置不被覆盖
+- **THEN** 配置写入失败并返回 `STATE_CONFLICT`，既有有效配置不被覆盖
 
 ### Requirement: 权限判定使用调用模块提供的资源事实
-权限模块 SHALL 接收操作者身份与职位、资源类别、操作类别及该资源的关联事实，再按配置准则判定放行。创建者、负责人、持有者和关联人 SHALL 按各表规格提供；部门与团队的 `crt` 判据 SHALL 使用负责人，不要求新增创建者字段。部门创建、团队组织操作及日志当天写入 SHALL 同时满足对应模块的范围或日期约束，SHALL NOT 仅凭合并的 `edit` 配置绕过业务前提。目标以创建者提供归属，但其增改使用矩阵的完全放行或拦截准则。
+权限模块 SHALL 接收操作者身份与职位、资源类别、操作类别及该资源的关联事实，再按配置准则判定放行。创建者、负责人、持有者和关联人 SHALL 按各表规格提供；部门与团队的 `crt` 判据 SHALL 使用负责人，不要求新增创建者字段。部门创建、团队组织操作及日志当天写入 SHALL 同时满足对应模块的资格或日期约束，SHALL NOT 仅凭合并的 `edit` 配置绕过业务前提：部门创建仍限管理员或创始人，团队组织操作按本矩阵的 `team` 准则与负责人事实判定，不回头引入部门归属或「本级」范围。目标以创建者提供归属，但其增改使用矩阵的完全放行或拦截准则。
 
 #### Scenario: 任务关联参与本人判定
 - **WHEN** 调用方提供的任务—用户关系包含操作者，且所用准则为 `slf`
@@ -136,8 +136,25 @@
 - **WHEN** 部门老总修改自己负责的部门
 - **THEN** 按部门负责人事实满足 `crt:edit:dept`；相同配置不授予其创建部门的能力
 
+### Requirement: 权限不足的拒绝不通过错误细节枚举无权对象
+权限判定为拒绝时，服务端 SHALL 返回「已认证但无权限」的语义，并按 `standard--api-read-pattern` 与「对象不存在」相区分；集合读取 SHALL 只返回放行对象，或该次集合请求整体被拒，SHALL NOT 通过逐对象的错误细节示意哪些对象存在或无权。
+
+无权限 message SHALL 统一，SHALL NOT 包含目标对象的存在性、名称、数量或归属等可用于枚举的差异。未认证（凭据失败）与已知授权操作的动作权限不足（已认证但无权）SHALL 保持可区分的语义（见 `backend--security` 与 `backend--server-foundation` 的 `UNAUTHENTICATED` 与 `FORBIDDEN`），SHALL NOT 混同。
+
+#### Scenario: 无权不枚举对象
+- **WHEN** 请求者对多个对象执行同一无权操作
+- **THEN** 只得到统一的无权限结果，不通过逐对象错误细节暴露哪些对象存在或归谁所有
+
+#### Scenario: 认证与授权可区分
+- **WHEN** 分别以无效凭据与有效凭据但无权请求同一操作
+- **THEN** 前者返回 `UNAUTHENTICATED`，后者返回 `FORBIDDEN`，两者 code 不同
+
+#### Scenario: 集合只含放行对象
+- **WHEN** 请求者按读取准则只能查看部分对象
+- **THEN** 集合结果不含无权对象，也不以错误细节列出被隐藏对象的标识
+
 ### Requirement: 下级依职位层级判定
-权限中的下级 SHALL 依据 `backend--user` 的「管理员 = 创始人 > 部门老总 > 团队长 > 员工」判定；严格低于操作者职位的用户 SHALL 为其下级，同级 SHALL NOT 算下级。组织归属 SHALL NOT 替代这一职位比较；部门与团队模块的本级操作范围仍须独立核验。
+权限中的下级 SHALL 依据 `backend--user` 的「管理员 = 创始人 > 部门老总 > 团队长 > 员工」判定；严格低于操作者职位的用户 SHALL 为其下级，同级 SHALL NOT 算下级。组织归属 SHALL NOT 替代这一职位比较；部门与团队模块的组织操作范围按各自资源准则与负责人事实独立核验（本轮已决：不再使用「本级」范围，团队操作不以部门归属为前提）。
 
 #### Scenario: 职位较低且不在同一团队
 - **WHEN** 部门老总与员工没有共同团队，判定该员工是否为其下级
@@ -203,7 +220,9 @@
 
 ## 边界与依赖
 
-团队列采用 10 月 9 日原始需求的权威译文表。部门创建与修改的具体边界见 `backend--department`，团队和成员操作范围见 `backend--team`、`backend--user-team`。
+团队列采用 10 月 9 日原始需求的权威译文表，不因本轮团队答复扩大任何职位的放行准则。部门创建与修改的具体边界见 `backend--department`（部门创建仍限管理员或创始人）；团队与成员操作按 `team` 资源准则与负责人事实判定，见 `backend--team`、`backend--user-team`，不以部门归属或「本级」范围为前提。
+
+管理员重置他人密码的资格 SHALL 引用本矩阵 `user` 资源的增改准则（管理员完全放行，其余职位按自己），不新增独立权限实体、不改动职位层级；密码的持久化形式与安全要求由 `backend--user` 承载，本规格只记录这一权限接口，不重复定义密码规则。
 
 日志的时间约束见 `backend--journal`，目标配置按 10 月 9 日译文表新增。任务一般增改配置保持既有值，任务审核使用上述明确的独立资格，不将审核资格扩大成一般编辑能力。10 月 9 日译文表的队长、员工「任务增改」为自己或下级，而旧主规格为创建者；任务表不在本次分工内，差异留给任务负责者处理。
 
@@ -213,16 +232,19 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 职位-权限实体关系 | Epic | [71163315 职位—权限实体关系业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163315) | 职位权限关系记录两端名称、权限实体由三段组成、放行准则的语义、操作类别只有查看与增改、资源后缀覆盖七类资源、无下级时「自己或下级」退化为「自己」、权限配置以职位与权限实体的对应关系存储、权限矩阵决定放行结果、同一职位资源操作只对应一个准则、权限判定使用调用模块提供的资源事实、下级依职位层级判定、用户权限不约束系统报告生成、任务审核资格独立核验上级关系、管理端登录时执行职位准入校验、日志条资源停用但保留历史数据 |
+| 职位-权限实体关系 | Epic | [71163315 职位—权限实体关系业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163315) | 职位权限关系记录两端名称、权限实体由三段组成、放行准则的语义、操作类别只有查看与增改、资源后缀覆盖七类资源、无下级时「自己或下级」退化为「自己」、权限配置以职位与权限实体的对应关系存储、权限矩阵决定放行结果、同一职位资源操作只对应一个准则、权限判定使用调用模块提供的资源事实、权限不足的拒绝不通过错误细节枚举无权对象、下级依职位层级判定、用户权限不约束系统报告生成、任务审核资格独立核验上级关系、管理端登录时执行职位准入校验、日志条资源停用但保留历史数据（职位-权限实体关系 段） |
 | 职位-权限实体关系 | Feature | [71163318 权限实体与配置记录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163318) | 职位权限关系记录两端名称、权限实体由三段组成、放行准则的语义、操作类别只有查看与增改、资源后缀覆盖七类资源、权限配置以职位与权限实体的对应关系存储、同一职位资源操作只对应一个准则、日志条资源停用但保留历史数据 |
 | 职位-权限实体关系 | Story | [71163321 权限实体三段与取值集合](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163321) | 职位权限关系记录两端名称、权限实体由三段组成、放行准则的语义、操作类别只有查看与增改、资源后缀覆盖七类资源 |
 | 职位-权限实体关系 | Story | [71163324 以职位与权限实体对应关系存储且唯一](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163324) | 权限配置以职位与权限实体的对应关系存储、同一职位资源操作只对应一个准则 |
 | 职位-权限实体关系 | Story | [71163327 日志条资源停用与历史保留](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163327) | 日志条资源停用但保留历史数据 |
-| 职位-权限实体关系 | Feature | [71163330 权威矩阵与访问判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163330) | 无下级时「自己或下级」退化为「自己」、权限矩阵决定放行结果、权限判定使用调用模块提供的资源事实、下级依职位层级判定 |
+| 职位-权限实体关系 | Feature | [71163330 权威矩阵与访问判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163330) | 无下级时「自己或下级」退化为「自己」、权限矩阵决定放行结果、权限判定使用调用模块提供的资源事实、权限不足的拒绝不通过错误细节枚举无权对象、下级依职位层级判定 |
 | 职位-权限实体关系 | Story | [71163333 权威矩阵决定放行结果](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163333) | 权限矩阵决定放行结果 |
-| 职位-权限实体关系 | Story | [71163336 权限判定使用调用模块提供的资源事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163336) | 权限判定使用调用模块提供的资源事实 |
+| 职位-权限实体关系 | Story | [71163336 权限判定使用调用模块提供的资源事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163336) | 权限判定使用调用模块提供的资源事实、权限不足的拒绝不通过错误细节枚举无权对象 |
 | 职位-权限实体关系 | Story | [71163340 下级依职位层级判定与无下级退化](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163340) | 无下级时「自己或下级」退化为「自己」、下级依职位层级判定 |
 | 职位-权限实体关系 | Feature | [71163343 审核资格与准入边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163343) | 用户权限不约束系统报告生成、任务审核资格独立核验上级关系、管理端登录时执行职位准入校验 |
 | 职位-权限实体关系 | Story | [71163346 任务审核资格独立核验上级关系](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163346) | 任务审核资格独立核验上级关系 |
 | 职位-权限实体关系 | Story | [71163348 系统自动报告生成不受用户报告增改拦截](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163348) | 用户权限不约束系统报告生成 |
 | 职位-权限实体关系 | Story | [71163351 管理端登录职位准入校验与准入结果呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163351) | 管理端登录时执行职位准入校验 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 权限不足的拒绝不通过错误细节枚举无权对象（公共能力 段） |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 权限不足的拒绝不通过错误细节枚举无权对象 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 权限不足的拒绝不通过错误细节枚举无权对象 |

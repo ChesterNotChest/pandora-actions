@@ -2,7 +2,7 @@
 
 ## Purpose
 
-服务端的地基：分层的目录结构与各层职责、所有业务接口共用的统一响应体、集中且不泄露内部信息的异常处理、健康检查端点，以及按环境分离的配置。
+服务端的地基：分层的目录结构与各层职责、所有业务接口共用的统一响应体、按错误族映射且不泄露内部信息的异常处理、身份与权限判定所在的服务层、健康检查端点，以及按环境分离的配置。
 
 ## Requirements
 
@@ -101,14 +101,65 @@ SHALL NOT 为了调用而先穿过对方的门面再转一手：那会让门面�
 - **WHEN** 检索版本库中的配置文件
 - **THEN** 不存在明文的数据库口令、密钥或其他凭据，此类值均来自环境变量
 
+### Requirement: 业务失败按统一错误族映射
+服务端 SHALL 把可预期的业务失败映射到统一响应体中的结构化错误；每类错误 SHALL 带稳定的 code、语义正确的 HTTP 状态与面向使用者的安全 message，同一类失败在不同接口保持一致：
+
+#### Scenario: 稳定错误码按错误族统一
+- **WHEN** 任一业务接口出现下表对应的失败
+- **THEN** 使用该族的固定 code 和 HTTP 语义；各表补充触发条件与事务效果，不以中文族名代替响应 code
+
+| 错误族 | code | HTTP 语义 | 对外行为 |
+|---|---|---|---|
+| 参数校验失败 | `VALIDATION_FAILED` | 400 | 指明失败字段 |
+| 未认证或凭据无效 | `UNAUTHENTICATED` | 401 | 统一文案，见 `backend--security` |
+| 已认证但无权限 | `FORBIDDEN` | 403 | 与「不存在」区分 |
+| 对象不存在 | `NOT_FOUND` | 404 | 不暴露内部细节 |
+| 状态或唯一性冲突 | `STATE_CONFLICT` | 409 | 说明冲突，不改写数据 |
+| 过频或触发防护 | `RATE_LIMITED` | 429 | 见 `backend--security` |
+| 外部 AI 依赖失败 | `AI_UPSTREAM_FAILED` | 502 | 配置缺失、调用失败或输出不合格，不伪装生成成功 |
+| 其他依赖或未预期异常 | `INTERNAL_ERROR` | 500 | 不含堆栈或内部连接信息，安全日志保留排查依据 |
+
+日志保存成功后的 AI 失败单独标识，不能将已提交原文的保存结果改为失败。
+
+#### Scenario: 不存在与无权限区分
+- **WHEN** 分别请求一个不存在的对象与一个存在但无权访问的对象
+- **THEN** 前者返回不存在语义，后者返回无权限语义，两者的 code 不同
+
+#### Scenario: 集合与详情判据一致
+- **WHEN** 同一对象先出现在集合读取的过滤结果中再按标识读取详情
+- **THEN** 两处对权限与存在性的结论一致，不因入口不同而改变语义
+
+#### Scenario: 内部 AI 错误被区分
+- **WHEN** AI 分析依赖失败
+- **THEN** 返回可识别的内部依赖或 AI 失败 code，不把它伪装成校验失败或对象不存在
+
+#### Scenario: 校验失败带字段
+- **WHEN** 请求参数不满足校验规则
+- **THEN** 返回统一结构并指明校验失败的具体字段
+
+### Requirement: 身份校验、权限判定与事务在服务层完成
+服务层 SHALL 在门面方法上完成身份校验、资源权限判定与事务边界；控制器 SHALL 只做请求接入与响应组装，SHALL NOT 直接判定资源权限或散列密码；仓储层 SHALL NOT 决定业务权限。密码的散列转换与持久化落点引用 `backend--data-access`，凭据校验与失败合同引用 `backend--security`。
+
+#### Scenario: 控制器不判权限
+- **WHEN** 检查任一控制器的实现
+- **THEN** 它调用服务层方法，自身不含资源权限分支
+
+#### Scenario: 事务在门面
+- **WHEN** 检查一个需要写多表的业务操作
+- **THEN** 事务边界标在服务层的公开方法上
+
+#### Scenario: 服务层不重复散列
+- **WHEN** 检查服务层的密码处理
+- **THEN** 它调用 `backend--data-access` 的统一转换入口，不自行叠加第二道散列
+
 ## CodeArts 关联
 
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置 |
-| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置 |
-| 公共能力 | Story | [71163323 服务端分层与门面模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163323) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层 |
-| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 统一响应体、全局异常处理 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置、业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成 |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置、业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成 |
+| 公共能力 | Story | [71163323 服务端分层与门面模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163323) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、身份校验、权限判定与事务在服务层完成 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 统一响应体、全局异常处理、业务失败按统一错误族映射 |
 | 公共能力 | Story | [71163329 健康检查端点与分环境配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163329) | 健康检查端点、分环境配置 |

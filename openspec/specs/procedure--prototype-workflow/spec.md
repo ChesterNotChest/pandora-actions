@@ -2,7 +2,7 @@
 
 ## Purpose
 
-原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端，不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束。
+原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、原型的校验以本地与流水线共用的入库脚本为入口、验收状态如实记录，不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束。
 
 ## Requirements
 
@@ -148,9 +148,9 @@ git worktree add ../pandora-proto prototype
 
 员工端的原型 SHALL 构建出可安装的 APK，使「上手用一用」在员工端同样成立，而不是只能看图。
 
-该 APK SHALL 由**本机**构建。CI SHALL NOT 构建 APK，SHALL NOT 为此增设构建阶段、Android SDK 或任何等价物。
+该 APK SHALL 由**本机**构建。这是需求方的决定，不是当前的取舍：**不考虑让 CI 承担 APK**。CI SHALL NOT 构建 APK，SHALL NOT 为此增设构建阶段、Android SDK 或任何等价物，也不得声称已在 CI 校验 APK 打包这一层；APK 的构建责任 SHALL 留在本机，本机工具链若遇障碍 SHALL 在本机排除，SHALL NOT 把构建移交给 CI。
 
-这是需求方的决定，不是当前的取舍：**不考虑让 CI 承担 APK**。本机构建若遇障碍，SHALL 排除该障碍，SHALL NOT 把这件事移交给 CI。
+APK 是否已在设备或模拟器上安装运行 SHALL 如实记录：未实际安装运行时记为「已产出、未在设备上验证」，SHALL NOT 记为已验证；设备与模拟器属于验收环境，不作为交付要求。
 
 #### Scenario: 员工端可上手
 - **WHEN** 需要试用员工端的原型
@@ -160,9 +160,39 @@ git worktree add ../pandora-proto prototype
 - **WHEN** 需要产出 APK
 - **THEN** 在本机构建，不通过 CI
 
-#### Scenario: 本机构建受阻时
-- **WHEN** 本机的 Flutter/Dart 工具链无法完成 APK 构建
-- **THEN** 排除本机的障碍，而不是改为由 CI 构建
+#### Scenario: 流水线里员工端只构建 Web 形态
+- **WHEN** 检查流水线对员工端的构建
+- **THEN** 只构建 Web 形态用于自足约束校验，不构建 APK、不为 APK 增设 Android SDK
+
+#### Scenario: APK 构建命令不含 Web 专用参数
+- **WHEN** 检查员工端 APK 的构建命令
+- **THEN** 不含只对 Web 构建有意义的参数（如禁用 CDN 资源），该参数只施加在 Web 形态的构建命令上
+
+#### Scenario: 未在设备上验证时如实标记
+- **WHEN** APK 已构建但未在任何设备或模拟器上安装运行
+- **THEN** 验收记录标明「已产出、未在设备上验证」，不记为已验证
+
+#### Scenario: 缺少设备不阻塞交付
+- **WHEN** 本机没有可用的 Android 设备或模拟器
+- **THEN** APK 照常构建并交付，安装运行状态如实标记，不因此中止交付
+
+### Requirement: 原型的校验以入库脚本为入口
+
+原型阶段对产物与链路的校验 SHALL 以**入库的脚本**为入口，SHALL NOT 以一次性手工命令或人工比对作为唯一机制。同一入口 SHALL 在本地与流水线中同样可用且判据一致；原型分支 SHALL 复用 master 的脚本，SHALL NOT 另写一套。
+
+覆盖范围至少包括：产物自足约束、契约链路（实现派生契约与已提交契约一致、已提交契约与生成客户端一致）、部署目标证书与客户端固定值一致。各自的判据分别由 `standard--self-contained-build`、`backend--api-contract`、`standard--client-certificate-trust` 承载，阶段编排与阻断行为由 `procedure--ci-pipeline` 承载 —— 本规格只规定「入口入库且两侧共用」这一点，不重复判据与编排。
+
+#### Scenario: 本地与流水线同一入口
+- **WHEN** 在本地或在流水线校验原型产物
+- **THEN** 调用同一个入库脚本，得到一致的判据
+
+#### Scenario: 不以人工比对为唯一手段
+- **WHEN** 需要确认契约是否漂移、生成客户端是否滞后，或证书固定值是否仍一致
+- **THEN** 由入库脚本给出可复核的结果，不要求以逐次手工命令作为唯一机制
+
+#### Scenario: 原型分支不另立判据
+- **WHEN** 原型需要一项新的校验
+- **THEN** 复用 master 中已有的脚本或其扩展，不在原型分支上另写一套判据
 
 ### Requirement: 原型覆盖全部能力，不构建旁路
 
@@ -208,11 +238,12 @@ git worktree add ../pandora-proto prototype
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
-| 公共能力 | Feature | [71163474 原型流程](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163474) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型的校验以入库脚本为入口、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
+| 公共能力 | Feature | [71163474 原型流程](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163474) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型的校验以入库脚本为入口、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
 | 公共能力 | Story | [71163479 规格与未决问题只留在 master](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163479) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除 |
 | 公共能力 | Story | [71163483 单向合并与 worktree 收割](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163483) | 合并方向单向、同步 master 只用 merge、收割时使用 worktree |
 | 公共能力 | Story | [71163488 原型豁免不越过原型且有期限](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163488) | 不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束 |
 | 公共能力 | Story | [71163491 原型同构、连真实后端且不设旁路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163491) | 原型按正式内容构建，置于独立分支、原型连接真实后端、原型覆盖全部能力，不构建旁路 |
 | 公共能力 | Story | [71163494 员工端原型产出可安装 APK](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163494) | 员工端原型产出可安装的 APK |
 | 公共能力 | Story | [71163499 goal 描述优先与不可读约束源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163499) | goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
+| 公共能力 | Story | [71163953 原型校验以入库脚本为入口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163953) | 原型的校验以入库脚本为入口 |

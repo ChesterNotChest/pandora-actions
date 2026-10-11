@@ -2,7 +2,7 @@
 
 ## Purpose
 
-任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生、优先级和时间约束，进度与完成率口径仍待确认。
+任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务查询先过滤后按已确认口径排序，任务优先级概念与字段已废除，进度与完成率口径仍待确认。
 
 ## Scope
 
@@ -13,22 +13,22 @@
 ## Requirements
 
 ### Requirement: 任务以总体为单位持久化
-系统 SHALL 持久化任务，一条任务 SHALL 记录其名称、来源、优先级、创建者、开始时间、结束时间、**完成时间**与状态。
+系统 SHALL 持久化任务，一条任务 SHALL 记录其名称、创建者、开始时间、结束时间、**完成时间**与状态。「来源」SHALL NOT 作为任务的记录字段写入；读取时 SHALL 按创建者与当前用户两个事实派生为「公司」或「个人」的返回事实，SHALL NOT 为它额外写入存储列。
 
 #### Scenario: 一条任务的完整记录
 - **WHEN** 一项任务被创建
-- **THEN** 其名称、来源、优先级、创建者、开始时间、结束时间与状态均被记录
+- **THEN** 其名称、创建者、开始时间、结束时间与状态均被记录，来源作为由创建者与当前用户派生的返回事实给出而不落列
 
 #### Scenario: 完成时间
 - **WHEN** 一项进行中的任务被创建者终止（标记完成）
 - **THEN** 其完成时间被记录为该任务从进行中转为「已关闭」的时刻，审核驳回只记录为已驳回，不记录完成时间
 
-### Requirement: 任务的三组取值集合
-任务 SHALL 具有三组受限取值：来源 SHALL 为「公司」或「个人」；优先级 SHALL 为「高」或「低」；状态 SHALL 为「待审核」、「已驳回」、「进行中」或「已关闭」。状态转换 SHALL 引用 `backend--task`，审核驳回 SHALL 记录为已驳回，SHALL NOT 记录为已关闭。
+### Requirement: 任务的两组取值集合
+任务 SHALL 具有两组受限取值：来源 SHALL 为「公司」或「个人」；状态 SHALL 为「待审核」、「已驳回」、「进行中」或「已关闭」。状态转换 SHALL 引用 `backend--task`，审核驳回 SHALL 记录为已驳回，SHALL NOT 记录为已关闭。任务 SHALL NOT 具有优先级取值 —— 任务优先级概念与字段已废除。
 
 #### Scenario: 取值不越界
-- **WHEN** 写入一项任务的优先级或状态
-- **THEN** 取值落在上述集合内，其它取值被拒绝
+- **WHEN** 写入一项任务的来源或状态
+- **THEN** 取值落在上述集合内，其它取值被拒绝，且不存在优先级取值可写入
 
 ### Requirement: 来源不是任务的存储列
 「来源」SHALL 由「创建者是谁」与「当前用户是谁」两个事实算出，SHALL NOT 作为任务的固有属性存储。
@@ -65,13 +65,6 @@
 #### Scenario: 对上级本人是个人任务
 - **WHEN** 一名上级查看自己创建并派发出去的任务
 - **THEN** 该任务对其来源为个人
-
-### Requirement: 任务具有优先级
-任务 SHALL 具有优先级，取值 SHALL 为「高」或「低」。这是任务上唯一一处「优先级」的含义。
-
-#### Scenario: 优先级取值
-- **WHEN** 创建或查看一个任务
-- **THEN** 其优先级为高或低其中之一
 
 ### Requirement: 任务状态
 任务 SHALL 具有状态，取值 SHALL 为「待审核」、「已驳回」、「进行中」或「已关闭」。需要审核的创建 SHALL 进入待审核，无需审核的创建 SHALL 按既有审核起始层配置进入进行中。状态转换 SHALL 遵循下表，一般编辑 SHALL NOT 直接改写状态：
@@ -122,6 +115,33 @@
 #### Scenario: 起止时间
 - **WHEN** 查看任一任务
 - **THEN** 可见其开始时间与结束时间
+
+### Requirement: 任务查询先过滤后排序
+任务列表与关联任务查询 SHALL 先按调用场景的过滤条件确定集合，再对集合应用本条的排序口径；排序 SHALL NOT 参与过滤判定，也 SHALL NOT 改变集合内容。调用场景 SHALL 先按自身已确认的状态边界过滤，排序 SHALL NOT 成为把该场景未包含的状态（如待审核、已驳回）纳入集合的理由。
+
+排序 SHALL 依次比较：① 进行中先于已关闭；② 结束时间（截止时间）近者先；③ 创建时间新者先；④ 结束时间与创建时间均相同时按任务 id 兜底，使同一输入两次查询得到同一顺序。
+
+排序 SHALL NOT 使用优先级作为比较键 —— 任务优先级概念与字段已废除。任务 id 兜底 SHALL NOT 被解释为新增的业务优先级，它只用于使顺序稳定可复现。创建时刻是系统记录的生命周期元数据，本规格 SHALL 经 `backend--data-model-common` 的生命周期元数据约定取得，SHALL NOT 为排序在任务上新增业务列。
+
+#### Scenario: 过滤后再排序
+- **WHEN** 调用方先按场景过滤出进行中与已关闭的任务集合
+- **THEN** 先得到该集合再排序，待审核与已驳回任务不因排序需要被纳入该集合
+
+#### Scenario: 进行中先于已关闭
+- **WHEN** 集合中同时存在进行中任务与已关闭任务
+- **THEN** 进行中任务排在已关闭任务之前，不因已关闭任务截止时间更近而反转
+
+#### Scenario: 截止时间与创建时间
+- **WHEN** 两项任务同属进行中或同属已关闭
+- **THEN** 结束时间较早者在前；结束时间相同时创建时间较新者在前
+
+#### Scenario: 稳定兜底
+- **WHEN** 两项任务的结束时间与创建时间都相同
+- **THEN** 按任务 id 得到确定顺序，两次查询结果一致；该兜底不产生新的业务优先级
+
+#### Scenario: 排序不使用优先级
+- **WHEN** 检查任务查询的比较键
+- **THEN** 其中没有优先级，任务也不因任何优先级取值改变次序
 
 ### Requirement: 公司成员均可创建任务
 任一公司成员 SHALL 能够创建任务，SHALL NOT 因职位高低而被排除。创建成功 SHALL NOT 等同于审核通过；默认所有拥有上级的职位创建任务都须上级审核。审核范围 SHALL 采用本规格的起始层配置，资格 SHALL 引用 `backend--role-permission`。
@@ -179,6 +199,41 @@
 - **WHEN** 创建者通过一般编辑请求将待审核任务设为进行中
 - **THEN** 拒绝该状态变更，不以创建者编辑权限绕过上级审核
 
+### Requirement: 任务业务异常按统一错误族映射
+任务模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权任务。驳回后能否再次提交仍按 Q-62，本条不发明新的状态转换。
+
+#### Scenario: 任务失败按操作条件映射
+- **WHEN** 任务操作出现下表所列失败
+- **THEN** 返回对应稳定 code 和 HTTP 状态，并保持所列数据效果
+
+| code | HTTP | 触发条件 | 结果约束 |
+|---|---|---|---|
+| `VALIDATION_FAILED` | 400 | 状态或来源取值越界、必填字段缺失、起止时间非法 | 指明失败字段，不写入任务，既有记录不变 |
+| `NOT_FOUND` | 404 | 按标识读取不存在的任务；创建或关联时引用的用户不存在 | 不返回内部细节；不生成孤立任务或悬空关联 |
+| `FORBIDDEN` | 403 | 非创建者终止进行中任务；操作者职位不严格高于创建者而请求审核；一般编辑被创建者或职位准则拦截 | 与不存在相区分；message 统一且不枚举无权任务 |
+| `STATE_CONFLICT` | 409 | 审核非待审核任务；终止非进行中任务；一般编辑改写状态；并发审核同一待审核任务 | 说明冲突，不改写数据；并发时仅一个转换成功 |
+| `INTERNAL_ERROR` | 500 | 持久化或事务提交失败 | 不返回堆栈或异常类名；多表写入整体回滚，不产生半写任务 |
+
+#### Scenario: 越界取值被拒
+- **WHEN** 写入上述四态之外的状态或不存在的来源取值
+- **THEN** 返回 `VALIDATION_FAILED` 并指明字段，任务与关联不被写入
+
+#### Scenario: 无权限与不存在相区分
+- **WHEN** 分别请求一项不存在的任务与非创建者终止一项存在的进行中任务
+- **THEN** 前者返回 `NOT_FOUND`，后者返回 `FORBIDDEN`，两者 code 不同，且无权限文案不透露任务内容
+
+#### Scenario: 并发审核只有一个成功
+- **WHEN** 两名有资格的上级同时审核同一待审核任务
+- **THEN** 一个请求成功转换，另一个返回 `STATE_CONFLICT`，已完成决定不被覆盖
+
+#### Scenario: 持久化失败不留半写
+- **WHEN** 创建任务在写入任务或关联时提交失败
+- **THEN** 返回 `INTERNAL_ERROR`，整体回滚，不留下无关联的半写任务，也不把失败伪装成成功
+
+#### Scenario: 未决问题不被异常映射替代
+- **WHEN** 处理「驳回后能否再次提交」这一 Q-62 未决事项
+- **THEN** 保持既有四态与未决问题的现状，本条不发明新的状态转换或错误语义
+
 ### Requirement: 任务进度展示口径待定
 任务 SHALL 保留进度展示位置，但计算口径仍待 QUESTIONS.md Q-61 确认。未确认时 SHALL 标明“统计口径待定”，不输出零值、虚构百分比、日志数量或其他未经确认的公式；SHALL NOT 新增任务进度存储列。
 
@@ -190,7 +245,7 @@
 
 - [关联用户](../backend--task-user/spec.md)
 - [权限与审核资格](../backend--role-permission/spec.md)
-- [全局数据约定](../backend--data-model-common/spec.md)
+- [全局数据约定](../backend--data-model-common/spec.md)（任务创建时刻按该规格的生命周期元数据约定取得，本规格不新增任务业务列）
 
 ## CodeArts 关联
 
@@ -198,10 +253,10 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的三组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务具有优先级、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有起止时间、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作、任务进度展示口径待定 |
-| 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务的三组取值集合、来源不是任务的存储列、任务的来源是相对当前用户的判定、任务具有优先级、任务具有起止时间 |
+| 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有起止时间、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作、任务进度展示口径待定（任务 段） |
+| 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、任务的来源是相对当前用户的判定、任务具有起止时间 |
 | 任务 | Story | [71163456 任务完整记录与起止时间](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163456) | 任务以总体为单位持久化、任务具有起止时间 |
-| 任务 | Story | [71163460 任务三组受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务的三组取值集合、任务具有优先级 |
+| 任务 | Story | [71163460 任务两组受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务的两组取值集合 |
 | 任务 | Story | [71163464 来源由创建者与当前用户判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163464) | 来源不是任务的存储列、任务的来源是相对当前用户的判定 |
 | 任务 | Feature | [71163468 创建与审核状态机](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163468) | 任务状态、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按职位起始层配置、上级审核是有状态约束的独立动作 |
 | 任务 | Story | [71163473 公司成员创建与向下级派发任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163473) | 公司成员均可创建任务、上级可向下级无条件派发任务 |
@@ -212,3 +267,10 @@
 | 任务 | Story | [71163493 完成率分子仅计已关闭任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163493) | 完成率分子仅统计已关闭任务 |
 | 任务 | Feature | [71163497 进度不落列与口径待定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163497) | 进度不由任务承载、任务进度展示口径待定 |
 | 任务 | Story | [71163501 任务不持久化进度且展示口径待定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163501) | 进度不由任务承载、任务进度展示口径待定 |
+| 任务 | Feature | [71163504 管理端任务管理、公司十大任务与首页统计](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163504) | 任务查询先过滤后排序 |
+| 任务 | Story | [71163506 管理端任务完整增删改查](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163506) | 任务查询先过滤后排序 |
+| 任务 | Feature | [71163512 员工端任务列表与详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 任务查询先过滤后排序 |
+| 任务 | Story | [71163514 个人十大任务列表框架与进入详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163514) | 任务查询先过滤后排序 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 任务业务异常按统一错误族映射（公共能力 段） |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 任务业务异常按统一错误族映射 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 任务业务异常按统一错误族映射 |

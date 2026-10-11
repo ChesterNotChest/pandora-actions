@@ -39,9 +39,52 @@
 - **WHEN** 部门老总尝试修改其他负责人所负责的部门
 - **THEN** 系统拦截
 
+### Requirement: 部门集合读取与部门数计数
+部门模块 SHALL 为管理端首页「部门数」提供真实计数，并 SHALL 提供分页的部门集合读取，作为该指标的真实来源：计数 SHALL 只计未逻辑删除的部门记录，SHALL NOT 使用估算、缓存快照，也 SHALL NOT 另建统计表把计数责任移出本表。
+
+集合读取 SHALL 按 `standard--api-read-pattern` 返回识别与选择所需的摘要（部门标识、名称与负责人），支持按名称过滤，并按稳定键排序；空结果 SHALL 是成功的空集合。读取权限按本规格引用的部门查看配置判定，计数与集合 SHALL NOT 绕过该查看范围。
+
+#### Scenario: 逻辑删除不计
+- **WHEN** 一个部门被逻辑删除
+- **THEN** 部门数不含该记录，其成员关系事实不被物理删除
+
+#### Scenario: 空集合返回零
+- **WHEN** 公司尚无部门
+- **THEN** 部门数返回零并给出成功空集合，不返回占位或虚构数据
+
+#### Scenario: 集合分页稳定
+- **WHEN** 连续两次读取同一批部门
+- **THEN** 顺序一致，跨页不重不漏，分页结束判据见 `standard--api-read-pattern`
+
+### Requirement: 部门业务异常按统一错误族映射
+部门模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权部门。本表未定义状态机或部门名唯一键，SHALL NOT 把重复部门名机械映射为 `STATE_CONFLICT`。
+
+#### Scenario: 部门失败按操作条件映射
+- **WHEN** 部门操作出现下表所列失败
+- **THEN** 返回对应稳定 code 和 HTTP 状态，并保持所列数据效果
+
+| code | HTTP | 触发条件 | 结果约束 |
+|---|---|---|---|
+| `VALIDATION_FAILED` | 400 | 部门名缺失或非法、负责人标识缺失 | 指明失败字段，不写入，已有部门记录不变 |
+| `NOT_FOUND` | 404 | 按标识读取不存在的部门；创建或修改时指定的负责人用户不存在 | 拒绝写入且不生成孤立部门；不暴露内部细节 |
+| `FORBIDDEN` | 403 | 部门老总请求创建部门；部门老总修改非本人负责的部门；无部门增改权限的请求 | 判据是负责人事实，文案不枚举无权部门（与 `NOT_FOUND` 相区分） |
+| `INTERNAL_ERROR` | 500 | 写入或事务提交失败 | 不返回堆栈或异常类名；已有记录整体保持原值 |
+
+#### Scenario: 创建被拦截与不存在相区分
+- **WHEN** 分别读取一个不存在的部门与请求创建一个部门（操作者为部门老总）
+- **THEN** 前者返回 `NOT_FOUND`，后者返回 `FORBIDDEN`，两者 code 不同，且不透露部门负责人信息
+
+#### Scenario: 负责人不存在拒绝写入
+- **WHEN** 创建或修改部门时指定的负责人用户不存在
+- **THEN** 返回 `NOT_FOUND`，不写入该部门，已有部门记录不被修改
+
+#### Scenario: 持久化失败不改记录
+- **WHEN** 部门修改在提交阶段失败
+- **THEN** 返回 `INTERNAL_ERROR` 且不含堆栈，名称与负责人保持原值
+
 ## 边界与依赖
 
-成员归属见 `backend--user-department`，组织树呈现仍见 `frontend--admin-organization`。本表遵循 `backend--data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列。
+成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门与团队是并列的组织维度：部门不包含团队，团队也不因没有部门归属而被隐藏或拒绝呈现（本轮已决）。本表遵循 `backend--data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `backend--data-access`，不在部门表另建统计表。
 
 ## CodeArts 关联
 
@@ -49,9 +92,14 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 部门 | Epic | [71163523 部门业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 部门记录标识名称与负责人、创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
+| 部门 | Epic | [71163523 部门业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 部门记录标识名称与负责人、创始人创立部门并任命负责人、部门老总只能修改自己负责的部门（部门 段） |
 | 部门 | Feature | [71163526 部门记录与负责人事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163526) | 部门记录标识名称与负责人 |
 | 部门 | Story | [71163529 部门记录标识名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163529) | 部门记录标识名称与负责人 |
 | 部门 | Feature | [71163532 创立、任命与操作边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163532) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
 | 部门 | Story | [71163535 管理员或创始人创立部门并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163535) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
 | 部门 | Story | [71163539 部门老总仅修改自己负责的部门](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163539) | 部门老总只能修改自己负责的部门 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 部门集合读取与部门数计数、部门业务异常按统一错误族映射（公共能力 段） |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 部门业务异常按统一错误族映射 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 部门业务异常按统一错误族映射 |
+| 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 部门集合读取与部门数计数 |
+| 公共能力 | Story | [71163947 管理端首页五项指标取自各表真实计数](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163947) | 部门集合读取与部门数计数 |

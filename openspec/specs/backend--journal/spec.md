@@ -83,9 +83,62 @@
 - **WHEN** 日期区间起点晚于终点
 - **THEN** 返回可识别的参数失败，不返回无边界的全部日志
 
+### Requirement: 日志按业务日期提供绿墙聚合读数
+日志模块 SHALL 为管理端首页绿墙提供只读聚合：按服务端东八区业务日期统计每日的有效原文日志条数，一个业务日期对应一个聚合值，作为绿墙的真实来源。只计未逻辑删除且已保存原文的日志记录；同一创建人同一业务日期的多次改写 SHALL 只计一次（复用本规格「创建人 id、日期」唯一键），SHALL NOT 因改写增加计数。
+
+聚合 SHALL 只覆盖当前操作者按 `backend--role-permission` 的 `jrnl` 查看准则可见的范围，SHALL NOT 用聚合值绕过或扩大日志查看范围；聚合读数 SHALL NOT 返回单条日志原文、创建人明细或任何可定位到个人的记录，也 SHALL NOT 为此新建统计表、汇总实体或缓存快照。
+
+#### Scenario: 同人同日重写只计一次
+- **WHEN** 同一名创建人同一业务日期先保存日志再改写同一篇原文
+- **THEN** 该业务日期的聚合值仍为一，不因改写增加
+
+#### Scenario: 逻辑删除不计
+- **WHEN** 一条日志记录被逻辑删除
+- **THEN** 该业务日期的聚合值不含该记录
+
+#### Scenario: 只给聚合不给明细
+- **WHEN** 调用方读取绿墙聚合
+- **THEN** 只得到按业务日期的条数，拿不到单条原文或创建人明细
+
+#### Scenario: 聚合不扩大查看范围
+- **WHEN** 操作者按 `jrnl` 查看准则只能看到自己或下级的日志
+- **THEN** 聚合值只反映该可见范围，不用公司口径的聚合绕过日志查看范围
+
+### Requirement: 日志业务异常按统一错误族映射
+日志模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权日志。原文保存成功后的报告失败 SHALL 作为系统的独立结果标识，SHALL NOT 把已提交原文的保存结果改为失败。
+
+#### Scenario: 日志失败按操作条件映射
+- **WHEN** 日志操作出现下表所列失败
+- **THEN** 返回对应稳定 code 和 HTTP 状态，并保持所列数据效果
+
+| code | HTTP | 触发条件 | 结果约束 |
+|---|---|---|---|
+| `VALIDATION_FAILED` | 400 | 日期区间起点晚于终点、日期或原文格式非法、创建人标识缺失 | 指明失败字段；不返回无边界的全部日志 |
+| `NOT_FOUND` | 404 | 按标识读取不存在的日志；创建人或被查询用户不存在 | 不暴露内部细节；不生成孤立日志 |
+| `FORBIDDEN` | 403 | 非管理员请求创建或改写他人日志；查看被拦截 | 拒绝且不保存原文、不触发报告；与不存在相区分，文案不枚举无权日志 |
+| `STATE_CONFLICT` | 409 | 修改或重写非当前业务日期的历史日志（含管理员请求）；跨日校验失败 | 「当前状态不允许」，历史原文与归属不变；同日同人的当天改写是成功幂等更新，不返回重复冲突 |
+| `AI_UPSTREAM_FAILED` | 502 | 原文保存成功后的报告生成失败（外部模型不可用或输出不合格） | 报告失败作为系统的独立结果标识，不把已保存原文的保存结果改为失败，也不回滚原文 |
+| `INTERNAL_ERROR` | 500 | 原文保存或事务提交失败 | 不返回堆栈或异常类名；不用未保存内容触发报告，不返回保存成功 |
+
+#### Scenario: 历史改写被拒且与不存在区分
+- **WHEN** 分别请求改写一条此前日期的日志与一条不存在的日志
+- **THEN** 前者返回 `STATE_CONFLICT` 并保持历史原文，后者返回 `NOT_FOUND`，两者 code 不同
+
+#### Scenario: 当天重写是成功而非冲突
+- **WHEN** 创建人在同一天再次提交同一篇日志
+- **THEN** 更新同一条记录并返回成功，不返回 `STATE_CONFLICT`，也不产生第二条日志
+
+#### Scenario: 报告失败不改变原文保存结果
+- **WHEN** 原文已保存成功而随后的报告生成失败
+- **THEN** 报告失败按 `AI_UPSTREAM_FAILED` 作为独立结果反馈，原文保存结果仍为成功且原文可查询
+
+#### Scenario: 原文保存失败不触发报告
+- **WHEN** 日志写入因权限、日期或存储原因未提交
+- **THEN** 按对应失败 code 返回，不返回原文保存成功，也不用未保存内容触发 `backend--ai-report` 的生成
+
 ## 边界与依赖
 
-用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `backend--data-model-common`；物理字段、实体和仓储拆分遵循 `backend--data-access`。业务时区须显式配置并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。
+用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `backend--data-model-common`；物理字段、实体和仓储拆分遵循 `backend--data-access`。业务时区须显式配置并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。绿墙按业务日期聚合的读取口径由本规格负责，管理端首页 `frontend--admin-home` 只引用该读数，聚合与分页判据引用 `standard--api-read-pattern`，不在日志表另建统计表。
 
 ## CodeArts 关联
 
@@ -93,12 +146,15 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 日志 | Epic | [71163459 日志业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志当天可改写历史原文只读、日志读写采用日志资源权限、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录、日志按创建人及日期区间查询 |
+| 日志 | Epic | [71163459 日志业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志当天可改写历史原文只读、日志读写采用日志资源权限、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录、日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数（日志 段） |
 | 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志当天可改写历史原文只读、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录 |
 | 日志 | Story | [71163466 记录日志原文、业务日期与创建人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163466) | 日志记录标识原文日期和创建人 |
 | 日志 | Story | [71163470 当天日志写入、改写与历史原文保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 日志以人加日期为单位持久化、日志当天可改写历史原文只读 |
 | 日志 | Story | [71163475 先保存原文再触发报告，报告失败不回滚](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163475) | 日志原文保存独立于报告生成 |
 | 日志 | Story | [71163478 原文整体保存不做 AI 拆解](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163478) | 日志不产生 AI 拆解的衍生记录 |
-| 日志 | Feature | [71163484 授权与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 日志读写采用日志资源权限、日志按创建人及日期区间查询 |
+| 日志 | Feature | [71163484 授权与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 日志读写采用日志资源权限、日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数 |
 | 日志 | Story | [71163487 日志读写权限与资源归属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163487) | 日志读写采用日志资源权限 |
-| 日志 | Story | [71163490 最近十天查询与主页最近日志显示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163490) | 日志按创建人及日期区间查询 |
+| 日志 | Story | [71163490 最近十天查询与主页最近日志显示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163490) | 日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数 |
+| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 日志业务异常按统一错误族映射（公共能力 段） |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 日志业务异常按统一错误族映射 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 日志业务异常按统一错误族映射 |

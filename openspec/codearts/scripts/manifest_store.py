@@ -40,7 +40,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Optional, Sequence
 
 MANIFEST_SCHEMA_VERSION = 1
 
@@ -59,10 +59,22 @@ MODULE_ORDER = ["user", "task", "journal", "goal", "task-user", "department",
                 "ai-report", "common"]
 
 TRACKER_EPIC, TRACKER_FEATURE, TRACKER_STORY = 5, 6, 7
-EXPECTED_TRACKERS = {TRACKER_EPIC: 12, TRACKER_FEATURE: 56, TRACKER_STORY: 137}
-EXPECTED_TOTAL = 205
-EXPECTED_SPECS = 44
-EXPECTED_REQUIREMENTS = 243
+#: 清单只承载这三种 tracker（**结构约束**，不是规模契约）。
+MANIFEST_TRACKERS = (TRACKER_EPIC, TRACKER_FEATURE, TRACKER_STORY)
+
+#: 初始化批次的冻结规模快照：这是**历史基线**，可以显式验证，但不再是默认永久上限。
+#: 规模演进时不需要改代码：默认的 ``validate`` 不做规模比对，需要时显式传入 ``expect``/``baseline``。
+INITIALIZATION_ITEM_PROFILE = {
+    "modules": 12, "items": 205,
+    "trackers": {TRACKER_EPIC: 12, TRACKER_FEATURE: 56, TRACKER_STORY: 137},
+}
+INITIALIZATION_PROFILE = {**INITIALIZATION_ITEM_PROFILE, "specs": 44, "requirements": 243}
+LEGACY_PROFILES = {"initialization": INITIALIZATION_PROFILE,
+                   "initialization-items": INITIALIZATION_ITEM_PROFILE}
+
+#: 冻结基线（每次冻结点一份）：用于**跨冻结比较**，而不是拿常量当契约。
+BASELINE_SCHEMA_VERSION = 1
+
 REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
 REQUIREMENT_RE = re.compile(r"^###\s+Requirement:\s*(.+?)\s*$", re.MULTILINE)
 
@@ -105,8 +117,22 @@ def _is_int(value: Any) -> bool:
 
 
 def validate(data: Any, *, specs_dir: Optional[Path] = None,
-             strict_counts: bool = True) -> dict[str, Any]:
-    """校验清单结构与 SPEC 覆盖；返回统计摘要。任何问题都抛 :class:`ManifestError`。"""
+             expect: Any = None, strict_counts: Optional[bool] = None,
+             module_registry: Optional[Sequence[str]] = None,
+             baseline: Any = None) -> dict[str, Any]:
+    """校验清单结构、层级、模块归属与当前 SPEC 覆盖；返回统计摘要。
+
+    规模（例如初始化期的 12/205/44/243）**不是常量契约**：
+
+    * 默认只做与规模无关的硬校验：ID 唯一、层级闭合、模块↔Epic 归属、
+      每个 Epic 有 Feature、每个 Feature 有 Story、引用的 SPEC/Requirement 必须存在，
+      且**当前 SPEC inventory 必须被完整覆盖**（新增 SPEC 未录入会直接报错，不会静默通过）。
+    * ``expect`` 显式给出 profile（dict / profile 名 / 冻结基线路径）时才比对规模；
+    * ``strict_counts=True`` 是兼容开关，等价于 ``expect='initialization-items'``；
+    * ``module_registry`` 给出登记表时要求 modules key 集合完全一致（“模块来源”契约）；
+    * ``baseline`` 给出冻结基线时做**跨冻结完整性**比对（缺失/新增/ID 漂移都要报）。
+
+    任何一条不满足都抛 :class:`ManifestError`。"""
     _require(isinstance(data, dict), "清单顶层必须是 JSON 对象")
     _require(data.get("schema_version") == MANIFEST_SCHEMA_VERSION,
              f"schema_version 必须是 {MANIFEST_SCHEMA_VERSION}，实际 {data.get('schema_version')!r}")
@@ -140,12 +166,18 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
         module_ids.add(entry["id"])
         epic_of_module[key] = entry["epic_id"]
     _require(len(set(module_keys)) == len(module_keys), "modules 存在重复 key")
-    _require(len(module_ids) == len(module_ids), "modules 存在重复 id")
-    if strict_counts:
-        _require(len(modules) == len(MODULE_ORDER),
-                 f"modules 数量应为 {len(MODULE_ORDER)}，实际 {len(modules)}")
-        _require(set(module_keys) == set(MODULE_ORDER),
-                 f"modules key 集合与约定不一致：{sorted(set(module_keys) ^ set(MODULE_ORDER))}")
+    _require(len(module_ids) == len(modules), "modules 存在重复 id")
+    declared_epics: dict[int, str] = {}
+    for key in module_keys:
+        epic_id = epic_of_module[key]
+        previous = declared_epics.get(epic_id)
+        _require(previous is None,
+                 f"epic_id={epic_id} 被多个模块登记：{previous!r} 与 {key!r}")
+        declared_epics[epic_id] = key
+    if module_registry is not None:
+        registry = [str(k) for k in module_registry]
+        _require(set(module_keys) == set(registry),
+                 f"modules key 集合与登记表不一致：{sorted(set(module_keys) ^ set(registry))}")
 
     item_keys: list[str] = []
     item_ids: set[int] = set()
@@ -158,7 +190,7 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
         _require(isinstance(key, str) and key, f"item.key 非法：{entry!r}")
         _require(_is_int(entry.get("id")), f"item {key} 缺少整数 id")
         _require(_is_int(entry.get("tracker_id")), f"item {key} 缺少整数 tracker_id")
-        _require(entry.get("tracker_id") in EXPECTED_TRACKERS,
+        _require(entry.get("tracker_id") in MANIFEST_TRACKERS,
                  f"item {key} tracker_id={entry.get('tracker_id')!r} 不在 Epic/Feature/Story 集合内")
         _require(entry.get("module") in module_keys,
                  f"item {key} 的 module={entry.get('module')!r} 不在 modules 中")
@@ -193,6 +225,19 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
             expected = TRACKER_EPIC if tracker == TRACKER_FEATURE else TRACKER_FEATURE
             _require(by_id[parent]["tracker_id"] == expected,
                      f"{entry['key']} 的父级类型不是预期 tracker {expected}")
+            # 跨模块挂父：父级与自身必须同属一个模块（同一业务表内才允许父子）。
+            parent_module = by_id[parent].get("module")
+            _require(parent_module == entry.get("module"),
+                     f"{entry['key']} 的父级 {by_id[parent]['key']} 属于其他模块"
+                     f"（{parent_module!r} != {entry.get('module')!r}）")
+    # 每个模块恰好一个 Epic：登记的 epic_id 必须唯一，且**所有 Epic 都必须是某个模块的登记 Epic**
+    # （同模块里的额外 Epic 也要拒绝，不能因为不再比对总数就放行）。
+    for entry in items:
+        if entry["tracker_id"] != TRACKER_EPIC:
+            continue
+        _require(entry["id"] in declared_epics,
+                 f"Epic {entry['key']}（id={entry['id']}）不是任何模块登记的 epic_id："
+                 "每个模块只允许一个 Epic")
     for key in module_keys:
         epic_id = epic_of_module[key]
         epic = by_id.get(epic_id)
@@ -203,11 +248,13 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
                     and e["tracker_id"] == TRACKER_FEATURE]
         _require(bool(children), f"module {key} 的 Epic 下没有 Feature")
 
-    if strict_counts:
-        _require(tracker_count == EXPECTED_TRACKERS,
-                 f"tracker 分布应为 {EXPECTED_TRACKERS}，实际 {tracker_count}")
-        _require(len(items) == EXPECTED_TOTAL,
-                 f"items 总数应为 {EXPECTED_TOTAL}，实际 {len(items)}")
+    # 结构契约（与规模无关）：Feature 必须承载至少一个 Story。
+    for entry in items:
+        if entry["tracker_id"] != TRACKER_FEATURE:
+            continue
+        stories = [e for e in items if e.get("parent_id") == entry["id"]
+                   and e["tracker_id"] == TRACKER_STORY]
+        _require(bool(stories), f"Feature {entry['key']} 下没有 Story")
 
     for entry in plans:
         _require(isinstance(entry, dict), f"plan 项必须是对象：{entry!r}")
@@ -216,44 +263,268 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
         _require(isinstance(entry.get("type"), str) and entry["type"], f"plan {entry.get('key')} type 非法")
         _require(isinstance(entry.get("name"), str) and entry["name"], f"plan {entry.get('key')} name 非法")
 
-    coverage = _check_spec_coverage(data, sources_by_spec, specs_dir, strict_counts)
-    return {"modules": len(modules), "items": len(items), "trackers": tracker_count,
-            "plans": len(plans), "specs": coverage["specs"], "requirements": coverage["requirements"]}
+    coverage = _check_spec_coverage(data, sources_by_spec, specs_dir,
+                                    _sources_by_spec(data, trackers=(TRACKER_STORY,)))
+    profile = derive_profile(data, specs_dir=specs_dir, coverage=coverage)
+
+    expectation = resolve_expectation(expect)
+    if expectation is None and strict_counts:
+        # 兼容旧调用：显式要求「初始化批次的工作项规模」时才比对。
+        expectation = resolve_expectation("initialization-items")
+    problems = compare_profile(profile, expectation) if expectation else []
+    _require(not problems, "清单规模与显式期望不一致：" + "；".join(problems))
+
+    if baseline is not None:
+        frozen = baseline if isinstance(baseline, dict) else load_baseline(baseline)
+        frozen_problems = compare_to_baseline(data, frozen, specs_dir=specs_dir)
+        _require(not frozen_problems, "清单相对冻结基线发生漂移：" + "；".join(frozen_problems))
+
+    return {"modules": len(modules), "items": len(items), "trackers": profile["trackers"],
+            "plans": len(plans), "specs": coverage["specs"],
+            "requirements": coverage["requirements"], "profile": profile,
+            "expectation": expectation, "baseline_checked": baseline is not None}
 
 
-def _check_spec_coverage(data: dict[str, Any], sources_by_spec: dict[str, list[str]],
-                         specs_dir: Optional[Path], strict_counts: bool) -> dict[str, int]:
-    """清单引用的 SPEC / Requirement 必须真实存在，且逐份被完整覆盖。"""
+# --------------------------------------------------------------------------- #
+# 规模派生 / 显式期望 / 冻结基线
+# --------------------------------------------------------------------------- #
+
+
+def _sources_by_spec(data: dict[str, Any], *,
+                     trackers: Optional[tuple[int, ...]] = None) -> dict[str, set[str]]:
+    """从 items 的 sources 汇总 ``{spec: {Requirement}}``（去重）。
+
+    ``trackers`` 给定时只统计这些 tracker（例如只取 Story 的来源）。
+    """
+    out: dict[str, set[str]] = {}
+    for entry in data.get("items") or []:
+        if trackers is not None and entry.get("tracker_id") not in trackers:
+            continue
+        for source in entry.get("sources") or []:
+            if not isinstance(source, dict) or not isinstance(source.get("spec"), str):
+                continue
+            out.setdefault(source["spec"], set()).update(
+                r for r in source.get("requirements") or [] if isinstance(r, str) and r)
+    return out
+
+
+def derive_profile(data: dict[str, Any], *, specs_dir: Optional[Path] = None,
+                   coverage: Optional[dict[str, int]] = None) -> dict[str, Any]:
+    """从清单（必要时结合真实 SPEC inventory）**派生**规模画像；不读任何规模常量。"""
+    by_tracker: dict[int, int] = {}
+    for entry in data.get("items") or []:
+        tracker = entry.get("tracker_id") if isinstance(entry, dict) else None
+        if _is_int(tracker):
+            by_tracker[tracker] = by_tracker.get(tracker, 0) + 1
+    if coverage is None:
+        sources = _sources_by_spec(data)
+        coverage = {"specs": len(sources),
+                    "requirements": sum(len(v) for v in sources.values())}
+    profile: dict[str, Any] = {
+        "modules": len(data.get("modules") or []),
+        "items": len(data.get("items") or []),
+        "trackers": {t: by_tracker.get(t, 0) for t in MANIFEST_TRACKERS},
+        "specs": coverage["specs"], "requirements": coverage["requirements"],
+    }
+    if specs_dir is not None:
+        known = spec_requirements(specs_dir)
+        profile["spec_inventory"] = {"specs": len(known),
+                                     "requirements": sum(len(v) for v in known.values())}
+    return profile
+
+
+def resolve_expectation(expect: Any) -> Optional[dict[str, Any]]:
+    """把 profile 名 / dict / 冻结基线（路径或对象）解析成规模画像；``None`` 表示不比对规模。"""
+    if expect is None:
+        return None
+    if isinstance(expect, str):
+        if expect in LEGACY_PROFILES:
+            return dict(LEGACY_PROFILES[expect])
+        candidate = Path(expect)
+        if candidate.is_file():
+            return dict(load_baseline(candidate).get("profile") or {})
+        raise ManifestError(f"未知的期望 profile 名或冻结基线路径：{expect!r}")
+    if isinstance(expect, Path):
+        return dict(load_baseline(expect).get("profile") or {})
+    if isinstance(expect, dict):
+        profile = expect.get("profile")
+        if isinstance(profile, dict):
+            return dict(profile)
+        return {k: (dict(v) if isinstance(v, dict) else v) for k, v in expect.items()}
+    raise ManifestError(f"expect 类型不支持：{type(expect).__name__}")
+
+
+def compare_profile(derived: dict[str, Any], expected: Optional[dict[str, Any]]) -> list[str]:
+    """只比对 ``expected`` 里**显式给出**的键；返回问题列表（空 = 一致）。"""
+    if not expected:
+        return []
+    problems: list[str] = []
+    for key, want in expected.items():
+        if key == "spec_inventory":
+            continue
+        if key == "trackers" and isinstance(want, dict):
+            have = derived.get("trackers") or {}
+            normalized = {}
+            for tracker, count in have.items():
+                try:
+                    normalized[int(tracker)] = count
+                except (TypeError, ValueError):
+                    normalized[tracker] = count
+            for tracker, count in want.items():
+                try:
+                    tracker_key: Any = int(tracker)
+                except (TypeError, ValueError):
+                    tracker_key = tracker
+                actual = normalized.get(tracker_key)
+                if actual != count:
+                    problems.append(f"tracker {tracker_key} 数量 {actual} != 期望 {count}")
+            continue
+        have_value = derived.get(key)
+        if have_value != want:
+            problems.append(f"{key} 实际 {have_value} != 期望 {want}")
+    return problems
+
+
+def freeze_baseline(data: dict[str, Any], *, specs_dir: Optional[Path] = None,
+                    frozen_at: Optional[str] = None, note: str = "") -> dict[str, Any]:
+    """生成**冻结基线**：派生画像 + 每个工作项的永久映射 + 每个 SPEC 的 Requirement 集合。
+
+    比常量更可演进：后续冻结或 ``check --baseline`` 与它比对，即可发现缺失/新增/漂移。
+    """
+    coverage = _check_spec_coverage(data, _sources_by_spec(data), specs_dir,
+                                    _sources_by_spec(data, trackers=(TRACKER_STORY,)))
+    profile = derive_profile(data, specs_dir=specs_dir, coverage=coverage)
+    items: dict[str, Any] = {}
+    for entry in data.get("items") or []:
+        items[str(entry["id"])] = {"key": entry.get("key"), "tracker_id": entry.get("tracker_id"),
+                                   "module": entry.get("module"), "parent_id": entry.get("parent_id"),
+                                   "name": entry.get("name")}
+    specs: dict[str, set[str]] = _sources_by_spec(data)
+    if specs_dir is not None:
+        for spec, reqs in spec_requirements(specs_dir).items():
+            specs.setdefault(spec, set()).update(reqs)
+    return {"baseline_schema_version": BASELINE_SCHEMA_VERSION,
+            "project": data.get("project"), "source_revision": data.get("source_revision"),
+            "frozen_at": frozen_at or _now_utc(), "note": note, "profile": profile,
+            "items": items, "specs": {s: sorted(r) for s, r in sorted(specs.items())}}
+
+
+def compare_to_baseline(data: dict[str, Any], baseline: dict[str, Any], *,
+                        specs_dir: Optional[Path] = None) -> list[str]:
+    """把当前清单与冻结基线逐项比对（缺失/新增/字段漂移/Requirement 减少）；空 = 一致。"""
+    problems: list[str] = []
+    frozen_items = baseline.get("items") or {}
+    current = {str(entry["id"]): entry for entry in data.get("items") or []}
+
+    def _order(value: str):
+        return int(value) if str(value).lstrip("-").isdigit() else 0
+
+    missing = sorted(set(frozen_items) - set(current), key=_order)
+    added = sorted(set(current) - set(frozen_items), key=_order)
+    if missing:
+        problems.append(f"冻结基线中 {len(missing)} 项在新清单缺失：{missing[:5]}")
+    if added:
+        problems.append(f"新清单新增 {len(added)} 项（如属有意演进需重新冻结）：{added[:5]}")
+    for issue_id in sorted(set(frozen_items) & set(current), key=_order):
+        want, have = frozen_items[issue_id], current[issue_id]
+        for field in ("key", "tracker_id", "module", "parent_id", "name"):
+            if want.get(field) != have.get(field):
+                problems.append(f"{issue_id}: {field} 基线={want.get(field)!r} "
+                                f"当前={have.get(field)!r}")
+
+    frozen_specs = baseline.get("specs")
+    if isinstance(frozen_specs, dict):
+        current_specs = _sources_by_spec(data)
+        if specs_dir is not None:
+            for spec, reqs in spec_requirements(specs_dir).items():
+                current_specs.setdefault(spec, set()).update(reqs)
+        for spec, reqs in sorted(frozen_specs.items()):
+            have = current_specs.get(spec)
+            if have is None:
+                problems.append(f"冻结基线中的 SPEC {spec} 在新清单已无覆盖")
+                continue
+            gone = sorted(set(reqs) - set(have))
+            if gone:
+                problems.append(f"{spec}: 基线 Requirement 在新清单缺失：{gone[:5]}")
+
+    scale = {k: v for k, v in (baseline.get("profile") or {}).items()
+             if k in ("modules", "items", "trackers")}
+    problems.extend(compare_profile(derive_profile(data), scale))
+    return problems
+
+
+def load_baseline(path: Path | str) -> dict[str, Any]:
+    """读取冻结基线；schema 版本不符直接拒绝（不把别的 JSON 当基线）。"""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ManifestError(f"冻结基线无法读取：{path}（{exc}）") from exc
+    if not isinstance(raw, dict):
+        raise ManifestError(f"冻结基线不是 JSON 对象：{path}")
+    if raw.get("baseline_schema_version") != BASELINE_SCHEMA_VERSION:
+        raise ManifestError(
+            f"冻结基线 schema 版本必须是 {BASELINE_SCHEMA_VERSION}：{path}")
+    if not isinstance(raw.get("items"), dict) or not isinstance(raw.get("profile"), dict):
+        raise ManifestError(f"冻结基线缺少 items/profile：{path}")
+    return raw
+
+
+def save_baseline(path: Path | str, baseline: dict[str, Any]) -> Path:
+    """写出冻结基线（稳定排序、每行一个键，便于 diff）。"""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(baseline, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                      encoding="utf-8", newline="\n")
+    return target
+
+
+def _now_utc() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _check_spec_coverage(data: dict[str, Any], sources_by_spec: dict[str, Any],
+                         specs_dir: Optional[Path],
+                         story_sources_by_spec: Optional[dict[str, Any]] = None) -> dict[str, int]:
+    """清单引用的 SPEC / Requirement 必须真实存在，且**当前 SPEC inventory 必须被完整覆盖**。
+
+    覆盖判定以 **Story 来源**为准：Epic/Feature 上的来源仍然必须有效（引用真实 SPEC/Requirement），
+    但只有祖先来源、没有任何 Story 承载某条 Requirement 时视为**未覆盖**，不允许用层级来源冒充。
+    """
+    counts = {"specs": len(sources_by_spec),
+              "requirements": sum(len(set(v)) for v in sources_by_spec.values())}
     if specs_dir is None:
-        return {"specs": len(sources_by_spec),
-                "requirements": len({(s, r) for s, rs in sources_by_spec.items() for r in rs})}
+        return counts
+    if story_sources_by_spec is None:
+        story_sources_by_spec = _sources_by_spec(data, trackers=(TRACKER_STORY,))
     known = spec_requirements(specs_dir)
     if not known:
         raise ManifestError(f"找不到任何主 SPEC：{specs_dir}")
-    covered = 0
     for spec, reqs in sorted(sources_by_spec.items()):
         _require(spec in known, f"清单引用了不存在的 SPEC：{spec}")
         unknown = sorted(set(reqs) - set(known[spec]))
         _require(not unknown, f"{spec} 引用了不存在的 Requirement：{unknown[:5]}")
-        missing = sorted(set(known[spec]) - set(reqs))
-        _require(not missing, f"{spec} 的 Requirement 未被清单完整覆盖：{missing[:5]}")
-        covered += len(set(reqs))
-    if strict_counts:
-        _require(len(sources_by_spec) == EXPECTED_SPECS,
-                 f"清单覆盖 SPEC 数应为 {EXPECTED_SPECS}，实际 {len(sources_by_spec)}")
-        _require(covered == EXPECTED_REQUIREMENTS,
-                 f"清单覆盖 Requirement 数应为 {EXPECTED_REQUIREMENTS}，实际 {covered}")
-    return {"specs": len(sources_by_spec), "requirements": covered}
+    for spec in sorted(known):
+        covered = set(story_sources_by_spec.get(spec) or ())
+        missing = sorted(set(known[spec]) - covered)
+        _require(not missing,
+                 f"{spec} 的 Requirement 未被任何 Story 覆盖（Epic/Feature 来源不算）："
+                 f"{missing[:5]}")
+    uncovered_specs = sorted(set(known) - set(story_sources_by_spec))
+    _require(not uncovered_specs,
+             f"当前 SPEC inventory 中未被任何 Story 覆盖的 SPEC：{uncovered_specs[:5]}")
+    return {"specs": len(sources_by_spec),
+            "requirements": sum(len(set(v)) for v in sources_by_spec.values())}
 
 
 def load(path: Path = DEFAULT_MANIFEST, *, specs_dir: Optional[Path] = DEFAULT_SPECS_DIR,
-         strict_counts: bool = True) -> dict[str, Any]:
-    """读取并校验清单。"""
+         strict_counts: Optional[bool] = None, **kwargs: Any) -> dict[str, Any]:
+    """读取并校验清单；``**kwargs`` 透传 ``validate``（``expect`` / ``module_registry`` / ``baseline``）。"""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ManifestError(f"清单无法读取：{path}（{exc}）") from exc
-    validate(data, specs_dir=specs_dir, strict_counts=strict_counts)
+    validate(data, specs_dir=specs_dir, strict_counts=strict_counts, **kwargs)
     return data
 
 
@@ -445,7 +716,7 @@ def build_from_cache(cache_dir: Path = DEFAULT_CACHE_DIR, *,
         "items": items,
         "plans": plans,
     }
-    validate(data, specs_dir=specs_dir, strict_counts=True)
+    validate(data, specs_dir=specs_dir, module_registry=MODULE_ORDER)
     return data
 
 
@@ -517,10 +788,21 @@ def main(argv: Optional[list[str]] = None) -> int:
     build.add_argument("--source-revision", required=True, help="清单对应的 40 位提交哈希")
     build.add_argument("--project-id", default="63a38a7675b34b5a8dfec42659837fe6")
 
-    check = sub.add_parser("check", help="校验已有清单（结构 + SPEC 覆盖）")
+    check = sub.add_parser("check", help="校验已有清单（结构 + 当前 SPEC 覆盖 + 可选冻结基线）")
     check.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     check.add_argument("--specs-dir", default=str(DEFAULT_SPECS_DIR))
-    check.add_argument("--lenient", action="store_true", help="不强制 12/205/44/243 的固定规模")
+    check.add_argument("--expect-profile", choices=sorted(LEGACY_PROFILES), default=None,
+                       help="显式按历史快照校验规模（默认不做固定规模比对）")
+    check.add_argument("--baseline", default=None,
+                       help="与冻结基线逐项比对：缺失/新增/字段漂移/Requirement 减少都要报")
+    check.add_argument("--lenient", action="store_true",
+                       help="兼容旧命令：跳过模块登记表一致性（规模默认已不再固定）")
+
+    freeze = sub.add_parser("freeze", help="生成冻结基线（派生画像 + 永久映射 + SPEC Requirement）")
+    freeze.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    freeze.add_argument("--specs-dir", default=str(DEFAULT_SPECS_DIR))
+    freeze.add_argument("--out", required=True)
+    freeze.add_argument("--note", default="")
 
     args = parser.parse_args(argv)
     try:
@@ -528,12 +810,22 @@ def main(argv: Optional[list[str]] = None) -> int:
             data = build_from_cache(Path(args.cache_dir), source_revision=args.source_revision,
                                     project_id=args.project_id, specs_dir=Path(args.specs_dir))
             save(Path(args.out), data)
-            summary = validate(data, specs_dir=Path(args.specs_dir))
+            summary = validate(data, specs_dir=Path(args.specs_dir), module_registry=MODULE_ORDER)
             print(json.dumps({"written": args.out, **summary}, ensure_ascii=False))
             return 0
+        if args.command == "freeze":
+            data = load(Path(args.manifest), specs_dir=Path(args.specs_dir))
+            frozen = freeze_baseline(data, specs_dir=Path(args.specs_dir), note=args.note)
+            save_baseline(Path(args.out), frozen)
+            print(json.dumps({"frozen": args.out, "note": args.note,
+                              "profile": frozen["profile"], "items": len(frozen["items"]),
+                              "specs": len(frozen["specs"])}, ensure_ascii=False))
+            return 0
+        registry = None if args.lenient else MODULE_ORDER
         data = load(Path(args.manifest), specs_dir=Path(args.specs_dir),
-                    strict_counts=not args.lenient)
-        summary = validate(data, specs_dir=Path(args.specs_dir), strict_counts=not args.lenient)
+                    expect=args.expect_profile, baseline=args.baseline, module_registry=registry)
+        summary = validate(data, specs_dir=Path(args.specs_dir), expect=args.expect_profile,
+                           baseline=args.baseline, module_registry=registry)
         print(json.dumps({"manifest": args.manifest, "ok": True, **summary}, ensure_ascii=False))
         return 0
     except ManifestError as exc:

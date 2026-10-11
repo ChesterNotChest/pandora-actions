@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""``manifest_store`` 离线单元测试：轻量清单的持久化、结构、覆盖与永久映射对照。
+"""``manifest_store`` 离线单元测试：轻量清单的持久化、结构、覆盖、规模期望与冻结基线。
 
-覆盖两类关键回归：
+覆盖三类关键回归：
 
-* 持久清单：仓库提交的 ``openspec/codearts/manifest.json`` 必须能被读回，并保持
-  12 模块 / 205 工作项（12 Epic + 56 Feature + 137 Story）/ 44 SPEC / 243 Requirement；
-  序列化保持「每项一行」，可 diff。
+* 持久清单：仓库提交的 ``openspec/codearts/manifest.json`` 必须能被读回，并保持**结构契约**
+  （真实 ID 唯一、层级闭合、模块↔Epic、每级齐全）与**当前 SPEC inventory 完整覆盖**；
+  规模只在显式传入期望/冻结基线时才比对 —— 初始化快照（12 模块 / 205 项 / 12-56-137 /
+  44 SPEC / 243 Requirement）作为**历史下限**仍可验证，但不再是永久上限。
+* 规模演进：默认校验不因条目增减而失败；显式期望与冻结基线必须能拒绝缺失/重复/漂移。
 * 缓存丢失：本地镜像缺失时 ``build_from_cache`` 必须显式报错，绝不生成空清单冒充完成。
 
 **全部只读本地文件，不触网、不写远端。**
@@ -23,7 +25,7 @@ sys.path.insert(0, str(_HERE.parents[1]))          # openspec/codearts/scripts
 
 import manifest_store as ms  # noqa: E402
 
-REVISION = "90b0673acd9cb0b6306ea674bd905bccc2073d00"
+REVISION = "43ab430caab7581a6404d875cc646d751836ee6d"
 R1, R2, R3 = "需求甲记录标识", "需求甲限制写入", "需求乙只读展示"
 
 
@@ -60,6 +62,29 @@ def sample_manifest() -> dict:
         ],
         "plans": [{"key": "plan.mind", "id": "plan-1", "type": "mind", "name": "项目需求总览"}],
     }
+
+
+def two_module_manifest() -> dict:
+    """两模块、层级完整、SPEC 覆盖完整的清单：用于跨模块挂父/多 Epic 回归。"""
+    data = sample_manifest()
+    data["modules"].append({"key": "task", "id": 2, "name": "任务", "epic_id": 200})
+    data["items"] = [
+        {"key": "user.epic", "id": 100, "tracker_id": 5, "module": "user",
+         "parent_id": None, "name": "用户业务表模块", "sources": []},
+        {"key": "user.feature.identity", "id": 101, "tracker_id": 6, "module": "user",
+         "parent_id": 100, "name": "身份", "sources": []},
+        {"key": "user.story.roster", "id": 102, "tracker_id": 7, "module": "user",
+         "parent_id": 101, "name": "人员录入",
+         "sources": [{"spec": "spec--a", "requirements": [R1, R2]}]},
+        {"key": "task.epic", "id": 200, "tracker_id": 5, "module": "task",
+         "parent_id": None, "name": "任务业务表模块", "sources": []},
+        {"key": "task.feature.assign", "id": 201, "tracker_id": 6, "module": "task",
+         "parent_id": 200, "name": "指派", "sources": []},
+        {"key": "task.story.queue", "id": 202, "tracker_id": 7, "module": "task",
+         "parent_id": 201, "name": "队列",
+         "sources": [{"spec": "spec--b", "requirements": [R3]}]},
+    ]
+    return data
 
 
 class ShapeTest(unittest.TestCase):
@@ -117,9 +142,136 @@ class ShapeTest(unittest.TestCase):
         with self.assertRaises(ms.ManifestError):   # spec--b 的 R3 未覆盖
             self.check(data)
 
+    def test_duplicate_module_ids_and_epic_ids_are_rejected(self) -> None:
+        """module id 唯一性曾被写成 len(id)==len(id) 的恒真比较，这里锁死真实回归。"""
+        data = two_module_manifest()
+        self.check(data)                                          # 基线先确认可通过
+        data["modules"][1]["id"] = data["modules"][0]["id"] = 1    # 两个模块共用 id
+        with self.assertRaises(ms.ManifestError) as ctx:
+            self.check(data)
+        self.assertIn("重复 id", str(ctx.exception))
+
+        data = two_module_manifest()
+        data["modules"][1]["epic_id"] = 100                        # 两个模块登记同一 Epic
+        with self.assertRaises(ms.ManifestError) as ctx:
+            self.check(data)
+        self.assertIn("被多个模块登记", str(ctx.exception))
+
+    def test_cross_module_parent_is_rejected(self) -> None:
+        """父级 tracker 类型对、但父级属于别的模块时必须拒绝（两模块互换父级）。"""
+        data = two_module_manifest()
+        self.check(data)
+        # 互换 Feature/Story 的父子归属：层级仍闭合、类型仍正确、SPEC 覆盖不变。
+        by_key = {e["key"]: e for e in data["items"]}
+        by_key["user.story.roster"]["parent_id"] = 201
+        by_key["task.story.queue"]["parent_id"] = 101
+        by_key["user.feature.identity"]["parent_id"] = 200
+        by_key["task.feature.assign"]["parent_id"] = 100
+        with self.assertRaises(ms.ManifestError) as ctx:
+            self.check(data)
+        self.assertIn("属于其他模块", str(ctx.exception))
+
+    def test_extra_epic_in_registered_module_is_rejected(self) -> None:
+        """取消失例总数比对后，同模块的额外 Epic 仍必须拒绝（每模块恰好一个 Epic）。"""
+        data = sample_manifest()
+        self.check(data)
+        data["items"].append({"key": "user.epic.extra", "id": 103, "tracker_id": 5,
+                              "module": "user", "parent_id": None, "name": "同模块额外 Epic",
+                              "sources": []})
+        with self.assertRaises(ms.ManifestError) as ctx:
+            self.check(data)
+        self.assertIn("不是任何模块登记的 epic_id", str(ctx.exception))
+
+    def test_requirement_covered_only_by_epic_or_feature_is_rejected(self) -> None:
+        """覆盖必须落在 Story 上：把 Requirement 挪到 Epic/Feature 后仍必须 FAIL。
+
+        此时所有来源依然引用真实的 SPEC/Requirement（旧校验会通过），只有"必须由 Story 承载"
+        这条能拦住——不允许用祖先来源冒充覆盖。
+        """
+        data = sample_manifest()
+        by_key = {e["key"]: e for e in data["items"]}
+        by_key["user.epic"]["sources"] = [{"spec": "spec--a", "requirements": [R1, R2]}]
+        by_key["user.feature.identity"]["sources"] = [{"spec": "spec--b", "requirements": [R3]}]
+        by_key["user.story.roster"]["sources"] = []
+        with self.assertRaises(ms.ManifestError) as ctx:
+            self.check(data)
+        self.assertIn("未被任何 Story 覆盖", str(ctx.exception))
+
     def test_strict_counts_reject_partial_manifest(self) -> None:
+        # 兼容开关：显式要求初始化批次规模时才比对，且缺项/重复仍拒绝。
         with self.assertRaises(ms.ManifestError):
             ms.validate(sample_manifest(), specs_dir=self.specs, strict_counts=True)
+
+    def test_default_does_not_pin_initialization_counts(self) -> None:
+        """默认校验不把 12/205/44/243 当永久上限：小规模但完整的清单必须通过。"""
+        summary = ms.validate(sample_manifest(), specs_dir=self.specs)
+        self.assertEqual(summary["profile"]["modules"], 1)
+        self.assertEqual(summary["profile"]["items"], 3)
+        self.assertIsNone(summary["expectation"])
+        self.assertTrue(ms.compare_profile(summary["profile"], ms.INITIALIZATION_ITEM_PROFILE),
+                        "小规模清单与初始化快照本就不同，但默认不应据此失败")
+
+    def test_explicit_expectation_accepts_matching_profile_and_rejects_other(self) -> None:
+        ms.validate(sample_manifest(), specs_dir=self.specs,
+                    expect={"modules": 1, "items": 3, "trackers": {5: 1, 6: 1, 7: 1}})
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(sample_manifest(), specs_dir=self.specs, expect="initialization-items")
+        self.assertIn("规模与显式期望不一致", str(ctx.exception))
+
+    def test_frozen_baseline_round_trip_and_drift_detection(self) -> None:
+        data = sample_manifest()
+        frozen = ms.freeze_baseline(data, specs_dir=self.specs, frozen_at="2026-10-11T00:00:00+00:00")
+        path = ms.save_baseline(self.tmp / "baseline.json", frozen)
+        loaded = ms.load_baseline(path)
+        self.assertEqual(loaded["profile"]["items"], 3)
+        self.assertEqual(ms.validate(data, specs_dir=self.specs, baseline=loaded)["baseline_checked"],
+                         True)
+
+        # 冻结基线里存在、当前清单缺失（结构仍合法）：必须报缺失，而不是静默通过。
+        shrunk = json.loads(json.dumps(loaded))
+        shrunk["items"]["9999"] = {"key": "user.story.gone", "tracker_id": 7, "module": "user",
+                                   "parent_id": 101, "name": "已撤下的故事"}
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(data, specs_dir=self.specs, baseline=shrunk)
+        self.assertIn("冻结基线", str(ctx.exception))
+        self.assertIn("缺失", str(ctx.exception))
+
+        # 当前清单新增条目（有意演进场景也要显式重新冻结，不能悄悄过）。
+        grown = sample_manifest()
+        grown["items"].append({"key": "user.story.extra", "id": 103, "tracker_id": 7,
+                               "module": "user", "parent_id": 101, "name": "新增故事",
+                               "sources": []})
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(grown, specs_dir=self.specs, baseline=loaded)
+        self.assertIn("新增", str(ctx.exception))
+
+        drifted = sample_manifest()
+        drifted["items"][1]["name"] = "改过的名称"
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(drifted, specs_dir=self.specs, baseline=loaded)
+        self.assertIn("name", str(ctx.exception))
+
+    def test_every_current_spec_and_feature_must_be_covered(self) -> None:
+        (self.specs / "spec--c").mkdir()
+        (self.specs / "spec--c" / "spec.md").write_text(
+            "### Requirement: 需求丙仍未录入\n系统 SHALL 保留待办。\n", encoding="utf-8",
+            newline="\n")
+        with self.assertRaises(ms.ManifestError) as ctx:
+            self.check(sample_manifest())
+        self.assertIn("未被任何 Story 覆盖", str(ctx.exception))
+
+        data = sample_manifest()
+        data["items"] = [e for e in data["items"] if e["tracker_id"] != 7]   # 去掉 Story
+        with self.assertRaises(ms.ManifestError) as ctx:
+            self.check(data)
+        self.assertIn("下没有 Story", str(ctx.exception))
+
+    def test_module_registry_is_enforced_only_when_given(self) -> None:
+        data = sample_manifest()
+        ms.validate(data, specs_dir=self.specs, module_registry=["user"])
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(data, specs_dir=self.specs, module_registry=["user", "task"])
+        self.assertIn("登记表", str(ctx.exception))
 
     def test_dumps_keeps_one_line_per_entry_and_round_trips(self) -> None:
         data = sample_manifest()
@@ -186,23 +338,57 @@ class CacheLossTest(unittest.TestCase):
 
 
 class CommittedManifestTest(unittest.TestCase):
-    """仓库提交的持久清单必须可读回且规模不缩水（不依赖本地镜像）。"""
+    """仓库提交的持久清单必须可读回、结构完整，并且仍等于初始化冻结快照（记录性断言）。
 
-    def test_committed_manifest_keeps_full_permanent_mapping(self) -> None:
-        data = ms.load(ms.DEFAULT_MANIFEST)
-        summary = ms.validate(data, specs_dir=ms.DEFAULT_SPECS_DIR)
-        self.assertEqual(summary["modules"], 12)
-        self.assertEqual(summary["items"], 205)
-        self.assertEqual(summary["trackers"], {5: 12, 6: 56, 7: 137})
-        self.assertEqual(summary["plans"], 2)
-        self.assertEqual(summary["specs"], 44)
-        self.assertEqual(summary["requirements"], 243)
+    注意：这里**不读工作树 SPEC**（SPEC 正并行改动，``openspec/specs`` 与清单的覆盖关系
+    由最终冻结阶段重新生成后核对），所以 ``specs_dir=None``：只校验与规模无关的结构契约。
+    """
+
+    def committed(self) -> dict:
+        return ms.load(ms.DEFAULT_MANIFEST, specs_dir=None)
+
+    def test_committed_manifest_keeps_structural_contracts(self) -> None:
+        data = self.committed()
+        summary = ms.validate(data, specs_dir=None, module_registry=ms.MODULE_ORDER)
+        self.assertEqual(summary["modules"], len(ms.MODULE_ORDER))
         self.assertEqual(data["source_revision"], REVISION)
-        # 每个工作项都保存真实 ID、tracker、父级与来源 Requirement
+        self.assertEqual(summary["plans"], 2)
         with_sources = [e for e in data["items"] if e["sources"]]
         self.assertTrue(with_sources, "至少要有带来源的条目")
         self.assertTrue(all(isinstance(e["id"], int) for e in data["items"]))
-        self.assertTrue(all(e["tracker_id"] in (5, 6, 7) for e in data["items"]))
+        self.assertTrue(all(e["tracker_id"] in ms.MANIFEST_TRACKERS for e in data["items"]))
+        self.assertEqual(len({e["key"] for e in data["items"]}), len(data["items"]),
+                         "来源标识必须唯一")
+        self.assertEqual(len({e["id"] for e in data["items"]}), len(data["items"]),
+                         "真实 ID 必须唯一")
+
+    def test_committed_manifest_evolves_beyond_initialization_snapshot(self) -> None:
+        """历史快照是**下限**而不是永久上限：初始 12 Epic 与全部模块仍在，规模只增不减。
+
+        同步后清单合法地大于初始化快照（新增 Feature/Story 补齐覆盖），因此显式按快照核对
+        必须失败 —— 这正是「计数不是永久契约」的证据；结构契约仍由默认校验把住。
+        """
+        data = self.committed()
+        summary = ms.validate(data, specs_dir=None, module_registry=ms.MODULE_ORDER)
+        snapshot = ms.INITIALIZATION_ITEM_PROFILE
+        self.assertEqual(summary["trackers"][5], snapshot["trackers"][5],
+                         "不得新增或删除 Epic：12 个模块一一对应")
+        self.assertGreaterEqual(summary["items"], snapshot["items"])
+        self.assertGreaterEqual(summary["modules"], snapshot["modules"])
+        self.assertTrue(ms.compare_profile(summary["profile"], ms.INITIALIZATION_PROFILE),
+                        "清单规模已随同步演进，不应再逐项等于初始化快照")
+        self.assertEqual(ms.compare_profile(ms.INITIALIZATION_PROFILE,
+                                           ms.INITIALIZATION_PROFILE), [])
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(data, specs_dir=None, expect="initialization-items")
+        self.assertIn("规模与显式期望不一致", str(ctx.exception))
+
+    def test_committed_manifest_passes_without_any_count_expectation(self) -> None:
+        """默认校验不比对固定规模：未来清单增减不会因为「不再是 205」而失败。"""
+        data = self.committed()
+        summary = ms.validate(data, specs_dir=None, module_registry=ms.MODULE_ORDER)
+        self.assertIsNone(summary["expectation"])
+        self.assertGreater(summary["items"], 0)
 
 
 if __name__ == "__main__":

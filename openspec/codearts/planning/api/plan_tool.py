@@ -60,7 +60,9 @@ MANIFEST_SCHEMA_VERSION = 1
 REMOTE_PLANS = CACHE_DIR / "planning" / "api" / "remote-plans.json"
 
 #: 完整期望树的既定规模：任何一条对不上都拒绝把该基线当验收依据。
-EXPECTED_COUNTS = {"epic": 12, "feature": 56, "story": 137, "total": 205}
+#: 初始化批次的**冻结规模快照**（历史基线，可显式验证；不再作为默认永久上限）。
+#: 默认校验只做与规模无关的完整性检查；需要比对时显式传 ``expect=INITIALIZATION_COUNTS``。
+INITIALIZATION_COUNTS = {"epic": 12, "feature": 56, "story": 137, "total": 205}
 
 #: 参数默认值哨兵：``manifest_path=_UNSET`` 用仓库清单，显式 ``None`` 表示跳过清单。
 _UNSET = object()
@@ -232,35 +234,110 @@ def _tree_from_nodes(nodes: dict[int, dict], *, origin: str,
     }
 
 
-def validate_full_tree(expected: dict) -> None:
-    """完整基线校验：12 Epic / 56 Feature / 137 Story / 205 项，且层级全部闭合。
+def tree_counts(expected: dict) -> dict[str, int]:
+    """从期望树**派生**规模（不读常量）。"""
+    return {"epic": len(expected["epic_ids"]), "feature": len(expected["feature_ids"]),
+            "story": len(expected["story_ids"]), "total": len(expected["all_ids"])}
 
-    任何一条对不上都直接报错 —— 不把规模不符或有条目悬空的树当验收依据。
+
+def tree_problems(expected: dict, *, module_count: Optional[int] = None,
+                  module_epic_ids: Optional[Iterable[int]] = None,
+                  module_epic_pairs: Optional[Iterable[tuple[str, int]]] = None) -> list[str]:
+    """与规模无关的完整性判据：层级闭合、Epic→Feature→Story 逐级齐全、模块↔Epic 一致。"""
+    problems: list[str] = []
+    if expected.get("unattached_ids"):
+        problems.append(f"层级不闭合：{len(expected['unattached_ids'])} 条 Feature/Story 未挂到 "
+                        f"Epic/Feature 层级，例如 {expected['unattached_ids'][:5]}")
+    empty_epics = sorted(e for e, kids in (expected.get("features_by_epic") or {}).items()
+                         if not kids)
+    if empty_epics:
+        problems.append(f"{len(empty_epics)} 个 Epic 下没有 Feature，例如 {empty_epics[:5]}")
+    empty_features = sorted(f for f, kids in (expected.get("stories_by_feature") or {}).items()
+                            if not kids)
+    if empty_features:
+        problems.append(f"{len(empty_features)} 个 Feature 下没有 Story，例如 {empty_features[:5]}")
+    if module_count is not None and len(expected["epic_ids"]) != module_count:
+        problems.append(f"Epic 数 {len(expected['epic_ids'])} != 清单模块数 {module_count}"
+                        "（每个模块必须恰好承载一个 Epic）")
+    if module_epic_ids is not None:
+        declared = set(module_epic_ids)
+        actual = set(expected["epic_ids"])
+        if declared != actual:
+            problems.append(f"模块声明的 epic_id 与工作项 Epic 不一致："
+                            f"{sorted(declared ^ actual)[:5]}")
+    if module_epic_pairs is not None:
+        # 每个模块恰好一个 Epic：登记 epic_id 唯一、每个登记 Epic 归属正确、
+        # 且**所有 Epic 都能对应到某个模块的登记 Epic**（同模块额外 Epic 也拒绝）。
+        declared_map: dict[int, str] = {}
+        for key, epic_id in ((str(k), int(e)) for k, e in module_epic_pairs):
+            previous = declared_map.get(epic_id)
+            if previous is not None:
+                problems.append(f"epic_id={epic_id} 被多个模块登记：{previous} 与 {key}")
+            else:
+                declared_map[epic_id] = key
+        by_id = {node.get("issue_id"): node
+                 for node in (expected.get("epics") or {}).values()}
+        extra = sorted(set(expected["epic_ids"]) - set(declared_map))
+        if extra:
+            problems.append(f"存在未登记为任何模块 Epic 的额外 Epic：{extra[:5]}"
+                            "（每个模块只允许一个 Epic）")
+        for key, epic_id in ((str(k), int(e)) for k, e in module_epic_pairs):
+            node = by_id.get(epic_id)
+            if node is None:
+                problems.append(f"模块 {key} 登记的 Epic {epic_id} 不在期望树中")
+            elif node.get("module") != key:
+                problems.append(f"模块 {key} 登记的 Epic {epic_id} 归属模块 "
+                                f"{node.get('module')!r}")
+    return problems
+
+
+def validate_full_tree(expected: dict, *, expect: Optional[dict] = None,
+                       module_count: Optional[int] = None,
+                       module_epic_ids: Optional[Iterable[int]] = None,
+                       module_epic_pairs: Optional[Iterable[tuple[str, int]]] = None) -> None:
+    """完整基线校验：层级闭合 + 每级齐全（Epic→Feature→Story）+ 模块↔Epic 一致。
+
+    规模**不是常量契约**：默认不比对 12/56/137/205；需要按冻结快照核对时显式传
+    ``expect``（例如 ``INITIALIZATION_COUNTS``）。任何一条不满足都直接报错——
+    不把层级悬空或规模不符的树当验收依据。
     """
-    actual = {"epic": len(expected["epic_ids"]), "feature": len(expected["feature_ids"]),
-              "story": len(expected["story_ids"]), "total": len(expected["all_ids"])}
-    if actual != EXPECTED_COUNTS:
-        raise cr.PreconditionError(
-            f"期望树规模 {actual} 与既定 {EXPECTED_COUNTS} 不一致：拒绝作为验收基线")
-    unattached = list(expected.get("unattached_ids") or [])
-    if unattached:
-        raise cr.PreconditionError(
-            f"期望树层级不闭合：{len(unattached)} 条 Feature/Story 未挂到 12/56/137 层级，"
-            f"例如 {unattached[:5]}")
+    problems = tree_problems(expected, module_count=module_count,
+                             module_epic_ids=module_epic_ids,
+                             module_epic_pairs=module_epic_pairs)
+    if expect:
+        derived = tree_counts(expected)
+        for key, want in expect.items():
+            if derived.get(key) != want:
+                problems.append(f"{key} 规模 {derived.get(key)} != 期望 {want}")
+    if problems:
+        raise cr.PreconditionError("拒绝作为验收基线：" + "；".join(problems))
 
 
 def load_expected_tree(modules_dir: Optional[Path] = None, *, manifest_path: Any = _UNSET,
-                       require_full: bool = True) -> dict:
-    """重建 12 Epic → 56 Feature → 137 Story 的 ID 树。
+                       require_full: bool = True,
+                       expect: Optional[dict] = None) -> dict:
+    """重建 Epic → Feature → Story 的 ID 树。
 
     来源优先级：轻量清单 ``manifest.json`` → 本地镜像 ``.cache/codearts/modules`` →
-    仓库 ``modules/``。真实使用（``require_full=True``）必须通过 12/56/137/205 完整校验；
+    仓库 ``modules/``。真实使用（``require_full=True``）必须通过**完整性**校验：
+    层级闭合、每个模块恰好一个 Epic、每个 Epic/Feature 逐级有子项；规模不写死，
+    需要按冻结快照核对时显式传 ``expect``（例如 ``INITIALIZATION_COUNTS``）。
     显式传 ``manifest_path=None`` 可跳过清单，只用模块镜像。
     """
+    module_count: Optional[int] = None
+    module_epic_ids: Optional[list[int]] = None
+    module_epic_pairs: Optional[list[tuple[str, int]]] = None
     if manifest_path is _UNSET:
         manifest_path = MANIFEST
     if manifest_path and Path(manifest_path).exists():
         data = _manifest_snapshot(Path(manifest_path))
+        modules = data.get("modules") or []
+        module_count = len(modules)
+        declared = [m.get("epic_id") for m in modules if cr._is_int(m.get("epic_id"))]
+        module_epic_ids = declared if len(declared) == len(modules) else None
+        pairs = [(str(m.get("key")), m["epic_id"]) for m in modules
+                 if m.get("key") and cr._is_int(m.get("epic_id"))]
+        module_epic_pairs = pairs if len(pairs) == len(modules) else None
         expected = _tree_from_nodes(_nodes_from_manifest(data), origin=str(manifest_path),
                                     source_revision=data.get("source_revision"),
                                     project=data.get("project"))
@@ -275,9 +352,15 @@ def load_expected_tree(modules_dir: Optional[Path] = None, *, manifest_path: Any
             raise cr.PreconditionError(
                 "没有可用的期望树来源：manifest 缺失，且本地镜像/仓库模块均无 remote.json；"
                 f"先运行清单生成或恢复 {CACHE_MODULES_DIR}")
+        module_count = len(list(root.glob("*/remote.json")))
         expected = _tree_from_nodes(_nodes_from_modules(root), origin=str(root))
     if require_full:
-        validate_full_tree(expected)
+        if not module_count:
+            raise cr.PreconditionError(
+                "拒绝作为验收基线：清单/模块镜像没有声明任何模块，无法核对模块↔Epic")
+        validate_full_tree(expected, expect=expect, module_count=module_count,
+                           module_epic_ids=module_epic_ids,
+                           module_epic_pairs=module_epic_pairs)
     return expected
 
 
@@ -448,7 +531,7 @@ def list_issues_in_plan(client: cr.HcloudClient, project_id: str, plan_id: str, 
 
 
 def remote_workitem_index(client: cr.HcloudClient, project_id: str) -> dict:
-    """真实回读项目工作项索引（Epic/Feature/Story），用于核对 12/56/137 层级。"""
+    """真实回读项目工作项索引（Epic/Feature/Story），用于核对期望树层级（规模由清单派生）。"""
     items = client.list_issues(project_id, tracker_ids=[TRACKER_EPIC, TRACKER_FEATURE, TRACKER_STORY])
     by_id: dict[int, dict] = {}
     parent_of: dict[int, Optional[int]] = {}
@@ -598,6 +681,16 @@ def _baseline_of(entry: dict) -> Optional[dict]:
     return stored if isinstance(stored, dict) else None
 
 
+def non_date_advance_of(entry: dict) -> dict:
+    """取"有记录地推进非日期基线"的批准记录（``non_date_advance``）。
+
+    仅用于**只读展示**：判定仍严格按 ``before_non_date`` 与实时取值比对；首次基线
+    永不覆盖，推进时原值写入 ``non_date_history``，未记录的漂移一律算失败。
+    """
+    record = entry.get("non_date_advance")
+    return record if isinstance(record, dict) else {}
+
+
 def ensure_plan(client: cr.HcloudClient, cp: cr.Checkpoint, *, key: str, name: str,
                 plan_type: str, apply: bool) -> dict:
     """先查后写：优先复用同名规划；否则在 ``creating`` 意图落盘后再单次创建并回读。"""
@@ -685,12 +778,13 @@ def associate_epics(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict, 
 
 def readback_association(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict, *,
                          plan_key: str) -> dict:
-    """回读规划内工作项，并核对 12/56/137 层级真实引用。
+    """回读规划内工作项，并核对其与期望树（由清单派生）的层级真实引用。
 
-    实测语义：``ImportScrumIssueToPlan`` 只把 **Epic** 作为规划项写入（本项目 12 条），
-    Feature/Story 通过工作项自身的父子层级随 Epic 呈现（UI 的"移出Epic 连同子工作项"即此含义）。
-    因此回读分两步：① 规划项应**恰好等于** 12 个 Epic 白名单；
-    ② 这 12 个 Epic 在项目真实工作项层级中的后代应为 56 Feature + 137 Story。
+    实测语义：``ImportScrumIssueToPlan`` 只把 **Epic** 作为规划项写入（本项目当前 12 条，
+    数量以期望树 ``expected["epic_ids"]`` 为准），Feature/Story 通过工作项自身的父子层级随
+    Epic 呈现（UI 的"移出Epic 连同子工作项"即此含义）。
+    因此回读分两步：① 规划项应**恰好等于**期望树里的 Epic 集合；
+    ② 这些 Epic 在项目真实工作项层级中的后代应与期望树的 Feature/Story 集合相等。
     """
     entry = cp.item_entry(plan_key) or {}
     plan_id = entry.get("plan_id")
