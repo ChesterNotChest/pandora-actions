@@ -13,5 +13,6 @@
 ## 3. 验证与规格对齐
 
 - [ ] 3.1 使用现有前端测试方式覆盖摘要来源（完整首个要点）、独立展开状态、不截断阅读与报告日期呈现；运行适用 Flutter 检查；记录通过、失败或环境阻塞，不安装未授权依赖。
-- [ ] 3.2 经授权同步时仅更新 frontend--field-ai 的要求及 Purpose/Scope；核对后端生成、报告数据、权限和其他页面规则未变。
-- [ ] 3.3 运行 `openspec.cmd validate improve-ai-report-presentation --strict`；主规格同步后运行 `openspec.cmd validate --specs --strict`，核对所有展示要求可验收。
+- [x] 3.2 经授权同步时仅更新 frontend--field-ai 的要求及 Purpose/Scope；核对后端生成、报告数据、权限和其他页面规则未变。
+- [x] 3.3 运行 `openspec.cmd validate improve-ai-report-presentation --strict`；主规格同步后运行 `openspec.cmd validate --specs --strict`，核对所有展示要求可验收。
+> 归档说明（2026-10-11）：本轮完成展示口径定案、主规格同步与严格校验，不实施业务代码。未勾选项是后续实现与验收工作，不冒充已完成任务。

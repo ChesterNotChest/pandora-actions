@@ -9,14 +9,14 @@
 - 全任务浏览与过滤由视图页的月周日视图承接，不在日志入口恢复全任务列表；独立详情页呈现四状态，进度区域直接显示状态且不换算百分比。
 - 外壳保活时未选中的顶层页不产生常驻加载态与无效请求；分页列表按视口可见需求加载，具备取消、复用、错误、空、结束与切回状态。
 - 日期格式统一为日粒度 `YYYY.MM.DD 周X`、月粒度 `YYYY.MM`。
-- 进度、活跃度热力图和工作量保留展示位置，未确定口径时明确标注待定，不伪造值。
+- 进度区域直接显示四状态；活跃度与工作量按当前自然月日志及任务引用统计，不伪造值。
 - 权限及报告生成分别统一到 backend--role-permission、backend--ai-report；已有日志条数据停用保留。
 
 ## Capabilities
 
 ### New Capabilities
 
-- `frontend--field-task-detail`: 完整任务详情、真实四状态及待定进度。
+- `frontend--field-task-detail`: 完整任务详情、真实四状态及状态型进度。
 - `frontend--field-personal-top-tasks`: 日志入口翻转的另一面，本人自选最多十条关联任务。
 
 ### Modified Capabilities

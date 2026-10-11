@@ -15,16 +15,16 @@
 | user | `backend--user` + 2 非业务后端（data-access/security）+ 3 前端 | 3 / 11 | — |
 | task | `backend--task` + 5 前端（含个人十大任务列表框架） | 8 / 17 | — |
 | journal | `backend--journal` + 2 前端（日志页、首页分段） | 3 / 8 | — |
-| goal | `backend--goal` + 3 前端（首页分段、管理端目标页/归档页） | 5 / 7 | — |
+| goal | `backend--goal` + 3 前端（首页分段、管理端目标页/归档页） | 5 / 7 | Q-70 |
 | task-user | `backend--task-user` + 3 前端（关联人事实、个人十大任务、任务详情分段） | 4 / 9 | — |
 | department | `backend--department` + 1 前端（组织页分段） | 3 / 4 | — |
-| user-department | `backend--user-department` + 1 前端（组织页分段） | 2 / 3 | — |
+| user-department | `backend--user-department` + 1 前端（组织页分段） | 2 / 3 | Q-71 |
 | team | `backend--team` + 1 前端（组织页分段） | 3 / 5 | — |
 | user-team | `backend--user-team` + 1 前端（组织页分段） | 3 / 3 | — |
-| role-permission | `backend--role-permission` + 1 前端（管理端外壳） | 3 / 9 | — |
+| role-permission | `backend--role-permission` + 1 前端（管理端外壳） | 3 / 9 | Q-71、Q-72 |
 | ai-report | `backend--ai-report` + 1 前端 | 5 / 11 | — |
-| common | 8 非业务后端 + 11 张业务表的横切聚合 + 7 前端 + 12 标准/流程 | 17 / 59 | — |
+| common | 8 非业务后端 + 11 张业务表的横切聚合 + 7 前端 + 12 标准/流程 | 17 / 59 | Q-70、Q-72 |
 
 ## 未决范围
 
-`QUESTIONS.md` 中 Q-59 至 Q-69 的十个问题已全部清退，结论已落入对应主规格与活动变更；当前台账合计为 0。`manifest.json` 的来源映射已同步到定案后的 Requirement 名称。
+`QUESTIONS.md` 中 Q-59 至 Q-69 的十个问题已全部清退，结论已落入对应主规格与活动变更。归档复核新增 Q-70～Q-72，当前台账合计为 3；它们分别涉及目标数口径、用户—部门关系维护权限和登录后职位降级会话处理。`manifest.json` 的来源映射已同步到已定案的 Requirement 名称。

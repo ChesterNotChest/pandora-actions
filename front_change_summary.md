@@ -1,6 +1,6 @@
 # 前端规格修改及 master 合并对齐汇总
 
-更新日期：2026-10-10（东八区）。本文件以本轮最新确认优先；规格与方案完成不表示业务代码或数据库已实施。
+更新日期：2026-10-11（东八区）。本文件以本轮最新确认优先；规格与方案完成不表示业务代码或数据库已实施。
 
 ## 最新对齐决定
 
@@ -48,10 +48,12 @@
 | Q-64 | Q-61 | 任务进度直接显示四状态，不生成百分比 |
 | Q-65 | Q-60 | 活跃度按日志日期，工作量按日志引用任务去重，窗口为当前自然月 |
 
-同批清退还明确：驳回后可修改并重新提交，已通过任务的关键内容变更须重新判定审核；基础信息不再扩展现有闭集；完成率按自然月统计截止日在当月的进行中与已关闭任务。登录后降级处理仍不在本轮范围。
+同批清退还明确：驳回后可修改并重新提交，已通过任务的关键内容变更须重新判定审核；基础信息不再扩展现有闭集；完成率按自然月统计截止日在当月的进行中与已关闭任务。
+
+归档复核新增 Q-70～Q-72：管理端目标数是否包含已归档目标、用户—部门关系维护权限、登录后职位降级时现有管理端会话的处理。三项均保留当前最小行为，等待需求方确认，不以实现推断代替业务决定。
 
 ## 方案与实施状态
 
-六项活动变更 improve-calendar-views、improve-home-quadrants、simplify-journal-workflow、improve-ai-report-presentation、add-profile-logout、restrict-admin-login 的主规格已在本轮工作区更新，并同步了新增 capability backend--security、standard--api-read-pattern、standard--client-certificate-trust、frontend--admin-goal、frontend--admin-goal-archive、frontend--field-personal-top-tasks 与退役的 frontend--field-task；均未归档，也未实施业务代码。上游迁移历史保留原样。
+七项变更 add-ci-quality-infrastructure、improve-calendar-views、improve-home-quadrants、simplify-journal-workflow、improve-ai-report-presentation、add-profile-logout、restrict-admin-login 已于 2026-10-11 归档；主规格使用定案后的最新内容。除已完成的 CI 基础设施外，其余变更保留未勾选的后续实现任务与归档说明，不冒充业务代码已经实施。新增 capability backend--security、standard--api-read-pattern、standard--client-certificate-trust、frontend--admin-goal、frontend--admin-goal-archive、frontend--field-personal-top-tasks 与退役的 frontend--field-task 已同步到规格索引；更早历史归档保持原样。
 
-本机技能、原始过程 PDF 和临时脚本不纳入 Git。推送及 PR 操作仅按用户明确授权；本轮合并先在本地完成。
+本机技能、原始过程 PDF 和临时脚本不纳入 Git。

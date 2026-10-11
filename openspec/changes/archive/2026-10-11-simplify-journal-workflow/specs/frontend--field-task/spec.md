@@ -10,4 +10,4 @@
 
 ### Requirement: 任务的可见属性
 **Reason**: 完整属性归详情页。
-**Migration**: 参见 frontend--field-task-detail，保留进度位置但口径待定。
+**Migration**: 参见 frontend--field-task-detail，保留进度位置并直接显示任务状态，不换算百分比。
