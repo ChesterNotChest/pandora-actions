@@ -47,7 +47,7 @@
 
 ## 边界与依赖
 
-目标记录、两态状态与展示配置见 `backend--goal`；读写与归档判定引用 `backend--role-permission` 的 `goal` 列；管理端准入与导航见 `frontend--admin-shell`；进入入口与未结束池见 `frontend--admin-goal`。本轮不新增恢复归档、目标详情页或其它未要求功能，也不改动员工主页的目标接入（仍按 Q-66 搁置）。
+目标记录、两态状态与展示配置见 `backend--goal`；读写与归档判定引用 `backend--role-permission` 的 `goal` 列；管理端准入与导航见 `frontend--admin-shell`；进入入口与未结束池见 `frontend--admin-goal`。本轮不新增恢复归档、目标详情页或其它未要求功能；员工主页仅按有效进行中配置展示目标。
 
 ## CodeArts 关联
 

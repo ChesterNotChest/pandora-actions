@@ -2,7 +2,7 @@
 
 ## Purpose
 
-管理员登录后的首页和统计信息。首页 SHALL 展示在岗人数、部门数、团队数、目标数与绿墙五项真实数据，SHALL NOT 展示任务统计，也不设效率指标。指标只在读取时跨来源聚合，各来源表各自负责计数。跨页面布局与导航由 frontend--admin-shell 承载；个人「我的」页的活跃度与工作量口径仍按 Q-60 待定，不被本页指标代替。
+管理员登录后的首页和统计信息。首页 SHALL 展示在岗人数、部门数、团队数、目标数与绿墙五项真实数据，SHALL NOT 展示任务统计，也不设效率指标。指标只在读取时跨来源聚合，各来源表各自负责计数。跨页面布局与导航由 frontend--admin-shell 承载；个人「我的」页按当前自然月统计活跃度与工作量，不被本页指标代替。
 
 ## Scope
 
@@ -26,8 +26,6 @@
 ### Requirement: 首页各指标取自各自实体的真实计数
 在岗人数 SHALL 取自 `backend--user` 中未标记 `DISABLED` 的用户记录数，离职者不计；部门数 SHALL 取自 `backend--department` 未逻辑删除的记录数；团队数 SHALL 取自 `backend--team` 未逻辑删除的记录数；目标数 SHALL 取自 `backend--goal` 未逻辑删除的目标记录数。各数值 SHALL NOT 使用估算、占比或虚构填充；真实计数为零时 SHALL 显示零。
 
-> 「已归档」是目标状态而不是逻辑删除，本轮未收到把已归档排除出目标数的答复，故按目标记录数计入；若需求方要求首页只呈现未结束目标数，须另行确认并同步本规格。
-
 #### Scenario: 离职者不计入在岗人数
 - **WHEN** 一名用户的记录被标记 `DISABLED`
 - **THEN** 该用户不计入在岗人数
@@ -35,6 +33,10 @@
 #### Scenario: 空集合显示零
 - **WHEN** 公司尚无部门或尚无目标
 - **THEN** 对应数值显示为零，不显示占位符或模拟数据
+
+#### Scenario: 已归档目标仍计入目标数
+- **WHEN** 一条未逻辑删除的目标从进行中变为已归档
+- **THEN** 首页目标数不减少，因为归档是目标状态而不是逻辑删除
 
 ### Requirement: 绿墙按业务日期聚合真实日志量
 绿墙 SHALL 从 `backend--journal` 的逐日日志记录按服务端东八区业务日期聚合出每日真实日志量，一格对应一个业务日期。只计未逻辑删除且已保存原文的日志记录，软删记录不计数；同一人同一天重写同一条日志 SHALL NOT 重复增加该日计数。贡献格的深浅 SHALL 只表达该日真实日志量的多少，SHALL NOT 引入与量无关的等级名或效率评价；首页 SHALL 为绿墙给出必要说明，指明其按日日志量口径。绿墙 SHALL NOT 恢复 AI 拆解、日志条或相关衍生字段，SHALL NOT 呈现单条日志原文、作者或可定位到个人的明细。
@@ -70,7 +72,7 @@
 
 ## 边界与依赖
 
-任务统计已从首页移除。各指标来源见 `backend--user`、`backend--department`、`backend--team`、`backend--goal`、`backend--journal`，查看权限引用 `backend--role-permission`，管理端准入与导航见 `frontend--admin-shell`。本页指标是管理端口径，SHALL NOT 代替 `frontend--field-profile` 的活跃度贡献热力图与工作量口径；Q-60 仍待答复，本规格不据此关闭或改写该问题，也不据此定义任务完成率（Q-64）。
+任务统计已从首页移除。各指标来源见 `backend--user`、`backend--department`、`backend--team`、`backend--goal`、`backend--journal`，查看权限引用 `backend--role-permission`，管理端准入与导航见 `frontend--admin-shell`。本页指标是管理端口径，SHALL NOT 代替 `frontend--field-profile` 的当前自然月活跃度与工作量口径，也不承担 `backend--task` 的自然月任务完成率统计。
 
 ## CodeArts 关联
 
