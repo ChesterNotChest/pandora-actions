@@ -213,7 +213,7 @@
     {"key": "user-department.epic", "id": 71163556, "tracker_id": 5, "module": "user-department", "parent_id": null, "name": "用户—部门关系业务表模块", "sources": []},
     {"key": "user-team.feature.membership", "id": 71163557, "tracker_id": 6, "module": "user-team", "parent_id": 71163555, "name": "团队成员归属记录与多对多", "sources": []},
     {"key": "user-department.feature.membership", "id": 71163559, "tracker_id": 6, "module": "user-department", "parent_id": 71163556, "name": "多对多归属关系的建立与约束", "sources": []},
-    {"key": "user-department.story.link-create", "id": 71163560, "tracker_id": 7, "module": "user-department", "parent_id": 71163559, "name": "建立并保留用户—部门归属关系", "sources": [{"requirements": ["用户与部门的归属为多对多", "用户部门关系独立持久化", "用户部门关系键与查询"], "spec": "backend--user-department"}]},
+    {"key": "user-department.story.link-create", "id": 71163560, "tracker_id": 7, "module": "user-department", "parent_id": 71163559, "name": "建立并保留用户—部门归属关系", "sources": [{"requirements": ["用户与部门的归属为多对多", "用户部门关系独立持久化", "用户部门关系键与查询", "用户部门关系维护沿用部门增改权限"], "spec": "backend--user-department"}]},
     {"key": "user-team.story.membership-write", "id": 71163561, "tracker_id": 7, "module": "user-team", "parent_id": 71163557, "name": "记录团队成员归属与多对多事实", "sources": [{"requirements": ["用户与团队的归属为多对多", "用户团队关系独立持久化"], "spec": "backend--user-team"}]},
     {"key": "user-department.story.link-integrity", "id": 71163562, "tracker_id": 7, "module": "user-department", "parent_id": 71163559, "name": "归属写入的两端存在性校验", "sources": [{"requirements": ["用户部门关系键与查询"], "spec": "backend--user-department"}]},
     {"key": "user-team.feature.lead-add", "id": 71163563, "tracker_id": 6, "module": "user-team", "parent_id": 71163555, "name": "团队负责人加入本团队人员", "sources": []},

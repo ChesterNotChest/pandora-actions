@@ -58,9 +58,9 @@
 
 ## 范围与未决事项
 
-49 份主规格的 319 条 Requirement 全部由 Story 的 `sources` 覆盖（业务表后端 11 份各自 100% 覆盖且归属唯一；前端 18 份按页面行为分段归属；标准 9 份、流程 3 份不要求逐条挂表）。**公共能力对每张业务表的「计数/统一错误族」等横切要求承担覆盖**，已在工具登记为跨模块聚合（`CROSS_MODULE_AGGREGATES`）：表的所有权与全量 Requirement 覆盖仍属原模块，聚合不等于夺表。迁移项 `task.story.admin-home-stats` 保留历史 source key（登记于 `LEGACY_NODE_KEYS`），来源标识不因迁移漂移。
+49 份主规格的 320 条 Requirement 全部由 Story 的 `sources` 覆盖（业务表后端 11 份各自 100% 覆盖且归属唯一；前端 18 份按页面行为分段归属；标准 9 份、流程 3 份不要求逐条挂表）。**公共能力对每张业务表的「计数/统一错误族」等横切要求承担覆盖**，已在工具登记为跨模块聚合（`CROSS_MODULE_AGGREGATES`）：表的所有权与全量 Requirement 覆盖仍属原模块，聚合不等于夺表。迁移项 `task.story.admin-home-stats` 保留历史 source key（登记于 `LEGACY_NODE_KEYS`），来源标识不因迁移漂移。
 
-`QUESTIONS.md` 中 Q-59 至 Q-69 的十个问题已全部清退，定案口径已写入主规格、活动变更与 `manifest.json` 的 Requirement 来源映射。归档复核新增 Q-70～Q-72，当前未决问题合计为 3。
+`QUESTIONS.md` 中 Q-59 至 Q-72 已全部清退，定案口径已写入主规格与 `manifest.json` 的 Requirement 来源映射，当前未决问题为 0。
 
 没有创建 Task/Bug，没有恢复职称、晋升通道、AI 日志拆解或活动衍生表。本轮未显式指定受派人、迭代或期限；API 默认把受派人设为当前创建者、Story 默认故事点，属平台建单默认，不代表人员分工、工作量评估或业务状态。既有工作项的负责人、状态、平台优先级、起止时间、工时、故事点与迭代均未改动。
 
