@@ -174,7 +174,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 新增 capability 以门类前缀命名、门类按落点判定、命名由入库的钩子执行、后端单表与关联表各自成规格、前端以端和页面确定规格边界、划分依据只取已确认内容、混合规格迁移可逐条追溯、存量迁移作为独立变更归档 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 新增 capability 以门类前缀命名、门类按落点判定、命名由入库的钩子执行、后端单表与关联表各自成规格、前端以端和页面确定规格边界、划分依据只取已确认内容、混合规格迁移可逐条追溯、存量迁移作为独立变更归档 |
 | 公共能力 | Feature | [71163457 规格命名、门类与迁移](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163457) | 新增 capability 以门类前缀命名、门类按落点判定、命名由入库的钩子执行、后端单表与关联表各自成规格、前端以端和页面确定规格边界、划分依据只取已确认内容、混合规格迁移可逐条追溯、存量迁移作为独立变更归档 |
 | 公共能力 | Story | [71163461 capability 前缀命名与门类判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163461) | 新增 capability 以门类前缀命名、门类按落点判定、命名由入库的钩子执行 |
 | 公共能力 | Story | [71163465 单表按页规格与已确认依据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163465) | 后端单表与关联表各自成规格、前端以端和页面确定规格边界、划分依据只取已确认内容 |

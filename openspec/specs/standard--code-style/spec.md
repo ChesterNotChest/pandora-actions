@@ -165,7 +165,7 @@ git update-index --chmod=+x <脚本>
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 提交信息禁止署名尾注、提交信息采用条目式格式、规范由入库的钩子执行、脚本以 LF 检出并带执行位、后端业务规格按表拆分、前端业务规格按页面拆分、业务规格迁移遵循分工边界 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 提交信息禁止署名尾注、提交信息采用条目式格式、规范由入库的钩子执行、脚本以 LF 检出并带执行位、后端业务规格按表拆分、前端业务规格按页面拆分、业务规格迁移遵循分工边界 |
 | 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | 提交信息禁止署名尾注、提交信息采用条目式格式、规范由入库的钩子执行、脚本以 LF 检出并带执行位、后端业务规格按表拆分、前端业务规格按页面拆分、业务规格迁移遵循分工边界 |
 | 公共能力 | Story | [71163447 提交条目式格式与入库钩子](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163447) | 提交信息禁止署名尾注、提交信息采用条目式格式、规范由入库的钩子执行 |
 | 公共能力 | Story | [71163448 脚本 LF 检出与执行位](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163448) | 脚本以 LF 检出并带执行位 |
