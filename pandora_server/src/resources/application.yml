@@ -97,3 +97,56 @@ springdoc:
     operations-sorter: method
   # 契约中只收录实际存在的接口，不生成占位
   default-produces-media-type: application/json
+
+# ═══════════════════════════════════════════════════════════════
+# 业务配置
+#
+# 下面四组都由部署环境决定取值，全部给安全默认值并保留覆盖能力 ——
+# 阈值、时长与端点既不得由调用方指定，也不得散进代码。
+# 口令散列的工作因子写在 UserRepository 里，不在此处：它是随散列
+# 一起存储的算法参数，与部署环境无关。
+# ═══════════════════════════════════════════════════════════════
+pandora:
+
+  # ── 会话 ────────────────────────────────────────────────────
+  # 凭据的绝对有效期。到点即失效，不因「刚用过」而续期。
+  session:
+    absolute-ttl-hours: ${SESSION_TTL_HOURS:168}
+
+  # ── 登录失败频控 ────────────────────────────────────────────
+  # 账号与来源两个维度各自计数，任一达到阈值即进入防护。
+  # 防护有有效期（到期自动恢复），可被重复触发延长，但不超过总上限。
+  #
+  # 【为什么窗口与防护时长分开】窗口管「多久内的失败算一次连续尝试」，
+  # 防护时长管「停下来多久」。混成一个数就没法表达
+  # 「窗口内错 5 次，停 15 分钟」这种最普通的安全默认值。
+  login-guard:
+    max-failures-per-account: ${LOGIN_MAX_FAILURES_PER_ACCOUNT:5}
+    max-failures-per-source: ${LOGIN_MAX_FAILURES_PER_SOURCE:20}
+    window-seconds: ${LOGIN_FAILURE_WINDOW_SECONDS:900}
+    lockout-seconds: ${LOGIN_LOCKOUT_SECONDS:900}
+    max-lockout-seconds: ${LOGIN_MAX_LOCKOUT_SECONDS:3600}
+
+  # ── 引导管理员 ──────────────────────────────────────────────
+  # 空库时按此建立第一个管理员，用于解开「没有管理员就没人能建管理员」。
+  # 库中已有任何用户时本项不起作用，故它不会被当成重置口令的后门。
+  # 生产部署必须显式配置并妥善传递；本地开发可留空。
+  bootstrap-admin:
+    username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    real-name: ${BOOTSTRAP_ADMIN_REAL_NAME:管理员}
+
+  # ── 外部大模型 ──────────────────────────────────────────────
+  # 端点、密钥与模型名属部署期环境配置，不进镜像、不落版本库。
+  # 未配置或不可用时按「不降级、禁止旁路」如实失败 —— 没有开关可关。
+  #
+  # response-format 取值 json_object / json_schema / none：
+  # 请求模式在调用前一次性确定，失败时不于运行中改换模式或替换模型。
+  ai:
+    base-url: ${AI_BASE_URL:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    max-tokens: ${AI_MAX_TOKENS:8192}
+    response-format: ${AI_RESPONSE_FORMAT:json_object}
+    connect-timeout-seconds: ${AI_CONNECT_TIMEOUT_SECONDS:15}
+    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:180}

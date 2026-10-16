@@ -1,9 +1,13 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.controller.AuthInterceptor;
+import com.pandora.server.controller.WebConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
@@ -22,8 +26,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code org.springframework.boot.test.autoconfigure.web.servlet} 迁至
  * {@code org.springframework.boot.webmvc.test.autoconfigure}，
  * 而 {@code MockMvc} 本身仍在 {@code org.springframework.test.web.servlet}。
+ *
+ * <p><b>为什么要排除身份拦截器</b>：{@code @WebMvcTest} 的切片会把
+ * {@code HandlerInterceptor} 与 {@code WebMvcConfigurer} 一并纳入 ——
+ * 这两类在 Boot 里属于「Web 层」。而本项目的身份拦截器依赖认证服务，
+ * 认证服务又依赖仓储，于是这个专门用来测「没有数据库也能跑」的切片
+ * 会被一根依赖链拖垮。排除的是<b>装配</b>，不是断言：被测的异常映射
+ * 与拦截器无关。
  */
-@WebMvcTest(controllers = ExceptionProbeController.class)
+@WebMvcTest(controllers = ExceptionProbeController.class,
+        excludeFilters = @ComponentScan.Filter(
+                type = FilterType.ASSIGNABLE_TYPE,
+                classes = {AuthInterceptor.class, WebConfig.class}))
 class GlobalExceptionHandlerTest {
 
     @Autowired
