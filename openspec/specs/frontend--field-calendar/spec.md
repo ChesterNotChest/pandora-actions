@@ -176,7 +176,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 默认进入月视图、视图呈现的内容为任务、参考实现不构成要求、月周日三级视图与逐级返回、月格最多三个任务行并可进入所在周、年月选择面板确认后生效、周视图按周一开始、日视图按日期筛选并覆盖该日完整任务 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 默认进入月视图、视图呈现的内容为任务、参考实现不构成要求、月周日三级视图与逐级返回、月格最多三个任务行并可进入所在周、年月选择面板确认后生效、周视图按周一开始、日视图按日期筛选并覆盖该日完整任务 |
 | 任务 | Feature | [71163516 员工端日历视图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163516) | 默认进入月视图、视图呈现的内容为任务、参考实现不构成要求、月周日三级视图与逐级返回、月格最多三个任务行并可进入所在周、年月选择面板确认后生效、周视图按周一开始、日视图按日期筛选并覆盖该日完整任务 |
 | 任务 | Story | [71163517 默认月视图与月周日三级视图导航](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163517) | 默认进入月视图、视图呈现的内容为任务、参考实现不构成要求、月周日三级视图与逐级返回、周视图按周一开始、日视图按日期筛选并覆盖该日完整任务 |
 | 任务 | Story | [71163518 月格最多三个任务行并可进入所在周](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163518) | 月格最多三个任务行并可进入所在周 |

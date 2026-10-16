@@ -78,6 +78,6 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 目标 | Epic | [71163304 目标业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 页面提供展示配置与未结束池两个列区、展示配置从进行中目标中显式选取并排序、目标的创建编辑与归档动作可验收、归档目标页只读可达且与编辑分离 |
+| 目标 | Epic | [71163304 目标管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 页面提供展示配置与未结束池两个列区、展示配置从进行中目标中显式选取并排序、目标的创建编辑与归档动作可验收、归档目标页只读可达且与编辑分离 |
 | 目标 | Feature | [71163946 管理端目标展示配置与归档](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163946) | 页面提供展示配置与未结束池两个列区、展示配置从进行中目标中显式选取并排序、目标的创建编辑与归档动作可验收、归档目标页只读可达且与编辑分离 |
-| 目标 | Story | [71163955 目标展示配置选取排序与归档动作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163955) | 页面提供展示配置与未结束池两个列区、展示配置从进行中目标中显式选取并排序、目标的创建编辑与归档动作可验收、归档目标页只读可达且与编辑分离 |
+| 目标 | Story | [71163955 配置目标展示名单并联动归档](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163955) | 页面提供展示配置与未结束池两个列区、展示配置从进行中目标中显式选取并排序、目标的创建编辑与归档动作可验收、归档目标页只读可达且与编辑分离 |

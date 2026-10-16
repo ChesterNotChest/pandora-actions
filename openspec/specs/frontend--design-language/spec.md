@@ -186,8 +186,8 @@ SHALL NOT 把截断（省略号、硬裁）或折行当作唯一手段：前者�
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 放不下的单行文本可横向拖动查看、多行文本块以独立纵向滚动呈现且不截断、堆叠超出的内容可纵向拖动查看、两个拖动方向各有所指、拖动手势在各处一致、提示不得依赖颜色单独表意、日期与星期的显示格式统一、分页列表按视口可见需求加载 |
-| 公共能力 | Feature | [71163431 双入口与共用呈现约定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163431) | 放不下的单行文本可横向拖动查看、多行文本块以独立纵向滚动呈现且不截断、堆叠超出的内容可纵向拖动查看、两个拖动方向各有所指、拖动手势在各处一致、提示不得依赖颜色单独表意、日期与星期的显示格式统一、分页列表按视口可见需求加载 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 放不下的单行文本可横向拖动查看、多行文本块以独立纵向滚动呈现且不截断、堆叠超出的内容可纵向拖动查看、两个拖动方向各有所指、拖动手势在各处一致、提示不得依赖颜色单独表意、日期与星期的显示格式统一、分页列表按视口可见需求加载 |
+| 公共能力 | Feature | [71163431 客户端双入口与共用交互规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163431) | 放不下的单行文本可横向拖动查看、多行文本块以独立纵向滚动呈现且不截断、堆叠超出的内容可纵向拖动查看、两个拖动方向各有所指、拖动手势在各处一致、提示不得依赖颜色单独表意、日期与星期的显示格式统一、分页列表按视口可见需求加载 |
 | 公共能力 | Story | [71163434 单行文本横向拖动与方向分工](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163434) | 放不下的单行文本可横向拖动查看、两个拖动方向各有所指 |
 | 公共能力 | Story | [71163435 堆叠超出内容纵向拖动](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163435) | 多行文本块以独立纵向滚动呈现且不截断、堆叠超出的内容可纵向拖动查看 |
 | 公共能力 | Story | [71163436 拖动手势一致与非颜色提示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163436) | 拖动手势在各处一致、提示不得依赖颜色单独表意 |

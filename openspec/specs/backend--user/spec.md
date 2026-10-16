@@ -215,7 +215,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Epic | [71163316 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 用户记录职位联系信息与个人信息、职位集合与分层、人员增删仅限管理员、完整的人员生命周期、用户读写采用用户资源权限、电话号码属于用户基础信息、账号由具备管理权限的人员建立并自动生成初始密码、密码只以带盐不可逆散列持久化、用户可修改自己的密码、管理员以独立授权重置他人密码、退出登录使当前会话失效、首次登录与后续登录使用同一权限来源（用户 段） |
+| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 用户记录职位联系信息与个人信息、职位集合与分层、人员增删仅限管理员、完整的人员生命周期、用户读写采用用户资源权限、电话号码属于用户基础信息、账号由具备管理权限的人员建立并自动生成初始密码、密码只以带盐不可逆散列持久化、用户可修改自己的密码、管理员以独立授权重置他人密码、退出登录使当前会话失效、首次登录与后续登录使用同一权限来源（用户 段） |
 | 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 用户记录职位联系信息与个人信息、职位集合与分层、人员增删仅限管理员、完整的人员生命周期、用户读写采用用户资源权限、电话号码属于用户基础信息、账号由具备管理权限的人员建立并自动生成初始密码、管理员以独立授权重置他人密码 |
 | 用户 | Story | [71163322 管理员录入与变更人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163322) | 用户记录职位联系信息与个人信息、人员增删仅限管理员、完整的人员生命周期、账号由具备管理权限的人员建立并自动生成初始密码 |
 | 用户 | Story | [71163328 查看人员资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163328) | 用户记录职位联系信息与个人信息、用户读写采用用户资源权限 |
@@ -223,12 +223,12 @@
 | 用户 | Story | [71163334 职位取值与层级事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163334) | 职位集合与分层 |
 | 用户 | Story | [71163957 管理员独立授权重置他人密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163957) | 管理员以独立授权重置他人密码 |
 | 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 用户读写采用用户资源权限、密码只以带盐不可逆散列持久化、用户可修改自己的密码 |
-| 用户 | Story | [71163339 陈列并修改个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163339) | 用户读写采用用户资源权限 |
+| 用户 | Story | [71163339 查看与修改本人资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163339) | 用户读写采用用户资源权限 |
 | 用户 | Story | [71163345 本人修改密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163345) | 密码只以带盐不可逆散列持久化、用户可修改自己的密码 |
 | 用户 | Feature | [71163349 登录会话与退出](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163349) | 退出登录使当前会话失效、首次登录与后续登录使用同一权限来源 |
 | 用户 | Story | [71163352 退出登录与会话失效](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163352) | 退出登录使当前会话失效 |
 | 用户 | Story | [71163354 首次登录与后续登录使用同一权限来源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163354) | 首次登录与后续登录使用同一权限来源 |
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 在岗人员计数排除已离职用户、用户业务失败映射到稳定错误码（公共能力 段） |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 在岗人员计数排除已离职用户、用户业务失败映射到稳定错误码（公共能力 段） |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 用户业务失败映射到稳定错误码 |
 | 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 用户业务失败映射到稳定错误码 |
 | 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 在岗人员计数排除已离职用户 |

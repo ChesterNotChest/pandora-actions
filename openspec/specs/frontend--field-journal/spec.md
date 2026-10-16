@@ -86,9 +86,9 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 日志 | Epic | [71163459 日志业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 「日志」指个人日志而非运行日志、每人每天一条、日志记录当天工作与未来计划、日志的新增与历史查询、当天编辑与历史阅读分区、可以关联任务 |
+| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 「日志」指个人日志而非运行日志、每人每天一条、日志记录当天工作与未来计划、日志的新增与历史查询、当天编辑与历史阅读分区、可以关联任务 |
 | 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 「日志」指个人日志而非运行日志、每人每天一条、日志记录当天工作与未来计划、当天编辑与历史阅读分区 |
 | 日志 | Story | [71163470 当天日志写入、改写与历史原文保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 「日志」指个人日志而非运行日志、每人每天一条、日志记录当天工作与未来计划、当天编辑与历史阅读分区 |
-| 日志 | Feature | [71163496 页面阅读与任务引用](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163496) | 日志的新增与历史查询、当天编辑与历史阅读分区、可以关联任务 |
+| 日志 | Feature | [71163496 日志阅读与任务引用](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163496) | 日志的新增与历史查询、当天编辑与历史阅读分区、可以关联任务 |
 | 日志 | Story | [71163498 全部历史摘要与只读全文阅读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163498) | 日志的新增与历史查询、当天编辑与历史阅读分区 |
 | 日志 | Story | [71163502 在原文中手动引用任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163502) | 可以关联任务 |

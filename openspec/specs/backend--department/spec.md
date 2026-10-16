@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义部门这一张实体表的标识、名称和负责人，以及创始人建立部门并任命负责人的行为。部门成员归属交由独立用户—部门关系表表达，部门访问规则引用职位—权限实体配置，以负责人作为部门修改的直接关联事实。
+定义部门这一张实体表的标识、名称和负责人，以及创始人建立部门并任命负责人的行为。部门成员归属交由独立用户—部门关系表表达，部门访问规则引用职位—权限实体配置，以负责人作为部门修改的直接关联事实。部门包含团队，部门老总直接维护本部门下属团队及负责人，团队成员关系由团队长维护。
 
 ## Requirements
 
@@ -84,21 +84,23 @@
 
 ## 边界与依赖
 
-成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门与团队是并列的组织维度：部门不包含团队，团队也不因没有部门归属而被隐藏或拒绝呈现（本轮已决）。本表遵循 `backend--data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `backend--data-access`，不在部门表另建统计表。
+成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门通过团队所属部门关联包含团队，不在部门表另存重复团队列表。部门老总只直接维护本人负责部门下的团队及负责人，不直接维护普通团队成员关系。团队不得改属其他部门；部门删除涉及下属团队时的处理见根目录 QUESTIONS.md 的 Q-75。本表遵循 `backend--data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `backend--data-access`，不在部门表另建统计表。
 
 ## CodeArts 关联
+
+本次组织层级、维护范围、管理端准入或对齐流程调整尚未同步到 CodeArts；以下保留既有追踪链接，不代表远端条目已更新。
 
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 部门 | Epic | [71163523 部门业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 部门记录标识名称与负责人、创始人创立部门并任命负责人、部门老总只能修改自己负责的部门（部门 段） |
+| 部门 | Epic | [71163523 部门管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 部门记录标识名称与负责人、创始人创立部门并任命负责人、部门老总只能修改自己负责的部门（部门 段） |
 | 部门 | Feature | [71163526 部门记录与负责人事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163526) | 部门记录标识名称与负责人 |
 | 部门 | Story | [71163529 部门记录标识名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163529) | 部门记录标识名称与负责人 |
 | 部门 | Feature | [71163532 创立、任命与操作边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163532) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
 | 部门 | Story | [71163535 管理员或创始人创立部门并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163535) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
 | 部门 | Story | [71163539 部门老总仅修改自己负责的部门](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163539) | 部门老总只能修改自己负责的部门 |
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 部门集合读取与部门数计数、部门业务异常按统一错误族映射（公共能力 段） |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 部门集合读取与部门数计数、部门业务异常按统一错误族映射（公共能力 段） |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 部门业务异常按统一错误族映射 |
 | 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 部门业务异常按统一错误族映射 |
 | 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 部门集合读取与部门数计数 |

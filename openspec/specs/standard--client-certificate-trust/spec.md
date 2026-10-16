@@ -118,7 +118,7 @@ Web 形态 SHALL 由浏览器的 TLS 机制处理证书信任；客户端 SHALL 
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 系统信任的正常证书链照常通过、固定主机按证书指纹校验、非固定主机不额外放行自签证书、Web 形态交由浏览器校验且不假称指纹固定、固定值随证书轮换联动发布、验证入口先比对指纹、主机与有效期 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 系统信任的正常证书链照常通过、固定主机按证书指纹校验、非固定主机不额外放行自签证书、Web 形态交由浏览器校验且不假称指纹固定、固定值随证书轮换联动发布、验证入口先比对指纹、主机与有效期 |
 | 公共能力 | Feature | [71163420 传输安全](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163420) | 系统信任的正常证书链照常通过、固定主机按证书指纹校验、非固定主机不额外放行自签证书、Web 形态交由浏览器校验且不假称指纹固定、固定值随证书轮换联动发布、验证入口先比对指纹、主机与有效期 |
 | 公共能力 | Story | [71163421 TLS 对外服务并拒绝明文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163421) | 系统信任的正常证书链照常通过、非固定主机不额外放行自签证书、Web 形态交由浏览器校验且不假称指纹固定 |
 | 公共能力 | Story | [71163422 自签名证书、外置与默认关闭](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163422) | 固定主机按证书指纹校验、固定值随证书轮换联动发布、验证入口先比对指纹、主机与有效期 |

@@ -20,17 +20,17 @@
 | [backend--server-foundation](specs/backend--server-foundation/spec.md) | 服务端的地基：分层的目录结构与各层职责、所有业务接口共用的统一响应体、集中且不泄露内部信息的异常处理、健康检查端点，以及按环境分离的配置 |
 | [backend--task](specs/backend--task/spec.md) | 任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务优先级概念与字段已废除，查询排序与完成率分子已确认，进度与完成率分母口径仍待确认 |
 | [backend--task-user](specs/backend--task-user/spec.md) | 定义任务—用户关系这一张关联表的记录粒度、两端标识与多对多语义，并承载个人十大任务的展示顺序；供任务指定关联人和权限判定引用 |
-| [backend--team](specs/backend--team/spec.md) | 定义团队这一张实体表的标识、名称与负责人，以及团队创建与负责人任命按团队权限判定的行为；团队没有部门字段，也不被要求绑定部门或归属某个部门 |
+| [backend--team](specs/backend--team/spec.md) | 定义团队这一张实体表的标识、名称与负责人，以及团队创建与负责人任命按团队权限判定的行为；团队归属一个部门，部门老总管理下属团队及负责人，团队长维护本团队成员 |
 | [backend--transport-security](specs/backend--transport-security/spec.md) | 对外流量的加密：以 TLS 提供服务并拒绝明文、证书自签名且 SAN 含实际访问地址、证书与口令经挂载与环境变量注入而不进镜像，未注入时行为与引入本能力前一致 |
 | [backend--user](specs/backend--user/spec.md) | 定义用户这一张实体表的身份与个人信息、职位枚举和联系信息，以及人员录入、变更和离职时的服务端约束 |
 | [backend--user-department](specs/backend--user-department/spec.md) | 定义用户—部门关系这一张关联表的两端标识和多对多归属，以独立记录支持同一用户加入多个部门 |
-| [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队负责人将人员加入本团队的行为 |
+| [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为 |
 | [frontend--admin-goal](specs/frontend--admin-goal/spec.md) | 管理端目标管理页：公司十大目标展示配置与未结束目标池两个列区，独立保存有序配置，并提供新建、编辑与归档 |
 | [frontend--admin-goal-archive](specs/frontend--admin-goal-archive/spec.md) | 管理端归档目标页：只读查看已归档目标，查询按目标查看权限放行而与编辑权限分开，本轮不提供恢复、编辑或删除 |
 | [frontend--admin-home](specs/frontend--admin-home/spec.md) | 管理员登录后的首页与统计信息：展示在岗人数、部门数、团队数、目标数与绿墙五项真实计数，只在读取时跨来源聚合；个人「我的」页统计按当前自然月口径独立计算 |
-| [frontend--admin-organization](specs/frontend--admin-organization/spec.md) | 管理端组织架构页面以树形呈现人员、部门、团队及其关系 |
+| [frontend--admin-organization](specs/frontend--admin-organization/spec.md) | 管理端组织架构页按部门、下属团队、负责人及成员呈现树形关系 |
 | [frontend--admin-personnel](specs/frontend--admin-personnel/spec.md) | 管理端人员管理页面保留列表与人员生命周期入口，用户资料与服务端权限来自 backend--user；不再展示、录入或编辑职称，不建立职业序列或晋升通道结构 |
-| [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，导航按业务闭环组织并含目标管理入口；登录时仅允许管理员、创始人和部门老总通过后端职位准入，团队长与员工不能进入 |
+| [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，导航按业务闭环组织并含目标管理入口；登录时允许管理员、创始人、部门老总及团队长通过后端职位准入，员工不能进入 |
 | [frontend--admin-system](specs/frontend--admin-system/spec.md) | 管理端现有 /system 系统信息页：列出运行平台、构建模式与渲染器信息，并可返回首页 |
 | [frontend--admin-task](specs/frontend--admin-task/spec.md) | 管理端任务页面提供原有完整增删改查及两端一致的来源判定，并为员工端主页设置公司十大任务的选取、展示顺序与显示方式 |
 | [frontend--client-entrypoints](specs/frontend--client-entrypoints/spec.md) | Flutter 工程里两个入口如何并存：两个入口文件与各自产物彼此独立，共享目录允许两端共同引用的契约生成物但不容纳端特有业务逻辑 |
@@ -44,7 +44,7 @@
 | [frontend--field-profile](specs/frontend--field-profile/spec.md) | 我的页面保留个人信息与修改入口、确认退出登录，活跃度与工作量按当前自然月真实数据统计；取消职称和晋升通道 |
 | [frontend--field-task-detail](specs/frontend--field-task-detail/spec.md) | 独立任务详情页面呈现名称、详情、关联人、截止时间及真实四状态，进度保留位置但计算口径未确定时展示待定说明；不恢复日志条、职称或已废除的任务优先级与紧急程度，任务审核与终止遵循后端合同 |
 | [procedure--ci-pipeline](specs/procedure--ci-pipeline/spec.md) | 流水线怎么跑：编译在流水线完成而部署目标不承担编译、客户端产物先于服务端打包、镜像在部署目标构建、凭据不落版本库，以及任一阶段失败即阻断后续 |
-| [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |
+| [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 每次需求修改后检查规格对齐并将未决问题登记到 QUESTIONS.md；原型这一整套做法：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |
 | [procedure--spec-naming](specs/procedure--spec-naming/spec.md) | 规格库自身的命名、分类与迁移规则：四类门类前缀、后端一表一规格、前端一页一规格、公共能力独立、只依已确认内容划分，以及迁移记录与历史归档的要求 |
 | [standard--api-read-pattern](specs/standard--api-read-pattern/spec.md) | 跨两端共用的读取合同：集合读取按场景返回分页摘要、单对象读取返回详细获取，并规定同一资源权限、稳定排序、分页结束、空结果与不存在的判据；不限定方法命名 |
 | [standard--client-certificate-trust](specs/standard--client-certificate-trust/spec.md) | 客户端如何信任服务端证书：系统信任的正常证书链照常通过、固定主机按证书 SHA-256 指纹校验、非固定主机不额外放行自签证书、Web 交由浏览器校验而不假称指纹固定，以及固定值随证书轮换联动发布与验证入口 |

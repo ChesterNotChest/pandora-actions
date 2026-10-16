@@ -80,7 +80,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 管理端有首页并展示统计信息、首页各指标取自各自实体的真实计数、绿墙按业务日期聚合真实日志量、首页统计跨模块聚合且不建立统计表 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 管理端有首页并展示统计信息、首页各指标取自各自实体的真实计数、绿墙按业务日期聚合真实日志量、首页统计跨模块聚合且不建立统计表 |
 | 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 管理端有首页并展示统计信息、首页各指标取自各自实体的真实计数、绿墙按业务日期聚合真实日志量、首页统计跨模块聚合且不建立统计表 |
 | 公共能力 | Story | [71163510 管理端首页指标：跨模块真实计数](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163510) | 管理端有首页并展示统计信息 |
 | 公共能力 | Story | [71163947 管理端首页五项指标取自各表真实计数](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163947) | 管理端有首页并展示统计信息、首页各指标取自各自实体的真实计数、绿墙按业务日期聚合真实日志量、首页统计跨模块聚合且不建立统计表 |

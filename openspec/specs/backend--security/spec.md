@@ -131,12 +131,12 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Epic | [71163316 用户业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 凭据只经不可逆散列校验、会话凭据退出后服务端失效、凭据形式由实现选择但受本合同约束（用户 段） |
+| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 凭据只经不可逆散列校验、会话凭据退出后服务端失效、凭据形式由实现选择但受本合同约束（用户 段） |
 | 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 凭据只经不可逆散列校验、凭据形式由实现选择但受本合同约束 |
 | 用户 | Story | [71163345 本人修改密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163345) | 凭据只经不可逆散列校验、凭据形式由实现选择但受本合同约束 |
 | 用户 | Feature | [71163349 登录会话与退出](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163349) | 会话凭据退出后服务端失效 |
 | 用户 | Story | [71163352 退出登录与会话失效](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163352) | 会话凭据退出后服务端失效 |
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 登录失败对外只呈现统一结果、失败尝试的次数与频率防护、防护有明确的拒绝、恢复与过期行为、认证事件与防护可观测、不泄露账号存在性的辅助行为、不改变业务角色矩阵（公共能力 段） |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 登录失败对外只呈现统一结果、失败尝试的次数与频率防护、防护有明确的拒绝、恢复与过期行为、认证事件与防护可观测、不泄露账号存在性的辅助行为、不改变业务角色矩阵（公共能力 段） |
 | 公共能力 | Feature | [71163338 系统范围与能力边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163338) | 不改变业务角色矩阵 |
 | 公共能力 | Story | [71163353 权限按职位角色判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163353) | 不改变业务角色矩阵 |
 | 公共能力 | Feature | [71163945 认证安全与失败防护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163945) | 登录失败对外只呈现统一结果、失败尝试的次数与频率防护、防护有明确的拒绝、恢复与过期行为、认证事件与防护可观测、不泄露账号存在性的辅助行为 |

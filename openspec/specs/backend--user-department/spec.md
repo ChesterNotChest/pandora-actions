@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义用户—部门关系这一张关联表的两端标识和多对多归属，以独立记录支持同一用户加入多个部门。此表提供部门成员事实；负责人自身的部门关系也取自本表，但 SHALL NOT 被当作团队的必需归属。部门实体的名称与负责人由部门表规格维护。
+定义用户—部门关系的两端标识与多对多归属。本表记录用户自身部门关系，团队所属部门由团队实体显式关联。部门老总的关系维护范围受直接管理下属团队长的组织边界约束。
 
 ## Requirements
 
@@ -40,7 +40,7 @@
 - **THEN** 两个查询结果均包含该关系，不根据查询方向改变归属事实
 
 ### Requirement: 用户部门关系维护沿用部门增改权限
-新增或移除用户—部门关系 SHALL 按 `backend--role-permission` 中目标部门的 `dept` 增改准则判定：管理员与创始人 SHALL 能维护任意部门的成员关系；部门老总 SHALL 只能维护本人负责部门的成员关系；团队长与员工 SHALL 被拒绝。关系维护 SHALL NOT 使用一般用户资料编辑权限，也 SHALL NOT 因操作者与目标用户同级、上下级或同团队而扩大范围。
+新增或移除用户—部门关系 SHALL 按 `backend--role-permission` 中目标部门的 `dept` 增改准则判定：管理员与创始人 SHALL 能维护任意部门的成员关系；部门老总 SHALL 只能维护本人负责部门下团队负责人的部门关系，SHALL NOT 直接维护普通团队成员的部门关系；团队长与员工 SHALL 被拒绝。关系维护 SHALL NOT 使用一般用户资料编辑权限，也 SHALL NOT 因操作者与目标用户同级、上下级或同团队而扩大范围。
 
 移除关系 SHALL 以「用户 id、部门 id」逻辑唯一键定位；关系不存在时 SHALL 保持成功且不改变其它归属，重复移除 SHALL NOT 产生错误或删除其它关系。
 
@@ -50,7 +50,7 @@
 
 #### Scenario: 部门老总只维护本人负责部门
 - **WHEN** 部门老总分别请求维护本人负责部门和非本人负责部门的成员关系
-- **THEN** 前者按负责人事实允许，后者返回 `FORBIDDEN` 且关系不变
+- **THEN** 仅当目标用户是本人负责部门下团队负责人时允许维护该部门关系；其他部门或普通团队成员的关系返回 `FORBIDDEN` 且保持不变
 
 #### Scenario: 团队长和员工不能维护部门成员
 - **WHEN** 团队长或员工请求新增或移除用户—部门关系
@@ -59,6 +59,13 @@
 #### Scenario: 重复移除保持幂等
 - **WHEN** 重复移除同一条用户—部门关系
 - **THEN** 返回成功，目标关系保持不存在，其它部门归属不受影响
+
+### Requirement: 部门关系维护不得破坏团队归属一致性
+用户作为团队负责人或成员期间，其用户—部门关系 SHALL 包含团队所属部门。移除部门关系若破坏该约束 SHALL 返回 `VALIDATION_FAILED`，保持原关系不变；完全放行的权限准则 SHALL NOT 绕过该业务约束。
+
+#### Scenario: 移除团队负责人或成员的必要部门归属
+- **WHEN** 用户仍负责或加入该部门下团队，操作者请求移除其对应部门关系
+- **THEN** 拒绝移除，已有部门关系和团队关系保持不变
 
 ### Requirement: 用户部门关系业务异常按统一错误族映射
 本表 SHALL 把可预期的失败映射到 `backend--server-foundation` 的稳定错误码。同一对「用户 id、部门 id」的重复提交 SHALL 保持本规格的幂等成功语义，SHALL NOT 被改成 `STATE_CONFLICT`；本表未定义状态机，不产生其它状态冲突。
@@ -69,9 +76,9 @@
 
 | code | HTTP | 触发条件 | 结果约束 |
 |---|---|---|---|
-| `VALIDATION_FAILED` | 400 | 缺少用户 id 或部门 id、标识格式非法 | 指明失败字段，不写入关系 |
+| `VALIDATION_FAILED` | 400 | 缺少用户 id 或部门 id、标识格式非法，或移除关系将破坏团队负责人或成员的部门一致性 | 指明失败字段，不写入关系 |
 | `NOT_FOUND` | 404 | 写入时任一端（用户或部门）记录不存在 | 拒绝写入，不新增关系、不改变已有关系，不暴露内部细节 |
-| `FORBIDDEN` | 403 | 调用方不满足目标部门的 `dept` 增改准则 | 拒绝且关系不变，不通过用户资料编辑权限绕过 |
+| `FORBIDDEN` | 403 | 调用方不满足目标部门的 `dept` 增改准则或直接管理对象边界 | 拒绝且关系不变，不通过用户资料编辑权限绕过 |
 | `INTERNAL_ERROR` | 500 | 写入或事务提交失败 | 不返回堆栈或异常类名；关系集合保持原值 |
 
 #### Scenario: 重复关联保持成功幂等
@@ -88,20 +95,22 @@
 
 ## 边界与依赖
 
-用户的部门归属由本表的多对多关系表达。本表与 `backend--user-team` 相互独立，加入部门 SHALL NOT 成为加入团队、任命团队负责人或创建团队的前提；团队不绑定部门，负责人自身的部门关系只是该负责人的事实，见 `backend--team`。关系维护复用目标部门的 `dept` 增改准则，不新增权限实体；负责人多部门时的具体展示仍由页面基于真实关系呈现，不改变维护权限。
+本表继续表达用户自身多对多部门归属，团队所属部门引用 backend--team 的显式关联。部门老总的直接管理对象以本人负责部门及其下团队负责人事实核验，不仅凭职位名称。关系维护不使用一般用户资料编辑权限，不改变任务或审核权限。任命负责人、加入团队及移除部门关系均须保持团队与用户部门归属一致；不以自动新增、删除或转移部门关系替代校验。
 
 ## CodeArts 关联
+
+本次组织层级、维护范围、管理端准入或对齐流程调整尚未同步到 CodeArts；以下保留既有追踪链接，不代表远端条目已更新。
 
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户-部门关系 | Epic | [71163556 用户—部门关系业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163556) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系维护沿用部门增改权限（用户-部门关系 段） |
+| 用户-部门关系 | Epic | [71163556 部门成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163556) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系维护沿用部门增改权限（用户-部门关系 段） |
 | 用户-部门关系 | Feature | [71163559 多对多归属关系的建立与约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163559) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系维护沿用部门增改权限 |
-| 用户-部门关系 | Story | [71163560 建立并保留用户—部门归属关系](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163560) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系维护沿用部门增改权限 |
+| 用户-部门关系 | Story | [71163560 按部门权限维护用户部门关系](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163560) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系维护沿用部门增改权限 |
 | 用户-部门关系 | Story | [71163562 归属写入的两端存在性校验](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163562) | 用户部门关系键与查询 |
-| 用户-部门关系 | Feature | [71163564 归属事实的按端查询与组织树呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163564) | 用户部门关系键与查询 |
-| 用户-部门关系 | Story | [71163567 按端查询归属事实并呈现组织树成员分段](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163567) | 用户部门关系键与查询 |
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 用户部门关系业务异常按统一错误族映射（公共能力 段） |
+| 用户-部门关系 | Feature | [71163564 部门成员查询与组织架构展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163564) | 用户部门关系键与查询 |
+| 用户-部门关系 | Story | [71163567 查询部门成员关系并展示组织架构](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163567) | 用户部门关系键与查询 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 用户部门关系业务异常按统一错误族映射（公共能力 段） |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 用户部门关系业务异常按统一错误族映射 |
 | 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 用户部门关系业务异常按统一错误族映射 |

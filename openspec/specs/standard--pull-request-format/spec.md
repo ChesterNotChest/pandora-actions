@@ -44,6 +44,6 @@ PR 格式 SHALL 独立于 `standard--code-style` 的 commit 条目格式，SHALL
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | PR 描述本次交付、模板内容不能冒充交付说明、PR 修改触发结构重验、PR 与 commit 格式分别维护 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | PR 描述本次交付、模板内容不能冒充交付说明、PR 修改触发结构重验、PR 与 commit 格式分别维护 |
 | 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | PR 描述本次交付、模板内容不能冒充交付说明、PR 修改触发结构重验、PR 与 commit 格式分别维护 |
 | 公共能力 | Story | [71163453 PR 交付条目与结构校验](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163453) | PR 描述本次交付、模板内容不能冒充交付说明、PR 修改触发结构重验、PR 与 commit 格式分别维护 |

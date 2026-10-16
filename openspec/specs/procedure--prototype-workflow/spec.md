@@ -2,7 +2,7 @@
 
 ## Purpose
 
-原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、原型的校验以本地与流水线共用的入库脚本为入口、验收状态如实记录，不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束。
+规定每次需求修改后的规格对齐检查及未决问题登记，并记录原型这一整套做法：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、原型的校验以本地与流水线共用的入库脚本为入口、验收状态如实记录，不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束。
 
 ## Requirements
 
@@ -33,6 +33,23 @@
 #### Scenario: 新增问题只有一个落点
 - **WHEN** 提出一条新的未决问题
 - **THEN** 它被写入 `QUESTIONS.md`，并更新该文件的一览表；不写入其它文件
+
+### Requirement: 每次需求修改后检查规格对齐并登记问题
+每次新增、修改或删除需求后 SHALL 检查受影响规格的 Purpose、Scope、要求、场景、依赖引用及权限约定是否一致；变更同步主规格与吸收问题答复 SHALL 同样执行检查。已确认结论 SHALL 同步至相关条款，SHALL NOT 只修改一处而留下相反要求。
+
+尚有冲突、缺口或待确认选择时，SHALL 在根目录 QUESTIONS.md 登记涉及文件及条款、未对齐内容、待确认问题、影响与状态并更新一览。已有相同问题 SHALL 更新原条目，新问题 SHALL 使用未用过的编号。其他文档只保留指针。SHALL NOT 自行补充未确认业务规则，也 SHALL NOT 在仍有问题时宣称全部对齐。
+
+#### Scenario: 明确结论同步关联规格
+- **WHEN** 已确认需求影响多个规格
+- **THEN** 同步所有受影响条款并检查引用，不保留旧冲突要求
+
+#### Scenario: 未确认冲突进入唯一台账
+- **WHEN** 修改后发现尚无结论的冲突或缺口
+- **THEN** 在 QUESTIONS.md 登记或更新同一问题及影响，不自行选择业务结果
+
+#### Scenario: 无未决问题时如实记录
+- **WHEN** 检查未发现未对齐内容
+- **THEN** 如实记录检查结果，不新增无实际内容的问题
 
 ### Requirement: 答复后条目从台账清除
 
@@ -234,16 +251,18 @@ APK 是否已在设备或模拟器上安装运行 SHALL 如实记录：未实际
 
 ## CodeArts 关联
 
+本次组织层级、维护范围、管理端准入或对齐流程调整尚未同步到 CodeArts；以下保留既有追踪链接，不代表远端条目已更新。
+
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型的校验以入库脚本为入口、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型的校验以入库脚本为入口、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
 | 公共能力 | Feature | [71163474 原型流程](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163474) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除、合并方向单向、同步 master 只用 merge、收割时使用 worktree、不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束、原型按正式内容构建，置于独立分支、原型连接真实后端、员工端原型产出可安装的 APK、原型的校验以入库脚本为入口、原型覆盖全部能力，不构建旁路、goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
 | 公共能力 | Story | [71163479 规格与未决问题只留在 master](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163479) | 规格与未决问题只存在于 master、未决问题只有一份、答复后条目从台账清除 |
-| 公共能力 | Story | [71163483 单向合并与 worktree 收割](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163483) | 合并方向单向、同步 master 只用 merge、收割时使用 worktree |
+| 公共能力 | Story | [71163483 规范原型单向合并与 worktree 收割](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163483) | 合并方向单向、同步 master 只用 merge、收割时使用 worktree |
 | 公共能力 | Story | [71163488 原型豁免不越过原型且有期限](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163488) | 不审不查的豁免不越过原型、豁免有期限、分支随未决问题的清零而结束 |
 | 公共能力 | Story | [71163491 原型同构、连真实后端且不设旁路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163491) | 原型按正式内容构建，置于独立分支、原型连接真实后端、原型覆盖全部能力，不构建旁路 |
 | 公共能力 | Story | [71163494 员工端原型产出可安装 APK](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163494) | 员工端原型产出可安装的 APK |
-| 公共能力 | Story | [71163499 goal 描述优先与不可读约束源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163499) | goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
+| 公共能力 | Story | [71163499 遵循执行目标约束并核验约束来源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163499) | goal 的描述优先于本规格、不可读的约束源不作为判断依据 |
 | 公共能力 | Story | [71163953 原型校验以入库脚本为入口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163953) | 原型的校验以入库脚本为入口 |
