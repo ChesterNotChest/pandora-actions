@@ -29,7 +29,7 @@
 
 ## 后端责任落点
 
-- 用户、组织与关系合同吸收 master 的对应单表规格，包括电话、本人改密、当前会话失效和首次登录授权；凭据形式与令牌机制由 backend--security 的合同约束并在接口契约中固定，不再作为未决问题。
+- 用户、组织与关系合同吸收 master 的对应单表规格，包括电话、本人改密、当前会话失效和首次登录授权；凭据形式与令牌机制由 backend--user 的合同约束并在接口契约中固定，不再作为未决问题。
 - 任务字段与四状态审核归 backend--task，关联事实归 backend--task-user，审核资格及矩阵归 backend--role-permission。
 - 日志保存归 backend--journal，以服务端东八区写入时间拒绝任何角色修改历史日志。
 - 真实 AI 报告生成归 backend--ai-report：原文先入库、系统自动生成、失败不回滚、固定键 JSON 校验（portrait / recentAdvice / careerAdvice）、并发人日唯一和过时结果不得覆盖新原文。
@@ -54,6 +54,6 @@
 
 ## 方案与实施状态
 
-七项变更 add-ci-quality-infrastructure、improve-calendar-views、improve-home-quadrants、simplify-journal-workflow、improve-ai-report-presentation、add-profile-logout、restrict-admin-login 已于 2026-10-11 归档；主规格使用定案后的最新内容。除已完成的 CI 基础设施外，其余变更保留未勾选的后续实现任务与归档说明，不冒充业务代码已经实施。新增 capability backend--security、standard--api-read-pattern、standard--client-certificate-trust、frontend--admin-goal、frontend--admin-goal-archive、frontend--field-personal-top-tasks 与退役的 frontend--field-task 已同步到规格索引；更早历史归档保持原样。
+七项变更 add-ci-quality-infrastructure、improve-calendar-views、improve-home-quadrants、simplify-journal-workflow、improve-ai-report-presentation、add-profile-logout、restrict-admin-login 已于 2026-10-11 归档；主规格使用定案后的最新内容。除已完成的 CI 基础设施外，其余变更保留未勾选的后续实现任务与归档说明，不冒充业务代码已经实施。当时新增的认证安全规格（2026-10-16 已归并到 backend--user）、standard--api-read-pattern、standard--client-certificate-trust、frontend--admin-goal、frontend--admin-goal-archive、frontend--field-personal-top-tasks 与退役的 frontend--field-task 已同步到规格索引；更早历史归档保持原样。
 
 本机技能、原始过程 PDF 和临时脚本不纳入 Git。

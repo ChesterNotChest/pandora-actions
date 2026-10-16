@@ -11,6 +11,10 @@
 
 ## 运行证据来源
 
+当前规格的改名与条款归并登记在 [`../spec-migrations.json`](../spec-migrations.json)。审计与关联区计划只转换用于判定的来源副本；一条旧要求拆为多条新要求时，全部落点都须存在并计入覆盖。旧草稿、checkpoint、冻结基线及固定提交上的反链保持原样，远端描述仍按原始证据核对。
+
+可用 `--spec-migrations <文件>` 或 `CODEARTS_SPEC_MIGRATIONS` 显式选择映射；未登记旧名仍报错，非法映射不会静默放行。迁移后的清单来源指向现行规格，`source_revision` 仍记录既有远端反链版本，离线兼容不表示重新实时回读。
+
 完整 `draft.json` / `remote.json` checkpoint 不进版本库，镜像在仓库根 `.cache/codearts/modules/`。两个工具都按 **仓库 `modules/` 优先、本地镜像回退** 读取：
 
 ```powershell

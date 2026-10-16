@@ -39,6 +39,13 @@
 - **WHEN** 部门老总尝试修改其他负责人所负责的部门
 - **THEN** 系统拦截
 
+### Requirement: 部门删除时一并删除下属团队
+部门删除 SHALL 沿用全局逻辑删除要求，并将显式归属该部门的所有下属团队一并逻辑删除，SHALL NOT 将团队改属其他部门。部门及团队记录、已有关系 SHALL NOT 被物理删除；该操作 SHALL NOT 删除用户、任务或日志。删除资格仍按本规格引用的部门权限核验，不增加独立授权。
+
+#### Scenario: 删除含团队的部门
+- **WHEN** 有权操作者删除一个仍包含团队的部门
+- **THEN** 部门及其下属团队一并被标记为已停用，不再计入有效部门数与团队数，其他部门及其团队不受影响
+
 ### Requirement: 部门集合读取与部门数计数
 部门模块 SHALL 为管理端首页「部门数」提供真实计数，并 SHALL 提供分页的部门集合读取，作为该指标的真实来源：计数 SHALL 只计未逻辑删除的部门记录，SHALL NOT 使用估算、缓存快照，也 SHALL NOT 另建统计表把计数责任移出本表。
 
@@ -57,7 +64,7 @@
 - **THEN** 顺序一致，跨页不重不漏，分页结束判据见 `standard--api-read-pattern`
 
 ### Requirement: 部门业务异常按统一错误族映射
-部门模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权部门。本表未定义状态机或部门名唯一键，SHALL NOT 把重复部门名机械映射为 `STATE_CONFLICT`。
+部门模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权部门。本表未定义状态机或部门名唯一键，SHALL NOT 把重复部门名机械映射为 `STATE_CONFLICT`。
 
 #### Scenario: 部门失败按操作条件映射
 - **WHEN** 部门操作出现下表所列失败
@@ -84,7 +91,7 @@
 
 ## 边界与依赖
 
-成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门通过团队所属部门关联包含团队，不在部门表另存重复团队列表。部门老总只直接维护本人负责部门下的团队及负责人，不直接维护普通团队成员关系。团队不得改属其他部门；部门删除涉及下属团队时的处理见根目录 QUESTIONS.md 的 Q-75。本表遵循 `backend--data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `backend--data-access`，不在部门表另建统计表。
+成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门通过团队所属部门关联包含团队，不在部门表另存重复团队列表。部门老总只直接维护本人负责部门下的团队及负责人，不直接维护普通团队成员关系。团队不得改属其他部门；部门删除时下属团队一并逻辑删除，保留记录及关系，不扩大为删除用户或业务数据。本表遵循 `standard--backend-data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `standard--backend-data-access`，不在部门表另建统计表。
 
 ## CodeArts 关联
 

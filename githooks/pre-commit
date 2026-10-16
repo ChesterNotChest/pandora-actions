@@ -99,22 +99,23 @@ if [ "$fail" -ne 0 ]; then
 
 新增 capability 须带门类前缀，形如 <前缀>--<名称>（两个连字符）：
 
-    standard--    跨两端、或不属于任何一端
-                  提交信息、仓库布局、忽略规则、脚本与钩子的书写机制
+    standard--    公共技术标准与仓库约定
+                  后端技术规范用 standard--backend-<名称>；跨端约定保留通用名称
     frontend--    客户端一侧
                   页面规格、跨页面共用的呈现与交互约定、入口结构与构建边界
-    backend--     服务端一侧
-                  分层、数据访问、数据模型、接口契约、部署形态、传输安全
+    backend--     业务实体表与关联表模块
+                  数据、操作、失败及跨模块衔接；认证与密码归用户，权限归权限模块
     procedure--   人怎么做事
                   原型流程、流水线、规格自身的撰写与命名
 
     页面规格一律进 frontend--，即使其中夹带业务规则 ——
-    判定看它落在哪一端，不看内容是否纯粹。
+    强业务关联规则归负责修改与验收的模块，共用技术约束归标准。
 
 合规范例：
 
     openspec/specs/frontend--calendar-view/spec.md
-    openspec/changes/<change>/specs/backend--task-management/spec.md
+    openspec/changes/<change>/specs/backend--task/spec.md
+    openspec/specs/standard--backend-data-access/spec.md
 
 四者穷尽：拿不准的归 standard--。
 本条只约束新增；既有 capability 保留原名，不因本规则改名。

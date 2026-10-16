@@ -139,7 +139,7 @@
 ### Requirement: 权限不足的拒绝不通过错误细节枚举无权对象
 权限判定为拒绝时，服务端 SHALL 返回「已认证但无权限」的语义，并按 `standard--api-read-pattern` 与「对象不存在」相区分；集合读取 SHALL 只返回放行对象，或该次集合请求整体被拒，SHALL NOT 通过逐对象的错误细节示意哪些对象存在或无权。
 
-无权限 message SHALL 统一，SHALL NOT 包含目标对象的存在性、名称、数量或归属等可用于枚举的差异。未认证（凭据失败）与已知授权操作的动作权限不足（已认证但无权）SHALL 保持可区分的语义（见 `backend--security` 与 `backend--server-foundation` 的 `UNAUTHENTICATED` 与 `FORBIDDEN`），SHALL NOT 混同。
+无权限 message SHALL 统一，SHALL NOT 包含目标对象的存在性、名称、数量或归属等可用于枚举的差异。未认证（凭据失败）与已知授权操作的动作权限不足（已认证但无权）SHALL 保持可区分的语义（见 `backend--user` 与 `standard--backend-server-foundation` 的 `UNAUTHENTICATED` 与 `FORBIDDEN`），SHALL NOT 混同。
 
 #### Scenario: 无权不枚举对象
 - **WHEN** 请求者对多个对象执行同一无权操作

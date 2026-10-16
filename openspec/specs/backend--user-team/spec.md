@@ -66,7 +66,7 @@
 - **THEN** 两个查询结果均包含该关系，不根据查询方向改变归属事实
 
 ### Requirement: 用户团队关系业务异常按统一错误族映射
-本表 SHALL 把可预期的失败映射到 `backend--server-foundation` 的稳定错误码；成员操作的权限不足 SHALL 被拒绝且不枚举无权团队。同一对「用户 id、团队 id」的重复提交 SHALL 保持本规格的幂等成功语义，SHALL NOT 被改成 `STATE_CONFLICT`。
+本表 SHALL 把可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；成员操作的权限不足 SHALL 被拒绝且不枚举无权团队。同一对「用户 id、团队 id」的重复提交 SHALL 保持本规格的幂等成功语义，SHALL NOT 被改成 `STATE_CONFLICT`。
 
 #### Scenario: 用户团队关系失败按操作条件映射
 - **WHEN** 关系写入出现下表所列失败

@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.schema.ApiResponse;
+import com.pandora.server.requests.ApiResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

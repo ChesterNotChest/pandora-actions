@@ -197,7 +197,7 @@ APK 是否已在设备或模拟器上安装运行 SHALL 如实记录：未实际
 
 原型阶段对产物与链路的校验 SHALL 以**入库的脚本**为入口，SHALL NOT 以一次性手工命令或人工比对作为唯一机制。同一入口 SHALL 在本地与流水线中同样可用且判据一致；原型分支 SHALL 复用 master 的脚本，SHALL NOT 另写一套。
 
-覆盖范围至少包括：产物自足约束、契约链路（实现派生契约与已提交契约一致、已提交契约与生成客户端一致）、部署目标证书与客户端固定值一致。各自的判据分别由 `standard--self-contained-build`、`backend--api-contract`、`standard--client-certificate-trust` 承载，阶段编排与阻断行为由 `procedure--ci-pipeline` 承载 —— 本规格只规定「入口入库且两侧共用」这一点，不重复判据与编排。
+覆盖范围至少包括：产物自足约束、契约链路（实现派生契约与已提交契约一致、已提交契约与生成客户端一致）、部署目标证书与客户端固定值一致。各自的判据分别由 `standard--self-contained-build`、`standard--backend-api-contract`、`standard--client-certificate-trust` 承载，阶段编排与阻断行为由 `procedure--ci-pipeline` 承载 —— 本规格只规定「入口入库且两侧共用」这一点，不重复判据与编排。
 
 #### Scenario: 本地与流水线同一入口
 - **WHEN** 在本地或在流水线校验原型产物

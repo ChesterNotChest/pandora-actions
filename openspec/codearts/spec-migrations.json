@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "spec_aliases": {
+    "backend--server-foundation": "standard--backend-server-foundation",
+    "backend--data-access": "standard--backend-data-access",
+    "backend--data-model-common": "standard--backend-data-model-common",
+    "backend--api-contract": "standard--backend-api-contract",
+    "backend--transport-security": "standard--backend-transport-security",
+    "backend--containerized-deployment": "standard--backend-containerized-deployment",
+    "backend--admin-web-hosting": "standard--backend-admin-web-hosting",
+    "backend--security": "backend--user"
+  },
+  "requirement_aliases": [
+    {
+      "source_spec": "backend--user",
+      "source_requirement": "密码只以带盐不可逆散列持久化",
+      "target_spec": "backend--user",
+      "target_requirement": "密码只以带盐不可逆散列持久化并统一经仓储入口转换"
+    },
+    {
+      "source_spec": "backend--user",
+      "source_requirement": "密码只以带盐不可逆散列持久化",
+      "target_spec": "backend--user",
+      "target_requirement": "密码校验以存储散列不可逆比对且散列参数可升级"
+    },
+    {
+      "source_spec": "backend--user",
+      "source_requirement": "退出登录使当前会话失效",
+      "target_spec": "backend--user",
+      "target_requirement": "会话凭据有绝对有效期且退出后在服务端撤销"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "登录失败对外只呈现统一结果",
+      "target_spec": "backend--user",
+      "target_requirement": "登录失败对外只呈现统一结果"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "失败尝试的次数与频率防护",
+      "target_spec": "backend--user",
+      "target_requirement": "登录失败按账号与来源两个维度频控且阈值由部署配置"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "防护有明确的拒绝、恢复与过期行为",
+      "target_spec": "backend--user",
+      "target_requirement": "防护的拒绝有明确有效期与恢复上限且不改变账号状态"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "认证事件与防护可观测",
+      "target_spec": "backend--user",
+      "target_requirement": "认证事件与防护可观测且日志与指标不含凭据"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "凭据只经不可逆散列校验",
+      "target_spec": "backend--user",
+      "target_requirement": "密码只以带盐不可逆散列持久化并统一经仓储入口转换"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "凭据只经不可逆散列校验",
+      "target_spec": "backend--user",
+      "target_requirement": "密码校验以存储散列不可逆比对且散列参数可升级"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "会话凭据退出后服务端失效",
+      "target_spec": "backend--user",
+      "target_requirement": "会话凭据有绝对有效期且退出后在服务端撤销"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "不泄露账号存在性的辅助行为",
+      "target_spec": "backend--user",
+      "target_requirement": "不泄露账号存在性且管理端准入只在凭据校验之后"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "凭据形式由实现选择但受本合同约束",
+      "target_spec": "backend--user",
+      "target_requirement": "凭据形式由实现选择但受本规格合同约束"
+    },
+    {
+      "source_spec": "backend--security",
+      "source_requirement": "不改变业务角色矩阵",
+      "target_spec": "backend--user",
+      "target_requirement": "防护与准入不改变职位、权限矩阵与准入名单"
+    },
+    {
+      "source_spec": "backend--data-access",
+      "source_requirement": "密码的散列转换与持久化集中在一处",
+      "target_spec": "backend--user",
+      "target_requirement": "密码只以带盐不可逆散列持久化并统一经仓储入口转换"
+    }
+  ]
+}

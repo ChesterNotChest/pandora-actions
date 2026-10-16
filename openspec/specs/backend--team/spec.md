@@ -62,7 +62,7 @@
 - **THEN** 得到显式所属部门、负责人及独立成员关系，不以用户自身部门关系替代团队部门归属
 
 ### Requirement: 团队集合读取与团队数计数
-团队模块 SHALL 为管理端首页「团队数」提供真实计数，并 SHALL 提供分页的团队集合读取，作为该指标的真实来源：计数 SHALL 只计未逻辑删除的团队记录，SHALL NOT 使用估算、缓存快照，也 SHALL NOT 另建统计表把计数责任移出本表。团队数 SHALL 按团队记录计数，不因多条成员关系重复计数；历史无部门团队迁移见根目录 QUESTIONS.md。
+团队模块 SHALL 为管理端首页「团队数」提供真实计数，并 SHALL 提供分页的团队集合读取，作为该指标的真实来源：计数 SHALL 只计未逻辑删除的团队记录，SHALL NOT 使用估算、缓存快照，也 SHALL NOT 另建统计表把计数责任移出本表。团队数 SHALL 按团队记录计数，不因多条成员关系重复计数；已有无部门团队不纳入迁移兼容范围，编码阶段由数据库清洗处理，本次文档修改不执行清洗。
 
 集合读取 SHALL 按 `standard--api-read-pattern` 返回识别与选择所需的摘要（团队标识、名称、负责人与所属部门），支持按名称过滤，并按稳定键排序；空结果 SHALL 是成功的空集合。读取权限按本规格引用的团队查看配置判定，计数与集合 SHALL NOT 绕过该查看范围，SHALL NOT 将组织维护范围自动当作查看范围。
 
@@ -79,7 +79,7 @@
 - **THEN** 顺序一致，跨页不重不漏，分页结束判据见 `standard--api-read-pattern`
 
 ### Requirement: 团队业务异常按统一错误族映射
-团队模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权团队。本表未定义状态机或团队名唯一键，SHALL NOT 把重复团队名机械映射为 `STATE_CONFLICT`；新建或修改团队缺失所属部门 SHALL 按字段校验失败处理。
+团队模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权团队。本表未定义状态机或团队名唯一键，SHALL NOT 把重复团队名机械映射为 `STATE_CONFLICT`；新建或修改团队缺失所属部门 SHALL 按字段校验失败处理。
 
 #### Scenario: 团队失败按操作条件映射
 - **WHEN** 团队操作出现下表所列失败
@@ -106,7 +106,7 @@
 
 ## 边界与依赖
 
-团队所属部门见 backend--department，成员关系见 backend--user-team，用户自身部门关系见 backend--user-department，组织树见 frontend--admin-organization。本次管理仅指组织关系维护与负责人任命，不扩大人员资料、任务或审核权限。负责人及成员必须具有团队所在部门的用户—部门关系，团队不得改属。历史无部门团队迁移与部门删除后的下属团队处理见根目录 QUESTIONS.md，不自行补写联动规则。本表仍遵循 backend--data-model-common 的逻辑删除要求；计数与分页引用 standard--api-read-pattern、backend--data-access，供 frontend--admin-home 使用，不另建统计表。
+团队所属部门见 backend--department，成员关系见 backend--user-team，用户自身部门关系见 backend--user-department，组织树见 frontend--admin-organization。本次管理仅指组织关系维护与负责人任命，不扩大人员资料、任务或审核权限。负责人及成员必须具有团队所在部门的用户—部门关系，团队不得改属。已有无部门团队由编码阶段数据库清洗处理，不增加历史迁移兼容要求。所属部门被逻辑删除时，下属团队 SHALL 一并逻辑删除，不改属其他部门；团队记录及已有关系不作物理删除，不扩大为删除用户、任务或日志。本表仍遵循 standard--backend-data-model-common 的逻辑删除要求；计数与分页引用 standard--api-read-pattern、standard--backend-data-access，供 frontend--admin-home 使用，不另建统计表。
 
 ## CodeArts 关联
 
@@ -119,7 +119,7 @@
 | 团队 | Epic | [71163524 团队管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 团队记录标识名称与负责人、团队归属一个部门、部门负责人创建团队并任命负责人、团队组织操作按团队权限判定、团队模块提供组织关系事实（团队 段） |
 | 团队 | Feature | [71163527 团队信息与负责人关系](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163527) | 团队记录标识名称与负责人、团队归属一个部门、团队模块提供组织关系事实 |
 | 团队 | Story | [71163530 团队记录的标识、名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163530) | 团队记录标识名称与负责人 |
-| 团队 | Story | [71163533 团队不持部门字段且不绑定部门归属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163533) | 历史要求已由“团队归属一个部门”替代，远端待同步 |
+| 团队 | Story | [71163533 团队归属一个部门且禁止改属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163533) | 历史要求已由“团队归属一个部门”替代，远端待同步 |
 | 团队 | Story | [71163536 对外提供负责人与组织关系事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163536) | 团队模块提供组织关系事实 |
 | 团队 | Feature | [71163537 团队创建与负责人任命](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163537) | 部门负责人创建团队并任命负责人、团队组织操作按团队权限判定 |
 | 团队 | Story | [71163540 按团队权限创建团队并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163540) | 部门负责人创建团队并任命负责人、团队组织操作按团队权限判定 |

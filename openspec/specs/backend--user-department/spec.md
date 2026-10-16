@@ -68,7 +68,7 @@
 - **THEN** 拒绝移除，已有部门关系和团队关系保持不变
 
 ### Requirement: 用户部门关系业务异常按统一错误族映射
-本表 SHALL 把可预期的失败映射到 `backend--server-foundation` 的稳定错误码。同一对「用户 id、部门 id」的重复提交 SHALL 保持本规格的幂等成功语义，SHALL NOT 被改成 `STATE_CONFLICT`；本表未定义状态机，不产生其它状态冲突。
+本表 SHALL 把可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码。同一对「用户 id、部门 id」的重复提交 SHALL 保持本规格的幂等成功语义，SHALL NOT 被改成 `STATE_CONFLICT`；本表未定义状态机，不产生其它状态冲突。
 
 #### Scenario: 用户部门关系失败按操作条件映射
 - **WHEN** 关系写入出现下表所列失败

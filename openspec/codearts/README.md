@@ -2,6 +2,8 @@
 
 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`）。
 
+2026-10-16 规格归并后，当前本地来源覆盖 48 份主规格、318 条 Requirement；业务分工见 [规格索引](../README.md)，旧来源到现行条款的兼容映射见 [spec-migrations.json](spec-migrations.json)。本次只迁移本地规格与 `manifest.json` 的来源，保留全部工作项 ID、名称、模块、父级及 `source_revision`，未改远端对象或固定提交上的反链。下述 49 份 / 319 条及实时回读结论属于先前同步快照，不是本次迁移后的线上验收。
+
 需求初始化与 **43ab430c 同步**已完成：12 个分类模块 / 217 个工作项（12 Epic + 59 Feature + 146 Story）已真实录入，49 份主规格的 319 条 Requirement 全部映射，双向关联（主 SPEC 关联区 ↔ 工作项描述反链）已建立。相对初始化批次（12 Epic + 56 Feature + 137 Story / 44 份 SPEC / 243 条 Requirement），本轮只增不删：新建 12 项、改写 205 项、迁移 1 项。**这些是快照，不是永久上限**：工具默认只校验与规模无关的结构与覆盖契约，规模要按快照核对时显式传期望或冻结基线（见下）。本目录保留**日常维护**需要的轻量清单、说明和共享工具；初始化批次的一次性过程记录与一次性迁移工具已移出跟踪，只留在本地忽略缓存。关联规范见 [standard--codearts-traceability](../specs/standard--codearts-traceability/spec.md)。
 
 ## 仓库里有什么、缓存里有什么
@@ -9,6 +11,7 @@
 仓库**只提交**可读的轻量资料与可复用的共享工具：
 
 - [`manifest.json`](manifest.json)：12 模块 / 217 工作项的永久映射（source key、真实 ID、tracker、父级、模块、名称）与来源 SPEC Requirement，schema_version=1。**不要把 ID 映射当草稿手工改写**。
+- [`spec-migrations.json`](spec-migrations.json)：明确登记旧规格、旧条款到当前落点；兼容读取历史证据，不覆盖旧缓存或将离线结果视为实时回读。
 - [`inventory.md`](inventory.md)：交付状态、真实模块 ID 表、范围与未决事项、验收证据入口。
 - [`modules/README.md`](modules/README.md)：各模块审查结论与未决范围的精简说明。
 - [`audit/`](audit/)：只读核验（`verify.py`）与主 SPEC 关联区维护工具（`assoc_footer.py`）及其离线测试。
