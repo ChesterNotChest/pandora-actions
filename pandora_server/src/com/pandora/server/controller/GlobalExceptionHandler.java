@@ -1,14 +1,18 @@
 package com.pandora.server.controller;
 
 import com.pandora.server.requests.ApiResponse;
+import com.pandora.server.requests.BusinessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
@@ -41,6 +45,55 @@ public class GlobalExceptionHandler {
         log.warn("参数校验失败: {}", fields);
         return ResponseEntity.badRequest()
                 .body(ApiResponse.fail("VALIDATION_FAILED", "请求参数校验失败", fields));
+    }
+
+    /**
+     * 服务层判定出的业务失败 —— 按错误族映射到 HTTP 语义。
+     *
+     * <p>服务层抛 {@link BusinessException} 而不是直接构造响应，是因为「失败是什么」属于
+     * 业务判断，「失败长什么样」属于接口层；把两者分开，错误族映射只有这一处需要维护。
+     */
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
+        if (ex.code().httpStatus().is5xxServerError()) {
+            log.error("业务失败(code={}): {}", ex.code(), ex.getMessage(), ex);
+        } else {
+            log.warn("业务失败(code={}): {}", ex.code(), ex.getMessage());
+        }
+        return ResponseEntity.status(ex.code().httpStatus())
+                .body(ApiResponse.fail(ex.code().name(), ex.getMessage(), ex.fields()));
+    }
+
+    /** 路径或查询参数类型不合法 —— 指出是哪个参数，而不是泛泛地报「请求错误」。 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put(ex.getName(), "取值格式不合法");
+        log.warn("参数类型不合法: {}={}", ex.getName(), ex.getValue());
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("VALIDATION_FAILED", "请求参数校验失败", fields));
+    }
+
+    /** 必需的查询参数缺失 —— 同样指明字段。 */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingParameter(MissingServletRequestParameterException ex) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put(ex.getParameterName(), "该参数不能为空");
+        log.warn("缺少请求参数: {}", ex.getParameterName());
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("VALIDATION_FAILED", "请求参数校验失败", fields));
+    }
+
+    /**
+     * 请求体无法解析 —— 属于请求形状问题，不是服务故障。
+     *
+     * <p>若不单独处理，它会落到兜底分支变成 500，把「客户端发错了」报成「服务端坏了」。
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        log.warn("请求体无法解析: {}", ex.getMessage());
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail("VALIDATION_FAILED", "请求体格式不合法"));
     }
 
     /** 请求的资源不存在 —— 不回显内部路径细节。 */

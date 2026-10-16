@@ -1,0 +1,41 @@
+package com.pandora.server.requests;
+
+import org.springframework.data.domain.Page;
+
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * 集合读取的分页结果。
+ *
+ * <p>{@code hasNext} 是分页结束判据 —— 客户端据此停止翻页，不必靠返回条数猜测
+ * （{@code standard--api-read-pattern} 的「分页结束、空结果与不存在有明确判据」）。
+ * 空结果是成功的空集合，不是错误。
+ *
+ * @param items   当前页的条目
+ * @param page    当前页码，从 1 起
+ * @param size    每页条数
+ * @param total   符合条件的总条数
+ * @param hasNext 是否还有下一页
+ * @param <T>     条目类型
+ */
+public record PageResult<T>(
+        List<T> items,
+        int page,
+        int size,
+        long total,
+        boolean hasNext
+) {
+
+    /** 由 Spring Data 的分页对象装配，并把实体映射为对外形状。 */
+    public static <E, T> PageResult<T> of(Page<E> source, Function<E, T> mapper) {
+        List<T> items = source.getContent().stream().map(mapper).toList();
+        return new PageResult<>(
+                items,
+                source.getNumber() + 1,
+                source.getSize(),
+                source.getTotalElements(),
+                source.hasNext()
+        );
+    }
+}
