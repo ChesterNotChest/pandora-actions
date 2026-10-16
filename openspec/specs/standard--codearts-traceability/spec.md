@@ -2,7 +2,7 @@
 
 ## Purpose
 
-规定 backend/frontend 主规格与 CodeArts 需求管理的双向关联格式，使表模块、页面行为和 Epic、Feature、Story 的覆盖范围可追溯。保留后端按表、前端按页面的规格粒度，并明确尚未录入和后续维护的处理方式。
+规定业务模块、技术标准与页面主规格同 CodeArts 需求管理的双向关联格式，使表模块、页面行为和 Epic、Feature、Story 的覆盖范围可追溯。保留后端按表、前端按页面的规格粒度，并明确尚未录入和后续维护的处理方式。
 
 ## Requirements
 
@@ -42,7 +42,7 @@
 
 ### Requirement: 公共能力按实际职责关联
 
-服务端基础设施、跨页面公共界面等非业务规格 SHALL 按实际职责关联公共模块或相关业务需求，SHALL NOT 仅因 `backend--` 或 `frontend--` 前缀而强行归属一张业务表。`standard--` 与 `procedure--` 规格 SHALL 仅在纳入需求管理范围时设置关联区。历史 OpenSpec 归档 SHALL NOT 为补链接而追改。
+服务端技术标准、跨页面公共界面等非业务规格 SHALL 按实际职责关联公共模块或相关业务需求。`backend--` 承载业务表模块，`standard--backend-` 承载后端公共技术约束；SHALL NOT 仅凭门类改变已有需求项的模块或父级。条款归并或改名 SHALL 同步当前来源映射并保留真实工作项 ID；同一目标规格中的同一工作项只保留一行，覆盖范围按条款合并。`standard--` 与 `procedure--` 规格 SHALL 仅在纳入需求管理范围时设置关联区。历史归档和固定提交上的反链 SHALL NOT 为迁移而追改。
 
 #### Scenario: 关联接口契约公共能力
 - **WHEN** 将接口契约规格纳入 CodeArts 管理

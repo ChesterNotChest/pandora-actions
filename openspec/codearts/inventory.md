@@ -2,13 +2,17 @@
 
 项目：[爱与正义的火箭队（工作项列表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/list)，项目 ID `63a38a7675b34b5a8dfec42659837fe6`。
 
-## 当前交付状态
+## 当前本地规格来源
+
+2026-10-16 按业务职责归并后为 48 份主规格、318 条 Requirement；本地清单来源已同步，12 模块与 217 个工作项的 ID、名称、层级和父级不变。认证与密码统一归用户模块，7 份公共技术规范改用 `standard--backend-`。本次未写远端、未重新实时回读；以下为既有同步批次的历史记录。
+
+## 既有远端同步快照
 
 12 个分类模块、12 个 Epic、**217 个工作项**已真实录入，并逐项实时回读：标题、类型、父级、分类模块、完整描述与来源标识全部与本地意图一致，非目标字段零漂移。项目级实时列表（`ListIssuesV4`）返回的 ID 集合与清单**完全一致**（217/217，无缺失、无多余、无重复）。
 
 相对初始化批次，本轮**只增不删、不改业务归属之外的字段**：
 
-- **新建 12 项**：3 个 Feature + 9 个 Story，用于承载初始化后新增的主规格（`frontend--field-personal-top-tasks`、`backend--security`、`standard--api-read-pattern`、`standard--client-certificate-trust`、`frontend--admin-goal`、`frontend--admin-goal-archive` 等）与新的横切能力；
+- **新建 12 项**：3 个 Feature + 9 个 Story，用于承载初始化后新增的主规格（`frontend--field-personal-top-tasks`、认证安全〔现已归并 `backend--user`〕、`standard--api-read-pattern`、`standard--client-certificate-trust`、`frontend--admin-goal`、`frontend--admin-goal-archive` 等）与新的横切能力；
 - **改写 205 项既有工作项**：按最终 SPEC 契约重写描述（逐条 Requirement 的真实名称、完整验收与表格语义），并按已定决策改名 8 项、迁移 1 项（任务统计从「任务」迁到「公共能力」，父级改为新建的 `common.feature.admin-home-metrics`）、补 18 处来源关联；
 - 未新建或删除 Epic，未创建 Task/Bug，未改动任何工作项的负责人、状态、平台优先级、起止时间、工时、故事点或迭代。
 

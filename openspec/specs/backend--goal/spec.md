@@ -101,7 +101,7 @@
 - **THEN** 顺序一致，跨页不重不漏，分页结束判据见 `standard--api-read-pattern`
 
 ### Requirement: 目标业务异常按统一错误族映射
-目标模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权目标。
+目标模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权目标。
 
 #### Scenario: 目标失败按操作条件映射
 - **WHEN** 目标操作出现下表所列失败
@@ -129,7 +129,7 @@
 
 ## 边界与依赖
 
-创建者身份引用 `backend--user`，读写与归档判定引用 `backend--role-permission` 的 `goal` 列，逻辑删除和多公司预留引用 `backend--data-model-common`。目标集合读取与目标数计数作为管理端首页「目标数」的真实来源，被 `frontend--admin-home` 引用，聚合与分页按 `standard--api-read-pattern` 与 `backend--data-access`；计数只计未逻辑删除记录、已归档仍计的本表口径由本规格负责，首页不得另建统计表。目标状态不定义审批、驳回或恢复动作，不新增期限、紧急度等字段。主页选取与顺序属于独立配置，不扩充目标业务字段；配置只引用有效进行中目标，并在归档或删除时同步移除引用。物理实体和仓储按 `backend--data-access` 的一表一文件约定拆分。管理端页面见 `frontend--admin-goal` 与 `frontend--admin-goal-archive`；员工主页接入见 `frontend--field-home`。
+创建者身份引用 `backend--user`，读写与归档判定引用 `backend--role-permission` 的 `goal` 列，逻辑删除和多公司预留引用 `standard--backend-data-model-common`。目标集合读取与目标数计数作为管理端首页「目标数」的真实来源，被 `frontend--admin-home` 引用，聚合与分页按 `standard--api-read-pattern` 与 `standard--backend-data-access`；计数只计未逻辑删除记录、已归档仍计的本表口径由本规格负责，首页不得另建统计表。目标状态不定义审批、驳回或恢复动作，不新增期限、紧急度等字段。主页选取与顺序属于独立配置，不扩充目标业务字段；配置只引用有效进行中目标，并在归档或删除时同步移除引用。物理实体和仓储按 `standard--backend-data-access` 的一表一文件约定拆分。管理端页面见 `frontend--admin-goal` 与 `frontend--admin-goal-archive`；员工主页接入见 `frontend--field-home`。
 
 ## CodeArts 关联
 

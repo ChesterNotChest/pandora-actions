@@ -1,6 +1,6 @@
 package com.pandora.server.controller;
 
-import com.pandora.server.schema.ApiResponse;
+import com.pandora.server.requests.ApiResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;

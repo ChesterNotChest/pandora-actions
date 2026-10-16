@@ -19,6 +19,16 @@ checkpoint / API 响应 / 审计计划 / 实时验证与审查日志**不进版�
 * 业务合同的唯一来源仍是 ``openspec/specs/`` 下的主 SPEC；本清单只保存来源引用，
   不改写、不代替 SPEC。
 
+显式迁移映射（仅离线历史兼容）
+------------------------------
+主规格改名/合并（``backend--<x>`` → ``standard--backend-<x>``、``backend--security`` 并入
+``backend--user``、个别 Requirement 换挂）后，清单与**冻结基线**里的旧名字不该被当成
+「已无覆盖」。``openspec/codearts/spec-migrations.json``（``--spec-migrations`` 或
+``CODEARTS_SPEC_MIGRATIONS``；结构与判据见 ``scripts/spec_migrations.py``）是唯一登记来源：
+``validate`` / ``compare_to_baseline`` / ``freeze_baseline`` / ``build_from_cache`` 接受
+``migrations`` 参数，把**已登记**的旧规格名/旧 Requirement 名归一后再判定。它**只改名字**：
+ID / 模块 / 父级 / 名称 / 新增 / 真缺失照旧逐项失败；未登记的旧名照旧报错。
+
 清单格式（schema_version=1，每个 item / module / plan 一行，便于 diff）::
 
     {
@@ -52,6 +62,28 @@ DEFAULT_MANIFEST = CODEARTS_DIR / "manifest.json"
 DEFAULT_CACHE_DIR = Path(os.environ.get("CODEARTS_CACHE_DIR")
                          or (REPO_ROOT / ".cache" / "codearts"))
 DEFAULT_SPECS_DIR = REPO_ROOT / "openspec" / "specs"
+
+#: 显式迁移映射解析器（同目录 ``spec_migrations.py``）。本文件会被 ``audit/verify.py`` 用
+#: importlib 直接加载，那时 ``scripts/`` 不在 sys.path 上，所以这里自行兜底加入。
+if str(_HERE.parent) not in sys.path:
+    sys.path.insert(0, str(_HERE.parent))
+try:
+    import spec_migrations  # noqa: E402  （同仓库脚本，只读解析迁移映射）
+except Exception:            # pragma: no cover - 解析器随仓库提交，缺失即环境不完整
+    spec_migrations = None
+
+
+def load_migrations(path: Optional[Path] = None) -> tuple[Any, list[str]]:
+    """读取显式迁移映射；返回 ``(映射或 None, 问题列表)``。
+
+    文件不存在 = 没有登记任何映射（不是问题）；文件存在但读不了/结构非法 = 如实报告，
+    调用方（尤其是写清单的 ``build``）必须据此失败，不能静默当没登记。
+    """
+    if spec_migrations is None:
+        return None, [f"迁移映射解析器不可用：{_HERE.parent / 'spec_migrations.py'}"
+                      "（旧规格名将按未登记处理，不会自动当合法）"]
+    return spec_migrations.load_or_report(path)
+
 
 #: 固定模块顺序（与 README 模块表一致），保证清单 diff 稳定。
 MODULE_ORDER = ["user", "task", "journal", "goal", "task-user", "department",
@@ -119,7 +151,7 @@ def _is_int(value: Any) -> bool:
 def validate(data: Any, *, specs_dir: Optional[Path] = None,
              expect: Any = None, strict_counts: Optional[bool] = None,
              module_registry: Optional[Sequence[str]] = None,
-             baseline: Any = None) -> dict[str, Any]:
+             baseline: Any = None, migrations: Any = None) -> dict[str, Any]:
     """校验清单结构、层级、模块归属与当前 SPEC 覆盖；返回统计摘要。
 
     规模（例如初始化期的 12/205/44/243）**不是常量契约**：
@@ -130,7 +162,10 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
     * ``expect`` 显式给出 profile（dict / profile 名 / 冻结基线路径）时才比对规模；
     * ``strict_counts=True`` 是兼容开关，等价于 ``expect='initialization-items'``；
     * ``module_registry`` 给出登记表时要求 modules key 集合完全一致（“模块来源”契约）；
-    * ``baseline`` 给出冻结基线时做**跨冻结完整性**比对（缺失/新增/ID 漂移都要报）。
+    * ``baseline`` 给出冻结基线时做**跨冻结完整性**比对（缺失/新增/ID 漂移都要报）；
+    * ``migrations`` 给出显式迁移映射时，**已登记**的旧规格名 / 旧 Requirement 名先归一，
+      再做 SPEC 存在性、覆盖与冻结基线比对（改名/合并本身不算漂移）；未登记的名字照旧报错，
+      不会因为「像旧名字」就放过。
 
     任何一条不满足都抛 :class:`ManifestError`。"""
     _require(isinstance(data, dict), "清单顶层必须是 JSON 对象")
@@ -183,7 +218,6 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
     item_ids: set[int] = set()
     tracker_count: dict[int, int] = {}
     by_id: dict[int, dict[str, Any]] = {}
-    sources_by_spec: dict[str, list[str]] = {}
     for entry in items:
         _require(isinstance(entry, dict), f"item 项必须是对象：{entry!r}")
         key = entry.get("key")
@@ -207,7 +241,6 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
             _require(isinstance(spec, str) and spec, f"item {key} 的 source.spec 非法")
             _require(isinstance(reqs, list) and all(isinstance(r, str) and r for r in reqs),
                      f"item {key} 的 source.requirements 必须是非空字符串数组：{source!r}")
-            sources_by_spec.setdefault(spec, []).extend(reqs)
         item_keys.append(key)
         item_ids.add(entry["id"])
         by_id[entry["id"]] = entry
@@ -263,8 +296,10 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
         _require(isinstance(entry.get("type"), str) and entry["type"], f"plan {entry.get('key')} type 非法")
         _require(isinstance(entry.get("name"), str) and entry["name"], f"plan {entry.get('key')} name 非法")
 
-    coverage = _check_spec_coverage(data, sources_by_spec, specs_dir,
-                                    _sources_by_spec(data, trackers=(TRACKER_STORY,)))
+    coverage = _check_spec_coverage(data, _sources_by_spec(data, migrations=migrations),
+                                    specs_dir,
+                                    _sources_by_spec(data, trackers=(TRACKER_STORY,),
+                                                     migrations=migrations))
     profile = derive_profile(data, specs_dir=specs_dir, coverage=coverage)
 
     expectation = resolve_expectation(expect)
@@ -276,7 +311,8 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
 
     if baseline is not None:
         frozen = baseline if isinstance(baseline, dict) else load_baseline(baseline)
-        frozen_problems = compare_to_baseline(data, frozen, specs_dir=specs_dir)
+        frozen_problems = compare_to_baseline(data, frozen, specs_dir=specs_dir,
+                                              migrations=migrations)
         _require(not frozen_problems, "清单相对冻结基线发生漂移：" + "；".join(frozen_problems))
 
     return {"modules": len(modules), "items": len(items), "trackers": profile["trackers"],
@@ -291,10 +327,17 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
 
 
 def _sources_by_spec(data: dict[str, Any], *,
-                     trackers: Optional[tuple[int, ...]] = None) -> dict[str, set[str]]:
+                     trackers: Optional[tuple[int, ...]] = None,
+                     migrations: Any = None) -> dict[str, set[str]]:
     """从 items 的 sources 汇总 ``{spec: {Requirement}}``（去重）。
 
     ``trackers`` 给定时只统计这些 tracker（例如只取 Story 的来源）。
+    ``migrations`` 给定时按**显式登记**的迁移映射归一：改名/合并（含单条 Requirement 换挂）
+    后，旧名字仍能对上当前 SPEC，不会出现「假的不存在 / 覆盖缺失」；未登记的名字原样保留，
+    照旧判失败。归一只影响这份**判定副本**，不改写清单里的证据文本。
+
+    规格键**始终登记**：``requirements`` 为空也要参与「引用的 SPEC 必须存在」校验，
+    不能因为列表为空就静默放过。
     """
     out: dict[str, set[str]] = {}
     for entry in data.get("items") or []:
@@ -303,8 +346,17 @@ def _sources_by_spec(data: dict[str, Any], *,
         for source in entry.get("sources") or []:
             if not isinstance(source, dict) or not isinstance(source.get("spec"), str):
                 continue
-            out.setdefault(source["spec"], set()).update(
-                r for r in source.get("requirements") or [] if isinstance(r, str) and r)
+            spec = source["spec"]
+            out.setdefault(migrations.spec(spec) if migrations is not None else spec, set())
+            for requirement in source.get("requirements") or []:
+                if not isinstance(requirement, str) or not requirement:
+                    continue
+                if migrations is not None:
+                    targets = migrations.pairs(spec, [requirement])
+                else:
+                    targets = [(spec, requirement)]
+                for target_spec, target_requirement in targets:
+                    out.setdefault(target_spec, set()).add(target_requirement)
     return out
 
 
@@ -386,20 +438,25 @@ def compare_profile(derived: dict[str, Any], expected: Optional[dict[str, Any]])
 
 
 def freeze_baseline(data: dict[str, Any], *, specs_dir: Optional[Path] = None,
-                    frozen_at: Optional[str] = None, note: str = "") -> dict[str, Any]:
+                    frozen_at: Optional[str] = None, note: str = "",
+                    migrations: Any = None) -> dict[str, Any]:
     """生成**冻结基线**：派生画像 + 每个工作项的永久映射 + 每个 SPEC 的 Requirement 集合。
 
     比常量更可演进：后续冻结或 ``check --baseline`` 与它比对，即可发现缺失/新增/漂移。
+
+    ``migrations`` 给定时按显式映射把旧规格名/旧 Requirement 名归一后再写入基线，这样
+    **新冻结的基线一律是当前名字**，后续比较无需再解释改名（旧基线仍可解释）。
     """
-    coverage = _check_spec_coverage(data, _sources_by_spec(data), specs_dir,
-                                    _sources_by_spec(data, trackers=(TRACKER_STORY,)))
+    coverage = _check_spec_coverage(data, _sources_by_spec(data, migrations=migrations), specs_dir,
+                                    _sources_by_spec(data, trackers=(TRACKER_STORY,),
+                                                     migrations=migrations))
     profile = derive_profile(data, specs_dir=specs_dir, coverage=coverage)
     items: dict[str, Any] = {}
     for entry in data.get("items") or []:
         items[str(entry["id"])] = {"key": entry.get("key"), "tracker_id": entry.get("tracker_id"),
                                    "module": entry.get("module"), "parent_id": entry.get("parent_id"),
                                    "name": entry.get("name")}
-    specs: dict[str, set[str]] = _sources_by_spec(data)
+    specs: dict[str, set[str]] = _sources_by_spec(data, migrations=migrations)
     if specs_dir is not None:
         for spec, reqs in spec_requirements(specs_dir).items():
             specs.setdefault(spec, set()).update(reqs)
@@ -410,8 +467,21 @@ def freeze_baseline(data: dict[str, Any], *, specs_dir: Optional[Path] = None,
 
 
 def compare_to_baseline(data: dict[str, Any], baseline: dict[str, Any], *,
-                        specs_dir: Optional[Path] = None) -> list[str]:
-    """把当前清单与冻结基线逐项比对（缺失/新增/字段漂移/Requirement 减少）；空 = 一致。"""
+                        specs_dir: Optional[Path] = None,
+                        migrations: Any = None) -> list[str]:
+    """把当前清单与冻结基线逐项比对（缺失/新增/字段漂移/Requirement 减少）；空 = 一致。
+
+    ``migrations`` 给定时，冻结基线里**改名/合并前**的 SPEC 与 Requirement 名先按显式登记
+    映射归一，再判断「是否仍被覆盖」：改名本身不算漂移，单条 Requirement 换挂到别的规格也
+    不算丢失。映射**只改名字**——ID / 模块 / 父级 / 名称 / 新增 / 真缺失照旧逐项失败，
+    绝不用映射把真实漂移糊过去。
+    """
+
+    def _moved(spec: str, requirement: str) -> list[tuple[str, str]]:
+        if migrations is None:
+            return [(spec, requirement)]
+        return migrations.pairs(spec, [requirement])
+
     problems: list[str] = []
     frozen_items = baseline.get("items") or {}
     current = {str(entry["id"]): entry for entry in data.get("items") or []}
@@ -434,16 +504,24 @@ def compare_to_baseline(data: dict[str, Any], baseline: dict[str, Any], *,
 
     frozen_specs = baseline.get("specs")
     if isinstance(frozen_specs, dict):
-        current_specs = _sources_by_spec(data)
+        current_specs = _sources_by_spec(data, migrations=migrations)
         if specs_dir is not None:
             for spec, reqs in spec_requirements(specs_dir).items():
                 current_specs.setdefault(spec, set()).update(reqs)
         for spec, reqs in sorted(frozen_specs.items()):
-            have = current_specs.get(spec)
-            if have is None:
-                problems.append(f"冻结基线中的 SPEC {spec} 在新清单已无覆盖")
+            if not isinstance(reqs, list):
                 continue
-            gone = sorted(set(reqs) - set(have))
+            target_spec = migrations.spec(spec) if migrations is not None else spec
+            have = current_specs.get(target_spec)
+            if have is None:
+                problems.append(f"冻结基线中的 SPEC {spec} 在新清单已无覆盖"
+                                + (f"（已按迁移映射查 {target_spec}）" if target_spec != spec else ""))
+                continue
+            gone: list[str] = []
+            for requirement in reqs:
+                if any(req not in current_specs.get(target, ())
+                       for target, req in _moved(spec, requirement)):
+                    gone.append(requirement)
             if gone:
                 problems.append(f"{spec}: 基线 Requirement 在新清单缺失：{gone[:5]}")
 
@@ -485,18 +563,22 @@ def _now_utc() -> str:
 
 def _check_spec_coverage(data: dict[str, Any], sources_by_spec: dict[str, Any],
                          specs_dir: Optional[Path],
-                         story_sources_by_spec: Optional[dict[str, Any]] = None) -> dict[str, int]:
+                         story_sources_by_spec: Optional[dict[str, Any]] = None,
+                         migrations: Any = None) -> dict[str, int]:
     """清单引用的 SPEC / Requirement 必须真实存在，且**当前 SPEC inventory 必须被完整覆盖**。
 
     覆盖判定以 **Story 来源**为准：Epic/Feature 上的来源仍然必须有效（引用真实 SPEC/Requirement），
     但只有祖先来源、没有任何 Story 承载某条 Requirement 时视为**未覆盖**，不允许用层级来源冒充。
+
+    传入的两份来源表由调用方按 ``migrations`` 归一；这里只在兜底自建 Story 来源表时沿用同一映射。
     """
     counts = {"specs": len(sources_by_spec),
               "requirements": sum(len(set(v)) for v in sources_by_spec.values())}
     if specs_dir is None:
         return counts
     if story_sources_by_spec is None:
-        story_sources_by_spec = _sources_by_spec(data, trackers=(TRACKER_STORY,))
+        story_sources_by_spec = _sources_by_spec(data, trackers=(TRACKER_STORY,),
+                                                 migrations=migrations)
     known = spec_requirements(specs_dir)
     if not known:
         raise ManifestError(f"找不到任何主 SPEC：{specs_dir}")
@@ -620,7 +702,13 @@ def _draft_nodes(draft: dict[str, Any]) -> list[dict[str, Any]]:
     return nodes
 
 
-def _normalise_sources(sources: Iterable[Any], spec_names: set[str]) -> list[dict[str, Any]]:
+def _normalise_sources(sources: Iterable[Any], spec_names: set[str],
+                       migrations: Any = None) -> list[dict[str, Any]]:
+    """把 draft 的 sources 归并成 ``[{"spec", "requirements"}]``（保序、去重）。
+
+    ``migrations`` 给定时按显式映射归一成**当前**规格名与 Requirement 名：清单保存的是
+    「当前来源映射」，而草稿可能仍是改名前的旧写法。未登记的名字照旧报错。
+    """
     merged: dict[str, list[str]] = {}
     order: list[str] = []
     for source in sources:
@@ -629,21 +717,39 @@ def _normalise_sources(sources: Iterable[Any], spec_names: set[str]) -> list[dic
         spec = source.get("spec")
         if not isinstance(spec, str) or not spec:
             continue
-        if spec not in spec_names:
+        target_spec = migrations.spec(spec) if migrations is not None else spec
+        if target_spec not in spec_names:
             raise ManifestError(f"draft 引用了不存在的主 SPEC：{spec}")
-        if spec not in merged:
-            merged[spec] = []
-            order.append(spec)
         for requirement in source.get("requirements") or []:
-            if requirement not in merged[spec]:
-                merged[spec].append(requirement)
+            if not isinstance(requirement, str) or not requirement:
+                raise ManifestError(
+                    f"draft 的 source.requirements 含非字符串项：{spec}／{requirement!r}")
+            if migrations is not None:
+                targets = migrations.pairs(spec, [requirement])
+            else:
+                targets = [(spec, requirement)]
+            for requirement_spec, target_requirement in targets:
+                if requirement_spec not in spec_names:
+                    raise ManifestError(
+                        f"draft 引用了不存在的主 SPEC：{requirement_spec}"
+                        f"（来源 {spec}／{requirement!r} 的迁移映射目标）")
+                if requirement_spec not in merged:
+                    merged[requirement_spec] = []
+                    order.append(requirement_spec)
+                if target_requirement not in merged[requirement_spec]:
+                    merged[requirement_spec].append(target_requirement)
     return [{"spec": spec, "requirements": merged[spec]} for spec in order]
 
 
 def build_from_cache(cache_dir: Path = DEFAULT_CACHE_DIR, *,
                      source_revision: str, project_id: str,
-                     specs_dir: Path = DEFAULT_SPECS_DIR) -> dict[str, Any]:
-    """从 ``<cache>/modules/<key>/{draft,remote}.json`` 生成清单（不读远端）。"""
+                     specs_dir: Path = DEFAULT_SPECS_DIR,
+                     migrations: Any = None) -> dict[str, Any]:
+    """从 ``<cache>/modules/<key>/{draft,remote}.json`` 生成清单（不读远端）。
+
+    ``migrations`` 给定时，草稿里改名前的旧规格名/旧 Requirement 名按显式映射归一后写入
+    清单：清单记录的永远是**当前**来源映射（未登记的旧名照旧报错，不自动当合法）。
+    """
     modules_dir = Path(cache_dir) / "modules"
     known_specs = spec_requirements(specs_dir)
     if not known_specs:
@@ -704,7 +810,7 @@ def build_from_cache(cache_dir: Path = DEFAULT_CACHE_DIR, *,
                 "module": key,
                 "parent_id": parent_id,
                 "name": entry.get("name") or node["name"],
-                "sources": _normalise_sources(node["sources"], set(known_specs)),
+                "sources": _normalise_sources(node["sources"], set(known_specs), migrations),
             })
 
     plans = _plans_from_cache(Path(cache_dir))
@@ -781,12 +887,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="manifest_store", description="CodeArts 轻量清单存储与校验")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    migrate_help = ("显式迁移映射 JSON（旧规格名 / 旧 Requirement 名 → 当前名字）：默认 "
+                    "openspec/codearts/spec-migrations.json，可用 CODEARTS_SPEC_MIGRATIONS 覆盖。"
+                    "**仅离线历史兼容**：只归一判定副本与新建清单的来源映射，不改写已有清单、"
+                    "冻结基线或远端文本；未登记的旧名照旧报错")
+
     build = sub.add_parser("build", help="从本地镜像 .cache/codearts 生成清单")
     build.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR))
     build.add_argument("--out", default=str(DEFAULT_MANIFEST))
     build.add_argument("--specs-dir", default=str(DEFAULT_SPECS_DIR))
     build.add_argument("--source-revision", required=True, help="清单对应的 40 位提交哈希")
     build.add_argument("--project-id", default="63a38a7675b34b5a8dfec42659837fe6")
+    build.add_argument("--spec-migrations", default=None, help=migrate_help)
 
     check = sub.add_parser("check", help="校验已有清单（结构 + 当前 SPEC 覆盖 + 可选冻结基线）")
     check.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
@@ -794,28 +906,44 @@ def main(argv: Optional[list[str]] = None) -> int:
     check.add_argument("--expect-profile", choices=sorted(LEGACY_PROFILES), default=None,
                        help="显式按历史快照校验规模（默认不做固定规模比对）")
     check.add_argument("--baseline", default=None,
-                       help="与冻结基线逐项比对：缺失/新增/字段漂移/Requirement 减少都要报")
+                       help="与冻结基线逐项比对：缺失/新增/字段漂移/Requirement 减少都要报；"
+                            "冻结时的旧规格名按 --spec-migrations 归一后比对（改名不算漂移，"
+                            "ID/模块/父级/名称漂移照旧失败）")
     check.add_argument("--lenient", action="store_true",
                        help="兼容旧命令：跳过模块登记表一致性（规模默认已不再固定）")
+    check.add_argument("--spec-migrations", default=None, help=migrate_help)
 
     freeze = sub.add_parser("freeze", help="生成冻结基线（派生画像 + 永久映射 + SPEC Requirement）")
     freeze.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     freeze.add_argument("--specs-dir", default=str(DEFAULT_SPECS_DIR))
     freeze.add_argument("--out", required=True)
     freeze.add_argument("--note", default="")
+    freeze.add_argument("--spec-migrations", default=None, help=migrate_help)
 
     args = parser.parse_args(argv)
     try:
+        migrations_path = Path(args.spec_migrations) if args.spec_migrations else None
+        migrations, migration_problems = load_migrations(migrations_path)
+        if migration_problems:
+            # 登记坏了 = 旧规格名会静默退回「未登记」：任何命令都不得当作成功
+            for problem in migration_problems:
+                print(json.dumps({"ok": False, "error": problem}, ensure_ascii=False),
+                      file=sys.stderr)
+            return 1
         if args.command == "build":
             data = build_from_cache(Path(args.cache_dir), source_revision=args.source_revision,
-                                    project_id=args.project_id, specs_dir=Path(args.specs_dir))
+                                    project_id=args.project_id, specs_dir=Path(args.specs_dir),
+                                    migrations=migrations)
             save(Path(args.out), data)
-            summary = validate(data, specs_dir=Path(args.specs_dir), module_registry=MODULE_ORDER)
+            summary = validate(data, specs_dir=Path(args.specs_dir), module_registry=MODULE_ORDER,
+                               migrations=migrations)
             print(json.dumps({"written": args.out, **summary}, ensure_ascii=False))
             return 0
         if args.command == "freeze":
-            data = load(Path(args.manifest), specs_dir=Path(args.specs_dir))
-            frozen = freeze_baseline(data, specs_dir=Path(args.specs_dir), note=args.note)
+            data = load(Path(args.manifest), specs_dir=Path(args.specs_dir),
+                        migrations=migrations)
+            frozen = freeze_baseline(data, specs_dir=Path(args.specs_dir), note=args.note,
+                                     migrations=migrations)
             save_baseline(Path(args.out), frozen)
             print(json.dumps({"frozen": args.out, "note": args.note,
                               "profile": frozen["profile"], "items": len(frozen["items"]),
@@ -823,9 +951,11 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0
         registry = None if args.lenient else MODULE_ORDER
         data = load(Path(args.manifest), specs_dir=Path(args.specs_dir),
-                    expect=args.expect_profile, baseline=args.baseline, module_registry=registry)
+                    expect=args.expect_profile, baseline=args.baseline, module_registry=registry,
+                    migrations=migrations)
         summary = validate(data, specs_dir=Path(args.specs_dir), expect=args.expect_profile,
-                           baseline=args.baseline, module_registry=registry)
+                           baseline=args.baseline, module_registry=registry,
+                           migrations=migrations)
         print(json.dumps({"manifest": args.manifest, "ok": True, **summary}, ensure_ascii=False))
         return 0
     except ManifestError as exc:

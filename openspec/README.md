@@ -1,28 +1,22 @@
 # OpenSpec 规格目录
 
-命名规则见 [procedure--spec-naming](specs/procedure--spec-naming/spec.md)。主规格按四类前缀组织，后端一表一规格、前端一页一规格，公共约定独立。
+命名规则见 [procedure--spec-naming](specs/procedure--spec-naming/spec.md)。主规格按四类前缀组织：`backend--` 为业务表模块的完整合同，`standard--backend-` 为后端公共技术标准；前端按页面分工，流程与跨端约定独立。
+
+当前共 48 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端准入归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。
 
 本轮合并已统一权限至 backend--role-permission，报告至 backend--ai-report；旧裸名、重复权限及旧分析机制不再作为活动规格。原 frontend--field-task 已退役：全任务浏览归 frontend--field-calendar 的月周日视图，完整详情归 frontend--field-task-detail，日志入口另一面改为 frontend--field-personal-top-tasks。历史归档保持原样，具体确认和编号映射见根目录 [front_change_summary.md](../front_change_summary.md)。
 
 | 规格 | 用途 |
 |---|---|
-| [backend--admin-web-hosting](specs/backend--admin-web-hosting/spec.md) | 管理端 Web 产物如何从服务端对外提供：`/admins` 下的静态资源、单页应用深层路由的回退，以及与构建基础路径成对的约定 |
 | [backend--ai-report](specs/backend--ai-report/spec.md) | 定义 AI 分析报告这一张实体表的标识、内容与持有者，以用户和日期确定报告唯一粒度，并规定生成画像与建议所需的输入 |
-| [backend--api-contract](specs/backend--api-contract/spec.md) | 接口定义如何只有一份且不漂移：契约由服务端实现派生并随版本库提交，两端据此生成客户端而不手写，导出与生成的链路本身由持续集成把关 |
-| [backend--containerized-deployment](specs/backend--containerized-deployment/spec.md) | 服务端的部署形态：单一容器同时承载接口与管理端产物、镜像不含构建工具链、配置经环境变量注入、内存受限运行、数据库不对公网暴露、数据持久化，以及容器的健康检查 |
-| [backend--data-access](specs/backend--data-access/spec.md) | 服务端与数据库之间的那层规矩：连接池按环境区分，数据形状按其变更原因分处 `schema/`（实体）与 `requests/`（通讯形状），表结构只由版本化迁移脚本演进 —— 应用启动时不建表、不改表 |
-| [backend--data-model-common](specs/backend--data-model-common/spec.md) | 全体实体共同适用的逻辑删除与多公司预留约束 |
 | [backend--department](specs/backend--department/spec.md) | 定义部门这一张实体表的标识、名称和负责人，以及创始人建立部门并任命负责人的行为 |
 | [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段、进行中/已归档两态状态及读取、编辑、归档合同；公司十大目标由独立有序配置选取并接入员工主页 |
 | [backend--journal](specs/backend--journal/spec.md) | 定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录 |
 | [backend--role-permission](specs/backend--role-permission/spec.md) | 定义职位—权限实体关系这一张配置表的记录形式、权限实体三段语义及权威矩阵，作为各业务表判定访问的共同配置来源 |
-| [backend--security](specs/backend--security/spec.md) | 登录凭据的安全合同：失败结果对外统一、失败尝试的频控与防护、认证事件可观测、凭据只经不可逆散列校验，以及会话凭据退出后在服务端失效；技术阈值取安全默认值并保留部署可配置，不修改职位与资源权限矩阵 |
-| [backend--server-foundation](specs/backend--server-foundation/spec.md) | 服务端的地基：分层的目录结构与各层职责、所有业务接口共用的统一响应体、集中且不泄露内部信息的异常处理、健康检查端点，以及按环境分离的配置 |
 | [backend--task](specs/backend--task/spec.md) | 任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务优先级概念与字段已废除，查询排序与完成率分子已确认，进度与完成率分母口径仍待确认 |
 | [backend--task-user](specs/backend--task-user/spec.md) | 定义任务—用户关系这一张关联表的记录粒度、两端标识与多对多语义，并承载个人十大任务的展示顺序；供任务指定关联人和权限判定引用 |
 | [backend--team](specs/backend--team/spec.md) | 定义团队这一张实体表的标识、名称与负责人，以及团队创建与负责人任命按团队权限判定的行为；团队没有部门字段，也不被要求绑定部门或归属某个部门 |
-| [backend--transport-security](specs/backend--transport-security/spec.md) | 对外流量的加密：以 TLS 提供服务并拒绝明文、证书自签名且 SAN 含实际访问地址、证书与口令经挂载与环境变量注入而不进镜像，未注入时行为与引入本能力前一致 |
-| [backend--user](specs/backend--user/spec.md) | 定义用户这一张实体表的身份与个人信息、职位枚举和联系信息，以及人员录入、变更和离职时的服务端约束 |
+| [backend--user](specs/backend--user/spec.md) | 用户模块：资料与人员生命周期，以及登录、密码、会话和登录失败防护；职位权限与管理端准入引用权限模块 |
 | [backend--user-department](specs/backend--user-department/spec.md) | 定义用户—部门关系这一张关联表的两端标识和多对多归属，以独立记录支持同一用户加入多个部门 |
 | [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队负责人将人员加入本团队的行为 |
 | [frontend--admin-goal](specs/frontend--admin-goal/spec.md) | 管理端目标管理页：公司十大目标展示配置与未结束目标池两个列区，独立保存有序配置，并提供新建、编辑与归档 |
@@ -47,6 +41,13 @@
 | [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 原型这一整套做法本身：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |
 | [procedure--spec-naming](specs/procedure--spec-naming/spec.md) | 规格库自身的命名、分类与迁移规则：四类门类前缀、后端一表一规格、前端一页一规格、公共能力独立、只依已确认内容划分，以及迁移记录与历史归档的要求 |
 | [standard--api-read-pattern](specs/standard--api-read-pattern/spec.md) | 跨两端共用的读取合同：集合读取按场景返回分页摘要、单对象读取返回详细获取，并规定同一资源权限、稳定排序、分页结束、空结果与不存在的判据；不限定方法命名 |
+| [standard--backend-admin-web-hosting](specs/standard--backend-admin-web-hosting/spec.md) | 管理端 Web 产物如何从服务端对外提供：`/admins` 下的静态资源、单页应用深层路由的回退，以及与构建基础路径成对的约定 |
+| [standard--backend-api-contract](specs/standard--backend-api-contract/spec.md) | 接口定义如何只有一份且不漂移：契约由服务端实现派生并随版本库提交，两端据此生成客户端而不手写，导出与生成的链路本身由持续集成把关 |
+| [standard--backend-containerized-deployment](specs/standard--backend-containerized-deployment/spec.md) | 服务端的部署形态：单一容器同时承载接口与管理端产物、镜像不含构建工具链、配置经环境变量注入、内存受限运行、数据库不对公网暴露、数据持久化，以及容器的健康检查 |
+| [standard--backend-data-access](specs/standard--backend-data-access/spec.md) | 服务端与数据库之间的那层规矩：连接池按环境区分，数据形状按其变更原因分处 `schema/`（实体）与 `requests/`（通讯形状），表结构只由版本化迁移脚本演进 —— 应用启动时不建表、不改表 |
+| [standard--backend-data-model-common](specs/standard--backend-data-model-common/spec.md) | 全体实体共同适用的逻辑删除与多公司预留约束 |
+| [standard--backend-server-foundation](specs/standard--backend-server-foundation/spec.md) | 服务端的地基：分层的目录结构与各层职责、所有业务接口共用的统一响应体、集中且不泄露内部信息的异常处理、健康检查端点，以及按环境分离的配置 |
+| [standard--backend-transport-security](specs/standard--backend-transport-security/spec.md) | 对外流量的加密：以 TLS 提供服务并拒绝明文、证书自签名且 SAN 含实际访问地址、证书与口令经挂载与环境变量注入而不进镜像，未注入时行为与引入本能力前一致 |
 | [standard--client-certificate-trust](specs/standard--client-certificate-trust/spec.md) | 客户端如何信任服务端证书：系统信任的正常证书链照常通过、固定主机按证书 SHA-256 指纹校验、非固定主机不额外放行自签证书、Web 交由浏览器校验而不假称指纹固定，以及固定值随证书轮换联动发布与验证入口 |
 | [standard--code-style](specs/standard--code-style/spec.md) | 仓库级的提交、脚本与业务规格书写规范：提交信息的内容与格式、保证规范生效的 Git 钩子、脚本入库时的换行与执行位，以及后端业务按表、前端业务按页面的 SPEC 粒度 |
 | [standard--codearts-traceability](specs/standard--codearts-traceability/spec.md) | backend/frontend 主规格末尾的 CodeArts 需求项链接、跨模块页面归属、待录入状态与双向追溯维护 |

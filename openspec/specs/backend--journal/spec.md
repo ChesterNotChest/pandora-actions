@@ -105,7 +105,7 @@
 - **THEN** 聚合值只反映该可见范围，不用公司口径的聚合绕过日志查看范围
 
 ### Requirement: 日志业务异常按统一错误族映射
-日志模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权日志。原文保存成功后的报告失败 SHALL 作为系统的独立结果标识，SHALL NOT 把已提交原文的保存结果改为失败。
+日志模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权日志。原文保存成功后的报告失败 SHALL 作为系统的独立结果标识，SHALL NOT 把已提交原文的保存结果改为失败。
 
 #### Scenario: 日志失败按操作条件映射
 - **WHEN** 日志操作出现下表所列失败
@@ -138,7 +138,7 @@
 
 ## 边界与依赖
 
-用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `backend--data-model-common`；物理字段、实体和仓储拆分遵循 `backend--data-access`。业务时区须显式配置并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。绿墙按业务日期聚合的读取口径由本规格负责，管理端首页 `frontend--admin-home` 只引用该读数，聚合与分页判据引用 `standard--api-read-pattern`，不在日志表另建统计表。
+用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `standard--backend-data-model-common`；物理字段、实体和仓储拆分遵循 `standard--backend-data-access`。业务时区须显式配置并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。绿墙按业务日期聚合的读取口径由本规格负责，管理端首页 `frontend--admin-home` 只引用该读数，聚合与分页判据引用 `standard--api-read-pattern`，不在日志表另建统计表。
 
 ## CodeArts 关联
 

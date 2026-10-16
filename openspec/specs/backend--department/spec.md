@@ -57,7 +57,7 @@
 - **THEN** 顺序一致，跨页不重不漏，分页结束判据见 `standard--api-read-pattern`
 
 ### Requirement: 部门业务异常按统一错误族映射
-部门模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权部门。本表未定义状态机或部门名唯一键，SHALL NOT 把重复部门名机械映射为 `STATE_CONFLICT`。
+部门模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权部门。本表未定义状态机或部门名唯一键，SHALL NOT 把重复部门名机械映射为 `STATE_CONFLICT`。
 
 #### Scenario: 部门失败按操作条件映射
 - **WHEN** 部门操作出现下表所列失败
@@ -84,7 +84,7 @@
 
 ## 边界与依赖
 
-成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门与团队是并列的组织维度：部门不包含团队，团队也不因没有部门归属而被隐藏或拒绝呈现（本轮已决）。本表遵循 `backend--data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `backend--data-access`，不在部门表另建统计表。
+成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门与团队是并列的组织维度：部门不包含团队，团队也不因没有部门归属而被隐藏或拒绝呈现（本轮已决）。本表遵循 `standard--backend-data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `standard--backend-data-access`，不在部门表另建统计表。
 
 ## CodeArts 关联
 
