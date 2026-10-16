@@ -46,8 +46,8 @@
 
 ## 7. frontend--admin-system
 
-- [ ] 7.1 实现「展示既有运行时信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-system.md 记录证据及真实依赖。
-- [ ] 7.2 实现「返回管理端首页」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-system.md 记录证据及真实依赖。
+- [x] 7.1 实现「展示既有运行时信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-system.md 记录证据及真实依赖。
+- [x] 7.2 实现「返回管理端首页」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-system.md 记录证据及真实依赖。
 
 ## 8. frontend--admin-task
 
