@@ -21,6 +21,13 @@
 - `flutter test --no-pub --concurrency=1 test/admin/system/runtime_facts_source_test.dart test/admin/system/system_view_model_test.dart`：15 条通过。
 - 此批不需要后端端口，不增加远端信息需求。页面控件与 Web 分支运行验证仍待后续批次。
 
+## 2026-10-17：会话与 API 隔离边界
+
+- 范围：共享鉴权接收端口、会话与本地持久化、端隔离、守卫、错误分类、运行时输入模型和未连接适配入口；不绑定具体 HTTP 业务接口。
+- 对该批 19 个文件／目录执行 `flutter analyze --no-pub`：无问题。
+- `flutter test --no-pub --concurrency=1 test/core/auth/app_failure_test.dart test/core/auth/auth_route_guard_test.dart test/core/auth/auth_session_controller_test.dart test/core/auth/session_store_test.dart test/core/runtime/runtime_info_test.dart`：70 条通过。
+- 测试用内存会话存储移至 `test/core/auth/`，生产代码不包含该测试实现。共用登录控件及两端外壳接线尚待各自批次验收。
+
 ## 尚未通过的全局检查
 
 - 全库静态检查仍有错误，已按所有权分配修复；不得将上述局部通过描述为全库通过。
