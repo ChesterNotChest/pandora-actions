@@ -8,7 +8,7 @@
 
 - 规格类型：单表。
 - 对应对象：任务。
-- 实现状态：本次仅对齐规格，未实施业务代码或数据库。
+- 实现状态：后端已实现（迁移脚本、实体与枚举、仓储、服务层、接口与测试）；前端页面尚未实现。实现所依赖的 `backend--user`、`backend--role-permission`、`backend--task-user` 尚未落地，相应缺口登记在根目录 `QUESTIONS.md`。
 
 ## Requirements
 
