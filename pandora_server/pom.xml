@@ -92,15 +92,16 @@
 			    ├── controller/    请求接入与响应组装
 			    ├── services/      业务逻辑
 			    ├── repositories/  数据访问
-			    ├── schema/        数据实体与 DTO
-			    └── tests/         测试（与上面四层平级）
+			    ├── schema/        持久化实体与枚举
+			    ├── requests/      请求、响应 DTO 与统一响应体
+			    └── tests/         测试（与上面五层平级）
 			src/resources/
 
 		不使用 src/main/java + src/test/java。
 		代价：偏离 Maven 约定，IDE 需手工标记源码根；
 		      测试类与被测类不同包，包级私有访问权限会丢失（影响很小）。
 
-		参见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 决策 D3。
+		参见 OpenSpec 主规范中的服务端基础与数据访问规范。
 	-->
 	<build>
 		<sourceDirectory>src</sourceDirectory>

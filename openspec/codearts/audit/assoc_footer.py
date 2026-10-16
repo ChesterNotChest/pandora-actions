@@ -25,6 +25,13 @@
 frontend → ``audit``（串行整合）。归属从 ``draft.json`` 派生（不写死份数）。
 ``--owner`` 必须与计划一致，避免跨模块写别人独占的规格。本工具不联远端、不建远端项、
 不改 ``modules/``。
+
+迁移映射（仅离线历史兼容）
+--------------------------
+主规格改名/合并后，缓存里的旧草稿仍写着旧规格名。``spec-migrations.json``
+（``--spec-migrations`` 或 ``CODEARTS_SPEC_MIGRATIONS``）是唯一登记来源；已登记的旧名只在
+**计划与覆盖判定**里归一成当前规格名，历史证据（旧草稿、远端描述、冻结基线）一律不改写。
+未登记的旧名照旧视为不存在：写盘目标必须真实存在，绝不为旧名字新建 SPEC。
 """
 
 from __future__ import annotations
@@ -103,6 +110,11 @@ def spec_requirements(specs_dir: Path, spec: str) -> list[str]:
 
 def load_drafts(modules_dir: Path,
                 cache_dir: Optional[Path] = None) -> tuple[dict[str, dict], list[str]]:
+    """读取 draft.json（原样，不做名字归一）。
+
+    ``specs`` / ``sources`` 里的旧规格名是历史写法，必须原样保留；归属与覆盖判定在
+    :func:`build_plan` 里按显式迁移映射用规范化副本进行（见 ``verify.spec_alias``）。
+    """
     drafts: dict[str, dict] = {}
     problems: list[str] = []
     for module in V.MODULES:
@@ -202,15 +214,29 @@ def project_name_of(checkpoints: dict[str, dict], specs_dir: Path, repo_root: Pa
 # --------------------------------------------------------------------------- #
 
 
-def owners_of(drafts: dict[str, dict]) -> dict[str, str]:
+def owners_of(drafts: dict[str, dict], migrations: Any = None) -> dict[str, str]:
+    """规格归属（键为**规范化后**的当前规格名）：前端固定 audit；业务主规格归登记的责任模块。
+
+    合并会让多个模块声明同一个当前规格（``backend--security`` → ``backend--user``），
+    所以业务主规格先按登记表定归属，绝不因为「common 也声明了」就把用户表规格改判给 common。
+    """
     declarers: dict[str, list[str]] = {}
     for key, draft in drafts.items():
         for spec in draft.get("specs") or []:
-            declarers.setdefault(spec, []).append(key)
+            if not isinstance(spec, str) or not spec:
+                continue
+            current = V.spec_alias(spec, migrations)
+            keys = declarers.setdefault(current, [])
+            if key not in keys:
+                keys.append(key)
     owners: dict[str, str] = {}
     for spec, keys in declarers.items():
-        if spec.startswith("frontend--"):
+        if V.registry_spec_name(spec, migrations).startswith("frontend--"):
             owners[spec] = AUDIT_OWNER
+            continue
+        primary = V.business_primary_owner(spec, migrations)
+        if primary and primary in keys:
+            owners[spec] = primary
         elif len(keys) == 1:
             owners[spec] = keys[0]
         elif "common" in keys:
@@ -280,12 +306,34 @@ def relative_to_repo(path: Any, repo_root: Path) -> str:
 
 def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
                notes: dict[str, dict], *, cache_dir: Optional[Path] = None,
-               notes_path: Optional[Path] = None) -> dict:
+               notes_path: Optional[Path] = None,
+               spec_migrations: Any = None,
+               migrations_path: Optional[Path] = None) -> dict:
+    """出关联区计划。
+
+    ``spec_migrations`` 给定时按它归一（测试可直接注入）；不给则从 ``migrations_path``
+    （默认 ``openspec/codearts/spec-migrations.json`` / ``CODEARTS_SPEC_MIGRATIONS``）读取。
+    **计划与写盘都用规范化后的当前规格名**：否则改名后的 SPEC 会被当成不存在，甚至被
+    ``apply --write`` 新建出一个「旧名字的幻影 SPEC」。
+    """
+    migration_problems: list[str] = []
+    migrations = spec_migrations
+    if migrations is None:
+        migrations, migration_problems = V.load_migrations(migrations_path)
     drafts, draft_problems = load_drafts(modules_dir, cache_dir)
     checkpoints, checkpoint_problems = load_checkpoints(modules_dir, cache_dir)
     support = V._load_support_module()
-    owners = owners_of(drafts)
-    declared = {spec for draft in drafts.values() for spec in draft.get("specs") or []}
+    owners = owners_of(drafts, migrations)
+    declared: set[str] = set()
+    legacy_declared: dict[str, set[str]] = {}
+    for draft in drafts.values():
+        for spec in draft.get("specs") or []:
+            if not isinstance(spec, str) or not spec:
+                continue
+            current = V.spec_alias(spec, migrations)
+            declared.add(current)
+            if current != spec:
+                legacy_declared.setdefault(current, set()).add(spec)
     project_name, name_evidence = project_name_of(checkpoints, specs_dir, repo_root)
 
     # 每个规格的真实覆盖模块（Story 来源证据）；用于判断是否需要分段说明
@@ -297,7 +345,7 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
                 continue
             specs_of_story, _ = V.draft_conditions(node)
             for spec_name in specs_of_story:
-                coverers.setdefault(spec_name, set()).add(key)
+                coverers.setdefault(V.spec_alias(spec_name, migrations), set()).add(key)
 
     specs_plan: dict[str, dict] = {}
     for spec in sorted(declared):
@@ -315,16 +363,26 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
             nodes = walk_nodes(drafts.get(key) or {})
             if not nodes:
                 continue
-            # 只保留真正覆盖本规格的 Story，以及它们所属的 Feature/Epic
+            # 只保留真正覆盖本规格的 Story，以及它们所属的 Feature/Epic。
+            # 归一按 **pair** 做：单条 Requirement 换挂（如 data-access → user）时，
+            # 来源规格名归一后并不等于目标规格，必须看 Requirement 的落点。
             story_hits: list[dict] = []
             for node in nodes:
                 if node["level"] != "story":
                     continue
-                specs, pairs = V.draft_conditions(node)
-                if spec not in specs:
+                story_specs, pairs = V.draft_conditions(node)
+                relevant = {V.spec_alias(name, migrations) for name in story_specs}
+                by_spec: dict[str, list[str]] = {}
+                for source_spec, requirement in pairs:
+                    for target_spec, target_req in V.requirement_targets(source_spec, requirement,
+                                                                        migrations):
+                        relevant.add(target_spec)
+                        bucket = by_spec.setdefault(target_spec, [])
+                        if target_req not in bucket:
+                            bucket.append(target_req)
+                if spec not in relevant:
                     continue
-                story_hits.append({"node": node,
-                                   "requirements": [req for s, req in pairs if s == spec]})
+                story_hits.append({"node": node, "requirements": by_spec.get(spec, [])})
             if not story_hits:
                 continue
             hit_features = {hit["node"]["feature_key"] for hit in story_hits}
@@ -388,7 +446,7 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
             spec_text = read_exact(spec_file)
             headings = len(V.real_footer_matches(spec_text))
         entry_plan = {
-            "owner": owners.get(spec, ""), "category": V.spec_category(spec),
+            "owner": owners.get(spec, ""), "category": V.spec_category(spec, migrations),
             "path": f"openspec/specs/{spec}/spec.md",
             "requirements": requirements, "covered_requirements": covered,
             "uncovered_requirements": uncovered,
@@ -399,6 +457,8 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
             "blockers": blockers + ([f"[{spec}] 没有任何 draft.sources 覆盖以下 Requirement："
                                      + "、".join(uncovered)] if uncovered else []),
             "url_ready": url_ready, "writable": url_ready and not uncovered and bool(owners.get(spec)),
+            #: 计划键是**当前**规格名；这里如实记录它是由哪些改名前的旧名归一而来
+            "legacy_specs": sorted(legacy_declared.get(spec, ())),
         }
         specs_plan[spec] = entry_plan
 
@@ -406,17 +466,22 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
     for spec in sorted(set(owners) - set(specs_plan)):
         requirements = spec_requirements(specs_dir, spec)
         specs_plan[spec] = {
-            "owner": owners.get(spec, ""), "category": V.spec_category(spec),
+            "owner": owners.get(spec, ""), "category": V.spec_category(spec, migrations),
             "path": f"openspec/specs/{spec}/spec.md", "requirements": requirements,
             "covered_requirements": [], "uncovered_requirements": requirements,
             "modules": [], "rows": [],
             "blockers": [f"[{spec}] 没有任何 draft.sources 覆盖本规格 Requirement"],
             "url_ready": False, "writable": False,
+            "legacy_specs": sorted(legacy_declared.get(spec, ())),
         }
 
     rows_total = sum(len(s["rows"]) for s in specs_plan.values())
     rows_confirmed = sum(1 for s in specs_plan.values() for r in s["rows"]
                          if r["url_state"] == "confirmed")
+    migrations_summary = (migrations.summary() if migrations is not None
+                          else {"source": "", "spec_aliases": 0, "requirement_aliases": 0,
+                                "spec_pairs": [], "requirement_pairs": [],
+                                "scope": "迁移映射不可用"})
     plan = {
         "generated_at": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z"),
         "project": {"name": project_name, "id": PROJECT_ID, "name_evidence": name_evidence},
@@ -435,12 +500,15 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
                             for key, entry in sorted(checkpoints.items())},
             "live_check": ("有真实 checkpoint 可供核对" if checkpoints
                            else "无 checkpoint：只能出计划，未实时核验"),
+            "spec_migrations": migrations_summary,
             "rules": [
                 "行只引用**实际覆盖该规格**的 Epic/Feature/Story（来自 draft.sources）",
                 "Feature 的覆盖范围 = 其 Story 来源需求并集；Epic 的覆盖范围 = 该模块对本规格的需求并集",
                 "覆盖列 = 精确 Requirement 名（+ 计划备注）；不得为页面分段新建远端项",
                 "只有 detail_url 已确证（checked_at + ID 一致）才可写；否则只出计划",
                 "写 SPEC 时只改末尾 CodeArts 关联区，正文与围栏模板逐字节不变",
+                "计划键与写盘目标都用**当前**规格名：改名前的旧名按 spec-migrations.json 归一，"
+                "绝不新建旧名字的 SPEC，也不改写任何历史证据（旧草稿、远端描述、冻结基线）",
             ],
         },
         "summary": {
@@ -454,7 +522,9 @@ def build_plan(specs_dir: Path, modules_dir: Path, repo_root: Path,
                    for owner in sorted({o for o in owners.values() if o})},
         "notes_hook": {"path": relative_to_repo(notes_path or DEFAULT_NOTES, repo_root),
                        "format": {"<spec>": {"<source_key>": "行内备注（逐字采用）"}}},
-        "problems": draft_problems + checkpoint_problems,
+        "problems": draft_problems + checkpoint_problems + migration_problems,
+        #: 迁移映射坏了必须单独可见（它会让旧规格名静默退回「未登记」）
+        "migration_problems": list(migration_problems),
         "specs": specs_plan,
     }
     return plan
@@ -472,6 +542,20 @@ def render_plan_md(plan: dict) -> str:
     out.append(f"- 生成时间：`{plan['generated_at']}`")
     out.append(f"- 项目：{plan['project']['name']}（`{plan['project']['id']}`）"
                f"，证据：{plan['project']['name_evidence']}")
+    migrations = plan["evidence"].get("spec_migrations") or {}
+    if migrations.get("spec_aliases") or migrations.get("requirement_aliases"):
+        out.append(f"- 迁移映射（**仅离线历史兼容，未实时回读**）：`{migrations.get('source')}`｜"
+                   f"规格 {migrations.get('spec_aliases')} 条 / Requirement "
+                   f"{migrations.get('requirement_aliases')} 条；计划键与写盘目标都用归一后的"
+                   "**当前**规格名，历史证据（旧草稿、远端描述、冻结基线）一律不改写，"
+                   "也绝不新建旧名字的 SPEC")
+        for pair in migrations.get("spec_pairs") or []:
+            out.append(f"  - {pair}")
+        for pair in migrations.get("requirement_pairs") or []:
+            out.append(f"  - {pair}")
+    else:
+        out.append("- 迁移映射：未登记（未提供 `spec-migrations.json`；旧规格名一律按未登记处理，"
+                   "不会自动当合法）")
     out.append(f"- 纳入范围：**{s['specs']} 份 SPEC / {s['requirements']} 条 Requirement**；"
                f"计划引用 **{s['rows']} 行**（Epic/Feature/Story）")
     out.append(f"- 可写（URL 全部确证且覆盖完整）：**{s['writable']}** 份；"
@@ -500,6 +584,9 @@ def render_plan_md(plan: dict) -> str:
                    f"现有关联区：{entry.get('footer_state', 'absent')}"
                    + ("（⚠ 出现多个关联区标题，需人工确认）"
                       if entry.get("footer_state") == "duplicate" else ""))
+        if entry.get("legacy_specs"):
+            out.append(f"- 旧规格名（按迁移映射归一到 `{spec}`）："
+                       + "、".join(f"`{old}`" for old in entry["legacy_specs"]))
         if entry["rows"]:
             out.append("")
             out.append("| 模块 | 层级 | 来源标识 | 工作项 ID | URL | 覆盖范围（计划文本） |")
@@ -644,6 +731,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--plan-json", default=None, help="默认写入 <cache-dir>/audit/assoc-plan.json")
     parser.add_argument("--plan-md", default=None, help="默认写入 <cache-dir>/audit/assoc-plan.md")
     parser.add_argument("--notes", default=None, help="默认 <cache-dir>/audit/assoc-notes.json")
+    parser.add_argument("--spec-migrations", default=None,
+                        help="显式迁移映射 JSON（旧规格名 / 旧 Requirement 名 → 当前名字）："
+                             "默认 openspec/codearts/spec-migrations.json，可用 "
+                             "CODEARTS_SPEC_MIGRATIONS 覆盖。**仅离线历史兼容**：计划键与写盘"
+                             "目标用归一后的当前规格名，历史证据一律不改写；未登记的旧名照旧"
+                             "视为不存在（不会新建旧名字的 SPEC）")
     parser.add_argument("--write", action="store_true", help="apply 时真正写入 SPEC（默认 dry-run）")
     parser.add_argument("--json", action="store_true", help="stdout 输出 JSON（提示走 stderr）")
     args = parser.parse_args(argv)
@@ -657,8 +750,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     notes_path = Path(args.notes) if args.notes else cache_audit / "assoc-notes.json"
     notes = json.loads(notes_path.read_text(encoding="utf-8")) if notes_path.is_file() else {}
     plan = build_plan(specs_dir, modules_dir, V.REPO_ROOT, notes, cache_dir=cache_dir,
-                      notes_path=notes_path)
+                      notes_path=notes_path,
+                      migrations_path=(Path(args.spec_migrations)
+                                       if args.spec_migrations else None))
     specs = plan["specs"]
+    # 迁移映射坏了 = 旧规格名会静默退回「未登记」：任何命令都不得当作成功
+    migration_problems = list(plan.get("migration_problems") or [])
 
     if args.command == "plan":
         plan_json.parent.mkdir(parents=True, exist_ok=True)
@@ -668,16 +765,20 @@ def main(argv: Optional[list[str]] = None) -> int:
         plan_md.write_text(render_plan_md(plan), encoding="utf-8", newline="\n")
         banner = sys.stderr if args.json else sys.stdout
         print(f"计划已写入：{plan_json} 与 {plan_md}", file=banner)
+        for problem in migration_problems:
+            print(f"! {problem}", file=sys.stderr)
         if args.json:
             print(json.dumps({"summary": plan["summary"], "plan_json": str(plan_json),
-                              "plan_md": str(plan_md)}, ensure_ascii=False, indent=2))
-        return 0
+                              "plan_md": str(plan_md),
+                              "migration_problems": migration_problems},
+                             ensure_ascii=False, indent=2))
+        return 1 if migration_problems else 0
 
     targets = [args.spec] if args.spec else sorted(specs)
     if args.spec is None and args.owner:
         # 不给 --spec 时按归属批量（串行）：如 `apply --owner audit --write` 只处理 16 份前端
         targets = [spec for spec in targets if (specs.get(spec) or {}).get("owner") == args.owner]
-    failures = 0
+    failures = len(migration_problems)
     results: list[dict] = []
     for spec in targets:
         entry = specs.get(spec)
@@ -694,6 +795,12 @@ def main(argv: Optional[list[str]] = None) -> int:
                   "writable": entry["writable"], "rows": len(entry["rows"]),
                   "blockers": entry["blockers"]}
 
+        if not path.is_file():
+            # 目标 SPEC 不存在（例如传了迁移前的旧规格名）：**绝不新建文件**
+            record["state"] = "spec_missing"
+            failures += 1
+            results.append(record)
+            continue
         if args.command in ("render", "apply"):
             if not entry["rows"]:
                 record["state"] = "no_rows"
@@ -741,10 +848,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         results.append(record)
 
     payload = {"generated_at": plan["generated_at"], "plan_summary": plan["summary"],
-               "results": results, "failures": failures}
+               "results": results, "failures": failures,
+               "migration_problems": migration_problems}
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
+        for problem in migration_problems:
+            print(f"! {problem}")
         for record in results:
             if record.get("footer"):
                 print(record["footer"])

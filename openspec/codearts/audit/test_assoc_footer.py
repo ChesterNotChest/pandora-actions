@@ -111,6 +111,9 @@ class AssocFooterTest(unittest.TestCase):
         return {"base": base, "specs_dir": specs_dir, "modules_dir": modules_dir,
                 # 隔离用空缓存目录：绝不读仓库真实 .cache/codearts（缓存缺失即未实时核验）
                 "cache_dir": base / "cache",
+                # 隔离用不存在的迁移映射：真实 spec-migrations.json 由父代理并行写入，
+                # 与这些合成 fixture 的规格名无关（需要映射的用例显式传 --spec-migrations）
+                "no_migrations": base / "_no_migrations.json",
                 "spec_path": specs_dir / "backend--user" / "spec.md",
                 "plan_json": base / "plan.json", "plan_md": base / "plan.md",
                 "draft": draft}
@@ -118,12 +121,14 @@ class AssocFooterTest(unittest.TestCase):
     def plan_args(self, case: dict, *extra: str) -> list[str]:
         return ["plan", "--specs-dir", str(case["specs_dir"]), "--modules-dir",
                 str(case["modules_dir"]), "--cache-dir", str(case["cache_dir"]),
+                "--spec-migrations", str(case["no_migrations"]),
                 "--plan-json", str(case["plan_json"]),
                 "--plan-md", str(case["plan_md"]), *extra]
 
     def apply_args(self, case: dict, *extra: str) -> list[str]:
         return ["--specs-dir", str(case["specs_dir"]), "--modules-dir",
-                str(case["modules_dir"]), "--cache-dir", str(case["cache_dir"]), *extra]
+                str(case["modules_dir"]), "--cache-dir", str(case["cache_dir"]),
+                "--spec-migrations", str(case["no_migrations"]), *extra]
 
     def load_plan(self, case: dict) -> dict:
         return json.loads(case["plan_json"].read_text(encoding="utf-8"))
@@ -383,7 +388,8 @@ class AssocFooterTest(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = V.main(["--specs-dir", str(case["specs_dir"]), "--modules-dir",
                            str(case["modules_dir"]), "--cache-dir", str(case["cache_dir"]),
-                           "--no-manifest", "--json", "--write-report", str(report)])
+                           "--no-manifest", "--json", "--write-report", str(report),
+                           "--spec-migrations", str(case["no_migrations"])])
         self.assertEqual(code, 0)
         payload = json.loads(out.getvalue())
         self.assertIn("counts", payload)
@@ -423,6 +429,143 @@ class AssocFooterTest(unittest.TestCase):
         self.assertEqual(plan["summary"]["rows"], 0)
         self.assertIn("未实时核验", plan["evidence"]["live_check"])
         self.assertEqual(len(plan["problems"]), 24, "12 个模块的 draft 与 remote 都必须报缺")
+
+
+# -- 显式迁移映射：计划/写盘都用当前规格名，绝不新建旧名字的 SPEC ------------- #
+
+
+class SpecMigrationFooterTest(unittest.TestCase):
+    """改名后的关联区助手：计划键与写盘目标都归一到当前规格名。
+
+    合成结构：``backend--data-access`` 已改名为 ``standard--backend-data-access``，
+    但草稿仍声明旧名、checkpoint 也仍是旧名；映射文件是临时 fixture。
+    """
+
+    maxDiff = None
+    RENAMED = "standard--backend-data-access"
+    LEGACY = "backend--data-access"
+    R_BOUNDARY = "数据访问边界"
+    R_PASSWORD = "密码的散列转换与持久化集中在一处"
+
+    def setUp(self) -> None:
+        RUN_DIR.mkdir(parents=True, exist_ok=True)
+
+    def tearDown(self) -> None:
+        problem = stage.remove_run_dir(RUN_DIR)
+        if problem:
+            self.fail(problem)
+
+    def make_case(self, name: str) -> dict:
+        base = RUN_DIR / name
+        specs_dir = base / "specs"
+        modules_dir = base / "modules"
+        spec_text = ("# " + self.RENAMED + " Specification（fixture）\n\n## Requirements\n\n"
+                     f"### Requirement: {self.R_BOUNDARY}\n系统 SHALL 约束边界。\n\n"
+                     f"### Requirement: {self.R_PASSWORD}\n系统 SHALL 集中处理密码散列。\n")
+        (specs_dir / self.RENAMED).mkdir(parents=True)
+        (specs_dir / self.RENAMED / "spec.md").write_text(spec_text, encoding="utf-8",
+                                                          newline="\n")
+        module_draft = stage.draft("common", "公共能力", [self.LEGACY], {
+            "key": "common.epic", "name": "公共能力", "summary": "非业务后端规格的远端承载",
+            "features": [
+                {"key": "common.feature.data", "name": "数据访问", "summary": "数据访问",
+                 "stories": [
+                     stage.story("common.story.boundary", "数据访问边界",
+                                 [(self.LEGACY, [self.R_BOUNDARY])]),
+                     stage.story("common.story.password", "密码散列集中处理",
+                                 [(self.LEGACY, [self.R_PASSWORD])]),
+                 ]},
+            ],
+        })
+        folder = modules_dir / "common"
+        folder.mkdir(parents=True)
+        (folder / "draft.json").write_text(json.dumps(module_draft, ensure_ascii=False, indent=2),
+                                           encoding="utf-8", newline="\n")
+        (folder / "remote.json").write_text(
+            json.dumps(stage.build_checkpoint(module_draft, module_id=9002, issue_start=200001),
+                       ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+        migrations = base / "spec-migrations.json"
+        migrations.write_text(json.dumps({
+            "schema_version": 1,
+            "spec_aliases": {self.LEGACY: self.RENAMED},
+            "requirement_aliases": [],
+        }, ensure_ascii=False), encoding="utf-8", newline="\n")
+        return {"base": base, "specs_dir": specs_dir, "modules_dir": modules_dir,
+                "cache_dir": base / "empty-cache", "migrations": migrations,
+                "no_migrations": base / "_no_migrations.json",
+                "plan_json": base / "plan.json", "plan_md": base / "plan.md",
+                "spec_path": specs_dir / self.RENAMED / "spec.md"}
+
+    def args(self, case: dict, migrations: bool, *extra: str) -> list[str]:
+        return ["--specs-dir", str(case["specs_dir"]), "--modules-dir", str(case["modules_dir"]),
+                "--cache-dir", str(case["cache_dir"]),
+                "--spec-migrations", str(case["migrations"] if migrations
+                                         else case["no_migrations"]), *extra]
+
+    def test_plan_and_write_use_the_current_spec_name(self) -> None:
+        case = self.make_case("migrate-plan")
+        args = ["plan", *self.args(case, True),
+                "--plan-json", str(case["plan_json"]), "--plan-md", str(case["plan_md"])]
+        self.assertEqual(AF.main(args), 0)
+        plan = json.loads(case["plan_json"].read_text(encoding="utf-8"))
+        self.assertNotIn(self.LEGACY, plan["specs"], "计划键必须是当前规格名")
+        entry = plan["specs"][self.RENAMED]
+        self.assertEqual(entry["owner"], "common")
+        self.assertEqual(entry["legacy_specs"], [self.LEGACY])
+        self.assertEqual(entry["requirements"], [self.R_BOUNDARY, self.R_PASSWORD])
+        self.assertEqual(entry["uncovered_requirements"], [])
+        self.assertEqual([r["source_key"] for r in entry["rows"]],
+                         ["common.epic", "common.feature.data", "common.story.boundary",
+                          "common.story.password"])
+        self.assertTrue(entry["writable"])
+        md = case["plan_md"].read_text(encoding="utf-8")
+        self.assertIn("仅离线历史兼容", md)
+        self.assertIn(self.LEGACY, md)
+
+        # dry-run 不落盘；显式 --write 才写当前规格
+        before = case["spec_path"].read_text(encoding="utf-8")
+        self.assertEqual(AF.main(["apply", *self.args(case, True), "--spec", self.RENAMED,
+                                  "--owner", "common"]), 0)
+        self.assertEqual(case["spec_path"].read_text(encoding="utf-8"), before)
+        self.assertEqual(AF.main(["apply", *self.args(case, True), "--spec", self.RENAMED,
+                                  "--owner", "common", "--write"]), 0)
+        written = case["spec_path"].read_text(encoding="utf-8")
+        self.assertTrue(written.startswith(before.rstrip() + "\n"))
+        self.assertEqual(V.parse_spec_footer(written)["present"], True)
+        self.assertFalse((case["specs_dir"] / self.LEGACY).exists(),
+                         "绝不为旧规格名新建幻影 SPEC")
+        self.assertEqual(AF.main(["check", *self.args(case, True), "--spec", self.RENAMED]), 0)
+
+    def test_legacy_spec_name_is_never_created(self) -> None:
+        """没有映射时旧名仍是旧名：助手只出计划，传旧名不得新建 SPEC（fail-closed）。"""
+        case = self.make_case("migrate-legacy")
+        args = ["plan", *self.args(case, False),
+                "--plan-json", str(case["plan_json"]), "--plan-md", str(case["plan_md"])]
+        self.assertEqual(AF.main(args), 0)
+        plan = json.loads(case["plan_json"].read_text(encoding="utf-8"))
+        self.assertIn(self.LEGACY, plan["specs"])
+        self.assertEqual(plan["specs"][self.LEGACY]["requirements"], [],
+                         "当前目录里没有这个规格：计划如实为空")
+        self.assertNotIn(self.RENAMED, plan["specs"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = AF.main(["apply", *self.args(case, False), "--spec", self.LEGACY,
+                            "--owner", "common", "--write", "--json"])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out.getvalue())["results"][0]["state"], "spec_missing")
+        self.assertFalse((case["specs_dir"] / self.LEGACY).exists(),
+                         "写盘目标必须是真实存在的当前 SPEC，绝不新建旧名字的文件")
+
+    def test_broken_mapping_file_fails_closed(self) -> None:
+        case = self.make_case("migrate-broken")
+        case["migrations"].write_text('{"schema_version": 9}', encoding="utf-8", newline="\n")
+        code = AF.main(["plan", *self.args(case, True),
+                        "--plan-json", str(case["plan_json"]), "--plan-md", str(case["plan_md"])])
+        self.assertEqual(code, 1, "结构非法的迁移映射不得当作成功")
+        plan = json.loads(case["plan_json"].read_text(encoding="utf-8"))
+        self.assertTrue(plan["migration_problems"])
+        self.assertIn("schema_version", plan["migration_problems"][0])
+        self.assertFalse((case["specs_dir"] / self.LEGACY).exists())
 
 
 if __name__ == "__main__":

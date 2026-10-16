@@ -81,7 +81,7 @@
 - **THEN** 顺序一致，跨页不重不漏，分页结束判据见 `standard--api-read-pattern`
 
 ### Requirement: 团队业务异常按统一错误族映射
-团队模块 SHALL 把本表可预期的失败映射到 `backend--server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权团队。本表未定义状态机或团队名唯一键，SHALL NOT 把重复团队名机械映射为 `STATE_CONFLICT`；缺少部门归属 SHALL NOT 被映射为任何失败。
+团队模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权团队。本表未定义状态机或团队名唯一键，SHALL NOT 把重复团队名机械映射为 `STATE_CONFLICT`；缺少部门归属 SHALL NOT 被映射为任何失败。
 
 #### Scenario: 团队失败按操作条件映射
 - **WHEN** 团队操作出现下表所列失败
@@ -108,7 +108,7 @@
 
 ## 边界与依赖
 
-团队成员见 `backend--user-team`，负责人自身的部门关系见 `backend--user-department`，树形呈现仍见 `frontend--admin-organization`。团队权限使用 `backend--role-permission` 的权威团队列，不扩大任何职位的放行准则，也不改动部门的创建边界。本轮已决：团队不绑定部门，创建与任命不再要求「先加入本部门」，用户—部门关系与用户—团队关系相互独立、均为多对多。本表遵循 `backend--data-model-common` 的全局实体逻辑删除要求。团队集合读取与团队数计数作为管理端首页「团队数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `backend--data-access`，不在团队表另建统计表。
+团队成员见 `backend--user-team`，负责人自身的部门关系见 `backend--user-department`，树形呈现仍见 `frontend--admin-organization`。团队权限使用 `backend--role-permission` 的权威团队列，不扩大任何职位的放行准则，也不改动部门的创建边界。本轮已决：团队不绑定部门，创建与任命不再要求「先加入本部门」，用户—部门关系与用户—团队关系相互独立、均为多对多。本表遵循 `standard--backend-data-model-common` 的全局实体逻辑删除要求。团队集合读取与团队数计数作为管理端首页「团队数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `standard--backend-data-access`，不在团队表另建统计表。
 
 ## CodeArts 关联
 

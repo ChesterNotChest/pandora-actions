@@ -14,10 +14,11 @@ pandora_server/
 ├── src/
 │   ├── com/pandora/server/
 │   │   ├── controller/     请求接入层：校验、调用 service、组装响应
-│   │   ├── services/       业务逻辑层：事务边界在这里
+│   │   ├── services/       业务逻辑层：Service 门面、Module 实现与事务边界
 │   │   ├── repositories/   数据访问层：Spring Data JPA
-│   │   ├── schema/         数据形状：实体、DTO、枚举
-│   │   ├── tests/          测试（与上面四层平级）
+│   │   ├── schema/         持久化数据形状：实体、枚举
+│   │   ├── requests/       接口通讯形状：请求、响应 DTO、统一响应体
+│   │   ├── tests/          测试（与上面五层平级）
 │   │   └── PandoraServerApplication.java
 │   └── resources/
 │       ├── application.yml
@@ -30,8 +31,14 @@ pandora_server/
 ### ⚠️ 这不是标准的 Maven 布局
 
 标准布局是 `src/main/java` + `src/test/java`。本工程**有意**改成 `src/` 直接承载源码、
-`tests` 与其他四层平级。`pom.xml` 中通过 `sourceDirectory` / `testSourceDirectory`
+`tests` 与其他五层平级。`pom.xml` 中通过 `sourceDirectory` / `testSourceDirectory`
 显式配置。
+
+目录职责以 `../openspec/specs/standard--backend-server-foundation/spec.md` 与
+`../openspec/specs/standard--backend-data-access/spec.md` 为准。控制器只调用 Service 门面；
+身份校验、资源权限判定与事务边界在 Service 的公开方法上。复杂实现可拆到同领域
+Module，跨领域调用对方的实现。每张业务实体表或关联表分别对应一个仓储文件与
+一个实体文件；接口请求与响应使用 `requests/` 中的形状。
 
 **两条代价，知情后使用：**
 
@@ -134,7 +141,7 @@ GET /actuator/health
 服务端目前**只有基础设施**：分层骨架、统一响应体、全局异常处理、健康检查、
 数据库接入、迁移链路。
 
-**没有任何业务实体或接口** —— 需求文档尚在分析中，此处刻意不引入业务假设。
+目前尚未实现业务实体或接口，业务要求见 `../openspec/specs/backend--*/spec.md`。
 第一个真实业务表应作为 `V2__` 迁移脚本加入。
 
 见 `../openspec/changes/archive/2026-09-19-bootstrap-scaffold/`。

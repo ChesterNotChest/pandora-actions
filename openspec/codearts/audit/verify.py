@@ -30,6 +30,18 @@
   字段与判据全部取自 ``scripts/codearts_req.py`` 的当前实现（Checkpoint.SCHEMA_VERSION=2、
   items 字段集、compare_issue、validate_detail_url、build_description），不猜测 schema。
 
+显式迁移映射（仅离线历史兼容）
+------------------------------
+主规格改名/合并（``backend--<x>`` → ``standard--backend-<x>``、``backend--security`` 并入
+``backend--user``、个别 Requirement 换挂）之后，**历史证据不会跟着变**：缓存里的旧草稿、
+固定提交上的远端描述、冻结基线仍写着旧名字。``openspec/codearts/spec-migrations.json``
+（``--spec-migrations`` 或 ``CODEARTS_SPEC_MIGRATIONS``；结构见 ``scripts/spec_migrations.py``）
+是**唯一**登记来源。已登记的旧规格名 / 旧 Requirement 名只在**判定副本**里归一，用于来源
+存在性、覆盖统计、关联区覆盖范围与冻结基线比对；**证据文本一律原样读取、原样比对**：
+本工具不改写远端描述、旧草稿或冻结基线，也不代替实时回读。未登记的名字照旧判 FAIL ——
+绝不因为「像旧名字」就放过，也绝不为了绿检查忽略证据。缺映射文件 = 未登记任何映射，
+行为与迁移前完全一致。
+
 判定分级
 --------
 ``FAIL``    结构错误、假 source（规格或 Requirement 不存在）、业务主规格漏
@@ -87,6 +99,18 @@ PROJECT_ID = "63a38a7675b34b5a8dfec42659837fe6"  # README 记录的项目 ID
 DEFAULT_CACHE_DIR = Path(os.environ.get("CODEARTS_CACHE_DIR")
                          or (REPO_ROOT / ".cache" / "codearts"))
 
+#: 显式迁移映射解析器（``openspec/codearts/scripts/spec_migrations.py``）。
+#: 映射文件默认 ``openspec/codearts/spec-migrations.json``，可用 ``--spec-migrations``
+#: 或环境变量 ``CODEARTS_SPEC_MIGRATIONS`` 覆盖。解析器缺失时**不静默假装有映射**：
+#: ``load_migrations`` 会如实报告，未登记名字照旧判失败。
+SCRIPTS_DIR = CODEARTS_DIR / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+try:
+    import spec_migrations  # noqa: E402  （同仓库脚本，只读解析迁移映射）
+except Exception:            # pragma: no cover - 解析器随仓库提交，缺失即环境不完整
+    spec_migrations = None
+
 # --------------------------------------------------------------------------- #
 # 模块登记（README「模块与责任」＋本轮公共协作分工）
 # --------------------------------------------------------------------------- #
@@ -122,10 +146,10 @@ MODULES: list[dict[str, Any]] = [
          frontend=["frontend--admin-shell", "frontend--field-home",
                    "frontend--field-navigation", "frontend--design-language",
                    "frontend--client-entrypoints", "frontend--admin-system"],
-         nonbiz=["backend--api-contract", "backend--data-access",
-                 "backend--data-model-common", "backend--server-foundation",
-                 "backend--transport-security", "backend--containerized-deployment",
-                 "backend--admin-web-hosting", "backend--security"]),
+         nonbiz=["standard--backend-api-contract", "standard--backend-data-access",
+                 "standard--backend-data-model-common", "standard--backend-server-foundation",
+                 "standard--backend-transport-security", "standard--backend-containerized-deployment",
+                 "standard--backend-admin-web-hosting"]),
 ]
 
 MODULE_BY_KEY = {m["key"]: m for m in MODULES}
@@ -211,6 +235,11 @@ class Audit:
     spec_footers: dict[str, Any] = field(default_factory=dict)
     started_at: str = ""
     auxiliary_probes: list[str] = field(default_factory=list)
+    #: 显式迁移映射（spec-migrations.json）：**只**用于把已登记的旧规格名/旧 Requirement 名
+    #: 归一成当前名字来判定覆盖与归属；证据文本本身始终原样读取、原样比对。
+    migrations: Any = None
+    #: 迁移映射本身的问题（结构非法/读不了）：必须报出来，不能静默当「未登记」。
+    migration_problems: list[str] = field(default_factory=list)
 
     def add(self, severity: str, code: str, module: str, message: str, evidence: str = "") -> None:
         self.issues.append(Issue(severity, code, module, message, evidence))
@@ -230,6 +259,175 @@ def _sha256_prefix(path: Path) -> str:
 
 def _mtime(path: Path) -> str:
     return datetime.fromtimestamp(path.stat().st_mtime).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+
+# --------------------------------------------------------------------------- #
+# 显式迁移映射：离线历史兼容（不改写任何历史证据）
+# --------------------------------------------------------------------------- #
+#
+# 必须分清两种「名字」，否则会把历史证据读坏：
+#
+#   * **证据文本**：``draft.sources``、``remote.json`` 的 ``expected_description`` /
+#     ``response.description``、冻结基线 ``items``/``specs``、主 SPEC 关联区里**已写下**的行。
+#     这些是固定提交上的历史事实，一律**原样读取、原样比对**——本模块绝不把远端文本
+#     或旧草稿改写成新规格名（否则就是伪造证据）。
+#   * **判定用副本**：覆盖核验、footer 覆盖范围、关联区计划、冻结基线比对使用规范化副本：
+#     旧规格名/旧 Requirement 名按 ``spec-migrations.json`` **显式登记**翻译成当前名字后
+#     再与 ``openspec/specs`` 比对，避免改名/合并造成「假的不存在 / 覆盖缺失」。
+#
+# 未登记的名字原样返回，照旧判失败；合并进同一 SPEC 的重复来源在这里去重。
+
+#: 登记表里出现过的全部规格名（用于「当前名 → 登记名」的回查短路，避免目标名歧义）。
+REGISTRY_SPEC_NAMES: frozenset[str] = frozenset(
+    {m["primary"] for m in MODULES if m.get("primary")}
+    | {s for m in MODULES for s in (m.get("frontend") or [])}
+    | {s for m in MODULES for s in (m.get("nonbiz") or [])}
+    | set(FRONTEND_SEGMENT_OWNERS) | set(NONBIZ_SPECS) | set(BUSINESS_PRIMARY)
+)
+
+
+def load_migrations(path: Optional[Path] = None) -> tuple[Any, list[str]]:
+    """读取显式迁移映射；返回 ``(映射或 None, 问题列表)``。
+
+    文件不存在 = 没有登记任何映射（不是问题）；文件存在但读不了/结构非法 = 如实报告。
+    """
+    if spec_migrations is None:
+        return None, [f"迁移映射解析器不可用：{SCRIPTS_DIR / 'spec_migrations.py'}"
+                      "（旧规格名将按未登记处理，不会自动当合法）"]
+    return spec_migrations.load_or_report(path)
+
+
+def spec_alias(spec: Any, migrations: Any = None) -> Any:
+    """规格名归一（旧 → 当前）；未登记原样返回。"""
+    if migrations is None or not isinstance(spec, str):
+        return spec
+    return migrations.spec(spec)
+
+
+def requirement_alias(spec: Any, requirement: Any, migrations: Any = None) -> tuple[Any, Any]:
+    """``(规格, Requirement)`` 归一；``requirement_aliases`` 优先于 ``spec_aliases``。"""
+    if migrations is None:
+        return (spec, requirement)
+    return migrations.requirement(spec, requirement)
+
+
+def requirement_targets(spec: Any, requirement: Any, migrations: Any = None) -> list[tuple[Any, Any]]:
+    """一条旧合同可拆入多条当前要求，验证与覆盖必须检查全部落点。"""
+    if migrations is None:
+        return [(spec, requirement)]
+    return migrations.pairs(spec, [requirement])
+
+
+def resolve_spec_reference(audit: Audit, spec: Any) -> tuple[Optional[dict], str]:
+    """按当前 ``openspec/specs`` 解析规格引用（含已登记旧名）。
+
+    返回 ``(规格信息, 解析后的规格名)``；未登记或目标不存在时信息为 ``None``（调用方判失败）。
+    """
+    if isinstance(spec, str) and spec in audit.specs:
+        return audit.specs[spec], spec
+    mapped = spec_alias(spec, getattr(audit, "migrations", None))
+    if isinstance(mapped, str) and mapped != spec and mapped in audit.specs:
+        return audit.specs[mapped], mapped
+    return None, spec if isinstance(spec, str) else ""
+
+
+def registry_spec_name(spec: str, migrations: Any = None) -> str:
+    """当前规格名 → 登记表里的名字（只用于类别/归属判断，不用于证据文本）。
+
+    本身就在登记表里的名字不做回查：``backend--user`` 可能同时是某个别名的**目标**，
+    回查会把它错认成 ``backend--security``。
+    """
+    if migrations is None or not isinstance(spec, str) or spec in REGISTRY_SPEC_NAMES:
+        return spec
+    mapped = migrations.spec(spec)
+    if mapped in REGISTRY_SPEC_NAMES:
+        return mapped
+    return migrations.registry_name(spec)
+
+
+def business_primary_owner(spec: str, migrations: Any = None) -> Optional[str]:
+    """业务主规格（含已登记旧名）的责任模块；不重议归属，只做名字归一。"""
+    if not isinstance(spec, str):
+        return None
+    if spec in BUSINESS_PRIMARY:
+        return BUSINESS_PRIMARY[spec]
+    registered = registry_spec_name(spec, migrations)
+    return BUSINESS_PRIMARY.get(registered) if registered != spec else None
+
+
+def frontend_segment_owners(spec: str, migrations: Any = None) -> list[str]:
+    if not isinstance(spec, str):
+        return []
+    if spec in FRONTEND_SEGMENT_OWNERS:
+        return FRONTEND_SEGMENT_OWNERS[spec]
+    return FRONTEND_SEGMENT_OWNERS.get(registry_spec_name(spec, migrations), [])
+
+
+def aggregate_covers(module: str, spec: str, migrations: Any = None) -> bool:
+    """``spec``（可能是改名后的当前名）是否在该模块已登记的跨模块聚合里。"""
+    if not isinstance(spec, str):
+        return False
+    aggregates = CROSS_MODULE_AGGREGATES.get(module) or set()
+    return spec in aggregates or registry_spec_name(spec, migrations) in aggregates
+
+
+def note_legacy_spec(audit: Audit, key: str, spec: str) -> None:
+    record = audit.drafts.get(key)
+    if record is not None:
+        record.setdefault("legacy_specs", set()).add(spec)
+
+
+def note_legacy_requirement(audit: Audit, key: str, spec: str, requirement: str) -> None:
+    record = audit.drafts.get(key)
+    if record is not None:
+        record.setdefault("legacy_requirements", set()).add(f"{spec}／{requirement}")
+
+
+def migration_evidence(audit: Audit) -> dict[str, Any]:
+    """报告用：本次运行的迁移兼容事实（离线，未实时回读）。"""
+    migrations = getattr(audit, "migrations", None)
+    problems = list(getattr(audit, "migration_problems", None) or [])
+    legacy_specs = sorted({spec for record in audit.drafts.values()
+                           for spec in (record.get("legacy_specs") or ())})
+    legacy_requirements = sorted({item for record in audit.drafts.values()
+                                  for item in (record.get("legacy_requirements") or ())})
+    if migrations is None:
+        return {"available": False, "source": "", "spec_aliases": 0,
+                "requirement_aliases": 0, "legacy_specs": legacy_specs,
+                "legacy_requirements": legacy_requirements, "problems": problems,
+                "note": "迁移映射解析器不可用：旧规格名按未登记处理（未自动当合法）"}
+    summary = dict(migrations.summary())
+    summary.update({"available": True, "legacy_specs": legacy_specs,
+                    "legacy_requirements": legacy_requirements, "problems": problems})
+    return summary
+
+
+def migration_summary_line(audit: Audit) -> str:
+    evidence = migration_evidence(audit)
+    if not evidence.get("available"):
+        return f"迁移映射：不可用（{evidence['note']}）"
+    if evidence.get("problems"):
+        return ("迁移映射：**结构非法，已按未登记处理**（"
+                + "；".join(evidence["problems"]) + "）")
+    if evidence["spec_aliases"] == 0 and evidence["requirement_aliases"] == 0:
+        return "迁移映射：未登记（spec-migrations.json 不存在或为空；旧规格名一律按未登记判失败）"
+    used = (len(evidence["legacy_specs"]) + len(evidence["legacy_requirements"]))
+    return (f"迁移映射：{evidence['source']}｜规格 {evidence['spec_aliases']} 条 / "
+            f"Requirement {evidence['requirement_aliases']} 条；本次实际用到 {used} 处"
+            "（**仅离线历史兼容**：只归一判定副本，不改写远端文本、旧草稿或冻结基线；"
+            "不代替实时 API 回读）")
+
+
+def note_migrations(audit: Audit) -> None:
+    """把「本次用了哪些离线迁移兼容」写进报告（INFO，不改变任何判定）。"""
+    evidence = migration_evidence(audit)
+    if not evidence.get("available"):
+        return
+    if not (evidence["spec_aliases"] or evidence["requirement_aliases"]):
+        return
+    evidence_text = "；".join(evidence["spec_pairs"][:4] + evidence["requirement_pairs"][:2])
+    audit.add("INFO", "spec_migrations_applied", "-", migration_summary_line(audit),
+              evidence=evidence_text or "（已登记但本次未用到）")
 
 
 def load_specs(specs_dir: Path, audit: Audit, problems: list[str]) -> None:
@@ -257,22 +455,26 @@ def load_specs(specs_dir: Path, audit: Audit, problems: list[str]) -> None:
             "titles": [r["title"] for r in requirements],
             "sha256": _sha256_prefix(spec_file),
             "mtime": _mtime(spec_file),
-            "category": spec_category(spec_dir.name),
+            "category": spec_category(spec_dir.name, getattr(audit, "migrations", None)),
         }
 
 
-def spec_category(spec: str) -> str:
-    if spec in BUSINESS_PRIMARY:
+def spec_category(spec: str, migrations: Any = None) -> str:
+    """规格类别。改名后的规格按**登记表里的名字**判类别（不因改名换政策）。"""
+    registered = registry_spec_name(spec, migrations)
+    if registered in BUSINESS_PRIMARY:
         return "业务表后端"
-    if spec in NONBIZ_SPECS:
-        return "非业务后端"
-    if spec.startswith("frontend--"):
-        return "前端页面"
-    if spec.startswith("standard--"):
+    if registered.startswith("standard--"):
         return "标准"
-    if spec.startswith("procedure--"):
+    if registered in NONBIZ_SPECS:
+        return "非业务后端"
+    if registered.startswith("frontend--"):
+        return "前端页面"
+    if registered.startswith("standard--"):
+        return "标准"
+    if registered.startswith("procedure--"):
         return "流程"
-    if spec.startswith("backend--"):
+    if registered.startswith("backend--"):
         return "未登记后端"
     return "未登记"
 
@@ -311,6 +513,11 @@ def story_key_prefix_ok(key: str, module_key: str, level: str) -> bool:
 
 def load_drafts(modules_dir: Path, audit: Audit, problems: list[str],
                 cache_dir: Optional[Path] = None) -> None:
+    """读取 draft.json 并记录取证信息。
+
+    草稿里的 ``specs`` / ``sources`` 一律**原样**保留（它们是历史证据，可能仍是改名前的
+    旧规格名）；旧名字只在判定覆盖/归属时按显式登记映射归一，见本文件「显式迁移映射」一节。
+    """
     roots = _evidence_roots(modules_dir, cache_dir)
     dir_keys = sorted({p.name for root, _ in roots if root.is_dir()
                        for p in root.iterdir() if p.is_dir()})
@@ -322,7 +529,7 @@ def load_drafts(modules_dir: Path, audit: Audit, problems: list[str],
             "module_key": key, "dir_key": key, "exists": False, "parse_ok": False,
             "error": "", "json": None, "path": modules_dir / key / "draft.json",
             "evidence_source": "", "sha256": "", "mtime": "", "declared_specs": [],
-            "source_specs": {},
+            "source_specs": {}, "legacy_specs": set(), "legacy_requirements": set(),
             "story_keys": [], "feature_keys": [], "epic_key": "",
             "pending": [], "pending_story_level": [],
             "dep_missing_labels": {},
@@ -397,14 +604,20 @@ def check_module_structure(audit: Audit, key: str) -> None:
     if not isinstance(data.get("module_name"), str) or not data.get("module_name", "").strip():
         audit.add("FAIL", "module_name_missing", key, "module_name 缺失或为空")
 
-    # specs 声明
+    # specs 声明（已登记的旧规格名按显式映射归一后仍要求真实存在）
     if not isinstance(declared, list) or not declared:
         audit.add("FAIL", "specs_declared_missing", key, "specs 声明缺失或为空")
     else:
         for spec in declared:
-            if not isinstance(spec, str) or spec not in audit.specs:
+            info, resolved = resolve_spec_reference(audit, spec)
+            if info is None:
+                mapped = spec_alias(spec, getattr(audit, "migrations", None))
+                hint = (f"；已登记迁移映射 → {mapped!r}，但该规格也不存在（映射本身需修）"
+                        if isinstance(mapped, str) and mapped != spec else "")
                 audit.add("FAIL", "spec_missing", key,
-                          f"specs 声明的规格不存在：{spec!r}（假 source）")
+                          f"specs 声明的规格不存在：{spec!r}（假 source）{hint}")
+            elif resolved != spec:
+                note_legacy_spec(audit, key, spec)
 
     # dependencies
     deps = data.get("dependencies")
@@ -543,6 +756,11 @@ def check_story(audit: Audit, key: str, record: dict, story: Any, label: str) ->
 
 
 def check_source(audit: Audit, key: str, record: dict, source: Any, label: str) -> None:
+    """来源引用校验：规格与 Requirement 都必须真实存在。
+
+    已登记的旧规格名/旧 Requirement 名按显式映射归一后再核对（改名/合并前写下的草稿
+    不会变成「假 source」）；**未登记**的名字照旧判 FAIL，绝不因为「像旧名字」而放过。
+    """
     if not isinstance(source, dict):
         audit.add("FAIL", "source_not_object", key, f"{label} 不是对象")
         return
@@ -551,23 +769,36 @@ def check_source(audit: Audit, key: str, record: dict, source: Any, label: str) 
         audit.add("FAIL", "source_spec_missing", key, f"{label}.spec 缺失")
         return
     record["source_specs"][spec] = record["source_specs"].get(spec, 0) + 1
-    spec_info = audit.specs.get(spec)
+    migrations = getattr(audit, "migrations", None)
+    spec_info, resolved_spec = resolve_spec_reference(audit, spec)
     if spec_info is None:
+        mapped = spec_alias(spec, migrations)
+        hint = (f"；已登记迁移映射 → {mapped!r}，但该规格也不存在（映射本身需修）"
+                if isinstance(mapped, str) and mapped != spec else "")
         audit.add("FAIL", "source_spec_fake", key,
-                  f"{label}.spec={spec!r} 在 openspec/specs 下不存在（假 source）")
+                  f"{label}.spec={spec!r} 在 openspec/specs 下不存在（假 source）{hint}")
         return
+    if resolved_spec != spec:
+        note_legacy_spec(audit, key, spec)
     requirements = source.get("requirements")
     if not isinstance(requirements, list) or not requirements:
         audit.add("FAIL", "source_requirements_missing", key, f"{label}.requirements 缺失或为空")
         return
-    titles = spec_info["titles"]
     for req in requirements:
         if not isinstance(req, str) or not req.strip():
             audit.add("FAIL", "source_requirement_type", key, f"{label}.requirements 含非字符串项")
             continue
-        if req not in titles:
-            near = difflib.get_close_matches(req, titles, n=2, cutoff=0.55)
+        for target_spec, target_req in requirement_targets(spec, req, migrations):
+            target_info = audit.specs.get(target_spec)
+            if target_info is not None and target_req in target_info["titles"]:
+                if target_spec != spec or target_req != req:
+                    note_legacy_requirement(audit, key, spec, req)
+                continue
+            near = difflib.get_close_matches(target_req, target_info["titles"] if target_info else [], n=2, cutoff=0.55)
             hint = f"；相近标题：{near}" if near else ""
+            if target_spec != spec or target_req != req:
+                hint += (f"；已登记迁移映射 → {target_spec}／{target_req!r}，"
+                         "但该标题或规格也不存在（映射本身需修）")
             audit.add("FAIL", "source_requirement_fake", key,
                       f"{label} 引用 {spec} 的 Requirement 不存在：{req!r}{hint}")
 
@@ -634,8 +865,10 @@ def check_declarations_match_sources(audit: Audit, key: str) -> None:
     record = audit.drafts[key]
     if not record["parse_ok"]:
         return
-    declared = set(record["declared_specs"])
-    used = set(record["source_specs"])
+    migrations = getattr(audit, "migrations", None)
+    # 两边都归一后再比：声明用旧名、sources 用新名（或反之）不应被误报为不一致。
+    declared = {spec_alias(spec, migrations) for spec in record["declared_specs"]}
+    used = {spec_alias(spec, migrations) for spec in record["source_specs"]}
     for spec in sorted(used - declared):
         audit.add("REVIEW", "source_not_declared", key,
                   f"来源实际引用了 specs 未声明的规格：{spec}",
@@ -669,18 +902,32 @@ def check_declared_business_primary(audit: Audit, key: str) -> None:
     record = audit.drafts[key]
     if not record["parse_ok"]:
         return
-    aggregates = CROSS_MODULE_AGGREGATES.get(key, set())
-    for spec in record["declared_specs"]:
-        if spec in BUSINESS_PRIMARY and BUSINESS_PRIMARY[spec] != key:
-            if spec in aggregates:
+    migrations = getattr(audit, "migrations", None)
+    declared_targets: set[str] = set()
+    for raw_spec in record["declared_specs"]:
+        moved_targets = {
+            target_spec
+            for story in iter_stories(record["json"])
+            for source in story.get("sources") or []
+            if isinstance(source, dict) and source.get("spec") == raw_spec
+            for req in source.get("requirements") or []
+            if isinstance(req, str)
+            for target_spec, _ in requirement_targets(raw_spec, req, migrations)
+        }
+        declared_targets.update(moved_targets or {spec_alias(raw_spec, migrations)})
+    for spec in sorted(declared_targets):
+        owner = business_primary_owner(spec, migrations)
+        if owner and owner != key:
+            if aggregate_covers(key, spec, migrations):
                 audit.add("INFO", "declared_aggregate_business_primary", key,
-                          f"declared specs 含 {BUSINESS_PRIMARY[spec]} 的业务主规格 {spec}"
+                          f"declared specs 含 {owner} 的业务主规格 {spec}"
                           "（已登记的跨模块聚合：只承担横切要求，不夺表所有权）")
                 continue
             audit.add("REVIEW", "declared_other_business_primary", key,
                       f"declared specs 含其它模块的业务主规格 {spec}（业务表一对一，须人工确认）",
-                      evidence=f"该主规格归属：{BUSINESS_PRIMARY[spec]}")
-        if spec.startswith("standard--") or spec.startswith("procedure--"):
+                      evidence=f"该主规格归属：{owner}")
+        registered = registry_spec_name(spec, migrations)
+        if registered.startswith("standard--") or registered.startswith("procedure--"):
             if key == "common":
                 audit.add("INFO", "declared_nonbusiness_standard_common", key,
                           f"common 声明非业务规格 {spec}（职责内：标准与流程按实际职责挂公共模块）")
@@ -695,8 +942,16 @@ def check_declared_business_primary(audit: Audit, key: str) -> None:
 
 
 def build_coverage(audit: Audit) -> None:
+    """按**规范化后**的 ``(规格, Requirement)`` 统计覆盖。
+
+    草稿里的来源文本原样保留；这里只用判定副本：旧规格名/旧 Requirement 名按显式登记映射
+    归一，改名/合并（含 ``backend--security`` 并入 ``backend--user``）才不会显示成未覆盖。
+    同一 ``(模块, Story)`` 对同一条 Requirement 只登记一次：合并后同一个 SPEC 的重复来源
+    去重，避免被 ``check_duplicate_behaviour`` 误判成「重复建设」。
+    """
     for spec in audit.specs:
         audit.coverage[spec] = {title: [] for title in audit.specs[spec]["titles"]}
+    migrations = getattr(audit, "migrations", None)
     for key, record in audit.drafts.items():
         if not record["parse_ok"]:
             continue
@@ -705,12 +960,18 @@ def build_coverage(audit: Audit) -> None:
             for source in story.get("sources") or []:
                 if not isinstance(source, dict):
                     continue
-                spec = source.get("spec")
-                if spec not in audit.coverage:
+                raw_spec = source.get("spec")
+                if not isinstance(raw_spec, str) or not raw_spec:
                     continue
                 for req in source.get("requirements") or []:
-                    if req in audit.coverage[spec]:
-                        audit.coverage[spec][req].append((key, skey))
+                    if not isinstance(req, str) or not req:
+                        continue
+                    for spec, requirement in requirement_targets(raw_spec, req, migrations):
+                        if spec not in audit.coverage or requirement not in audit.coverage[spec]:
+                            continue
+                        owners = audit.coverage[spec][requirement]
+                        if (key, skey) not in owners:
+                            owners.append((key, skey))
         record["covered"] = {spec: 0 for spec in audit.specs}
         for spec, reqs in audit.coverage.items():
             record["covered"][spec] = sum(1 for r, owners in reqs.items()
@@ -741,7 +1002,7 @@ def evaluate_coverage(audit: Audit) -> dict[str, dict[str, Any]]:
         uncovered = [r for r in reqs if not reqs[r]]
         coverers = sorted({o[0] for owners in covered.values() for o in owners})
         category = spec_info["category"]
-        owner = BUSINESS_PRIMARY.get(spec)
+        owner = business_primary_owner(spec, audit.migrations)
         status = ""
         if category == "业务表后端":
             owner_record = audit.drafts.get(owner, {})
@@ -758,7 +1019,7 @@ def evaluate_coverage(audit: Audit) -> dict[str, dict[str, Any]]:
                               f"{spec} 的 Requirement 未被本模块覆盖：{req}")
             elif extra:
                 unregistered = [c for c in extra
-                                if spec not in CROSS_MODULE_AGGREGATES.get(c, set())]
+                                if not aggregate_covers(c, spec, audit.migrations)]
                 if not unregistered:
                     status = "已覆盖（含已登记聚合）"
                     for c in extra:
@@ -777,7 +1038,7 @@ def evaluate_coverage(audit: Audit) -> dict[str, dict[str, Any]]:
             if not total:
                 status = "无 Requirement"
             elif not coverers:
-                owners = FRONTEND_SEGMENT_OWNERS.get(spec, [])
+                owners = frontend_segment_owners(spec, audit.migrations)
                 missing_drafts = [o for o in owners if not audit.drafts.get(o, {}).get("parse_ok")]
                 if owners and len(missing_drafts) == len(owners):
                     status = "待生成稿"
@@ -790,7 +1051,7 @@ def evaluate_coverage(audit: Audit) -> dict[str, dict[str, Any]]:
                               evidence=f"责任分段模块：{owners}")
             elif uncovered:
                 status = "部分覆盖"
-                owners = FRONTEND_SEGMENT_OWNERS.get(spec, [])
+                owners = frontend_segment_owners(spec, audit.migrations)
                 missing_drafts = [o for o in owners if not audit.drafts.get(o, {}).get("parse_ok")]
                 for req in uncovered:
                     if owners and missing_drafts:
@@ -822,7 +1083,7 @@ def check_segment_owners(audit: Audit, spec: str, coverers: list[str]) -> None:
     """前端分段责任模块若有草稿却对该页面零覆盖，或草稿未生成，分别报 REVIEW / PENDING。"""
     if not coverers:
         return
-    for owner in FRONTEND_SEGMENT_OWNERS.get(spec, []):
+    for owner in frontend_segment_owners(spec, getattr(audit, "migrations", None)):
         if owner in coverers:
             continue
         record = audit.drafts.get(owner, {})
@@ -842,7 +1103,7 @@ def check_duplicate_behaviour(audit: Audit) -> None:
         for req, owners in reqs.items():
             if len(owners) < 2:
                 continue
-            if spec in BUSINESS_PRIMARY:
+            if business_primary_owner(spec, getattr(audit, "migrations", None)):
                 continue  # 已在覆盖评估里报跨模块重复
             by_module: dict[str, list[str]] = {}
             for module, skey in owners:
@@ -1146,7 +1407,12 @@ def recorded_repo_url(description: Optional[str], support: Any) -> Optional[str]
 
 def expected_description_for(audit: Audit, key: str, node: dict[str, Any],
                              support: Any, repo_url: Optional[str]) -> Optional[str]:
-    """按支持脚本 build_description 重建期望描述；支持脚本不可用时返回 None（不猜格式）。"""
+    """按支持脚本 build_description 重建期望描述；支持脚本不可用时返回 None（不猜格式）。
+
+    **刻意不做规格名归一**：这里要证明的是「固定提交上写下的远端描述与**当时的草稿**一致」。
+    归一后重建会得到新规格名，反而把历史证据判成漂移（等同于静默要求远端文本跟着改名）——
+    而本轮不读写远端，改不了远端描述。归一后的副本只用于覆盖与关联区判定。
+    """
     if support is None or not hasattr(support, "build_description"):
         return None
     record = audit.drafts.get(key) or {}
@@ -1174,7 +1440,12 @@ def expected_description_for(audit: Audit, key: str, node: dict[str, Any],
 
 
 def check_description_content(description: Any, node: dict[str, Any]) -> list[str]:
-    """反向引用与内容保留：来源标识、可点击仓库规格链接、逐 spec 的 Requirement、验收条件。"""
+    """反向引用与内容保留：来源标识、可点击仓库规格链接、逐 spec 的 Requirement、验收条件。
+
+    **刻意不做规格名归一**：``description`` 是固定提交上的历史文本，草稿来源也是当时写下的
+    旧规格名；两边都用原样文本比对，才能证明「远端描述没有被改过」。用归一后的新名字去要求
+    旧文本，等于把改名当成证据漂移，并隐含要求改写远端文本——本工具没有这个权限。
+    """
     problems: list[str] = []
     if not isinstance(description, str) or not description.strip():
         return ["缺少 expected_description"]
@@ -1726,17 +1997,25 @@ def check_manifest(audit: Audit, manifest_path: Path, *,
                   f"缺少轻量清单 {path}：永久映射与 SPEC 覆盖无法核对")
         return
     try:
-        data = module.load(path, specs_dir=specs_dir, strict_counts=False)
+        data = module.load(path, specs_dir=specs_dir, strict_counts=False,
+                           migrations=getattr(audit, "migrations", None))
         summary = module.validate(data, specs_dir=specs_dir, strict_counts=False,
-                                  baseline=baseline)
+                                  baseline=baseline,
+                                  migrations=getattr(audit, "migrations", None))
     except Exception as exc:  # ManifestError 及任何解析错误都算清单不可用
         audit.add("FAIL", "manifest_invalid", "-", f"清单校验失败：{exc}")
         return
+    baseline_note = ""
+    if baseline:
+        migrations = getattr(audit, "migrations", None)
+        migrated = bool(migrations is not None and not migrations.is_empty())
+        baseline_note = (f"；已与冻结基线比对通过（{baseline}）"
+                         + ("，冻结时的旧规格名按 spec-migrations.json 归一后比对"
+                            "（仅离线历史兼容）" if migrated else ""))
     audit.add("INFO", "manifest_ok", "-",
               f"清单结构通过：{summary['modules']} 模块 / {summary['items']} 工作项 / "
               f"{summary['plans']} 规划；当前 SPEC 覆盖 {summary['specs']} 份 / "
-              f"{summary['requirements']} 条 Requirement"
-              + (f"；已与冻结基线比对通过（{baseline}）" if baseline else ""))
+              f"{summary['requirements']} 条 Requirement" + baseline_note)
 
     checkpoints = _checkpoint_summary(modules_dir, cache_dir)
     if not checkpoints:
@@ -1876,17 +2155,23 @@ def parse_spec_footer(text: str) -> dict[str, Any]:
 
 
 def in_scope_specs(audit: Audit) -> list[str]:
-    """纳入范围 = 各草稿声明的 specs ∪ 实际来源 specs ∪ 登记表主的业务/前端规格。"""
+    """纳入范围 = 各草稿声明的 specs ∪ 实际来源 specs ∪ 登记表主的业务/前端规格。
+
+    登记表与草稿里的名字都可能是改名前的旧名：这里按显式迁移映射归一后再与当前
+    ``openspec/specs`` 求交。**归一是必要步骤**——否则改名后的规格会整体掉出范围，
+    关联区检查被静默跳过（等于放宽真正缺失）。
+    """
+    migrations = getattr(audit, "migrations", None)
     scope: set[str] = set()
     for key, record in audit.drafts.items():
         if record.get("parse_ok"):
-            scope.update(record.get("declared_specs") or [])
-            scope.update(record.get("source_specs") or {})
+            for spec in list(record.get("declared_specs") or []) + list(record.get("source_specs") or {}):
+                scope.add(spec_alias(spec, migrations))
     for module in MODULES:
-        if module.get("primary"):
-            scope.add(module["primary"])
-        scope.update(module.get("frontend") or [])
-        scope.update(module.get("nonbiz") or [])
+        for spec in ([module.get("primary")] + list(module.get("frontend") or [])
+                     + list(module.get("nonbiz") or [])):
+            if spec:
+                scope.add(spec_alias(spec, migrations))
     return sorted(spec for spec in scope if spec in audit.specs)
 
 
@@ -2032,10 +2317,21 @@ def level_of_source_key(audit: Audit, module_key: str, source_key: str) -> Optio
 
 
 def requirements_covered_by(audit: Audit, module_key: str, source_key: str, spec: str) -> list[str]:
+    """该工作项按**当前规格名**承载的 Requirement（来源按显式映射归一后去重）。
+
+    关联区是给人看的**当前**文档，所以这里用规范化副本：改名/合并前写下的草稿来源要算到
+    改名后的规格上，否则每一行都会误报「覆盖范围未写出该行承载的 Requirement」。
+    """
+    migrations = getattr(audit, "migrations", None)
     for node in draft_nodes(audit, module_key):
         if node["key"] == source_key:
-            specs, pairs = draft_conditions(node)
-            return [req for s, req in pairs if s == spec]
+            _, pairs = draft_conditions(node)
+            out: list[str] = []
+            for source_spec, requirement in pairs:
+                for target_spec, target_req in requirement_targets(source_spec, requirement, migrations):
+                    if target_spec == spec and target_req not in out:
+                        out.append(target_req)
+            return out
     return []
 
 
@@ -2207,9 +2503,16 @@ def run(specs_dir: Path, modules_dir: Path, questions_path: Path, *,
         strict_remote: bool = False, project_id: str = PROJECT_ID,
         repo_url: Optional[str] = None, cache_dir: Optional[Path] = None,
         manifest_path: Optional[Path] = None,
-        manifest_baseline: Optional[Path] = None) -> Audit:
+        manifest_baseline: Optional[Path] = None,
+        spec_migrations_path: Optional[Path] = None) -> Audit:
     audit = Audit(started_at=datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z"))
     problems: list[str] = []
+    # 迁移映射必须在 load_specs 之前就绪（规格类别按登记表判定）
+    audit.migrations, migration_problems = load_migrations(spec_migrations_path)
+    audit.migration_problems = list(migration_problems)
+    for problem in migration_problems:
+        # 登记坏了必须报出来：否则已登记的旧规格名会静默退回「未登记」，报出一堆假的不存在
+        audit.add("FAIL", "spec_migrations_invalid", "-", problem)
     load_specs(specs_dir, audit, problems)
     load_questions(questions_path, audit, problems)
     load_drafts(modules_dir, audit, problems, cache_dir)
@@ -2230,6 +2533,7 @@ def run(specs_dir: Path, modules_dir: Path, questions_path: Path, *,
         check_manifest(audit, Path(manifest_path), modules_dir=modules_dir,
                        cache_dir=cache_dir, specs_dir=specs_dir,
                        baseline=manifest_baseline)
+    note_migrations(audit)
     for problem in problems:
         audit.add("FAIL", "environment", "-", problem)
     collapse_info(audit)
@@ -2267,6 +2571,7 @@ def render_text(audit: Audit) -> str:
                  f"规格 {len(audit.specs)} 份｜模块目录 {len(audit.drafts)} 个｜"
                  f"QUESTIONS 编号 {len(audit.questions)} 条")
     lines.append(f"结论：FAIL {c['FAIL']}｜REVIEW {c['REVIEW']}｜PENDING {c['PENDING']}｜INFO {c['INFO']}")
+    lines.append(migration_summary_line(audit))
     lines.append("")
     lines.append("模块总览：")
     for m in MODULES:
@@ -2358,6 +2663,7 @@ def render_json(audit: Audit) -> str:
         "question_ledger_total": audit.question_total,
         "remote": audit.remote,
         "spec_footers": getattr(audit, "spec_footers", {}),
+        "spec_migrations": migration_evidence(audit),
         "issues": [vars(i) for i in sorted(audit.issues, key=lambda i: SEVERITY_ORDER[i.severity])],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
@@ -2392,6 +2698,7 @@ def render_markdown(audit: Audit) -> str:
     out.append(f"- 规格：`openspec/specs` 共 {len(audit.specs)} 份；模块草稿目录 {len(audit.drafts)} 个；"
                f"`QUESTIONS.md` 解析到编号 {len(audit.questions)} 条（一览合计 {audit.question_total}）")
     out.append(f"- remote 证据：{audit.remote['evidence']}")
+    out.append(f"- {migration_summary_line(audit)}")
     out.append("")
     out.append("### 1.1 读取到的实际文件（时间与哈希）")
     out.append("")
@@ -2443,7 +2750,7 @@ def render_markdown(audit: Audit) -> str:
         if info["uncovered"]:
             any_uncovered = True
             out.append(f"- `{spec}`（{info['category']}，责任模块 "
-                       f"{'、'.join(FRONTEND_SEGMENT_OWNERS.get(spec, [])) or info['owner'] or '—'}）："
+                       f"{'、'.join(frontend_segment_owners(spec, audit.migrations)) or info['owner'] or '—'}）："
                        + "；".join(info["uncovered"]))
     if not any_uncovered:
         out.append("- 无。")
@@ -2606,6 +2913,13 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="可选：冻结基线路径，与清单逐项比对（缺失/新增/漂移即 FAIL）；"
                              "不给则默认不做固定规模比对")
     parser.add_argument("--questions", default=str(QUESTIONS_PATH))
+    parser.add_argument("--spec-migrations", default=None,
+                        help="显式迁移映射 JSON（旧规格名 / 旧 Requirement 名 → 当前名字）："
+                             "默认 openspec/codearts/spec-migrations.json，"
+                             "可用 CODEARTS_SPEC_MIGRATIONS 覆盖。**仅离线历史兼容**："
+                             "只把已登记旧名归一后用于覆盖/归属/冻结基线判定，"
+                             "不改写远端文本、旧草稿或冻结基线，也不代替实时 API 回读；"
+                             "未登记的名字照旧判失败")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--markdown", action="store_true", help="输出 Markdown")
     parser.add_argument("--write-report", default=None, help="把 Markdown 报告写入指定文件")
@@ -2641,7 +2955,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                 cache_dir=None if args.no_cache else Path(args.cache_dir),
                 manifest_path=None if args.no_manifest else Path(args.manifest),
                 manifest_baseline=(Path(args.manifest_baseline)
-                                   if args.manifest_baseline else None))
+                                   if args.manifest_baseline else None),
+                spec_migrations_path=(Path(args.spec_migrations)
+                                      if args.spec_migrations else None))
 
     markdown = render_markdown(audit)
     if args.write_report:

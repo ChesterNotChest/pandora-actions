@@ -391,5 +391,208 @@ class CommittedManifestTest(unittest.TestCase):
         self.assertGreater(summary["items"], 0)
 
 
+class SpecMigrationBaselineTest(unittest.TestCase):
+    """显式迁移映射下的冻结基线比对：改名/单条换挂不算漂移，真实漂移照旧失败。
+
+    合成结构（全是临时 fixture，不读工作树、不触网）：
+
+    * 当前 SPEC：``backend--user``（含从 data-access 换挂过来的 ``MOVED_TARGET``）与
+      ``standard--backend-data-access``（``backend--data-access`` 改名而来）；
+    * 冻结基线：冻结当时写的是旧名字 —— ``backend--user`` / ``backend--security`` /
+      ``backend--data-access``；
+    * 当前清单：来源已迁到当前名字。
+    """
+
+    MOVED_SOURCE = "密码的散列转换与持久化集中在一处"
+    MOVED_TARGET = "密码散列与退出会话集中在一处"
+    R_IDENTITY = "人员身份与生命周期"
+    R_ADMIN = "人员增删仅限管理员"
+    R_SESSION = "退出后会话失效"
+    R_ACCESS = "数据访问边界"
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="manifest-migrations-"))
+        self.specs = self.tmp / "specs"
+        (self.specs / "backend--user").mkdir(parents=True)
+        (self.specs / "backend--user" / "spec.md").write_text(
+            "".join(f"### Requirement: {title}\n系统 SHALL 满足该要求。\n\n"
+                    for title in (self.R_IDENTITY, self.R_ADMIN, self.MOVED_TARGET, self.R_SESSION)),
+            encoding="utf-8", newline="\n")
+        (self.specs / "standard--backend-data-access").mkdir(parents=True)
+        (self.specs / "standard--backend-data-access" / "spec.md").write_text(
+            f"### Requirement: {self.R_ACCESS}\n系统 SHALL 约束数据访问边界。\n",
+            encoding="utf-8", newline="\n")
+        payload = {
+            "schema_version": 1,
+            "spec_aliases": {"backend--data-access": "standard--backend-data-access",
+                             "backend--security": "backend--user"},
+            "requirement_aliases": [
+                {"source_spec": "backend--data-access",
+                 "source_requirement": self.MOVED_SOURCE,
+                 "target_spec": "backend--user",
+                 "target_requirement": self.MOVED_TARGET},
+            ],
+        }
+        self.migrations_path = self.tmp / "spec-migrations.json"
+        self.migrations_path.write_text(json.dumps(payload, ensure_ascii=False),
+                                        encoding="utf-8", newline="\n")
+        self.migrations, problems = ms.load_migrations(self.migrations_path)
+        self.assertEqual(problems, [])
+        self.assertFalse(self.migrations.is_empty())
+
+    def tearDown(self) -> None:
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _items(self, sources: dict[str, dict[str, list[str]]]) -> list[dict]:
+        """按 ``{item_key: {module: {spec: [Requirement]}}}`` 拼装三层结构。"""
+        def source_list(key: str) -> list[dict]:
+            out: list[dict] = []
+            for module, specs in sources.get(key, {}).items():
+                for spec, requirements in specs.items():
+                    out.append({"spec": spec, "requirements": list(requirements)})
+            return out
+
+        return [
+            {"key": "user.epic", "id": 100, "tracker_id": 5, "module": "user",
+             "parent_id": None, "name": "用户业务表模块", "sources": source_list("user.epic")},
+            {"key": "user.feature.identity", "id": 101, "tracker_id": 6, "module": "user",
+             "parent_id": 100, "name": "身份", "sources": source_list("user.feature.identity")},
+            {"key": "user.story.identity", "id": 102, "tracker_id": 7, "module": "user",
+             "parent_id": 101, "name": "人员录入与增删",
+             "sources": source_list("user.story.identity")},
+            {"key": "user.story.session", "id": 103, "tracker_id": 7, "module": "user",
+             "parent_id": 101, "name": "退出后会话失效",
+             "sources": source_list("user.story.session")},
+            {"key": "common.epic", "id": 200, "tracker_id": 5, "module": "common",
+             "parent_id": None, "name": "公共能力", "sources": source_list("common.epic")},
+            {"key": "common.feature.data", "id": 201, "tracker_id": 6, "module": "common",
+             "parent_id": 200, "name": "数据访问", "sources": source_list("common.feature.data")},
+            {"key": "common.story.password", "id": 202, "tracker_id": 7, "module": "common",
+             "parent_id": 201, "name": "密码散列集中处理",
+             "sources": source_list("common.story.password")},
+            {"key": "common.story.boundary", "id": 203, "tracker_id": 7, "module": "common",
+             "parent_id": 201, "name": "数据访问边界",
+             "sources": source_list("common.story.boundary")},
+        ]
+
+    def legacy_manifest(self) -> dict:
+        """迁移前写下的清单（冻结基线就是从这种形态冻结出来的）。"""
+        return {
+            "schema_version": 1,
+            "project": {"id": "P", "name": "示例项目"},
+            "source_revision": REVISION,
+            "modules": [{"key": "user", "id": 1, "name": "用户", "epic_id": 100},
+                        {"key": "common", "id": 2, "name": "公共能力", "epic_id": 200}],
+            "items": self._items({
+                "user.story.identity": {"user": {"backend--user": [self.R_IDENTITY, self.R_ADMIN]}},
+                "user.story.session": {"user": {"backend--security": [self.R_SESSION]}},
+                "common.story.password": {"common": {"backend--data-access": [self.MOVED_SOURCE]}},
+                "common.story.boundary": {"common": {"backend--data-access": [self.R_ACCESS]}},
+            }),
+            "plans": [],
+        }
+
+    def current_manifest(self) -> dict:
+        """父代理迁移后的清单：来源已是当前规格名，单条 Requirement 落在 user 上。"""
+        data = self.legacy_manifest()
+        data["items"] = self._items({
+            "user.story.identity": {"user": {"backend--user": [self.R_IDENTITY, self.R_ADMIN]}},
+            "user.story.session": {"user": {"backend--user": [self.R_SESSION]}},
+            "common.story.password": {"common": {"backend--user": [self.MOVED_TARGET]}},
+            "common.story.boundary": {"common": {"standard--backend-data-access": [self.R_ACCESS]}},
+        })
+        return data
+
+    def baseline(self) -> dict:
+        """冻结基线：冻结当时的旧名字（``specs_dir=None``，只取来源映射与画像）。"""
+        return ms.freeze_baseline(self.legacy_manifest(), specs_dir=None,
+                                  frozen_at="2026-10-11T00:00:00+00:00")
+
+    def test_frozen_baseline_needs_the_mapping_to_see_renames(self) -> None:
+        frozen = self.baseline()
+        self.assertEqual(sorted(frozen["specs"]),
+                         ["backend--data-access", "backend--security", "backend--user"])
+        current = self.current_manifest()
+        # 不给映射：改名被读成「已无覆盖 / Requirement 缺失」（本轮要消除的假失败）
+        without = ms.compare_to_baseline(current, frozen, specs_dir=self.specs)
+        self.assertTrue(any("backend--security" in p for p in without), without)
+        self.assertTrue(any("backend--data-access" in p for p in without), without)
+        # 给映射：改名与单条换挂都不算漂移
+        self.assertEqual(ms.compare_to_baseline(current, frozen, specs_dir=self.specs,
+                                                migrations=self.migrations), [])
+
+    def test_validate_accepts_baseline_with_mapping(self) -> None:
+        frozen = self.baseline()
+        current = self.current_manifest()
+        with self.assertRaises(ms.ManifestError):
+            ms.validate(current, specs_dir=self.specs, baseline=frozen)
+        summary = ms.validate(current, specs_dir=self.specs, baseline=frozen,
+                              migrations=self.migrations)
+        self.assertTrue(summary["baseline_checked"])
+
+    def test_real_drift_still_fails_under_the_mapping(self) -> None:
+        frozen = self.baseline()
+        for field, value, fragment in (("parent_id", 100, "parent_id"),
+                                       ("module", "common", "module"),
+                                       ("name", "改过的名称", "name")):
+            with self.subTest(field=field):
+                data = self.current_manifest()
+                by_key = {entry["key"]: entry for entry in data["items"]}
+                by_key["user.story.identity"][field] = value
+                problems = ms.compare_to_baseline(data, frozen, specs_dir=self.specs,
+                                                  migrations=self.migrations)
+                self.assertTrue(any(fragment in p for p in problems), problems)
+        # 真缺失 / 真新增同样照旧失败，映射不能把它们糊过去
+        shrunk = self.current_manifest()
+        shrunk["items"] = [e for e in shrunk["items"] if e["id"] != 103]
+        problems = ms.compare_to_baseline(shrunk, frozen, specs_dir=self.specs,
+                                          migrations=self.migrations)
+        self.assertTrue(any("缺失" in p for p in problems), problems)
+        grown = self.current_manifest()
+        grown["items"].append({"key": "user.story.extra", "id": 104, "tracker_id": 7,
+                               "module": "user", "parent_id": 101, "name": "新增故事",
+                               "sources": []})
+        problems = ms.compare_to_baseline(grown, frozen, specs_dir=self.specs,
+                                          migrations=self.migrations)
+        self.assertTrue(any("新增" in p for p in problems), problems)
+
+    def test_registered_legacy_names_are_normalised_unregistered_still_fail(self) -> None:
+        legacy = self.legacy_manifest()
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(legacy, specs_dir=self.specs)
+        self.assertIn("不存在的 SPEC", str(ctx.exception))
+        # 已登记的旧名归一后仍要求目标真实存在：合法清单直接通过
+        summary = ms.validate(legacy, specs_dir=self.specs, migrations=self.migrations)
+        self.assertEqual(summary["specs"], 2)
+        unknown = self.legacy_manifest()
+        unknown["items"][6]["sources"] = [{"spec": "backend--未登记", "requirements": [self.R_ACCESS]}]
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(unknown, specs_dir=self.specs, migrations=self.migrations)
+        self.assertIn("不存在的 SPEC", str(ctx.exception))
+
+    def test_empty_requirement_source_still_checks_spec_existence(self) -> None:
+        """``requirements`` 为空也要校验规格存在：不能因为列表为空就静默放过。"""
+        data = self.legacy_manifest()
+        data["items"][3]["sources"] = [{"spec": "backend--未登记", "requirements": []}]
+        with self.assertRaises(ms.ManifestError) as ctx:
+            ms.validate(data, specs_dir=self.specs, migrations=self.migrations)
+        self.assertIn("不存在的 SPEC", str(ctx.exception))
+
+    def test_build_from_cache_normalises_sources_into_current_names(self) -> None:
+        merged = ms._normalise_sources(
+            [{"spec": "backend--data-access", "requirements": [self.MOVED_SOURCE, self.R_ACCESS]},
+             {"spec": "backend--security", "requirements": [self.R_SESSION]},
+             {"spec": "backend--user", "requirements": [self.R_SESSION]}],
+            {"backend--user", "standard--backend-data-access"}, self.migrations)
+        self.assertEqual(merged, [
+            {"spec": "backend--user", "requirements": [self.MOVED_TARGET, self.R_SESSION]},
+            {"spec": "standard--backend-data-access", "requirements": [self.R_ACCESS]},
+        ])
+        with self.assertRaises(ms.ManifestError):
+            ms._normalise_sources([{"spec": "backend--未登记", "requirements": [self.R_ACCESS]}],
+                                  {"backend--user"}, self.migrations)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

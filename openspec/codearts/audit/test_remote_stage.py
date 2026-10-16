@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import unittest
@@ -36,6 +37,12 @@ PROJECT = V.PROJECT_ID
 #: 已确证的真实详情路由（用户提供 Story 71163314 样例，2026-10-10 确认；旧假例 /workitem/detail/ 已废弃）
 TASK_URL = "https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/{pid}/task/detail/{iid}"
 QUESTIONS = V.QUESTIONS_PATH
+
+#: 显式迁移映射必须隔离：真实仓库的 ``spec-migrations.json`` 由父代理并行写入，其条目与
+#: fixture 的合成规格名无关。默认值指到一个不存在的路径 = 「未登记任何映射」，
+#: 需要映射的用例显式传 ``spec_migrations_path``。
+os.environ[V.spec_migrations.ENV_VAR if V.spec_migrations else "CODEARTS_SPEC_MIGRATIONS"] = str(
+    RUN_DIR / "_no_migrations.json")
 
 #: 注入故障时表示「删除该字段」的哨兵
 DELETE = object()
@@ -840,6 +847,299 @@ class CacheEvidenceTest(unittest.TestCase):
         self.assertIsNone(V.recorded_repo_url("没有链接的正文", SUPPORT))
         # 显式 --repo-url 由调用方直接采用：recorded 只用于「未显式指定」时的回退
         self.assertIsNone(V.recorded_repo_url("", SUPPORT))
+
+
+# --------------------------------------------------------------------------- #
+# 9. 显式迁移映射：改名 / 单条 Requirement 迁移 / 合并去重 / 未登记仍失败
+# --------------------------------------------------------------------------- #
+#
+# 合成结构（临时 fixture，不读工作树、不写任何历史证据）：
+#   * 当前规格：``backend--user``（含从 data-access 换挂过来的 MOVED_TARGET）与
+#     ``standard--backend-data-access``（``backend--data-access`` 改名而来）；
+#   * 草稿仍是改名前的写法：``backend--data-access`` / ``backend--security``；
+#   * checkpoint 的 expected_description 保留旧规格名与旧反向引用（固定提交上的历史文本）。
+# 断言的是：改名/合并不再产生假的不存在/覆盖缺失，同时**不改写**任何证据、不放宽未登记名字。
+
+MOVED_SOURCE = "密码的散列转换与持久化集中在一处"
+MOVED_TARGET = "密码散列与退出会话集中在一处"
+RENAMED_ACCESS = "standard--backend-data-access"
+R_IDENTITY = "人员身份与生命周期"
+R_ADMIN = "人员增删仅限管理员"
+R_SESSION = "退出后会话失效"
+R_ACCESS = "数据访问边界"
+
+MIG_USER_ISSUE_START = 100001
+MIG_COMMON_ISSUE_START = 200001
+
+
+def migration_payload() -> dict:
+    """父代理产出的 ``spec-migrations.json`` 形态（本用例用合成条目）。"""
+    return {
+        "schema_version": 1,
+        "spec_aliases": {"backend--data-access": RENAMED_ACCESS,
+                         "backend--security": "backend--user"},
+        "requirement_aliases": [
+            {"source_spec": "backend--data-access",
+             "source_requirement": MOVED_SOURCE,
+             "target_spec": "backend--user",
+             "target_requirement": MOVED_TARGET},
+        ],
+    }
+
+
+MIG_USER_DRAFT = draft("user", "用户", ["backend--user", "backend--security"], {
+    "key": "user.epic", "name": "用户业务表模块", "summary": "用户表规格的远端承载",
+    "features": [
+        {"key": "user.feature.identity", "name": "身份与会话", "summary": "身份与会话",
+         "stories": [
+             story("user.story.create", "管理员录入人员",
+                   [("backend--user", [R_IDENTITY])]),
+             story("user.story.roster", "人员名单仅管理员可增删",
+                   [("backend--user", [R_ADMIN])]),
+             # security 并入 user：同一条 Requirement 由旧名与新名各写一次 → 合并后须去重
+             story("user.story.session", "退出后会话失效",
+                   [("backend--security", [R_SESSION]), ("backend--user", [R_SESSION])]),
+         ]},
+    ],
+})
+
+MIG_COMMON_DRAFT = draft("common", "公共能力", ["backend--data-access", RENAMED_ACCESS], {
+    "key": "common.epic", "name": "公共能力", "summary": "非业务后端规格的远端承载",
+    "features": [
+        {"key": "common.feature.data", "name": "数据访问", "summary": "数据访问",
+         "stories": [
+             story("common.story.password", "密码散列集中处理",
+                   [("backend--data-access", [MOVED_SOURCE])]),
+             # 改名前后各写一次同一条 Requirement → 归一后同模块同规格须去重
+             story("common.story.boundary", "数据访问边界",
+                   [("backend--data-access", [R_ACCESS]), (RENAMED_ACCESS, [R_ACCESS])]),
+         ]},
+    ],
+})
+
+
+def migration_footer(rows: list[tuple[str, str, int, str, str]]) -> str:
+    lines = [V.FOOTER_SECTION, "",
+             f"项目：爱与正义的火箭队（{PROJECT}）", "",
+             "| " + " | ".join(V.FOOTER_COLUMNS) + " |",
+             "|" + "---|" * len(V.FOOTER_COLUMNS)]
+    for module, level, issue_id, title, coverage in rows:
+        lines.append(f"| {module} | {level} | "
+                     f"[{issue_id} {title}]({TASK_URL.format(pid=PROJECT, iid=issue_id)}) | "
+                     f"{coverage} |")
+    return "\n".join(lines) + "\n"
+
+
+def migration_spec_docs() -> dict[str, str]:
+    user_remote = SUPPORT.normalize_module_name("用户", "user")
+    common_remote = SUPPORT.normalize_module_name("公共能力", "common")
+    user_doc = (
+        "# backend--user Specification（fixture）\n\n## Requirements\n\n"
+        f"### Requirement: {R_IDENTITY}\n系统 SHALL 记录人员身份。\n\n"
+        f"### Requirement: {R_ADMIN}\n系统 SHALL 限制增删。\n\n"
+        f"### Requirement: {MOVED_TARGET}\n系统 SHALL 集中处理密码散列。\n\n"
+        f"### Requirement: {R_SESSION}\n系统 SHALL 使退出后的会话失效。\n\n"
+        + migration_footer([
+            (user_remote, "Epic", 100001, "用户业务表模块", "本规格整体范围"),
+            (user_remote, "Feature", 100002, "身份与会话", R_IDENTITY),
+            (user_remote, "Story", 100003, "管理员录入人员", R_IDENTITY),
+            (user_remote, "Story", 100004, "人员名单仅管理员可增删", R_ADMIN),
+            (user_remote, "Story", 100005, "退出后会话失效", R_SESSION),
+            (common_remote, "Story", 200003, "密码散列集中处理", MOVED_TARGET),
+        ]))
+    access_doc = (
+        f"# {RENAMED_ACCESS} Specification（fixture）\n\n## Requirements\n\n"
+        f"### Requirement: {R_ACCESS}\n系统 SHALL 约束数据访问边界。\n\n"
+        + migration_footer([
+            (common_remote, "Epic", 200001, "公共能力", "本规格整体范围"),
+            (common_remote, "Feature", 200002, "数据访问", R_ACCESS),
+            (common_remote, "Story", 200004, "数据访问边界", R_ACCESS),
+        ]))
+    return {"backend--user": user_doc, RENAMED_ACCESS: access_doc}
+
+
+@unittest.skipUnless(SUPPORT is not None, "支持脚本不可导入：无法按真实录入格式构造 fixture")
+class SpecMigrationTest(unittest.TestCase):
+    """离线审计的显式迁移兼容：只归一判定副本，不改证据、不放宽真缺口。"""
+
+    maxDiff = None
+
+    def setUp(self) -> None:
+        RUN_DIR.mkdir(parents=True, exist_ok=True)
+
+    def tearDown(self) -> None:
+        problem = remove_run_dir(RUN_DIR)
+        if problem:
+            self.fail(problem)
+
+    def build_case(self, name: str, *, migrations: bool = True,
+                   legacy_source: str | None = None,
+                   legacy_requirement: str | None = None) -> dict:
+        base = RUN_DIR / name
+        specs_dir = base / "specs"
+        modules_dir = base / "modules"
+        for spec, text in migration_spec_docs().items():
+            (specs_dir / spec).mkdir(parents=True, exist_ok=True)
+            (specs_dir / spec / "spec.md").write_text(text, encoding="utf-8", newline="\n")
+        user_draft = json.loads(json.dumps(MIG_USER_DRAFT))
+        common_draft = json.loads(json.dumps(MIG_COMMON_DRAFT))
+        stories = common_draft["epic"]["features"][0]["stories"]
+        if legacy_source is not None:
+            stories[1]["sources"] = [{"spec": legacy_source, "requirements": [R_ACCESS]}]
+        if legacy_requirement is not None:
+            stories[0]["sources"] = [{"spec": "backend--data-access",
+                                      "requirements": [legacy_requirement]}]
+        for key, module_draft, issue_start in (("user", user_draft, MIG_USER_ISSUE_START),
+                                               ("common", common_draft, MIG_COMMON_ISSUE_START)):
+            folder = modules_dir / key
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "draft.json").write_text(
+                json.dumps(module_draft, ensure_ascii=False, indent=2),
+                encoding="utf-8", newline="\n")
+            checkpoint = build_checkpoint(module_draft, module_id=9001 if key == "user" else 9002,
+                                          issue_start=issue_start)
+            (folder / "remote.json").write_text(
+                json.dumps(checkpoint, ensure_ascii=False, indent=2),
+                encoding="utf-8", newline="\n")
+        migrations_path = None
+        if migrations:
+            migrations_path = base / "spec-migrations.json"
+            migrations_path.write_text(json.dumps(migration_payload(), ensure_ascii=False),
+                                       encoding="utf-8", newline="\n")
+        return {"base": base, "specs_dir": specs_dir, "modules_dir": modules_dir,
+                "cache_dir": base / "cache", "migrations": migrations_path}
+
+    def run_case(self, case: dict, *, strict: bool = False):
+        audit = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
+                      strict_remote=strict, project_id=PROJECT,
+                      cache_dir=case["cache_dir"],
+                      spec_migrations_path=case["migrations"])
+        self.assertEqual(environment_problems(audit), [],
+                         "fixture 环境问题不应出现：" + str(environment_problems(audit)))
+        return audit
+
+    # -- 1. 改名 + 单条 Requirement 迁移都不再是假失败 --------------------- #
+
+    def test_rename_and_requirement_move_are_not_false_failures(self) -> None:
+        case = self.build_case("migration-ok")
+        audit = self.run_case(case)
+        self.assertEqual([i.message for i in audit.by_severity("FAIL")], [],
+                         "旧草稿 + 固定提交远端描述在映射下不应有任何 FAIL")
+        # 旧规格名/旧 Requirement 名按映射归一后仍然核对当前规格是否真实存在
+        self.assertEqual(codes(audit, prefix="source_spec_fake"), [])
+        self.assertEqual(codes(audit, prefix="source_requirement_fake"), [])
+        self.assertEqual(codes(audit, prefix="spec_missing"), [])
+        self.assertEqual(codes(audit, prefix="business_requirement_uncovered"), [])
+        self.assertEqual(codes(audit, prefix="spec_footer"), [])
+        # 覆盖按规范化副本统计：改名后的规格与换挂过来的 Requirement 都算已覆盖
+        self.assertEqual(len(audit.coverage[RENAMED_ACCESS][R_ACCESS]), 1)
+        self.assertEqual(len(audit.coverage["backend--user"][MOVED_TARGET]), 1)
+        self.assertEqual(audit.specs["backend--user"]["category"], "业务表后端")
+        evidence = V.migration_evidence(audit)
+        self.assertTrue(evidence["available"])
+        self.assertEqual(evidence["problems"], [])
+        self.assertEqual(sorted(evidence["legacy_specs"]),
+                         ["backend--data-access", "backend--security"])
+        markdown = V.render_markdown(audit)
+        self.assertIn("仅离线历史兼容", markdown)
+        self.assertIn("不代替实时 API 回读", markdown)
+
+    def test_without_the_mapping_the_same_case_reports_false_gaps(self) -> None:
+        """没有登记映射时旧名字照旧判失败：这是「未登记旧名不得自动当合法」的对照。"""
+        case = self.build_case("migration-off", migrations=False)
+        audit = self.run_case(case)
+        fakes = [i for i in audit.issues if i.code == "source_spec_fake"]
+        self.assertTrue(fakes, "未登记映射时旧规格名必须仍判假 source")
+        self.assertTrue(any("backend--data-access" in issue.message for issue in fakes))
+        uncovered = [i for i in audit.issues if i.code == "business_requirement_uncovered"]
+        self.assertTrue(any(MOVED_TARGET in i.message for i in uncovered),
+                        "换挂的 Requirement 在无映射时应如实报未覆盖：" + str(uncovered))
+        self.assertIsNone(issue_for(audit, "spec_migrations_applied"))
+
+    def test_split_source_is_covered_and_every_target_must_exist(self) -> None:
+        case = self.build_case("migration-split")
+        payload = json.loads(case["migrations"].read_text(encoding="utf-8"))
+        extra = dict(payload["requirement_aliases"][0])
+        extra["target_requirement"] = "拆分后的参数升级合同"
+        payload["requirement_aliases"].append(extra)
+        case["migrations"].write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        target_path = case["specs_dir"] / "backend--user" / "spec.md"
+        original = target_path.read_text(encoding="utf-8")
+        additional = (f"### Requirement: {extra['target_requirement']}\n系统 SHALL 保留拆分后的合同。\n\n"
+                      "#### Scenario: 旧来源仍覆盖新义务\n- **WHEN** 读取旧来源\n- **THEN** 两个新合同均被核对\n\n")
+        target_path.write_text(original.replace("## CodeArts 关联", additional + "## CodeArts 关联"), encoding="utf-8")
+        audit = self.run_case(case)
+        self.assertFalse(codes(audit, prefix="source_requirement_fake"))
+        self.assertTrue(audit.coverage["backend--user"][extra["target_requirement"]])
+        target_path.write_text(original, encoding="utf-8")
+        incomplete = self.run_case(case)
+        self.assertTrue(codes(incomplete, prefix="source_requirement_fake"))
+
+    # -- 2. 未登记的名字仍失败（映射不是万能通行证） ----------------------- #
+
+    def test_unregistered_legacy_spec_name_still_fails(self) -> None:
+        case = self.build_case("migration-unknown-spec", legacy_source="backend--未登记旧名")
+        audit = self.run_case(case)
+        fakes = [i for i in audit.issues if i.code == "source_spec_fake"]
+        self.assertTrue(fakes, "未登记的旧规格名必须仍判假 source")
+        self.assertIn("backend--未登记旧名", fakes[0].message)
+        self.assertEqual(fakes[0].severity, "FAIL")
+
+    def test_unregistered_requirement_name_still_fails(self) -> None:
+        case = self.build_case("migration-unknown-req",
+                               legacy_requirement="密码散列（未登记的旧标题）")
+        audit = self.run_case(case)
+        fakes = [i for i in audit.issues if i.code == "source_requirement_fake"]
+        self.assertTrue(fakes, "未登记的 Requirement 名必须仍判假 source")
+        self.assertIn("未登记的旧标题", fakes[0].message)
+        self.assertEqual(fakes[0].severity, "FAIL")
+
+    def test_broken_mapping_file_is_reported_not_silently_ignored(self) -> None:
+        case = self.build_case("migration-broken", migrations=False)
+        broken = case["base"] / "spec-migrations.json"
+        broken.write_text('{"schema_version": 2}', encoding="utf-8", newline="\n")
+        case["migrations"] = broken
+        audit = self.run_case(case)
+        issue = issue_for(audit, "spec_migrations_invalid")
+        self.assertIsNotNone(issue, "结构非法的映射文件必须报出，不能静默当没登记")
+        self.assertEqual(issue.severity, "FAIL")
+
+    # -- 3. 合并去重 ------------------------------------------------------- #
+
+    def test_merged_sources_are_deduplicated(self) -> None:
+        case = self.build_case("migration-dedupe")
+        audit = self.run_case(case)
+        # security→user 与 data-access 改名后，同一个 (模块, Story) 只登记一次
+        self.assertEqual(len(audit.coverage["backend--user"][R_SESSION]), 1)
+        self.assertEqual(len(audit.coverage[RENAMED_ACCESS][R_ACCESS]), 1)
+        self.assertEqual(codes(audit, prefix="same_module_duplicate"), [],
+                         "合并后的同源重复不得被误判成重复建设")
+        self.assertEqual(codes(audit, prefix="same_module_multi_story"), [])
+        self.assertEqual(codes(audit, prefix="duplicate_story"), [])
+
+    # -- 4. 历史证据只读：远端描述仍按旧反链原样比对 ----------------------- #
+
+    def test_history_evidence_is_read_only_and_remote_text_is_not_rewritten(self) -> None:
+        case = self.build_case("migration-readonly")
+        drafts_before = {path: path.read_bytes() for path in
+                         sorted(case["modules_dir"].rglob("*.json"))}
+        specs_before = {path: path.read_bytes() for path in
+                        sorted(case["specs_dir"].rglob("*.md"))}
+        self.assertTrue(drafts_before)
+        audit = self.run_case(case, strict=True)
+        self.assertEqual({path: path.read_bytes() for path in drafts_before}, drafts_before,
+                         "draft/remote 证据必须逐字节不变")
+        self.assertEqual({path: path.read_bytes() for path in specs_before}, specs_before,
+                         "审计不得改动任何 SPEC")
+        # 固定提交上的远端描述仍写着旧规格名：只原样比对，不静默改成新名字
+        remote = json.loads((case["modules_dir"] / "common" / "remote.json").read_text(
+            encoding="utf-8"))
+        description = remote["items"]["common.story.password"]["expected_description"]
+        self.assertIn("openspec/specs/backend--data-access/spec.md", description)
+        self.assertNotIn(f"openspec/specs/{RENAMED_ACCESS}/spec.md", description)
+        self.assertEqual(codes(audit, prefix="remote_description_drift"), [],
+                         "按原始反链校验远端描述，映射不得把它判成漂移")
+        self.assertEqual(codes(audit, prefix="remote_description_reverse_reference"), [])
 
 
 if __name__ == "__main__":
