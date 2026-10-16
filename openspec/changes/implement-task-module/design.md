@@ -23,7 +23,7 @@
 
 - 不实现 `backend--user` 的身份、会话与职位存储，不实现 `backend--role-permission` 的矩阵存储；两者以服务层接缝代替（见 D4、D5）。
 - 不实现 `backend--task-user` 的关联表，因而不在本次写入关联人（见 D10）。
-- 不实现管理端登录准入；不实现任何前端页面（前端属本变更后续阶段）。
+- 不实现管理端登录准入；不实现任何前端页面（属独立变更 `implement-task-frontend`）。
 - 不新增或改写任何 capability 的 Requirement。
 
 ## Decisions
@@ -116,6 +116,7 @@
 - **[本地无 H2，仓储层的真实 SQL 未被测试覆盖]** —— `ORDER BY CASE`、条件更新与月份边界都只在编译期与人工审阅下成立。→ 服务层用内存假仓储覆盖状态机与派生逻辑；SQL 由 `@DataJpaTest` 在有 MySQL 时补测，本次不假装它已被覆盖。
 - **[JaCoCo 依赖未缓存 + 沙箱禁止写 `~/.m2`]** —— 本地 `mvn verify` 无法完成。→ 本地验证用 `-Djacoco.skip=true`；CI 在线解析依赖，不受影响。覆盖率报告因此在本机欠一次实测。
 - **[表与列命名无既有先例]** —— `task`、`disabled`、`created_time` 是本仓库第一次落地的命名。→ 已登记 QUESTIONS.md，待第二张表落地时统一；改名代价此时最小。
+- **[本机无法重新生成两端客户端]** —— `dart run build_runner build` 与 `flutter analyze` 均以原生访问违例崩溃（Dart 3.13.3，`ExceptionCode=0xC0000005`），pub 预编译随后因临时文件未生成而报 `PathNotFoundException`；`dart --version` 与最简脚本可正常运行，说明不是 Dart 缺失而是该工具链在本机不可用。→ 服务端派生的契约仍可导出并已提交（禁用 Flyway、`ddl-auto=none`、固定方言后可无数据库启动）；客户端的生成随 `implement-task-frontend` 在可用环境执行，本变更不假装它已完成。
 
 ## Migration Plan
 

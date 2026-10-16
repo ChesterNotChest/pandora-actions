@@ -20,14 +20,11 @@
 - 任务失败映射到统一错误族：`VALIDATION_FAILED` / `NOT_FOUND` / `FORBIDDEN` / `STATE_CONFLICT` / `INTERNAL_ERROR`。
 - 新增任务模块测试：状态转换矩阵、待审核不可直接完成、驳回后重新提交、无可用上级、并发审核只有一个成功、排序三项比较键与 id 兜底、完成率分子分母口径。
 
-**前端（同一变更的后续阶段）**
+**范围边界：前端不在此变更内**
 
-- 管理端任务页的增删改查与公司十大任务配置 —— `frontend--admin-task`。
-- 个人十大任务列表与任务详情 —— `frontend--field-personal-top-tasks` 的列表呈现、`frontend--field-task-detail`。
-- 员工端日历月周日三级视图 —— `frontend--field-calendar`。
-- 主页公司任务区域的只读呈现 —— `frontend--field-home`。
+管理端任务页与公司十大任务配置、个人十大任务列表与任务详情、员工端日历三级视图、主页公司任务区域（`frontend--admin-task`、`frontend--field-personal-top-tasks`、`frontend--field-task-detail`、`frontend--field-calendar`、`frontend--field-home`）另开变更 `implement-task-frontend` 承载。
 
-前端阶段依赖后端导出的接口契约，故排在后端之后；本变更不修改契约的生成方式。
+拆开的理由不是工作量，而是**依赖**：这些页面依赖从本变更导出的契约重新生成客户端，而客户端生成要走 Dart 工具链；其中两处还依赖尚未实现的模块 —— 公司十大任务的独立有序配置没有后端规格承接（见 `QUESTIONS.md` Q-83），任务详情页的关联人属 `backend--task-user`（见 Q-86）。把它们留在本变更里，会让一份已经验证完成的后端交付无法归档。
 
 ## Capabilities
 
@@ -43,8 +40,8 @@
 
 ## Impact
 
-- **代码**：`pandora_server/src/com/pandora/server/` 下的 `schema`、`repositories`、`services`、`requests`、`controller`、`tests` 六层；`pandora_server/src/resources/db/migration/`；`pandora_actions/lib/` 的字段端与管理端页面。
-- **接口**：新增任务相关端点，导出的 OpenAPI 契约随之更新，两端客户端按 `scripts/generate-clients.sh` 重新生成（契约由控制器派生，不手写第二份）。
+- **代码**：`pandora_server/src/com/pandora/server/` 下的 `schema`、`repositories`、`services`、`requests`、`controller`、`tests` 六层；`pandora_server/src/resources/db/migration/`。
+- **接口**：新增六个任务端点，`pandora_server/openapi.json` 已随之更新并提交。两端客户端**尚未**重新生成 —— 那一步属 `implement-task-frontend`（客户端是契约的派生物，不手写第二份）。
 - **数据库**：新增一张任务表；不引入其它表，不改动既有表。
-- **文档**：根目录 `QUESTIONS.md` 追加实现期歧义条目。
+- **文档**：根目录 `QUESTIONS.md` 追加 11 条实现期歧义；`openspec/README.md` 的规格索引与 `backend--task` 的 Scope「实现状态」一并同步。
 - **分支**：全部提交只落在 `feat-task`，不提交 `master`。
