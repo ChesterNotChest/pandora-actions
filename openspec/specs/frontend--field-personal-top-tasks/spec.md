@@ -11,6 +11,8 @@
 - 实现状态：规格已确认；当前 master 未实现业务页面。
 - 迁移来源：由原 `frontend--field-task`（已随本次迁移退役，主规格不再保留）迁移而来。原能力的全任务列表职责不再保留：全任务浏览由 `frontend--field-calendar` 的月周日视图承接，完整任务详情由 `frontend--field-task-detail` 承接；原能力用过的 CodeArts 需求项由本规格复用，见文末关联区。
 
+本规格的视觉呈现 SHALL 采用 `standard--frontend-visual-style` 定义的色彩角色、文字层级、尺寸档位、图标系列及组件状态；本规格负责页面内容、业务动作与页面布局，公共视觉定义由该标准集中维护。页眉与可刷新数据区域 SHALL 同时遵循 `frontend--design-language` 的统一交互合同：不设置页眉刷新入口，刷新使用下拉手势，并保留本规格已确认的业务动作和布局。
+
 ## Requirements
 
 ### Requirement: 日志入口另一面为个人十大任务
