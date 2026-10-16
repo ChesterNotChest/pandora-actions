@@ -178,7 +178,7 @@
     {"key": "task.story.calendar-month-cell", "id": 71163518, "tracker_id": 7, "module": "task", "parent_id": 71163516, "name": "月格最多三个任务行并可进入所在周", "sources": [{"spec": "frontend--field-calendar", "requirements": ["月格最多三个任务行并可进入所在周"]}]},
     {"key": "task.story.calendar-month-picker", "id": 71163519, "tracker_id": 7, "module": "task", "parent_id": 71163516, "name": "年月选择面板确认后生效", "sources": [{"spec": "frontend--field-calendar", "requirements": ["年月选择面板确认后生效"]}]},
     {"key": "task.feature.home", "id": 71163520, "tracker_id": 6, "module": "task", "parent_id": 71163452, "name": "主页公司任务区域", "sources": []},
-    {"key": "task.story.home-readonly-expand", "id": 71163521, "tracker_id": 7, "module": "task", "parent_id": 71163520, "name": "主页公司任务只读与就地展开", "sources": [{"spec": "frontend--field-home", "requirements": ["主页只读，任务可就地展开"]}]},
+    {"key": "task.story.home-readonly-expand", "id": 71163521, "tracker_id": 7, "module": "task", "parent_id": 71163520, "name": "主页公司任务只读与就地展开", "sources": [{"spec": "frontend--field-home", "requirements": ["主页只读，点击任务进入完整详情", "首页严格保持四宫格"]}]},
     {"key": "department.epic", "id": 71163523, "tracker_id": 5, "module": "department", "parent_id": null, "name": "部门业务表模块", "sources": []},
     {"key": "team.epic", "id": 71163524, "tracker_id": 5, "module": "team", "parent_id": null, "name": "团队业务表模块", "sources": []},
     {"key": "task-user.epic", "id": 71163525, "tracker_id": 5, "module": "task-user", "parent_id": null, "name": "任务—用户关系业务表模块", "sources": []},

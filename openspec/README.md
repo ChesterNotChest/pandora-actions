@@ -31,7 +31,7 @@
 | [frontend--design-language](specs/frontend--design-language/spec.md) | 员工端跨页面共用的呈现与交互约定 |
 | [frontend--field-ai](specs/frontend--field-ai/spec.md) | 员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；各板块默认原文摘要，独立展开或收起，全文采用统一阅读层级 |
 | [frontend--field-calendar](specs/frontend--field-calendar/spec.md) | 员工端视图页面以任务为内容，提供月、周、日三级子视图：月格最多三个任务行、更多以下方省略号提示，支持年月确认选择与按需出现的「回到本月」；周与日点任务项进入完整详情并逐级返回 |
-| [frontend--field-home](specs/frontend--field-home/spec.md) | 员工端主页保持公司目标、公司任务、个人关联任务和近期日志四宫格；任务可就地展开且主页只读，公司目标按管理端配置接入 |
+| [frontend--field-home](specs/frontend--field-home/spec.md) | 员工端主页保持公司目标、公司任务、个人关联任务和近期日志四宫格；任务项点击进入完整详情且主页只读，四个板块在任何状态下严格保持四宫格 |
 | [frontend--field-journal](specs/frontend--field-journal/spec.md) | 日志页面保留当天编辑、全部历史摘要倒序滚动和只读全文，恢复用户手动引用任务，引用不依赖 AI 拆解、不生成衍生日志条；翻转的另一面是个人十大任务，本页不再承载任务列表 |
 | [frontend--field-navigation](specs/frontend--field-navigation/spec.md) | 员工端跨页面共用导航与日志入口的双面切换：日志面呈现当天编辑和历史阅读，另一面为个人十大任务且翻转控件带文字说明；未选中的顶层页不产生常驻加载态与无效请求 |
 | [frontend--field-personal-top-tasks](specs/frontend--field-personal-top-tasks/spec.md) | 日志入口翻转的另一面：本人从有效关联任务中自选最多十条并持久保存展示顺序，标题进入既有完整详情页；不承接全任务浏览、过滤或创建 |
