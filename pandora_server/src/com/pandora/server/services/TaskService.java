@@ -1,0 +1,440 @@
+package com.pandora.server.services;
+
+import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.requests.CompletionRateResponse;
+import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.TaskCreateRequest;
+import com.pandora.server.requests.TaskDetailResponse;
+import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.requests.TaskSource;
+import com.pandora.server.requests.TaskSubmissionResponse;
+import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 任务模块的门面：控制器进入任务领域的唯一入口，并持有事务边界。
+ *
+ * <p>本类同时承载实现 —— 任务的业务逻辑尚未复杂到需要拆出 {@code TaskModule}，
+ * 按 {@code standard--backend-server-foundation}「逻辑不复杂时可以不拆」。
+ * 拆分的判据是复杂度，不是文件数量。
+ *
+ * <p><b>状态只能经 {@link TaskRepository#updateStatusIfCurrent} 流转。</b>
+ * 本类没有任何一处直接写 {@code status} 或 {@code completedTime}：那两列是状态机的
+ * 产物，一旦允许普通赋值，某次编辑就会顺手把它们改掉，而状态前提也就无从核验。
+ *
+ * <p>见 openspec/specs/backend--task/spec.md。
+ */
+@Service
+public class TaskService {
+
+    /** 一页最多取回的条数。上限存在，是为了让「一页取全表」这种请求不可能发出去。 */
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final String MISSING_REVIEWER_NOTICE =
+            "任务需要上级审核，但系统中没有可用的审核人，任务将保持待审核";
+
+    private final TaskRepository repository;
+    private final TaskPermission permission;
+    private final TaskActorFacts actorFacts;
+    private final TaskReviewPolicy reviewPolicy;
+    private final Clock clock;
+
+    public TaskService(TaskRepository repository,
+                       TaskPermission permission,
+                       TaskActorFacts actorFacts,
+                       TaskReviewPolicy reviewPolicy,
+                       Clock clock) {
+        this.repository = repository;
+        this.permission = permission;
+        this.actorFacts = actorFacts;
+        this.reviewPolicy = reviewPolicy;
+        this.clock = clock;
+    }
+
+    // ── 创建 ─────────────────────────────────────────────────────
+
+    /**
+     * 创建任务。
+     *
+     * <p>初值由审核起始层决定：需要审核的进入待审核，不需要的进入进行中。
+     * 「创建成功」不等于「审核通过」—— 默认所有有上级的职位创建任务都要审核。
+     */
+    @Transactional
+    public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
+        requireCreatableBy(actorId);
+        requireValidRange(request.startTime(), request.endTime());
+
+        boolean needsReview = reviewPolicy.requiresReview(actorFacts, actorId);
+        TaskStatus initialStatus = needsReview ? TaskStatus.PENDING_REVIEW : TaskStatus.IN_PROGRESS;
+
+        Task created = Task.create(
+                request.name().trim(),
+                normalizeDetail(request.detail()),
+                actorId,
+                request.startTime(),
+                request.endTime(),
+                initialStatus,
+                LocalDateTime.now(clock));
+        Task saved = repository.save(created);
+
+        // 需要审核却没有人能审时，任务照旧创建并保持待审核，只把原因带回去。
+        // 不自动通过，也不降级成无审核流程 —— 那两种做法都会让审核在无人察觉时消失。
+        String notice = needsReview && !permission.hasAvailableReviewer(actorId)
+                ? MISSING_REVIEWER_NOTICE
+                : null;
+        return new TaskSubmissionResponse(toDetail(saved, actorId), notice);
+    }
+
+    // ── 读取 ─────────────────────────────────────────────────────
+
+    /**
+     * 集合读取：按调用场景的状态边界过滤，再按任务查询口径排序。
+     *
+     * <p>可见范围在<b>查询里</b>收窄而不是取回后筛：后者会让被筛掉的条目占掉一页的
+     * 名额，客户端拿到偏短的页、总数偏大，翻页时还会漏项。
+     *
+     * @param statuses 场景的状态边界；为空表示不限制状态
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<TaskSummaryResponse> list(long actorId,
+                                                  Collection<TaskStatus> statuses,
+                                                  int page,
+                                                  int size) {
+        requireValidPaging(page, size);
+
+        List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
+                ? List.of(TaskStatus.values())
+                : List.copyOf(statuses);
+        PageRequest pageable = PageRequest.of(page, size);
+
+        List<Long> visibleCreators = visibleCreatorIds(actorId);
+        if (visibleCreators != null && visibleCreators.isEmpty()) {
+            // 一条都看不到。此处直接返回空页，不去发一条 creatorId IN () 的查询：
+            // 空集合的 IN 是语法上就说不通的比较，靠它的副作用表达「看不到任何任务」
+            // 会让结果取决于数据库对空列表的处理。
+            return PageResponse.of(List.of(), page, size, 0);
+        }
+
+        Page<Task> found = visibleCreators == null
+                ? repository.findSummaries(boundary, pageable)
+                : repository.findSummariesForCreators(boundary, visibleCreators, pageable);
+
+        List<TaskSummaryResponse> items = found.getContent().stream()
+                .map(task -> toSummary(task, actorId))
+                .toList();
+        return PageResponse.of(items, page, size, found.getTotalElements());
+    }
+
+    /** 单对象详情读取。 */
+    @Transactional(readOnly = true)
+    public TaskDetailResponse detail(long actorId, long taskId) {
+        Task task = requireTask(taskId);
+        // 先按标识取出再判权限：不存在的任务返回「不存在」，存在但无权返回「无权限」，
+        // 两者的 code 不同，且无权限的文案不透露任务内容。
+        requireViewable(actorId, task);
+        return toDetail(task, actorId);
+    }
+
+    // ── 审核 ─────────────────────────────────────────────────────
+
+    /**
+     * 审核：接受或驳回。
+     *
+     * <p>资格独立核验 —— 严格高于创建者职位，不由矩阵的增改准则、也不由关联事实授予。
+     * 状态转换走条件更新：并发下只有一个请求能改成功，另一个得到状态冲突。
+     */
+    @Transactional
+    public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision) {
+        Task task = requireTask(taskId);
+        if (!permission.canReview(actorId, task.getCreatorId())) {
+            throw ApiException.forbidden();
+        }
+        if (task.getStatus() != TaskStatus.PENDING_REVIEW) {
+            throw ApiException.stateConflict("只有待审核的任务可以被审核");
+        }
+
+        TaskStatus target = decision == ReviewDecision.ACCEPT
+                ? TaskStatus.IN_PROGRESS
+                : TaskStatus.REJECTED;
+        // 完成时间传 null：驳回不是完成，写它就等于把驳回算进完成率的分子。
+        int updated = repository.updateStatusIfCurrent(
+                taskId, TaskStatus.PENDING_REVIEW, target, null);
+        if (updated == 0) {
+            throw ApiException.stateConflict("任务已被其他审核人处理，未覆盖已完成的决定");
+        }
+        return detail(actorId, taskId);
+    }
+
+    // ── 修改 ─────────────────────────────────────────────────────
+
+    /**
+     * 一般编辑：改名称、详情与起止时间，<b>不改状态</b>。
+     *
+     * <p>已通过的任务在关键内容变更后重新执行一次提交判定；待审核与已驳回不在此重判 ——
+     * 后者要走「修改并重新提交」入口，否则一般编辑就成了绕过审核的后门。
+     */
+    @Transactional
+    public TaskDetailResponse edit(long actorId, long taskId, TaskEditRequest request) {
+        Task task = requireTask(taskId);
+        if (!permission.canEdit(actorId, task.getCreatorId())) {
+            throw ApiException.forbidden();
+        }
+        if (task.getStatus() == TaskStatus.CLOSED) {
+            // 已关闭是终态。规格禁止其再次提交；改内容却不重审会留下「内容变了、
+            // 状态仍是已关闭」的中间态，故一并不放行。该解释登记在 QUESTIONS.md。
+            throw ApiException.stateConflict("已关闭的任务不可再修改");
+        }
+        requireValidRange(request.startTime(), request.endTime());
+
+        boolean contentChanged = contentChanged(task, request);
+        task.edit(request.name().trim(),
+                normalizeDetail(request.detail()),
+                request.startTime(),
+                request.endTime());
+        repository.save(task);
+
+        if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS
+                && reviewPolicy.requiresReview(actorFacts, task.getCreatorId())) {
+            int updated = repository.updateStatusIfCurrent(
+                    taskId, TaskStatus.IN_PROGRESS, TaskStatus.PENDING_REVIEW, null);
+            if (updated == 0) {
+                throw ApiException.stateConflict("任务状态已变化，变更未生效");
+            }
+        }
+        return detail(actorId, taskId);
+    }
+
+    /**
+     * 驳回后修改并重新提交。
+     *
+     * <p>保留同一任务标识与原文，按<b>提交时</b>创建者的职位与审核起始层重新判定去向。
+     * 职位变化只影响之后的提交，不追溯改写已经通过、驳回或关闭的任务。
+     */
+    @Transactional
+    public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
+        Task task = requireTask(taskId);
+        requireCreator(actorId, task);
+        if (task.getStatus() != TaskStatus.REJECTED) {
+            throw ApiException.stateConflict("只有已驳回的任务可以修改并重新提交");
+        }
+        requireValidRange(request.startTime(), request.endTime());
+
+        task.edit(request.name().trim(),
+                normalizeDetail(request.detail()),
+                request.startTime(),
+                request.endTime());
+        repository.save(task);
+
+        boolean needsReview = reviewPolicy.requiresReview(actorFacts, task.getCreatorId());
+        TaskStatus target = needsReview ? TaskStatus.PENDING_REVIEW : TaskStatus.IN_PROGRESS;
+        int updated = repository.updateStatusIfCurrent(
+                taskId, TaskStatus.REJECTED, target, null);
+        if (updated == 0) {
+            throw ApiException.stateConflict("任务状态已变化，重新提交未生效");
+        }
+
+        String notice = needsReview && !permission.hasAvailableReviewer(task.getCreatorId())
+                ? MISSING_REVIEWER_NOTICE
+                : null;
+        return new TaskSubmissionResponse(detail(actorId, taskId), notice);
+    }
+
+    // ── 终止 ─────────────────────────────────────────────────────
+
+    /**
+     * 创建者终止进行中的任务，转为已关闭并记录完成时间。
+     *
+     * <p>只认创建者，管理员也不能替他人终止 —— 规格把「非创建者终止进行中任务」
+     * 明确列为无权限。待审核、已驳回、已关闭都不经此路径进入完成状态。
+     */
+    @Transactional
+    public TaskDetailResponse terminate(long actorId, long taskId) {
+        Task task = requireTask(taskId);
+        requireCreator(actorId, task);
+        if (task.getStatus() != TaskStatus.IN_PROGRESS) {
+            throw ApiException.stateConflict("只有进行中的任务可以被终止");
+        }
+
+        int updated = repository.updateStatusIfCurrent(
+                taskId, TaskStatus.IN_PROGRESS, TaskStatus.CLOSED, LocalDateTime.now(clock));
+        if (updated == 0) {
+            throw ApiException.stateConflict("任务状态已变化，终止未生效");
+        }
+        return detail(actorId, taskId);
+    }
+
+    // ── 完成率 ───────────────────────────────────────────────────
+
+    /**
+     * 任务完成率，按东八区自然月统计。
+     *
+     * <p>任务以<b>结束时间</b>归属月份，不按创建时间：一项上月创建、本月截止的任务
+     * 计入本月，因为它本月才该完成。跨月后自然切到新月份，不使用滚动 30 天窗口。
+     *
+     * <p>分母为零时返回「不适用」而不是 0% —— 见
+     * {@link CompletionRateResponse#of} 的说明。
+     *
+     * @param month 统计月份；传 {@code null} 取当前自然月
+     */
+    @Transactional(readOnly = true)
+    public CompletionRateResponse completionRate(YearMonth month) {
+        YearMonth target = month != null ? month : YearMonth.now(clock);
+        LocalDateTime from = target.atDay(1).atStartOfDay();
+        // 半开区间的右端取次月首日零点：不必构造「当月最后一刻」，
+        // 月末边界也就不会因为列类型的时间精度而漏掉记录。
+        LocalDateTime to = target.plusMonths(1).atDay(1).atStartOfDay();
+
+        long completed = repository.countByStatusInWindow(TaskStatus.CLOSED, from, to);
+        long executable = repository.countByStatusesInWindow(enteredExecution(), from, to);
+        return CompletionRateResponse.of(target, completed, executable);
+    }
+
+    /**
+     * 「已进入执行阶段」的状态集合。
+     *
+     * <p>从枚举自身取而不是在这里列一遍：它是 {@link TaskStatus#enteredExecution()}
+     * 的同一条判据，抄第二份就会在状态增减时只改一处。
+     */
+    private List<TaskStatus> enteredExecution() {
+        return Arrays.stream(TaskStatus.values())
+                .filter(TaskStatus::enteredExecution)
+                .toList();
+    }
+
+    // ── 内部 ─────────────────────────────────────────────────────
+
+    private Task requireTask(long taskId) {
+        return repository.findByIdAndDisabledFalse(taskId)
+                .orElseThrow(ApiException::taskNotFound);
+    }
+
+    private void requireViewable(long actorId, Task task) {
+        if (!permission.canView(actorId, task.getCreatorId())) {
+            throw ApiException.forbidden();
+        }
+    }
+
+    /**
+     * 创建者就是操作者本人，因此「能否创建」就是矩阵里 `crt` 那一格的判定：
+     * 任何职位都可以创建任务，被拦截的职位不能。
+     */
+    private void requireCreatableBy(long actorId) {
+        if (!permission.canEdit(actorId, actorId)) {
+            throw ApiException.forbidden();
+        }
+    }
+
+    private void requireCreator(long actorId, Task task) {
+        if (!isCreator(actorId, task)) {
+            throw ApiException.forbidden();
+        }
+    }
+
+    private boolean isCreator(long actorId, Task task) {
+        return task.getCreatorId() != null && task.getCreatorId() == actorId;
+    }
+
+    private void requireValidRange(LocalDateTime startTime, LocalDateTime endTime) {
+        if (endTime.isBefore(startTime)) {
+            throw ApiException.validation("endTime", "结束时间不能早于开始时间");
+        }
+    }
+
+    private void requireValidPaging(int page, int size) {
+        if (page < 0) {
+            throw ApiException.validation("page", "页码不能为负");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw ApiException.validation("size", "每页条数须在 1 到 " + MAX_PAGE_SIZE + " 之间");
+        }
+    }
+
+    private boolean contentChanged(Task task, TaskEditRequest request) {
+        return !Objects.equals(task.getName(), request.name().trim())
+                || !Objects.equals(task.getDetail(), normalizeDetail(request.detail()))
+                || !Objects.equals(task.getStartTime(), request.startTime())
+                || !Objects.equals(task.getEndTime(), request.endTime());
+    }
+
+    /** 空白详情归一为 {@code null}，使「没填」与「填了空白」在库中不是两种状态。 */
+    private String normalizeDetail(String detail) {
+        if (detail == null) {
+            return null;
+        }
+        String trimmed = detail.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
+     * 可见的创建者集合；{@code null} 表示不受创建者限制。
+     *
+     * <p>判据与 {@link TaskPermission#canView} 同源：两处若各判一次，集合里就会出现
+     * 按详情判定不该出现的条目，而规格要求集合与详情对同一对象得出同一结论。
+     */
+    private List<Long> visibleCreatorIds(long actorId) {
+        return switch (actorFacts.grantFor(actorId, TaskActorFacts.Operation.VIEW)) {
+            case MNG -> null;
+            case HIE -> {
+                List<Long> ids = new ArrayList<>();
+                ids.add(actorId);
+                ids.addAll(actorFacts.userIdsStrictlyBelow(actorId));
+                yield List.copyOf(ids);
+            }
+            // SLF 在任务上还应包含经任务—用户关系产生的关联人；那张表属
+            // backend--task-user，本变更未实现，故当前与 CRT 一样只认创建者本人。
+            // 这条差距登记在 QUESTIONS.md，不是「已实现」。
+            case SLF, CRT -> List.of(actorId);
+            case STP -> List.of();
+        };
+    }
+
+    /**
+     * 来源：相对查看者算出的判定，不是任务的固有属性。
+     *
+     * <p>同一条上级派发的任务，对下级是公司任务、对上级本人是个人任务 ——
+     * 这正是它不能是存储列的直接证据。
+     */
+    private TaskSource sourceFor(Task task, long viewerId) {
+        return isCreator(viewerId, task) ? TaskSource.PERSONAL : TaskSource.COMPANY;
+    }
+
+    private TaskSummaryResponse toSummary(Task task, long viewerId) {
+        return new TaskSummaryResponse(
+                task.getId(),
+                task.getName(),
+                task.getStatus(),
+                sourceFor(task, viewerId),
+                task.getCreatorId(),
+                task.getStartTime(),
+                task.getEndTime());
+    }
+
+    private TaskDetailResponse toDetail(Task task, long viewerId) {
+        return new TaskDetailResponse(
+                task.getId(),
+                task.getName(),
+                task.getDetail(),
+                task.getStatus(),
+                sourceFor(task, viewerId),
+                task.getCreatorId(),
+                task.getStartTime(),
+                task.getEndTime(),
+                task.getCompletedTime(),
+                task.getCreatedTime());
+    }
+}
