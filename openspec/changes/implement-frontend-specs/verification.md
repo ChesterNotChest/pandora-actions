@@ -33,3 +33,18 @@
 - 全库静态检查仍有错误，已按所有权分配修复；不得将上述局部通过描述为全库通过。
 - 全量控件测试、两端发布构建与浏览器验收尚未完成。
 - 本机测试进程设置 `NO_PROXY=localhost,127.0.0.1,::1`，避免已有代理配置截获 Flutter 测试进程之间的本地通信；不修改机器全局代理。
+
+## 2026-10-17：发布构建与资源打包
+
+- 管理端 `flutter build web --no-pub --release -t lib/main_admin.dart --base-href=/admins/ --no-web-resources-cdn` 成功。
+- 员工端 `flutter build apk --no-pub --release -t lib/main_field.dart` 成功，APK 约 60.2 MB。两次构建均为当时源码快照，后续行为修正后还需最终构建复验。
+- 新增构建期 gzip 及资源清单生成与验证，接入既有 `scripts/build-admin-web.sh`，复制到服务端打包目录后再次验证；未改业务 API 或服务端 HTTP 分发实现。
+- `python -m unittest discover -s scripts/ci/tests -p test_precompress_admin_web.py -v`：9 条通过，覆盖三类资源解压一致、确定性、损坏、遗漏、越界路径和 MIME 校验。
+- 实际 Web 产物验证：42 份原资源、15 份 gzip 变体；主 JS 为 3,009,074 → 879,486 字节，Chromium CanvasKit Wasm 为 5,428,806 → 2,059,127 字节，NotoSansSC 为 17,773,244 → 11,277,057 字节。源字体保持原字节，未裁字。
+- 这些数字是构建目录的字节验证，不是最终镜像 HTTP 响应或浏览器可用时间。服务端编码协商、缓存及镜像验收不得据此宣称通过。
+
+## 2026-10-17：DSH 自检执行方式修正
+
+- 原先 `workspace-write` 会触发本机 DSH shell 的 ACL 错误；用户明确授权后，将本次 18 个原会话恢复为 `danger-full-access`，保留 ID 和历史，未创建替代会话。
+- 系统信息 owner 已自行执行静态检查及 29 条测试，均通过。其余 owner 复用原会话继续自查与修复，校验进程限制并发，未将运行权限变更写入生产代码。
+- 全库首轮测试在刷新超时场景停止推进，保留失败日志后中断，并非通过；各能力自检通过也仍需主代理集成验收。

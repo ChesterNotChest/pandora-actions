@@ -53,6 +53,7 @@ fi
 echo "==> 构建管理端 Web 产物"
 cd "${CLIENT_DIR}"
 "${FLUTTER_BIN}" build web \
+  --release \
   -t "${ENTRYPOINT}" \
   --base-href="${ADMIN_BASE_HREF}" \
   --no-web-resources-cdn
@@ -80,9 +81,14 @@ else
 fi
 
 echo "==> 部署到 ${TARGET_DIR}"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+echo "==> 生成并校验 HTTP 预压缩资源与校验清单"
+"${PYTHON_BIN}" "${REPO_ROOT}/scripts/precompress_admin_web.py" --web-dir build/web
+
 rm -rf "${TARGET_DIR}"
 mkdir -p "${TARGET_DIR}"
 cp -r build/web/. "${TARGET_DIR}/"
+"${PYTHON_BIN}" "${REPO_ROOT}/scripts/precompress_admin_web.py" --web-dir "${TARGET_DIR}" --check
 
 echo "==> 完成。产物大小：$(du -sh "${TARGET_DIR}" | cut -f1)"
 echo "    该目录已被 .gitignore 忽略，不会进入版本库。"
