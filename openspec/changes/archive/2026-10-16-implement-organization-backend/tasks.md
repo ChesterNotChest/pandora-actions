@@ -71,5 +71,5 @@
 - [x] 7.2 `openspec validate implement-organization-backend --strict` 通过
 - [x] 7.3 `openspec validate --all --strict` 仍为 48 项主规格全通过，无回归
 - [x] 7.4 `QUESTIONS.md` 登记：迁移编号与跨模块表归属（Q-78）、当前操作者接缝（Q-79）、团队长修改范围（Q-80）、移除关系时部门不存在（Q-81）、显式 null 部门标识（Q-82）
-- [ ] 7.5 提交信息按条目式格式，关键字取自 `NEW`/`AMEND`/`FIX`
-- [ ] 7.6 归档本变更，主规格接收三份 delta
+- [x] 7.5 提交信息按条目式格式，关键字取自 `NEW`/`AMEND`/`FIX`，并用入库的 `commit-msg` 钩子校验通过
+- [x] 7.6 归档本变更，主规格接收三份 delta（合计新增 10 条要求）
