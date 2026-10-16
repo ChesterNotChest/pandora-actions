@@ -133,11 +133,11 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 标题可进入既有详情页、复用既有列表呈现（任务 段） |
-| 任务 | Feature | [71163512 员工端任务列表与详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 标题可进入既有详情页、复用既有列表呈现 |
-| 任务 | Story | [71163514 个人十大任务列表框架与进入详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163514) | 标题可进入既有详情页、复用既有列表呈现 |
-| 任务-用户关系 | Epic | [71163525 任务—用户关系业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换（任务-用户关系 段） |
-| 任务-用户关系 | Feature | [71163547 本人关联任务查询与主页呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换 |
-| 任务-用户关系 | Story | [71163956 个人手选十大任务与展示顺序](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163956) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换 |
-| 任务-用户关系 | Feature | [71163550 任务面与详情页的关联人呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 从本人有效关联任务中选择 |
-| 任务-用户关系 | Story | [71163551 个人十大任务面的关联人事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163551) | 从本人有效关联任务中选择 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 标题可进入既有详情页、复用既有列表呈现（任务 段） |
+| 任务 | Feature | [71163512 个人十大任务列表与任务详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 标题可进入既有详情页、复用既有列表呈现 |
+| 任务 | Story | [71163514 展示个人十大任务列表并打开详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163514) | 标题可进入既有详情页、复用既有列表呈现 |
+| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换（任务-用户关系 段） |
+| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换 |
+| 任务-用户关系 | Story | [71163956 手选并排序个人十大任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163956) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换 |
+| 任务-用户关系 | Feature | [71163550 个人任务名单与详情页关联人展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 从本人有效关联任务中选择 |
+| 任务-用户关系 | Story | [71163551 校验个人任务名单的本人关联资格](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163551) | 从本人有效关联任务中选择 |

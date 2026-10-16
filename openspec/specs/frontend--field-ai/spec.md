@@ -111,10 +111,10 @@ AI 分析页面 SHALL 呈现所展示报告对应的报告日期，使该内容�
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| AI分析报告 | Epic | [71163458 AI 分析报告业务表模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | 呈现客观数据、分析结果分为三个独立板块、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与生成失败如实呈现 |
+| AI分析报告 | Epic | [71163458 AI 分析报告](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | 呈现客观数据、分析结果分为三个独立板块、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与生成失败如实呈现 |
 | AI分析报告 | Feature | [71163471 系统触发与输入上下文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163471) | 分析结果分为三个独立板块 |
 | AI分析报告 | Story | [71163482 生成并分板块呈现画像、近期建议与职业规划建议](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163482) | 分析结果分为三个独立板块 |
 | AI分析报告 | Feature | [71163507 AI 分析页面呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163507) | 呈现客观数据、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与生成失败如实呈现 |
-| AI分析报告 | Story | [71163509 客观数据区域呈现任务与日志数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163509) | 呈现客观数据 |
+| AI分析报告 | Story | [71163509 展示任务完成率与日志客观数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163509) | 呈现客观数据 |
 | AI分析报告 | Story | [71163511 三板块摘要预览、独立展开与统一阅读层级](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163511) | 默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、报告日期与生成失败如实呈现 |
 | AI分析报告 | Story | [71163513 预览与排版不编造分析内容](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163513) | 预览与排版不编造分析内容 |

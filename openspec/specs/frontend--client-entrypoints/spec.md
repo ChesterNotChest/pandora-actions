@@ -48,6 +48,6 @@ Flutter 工程 SHALL 提供两个彼此独立的入口文件，并 SHALL 将可�
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |
-| 公共能力 | Feature | [71163431 双入口与共用呈现约定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163431) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |
+| 公共能力 | Feature | [71163431 客户端双入口与共用交互规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163431) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |
 | 公共能力 | Story | [71163433 双入口、独立产物与共享边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163433) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |

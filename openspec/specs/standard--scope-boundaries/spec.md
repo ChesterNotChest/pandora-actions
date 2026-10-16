@@ -101,12 +101,12 @@ AI 分析 SHALL 属于**核心链路**：外部分析服务不可用时，系统
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共能力模块（非业务表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 以信息汇总展示为主职责、服务对象为内部人员、AI 分析属于核心链路、只做任务的呈现与操作，不含流程执行、排期只做呈现、不提供地点与地图能力、只服务单个公司，但预留多公司的余地、基于角色的权限管理 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 以信息汇总展示为主职责、服务对象为内部人员、AI 分析属于核心链路、只做任务的呈现与操作，不含流程执行、排期只做呈现、不提供地点与地图能力、只服务单个公司，但预留多公司的余地、基于角色的权限管理 |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 只服务单个公司，但预留多公司的余地 |
 | 公共能力 | Story | [71163335 单公司前提与多公司预留](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163335) | 只服务单个公司，但预留多公司的余地 |
 | 公共能力 | Feature | [71163338 系统范围与能力边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163338) | 以信息汇总展示为主职责、服务对象为内部人员、AI 分析属于核心链路、只做任务的呈现与操作，不含流程执行、排期只做呈现、不提供地点与地图能力、基于角色的权限管理 |
 | 公共能力 | Story | [71163341 汇总展示为主且只服务内部人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163341) | 以信息汇总展示为主职责、服务对象为内部人员 |
-| 公共能力 | Story | [71163344 AI 分析属核心链路且允许失败](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163344) | AI 分析属于核心链路 |
+| 公共能力 | Story | [71163344 明确 AI 核心链路及失败边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163344) | AI 分析属于核心链路 |
 | 公共能力 | Story | [71163347 任务审核在范围内、排期只做呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163347) | 只做任务的呈现与操作，不含流程执行、排期只做呈现 |
 | 公共能力 | Story | [71163350 不提供地点与地图能力](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163350) | 不提供地点与地图能力 |
 | 公共能力 | Story | [71163353 权限按职位角色判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163353) | 基于角色的权限管理 |
