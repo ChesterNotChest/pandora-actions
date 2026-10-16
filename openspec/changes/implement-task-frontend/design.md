@@ -50,7 +50,17 @@
 
 ## Risks / Trade-offs
 
-- **[本机 Dart 工具链不可用，本变更无法在此环境执行或验证]** —— 实测 Dart 3.13.3：`dart run build_runner build` 与 `flutter analyze` 均以原生访问违例崩溃（`ExceptionCode=0xC0000005`），pub 预编译随后报 `PathNotFoundException`（临时快照文件未生成导致改名失败）；而 `dart --version` 与一个最简脚本可以正常执行，说明不是 Dart 缺失、也不是本项目代码的问题。`flutter pub get --enforce-lockfile` 反而成功。→ 本变更在工具链可用的机器上执行；**在工具链不可用时宁可不动手，也不产出无法 `analyze` 的 Dart 代码**。该阻塞已记录在归档变更的 design 风险一节。
+- **[本机 Dart 工具链不可用：客户端无法生成，本变更在此环境无法开工]** —— 逐项实测（Dart 3.13.3 / Flutter 3.47.4；崩溃均为原生访问违例 `ExceptionCode=0xC0000005`）：
+  - `dart run build_runner build`：AOT 路径在编译 `_fe_analyzer_shared/src/flow_analysis/flow_analysis.dart` 时崩溃，报 `Failed to compile build script`。
+  - 加 `--force-jit`：builder 编译与 `swagger_dart_code_generator` **都成功**（日志出现 `swagger_dart_code_generator on 1 input: 1 output`），随后在 JIT 优化编译器处理 `package:analyzer/src/dart/ast/ast.dart` 时崩溃。build_runner 在所有 builder 结束后才落盘，因此**生成物一个字节也没写出**（`lib/core/api/generated/` 的修改时间仍是 2026-10-10）。
+  - 加 `--force-jit --build-filter="lib/core/api/generated/**"`：崩溃更早，在 `Running build hooks…` 阶段 —— 该阶段会为全部 builder 生成钩子，`analyzer` 仍被拉进来，故过滤不能绕开它。
+  - `flutter analyze`：分析服务器同样崩在 `package:_fe_analyzer_shared`。
+  - `--dart-jit-vm-arg` 当不了逃生口：build_runner 把它转发给 `dart run`，而 `dart run` 只接受 `--observe` / `--enable-asserts` / `--verbosity`，`--optimization-counter-threshold=-1` 被拒（`Could not find an option`）。
+  
+  **能用的**：`dart --version`、最简脚本、`dart analyze`（批量模式，实测 `No issues found!`，退出码 0）、`flutter pub get --enforce-lockfile`。关键区别是**分析可以、编译不行**：本机能静态分析 Dart 代码，但编译不动 `analyzer` 这类重负载，因此跑不了 build_runner。
+  
+  → 结论：客户端生成只能在 Dart 工具链正常的机器上做。在此之前**不产出替代实现** —— 在页面里手写 API 层会违反 `standard--backend-api-contract`，且 CI 的契约检查会立刻发现（见下一条）。
+- **[本分支的契约检查会红，直到生成物刷新]** —— `scripts/ci/check_contract.py` 依次做三件事：比对**两份**契约快照、跑 `scripts/generate-clients.sh`、再断言 `git diff --exit-code -- pandora_actions/lib/core/api/generated` 为空且无未跟踪生成物。后端变更已把两份快照同步为逐字节相同（各含六个任务端点），但 `lib/core/api/generated/` 仍是旧契约的产物，故第三步必然失败。这是环境阻塞的直接后果，**不是可以绕过的检查**；本变更的 1.1 完成前，该检查保持红是如实的状态。
 - **[Windows 未启用开发者模式，插件软链不可用]** —— `flutter pub get` 报告 "Building with plugins requires symlink support"。→ 影响到需要插件的构建与运行；纯静态分析与组件级 `flutter test` 未必受影响，但需在可用机器上确认。
 - **[两处后端缺口]** —— 见 D3。它们不是本变更的缺陷，而是上游未定；本变更因此**不可能做到「五个页面全部完整可交互」**，完成度应按 D3 的口径判定。
 - **[共享页面片段的归属]** —— `frontend--field-home` 被拆到四个模块（公司目标、公司任务、个人关联任务、近期日志），本变更只负责「公司任务区域」；改这一页时会与其它模块的片段相邻，归属以规格中的分段为准。

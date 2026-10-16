@@ -6,7 +6,7 @@
 
 ## 1. 客户端生成（一切的前置）
 
-- [ ] 1.1 运行 `scripts/generate-clients.sh`，从已提交的契约重新生成两端客户端。验证：`pandora_actions/openapi/openapi.json` 与 `pandora_server/openapi.json` 内容一致；`lib/core/api/generated/` 中出现六个任务端点对应的方法；生成物与脚本产出逐字节一致（无手工修改）。
+- [ ] 1.1 运行 `scripts/generate-clients.sh`，从已提交的契约重新生成两端客户端。验证：`pandora_actions/openapi/openapi.json` 与 `pandora_server/openapi.json` 内容一致（**已由后端变更同步为逐字节相同**）；`lib/core/api/generated/` 中出现六个任务端点对应的方法；生成物与脚本产出逐字节一致（无手工修改）。
 - [ ] 1.2 确认生成物被纳入版本控制、且页面只经由它访问接口。验证：全仓检索不到页面内手拼的 `/api/tasks` 字面量。
 
 ## 2. 管理端任务页（`frontend--admin-task`）
@@ -49,5 +49,7 @@
 
 ## 阻塞记录
 
-- 本变更在 Dart 工具链可用的机器上才能执行。当前环境的实测结论与复现命令见 [design.md](design.md) 的风险一节。
-- 2.4 与 4.2 在 `QUESTIONS.md` Q-83、Q-86 答复前无法完成，因此本变更的完成度上限是「除这两处片段外全部可用」。
+- **1.1 及其后全部任务都卡在同一个环境阻塞上**：本机 Dart 工具链能分析、不能编译。`dart analyze` 通过（实测 `No issues found!`），而 `dart run build_runner build` 在 AOT、`--force-jit`、`--build-filter` 三种模式下分别崩在 `_fe_analyzer_shared` 编译、`package:analyzer` 的 JIT 优化编译与 `Running build hooks…` 阶段（原生访问违例 `0xC0000005`）。逐项复现命令与日志位置见 [design.md](design.md) 的风险一节。
+- **本分支的契约检查会红，直到 1.1 完成**：`scripts/ci/check_contract.py` 断言生成物与契约一致。两份契约快照已由后端变更同步为逐字节相同，但 `lib/core/api/generated/` 仍是旧契约的产物，故该检查必然失败。这是如实状态，不绕过它。
+- 2.4 与 4.2 另有上游依赖：`QUESTIONS.md` Q-83（公司十大任务配置的后端规格）与 Q-86（任务详情页的关联人）答复前无法完成。因此本变更的完成度上限是「除这两处片段外全部可用」。
+- 已核实与阻塞无关的项：`run_checks.py specs` 49 项全过、`run_checks.py infrastructure` 48 项全过 —— 说明后端的规格与工件本身没有问题。
