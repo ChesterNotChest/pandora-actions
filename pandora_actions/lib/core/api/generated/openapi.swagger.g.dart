@@ -18,26 +18,6 @@ Map<String, dynamic> _$ApiErrorToJson(ApiError instance) => <String, dynamic>{
   'message': instance.message,
 };
 
-ApiResponseCurrentUser _$ApiResponseCurrentUserFromJson(
-  Map<String, dynamic> json,
-) => ApiResponseCurrentUser(
-  data: json['data'] == null
-      ? null
-      : CurrentUser.fromJson(json['data'] as Map<String, dynamic>),
-  error: json['error'] == null
-      ? null
-      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
-  success: json['success'] as bool?,
-);
-
-Map<String, dynamic> _$ApiResponseCurrentUserToJson(
-  ApiResponseCurrentUser instance,
-) => <String, dynamic>{
-  'data': instance.data?.toJson(),
-  'error': instance.error?.toJson(),
-  'success': instance.success,
-};
-
 ApiResponseGoalHomeView _$ApiResponseGoalHomeViewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseGoalHomeView(
@@ -139,26 +119,6 @@ Map<String, dynamic> _$ApiResponseListJournalDayCountToJson(
   'success': instance.success,
 };
 
-ApiResponseLoginResult _$ApiResponseLoginResultFromJson(
-  Map<String, dynamic> json,
-) => ApiResponseLoginResult(
-  data: json['data'] == null
-      ? null
-      : LoginResult.fromJson(json['data'] as Map<String, dynamic>),
-  error: json['error'] == null
-      ? null
-      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
-  success: json['success'] as bool?,
-);
-
-Map<String, dynamic> _$ApiResponseLoginResultToJson(
-  ApiResponseLoginResult instance,
-) => <String, dynamic>{
-  'data': instance.data?.toJson(),
-  'error': instance.error?.toJson(),
-  'success': instance.success,
-};
-
 ApiResponseLong _$ApiResponseLongFromJson(Map<String, dynamic> json) =>
     ApiResponseLong(
       data: (json['data'] as num?)?.toInt(),
@@ -215,26 +175,6 @@ Map<String, dynamic> _$ApiResponsePageResultJournalViewToJson(
   'success': instance.success,
 };
 
-ApiResponseReportView _$ApiResponseReportViewFromJson(
-  Map<String, dynamic> json,
-) => ApiResponseReportView(
-  data: json['data'] == null
-      ? null
-      : ReportView.fromJson(json['data'] as Map<String, dynamic>),
-  error: json['error'] == null
-      ? null
-      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
-  success: json['success'] as bool?,
-);
-
-Map<String, dynamic> _$ApiResponseReportViewToJson(
-  ApiResponseReportView instance,
-) => <String, dynamic>{
-  'data': instance.data?.toJson(),
-  'error': instance.error?.toJson(),
-  'success': instance.success,
-};
-
 ApiResponseVoid _$ApiResponseVoidFromJson(Map<String, dynamic> json) =>
     ApiResponseVoid(
       data: json['data'],
@@ -249,19 +189,6 @@ Map<String, dynamic> _$ApiResponseVoidToJson(ApiResponseVoid instance) =>
       'data': instance.data,
       'error': instance.error?.toJson(),
       'success': instance.success,
-    };
-
-CurrentUser _$CurrentUserFromJson(Map<String, dynamic> json) => CurrentUser(
-  id: (json['id'] as num?)?.toInt(),
-  name: json['name'] as String?,
-  role: currentUserRoleNullableFromJson(json['role']),
-);
-
-Map<String, dynamic> _$CurrentUserToJson(CurrentUser instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'name': instance.name,
-      'role': currentUserRoleNullableToJson(instance.role),
     };
 
 GenerationResult _$GenerationResultFromJson(Map<String, dynamic> json) =>
@@ -398,33 +325,6 @@ Map<String, dynamic> _$JournalWriteToJson(JournalWrite instance) =>
       'content': instance.content,
       'creatorId': instance.creatorId,
       'date': _dateToJson(instance.date),
-    };
-
-LoginRequest _$LoginRequestFromJson(Map<String, dynamic> json) => LoginRequest(
-  password:
-      (json['password'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      [],
-  userId: (json['userId'] as num).toInt(),
-);
-
-Map<String, dynamic> _$LoginRequestToJson(LoginRequest instance) =>
-    <String, dynamic>{'password': instance.password, 'userId': instance.userId};
-
-LoginResult _$LoginResultFromJson(Map<String, dynamic> json) => LoginResult(
-  expiresAt: json['expiresAt'] == null
-      ? null
-      : DateTime.parse(json['expiresAt'] as String),
-  role: loginResultRoleNullableFromJson(json['role']),
-  token: json['token'] as String?,
-  userId: (json['userId'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$LoginResultToJson(LoginResult instance) =>
-    <String, dynamic>{
-      'expiresAt': instance.expiresAt?.toIso8601String(),
-      'role': loginResultRoleNullableToJson(instance.role),
-      'token': instance.token,
-      'userId': instance.userId,
     };
 
 PageResultGoalView _$PageResultGoalViewFromJson(Map<String, dynamic> json) =>

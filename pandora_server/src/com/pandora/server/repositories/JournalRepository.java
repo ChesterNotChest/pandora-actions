@@ -21,27 +21,38 @@ public class JournalRepository {
         return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date", Journal.class)
                 .setParameter("creator", creator).setParameter("date", date).getResultStream().findFirst();
     }
-    public List<JournalView> reportInputs(long creator) {
-        return em.createQuery("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date) "
-                + "from Journal j where j.creatorId=:creator and j.disabled=false order by j.date,j.id",JournalView.class)
-                .setParameter("creator",creator).getResultList();
+    /** 唯一约束串行化并发首次提交；恢复和改写复用同一日志行。 */
+    public Journal lockOrCreate(long creator, LocalDate date, String content) {
+        em.createNativeQuery("insert into journal(content,creator_id,business_date,disabled) values(:content,:creator,:date,false) "
+                + "on duplicate key update id=id")
+                .setParameter("content",content).setParameter("creator",creator).setParameter("date",date).executeUpdate();
+        Journal journal = lockDaily(creator,date);
+        // rewrite 可能已经加载过该实体。脱离后再次锁定加载，保证使用当前读；
+        // refresh 可能复用已有锁而退化为快照读，看不到并发首次插入的行。
+        em.detach(journal);
+        return lockDaily(creator,date);
     }
-    public record Scope(long actorId, boolean all, Set<Role> lowerRoles) {
-        public Scope { lowerRoles = Set.copyOf(lowerRoles); }
+    private Journal lockDaily(long creator, LocalDate date) {
+        return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date",Journal.class)
+                .setParameter("creator",creator).setParameter("date",date)
+                .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE).getSingleResult();
     }
-    private static final String FILTER = " from Journal j join User u on u.id=j.creatorId "
+    public record Scope(long actorId, boolean all, Set<Long> visibleCreatorIds) {
+        public Scope { visibleCreatorIds = Set.copyOf(visibleCreatorIds); }
+    }
+    private static final String FILTER = " from Journal j "
             + "where j.disabled=false and j.date between :start and :end "
             + "and (:creator is null or j.creatorId=:creator) "
-            + "and (:all=true or j.creatorId=:actor or u.role in :roles)";
+            + "and (:all=true or j.creatorId=:actor or j.creatorId in :visible)";
     private <T> jakarta.persistence.TypedQuery<T> query(String select, Class<T> type, Scope scope,
                                                      Long creator, LocalDate start, LocalDate end, String suffix) {
-        // 空 IN 集合以不存在的职位集合条件替代：roles 用本人职位占位，另加恒假谓词。
-        String filter = scope.lowerRoles().isEmpty()
-                ? FILTER.replace("u.role in :roles", "(u.role in :roles and 1=0)") : FILTER;
+        // 空集合使用恒假分支，避免生成空 IN；本人权限仍由独立分支判断。
+        String filter = scope.visibleCreatorIds().isEmpty()
+                ? FILTER.replace("j.creatorId in :visible", "(j.creatorId in :visible and 1=0)") : FILTER;
         return em.createQuery(select + filter + suffix, type)
                 .setParameter("start", start).setParameter("end", end).setParameter("creator", creator)
                 .setParameter("all", scope.all()).setParameter("actor", scope.actorId())
-                .setParameter("roles", scope.lowerRoles().isEmpty() ? Set.of(Role.EMPLOYEE) : scope.lowerRoles());
+                .setParameter("visible", scope.visibleCreatorIds().isEmpty() ? Set.of(-1L) : scope.visibleCreatorIds());
     }
     public long count(Scope scope, long creator, LocalDate start, LocalDate end) {
         return query("select count(j)", Long.class, scope, creator, start, end, "").getSingleResult();

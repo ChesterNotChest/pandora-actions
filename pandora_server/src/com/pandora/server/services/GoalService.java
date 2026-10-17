@@ -22,8 +22,8 @@ public class GoalService {
         this.goals = goals; this.homes = homes; this.slots = slots;
         this.permissions = permissions; this.clock = clock;
     }
-    private void require(User actor, PermissionOperation operation) {
-        permissions.require(new PermissionEvaluator.UserFact(actor.getId(), actor.getRole()), operation,
+    private void require(PermissionEvaluator.UserFact actor, PermissionOperation operation) {
+        permissions.require(actor, operation,
                 PermissionResource.goal, new PermissionEvaluator.ResourceFacts(null, List.of()));
     }
     private static GoalView view(Goal goal) {
@@ -36,12 +36,12 @@ public class GoalService {
         return clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
     @Transactional(readOnly = true)
-    public GoalView get(User actor, long id) {
+    public GoalView get(PermissionEvaluator.UserFact actor, long id) {
         require(actor, PermissionOperation.view);
         return view(goals.findActive(id).orElseThrow(BusinessException::notFound));
     }
     @Transactional(readOnly = true)
-    public PageResult<GoalView> page(User actor, GoalState state, int page, int size) {
+    public PageResult<GoalView> page(PermissionEvaluator.UserFact actor, GoalState state, int page, int size) {
         require(actor, PermissionOperation.view);
         if (page < 0) throw BusinessException.invalid("page", "页码不能为负数");
         if (size < 1 || size > 100) throw BusinessException.invalid("size", "每页数量须为 1 至 100");
@@ -52,14 +52,14 @@ public class GoalService {
                 ((long) page + 1) * size >= total);
     }
     @Transactional(readOnly = true)
-    public long count(User actor) {
+    public long count(PermissionEvaluator.UserFact actor) {
         require(actor, PermissionOperation.view); return goals.countActive(null);
     }
-    public GoalView create(User actor, String content) {
+    public GoalView create(PermissionEvaluator.UserFact actor, String content) {
         require(actor, PermissionOperation.edit); content(content);
-        return view(goals.save(new Goal(content, actor.getId(), now())));
+        return view(goals.save(new Goal(content, actor.id(), now())));
     }
-    public GoalView edit(User actor, long id, String content) {
+    public GoalView edit(PermissionEvaluator.UserFact actor, long id, String content) {
         require(actor, PermissionOperation.edit); content(content);
         Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
         goal.edit(content, now()); return view(goal);
@@ -70,14 +70,14 @@ public class GoalService {
         if (revision != home.getRevision()) throw BusinessException.conflict();
         return home;
     }
-    public GoalView archive(User actor, long id, long revision) {
+    public GoalView archive(PermissionEvaluator.UserFact actor, long id, long revision) {
         require(actor, PermissionOperation.edit);
         GoalHome home = lock(revision);
         Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
         if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
         goal.archive(now()); remove(id); home.advance(); return view(goal);
     }
-    public void disable(User actor, long id, long revision) {
+    public void disable(PermissionEvaluator.UserFact actor, long id, long revision) {
         require(actor, PermissionOperation.edit);
         GoalHome home = lock(revision);
         Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
@@ -93,7 +93,7 @@ public class GoalService {
         if (ordered.size() != 10) throw new IllegalStateException("主页配置槽位缺失");
         for (int i = 0; i < ordered.size(); i++) ordered.get(i).assign(i < ids.size() ? ids.get(i) : null);
     }
-    public GoalHomeView configure(User actor, long revision, List<Long> ids) {
+    public GoalHomeView configure(PermissionEvaluator.UserFact actor, long revision, List<Long> ids) {
         require(actor, PermissionOperation.edit);
         if (ids == null || ids.size() > 10 || new HashSet<>(ids).size() != ids.size()
                 || ids.stream().anyMatch(id -> id == null || id <= 0))
@@ -106,7 +106,7 @@ public class GoalService {
         assign(slots.ordered(), ids); home.advance();
         return homeView(home);
     }
-    public GoalHomeView home(User actor) {
+    public GoalHomeView home(PermissionEvaluator.UserFact actor) {
         require(actor, PermissionOperation.view);
         // 与归档/删除共享根锁，保证读到同一已提交配置版本和目标状态。
         GoalHome home = homes.lockRoot();

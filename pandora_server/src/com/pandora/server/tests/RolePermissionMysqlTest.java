@@ -15,12 +15,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** 必须指向隔离 MySQL；Flyway 与 Hibernate validate 同时执行。 */
 @SpringBootTest
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 @Transactional
 class RolePermissionMysqlTest {
     @Autowired PermissionService permissions;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+
+    @Test
+    void defaultIdentityAdapterRejectsProtectedHttpEvenWithClaimedIdentity() throws Exception {
+        for (String path : new String[]{"/api/goals", "/api/journals/1"}) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                    .header("Authorization","Bearer ADMIN").header("X-Role","ADMIN").header("X-User-Id","1"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+    }
 
     @Test
     void authoritativeMatrixHasExactlySeventyActiveCells() {

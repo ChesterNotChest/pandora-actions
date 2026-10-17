@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.*;
+import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;
@@ -11,28 +12,27 @@ import java.time.LocalDate;
 @Service
 public class JournalWriter {
     private final JournalRepository journals;
-    private final UserRepository users;
+    private final UserFactsPort users;
     private final JournalAccess access;
     private final BusinessDate dates;
-    public JournalWriter(JournalRepository journals, UserRepository users, JournalAccess access, BusinessDate dates) {
+    public JournalWriter(JournalRepository journals, UserFactsPort users, JournalAccess access, BusinessDate dates) {
         this.journals = journals; this.users = users; this.access = access; this.dates = dates;
     }
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public JournalView save(User actor, long creatorId, LocalDate date, String content) {
+    public JournalView save(PermissionEvaluator.UserFact actor, long creatorId, LocalDate date, String content) {
         validate(content, date);
-        User creator = users.lock(creatorId).orElseThrow(BusinessException::notFound);
+        PermissionEvaluator.UserFact creator = users.find(creatorId).orElseThrow(BusinessException::notFound);
         access.require(actor, creator, PermissionOperation.edit);
-        // 取得创建人锁后读时钟，等待行锁跨越午夜也不能放行旧日期。
+        // 写入前和取得日志行锁后均检查业务日期，跨午夜则回滚。
         if (!date.equals(dates.today())) throw BusinessException.conflict();
-        Journal journal = journals.daily(creatorId, date).orElse(null);
-        if (journal != null && journal.isDisabled()) throw BusinessException.conflict();
-        if (journal == null) journal = journals.save(new Journal(content, creatorId, date));
-        else journal.rewrite(content);
+        Journal journal = journals.lockOrCreate(creatorId, date, content);
+        if (!date.equals(dates.today())) throw BusinessException.conflict();
+        journal.restore(content);
         if (!date.equals(dates.today())) throw BusinessException.conflict();
         return view(journal);
     }
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public JournalView rewrite(User actor, long id, String content) {
+    public JournalView rewrite(PermissionEvaluator.UserFact actor, long id, String content) {
         Journal existing = journals.find(id).orElseThrow(BusinessException::notFound);
         // 同一事务内调用保存逻辑，仍由外层代理提交。
         return save(actor, existing.getCreatorId(), existing.getDate(), content);

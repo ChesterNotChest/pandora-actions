@@ -19,32 +19,26 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest @ActiveProfiles("test")
 @org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
+@org.springframework.context.annotation.Import(ModuleTestConfiguration.class)
 class GoalMysqlTest {
     @Autowired GoalService service;
-    @Autowired UserRepository users;
+    @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired GoalHomeRepository homes;
     @Autowired GoalHomeSlotRepository slots;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager manager;
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired tools.jackson.databind.ObjectMapper json;
-    private User user(Role role) {
-        return new TransactionTemplate(manager).execute(status -> users.create(
-                new User("目标测试", 26, role, null, null), "test-password".toCharArray()));
+    private PermissionEvaluator.UserFact user(Role role) {
+        return users.create(role);
     }
-    private long revision(User actor) { return service.home(actor).revision(); }
+    private long revision(PermissionEvaluator.UserFact actor) { return service.home(actor).revision(); }
     private void code(int expected, Runnable work) {
         assertEquals(expected, assertThrows(BusinessException.class, work::run).status());
     }
     @Test void httpUsesTrustedIdentityAndRejectsInvalidRequestsWithoutMutation() throws Exception {
-        User actor=user(Role.ADMIN);
-        String response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/login")
-                .with(request -> { request.setRemoteAddr("goal-"+actor.getId()); return request; })
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("userId",actor.getId(),"password","test-password"))))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String token="Bearer "+json.readTree(response).path("data").path("token").asText();
+        PermissionEvaluator.UserFact actor=user(Role.ADMIN);
+        String token=users.authorization(actor);
         GoalView before=service.create(actor,"HTTP 原文");
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/goals"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
@@ -56,7 +50,7 @@ class GoalMysqlTest {
                 .header("Authorization",token).contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"content\":\" \"}"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
         assertEquals(before,service.get(actor,before.id()));
-        jdbc.update("update app_user set role='EMPLOYEE' where id=?",actor.getId());
+        users.role(actor.id(),Role.EMPLOYEE);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/goals/"+before.id())
                 .header("Authorization",token).header("X-Role","ADMIN")
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"content\":\"不得保存\"}"))
@@ -66,11 +60,11 @@ class GoalMysqlTest {
         assertEquals(before,service.get(actor,before.id()));
     }
     @Test void permissionsIdentityStateAndLogicalDeletion() {
-        User admin = user(Role.ADMIN);
+        PermissionEvaluator.UserFact admin = user(Role.ADMIN);
         GoalView goal = service.create(admin, "原文\n保留");
-        assertEquals(admin.getId(), goal.creatorId());
+        assertEquals(admin.id(), goal.creatorId());
         for (Role role : Role.values()) {
-            User actor = user(role);
+            PermissionEvaluator.UserFact actor = user(role);
             assertEquals(goal.creatorId(), service.get(actor, goal.id()).creatorId());
             assertEquals(goal.id(), service.get(actor, goal.id()).id());
             if (role == Role.ADMIN || role == Role.FOUNDER) {
@@ -98,7 +92,7 @@ class GoalMysqlTest {
         assertEquals(1, jdbc.queryForObject("select count(*) from goal where id=? and disabled=true", Integer.class, goal.id()));
     }
     @Test void orderedConfigurationValidationAndCompaction() {
-        User admin = user(Role.FOUNDER);
+        PermissionEvaluator.UserFact admin = user(Role.FOUNDER);
         long first = service.create(admin, "一").id(), second = service.create(admin, "二").id(), third = service.create(admin, "三").id();
         GoalHomeView home = service.configure(admin, revision(admin), List.of(third, first, second));
         assertEquals(List.of(third, first, second), home.goals().stream().map(GoalView::id).toList());
@@ -117,7 +111,7 @@ class GoalMysqlTest {
         assertEquals(10, jdbc.queryForObject("select count(*) from goal_home_slot", Integer.class));
     }
     @Test void rollbackRestoresStateTimestampAndConfiguration() {
-        User actor = user(Role.ADMIN);
+        PermissionEvaluator.UserFact actor = user(Role.ADMIN);
         GoalView original = service.create(actor, "事务原文");
         GoalHomeView home = service.configure(actor, revision(actor), List.of(original.id()));
         assertThrows(IllegalStateException.class, () -> new TransactionTemplate(manager).execute(status -> {
@@ -128,7 +122,7 @@ class GoalMysqlTest {
         assertEquals(home, service.home(actor));
     }
     @Test void competingArchiveAndConfigurationCannotLeaveArchivedReference() throws Exception {
-        User actor = user(Role.ADMIN);
+        PermissionEvaluator.UserFact actor = user(Role.ADMIN);
         long id = service.create(actor, "并发目标").id();
         long revision = service.configure(actor, revision(actor), List.of(id)).revision();
         CountDownLatch start = new CountDownLatch(1);
@@ -147,7 +141,7 @@ class GoalMysqlTest {
         } finally { pool.shutdownNow(); }
     }
     @Test void stableDatabasePaginationAndFiltering() {
-        User actor=user(Role.ADMIN);
+        PermissionEvaluator.UserFact actor=user(Role.ADMIN);
         service.create(actor,"分页一"); service.create(actor,"分页二");
         PageResult<GoalView> first=service.page(actor,null,0,2);
         assertEquals(first, service.page(actor,null,0,2));

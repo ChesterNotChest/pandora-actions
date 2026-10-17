@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.ports.*;
 import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,9 +10,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PermissionService {
     private final RolePermissionRepository repository;
+    private final CurrentActorPort actors;
+    private final UserFactsPort users;
 
-    public PermissionService(RolePermissionRepository repository) {
-        this.repository = repository;
+    public PermissionService(RolePermissionRepository repository, CurrentActorPort actors, UserFactsPort users) {
+        this.repository = repository; this.actors = actors; this.users = users;
+    }
+
+    public PermissionEvaluator.UserFact currentActor(String authorization) {
+        long id = actors.authenticatedId(authorization);
+        return users.find(id).orElseThrow(() ->
+                new BusinessException("UNAUTHENTICATED",401,"身份验证失败，请重新登录"));
     }
 
     public PermissionCriterion criterion(Role role, PermissionOperation operation, PermissionResource resource) {
