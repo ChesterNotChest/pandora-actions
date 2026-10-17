@@ -90,7 +90,7 @@ void main() {
       await controller.loadIfNeeded();
 
       expect(controller.phase, AsyncPhase.failed);
-      expect(describeTaskError(controller.error), contains('尚未接入任务数据来源'));
+      expect(describeTaskError(controller.error), contains('任务服务暂不可用'));
       expect(taskErrorTitle(controller.error), '任务数据暂不可用');
 
       repository.failures.remove('list');
@@ -107,7 +107,7 @@ void main() {
       await controller.loadIfNeeded();
       expect(controller.phase, AsyncPhase.failed);
       expect(controller.items, isEmpty);
-      expect(describeTaskError(controller.error), contains('尚未接入任务数据来源'));
+      expect(describeTaskError(controller.error), contains('任务服务暂不可用'));
       controller.dispose();
     });
 
@@ -531,7 +531,7 @@ void main() {
         now: DateTime(2026, 9, 1),
       );
       await controller.loadMembers();
-      expect(controller.membersError, contains('尚未接入任务数据来源'));
+      expect(controller.membersError, contains('任务服务暂不可用'));
       controller.toggleRelatedUser('u-a');
       controller.setName('仍然可以提交');
       expect(await controller.submit(), isTrue);
@@ -578,7 +578,7 @@ void main() {
       );
       await controller.load();
       expect(controller.phase, AsyncPhase.failed);
-      expect(controller.errorMessage, contains('尚未接入任务数据来源'));
+      expect(controller.errorMessage, contains('任务服务暂不可用'));
       expect(taskErrorTitle(controller.errorObject), '任务数据暂不可用');
       controller.dispose();
     });

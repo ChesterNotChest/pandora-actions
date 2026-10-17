@@ -49,13 +49,13 @@ class SessionUser {
 
   /// 本机会话存储格式（不是 API DTO，不含业务实体字段）。
   Map<String, Object?> toStorageJson() => <String, Object?>{
-        'id': id,
-        'username': username,
-        'displayName': displayName,
-        if (positionName != null) 'positionName': positionName,
-        if (departmentName != null) 'departmentName': departmentName,
-        'isActive': isActive,
-      };
+    'id': id,
+    'username': username,
+    'displayName': displayName,
+    if (positionName != null) 'positionName': positionName,
+    if (departmentName != null) 'departmentName': departmentName,
+    'isActive': isActive,
+  };
 
   /// 解析本机存储内容；字段缺失或非法时抛 [FormatException]。
   static SessionUser fromStorageJson(Map<String, Object?> json) {
@@ -92,13 +92,13 @@ class SessionUser {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        username,
-        displayName,
-        positionName,
-        departmentName,
-        isActive,
-      );
+    id,
+    username,
+    displayName,
+    positionName,
+    departmentName,
+    isActive,
+  );
 
   @override
   String toString() => 'SessionUser($id, $username)';

@@ -98,7 +98,10 @@ void main() {
       expect(info.safeDefines.keys, isNot(contains('PANDORA_SESSION_TOKEN')));
       expect(info.safeDefines.keys, isNot(contains('PANDORA_AI_API_KEY')));
       expect(info.safeDefines.values, isNot(contains('should-not-appear')));
-      expect(info.safeDefines.values, isNot(contains('should-not-appear-either')));
+      expect(
+        info.safeDefines.values,
+        isNot(contains('should-not-appear-either')),
+      );
       expect(info.safeDefines.keys, isNot(contains('PANDORA_BUILD_LABEL')));
     });
 

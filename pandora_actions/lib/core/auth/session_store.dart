@@ -91,8 +91,7 @@ class SecureSessionStore implements SessionStore {
   static String storageKeyFor(
     ClientEndpoint endpoint, {
     String keyPrefix = defaultKeyPrefix,
-  }) =>
-      '$keyPrefix.${endpoint.storageNamespace}';
+  }) => '$keyPrefix.${endpoint.storageNamespace}';
 
   String _keyOf(ClientEndpoint endpoint) =>
       storageKeyFor(endpoint, keyPrefix: keyPrefix);
@@ -109,9 +108,7 @@ class SecureSessionStore implements SessionStore {
       if (decoded is! Map) {
         throw const FormatException('会话记录不是 JSON 对象');
       }
-      session = AuthSession.fromStorageJson(
-        Map<String, Object?>.from(decoded),
-      );
+      session = AuthSession.fromStorageJson(Map<String, Object?>.from(decoded));
     } on FormatException catch (error, stackTrace) {
       // 损坏记录不能静默当成「未登录」：清除并如实上报。
       await clear(endpoint);
@@ -136,7 +133,10 @@ class SecureSessionStore implements SessionStore {
         '会话入口(${session.endpoint.name})与写入入口(${endpoint.name})不一致。',
       );
     }
-    await keyValueStore.write(_keyOf(endpoint), jsonEncode(session.toStorageJson()));
+    await keyValueStore.write(
+      _keyOf(endpoint),
+      jsonEncode(session.toStorageJson()),
+    );
   }
 
   @override

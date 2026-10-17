@@ -216,9 +216,7 @@ class AuthSessionController extends ChangeNotifier {
       _set(
         AuthSessionState(
           status: AuthStatus.signedOut,
-          failure: AppFailure.unauthorized(
-            message: '登录状态已过期，请重新登录。',
-          ),
+          failure: AppFailure.unauthorized(message: '登录状态已过期，请重新登录。'),
           persistenceWarning: warning,
         ),
       );
@@ -273,7 +271,8 @@ class AuthSessionController extends ChangeNotifier {
     if (session.endpoint != endpoint) {
       final failure = AppFailure.malformedResponse(
         message: '登录未成功，请重试。',
-        developerDetail: '登录结果入口为 ${session.endpoint.name}，'
+        developerDetail:
+            '登录结果入口为 ${session.endpoint.name}，'
             '与当前入口 ${endpoint.name} 不匹配，已拒绝该会话。',
       );
       _set(AuthSessionState(status: AuthStatus.signedOut, failure: failure));
@@ -361,9 +360,7 @@ class AuthSessionController extends ChangeNotifier {
   Future<AuthValidationOutcome> validateSession() async {
     final current = _state.session;
     if (current == null) {
-      return AuthValidationRejected(
-        AppFailure.unauthorized(message: '当前未登录。'),
-      );
+      return AuthValidationRejected(AppFailure.unauthorized(message: '当前未登录。'));
     }
     final AuthSession updated;
     try {
@@ -382,7 +379,8 @@ class AuthSessionController extends ChangeNotifier {
     if (updated.endpoint != endpoint) {
       final failure = AppFailure.unauthorized(
         message: '请重新登录。',
-        developerDetail: '会话校验结果入口为 ${updated.endpoint.name}，'
+        developerDetail:
+            '会话校验结果入口为 ${updated.endpoint.name}，'
             '与当前入口 ${endpoint.name} 不匹配。',
       );
       await handleFailure(failure);
@@ -425,7 +423,8 @@ class AuthSessionController extends ChangeNotifier {
       _set(_state.copyWith(failure: failure));
       return;
     }
-    final shouldClear = failure.requiresReauthentication ||
+    final shouldClear =
+        failure.requiresReauthentication ||
         (endpoint.isAdmin && failure.blocksAdminWorkspace);
     if (!shouldClear) {
       _set(_state.copyWith(failure: failure));

@@ -51,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('任务数据暂不可用'), findsOneWidget);
-    expect(find.textContaining('尚未接入任务数据来源'), findsWidgets);
+    expect(find.textContaining('任务服务暂不可用'), findsWidgets);
     expect(find.byType(AdminTaskRow), findsNothing);
     // 未接入身份：写操作全部停用（按钮不接受操作）。
     final PaperButton createButton = tester.widget<PaperButton>(

@@ -96,7 +96,7 @@ class TaskFailure implements Exception {
 /// 不出现契约、生成客户端、端点、替身等实现细节。
 class BackendUnavailable extends TaskFailure {
   /// 面向用户的失败说明（不泄露实现细节）。
-  static const String defaultMessage = '当前版本尚未接入任务数据来源，暂时无法读取或保存任务。';
+  static const String defaultMessage = '任务服务暂不可用，暂时无法读取或保存任务，请稍后重试。';
 
   const BackendUnavailable([String message = defaultMessage])
     : super(TaskFailureCode.unavailable, message);

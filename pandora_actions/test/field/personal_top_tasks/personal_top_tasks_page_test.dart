@@ -21,7 +21,7 @@ void main() {
         repository: const UnconnectedPersonalTopTasksRepository(),
       );
 
-      expect(find.textContaining('尚未连接后端任务服务'), findsOneWidget);
+      expect(find.textContaining('任务服务暂不可用'), findsOneWidget);
       expect(find.byKey(const Key('personal-top-tasks-item-t1')), findsNothing);
       expect(find.textContaining('还没有个人十大任务'), findsNothing);
     });

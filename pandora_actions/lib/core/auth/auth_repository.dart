@@ -58,29 +58,28 @@ class UnavailableAuthRepository implements AuthRepository {
       reason == null || reason!.isEmpty ? 'AuthRepository 未接入' : reason;
 
   AppFailure get loginFailure => AppFailure.backendUnavailable(
-        code: _code,
-        message: '登录暂时不可用，请稍后重试。',
-        developerDetail: _detail,
-      );
+    code: _code,
+    message: '登录暂时不可用，请稍后重试。',
+    developerDetail: _detail,
+  );
 
   AppFailure get logoutFailure => AppFailure.backendUnavailable(
-        code: _code,
-        message: '退出暂时无法完成，请稍后重试。',
-        developerDetail: _detail,
-      );
+    code: _code,
+    message: '退出暂时无法完成，请稍后重试。',
+    developerDetail: _detail,
+  );
 
   AppFailure get refreshFailure => AppFailure.backendUnavailable(
-        code: _code,
-        message: '暂时无法校验登录状态，请稍后重试。',
-        developerDetail: _detail,
-      );
+    code: _code,
+    message: '暂时无法校验登录状态，请稍后重试。',
+    developerDetail: _detail,
+  );
 
   @override
   Future<AuthSession> login({
     required String username,
     required String password,
-  }) async =>
-      throw loginFailure;
+  }) async => throw loginFailure;
 
   @override
   Future<void> logout(AuthSession session) async => throw logoutFailure;

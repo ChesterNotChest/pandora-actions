@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('任务数据暂不可用'), findsOneWidget);
-    expect(find.textContaining('尚未接入任务数据来源'), findsWidgets);
+    expect(find.textContaining('任务服务暂不可用'), findsWidgets);
   });
 
   testWidgets('呈现名称、进度、详情、关联人、截止时间与来源，不出现优先级或百分比', (WidgetTester tester) async {

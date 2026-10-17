@@ -81,9 +81,7 @@ void main() {
     });
 
     test('会话已过期时清除本机记录并要求重新登录', () async {
-      final expired = fakeSession(
-        expiresAt: DateTime(2026, 10, 31),
-      );
+      final expired = fakeSession(expiresAt: DateTime(2026, 10, 31));
       final store = FailingSessionStore(initial: expired);
       final controller = buildController(
         store: store,
@@ -168,10 +166,7 @@ void main() {
       expect(store.writeCount, 0);
       // 用户只看到普通不可用文案；原因留在开发记录里。
       expect(controller.state.failure?.userMessage, '登录暂时不可用，请稍后重试。');
-      expect(
-        controller.state.failure?.developerDetail,
-        contains('鉴权适配器未接入'),
-      );
+      expect(controller.state.failure?.developerDetail, contains('鉴权适配器未接入'));
     });
 
     test('凭据错误时保持未登录并保留失败原因', () async {
@@ -185,7 +180,10 @@ void main() {
 
       final outcome = await controller.login(username: 'u', password: 'bad');
 
-      expect((outcome as AuthLoginFailed).failure.kind, FailureKind.unauthorized);
+      expect(
+        (outcome as AuthLoginFailed).failure.kind,
+        FailureKind.unauthorized,
+      );
       expect(controller.isSignedIn, isFalse);
       expect(controller.state.failure?.userMessage, '登录信息无效或已过期');
     });
@@ -404,9 +402,7 @@ void main() {
 
   group('请求层失败回调与降级', () {
     test('401 清除本机会话', () async {
-      final store = FailingSessionStore(
-        initial: fakeSession(),
-      );
+      final store = FailingSessionStore(initial: fakeSession());
       final controller = buildController(store: store);
       await controller.restore();
 

@@ -248,7 +248,7 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
             : null);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {

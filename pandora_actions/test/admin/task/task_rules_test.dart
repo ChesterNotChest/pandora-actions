@@ -497,7 +497,7 @@ void main() {
     test('未接入数据来源是显式失败，不是空结果，也不讲实现细节', () {
       const BackendUnavailable unavailable = BackendUnavailable();
       expect(unavailable.isUnavailable, isTrue);
-      expect(unavailable.displayMessage, contains('尚未接入任务数据来源'));
+      expect(unavailable.displayMessage, contains('任务服务暂不可用'));
       expect(taskErrorTitle(unavailable), '任务数据暂不可用');
       // 产品提示不出现契约/端点/替身等实现细节。
       for (final String jargon in <String>[

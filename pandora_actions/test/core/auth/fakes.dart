@@ -15,14 +15,13 @@ SessionUser fakeUser({
   String displayName = '张三',
   String? positionName = '员工',
   String? departmentName,
-}) =>
-    SessionUser(
-      id: id,
-      username: username,
-      displayName: displayName,
-      positionName: positionName,
-      departmentName: departmentName,
-    );
+}) => SessionUser(
+  id: id,
+  username: username,
+  displayName: displayName,
+  positionName: positionName,
+  departmentName: departmentName,
+);
 
 AuthSession fakeSession({
   ClientEndpoint endpoint = ClientEndpoint.field,
@@ -31,25 +30,23 @@ AuthSession fakeSession({
   DateTime? issuedAt,
   DateTime? expiresAt,
   AdminAdmission adminAdmission = AdminAdmission.notApplicable,
-}) =>
-    AuthSession(
-      endpoint: endpoint,
-      token: token,
-      user: user ?? fakeUser(),
-      issuedAt: issuedAt ?? DateTime(2026, 11, 1, 9),
-      expiresAt: expiresAt,
-      adminAdmission: adminAdmission,
-    );
+}) => AuthSession(
+  endpoint: endpoint,
+  token: token,
+  user: user ?? fakeUser(),
+  issuedAt: issuedAt ?? DateTime(2026, 11, 1, 9),
+  expiresAt: expiresAt,
+  adminAdmission: adminAdmission,
+);
 
 AuthSession fakeAdminSession({
   AdminAdmission admission = AdminAdmission.granted,
   String token = 'admin-token',
-}) =>
-    fakeSession(
-      endpoint: ClientEndpoint.admin,
-      token: token,
-      adminAdmission: admission,
-    );
+}) => fakeSession(
+  endpoint: ClientEndpoint.admin,
+  token: token,
+  adminAdmission: admission,
+);
 
 /// 可编排的鉴权端口替身：可指定结果、失败与延迟，并记录调用次数。
 class FakeAuthRepository implements AuthRepository {
@@ -171,7 +168,7 @@ class FailingSessionStore implements SessionStore {
 /// 键值存储替身：用于验证 SecureSessionStore 的键隔离与损坏记录处理。
 class MemoryKeyValueStore implements SecureKeyValueStore {
   MemoryKeyValueStore([Map<String, String>? initial])
-      : values = <String, String>{...?initial};
+    : values = <String, String>{...?initial};
 
   final Map<String, String> values;
   int readCount = 0;

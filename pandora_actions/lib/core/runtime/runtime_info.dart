@@ -12,7 +12,9 @@ class RuntimeDefines {
   static const String _defaultVersion = '1.0.0+1';
 
   /// 业务后端基地址；为空表示未配置（业务契约未就绪）。
-  static const String apiBaseUrl = String.fromEnvironment('PANDORA_API_BASE_URL');
+  static const String apiBaseUrl = String.fromEnvironment(
+    'PANDORA_API_BASE_URL',
+  );
 
   static const String appVersion = String.fromEnvironment(
     'PANDORA_APP_VERSION',
@@ -20,7 +22,9 @@ class RuntimeDefines {
   );
 
   /// 构建标识（如镜像 tag / CI 号），仅用于展示与验收记录。
-  static const String buildLabel = String.fromEnvironment('PANDORA_BUILD_LABEL');
+  static const String buildLabel = String.fromEnvironment(
+    'PANDORA_BUILD_LABEL',
+  );
 
   /// Web 基础路径；默认取入口约定值（管理端 `/admins/`）。
   static const String baseHref = String.fromEnvironment('PANDORA_BASE_HREF');
@@ -99,10 +103,10 @@ class RuntimeInfo {
 
   /// 注入项中不含疑似凭据的可见部分（值为空的项不展示）。
   Map<String, String> get safeDefines => <String, String>{
-        for (final entry in defines.entries)
-          if (entry.value.isNotEmpty && !_looksLikeSecret(entry.key))
-            entry.key: entry.value,
-      };
+    for (final entry in defines.entries)
+      if (entry.value.isNotEmpty && !_looksLikeSecret(entry.key))
+        entry.key: entry.value,
+  };
 
   /// 可直接展示的运行时信息行。
   List<RuntimeInfoRow> get displayRows {
@@ -121,12 +125,7 @@ class RuntimeInfo {
     if (href != null && href.isNotEmpty) {
       rows.add(RuntimeInfoRow('基础路径', href));
     }
-    rows.add(
-      RuntimeInfoRow(
-        '后端地址',
-        apiBaseUrl?.toString() ?? '未配置',
-      ),
-    );
+    rows.add(RuntimeInfoRow('后端地址', apiBaseUrl?.toString() ?? '未配置'));
     return rows;
   }
 
@@ -149,7 +148,8 @@ class RuntimeInfo {
     final hrefRaw = (defines['PANDORA_BASE_HREF'] ?? '').trim();
     final rendererRaw = (defines['PANDORA_RENDERER'] ?? '').trim();
 
-    final resolvedHref = baseHref ??
+    final resolvedHref =
+        baseHref ??
         (hrefRaw.isNotEmpty
             ? hrefRaw
             : (isWeb ? endpoint.defaultWebBaseHref : null));
@@ -157,12 +157,14 @@ class RuntimeInfo {
     return RuntimeInfo(
       endpoint: endpoint,
       appName: endpoint.appTitle,
-      appVersion:
-          versionRaw.isNotEmpty ? versionRaw : RuntimeDefines._defaultVersion,
+      appVersion: versionRaw.isNotEmpty
+          ? versionRaw
+          : RuntimeDefines._defaultVersion,
       buildMode: isRelease ? 'release' : (isProfile ? 'profile' : 'debug'),
       platformLabel: isWeb ? 'Web' : defaultTargetPlatform.name,
-      rendererLabel:
-          rendererRaw.isNotEmpty ? rendererRaw : (isWeb ? 'canvaskit' : '原生'),
+      rendererLabel: rendererRaw.isNotEmpty
+          ? rendererRaw
+          : (isWeb ? 'canvaskit' : '原生'),
       startedAt: startedAt ?? DateTime.now(),
       baseHref: resolvedHref,
       buildLabel: labelRaw.isNotEmpty ? labelRaw : null,

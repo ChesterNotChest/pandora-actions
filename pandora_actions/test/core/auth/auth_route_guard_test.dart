@@ -15,15 +15,14 @@ void main() {
       bool requiresAuthentication = true,
       bool requiresAdminAdmission = false,
       bool isLoginRoute = false,
-    }) =>
-        decideAuthGate(
-          status: status,
-          isSignedIn: isSignedIn,
-          adminAdmission: admission,
-          requiresAuthentication: requiresAuthentication,
-          requiresAdminAdmission: requiresAdminAdmission,
-          isLoginRoute: isLoginRoute,
-        );
+    }) => decideAuthGate(
+      status: status,
+      isSignedIn: isSignedIn,
+      adminAdmission: admission,
+      requiresAuthentication: requiresAuthentication,
+      requiresAdminAdmission: requiresAdminAdmission,
+      isLoginRoute: isLoginRoute,
+    );
 
     test('未登录访问受保护页面 → 回登录页', () {
       expect(
@@ -44,10 +43,7 @@ void main() {
     });
 
     test('已登录访问公开页面 → 放行', () {
-      expect(
-        decide(requiresAuthentication: false),
-        AuthGate.allow,
-      );
+      expect(decide(requiresAuthentication: false), AuthGate.allow);
     });
 
     test('已登录访问登录页 → 回首页，避免停在登录页', () {
@@ -56,7 +52,11 @@ void main() {
 
     test('未登录或准入不足时停留在登录页', () {
       expect(
-        decide(status: AuthStatus.signedOut, isSignedIn: false, isLoginRoute: true),
+        decide(
+          status: AuthStatus.signedOut,
+          isSignedIn: false,
+          isLoginRoute: true,
+        ),
         AuthGate.allow,
       );
       expect(
@@ -71,10 +71,7 @@ void main() {
 
     test('管理端准入不足 → 不得进入工作区', () {
       expect(
-        decide(
-          admission: AdminAdmission.denied,
-          requiresAdminAdmission: true,
-        ),
+        decide(admission: AdminAdmission.denied, requiresAdminAdmission: true),
         AuthGate.redirectToLogin,
       );
       expect(
@@ -87,10 +84,7 @@ void main() {
     });
 
     test('员工端不要求管理端准入：员工会话照常放行', () {
-      expect(
-        decide(admission: AdminAdmission.notApplicable),
-        AuthGate.allow,
-      );
+      expect(decide(admission: AdminAdmission.notApplicable), AuthGate.allow);
     });
   });
 

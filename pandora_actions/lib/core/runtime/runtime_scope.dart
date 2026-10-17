@@ -41,11 +41,7 @@ class RuntimeHandle {
 /// `ListenableBuilder(listenable: session)` 或把 `session` 交给 go_router 的
 /// `refreshListenable`。
 class RuntimeScope extends InheritedWidget {
-  const RuntimeScope({
-    super.key,
-    required this.handle,
-    required super.child,
-  });
+  const RuntimeScope({super.key, required this.handle, required super.child});
 
   final RuntimeHandle handle;
 

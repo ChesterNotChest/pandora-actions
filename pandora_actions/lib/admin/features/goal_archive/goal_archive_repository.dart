@@ -59,7 +59,7 @@ class GoalArchiveFailure {
       GoalArchiveFailureKind.goalViewDenied => '归档查询被拒绝。',
       GoalArchiveFailureKind.adminAdmissionDenied => '管理端准入未通过。',
       GoalArchiveFailureKind.unauthenticated => '登录状态已失效。',
-      GoalArchiveFailureKind.backendUnavailable => '尚未连接归档目标数据源。',
+      GoalArchiveFailureKind.backendUnavailable => '归档目标暂时无法读取，请稍后重试。',
       GoalArchiveFailureKind.network => '网络请求失败。',
       GoalArchiveFailureKind.timeout => '读取超时。',
       GoalArchiveFailureKind.server => '服务端返回失败。',
@@ -152,7 +152,7 @@ class UnavailableGoalArchiveRepository implements GoalArchiveRepository {
   const UnavailableGoalArchiveRepository();
 
   /// 界面直接使用这句话，说明当前真实状态。
-  static const String unavailableMessage = '尚未连接后端目标数据源（业务接口契约尚不可用），无法读取归档目标。';
+  static const String unavailableMessage = '归档目标暂时无法读取，请稍后重试。';
 
   @override
   Future<GoalArchiveReadResult> readArchivedGoals(

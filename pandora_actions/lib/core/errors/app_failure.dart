@@ -86,16 +86,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.backendUnavailable,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.backendUnavailable,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   factory AppFailure.network({
     String? code,
@@ -104,16 +103,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.network,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.network,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   factory AppFailure.timeout({
     String? code,
@@ -122,16 +120,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.timeout,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.timeout,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   /// 凭据无效或已失效。收到该失败时应清除本机会话。
   factory AppFailure.unauthorized({
@@ -141,16 +138,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.unauthorized,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.unauthorized,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   /// 管理端准入被拒：不得进入管理端工作区，也不得据此退出员工端。
   ///
@@ -162,16 +158,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.admissionDenied,
-        code: code,
-        message: message ?? '没有管理端登录资格。',
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.admissionDenied,
+    code: code,
+    message: message ?? '没有管理端登录资格。',
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   /// 后端未给出管理端准入结论（例如契约未就绪）：失败关闭，不进入工作区。
   ///
@@ -183,16 +178,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.admissionUnavailable,
-        code: code,
-        message: message ?? '暂时无法确认管理端登录资格，请稍后重试。',
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.admissionUnavailable,
+    code: code,
+    message: message ?? '暂时无法确认管理端登录资格，请稍后重试。',
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   factory AppFailure.forbidden({
     String? code,
@@ -201,16 +195,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.forbidden,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.forbidden,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   factory AppFailure.notFound({
     String? code,
@@ -218,15 +211,14 @@ class AppFailure implements Exception {
     int? statusCode,
     Object? cause,
     StackTrace? stackTrace,
-  }) =>
-      AppFailure(
-        FailureKind.notFound,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-      );
+  }) => AppFailure(
+    FailureKind.notFound,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+  );
 
   factory AppFailure.conflict({
     String? code,
@@ -234,15 +226,14 @@ class AppFailure implements Exception {
     int? statusCode,
     Object? cause,
     StackTrace? stackTrace,
-  }) =>
-      AppFailure(
-        FailureKind.conflict,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-      );
+  }) => AppFailure(
+    FailureKind.conflict,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+  );
 
   factory AppFailure.validation(
     String message, {
@@ -251,16 +242,15 @@ class AppFailure implements Exception {
     int? statusCode,
     Object? cause,
     StackTrace? stackTrace,
-  }) =>
-      AppFailure(
-        FailureKind.validation,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        fieldName: fieldName,
-        cause: cause,
-        stackTrace: stackTrace,
-      );
+  }) => AppFailure(
+    FailureKind.validation,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    fieldName: fieldName,
+    cause: cause,
+    stackTrace: stackTrace,
+  );
 
   factory AppFailure.rateLimited({
     String? code,
@@ -268,15 +258,14 @@ class AppFailure implements Exception {
     int? statusCode,
     Object? cause,
     StackTrace? stackTrace,
-  }) =>
-      AppFailure(
-        FailureKind.rateLimited,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-      );
+  }) => AppFailure(
+    FailureKind.rateLimited,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+  );
 
   factory AppFailure.server({
     int? statusCode,
@@ -285,16 +274,15 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.server,
-        statusCode: statusCode,
-        code: code,
-        message: message,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.server,
+    statusCode: statusCode,
+    code: code,
+    message: message,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   factory AppFailure.cancelled({String? message}) =>
       AppFailure(FailureKind.cancelled, message: message);
@@ -306,30 +294,28 @@ class AppFailure implements Exception {
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.malformedResponse,
-        code: code,
-        message: message,
-        statusCode: statusCode,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.malformedResponse,
+    code: code,
+    message: message,
+    statusCode: statusCode,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   factory AppFailure.storage({
     String? message,
     Object? cause,
     StackTrace? stackTrace,
     String? developerDetail,
-  }) =>
-      AppFailure(
-        FailureKind.storage,
-        message: message,
-        cause: cause,
-        stackTrace: stackTrace,
-        developerDetail: developerDetail,
-      );
+  }) => AppFailure(
+    FailureKind.storage,
+    message: message,
+    cause: cause,
+    stackTrace: stackTrace,
+    developerDetail: developerDetail,
+  );
 
   factory AppFailure.busy({String? message}) =>
       AppFailure(FailureKind.busy, message: message);
@@ -338,13 +324,12 @@ class AppFailure implements Exception {
     String? message,
     Object? cause,
     StackTrace? stackTrace,
-  }) =>
-      AppFailure(
-        FailureKind.unknown,
-        message: message,
-        cause: cause,
-        stackTrace: stackTrace,
-      );
+  }) => AppFailure(
+    FailureKind.unknown,
+    message: message,
+    cause: cause,
+    stackTrace: stackTrace,
+  );
 
   /// 失败类别。
   final FailureKind kind;
@@ -372,14 +357,13 @@ class AppFailure implements Exception {
   final String? developerDetail;
 
   bool get isRetryable => switch (kind) {
-        FailureKind.network ||
-        FailureKind.timeout ||
-        FailureKind.server ||
-        FailureKind.rateLimited ||
-        FailureKind.backendUnavailable =>
-          true,
-        _ => false,
-      };
+    FailureKind.network ||
+    FailureKind.timeout ||
+    FailureKind.server ||
+    FailureKind.rateLimited ||
+    FailureKind.backendUnavailable => true,
+    _ => false,
+  };
 
   /// 服务端已判定凭据不可用：应清除本机会话。
   bool get requiresReauthentication => kind == FailureKind.unauthorized;
@@ -419,66 +403,66 @@ class AppFailure implements Exception {
   }) {
     return switch (status) {
       400 || 422 => AppFailure.validation(
-          message ?? '提交的内容未通过校验。',
-          fieldName: fieldName,
-          code: code,
-          statusCode: status,
-          cause: cause,
-          stackTrace: stackTrace,
-        ),
+        message ?? '提交的内容未通过校验。',
+        fieldName: fieldName,
+        code: code,
+        statusCode: status,
+        cause: cause,
+        stackTrace: stackTrace,
+      ),
       401 => AppFailure.unauthorized(
-          code: code,
-          message: message,
-          statusCode: status,
-          cause: cause,
-          stackTrace: stackTrace,
-          developerDetail: developerDetail,
-        ),
+        code: code,
+        message: message,
+        statusCode: status,
+        cause: cause,
+        stackTrace: stackTrace,
+        developerDetail: developerDetail,
+      ),
       403 => AppFailure.forbidden(
-          code: code,
-          message: message,
-          statusCode: status,
-          cause: cause,
-          stackTrace: stackTrace,
-          developerDetail: developerDetail,
-        ),
+        code: code,
+        message: message,
+        statusCode: status,
+        cause: cause,
+        stackTrace: stackTrace,
+        developerDetail: developerDetail,
+      ),
       404 => AppFailure.notFound(
-          code: code,
-          message: message,
-          statusCode: status,
-          cause: cause,
-          stackTrace: stackTrace,
-        ),
+        code: code,
+        message: message,
+        statusCode: status,
+        cause: cause,
+        stackTrace: stackTrace,
+      ),
       409 => AppFailure.conflict(
-          code: code,
-          message: message,
-          statusCode: status,
-          cause: cause,
-          stackTrace: stackTrace,
-        ),
+        code: code,
+        message: message,
+        statusCode: status,
+        cause: cause,
+        stackTrace: stackTrace,
+      ),
       429 => AppFailure.rateLimited(
-          code: code,
-          message: message,
-          statusCode: status,
-          cause: cause,
-          stackTrace: stackTrace,
-        ),
+        code: code,
+        message: message,
+        statusCode: status,
+        cause: cause,
+        stackTrace: stackTrace,
+      ),
       >= 500 => AppFailure.server(
-          statusCode: status,
-          code: code,
-          message: message,
-          cause: cause,
-          stackTrace: stackTrace,
-          developerDetail: developerDetail,
-        ),
+        statusCode: status,
+        code: code,
+        message: message,
+        cause: cause,
+        stackTrace: stackTrace,
+        developerDetail: developerDetail,
+      ),
       _ => AppFailure(
-          FailureKind.unknown,
-          statusCode: status,
-          code: code,
-          message: message,
-          cause: cause,
-          stackTrace: stackTrace,
-        ),
+        FailureKind.unknown,
+        statusCode: status,
+        code: code,
+        message: message,
+        cause: cause,
+        stackTrace: stackTrace,
+      ),
     };
   }
 
@@ -514,24 +498,24 @@ class AppFailure implements Exception {
   }
 
   static String _defaultUserMessage(FailureKind kind) => switch (kind) {
-        // 用户可见文案只说明「现在不行、可以怎么办」，
-        // 不暴露契约状态、适配器、运行时上下文等实现细节。
-        FailureKind.backendUnavailable => '服务暂时不可用，请稍后重试。',
-        FailureKind.network => '网络不可达，请检查连接后重试。',
-        FailureKind.timeout => '请求超时，请稍后重试。',
-        FailureKind.unauthorized => '登录状态已失效，请重新登录。',
-        FailureKind.admissionDenied => '没有管理端登录资格。',
-        FailureKind.admissionUnavailable => '暂时无法确认管理端登录资格，请稍后重试。',
-        FailureKind.forbidden => '当前账号没有执行该操作的权限。',
-        FailureKind.notFound => '请求的内容不存在。',
-        FailureKind.conflict => '数据已被其他操作修改，请刷新后重试。',
-        FailureKind.validation => '提交的内容未通过校验。',
-        FailureKind.rateLimited => '操作过于频繁，请稍后再试。',
-        FailureKind.server => '服务端处理失败，请稍后重试。',
-        FailureKind.cancelled => '操作已取消。',
-        FailureKind.malformedResponse => '服务返回的数据无法识别，请联系管理员。',
-        FailureKind.storage => '无法保存或读取本机登录状态，请稍后重试。',
-        FailureKind.busy => '操作正在处理中，请稍候。',
-        FailureKind.unknown => '操作失败，请重试。',
-      };
+    // 用户可见文案只说明「现在不行、可以怎么办」，
+    // 不暴露契约状态、适配器、运行时上下文等实现细节。
+    FailureKind.backendUnavailable => '服务暂时不可用，请稍后重试。',
+    FailureKind.network => '网络不可达，请检查连接后重试。',
+    FailureKind.timeout => '请求超时，请稍后重试。',
+    FailureKind.unauthorized => '登录状态已失效，请重新登录。',
+    FailureKind.admissionDenied => '没有管理端登录资格。',
+    FailureKind.admissionUnavailable => '暂时无法确认管理端登录资格，请稍后重试。',
+    FailureKind.forbidden => '当前账号没有执行该操作的权限。',
+    FailureKind.notFound => '请求的内容不存在。',
+    FailureKind.conflict => '数据已被其他操作修改，请刷新后重试。',
+    FailureKind.validation => '提交的内容未通过校验。',
+    FailureKind.rateLimited => '操作过于频繁，请稍后再试。',
+    FailureKind.server => '服务端处理失败，请稍后重试。',
+    FailureKind.cancelled => '操作已取消。',
+    FailureKind.malformedResponse => '服务返回的数据无法识别，请联系管理员。',
+    FailureKind.storage => '无法保存或读取本机登录状态，请稍后重试。',
+    FailureKind.busy => '操作正在处理中，请稍候。',
+    FailureKind.unknown => '操作失败，请重试。',
+  };
 }

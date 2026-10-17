@@ -1,4 +1,3 @@
-import 'in_memory_session_store.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,14 +7,13 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/runtime/client_endpoint.dart';
 
 import 'fakes.dart';
+import 'in_memory_session_store.dart';
 
 void main() {
   group('会话存储（SecureSessionStore）', () {
     test('两端使用彼此隔离的存储键', () {
-      final fieldKey =
-          SecureSessionStore.storageKeyFor(ClientEndpoint.field);
-      final adminKey =
-          SecureSessionStore.storageKeyFor(ClientEndpoint.admin);
+      final fieldKey = SecureSessionStore.storageKeyFor(ClientEndpoint.field);
+      final adminKey = SecureSessionStore.storageKeyFor(ClientEndpoint.admin);
 
       expect(fieldKey, 'pandora.auth.session.field');
       expect(adminKey, 'pandora.auth.session.admin');
@@ -61,8 +59,7 @@ void main() {
 
     test('损坏记录按失败上报并清除，不静默当作未登录', () async {
       final keyValue = MemoryKeyValueStore(<String, String>{
-        SecureSessionStore.storageKeyFor(ClientEndpoint.field):
-            '{not-json',
+        SecureSessionStore.storageKeyFor(ClientEndpoint.field): '{not-json',
       });
       final store = SecureSessionStore(keyValueStore: keyValue);
 
@@ -85,8 +82,9 @@ void main() {
 
     test('缺少字段的记录同样按损坏处理', () async {
       final keyValue = MemoryKeyValueStore(<String, String>{
-        SecureSessionStore.storageKeyFor(ClientEndpoint.field):
-            jsonEncode(<String, Object?>{'endpoint': 'field'}),
+        SecureSessionStore.storageKeyFor(ClientEndpoint.field): jsonEncode(
+          <String, Object?>{'endpoint': 'field'},
+        ),
       });
       final store = SecureSessionStore(keyValueStore: keyValue);
 

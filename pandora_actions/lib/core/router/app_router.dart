@@ -20,7 +20,8 @@ class AppRoutes {
   static const String login = '/login';
 
   static bool isLoginLocation(String location) =>
-      location == login || location.startsWith('$login/') ||
+      location == login ||
+      location.startsWith('$login/') ||
       location.startsWith('$login?');
 }
 

@@ -101,11 +101,11 @@ void main() {
       await controller.loadInitialIfNeeded();
 
       expect(controller.phase, PersonalTopTasksPhase.failed);
-      expect(controller.loadErrorMessage, contains('尚未连接'));
+      expect(controller.loadErrorMessage, contains('任务服务暂不可用'));
       expect(controller.isEmpty, isTrue);
 
       expect(await controller.save(), isFalse);
-      expect(controller.actionErrorMessage, contains('尚未连接'));
+      expect(controller.actionErrorMessage, contains('任务服务暂不可用'));
       expect(controller.isDirty, isFalse);
     });
 

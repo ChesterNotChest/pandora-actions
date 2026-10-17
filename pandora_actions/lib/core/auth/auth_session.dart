@@ -90,13 +90,13 @@ class AuthSession {
   ///
   /// 含凭据，只允许交给 [SessionStore]；不得打印或展示。
   Map<String, Object?> toStorageJson() => <String, Object?>{
-        'endpoint': endpoint.name,
-        'token': token,
-        'issuedAt': issuedAt.toUtc().toIso8601String(),
-        if (expiresAt != null) 'expiresAt': expiresAt!.toUtc().toIso8601String(),
-        'adminAdmission': adminAdmission.name,
-        'user': user.toStorageJson(),
-      };
+    'endpoint': endpoint.name,
+    'token': token,
+    'issuedAt': issuedAt.toUtc().toIso8601String(),
+    if (expiresAt != null) 'expiresAt': expiresAt!.toUtc().toIso8601String(),
+    'adminAdmission': adminAdmission.name,
+    'user': user.toStorageJson(),
+  };
 
   /// 解析本机会话记录；缺失或非法时抛 [FormatException]。
   static AuthSession fromStorageJson(Map<String, Object?> json) {
@@ -116,13 +116,13 @@ class AuthSession {
       endpoint: endpoint,
       token: token,
       user: SessionUser.fromStorageJson(Map<String, Object?>.from(userJson)),
-      issuedAt: _parseTime(json['issuedAt']) ??
+      issuedAt:
+          _parseTime(json['issuedAt']) ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       expiresAt: _parseTime(json['expiresAt']),
       // 管理端记录若缺少准入结论，按失败关闭处理，不默认放行。
-      adminAdmission: AdminAdmission.tryParse(
-            _asString(json['adminAdmission']),
-          ) ??
+      adminAdmission:
+          AdminAdmission.tryParse(_asString(json['adminAdmission'])) ??
           (endpoint.isAdmin
               ? AdminAdmission.unavailable
               : AdminAdmission.notApplicable),
@@ -145,14 +145,8 @@ class AuthSession {
       other.adminAdmission == adminAdmission;
 
   @override
-  int get hashCode => Object.hash(
-        endpoint,
-        token,
-        user,
-        issuedAt,
-        expiresAt,
-        adminAdmission,
-      );
+  int get hashCode =>
+      Object.hash(endpoint, token, user, issuedAt, expiresAt, adminAdmission);
 
   /// 凭据已脱敏：不得输出 token。
   @override
