@@ -24,6 +24,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code org.springframework.boot.test.autoconfigure.web.servlet} 迁至
  * {@code org.springframework.boot.webmvc.test.autoconfigure}，
  * 而 {@code MockMvc} 本身仍在 {@code org.springframework.test.web.servlet}。
+ *
+ * <p>身份不经过拦截器：控制器各自从 {@code Authorization} 取凭据并交给
+ * {@code PermissionService}，因此这个切片里没有需要排除的 Web 组件。
  */
 @WebMvcTest(controllers = ExceptionProbeController.class)
 class GlobalExceptionHandlerTest {

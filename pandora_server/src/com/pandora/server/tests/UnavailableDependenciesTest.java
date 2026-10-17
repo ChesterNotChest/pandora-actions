@@ -1,26 +1,28 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.adapters.*;
-import com.pandora.server.requests.JournalView;
-import com.pandora.server.schema.Role;
+import com.pandora.server.adapters.UnavailableCurrentActor;
 import com.pandora.server.services.BusinessException;
 import org.junit.jupiter.api.Test;
-import java.time.LocalDate;
-import java.util.Set;
-import static org.junit.jupiter.api.Assertions.*;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * 生产侧仍未接线的接缝必须显式失败，不能静默放行。
+ *
+ * <p>用户事实与报告生成已由本分支的真实实现接上（{@code UserFactsAdapter}
+ * 与 {@code InsightService}），因此这里只剩认证：它属于认证模块，
+ * 未接线前一律 401，不会把任何请求当成「已认证」。
+ */
 class UnavailableDependenciesTest {
-    @Test void productionShellsAlwaysFailExplicitly() {
-        var actors=new UnavailableCurrentActor();
-        for (String token : new String[]{null,"","Bearer 1","Bearer ADMIN"}) {
-            var error=assertThrows(BusinessException.class,()->actors.authenticatedId(token));
-            assertEquals(401,error.status()); assertEquals("UNAUTHENTICATED",error.code());
+
+    @Test
+    void productionShellAlwaysFailsExplicitly() {
+        var actors = new UnavailableCurrentActor();
+        for (String token : new String[]{null, "", "Bearer 1", "Bearer ADMIN"}) {
+            var error = assertThrows(BusinessException.class, () -> actors.authenticatedId(token));
+            assertEquals(401, error.status());
+            assertEquals("UNAUTHENTICATED", error.code());
         }
-        var users=new UnavailableUserFacts();
-        assertEquals(500,assertThrows(BusinessException.class,()->users.find(1)).status());
-        assertEquals(500,assertThrows(BusinessException.class,()->users.idsWithRoles(Set.of(Role.EMPLOYEE))).status());
-        var error=assertThrows(BusinessException.class,()->new UnavailableJournalReport()
-                .generate(new JournalView(1,"原文",1,LocalDate.of(2026,10,17))));
-        assertEquals(502,error.status()); assertEquals("AI_UPSTREAM_FAILED",error.code());
     }
 }
