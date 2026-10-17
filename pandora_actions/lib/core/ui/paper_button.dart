@@ -1,0 +1,284 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+import 'paper_icon.dart';
+
+/// 按钮的视觉角色。页面按业务语义选用，**不得互换**主要与次要的外观。
+enum PaperButtonVariant {
+  /// 主要按钮：主文字色实心背景、纸面色文字。
+  primary,
+
+  /// 次要按钮：纸面底色、主文字色文字与 `1` 像素轮廓。
+  secondary,
+
+  /// 危险按钮：失败与危险色实心背景，保留明确动作文字。
+  danger,
+}
+
+/// 提交中状态的对外句柄，供页面把「同一动作不重复提交」接到别处（例如手势或快捷键）。
+class PaperButtonController extends ChangeNotifier {
+  bool _busy = false;
+
+  /// `true` 表示该按钮正在提交，此时忽略新的触发。
+  bool get busy => _busy;
+
+  void begin() {
+    if (_busy) return;
+    _busy = true;
+    notifyListeners();
+  }
+
+  void end() {
+    if (!_busy) return;
+    _busy = false;
+    notifyListeners();
+  }
+}
+
+/// 文字动作按钮 —— 一律胶囊外形，圆角半径为按钮高度的一半。
+///
+/// 状态契约（`standard--frontend-visual-style` 组件状态）：
+/// - 按下 → 即时视觉反馈；
+/// - [onPressed] 返回 `Future` → 显示进度并**禁止重复提交**；
+/// - [onPressed] 为 `null` → 禁用，不接收操作；
+/// - 键盘焦点 → `2` 像素主文字色焦点轮廓；
+/// - 失败 → 由调用方给出错误文字（按钮不吞错误，也不用珊瑚色代替说明）。
+class PaperButton extends StatefulWidget {
+  const PaperButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.variant = PaperButtonVariant.primary,
+    this.icon,
+    this.expand = false,
+    this.height = defaultHeight,
+    this.onLongPress,
+    this.autofocus = false,
+    this.focusNode,
+    this.semanticHint,
+    this.controller,
+  });
+
+  static const double defaultHeight = 48;
+
+  /// 必须有明确动作文字。
+  final String label;
+
+  /// 同步或异步动作。返回 `Future` 时按钮进入提交中。
+  final FutureOr<void> Function()? onPressed;
+
+  final PaperButtonVariant variant;
+  final PaperGlyph? icon;
+  final bool expand;
+  final double height;
+  final VoidCallback? onLongPress;
+  final bool autofocus;
+  final FocusNode? focusNode;
+  final String? semanticHint;
+
+  /// 传入外部句柄可让页面共享同一「提交中」状态；不传则内部自建。
+  final PaperButtonController? controller;
+
+  @override
+  State<PaperButton> createState() => PaperButtonState();
+}
+
+class PaperButtonState extends State<PaperButton> {
+  PaperButtonController? _ownedController;
+  Completer<void>? _pending;
+  bool _focused = false;
+
+  PaperButtonController get _controller =>
+      widget.controller ?? (_ownedController ??= PaperButtonController());
+
+  /// 该按钮此刻是否正在提交。
+  bool get busy => _controller.busy;
+
+  /// 等待当前提交结束（测试与串联流程用；失败已在内部消化，不会变成未处理异常）。
+  Future<void> get settled => _pending?.future ?? Future<void>.value();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller != null) {
+      widget.controller!.addListener(_onBusyChanged);
+    }
+  }
+
+  @override
+  void didUpdateWidget(PaperButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.removeListener(_onBusyChanged);
+      widget.controller?.addListener(_onBusyChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_onBusyChanged);
+    _ownedController?.dispose();
+    super.dispose();
+  }
+
+  void _onBusyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _handlePressed() async {
+    final FutureOr<void> Function()? action = widget.onPressed;
+    if (action == null || _controller.busy) return;
+
+    // 提交中：显示进度并忽略重复触发。
+    _controller.begin();
+    final Completer<void> completer = Completer<void>();
+    _pending = completer;
+    if (mounted) setState(() {});
+
+    try {
+      await action();
+    } catch (_) {
+      // 失败提示由调用方给出文字；这里只保证不产生未处理异常、不卡在提交中。
+    } finally {
+      _controller.end();
+      if (mounted) setState(() {});
+      if (!completer.isCompleted) completer.complete();
+      if (identical(_pending, completer)) _pending = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final bool disabled = widget.onPressed == null;
+    final bool busy = _controller.busy;
+
+    late final Color background;
+    late final Color foreground;
+    BorderSide? side;
+    switch (widget.variant) {
+      case PaperButtonVariant.primary:
+        background = colors.ink;
+        foreground = colors.paper;
+      case PaperButtonVariant.secondary:
+        background = colors.paper;
+        foreground = colors.ink;
+        side = BorderSide(color: colors.ink, width: AppStroke.hair);
+      case PaperButtonVariant.danger:
+        background = colors.danger;
+        // 危险按钮上的纸面色文字：浅色取白、深色取暖炭，保证实心底上可读。
+        foreground = colors.brightness == Brightness.dark
+            ? AppPalette.surfaceDark
+            : AppPalette.surfaceLight;
+    }
+
+    final Color effectiveBackground = disabled
+        ? background.withValues(alpha: 0.4)
+        : background;
+    final Color effectiveForeground = disabled
+        ? foreground.withValues(alpha: 0.7)
+        : foreground;
+
+    final BorderRadius radius = AppRadius.pillOf(widget.height);
+
+    final Widget child = busy
+        ? SizedBox(
+            width: widget.height * 0.42,
+            height: widget.height * 0.42,
+            child: CircularProgressIndicator(
+              strokeWidth: AppStroke.strong,
+              color: effectiveForeground,
+              semanticsLabel: '正在提交',
+            ),
+          )
+        : Row(
+            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              if (widget.icon != null) ...<Widget>[
+                PaperIcon(
+                  widget.icon!,
+                  size: AppSpace.md + AppSpace.xs,
+                  color: effectiveForeground,
+                ),
+                const SizedBox(width: AppSpace.iconText),
+              ],
+              Flexible(
+                child: Text(
+                  widget.label,
+                  style: text.nav.copyWith(color: effectiveForeground),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          );
+
+    Widget surface = AnimatedContainer(
+      duration: const Duration(milliseconds: 90),
+      curve: Curves.easeOut,
+      height: widget.height,
+      width: widget.expand ? double.infinity : null,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+      decoration: BoxDecoration(
+        color: effectiveBackground,
+        borderRadius: radius,
+        border: side == null
+            ? null
+            : Border.fromBorderSide(
+                disabled
+                    ? BorderSide(
+                        color: side.color.withValues(alpha: 0.6),
+                        width: side.width,
+                      )
+                    : side,
+              ),
+      ),
+      child: Center(widthFactor: 1, child: child),
+    );
+
+    if (_focused && !disabled) {
+      surface = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: colors.focus, width: AppStroke.strong),
+        ),
+        child: surface,
+      );
+    }
+
+    return Semantics(
+      button: true,
+      enabled: !disabled && !busy,
+      label: widget.label,
+      hint: busy ? '正在提交' : widget.semanticHint,
+      child: FocusableActionDetector(
+        enabled: !disabled,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        onShowFocusHighlight: (bool value) {
+          if (_focused != value) setState(() => _focused = value);
+        },
+        // 键盘激活与点击走同一提交路径（提交中同样被忽略）。
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (ActivateIntent intent) {
+              unawaited(_handlePressed());
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: disabled ? null : () => unawaited(_handlePressed()),
+          onLongPress: disabled ? null : widget.onLongPress,
+          child: surface,
+        ),
+      ),
+    );
+  }
+}
