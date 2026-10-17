@@ -17,6 +17,14 @@ def executable(name):
     return found
 
 
+def flutter_dart(flutter):
+    sdk_bin = Path(flutter).resolve().parent
+    dart = sdk_bin / 'cache/dart-sdk/bin' / ('dart.exe' if os.name == 'nt' else 'dart')
+    if not dart.is_file():
+        raise RuntimeError(f'Dart bundled with the selected Flutter SDK is required: {dart}')
+    return dart
+
+
 def run(args, cwd=ROOT, env=None):
     print('Running: ' + ' '.join(map(str, args)), flush=True)
     subprocess.run(list(map(str, args)), cwd=cwd, env=env, check=True)
@@ -57,6 +65,8 @@ def main():
             flutter = executable('flutter')
             directory = ROOT / 'pandora_actions'
             run([flutter, 'pub', 'get', '--enforce-lockfile'], cwd=directory)
+            run([flutter_dart(flutter), 'format', '--output=none', '--set-exit-if-changed',
+                 'lib', 'test', 'tool'], cwd=directory)
             run([flutter, 'analyze', '--no-pub'], cwd=directory)
             # Dart's test process uses loopback HTTP. Preserve download proxies,
             # but never send the local test connection through an HTTP proxy.

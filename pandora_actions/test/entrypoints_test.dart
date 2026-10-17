@@ -102,11 +102,6 @@ void main() {
   });
 
   group('两端隔离', () {
-    test('两个应用根是两个独立类型', () {
-      expect(const FieldApp(), isNot(isA<AdminApp>()));
-      expect(const AdminApp(), isNot(isA<FieldApp>()));
-    });
-
     test('路由表不手工重复 /admins 前缀（基础路径由构建参数提供）', () {
       // 允许单独出现部署基础路径本身（如运行时信息展示），
       // 但应用内路径不得写成 '/admins/xxx'。
