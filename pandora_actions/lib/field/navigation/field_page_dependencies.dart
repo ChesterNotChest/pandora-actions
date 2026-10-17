@@ -1,0 +1,95 @@
+import 'package:flutter/widgets.dart';
+import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/field/features/profile/profile_repository.dart';
+import 'package:pandora_actions/field/navigation/auth_session_profile_port.dart';
+
+/// 路由交给页面的依赖包。
+///
+/// 类型全部来自 `core/auth`（`frontend--client-entrypoints` 的公共契约）：
+/// 本规格**不自造**鉴权类型、不自造 DTO、不猜端点。字段可空仅用于
+/// 「独立 widget 测试里没有 RuntimeScope」这一种情形；生产路径上
+/// `FieldApp` 一定用真实 [RuntimeScope] 的会话填充它。
+class FieldPageDependencies {
+  const FieldPageDependencies({
+    this.sessionController,
+    this.authRepository,
+    this.session,
+    this.profileSession,
+  });
+
+  /// 本入口的会话控制器（登录、退出、失效处理的唯一入口）。
+  final AuthSessionController? sessionController;
+
+  /// 鉴权端口；未连接时是 `UnavailableAuthRepository`（登录会如实失败）。
+  final AuthRepository? authRepository;
+
+  /// 当前会话快照；未登录时为 `null`（**不是**「已登录的空会话」）。
+  final AuthSession? session;
+
+  /// 「我的」页需要的会话端口（服务端撤销 + 清本机凭据）。
+  final ProfileSessionPort? profileSession;
+
+  /// 由运行时会话控制器与鉴权端口组装。
+  ///
+  /// [authRepository] 省略时取 [AuthSessionController.repository]
+  /// （控制器持有的就是本入口的鉴权端口，二者必须同端）。
+  static FieldPageDependencies fromRuntime({
+    required AuthSessionController sessionController,
+    AuthRepository? authRepository,
+  }) => FieldPageDependencies(
+    sessionController: sessionController,
+    authRepository: authRepository ?? sessionController.repository,
+    session: sessionController.state.session,
+    profileSession: AuthSessionProfilePort(sessionController),
+  );
+
+  /// 什么都没有的默认值：仅用于独立 widget 测试。
+  ///
+  /// 它**不代表已登录**：[session] 为 `null`，需要登录态的页面必须如实报告不可用。
+  static const FieldPageDependencies none = FieldPageDependencies();
+
+  /// 当前会话用户；未登录时为 `null`。
+  SessionUser? get user => session?.user;
+
+  /// 是否持有会话快照。页面不得把它当作服务端授权结论。
+  bool get isSignedIn => session != null;
+
+  /// 读取当前依赖包；没有 scope 时返回 [none]，不抛异常。
+  static FieldPageDependencies of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<FieldPageDependenciesScope>()
+          ?.dependencies ??
+      none;
+}
+
+/// [FieldPageDependencies] 的继承载体，由 `FieldApp` 放在路由之上。
+class FieldPageDependenciesScope extends InheritedWidget {
+  const FieldPageDependenciesScope({
+    super.key,
+    required this.dependencies,
+    required super.child,
+  });
+
+  final FieldPageDependencies dependencies;
+
+  @override
+  bool updateShouldNotify(FieldPageDependenciesScope oldWidget) =>
+      oldWidget.dependencies != dependencies;
+}
+
+/// 页面读取当前员工端会话的便捷入口。
+///
+/// 与 `FieldPageActions` 同样的取用方式：没有 scope 时返回 `null` / [none]，
+/// 不抛异常，页面据此如实报告会话不可用，而不是假装已登录。
+class FieldSessionScope {
+  const FieldSessionScope._();
+
+  static FieldPageDependencies of(BuildContext context) =>
+      FieldPageDependencies.of(context);
+
+  static AuthSessionController? controllerOf(BuildContext context) =>
+      FieldPageDependencies.of(context).sessionController;
+
+  static SessionUser? userOf(BuildContext context) =>
+      FieldPageDependencies.of(context).user;
+}

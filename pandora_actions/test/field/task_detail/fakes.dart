@@ -1,0 +1,176 @@
+// 任务详情测试用的**显式测试替身**。
+//
+// 它们只存在于 test/ 下：生产代码里没有、也不允许有「测试用回退路径」。
+// 替身按 backend--task 的状态机返回新视图，使测试能断言「页面据服务端结果呈现」，
+// 而不是断言页面自己猜出来的状态。
+
+import 'dart:async';
+
+import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
+
+/// 构造一个可读的任务视图，测试按需覆写字段。
+TaskDetailView buildView({
+  String id = 't1',
+  String name = '整理季度任务台账',
+  TaskStatus status = TaskStatus.ongoing,
+  String detail = '把本季度所有任务的起止时间与关联人核对一遍。',
+  DateTime? startAt,
+  DateTime? deadline,
+  DateTime? completedAt,
+  TaskPerson? creator,
+  List<TaskPerson>? assignees,
+  TaskViewerRole viewerRole = TaskViewerRole.creator,
+  bool reviewerAvailable = true,
+}) {
+  return TaskDetailView(
+    id: id,
+    name: name,
+    status: status,
+    detail: detail,
+    startAt: startAt ?? DateTime(2026, 9, 1),
+    deadline: deadline ?? DateTime(2026, 9, 15),
+    completedAt: completedAt,
+    creator: creator ?? const TaskPerson(id: 'u1', name: '张一'),
+    assignees:
+        assignees ??
+        const <TaskPerson>[
+          TaskPerson(id: 'u2', name: '李二'),
+          TaskPerson(id: 'u3', name: '王三'),
+        ],
+    viewerRole: viewerRole,
+    reviewerAvailable: reviewerAvailable,
+  );
+}
+
+/// 任务详情端口替身。
+class FakeTaskDetailRepository implements TaskDetailRepository {
+  FakeTaskDetailRepository({required this.view});
+
+  TaskDetailView view;
+
+  /// 已发生的调用名（`load` / `accept` / `reject` / `resubmit` / `terminate`）。
+  final List<String> calls = <String>[];
+
+  int loadCount = 0;
+
+  /// 读取要抛出的失败（设置后每次读取都失败；测试可随时清除以模拟恢复）。
+  TaskDetailFailure? failLoad;
+
+  /// 各写动作要抛出的失败。
+  final Map<String, TaskDetailFailure> failAction =
+      <String, TaskDetailFailure>{};
+
+  /// 重新提交时服务端给出的新状态：默认需要审核（待审核）；
+  /// 设为 [TaskStatus.ongoing] 可模拟「按审核起始层无需审核」。
+  TaskStatus resubmitStatus = TaskStatus.pendingReview;
+
+  /// 终止时记录的完成时间。
+  DateTime completionTime = DateTime(2026, 9, 20);
+
+  /// 非空时读取会等待它，用于超时/可见性/过期响应测试。
+  Completer<void>? loadGate;
+
+  /// 非空时写动作会等待它，用于「提交中」状态测试。
+  Completer<void>? actionGate;
+
+  TaskDetailDraft? lastDraft;
+
+  @override
+  Future<TaskDetailView> loadTask(String taskId) async {
+    loadCount++;
+    calls.add('load');
+    final Completer<void>? gate = loadGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failLoad;
+    if (failure != null) throw failure;
+    return view;
+  }
+
+  @override
+  Future<TaskDetailView> acceptTask(String taskId) async {
+    calls.add('accept');
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['accept'];
+    if (failure != null) throw failure;
+    view = view.copyWith(status: TaskStatus.ongoing, clearCompletedAt: true);
+    return view;
+  }
+
+  @override
+  Future<TaskDetailView> rejectTask(String taskId) async {
+    calls.add('reject');
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['reject'];
+    if (failure != null) throw failure;
+    // 驳回不记录完成时间。
+    view = view.copyWith(status: TaskStatus.rejected, clearCompletedAt: true);
+    return view;
+  }
+
+  @override
+  Future<TaskDetailView> resubmitTask(
+    String taskId,
+    TaskDetailDraft draft,
+  ) async {
+    calls.add('resubmit');
+    lastDraft = draft;
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['resubmit'];
+    if (failure != null) throw failure;
+    view = view.copyWith(
+      name: draft.name.trim(),
+      detail: draft.detail,
+      startAt: draft.startAt,
+      deadline: draft.deadline,
+      assignees: draft.assignees,
+      status: resubmitStatus,
+      clearCompletedAt: true,
+    );
+    return view;
+  }
+
+  @override
+  Future<TaskDetailView> terminateTask(String taskId) async {
+    calls.add('terminate');
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['terminate'];
+    if (failure != null) throw failure;
+    view = view.copyWith(
+      status: TaskStatus.closed,
+      completedAt: completionTime,
+    );
+    return view;
+  }
+}
+
+/// 人员目录替身。
+class FakeAssigneeDirectory implements TaskAssigneeDirectory {
+  /// 目录里的人员；测试可直接改写（不通过构造参数）。
+  List<TaskPerson> people = const <TaskPerson>[
+    TaskPerson(id: 'u2', name: '李二'),
+    TaskPerson(id: 'u4', name: '赵四'),
+  ];
+
+  /// 设置后读取失败（用于断言「读不到」不显示成「没有可选人员」）。
+  TaskDetailFailure? failure;
+
+  final List<String> queries = <String>[];
+
+  @override
+  Future<List<TaskPerson>> searchAssignable(String query) async {
+    queries.add(query);
+    final TaskDetailFailure? failure = this.failure;
+    if (failure != null) throw failure;
+    final String keyword = query.trim();
+    if (keyword.isEmpty) return people;
+    return people
+        .where((TaskPerson person) => person.name.contains(keyword))
+        .toList(growable: false);
+  }
+}

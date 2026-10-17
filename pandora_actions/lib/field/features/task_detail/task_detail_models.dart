@@ -1,0 +1,479 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:pandora_actions/core/ui/task_status.dart';
+
+// 任务详情页的**应用层视图模型**。
+//
+// 这里不是 API DTO，也不参与序列化：真实适配器（尚未接入，业务 OpenAPI 当前为空）
+// 负责把服务端返回翻译成这些视图数据。页面只消费本文件的类型，不猜端点、
+// 不手写请求体，也不因为适配器缺失而返回一份「看起来正常」的假任务。
+
+/// 关联人（任务—用户关系的一端）。
+///
+/// 只承载展示需要的 id 与姓名：任务详情不呈现职称、电话号码等本页范围外的字段，
+/// 也不把「关联人」与任务创建者混为一谈（见 `backend--task-user`）。
+@immutable
+class TaskPerson {
+  const TaskPerson({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TaskPerson && other.id == id && other.name == name;
+
+  @override
+  int get hashCode => Object.hash(id, name);
+
+  @override
+  String toString() => 'TaskPerson($id, $name)';
+}
+
+/// 查看者相对任务创建者的关系事实。
+///
+/// 严格上级的判定由服务端职位层级给出（`backend--role-permission`）；页面据此
+/// 决定是否提供审核动作，但**服务端始终是授权的最终判定方**：即使页面给出了
+/// 动作，服务端仍可能返回 `FORBIDDEN`/`STATE_CONFLICT`，页面如实呈现该失败。
+enum TaskViewerRole {
+  /// 查看者就是任务创建者。
+  creator,
+
+  /// 查看者职位**严格高于**创建者（同级、下级都不算）。
+  strictSuperior,
+
+  /// 其他（含同级、下级、无关人员）。
+  other,
+}
+
+/// 详情页可执行的任务动作。
+///
+/// 这里**没有**「一般编辑」：一般编辑不能改写状态、不能代替审核
+/// （`backend--task`「一般编辑不能代替审核」），故不作为一个可用动作暴露。
+enum TaskDetailAction {
+  /// 审核接受：待审核 → 进行中（严格上级）。
+  accept,
+
+  /// 审核驳回：待审核 → 已驳回（严格上级）。
+  reject,
+
+  /// 修改并重新提交：已驳回 → 待审核或进行中（创建者）。
+  editAndResubmit,
+
+  /// 终止（既有标记完成动作）：进行中 → 已关闭（创建者）。
+  terminate,
+}
+
+/// 详情页读取到的任务事实。
+@immutable
+class TaskDetailView {
+  const TaskDetailView({
+    required this.id,
+    required this.name,
+    required this.status,
+    required this.detail,
+    required this.startAt,
+    required this.deadline,
+    required this.creator,
+    required this.assignees,
+    required this.viewerRole,
+    this.completedAt,
+    this.reviewerAvailable = true,
+  });
+
+  final String id;
+  final String name;
+
+  /// 真实四状态之一 —— 进度区域直接显示它，不换算百分比。
+  final TaskStatus status;
+
+  /// 详情原文。空表示确实没有填写，页面显示「未填写」，不编造内容。
+  final String detail;
+
+  final DateTime startAt;
+
+  /// 结束时间（截止时间）。
+  final DateTime deadline;
+
+  /// 完成时间：只有「由进行中终止为已关闭」才记录；驳回不记录完成时间。
+  final DateTime? completedAt;
+
+  final TaskPerson creator;
+
+  /// 关联人（多对多，按数据源给定顺序呈现，页面不重排）。
+  final List<TaskPerson> assignees;
+
+  final TaskViewerRole viewerRole;
+
+  /// 任务需要审核时，系统内是否存在具备资格的严格上级。
+  ///
+  /// 为 `false` 时页面如实提示「缺少审核人」，任务保持待审核 —— 不自动通过、
+  /// 不降级为无审核流程。
+  final bool reviewerAvailable;
+
+  bool get isCreator => viewerRole == TaskViewerRole.creator;
+
+  bool get isStrictSuperior => viewerRole == TaskViewerRole.strictSuperior;
+
+  bool get hasDetail => detail.trim().isNotEmpty;
+
+  bool get hasAssignees => assignees.isNotEmpty;
+
+  /// 当前状态 + 关系事实下可执行的动作集合。
+  ///
+  /// 这是**唯一**的动作矩阵，页面与测试都从这里取，避免按钮与状态判断各写一套：
+  ///
+  /// * 审核只作用于待审核，且只有严格上级有资格；
+  /// * 修改并重新提交只属于已驳回任务的创建者；
+  /// * 终止只属于进行中任务的创建者；
+  /// * 已关闭任务没有任何动作 —— 既不能重提，也不能终止。
+  Set<TaskDetailAction> get availableActions {
+    switch (status) {
+      case TaskStatus.pendingReview:
+        return isStrictSuperior
+            ? const <TaskDetailAction>{
+                TaskDetailAction.accept,
+                TaskDetailAction.reject,
+              }
+            : const <TaskDetailAction>{};
+      case TaskStatus.rejected:
+        return isCreator
+            ? const <TaskDetailAction>{TaskDetailAction.editAndResubmit}
+            : const <TaskDetailAction>{};
+      case TaskStatus.ongoing:
+        return isCreator
+            ? const <TaskDetailAction>{TaskDetailAction.terminate}
+            : const <TaskDetailAction>{};
+      case TaskStatus.closed:
+        return const <TaskDetailAction>{};
+    }
+  }
+
+  TaskDetailView copyWith({
+    String? id,
+    String? name,
+    TaskStatus? status,
+    String? detail,
+    DateTime? startAt,
+    DateTime? deadline,
+    DateTime? completedAt,
+    bool clearCompletedAt = false,
+    TaskPerson? creator,
+    List<TaskPerson>? assignees,
+    TaskViewerRole? viewerRole,
+    bool? reviewerAvailable,
+  }) {
+    return TaskDetailView(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      status: status ?? this.status,
+      detail: detail ?? this.detail,
+      startAt: startAt ?? this.startAt,
+      deadline: deadline ?? this.deadline,
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
+      creator: creator ?? this.creator,
+      assignees: assignees ?? this.assignees,
+      viewerRole: viewerRole ?? this.viewerRole,
+      reviewerAvailable: reviewerAvailable ?? this.reviewerAvailable,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TaskDetailView &&
+          other.id == id &&
+          other.name == name &&
+          other.status == status &&
+          other.detail == detail &&
+          other.startAt == startAt &&
+          other.deadline == deadline &&
+          other.completedAt == completedAt &&
+          other.creator == creator &&
+          listEquals(other.assignees, assignees) &&
+          other.viewerRole == viewerRole &&
+          other.reviewerAvailable == reviewerAvailable;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    status,
+    detail,
+    startAt,
+    deadline,
+    completedAt,
+    creator,
+    Object.hashAll(assignees),
+    viewerRole,
+    reviewerAvailable,
+  );
+
+  @override
+  String toString() => 'TaskDetailView($id, $name, ${status.name})';
+}
+
+/// 编辑草稿里可校验的字段。
+enum TaskDraftField { name, detail, startAt, deadline, assignees }
+
+/// 驳回后「修改并重新提交」的本地草稿。
+///
+/// 刻意**没有状态字段**：一般编辑不能改写状态，重新提交是否再次进入待审核
+/// 由服务端按提交时的职位与审核起始层判定，客户端不能自行指定。
+@immutable
+class TaskDetailDraft {
+  const TaskDetailDraft({
+    required this.name,
+    required this.detail,
+    required this.startAt,
+    required this.deadline,
+    required this.assignees,
+  });
+
+  factory TaskDetailDraft.fromView(TaskDetailView view) => TaskDetailDraft(
+    name: view.name,
+    detail: view.detail,
+    startAt: view.startAt,
+    deadline: view.deadline,
+    assignees: List<TaskPerson>.unmodifiable(view.assignees),
+  );
+
+  final String name;
+  final String detail;
+  final DateTime startAt;
+  final DateTime deadline;
+  final List<TaskPerson> assignees;
+
+  TaskDetailDraft copyWith({
+    String? name,
+    String? detail,
+    DateTime? startAt,
+    DateTime? deadline,
+    List<TaskPerson>? assignees,
+  }) {
+    return TaskDetailDraft(
+      name: name ?? this.name,
+      detail: detail ?? this.detail,
+      startAt: startAt ?? this.startAt,
+      deadline: deadline ?? this.deadline,
+      assignees: assignees ?? this.assignees,
+    );
+  }
+
+  /// 提交前的校验。返回字段 → 明确错误文字；空表示可提交。
+  ///
+  /// 只校验已确认的业务约束：必填字段缺失、起止时间非法
+  /// （`backend--task` 的 `VALIDATION_FAILED`）。不新增未确认的必填项。
+  Map<TaskDraftField, String> validate() {
+    final Map<TaskDraftField, String> errors = <TaskDraftField, String>{};
+    if (name.trim().isEmpty) {
+      errors[TaskDraftField.name] = '请填写任务名称';
+    }
+    if (deadline.isBefore(startAt)) {
+      errors[TaskDraftField.deadline] = '截止时间不能早于开始时间';
+    }
+    return errors;
+  }
+
+  /// 解析日期输入。
+  ///
+  /// 界面展示统一用 `YYYY.MM.DD 周X`（`frontend--design-language`）；输入同时接受
+  /// `YYYY.MM.DD` 与 `YYYY-MM-DD`（后者只是输入宽容，不作为展示格式）。
+  static DateTime? parseDate(String text) {
+    final String value = text.trim();
+    final RegExpMatch? match = RegExp(
+      r'^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})$',
+    ).firstMatch(value);
+    if (match == null) return null;
+    final int? year = int.tryParse(match.group(1)!);
+    final int? month = int.tryParse(match.group(2)!);
+    final int? day = int.tryParse(match.group(3)!);
+    if (year == null || month == null || day == null) return null;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    final DateTime parsed = DateTime(year, month, day);
+    // 拒绝 2026.02.31 这类「格式对但日期不存在」的输入。
+    if (parsed.year != year || parsed.month != month || parsed.day != day) {
+      return null;
+    }
+    return parsed;
+  }
+
+  /// 统一的输入/展示日期写法（日粒度）。
+  static String formatDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}.'
+      '${date.month.toString().padLeft(2, '0')}.'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TaskDetailDraft &&
+          other.name == name &&
+          other.detail == detail &&
+          other.startAt == startAt &&
+          other.deadline == deadline &&
+          listEquals(other.assignees, assignees);
+
+  @override
+  int get hashCode =>
+      Object.hash(name, detail, startAt, deadline, Object.hashAll(assignees));
+}
+
+/// 详情页的来源入口。
+///
+/// 来源决定「返回」的落点：首页四格回首页、日历周/日回日历、个人十大任务面回
+/// 该面；**不一律回首页或跳到当前日期**。来源页自身的选择与草稿由来源页保留，
+/// 本页只负责回到正确的页面。
+enum TaskDetailSource {
+  home,
+  calendar,
+  personalTopTasks,
+
+  /// 没有来源信息（例如直接深链打开）。此时才允许退回首页。
+  unknown,
+}
+
+/// 失败种类 —— 后端稳定错误码到页面呈现的映射。
+enum TaskDetailFailureKind {
+  /// 未连接真实适配器 / 服务不可达。
+  backendUnavailable,
+
+  /// 未认证或凭据失效。
+  unauthenticated,
+
+  /// 已认证但无权限。
+  forbidden,
+
+  /// 对象不存在（与无权限区分，且不暴露内部细节）。
+  notFound,
+
+  /// 状态或唯一性冲突（并发审核、非法状态转换等）。
+  stateConflict,
+
+  /// 参数校验失败（可带字段错误）。
+  validation,
+
+  /// 读取或提交超时。
+  timeout,
+
+  /// 服务端内部失败。
+  serverError,
+
+  /// 未预期失败。
+  unknown,
+}
+
+/// 详情页的失败值：类型 + 面向用户的文字（+ 可选字段错误）。
+@immutable
+class TaskDetailFailure implements Exception {
+  const TaskDetailFailure(
+    this.kind, {
+    this.message = '',
+    this.fieldErrors = const <TaskDraftField, String>{},
+  });
+
+  /// 未连接真实业务契约时的默认失败 —— 页面据此显式报告不可用。
+  static const TaskDetailFailure unavailable = TaskDetailFailure(
+    TaskDetailFailureKind.backendUnavailable,
+  );
+
+  static const TaskDetailFailure timeout = TaskDetailFailure(
+    TaskDetailFailureKind.timeout,
+  );
+
+  static const TaskDetailFailure notFound = TaskDetailFailure(
+    TaskDetailFailureKind.notFound,
+  );
+
+  static const TaskDetailFailure forbidden = TaskDetailFailure(
+    TaskDetailFailureKind.forbidden,
+  );
+
+  static const TaskDetailFailure unauthenticated = TaskDetailFailure(
+    TaskDetailFailureKind.unauthenticated,
+  );
+
+  final TaskDetailFailureKind kind;
+
+  /// 面向用户的补充文字；为空时用 [userMessage] 的默认文案。
+  final String message;
+
+  /// 字段级错误（校验失败时来自服务端；提交失败后展示在对应字段下）。
+  final Map<TaskDraftField, String> fieldErrors;
+
+  /// 可直接呈现给用户的文字：普通用户能看懂，不含接口/生成器/测试替身等内部细节。
+  String get userMessage => message.isNotEmpty ? message : messageOf(kind);
+
+  bool get isDenied =>
+      kind == TaskDetailFailureKind.forbidden ||
+      kind == TaskDetailFailureKind.unauthenticated;
+
+  bool get isNotFound => kind == TaskDetailFailureKind.notFound;
+
+  /// 是否值得提供「重新读取」入口。
+  bool get canRetry =>
+      kind != TaskDetailFailureKind.forbidden &&
+      kind != TaskDetailFailureKind.unauthenticated &&
+      kind != TaskDetailFailureKind.notFound &&
+      kind != TaskDetailFailureKind.validation;
+
+  /// 后端稳定错误码（`standard--backend-server-foundation`）→ 失败种类。
+  static TaskDetailFailureKind kindOfCode(String? code) {
+    switch (code?.trim().toUpperCase()) {
+      case 'VALIDATION_FAILED':
+        return TaskDetailFailureKind.validation;
+      case 'UNAUTHENTICATED':
+        return TaskDetailFailureKind.unauthenticated;
+      case 'FORBIDDEN':
+        return TaskDetailFailureKind.forbidden;
+      case 'NOT_FOUND':
+        return TaskDetailFailureKind.notFound;
+      case 'STATE_CONFLICT':
+        return TaskDetailFailureKind.stateConflict;
+      case 'INTERNAL_ERROR':
+        return TaskDetailFailureKind.serverError;
+      default:
+        return TaskDetailFailureKind.unknown;
+    }
+  }
+
+  /// 真实适配器用：把服务端 code 与安全 message 翻成页面失败值。
+  factory TaskDetailFailure.fromCode(
+    String? code, {
+    String? message,
+    Map<TaskDraftField, String> fieldErrors = const <TaskDraftField, String>{},
+  }) {
+    return TaskDetailFailure(
+      kindOfCode(code),
+      message: message ?? '',
+      fieldErrors: fieldErrors,
+    );
+  }
+
+  static String messageOf(TaskDetailFailureKind kind) {
+    switch (kind) {
+      case TaskDetailFailureKind.backendUnavailable:
+        return '当前服务暂不可用，请稍后再试。';
+      case TaskDetailFailureKind.unauthenticated:
+        return '登录状态已失效，请重新登录后再试。';
+      case TaskDetailFailureKind.forbidden:
+        return '当前账号没有查看或执行该操作的权限。';
+      case TaskDetailFailureKind.notFound:
+        return '该任务不存在，或已被删除。';
+      case TaskDetailFailureKind.stateConflict:
+        return '任务状态已经变化，请刷新后重试。';
+      case TaskDetailFailureKind.validation:
+        return '填写的内容不符合要求，请检查后重试。';
+      case TaskDetailFailureKind.timeout:
+        return '读取超时，请检查网络后重试。';
+      case TaskDetailFailureKind.serverError:
+        return '服务处理失败，请稍后重试。';
+      case TaskDetailFailureKind.unknown:
+        return '加载失败，请重试。';
+    }
+  }
+
+  @override
+  String toString() => 'TaskDetailFailure(${kind.name}, $userMessage)';
+}

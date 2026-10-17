@@ -1,0 +1,203 @@
+/// 员工端视图页（月 / 周 / 日）的**应用层视图数据**。
+///
+/// 这些类型不是 API DTO：不参与序列化、不携带 HTTP 形状、不猜端点与字段名。
+/// 真实后端适配由 `FieldCalendarRepository` 的实现负责把已生成客户端的读数映射
+/// 到这里；当前业务 OpenAPI 为空，所以没有任何生产实现，页面默认如实失败。
+///
+/// 日期归属与排序口径引用 `backend--task`：任务有开始时间与结束时间，
+/// 查询先过滤后排序。本文件不新增第二个归属规则、不使用已废除的优先级字段，
+/// 也不把日志当成日历内容。
+library;
+
+import 'package:flutter/foundation.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/task_status.dart';
+
+/// 一条任务在日历中的呈现事实。
+@immutable
+class CalendarTask {
+  const CalendarTask({
+    required this.id,
+    required this.title,
+    required this.start,
+    required this.end,
+    this.status,
+    this.rawStatus,
+    this.createdAt,
+  });
+
+  /// 任务标识 —— 点击后按它打开完整详情。
+  final String id;
+
+  /// 任务名称。
+  final String title;
+
+  /// 开始时间（任务起）。
+  final DateTime start;
+
+  /// 结束时间（截止时间）。
+  final DateTime end;
+
+  /// 识别出的四状态之一；后端给出无法识别的字面量时为 `null`（不猜测、不落默认态）。
+  final TaskStatus? status;
+
+  /// 后端返回的原始状态字面量，未知状态时如实呈现原文。
+  final String? rawStatus;
+
+  /// 创建时刻，仅用于 `backend--task` 排序口径的第三项；缺失时按 id 兜底。
+  final DateTime? createdAt;
+
+  /// 开始日（日粒度）。
+  DateTime get startDay => AppDate.dateOnly(start);
+
+  /// 结束日（日粒度）。
+  DateTime get endDay => AppDate.dateOnly(end);
+
+  /// 跨越的自然日数（含首尾）。同日任务为 1。
+  int get spanDays => endDay.difference(startDay).inDays + 1;
+
+  /// 状态显示名：四状态用统一名称，未知状态如实显示后端原文，绝不伪装成进行中。
+  String get statusLabel {
+    final TaskStatus? parsed = status;
+    if (parsed != null) return parsed.label;
+    final String raw = (rawStatus ?? '').trim();
+    return raw.isEmpty ? '未知状态' : raw;
+  }
+
+  /// 单行呈现：`任务名 · 状态名`。
+  ///
+  /// 状态名随行显示，使状态区别不依赖色相（`frontend--design-language`）；
+  /// 名称超出时由共用 `OverflowText` 在条内自动滚动与手动拖动，不截断、不移动本条。
+  String get calendarLine => '$title · $statusLabel';
+
+  /// 该任务是否覆盖某一天（含首尾，日粒度）。
+  bool covers(DateTime day) {
+    final DateTime target = AppDate.dateOnly(day);
+    return !target.isBefore(startDay) && !target.isAfter(endDay);
+  }
+
+  /// 与该日期范围是否有交集（含首尾，日粒度）。
+  bool intersects(DateTime rangeStart, DateTime rangeEnd) {
+    final DateTime from = AppDate.dateOnly(rangeStart);
+    final DateTime to = AppDate.dateOnly(rangeEnd);
+    return !endDay.isBefore(from) && !startDay.isAfter(to);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is CalendarTask &&
+      other.id == id &&
+      other.title == title &&
+      other.status == status &&
+      other.rawStatus == rawStatus &&
+      other.start == start &&
+      other.end == end &&
+      other.createdAt == createdAt;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, title, status, rawStatus, start, end, createdAt);
+
+  @override
+  String toString() =>
+      'CalendarTask($id, $title, $statusLabel, ${AppDate.dayShort(startDay)}'
+      '..${AppDate.dayShort(endDay)})';
+}
+
+/// 一页任务读取结果。末页由实现（后端）显式给出，不以条数猜。
+@immutable
+class CalendarTaskPage {
+  const CalendarTaskPage({
+    required this.tasks,
+    required this.hasMore,
+    this.total,
+  });
+
+  final List<CalendarTask> tasks;
+
+  /// `true` 表示后面还有数据；末页必须显式给 `false`。
+  final bool hasMore;
+
+  /// 可选总数；未知时为 `null`，不推算。
+  final int? total;
+
+  static const CalendarTaskPage empty = CalendarTaskPage(
+    tasks: <CalendarTask>[],
+    hasMore: false,
+  );
+
+  @override
+  String toString() =>
+      'CalendarTaskPage(${tasks.length} 条, hasMore: $hasMore, total: $total)';
+}
+
+/// 按日期范围的读取条件（日粒度，含首尾）。
+@immutable
+class CalendarQuery {
+  const CalendarQuery({
+    required this.start,
+    required this.end,
+    this.offset = 0,
+    this.limit = 200,
+  });
+
+  /// 范围起始日（含）。
+  final DateTime start;
+
+  /// 范围结束日（含）。
+  final DateTime end;
+
+  final int offset;
+  final int limit;
+
+  /// 查询指纹：同一数据源 + 同一查询条件 = 同一 key，供加载协调合并并发请求。
+  Object get key =>
+      'calendar:${AppDate.dayShort(start)}..${AppDate.dayShort(end)}';
+
+  CalendarQuery copyWith({int? offset, int? limit}) => CalendarQuery(
+    start: start,
+    end: end,
+    offset: offset ?? this.offset,
+    limit: limit ?? this.limit,
+  );
+
+  /// 下一页（同一查询条件，偏移前进一页）。
+  CalendarQuery nextPage() => copyWith(offset: offset + limit);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CalendarQuery &&
+      other.start == start &&
+      other.end == end &&
+      other.offset == offset &&
+      other.limit == limit;
+
+  @override
+  int get hashCode => Object.hash(start, end, offset, limit);
+
+  @override
+  String toString() =>
+      'CalendarQuery(${AppDate.dayShort(start)}..${AppDate.dayShort(end)}, '
+      'offset: $offset, limit: $limit)';
+}
+
+/// 月/周范围读取的完整结果（分页取到末页后合并）。
+@immutable
+class CalendarRangeData {
+  const CalendarRangeData({required this.tasks, this.truncated = false});
+
+  /// 已按 `backend--task` 口径排序的任务。
+  final List<CalendarTask> tasks;
+
+  /// 达到取数上限仍未到末页 —— 界面如实说明「未全部载入」，不假装完整。
+  final bool truncated;
+
+  static const CalendarRangeData empty = CalendarRangeData(
+    tasks: <CalendarTask>[],
+  );
+
+  @override
+  String toString() =>
+      'CalendarRangeData(${tasks.length} 条, truncated: $truncated)';
+}

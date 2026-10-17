@@ -1,0 +1,248 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/ui/paper_ui.dart';
+import '../features/profile/profile_controller.dart';
+import '../features/profile/profile_edit_section.dart';
+import '../features/profile/profile_models.dart';
+import '../features/profile/profile_overview.dart';
+import '../features/profile/profile_password_section.dart';
+import '../features/profile/profile_repository.dart';
+import '../features/profile/profile_section.dart';
+import '../navigation/field_page_dependencies.dart';
+import '../navigation/field_page_visibility.dart';
+import '../navigation/field_routes.dart';
+
+/// 员工端「我的」页 —— 底部顶层入口 5（`/profile`，owner：frontend--field-navigation）。
+///
+/// 内容：本人头像标识与资料陈列、修改个人信息入口、修改本人密码入口、当月活跃度
+/// 与工作量、内容底部红色「退出登录」（含确认与失败重试）。本轮不设职称与晋升通道。
+///
+/// 数据边界：页面只依赖注入的应用层端口 [ProfileRepository] / [ProfileSessionPort]。
+/// 未显式注入时，会话端口从外壳的 `FieldPageDependencies.profileSession` 解析
+/// （真实外壳里是会话控制器上的独立适配器：服务端撤销 + 清本端凭据），
+/// 业务数据端口在业务契约就位前是**显式失败**实现（Q-80）——
+/// 不返回假数据、不把「没有接口」显示成「没有记录」，也不伪造写入或退出成功。
+///
+/// 视觉与交互基线全部取自 `core/ui/paper_ui.dart`：`FieldPageFrame`（页眉 + 统一
+/// 下拉刷新）、`PageHeader`（子页返回 + 真实上下文，页眉不放刷新）、`PaperCard` /
+/// `PaperButton` / `PaperIcon` / `AsyncRegion` / `PaperTextField` / `ReadOnlyText`。
+///
+/// 主类可 `const` 构造；`repository` 可选注入，与前端导航 owner 公布的槽位签名一致。
+class FieldProfilePage extends StatefulWidget {
+  const FieldProfilePage({
+    super.key,
+    this.repository,
+    this.session,
+    this.clock = const ProfileClock(),
+    this.section = ProfileSection.overview,
+    this.onSignedOut,
+  });
+
+  /// 应用层数据端口；`null` → 未连接真实后端的显式失败实现。
+  final ProfileRepository? repository;
+
+  /// 会话/退出端口；`null` → 从运行时会话解析（外壳的
+  /// `FieldPageDependencies.profileSession`，真实外壳里必有其适配器）；
+  /// 都没有时才是显式失败实现。
+  final ProfileSessionPort? session;
+
+  /// 业务时钟（东八区自然月窗口）；测试可注入固定时刻。
+  final ProfileClock clock;
+
+  /// 初始分区：概览 / 修改个人信息 / 修改密码。
+  ///
+  /// `frontend--field-navigation` 的 `ProfileSectionResolver` 已把 `/profile/edit`、
+  /// `/profile/password` 映射到本参数（`FieldRoutes.profileEdit/profilePassword`）；
+  /// 位置变化时同一页面实例随参数切换分区，**不重建页面**（草稿与已读数据保留）。
+  final ProfileSection section;
+
+  /// 退出完成（或需要重新登录）后的跳转；`null` → 用 GoRouter 跳 `/login`。
+  final void Function(BuildContext context)? onSignedOut;
+
+  @override
+  State<FieldProfilePage> createState() => _FieldProfilePageState();
+}
+
+class _FieldProfilePageState extends State<FieldProfilePage> {
+  late final FieldProfileController _controller;
+  late ProfileSection _section;
+  bool? _lastVisible;
+
+  /// 当前页面是否在可见范围（同时喂给控制器与页面框架）。
+  bool _visible = true;
+
+  /// 运行时会话端口：由外壳的 `FieldPageDependencies` 提供。
+  ///
+  /// 真实外壳里它是会话控制器上的**独立适配器**（服务端撤销 + 清本端凭据），
+  /// 因此退出不是「永远未配置」；显式注入 `session:` 时优先使用注入值。
+  ProfileSessionPort? _runtimeSession;
+
+  @override
+  void initState() {
+    super.initState();
+    _section = widget.section;
+    _controller = FieldProfileController(
+      repository: widget.repository,
+      session: widget.session,
+      // 延迟解析：首帧之前 didChangeDependencies 已把运行时会话填好，
+      // 之后外壳更换会话控制器也能被读到（不缓存旧会话）。
+      sessionResolver: () => widget.session ?? _runtimeSession,
+      clock: widget.clock,
+    );
+    if (_section == ProfileSection.edit) _controller.beginEdit();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final FieldPageDependencies dependencies = FieldPageDependencies.of(
+      context,
+    );
+    _runtimeSession = dependencies.profileSession;
+
+    final bool visible = FieldPageVisibilityScope.isPageVisible(context);
+    _visible = visible;
+    if (_lastVisible == visible) return;
+    _lastVisible = visible;
+    // 构建期间启动读取会引发构建中的 markNeedsBuild，故放到帧后执行。
+    // 不可见 → 不发请求且收回加载态；重新可见 → 重新读取（可能已跨月）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _controller.setVisible(visible);
+    });
+  }
+
+  @override
+  void didUpdateWidget(FieldProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 导航 owner 的 ProfileSectionResolver 把 /profile/edit、/profile/password
+    // 映射到 section 参数；位置变化时同一页面实例随参数切换分区。
+    if (widget.section != oldWidget.section) {
+      _applySection(widget.section);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// 页内切到某个分区（同一页面实例：控制器、草稿与已读数据都保留）。
+  void _applySection(ProfileSection section) {
+    if (section == _section) return;
+    if (section == ProfileSection.edit) _controller.beginEdit();
+    setState(() {
+      _section = section;
+    });
+  }
+
+  void _openSection(ProfileSection section) => _applySection(section);
+
+  void _closeSection() => _applySection(ProfileSection.overview);
+
+  /// 退出完成或会话失效后回到登录入口。
+  ///
+  /// 不在此伪造「已登出」的本地状态：只有控制器确认服务端撤销成功才会走到这里。
+  void _goToLogin() {
+    final void Function(BuildContext context)? handler = widget.onSignedOut;
+    if (handler != null) {
+      handler(context);
+      return;
+    }
+    GoRouter.maybeOf(context)?.go(FieldRoutes.login);
+  }
+
+  /// 页眉：概览不设页眉（无栏目名、无刷新图标）；子页只保留返回与真实上下文（本人姓名）。
+  PageHeader? _header() {
+    switch (_section) {
+      case ProfileSection.overview:
+        return null;
+      case ProfileSection.edit:
+      case ProfileSection.password:
+        return PageHeader(
+          showBack: true,
+          contextLabel: _controller.user?.name ?? '本人',
+          onBack: _closeSection,
+        );
+    }
+  }
+
+  /// 点「退出登录」：先确认，确认前不动任何凭据或个人数据缓存。
+  Future<void> _requestLogout() async {
+    final bool confirmed = await showPaperConfirmDialog(
+      context,
+      title: '退出登录？',
+      message: '退出后需要重新登录；本机的登录信息与个人数据缓存会在退出成功后清除。',
+      confirmLabel: '确认退出',
+      cancelLabel: '取消',
+      danger: true,
+    );
+
+    if (!confirmed) return; // 取消：凭据、用户状态与缓存保持原样
+    if (!mounted) return;
+    await _confirmLogout();
+  }
+
+  /// 执行退出（失败重试也走这里；已确认失效的会话不会被重复撤销）。
+  Future<void> _confirmLogout() async {
+    final bool finished = await _controller.confirmLogout();
+    if (!mounted) return;
+    if (finished) _goToLogin();
+  }
+
+  Future<void> _refresh() => _controller.load(refresh: true);
+
+  @override
+  Widget build(BuildContext context) {
+    // 改密页没有可重新读取的服务端数据（密码不回显），故不接刷新手势。
+    final bool refreshable = _section != ProfileSection.password;
+
+    // 子页按返回键回到概览，而不是把整个页面弹出。
+    return PopScope<Object?>(
+      canPop: _section == ProfileSection.overview,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) return;
+        if (_section != ProfileSection.overview) _closeSection();
+      },
+      child: FieldPageFrame(
+        header: _header(),
+        // 概览是顶层入口，不需要返回导航。
+        showBackWhenNoHeader: false,
+        isVisible: _visible,
+        onRefresh: refreshable ? _refresh : null,
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (BuildContext context, Widget? child) => switch (_section) {
+            ProfileSection.overview => ProfileOverviewSection(
+              controller: _controller,
+              onOpenEdit: () => _openSection(ProfileSection.edit),
+              onOpenPassword: () => _openSection(ProfileSection.password),
+              onLogoutPressed: () {
+                _requestLogout();
+              },
+              onRetryLogout: () {
+                _confirmLogout();
+              },
+              onRetryData: () {
+                _refresh();
+              },
+              onSignIn: _goToLogin,
+            ),
+            // 修改资料页同样可下拉刷新：读取结果不会覆盖未保存草稿。
+            ProfileSection.edit => ProfileEditSection(
+              controller: _controller,
+              onClose: _closeSection,
+            ),
+            ProfileSection.password => ProfilePasswordSection(
+              controller: _controller,
+              onClose: _closeSection,
+            ),
+          },
+        ),
+      ),
+    );
+  }
+}
