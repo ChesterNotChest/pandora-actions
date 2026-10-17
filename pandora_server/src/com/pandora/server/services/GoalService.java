@@ -84,7 +84,7 @@ public class GoalService {
         goal.disable(now()); remove(id); home.advance();
     }
     private void remove(long id) {
-        List<GoalHomeSlot> ordered = slots.ordered();
+        List<GoalHomeSlot> ordered = slots.lockOrdered();
         List<Long> remaining = ordered.stream().filter(s -> !s.isDisabled())
                 .map(GoalHomeSlot::getGoalId).filter(value -> value != id).toList();
         assign(ordered, remaining);
@@ -100,10 +100,10 @@ public class GoalService {
             throw BusinessException.invalid("goalIds", "须选择最多十个互不重复的有效目标");
         GoalHome home = lock(revision);
         for (long id : ids) {
-            Goal goal = goals.findActive(id).orElseThrow(BusinessException::notFound);
+            Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
             if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
         }
-        assign(slots.ordered(), ids); home.advance();
+        assign(slots.lockOrdered(), ids); home.advance();
         return homeView(home);
     }
     public GoalHomeView home(PermissionEvaluator.UserFact actor) {
@@ -114,10 +114,12 @@ public class GoalService {
         return homeView(home);
     }
     private GoalHomeView homeView(GoalHome home) {
+        // Permission checks may already have established an older RR snapshot.
+        // Under the root lock, use current reads for both slots and their goals.
         List<GoalView> views = new ArrayList<>();
-        for (GoalHomeSlot slot : slots.ordered()) {
+        for (GoalHomeSlot slot : slots.lockOrdered()) {
             if (!slot.isDisabled()) {
-                Goal goal = goals.findActive(slot.getGoalId()).orElseThrow(() -> new IllegalStateException("主页引用失效"));
+                Goal goal = goals.lockActive(slot.getGoalId()).orElseThrow(() -> new IllegalStateException("主页引用失效"));
                 if (goal.getState() != GoalState.IN_PROGRESS) throw new IllegalStateException("主页引用已归档目标");
                 views.add(view(goal));
             }
