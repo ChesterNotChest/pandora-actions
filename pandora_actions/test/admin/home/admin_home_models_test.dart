@@ -158,7 +158,7 @@ void main() {
     test('失败文字说明后端契约缺失，不伪装成功', () {
       const BackendUnavailable failure = BackendUnavailable();
       // 给用户的是业务语言：说明接口尚未接入、承诺不显示模拟数据；
-      // 技术原因（OpenAPI 为空 / Q-80）留在端口注释与 coverage，不进产品文案。
+      // 技术原因（OpenAPI 为空 / Q-96）留在端口注释与 coverage，不进产品文案。
       expect(failure.message, contains('接口尚未接入'));
       expect(failure.message, contains('不会显示模拟数据'));
       expect(failure.message, isNot(contains('OpenAPI')));

@@ -51,7 +51,7 @@ void main() {
     });
   });
 
-  group('草稿内容口径（Q-81：不擅自要求每段非空，原文不 trim）', () {
+  group('草稿内容口径（Q-97：不擅自要求每段非空，原文不 trim）', () {
     test('两段为空且无引用时草稿是空的（只用于草稿保存点，不是保存阻断条件）', () {
       expect(JournalDraft.empty.isEmpty, isTrue);
       expect(JournalDraft.empty.hasText, isFalse);

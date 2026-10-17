@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_validation.dart';
 
-/// 校验口径依据 `QUESTIONS.md` Q-81：
+/// 校验口径依据 `QUESTIONS.md` Q-97：
 /// 只保留必要的输入结构检查（姓名必填、年龄非负整数、电话文本保真、真实 16 型 MBTI），
 /// 未确认的长度上限 / 数值上限 / 可空规则**不**在前端自行阻断。
 void main() {

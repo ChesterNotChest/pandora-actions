@@ -217,7 +217,7 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
   }
 
   // 校验只做「必要的输入结构检查」：账号、密码必填。
-  // 按 Q-81，未确认的长度、复杂度与密码强度规则不在前端自行阻断，
+  // 按 Q-97，未确认的长度、复杂度与密码强度规则不在前端自行阻断，
   // 服务端的字段拒绝会经 AppFailure 如实呈现（fieldName 可用于定位）。
   String? _validateUsername(String? value) {
     if (value == null || value.trim().isEmpty) {

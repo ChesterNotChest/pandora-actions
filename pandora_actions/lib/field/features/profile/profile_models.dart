@@ -112,14 +112,14 @@ class ProfileUser {
     this.mbti,
   });
 
-  /// 用户标识。只读（Q-78 临时边界：本人不在此改 id）。
+  /// 用户标识。只读（Q-94 临时边界：本人不在此改 id）。
   final String id;
 
   final String name;
 
   final int? age;
 
-  /// 职位名。只读（Q-78 临时边界：本人改职位会改动权限来源，本页不提供该入口）。
+  /// 职位名。只读（Q-94 临时边界：本人改职位会改动权限来源，本页不提供该入口）。
   final String? positionName;
 
   final String? phone;
@@ -156,7 +156,7 @@ enum ProfileField { name, age, phone, mbti }
 
 /// 本人可写字段的表单草稿。
 ///
-/// 只含本人可改的四个字段；用户 id 与职位名按 Q-78 临时边界留在只读区。
+/// 只含本人可改的四个字段；用户 id 与职位名按 Q-94 临时边界留在只读区。
 /// 年龄保留为文本：非法输入不被静默丢弃，校验时给出明确文字。
 @immutable
 class ProfileDraft {
@@ -201,10 +201,10 @@ class ProfileDraft {
 
   /// 前端结构性校验。
   ///
-  /// 只保留**已确认**的必要输入结构检查（Q-81「本轮处理」）：
+  /// 只保留**已确认**的必要输入结构检查（Q-97「本轮处理」）：
   /// 明确必填（姓名）、整数类型（年龄）；MBTI 按已确认的 16 型取值集合校验。
   /// 未规定的姓名/电话长度、年龄上下限与口令强度**不在前端自行阻断** ——
-  /// 这些口径待答复（Q-81），服务端拒绝时按稳定 code 如实呈现并保留草稿，
+  /// 这些口径待答复（Q-97），服务端拒绝时按稳定 code 如实呈现并保留草稿，
   /// 不改写成前端通过，也不因为前端通过就宣称已保存。
   Map<ProfileField, String> validate() {
     final Map<ProfileField, String> errors = <ProfileField, String>{};
@@ -252,7 +252,7 @@ class ProfileDraft {
 ///
 /// 只接受真实的 16 型组合（如 `INTJ`），不再用「任意 4 个维度字母」的宽松规则 ——
 /// 那会误收 `IIII` 这类不存在的类型。字段是否必填仍按当前已确认的「可空」处理，
-/// 其余边界待 Q-81 答复。
+/// 其余边界待 Q-97 答复。
 class ProfileMbti {
   const ProfileMbti._();
 
@@ -303,7 +303,7 @@ class ProfilePasswordDraft {
   /// 前端结构性校验；当前密码核验与口令策略由服务端负责（backend--user）。
   ///
   /// 只保留已确认的必要结构检查：当前密码与新密码必填、两次输入的新密码一致。
-  /// 口令长度/强度、是否允许与当前密码相同等策略未确认（Q-81），**不在前端阻断**；
+  /// 口令长度/强度、是否允许与当前密码相同等策略未确认（Q-97），**不在前端阻断**；
   /// 服务端拒绝时如实反馈并保留用户输入。
   Map<ProfilePasswordField, String> validate() {
     final Map<ProfilePasswordField, String> errors =

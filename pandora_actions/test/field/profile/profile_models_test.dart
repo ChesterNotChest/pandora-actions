@@ -149,12 +149,12 @@ void main() {
     });
   });
 
-  group('ProfileDraft 表单校验（Q-81：只保留已确认的结构检查）', () {
+  group('ProfileDraft 表单校验（Q-97：只保留已确认的结构检查）', () {
     test('姓名必填；长度未确认，不在前端阻断', () {
       expect(const ProfileDraft().validate()[ProfileField.name], '请填写姓名');
       expect(const ProfileDraft(name: '   ').isValid, isFalse);
       expect(ProfileDraft(name: '张三').validate(), isEmpty);
-      // Q-81：姓名长度上限未规定 → 前端不得自行阻断合法输入。
+      // Q-97：姓名长度上限未规定 → 前端不得自行阻断合法输入。
       expect(ProfileDraft(name: '张' * 51).isValid, isTrue);
       expect(ProfileDraft(name: '张' * 200).isValid, isTrue);
     });
@@ -174,7 +174,7 @@ void main() {
         ).validate()[ProfileField.age],
         isNotNull,
       );
-      // Q-81：年龄上下限未规定 → 0、151、999 都不在前端阻断。
+      // Q-97：年龄上下限未规定 → 0、151、999 都不在前端阻断。
       expect(const ProfileDraft(name: '张三', ageText: '0').isValid, isTrue);
       expect(const ProfileDraft(name: '张三', ageText: '151').isValid, isTrue);
       expect(const ProfileDraft(name: '张三', ageText: '999').isValid, isTrue);
@@ -183,7 +183,7 @@ void main() {
     });
 
     test('电话号码是可选文本；格式与长度未确认，不在前端阻断', () {
-      // Q-81：只按文本保存（保留前导零与国际区号），不校验字符集或长度。
+      // Q-97：只按文本保存（保留前导零与国际区号），不校验字符集或长度。
       expect(
         const ProfileDraft(name: '张三', phone: '010-12345678').isValid,
         isTrue,
@@ -246,7 +246,7 @@ void main() {
     });
   });
 
-  group('ProfilePasswordDraft 表单校验（Q-81：不自行设置口令策略）', () {
+  group('ProfilePasswordDraft 表单校验（Q-97：不自行设置口令策略）', () {
     test('只校验必填与两次一致；强度与「是否可与当前相同」不在前端阻断', () {
       expect(
         const ProfilePasswordDraft()
@@ -258,7 +258,7 @@ void main() {
             .validate()[ProfilePasswordField.newPassword],
         '请输入新密码',
       );
-      // Q-81：口令长度/强度未规定 → 1 位也不在前端阻断。
+      // Q-97：口令长度/强度未规定 → 1 位也不在前端阻断。
       expect(
         const ProfilePasswordDraft(
           currentPassword: 'old-pass-1',
@@ -267,7 +267,7 @@ void main() {
         ).isValid,
         isTrue,
       );
-      // Q-81：是否允许与当前密码相同属口令策略，由服务端裁决。
+      // Q-97：是否允许与当前密码相同属口令策略，由服务端裁决。
       expect(
         const ProfilePasswordDraft(
           currentPassword: 'same-pass-1',
@@ -328,7 +328,7 @@ void main() {
     test('数据源不可用时只给普通用户文案，不回显契约/异常/诊断细节', () {
       const BackendUnavailable error = BackendUnavailable(
         '读取本人资料',
-        detail: '业务数据端口未接入（服务端契约按 Q-80 后置）',
+        detail: '业务数据端口未接入（具体 API 绑定按 Q-96 后置）',
       );
       final String message = describeProfileError(error);
 
@@ -341,14 +341,14 @@ void main() {
         '服务端',
         '未连接',
         '推测',
-        'Q-80',
+        'Q-96',
         'Exception',
         'BackendUnavailable',
       ]) {
         expect(message, isNot(contains(leak)), reason: '界面文案不应出现「$leak」');
       }
       // 诊断信息仍可被日志/排查读取，只是不呈现。
-      expect(error.detail, contains('Q-80'));
+      expect(error.detail, contains('Q-96'));
       expect(error.toString(), contains('读取本人资料'));
     });
 

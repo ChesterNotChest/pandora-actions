@@ -3,7 +3,7 @@ import '../../runtime/runtime_info.dart';
 
 /// 接口适配隔离层（**暂定**）。
 ///
-/// 用户决定：业务 API 后置（见 QUESTIONS Q-80）。因此本轮：
+/// 用户决定：业务 API 后置（见 QUESTIONS Q-96）。因此本轮：
 /// - 不手写端点、不手写请求/响应 DTO、不依赖生成 client 的方法名；
 /// - `openapi/openapi.json` 与 `lib/core/api/generated/**` 保持契约级/暂定状态，
 ///   服务端实现尚未审核，不作为本轮前端完成的前置条件；

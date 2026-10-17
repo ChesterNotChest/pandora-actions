@@ -184,7 +184,7 @@ void main() {
     expect(offenders, isEmpty, reason: '$state 出现了实现/契约细节');
   }
 
-  group('默认数据源不可用（业务数据端口按 Q-80 后置）', () {
+  group('默认数据源不可用（业务数据端口按 Q-96 后置）', () {
     testWidgets('资料与统计都给出普通「暂不可用」文案与重试，不显示任何推测数据', (tester) async {
       await pumpProfile(tester);
 
@@ -525,7 +525,7 @@ void main() {
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'enfp');
     });
 
-    testWidgets('Q-81：未确认的长度/范围/格式不在前端阻断（保存请求照发）', (tester) async {
+    testWidgets('Q-97：未确认的长度/范围/格式不在前端阻断（保存请求照发）', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);

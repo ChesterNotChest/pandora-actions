@@ -32,7 +32,7 @@ import '../navigation/field_page_visibility.dart';
 /// 3. 注明报告日期（`YYYY.MM.DD 周X`，星期真实）并如实呈现「没有报告」与
 ///    「本次生成失败」—— 生成失败时旧报告仍按其自身日期可读，不被标为本次结果。
 ///
-/// 页面**没有**手动生成、失败重生入口：报告由系统在日志保存后自动触发（Q-79 暂缓），
+/// 页面**没有**手动生成、失败重生入口：报告由系统在日志保存后自动触发（Q-95 暂缓），
 /// 下拉刷新只重新读取，不重新发起模型生成。页面也不提供查询他人的入口，
 /// 读取主体与可见范围由服务端按权限矩阵判定。
 ///
@@ -198,7 +198,7 @@ class _FieldAiPageState extends State<FieldAiPage> {
             key: AiKeys.generationFailureBanner,
             title: AiCopy.generationFailedTitle,
             message: _generationFailureMessage(report, generationFailure),
-            // 不提供重试 / 重新生成：Q-79 已暂缓手动生成与失败重生。
+            // 不提供重试 / 重新生成：Q-95 已暂缓手动生成与失败重生。
           ),
           const SizedBox(height: AppSpace.sm),
         ],

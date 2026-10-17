@@ -76,7 +76,7 @@ class AiReport {
 /// 「本次生成失败」这一事实 —— 与「没有报告」是可区分的两种状态。
 ///
 /// 生成主体是系统（日志保存后自动触发），页面不提供手动生成或失败重生入口
-/// （Q-79 明确暂缓），因此本类型只承载「如实呈现失败」所需的信息。
+/// （Q-95 明确暂缓），因此本类型只承载「如实呈现失败」所需的信息。
 @immutable
 class AiGenerationFailure {
   const AiGenerationFailure({required this.message, this.code, this.failedAt});

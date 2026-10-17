@@ -6,7 +6,7 @@ import 'organization_models.dart';
 /// 端点或序列化形状。
 ///
 /// - 真实实现的适配器由服务端派生契约生成后再映射到这里的应用层形状；
-///   当前业务 OpenAPI 为空，因此默认实现是 [UnconnectedOrganizationRepository]，
+///   具体业务 API 适配仍按 Q-96 后置，因此默认实现是 [UnconnectedOrganizationRepository]，
 ///   它显式抛出 `AppFailure(kind: backendUnavailable)`，绝不返回空数据冒充成功。
 /// - 读取必须按查看权限返回**可见**组织节点，并按负责人事实返回负责人；
 ///   维护范围不得被当成查看范围（`frontend--admin-organization` Requirement 1）。

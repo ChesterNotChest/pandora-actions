@@ -375,7 +375,7 @@ void main() {
       // 旧报告仍按其自身报告日期可读，不被标为本次结果
       expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
       expect(_summaryText(tester, AiSection.portrait), '画像要点一');
-      // 生成失败不提供任何重试 / 重新生成动作（Q-79 暂缓）
+      // 生成失败不提供任何重试 / 重新生成动作（Q-95 暂缓）
       expect(
         find.descendant(
           of: find.byKey(AiKeys.generationFailureBanner),

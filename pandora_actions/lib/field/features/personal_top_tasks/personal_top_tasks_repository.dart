@@ -37,7 +37,7 @@ abstract interface class PersonalTopTasksRepository {
 /// 与 `standard--backend-server-foundation` 的稳定 code 语义对应，但不含 HTTP 细节：
 /// 页面只需要知道「怎么向用户交代」，接口形状由适配器负责。
 enum PersonalTopTasksFailureKind {
-  /// 尚未连接后端服务（当前业务 OpenAPI 为空）。
+  /// 尚未连接后端服务（具体业务 API 适配仍按 Q-96 后置）。
   unavailable,
 
   /// 没有访问权限。
@@ -94,7 +94,7 @@ class PersonalTopTasksFailure implements Exception {
 
 /// 未连接后端的默认实现：**每个方法都真实失败**。
 ///
-/// 这是本规格明确要求的依赖状态呈现：业务 OpenAPI 为空时，页面必须报
+/// 这是本规格明确要求的依赖状态呈现：页面尚未连接真实业务适配器时，页面必须报
 /// 「尚未连接」，不得把空结果、占位条目或本地假数据当成成功。
 class UnconnectedPersonalTopTasksRepository
     implements PersonalTopTasksRepository {

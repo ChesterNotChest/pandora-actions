@@ -62,7 +62,7 @@ void main() {
       expect(
         form.fieldError(PersonnelField.age),
         isNull,
-        reason: '年龄留空属于允许输入（Q-81：可空口径未确认，不自行阻断）',
+        reason: '年龄留空属于允许输入（Q-97：可空口径未确认，不自行阻断）',
       );
       expect(
         form.fieldError(PersonnelField.phone),

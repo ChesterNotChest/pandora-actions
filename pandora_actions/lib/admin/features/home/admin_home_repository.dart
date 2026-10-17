@@ -2,10 +2,10 @@ import 'admin_home_models.dart';
 
 /// 后端业务接口尚未连接时抛出的**真实失败**。
 ///
-/// 当前业务 OpenAPI 为空（`QUESTIONS.md` Q-80），没有可调用的业务操作：
+/// 具体业务 API 适配仍按 Q-96 后置（`QUESTIONS.md` Q-96），尚未绑定页面的数据与操作端口：
 /// 默认适配器必须抛本异常，而**不是**返回 0、空集合或假成功。
 /// [defaultMessage] 会显示给普通管理用户，因此用业务语言描述原因与「不造假」的承诺，
-/// 具体技术原因（OpenAPI 为空）留在本注释与 coverage 里。
+/// 接口适配后置的具体原因留在本注释与 coverage 里。
 class BackendUnavailable implements Exception {
   const BackendUnavailable([this.message = defaultMessage]);
 

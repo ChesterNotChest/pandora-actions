@@ -27,7 +27,7 @@ enum JournalField {
 ///
 /// 原文**按用户输入原样保存**：不 trim、不做归一化、不由 AI 改写。因此本类的
 /// 「空/有内容」判断只看字符是否为空，不做 trim 后的判断 —— 空格也是用户输入，
-/// 不能因为「看起来是空白」就把它当成没写、更不能把它丢掉（Q-81）。
+/// 不能因为「看起来是空白」就把它当成没写、更不能把它丢掉（Q-97）。
 @immutable
 class JournalDraft {
   const JournalDraft({
@@ -52,7 +52,7 @@ class JournalDraft {
   ///
   /// 只用于本机草稿保存点决定「要不要留一条草稿」，**不是**保存的阻断条件：
   /// 主 SPEC 只规定一条日志具有「当天工作 / 后续计划」两部分**结构**，没有规定
-  /// 每段非空，也没有规定整条不能为空；可空口径见 Q-81（待定）。
+  /// 每段非空，也没有规定整条不能为空；可空口径见 Q-97（待定）。
   /// 保存与否交给服务端判定，字段级拒绝由页面如实反馈并保留草稿。
   bool get isEmpty =>
       workedText.isEmpty && planText.isEmpty && references.isEmpty;
@@ -75,7 +75,7 @@ class JournalDraft {
   /// 内容是否与另一份草稿**逐字**相同。
   ///
   /// 不做 trim、不做归一化：多打一个空格也是一次真实的未保存修改，不能被当成
-  /// 「已经保存过」而在刷新/返回时丢掉（Q-81：原文不 trim）。
+  /// 「已经保存过」而在刷新/返回时丢掉（Q-97：原文不 trim）。
   bool hasSameContent(JournalDraft other) {
     if (workedText != other.workedText) return false;
     if (planText != other.planText) return false;

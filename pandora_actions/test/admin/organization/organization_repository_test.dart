@@ -7,7 +7,7 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'organization_test_support.dart';
 
 /// 应用层端口的默认实现、共享失败类型对齐与失败语义：
-/// 业务 OpenAPI 为空时，读取与维护都必须**真实失败**，不得返回空成功或假数据；
+/// 页面尚未连接真实业务适配器时，读取与维护都必须**真实失败**，不得返回空成功或假数据；
 /// 给用户的失败说明必须是普通说法，实现细节只留在诊断字段。
 void main() {
   const repository = UnconnectedOrganizationRepository();

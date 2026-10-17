@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_repository.dart';
 
-/// 业务 OpenAPI 为空时的**默认行为**：每个读写方法都必须显式报告未连接，
+/// 页面尚未连接真实业务适配器时的**默认行为**：每个读写方法都必须显式报告未连接，
 /// 不能返回空列表、默认记录或任何形式的假成功。
 void main() {
   const UnavailableAdminPersonnelRepository repository =

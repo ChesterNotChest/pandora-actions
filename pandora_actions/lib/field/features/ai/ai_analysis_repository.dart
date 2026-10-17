@@ -7,7 +7,7 @@ import 'ai_copy.dart';
 /// AI 分析页的应用层端口。
 ///
 /// **不是** API DTO、不序列化、不猜端点：真实实现由 `backend--ai-report` 与
-/// `backend--task` 派生契约生成客户端后接线。当前业务 OpenAPI 为空，生产默认实现
+/// `backend--task` 派生契约生成客户端后接线。具体业务 API 适配仍按 Q-96 后置，生产默认实现
 /// 是 [UnavailableAiAnalysisRepository]，它**如实失败**，不返回空结果冒充成功。
 ///
 /// 失败一律使用两端共用的 [AppFailure] 表达（`core/errors/app_failure.dart`），
@@ -22,7 +22,7 @@ import 'ai_copy.dart';
 /// 调用方指定的用户 id，页面也不提供「查询他人」入口。
 ///
 /// 端口**没有**生成动作：报告由系统在日志保存后自动触发（`backend--ai-report`），
-/// Q-79 已明确暂缓手动生成与失败重生，所以页面在结构上无法重新发起模型调用。
+/// Q-95 已明确暂缓手动生成与失败重生，所以页面在结构上无法重新发起模型调用。
 abstract interface class AiAnalysisRepository {
   /// 读取 AI 分析页数据。
   ///

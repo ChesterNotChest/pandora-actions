@@ -92,7 +92,7 @@ class JournalSubmitOutcome {
 /// 负责「每人每天一条」的当天编辑语义：
 /// * 进入时读取当天已有日志（**不**新建第二条）；
 /// * **不**自行规定「两段是否必填」这类未定校验口径：原文按输入原样提交，
-///   服务端的字段拒绝如实反馈并保留草稿（Q-81）；
+///   服务端的字段拒绝如实反馈并保留草稿（Q-97）；
 /// * 提交前按**东八区业务日**复核，跨日直接拒绝且不调用写入；
 /// * 原文保存成功后报告失败：不回滚、分别反馈；
 /// * 下拉刷新保留草稿，不隐式保存、不触发 AI 生成；
@@ -341,7 +341,7 @@ class JournalEditorController extends ChangeNotifier {
     }
 
     // 前端**不**推断「两段是否必填」：主 SPEC 只规定一条日志具有「当天工作 /
-    // 后续计划」两部分结构，没有规定每段非空，也没有规定整条不能为空（Q-81）。
+    // 后续计划」两部分结构，没有规定每段非空，也没有规定整条不能为空（Q-97）。
     // 保存与否交给服务端判定，字段级拒绝由 _applySubmitFailure 如实反馈并保留草稿。
     final DateTime today = currentBusinessDate;
     if (!JournalBusinessDay.isSameDay(openBusinessDate, today)) {

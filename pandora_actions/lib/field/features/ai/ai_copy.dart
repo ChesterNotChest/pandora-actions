@@ -79,7 +79,7 @@ class AiCopy {
   /// 生成失败且没有任何可读报告时的说明。
   static const String generationFailedNoReport = '本次生成失败，当前没有可读取的报告。';
 
-  /// 生成失败仅作如实呈现：Q-79 已暂缓手动生成与失败重生。
+  /// 生成失败仅作如实呈现：Q-95 已暂缓手动生成与失败重生。
   static const String generationRetryNotOffered = '报告由系统自动生成，无需手动触发。';
 
   // ---- 读取状态 ----

@@ -16,7 +16,7 @@ enum GoalArchiveFailureKind {
   /// 凭据缺失或失效（对应 `UNAUTHENTICATED`）。
   unauthenticated,
 
-  /// 尚未连接真实数据源（当前业务 OpenAPI 为空时的默认结果）。
+  /// 尚未连接真实数据源（具体业务 API 适配仍按 Q-96 后置时的默认结果）。
   backendUnavailable,
 
   /// 网络失败。

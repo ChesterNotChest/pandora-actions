@@ -112,8 +112,8 @@ Flutter Web 默认从 `www.gstatic.com` 加载 CanvasKit 渲染引擎（约 7MB�
 
 ### 业务接口状态（本轮）
 
-业务 API 后置（用户决定，见 `QUESTIONS.md` Q-80）：`openapi/openapi.json` 与
-`lib/core/api/generated/**` 目前是暂定状态，尚未绑定到页面。
+业务 API 后置（用户决定，见 `QUESTIONS.md` Q-96）：`openapi/openapi.json` 与
+`lib/core/api/generated/**` 已随 dev 同步目标、日志接口，仍需保持与服务端派生契约一致，尚未绑定到页面。
 
 - 生产默认注入 `UnavailableAuthRepository`：登录、退出、会话校验都**明确失败**
   （`AppFailure.backendUnavailable`），绝不伪登录、绝不自动进入工作区；
