@@ -1,859 +1,927 @@
 {
-  "components" : {
-    "schemas" : {
-      "ApiError" : {
-        "properties" : {
-          "code" : {
-            "type" : "string"
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "properties": {
+          "code": {
+            "type": "string"
           },
-          "fields" : {
-            "additionalProperties" : {
-              "type" : "string"
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
             },
-            "type" : "object"
+            "type": "object"
           },
-          "message" : {
-            "type" : "string"
+          "message": {
+            "type": "string"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponseCountResult" : {
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/CountResult"
+      "ApiResponseCountResult": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CountResult"
           },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponseDepartmentDetail" : {
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/DepartmentDetail"
+      "ApiResponseDepartmentDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DepartmentDetail"
           },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponseListUserDepartmentEntry" : {
-        "properties" : {
-          "data" : {
-            "items" : {
-              "$ref" : "#/components/schemas/UserDepartmentEntry"
+      "ApiResponseListUserDepartmentEntry": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UserDepartmentEntry"
             },
-            "type" : "array"
+            "type": "array"
           },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponsePageResultDepartmentSummary" : {
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/PageResultDepartmentSummary"
+      "ApiResponsePageResultDepartmentSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultDepartmentSummary"
           },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponsePageResultTeamSummary" : {
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/PageResultTeamSummary"
+      "ApiResponsePageResultTeamSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultTeamSummary"
           },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponseTeamDetail" : {
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/TeamDetail"
+      "ApiResponseTeamDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TeamDetail"
           },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponseUserDepartmentEntry" : {
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/UserDepartmentEntry"
+      "ApiResponseUserDepartmentEntry": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UserDepartmentEntry"
           },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "ApiResponseVoid" : {
-        "properties" : {
-          "data" : { },
-          "error" : {
-            "$ref" : "#/components/schemas/ApiError"
+      "ApiResponseVoid": {
+        "properties": {
+          "data": {},
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
           },
-          "success" : {
-            "type" : "boolean"
+          "success": {
+            "type": "boolean"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "CountResult" : {
-        "properties" : {
-          "count" : {
-            "format" : "int64",
-            "type" : "integer"
+      "CountResult": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "CreateDepartmentRequest" : {
-        "properties" : {
-          "deptName" : {
-            "maxLength" : 64,
-            "minLength" : 0,
-            "type" : "string"
+      "CreateDepartmentRequest": {
+        "properties": {
+          "deptName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           }
         },
-        "required" : [ "deptName" ],
-        "type" : "object"
+        "required": [
+          "deptName"
+        ],
+        "type": "object"
       },
-      "CreateTeamRequest" : {
-        "properties" : {
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+      "CreateTeamRequest": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "teamName" : {
-            "maxLength" : 64,
-            "minLength" : 0,
-            "type" : "string"
+          "teamName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
           }
         },
-        "required" : [ "teamName" ],
-        "type" : "object"
+        "required": [
+          "teamName"
+        ],
+        "type": "object"
       },
-      "CreateUserDepartmentRequest" : {
-        "properties" : {
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+      "CreateUserDepartmentRequest": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "userId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "userId": {
+            "format": "int32",
+            "type": "integer"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "DepartmentDetail" : {
-        "properties" : {
-          "createdAt" : {
-            "format" : "date-time",
-            "type" : "string"
+      "DepartmentDetail": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
           },
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "deptName" : {
-            "type" : "string"
+          "deptName": {
+            "type": "string"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "leaderName" : {
-            "type" : "string"
+          "leaderName": {
+            "type": "string"
           },
-          "status" : {
-            "type" : "string"
+          "status": {
+            "type": "string"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "DepartmentSummary" : {
-        "properties" : {
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+      "DepartmentSummary": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "deptName" : {
-            "type" : "string"
+          "deptName": {
+            "type": "string"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "PageResultDepartmentSummary" : {
-        "properties" : {
-          "hasNext" : {
-            "type" : "boolean"
+      "PageResultDepartmentSummary": {
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
           },
-          "items" : {
-            "items" : {
-              "$ref" : "#/components/schemas/DepartmentSummary"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
             },
-            "type" : "array"
+            "type": "array"
           },
-          "page" : {
-            "format" : "int32",
-            "type" : "integer"
+          "page": {
+            "format": "int32",
+            "type": "integer"
           },
-          "size" : {
-            "format" : "int32",
-            "type" : "integer"
+          "size": {
+            "format": "int32",
+            "type": "integer"
           },
-          "total" : {
-            "format" : "int64",
-            "type" : "integer"
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "PageResultTeamSummary" : {
-        "properties" : {
-          "hasNext" : {
-            "type" : "boolean"
+      "PageResultTeamSummary": {
+        "properties": {
+          "hasNext": {
+            "type": "boolean"
           },
-          "items" : {
-            "items" : {
-              "$ref" : "#/components/schemas/TeamSummary"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeamSummary"
             },
-            "type" : "array"
+            "type": "array"
           },
-          "page" : {
-            "format" : "int32",
-            "type" : "integer"
+          "page": {
+            "format": "int32",
+            "type": "integer"
           },
-          "size" : {
-            "format" : "int32",
-            "type" : "integer"
+          "size": {
+            "format": "int32",
+            "type": "integer"
           },
-          "total" : {
-            "format" : "int64",
-            "type" : "integer"
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "TeamDetail" : {
-        "properties" : {
-          "createdAt" : {
-            "format" : "date-time",
-            "type" : "string"
+      "TeamDetail": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
           },
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "deptName" : {
-            "type" : "string"
+          "deptName": {
+            "type": "string"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "leaderName" : {
-            "type" : "string"
+          "leaderName": {
+            "type": "string"
           },
-          "status" : {
-            "type" : "string"
+          "status": {
+            "type": "string"
           },
-          "teamId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "teamId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "teamName" : {
-            "type" : "string"
+          "teamName": {
+            "type": "string"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "TeamSummary" : {
-        "properties" : {
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+      "TeamSummary": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "teamId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "teamId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "teamName" : {
-            "type" : "string"
+          "teamName": {
+            "type": "string"
           }
         },
-        "type" : "object"
+        "type": "object"
       },
-      "UpdateDepartmentRequest" : {
-        "properties" : {
-          "deptName" : {
-            "maxLength" : 64,
-            "minLength" : 0,
-            "type" : "string"
+      "UpdateDepartmentRequest": {
+        "properties": {
+          "deptName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           }
         },
-        "required" : [ "deptName" ],
-        "type" : "object"
+        "required": [
+          "deptName"
+        ],
+        "type": "object"
       },
-      "UpdateTeamRequest" : {
-        "properties" : {
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+      "UpdateTeamRequest": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "leaderId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "leaderId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "teamName" : {
-            "maxLength" : 64,
-            "minLength" : 0,
-            "type" : "string"
+          "teamName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
           }
         },
-        "required" : [ "teamName" ],
-        "type" : "object"
+        "required": [
+          "teamName"
+        ],
+        "type": "object"
       },
-      "UserDepartmentEntry" : {
-        "properties" : {
-          "deptId" : {
-            "format" : "int32",
-            "type" : "integer"
+      "UserDepartmentEntry": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
           },
-          "userId" : {
-            "format" : "int32",
-            "type" : "integer"
+          "userId": {
+            "format": "int32",
+            "type": "integer"
           }
         },
-        "type" : "object"
+        "type": "object"
       }
     }
   },
-  "info" : {
-    "description" : "Pandora Actions 服务端接口。员工端与管理端共用。",
-    "title" : "Pandora Actions API",
-    "version" : "v1"
+  "info": {
+    "description": "Pandora Actions 服务端接口。员工端与管理端共用。",
+    "title": "Pandora Actions API",
+    "version": "v1"
   },
-  "openapi" : "3.1.0",
-  "paths" : {
-    "/api/departments" : {
-      "get" : {
-        "operationId" : "list_1",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "name",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/departments": {
+      "get": {
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        }, {
-          "in" : "query",
-          "name" : "page",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        }, {
-          "in" : "query",
-          "name" : "size",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponsePageResultDepartmentSummary"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultDepartmentSummary"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "分页读取部门集合",
-        "tags" : [ "部门" ]
+        "summary": "分页读取部门集合",
+        "tags": [
+          "部门"
+        ]
       },
-      "post" : {
-        "operationId" : "create_1",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/CreateDepartmentRequest"
+      "post": {
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDepartmentRequest"
               }
             }
           },
-          "required" : true
+          "required": true
         },
-        "responses" : {
-          "201" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDepartmentDetail"
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDepartmentDetail"
                 }
               }
             },
-            "description" : "Created"
+            "description": "Created"
           }
         },
-        "summary" : "创建部门",
-        "tags" : [ "部门" ]
+        "summary": "创建部门",
+        "tags": [
+          "部门"
+        ]
       }
     },
-    "/api/departments/count" : {
-      "get" : {
-        "operationId" : "count_1",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCountResult"
+    "/api/departments/count": {
+      "get": {
+        "operationId": "count_1",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCountResult"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "读取部门数",
-        "tags" : [ "部门" ]
+        "summary": "读取部门数",
+        "tags": [
+          "部门"
+        ]
       }
     },
-    "/api/departments/{deptId}" : {
-      "delete" : {
-        "operationId" : "delete_1",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "deptId",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+    "/api/departments/{deptId}": {
+      "delete": {
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseVoid"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "逻辑删除部门",
-        "tags" : [ "部门" ]
+        "summary": "逻辑删除部门",
+        "tags": [
+          "部门"
+        ]
       },
-      "get" : {
-        "operationId" : "detail_1",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "deptId",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+      "get": {
+        "operationId": "detail_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDepartmentDetail"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDepartmentDetail"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "读取单个部门详情",
-        "tags" : [ "部门" ]
+        "summary": "读取单个部门详情",
+        "tags": [
+          "部门"
+        ]
       },
-      "put" : {
-        "operationId" : "update_1",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "deptId",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+      "put": {
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/UpdateDepartmentRequest"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDepartmentRequest"
               }
             }
           },
-          "required" : true
+          "required": true
         },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseDepartmentDetail"
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDepartmentDetail"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "修改部门",
-        "tags" : [ "部门" ]
+        "summary": "修改部门",
+        "tags": [
+          "部门"
+        ]
       }
     },
-    "/api/teams" : {
-      "get" : {
-        "operationId" : "list",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "name",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
+    "/api/teams": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        }, {
-          "in" : "query",
-          "name" : "page",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        }, {
-          "in" : "query",
-          "name" : "size",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponsePageResultTeamSummary"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTeamSummary"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "分页读取团队集合",
-        "tags" : [ "团队" ]
+        "summary": "分页读取团队集合",
+        "tags": [
+          "团队"
+        ]
       },
-      "post" : {
-        "operationId" : "create",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/CreateTeamRequest"
+      "post": {
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamRequest"
               }
             }
           },
-          "required" : true
+          "required": true
         },
-        "responses" : {
-          "201" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseTeamDetail"
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTeamDetail"
                 }
               }
             },
-            "description" : "Created"
+            "description": "Created"
           }
         },
-        "summary" : "创建团队",
-        "tags" : [ "团队" ]
+        "summary": "创建团队",
+        "tags": [
+          "团队"
+        ]
       }
     },
-    "/api/teams/count" : {
-      "get" : {
-        "operationId" : "count",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCountResult"
+    "/api/teams/count": {
+      "get": {
+        "operationId": "count",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCountResult"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "读取团队数",
-        "tags" : [ "团队" ]
+        "summary": "读取团队数",
+        "tags": [
+          "团队"
+        ]
       }
     },
-    "/api/teams/{teamId}" : {
-      "delete" : {
-        "operationId" : "delete",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "teamId",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+    "/api/teams/{teamId}": {
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "teamId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseVoid"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "逻辑删除团队",
-        "tags" : [ "团队" ]
+        "summary": "逻辑删除团队",
+        "tags": [
+          "团队"
+        ]
       },
-      "get" : {
-        "operationId" : "detail",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "teamId",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+      "get": {
+        "operationId": "detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "teamId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseTeamDetail"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTeamDetail"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "读取单个团队详情",
-        "tags" : [ "团队" ]
+        "summary": "读取单个团队详情",
+        "tags": [
+          "团队"
+        ]
       },
-      "put" : {
-        "operationId" : "update",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "teamId",
-          "required" : true,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+      "put": {
+        "operationId": "update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "teamId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/UpdateTeamRequest"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeamRequest"
               }
             }
           },
-          "required" : true
+          "required": true
         },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseTeamDetail"
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTeamDetail"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "修改团队",
-        "tags" : [ "团队" ]
+        "summary": "修改团队",
+        "tags": [
+          "团队"
+        ]
       }
     },
-    "/api/user-departments" : {
-      "delete" : {
-        "operationId" : "remove",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "userId",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+    "/api/user-departments": {
+      "delete": {
+        "operationId": "remove",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        }, {
-          "in" : "query",
-          "name" : "deptId",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseVoid"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "移除用户—部门关系",
-        "tags" : [ "用户—部门关系" ]
+        "summary": "移除用户—部门关系",
+        "tags": [
+          "用户—部门关系"
+        ]
       },
-      "get" : {
-        "operationId" : "read",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "userId",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
-        }, {
-          "in" : "query",
-          "name" : "deptId",
-          "required" : false,
-          "schema" : {
-            "format" : "int32",
-            "type" : "integer"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseListUserDepartmentEntry"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListUserDepartmentEntry"
                 }
               }
             },
-            "description" : "OK"
+            "description": "OK"
           }
         },
-        "summary" : "按任一端读取用户—部门关系集合",
-        "tags" : [ "用户—部门关系" ]
+        "summary": "按任一端读取用户—部门关系集合",
+        "tags": [
+          "用户—部门关系"
+        ]
       },
-      "post" : {
-        "operationId" : "add",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/CreateUserDepartmentRequest"
+      "post": {
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDepartmentRequest"
               }
             }
           },
-          "required" : true
+          "required": true
         },
-        "responses" : {
-          "201" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseUserDepartmentEntry"
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUserDepartmentEntry"
                 }
               }
             },
-            "description" : "Created"
+            "description": "Created"
           }
         },
-        "summary" : "新增用户—部门关系",
-        "tags" : [ "用户—部门关系" ]
+        "summary": "新增用户—部门关系",
+        "tags": [
+          "用户—部门关系"
+        ]
       }
     }
   },
-  "tags" : [ {
-    "description" : "部门组织单元的读取与维护",
-    "name" : "部门"
-  }, {
-    "description" : "团队组织单元的读取与维护",
-    "name" : "团队"
-  }, {
-    "description" : "用户与部门的多对多归属关系",
-    "name" : "用户—部门关系"
-  } ]
+  "tags": [
+    {
+      "description": "部门组织单元的读取与维护",
+      "name": "部门"
+    },
+    {
+      "description": "团队组织单元的读取与维护",
+      "name": "团队"
+    },
+    {
+      "description": "用户与部门的多对多归属关系",
+      "name": "用户—部门关系"
+    }
+  ]
 }
