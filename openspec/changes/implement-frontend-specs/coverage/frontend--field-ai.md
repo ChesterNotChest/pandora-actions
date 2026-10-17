@@ -1,8 +1,10 @@
 # Coverage — frontend--field-ai
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
 
-> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-80; no production mock is connected.
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
+
+> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-96; no production mock is connected.
 
 Owner：`frontend--field-ai` DSH（官方 provider=deepseek-official / model=deepseek-flash）。
 规格：`openspec/specs/frontend--field-ai/spec.md`（6 Requirement / 16 Scenario，sha256 `4c61de1a…`）。
@@ -54,7 +56,7 @@ Owner：`frontend--field-ai` DSH（官方 provider=deepseek-official / model=dee
 |---|---|---|
 | `UnavailableAiAnalysisRepository.load` 抛给页面的文案含「接口尚未接入…这里不是暂无数据，也没有可代替的本地结果」等实现说明 | 用户可见文案改为 `AiCopy.serviceUnavailableMessage` =「服务暂时不可用，请稍后重试。」；技术补充说明改走 `AppFailure.developerDetail`（核心已声明「不得展示给用户」），诊断串里仍可查 | `ai_analysis_repository_test.dart` ›「失败说明是普通可理解的服务不可用文案…」「诊断补充说明只进 developerDetail，不展示给用户」 |
 | 同类实现文案排查（`AiCopy` / `mapAiReadFailure`） | ① `mapAiReadFailure`：超时 →「读取超时，请稍后重试。」（不再写「已按失败处理」），取消 →「读取已取消。」（不再透传协调器 reason「本轮读取已作废」），未归类异常 → 复用 `loadFailedFallbackMessage`（不再说「未预期的错误」）；② `AiCopy.sectionMissing(fieldName)` → `sectionMissingMessage` =「该板块内容缺失。」（不再打印后端字段名）；③ `deniedMessage` 去掉「本页不提供查询他人报告的入口／可见范围由服务端权限判定」meta 说明；④ `generationRetryNotOffered` →「报告由系统自动生成，无需手动触发。」 | `ai_analysis_repository_test.dart` 的 `_expectPlainUserCopy` 对**所有**用户文案断言不含「接口 / 适配器 / 契约 / OpenAPI / Mock / DTO / 派生 / 尚未接入」；`field_ai_page_test.dart` 在失败页与字段缺失场景断言页面文本不含字段名与上述词 |
-| coverage 把 API 联调标为「阻塞级」 | 按最新 Q-80 改为「用户明确后置、不是本页完成前提」，仍诚实记录后续联调工作与「不宣称接口已完成」 | §4 第 1 条 |
+| coverage 把 API 联调标为「阻塞级」 | 按最新 Q-96 改为「用户明确后置、不是本页完成前提」，仍诚实记录后续联调工作与「不宣称接口已完成」 | §4 第 1 条 |
 | 复核 `AsyncRegion` 跨 owner 缺陷是否仍真实 | **已修复**（`LayoutBuilder` + `Flexible(loose)`，并点名 ListView 场景），本页恢复 `isRefreshing`，回归用例实跑通过 | §4 第 6 条；`field_ai_page_test.dart` ›「已有内容时刷新进行中…」 |
 | 不得越权改 core | 未改 `lib/core/**`（本页只在自身范围调整调用与文案） | `result.json` 的 `source_hashes_*` 只覆盖本 owner 文件 |
 
@@ -103,7 +105,7 @@ Owner：`frontend--field-ai` DSH（官方 provider=deepseek-official / model=dee
 | Scenario | 实现位置 | 验证证据 | 未完成 / 外部依赖 |
 |---|---|---|---|
 | 注明报告日期 | `AiReport.reportDate`（东八自然日）+ `ai_format.dart` → `AppDate.day`（`YYYY.MM.DD 周X`）；`field_ai_page.dart` 在报告区顶部呈现 | `field_ai_page_test.dart` ›「报告日期按 `YYYY.MM.DD 周X` 呈现且星期真实」（`2026.09.01` → `报告日期 2026.09.01 周二`，独立核对为真实星期二） | 格式实现归 `frontend--design-language`（`AppDate.day`，实际文件已核对） |
-| 生成失败如实呈现 | `AiGenerationFailure` 与 `AiReport` 分开承载；`ai_notice.dart` 生成失败条（**无**任何重试 / 重新生成动作）+ 旧报告按自身 `reportDate` 继续呈现 + 明确「下方报告为 `<date>` 生成，不是本次生成的结果」 | `field_ai_page_test.dart` ›「生成失败如实呈现：旧报告按自身日期可读，且没有重生入口」（横幅存在、日期为 `2026.08.31 周一`、摘要仍可读、横幅内 `PaperButton` → `findsNothing`）；`ai_analysis_controller_test.dart` ›「读取结果区分『有旧报告』与『本次生成失败』」 | 生成由系统在日志保存后自动触发，属 `backend--ai-report`；本页不实现也不提供入口（Q-79 暂缓） |
+| 生成失败如实呈现 | `AiGenerationFailure` 与 `AiReport` 分开承载；`ai_notice.dart` 生成失败条（**无**任何重试 / 重新生成动作）+ 旧报告按自身 `reportDate` 继续呈现 + 明确「下方报告为 `<date>` 生成，不是本次生成的结果」 | `field_ai_page_test.dart` ›「生成失败如实呈现：旧报告按自身日期可读，且没有重生入口」（横幅存在、日期为 `2026.08.31 周一`、摘要仍可读、横幅内 `PaperButton` → `findsNothing`）；`ai_analysis_controller_test.dart` ›「读取结果区分『有旧报告』与『本次生成失败』」 | 生成由系统在日志保存后自动触发，属 `backend--ai-report`；本页不实现也不提供入口（Q-95 暂缓） |
 | 当天没有报告 | `AiAnalysisSnapshot.report == null` 是**成功的缺席状态**（不是失败）；三个板块各自渲染「没有报告」，不显示默认画像 / 建议，也没有展开入口 | `field_ai_page_test.dart` ›「当天没有报告：三个板块如实显示『没有报告』」（三处 `sectionAbsent`、无展开按钮、无报告日期行、无画像文本）；`ai_analysis_controller_test.dart` ›「当天没有报告是成功的缺席状态，不是失败」 | 无 |
 
 ## 3. 设计语言与交互合同的落地（非本规格 Requirement，但适用）
@@ -123,12 +125,12 @@ Owner：`frontend--field-ai` DSH（官方 provider=deepseek-official / model=dee
 
 ## 4. 真实剩余（未完成 / 外部依赖，不隐藏）
 
-1. **真实接口联调尚未进行（按 Q-80 属用户明确后置，不是本页完成前提）**：业务 OpenAPI 当前为空
+1. **真实接口联调尚未进行（按 Q-96 属用户明确后置，不是本页完成前提）**：业务 OpenAPI 当前为空
    （`lib/core/api/generated/**` 无业务 paths / schemas），因此**本轮不绑定具体 API**。
    生产默认实现是 `UnavailableAiAnalysisRepository`：进入页面会**如实报读取失败**并给出普通用户
    可理解的说明（不返回空结果、不返回演示数据、不接 Mock）。页面已按消费需求定义好应用层端口与
    全部状态 / 交互，后续契约确认后生成共享客户端→实现独立适配器→联调，届时另行验收接口集成，
-   本页**不宣称接口已完成**。该后续工作按 Q-80「具体 HTTP 绑定及真实业务联调不属于用户调整后的
+   本页**不宣称接口已完成**。该后续工作按 Q-96「具体 HTTP 绑定及真实业务联调不属于用户调整后的
    本轮交付前提」记录，**不构成当前前端完成的阻塞**。
 2. **导航接线已由导航 owner 完成（本 owner 未改其文件）**：`lib/field/navigation/field_page_slots.dart`
    的 `ai` 槽位默认 `const FieldAiPage()`，其 `field_page_router_test.dart` 已断言点开「AI 分析」后
@@ -141,7 +143,7 @@ Owner：`frontend--field-ai` DSH（官方 provider=deepseek-official / model=dee
    `AsyncRegion` 的滚动、手势与提示细节由 `frontend--design-language` 自身的测试负责；
    本页只保证把**完整原文**交给它们并按合同选择组件。
 5. **未做的写操作**：本页没有任何写操作 —— 报告生成由系统在日志保存后自动触发，
-   手动生成与失败重生按 Q-79 暂缓，页面不提供入口（测试断言横幅内无按钮、无「重新生成」文案）。
+   手动生成与失败重生按 Q-95 暂缓，页面不提供入口（测试断言横幅内无按钮、无「重新生成」文案）。
 6. **跨 owner 缺陷（`AsyncRegion.isRefreshing`）：该 owner 已修复，本页已恢复使用** ——
    原先 `phase == ready && isRefreshing == true` 会把 `child` 放进没有 `Expanded` 的 `Column`，
    纵向可滚动内容拿到无界高度并抛 `Vertical viewport was given unbounded height`。
@@ -219,7 +221,7 @@ flutter build web -t lib/main_admin.dart --release
   未引入新业务口径（不读日志原文内容，不改写原文）。
 - **D4 · 无条目（纯段落）字段的摘要**：`backend--ai-report` 规定字段取值按要点组织，纯段落属边界情形。
   按「不编造、不截断」取首个段落全文作摘要（而不是留空或另行生成）。
-- **D5 · 生成失败时页面不提供任何重试动作**：按 Q-79（手动生成 / 失败重生暂缓）执行；
+- **D5 · 生成失败时页面不提供任何重试动作**：按 Q-95（手动生成 / 失败重生暂缓）执行；
   读取类失败仍提供数据区重试（只重新读取，不触发模型）。两者在 UI 上可区分且已由测试固定。
 - **D6 · 权限被拦截时是否仍显示已加载的旧报告**：本页选择不显示（`isDenied` 优先于 `hasData`），
   避免在权限可能已变化时继续展示报告内容；读取类失败则按合同保留旧内容。

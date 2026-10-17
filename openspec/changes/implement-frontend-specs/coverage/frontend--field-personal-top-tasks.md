@@ -1,6 +1,8 @@
 # Coverage — frontend--field-personal-top-tasks
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner：`frontend--field-personal-top-tasks` DSH。规格：`openspec/specs/frontend--field-personal-top-tasks/spec.md`
 （15 Requirement / 36 Scenario，已逐条核对）。契约：`.cache/frontend-implementation/contracts/frontend--field-personal-top-tasks.md`。
@@ -326,7 +328,7 @@ PullToRefresh(onRefresh: () async {}, child: ListView(children: <Widget>[
 
 ## 未完成 / 真实剩余（不隐藏）
 
-1. **真实后端适配未完成**：业务 OpenAPI 为空（Q-80 搁置）→ 仓库只有 `UnconnectedPersonalTopTasksRepository`，
+1. **真实后端适配未完成**：业务 OpenAPI 为空（Q-96 搁置）→ 仓库只有 `UnconnectedPersonalTopTasksRepository`，
    默认页面**真实报失败**（`kPersonalTopTasksUnconnectedMessage`），不返回空结果、不造数据、不接 Mock、不假装成功。
    真实 `readMyTopTasks/readCandidates/saveMyTopTasks` 需服务端派生契约生成客户端后新增适配器（页面与控制器不改）。
 2. **`dart format` 未由本 owner 运行**：本能力的 analyze 已 0 问题；格式化由父在全库统一执行。
@@ -374,7 +376,7 @@ python ../.cache/frontend-implementation/self_check.py frontend--field-personal-
 - **只改自己的文件**：`lib/field/pages/field_personal_top_tasks_page.dart`、`lib/field/features/personal_top_tasks/**`、
   `test/field/personal_top_tasks/**`、本 coverage 与自己的契约文件。未改公共 `core/**`、未改其它 owner 的页面与测试
   （`test/field/navigation/**` 仅**只读运行**用于验证接入）、未动 Git、未新增子代理、未跑全库 Flutter/构建。
-- **API 暂定 / 无 Mock（Q-80）**：端口默认未连接即真实失败；测试替身仅在 `test/` 内显式注入，未接入生产入口，
+- **API 暂定 / 无 Mock（Q-96）**：端口默认未连接即真实失败；测试替身仅在 `test/` 内显式注入，未接入生产入口，
   未恢复已删除的 `backend-contract-source.json`，未新增 HTTP Mock。
-- **Q-81 字段规则**：本能力没有自由文本表单字段（只有勾选、排序、保存与只读展示），因此不涉及姓名/年龄/电话/MBTI/密码的
+- **Q-97 字段规则**：本能力没有自由文本表单字段（只有勾选、排序、保存与只读展示），因此不涉及姓名/年龄/电话/MBTI/密码的
   可空与长度口径；任务 id/标题/状态全部来自端口，未自行新增长度或必填限制。

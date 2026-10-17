@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-organization
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner: `frontend--admin-organization` DSH（官方 provider=deepseek-official / model=deepseek-flash）。
 主规格：`openspec/specs/frontend--admin-organization/spec.md`（2 Requirements / 7 Scenarios）。
@@ -197,7 +199,7 @@ python .cache/frontend-implementation/self_check.py frontend--admin-organization
 回归护栏保留：`打开维护对话框不使底层按钮停留在提交中（无无限进度动画）` 断言对话框打开期间
 `find.byType(CircularProgressIndicator) == findsNothing`，钉住第三轮修掉的“按钮永远提交中”。
 
-**Q-81 边界照办**：本页只做「明确必填（名称非空、负责人/成员必选）」与「部门一致性（团队所属部门）」
+**Q-97 边界照办**：本页只做「明确必填（名称非空、负责人/成员必选）」与「部门一致性（团队所属部门）」
 这类规格已确定的检查；**不**自行添加长度上限、字符格式或密码强度限制（本页无密码字段），
 未规定的字段规则不升级为业务规则；服务端字段拒绝经 `AppFailure.fieldErrors` 如实回显。
 

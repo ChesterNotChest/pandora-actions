@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-home（管理端首页）
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner：`frontend--admin-home` DSH。规格：`openspec/specs/frontend--admin-home/spec.md`（4 Requirement / 11 Scenario）。
 任务：`openspec/changes/implement-frontend-specs/tasks.md` §3.1–3.4。
@@ -138,7 +140,7 @@ dart format --output=none --set-exit-if-changed lib\admin\features\home lib\admi
 | 统计范围行 | 统计范围：<起>–<止>（最近 N 周，含今天）。 | 请求窗口 = 最近 `greenWallWeeks × 7` 天（实现选择） |
 | 覆盖缺口行（真实缺口提示，保留） | 数据只覆盖了部分日期：未覆盖的日期不显示为 0，也不计入统计。 | 显示窗口 = 请求窗口 ∩ 服务端声明覆盖范围 |
 | 空窗口行 | 这段时间没有保存日志：以上各天的日志数都是 0。 | `JournalWallData.maxCount == 0` |
-| 未接入失败 | 后端数据接口尚未接入，该指标暂不可用；不会显示模拟数据。 | 业务 OpenAPI 为空（Q-80），默认适配器抛 `BackendUnavailable` |
+| 未接入失败 | 后端数据接口尚未接入，该指标暂不可用；不会显示模拟数据。 | 业务 OpenAPI 为空（Q-96），默认适配器抛 `BackendUnavailable` |
 
 - 测试同时固化两侧：`admin_home_models_test.dart`/`admin_home_page_test.dart` 有**产品文案禁术语扫描**
   （`DISABLED`/逻辑删除/聚合/记录数/东八区/OpenAPI 不得出现），业务断言（谁计谁不计、同人同日只计一次、
@@ -148,7 +150,7 @@ dart format --output=none --set-exit-if-changed lib\admin\features\home lib\admi
 
 - 用户 API 绑定仍暂定：默认端口为 `UnconnectedAdminHomeRepository`（真实 `BackendUnavailable`），
   **无任何 Mock 生产数据**；测试替身仅在 `test/admin/home/fake_admin_home_repository.dart` 中使用。
-- Q-81（表单字段可空/长度/密码口径）**不适用于本页**：本页只有只读指标与一个重读动作，没有输入表单，
+- Q-97（表单字段可空/长度/密码口径）**不适用于本页**：本页只有只读指标与一个重读动作，没有输入表单，
   因此不存在自行推断的长度/强度校验；页面不新增未确认限制。
 - 未恢复 `backend-contract-source.json`；未执行 Git / 部署；未新增子代理。
 
@@ -187,7 +189,7 @@ dart format --output=none --set-exit-if-changed lib\admin\features\home lib\admi
 
 | 编号 | 事项 | 影响 | 状态 |
 |---|---|---|---|
-| D1 | 业务 OpenAPI 为空（Q-80）：五个来源的真实计数与绿墙按日聚合**无真实端点**；父转达**用户已明确暂缓 API 绑定** | 暂缓不阻断本页逻辑实现与归档，但真实适配与联调**仍未完成**；生产默认端口保持显式 `BackendUnavailable`，**禁止 Mock 生产数据**，五项显示「暂不可用」 | 页面逻辑就绪；真实绑定暂缓（属服务端派生契约） |
+| D1 | 业务 OpenAPI 为空（Q-96）：五个来源的真实计数与绿墙按日聚合**无真实端点**；父转达**用户已明确暂缓 API 绑定** | 暂缓不阻断本页逻辑实现与归档，但真实适配与联调**仍未完成**；生产默认端口保持显式 `BackendUnavailable`，**禁止 Mock 生产数据**，五项显示「暂不可用」 | 页面逻辑就绪；真实绑定暂缓（属服务端派生契约） |
 | D2 | admin-shell 绑定 `/` → `AdminHomePage`，并给工作区有界高度 | `AdminHomePage` 已按 `const XxxPage({super.key, ...})` 与只写工作区内容的约定实现；本页自带 16 内边距，外壳 `AdminWorkArea` 另有 24 边距，集成时可保留（内层留白） | 待 admin-shell 接线 |
 | D3 | design-language 的 `paper_ui.dart` / `app_theme.dart` 于本次实现期间发布 | 已按**实际文件签名**引用（`AsyncRegion.phase/onRetry(denied/error/loading/minHeight/isRefreshing)`、`PaperCard`、`PaperButton`、`PaperGlyph.refreshHint`、`AppTheme.colors/text`、`AppSpace/AppRadius/AppStroke/AppDate`）；若其再次改动签名，本页只需跟随编译修正 | 已对齐，仍有跟随风险 |
 | D4 | 管理端可见性 API 未定义 | 控制器已提供并测试 `setVisible`（不可见即取消在途、不留加载态；再次可见只补读未就绪项）；当前页面只在首次构建读取一次，不轮询 | 可选接线（非阻塞） |
@@ -233,5 +235,5 @@ dart format --output=none --set-exit-if-changed lib\admin\features\home lib\admi
 | 首轮实现 | 交付页面、端口、控制器、绿墙与测试；发布契约与 coverage |
 | 首轮验收修复（父诊断快照） | 修 `admin_home_page.dart` 三个相对导入（error，含级联）；清 `prefer_initializing_formals` 4 条（info，仅改私有字段/形参名，公开签名与严格类型不变）；按「API 绑定暂缓」更新 D1 与证据分级 |
 | 第二轮（父真实运行控件测试） | 移除页级统计实现说明段（保留必要业务口径）；控件测试改为按区域读状态（`AsyncRegion.phase` + 区域内文字定位），不再用全文匹配；主题取色用例补等 `AnimatedTheme` 过渡后取色；逻辑文件与已通过逻辑测试未改 |
-| 第三轮（shell 恢复后本代理自验） | 运行 `self_check.py frontend--admin-home` 三次并如实记录：① 首次 analyze 0 / test 1，唯一失败是 design-language 的 `lib/core/ui/paper_hint.dart` 被其 owner 编辑中的瞬时编译错误（本页逻辑 47 条已过），本代理未改该文件、未绕过断言；② 其 owner 修复后重跑 analyze 0 / test 0（+61 全通过）；③ 按仓库格式门禁 `dart format` 本页 14 个文件（11 个需改 → 已改 → 复检 0 changed），格式化后第三次运行 analyze 0 / test 0（+61），`result.json` 源哈希前后一致。coverage 新增 §3 自检执行结果、§6 证据升级、"Q-81 不适用本页 / 无 Mock / 未恢复 backend-contract-source.json" 说明 |
+| 第三轮（shell 恢复后本代理自验） | 运行 `self_check.py frontend--admin-home` 三次并如实记录：① 首次 analyze 0 / test 1，唯一失败是 design-language 的 `lib/core/ui/paper_hint.dart` 被其 owner 编辑中的瞬时编译错误（本页逻辑 47 条已过），本代理未改该文件、未绕过断言；② 其 owner 修复后重跑 analyze 0 / test 0（+61 全通过）；③ 按仓库格式门禁 `dart format` 本页 14 个文件（11 个需改 → 已改 → 复检 0 changed），格式化后第三次运行 analyze 0 / test 0（+61），`result.json` 源哈希前后一致。coverage 新增 §3 自检执行结果、§6 证据升级、"Q-97 不适用本页 / 无 Mock / 未恢复 backend-contract-source.json" 说明 |
 | 第四轮（主代理文案审查后本代理执行） | 用户可见文案改为业务口径：五项 `sourceNote`（在岗员工/离职不计、已删除部门不计、按团队个数计、已归档仍计入、每天保存的日志数）；绿墙卡口径/边界/权限三行与统计范围行、真实覆盖缺口行、空窗口行；未接入失败文案改为「后端数据接口尚未接入……不会显示模拟数据」。技术口径（`DISABLED`、逻辑删除、东八区、聚合、OpenAPI）全部保留在端口契约与 coverage，不进产品。测试同步更新且未删任何业务断言：models 新增「业务口径断言 + 产品文案禁术语扫描」；page 断言四项卡面文案、绿墙业务文案、统计范围、覆盖缺口提示，并扫描实现术语。格式化后运行 `self_check.py frontend--admin-home` → analyze 退出码 0、test 退出码 0（**+62 全通过**），源哈希前后一致 |

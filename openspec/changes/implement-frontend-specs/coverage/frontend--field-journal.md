@@ -1,8 +1,10 @@
 # Coverage — frontend--field-journal
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
 
-> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-80; no production mock is connected.
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
+
+> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-96; no production mock is connected.
 
 Owner：`frontend--field-journal` DSH。规格：`openspec/specs/frontend--field-journal/spec.md`（6 Requirement / 21 Scenario）。
 后端合同：`openspec/specs/backend--journal/spec.md`、`backend--task-user`（本人关联任务读取）、`backend--task`（任务状态）。
@@ -50,7 +52,7 @@ Owner：`frontend--field-journal` DSH。规格：`openspec/specs/frontend--field
 
 | Scenario | 实现位置 | 验证证据 |
 |---|---|---|
-| 日志内容构成 | 编辑卡片保留「当天工作 / 后续计划」两个字段（`journal_editor_card.dart`，`JournalField{worked, plan}` 只作为字段标识）；**前端不设每段必填、不设整条非空**（Q-81：未定口径不硬编码阻断），原文按输入原样提交 | `journal_domain_test.dart`「草稿内容口径（Q-81：不擅自要求每段非空，原文不 trim）」7 例（只写一段、只有空白字符、只引用任务、逐字比较）；`journal_editor_controller_test.dart`「只写一部分即可保存（主 SPEC 未规定两段必填）」「原文按输入原样提交：不 trim、不改写」「两段都空也交给服务端判定：前端不擅自阻断」「服务端字段拒绝：如实反馈字段文字并保留草稿」；`field_journal_page_test.dart`「只填一部分也能保存（不强制两段都有内容）」「原文按输入原样保存：不 trim、不改写」「服务端字段拒绝：就地显示字段文字并保留草稿」 |
+| 日志内容构成 | 编辑卡片保留「当天工作 / 后续计划」两个字段（`journal_editor_card.dart`，`JournalField{worked, plan}` 只作为字段标识）；**前端不设每段必填、不设整条非空**（Q-97：未定口径不硬编码阻断），原文按输入原样提交 | `journal_domain_test.dart`「草稿内容口径（Q-97：不擅自要求每段非空，原文不 trim）」7 例（只写一段、只有空白字符、只引用任务、逐字比较）；`journal_editor_controller_test.dart`「只写一部分即可保存（主 SPEC 未规定两段必填）」「原文按输入原样提交：不 trim、不改写」「两段都空也交给服务端判定：前端不擅自阻断」「服务端字段拒绝：如实反馈字段文字并保留草稿」；`field_journal_page_test.dart`「只填一部分也能保存（不强制两段都有内容）」「原文按输入原样保存：不 trim、不改写」「服务端字段拒绝：就地显示字段文字并保留草稿」 |
 | 用户可见文案不暴露实现细节 | 默认失败、跨日、报告失败、恢复草稿等提示均为产品语言；技术原因保留在 `JournalFailure.kind` 与代码文档中（`domain/journal_failure.dart`、`state/*`、`ui/*` 的用户字符串） | `journal_domain_test.dart`「用户可见文案不讲契约、适配器、端点等实现细节」（逐词断言）；默认失败文案 `日志暂时无法读取，请稍后重试。`；跨日文案 `已跨过当天零点（东八区）…` |
 
 ### R4 日志的新增与历史查询
@@ -124,7 +126,7 @@ Owner：`frontend--field-journal` DSH。规格：`openspec/specs/frontend--field
    真实请求体形状待服务端契约确认（本页只提交 `JournalDraft.references` 的 `taskId` 集合）。
 5. **任务候选来源**：按 `backend--task-user`「本人有效关联且可查看」读取，与个人十大任务候选同源；
    真实分页/权限判定待适配器。
-6. **Q-79 搁置项**：不提供手动 AI 生成与失败重试入口，只如实呈现「AI 报告暂时无法生成」并保留原文。
+6. **Q-95 搁置项**：不提供手动 AI 生成与失败重试入口，只如实呈现「AI 报告暂时无法生成」并保留原文。
 7. **本机草稿保存点是进程内实现**，不做磁盘持久化；退出登录后清理由入口层决定
    （`InMemoryJournalDraftStore.shared.clearAll()`），按账号隔离已在本页内实现（`draftScopeKey = 用户 id`）。
 8. **「返回进入前的来源页面」已按外壳公开状态推断（含一项外部依赖）**：
@@ -135,9 +137,9 @@ Owner：`frontend--field-journal` DSH。规格：`openspec/specs/frontend--field
    剩余外部依赖：`go` 替换路由栈时「来源页的滚动位置与列表位置」无法恢复（属该栏页面的 State 保活，
    见第 3 条）；导航 owner 改为 `push` 该子路由后 `pop` 分支直接生效，本页无需改动。
 
-## 已依据 Q-81 与父级约束做出的真决策（父随后核对）
+## 已依据 Q-97 与父级约束做出的真决策（父随后核对）
 
-1. **两段可空口径：前端不推断、不阻断**（依据 Q-81 本轮处理「保留两段日志编辑，不擅自要求每段均非空」
+1. **两段可空口径：前端不推断、不阻断**（依据 Q-97 本轮处理「保留两段日志编辑，不擅自要求每段均非空」
    与父级约束「所有未定校验口径不得硬编码阻断合法输入」）：
    * 保留「当天工作 / 后续计划」两段编辑结构；
    * **不设**两段分别必填，**也不设**「整条不能为空」——任何输入（含只有一段、只有空白字符、
@@ -145,7 +147,7 @@ Owner：`frontend--field-journal` DSH。规格：`openspec/specs/frontend--field
    * 服务端 `VALIDATION_FAILED` 的字段文字经 `JournalFailure.fieldMessages` **就地呈现**，
      草稿**保留**（不清空、不改写）：`journal_editor_controller_test.dart`「服务端字段拒绝…」、
      `field_journal_page_test.dart`「服务端字段拒绝：就地显示字段文字并保留草稿」。
-   * 若 Q-81 后续给出确定口径，只需在服务端适配层与（可选的）表单提示上落地，页面端口不变。
+   * 若 Q-97 后续给出确定口径，只需在服务端适配层与（可选的）表单提示上落地，页面端口不变。
 2. **原文不 trim、不归一化、不由 AI 改写**：`JournalDraft` 的空/同判断只按字符是否为空，
    `hasSameContent` 逐字比较；测试替身也按原样落库（不 trim），以免掩盖该要求。
    证据：`journal_domain_test.dart`「只有空白字符仍是用户输入：不算空、也不被 trim」「hasSameContent 逐字比较」；
@@ -155,11 +157,11 @@ Owner：`frontend--field-journal` DSH。规格：`openspec/specs/frontend--field
    只讲用户可理解的事实；「契约 / 适配器 / 接口 / 端点 / OpenAPI / 服务端 / 异常类型」不出现在用户文案里
    （技术原因保留在 `JournalFailure.kind` 与代码文档中，供开发与集成核对）。
    证据：`journal_domain_test.dart`「用户可见文案不讲契约、适配器、端点等实现细节」（逐词断言）。
-   Q-80 的「API 绑定暂缓」因此对用户表现为「日志暂时无法读取，请稍后重试。」而不是接口术语。
+   Q-96 的「API 绑定暂缓」因此对用户表现为「日志暂时无法读取，请稍后重试。」而不是接口术语。
 
 ## Pending decisions（决策歧义，报父）
 
-1. **Q-81 可空口径待明确**：主 SPEC 未规定两段是否必须都填、也未规定整条能否为空。
+1. **Q-97 可空口径待明确**：主 SPEC 未规定两段是否必须都填、也未规定整条能否为空。
    当前实现选择「前端不阻断、服务端判定、字段拒绝如实反馈并保留草稿」（见上「真决策」1）。
    若确认口径为「至少一段必须有内容」或「两段都必须有内容」，需要规格明确后由服务端校验 + 页面如实转述。
 2. **「整篇重写」是否连带清空引用**：实现为只清空「当天工作 / 后续计划」两段原文，引用任务保留
@@ -334,6 +336,6 @@ python .cache/frontend-implementation/self_check.py frontend--field-journal
 
 ## 剩余（仍属外部依赖，不由本页假装完成）
 
-- 发布构建 / 浏览器与真机运行证据、真实接口联调：由父在集成阶段执行（Q-80 已把 API 绑定暂缓）。
+- 发布构建 / 浏览器与真机运行证据、真实接口联调：由父在集成阶段执行（Q-96 已把 API 绑定暂缓）。
 - 上面「公共 core / 跨 owner 复现」1–3 需由对应 owner 修复后，才可能恢复「按住行内文本上滑列表」与「按住文本横向拖动」的
   原始手势测试；本页当前以等价的确定性断言覆盖同一批行为要求（文本溢出可读、滚动位置驱动按需加载、行宽位置不变）。

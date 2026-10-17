@@ -1,8 +1,10 @@
 # Coverage — frontend--field-home
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
 
-> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-80; no production mock is connected.
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
+
+> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-96; no production mock is connected.
 
 Owner: `frontend--field-home` DSH（官方 provider=deepseek-official, model=deepseek-flash）。
 规格：`openspec/specs/frontend--field-home/spec.md`（8 Requirement / 20 Scenario）。
@@ -34,7 +36,7 @@ Owner: `frontend--field-home` DSH（官方 provider=deepseek-official, model=dee
   `--concurrency=1`、`--timeout=30s`、每套件 180 秒硬超时，NO_PROXY 已设）。
 * **本范围当前全绿**：`analyze exit=0`（`No issues found!`）、`test exit=0`（`+47: All tests passed!`，
   控制器 25 + 控件/交互 22）。**命令、退出码、条数与日志路径见 §1.3**；产品文案与诊断信息的分离见 §1.4。
-* **联调（未完成）**：业务数据源未接入（API 暂定、Q-80 后置），真实适配与端到端读取尚未进行（见第 4 节）。
+* **联调（未完成）**：业务数据源未接入（API 暂定、Q-96 后置），真实适配与端到端读取尚未进行（见第 4 节）。
 
 ## 1.1 父首轮 analyze 反馈的修复记录
 
@@ -249,7 +251,7 @@ DTO、端点、适配、Mock/mock、模拟、替身、服务端、Exception、St
 
 ## 4. 未完成 / 外部依赖（不得隐藏）
 
-1. **真实数据源未接入（API 暂定，Q-80 后置，非本轮阻塞）**：业务契约尚未导出；本页只有
+1. **真实数据源未接入（API 暂定，Q-96 后置，非本轮阻塞）**：业务契约尚未导出；本页只有
    `UnconnectedFieldHomeRepository`，四格如实显示「服务暂时不可用，请稍后重试。」与重试入口。
    真实适配器（把生成客户端读数映射为 `HomeGoalSummary/HomeCompanyTaskEntry/HomeTaskSummary/HomeJournalSummary`）
    待契约到位后新增实现类，页面构造签名不变；**不接 HTTP mock，不恢复已删除的 backend-contract-source.json**。

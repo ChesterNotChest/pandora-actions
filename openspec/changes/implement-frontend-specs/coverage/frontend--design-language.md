@@ -1,6 +1,8 @@
 # Coverage — frontend--design-language（含 standard--frontend-visual-style）
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner: frontend--design-language DSH（18 个并行 DSH 之一）
 状态：**完成**。`analyze` 0 问题；`test/core/ui` + `test/core/theme` **212/212 通过**（exit 0）。
@@ -496,7 +498,7 @@ FieldPageFrameState._setRouteVisible (field_page_frame.dart:114)
 
 ## 4. 未完成 / 外部依赖
 
-1. **真实后端联调未完成**：当前业务 OpenAPI 为空（Q-80）。本层只定义可注入的数据边界（`PageLoader`、`LoadRequest.load`、页面自有视图数据），**没有**任何端点、DTO 或序列化；未连接适配器时必须由页面真实报 `BackendUnavailable`。测试替身只存在于 `test/`，生产路径无回退。
+1. **真实后端联调未完成**：当前业务 OpenAPI 为空（Q-96）。本层只定义可注入的数据边界（`PageLoader`、`LoadRequest.load`、页面自有视图数据），**没有**任何端点、DTO 或序列化；未连接适配器时必须由页面真实报 `BackendUnavailable`。测试替身只存在于 `test/`，生产路径无回退。
 2. **真实设备/浏览器证据**（`standard--frontend-visual-style` 的样例验收：两主题并排检查、字缩放、小屏、桌面管理端密度）仍由父在集成阶段补齐；本 owner 只提供可复现的控件测试。
 3. **管理端鼠标/键盘长文本阅读**：`ReadOnlyText` 已支持选择 + 滚轮/键盘滚动 + 悬停显形滚动条，但 `frontend--admin-shell` 的 Scenario 由该 owner 在自己的页面里接入并验收。
 4. **月视图日期格例外**（Requirement 9 的例外）由 `frontend--field-calendar` 实现；本层未在通用容器上加月格分支，避免把例外扩散。
@@ -531,8 +533,8 @@ R7–R10 修的是测试自身缺陷（动画未推完、settle 遇持续动画�
 
 ## Pending decisions（歧义记录，已报父；不阻塞继续实现）
 
-1. **Q-78 本人角色编辑边界**：`frontend--field-profile` 的字段可写范围未定。本层只提供「校验失败有明确文字 + 字段定位」的统一能力，不预设哪些字段可写。
-2. **Q-79 AI 手动生成/失败重试**：本层未提供任何「重新生成」入口组件；`AsyncRegion.failed.onRetry` 只用于**读取**失败恢复，AI 生成失败反馈归 `frontend--field-ai` 页面文案。
+1. **Q-94 本人角色编辑边界**：`frontend--field-profile` 的字段可写范围未定。本层只提供「校验失败有明确文字 + 字段定位」的统一能力，不预设哪些字段可写。
+2. **Q-95 AI 手动生成/失败重试**：本层未提供任何「重新生成」入口组件；`AsyncRegion.failed.onRetry` 只用于**读取**失败恢复，AI 生成失败反馈归 `frontend--field-ai` 页面文案。
 3. **`TaskStatus` 与后端字面量的最终对应**：`TaskStatus.tryParse` 目前宽松接受 `pendingReview / pending_review / PENDING_REVIEW / 待审核` 等写法，未知值返回 `null` 而不猜测。若后端派生的枚举名不同，应改这一处（不影响页面）。
 4. **「拖动到哪算到底」的判定容差**：本层统一用 0.5 逻辑像素容差。若验收要求以整像素判定，改 `paper_overflow_text.dart`/`paper_overflow_stack.dart`/`paper_read_only_text.dart` 三处常量。
 5. **下拉刷新触发阈值 72 与框架 `kTouchSlop` 的关系**：阈值由本层唯一定义，页面不得覆写；`PullToRefresh.triggerOffset` 仍可注入，仅用于测试与特殊容器，生产页面不应传值。

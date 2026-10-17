@@ -1,8 +1,10 @@
 # Coverage — frontend--field-profile（owner：frontend--field-profile DSH）
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
 
-> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-80; no production mock is connected.
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
+
+> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-96; no production mock is connected.
 
 规格：`openspec/specs/frontend--field-profile/spec.md`（8 Requirement / 15 Scenario，sha256 `cb9f0f808eec828ab3412206c5fcb17bd73e0af2bd2f13678e02bdeee77a262b`）
 变更：`openspec/changes/implement-frontend-specs/`（tasks 17.1–17.8）
@@ -37,7 +39,7 @@
 未触碰：`lib/core/**`、`lib/field/navigation/**`、其它 `lib/field/pages/**`、`lib/admin/**`、
 `pubspec.yaml`、根 `tasks.md`、`QUESTIONS.md`、Git。
 
-本批（父约束补充）三件事：① 表单校验按 **Q-81** 只保留已确认结构检查（姓名必填、年龄整数、
+本批（父约束补充）三件事：① 表单校验按 **Q-97** 只保留已确认结构检查（姓名必填、年龄整数、
 **真实 16 型 MBTI**、密码必填且两次一致），未规定的长度/年龄边界/电话格式/口令强度一律不在前端阻断；
 ② `ProfileSessionPort` 默认接到**运行时会话**（`FieldPageDependencies.profileSession`，真实外壳为
 `AuthSessionProfilePort` → 服务端撤销；撤销确认后才清本端凭据，失败保留会话），不再「永远未配置」；
@@ -62,18 +64,18 @@
 
 - 实现：`profile_overview.dart::_actionsCard` 的「修改个人信息」入口（`PaperCard(onTap:)` 的
   `ProfileActionRow`）→ 页内切到 `ProfileEditSection`：姓名/年龄/电话号码/MBTI 四个 `PaperTextField`；
-  用户 id 与职位为只读行 + 文字「只读」标记（Q-78 临时边界）。
+  用户 id 与职位为只读行 + 文字「只读」标记（Q-94 临时边界）。
 - 证据：
   - widget「入口进入表单：四个可写字段 + id/职位只读 + 子页页眉为本人上下文」
     （`fieldLabels == ['姓名','年龄','电话号码','MBTI']` 结构性排除废除字段、初值来自服务端、
     只读 2 个、`PageHeader.showBack == true` 且 `contextLabel == '张三'`、`actions` 为空）。
   - widget「保存成功：服务端确认后提示已保存，概览同步更新」；「校验失败不发请求，并聚焦枚举顺序里
-    第一个出错字段」；「必填姓名缺失时给出文字且不影响其它字段输入」；「Q-81：未确认的长度/范围/格式
+    第一个出错字段」；「必填姓名缺失时给出文字且不影响其它字段输入」；「Q-97：未确认的长度/范围/格式
     不在前端阻断（保存请求照发）」；「MBTI 非 16 型：给出文字且不发请求」；「服务端失败：显示字段错误、
     保留输入、不伪装成功」；「提交中忽略重复点击，只提交一次」；「放弃修改清掉草稿并回到概览」；
     「返回键回到概览而不是弹出页面」；「section 参数可直达子页（供 /profile/edit 等路由接线）」。
   - 单元：`ProfileDraft.validate` 只做已确认的结构检查（姓名必填、年龄整数、MBTI 16 型；
-    Q-81：长度/范围/电话格式不阻断）；控制器保存成功/校验失败不发请求/服务端字段错误回填/
+    Q-97：长度/范围/电话格式不阻断）；控制器保存成功/校验失败不发请求/服务端字段错误回填/
     重复提交忽略/无基线不发请求。
 
 ### R3 提供修改本人密码入口（Scenario：入口存在 / 修改需核验当前密码 / 成功后旧密码失效）
@@ -89,7 +91,7 @@
   - widget「校验失败不发请求；两次输入不一致有文字」；「成功后提示已修改、请求带当前密码核验、
     界面不回显并清空输入」（替身记录 `currentPassword/newPassword`、`Text` 中不出现明文、输入框清空）；
     「当前密码核验失败：如实失败、原密码未变更、可修正重试」。
-  - unit：`ProfilePasswordDraft.validate` 只做必要结构检查（当前/新密码必填、两次一致；Q-81：
+  - unit：`ProfilePasswordDraft.validate` 只做必要结构检查（当前/新密码必填、两次一致；Q-97：
     长度/强度/是否与当前相同不阻断）；改密成功/核验失败/重复提交忽略/`resetPasswordResult`；
     `ProfilePasswordChange.toString()` 与草稿 `toString()` 掩码不含密码。
 - **成功后旧密码失效**属服务端合同（`backend--user`「本人改密 … 后续登录接受新密码，不再接受旧密码」）：
@@ -188,7 +190,7 @@
 | 任务着色统一低饱和半透明 | 本页不展示任务状态色（无任务列表），未自建任务色；统计底色只用 `AppColors.butter/surface/hairline` | 代码检查（无颜色常量、无第二套任务色） |
 | 两主题 / 字号 / 小屏 | 颜色与字级全部来自 `AppTheme.colors/text`（无字面色值）；图标为 `PaperIcon` | widget「深色主题 + 1.3 字号仍完整呈现真实数据，无溢出异常」；「360x720 小屏：内容不溢出，滚动后退出入口仍可达」 |
 | 不新增底部顶层入口 | 子页是页内分区（`/profile/edit`、`/profile/password` 由导航 owner 解析为 `section` 参数），底部入口仍为五个 | widget「返回键回到概览而不是弹出页面」「section 参数可直达子页」 |
-| 校验口径不得越权（Q-81） | 只保留已确认的结构检查：姓名必填、年龄整数、MBTI 16 型、密码必填且两次一致；长度/范围/电话格式/口令强度不在前端阻断 | 单元 4 例 + widget「Q-81：未确认的长度/范围/格式不在前端阻断（保存请求照发）」「MBTI 非 16 型：给出文字且不发请求」 |
+| 校验口径不得越权（Q-97） | 只保留已确认的结构检查：姓名必填、年龄整数、MBTI 16 型、密码必填且两次一致；长度/范围/电话格式/口令强度不在前端阻断 | 单元 4 例 + widget「Q-97：未确认的长度/范围/格式不在前端阻断（保存请求照发）」「MBTI 非 16 型：给出文字且不发请求」 |
 | 无职称等废除字段 | 模型字段闭集 + 表单标签断言 | 单元「字段闭集不含职称（本轮废除字段）」；widget 标签断言 |
 | 公共组件唯一实现 | 卡片/按钮/图标/异步区域/表单/文本/刷新/页眉/确认对话框全部取自 `core/ui/paper_ui.dart` | 代码检查（本页无自绘按钮、无 `RefreshIndicator`、无 Material 图标、无颜色常量） |
 
@@ -268,7 +270,7 @@ flutter test ... test/field/profile/zz_scratch_entry_probe_test.dart  # [A] Colu
 
 ## 3. 决策与待父确认（Pending decisions）
 
-1. **Q-81 表单口径（已按「本轮处理」执行）**：只保留明确必填、整数类型、16 型 MBTI、
+1. **Q-97 表单口径（已按「本轮处理」执行）**：只保留明确必填、整数类型、16 型 MBTI、
    确认密码一致等必要结构检查。已移除的未确认限制：姓名 50 字上限、年龄 1–150、
    电话字符集与 3–32、新密码至少 8 位、新密码不得与当前密码相同；姓名/电话长度、
    年龄边界与口令策略的最终口径待答复，届时应更新主规格与接口契约，而不是由页面各自推断。
@@ -335,19 +337,19 @@ flutter test ... test/field/profile/zz_scratch_entry_probe_test.dart  # [A] Colu
 
 ## 4. 未完成 / 外部依赖（不得视为已完成）
 
-1. **业务数据端口未适配**：按 Q-80（本轮不绑定 API），生产只有 `UnavailableProfileRepository`
+1. **业务数据端口未适配**：按 Q-96（本轮不绑定 API），生产只有 `UnavailableProfileRepository`
    （显式 `BackendUnavailable`）：读取本人资料、保存、改密的端到端联调未完成；
    不接 HTTP、Mock、运行时假数据，测试替身只在 `test/` 内。
 2. **会话侧服务端行为的最终判定**：`R6 服务端凭据失效`（用原凭据请求被拒）与「业务数据保留」
    由 `backend--user` 与其测试判定；本页已接上运行时会话适配器（服务端撤销 → 清本端凭据），
-   但真实后端联调同样待 Q-80 之后。
+   但真实后端联调同样待 Q-96 之后。
 3. **设备/浏览器验收**：真机手势、两主题、系统文字缩放、小屏实机表现与浏览器深浅色缓存验收
    未执行（本机仅代码 + 控件测试证据）。其中**真机刷新与页面交互当前被阻断项 D2/D3 挡住**
    （见 §3 决策 9/10，属 frontend--design-language）：默认指示器在手机宽度溢出，
    且修复 D1 后引入的按下即抢占手势使页面点击与滚动失效 —— 修复前不在真机上宣称可用。
 4. **服务端侧 Scenario**：`R3 成功后旧密码失效` 的最终判定依赖 `backend--user` 实现与其测试，
    本页不宣称已通过。
-5. **Q-81 待答复口径**：姓名/电话长度、年龄边界、口令策略、各字段可空性一旦确认，
+5. **Q-97 待答复口径**：姓名/电话长度、年龄边界、口令策略、各字段可空性一旦确认，
    需回写主规格与接口契约，并同步本页校验（当前不为未确认口径设置前端阻断）。
 
 ## 5. 静态检查（本批修正）
@@ -365,7 +367,7 @@ flutter test ... test/field/profile/zz_scratch_entry_probe_test.dart  # [A] Colu
 | info `prefer_initializing_formals`（`_stats = stats`） | `test/field/profile/profile_test_doubles.dart` | 字段更名 `_monthlyStats`，不再与参数同名 |
 
 另按父要求把 `ProfileSessionPort` 接到运行时会话（见 §1 R6 证据、§3 决策 3），
-并把 Q-81 未确认口径从校验中移除、MBTI 收紧为 16 型（见 §1 R2/R3 证据、§3 决策 1）。
+并把 Q-97 未确认口径从校验中移除、MBTI 收紧为 16 型（见 §1 R2/R3 证据、§3 决策 1）。
 
 过程记录：定位 D1 时曾遇到 `lib/core/ui/paper_hint.dart` 被 design-language owner **正在编辑**
 导致的瞬时编译失败（`kMaxBothSidesFadeFraction` 重复声明等），数秒后其修复即消失；

@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-shell
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner: `frontend--admin-shell` DSH（官方 provider=deepseek-official，model=deepseek-flash）。
 主规格：`openspec/specs/frontend--admin-shell/spec.md`（sha256 `51a995ce0f0f3d69b7f646ed614fc25c05e88b4ab0a6d6f138b84266600c317c`）。
@@ -163,7 +165,7 @@ python .cache/frontend-implementation/self_check.py frontend--admin-shell
      8 个套件全部 load 失败；该文件随后由 personnel owner 补齐（该字段现已在第 61 行声明），复跑即通过；
      (b) 第二次 self_check 的 analyze 因并发 Flutter worker 占用 `E:\flutter\bin\cache\engine.realm`
      报 `Unable to determine engine version...`（工具链瞬时错误，非代码问题），再次运行即 `exit=0 / No issues found!`。
-1. **真实业务 OpenAPI 为空**：各业务页默认端口显式失败（`BackendUnavailable`/`unavailable`），管理端真实读写联调**未完成**（Q-80 范围）——本 owner 未猜端点、未手写 DTO、未使用任何 Mock 或假数据。
+1. **真实业务 OpenAPI 为空**：各业务页默认端口显式失败（`BackendUnavailable`/`unavailable`），管理端真实读写联调**未完成**（Q-96 范围）——本 owner 未猜端点、未手写 DTO、未使用任何 Mock 或假数据。
 2. **真实鉴权适配器未接入**：`core/api/adapters/auth_repository_adapter.dart` 当前恒返回 `UnavailableAuthRepository`，因此管理端登录-准入-降级的**端到端联调未完成**；本次只完成了与共享 `AuthSessionController` 的适配与本地行为验证（真实控制器 + `InMemorySessionStore`，不含任何 API Mock）。
    观察（不属本 owner、未改动 core）：共享控制器 `restore()` 对「管理端记录但准入不是 granted」一律清除并按
    `AppFailure.admissionDenied()` 收尾，因此「准入结论未取得」在**恢复路径**上显示为登录资格失败文案；

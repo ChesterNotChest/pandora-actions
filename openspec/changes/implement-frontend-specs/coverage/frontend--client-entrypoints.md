@@ -1,6 +1,8 @@
 # Coverage — frontend--client-entrypoints
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 - Owner：client-entrypoints DSH（18 个独立 DSH 之一）
 - 主规格：`openspec/specs/frontend--client-entrypoints/spec.md`
@@ -308,7 +310,7 @@ problems=0 warnings=0
   `pumpAndSettle` 可能永不收敛；`shared_login_page_test` 统一改用有限 `pump`
   的 `settleForm`（8×50ms），断言仍是明确的可见/提交/存储状态，
   未延长等待、未屏蔽异常（与 design-language 的同类结论一致）。
-- Q-81：登录校验只做账号/密码必填的结构检查，不自行增加长度或口令强度限制，
+- Q-97：登录校验只做账号/密码必填的结构检查，不自行增加长度或口令强度限制，
   服务端字段拒绝经 `AppFailure.userMessage`/`fieldName` 如实呈现。
 - `SharedLoginPage`：唯一登录界面；路由只需挂载并传 `onAuthenticated`。
 - `RuntimeInfo.displayRows`：管理端 `/system` 可直接展示（含构建模式、渲染器、
@@ -321,7 +323,7 @@ problems=0 warnings=0
 
 ## 尚未完成 / 外部依赖（不得当作已完成）
 
-1. **真实业务接口联调（本轮明确不做）**：业务 API 后置（用户决定，Q-80）。当前
+1. **真实业务接口联调（本轮明确不做）**：业务 API 后置（用户决定，Q-96）。当前
    生产默认是 `UnavailableAuthRepository`（明确失败），页面 port 与真实适配的接入点
    是 `lib/core/api/adapters/`。因此 `tasks.md` 19.2「真实业务契约联调」不因本文件
    通过而清零。
@@ -358,7 +360,7 @@ problems=0 warnings=0
 
 ## Pending decisions（记录并报父，不擅自决定）
 
-- **P-1 业务 API 后置**：用户已明确本轮不做正式绑定（Q-80 更新）。影响：登录/会话的
+- **P-1 业务 API 后置**：用户已明确本轮不做正式绑定（Q-96 更新）。影响：登录/会话的
   "生产可用" 判定推迟，`UnavailableAuthRepository` 是当前的生产默认行为。
 - **P-2 管理端准入的契约表达**：未审核后端用 403 `FORBIDDEN` + 文案区分准入拒绝与
   普通无权限；前端**不做**文案/状态码推断（`AppFailure` 无该映射），需契约显式给出

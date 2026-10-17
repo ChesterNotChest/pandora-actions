@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-goal
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner: `frontend--admin-goal` DSH（官方 provider=deepseek-official，model=deepseek-flash）
 交付文件见文末「文件清单」。证据分级：代码 / 单元测试 / 控件测试 / 集成检查 / 真实联调。
@@ -98,7 +100,7 @@ Owner: `frontend--admin-goal` DSH（官方 provider=deepseek-official，model=de
 
 ## 未完成 / 外部依赖（不得当作已完成）
 
-1. **真实后端适配未完成**：业务 OpenAPI 无 paths/schemas，`AdminGoalRepository` 只有测试替身与「未连接显式失败」的默认实现；未生成任何客户端、未写任何端点或请求 DTO。真实读取/写入/归档事务/权限拒绝/分页/并发冲突的联调全部未做（Q-80）。
+1. **真实后端适配未完成**：业务 OpenAPI 无 paths/schemas，`AdminGoalRepository` 只有测试替身与「未连接显式失败」的默认实现；未生成任何客户端、未写任何端点或请求 DTO。真实读取/写入/归档事务/权限拒绝/分页/并发冲突的联调全部未做（Q-96）。
 2. **归档页联调**同上（归档能力 owner 负责，但同样缺契约）。
 3. **表单字段上限未定义**：规格只定义「原文缺失」，页面因此只校验非空/非空白；长度上限等待业务确认（见 Pending decisions）。
 4. **键盘/鼠标/触摸的真实浏览器手势**（拖动排序的落点、边缘滚动）未在真实浏览器验证：控件测试只覆盖 `ReorderableListView` 的落点回调与顺序变化。
@@ -119,7 +121,7 @@ Owner: `frontend--admin-goal` DSH（官方 provider=deepseek-official，model=de
    （`features/goal/admin_goal_archive_page.dart`、`features/goal/goal_archive_controller.dart`、`features/goal/widgets/goal_text_cell.dart`），
    全仓无任何引用，删除后 analyze/test 仍全绿。
 6. **展示配置与归档的并发冲突前端呈现**：目前按「同一次提交 + 失败整体不变 + 保留草稿」实现；若后端选择 `STATE_CONFLICT` 并要求重读，前端文案与重读时机需业务确认。
-7. **目标原文长度上限**与**目标池默认排序键**未在规格中定义：页面按数据返回顺序呈现，不做本地重排；按 Q-81 只做「必填/非空白」结构校验，不自造长度上限。
+7. **目标原文长度上限**与**目标池默认排序键**未在规格中定义：页面按数据返回顺序呈现，不做本地重排；按 Q-97 只做「必填/非空白」结构校验，不自造长度上限。
 8. **派单口径澄清**：本 owner 收到的指令里「task_detail 主类需 required String taskId」属于员工端任务详情规格，
    与 `frontend--admin-goal` 无关；本页按管理端页面约定实现（主类可 `const` 构造、`repository` 可选注入），
    未新增任何 `taskId` 参数。若父另有要求请指出。

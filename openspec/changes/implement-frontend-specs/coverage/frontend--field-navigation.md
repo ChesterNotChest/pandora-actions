@@ -1,6 +1,8 @@
 # coverage: frontend--field-navigation
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 规格：`openspec/specs/frontend--field-navigation/spec.md`（4 Requirement / 11 Scenario）
 Plan 任务：`openspec/changes/implement-frontend-specs/tasks.md` 第 12 节（12.1–12.4）
@@ -194,9 +196,9 @@ helper：`python .cache/frontend-implementation/self_check.py frontend--field-na
 
 ## 未完成 / 外部依赖（不声称已完成）
 
-1. **真实后端联调未完成**：业务 OpenAPI 仍为空（Q-80）；真实鉴权适配器仍为
+1. **真实后端联调未完成**：业务 OpenAPI 仍为空（Q-96）；真实鉴权适配器仍为
    `UnavailableAuthRepository`（登录如实失败，不伪登录）。本规格**不接 HTTP Mock、
-   不手写端点/DTO、不恢复已删除的 JSON 契约副本**；Q-81 的字段规则（长度/可空/校验边界）
+   不手写端点/DTO、不恢复已删除的 JSON 契约副本**；Q-97 的字段规则（长度/可空/校验边界）
    属于 profile/journal 页面 owner 的范围，本规格不定义也不推断任何字段规则。
 2. **`go` 语义风险（需 `frontend--field-journal` owner 配合，本 owner 不越权改）**：
    `lib/field/features/journal/journal_navigator.dart` 第 **46**、**51** 行仍用

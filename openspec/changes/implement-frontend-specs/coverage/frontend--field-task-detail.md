@@ -1,8 +1,10 @@
 # Coverage — frontend--field-task-detail
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
 
-> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-80; no production mock is connected.
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
+
+> Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-96; no production mock is connected.
 
 Owner：`frontend--field-task-detail` DSH。规格：`openspec/specs/frontend--field-task-detail/spec.md`
 （3 Requirement / 4 Scenario）；相关后端合同：`backend--task`、`backend--task-user`、`backend--role-permission`；
@@ -152,7 +154,7 @@ Owner：`frontend--field-task-detail` DSH。规格：`openspec/specs/frontend--f
 - **P-1 返回来源信息的传递（现状可接受）**：槽位（当前形状 `FieldPageBuilderWithId(FieldPageContext, String id)`）不携带来源；`FieldPageActions` 也没有「返回来源」动作。真实外壳下本页靠**根路由 `pop`** 返回原位（无需推断），显式 `source` 与公开作用域（`FieldBranchVisibilityScope.activeBranch` / `FieldJournalFaceScope.maybeFaceOf`）只在没有可弹栈时兜底。若导航 owner 将来希望详情由 `go` 替换路由或从外部入口进入，只需在槽位里传 `source:`（页面已就绪）。
 - **P-2 子页面构造命名（已解决）**：导航 owner 的槽位默认实现即 `FieldTaskDetailPage(taskId: id)`，与本页主类签名一致；本页仍保留 `TaskDetailPage(id:)` 薄转发作为早期文档类名的兼容入口，接线任选一个。
 - **P-3 来源页保活（导航 owner 已改为 `StatefulShellRoute.indexedStack` + 根路由 push）**：本页返回优先 `pop`，来源栏与日志面留在外壳之下；保活的最终行为归导航 owner 的测试与父复验。本页不断言别人页面 `State` 的同一性，只断言可观测的返回落点与来源页保有的选择。此前记录的 `SizedBox.expand()` 卸载问题在当前 `field_shell.dart` 中已不存在。
-- **P-4 起草人角色只读边界（Q-78 临时边界）**：本页不做「本人角色只读」的特殊限制；动作可用性只由状态 + 严格上级/创建者关系决定，服务端拒绝则如实提示。若 Q-78 的边界最终确定，需要本页时再对齐。
+- **P-4 起草人角色只读边界（Q-94 临时边界）**：本页不做「本人角色只读」的特殊限制；动作可用性只由状态 + 严格上级/创建者关系决定，服务端拒绝则如实提示。若 Q-94 的边界最终确定，需要本页时再对齐。
 - **P-5 驳回理由**：`backend--task` 未定义驳回理由字段，本页因此不收集理由（不发明字段）；如需理由，需先有后端合同。
 - **P-6 系统返回手势（Android 物理返回 / 浏览器后退）**：走的是路由层的 `pop`，与页眉返回同向（都回来源原位），但不会经过本页的「未保存修改」确认。若要覆盖该路径，需要路由 owner 在 `/task/:id` 路由的 `PopScope`/`onPopInvoked` 处调用同一确认（`TaskDetailBody` 已有该确认逻辑，可提为回调）。本页不做路由层拦截，以免与外壳的状态机冲突。
 

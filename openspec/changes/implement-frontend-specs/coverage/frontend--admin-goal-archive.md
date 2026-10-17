@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-goal-archive
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner: `frontend--admin-goal-archive` DSH（独立 SPEC、独立实现）。
 规格：`openspec/specs/frontend--admin-goal-archive/spec.md`（3 Requirement / 6 Scenario）。
@@ -237,7 +239,7 @@ testWidgets('AsyncRegion: ready + isRefreshing 与滚动子视图', (WidgetTeste
 
 ### 7.3 其它规则遵守与当前状态
 
-- **Q-81（表单字段口径）**：本页为只读归档列表，无输入/表单字段；不自行设置姓名、年龄、电话、MBTI
+- **Q-97（表单字段口径）**：本页为只读归档列表，无输入/表单字段；不自行设置姓名、年龄、电话、MBTI
   或密码策略，不新增未确认的长度/边界限制；目标原文按原文呈现、不裁剪不改写（长文本交给公共阅读件完整显示）。
 - **不接 HTTP Mock / 不恢复已删除 JSON**：端口只有应用层读取方法，无 HTTP、无 JSON、无序列化；
   测试替身仅存在于 `test/`，生产默认实现仍是显式失败（`backendUnavailable`）。

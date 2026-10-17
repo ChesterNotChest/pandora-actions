@@ -4,7 +4,7 @@
 
 ## 2026-10-17：实施边界
 
-- 提交 `ecc2e2d`：实施提案、设计、117 项任务和 Q-80 接口边界。
+- 提交 `ecc2e2d`：实施提案、设计、117 项任务和 Q-96 接口边界。
 - `openspec validate implement-frontend-specs --strict` 通过；本变更实施现有主规格，不新增需求差异。
 
 ## 2026-10-17：管理首页独立逻辑
@@ -65,7 +65,7 @@
 
 - 范围：人员视图值、五类职位及编辑资格、字段结构校验和独立读写端口；资料写入不含密码字段，新建／重置凭据仅经独立结果返回。
 - 该批 7 个源码／测试文件格式化及定向 `dart analyze` 通过；模型、校验及未连接端口测试共 56 条通过。
-- 姓名／年龄／密码等未确认规则保留 Q-81；未擅自增加长度或强度策略。Q-82 记录部门老总编辑部门记录的前后端描述差异，组织维护按明确前端范围继续实现。
+- 姓名／年龄／密码等未确认规则保留 Q-97；未擅自增加长度或强度策略。Q-98 记录部门老总编辑部门记录的前后端描述差异，组织维护按明确前端范围继续实现。
 - 人员表单、列表和一次性交付控件仍在后续页面批次，不以模型测试代替其交互验收。
 
 ## 2026-10-17：共享交互组件集成修复
@@ -95,7 +95,7 @@
 - 全库通过的 1699 条中含员工端 694 条。随后补强个人十大从末项向首项的真实分步拖动、保存顺序与标题区滚动，定向套件 73 条通过；向下拖动与详情往返保草稿的回归继续保留。
 - 原 owner 确认先前“SDK／坐标系缺陷”解释不充分，实际是测试落点不足；上移与下移均以真实指针操作验证，未直接调用重排回调。
 - 员工端源码与测试完成统一格式化及定向静态检查。第二轮 release APK 构建通过（约 60.2 MB）；后续仅登录底色角色及普通失败文案调整另作定向检查，最终构建快照待后续记录。
-- 页面消费端口无 HTTP 序列化及端点推断，默认未配置数据源时明确不可用；实际 API 绑定仍按 Q-80 后置。
+- 页面消费端口无 HTTP 序列化及端点推断，默认未配置数据源时明确不可用；实际 API 绑定仍按 Q-96 后置。
 
 ## 2026-10-17：最终前端格式与失败提示
 
@@ -117,7 +117,7 @@
 - 静态托管 19 条测试通过；主代理执行完整 `mvnw package` 成功，服务端 27 条测试全部通过（另含既有响应体及异常映射各 4 条），未修改业务接口、实体、权限、数据库或依赖。
 - 实际 Web 产物复制进 classpath 后再次验证清单；JAR 内 57 份资源正文逐项核对原字节／预压缩哈希及解压一致，通过。
 - 该实际 JAR 在回环地址启动并临时排除 JDBC／JPA／Flyway，仅验证静态托管：主 JS、Chromium Wasm、NotoSansSC 分别以 gzip 传输 879,385／2,059,127／11,277,057 字节；原 MIME、identity 回退、HEAD 和 ETag 304（正文 0 字节）均通过。入口及 `/admins/org` 深链返回真实入口，缺脚本／字体／引擎为 404，POST 为 405。
-- 以上不是生产数据库启动、镜像部署或真实鉴权／业务联调。最终镜像的已登录页面冷暖验收仍按 Q-80 依赖后续接口及真实凭据，未伪造登录或通过报告。
+- 以上不是生产数据库启动、镜像部署或真实鉴权／业务联调。最终镜像的已登录页面冷暖验收仍按 Q-96 依赖后续接口及真实凭据，未伪造登录或通过报告。
 
 ## 2026-10-17：最终本机验证及浏览器测试工具限制
 
@@ -130,7 +130,7 @@
 - 将原有刷新、登录、日志、个人十大拖动与管理端目标场景组合为显式浏览器入口，使用测试目录内既有应用输入及记录端口，不接入任何业务 API Mock。
 - 针对本机 SDK 测试服务器的 CanvasKit 路径问题，仅向本机 Flutter 测试宿主映射安装 SDK 的真实 JS／Wasm 原文件；未修改 SDK 或生产代码，未拦截业务请求。辅助脚本限制宿主和资源范围。
 - 实际 Chrome 执行 87 条全部通过，覆盖按钮点击、纵向／横向滚动、双向重排、取消、保存草稿、日志历史、主题／小屏／字号及目标两栏和全文阅读。保留原常规套件的全部场景，不以调用回调代替真实手势。
-- 浏览器专用入口显式调用，常规 `*_test.dart` 集合保持独立；操作步骤与已知 SDK 限制已写入前端 README。真实已登录最终镜像冷暖测量仍按 Q-80 后置，不以这次控件验收替代。
+- 浏览器专用入口显式调用，常规 `*_test.dart` 集合保持独立；操作步骤与已知 SDK 限制已写入前端 README。真实已登录最终镜像冷暖测量仍按 Q-96 后置，不以这次控件验收替代。
 - 最终可复跑命令为 `flutter test --no-pub --platform chrome --timeout=30s test/chrome_ui_acceptance.dart`，配合 `tool/browser_sdk_resource_bridge.mjs`；最终一轮仍为 87 条通过。SDK JS／Wasm 与 release 产物的 SHA-256 相同，映射提供原字节，未替换引擎行为。
 
 ## 2026-10-17：最终所有权、公共控件与记录核对
@@ -148,7 +148,7 @@
 - 全部 18 份前端主规格均已交付代码和覆盖记录，主代理完成集成、修复与分批提交；API 与页面消费模型／操作端口保持分离，无生产 Mock、演示登录或假保存。
 - 已验证：1700 条常规 Flutter 测试、87 条真实 Chrome 控件测试、27 条服务端测试；两端 release 构建及含实际 Web 资源的 JAR 打包成功；格式、静态分析、入口隔离、资源完整性及 OpenSpec 严格检查通过。
 - 按用户决定后置：具体 API 绑定、真实业务联调及依赖真实登录态的最终部署镜像冷暖测量。验收工具已实现并验证真实性判定，未伪造该后置测量的通过数据。
-- Q-78、Q-81、Q-82 保留待确认的业务边界，Q-79 继续暂缓手动 AI 触发；实现中的临时处理已如实登记。保留本次 OpenSpec 变更及任务记录供后续审查，不自动归档。
+- Q-94、Q-97、Q-98 保留待确认的业务边界，Q-95 继续暂缓手动 AI 触发；实现中的临时处理已如实登记。保留本次 OpenSpec 变更及任务记录供后续审查，不自动归档。
 
 ## 独立 DSH 所有权核对
 
@@ -174,3 +174,93 @@
 | `frontend--field-personal-top-tasks` | `be5dab31-85cf-495f-ae3d-13835d842ae5` |
 | `frontend--field-profile` | `7703fabe-faff-4e98-82b0-27160b6ab691` |
 | `frontend--field-task-detail` | `8bbdff14-e00b-47cb-95fd-dfce6571e54b` |
+
+## 2026-10-17：同步 dev 与前端审查修正
+
+### 同步与边界
+
+- 将前端原头 `5cdcc9b8f5646befe7ada6fc86dc614a91a0b4b7` 的 20 个提交 rebase 到 `dev@9967785eba192e06ff44900ac9fb81896d0e5cf0`，保留本地备份分支 `backup/feat-frontend-before-rebase-20261017-5cdcc9b`。重放无文本冲突；range-diff 核对前端提交保留，仅 QUESTIONS 上游历史上下文变化。
+- dev 的目标、日志契约及其生成客户端完整保留，两份 OpenAPI 当前相同，共 10 个 path、15 个 operation。页面具体 API 绑定仍按 Q-96 后置，不以新契约已存在推断已完成联调，也不引入运行时 Mock 或演示登录。
+- 前端未决问题原 Q-78～Q-82 改为 Q-94～Q-98，清除与上游日志历史及其他后端分支的编号碰撞，并避开 task 分支当前已占用的 Q-89～Q-93；所有前端代码、测试与覆盖记录同步引用，历史问题不重编号，问题内容和用户决定不变。task 分支的 Q-89～Q-93 保留其自身原号，不纳入前端重编号。
+- 本轮补丁未改动后端业务 API、权限矩阵或迁移。相对 dev 的两处服务端文件仍为前端此前提交的静态托管实现及测试。
+
+### 审查意见逐项处置
+
+审查来源是 PR11 中针对旧前端脚手架的 C1～C18；PR17 当前没有独立 review 或行内意见。按当前前端代码判定，不将旧分支或未推送工作树的观察直接套用到本分支。
+
+| 意见 | 当前证据与处置 |
+| --- | --- |
+| C1 契约漂移 | 上游 dev 的服务端快照、客户端输入及生成客户端一并进入本分支；不覆盖为 task 分支的独立契约。完整再导出与生成漂移由 PR contract 作业核验。 |
+| C2 删除生成客户端 | 不采纳。保留服务端同源契约与派生文件，页面经独立端口消费，不因暂缓绑定移除同步门禁。 |
+| C3 include_paths 注释 | 已修正为 path/operation 正则白名单、空列表不过滤；未改变生成器选项。 |
+| C4 Jenkins contract | 确认 Jenkins 未调用该检查；完整运行需要独立 CI_DB 测试库。保留 GitHub Actions 已配置隔离 MySQL 的必需 contract 门禁；Jenkins 接线须随隔离测试库配置落实，本轮未变更线上 Jenkins 或借用业务库。 |
+| C5 release 网络权限 | main AndroidManifest 增加 INTERNET，供后续真实 API 使用；没有增加全局明文流量放行。 |
+| C6 未使用依赖 | 旧结论不适用：会话存储使用 flutter_secure_storage，http/chopper/json_annotation/collection 服务于生成客户端。dio、cupertino_icons 未绑定业务，暂随后续适配依赖清理处理，未以此删除已使用插件。 |
+| C7 可变字体字重 | 不采纳静态字重替换。Flutter 自 3.41 起按 FontWeight 自动应用可变字体 wght 轴，当前 SDK 为 3.47.5；保留完整内嵌中文字体及既有预压缩预算。[官方依据](https://docs.flutter.dev/release/breaking-changes/font-weight-variation)。 |
+| C8 SDK 版本 | 当前实际 Flutter 3.47.5 / Dart 3.13.4 与 CI 一致；格式门禁直接使用选定 Flutter 附带 Dart，避免另一套 PATH SDK。 |
+| C9 恒真类型断言 | 删除无关类型互斥断言；保留真实入口启动、RuntimeScope、共享依赖边界及构建入口闭包检查。 |
+| C10 格式门禁 | 共享 frontend 检查在 analyze/test 前执行 lib/test/tool 的严格格式检查；配套测试覆盖 SDK 选择、格式失败停止及缺失 Dart 不回落 PATH。 |
+| C11 覆盖率 | 保留规格确定的 report-only 口径，不凭旧脚手架数字新增覆盖率阈值；数字不替代逐场景行为证据。 |
+| C12 生成文件 lint | 保留仅针对生成文件 unused_import 的窄例外，不整体排除生成客户端，以继续发现实际编译或分析问题。 |
+| C13 平台身份 | Web 名称、描述与横竖屏配置已有实现；Android 应用 ID 和正式签名仍待发布身份／凭据确定，不擅自发明签名配置。 |
+| C14 Web 路由 | 当前入口已按 kIsWeb 限定 URL 策略；不重复修改。 |
+| C15 占位页 | 当前 18 份前端能力已有页面、控制器、端口和测试，不再是审查中的占位脚手架。 |
+| C16 API 暂缓原因 | 当前 design、QUESTIONS 与 README 明确这是用户决定，不再归因于空契约或本机工具链阻塞；owner 阶段空契约观察标注为历史。 |
+| C17 管理端角色／两种十大 | 当前有效规格和实现采用含团队长的四职位准入；归档旧规则不覆盖主规格。主页自动前十与个人手选名单按两份现行规格区分。 |
+| C18 数据接缝与列表能力 | 已有页面 repository/operation ports、加载与分页协调器、统一日期格式和相应测试，不引入审查建议的生产样例源。 |
+
+DSH 会话 `fa4ea371-ac81-4ae0-ac5d-daa21ce051c3` 以官方 Flash 只读复核。接受其 SDK／权限／注释与编号核对；另修正其指出的测试异常路径断言遗漏和环境变量默认值提前求值。生成代码也参与真实格式门禁，不以排除目录掩盖问题。
+
+实际 Windows 发布验证暴露两处既存工具路径问题：`python3` 命中 Microsoft Store 占位程序，以及关闭 MSYS 参数转换后 `/e/...` 根路径不能传给 Windows 原生 Python。runner 默认传当前 Python、Windows 下传所选 Flutter 的缓存 Dart，并保留显式工具覆盖；脚本在 Git Bash 下将根路径转换为 `E:/...`。`/admins/` 基础路径仍禁止 MSYS 转换。五项 runner 测试覆盖格式失败停止、SDK 选择、缺失缓存、Python 默认值和显式覆盖短路，不以字符串匹配替代构建验证。
+
+### 后端 API 只读成型度
+
+以下保留旧只读快照作为历史：dev `9967785`、task `96ae19c`、user/AI `2f8811e`、department/team `e97e6b6`，以及 task `a1205eb`（当时 10/15、contract 失败）。其中 a1205eb 与 2f8811e 的具体结论已过期；dev 与 department/team 的计数仍分别为 10/15、7/15。DSH 会话 `9be58a86-3550-4dde-8a2b-129f99c29af9` 完成只读增量但旧会话为 read-only、无法写入；主代理已用 git show／REST 逐项交叉验证，未改权限、未重开会话。以下不是合并或部署验收。
+
+| 历史快照（旧时点） | path / operation | 当时结论 |
+| --- | --- | --- |
+| dev `9967785` | 10 / 15 | 目标、日志公开接口；身份/组织事实仍为部署配置。 |
+| task `96ae19c` | 6 / 8 | task-user/user-team 关系尚未交付（仅该旧时点）。 |
+| task `a1205eb` | 10 / 15 | 关系实现已存在但 OpenAPI 未导出；contract 失败。 |
+| user/AI `2f8811e` | 8 / 11 | 旧版本覆盖问题（已被后续 `writeIfSourceCurrent` 取代）。 |
+| department/team `e97e6b6` | 7 / 15 | 组织接口；旧角色表及分页口径。 |
+
+旧四快照合计 31/49 仅适用于该组旧时点，不是最新接口总数；a1205eb 的 10/15 与 contract 失败也不再是最新结论。
+
+#### 当前只读结论（2026-10-17 最终增量）
+
+- **feat-task `2cf28c8bf1a7276779e915c9d07d5f83ade48580`**：server/client JSON 相同，23 paths / 33 operations，已包含 task-user 与 user-team 端点；4 个 generated Dart 已更新。CI run [39030124521](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39030124521)：contract/backend/frontend/specs/quality-gate/pr-format success，refresh-client skipped。旧 a1205eb 的 10/15 与 contract 失败仅是该时点历史。
+- **feat/ai-user-report `e028736c0ef668034c3b34026deb907c04f80a6d`**：server/client JSON 相同，18 paths / 26 operations（已吸收 dev 目标/日志的 10/15，并新增 AI/报告端点）；`InsightService` 实现 `JournalReportPort`，`JournalService` 经保存/重写触发；`AIReportRepository.writeIfSourceCurrent` 使用原子 `INSERT ... SELECT ... WHERE journal.id/content ... ON DUPLICATE KEY UPDATE`，并有 `staleResultDoesNotOverwrite` 测试，已有防旧结果覆盖措施。本轮只读未运行测试，不把旧 2f8811e 的覆盖问题当作新 head 仍未修复。CI run [39032291193](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39032291193)：contract/backend/frontend/specs/quality-gate/pr-format success，refresh-client skipped。
+- **dev `9967785` 仍 10/15、department/team `e97e6b6` 仍 7/15**。各分支 CI 绿只证明各自检查通过，不表示组合合并已验收。
+- 合流注意点（不作为对他人职责范围的审查意见）：Flyway V7 撞号（task V7 `task` / AI V7 `business_schema` / org V7 `user_team`）；`app_user` 的 BIGINT 对 org INT UNSIGNED；`user_team` 的 task V9 BIGINT+disabled 对 org V7 INT UNSIGNED+status；分页 task 0-based `PageResponse.hasNext` / AI-dev 0-based `PageResult.last` / org 1-based `PageResult.hasNext`；org 旧 `role_permission` 对 dev-AI `role_permissions`；task `ConfiguredOrganizationFacts` 尚待真实组织事实接入。
+- 未修改任何后端，未写 GitHub 评论；公开 AI API 仍只读，但 `InsightService`、`ExternalModelClient` 生成实现确实存在。
+
+## 2026-10-17：同步 dev 后本地发布验收
+
+- 推送前收尾快照：代码/编号批次已提交 `704b663`（37 files），本地已 rebase 到 `dev@9967785`；检查时远端 `feat-frontend`/PR17 为 `5cdcc9b`，21 个 OpenSpec 文档随本次验收提交收尾。以下结果为本地验证，不能代替新提交的远端 CI。
+- PR17 正文已实际编辑并通过格式校验，20.3 已勾选。用户随后授权推送 rebase 后的分支；远端最终 head 和 CI 结果以 PR 检查列表为准，本记录不提前宣称新 CI 已通过。
+
+### 重编号与最终源码
+
+- 前端活跃问题按原 Q-78～Q-82 映射重编号为 Q-94～Q-98，覆盖 QUESTIONS.md 活跃条目、README、本变更的 design/tasks/verification/coverage、源码注释、运行时 metadata 字符串及测试预期。task 分支的 Q-89～Q-93 保持原号；历史归档 Q-80/Q-81 未改。收尾前的 58 个 tracked 差异文件是历史快照；其中代码/编号批次已 commit `704b663`（37 files），21 个 OpenSpec 文档随本次验收提交入库。
+- 使用 E:/flutter 自带 Dart 3.13.4 执行 `dart format lib test tool`：372 文件、0 changed；`--set-exit-if-changed` 严格检查再次通过。`flutter analyze --no-pub` 无问题。重编号后受影响的 11 个测试文件加 `test/entrypoints_test.dart` 共 228 条通过（含入口 15 条）。日志：`.cache/frontend-sync/format-r2.log`、`format-r2-strict.log`、`analyze-r2.log`、`frontend-r2-tests.log`。
+- 此前 1700 条全量与 87 条真实 Chrome 场景仍对应重编号前/更早快照；本轮未重跑全量，也未重跑 Chrome。待推送后由 CI 运行最终 1699 条；当前未触发远端 CI，不能写成已在本地全量通过 1699。
+
+### 构建与产物（最终值）
+
+- Web release 构建在重编号后的源码上顺序重跑：`python scripts/ci/run_checks.py frontend-build` 退出 0，117.0 秒；管理端真实产物 42 份原资源、15 个 gzip 变体，入口闭包隔离通过（员工端 143、管理端 131、共享 41 个文件）；首屏静态正文上界 16,666,100 字节，低于 16 MiB（16,777,216 字节）预算。日志为 `.cache/frontend-sync/web-build-final.log`。当前 SDK 为 Flutter 3.47.5／Dart 3.13.4。
+- 员工端 release APK 在重编号后的源码上重建：在 `pandora_actions` 执行 `E:\flutter\bin\flutter.bat build apk --no-pub --release -t lib/main_field.dart`，退出码 0，Gradle `assembleRelease` 用时 146.8 秒。产物 `build/app/outputs/flutter-apk/app-release.apk` 为 63,165,537 字节，SHA-256 为 `1A836DBF4BB769AC9DDCAC8E63A1F1A14C4B1102E08430A4CF6ED173B6087490`。日志为 `.cache/frontend-sync/apk-build-final.log`。首轮已接受的 63,165,537 字节／`C42A05D7...` 是重编号前快照，最终值以本条为准。
+- 以 Android SDK build-tools 36.0.0 的 `aapt2.exe`（2.20-13193326）执行 `dump permissions`，确认 APK 含 `android.permission.INTERNET`；输出存 `.cache/frontend-sync/apk-permissions-final.txt`，结构化证据存 `.cache/frontend-sync/apk-verification-final.json`。应用 ID 仍为 `com.example.pandora_actions`，未改应用 ID 或签名配置。
+- 真实 Web JAR 在最终静态源上重建：在 `pandora_server` 执行 `mvnw.cmd -B -ntp -DskipTests package`，退出码 0，`BUILD SUCCESS`，用时 12.050 秒。`-DskipTests` 跳过测试执行（仍编译 12 个测试源文件），因此本次打包不作为新测试结果。产物 `target/server-0.0.1-SNAPSHOT.jar` 为 112,125,240 字节，SHA-256 为 `CCFF8224D07ED031C215D41E87A106B20BE597640B2C52252FB51CD8674C0DF3`；日志为 `.cache/frontend-sync/maven-package-final.log`，打包证据为 `.cache/frontend-sync/maven-package-evidence-final.json`。最终 JAR 与首轮字节相同；本轮字段重编号未改变管理端 Web 产物。
+- 用 Python 3.13.13 的 `zipfile`／`hashlib` 只读核对 JAR 的 `BOOT-INF/classes/static/admins/`：JAR 内与静态源目录均有 58 个文件，58/58 逐字节一致，缺失、额外、内容不一致均为 0。58 个文件由 42 份原资源、15 个 gzip 变体和 `admin-web-assets.json` 清单组成；静态源目录合计 84,315,401 字节（42 原资源 60,285,189 字节、15 个 gzip 24,016,044 字节、清单 14,168 字节）。
+- 清单复核：42 个原资源的大小与 SHA-256 全部匹配，15 个 gzip 变体的压缩字节哈希及解压后哈希全部匹配，`.last_build_id` 也列入清单并与源文件一致。脚本为 `.cache/frontend-sync/verify_jar_assets.py`，完整文件清单与哈希证据存 `.cache/frontend-sync/jar-verification.json`；首轮证据保留为 `jar-verification-round1.json`。
+- 关键资源字节：`main.dart.js` 3,006,055 → 878,534；Chromium CanvasKit Wasm 5,428,806 → 2,059,127；NotoSansSC 17,773,244 → 11,277,057。JAR 核对仅证明打包内容与静态源一致，不等同于服务启动、镜像部署或 HTTP 运行验收；本轮未启动服务、未部署镜像、未改凭据。
+
+### 回归与边界
+
+- 重编号前共享前端检查退出 0：格式检查 372 个文件为 0 变化，静态分析无问题，1700 条常规测试通过；随后仅删除 1 条恒真断言并单独执行入口测试 15 条。该 1700 条是早先快照结果，本轮重编号后只重跑受影响 228 条，未重跑最终全量；待推送后由 CI 运行最终 1699 条，当前未触发远端 CI，因此不得写成已在本地通过 1699 条。
+- 收尾时仅校正 `UnavailableProfileRepository` 的不可见诊断文字，去除注释中重复的 Q-96，并把“服务端契约按 Q-96 后置”改为“具体 API 绑定按 Q-96 后置”；精确依赖该诊断的 `test/field/profile/profile_models_test.dart` 同步后 **27 条通过**。该校正发生在既有 release 构建之后，按用户要求未重跑编译，故上述 APK/Web/JAR 数值对应校正前源码，不宣称包含该最后文字校正。
+- 基础设施 86 项中 85 项通过、1 项因 Windows 文件符号链接权限跳过；后端 `verify` 58 项中 37 项执行通过、21 项 MySQL 测试按环境开关跳过；OpenSpec 严格检查 52 项通过（`openspec validate --all --strict`，日志 `openspec-all-strict-final.log`）。跳过项按环境原因如实保留，不表述为相应测试全部通过。
+- 当前只读契约与合流接缝集中见上文“后端 API 只读成型度”；各分支 CI 绿不等同组合合并验收，旧 a1205eb 的 10/15/contract 失败与 2f8811e 的覆盖问题均已显式标为历史。
+- 后端 API 结果沿用上文只读审查，不新增业务审查。公开 AI API 仍只读，但 `InsightService`、`ExternalModelClient` 确实已有生成实现；task/AI 最新只读结论见上文。页面具体 API 绑定仍按 Q-96 后置，生产入口无 Mock、演示登录或假保存。
+- 本轮 DSH 在用户授权的 `danger-full-access` 下完成问题重编号、APK／JAR 本地构建、只读核对、收尾诊断文字校正与验收文档写入；主代理负责分批提交、PR 正文编辑及获授权后的分支推送。除获授权的前端编号引用、验收文档、缓存日志／脚本和标准 ignored 构建目录外，本次文档及编号修正未修改业务逻辑、API 契约、生成客户端、后端文件或构建脚本。

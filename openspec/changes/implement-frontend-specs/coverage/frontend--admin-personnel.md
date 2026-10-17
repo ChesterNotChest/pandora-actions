@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-personnel
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 Owner: `frontend--admin-personnel` DSH（官方 provider=deepseek-official, model=deepseek-flash）。
 Change: `implement-frontend-specs`（tasks.md 第 5 组 5.1–5.4）。
@@ -155,7 +157,7 @@ python .cache/frontend-implementation/self_check.py frontend--admin-personnel
    期望文案含「未取得管理端准入结论」）。该文件属于 `frontend--admin-shell` owner，本页未引用其断言文案，
    未做修改；在此仅作记录。
 
-## 校验口径（QUESTIONS.md Q-81，与员工端统一）
+## 校验口径（QUESTIONS.md Q-97，与员工端统一）
 
 只保留**必要的输入结构检查**，未确认的口径不在前端自行阻断：
 
@@ -186,11 +188,11 @@ python .cache/frontend-implementation/self_check.py frontend--admin-personnel
 
 ## 决策与待确认（供父登记，不在本页擅自扩需求）
 
-1. **待确认（Q-78 相关）**：本人职位字段只读、管理员是否可任意改派职位，仍未由需求方定稿。
+1. **待确认（Q-94 相关）**：本人职位字段只读、管理员是否可任意改派职位，仍未由需求方定稿。
    本页按「人员管理页的写动作仅管理员可用」实现，职位下拉对管理员开放、不做额外假限制；
    服务端 `user` 资源 `edit` 准则仍是唯一授权结论。若后续要求「职位变更单独授权」，需要新增字段级服务端校验，
    页面只需在表单上禁用该字段（`PersonnelFormController` 已把字段与提交形状分离，改动点明确）。
-2. **Q-81 已登记为本轮口径**（见上表）：姓名/年龄/电话的长度与数值上限、可空规则、密码策略均未确认；
+2. **Q-97 已登记为本轮口径**（见上表）：姓名/年龄/电话的长度与数值上限、可空规则、密码策略均未确认；
    本页只做结构检查，服务端拒绝如实呈现。若需求方后续确认具体边界，改 `PersonnelValidation` 一处即可，
    不需要改控制器、视图或端口。
 3. **列表查询条件**：关键字（姓名/电话/编号）与状态筛选属于可用性设施，规格未禁止；它们是查询条件而非业务规则，

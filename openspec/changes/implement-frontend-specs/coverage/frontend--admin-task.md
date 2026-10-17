@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-task（owner: frontend--admin-task DSH）
 
-> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+> 同步 dev 后的状态（2026-10-17）：目标、日志契约与生成客户端已随上游入库。下文 owner 阶段的“空契约／无生成客户端”描述是实施期历史，不能代表当前仓库；页面 API 绑定、真实联调及已登录最终镜像测量仍按 Q-96 后置。
+
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-96 后置，不计作已通过。
 
 规格：`openspec/specs/frontend--admin-task/spec.md`（2 Requirement / 7 Scenario）
 合同：`.cache/frontend-implementation/contracts/frontend--admin-task.md`
@@ -32,7 +34,7 @@
 
 | Scenario | 实现位置 | 验证证据 | 未完成/外部依赖 |
 |---|---|---|---|
-| 管理端可完整操作任务（新增、查看、修改、删除） | 新增：`AdminTaskPage._openForm(null)`+`AdminTaskFormController.submit()`→`createTask`；查看：列表 `AdminTaskRow`+`AdminTaskDetailPage`；修改：`assessTaskEdit` 三条动作路径（一般编辑/变更重审/驳回重提）→`updateTask`/`resubmitTask`；删除：`_deleteTask`/`AdminTaskDetailController.delete`→`deleteTask`（逻辑删除，确认对话写明「标记为已删除而不是从存储中移除」） | `admin_task_page_test.dart`：新建任务（校验失败不触达 repository→填写后创建并显示服务端状态）；编辑待审核任务（`update` 且状态不变）；编辑已通过任务（确认后 `resubmit`）；删除（确认后 `delete` 且行消失、取消不删除）；`admin_task_detail_page_test.dart`：详情四项属性、详情页内编辑、详情页删除 | 真实后端调用未接入：`AdminTaskRepository` 只有未连接默认实现与测试替身；服务端派生契约（OpenAPI）为空，端点映射与端到端联调未完成（Q-80） |
+| 管理端可完整操作任务（新增、查看、修改、删除） | 新增：`AdminTaskPage._openForm(null)`+`AdminTaskFormController.submit()`→`createTask`；查看：列表 `AdminTaskRow`+`AdminTaskDetailPage`；修改：`assessTaskEdit` 三条动作路径（一般编辑/变更重审/驳回重提）→`updateTask`/`resubmitTask`；删除：`_deleteTask`/`AdminTaskDetailController.delete`→`deleteTask`（逻辑删除，确认对话写明「标记为已删除而不是从存储中移除」） | `admin_task_page_test.dart`：新建任务（校验失败不触达 repository→填写后创建并显示服务端状态）；编辑待审核任务（`update` 且状态不变）；编辑已通过任务（确认后 `resubmit`）；删除（确认后 `delete` 且行消失、取消不删除）；`admin_task_detail_page_test.dart`：详情四项属性、详情页内编辑、详情页删除 | 真实后端调用未接入：`AdminTaskRepository` 只有未连接默认实现与测试替身；服务端派生契约（OpenAPI）为空，端点映射与端到端联调未完成（Q-96） |
 | 两端创建任务无差别（来源判定相同） | `TaskSource.derive({creatorId, viewerId})` 只比较两个事实；页面/控制器从不用「哪一端创建」参与判定（`TaskView.sourceFor`、`taskSourceText`） | `task_rules_test.dart`「来源是相对当前用户的判定」三例：本人→个人、他人→公司、同一条派发任务对上级是个人/对下级是公司、管理端创建的任务对创建者是个人；`admin_task_page_test.dart` 列表分别显示「公司 · 创建者 袁员工」「个人 · 创建者 安管理」 | 员工端页面的同一派生规则由 `frontend--field-home`/`frontend--field-task-detail` owner 复用（本 owner 不写员工端）；两端的同一性只在本页与共享规则层验证 |
 
 补充（跨规格但本页必须遵守）：
@@ -76,7 +78,7 @@
 
 ## 4. 真实依赖与未完成项（不得视为已完成）
 
-1. **后端联调（阻塞级，Q-80）**：业务 OpenAPI 当前为空。本页只定义应用层端口（`AdminTaskRepository`，12 个业务意图方法）与视图数据；**没有**猜端点、**没有**请求 DTO/序列化、**没有**生产替身。默认页面真实报失败（标题「任务数据暂不可用」）。契约到位后需要：实现适配器（服务端过滤/排序/分页与状态机由服务端判定）、跑通登录+读取+写入+错误+分页+权限的真实联调，并复核 `TaskOrdering` 与服务端排序一致。
+1. **后端联调（阻塞级，Q-96）**：业务 OpenAPI 当前为空。本页只定义应用层端口（`AdminTaskRepository`，12 个业务意图方法）与视图数据；**没有**猜端点、**没有**请求 DTO/序列化、**没有**生产替身。默认页面真实报失败（标题「任务数据暂不可用」）。契约到位后需要：实现适配器（服务端过滤/排序/分页与状态机由服务端判定）、跑通登录+读取+写入+错误+分页+权限的真实联调，并复核 `TaskOrdering` 与服务端排序一致。
 2. **`core/auth`（entrypoints owner）未发布**：`actor` 目前只能由外壳注入 `TaskActor`；未注入时页面只读并写明原因。会话到位后由 admin-shell 传入真实身份，页面构造签名不变。
 3. **admin-shell 接线（已由该 owner 发布，本 owner 未改其文件）**：`lib/admin/shell/admin_page_bindings.dart` 已把 `/tasks` 绑到
    `AdminTaskPage(actor: TaskPerson(...))`（职位经 `taskPositionOf`），`admin_routes.dart` 提供 `/tasks`，导航「任务管理」条目描述已含
@@ -148,9 +150,9 @@
 
 未使用 `pumpAndSettle` 等待持续光标/自动滚动/进行中动画的位置，一律改为**有限帧推进 + 明确状态断言**；没有提高任何超时，没有 `ignore`，没有删除场景或断言。
 
-### 7.3 Q-81 与父约束照办
+### 7.3 Q-97 与父约束照办
 
-- **Q-81 校验边界**：表单只做已确认的结构检查——名称必填（去空白后非空）、截止时间不早于开始时间（`backend--task` 明确列为「起止时间非法」）、关联人须来自候选范围（选择完整性）；**未**添加任何未确认的长度上限、字符集、年龄/数值区间或口令策略，`PaperTextField` 也未设 `maxLength`。日期选择器的 2000–2100 只是选择器导航范围，不是新的校验口径。
+- **Q-97 校验边界**：表单只做已确认的结构检查——名称必填（去空白后非空）、截止时间不早于开始时间（`backend--task` 明确列为「起止时间非法」）、关联人须来自候选范围（选择完整性）；**未**添加任何未确认的长度上限、字符集、年龄/数值区间或口令策略，`PaperTextField` 也未设 `maxLength`。日期选择器的 2000–2100 只是选择器导航范围，不是新的校验口径。
 - **无 Mock / 无 HTTP**：生产路径仍只有应用层端口 + 未连接默认实现（显式失败）；替身仅在 `test/` 内。未新增任何 HTTP 客户端或打桩。
 - **未恢复已删除的 JSON**：未创建/恢复 `backend-contract-source.json` 或任何契约文件；只改自己 21 个文件（14 实现 + 6 测试 + 1 契约/1 coverage 文档）。
 - **未改他人文件**：`lib/core/**`、`lib/admin/shell/**`、`lib/field/**`、其他 owner 的 features/pages/tests 均未改动。
