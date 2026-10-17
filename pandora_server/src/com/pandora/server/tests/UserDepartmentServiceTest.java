@@ -126,8 +126,8 @@ class UserDepartmentServiceTest {
     void readByUser() {
         givenOperator(PositionName.STAFF);
         givenConfig(PositionName.STAFF, "stp:edit:dept");
-        when(userDepartmentRepository.findByUserIdAndStatus(TARGET_USER_ID, RecordStatus.ENABLED))
-                .thenReturn(List.of(OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED)));
+        when(userDepartmentRepository.findEntriesByUserId(TARGET_USER_ID, RecordStatus.ENABLED))
+                .thenReturn(List.of(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID)));
 
         List<UserDepartmentEntry> entries = userDepartmentService.readRelations(TARGET_USER_ID, null);
 
@@ -139,8 +139,8 @@ class UserDepartmentServiceTest {
     void readByDepartment() {
         givenOperator(PositionName.STAFF);
         givenConfig(PositionName.STAFF, "stp:edit:dept");
-        when(userDepartmentRepository.findByDeptIdAndStatus(DEPARTMENT_ID, RecordStatus.ENABLED))
-                .thenReturn(List.of(OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED)));
+        when(userDepartmentRepository.findEntriesByDeptId(DEPARTMENT_ID, RecordStatus.ENABLED))
+                .thenReturn(List.of(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID)));
 
         List<UserDepartmentEntry> entries = userDepartmentService.readRelations(null, DEPARTMENT_ID);
 

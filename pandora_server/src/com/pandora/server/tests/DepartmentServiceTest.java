@@ -97,13 +97,13 @@ class DepartmentServiceTest {
     }
 
     @Test
-    @DisplayName("集合读取：返回摘要，页码按 1 起对外，并明示还有下一页")
+    @DisplayName("集合读取：仓储直接给出摘要，页码按 1 起对外，并明示还有下一页")
     void readDepartmentsReturnsPagedSummaries() {
         givenOperator(PositionName.STAFF);
         givenConfig(PositionName.STAFF, "stp:edit:dept", "stp:edit:team");
-        Department department = OrganizationFixtures.department(3, "研发部", 9);
-        when(departmentRepository.findByStatusAndDeptNameContaining(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(department), PageRequest.of(0, 20), 40));
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(3, "研发部", 9)), PageRequest.of(0, 20), 40));
 
         PageResult<DepartmentSummary> result = departmentService.readDepartments(null, null, null);
 
@@ -119,18 +119,19 @@ class DepartmentServiceTest {
     void readDepartmentsReportsLastPage() {
         givenOperator(PositionName.STAFF);
         givenConfig(PositionName.STAFF, "stp:edit:dept", "stp:edit:team");
-        Department department = OrganizationFixtures.department(3, "研发部", 9);
-        when(departmentRepository.findByStatusAndDeptNameContaining(eq(RecordStatus.ENABLED), eq("研发"), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(department), PageRequest.of(2, 1), 3));
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq("研发"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(3, "研发部", 9)), PageRequest.of(2, 1), 3));
 
         PageResult<DepartmentSummary> result = departmentService.readDepartments("研发", 3, 1);
 
         assertThat(result.page()).isEqualTo(3);
         assertThat(result.hasNext()).isFalse();
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(departmentRepository).findByStatusAndDeptNameContaining(eq(RecordStatus.ENABLED), eq("研发"), captor.capture());
+        verify(departmentRepository).findSummaries(eq(RecordStatus.ENABLED), eq("研发"), captor.capture());
         assertThat(captor.getValue().getPageNumber()).isEqualTo(2);
         assertThat(captor.getValue().getPageSize()).isEqualTo(1);
+        assertThat(captor.getValue().getSort().isSorted()).isFalse();
     }
 
     @Test

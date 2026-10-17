@@ -80,10 +80,10 @@ public class UserDepartmentService {
             }
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "请求参数校验失败", fields);
         }
-        List<UserDepartment> found = hasUser
-                ? userDepartmentRepository.findByUserIdAndStatus(userId, RecordStatus.ENABLED)
-                : userDepartmentRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
-        return found.stream().map(UserDepartmentService::toEntry).toList();
+        List<UserDepartmentEntry> found = hasUser
+                ? userDepartmentRepository.findEntriesByUserId(userId, RecordStatus.ENABLED)
+                : userDepartmentRepository.findEntriesByDeptId(deptId, RecordStatus.ENABLED);
+        return found;
     }
 
     /** 新增一条归属关系；同一对标识重复提交保持成功，且存储中仍只有一条关系。 */

@@ -18,11 +18,11 @@ import com.pandora.server.schema.Team;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * 部门模块的门面。
@@ -40,9 +40,6 @@ public class DepartmentService {
     private static final int DEFAULT_PAGE_SIZE = 20;
 
     private static final int MAX_PAGE_SIZE = 100;
-
-    /** 排序以名称升序为主、主键升序兜底，保证同一数据两次请求顺序一致、跨页不重不漏。 */
-    private static final Sort STABLE_SORT = Sort.by(Sort.Order.asc("deptName"), Sort.Order.asc("deptId"));
 
     private final DepartmentRepository departmentRepository;
 
@@ -66,16 +63,20 @@ public class DepartmentService {
         this.currentOperatorProvider = currentOperatorProvider;
     }
 
-    /** 分页读取部门集合；空结果是成功的空集合。 */
+    /**
+     * 分页读取部门集合；空结果是成功的空集合。
+     *
+     * <p>摘要字段与排序键都由仓储查询决定：分页查询交给数据库，服务层不再取回完整实体
+     * 再裁剪，也不再在内存里重排。
+     */
     @Transactional(readOnly = true)
     public PageResult<DepartmentSummary> readDepartments(String name, Integer page, Integer size) {
         Operator operator = currentOperatorProvider.currentOperator();
         permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.VIEW, null);
-        Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size), STABLE_SORT);
-        Page<Department> found = departmentRepository.findByStatusAndDeptNameContaining(
+        Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size));
+        Page<DepartmentSummary> found = departmentRepository.findSummaries(
                 RecordStatus.ENABLED, name == null ? "" : name.trim(), pageable);
-        return PageResult.of(found,
-                department -> new DepartmentSummary(department.getDeptId(), department.getDeptName(), department.getLeaderId()));
+        return PageResult.of(found, Function.identity());
     }
 
     /** 部门数：只计未逻辑删除的记录。 */

@@ -1,8 +1,11 @@
 package com.pandora.server.repositories;
 
+import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.UserDepartment;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,11 +29,25 @@ public interface UserDepartmentRepository extends Repository<UserDepartment, Int
      */
     Optional<UserDepartment> findByUserIdAndDeptId(Integer userId, Integer deptId);
 
-    /** 按用户端读取仍有效的关系集合。 */
-    List<UserDepartment> findByUserIdAndStatus(Integer userId, RecordStatus status);
+    /** 按用户端读取仍有效的关系摘要，按部门标识排序以保证两次读取顺序一致。 */
+    @Query("""
+            select new com.pandora.server.requests.UserDepartmentEntry(r.userId, r.deptId)
+            from UserDepartment r
+            where r.userId = :userId and r.status = :status
+            order by r.deptId asc
+            """)
+    List<UserDepartmentEntry> findEntriesByUserId(@Param("userId") Integer userId,
+                                                  @Param("status") RecordStatus status);
 
-    /** 按部门端读取仍有效的关系集合。 */
-    List<UserDepartment> findByDeptIdAndStatus(Integer deptId, RecordStatus status);
+    /** 按部门端读取仍有效的关系摘要，按用户标识排序以保证两次读取顺序一致。 */
+    @Query("""
+            select new com.pandora.server.requests.UserDepartmentEntry(r.userId, r.deptId)
+            from UserDepartment r
+            where r.deptId = :deptId and r.status = :status
+            order by r.userId asc
+            """)
+    List<UserDepartmentEntry> findEntriesByDeptId(@Param("deptId") Integer deptId,
+                                                  @Param("status") RecordStatus status);
 
     /** 某用户是否已有某部门的有效归属。 */
     boolean existsByUserIdAndDeptIdAndStatus(Integer userId, Integer deptId, RecordStatus status);

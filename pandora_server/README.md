@@ -68,6 +68,10 @@ Module，跨领域调用对方的实现。每张业务实体表或关联表分�
 
 不需要本机安装 Maven —— Wrapper 会自行下载。
 
+仓储查询测试（`OrganizationSummaryQueryTest`）会连 `test` profile 的数据库执行真实 SQL，
+默认库名为 `pandora_test`（可用 `TEST_DB_NAME` 覆盖），需先在本机 MySQL 建好该库；
+CI 的 backend 作业以 MySQL 服务提供同名库，不使用开发库或契约库。
+
 ---
 
 ## 数据库

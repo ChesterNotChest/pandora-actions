@@ -1,10 +1,13 @@
 package com.pandora.server.repositories;
 
+import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.RecordStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -24,8 +27,28 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
     /** 按标识读取仍有效的部门。 */
     Optional<Department> findByDeptIdAndStatus(Integer deptId, RecordStatus status);
 
-    /** 集合读取：按名称片段过滤，只取仍有效的记录；排序与分页由调用方给出。 */
-    Page<Department> findByStatusAndDeptNameContaining(RecordStatus status, String deptName, Pageable pageable);
+    /**
+     * 集合读取：直接按页取回摘要字段，并把稳定排序的键交给数据库。
+     *
+     * <p>返回的是 {@link DepartmentSummary} 而不是 {@link Department}：投影在查询里完成，
+     * 不把 {@code status}、{@code created_at}、{@code updated_at} 取回来再丢掉
+     * （{@code standard--backend-data-access} 的「读取按场景选择字段并分页」）。
+     * 排序键 {@code deptName}、{@code deptId} 都在摘要里，跨页时不重不漏。
+     */
+    @Query(value = """
+            select new com.pandora.server.requests.DepartmentSummary(d.deptId, d.deptName, d.leaderId)
+            from Department d
+            where d.status = :status and d.deptName like concat('%', :name, '%')
+            order by d.deptName asc, d.deptId asc
+            """,
+            countQuery = """
+            select count(d)
+            from Department d
+            where d.status = :status and d.deptName like concat('%', :name, '%')
+            """)
+    Page<DepartmentSummary> findSummaries(@Param("status") RecordStatus status,
+                                          @Param("name") String name,
+                                          Pageable pageable);
 
     /** 部门数：只计未逻辑删除的记录。 */
     long countByStatus(RecordStatus status);

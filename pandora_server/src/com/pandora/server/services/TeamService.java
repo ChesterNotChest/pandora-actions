@@ -18,11 +18,11 @@ import com.pandora.server.schema.Team;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * 团队模块的门面。
@@ -37,8 +37,6 @@ public class TeamService {
     private static final int DEFAULT_PAGE_SIZE = 20;
 
     private static final int MAX_PAGE_SIZE = 100;
-
-    private static final Sort STABLE_SORT = Sort.by(Sort.Order.asc("teamName"), Sort.Order.asc("teamId"));
 
     private final TeamRepository teamRepository;
 
@@ -66,15 +64,20 @@ public class TeamService {
         this.currentOperatorProvider = currentOperatorProvider;
     }
 
-    /** 分页读取团队集合；空结果是成功的空集合。 */
+    /**
+     * 分页读取团队集合；空结果是成功的空集合。
+     *
+     * <p>摘要字段与排序键都由仓储查询决定：分页查询交给数据库，服务层不再取回完整实体
+     * 再裁剪，也不再在内存里重排。
+     */
     @Transactional(readOnly = true)
     public PageResult<TeamSummary> readTeams(String name, Integer page, Integer size) {
         Operator operator = currentOperatorProvider.currentOperator();
         permissionGate.require(operator, PermissionResource.TEAM, PermissionOperation.VIEW, null);
-        Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size), STABLE_SORT);
-        Page<Team> found = teamRepository.findByStatusAndTeamNameContaining(
+        Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size));
+        Page<TeamSummary> found = teamRepository.findSummaries(
                 RecordStatus.ENABLED, name == null ? "" : name.trim(), pageable);
-        return PageResult.of(found, this::toSummary);
+        return PageResult.of(found, Function.identity());
     }
 
     /** 团队数：按团队记录计数，不因成员关系重复计数。 */
@@ -210,10 +213,6 @@ public class TeamService {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "请求参数校验失败",
                     Map.of("leaderId", "负责人必须属于团队所属部门"));
         }
-    }
-
-    private TeamSummary toSummary(Team team) {
-        return new TeamSummary(team.getTeamId(), team.getTeamName(), team.getDeptId(), team.getLeaderId());
     }
 
     private TeamDetail toDetail(Team team) {
