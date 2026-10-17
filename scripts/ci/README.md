@@ -42,7 +42,44 @@ PowerShell 用 `$env:CI_DB_HOST='127.0.0.1'` 等形式设置；Windows 不保留
 
 检查会打包服务端、使用 test profile 启动自己管理的 Java 进程，禁用 `.env` 导入，在健康检查通过后请求 `/v3/api-docs`，忽略随环境变化的顶层 servers，并比较服务端契约和客户端输入。随后重新生成客户端、静态分析产物并检查版本化产物漂移。成功和失败都会停止自己启动的服务；日志和实际契约保存到 `.ci-artifacts/`。
 
-接口变更后，使用同样的测试数据库执行 `python scripts/ci/check_contract.py --refresh`，评审并提交两个契约快照、生成文件及依赖锁文件。`--refresh` 是主动更新操作，CI 永远不使用。生成的 Dart 代码不得手工修改。目录内的 `analysis_options.yaml` 是入库的分析配置：仅对生成物忽略生成器在空契约下留下的未使用 import，URI 与类型错误仍会失败。空契约也必须完成生成和分析，不跳过链路。
+接口变更后，使用同样的测试数据库执行 `python scripts/ci/check_contract.py --refresh`，评审并提交两个契约快照、生成文件及依赖锁文件。`--refresh` 是主动更新操作，自动回归门禁永远不使用；手动运行时，独立的生成作业可以使用它提供待提交产物，但不能使原门禁跳过漂移。生成的 Dart 代码不得手工修改。目录内的 `analysis_options.yaml` 是入库的分析配置：仅对生成物忽略生成器在空契约下留下的未使用 import，URI 与类型错误仍会失败。空契约也必须完成生成和分析，不跳过链路。
+
+### 本机生成器故障时取回 CI 产物
+
+先将最新 `dev` 合入自己的业务分支，解决源码冲突并推送。刷新从该分支的服务端实现重新导出完整契约；多个模块整合后不能拿其中一个分支的 JSON 覆盖完整契约。
+
+```sh
+git fetch origin
+git merge origin/dev
+git push
+gh workflow run ci.yml --ref <自己的业务分支>
+gh run list --workflow ci.yml --branch <自己的业务分支> --limit 5
+```
+
+当前仓库默认分支是 `master`，所以复用已存在的 Regression 手动入口，不依赖新工作流先进入默认分支。手动运行增加独立的 `refresh-client / generate-client-artifact` 作业；自动 PR 回归不运行这个刷新作业，也不改写原 `contract` 门禁。修改生成工具的 PR 另外自动验证同一刷新流程。
+
+生成作业在 Ubuntu 24.04、Flutter 3.47.5、JDK 17 和独立 MySQL 8.4 中执行，重新生成后再生成一次比对；只在全部成功时上传 `api-client-<实际源码SHA>`。产物保留七天，包含两份契约、完整生成目录及 `.ci-artifacts/client-generation.json`，后者记录实际源码 SHA、运行链接、Flutter/Dart 版本、输入配置/锁文件及输出文件摘要。不会自动提交、合并或部署。
+
+确认所选运行和分支 HEAD 对应后，下载到仓库外的空目录，先查看清单：
+
+```sh
+gh run download <运行ID> --name api-client-<实际源码SHA> --dir <仓库外空目录>
+git rev-parse HEAD
+```
+
+清单的 `sourceCommit` 必须与本机业务分支当前 HEAD 一致；不一致就重新生成，不跳过来源检查。将产物的 `pandora_server/`、`pandora_actions/` 和 `.ci-artifacts/` 按相对路径放回本机仓库。对照清单移除旧生成目录内已不在产物中的文件，保留清单内文件；随后验证：
+
+```sh
+python scripts/ci/client_artifact.py --check
+git diff -- pandora_server/openapi.json pandora_actions/openapi/openapi.json pandora_actions/lib/core/api/generated
+git add pandora_server/openapi.json pandora_actions/openapi/openapi.json pandora_actions/lib/core/api/generated
+git commit -m '- AMEND 同步接口契约与共享客户端生成物'
+git push
+```
+
+校验只需 Python 与 Git，本机 Dart 编译器故障不影响检查文件摘要；源码提交、配置、缺失/多余/修改的生成文件不一致均失败。PR 上的工具验证检出的是合并 SHA，不能当作业务分支 HEAD 的可直接取回产物，应按上面命令对业务分支手动运行。
+
+手动运行中原 `contract` 仍可能因为缺少生成物提交而失败，这是预期的漂移反馈；取回提交后由普通 PR 回归重验，不能用刷新作业的绿色代替 required checks。暂缓页面 API 适配不豁免派生文件同步，生成客户端也不要求立即将其接入页面。
 
 ## PR 描述和仓库规则
 
