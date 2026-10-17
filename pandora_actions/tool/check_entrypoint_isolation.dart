@@ -133,10 +133,15 @@ void main(List<String> args) {
   for (final dir in <String>['lib/field', 'lib/admin']) {
     for (final file in _dartFiles(dir)) {
       final dirPath = _dirOf(file.path);
+      final path = _normalize(file.path);
+      // 真实接口接入后，生成类型只允许存在于独立 API 适配层及生产装配点。
+      // pages、widgets、controllers、领域模型和端口仍必须隔离传输类型。
+      final isApiAdapter = isApiAdapterPath(path);
       for (final uri in _importsOf(file.readAsStringSync())) {
         final resolved = _resolveUri(uri, dirPath);
         if (resolved != null &&
-            resolved.startsWith('lib/core/api/generated/')) {
+            resolved.startsWith('lib/core/api/generated/') &&
+            !isApiAdapter) {
           problems.add(
             '业务页面直接消费生成 client（应通过各自的 port）：'
             '${file.path} -> $uri',
@@ -167,6 +172,14 @@ void _report(List<String> problems, List<String> notes) {
 }
 
 // ── 静态解析辅助 ────────────────────────────────────────────────
+
+bool isApiAdapterPath(String path) {
+  final normalized = _normalize(path);
+  return normalized.startsWith('lib/field/api/') ||
+      normalized.startsWith('lib/admin/features/api/') ||
+      RegExp(r'^lib/(field|admin)/features/[^/]+/api/').hasMatch(normalized) ||
+      normalized == 'lib/admin/shell/admin_backend_dependencies.dart';
+}
 
 Iterable<File> _dartFiles(String dir) {
   final directory = Directory(dir);

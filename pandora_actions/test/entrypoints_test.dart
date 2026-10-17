@@ -11,6 +11,7 @@ import 'package:pandora_actions/main_admin.dart' as main_admin;
 import 'package:pandora_actions/main_field.dart' as main_field;
 
 import 'core/auth/fakes.dart';
+import '../tool/check_entrypoint_isolation.dart' as boundaries;
 
 /// 两个入口的结构与启动验证。
 ///
@@ -151,7 +152,8 @@ void main() {
             continue;
           }
           final source = entity.readAsStringSync();
-          if (source.contains('core/api/generated/')) {
+          if (source.contains('core/api/generated/') &&
+              !boundaries.isApiAdapterPath(entity.path)) {
             offenders.add(entity.path);
           }
         }
