@@ -51,7 +51,7 @@
 - [x] 7.1 把实现中的决策性两难登记到根目录 `QUESTIONS.md` 的 H 组（Q-89 至 Q-93）；删除已随本变更消失的 Q-86；更新一览计数。验证：H 组 14 条、D 组 1 条，合计 15，与一览一致；Q-86 不再存在，历史段记录其去向。
 - [x] 7.2 更新 `openspec/README.md` 中两张关系表的描述与实现状态，并同步 `backend--task` 的 Scope 实现状态。验证：描述与代码现状一致，无「尚未实现」的过期表述。
 - [x] 7.3 按 `standard--code-style` 的条目式格式提交到 `feat-task`，不提交 `master`。验证：每条提交信息都在提交前按 `githooks/commit-msg` 的同一套规则校验通过（关键字白名单、每行条目式、无署名尾注）；本机沙箱阻止钩子进程创建信号管道，故以等价的行级校验代替直接执行钩子。`git branch --contains HEAD` 不含 `master`。
-- [ ] 7.4 归档本变更：`openspec archive implement-task-user-and-user-team`。验证：工件移入 `openspec/changes/archive/`，`openspec/specs/` 未被触碰（`skip_specs: true`）。
+- [x] 7.4 归档本变更：`openspec archive implement-task-user-and-user-team`。验证：工件移入 `openspec/changes/archive/`，`openspec/specs/` 未被触碰（`skip_specs: true`）。
 
 ## 后续变更
 
