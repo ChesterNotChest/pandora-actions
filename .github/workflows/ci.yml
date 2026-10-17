@@ -15,6 +15,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The existing default-branch workflow can be dispatched at a dev/business ref.
+  # This separate job produces reviewable files; it never repairs the gate job.
+  refresh-client:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/refresh-api-client.yml
+
   specs:
     name: specs
     runs-on: ubuntu-24.04
