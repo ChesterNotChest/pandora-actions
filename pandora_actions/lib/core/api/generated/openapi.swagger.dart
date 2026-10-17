@@ -57,75 +57,73 @@ abstract class Openapi extends ChopperService {
   }
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param status
+  ///@param Authorization
+  ///@param state
   ///@param page
   ///@param size
-  Future<chopper.Response<ApiResponsePageResponseTaskSummaryResponse>>
-  apiTasksGet({
-    String? xActorUserId,
-    List<String>? status,
+  Future<chopper.Response<ApiResponsePageResultGoalView>> apiGoalsGet({
+    String? authorization,
+    enums.ApiGoalsGetState? state,
     int? page,
     int? size,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponsePageResponseTaskSummaryResponse,
-      () => ApiResponsePageResponseTaskSummaryResponse.fromJsonFactory,
+      ApiResponsePageResultGoalView,
+      () => ApiResponsePageResultGoalView.fromJsonFactory,
     );
 
-    return _apiTasksGet(
-      xActorUserId: xActorUserId?.toString(),
-      status: status,
+    return _apiGoalsGet(
+      authorization: authorization?.toString(),
+      state: state?.value?.toString(),
       page: page,
       size: size,
     );
   }
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param status
+  ///@param Authorization
+  ///@param state
   ///@param page
   ///@param size
-  @GET(path: '/api/tasks')
-  Future<chopper.Response<ApiResponsePageResponseTaskSummaryResponse>>
-  _apiTasksGet({
-    @Header('X-Actor-User-Id') String? xActorUserId,
-    @Query('status') List<String>? status,
+  @GET(path: '/api/goals')
+  Future<chopper.Response<ApiResponsePageResultGoalView>> _apiGoalsGet({
+    @Header('Authorization') String? authorization,
+    @Query('state') String? state,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'list',
+      operationId: 'page',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["task-controller"],
+      tags: ["goal-controller"],
       deprecated: false,
     ),
   });
 
   ///
-  ///@param X-Actor-User-Id
-  Future<chopper.Response<ApiResponseTaskSubmissionResponse>> apiTasksPost({
-    String? xActorUserId,
-    required TaskCreateRequest? body,
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseGoalView>> apiGoalsPost({
+    String? authorization,
+    required GoalWrite? body,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponseTaskSubmissionResponse,
-      () => ApiResponseTaskSubmissionResponse.fromJsonFactory,
+      ApiResponseGoalView,
+      () => ApiResponseGoalView.fromJsonFactory,
     );
 
-    return _apiTasksPost(xActorUserId: xActorUserId?.toString(), body: body);
+    return _apiGoalsPost(authorization: authorization?.toString(), body: body);
   }
 
   ///
-  ///@param X-Actor-User-Id
-  @POST(path: '/api/tasks', optionalBody: true)
-  Future<chopper.Response<ApiResponseTaskSubmissionResponse>> _apiTasksPost({
-    @Header('X-Actor-User-Id') String? xActorUserId,
-    @Body() required TaskCreateRequest? body,
+  ///@param Authorization
+  @POST(path: '/api/goals', optionalBody: true)
+  Future<chopper.Response<ApiResponseGoalView>> _apiGoalsPost({
+    @Header('Authorization') String? authorization,
+    @Body() required GoalWrite? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -134,108 +132,215 @@ abstract class Openapi extends ChopperService {
       consumes: [],
       produces: [],
       security: [],
-      tags: ["task-controller"],
+      tags: ["goal-controller"],
       deprecated: false,
     ),
   });
 
   ///
-  ///@param month
-  Future<chopper.Response<ApiResponseCompletionRateResponse>>
-  apiTasksCompletionRateGet({String? month}) {
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseLong>> apiGoalsCountGet({
+    String? authorization,
+  }) {
     generatedMapping.putIfAbsent(
-      ApiResponseCompletionRateResponse,
-      () => ApiResponseCompletionRateResponse.fromJsonFactory,
+      ApiResponseLong,
+      () => ApiResponseLong.fromJsonFactory,
     );
 
-    return _apiTasksCompletionRateGet(month: month);
+    return _apiGoalsCountGet(authorization: authorization?.toString());
   }
 
   ///
-  ///@param month
-  @GET(path: '/api/tasks/completion-rate')
-  Future<chopper.Response<ApiResponseCompletionRateResponse>>
-  _apiTasksCompletionRateGet({
-    @Query('month') String? month,
+  ///@param Authorization
+  @GET(path: '/api/goals/count')
+  Future<chopper.Response<ApiResponseLong>> _apiGoalsCountGet({
+    @Header('Authorization') String? authorization,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'completionRate',
+      operationId: 'count',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["task-controller"],
+      tags: ["goal-controller"],
       deprecated: false,
     ),
   });
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  Future<chopper.Response<ApiResponseTaskDetailResponse>> apiTasksTaskIdGet({
-    String? xActorUserId,
-    required int? taskId,
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseGoalHomeView>> apiGoalsHomeGet({
+    String? authorization,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponseTaskDetailResponse,
-      () => ApiResponseTaskDetailResponse.fromJsonFactory,
+      ApiResponseGoalHomeView,
+      () => ApiResponseGoalHomeView.fromJsonFactory,
     );
 
-    return _apiTasksTaskIdGet(
-      xActorUserId: xActorUserId?.toString(),
-      taskId: taskId,
-    );
+    return _apiGoalsHomeGet(authorization: authorization?.toString());
   }
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  @GET(path: '/api/tasks/{taskId}')
-  Future<chopper.Response<ApiResponseTaskDetailResponse>> _apiTasksTaskIdGet({
-    @Header('X-Actor-User-Id') String? xActorUserId,
-    @Path('taskId') required int? taskId,
+  ///@param Authorization
+  @GET(path: '/api/goals/home')
+  Future<chopper.Response<ApiResponseGoalHomeView>> _apiGoalsHomeGet({
+    @Header('Authorization') String? authorization,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'detail',
+      operationId: 'home',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["task-controller"],
+      tags: ["goal-controller"],
       deprecated: false,
     ),
   });
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  Future<chopper.Response<ApiResponseTaskDetailResponse>> apiTasksTaskIdPut({
-    String? xActorUserId,
-    required int? taskId,
-    required TaskEditRequest? body,
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseGoalHomeView>> apiGoalsHomePut({
+    String? authorization,
+    required GoalHomeWrite? body,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponseTaskDetailResponse,
-      () => ApiResponseTaskDetailResponse.fromJsonFactory,
+      ApiResponseGoalHomeView,
+      () => ApiResponseGoalHomeView.fromJsonFactory,
     );
 
-    return _apiTasksTaskIdPut(
-      xActorUserId: xActorUserId?.toString(),
-      taskId: taskId,
+    return _apiGoalsHomePut(
+      authorization: authorization?.toString(),
       body: body,
     );
   }
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  @PUT(path: '/api/tasks/{taskId}', optionalBody: true)
-  Future<chopper.Response<ApiResponseTaskDetailResponse>> _apiTasksTaskIdPut({
-    @Header('X-Actor-User-Id') String? xActorUserId,
-    @Path('taskId') required int? taskId,
-    @Body() required TaskEditRequest? body,
+  ///@param Authorization
+  @PUT(path: '/api/goals/home', optionalBody: true)
+  Future<chopper.Response<ApiResponseGoalHomeView>> _apiGoalsHomePut({
+    @Header('Authorization') String? authorization,
+    @Body() required GoalHomeWrite? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'configure',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["goal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param revision
+  Future<chopper.Response<ApiResponseVoid>> apiGoalsIdDelete({
+    String? authorization,
+    required int? id,
+    required int? revision,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiGoalsIdDelete(
+      authorization: authorization?.toString(),
+      id: id,
+      revision: revision,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param revision
+  @DELETE(path: '/api/goals/{id}')
+  Future<chopper.Response<ApiResponseVoid>> _apiGoalsIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Query('revision') required int? revision,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'disable',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["goal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseGoalView>> apiGoalsIdGet({
+    String? authorization,
+    required int? id,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseGoalView,
+      () => ApiResponseGoalView.fromJsonFactory,
+    );
+
+    return _apiGoalsIdGet(authorization: authorization?.toString(), id: id);
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @GET(path: '/api/goals/{id}')
+  Future<chopper.Response<ApiResponseGoalView>> _apiGoalsIdGet({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'get_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["goal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseGoalView>> apiGoalsIdPut({
+    String? authorization,
+    required int? id,
+    required GoalWrite? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseGoalView,
+      () => ApiResponseGoalView.fromJsonFactory,
+    );
+
+    return _apiGoalsIdPut(
+      authorization: authorization?.toString(),
+      id: id,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @PUT(path: '/api/goals/{id}', optionalBody: true)
+  Future<chopper.Response<ApiResponseGoalView>> _apiGoalsIdPut({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required GoalWrite? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -244,130 +349,315 @@ abstract class Openapi extends ChopperService {
       consumes: [],
       produces: [],
       security: [],
-      tags: ["task-controller"],
+      tags: ["goal-controller"],
       deprecated: false,
     ),
   });
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  Future<chopper.Response<ApiResponseTaskSubmissionResponse>>
-  apiTasksTaskIdResubmitPost({
-    String? xActorUserId,
-    required int? taskId,
-    required TaskEditRequest? body,
+  ///@param Authorization
+  ///@param id
+  ///@param revision
+  Future<chopper.Response<ApiResponseGoalView>> apiGoalsIdArchivePost({
+    String? authorization,
+    required int? id,
+    required int? revision,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponseTaskSubmissionResponse,
-      () => ApiResponseTaskSubmissionResponse.fromJsonFactory,
+      ApiResponseGoalView,
+      () => ApiResponseGoalView.fromJsonFactory,
     );
 
-    return _apiTasksTaskIdResubmitPost(
-      xActorUserId: xActorUserId?.toString(),
-      taskId: taskId,
+    return _apiGoalsIdArchivePost(
+      authorization: authorization?.toString(),
+      id: id,
+      revision: revision,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param revision
+  @POST(path: '/api/goals/{id}/archive', optionalBody: true)
+  Future<chopper.Response<ApiResponseGoalView>> _apiGoalsIdArchivePost({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Query('revision') required int? revision,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'archive',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["goal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param creatorId
+  ///@param start
+  ///@param end
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultJournalView>> apiJournalsGet({
+    String? authorization,
+    required int? creatorId,
+    required String? start,
+    required String? end,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultJournalView,
+      () => ApiResponsePageResultJournalView.fromJsonFactory,
+    );
+
+    return _apiJournalsGet(
+      authorization: authorization?.toString(),
+      creatorId: creatorId,
+      start: start,
+      end: end,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param creatorId
+  ///@param start
+  ///@param end
+  ///@param page
+  ///@param size
+  @GET(path: '/api/journals')
+  Future<chopper.Response<ApiResponsePageResultJournalView>> _apiJournalsGet({
+    @Header('Authorization') String? authorization,
+    @Query('creatorId') required int? creatorId,
+    @Query('start') required String? start,
+    @Query('end') required String? end,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["journal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseJournalSaveResult>> apiJournalsDailyPut({
+    String? authorization,
+    required JournalWrite? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseJournalSaveResult,
+      () => ApiResponseJournalSaveResult.fromJsonFactory,
+    );
+
+    return _apiJournalsDailyPut(
+      authorization: authorization?.toString(),
       body: body,
     );
   }
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  @POST(path: '/api/tasks/{taskId}/resubmit', optionalBody: true)
-  Future<chopper.Response<ApiResponseTaskSubmissionResponse>>
-  _apiTasksTaskIdResubmitPost({
-    @Header('X-Actor-User-Id') String? xActorUserId,
-    @Path('taskId') required int? taskId,
-    @Body() required TaskEditRequest? body,
+  ///@param Authorization
+  @PUT(path: '/api/journals/daily', optionalBody: true)
+  Future<chopper.Response<ApiResponseJournalSaveResult>> _apiJournalsDailyPut({
+    @Header('Authorization') String? authorization,
+    @Body() required JournalWrite? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'resubmit',
+      operationId: 'save',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["task-controller"],
+      tags: ["journal-controller"],
       deprecated: false,
     ),
   });
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  Future<chopper.Response<ApiResponseTaskDetailResponse>>
-  apiTasksTaskIdReviewPost({
-    String? xActorUserId,
-    required int? taskId,
-    required TaskReviewRequest? body,
+  ///@param Authorization
+  ///@param start
+  ///@param end
+  Future<chopper.Response<ApiResponseListJournalDayCount>>
+  apiJournalsGreenWallGet({
+    String? authorization,
+    required String? start,
+    required String? end,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponseTaskDetailResponse,
-      () => ApiResponseTaskDetailResponse.fromJsonFactory,
+      ApiResponseListJournalDayCount,
+      () => ApiResponseListJournalDayCount.fromJsonFactory,
     );
 
-    return _apiTasksTaskIdReviewPost(
-      xActorUserId: xActorUserId?.toString(),
-      taskId: taskId,
+    return _apiJournalsGreenWallGet(
+      authorization: authorization?.toString(),
+      start: start,
+      end: end,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param start
+  ///@param end
+  @GET(path: '/api/journals/green-wall')
+  Future<chopper.Response<ApiResponseListJournalDayCount>>
+  _apiJournalsGreenWallGet({
+    @Header('Authorization') String? authorization,
+    @Query('start') required String? start,
+    @Query('end') required String? end,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'greenWall',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["journal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param creatorId
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultJournalView>>
+  apiJournalsRecentGet({
+    String? authorization,
+    required int? creatorId,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultJournalView,
+      () => ApiResponsePageResultJournalView.fromJsonFactory,
+    );
+
+    return _apiJournalsRecentGet(
+      authorization: authorization?.toString(),
+      creatorId: creatorId,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param creatorId
+  ///@param page
+  ///@param size
+  @GET(path: '/api/journals/recent')
+  Future<chopper.Response<ApiResponsePageResultJournalView>>
+  _apiJournalsRecentGet({
+    @Header('Authorization') String? authorization,
+    @Query('creatorId') required int? creatorId,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'recent',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["journal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseJournalView>> apiJournalsIdGet({
+    String? authorization,
+    required int? id,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseJournalView,
+      () => ApiResponseJournalView.fromJsonFactory,
+    );
+
+    return _apiJournalsIdGet(authorization: authorization?.toString(), id: id);
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @GET(path: '/api/journals/{id}')
+  Future<chopper.Response<ApiResponseJournalView>> _apiJournalsIdGet({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'get',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["journal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseJournalSaveResult>> apiJournalsIdPut({
+    String? authorization,
+    required int? id,
+    required GoalWrite? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseJournalSaveResult,
+      () => ApiResponseJournalSaveResult.fromJsonFactory,
+    );
+
+    return _apiJournalsIdPut(
+      authorization: authorization?.toString(),
+      id: id,
       body: body,
     );
   }
 
   ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  @POST(path: '/api/tasks/{taskId}/review', optionalBody: true)
-  Future<chopper.Response<ApiResponseTaskDetailResponse>>
-  _apiTasksTaskIdReviewPost({
-    @Header('X-Actor-User-Id') String? xActorUserId,
-    @Path('taskId') required int? taskId,
-    @Body() required TaskReviewRequest? body,
+  ///@param Authorization
+  ///@param id
+  @PUT(path: '/api/journals/{id}', optionalBody: true)
+  Future<chopper.Response<ApiResponseJournalSaveResult>> _apiJournalsIdPut({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required GoalWrite? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'review',
+      operationId: 'rewrite',
       consumes: [],
       produces: [],
       security: [],
-      tags: ["task-controller"],
-      deprecated: false,
-    ),
-  });
-
-  ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  Future<chopper.Response<ApiResponseTaskDetailResponse>>
-  apiTasksTaskIdTerminatePost({String? xActorUserId, required int? taskId}) {
-    generatedMapping.putIfAbsent(
-      ApiResponseTaskDetailResponse,
-      () => ApiResponseTaskDetailResponse.fromJsonFactory,
-    );
-
-    return _apiTasksTaskIdTerminatePost(
-      xActorUserId: xActorUserId?.toString(),
-      taskId: taskId,
-    );
-  }
-
-  ///
-  ///@param X-Actor-User-Id
-  ///@param taskId
-  @POST(path: '/api/tasks/{taskId}/terminate', optionalBody: true)
-  Future<chopper.Response<ApiResponseTaskDetailResponse>>
-  _apiTasksTaskIdTerminatePost({
-    @Header('X-Actor-User-Id') String? xActorUserId,
-    @Path('taskId') required int? taskId,
-    @chopper.Tag()
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'terminate',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["task-controller"],
+      tags: ["journal-controller"],
       deprecated: false,
     ),
   });
@@ -441,33 +731,497 @@ extension $ApiErrorExtension on ApiError {
 }
 
 @JsonSerializable(explicitToJson: true)
-class ApiResponseCompletionRateResponse {
-  const ApiResponseCompletionRateResponse({
-    this.data,
-    this.error,
-    this.success,
-  });
+class ApiResponseGoalHomeView {
+  const ApiResponseGoalHomeView({this.data, this.error, this.success});
 
-  factory ApiResponseCompletionRateResponse.fromJson(
+  factory ApiResponseGoalHomeView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseGoalHomeViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseGoalHomeViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseGoalHomeViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final GoalHomeView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseGoalHomeViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseGoalHomeView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseGoalHomeViewExtension on ApiResponseGoalHomeView {
+  ApiResponseGoalHomeView copyWith({
+    GoalHomeView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseGoalHomeView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseGoalHomeView copyWithWrapped({
+    Wrapped<GoalHomeView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseGoalHomeView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseGoalView {
+  const ApiResponseGoalView({this.data, this.error, this.success});
+
+  factory ApiResponseGoalView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseGoalViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseGoalViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseGoalViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final GoalView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseGoalViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseGoalView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseGoalViewExtension on ApiResponseGoalView {
+  ApiResponseGoalView copyWith({
+    GoalView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseGoalView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseGoalView copyWithWrapped({
+    Wrapped<GoalView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseGoalView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseJournalSaveResult {
+  const ApiResponseJournalSaveResult({this.data, this.error, this.success});
+
+  factory ApiResponseJournalSaveResult.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseJournalSaveResultFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseJournalSaveResultToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseJournalSaveResultToJson(this);
+
+  @JsonKey(name: 'data')
+  final JournalSaveResult? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseJournalSaveResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseJournalSaveResult &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseJournalSaveResultExtension
+    on ApiResponseJournalSaveResult {
+  ApiResponseJournalSaveResult copyWith({
+    JournalSaveResult? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseJournalSaveResult(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseJournalSaveResult copyWithWrapped({
+    Wrapped<JournalSaveResult?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseJournalSaveResult(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseJournalView {
+  const ApiResponseJournalView({this.data, this.error, this.success});
+
+  factory ApiResponseJournalView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseJournalViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseJournalViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseJournalViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final JournalView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseJournalViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseJournalView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseJournalViewExtension on ApiResponseJournalView {
+  ApiResponseJournalView copyWith({
+    JournalView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseJournalView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseJournalView copyWithWrapped({
+    Wrapped<JournalView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseJournalView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseListJournalDayCount {
+  const ApiResponseListJournalDayCount({this.data, this.error, this.success});
+
+  factory ApiResponseListJournalDayCount.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseListJournalDayCountFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseListJournalDayCountToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseListJournalDayCountToJson(this);
+
+  @JsonKey(name: 'data', defaultValue: <JournalDayCount>[])
+  final List<JournalDayCount>? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseListJournalDayCountFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseListJournalDayCount &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseListJournalDayCountExtension
+    on ApiResponseListJournalDayCount {
+  ApiResponseListJournalDayCount copyWith({
+    List<JournalDayCount>? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseListJournalDayCount(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseListJournalDayCount copyWithWrapped({
+    Wrapped<List<JournalDayCount>?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseListJournalDayCount(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseLong {
+  const ApiResponseLong({this.data, this.error, this.success});
+
+  factory ApiResponseLong.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseLongFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseLongToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseLongToJson(this);
+
+  @JsonKey(name: 'data')
+  final int? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseLongFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseLong &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseLongExtension on ApiResponseLong {
+  ApiResponseLong copyWith({int? data, ApiError? error, bool? success}) {
+    return ApiResponseLong(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseLong copyWithWrapped({
+    Wrapped<int?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseLong(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultGoalView {
+  const ApiResponsePageResultGoalView({this.data, this.error, this.success});
+
+  factory ApiResponsePageResultGoalView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponsePageResultGoalViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultGoalViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponsePageResultGoalViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultGoalView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultGoalViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultGoalView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultGoalViewExtension
+    on ApiResponsePageResultGoalView {
+  ApiResponsePageResultGoalView copyWith({
+    PageResultGoalView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultGoalView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultGoalView copyWithWrapped({
+    Wrapped<PageResultGoalView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultGoalView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultJournalView {
+  const ApiResponsePageResultJournalView({this.data, this.error, this.success});
+
+  factory ApiResponsePageResultJournalView.fromJson(
     Map<String, dynamic> json,
-  ) => _$ApiResponseCompletionRateResponseFromJson(json);
+  ) => _$ApiResponsePageResultJournalViewFromJson(json);
 
-  static const toJsonFactory = _$ApiResponseCompletionRateResponseToJson;
+  static const toJsonFactory = _$ApiResponsePageResultJournalViewToJson;
   Map<String, dynamic> toJson() =>
-      _$ApiResponseCompletionRateResponseToJson(this);
+      _$ApiResponsePageResultJournalViewToJson(this);
 
   @JsonKey(name: 'data')
-  final CompletionRateResponse? data;
+  final PageResultJournalView? data;
   @JsonKey(name: 'error')
   final ApiError? error;
   @JsonKey(name: 'success')
   final bool? success;
-  static const fromJsonFactory = _$ApiResponseCompletionRateResponseFromJson;
+  static const fromJsonFactory = _$ApiResponsePageResultJournalViewFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other is ApiResponseCompletionRateResponse &&
+        (other is ApiResponsePageResultJournalView &&
             (identical(other.data, data) ||
                 const DeepCollectionEquality().equals(other.data, data)) &&
             (identical(other.error, error) ||
@@ -487,26 +1241,26 @@ class ApiResponseCompletionRateResponse {
       runtimeType.hashCode;
 }
 
-extension $ApiResponseCompletionRateResponseExtension
-    on ApiResponseCompletionRateResponse {
-  ApiResponseCompletionRateResponse copyWith({
-    CompletionRateResponse? data,
+extension $ApiResponsePageResultJournalViewExtension
+    on ApiResponsePageResultJournalView {
+  ApiResponsePageResultJournalView copyWith({
+    PageResultJournalView? data,
     ApiError? error,
     bool? success,
   }) {
-    return ApiResponseCompletionRateResponse(
+    return ApiResponsePageResultJournalView(
       data: data ?? this.data,
       error: error ?? this.error,
       success: success ?? this.success,
     );
   }
 
-  ApiResponseCompletionRateResponse copyWithWrapped({
-    Wrapped<CompletionRateResponse?>? data,
+  ApiResponsePageResultJournalView copyWithWrapped({
+    Wrapped<PageResultJournalView?>? data,
     Wrapped<ApiError?>? error,
     Wrapped<bool?>? success,
   }) {
-    return ApiResponseCompletionRateResponse(
+    return ApiResponsePageResultJournalView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -515,35 +1269,27 @@ extension $ApiResponseCompletionRateResponseExtension
 }
 
 @JsonSerializable(explicitToJson: true)
-class ApiResponsePageResponseTaskSummaryResponse {
-  const ApiResponsePageResponseTaskSummaryResponse({
-    this.data,
-    this.error,
-    this.success,
-  });
+class ApiResponseVoid {
+  const ApiResponseVoid({this.data, this.error, this.success});
 
-  factory ApiResponsePageResponseTaskSummaryResponse.fromJson(
-    Map<String, dynamic> json,
-  ) => _$ApiResponsePageResponseTaskSummaryResponseFromJson(json);
+  factory ApiResponseVoid.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseVoidFromJson(json);
 
-  static const toJsonFactory =
-      _$ApiResponsePageResponseTaskSummaryResponseToJson;
-  Map<String, dynamic> toJson() =>
-      _$ApiResponsePageResponseTaskSummaryResponseToJson(this);
+  static const toJsonFactory = _$ApiResponseVoidToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseVoidToJson(this);
 
   @JsonKey(name: 'data')
-  final PageResponseTaskSummaryResponse? data;
+  final dynamic data;
   @JsonKey(name: 'error')
   final ApiError? error;
   @JsonKey(name: 'success')
   final bool? success;
-  static const fromJsonFactory =
-      _$ApiResponsePageResponseTaskSummaryResponseFromJson;
+  static const fromJsonFactory = _$ApiResponseVoidFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other is ApiResponsePageResponseTaskSummaryResponse &&
+        (other is ApiResponseVoid &&
             (identical(other.data, data) ||
                 const DeepCollectionEquality().equals(other.data, data)) &&
             (identical(other.error, error) ||
@@ -563,26 +1309,21 @@ class ApiResponsePageResponseTaskSummaryResponse {
       runtimeType.hashCode;
 }
 
-extension $ApiResponsePageResponseTaskSummaryResponseExtension
-    on ApiResponsePageResponseTaskSummaryResponse {
-  ApiResponsePageResponseTaskSummaryResponse copyWith({
-    PageResponseTaskSummaryResponse? data,
-    ApiError? error,
-    bool? success,
-  }) {
-    return ApiResponsePageResponseTaskSummaryResponse(
+extension $ApiResponseVoidExtension on ApiResponseVoid {
+  ApiResponseVoid copyWith({dynamic data, ApiError? error, bool? success}) {
+    return ApiResponseVoid(
       data: data ?? this.data,
       error: error ?? this.error,
       success: success ?? this.success,
     );
   }
 
-  ApiResponsePageResponseTaskSummaryResponse copyWithWrapped({
-    Wrapped<PageResponseTaskSummaryResponse?>? data,
+  ApiResponseVoid copyWithWrapped({
+    Wrapped<dynamic>? data,
     Wrapped<ApiError?>? error,
     Wrapped<bool?>? success,
   }) {
-    return ApiResponsePageResponseTaskSummaryResponse(
+    return ApiResponseVoid(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -591,31 +1332,35 @@ extension $ApiResponsePageResponseTaskSummaryResponseExtension
 }
 
 @JsonSerializable(explicitToJson: true)
-class ApiResponseTaskDetailResponse {
-  const ApiResponseTaskDetailResponse({this.data, this.error, this.success});
+class GenerationResult {
+  const GenerationResult({this.code, this.report, this.status, this.success});
 
-  factory ApiResponseTaskDetailResponse.fromJson(Map<String, dynamic> json) =>
-      _$ApiResponseTaskDetailResponseFromJson(json);
+  factory GenerationResult.fromJson(Map<String, dynamic> json) =>
+      _$GenerationResultFromJson(json);
 
-  static const toJsonFactory = _$ApiResponseTaskDetailResponseToJson;
-  Map<String, dynamic> toJson() => _$ApiResponseTaskDetailResponseToJson(this);
+  static const toJsonFactory = _$GenerationResultToJson;
+  Map<String, dynamic> toJson() => _$GenerationResultToJson(this);
 
-  @JsonKey(name: 'data')
-  final TaskDetailResponse? data;
-  @JsonKey(name: 'error')
-  final ApiError? error;
+  @JsonKey(name: 'code')
+  final String? code;
+  @JsonKey(name: 'report')
+  final ReportView? report;
+  @JsonKey(name: 'status')
+  final int? status;
   @JsonKey(name: 'success')
   final bool? success;
-  static const fromJsonFactory = _$ApiResponseTaskDetailResponseFromJson;
+  static const fromJsonFactory = _$GenerationResultFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other is ApiResponseTaskDetailResponse &&
-            (identical(other.data, data) ||
-                const DeepCollectionEquality().equals(other.data, data)) &&
-            (identical(other.error, error) ||
-                const DeepCollectionEquality().equals(other.error, error)) &&
+        (other is GenerationResult &&
+            (identical(other.code, code) ||
+                const DeepCollectionEquality().equals(other.code, code)) &&
+            (identical(other.report, report) ||
+                const DeepCollectionEquality().equals(other.report, report)) &&
+            (identical(other.status, status) ||
+                const DeepCollectionEquality().equals(other.status, status)) &&
             (identical(other.success, success) ||
                 const DeepCollectionEquality().equals(other.success, success)));
   }
@@ -625,166 +1370,69 @@ class ApiResponseTaskDetailResponse {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(data) ^
-      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(code) ^
+      const DeepCollectionEquality().hash(report) ^
+      const DeepCollectionEquality().hash(status) ^
       const DeepCollectionEquality().hash(success) ^
       runtimeType.hashCode;
 }
 
-extension $ApiResponseTaskDetailResponseExtension
-    on ApiResponseTaskDetailResponse {
-  ApiResponseTaskDetailResponse copyWith({
-    TaskDetailResponse? data,
-    ApiError? error,
+extension $GenerationResultExtension on GenerationResult {
+  GenerationResult copyWith({
+    String? code,
+    ReportView? report,
+    int? status,
     bool? success,
   }) {
-    return ApiResponseTaskDetailResponse(
-      data: data ?? this.data,
-      error: error ?? this.error,
+    return GenerationResult(
+      code: code ?? this.code,
+      report: report ?? this.report,
+      status: status ?? this.status,
       success: success ?? this.success,
     );
   }
 
-  ApiResponseTaskDetailResponse copyWithWrapped({
-    Wrapped<TaskDetailResponse?>? data,
-    Wrapped<ApiError?>? error,
+  GenerationResult copyWithWrapped({
+    Wrapped<String?>? code,
+    Wrapped<ReportView?>? report,
+    Wrapped<int?>? status,
     Wrapped<bool?>? success,
   }) {
-    return ApiResponseTaskDetailResponse(
-      data: (data != null ? data.value : this.data),
-      error: (error != null ? error.value : this.error),
+    return GenerationResult(
+      code: (code != null ? code.value : this.code),
+      report: (report != null ? report.value : this.report),
+      status: (status != null ? status.value : this.status),
       success: (success != null ? success.value : this.success),
     );
   }
 }
 
 @JsonSerializable(explicitToJson: true)
-class ApiResponseTaskSubmissionResponse {
-  const ApiResponseTaskSubmissionResponse({
-    this.data,
-    this.error,
-    this.success,
-  });
+class GoalHomeView {
+  const GoalHomeView({this.goals, this.revision});
 
-  factory ApiResponseTaskSubmissionResponse.fromJson(
-    Map<String, dynamic> json,
-  ) => _$ApiResponseTaskSubmissionResponseFromJson(json);
+  factory GoalHomeView.fromJson(Map<String, dynamic> json) =>
+      _$GoalHomeViewFromJson(json);
 
-  static const toJsonFactory = _$ApiResponseTaskSubmissionResponseToJson;
-  Map<String, dynamic> toJson() =>
-      _$ApiResponseTaskSubmissionResponseToJson(this);
+  static const toJsonFactory = _$GoalHomeViewToJson;
+  Map<String, dynamic> toJson() => _$GoalHomeViewToJson(this);
 
-  @JsonKey(name: 'data')
-  final TaskSubmissionResponse? data;
-  @JsonKey(name: 'error')
-  final ApiError? error;
-  @JsonKey(name: 'success')
-  final bool? success;
-  static const fromJsonFactory = _$ApiResponseTaskSubmissionResponseFromJson;
+  @JsonKey(name: 'goals', defaultValue: <GoalView>[])
+  final List<GoalView>? goals;
+  @JsonKey(name: 'revision')
+  final int? revision;
+  static const fromJsonFactory = _$GoalHomeViewFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other is ApiResponseTaskSubmissionResponse &&
-            (identical(other.data, data) ||
-                const DeepCollectionEquality().equals(other.data, data)) &&
-            (identical(other.error, error) ||
-                const DeepCollectionEquality().equals(other.error, error)) &&
-            (identical(other.success, success) ||
-                const DeepCollectionEquality().equals(other.success, success)));
-  }
-
-  @override
-  String toString() => jsonEncode(this);
-
-  @override
-  int get hashCode =>
-      const DeepCollectionEquality().hash(data) ^
-      const DeepCollectionEquality().hash(error) ^
-      const DeepCollectionEquality().hash(success) ^
-      runtimeType.hashCode;
-}
-
-extension $ApiResponseTaskSubmissionResponseExtension
-    on ApiResponseTaskSubmissionResponse {
-  ApiResponseTaskSubmissionResponse copyWith({
-    TaskSubmissionResponse? data,
-    ApiError? error,
-    bool? success,
-  }) {
-    return ApiResponseTaskSubmissionResponse(
-      data: data ?? this.data,
-      error: error ?? this.error,
-      success: success ?? this.success,
-    );
-  }
-
-  ApiResponseTaskSubmissionResponse copyWithWrapped({
-    Wrapped<TaskSubmissionResponse?>? data,
-    Wrapped<ApiError?>? error,
-    Wrapped<bool?>? success,
-  }) {
-    return ApiResponseTaskSubmissionResponse(
-      data: (data != null ? data.value : this.data),
-      error: (error != null ? error.value : this.error),
-      success: (success != null ? success.value : this.success),
-    );
-  }
-}
-
-@JsonSerializable(explicitToJson: true)
-class CompletionRateResponse {
-  const CompletionRateResponse({
-    this.applicable,
-    this.completed,
-    this.executable,
-    this.month,
-    this.ratePercent,
-  });
-
-  factory CompletionRateResponse.fromJson(Map<String, dynamic> json) =>
-      _$CompletionRateResponseFromJson(json);
-
-  static const toJsonFactory = _$CompletionRateResponseToJson;
-  Map<String, dynamic> toJson() => _$CompletionRateResponseToJson(this);
-
-  @JsonKey(name: 'applicable')
-  final bool? applicable;
-  @JsonKey(name: 'completed')
-  final int? completed;
-  @JsonKey(name: 'executable')
-  final int? executable;
-  @JsonKey(name: 'month')
-  final String? month;
-  @JsonKey(name: 'ratePercent')
-  final double? ratePercent;
-  static const fromJsonFactory = _$CompletionRateResponseFromJson;
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is CompletionRateResponse &&
-            (identical(other.applicable, applicable) ||
+        (other is GoalHomeView &&
+            (identical(other.goals, goals) ||
+                const DeepCollectionEquality().equals(other.goals, goals)) &&
+            (identical(other.revision, revision) ||
                 const DeepCollectionEquality().equals(
-                  other.applicable,
-                  applicable,
-                )) &&
-            (identical(other.completed, completed) ||
-                const DeepCollectionEquality().equals(
-                  other.completed,
-                  completed,
-                )) &&
-            (identical(other.executable, executable) ||
-                const DeepCollectionEquality().equals(
-                  other.executable,
-                  executable,
-                )) &&
-            (identical(other.month, month) ||
-                const DeepCollectionEquality().equals(other.month, month)) &&
-            (identical(other.ratePercent, ratePercent) ||
-                const DeepCollectionEquality().equals(
-                  other.ratePercent,
-                  ratePercent,
+                  other.revision,
+                  revision,
                 )));
   }
 
@@ -793,88 +1441,551 @@ class CompletionRateResponse {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(applicable) ^
-      const DeepCollectionEquality().hash(completed) ^
-      const DeepCollectionEquality().hash(executable) ^
-      const DeepCollectionEquality().hash(month) ^
-      const DeepCollectionEquality().hash(ratePercent) ^
+      const DeepCollectionEquality().hash(goals) ^
+      const DeepCollectionEquality().hash(revision) ^
       runtimeType.hashCode;
 }
 
-extension $CompletionRateResponseExtension on CompletionRateResponse {
-  CompletionRateResponse copyWith({
-    bool? applicable,
-    int? completed,
-    int? executable,
-    String? month,
-    double? ratePercent,
-  }) {
-    return CompletionRateResponse(
-      applicable: applicable ?? this.applicable,
-      completed: completed ?? this.completed,
-      executable: executable ?? this.executable,
-      month: month ?? this.month,
-      ratePercent: ratePercent ?? this.ratePercent,
+extension $GoalHomeViewExtension on GoalHomeView {
+  GoalHomeView copyWith({List<GoalView>? goals, int? revision}) {
+    return GoalHomeView(
+      goals: goals ?? this.goals,
+      revision: revision ?? this.revision,
     );
   }
 
-  CompletionRateResponse copyWithWrapped({
-    Wrapped<bool?>? applicable,
-    Wrapped<int?>? completed,
-    Wrapped<int?>? executable,
-    Wrapped<String?>? month,
-    Wrapped<double?>? ratePercent,
+  GoalHomeView copyWithWrapped({
+    Wrapped<List<GoalView>?>? goals,
+    Wrapped<int?>? revision,
   }) {
-    return CompletionRateResponse(
-      applicable: (applicable != null ? applicable.value : this.applicable),
-      completed: (completed != null ? completed.value : this.completed),
-      executable: (executable != null ? executable.value : this.executable),
-      month: (month != null ? month.value : this.month),
-      ratePercent: (ratePercent != null ? ratePercent.value : this.ratePercent),
+    return GoalHomeView(
+      goals: (goals != null ? goals.value : this.goals),
+      revision: (revision != null ? revision.value : this.revision),
     );
   }
 }
 
 @JsonSerializable(explicitToJson: true)
-class PageResponseTaskSummaryResponse {
-  const PageResponseTaskSummaryResponse({
-    this.hasNext,
+class GoalHomeWrite {
+  const GoalHomeWrite({required this.goalIds, required this.revision});
+
+  factory GoalHomeWrite.fromJson(Map<String, dynamic> json) =>
+      _$GoalHomeWriteFromJson(json);
+
+  static const toJsonFactory = _$GoalHomeWriteToJson;
+  Map<String, dynamic> toJson() => _$GoalHomeWriteToJson(this);
+
+  @JsonKey(name: 'goalIds', defaultValue: <int>[])
+  final List<int> goalIds;
+  @JsonKey(name: 'revision')
+  final int revision;
+  static const fromJsonFactory = _$GoalHomeWriteFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is GoalHomeWrite &&
+            (identical(other.goalIds, goalIds) ||
+                const DeepCollectionEquality().equals(
+                  other.goalIds,
+                  goalIds,
+                )) &&
+            (identical(other.revision, revision) ||
+                const DeepCollectionEquality().equals(
+                  other.revision,
+                  revision,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(goalIds) ^
+      const DeepCollectionEquality().hash(revision) ^
+      runtimeType.hashCode;
+}
+
+extension $GoalHomeWriteExtension on GoalHomeWrite {
+  GoalHomeWrite copyWith({List<int>? goalIds, int? revision}) {
+    return GoalHomeWrite(
+      goalIds: goalIds ?? this.goalIds,
+      revision: revision ?? this.revision,
+    );
+  }
+
+  GoalHomeWrite copyWithWrapped({
+    Wrapped<List<int>>? goalIds,
+    Wrapped<int>? revision,
+  }) {
+    return GoalHomeWrite(
+      goalIds: (goalIds != null ? goalIds.value : this.goalIds),
+      revision: (revision != null ? revision.value : this.revision),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class GoalView {
+  const GoalView({
+    this.content,
+    this.creatorId,
+    this.editedAt,
+    this.id,
+    this.state,
+  });
+
+  factory GoalView.fromJson(Map<String, dynamic> json) =>
+      _$GoalViewFromJson(json);
+
+  static const toJsonFactory = _$GoalViewToJson;
+  Map<String, dynamic> toJson() => _$GoalViewToJson(this);
+
+  @JsonKey(name: 'content')
+  final String? content;
+  @JsonKey(name: 'creatorId')
+  final int? creatorId;
+  @JsonKey(name: 'editedAt')
+  final DateTime? editedAt;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(
+    name: 'state',
+    toJson: goalViewStateNullableToJson,
+    fromJson: goalViewStateNullableFromJson,
+  )
+  final enums.GoalViewState? state;
+  static const fromJsonFactory = _$GoalViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is GoalView &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.creatorId, creatorId) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorId,
+                  creatorId,
+                )) &&
+            (identical(other.editedAt, editedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.editedAt,
+                  editedAt,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.state, state) ||
+                const DeepCollectionEquality().equals(other.state, state)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(creatorId) ^
+      const DeepCollectionEquality().hash(editedAt) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(state) ^
+      runtimeType.hashCode;
+}
+
+extension $GoalViewExtension on GoalView {
+  GoalView copyWith({
+    String? content,
+    int? creatorId,
+    DateTime? editedAt,
+    int? id,
+    enums.GoalViewState? state,
+  }) {
+    return GoalView(
+      content: content ?? this.content,
+      creatorId: creatorId ?? this.creatorId,
+      editedAt: editedAt ?? this.editedAt,
+      id: id ?? this.id,
+      state: state ?? this.state,
+    );
+  }
+
+  GoalView copyWithWrapped({
+    Wrapped<String?>? content,
+    Wrapped<int?>? creatorId,
+    Wrapped<DateTime?>? editedAt,
+    Wrapped<int?>? id,
+    Wrapped<enums.GoalViewState?>? state,
+  }) {
+    return GoalView(
+      content: (content != null ? content.value : this.content),
+      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
+      editedAt: (editedAt != null ? editedAt.value : this.editedAt),
+      id: (id != null ? id.value : this.id),
+      state: (state != null ? state.value : this.state),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class GoalWrite {
+  const GoalWrite({required this.content});
+
+  factory GoalWrite.fromJson(Map<String, dynamic> json) =>
+      _$GoalWriteFromJson(json);
+
+  static const toJsonFactory = _$GoalWriteToJson;
+  Map<String, dynamic> toJson() => _$GoalWriteToJson(this);
+
+  @JsonKey(name: 'content')
+  final String content;
+  static const fromJsonFactory = _$GoalWriteFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is GoalWrite &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(other.content, content)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^ runtimeType.hashCode;
+}
+
+extension $GoalWriteExtension on GoalWrite {
+  GoalWrite copyWith({String? content}) {
+    return GoalWrite(content: content ?? this.content);
+  }
+
+  GoalWrite copyWithWrapped({Wrapped<String>? content}) {
+    return GoalWrite(content: (content != null ? content.value : this.content));
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class JournalDayCount {
+  const JournalDayCount({this.count, this.date});
+
+  factory JournalDayCount.fromJson(Map<String, dynamic> json) =>
+      _$JournalDayCountFromJson(json);
+
+  static const toJsonFactory = _$JournalDayCountToJson;
+  Map<String, dynamic> toJson() => _$JournalDayCountToJson(this);
+
+  @JsonKey(name: 'count')
+  final int? count;
+  @JsonKey(name: 'date', toJson: _dateToJson)
+  final DateTime? date;
+  static const fromJsonFactory = _$JournalDayCountFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is JournalDayCount &&
+            (identical(other.count, count) ||
+                const DeepCollectionEquality().equals(other.count, count)) &&
+            (identical(other.date, date) ||
+                const DeepCollectionEquality().equals(other.date, date)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(count) ^
+      const DeepCollectionEquality().hash(date) ^
+      runtimeType.hashCode;
+}
+
+extension $JournalDayCountExtension on JournalDayCount {
+  JournalDayCount copyWith({int? count, DateTime? date}) {
+    return JournalDayCount(count: count ?? this.count, date: date ?? this.date);
+  }
+
+  JournalDayCount copyWithWrapped({
+    Wrapped<int?>? count,
+    Wrapped<DateTime?>? date,
+  }) {
+    return JournalDayCount(
+      count: (count != null ? count.value : this.count),
+      date: (date != null ? date.value : this.date),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class JournalSaveResult {
+  const JournalSaveResult({this.generation, this.journal, this.saved});
+
+  factory JournalSaveResult.fromJson(Map<String, dynamic> json) =>
+      _$JournalSaveResultFromJson(json);
+
+  static const toJsonFactory = _$JournalSaveResultToJson;
+  Map<String, dynamic> toJson() => _$JournalSaveResultToJson(this);
+
+  @JsonKey(name: 'generation')
+  final GenerationResult? generation;
+  @JsonKey(name: 'journal')
+  final JournalView? journal;
+  @JsonKey(name: 'saved')
+  final bool? saved;
+  static const fromJsonFactory = _$JournalSaveResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is JournalSaveResult &&
+            (identical(other.generation, generation) ||
+                const DeepCollectionEquality().equals(
+                  other.generation,
+                  generation,
+                )) &&
+            (identical(other.journal, journal) ||
+                const DeepCollectionEquality().equals(
+                  other.journal,
+                  journal,
+                )) &&
+            (identical(other.saved, saved) ||
+                const DeepCollectionEquality().equals(other.saved, saved)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(generation) ^
+      const DeepCollectionEquality().hash(journal) ^
+      const DeepCollectionEquality().hash(saved) ^
+      runtimeType.hashCode;
+}
+
+extension $JournalSaveResultExtension on JournalSaveResult {
+  JournalSaveResult copyWith({
+    GenerationResult? generation,
+    JournalView? journal,
+    bool? saved,
+  }) {
+    return JournalSaveResult(
+      generation: generation ?? this.generation,
+      journal: journal ?? this.journal,
+      saved: saved ?? this.saved,
+    );
+  }
+
+  JournalSaveResult copyWithWrapped({
+    Wrapped<GenerationResult?>? generation,
+    Wrapped<JournalView?>? journal,
+    Wrapped<bool?>? saved,
+  }) {
+    return JournalSaveResult(
+      generation: (generation != null ? generation.value : this.generation),
+      journal: (journal != null ? journal.value : this.journal),
+      saved: (saved != null ? saved.value : this.saved),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class JournalView {
+  const JournalView({this.content, this.creatorId, this.date, this.id});
+
+  factory JournalView.fromJson(Map<String, dynamic> json) =>
+      _$JournalViewFromJson(json);
+
+  static const toJsonFactory = _$JournalViewToJson;
+  Map<String, dynamic> toJson() => _$JournalViewToJson(this);
+
+  @JsonKey(name: 'content')
+  final String? content;
+  @JsonKey(name: 'creatorId')
+  final int? creatorId;
+  @JsonKey(name: 'date', toJson: _dateToJson)
+  final DateTime? date;
+  @JsonKey(name: 'id')
+  final int? id;
+  static const fromJsonFactory = _$JournalViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is JournalView &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.creatorId, creatorId) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorId,
+                  creatorId,
+                )) &&
+            (identical(other.date, date) ||
+                const DeepCollectionEquality().equals(other.date, date)) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(creatorId) ^
+      const DeepCollectionEquality().hash(date) ^
+      const DeepCollectionEquality().hash(id) ^
+      runtimeType.hashCode;
+}
+
+extension $JournalViewExtension on JournalView {
+  JournalView copyWith({
+    String? content,
+    int? creatorId,
+    DateTime? date,
+    int? id,
+  }) {
+    return JournalView(
+      content: content ?? this.content,
+      creatorId: creatorId ?? this.creatorId,
+      date: date ?? this.date,
+      id: id ?? this.id,
+    );
+  }
+
+  JournalView copyWithWrapped({
+    Wrapped<String?>? content,
+    Wrapped<int?>? creatorId,
+    Wrapped<DateTime?>? date,
+    Wrapped<int?>? id,
+  }) {
+    return JournalView(
+      content: (content != null ? content.value : this.content),
+      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
+      date: (date != null ? date.value : this.date),
+      id: (id != null ? id.value : this.id),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class JournalWrite {
+  const JournalWrite({
+    required this.content,
+    required this.creatorId,
+    required this.date,
+  });
+
+  factory JournalWrite.fromJson(Map<String, dynamic> json) =>
+      _$JournalWriteFromJson(json);
+
+  static const toJsonFactory = _$JournalWriteToJson;
+  Map<String, dynamic> toJson() => _$JournalWriteToJson(this);
+
+  @JsonKey(name: 'content')
+  final String content;
+  @JsonKey(name: 'creatorId')
+  final int creatorId;
+  @JsonKey(name: 'date', toJson: _dateToJson)
+  final DateTime date;
+  static const fromJsonFactory = _$JournalWriteFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is JournalWrite &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.creatorId, creatorId) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorId,
+                  creatorId,
+                )) &&
+            (identical(other.date, date) ||
+                const DeepCollectionEquality().equals(other.date, date)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(creatorId) ^
+      const DeepCollectionEquality().hash(date) ^
+      runtimeType.hashCode;
+}
+
+extension $JournalWriteExtension on JournalWrite {
+  JournalWrite copyWith({String? content, int? creatorId, DateTime? date}) {
+    return JournalWrite(
+      content: content ?? this.content,
+      creatorId: creatorId ?? this.creatorId,
+      date: date ?? this.date,
+    );
+  }
+
+  JournalWrite copyWithWrapped({
+    Wrapped<String>? content,
+    Wrapped<int>? creatorId,
+    Wrapped<DateTime>? date,
+  }) {
+    return JournalWrite(
+      content: (content != null ? content.value : this.content),
+      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
+      date: (date != null ? date.value : this.date),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultGoalView {
+  const PageResultGoalView({
     this.items,
+    this.last,
     this.page,
     this.size,
     this.total,
   });
 
-  factory PageResponseTaskSummaryResponse.fromJson(Map<String, dynamic> json) =>
-      _$PageResponseTaskSummaryResponseFromJson(json);
+  factory PageResultGoalView.fromJson(Map<String, dynamic> json) =>
+      _$PageResultGoalViewFromJson(json);
 
-  static const toJsonFactory = _$PageResponseTaskSummaryResponseToJson;
-  Map<String, dynamic> toJson() =>
-      _$PageResponseTaskSummaryResponseToJson(this);
+  static const toJsonFactory = _$PageResultGoalViewToJson;
+  Map<String, dynamic> toJson() => _$PageResultGoalViewToJson(this);
 
-  @JsonKey(name: 'hasNext')
-  final bool? hasNext;
-  @JsonKey(name: 'items', defaultValue: <TaskSummaryResponse>[])
-  final List<TaskSummaryResponse>? items;
+  @JsonKey(name: 'items', defaultValue: <GoalView>[])
+  final List<GoalView>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
   @JsonKey(name: 'page')
   final int? page;
   @JsonKey(name: 'size')
   final int? size;
   @JsonKey(name: 'total')
   final int? total;
-  static const fromJsonFactory = _$PageResponseTaskSummaryResponseFromJson;
+  static const fromJsonFactory = _$PageResultGoalViewFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other is PageResponseTaskSummaryResponse &&
-            (identical(other.hasNext, hasNext) ||
-                const DeepCollectionEquality().equals(
-                  other.hasNext,
-                  hasNext,
-                )) &&
+        (other is PageResultGoalView &&
             (identical(other.items, items) ||
                 const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
             (identical(other.page, page) ||
                 const DeepCollectionEquality().equals(other.page, page)) &&
             (identical(other.size, size) ||
@@ -888,42 +1999,41 @@ class PageResponseTaskSummaryResponse {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(hasNext) ^
       const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
       const DeepCollectionEquality().hash(page) ^
       const DeepCollectionEquality().hash(size) ^
       const DeepCollectionEquality().hash(total) ^
       runtimeType.hashCode;
 }
 
-extension $PageResponseTaskSummaryResponseExtension
-    on PageResponseTaskSummaryResponse {
-  PageResponseTaskSummaryResponse copyWith({
-    bool? hasNext,
-    List<TaskSummaryResponse>? items,
+extension $PageResultGoalViewExtension on PageResultGoalView {
+  PageResultGoalView copyWith({
+    List<GoalView>? items,
+    bool? last,
     int? page,
     int? size,
     int? total,
   }) {
-    return PageResponseTaskSummaryResponse(
-      hasNext: hasNext ?? this.hasNext,
+    return PageResultGoalView(
       items: items ?? this.items,
+      last: last ?? this.last,
       page: page ?? this.page,
       size: size ?? this.size,
       total: total ?? this.total,
     );
   }
 
-  PageResponseTaskSummaryResponse copyWithWrapped({
-    Wrapped<bool?>? hasNext,
-    Wrapped<List<TaskSummaryResponse>?>? items,
+  PageResultGoalView copyWithWrapped({
+    Wrapped<List<GoalView>?>? items,
+    Wrapped<bool?>? last,
     Wrapped<int?>? page,
     Wrapped<int?>? size,
     Wrapped<int?>? total,
   }) {
-    return PageResponseTaskSummaryResponse(
-      hasNext: (hasNext != null ? hasNext.value : this.hasNext),
+    return PageResultGoalView(
       items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
       page: (page != null ? page.value : this.page),
       size: (size != null ? size.value : this.size),
       total: (total != null ? total.value : this.total),
@@ -932,47 +2042,132 @@ extension $PageResponseTaskSummaryResponseExtension
 }
 
 @JsonSerializable(explicitToJson: true)
-class TaskCreateRequest {
-  const TaskCreateRequest({
-    this.detail,
-    required this.endTime,
-    required this.name,
-    required this.startTime,
+class PageResultJournalView {
+  const PageResultJournalView({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
   });
 
-  factory TaskCreateRequest.fromJson(Map<String, dynamic> json) =>
-      _$TaskCreateRequestFromJson(json);
+  factory PageResultJournalView.fromJson(Map<String, dynamic> json) =>
+      _$PageResultJournalViewFromJson(json);
 
-  static const toJsonFactory = _$TaskCreateRequestToJson;
-  Map<String, dynamic> toJson() => _$TaskCreateRequestToJson(this);
+  static const toJsonFactory = _$PageResultJournalViewToJson;
+  Map<String, dynamic> toJson() => _$PageResultJournalViewToJson(this);
 
-  @JsonKey(name: 'detail')
-  final String? detail;
-  @JsonKey(name: 'endTime')
-  final DateTime endTime;
-  @JsonKey(name: 'name')
-  final String name;
-  @JsonKey(name: 'startTime')
-  final DateTime startTime;
-  static const fromJsonFactory = _$TaskCreateRequestFromJson;
+  @JsonKey(name: 'items', defaultValue: <JournalView>[])
+  final List<JournalView>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultJournalViewFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other is TaskCreateRequest &&
-            (identical(other.detail, detail) ||
-                const DeepCollectionEquality().equals(other.detail, detail)) &&
-            (identical(other.endTime, endTime) ||
+        (other is PageResultJournalView &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultJournalViewExtension on PageResultJournalView {
+  PageResultJournalView copyWith({
+    List<JournalView>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultJournalView(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultJournalView copyWithWrapped({
+    Wrapped<List<JournalView>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultJournalView(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ReportContent {
+  const ReportContent({this.careerAdvice, this.portrait, this.recentAdvice});
+
+  factory ReportContent.fromJson(Map<String, dynamic> json) =>
+      _$ReportContentFromJson(json);
+
+  static const toJsonFactory = _$ReportContentToJson;
+  Map<String, dynamic> toJson() => _$ReportContentToJson(this);
+
+  @JsonKey(name: 'careerAdvice')
+  final String? careerAdvice;
+  @JsonKey(name: 'portrait')
+  final String? portrait;
+  @JsonKey(name: 'recentAdvice')
+  final String? recentAdvice;
+  static const fromJsonFactory = _$ReportContentFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ReportContent &&
+            (identical(other.careerAdvice, careerAdvice) ||
                 const DeepCollectionEquality().equals(
-                  other.endTime,
-                  endTime,
+                  other.careerAdvice,
+                  careerAdvice,
                 )) &&
-            (identical(other.name, name) ||
-                const DeepCollectionEquality().equals(other.name, name)) &&
-            (identical(other.startTime, startTime) ||
+            (identical(other.portrait, portrait) ||
                 const DeepCollectionEquality().equals(
-                  other.startTime,
-                  startTime,
+                  other.portrait,
+                  portrait,
+                )) &&
+            (identical(other.recentAdvice, recentAdvice) ||
+                const DeepCollectionEquality().equals(
+                  other.recentAdvice,
+                  recentAdvice,
                 )));
   }
 
@@ -981,133 +2176,98 @@ class TaskCreateRequest {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(detail) ^
-      const DeepCollectionEquality().hash(endTime) ^
-      const DeepCollectionEquality().hash(name) ^
-      const DeepCollectionEquality().hash(startTime) ^
+      const DeepCollectionEquality().hash(careerAdvice) ^
+      const DeepCollectionEquality().hash(portrait) ^
+      const DeepCollectionEquality().hash(recentAdvice) ^
       runtimeType.hashCode;
 }
 
-extension $TaskCreateRequestExtension on TaskCreateRequest {
-  TaskCreateRequest copyWith({
-    String? detail,
-    DateTime? endTime,
-    String? name,
-    DateTime? startTime,
+extension $ReportContentExtension on ReportContent {
+  ReportContent copyWith({
+    String? careerAdvice,
+    String? portrait,
+    String? recentAdvice,
   }) {
-    return TaskCreateRequest(
-      detail: detail ?? this.detail,
-      endTime: endTime ?? this.endTime,
-      name: name ?? this.name,
-      startTime: startTime ?? this.startTime,
+    return ReportContent(
+      careerAdvice: careerAdvice ?? this.careerAdvice,
+      portrait: portrait ?? this.portrait,
+      recentAdvice: recentAdvice ?? this.recentAdvice,
     );
   }
 
-  TaskCreateRequest copyWithWrapped({
-    Wrapped<String?>? detail,
-    Wrapped<DateTime>? endTime,
-    Wrapped<String>? name,
-    Wrapped<DateTime>? startTime,
+  ReportContent copyWithWrapped({
+    Wrapped<String?>? careerAdvice,
+    Wrapped<String?>? portrait,
+    Wrapped<String?>? recentAdvice,
   }) {
-    return TaskCreateRequest(
-      detail: (detail != null ? detail.value : this.detail),
-      endTime: (endTime != null ? endTime.value : this.endTime),
-      name: (name != null ? name.value : this.name),
-      startTime: (startTime != null ? startTime.value : this.startTime),
+    return ReportContent(
+      careerAdvice: (careerAdvice != null
+          ? careerAdvice.value
+          : this.careerAdvice),
+      portrait: (portrait != null ? portrait.value : this.portrait),
+      recentAdvice: (recentAdvice != null
+          ? recentAdvice.value
+          : this.recentAdvice),
     );
   }
 }
 
 @JsonSerializable(explicitToJson: true)
-class TaskDetailResponse {
-  const TaskDetailResponse({
-    this.completedTime,
-    this.createdTime,
-    this.creatorId,
-    this.detail,
-    this.endTime,
+class ReportView {
+  const ReportView({
+    this.content,
+    this.date,
+    this.holderId,
     this.id,
-    this.name,
-    this.source,
-    this.startTime,
-    this.status,
+    this.latestGenerationCode,
+    this.present,
   });
 
-  factory TaskDetailResponse.fromJson(Map<String, dynamic> json) =>
-      _$TaskDetailResponseFromJson(json);
+  factory ReportView.fromJson(Map<String, dynamic> json) =>
+      _$ReportViewFromJson(json);
 
-  static const toJsonFactory = _$TaskDetailResponseToJson;
-  Map<String, dynamic> toJson() => _$TaskDetailResponseToJson(this);
+  static const toJsonFactory = _$ReportViewToJson;
+  Map<String, dynamic> toJson() => _$ReportViewToJson(this);
 
-  @JsonKey(name: 'completedTime')
-  final DateTime? completedTime;
-  @JsonKey(name: 'createdTime')
-  final DateTime? createdTime;
-  @JsonKey(name: 'creatorId')
-  final int? creatorId;
-  @JsonKey(name: 'detail')
-  final String? detail;
-  @JsonKey(name: 'endTime')
-  final DateTime? endTime;
+  @JsonKey(name: 'content')
+  final ReportContent? content;
+  @JsonKey(name: 'date', toJson: _dateToJson)
+  final DateTime? date;
+  @JsonKey(name: 'holderId')
+  final int? holderId;
   @JsonKey(name: 'id')
   final int? id;
-  @JsonKey(name: 'name')
-  final String? name;
-  @JsonKey(
-    name: 'source',
-    toJson: taskDetailResponseSourceNullableToJson,
-    fromJson: taskDetailResponseSourceNullableFromJson,
-  )
-  final enums.TaskDetailResponseSource? source;
-  @JsonKey(name: 'startTime')
-  final DateTime? startTime;
-  @JsonKey(
-    name: 'status',
-    toJson: taskDetailResponseStatusNullableToJson,
-    fromJson: taskDetailResponseStatusNullableFromJson,
-  )
-  final enums.TaskDetailResponseStatus? status;
-  static const fromJsonFactory = _$TaskDetailResponseFromJson;
+  @JsonKey(name: 'latestGenerationCode')
+  final String? latestGenerationCode;
+  @JsonKey(name: 'present')
+  final bool? present;
+  static const fromJsonFactory = _$ReportViewFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other is TaskDetailResponse &&
-            (identical(other.completedTime, completedTime) ||
+        (other is ReportView &&
+            (identical(other.content, content) ||
                 const DeepCollectionEquality().equals(
-                  other.completedTime,
-                  completedTime,
+                  other.content,
+                  content,
                 )) &&
-            (identical(other.createdTime, createdTime) ||
+            (identical(other.date, date) ||
+                const DeepCollectionEquality().equals(other.date, date)) &&
+            (identical(other.holderId, holderId) ||
                 const DeepCollectionEquality().equals(
-                  other.createdTime,
-                  createdTime,
-                )) &&
-            (identical(other.creatorId, creatorId) ||
-                const DeepCollectionEquality().equals(
-                  other.creatorId,
-                  creatorId,
-                )) &&
-            (identical(other.detail, detail) ||
-                const DeepCollectionEquality().equals(other.detail, detail)) &&
-            (identical(other.endTime, endTime) ||
-                const DeepCollectionEquality().equals(
-                  other.endTime,
-                  endTime,
+                  other.holderId,
+                  holderId,
                 )) &&
             (identical(other.id, id) ||
                 const DeepCollectionEquality().equals(other.id, id)) &&
-            (identical(other.name, name) ||
-                const DeepCollectionEquality().equals(other.name, name)) &&
-            (identical(other.source, source) ||
-                const DeepCollectionEquality().equals(other.source, source)) &&
-            (identical(other.startTime, startTime) ||
+            (identical(other.latestGenerationCode, latestGenerationCode) ||
                 const DeepCollectionEquality().equals(
-                  other.startTime,
-                  startTime,
+                  other.latestGenerationCode,
+                  latestGenerationCode,
                 )) &&
-            (identical(other.status, status) ||
-                const DeepCollectionEquality().equals(other.status, status)));
+            (identical(other.present, present) ||
+                const DeepCollectionEquality().equals(other.present, present)));
   }
 
   @override
@@ -1115,788 +2275,196 @@ class TaskDetailResponse {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(completedTime) ^
-      const DeepCollectionEquality().hash(createdTime) ^
-      const DeepCollectionEquality().hash(creatorId) ^
-      const DeepCollectionEquality().hash(detail) ^
-      const DeepCollectionEquality().hash(endTime) ^
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(date) ^
+      const DeepCollectionEquality().hash(holderId) ^
       const DeepCollectionEquality().hash(id) ^
-      const DeepCollectionEquality().hash(name) ^
-      const DeepCollectionEquality().hash(source) ^
-      const DeepCollectionEquality().hash(startTime) ^
-      const DeepCollectionEquality().hash(status) ^
+      const DeepCollectionEquality().hash(latestGenerationCode) ^
+      const DeepCollectionEquality().hash(present) ^
       runtimeType.hashCode;
 }
 
-extension $TaskDetailResponseExtension on TaskDetailResponse {
-  TaskDetailResponse copyWith({
-    DateTime? completedTime,
-    DateTime? createdTime,
-    int? creatorId,
-    String? detail,
-    DateTime? endTime,
+extension $ReportViewExtension on ReportView {
+  ReportView copyWith({
+    ReportContent? content,
+    DateTime? date,
+    int? holderId,
     int? id,
-    String? name,
-    enums.TaskDetailResponseSource? source,
-    DateTime? startTime,
-    enums.TaskDetailResponseStatus? status,
+    String? latestGenerationCode,
+    bool? present,
   }) {
-    return TaskDetailResponse(
-      completedTime: completedTime ?? this.completedTime,
-      createdTime: createdTime ?? this.createdTime,
-      creatorId: creatorId ?? this.creatorId,
-      detail: detail ?? this.detail,
-      endTime: endTime ?? this.endTime,
+    return ReportView(
+      content: content ?? this.content,
+      date: date ?? this.date,
+      holderId: holderId ?? this.holderId,
       id: id ?? this.id,
-      name: name ?? this.name,
-      source: source ?? this.source,
-      startTime: startTime ?? this.startTime,
-      status: status ?? this.status,
+      latestGenerationCode: latestGenerationCode ?? this.latestGenerationCode,
+      present: present ?? this.present,
     );
   }
 
-  TaskDetailResponse copyWithWrapped({
-    Wrapped<DateTime?>? completedTime,
-    Wrapped<DateTime?>? createdTime,
-    Wrapped<int?>? creatorId,
-    Wrapped<String?>? detail,
-    Wrapped<DateTime?>? endTime,
+  ReportView copyWithWrapped({
+    Wrapped<ReportContent?>? content,
+    Wrapped<DateTime?>? date,
+    Wrapped<int?>? holderId,
     Wrapped<int?>? id,
-    Wrapped<String?>? name,
-    Wrapped<enums.TaskDetailResponseSource?>? source,
-    Wrapped<DateTime?>? startTime,
-    Wrapped<enums.TaskDetailResponseStatus?>? status,
+    Wrapped<String?>? latestGenerationCode,
+    Wrapped<bool?>? present,
   }) {
-    return TaskDetailResponse(
-      completedTime: (completedTime != null
-          ? completedTime.value
-          : this.completedTime),
-      createdTime: (createdTime != null ? createdTime.value : this.createdTime),
-      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
-      detail: (detail != null ? detail.value : this.detail),
-      endTime: (endTime != null ? endTime.value : this.endTime),
+    return ReportView(
+      content: (content != null ? content.value : this.content),
+      date: (date != null ? date.value : this.date),
+      holderId: (holderId != null ? holderId.value : this.holderId),
       id: (id != null ? id.value : this.id),
-      name: (name != null ? name.value : this.name),
-      source: (source != null ? source.value : this.source),
-      startTime: (startTime != null ? startTime.value : this.startTime),
-      status: (status != null ? status.value : this.status),
+      latestGenerationCode: (latestGenerationCode != null
+          ? latestGenerationCode.value
+          : this.latestGenerationCode),
+      present: (present != null ? present.value : this.present),
     );
   }
 }
 
-@JsonSerializable(explicitToJson: true)
-class TaskEditRequest {
-  const TaskEditRequest({
-    this.detail,
-    required this.endTime,
-    required this.name,
-    required this.startTime,
-  });
-
-  factory TaskEditRequest.fromJson(Map<String, dynamic> json) =>
-      _$TaskEditRequestFromJson(json);
-
-  static const toJsonFactory = _$TaskEditRequestToJson;
-  Map<String, dynamic> toJson() => _$TaskEditRequestToJson(this);
-
-  @JsonKey(name: 'detail')
-  final String? detail;
-  @JsonKey(name: 'endTime')
-  final DateTime endTime;
-  @JsonKey(name: 'name')
-  final String name;
-  @JsonKey(name: 'startTime')
-  final DateTime startTime;
-  static const fromJsonFactory = _$TaskEditRequestFromJson;
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is TaskEditRequest &&
-            (identical(other.detail, detail) ||
-                const DeepCollectionEquality().equals(other.detail, detail)) &&
-            (identical(other.endTime, endTime) ||
-                const DeepCollectionEquality().equals(
-                  other.endTime,
-                  endTime,
-                )) &&
-            (identical(other.name, name) ||
-                const DeepCollectionEquality().equals(other.name, name)) &&
-            (identical(other.startTime, startTime) ||
-                const DeepCollectionEquality().equals(
-                  other.startTime,
-                  startTime,
-                )));
-  }
-
-  @override
-  String toString() => jsonEncode(this);
-
-  @override
-  int get hashCode =>
-      const DeepCollectionEquality().hash(detail) ^
-      const DeepCollectionEquality().hash(endTime) ^
-      const DeepCollectionEquality().hash(name) ^
-      const DeepCollectionEquality().hash(startTime) ^
-      runtimeType.hashCode;
+String? goalViewStateNullableToJson(enums.GoalViewState? goalViewState) {
+  return goalViewState?.value;
 }
 
-extension $TaskEditRequestExtension on TaskEditRequest {
-  TaskEditRequest copyWith({
-    String? detail,
-    DateTime? endTime,
-    String? name,
-    DateTime? startTime,
-  }) {
-    return TaskEditRequest(
-      detail: detail ?? this.detail,
-      endTime: endTime ?? this.endTime,
-      name: name ?? this.name,
-      startTime: startTime ?? this.startTime,
-    );
-  }
-
-  TaskEditRequest copyWithWrapped({
-    Wrapped<String?>? detail,
-    Wrapped<DateTime>? endTime,
-    Wrapped<String>? name,
-    Wrapped<DateTime>? startTime,
-  }) {
-    return TaskEditRequest(
-      detail: (detail != null ? detail.value : this.detail),
-      endTime: (endTime != null ? endTime.value : this.endTime),
-      name: (name != null ? name.value : this.name),
-      startTime: (startTime != null ? startTime.value : this.startTime),
-    );
-  }
+String? goalViewStateToJson(enums.GoalViewState goalViewState) {
+  return goalViewState.value;
 }
 
-@JsonSerializable(explicitToJson: true)
-class TaskReviewRequest {
-  const TaskReviewRequest({required this.decision});
-
-  factory TaskReviewRequest.fromJson(Map<String, dynamic> json) =>
-      _$TaskReviewRequestFromJson(json);
-
-  static const toJsonFactory = _$TaskReviewRequestToJson;
-  Map<String, dynamic> toJson() => _$TaskReviewRequestToJson(this);
-
-  @JsonKey(
-    name: 'decision',
-    toJson: taskReviewRequestDecisionToJson,
-    fromJson: taskReviewRequestDecisionFromJson,
-  )
-  final enums.TaskReviewRequestDecision decision;
-  static const fromJsonFactory = _$TaskReviewRequestFromJson;
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is TaskReviewRequest &&
-            (identical(other.decision, decision) ||
-                const DeepCollectionEquality().equals(
-                  other.decision,
-                  decision,
-                )));
-  }
-
-  @override
-  String toString() => jsonEncode(this);
-
-  @override
-  int get hashCode =>
-      const DeepCollectionEquality().hash(decision) ^ runtimeType.hashCode;
-}
-
-extension $TaskReviewRequestExtension on TaskReviewRequest {
-  TaskReviewRequest copyWith({enums.TaskReviewRequestDecision? decision}) {
-    return TaskReviewRequest(decision: decision ?? this.decision);
-  }
-
-  TaskReviewRequest copyWithWrapped({
-    Wrapped<enums.TaskReviewRequestDecision>? decision,
-  }) {
-    return TaskReviewRequest(
-      decision: (decision != null ? decision.value : this.decision),
-    );
-  }
-}
-
-@JsonSerializable(explicitToJson: true)
-class TaskSubmissionResponse {
-  const TaskSubmissionResponse({this.notice, this.task});
-
-  factory TaskSubmissionResponse.fromJson(Map<String, dynamic> json) =>
-      _$TaskSubmissionResponseFromJson(json);
-
-  static const toJsonFactory = _$TaskSubmissionResponseToJson;
-  Map<String, dynamic> toJson() => _$TaskSubmissionResponseToJson(this);
-
-  @JsonKey(name: 'notice')
-  final String? notice;
-  @JsonKey(name: 'task')
-  final TaskDetailResponse? task;
-  static const fromJsonFactory = _$TaskSubmissionResponseFromJson;
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is TaskSubmissionResponse &&
-            (identical(other.notice, notice) ||
-                const DeepCollectionEquality().equals(other.notice, notice)) &&
-            (identical(other.task, task) ||
-                const DeepCollectionEquality().equals(other.task, task)));
-  }
-
-  @override
-  String toString() => jsonEncode(this);
-
-  @override
-  int get hashCode =>
-      const DeepCollectionEquality().hash(notice) ^
-      const DeepCollectionEquality().hash(task) ^
-      runtimeType.hashCode;
-}
-
-extension $TaskSubmissionResponseExtension on TaskSubmissionResponse {
-  TaskSubmissionResponse copyWith({String? notice, TaskDetailResponse? task}) {
-    return TaskSubmissionResponse(
-      notice: notice ?? this.notice,
-      task: task ?? this.task,
-    );
-  }
-
-  TaskSubmissionResponse copyWithWrapped({
-    Wrapped<String?>? notice,
-    Wrapped<TaskDetailResponse?>? task,
-  }) {
-    return TaskSubmissionResponse(
-      notice: (notice != null ? notice.value : this.notice),
-      task: (task != null ? task.value : this.task),
-    );
-  }
-}
-
-@JsonSerializable(explicitToJson: true)
-class TaskSummaryResponse {
-  const TaskSummaryResponse({
-    this.creatorId,
-    this.endTime,
-    this.id,
-    this.name,
-    this.source,
-    this.startTime,
-    this.status,
-  });
-
-  factory TaskSummaryResponse.fromJson(Map<String, dynamic> json) =>
-      _$TaskSummaryResponseFromJson(json);
-
-  static const toJsonFactory = _$TaskSummaryResponseToJson;
-  Map<String, dynamic> toJson() => _$TaskSummaryResponseToJson(this);
-
-  @JsonKey(name: 'creatorId')
-  final int? creatorId;
-  @JsonKey(name: 'endTime')
-  final DateTime? endTime;
-  @JsonKey(name: 'id')
-  final int? id;
-  @JsonKey(name: 'name')
-  final String? name;
-  @JsonKey(
-    name: 'source',
-    toJson: taskSummaryResponseSourceNullableToJson,
-    fromJson: taskSummaryResponseSourceNullableFromJson,
-  )
-  final enums.TaskSummaryResponseSource? source;
-  @JsonKey(name: 'startTime')
-  final DateTime? startTime;
-  @JsonKey(
-    name: 'status',
-    toJson: taskSummaryResponseStatusNullableToJson,
-    fromJson: taskSummaryResponseStatusNullableFromJson,
-  )
-  final enums.TaskSummaryResponseStatus? status;
-  static const fromJsonFactory = _$TaskSummaryResponseFromJson;
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other is TaskSummaryResponse &&
-            (identical(other.creatorId, creatorId) ||
-                const DeepCollectionEquality().equals(
-                  other.creatorId,
-                  creatorId,
-                )) &&
-            (identical(other.endTime, endTime) ||
-                const DeepCollectionEquality().equals(
-                  other.endTime,
-                  endTime,
-                )) &&
-            (identical(other.id, id) ||
-                const DeepCollectionEquality().equals(other.id, id)) &&
-            (identical(other.name, name) ||
-                const DeepCollectionEquality().equals(other.name, name)) &&
-            (identical(other.source, source) ||
-                const DeepCollectionEquality().equals(other.source, source)) &&
-            (identical(other.startTime, startTime) ||
-                const DeepCollectionEquality().equals(
-                  other.startTime,
-                  startTime,
-                )) &&
-            (identical(other.status, status) ||
-                const DeepCollectionEquality().equals(other.status, status)));
-  }
-
-  @override
-  String toString() => jsonEncode(this);
-
-  @override
-  int get hashCode =>
-      const DeepCollectionEquality().hash(creatorId) ^
-      const DeepCollectionEquality().hash(endTime) ^
-      const DeepCollectionEquality().hash(id) ^
-      const DeepCollectionEquality().hash(name) ^
-      const DeepCollectionEquality().hash(source) ^
-      const DeepCollectionEquality().hash(startTime) ^
-      const DeepCollectionEquality().hash(status) ^
-      runtimeType.hashCode;
-}
-
-extension $TaskSummaryResponseExtension on TaskSummaryResponse {
-  TaskSummaryResponse copyWith({
-    int? creatorId,
-    DateTime? endTime,
-    int? id,
-    String? name,
-    enums.TaskSummaryResponseSource? source,
-    DateTime? startTime,
-    enums.TaskSummaryResponseStatus? status,
-  }) {
-    return TaskSummaryResponse(
-      creatorId: creatorId ?? this.creatorId,
-      endTime: endTime ?? this.endTime,
-      id: id ?? this.id,
-      name: name ?? this.name,
-      source: source ?? this.source,
-      startTime: startTime ?? this.startTime,
-      status: status ?? this.status,
-    );
-  }
-
-  TaskSummaryResponse copyWithWrapped({
-    Wrapped<int?>? creatorId,
-    Wrapped<DateTime?>? endTime,
-    Wrapped<int?>? id,
-    Wrapped<String?>? name,
-    Wrapped<enums.TaskSummaryResponseSource?>? source,
-    Wrapped<DateTime?>? startTime,
-    Wrapped<enums.TaskSummaryResponseStatus?>? status,
-  }) {
-    return TaskSummaryResponse(
-      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
-      endTime: (endTime != null ? endTime.value : this.endTime),
-      id: (id != null ? id.value : this.id),
-      name: (name != null ? name.value : this.name),
-      source: (source != null ? source.value : this.source),
-      startTime: (startTime != null ? startTime.value : this.startTime),
-      status: (status != null ? status.value : this.status),
-    );
-  }
-}
-
-String? taskDetailResponseSourceNullableToJson(
-  enums.TaskDetailResponseSource? taskDetailResponseSource,
-) {
-  return taskDetailResponseSource?.value;
-}
-
-String? taskDetailResponseSourceToJson(
-  enums.TaskDetailResponseSource taskDetailResponseSource,
-) {
-  return taskDetailResponseSource.value;
-}
-
-enums.TaskDetailResponseSource taskDetailResponseSourceFromJson(
-  Object? taskDetailResponseSource, [
-  enums.TaskDetailResponseSource? defaultValue,
+enums.GoalViewState goalViewStateFromJson(
+  Object? goalViewState, [
+  enums.GoalViewState? defaultValue,
 ]) {
-  return enums.TaskDetailResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskDetailResponseSource,
+  return enums.GoalViewState.values.firstWhereOrNull(
+        (e) => e.value == goalViewState,
       ) ??
       defaultValue ??
-      enums.TaskDetailResponseSource.swaggerGeneratedUnknown;
+      enums.GoalViewState.swaggerGeneratedUnknown;
 }
 
-enums.TaskDetailResponseSource? taskDetailResponseSourceNullableFromJson(
-  Object? taskDetailResponseSource, [
-  enums.TaskDetailResponseSource? defaultValue,
+enums.GoalViewState? goalViewStateNullableFromJson(
+  Object? goalViewState, [
+  enums.GoalViewState? defaultValue,
 ]) {
-  if (taskDetailResponseSource == null) {
+  if (goalViewState == null) {
     return null;
   }
-  return enums.TaskDetailResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskDetailResponseSource,
+  return enums.GoalViewState.values.firstWhereOrNull(
+        (e) => e.value == goalViewState,
       ) ??
       defaultValue;
 }
 
-String taskDetailResponseSourceExplodedListToJson(
-  List<enums.TaskDetailResponseSource>? taskDetailResponseSource,
+String goalViewStateExplodedListToJson(
+  List<enums.GoalViewState>? goalViewState,
 ) {
-  return taskDetailResponseSource?.map((e) => e.value!).join(',') ?? '';
+  return goalViewState?.map((e) => e.value!).join(',') ?? '';
 }
 
-List<String> taskDetailResponseSourceListToJson(
-  List<enums.TaskDetailResponseSource>? taskDetailResponseSource,
-) {
-  if (taskDetailResponseSource == null) {
+List<String> goalViewStateListToJson(List<enums.GoalViewState>? goalViewState) {
+  if (goalViewState == null) {
     return [];
   }
 
-  return taskDetailResponseSource.map((e) => e.value!).toList();
+  return goalViewState.map((e) => e.value!).toList();
 }
 
-List<enums.TaskDetailResponseSource> taskDetailResponseSourceListFromJson(
-  List? taskDetailResponseSource, [
-  List<enums.TaskDetailResponseSource>? defaultValue,
+List<enums.GoalViewState> goalViewStateListFromJson(
+  List? goalViewState, [
+  List<enums.GoalViewState>? defaultValue,
 ]) {
-  if (taskDetailResponseSource == null) {
+  if (goalViewState == null) {
     return defaultValue ?? [];
   }
 
-  return taskDetailResponseSource
-      .map((e) => taskDetailResponseSourceFromJson(e.toString()))
-      .toList();
+  return goalViewState.map((e) => goalViewStateFromJson(e.toString())).toList();
 }
 
-List<enums.TaskDetailResponseSource>?
-taskDetailResponseSourceNullableListFromJson(
-  List? taskDetailResponseSource, [
-  List<enums.TaskDetailResponseSource>? defaultValue,
+List<enums.GoalViewState>? goalViewStateNullableListFromJson(
+  List? goalViewState, [
+  List<enums.GoalViewState>? defaultValue,
 ]) {
-  if (taskDetailResponseSource == null) {
+  if (goalViewState == null) {
     return defaultValue;
   }
 
-  return taskDetailResponseSource
-      .map((e) => taskDetailResponseSourceFromJson(e.toString()))
-      .toList();
+  return goalViewState.map((e) => goalViewStateFromJson(e.toString())).toList();
 }
 
-String? taskDetailResponseStatusNullableToJson(
-  enums.TaskDetailResponseStatus? taskDetailResponseStatus,
+String? apiGoalsGetStateNullableToJson(
+  enums.ApiGoalsGetState? apiGoalsGetState,
 ) {
-  return taskDetailResponseStatus?.value;
+  return apiGoalsGetState?.value;
 }
 
-String? taskDetailResponseStatusToJson(
-  enums.TaskDetailResponseStatus taskDetailResponseStatus,
-) {
-  return taskDetailResponseStatus.value;
+String? apiGoalsGetStateToJson(enums.ApiGoalsGetState apiGoalsGetState) {
+  return apiGoalsGetState.value;
 }
 
-enums.TaskDetailResponseStatus taskDetailResponseStatusFromJson(
-  Object? taskDetailResponseStatus, [
-  enums.TaskDetailResponseStatus? defaultValue,
+enums.ApiGoalsGetState apiGoalsGetStateFromJson(
+  Object? apiGoalsGetState, [
+  enums.ApiGoalsGetState? defaultValue,
 ]) {
-  return enums.TaskDetailResponseStatus.values.firstWhereOrNull(
-        (e) => e.value == taskDetailResponseStatus,
+  return enums.ApiGoalsGetState.values.firstWhereOrNull(
+        (e) => e.value == apiGoalsGetState,
       ) ??
       defaultValue ??
-      enums.TaskDetailResponseStatus.swaggerGeneratedUnknown;
+      enums.ApiGoalsGetState.swaggerGeneratedUnknown;
 }
 
-enums.TaskDetailResponseStatus? taskDetailResponseStatusNullableFromJson(
-  Object? taskDetailResponseStatus, [
-  enums.TaskDetailResponseStatus? defaultValue,
+enums.ApiGoalsGetState? apiGoalsGetStateNullableFromJson(
+  Object? apiGoalsGetState, [
+  enums.ApiGoalsGetState? defaultValue,
 ]) {
-  if (taskDetailResponseStatus == null) {
+  if (apiGoalsGetState == null) {
     return null;
   }
-  return enums.TaskDetailResponseStatus.values.firstWhereOrNull(
-        (e) => e.value == taskDetailResponseStatus,
+  return enums.ApiGoalsGetState.values.firstWhereOrNull(
+        (e) => e.value == apiGoalsGetState,
       ) ??
       defaultValue;
 }
 
-String taskDetailResponseStatusExplodedListToJson(
-  List<enums.TaskDetailResponseStatus>? taskDetailResponseStatus,
+String apiGoalsGetStateExplodedListToJson(
+  List<enums.ApiGoalsGetState>? apiGoalsGetState,
 ) {
-  return taskDetailResponseStatus?.map((e) => e.value!).join(',') ?? '';
+  return apiGoalsGetState?.map((e) => e.value!).join(',') ?? '';
 }
 
-List<String> taskDetailResponseStatusListToJson(
-  List<enums.TaskDetailResponseStatus>? taskDetailResponseStatus,
+List<String> apiGoalsGetStateListToJson(
+  List<enums.ApiGoalsGetState>? apiGoalsGetState,
 ) {
-  if (taskDetailResponseStatus == null) {
+  if (apiGoalsGetState == null) {
     return [];
   }
 
-  return taskDetailResponseStatus.map((e) => e.value!).toList();
+  return apiGoalsGetState.map((e) => e.value!).toList();
 }
 
-List<enums.TaskDetailResponseStatus> taskDetailResponseStatusListFromJson(
-  List? taskDetailResponseStatus, [
-  List<enums.TaskDetailResponseStatus>? defaultValue,
+List<enums.ApiGoalsGetState> apiGoalsGetStateListFromJson(
+  List? apiGoalsGetState, [
+  List<enums.ApiGoalsGetState>? defaultValue,
 ]) {
-  if (taskDetailResponseStatus == null) {
+  if (apiGoalsGetState == null) {
     return defaultValue ?? [];
   }
 
-  return taskDetailResponseStatus
-      .map((e) => taskDetailResponseStatusFromJson(e.toString()))
+  return apiGoalsGetState
+      .map((e) => apiGoalsGetStateFromJson(e.toString()))
       .toList();
 }
 
-List<enums.TaskDetailResponseStatus>?
-taskDetailResponseStatusNullableListFromJson(
-  List? taskDetailResponseStatus, [
-  List<enums.TaskDetailResponseStatus>? defaultValue,
+List<enums.ApiGoalsGetState>? apiGoalsGetStateNullableListFromJson(
+  List? apiGoalsGetState, [
+  List<enums.ApiGoalsGetState>? defaultValue,
 ]) {
-  if (taskDetailResponseStatus == null) {
+  if (apiGoalsGetState == null) {
     return defaultValue;
   }
 
-  return taskDetailResponseStatus
-      .map((e) => taskDetailResponseStatusFromJson(e.toString()))
-      .toList();
-}
-
-String? taskReviewRequestDecisionNullableToJson(
-  enums.TaskReviewRequestDecision? taskReviewRequestDecision,
-) {
-  return taskReviewRequestDecision?.value;
-}
-
-String? taskReviewRequestDecisionToJson(
-  enums.TaskReviewRequestDecision taskReviewRequestDecision,
-) {
-  return taskReviewRequestDecision.value;
-}
-
-enums.TaskReviewRequestDecision taskReviewRequestDecisionFromJson(
-  Object? taskReviewRequestDecision, [
-  enums.TaskReviewRequestDecision? defaultValue,
-]) {
-  return enums.TaskReviewRequestDecision.values.firstWhereOrNull(
-        (e) => e.value == taskReviewRequestDecision,
-      ) ??
-      defaultValue ??
-      enums.TaskReviewRequestDecision.swaggerGeneratedUnknown;
-}
-
-enums.TaskReviewRequestDecision? taskReviewRequestDecisionNullableFromJson(
-  Object? taskReviewRequestDecision, [
-  enums.TaskReviewRequestDecision? defaultValue,
-]) {
-  if (taskReviewRequestDecision == null) {
-    return null;
-  }
-  return enums.TaskReviewRequestDecision.values.firstWhereOrNull(
-        (e) => e.value == taskReviewRequestDecision,
-      ) ??
-      defaultValue;
-}
-
-String taskReviewRequestDecisionExplodedListToJson(
-  List<enums.TaskReviewRequestDecision>? taskReviewRequestDecision,
-) {
-  return taskReviewRequestDecision?.map((e) => e.value!).join(',') ?? '';
-}
-
-List<String> taskReviewRequestDecisionListToJson(
-  List<enums.TaskReviewRequestDecision>? taskReviewRequestDecision,
-) {
-  if (taskReviewRequestDecision == null) {
-    return [];
-  }
-
-  return taskReviewRequestDecision.map((e) => e.value!).toList();
-}
-
-List<enums.TaskReviewRequestDecision> taskReviewRequestDecisionListFromJson(
-  List? taskReviewRequestDecision, [
-  List<enums.TaskReviewRequestDecision>? defaultValue,
-]) {
-  if (taskReviewRequestDecision == null) {
-    return defaultValue ?? [];
-  }
-
-  return taskReviewRequestDecision
-      .map((e) => taskReviewRequestDecisionFromJson(e.toString()))
-      .toList();
-}
-
-List<enums.TaskReviewRequestDecision>?
-taskReviewRequestDecisionNullableListFromJson(
-  List? taskReviewRequestDecision, [
-  List<enums.TaskReviewRequestDecision>? defaultValue,
-]) {
-  if (taskReviewRequestDecision == null) {
-    return defaultValue;
-  }
-
-  return taskReviewRequestDecision
-      .map((e) => taskReviewRequestDecisionFromJson(e.toString()))
-      .toList();
-}
-
-String? taskSummaryResponseSourceNullableToJson(
-  enums.TaskSummaryResponseSource? taskSummaryResponseSource,
-) {
-  return taskSummaryResponseSource?.value;
-}
-
-String? taskSummaryResponseSourceToJson(
-  enums.TaskSummaryResponseSource taskSummaryResponseSource,
-) {
-  return taskSummaryResponseSource.value;
-}
-
-enums.TaskSummaryResponseSource taskSummaryResponseSourceFromJson(
-  Object? taskSummaryResponseSource, [
-  enums.TaskSummaryResponseSource? defaultValue,
-]) {
-  return enums.TaskSummaryResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskSummaryResponseSource,
-      ) ??
-      defaultValue ??
-      enums.TaskSummaryResponseSource.swaggerGeneratedUnknown;
-}
-
-enums.TaskSummaryResponseSource? taskSummaryResponseSourceNullableFromJson(
-  Object? taskSummaryResponseSource, [
-  enums.TaskSummaryResponseSource? defaultValue,
-]) {
-  if (taskSummaryResponseSource == null) {
-    return null;
-  }
-  return enums.TaskSummaryResponseSource.values.firstWhereOrNull(
-        (e) => e.value == taskSummaryResponseSource,
-      ) ??
-      defaultValue;
-}
-
-String taskSummaryResponseSourceExplodedListToJson(
-  List<enums.TaskSummaryResponseSource>? taskSummaryResponseSource,
-) {
-  return taskSummaryResponseSource?.map((e) => e.value!).join(',') ?? '';
-}
-
-List<String> taskSummaryResponseSourceListToJson(
-  List<enums.TaskSummaryResponseSource>? taskSummaryResponseSource,
-) {
-  if (taskSummaryResponseSource == null) {
-    return [];
-  }
-
-  return taskSummaryResponseSource.map((e) => e.value!).toList();
-}
-
-List<enums.TaskSummaryResponseSource> taskSummaryResponseSourceListFromJson(
-  List? taskSummaryResponseSource, [
-  List<enums.TaskSummaryResponseSource>? defaultValue,
-]) {
-  if (taskSummaryResponseSource == null) {
-    return defaultValue ?? [];
-  }
-
-  return taskSummaryResponseSource
-      .map((e) => taskSummaryResponseSourceFromJson(e.toString()))
-      .toList();
-}
-
-List<enums.TaskSummaryResponseSource>?
-taskSummaryResponseSourceNullableListFromJson(
-  List? taskSummaryResponseSource, [
-  List<enums.TaskSummaryResponseSource>? defaultValue,
-]) {
-  if (taskSummaryResponseSource == null) {
-    return defaultValue;
-  }
-
-  return taskSummaryResponseSource
-      .map((e) => taskSummaryResponseSourceFromJson(e.toString()))
-      .toList();
-}
-
-String? taskSummaryResponseStatusNullableToJson(
-  enums.TaskSummaryResponseStatus? taskSummaryResponseStatus,
-) {
-  return taskSummaryResponseStatus?.value;
-}
-
-String? taskSummaryResponseStatusToJson(
-  enums.TaskSummaryResponseStatus taskSummaryResponseStatus,
-) {
-  return taskSummaryResponseStatus.value;
-}
-
-enums.TaskSummaryResponseStatus taskSummaryResponseStatusFromJson(
-  Object? taskSummaryResponseStatus, [
-  enums.TaskSummaryResponseStatus? defaultValue,
-]) {
-  return enums.TaskSummaryResponseStatus.values.firstWhereOrNull(
-        (e) => e.value == taskSummaryResponseStatus,
-      ) ??
-      defaultValue ??
-      enums.TaskSummaryResponseStatus.swaggerGeneratedUnknown;
-}
-
-enums.TaskSummaryResponseStatus? taskSummaryResponseStatusNullableFromJson(
-  Object? taskSummaryResponseStatus, [
-  enums.TaskSummaryResponseStatus? defaultValue,
-]) {
-  if (taskSummaryResponseStatus == null) {
-    return null;
-  }
-  return enums.TaskSummaryResponseStatus.values.firstWhereOrNull(
-        (e) => e.value == taskSummaryResponseStatus,
-      ) ??
-      defaultValue;
-}
-
-String taskSummaryResponseStatusExplodedListToJson(
-  List<enums.TaskSummaryResponseStatus>? taskSummaryResponseStatus,
-) {
-  return taskSummaryResponseStatus?.map((e) => e.value!).join(',') ?? '';
-}
-
-List<String> taskSummaryResponseStatusListToJson(
-  List<enums.TaskSummaryResponseStatus>? taskSummaryResponseStatus,
-) {
-  if (taskSummaryResponseStatus == null) {
-    return [];
-  }
-
-  return taskSummaryResponseStatus.map((e) => e.value!).toList();
-}
-
-List<enums.TaskSummaryResponseStatus> taskSummaryResponseStatusListFromJson(
-  List? taskSummaryResponseStatus, [
-  List<enums.TaskSummaryResponseStatus>? defaultValue,
-]) {
-  if (taskSummaryResponseStatus == null) {
-    return defaultValue ?? [];
-  }
-
-  return taskSummaryResponseStatus
-      .map((e) => taskSummaryResponseStatusFromJson(e.toString()))
-      .toList();
-}
-
-List<enums.TaskSummaryResponseStatus>?
-taskSummaryResponseStatusNullableListFromJson(
-  List? taskSummaryResponseStatus, [
-  List<enums.TaskSummaryResponseStatus>? defaultValue,
-]) {
-  if (taskSummaryResponseStatus == null) {
-    return defaultValue;
-  }
-
-  return taskSummaryResponseStatus
-      .map((e) => taskSummaryResponseStatusFromJson(e.toString()))
+  return apiGoalsGetState
+      .map((e) => apiGoalsGetStateFromJson(e.toString()))
       .toList();
 }
 

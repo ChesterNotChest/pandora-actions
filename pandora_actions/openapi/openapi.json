@@ -18,10 +18,10 @@
         },
         "type": "object"
       },
-      "ApiResponseCompletionRateResponse": {
+      "ApiResponseGoalHomeView": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/CompletionRateResponse"
+            "$ref": "#/components/schemas/GoalHomeView"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -32,10 +32,10 @@
         },
         "type": "object"
       },
-      "ApiResponsePageResponseTaskSummaryResponse": {
+      "ApiResponseGoalView": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/PageResponseTaskSummaryResponse"
+            "$ref": "#/components/schemas/GoalView"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -46,10 +46,10 @@
         },
         "type": "object"
       },
-      "ApiResponseTaskDetailResponse": {
+      "ApiResponseJournalSaveResult": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/TaskDetailResponse"
+            "$ref": "#/components/schemas/JournalSaveResult"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -60,10 +60,10 @@
         },
         "type": "object"
       },
-      "ApiResponseTaskSubmissionResponse": {
+      "ApiResponseJournalView": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/TaskSubmissionResponse"
+            "$ref": "#/components/schemas/JournalView"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -74,38 +74,254 @@
         },
         "type": "object"
       },
-      "CompletionRateResponse": {
+      "ApiResponseListJournalDayCount": {
         "properties": {
-          "applicable": {
-            "type": "boolean"
-          },
-          "completed": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "executable": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "month": {
-            "type": "string"
-          },
-          "ratePercent": {
-            "type": "number"
-          }
-        },
-        "type": "object"
-      },
-      "PageResponseTaskSummaryResponse": {
-        "properties": {
-          "hasNext": {
-            "type": "boolean"
-          },
-          "items": {
+          "data": {
             "items": {
-              "$ref": "#/components/schemas/TaskSummaryResponse"
+              "$ref": "#/components/schemas/JournalDayCount"
             },
             "type": "array"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseLong": {
+        "properties": {
+          "data": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultGoalView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultGoalView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultJournalView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultJournalView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseVoid": {
+        "properties": {
+          "data": {},
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "GenerationResult": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ReportView"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "GoalHomeView": {
+        "properties": {
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalView"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GoalHomeWrite": {
+        "properties": {
+          "goalIds": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 10,
+            "minItems": 0,
+            "type": "array"
+          },
+          "revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "goalIds",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "GoalView": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "editedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "IN_PROGRESS",
+              "ARCHIVED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GoalWrite": {
+        "properties": {
+          "content": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "type": "object"
+      },
+      "JournalDayCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "JournalSaveResult": {
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/GenerationResult"
+          },
+          "journal": {
+            "$ref": "#/components/schemas/JournalView"
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "JournalView": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "JournalWrite": {
+        "properties": {
+          "content": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "creatorId": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "creatorId",
+          "date"
+        ],
+        "type": "object"
+      },
+      "PageResultGoalView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GoalView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
           },
           "page": {
             "format": "int32",
@@ -122,175 +338,68 @@
         },
         "type": "object"
       },
-      "TaskCreateRequest": {
+      "PageResultJournalView": {
         "properties": {
-          "detail": {
-            "maxLength": 20000,
-            "minLength": 0,
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ReportContent": {
+        "properties": {
+          "careerAdvice": {
             "type": "string"
           },
-          "endTime": {
-            "format": "date-time",
+          "portrait": {
             "type": "string"
           },
-          "name": {
-            "maxLength": 200,
-            "minLength": 0,
-            "type": "string"
-          },
-          "startTime": {
-            "format": "date-time",
+          "recentAdvice": {
             "type": "string"
           }
         },
-        "required": [
-          "endTime",
-          "name",
-          "startTime"
-        ],
         "type": "object"
       },
-      "TaskDetailResponse": {
+      "ReportView": {
         "properties": {
-          "completedTime": {
-            "format": "date-time",
+          "content": {
+            "$ref": "#/components/schemas/ReportContent"
+          },
+          "date": {
+            "format": "date",
             "type": "string"
           },
-          "createdTime": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "creatorId": {
+          "holderId": {
             "format": "int64",
             "type": "integer"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "endTime": {
-            "format": "date-time",
-            "type": "string"
           },
           "id": {
             "format": "int64",
             "type": "integer"
           },
-          "name": {
+          "latestGenerationCode": {
             "type": "string"
           },
-          "source": {
-            "enum": [
-              "COMPANY",
-              "PERSONAL"
-            ],
-            "type": "string"
-          },
-          "startTime": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "PENDING_REVIEW",
-              "REJECTED",
-              "IN_PROGRESS",
-              "CLOSED"
-            ],
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "TaskEditRequest": {
-        "properties": {
-          "detail": {
-            "maxLength": 20000,
-            "minLength": 0,
-            "type": "string"
-          },
-          "endTime": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 200,
-            "minLength": 0,
-            "type": "string"
-          },
-          "startTime": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "endTime",
-          "name",
-          "startTime"
-        ],
-        "type": "object"
-      },
-      "TaskReviewRequest": {
-        "properties": {
-          "decision": {
-            "enum": [
-              "ACCEPT",
-              "REJECT"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "decision"
-        ],
-        "type": "object"
-      },
-      "TaskSubmissionResponse": {
-        "properties": {
-          "notice": {
-            "type": "string"
-          },
-          "task": {
-            "$ref": "#/components/schemas/TaskDetailResponse"
-          }
-        },
-        "type": "object"
-      },
-      "TaskSummaryResponse": {
-        "properties": {
-          "creatorId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "endTime": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "source": {
-            "enum": [
-              "COMPANY",
-              "PERSONAL"
-            ],
-            "type": "string"
-          },
-          "startTime": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "PENDING_REVIEW",
-              "REJECTED",
-              "IN_PROGRESS",
-              "CLOSED"
-            ],
-            "type": "string"
+          "present": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -304,13 +413,13 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/tasks": {
+    "/api/goals": {
       "get": {
-        "operationId": "list",
+        "operationId": "page",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -318,19 +427,14 @@
           },
           {
             "in": "query",
-            "name": "status",
+            "name": "state",
             "required": false,
             "schema": {
-              "items": {
-                "enum": [
-                  "PENDING_REVIEW",
-                  "REJECTED",
-                  "IN_PROGRESS",
-                  "CLOSED"
-                ],
-                "type": "string"
-              },
-              "type": "array"
+              "enum": [
+                "IN_PROGRESS",
+                "ARCHIVED"
+              ],
+              "type": "string"
             }
           },
           {
@@ -359,7 +463,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResponseTaskSummaryResponse"
+                  "$ref": "#/components/schemas/ApiResponsePageResultGoalView"
                 }
               }
             },
@@ -367,7 +471,7 @@
           }
         },
         "tags": [
-          "task-controller"
+          "goal-controller"
         ]
       },
       "post": {
@@ -375,7 +479,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -386,7 +490,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TaskCreateRequest"
+                "$ref": "#/components/schemas/GoalWrite"
               }
             }
           },
@@ -397,7 +501,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseTaskSubmissionResponse"
+                  "$ref": "#/components/schemas/ApiResponseGoalView"
                 }
               }
             },
@@ -405,17 +509,17 @@
           }
         },
         "tags": [
-          "task-controller"
+          "goal-controller"
         ]
       }
     },
-    "/api/tasks/completion-rate": {
+    "/api/goals/count": {
       "get": {
-        "operationId": "completionRate",
+        "operationId": "count",
         "parameters": [
           {
-            "in": "query",
-            "name": "month",
+            "in": "header",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -427,7 +531,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCompletionRateResponse"
+                  "$ref": "#/components/schemas/ApiResponseLong"
                 }
               }
             },
@@ -435,17 +539,85 @@
           }
         },
         "tags": [
-          "task-controller"
+          "goal-controller"
         ]
       }
     },
-    "/api/tasks/{taskId}": {
+    "/api/goals/home": {
       "get": {
-        "operationId": "detail",
+        "operationId": "home",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGoalHomeView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "goal-controller"
+        ]
+      },
+      "put": {
+        "operationId": "configure",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalHomeWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGoalHomeView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "goal-controller"
+        ]
+      }
+    },
+    "/api/goals/{id}": {
+      "delete": {
+        "operationId": "disable",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -453,7 +625,16 @@
           },
           {
             "in": "path",
-            "name": "taskId",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
             "required": true,
             "schema": {
               "format": "int64",
@@ -466,7 +647,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
+                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },
@@ -474,7 +655,44 @@
           }
         },
         "tags": [
-          "task-controller"
+          "goal-controller"
+        ]
+      },
+      "get": {
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGoalView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "goal-controller"
         ]
       },
       "put": {
@@ -482,7 +700,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -490,7 +708,7 @@
           },
           {
             "in": "path",
-            "name": "taskId",
+            "name": "id",
             "required": true,
             "schema": {
               "format": "int64",
@@ -502,7 +720,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TaskEditRequest"
+                "$ref": "#/components/schemas/GoalWrite"
               }
             }
           },
@@ -513,7 +731,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
+                  "$ref": "#/components/schemas/ApiResponseGoalView"
                 }
               }
             },
@@ -521,17 +739,17 @@
           }
         },
         "tags": [
-          "task-controller"
+          "goal-controller"
         ]
       }
     },
-    "/api/tasks/{taskId}/resubmit": {
+    "/api/goals/{id}/archive": {
       "post": {
-        "operationId": "resubmit",
+        "operationId": "archive",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -539,7 +757,316 @@
           },
           {
             "in": "path",
-            "name": "taskId",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseGoalView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "goal-controller"
+        ]
+      }
+    },
+    "/api/journals": {
+      "get": {
+        "operationId": "page_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creatorId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultJournalView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "journal-controller"
+        ]
+      }
+    },
+    "/api/journals/daily": {
+      "put": {
+        "operationId": "save",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJournalSaveResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "journal-controller"
+        ]
+      }
+    },
+    "/api/journals/green-wall": {
+      "get": {
+        "operationId": "greenWall",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListJournalDayCount"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "journal-controller"
+        ]
+      }
+    },
+    "/api/journals/recent": {
+      "get": {
+        "operationId": "recent",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creatorId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultJournalView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "journal-controller"
+        ]
+      }
+    },
+    "/api/journals/{id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseJournalView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "journal-controller"
+        ]
+      },
+      "put": {
+        "operationId": "rewrite",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "format": "int64",
@@ -551,7 +1078,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TaskEditRequest"
+                "$ref": "#/components/schemas/GoalWrite"
               }
             }
           },
@@ -562,7 +1089,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseTaskSubmissionResponse"
+                  "$ref": "#/components/schemas/ApiResponseJournalSaveResult"
                 }
               }
             },
@@ -570,95 +1097,7 @@
           }
         },
         "tags": [
-          "task-controller"
-        ]
-      }
-    },
-    "/api/tasks/{taskId}/review": {
-      "post": {
-        "operationId": "review",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-Actor-User-Id",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "taskId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TaskReviewRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "task-controller"
-        ]
-      }
-    },
-    "/api/tasks/{taskId}/terminate": {
-      "post": {
-        "operationId": "terminate",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-Actor-User-Id",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "taskId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "task-controller"
+          "journal-controller"
         ]
       }
     }
