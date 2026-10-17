@@ -123,4 +123,54 @@
 
 - 最终常规 Flutter 套件：1700 条全部通过；最终 release APK 构建成功（约 60.2 MB）。
 - 另尝试在真实 Chrome 执行控件套件，本机 Flutter 3.47.5 测试服务器存在 Windows 路径问题：子目录选择器的反斜线未转义；改用根入口后，CanvasKit 路由又因 Windows 路径与固定斜线前缀不匹配而返回 404（SDK `flutter_web_platform.dart` 的 `_localCanvasKitHandler`）。测试在加载阶段未开始，已停止并保留日志，不计为控件测试通过，也不修改 SDK／生产代码绕过。
-- 临时汇总入口已撤回，原有全部功能测试保留。生产 release 产物的 Chrome 预览与实际 JAR HTTP 验证均通过；两者不受该测试服务器问题影响。
+- 早期临时汇总入口曾撤回，原有全部功能测试保留。之后使用根目录专用入口及测试服务器资源映射完成真实 Chrome 验证，结果见后续记录。生产 release 产物的预览与实际 JAR HTTP 验证不受该测试服务器问题影响。
+
+## 2026-10-17：真实 Chrome 控件验收
+
+- 将原有刷新、登录、日志、个人十大拖动与管理端目标场景组合为显式浏览器入口，使用测试目录内既有应用输入及记录端口，不接入任何业务 API Mock。
+- 针对本机 SDK 测试服务器的 CanvasKit 路径问题，仅向本机 Flutter 测试宿主映射安装 SDK 的真实 JS／Wasm 原文件；未修改 SDK 或生产代码，未拦截业务请求。辅助脚本限制宿主和资源范围。
+- 实际 Chrome 执行 87 条全部通过，覆盖按钮点击、纵向／横向滚动、双向重排、取消、保存草稿、日志历史、主题／小屏／字号及目标两栏和全文阅读。保留原常规套件的全部场景，不以调用回调代替真实手势。
+- 浏览器专用入口显式调用，常规 `*_test.dart` 集合保持独立；操作步骤与已知 SDK 限制已写入前端 README。真实已登录最终镜像冷暖测量仍按 Q-80 后置，不以这次控件验收替代。
+- 最终可复跑命令为 `flutter test --no-pub --platform chrome --timeout=30s test/chrome_ui_acceptance.dart`，配合 `tool/browser_sdk_resource_bridge.mjs`；最终一轮仍为 87 条通过。SDK JS／Wasm 与 release 产物的 SHA-256 相同，映射提供原字节，未替换引擎行为。
+
+## 2026-10-17：最终所有权、公共控件与记录核对
+
+- 18 个原 DSH 会话均已完成，渠道和模型分别为 `deepseek-official`、`deepseek-flash`；覆盖记录逐项映射 111 条 Requirement 和 296 条 Scenario。纠正四处场景数量及导航任务组编号，明确区分 owner 阶段观察与主代理最终结果。
+- 发现管理端名单把手和圆形移出控件仍复制公共外观，已提交 `0b20769`：改为引用公共 `ReorderHandle` 与 `PaperIconButton`，仅在业务包装中保留即时拖动、方向键及语义动作；员工端长按行为不变。相关 354 条常规测试与 87 条真实 Chrome 场景再次全部通过。
+- 上述修正后再次执行全量 `flutter test --no-pub --concurrency=1 --timeout=30s`：1700 条全部通过（日志 `full-test-controls.log`，退出码 0），不再依赖修正前的全量快照。
+- 浏览器专用入口及本机 SDK 资源辅助工具已提交 `13739cf`；不是应用运行时数据源，也不修改 SDK。
+- 修正后重新完成两端 release 构建；370 个 Dart 文件格式检查无改动，静态分析无问题，入口隔离检查通过。管理端 42 原资源／15 gzip 变体复验通过，最终静态正文上界为 16,666,023 字节，小于 16 MiB。
+- 重新执行 `mvnw package` 成功、27 条服务端测试通过；新 JAR 内 57 份资源正文逐项核对通过，JAR 大小为 112,052,800 字节。实际 JAR 回环 HTTP 再验：主 JS gzip 878,534 字节，Wasm／字体仍为 2,059,127／11,277,057 字节，协商、原 MIME、identity、HEAD、304、深链、缺资源及方法边界均通过。此结果仍仅覆盖静态托管。
+- OpenSpec 严格检查为 50 项通过、0 项失败；生成 API 文件相对实施基线无变更，UTF-8 源文件扫描无替换字符。已关闭本轮自建的回环 JAR 与静态预览进程。
+
+## 本轮交付结论与后置边界
+
+- 全部 18 份前端主规格均已交付代码和覆盖记录，主代理完成集成、修复与分批提交；API 与页面消费模型／操作端口保持分离，无生产 Mock、演示登录或假保存。
+- 已验证：1700 条常规 Flutter 测试、87 条真实 Chrome 控件测试、27 条服务端测试；两端 release 构建及含实际 Web 资源的 JAR 打包成功；格式、静态分析、入口隔离、资源完整性及 OpenSpec 严格检查通过。
+- 按用户决定后置：具体 API 绑定、真实业务联调及依赖真实登录态的最终部署镜像冷暖测量。验收工具已实现并验证真实性判定，未伪造该后置测量的通过数据。
+- Q-78、Q-81、Q-82 保留待确认的业务边界，Q-79 继续暂缓手动 AI 触发；实现中的临时处理已如实登记。保留本次 OpenSpec 变更及任务记录供后续审查，不自动归档。
+
+## 独立 DSH 所有权核对
+
+主代理读取 18 个原会话状态，全部为官方渠道 `deepseek-official`、模型 `deepseek-flash`，每份前端规格有不同会话。覆盖记录包含 111 条 Requirement、296 条 Scenario；编号和场景标题用于定位，完成判断仍依据实际实现与测试，不以标题出现即判通过。
+
+| Capability | 原会话 ID |
+|---|---|
+| `frontend--client-entrypoints` | `a0d1520c-18b4-4329-ae10-6bc414dcdff1` |
+| `frontend--design-language` | `e433d3b3-3183-4ecf-b211-efab6124087a` |
+| `frontend--field-navigation` | `b2324393-1767-47a2-8a07-f206d5aa520d` |
+| `frontend--admin-shell` | `309da9e0-59ba-4c7f-a365-f1ee44a4d3fe` |
+| `frontend--admin-goal` | `fa9cba0f-60a8-4270-b900-27e195e89feb` |
+| `frontend--admin-goal-archive` | `750b6a3e-337c-4d88-92bc-0e9403de926c` |
+| `frontend--admin-home` | `5758c6a7-6849-463c-97ca-1cc5a24144a6` |
+| `frontend--admin-organization` | `3c4f8e86-ac96-4bc7-89c4-233519435849` |
+| `frontend--admin-personnel` | `13f398c6-cd69-422b-99e9-88e8425366ed` |
+| `frontend--admin-system` | `575daadb-9217-40a1-9160-cc8dd6a874ae` |
+| `frontend--admin-task` | `cbd77573-6cc5-4608-8f94-6950c8ff6ae4` |
+| `frontend--field-ai` | `ac01f820-2eb8-4cb8-a534-0ac258b3ae58` |
+| `frontend--field-calendar` | `4adcee9a-2827-476f-9379-7802f1e36c5c` |
+| `frontend--field-home` | `423ffb64-a3c9-47fe-a171-095e99465573` |
+| `frontend--field-journal` | `79681326-25f7-4d48-9086-e3d330034e95` |
+| `frontend--field-personal-top-tasks` | `be5dab31-85cf-495f-ae3d-13835d842ae5` |
+| `frontend--field-profile` | `7703fabe-faff-4e98-82b0-27160b6ab691` |
+| `frontend--field-task-detail` | `8bbdff14-e00b-47cb-95fd-dfce6571e54b` |

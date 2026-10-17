@@ -1,7 +1,9 @@
 # coverage: frontend--field-navigation
 
-规格：`openspec/specs/frontend--field-navigation/spec.md`（4 Requirement / 8 Scenario）
-Plan 任务：`openspec/changes/implement-frontend-specs/tasks.md` 第 15 节（15.1–15.4）
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+
+规格：`openspec/specs/frontend--field-navigation/spec.md`（4 Requirement / 11 Scenario）
+Plan 任务：`openspec/changes/implement-frontend-specs/tasks.md` 第 12 节（12.1–12.4）
 Owner：frontend--field-navigation（员工端五顶层入口、外壳、日志双面翻转、可见性与生命周期、路由表 + 会话门接线）
 
 ## 本轮修复（集成审查：消除未实现占位 + 核对跨 owner 依赖）
@@ -98,7 +100,7 @@ Owner：frontend--field-navigation（员工端五顶层入口、外壳、日志�
 | R1.S1 导航入口构成 | 标签 主页/视图/日志/AI 分析/我的；`branchOrder` 与栏目表一致（断言） | 同上 + `field_page_router_test`「外壳的 branch 顺序与底部导航一致」 | 通过 |
 | **R2 无导航不可达的顶层页面** | `topLevel`/`shellRoots`/`branchOf` + 五个 branch | `field_tabs_test`「栏根清单…」「遍历全部顶层页面…」；`field_shell_integration_test`「五个栏根逐个可达」 | 已实现 |
 | R2.S1 遍历顶层页面 | 每栏一个栏根；分区与选择列表不是入口 | `field_page_router_test`「『我的』的页内分区复用同一页面，不是新的顶层入口」 | 通过 |
-| **R3 日志与个人十大互为两面，可翻转** | `JournalFacesHost`、`FieldShellState.activeJournalFace`、`JournalFlipButton` | `field_journal_flip_test` 8 条 + `field_shell_integration_test` 2 条 | 已实现 |
+| **R3 日志页与个人十大任务面互为两面，可翻转切换** | `JournalFacesHost`、`FieldShellState.activeJournalFace`、`JournalFlipButton` | `field_journal_flip_test` 8 条 + `field_shell_integration_test` 2 条 | 已实现 |
 | R3.S1 两个面 | 同一入口两个面根（`/journal`、`/journal/personal-top-tasks`） | 「从底部导航进入日志入口时呈现两个面其中之一」 | 通过 |
 | R3.S2 翻转 | 翻转只改共享 `JournalFaceController`，**不换路由** | 「点击右下角翻转控件在两面之间切换」「翻转不换路由：另一面的页面留在树里」「通过 FieldPageActions 翻转与直接点控件等价」「从个人十大任务面进任务详情再返回，仍在同一面」「翻到另一面后切走再切回，仍停在那一面」 | 通过 |
 | R3.S3 翻转控件有文字说明 | `JournalFaceTooltip` + Tooltip + Semantics | 「翻转控件有文字说明，指出切换后到达的面，且两面文案不同」 | 通过 |

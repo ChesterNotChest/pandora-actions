@@ -1,5 +1,7 @@
 # Coverage — frontend--field-task-detail
 
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+
 > Integration acceptance (2026-10-17): the full Flutter suite passed 1699 tests after the shared gesture fixes (verification.md). Earlier shared-component failures below are historical and superseded. Concrete API binding and live API integration remain explicitly deferred by Q-80; no production mock is connected.
 
 Owner：`frontend--field-task-detail` DSH。规格：`openspec/specs/frontend--field-task-detail/spec.md`

@@ -1,5 +1,7 @@
 # Coverage — frontend--field-calendar
 
+> 主代理集成记录：本文件保留 owner 的分阶段观察；涉及“待父执行”、早期失败、构建及浏览器限制的旧结论，以 [verification.md](../verification.md) 中后续实际验证为准。真实 API 绑定、业务联调及依赖真实登录态的最终镜像性能测量按 Q-80 后置，不计作已通过。
+
 Owner: `frontend--field-calendar` DSH（官方 provider=deepseek-official, model=deepseek-flash）。
 规格：`openspec/specs/frontend--field-calendar/spec.md`（10 Requirement / **37 Scenario**）。
 相关合同：`standard--frontend-visual-style`、`frontend--design-language`、

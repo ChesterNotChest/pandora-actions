@@ -1,48 +1,48 @@
 # Tasks
 
-既有主规格为验收依据，按每项 Requirement 的全部 Scenario 验证；覆盖文件记录实现、测试及真实外部依赖。
+既有主规格为验收依据，逐条记录 Requirement／Scenario 的实现、测试及真实外部依赖。本轮按 Q-80 完成前端代码、接收端口与不依赖 API 的逻辑／控件验证；实际 API 绑定、业务联调及需要真实登录态的最终镜像性能测量后置，不以 Mock 或假会话冒充通过。任务勾选表示本轮前端实现及适用验证完成，后置验证仍保留在 Q-80 与覆盖记录中。
 
 ## 1. frontend--admin-goal
 
-- [ ] 1.1 实现「页面提供展示配置与未结束池两个列区」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
-- [ ] 1.2 实现「十大目标与目标池两栏等高对齐」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
-- [ ] 1.3 实现「展示配置从进行中目标中显式选取并排序」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
-- [ ] 1.4 实现「十大目标编辑采用拖动把手与圆形叉号」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
-- [ ] 1.5 实现「目标的创建编辑与归档动作可验收」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
-- [ ] 1.6 实现「归档目标页只读可达且与编辑分离」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
+- [x] 1.1 实现「页面提供展示配置与未结束池两个列区」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
+- [x] 1.2 实现「十大目标与目标池两栏等高对齐」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
+- [x] 1.3 实现「展示配置从进行中目标中显式选取并排序」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
+- [x] 1.4 实现「十大目标编辑采用拖动把手与圆形叉号」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
+- [x] 1.5 实现「目标的创建编辑与归档动作可验收」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
+- [x] 1.6 实现「归档目标页只读可达且与编辑分离」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal.md 记录证据及真实依赖。
 
 ## 2. frontend--admin-goal-archive
 
-- [ ] 2.1 实现「归档页只展示已归档目标」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal-archive.md 记录证据及真实依赖。
-- [ ] 2.2 实现「归档页只读且不提供恢复」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal-archive.md 记录证据及真实依赖。
-- [ ] 2.3 实现「归档查询权限与编辑权限分开」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal-archive.md 记录证据及真实依赖。
+- [x] 2.1 实现「归档页只展示已归档目标」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal-archive.md 记录证据及真实依赖。
+- [x] 2.2 实现「归档页只读且不提供恢复」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal-archive.md 记录证据及真实依赖。
+- [x] 2.3 实现「归档查询权限与编辑权限分开」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-goal-archive.md 记录证据及真实依赖。
 
 ## 3. frontend--admin-home
 
-- [ ] 3.1 实现「管理端有首页并展示统计信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
-- [ ] 3.2 实现「首页各指标取自各自实体的真实计数」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
-- [ ] 3.3 实现「绿墙按业务日期聚合真实日志量」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
-- [ ] 3.4 实现「首页统计跨模块聚合且不建立统计表」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
+- [x] 3.1 实现「管理端有首页并展示统计信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
+- [x] 3.2 实现「首页各指标取自各自实体的真实计数」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
+- [x] 3.3 实现「绿墙按业务日期聚合真实日志量」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
+- [x] 3.4 实现「首页统计跨模块聚合且不建立统计表」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-home.md 记录证据及真实依赖。
 
 ## 4. frontend--admin-organization
 
-- [ ] 4.1 实现「组织架构以树形结构呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-organization.md 记录证据及真实依赖。
-- [ ] 4.2 实现「组织树与当前节点操作采用清晰主从布局」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-organization.md 记录证据及真实依赖。
+- [x] 4.1 实现「组织架构以树形结构呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-organization.md 记录证据及真实依赖。
+- [x] 4.2 实现「组织树与当前节点操作采用清晰主从布局」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-organization.md 记录证据及真实依赖。
 
 ## 5. frontend--admin-personnel
 
-- [ ] 5.1 实现「人员增删仅限管理员」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
-- [ ] 5.2 实现「完整的人员生命周期」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
-- [ ] 5.3 实现「重置他人密码是独立授权动作」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
-- [ ] 5.4 实现「人员管理以列表形式呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
+- [x] 5.1 实现「人员增删仅限管理员」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
+- [x] 5.2 实现「完整的人员生命周期」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
+- [x] 5.3 实现「重置他人密码是独立授权动作」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
+- [x] 5.4 实现「人员管理以列表形式呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-personnel.md 记录证据及真实依赖。
 
 ## 6. frontend--admin-shell
 
-- [ ] 6.1 实现「管理端采用左侧导航加右侧工作区」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
-- [ ] 6.2 实现「导航按业务闭环组织」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
-- [ ] 6.3 实现「管理端导航提供目标管理入口」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
-- [ ] 6.4 实现「管理端登录须具备职位准入资格」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
-- [ ] 6.5 实现「管理端只读长文本可通过鼠标与键盘完整阅读」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
+- [x] 6.1 实现「管理端采用左侧导航加右侧工作区」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
+- [x] 6.2 实现「导航按业务闭环组织」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
+- [x] 6.3 实现「管理端导航提供目标管理入口」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
+- [x] 6.4 实现「管理端登录须具备职位准入资格」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
+- [x] 6.5 实现「管理端只读长文本可通过鼠标与键盘完整阅读」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-shell.md 记录证据及真实依赖。
 
 ## 7. frontend--admin-system
 
@@ -51,130 +51,130 @@
 
 ## 8. frontend--admin-task
 
-- [ ] 8.1 实现「管理端提供任务的完整增删改查」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-task.md 记录证据及真实依赖。
-- [ ] 8.2 实现「管理端设置公司十大任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-task.md 记录证据及真实依赖。
+- [x] 8.1 实现「管理端提供任务的完整增删改查」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-task.md 记录证据及真实依赖。
+- [x] 8.2 实现「管理端设置公司十大任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--admin-task.md 记录证据及真实依赖。
 
 ## 9. frontend--client-entrypoints
 
-- [ ] 9.1 实现「双入口结构」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
-- [ ] 9.2 实现「两套产物独立构建」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
-- [ ] 9.3 实现「共享代码的边界」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
-- [ ] 9.4 实现「共用界面元素的单一实现」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
-- [ ] 9.5 实现「员工端登录表单下移并预留上方品牌区域」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
-- [ ] 9.6 实现「管理端以发布构建加载当前页面所需资源」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
-- [ ] 9.7 实现「管理端首屏静态资源传输具有明确预算」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
-- [ ] 9.8 实现「浏览器加载验收区分冷暖缓存并记录真实可用时间」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.1 实现「双入口结构」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.2 实现「两套产物独立构建」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.3 实现「共享代码的边界」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.4 实现「共用界面元素的单一实现」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.5 实现「员工端登录表单下移并预留上方品牌区域」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.6 实现「管理端以发布构建加载当前页面所需资源」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.7 实现「管理端首屏静态资源传输具有明确预算」，通过对应 Scenario 的行为验证并在 coverage/frontend--client-entrypoints.md 记录证据及真实依赖。
+- [x] 9.8 实现「浏览器加载验收区分冷暖缓存并记录真实可用时间」的验收工具与真实性判定，策略测试通过；真实已登录最终镜像测量随 Q-80 后置，coverage/frontend--client-entrypoints.md 如实保留未执行范围，不宣称已取得该测量结果。
 
 ## 10. frontend--design-language
 
-- [ ] 10.1 实现「页眉承载页面上下文且不设置刷新入口」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.2 实现「页眉图标动作具有可理解的说明与反馈」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.3 实现「可重新读取的数据页面统一支持下拉刷新」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.4 实现「下拉刷新与内容拖动具有明确边界」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.5 实现「刷新保留上下文与未保存编辑并如实呈现结果」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.6 实现「刷新复用加载协调并保持分页结果一致」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.7 实现「放不下的单行文本自动滚动并可手动拖动查看」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.8 实现「多行文本块以独立纵向滚动呈现且不截断」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.9 实现「堆叠超出的内容可纵向拖动查看」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.10 实现「两个拖动方向各有所指」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.11 实现「拖动手势在各处一致」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.12 实现「提示不得依赖颜色单独表意」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.13 实现「日期与星期的显示格式统一」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.14 实现「分页列表按视口可见需求加载」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
-- [ ] 10.15 实现「任务的着色统一为低饱和半透明」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.1 实现「页眉承载页面上下文且不设置刷新入口」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.2 实现「页眉图标动作具有可理解的说明与反馈」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.3 实现「可重新读取的数据页面统一支持下拉刷新」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.4 实现「下拉刷新与内容拖动具有明确边界」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.5 实现「刷新保留上下文与未保存编辑并如实呈现结果」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.6 实现「刷新复用加载协调并保持分页结果一致」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.7 实现「放不下的单行文本自动滚动并可手动拖动查看」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.8 实现「多行文本块以独立纵向滚动呈现且不截断」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.9 实现「堆叠超出的内容可纵向拖动查看」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.10 实现「两个拖动方向各有所指」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.11 实现「拖动手势在各处一致」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.12 实现「提示不得依赖颜色单独表意」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.13 实现「日期与星期的显示格式统一」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.14 实现「分页列表按视口可见需求加载」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
+- [x] 10.15 实现「任务的着色统一为低饱和半透明」，通过对应 Scenario 的行为验证并在 coverage/frontend--design-language.md 记录证据及真实依赖。
 
 ## 11. frontend--field-ai
 
-- [ ] 11.1 实现「呈现客观数据」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
-- [ ] 11.2 实现「分析结果分为三个独立板块」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
-- [ ] 11.3 实现「默认摘要并独立展开全文」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
-- [ ] 11.4 实现「全文采用统一且可完整阅读的层级」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
-- [ ] 11.5 实现「预览与排版不编造分析内容」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
-- [ ] 11.6 实现「报告日期与生成失败如实呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
+- [x] 11.1 实现「呈现客观数据」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
+- [x] 11.2 实现「分析结果分为三个独立板块」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
+- [x] 11.3 实现「默认摘要并独立展开全文」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
+- [x] 11.4 实现「全文采用统一且可完整阅读的层级」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
+- [x] 11.5 实现「预览与排版不编造分析内容」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
+- [x] 11.6 实现「报告日期与生成失败如实呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-ai.md 记录证据及真实依赖。
 
 ## 12. frontend--field-calendar
 
-- [ ] 12.1 实现「默认进入月视图」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.2 实现「视图呈现的内容为任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.3 实现「参考实现不构成要求」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.4 实现「月周日三级视图与逐级返回」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.5 实现「月格最多三个任务行并可进入所在周」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.6 实现「年月选择面板确认后生效」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.7 实现「周视图按周一开始」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.8 实现「日视图按日期筛选并覆盖该日完整任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.9 实现「月视图在加载与失败时保持整月平铺」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
-- [ ] 12.10 实现「周视图任务条加高可读且不重叠者合行」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.1 实现「默认进入月视图」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.2 实现「视图呈现的内容为任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.3 实现「参考实现不构成要求」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.4 实现「月周日三级视图与逐级返回」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.5 实现「月格最多三个任务行并可进入所在周」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.6 实现「年月选择面板确认后生效」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.7 实现「周视图按周一开始」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.8 实现「日视图按日期筛选并覆盖该日完整任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.9 实现「月视图在加载与失败时保持整月平铺」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
+- [x] 12.10 实现「周视图任务条加高可读且不重叠者合行」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-calendar.md 记录证据及真实依赖。
 
 ## 13. frontend--field-home
 
-- [ ] 13.1 实现「主页四格固定标题与位置」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
-- [ ] 13.2 实现「公司十大任务读取管理端设置」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
-- [ ] 13.3 实现「个人关联任务展示前十条」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
-- [ ] 13.4 实现「本人日志展示近十个自然日」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
-- [ ] 13.5 实现「主页摘要允许详情阅读」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
-- [ ] 13.6 实现「主页只读，点击任务进入完整详情」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
-- [ ] 13.7 实现「首页严格保持四宫格」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
-- [ ] 13.8 实现「四格分别呈现读取状态且不互相替代」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.1 实现「主页四格固定标题与位置」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.2 实现「公司十大任务读取管理端设置」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.3 实现「个人关联任务展示前十条」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.4 实现「本人日志展示近十个自然日」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.5 实现「主页摘要允许详情阅读」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.6 实现「主页只读，点击任务进入完整详情」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.7 实现「首页严格保持四宫格」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
+- [x] 13.8 实现「四格分别呈现读取状态且不互相替代」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-home.md 记录证据及真实依赖。
 
 ## 14. frontend--field-journal
 
-- [ ] 14.1 实现「「日志」指个人日志而非运行日志」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
-- [ ] 14.2 实现「每人每天一条」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
-- [ ] 14.3 实现「日志记录当天工作与未来计划」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
-- [ ] 14.4 实现「日志的新增与历史查询」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
-- [ ] 14.5 实现「当天编辑与历史阅读分区」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
-- [ ] 14.6 实现「可以关联任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
+- [x] 14.1 实现「「日志」指个人日志而非运行日志」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
+- [x] 14.2 实现「每人每天一条」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
+- [x] 14.3 实现「日志记录当天工作与未来计划」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
+- [x] 14.4 实现「日志的新增与历史查询」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
+- [x] 14.5 实现「当天编辑与历史阅读分区」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
+- [x] 14.6 实现「可以关联任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-journal.md 记录证据及真实依赖。
 
 ## 15. frontend--field-navigation
 
-- [ ] 15.1 实现「员工端底部导航」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
-- [ ] 15.2 实现「无导航不可达的顶层页面」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
-- [ ] 15.3 实现「日志页与个人十大任务面互为两面，可翻转切换」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
-- [ ] 15.4 实现「未选中页不产生常驻加载态与无效请求」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
+- [x] 15.1 实现「员工端底部导航」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
+- [x] 15.2 实现「无导航不可达的顶层页面」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
+- [x] 15.3 实现「日志页与个人十大任务面互为两面，可翻转切换」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
+- [x] 15.4 实现「未选中页不产生常驻加载态与无效请求」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-navigation.md 记录证据及真实依赖。
 
 ## 16. frontend--field-personal-top-tasks
 
-- [ ] 16.1 实现「日志入口另一面为个人十大任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.2 实现「从本人有效关联任务中选择」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.3 实现「名单最多十条」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.4 实现「名单与顺序持久保存」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.5 实现「展示顺序由本人指定」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.6 实现「编辑名单通过左侧把手拖动排序并以圆形叉号移出」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.7 实现「编辑模式以已选名单为主要区域」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.8 实现「任务选择列表展示本人全部有效关联且可查看的任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.9 实现「勾选选择结果经确认回写个人名单草稿」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.10 实现「拖动落点明确并跨可视范围自动滚动」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.11 实现「不足十条与空状态」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.12 实现「关联移除后不再展示」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.13 实现「已关闭任务不自动替换」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.14 实现「标题可进入既有详情页」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
-- [ ] 16.15 实现「复用既有列表呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.1 实现「日志入口另一面为个人十大任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.2 实现「从本人有效关联任务中选择」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.3 实现「名单最多十条」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.4 实现「名单与顺序持久保存」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.5 实现「展示顺序由本人指定」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.6 实现「编辑名单通过左侧把手拖动排序并以圆形叉号移出」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.7 实现「编辑模式以已选名单为主要区域」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.8 实现「任务选择列表展示本人全部有效关联且可查看的任务」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.9 实现「勾选选择结果经确认回写个人名单草稿」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.10 实现「拖动落点明确并跨可视范围自动滚动」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.11 实现「不足十条与空状态」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.12 实现「关联移除后不再展示」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.13 实现「已关闭任务不自动替换」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.14 实现「标题可进入既有详情页」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
+- [x] 16.15 实现「复用既有列表呈现」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-personal-top-tasks.md 记录证据及真实依赖。
 
 ## 17. frontend--field-profile
 
-- [ ] 17.1 实现「陈列个人信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
-- [ ] 17.2 实现「修改个人信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
-- [ ] 17.3 实现「提供修改本人密码入口」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
-- [ ] 17.4 实现「页面底部提供红色退出登录按钮」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
-- [ ] 17.5 实现「退出前确认」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
-- [ ] 17.6 实现「退出后不能恢复原登录状态」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
-- [ ] 17.7 实现「展示活跃度与工作量」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
-- [ ] 17.8 实现「统计随数据变化」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.1 实现「陈列个人信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.2 实现「修改个人信息」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.3 实现「提供修改本人密码入口」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.4 实现「页面底部提供红色退出登录按钮」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.5 实现「退出前确认」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.6 实现「退出后不能恢复原登录状态」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.7 实现「展示活跃度与工作量」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
+- [x] 17.8 实现「统计随数据变化」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-profile.md 记录证据及真实依赖。
 
 ## 18. frontend--field-task-detail
 
-- [ ] 18.1 实现「任务的可见属性」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-task-detail.md 记录证据及真实依赖。
-- [ ] 18.2 实现「详情如实呈现状态与状态型进度」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-task-detail.md 记录证据及真实依赖。
-- [ ] 18.3 实现「详情返回进入它的来源页面」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-task-detail.md 记录证据及真实依赖。
+- [x] 18.1 实现「任务的可见属性」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-task-detail.md 记录证据及真实依赖。
+- [x] 18.2 实现「详情如实呈现状态与状态型进度」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-task-detail.md 记录证据及真实依赖。
+- [x] 18.3 实现「详情返回进入它的来源页面」，通过对应 Scenario 的行为验证并在 coverage/frontend--field-task-detail.md 记录证据及真实依赖。
 
 ## 19. 跨能力集成与交付
 
-- [ ] 19.1 全部18份规格由独立官方Flash DSH交付，核对所有权与逐Requirement/Scenario证据，不用单页冒烟代替全量。
-- [ ] 19.2 按用户决定将API层独立、暂缓具体绑定；逐页数据与操作接收器满足消费需求，纯逻辑及交互边界测试通过，无手写接口DTO、Mock服务、运行时假数据或演示登录。
-- [ ] 19.3 flutter analyze 与全部适用 flutter test 通过，格式检查与OpenSpec严格校验通过，失败已按根因修复。
-- [ ] 19.4 两端release构建通过并验证相互隔离、管理端/admins深链、同源资源、预压缩、缓存与16MiB冷加载预算。
-- [ ] 19.5 浏览器和移动形态验证两主题、文字缩放、小屏、登录、路由、长文本、拖动、刷新和草稿保留，保存可复现证据。
-- [ ] 19.6 检查QUESTIONS.md与实现假设一致，正式代码中无占位、假成功、缺失动作或未验证的完成声明。
+- [x] 19.1 全部18份规格由独立官方Flash DSH交付，核对所有权与逐Requirement/Scenario证据，不用单页冒烟代替全量。
+- [x] 19.2 按用户决定将API层独立、暂缓具体绑定；逐页数据与操作接收器满足消费需求，纯逻辑及交互边界测试通过，无手写接口DTO、Mock服务、运行时假数据或演示登录。
+- [x] 19.3 flutter analyze 与全部适用 flutter test 通过，格式检查与OpenSpec严格校验通过，失败已按根因修复。
+- [x] 19.4 两端release构建通过并验证相互隔离、管理端/admins深链、同源资源、预压缩、缓存与16MiB冷加载预算。
+- [x] 19.5 浏览器和移动形态验证两主题、文字缩放、小屏、登录、路由、长文本、拖动、刷新和草稿保留，保存可复现证据。
+- [x] 19.6 检查QUESTIONS.md与实现假设一致，正式代码中无占位、假成功、缺失动作或未验证的完成声明。
 
 ## Workflow follow-up
 
