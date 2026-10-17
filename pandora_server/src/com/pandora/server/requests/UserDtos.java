@@ -1,0 +1,166 @@
+package com.pandora.server.requests;
+
+import java.time.LocalDateTime;
+
+/**
+ * 用户模块的请求与响应形状。
+ *
+ * <p>形状与实体分开：实体字段增删不直接改接口契约，接口要什么由这里的
+ * 记录一对一表达。
+ *
+ * <p><b>任何形状里都没有口令</b> —— 不含明文、不含散列。唯一的例外是
+ * 建立人员与管理员重置完成时的「一次性交付」，它是独立动作
+ * （{@link InitialPasswordDelivered}），不是资料读取形状的一部分。
+ */
+public final class UserDtos {
+
+    private UserDtos() {
+        // 形状容器，不实例化。
+    }
+
+    /**
+     * 录入人员。
+     *
+     * <p><b>不接收口令</b>：初始密码由系统生成，请求里携带的任何密码值
+     * 一律不采用 —— 与其收下再丢弃，不如根本不收。
+     *
+     * @param username 登录名，唯一
+     * @param realName 姓名
+     * @param age      年龄，可空
+     * @param position 职位名（管理员 / 创始人 / 部门老总 / 团队长 / 员工）
+     * @param phone    电话号码，按文本保存
+     * @param mbti     MBTI 类型，可空
+     */
+    public record CreateRequest(
+            String username,
+            String realName,
+            Integer age,
+            String position,
+            String phone,
+            String mbti
+    ) {
+    }
+
+    /**
+     * 管理员变更人员资料。
+     *
+     * <p>不含登录名（登录名是身份，不改）、不含口令（口令走重置，见
+     * 「管理员以独立授权重置他人密码」）、不含归属（归属由关系模块负责）。
+     *
+     * @param realName 姓名
+     * @param age      年龄
+     * @param position 职位名
+     * @param phone    电话号码
+     * @param mbti     MBTI
+     */
+    public record UpdateRequest(
+            String realName,
+            Integer age,
+            String position,
+            String phone,
+            String mbti
+    ) {
+    }
+
+    /**
+     * 本人变更自己的资料。
+     *
+     * <p>本人能改的比管理员少一档：<b>职位不在其中</b>。给自己升职这件事
+     * 不该由本人资料修改接口完成。
+     *
+     * @param realName 姓名
+     * @param age      年龄
+     * @param phone    电话号码
+     * @param mbti     MBTI
+     */
+    public record SelfUpdateRequest(
+            String realName,
+            Integer age,
+            String phone,
+            String mbti
+    ) {
+    }
+
+    /**
+     * 人员列表的摘要。
+     *
+     * <p>字段按人员管理场景挑：识别一个人、并在列表里选中他需要什么。
+     * 因此有登录名、姓名、职位、在岗状态与电话；不含时间戳与归属明细。
+     *
+     * @param userId   用户 id，与详情一致
+     * @param username 登录名
+     * @param realName 姓名
+     * @param age      年龄
+     * @param position 职位名
+     * @param phone    电话号码
+     * @param mbti     MBTI
+     * @param status   在岗状态（ENABLED / DISABLED）
+     */
+    public record Summary(
+            Long userId,
+            String username,
+            String realName,
+            Integer age,
+            String position,
+            String phone,
+            String mbti,
+            String status
+    ) {
+    }
+
+    /**
+     * 人员详情。
+     *
+     * <p>比摘要多的是这一场景需要的说明性内容：记录何时建立、何时最后
+     * 变更。仍不含口令。
+     *
+     * @param userId    用户 id，与列表一致
+     * @param username  登录名
+     * @param realName  姓名
+     * @param age       年龄
+     * @param position  职位名
+     * @param phone     电话号码
+     * @param mbti      MBTI
+     * @param status    在岗状态
+     * @param createdAt 建立时间
+     * @param updatedAt 最后变更时间
+     */
+    public record Detail(
+            Long userId,
+            String username,
+            String realName,
+            Integer age,
+            String position,
+            String phone,
+            String mbti,
+            String status,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
+    ) {
+    }
+
+    /**
+     * 新口令的一次性交付。
+     *
+     * <p>只在建立人员与管理员重置完成时出现一次。交付后不再可读出，
+     * 也不写入日志与指标；列表与详情里永远没有它。
+     *
+     * @param userId          用户 id
+     * @param username        登录名，便于建立者交付
+     * @param initialPassword 系统刚生成的口令
+     */
+    public record InitialPasswordDelivered(
+            Long userId,
+            String username,
+            String initialPassword
+    ) {
+    }
+
+    /**
+     * 在岗人数。
+     *
+     * @param activeCount 当前在岗且可查看的人员数，已排除 DISABLED
+     */
+    public record ActiveCount(long activeCount) {
+    }
+}
