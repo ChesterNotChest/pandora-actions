@@ -49,6 +49,13 @@ final class FakeTaskRepository implements TaskRepository {
     /** 锁读次数：用来断言内容编辑走的是 {@code SELECT ... FOR UPDATE} 那条路径。 */
     int lockedReads;
 
+    /**
+     * 置为 true 时，下一次锁读返回前先把任务改成已关闭 —— 模拟「终止事务先于编辑提交」
+     * 这一并发顺序。编辑若按普通读取处理，会带着旧的进行中状态整行回写；锁读路径
+     * 必须看到已关闭并拒绝修改。
+     */
+    boolean terminateOnNextLockedRead;
+
     @Override
     public Task save(Task task) {
         if (read(task, "id") == null) {
@@ -67,7 +74,13 @@ final class FakeTaskRepository implements TaskRepository {
     @Override
     public Optional<Task> findByIdAndDisabledFalseForUpdate(Long id) {
         lockedReads++;
-        return findByIdAndDisabledFalse(id);
+        Task found = findByIdAndDisabledFalse(id).orElse(null);
+        if (found != null && terminateOnNextLockedRead) {
+            terminateOnNextLockedRead = false;
+            write(found, "status", TaskStatus.CLOSED);
+            write(found, "completedTime", LocalDateTime.of(2026, 10, 16, 9, 0));
+        }
+        return Optional.ofNullable(found);
     }
 
     @Override

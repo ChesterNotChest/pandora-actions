@@ -293,6 +293,21 @@ class TaskServiceTest {
     }
 
     @Test
+    @DisplayName("编辑读到并发终止后的已关闭状态时拒绝修改，不把已完成任务写回进行中")
+    void editSeesConcurrentlyTerminatedState() {
+        long taskId = fixture.service.create(创始人, createRequest("终止竞态", at(1), at(5))).task().id();
+        fixture.repository.terminateOnNextLockedRead = true;
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.edit(创始人, taskId, editRequest("改名", at(1), at(5))));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
+        assertEquals(TaskStatus.CLOSED,
+                fixture.repository.findByIdAndDisabledFalse(taskId).orElseThrow().getStatus(),
+                "已关闭任务保持关闭");
+    }
+
+    @Test
     @DisplayName("已通过任务的关联人变化重新执行提交判定")
     void assigneeChangeRejudgesApprovedTask() {
         long taskId = fixture.service.create(老总, createRequest("需重审", at(1), at(5))).task().id();
