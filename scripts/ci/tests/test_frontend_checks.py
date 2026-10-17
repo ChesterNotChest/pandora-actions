@@ -62,6 +62,31 @@ class FrontendChecksTest(unittest.TestCase):
         self.assertEqual(len(commands), 1)
         self.assertEqual(commands[0][1:3], ['pub', 'get'])
 
+    def invoke_web_script(self, environment):
+        git = Path(self.temp.name) / 'Git/cmd/git.exe'
+        bash = git.parent.parent / 'bin/bash.exe'
+        bash.parent.mkdir(parents=True, exist_ok=True)
+        bash.touch()
+        programs = {'git': str(git), 'bash': str(bash), 'flutter': str(self.flutter)}
+        with patch.dict(os.environ, environment, clear=True), \
+                patch.object(run_checks, 'executable', side_effect=programs.__getitem__), \
+                patch.object(run_checks, 'run') as run:
+            run_checks.bash_script('scripts/build-admin-web.sh')
+        return run.call_args.kwargs['env']
+
+    def test_web_build_passes_current_python_without_python3_lookup(self):
+        environment = self.invoke_web_script({})
+        self.assertEqual(environment['PYTHON_BIN'], sys.executable.replace('\\', '/'))
+        if os.name == 'nt':
+            self.assertEqual(environment['DART_BIN'], str(self.dart.resolve()).replace('\\', '/'))
+
+    def test_web_build_preserves_explicit_python_and_dart(self):
+        self.dart.unlink()
+        overrides = {'PYTHON_BIN': '/custom/python', 'DART_BIN': '/custom/dart'}
+        environment = self.invoke_web_script(overrides)
+        for name, value in overrides.items():
+            self.assertEqual(environment[name], value)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -32,12 +32,16 @@ def run(args, cwd=ROOT, env=None):
 
 def bash_script(path):
     env = os.environ.copy()
+    env.setdefault('PYTHON_BIN', sys.executable.replace('\\', '/'))
     if os.name == 'nt':
         git = Path(executable('git'))
         bash = git.parent.parent / 'bin/bash.exe'
         if not bash.is_file():
             raise RuntimeError('Git Bash required on Windows')
-        env['FLUTTER_BIN'] = str(Path(executable('flutter')).with_suffix('')).replace('\\', '/')
+        flutter = executable('flutter')
+        env['FLUTTER_BIN'] = str(Path(flutter).with_suffix('')).replace('\\', '/')
+        if 'DART_BIN' not in env:
+            env['DART_BIN'] = str(flutter_dart(flutter)).replace('\\', '/')
     else:
         bash = executable('bash')
     run([bash, path], env=env)

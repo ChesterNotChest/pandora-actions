@@ -4,6 +4,8 @@
 #
 # 用法（Git Bash / WSL / Linux）：
 #   ./scripts/build-admin-web.sh
+# Windows 推荐从仓库根运行 python scripts/ci/run_checks.py frontend-build。
+# 直接在 Git Bash 中调用时，PYTHON_BIN 须指向可用的 Python 3，避免系统占位程序。
 #
 # 若 flutter 不在 PATH 上，用环境变量指定：
 #   FLUTTER_BIN=/e/flutter/bin/flutter ./scripts/build-admin-web.sh
@@ -26,6 +28,11 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# 参数自动转换已关闭；Windows 原生 Python 不能使用 /e/... 这样的 MSYS 路径。
+# Git Bash 与原生工具都接受 E:/...；Linux 上没有 cygpath，保持原路径。
+if command -v cygpath >/dev/null 2>&1; then
+  REPO_ROOT="$(cygpath -m "${REPO_ROOT}")"
+fi
 
 # 管理端挂载路径 —— 必须与 pandora_server 中 AdminWebConfig.ADMIN_PATH 一致。
 # 两者成对修改：改这里必须改那里，反之亦然。

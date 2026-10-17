@@ -2,6 +2,8 @@
 
 Actions 提供合入前回归；Jenkins 负责构建与部署，并复用相同检查入口。共享脚本要求 Python 3.10 以上、Node 22、OpenSpec 1.14.1、JDK 17 以上和 Flutter 3.47.5；Actions 固定 Python 3.12 / JDK 17。Windows 调用现有 Bash 脚本时使用 Git Bash。
 
+Windows 推荐使用下列共享入口：Web 构建自动传入当前 Python 与所选 Flutter 附带 Dart，避免 `python3` 系统占位程序或不同 SDK 混用。直接调用 `scripts/build-admin-web.sh` 时，请显式设置可用的 `PYTHON_BIN`；`PYTHON_BIN`／`DART_BIN` 的显式配置会被保留。
+
 ```sh
 npm install --global @fission-ai/openspec@1.14.1
 python scripts/ci/run_checks.py specs
