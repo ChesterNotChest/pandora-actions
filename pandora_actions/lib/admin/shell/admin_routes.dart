@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_router.dart';
+import 'admin_login_gate.dart';
+import 'admin_page_bindings.dart';
+import 'admin_session.dart';
+import 'admin_shell.dart';
+
+/// 管理端路由表与路径常量。
+///
+/// 应用内路径**不手工重复**部署前缀 `/admins`：该前缀由
+/// `flutter build web -t lib/main_admin.dart --base-href=/admins/` 统一处理，
+/// 代码里写死前缀会导致深链与静态资源路径不一致。
+class AdminRoutes {
+  const AdminRoutes._();
+
+  static const String login = '/login';
+  static const String home = '/';
+  static const String personnel = '/personnel';
+  static const String organization = '/org';
+  static const String goals = '/goals';
+
+  /// 归档目标页：由目标管理页进入，不是导航项。
+  static const String goalArchive = '/goals/archive';
+
+  static const String tasks = '/tasks';
+  static const String system = '/system';
+
+  /// 部署前缀（仅供文档与测试断言，应用内路径不带它）。
+  static const String deploymentBaseHref = '/admins/';
+
+  /// 工作区内的全部业务路径。
+  ///
+  /// 归档目标页使用扁平路径（而非嵌套 `GoRoute`），避免父页面被压栈渲染出
+  /// 两个外壳；它仍然只由目标管理页的入口进入。
+  static const List<String> businessPaths = <String>[
+    home,
+    personnel,
+    organization,
+    goals,
+    goalArchive,
+    tasks,
+    system,
+  ];
+
+  /// 归档目标页的父路径（导航高亮与上下文归属）。
+  static const String goalArchiveParent = goals;
+
+  /// 子路由展示标签。
+  static const Map<String, String> subRouteLabels = <String, String>{
+    goalArchive: '归档目标',
+  };
+
+  /// 每条业务路径对应的交付 capability（未接入视图与覆盖记录使用）。
+  static const Map<String, String> capabilities = <String, String>{
+    home: 'frontend--admin-home',
+    personnel: 'frontend--admin-personnel',
+    organization: 'frontend--admin-organization',
+    goals: 'frontend--admin-goal',
+    goalArchive: 'frontend--admin-goal-archive',
+    tasks: 'frontend--admin-task',
+    system: 'frontend--admin-system',
+  };
+
+  /// 是否为工作区路径（含归档子路由）。
+  static bool isWorkspacePath(String path) => businessPaths.contains(path);
+
+  /// 构建管理端路由。
+  ///
+  /// - 未准入（未登录、无资格、已降级、后端不可用）时一律回到 [login]，
+  ///   不展示受保护的工作区；
+  /// - 已准入时访问 [login] 回到 [home]；
+  /// - 未匹配路径：未准入显示登录页，已准入在工作区内显示未找到页面。
+  static GoRouter router({
+    required AdminSessionPort session,
+    required AdminAccessGuard guard,
+    AdminPageBindings bindings = AdminPageBindings.production,
+    AdminLoginPageBuilder? loginBuilder,
+    String initialLocation = home,
+  }) {
+    Widget buildLogin(BuildContext context) =>
+        loginBuilder?.call(context) ?? const AdminLoginGate();
+
+    return GoRouter(
+      initialLocation: initialLocation,
+      refreshListenable: Listenable.merge(<Listenable>[
+        session.snapshot,
+        guard,
+      ]),
+      redirect: (BuildContext context, GoRouterState state) {
+        final location = state.uri.path;
+        final snapshot = session.snapshot.value;
+        if (snapshot.status == AdminAdmissionStatus.checking) {
+          // 会话仍在恢复：不把「尚未有结论」当成未登录而立刻跳转，
+          // 但也不展示受保护工作区 —— 外壳在此期间渲染准入占位。
+          return null;
+        }
+        if (!guard.allowsWorkspace) {
+          return location == login ? null : login;
+        }
+        if (location == login) return home;
+        return null;
+      },
+      routes: <RouteBase>[
+        GoRoute(path: login, builder: (context, state) => buildLogin(context)),
+        ShellRoute(
+          builder: (context, state, child) =>
+              AdminShell(location: state.uri.path, child: child),
+          routes: <RouteBase>[
+            for (final path in businessPaths)
+              GoRoute(
+                path: path,
+                builder: (context, state) =>
+                    bindings.build(context, state, path),
+              ),
+          ],
+        ),
+      ],
+      errorBuilder: (context, state) => guard.allowsWorkspace
+          ? AdminShell(
+              location: state.uri.path,
+              child: NotFoundPage(location: state.uri.toString()),
+            )
+          : buildLogin(context),
+    );
+  }
+}

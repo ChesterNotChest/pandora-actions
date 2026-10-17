@@ -9,7 +9,8 @@ import 'system_models.dart';
 /// 编译期模式常量（后者在 [runtime_facts_source.dart] 中统一判定）。渲染器不由
 /// `dart:io` 报告，因此如实置空，页面按 `RuntimeFactLabels.notReported` 呈现，
 /// 不写猜测值。
-RuntimeFactsSource createRuntimeFactsSource() => const NativeRuntimeFactsSource();
+RuntimeFactsSource createRuntimeFactsSource() =>
+    const NativeRuntimeFactsSource();
 
 /// 桌面 / 移动端的运行环境读数。
 class NativeRuntimeFactsSource implements RuntimeFactsSource {

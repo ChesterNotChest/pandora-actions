@@ -4,11 +4,12 @@ import 'admin_home_models.dart';
 ///
 /// 当前业务 OpenAPI 为空（`QUESTIONS.md` Q-80），没有可调用的业务操作：
 /// 默认适配器必须抛本异常，而**不是**返回 0、空集合或假成功。
+/// [defaultMessage] 会显示给普通管理用户，因此用业务语言描述原因与「不造假」的承诺，
+/// 具体技术原因（OpenAPI 为空）留在本注释与 coverage 里。
 class BackendUnavailable implements Exception {
   const BackendUnavailable([this.message = defaultMessage]);
 
-  static const String defaultMessage =
-      '后端业务接口尚未提供（业务 OpenAPI 为空），该指标暂不可用；未使用任何模拟数值。';
+  static const String defaultMessage = '后端数据接口尚未接入，该指标暂不可用；不会显示模拟数据。';
 
   final String message;
 
@@ -93,6 +94,5 @@ class UnconnectedAdminHomeRepository implements AdminHomeRepository {
   Future<JournalWallRead> readJournalDailyCounts({
     required DateTime from,
     required DateTime to,
-  }) async =>
-      throw const BackendUnavailable();
+  }) async => throw const BackendUnavailable();
 }

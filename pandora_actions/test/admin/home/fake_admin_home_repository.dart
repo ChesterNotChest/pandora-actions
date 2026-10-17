@@ -93,12 +93,9 @@ class FakeAdminHomeRepository implements AdminHomeRepository {
   }) async {
     lastWallFrom = from;
     lastWallTo = to;
-    final JournalWallRead snapshot = wallBuilder?.call(from, to) ??
-        JournalWallRead(
-          from: from,
-          to: to,
-          days: const <JournalDayCount>[],
-        );
+    final JournalWallRead snapshot =
+        wallBuilder?.call(from, to) ??
+        JournalWallRead(from: from, to: to, days: const <JournalDayCount>[]);
     await _enter(HomeMetricId.journalWall);
     return snapshot;
   }

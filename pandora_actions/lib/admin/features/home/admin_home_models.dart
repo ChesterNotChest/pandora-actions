@@ -6,33 +6,21 @@ import 'package:flutter/foundation.dart';
 /// 团队数、目标数、绿墙。这里**刻意不定义任务统计与效率指标** —— 首页不展示
 /// 任务总数、进行中任务数、已关闭任务数，也不引入完成率、效率一类未确认的度量。
 enum HomeMetricId {
-  activeHeadcount(
-    label: '在岗人数',
-    sourceNote: '未标记 DISABLED 的用户记录数；离职者不计。',
-  ),
-  departmentCount(
-    label: '部门数',
-    sourceNote: '未逻辑删除的部门记录数；无部门时显示 0。',
-  ),
-  teamCount(
-    label: '团队数',
-    sourceNote: '按团队记录计数，成员关系不重复计数；已删除团队不计。',
-  ),
-  goalCount(
-    label: '目标数',
-    sourceNote: '未逻辑删除的目标记录数；已归档目标仍计入。',
-  ),
-  journalWall(
-    label: '绿墙',
-    sourceNote: '按业务日期（东八区）聚合的有效日志条数。',
-  );
+  activeHeadcount(label: '在岗人数', sourceNote: '在岗员工人数；离职人员不计。'),
+  departmentCount(label: '部门数', sourceNote: '现有部门数；已删除部门不计。'),
+  teamCount(label: '团队数', sourceNote: '现有团队数；按团队个数计，成员多少不影响；已删除团队不计。'),
+  goalCount(label: '目标数', sourceNote: '现有目标数；已归档目标仍计入，已删除目标不计。'),
+  journalWall(label: '绿墙', sourceNote: '每天保存的日志数。');
 
   const HomeMetricId({required this.label, required this.sourceNote});
 
   /// 指标名称（页面标题文字）。
   final String label;
 
-  /// 该项计数的来源口径说明，直接显示在卡面上。
+  /// 该项计数的业务口径说明，直接显示在卡面上。
+  ///
+  /// 面向普通管理用户，只写业务含义（谁计、谁不计）：`DISABLED`、逻辑删除、
+  /// 聚合方式这类实现术语留在端口契约（`admin_home_repository.dart`）里，不进入产品文案。
   final String sourceNote;
 
   /// 以计数卡呈现的四项；绿墙是按日聚合，单独呈现，不套用计数卡。
@@ -118,9 +106,9 @@ class MetricFailure {
 
   /// 页面不可见导致取消。
   factory MetricFailure.cancelled(String label) => MetricFailure(
-        kind: MetricFailureKind.cancelled,
-        message: '$label读取已取消：页面不可见时不留常驻加载态，返回后可重新读取。',
-      );
+    kind: MetricFailureKind.cancelled,
+    message: '$label读取已取消：离开页面后停止读取，返回后可重新读取。',
+  );
 
   /// 未分类失败；不把内部异常文字直接当作结论展示。
   factory MetricFailure.unexpected(Object error, {required String label}) =>
@@ -148,27 +136,27 @@ class MetricFailure {
 @immutable
 class MetricState<T> {
   const MetricState.loading()
-      : phase = MetricPhase.loading,
-        value = null,
-        failure = null;
+    : phase = MetricPhase.loading,
+      value = null,
+      failure = null;
 
   /// 已取得真实数值（真实零同样是 ready）。
   const MetricState.ready(T resolvedValue)
-      : phase = MetricPhase.ready,
-        value = resolvedValue,
-        failure = null;
+    : phase = MetricPhase.ready,
+      value = resolvedValue,
+      failure = null;
 
   /// 读取失败；[reason] 必填，绝不退回 0。
   const MetricState.failed(MetricFailure reason)
-      : phase = MetricPhase.failed,
-        value = null,
-        failure = reason;
+    : phase = MetricPhase.failed,
+      value = null,
+      failure = reason;
 
   /// 服务端按权限拒绝该来源。
   const MetricState.denied(MetricFailure reason)
-      : phase = MetricPhase.denied,
-        value = null,
-        failure = reason;
+    : phase = MetricPhase.denied,
+      value = null,
+      failure = reason;
 
   final MetricPhase phase;
   final T? value;

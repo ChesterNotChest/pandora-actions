@@ -23,14 +23,14 @@ class AdminHomeController extends ChangeNotifier {
     HomeClock? clock,
     int greenWallWeeks = defaultGreenWallWeeks,
     Duration readTimeout = const Duration(seconds: 10),
-  })  : _repository = repository ?? const UnconnectedAdminHomeRepository(),
-        _clock = clock ?? DateTime.now,
-        _greenWallWeeks = greenWallWeeks < minGreenWallWeeks
-            ? minGreenWallWeeks
-            : (greenWallWeeks > maxGreenWallWeeks
-                ? maxGreenWallWeeks
-                : greenWallWeeks),
-        _timeout = readTimeout {
+  }) : _repository = repository ?? const UnconnectedAdminHomeRepository(),
+       _clock = clock ?? DateTime.now,
+       _greenWallWeeks = greenWallWeeks < minGreenWallWeeks
+           ? minGreenWallWeeks
+           : (greenWallWeeks > maxGreenWallWeeks
+                 ? maxGreenWallWeeks
+                 : greenWallWeeks),
+       _timeout = readTimeout {
     for (final HomeMetricId id in HomeMetricId.countMetrics) {
       _counts[id] = const MetricState<int>.loading();
     }
@@ -45,6 +45,7 @@ class AdminHomeController extends ChangeNotifier {
   final AdminHomeRepository _repository;
   final HomeClock _clock;
   final int _greenWallWeeks;
+
   /// 单项读取的超时时间（构造参数名为 `readTimeout`）。
   final Duration _timeout;
 
@@ -74,9 +75,8 @@ class AdminHomeController extends ChangeNotifier {
   MetricState<JournalWallData> get journalWall => _journalWall;
 
   /// 按标识取状态（供页面统一布局使用）。
-  MetricState<Object?> stateOf(HomeMetricId id) => id == HomeMetricId.journalWall
-      ? _journalWall
-      : _counts[id]!;
+  MetricState<Object?> stateOf(HomeMetricId id) =>
+      id == HomeMetricId.journalWall ? _journalWall : _counts[id]!;
 
   MetricState<int> countState(HomeMetricId id) => _counts[id]!;
 
@@ -95,9 +95,9 @@ class AdminHomeController extends ChangeNotifier {
 
   /// 是否存在暂不可用（失败或无权限）的指标；页面据此说明「单项不影响其余」。
   bool get hasUnavailableMetrics => HomeMetricId.values.any((HomeMetricId id) {
-        final MetricState<Object?> state = stateOf(id);
-        return state.isFailed || state.isDenied;
-      });
+    final MetricState<Object?> state = stateOf(id);
+    return state.isFailed || state.isDenied;
+  });
 
   /// 首屏读取：只读取尚未就绪、且当前世代没有在途请求的指标。
   ///
@@ -169,8 +169,9 @@ class AdminHomeController extends ChangeNotifier {
       _isRefreshing = false;
       for (final HomeMetricId id in HomeMetricId.countMetrics) {
         if (!_counts[id]!.isReady) {
-          _counts[id] =
-              MetricState<int>.failed(MetricFailure.cancelled(id.label));
+          _counts[id] = MetricState<int>.failed(
+            MetricFailure.cancelled(id.label),
+          );
         }
       }
       if (!_journalWall.isReady) {
@@ -198,14 +199,13 @@ class AdminHomeController extends ChangeNotifier {
   ///
   /// 只用于计算读取窗口；写入判据一律由服务端按东八区判定。
   DateTime businessToday() {
-    final DateTime shifted =
-        _clock().toUtc().add(const Duration(hours: 8));
+    final DateTime shifted = _clock().toUtc().add(const Duration(hours: 8));
     return DateTime.utc(shifted.year, shifted.month, shifted.day);
   }
 
   /// 绿墙请求窗口的起始业务日期（含）。
-  DateTime greenWallWindowStart() => businessToday()
-      .subtract(Duration(days: _greenWallWeeks * 7 - 1));
+  DateTime greenWallWindowStart() =>
+      businessToday().subtract(Duration(days: _greenWallWeeks * 7 - 1));
 
   Future<void> _startMetrics(
     List<HomeMetricId> ids, {
@@ -260,10 +260,12 @@ class AdminHomeController extends ChangeNotifier {
         return;
       }
       _counts[id] = value < 0
-          ? MetricState<int>.failed(MetricFailure.invalidRead(
-              '${id.label}的读数为负数（$value），无法确认真实计数',
-              cause: value,
-            ))
+          ? MetricState<int>.failed(
+              MetricFailure.invalidRead(
+                '${id.label}的读数为负数（$value），无法确认真实计数',
+                cause: value,
+              ),
+            )
           : MetricState<int>.ready(value);
       _notify();
     } on TimeoutException {
@@ -291,8 +293,9 @@ class AdminHomeController extends ChangeNotifier {
 
   Future<void> _readJournalWall(int epoch) async {
     final DateTime end = businessToday();
-    final DateTime start =
-        end.subtract(Duration(days: _greenWallWeeks * 7 - 1));
+    final DateTime start = end.subtract(
+      Duration(days: _greenWallWeeks * 7 - 1),
+    );
     try {
       final JournalWallRead read = await _repository
           .readJournalDailyCounts(from: start, to: end)
@@ -338,10 +341,7 @@ class AdminHomeController extends ChangeNotifier {
       _applyFailureIfCurrent(
         HomeMetricId.journalWall,
         epoch,
-        MetricFailure.unexpected(
-          error,
-          label: HomeMetricId.journalWall.label,
-        ),
+        MetricFailure.unexpected(error, label: HomeMetricId.journalWall.label),
       );
     }
   }
@@ -395,8 +395,7 @@ class AdminHomeController extends ChangeNotifier {
     _notify();
   }
 
-  bool _accept(int epoch) =>
-      !_disposed && _isVisible && epoch == _epoch;
+  bool _accept(int epoch) => !_disposed && _isVisible && epoch == _epoch;
 
   void _notify() {
     if (_disposed) {

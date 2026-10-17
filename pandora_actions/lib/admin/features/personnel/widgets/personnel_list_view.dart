@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:pandora_actions/admin/shell/admin_long_text.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+
+import '../personnel_list_controller.dart';
+import '../personnel_models.dart';
+import 'personnel_status_chip.dart';
+
+/// 人员列表 —— 宽屏按表格列呈现，窄屏改为同字段的卡片列表。
+///
+/// 列表是人员管理的主形态（`frontend--admin-personnel`「人员管理以列表形式呈现」）：
+/// - 分页直接使用共享的 [PagedListView]（按视口可见需求加载、显式末页、
+///   失败保留已加载内容、不可见不请求），页面不另建一套分页；
+/// - 长姓名 / 长电话号码在悬停与键盘焦点下可读全文，复用 admin-shell 的
+///   [AdminOverflowText]（管理端专用，不套用员工端自动滚动/触摸拖动）；
+/// - 状态始终带完整文字，不靠颜色单独表意；
+/// - 行内唯一动作是「查看」；写动作在详情内按权限提供，
+///   非管理员看不到任何写入口；
+/// - 外层边距与背景由外壳 `AdminWorkArea`（padding 24）统一提供，本页不再加第二层。
+class PersonnelListView extends StatelessWidget {
+  const PersonnelListView({
+    super.key,
+    required this.controller,
+    required this.onOpenDetail,
+  });
+
+  final PersonnelListController controller;
+
+  /// 打开详情（查看资料）；写动作在详情内按权限判定。
+  final Future<void> Function(Personnel person) onOpenDetail;
+
+  /// 宽屏表格与窄屏卡片的切换宽度。
+  static const double wideBreakpoint = 900;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool wide = constraints.maxWidth >= wideBreakpoint;
+        return PagedListView<Personnel>(
+          controller: controller.paged,
+          header: wide ? const _TableHeader() : null,
+          padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.lg),
+          separatorBuilder: (BuildContext context, int index) =>
+              const SizedBox(height: AppSpace.xs),
+          itemBuilder: (BuildContext context, Personnel person, int index) {
+            return wide
+                ? _PersonnelRow(
+                    person: person,
+                    onOpen: () => onOpenDetail(person),
+                  )
+                : _PersonnelCard(
+                    person: person,
+                    onOpen: () => onOpenDetail(person),
+                  );
+          },
+          footer: PaperListFooter(
+            isLoading: controller.isLoadingNext,
+            error: controller.nextPageErrorMessage,
+            hasMore: controller.hasMore,
+            onRetry: controller.loadMore,
+            endLabel: '已到最后一页',
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TableHeader extends StatelessWidget {
+  const _TableHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTextStyles text = AppTheme.text(context);
+    final AppColors colors = AppTheme.colors(context);
+    final TextStyle style = text.nav.copyWith(color: colors.inkMuted);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.md,
+        AppSpace.xs,
+        AppSpace.md,
+        AppSpace.xxs,
+      ),
+      child: Row(
+        children: <Widget>[
+          _cell(3, Text('姓名', style: style)),
+          _cell(2, Text('职位', style: style)),
+          _cell(1, Text('年龄', style: style)),
+          _cell(3, Text('电话号码', style: style)),
+          _cell(2, Text('MBTI', style: style)),
+          _cell(2, Text('状态', style: style)),
+          _cell(2, Text('操作', style: style)),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _cell(int flex, Widget child) => Expanded(
+  flex: flex,
+  child: Padding(
+    padding: const EdgeInsets.only(right: AppSpace.sm),
+    child: child,
+  ),
+);
+
+class _PersonnelRow extends StatelessWidget {
+  const _PersonnelRow({required this.person, required this.onOpen});
+
+  final Personnel person;
+  final Future<void> Function() onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTextStyles text = AppTheme.text(context);
+    return PaperCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
+      child: Row(
+        children: <Widget>[
+          _cell(
+            3,
+            AdminOverflowText(
+              text: person.name,
+              style: text.body,
+              semanticsLabel: '姓名 ${person.name}',
+            ),
+          ),
+          _cell(2, Text(person.position.label, style: text.dense)),
+          _cell(1, Text(person.age?.toString() ?? '未填写', style: text.dense)),
+          _cell(
+            3,
+            AdminOverflowText(
+              text: person.phone.isEmpty ? '未填写' : person.phone,
+              style: text.dense,
+              semanticsLabel: '电话号码 ${person.phone}',
+            ),
+          ),
+          _cell(2, Text(person.mbti?.label ?? '未填写', style: text.dense)),
+          _cell(2, PersonnelStatusChip(status: person.status)),
+          _cell(
+            2,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PaperButton(
+                label: '查看',
+                variant: PaperButtonVariant.secondary,
+                height: 36,
+                // 打开详情浮层是长生命周期动作：不把它交给按钮的「进行中」状态。
+                onPressed: () => unawaited(onOpen()),
+                semanticHint: '查看 ${person.name} 的人员资料',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PersonnelCard extends StatelessWidget {
+  const _PersonnelCard({required this.person, required this.onOpen});
+
+  final Personnel person;
+  final Future<void> Function() onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTextStyles text = AppTheme.text(context);
+    return PaperCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: AdminOverflowText(
+                  text: person.name,
+                  style: text.section,
+                  semanticsLabel: '姓名 ${person.name}',
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              PersonnelStatusChip(status: person.status),
+            ],
+          ),
+          const SizedBox(height: AppSpace.xs),
+          _FieldLine(label: '职位', value: person.position.label),
+          _FieldLine(label: '年龄', value: person.age?.toString() ?? '未填写'),
+          _FieldLine(
+            label: '电话',
+            value: person.phone.isEmpty ? '未填写' : person.phone,
+            fullText: true,
+            semanticsLabel: '电话号码 ${person.phone}',
+          ),
+          _FieldLine(label: 'MBTI', value: person.mbti?.label ?? '未填写'),
+          _FieldLine(label: '编号', value: person.id, fullText: true),
+          const SizedBox(height: AppSpace.sm),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PaperButton(
+              label: '查看资料',
+              variant: PaperButtonVariant.secondary,
+              height: 40,
+              onPressed: () => unawaited(onOpen()),
+              semanticHint: '查看 ${person.name} 的人员资料',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FieldLine extends StatelessWidget {
+  const _FieldLine({
+    required this.label,
+    required this.value,
+    this.fullText = false,
+    this.semanticsLabel,
+  });
+
+  final String label;
+  final String value;
+  final bool fullText;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTextStyles text = AppTheme.text(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(width: 56, child: Text(label, style: text.nav)),
+          Expanded(
+            child: fullText
+                ? AdminOverflowText(
+                    text: value,
+                    style: text.dense,
+                    semanticsLabel: semanticsLabel,
+                  )
+                : Text(value, style: text.dense),
+          ),
+        ],
+      ),
+    );
+  }
+}

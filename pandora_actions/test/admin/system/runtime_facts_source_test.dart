@@ -45,13 +45,20 @@ void main() {
 
   group('平台族解析', () {
     test('已知标识映射到对应族并给出显示名', () {
-      expect(RuntimePlatformFamily.parse('windows'),
-          RuntimePlatformFamily.windows);
+      expect(
+        RuntimePlatformFamily.parse('windows'),
+        RuntimePlatformFamily.windows,
+      );
       expect(RuntimePlatformFamily.parse('macos'), RuntimePlatformFamily.macos);
-      expect(RuntimePlatformFamily.parse('darwin'), RuntimePlatformFamily.macos);
+      expect(
+        RuntimePlatformFamily.parse('darwin'),
+        RuntimePlatformFamily.macos,
+      );
       expect(RuntimePlatformFamily.parse('linux'), RuntimePlatformFamily.linux);
-      expect(RuntimePlatformFamily.parse('android'),
-          RuntimePlatformFamily.android);
+      expect(
+        RuntimePlatformFamily.parse('android'),
+        RuntimePlatformFamily.android,
+      );
       expect(RuntimePlatformFamily.parse('ios'), RuntimePlatformFamily.ios);
       expect(RuntimePlatformFamily.parse('web'), RuntimePlatformFamily.web);
       expect(RuntimePlatformFamily.windows.label, 'Windows');
@@ -59,8 +66,10 @@ void main() {
     });
 
     test('大小写与首尾空白不影响解析', () {
-      expect(RuntimePlatformFamily.parse(' Windows '),
-          RuntimePlatformFamily.windows);
+      expect(
+        RuntimePlatformFamily.parse(' Windows '),
+        RuntimePlatformFamily.windows,
+      );
       expect(RuntimePlatformFamily.parse('LINUX'), RuntimePlatformFamily.linux);
     });
 

@@ -106,8 +106,9 @@ void main() {
     });
 
     test('读数为负数按不可信处理，不当成 0 也不做换算', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(goalCount: -3);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        goalCount: -3,
+      );
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
         clock: _clockSeptemberFirst,
@@ -121,8 +122,9 @@ void main() {
     });
 
     test('目标数按来源读数原样呈现，不做客户端加减', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(goalCount: 42);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        goalCount: 42,
+      );
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
         clock: _clockSeptemberFirst,
@@ -212,8 +214,11 @@ void main() {
       expect(data.dayCount, 32);
       expect(data.countOn(DateTime.utc(2026, 8, 1)), 3);
       expect(data.countOn(DateTime.utc(2026, 8, 2)), 0);
-      expect(data.countOn(DateTime.utc(2026, 7, 15)), isNull,
-          reason: '服务端未声明的范围不显示为 0');
+      expect(
+        data.countOn(DateTime.utc(2026, 7, 15)),
+        isNull,
+        reason: '服务端未声明的范围不显示为 0',
+      );
       controller.dispose();
     });
 
@@ -322,8 +327,9 @@ void main() {
     });
 
     test('刷新作废旧世代：迟到的旧响应不回写', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(teamCount: 7);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        teamCount: 7,
+      );
       fake.gates[HomeMetricId.teamCount] = Completer<void>();
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
@@ -386,8 +392,9 @@ void main() {
     });
 
     test('读取超时按失败呈现，重试可恢复', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(teamCount: 3);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        teamCount: 3,
+      );
       fake.gates[HomeMetricId.teamCount] = Completer<void>();
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
@@ -436,8 +443,9 @@ void main() {
 
   group('生命周期与可见性', () {
     test('不可见时取消在途读取且不留常驻加载态，可见后补读', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(teamCount: 6);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        teamCount: 6,
+      );
       for (final HomeMetricId id in HomeMetricId.values) {
         fake.gates[id] = Completer<void>();
       }
@@ -453,7 +461,10 @@ void main() {
       controller.setVisible(false);
       expect(controller.isAnyLoading, isFalse, reason: '不留常驻加载态');
       for (final HomeMetricId id in HomeMetricId.values) {
-        expect(controller.stateOf(id).failure!.kind, MetricFailureKind.cancelled);
+        expect(
+          controller.stateOf(id).failure!.kind,
+          MetricFailureKind.cancelled,
+        );
       }
 
       // 迟到的旧响应不回写。
@@ -472,8 +483,9 @@ void main() {
     });
 
     test('dispose 后不再通知，迟到响应不回写', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(teamCount: 6);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        teamCount: 6,
+      );
       fake.gates[HomeMetricId.teamCount] = Completer<void>();
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
@@ -495,8 +507,9 @@ void main() {
     });
 
     test('不可见时重试不发请求，也不丢弃已就绪的真实值', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(teamCount: 6);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        teamCount: 6,
+      );
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
         clock: _clockSeptemberFirst,
@@ -513,8 +526,9 @@ void main() {
     });
 
     test('不可见时对未就绪指标的重试只如实标记取消', () async {
-      final FakeAdminHomeRepository fake =
-          FakeAdminHomeRepository(teamCount: 6);
+      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
+        teamCount: 6,
+      );
       fake.errors[HomeMetricId.teamCount] = const BackendUnavailable();
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
@@ -528,10 +542,7 @@ void main() {
       await controller.retry(HomeMetricId.teamCount);
 
       expect(fake.callCountOf(HomeMetricId.teamCount), before);
-      expect(
-        controller.teamCount.failure!.kind,
-        MetricFailureKind.cancelled,
-      );
+      expect(controller.teamCount.failure!.kind, MetricFailureKind.cancelled);
       controller.dispose();
     });
   });

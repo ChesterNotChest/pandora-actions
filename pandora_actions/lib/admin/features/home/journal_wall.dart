@@ -31,7 +31,8 @@ class JournalWallCell {
   int get hashCode => Object.hash(date, count, isData);
 
   @override
-  String toString() => 'JournalWallCell(${date.toIso8601String()}, $count, '
+  String toString() =>
+      'JournalWallCell(${date.toIso8601String()}, $count, '
       'isData: $isData)';
 }
 
@@ -78,45 +79,47 @@ class JournalWallData {
     final DateTime requestStart = _dateOnly(requestedStart);
     final DateTime requestEnd = _dateOnly(requestedEnd);
     if (requestStart.isAfter(requestEnd)) {
-      throw const JournalWallReadException('绿墙请求窗口的起止日期倒置');
+      throw const JournalWallReadException('绿墙统计范围的起止日期倒置');
     }
 
     final DateTime coveredStart = _dateOnly(read.from);
     final DateTime coveredEnd = _dateOnly(read.to);
     if (coveredStart.isAfter(coveredEnd)) {
-      throw const JournalWallReadException('绿墙聚合读数的起止日期倒置');
+      throw const JournalWallReadException('绿墙数据的起止日期倒置');
     }
 
-    final DateTime displayStart =
-        requestStart.isAfter(coveredStart) ? requestStart : coveredStart;
-    final DateTime displayEnd =
-        requestEnd.isBefore(coveredEnd) ? requestEnd : coveredEnd;
+    final DateTime displayStart = requestStart.isAfter(coveredStart)
+        ? requestStart
+        : coveredStart;
+    final DateTime displayEnd = requestEnd.isBefore(coveredEnd)
+        ? requestEnd
+        : coveredEnd;
     if (displayStart.isAfter(displayEnd)) {
-      throw const JournalWallReadException('绿墙聚合读数与请求窗口没有交集');
+      throw const JournalWallReadException('绿墙数据与统计范围没有交集');
     }
 
     final Map<DateTime, int> counts = <DateTime, int>{};
     for (final JournalDayCount day in read.days) {
       final DateTime date = _dateOnly(day.businessDate);
       if (date.isBefore(coveredStart) || date.isAfter(coveredEnd)) {
-        throw const JournalWallReadException('绿墙聚合读数包含声明范围之外的业务日期');
+        throw const JournalWallReadException('绿墙数据包含统计范围之外的日期');
       }
       if (day.count < 0) {
-        throw const JournalWallReadException('绿墙聚合读数出现负数条数');
+        throw const JournalWallReadException('绿墙数据出现负数条数');
       }
       if (counts.containsKey(date)) {
-        throw const JournalWallReadException(
-          '绿墙聚合读数对同一业务日期给出多个值，无法确认是否重复计数',
-        );
+        throw const JournalWallReadException('绿墙数据同一天给出多个值，无法确认是否重复计数');
       }
       counts[date] = day.count;
     }
 
     final List<JournalDayCount> days = <JournalDayCount>[];
     int maxCount = 0;
-    for (DateTime date = displayStart;
-        !date.isAfter(displayEnd);
-        date = date.add(const Duration(days: 1))) {
+    for (
+      DateTime date = displayStart;
+      !date.isAfter(displayEnd);
+      date = date.add(const Duration(days: 1))
+    ) {
       final int count = counts[date] ?? 0;
       if (count > maxCount) {
         maxCount = count;
@@ -187,7 +190,8 @@ class JournalWallData {
   }
 
   @override
-  String toString() => 'JournalWallData(${displayStart.toIso8601String()}..'
+  String toString() =>
+      'JournalWallData(${displayStart.toIso8601String()}..'
       '${displayEnd.toIso8601String()}, days: ${days.length}, max: $maxCount)';
 }
 
@@ -233,30 +237,38 @@ List<JournalWallWeek> _buildWeeks(
   final Map<DateTime, int> counts = <DateTime, int>{
     for (final JournalDayCount day in days) day.businessDate: day.count,
   };
-  final DateTime gridStart =
-      displayStart.subtract(Duration(days: displayStart.weekday - 1));
-  final DateTime gridEnd =
-      displayEnd.add(Duration(days: DateTime.sunday - displayEnd.weekday));
+  final DateTime gridStart = displayStart.subtract(
+    Duration(days: displayStart.weekday - 1),
+  );
+  final DateTime gridEnd = displayEnd.add(
+    Duration(days: DateTime.sunday - displayEnd.weekday),
+  );
 
   final List<JournalWallWeek> weeks = <JournalWallWeek>[];
-  for (DateTime monday = gridStart;
-      !monday.isAfter(gridEnd);
-      monday = monday.add(const Duration(days: 7))) {
+  for (
+    DateTime monday = gridStart;
+    !monday.isAfter(gridEnd);
+    monday = monday.add(const Duration(days: 7))
+  ) {
     final List<JournalWallCell> cells = <JournalWallCell>[];
     for (int offset = 0; offset < 7; offset++) {
       final DateTime date = monday.add(Duration(days: offset));
       final bool isData =
           !date.isBefore(displayStart) && !date.isAfter(displayEnd);
-      cells.add(JournalWallCell(
-        date: date,
-        count: isData ? (counts[date] ?? 0) : 0,
-        isData: isData,
-      ));
+      cells.add(
+        JournalWallCell(
+          date: date,
+          count: isData ? (counts[date] ?? 0) : 0,
+          isData: isData,
+        ),
+      );
     }
-    weeks.add(JournalWallWeek(
-      monday: monday,
-      cells: List<JournalWallCell>.unmodifiable(cells),
-    ));
+    weeks.add(
+      JournalWallWeek(
+        monday: monday,
+        cells: List<JournalWallCell>.unmodifiable(cells),
+      ),
+    );
   }
   return weeks;
 }

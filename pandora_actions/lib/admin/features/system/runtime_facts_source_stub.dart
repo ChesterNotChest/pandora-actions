@@ -12,8 +12,8 @@ class _UnsupportedRuntimeFactsSource implements RuntimeFactsSource {
 
   @override
   RuntimeFacts load() => RuntimeFacts(
-        platformFamily: RuntimePlatformFamily.other,
-        platformDetail: 'unsupported',
-        buildMode: currentRuntimeBuildMode(),
-      );
+    platformFamily: RuntimePlatformFamily.other,
+    platformDetail: 'unsupported',
+    buildMode: currentRuntimeBuildMode(),
+  );
 }

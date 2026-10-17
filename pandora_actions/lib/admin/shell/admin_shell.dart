@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'admin_login_gate.dart';
+import 'admin_nav_rail.dart';
+import 'admin_routes.dart';
+import 'admin_session.dart';
+import 'admin_work_area.dart';
+
+/// 管理端外壳：左侧导航栏 + 右侧工作区。
+///
+/// - 工作区由 [AdminWorkArea] 承载业务页面，并公布工作区矩形供浮层限位。
+/// - 窄屏只收窄导航栏宽（200），不隐藏文字标签、不改为底部导航，
+///   也不套用移动端触摸手势。
+/// - 外壳不提供任何业务动作，也不替业务页面做权限判断。
+class AdminShell extends StatelessWidget {
+  const AdminShell({
+    super.key,
+    required this.location,
+    required this.child,
+    this.onNavigate,
+    this.contentPadding = AdminWorkArea.defaultPadding,
+  });
+
+  /// 小于该宽度时收窄导航栏。
+  static const double narrowBreakpoint = 960;
+
+  /// 当前地址（应用内路径，不含部署前缀）。
+  final String location;
+
+  /// 工作区内容。
+  final Widget child;
+
+  /// 选中导航项时的跳转实现；不提供时使用当前 `GoRouter`。
+  final ValueChanged<String>? onNavigate;
+
+  final EdgeInsets contentPadding;
+
+  void _handleSelect(BuildContext context, String path) {
+    final handler = onNavigate;
+    if (handler != null) {
+      handler(path);
+      return;
+    }
+    GoRouter.of(context).go(path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final scope = AdminSessionScope.maybeOf(context);
+    final snapshot = scope?.session.snapshot.value;
+    if (snapshot != null && !snapshot.isAdmitted) {
+      // 失败关闭：没有后端准入结论时不渲染受保护的工作区。
+      return _AdminWorkspaceBlocked(
+        snapshot: snapshot,
+        notice: scope?.notifier?.notice,
+      );
+    }
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < narrowBreakpoint;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              AdminNavRail(
+                location: location,
+                narrow: narrow,
+                onSelect: (path) => _handleSelect(context, path),
+              ),
+              Expanded(
+                child: AdminWorkArea(padding: contentPadding, child: child),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 未取得管理端准入时的工作区占位。
+///
+/// - 显示与登录页**同一份**原因文案（[adminLoginStatusMessage]）：失败关闭不编造另一套说法；
+/// - 不含动画（避免无意义的常驻加载态）：恢复完成后由会话变化触发重建；
+/// - 非 `checking` 状态时兜底回到管理端登录页：正常路径由路由重定向完成，
+///   这里保证「清除管理端登录态后返回登录页」在任何渲染顺序下都成立。
+class _AdminWorkspaceBlocked extends StatelessWidget {
+  const _AdminWorkspaceBlocked({required this.snapshot, this.notice});
+
+  final AdminSessionSnapshot snapshot;
+  final AdminAccessNotice? notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final checking = snapshot.status == AdminAdmissionStatus.checking;
+    if (!checking) {
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) return;
+          router.go(AdminRoutes.login);
+        });
+        WidgetsBinding.instance.scheduleFrame();
+      }
+    }
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                checking ? Icons.hourglass_empty : Icons.lock_outline,
+                size: 28,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                adminLoginStatusMessage(snapshot, notice),
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

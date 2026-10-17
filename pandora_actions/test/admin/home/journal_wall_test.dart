@@ -6,7 +6,11 @@ import 'package:pandora_actions/admin/features/home/journal_wall.dart';
 final DateTime _windowStart = DateTime.utc(2026, 6, 10);
 final DateTime _windowEnd = DateTime.utc(2026, 9, 1);
 
-JournalWallData _dataWith(List<JournalDayCount> days, {DateTime? from, DateTime? to}) {
+JournalWallData _dataWith(
+  List<JournalDayCount> days, {
+  DateTime? from,
+  DateTime? to,
+}) {
   return JournalWallData.fromRead(
     requestedStart: _windowStart,
     requestedEnd: _windowEnd,

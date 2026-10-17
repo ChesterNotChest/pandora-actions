@@ -53,17 +53,8 @@ class SystemInfoViewModel {
 
   /// 逐行呈现的事实，顺序固定为 运行平台 / 构建模式 / 渲染器。
   List<SystemFact> get rows => <SystemFact>[
-        SystemFact(
-          label: RuntimeFactLabels.platform,
-          value: platformValue,
-        ),
-        SystemFact(
-          label: RuntimeFactLabels.buildMode,
-          value: buildModeValue,
-        ),
-        SystemFact(
-          label: RuntimeFactLabels.renderer,
-          value: rendererValue,
-        ),
-      ];
+    SystemFact(label: RuntimeFactLabels.platform, value: platformValue),
+    SystemFact(label: RuntimeFactLabels.buildMode, value: buildModeValue),
+    SystemFact(label: RuntimeFactLabels.renderer, value: rendererValue),
+  ];
 }

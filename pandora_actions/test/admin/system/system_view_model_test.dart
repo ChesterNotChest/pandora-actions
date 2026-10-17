@@ -6,13 +6,12 @@ RuntimeFacts _facts({
   String platformIdentifier = 'windows',
   RuntimeBuildMode buildMode = RuntimeBuildMode.release,
   String? rendererName,
-}) =>
-    RuntimeFacts(
-      platformFamily: RuntimePlatformFamily.parse(platformIdentifier),
-      platformDetail: platformIdentifier,
-      buildMode: buildMode,
-      rendererName: rendererName,
-    );
+}) => RuntimeFacts(
+  platformFamily: RuntimePlatformFamily.parse(platformIdentifier),
+  platformDetail: platformIdentifier,
+  buildMode: buildMode,
+  rendererName: rendererName,
+);
 
 void main() {
   group('展示模型（Requirement 展示既有运行时信息）', () {
@@ -25,22 +24,16 @@ void main() {
         ),
       );
 
-      expect(
-        model.rows.map((SystemFact fact) => fact.label).toList(),
-        <String>[
-          RuntimeFactLabels.platform,
-          RuntimeFactLabels.buildMode,
-          RuntimeFactLabels.renderer,
-        ],
-      );
-      expect(
-        model.rows.map((SystemFact fact) => fact.value).toList(),
-        <String>[
-          'Windows（windows）',
-          'release（发布构建）',
-          'CanvasKit',
-        ],
-      );
+      expect(model.rows.map((SystemFact fact) => fact.label).toList(), <String>[
+        RuntimeFactLabels.platform,
+        RuntimeFactLabels.buildMode,
+        RuntimeFactLabels.renderer,
+      ]);
+      expect(model.rows.map((SystemFact fact) => fact.value).toList(), <String>[
+        'Windows（windows）',
+        'release（发布构建）',
+        'CanvasKit',
+      ]);
     });
 
     test('运行平台取值同时给出族名与原始标识', () {
@@ -57,8 +50,9 @@ void main() {
     });
 
     test('未报告的渲染器如实说明，不写猜测值', () {
-      final String value =
-          SystemInfoViewModel(facts: _facts(rendererName: null)).rendererValue;
+      final String value = SystemInfoViewModel(
+        facts: _facts(rendererName: null),
+      ).rendererValue;
 
       expect(value, RuntimeFactLabels.notReported);
       expect(value, isNot(contains('CanvasKit')));
@@ -74,10 +68,9 @@ void main() {
     });
 
     test('无法识别的平台保留原始标识，不伪装成已知平台', () {
-      final SystemFact platform =
-          SystemInfoViewModel(facts: _facts(platformIdentifier: 'plan9'))
-              .rows
-              .first;
+      final SystemFact platform = SystemInfoViewModel(
+        facts: _facts(platformIdentifier: 'plan9'),
+      ).rows.first;
 
       expect(platform.value, contains('plan9'));
       expect(platform.value, contains(RuntimePlatformFamily.other.label));

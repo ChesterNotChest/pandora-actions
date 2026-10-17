@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import 'runtime_facts_source_stub.dart'
     if (dart.library.js_interop) 'runtime_facts_source_web.dart'
-    if (dart.library.io) 'runtime_facts_source_io.dart' as platform;
+    if (dart.library.io) 'runtime_facts_source_io.dart'
+    as platform;
 import 'system_models.dart';
 
 /// 当前运行环境事实的读取端口。
@@ -21,7 +22,8 @@ abstract interface class RuntimeFactsSource {
 }
 
 /// 当前运行环境的读数实现（按目标平台条件导入）。
-RuntimeFactsSource currentRuntimeFactsSource() => platform.createRuntimeFactsSource();
+RuntimeFactsSource currentRuntimeFactsSource() =>
+    platform.createRuntimeFactsSource();
 
 /// 当前编译模式 —— 三个模式常量互斥且由编译期决定。
 RuntimeBuildMode currentRuntimeBuildMode() {
