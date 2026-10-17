@@ -49,14 +49,10 @@ public class TaskController {
     /**
      * ⚠️ <b>临时的操作者来源</b>：{@code X-Actor-User-Id} 请求头。
      *
-     * <p>正式的当前操作者身份属于 {@code backend--user} 的会话与凭据合同，那一模块
-     * 尚未实现。此处先按请求头取操作者，使任务接口在没有身份模块时也能被调用与联调。
-     *
-     * <p><b>这个头可以伪造</b>：任何人写一个数字就能自称他人。因此本变更的全部提交
-     * 只落在 {@code feat-task}，在替换为 {@code backend--user} 的会话身份之前
-     * 不得进入 master。该缺口登记在根目录 {@code QUESTIONS.md}。
+     * <p>保留本常量是为了让既有调用方与测试仍从控制器读到同一个头名；
+     * 取值与解析的说明见 {@link ActorHeader}。
      */
-    public static final String ACTOR_HEADER = "X-Actor-User-Id";
+    public static final String ACTOR_HEADER = ActorHeader.NAME;
 
     private final TaskService taskService;
 
@@ -134,18 +130,10 @@ public class TaskController {
     /**
      * 从请求头取操作者标识。
      *
-     * <p>缺失与格式不符都归入「未认证」：两者都是「没能确定你是谁」，
-     * 与「你已认证但无权」区分开 —— 客户端据此决定是去登录还是提示无权限。
+     * <p>解析规则见 {@link ActorHeader#actorId(String)}：缺失与格式不符都归入未认证。
      */
     private static long actorId(String headerValue) {
-        if (headerValue == null || headerValue.isBlank()) {
-            throw ApiException.unauthenticated();
-        }
-        try {
-            return Long.parseLong(headerValue.trim());
-        } catch (NumberFormatException ex) {
-            throw ApiException.unauthenticated();
-        }
+        return ActorHeader.actorId(headerValue);
     }
 
     private static YearMonth parseMonth(String month) {

@@ -148,8 +148,8 @@ final class FakeTaskRepository implements TaskRepository {
                 .toList();
     }
 
-    /** 与 {@code TaskRepository.ORDER_BY} 的四项比较键对应。 */
-    private static Comparator<Task> orderWith(TaskStatus firstStatus) {
+    /** 与 {@code TaskRepository.ORDER_BY} 的四项比较键对应。供本包内其它替身共用。 */
+    static Comparator<Task> orderWith(TaskStatus firstStatus) {
         return Comparator
                 .comparingInt((Task task) -> task.getStatus() == firstStatus ? 0 : 1)
                 .thenComparing(Task::getEndTime)

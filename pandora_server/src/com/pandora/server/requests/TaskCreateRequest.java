@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 创建任务。
@@ -12,13 +13,15 @@ import java.time.LocalDateTime;
  * <p>请求里<b>没有创建者</b>：创建者是当前操作者，只能由服务端从身份得出。
  * 让客户端自报创建者，等于把「谁是创建者」这一权限判定的根基交给调用方。
  *
- * <p>请求里也<b>没有关联人</b>：任务—用户关系表属 {@code backend--task-user}，
- * 本变更未实现它。字段不存在而不是「接受后丢弃」—— 后者是把失败伪装成成功。
+ * <p>{@code assigneeUserIds} 是<b>可选</b>的关联人：给出时与任务创建同事务写入，
+ * 任一用户不存在则整次创建失败，不留下「任务建了、关联没写」的半截结果；
+ * 缺省或空数组表示创建时没有关联人。它不是创建者，也不参与审核资格判定。
  *
  * <p>跨字段校验（结束时间不早于开始时间）不在注解里做，那条规则需要同时看两个字段，
  * 由服务层判定并归入 {@code VALIDATION_FAILED}。
  *
- * <p>见 openspec/specs/backend--task/spec.md 的「任务具有起止时间」。
+ * <p>见 openspec/specs/backend--task/spec.md 的「任务具有起止时间」与
+ * openspec/specs/backend--task-user/spec.md 的「关系写入不能绕过任务审核」。
  */
 public record TaskCreateRequest(
 
@@ -33,6 +36,8 @@ public record TaskCreateRequest(
         LocalDateTime startTime,
 
         @NotNull(message = "结束时间不能为空")
-        LocalDateTime endTime
+        LocalDateTime endTime,
+
+        List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds
 ) {
 }

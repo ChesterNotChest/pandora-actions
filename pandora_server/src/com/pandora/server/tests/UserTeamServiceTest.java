@@ -1,0 +1,245 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.UserTeamRelationResponse;
+import com.pandora.server.schema.UserTeam;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.UserTeamPermission;
+import com.pandora.server.services.UserTeamService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 用户—团队关系的服务层行为：维护资格、部门一致性、双向读取与幂等。
+ *
+ * <p>组织事实（用户、团队、负责人、部门归属）由 {@link FakeOrganizationFacts} 提供；
+ * 它替代尚未实现的四个组织模块，因此这里的判定证明的是<b>服务层规则</b>，
+ * 不是真实组织数据下的端到端结果。
+ */
+class UserTeamServiceTest {
+
+    private static final long 本部门 = 100L;
+    private static final long 其他部门 = 200L;
+
+    private final TaskFixture fixture = new TaskFixture();
+    private final FakeUserTeamRepository repository = new FakeUserTeamRepository();
+    private final UserTeamService service;
+
+    UserTeamServiceTest() {
+        fixture.organization
+                .memberOfDepartment(TaskFixture.员工, 本部门)
+                .memberOfDepartment(6L, 本部门)
+                .memberOfDepartment(7L, 本部门)
+                .memberOfDepartment(8L, 其他部门)
+                .team(10L, TaskFixture.队长, 本部门)
+                .team(20L, 7L, 本部门)
+                .team(30L, TaskFixture.队长, 其他部门)
+                .position(7L, com.pandora.server.services.OrganizationFacts.Position.TEAM_LEAD);
+        service = new UserTeamService(
+                repository, fixture.organization, new UserTeamPermission(fixture.organization));
+    }
+
+    // ── 维护资格 ─────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("团队长可维护本人负责团队的成员")
+    void teamLeadMaintainsOwnTeam() {
+        UserTeamRelationResponse added = service.addMember(
+                TaskFixture.队长, 10L, TaskFixture.员工);
+
+        assertEquals(TaskFixture.员工, added.userId());
+        assertEquals(10L, added.teamId());
+        assertTrue(enabled(10L, TaskFixture.员工));
+    }
+
+    @Test
+    @DisplayName("团队长不能维护其他负责人所负责的团队，即使同部门")
+    void teamLeadCannotMaintainAnotherTeam() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.队长, 20L, TaskFixture.员工));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
+    @DisplayName("部门老总不能越过团队长维护普通成员")
+    void departmentHeadCannotMaintainOrdinaryMembers() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.老总, 10L, TaskFixture.员工));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
+    @DisplayName("员工不能维护成员关系")
+    void employeeCannotMaintainMembers() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.员工, 10L, 6L));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("管理员与创始人保留全局组织维护能力")
+    void adminsMaintainAnyTeam() {
+        service.addMember(TaskFixture.管理员, 20L, TaskFixture.员工);
+        service.addMember(TaskFixture.创始人, 30L, 8L);
+
+        assertTrue(enabled(20L, TaskFixture.员工));
+        assertTrue(enabled(30L, 8L));
+    }
+
+    // ── 存在性与部门一致性 ───────────────────────────────────────
+
+    @Test
+    @DisplayName("团队不存在返回 NOT_FOUND")
+    void unknownTeamIsNotFound() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.队长, 99L, TaskFixture.员工));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("用户不存在返回 NOT_FOUND，不写入关系")
+    void unknownUserIsNotFound() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.队长, 10L, 99L));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
+    @DisplayName("成员不归属团队所属部门时拒绝写入，不自动补建部门关系")
+    void memberOutsideTeamDepartmentIsRejected() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.队长, 10L, 8L));
+
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(failure.getFields().containsKey("userId"));
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
+    @DisplayName("归属多个部门的成员只要包含团队部门即可加入")
+    void memberWithAnyMatchingDepartmentIsAccepted() {
+        fixture.organization.memberOfDepartment(8L, 本部门);
+
+        service.addMember(TaskFixture.队长, 10L, 8L);
+
+        assertTrue(enabled(10L, 8L));
+    }
+
+    // ── 幂等 ─────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("重复新增保持成功，存储中仍只有一条关系")
+    void duplicateAddIsIdempotent() {
+        service.addMember(TaskFixture.队长, 10L, TaskFixture.员工);
+        service.addMember(TaskFixture.队长, 10L, TaskFixture.员工);
+
+        assertEquals(1, repository.all().size());
+        assertTrue(enabled(10L, TaskFixture.员工));
+    }
+
+    @Test
+    @DisplayName("重复移除保持成功，其它团队归属不受影响")
+    void duplicateRemoveIsIdempotentAndLeavesOtherMemberships() {
+        service.addMember(TaskFixture.管理员, 10L, TaskFixture.员工);
+        service.addMember(TaskFixture.管理员, 20L, TaskFixture.员工);
+
+        service.removeMember(TaskFixture.队长, 10L, TaskFixture.员工);
+        service.removeMember(TaskFixture.队长, 10L, TaskFixture.员工);
+
+        assertFalse(enabled(10L, TaskFixture.员工));
+        assertTrue(enabled(20L, TaskFixture.员工));
+    }
+
+    @Test
+    @DisplayName("移除不存在的成员关系保持成功")
+    void removingAbsentRelationSucceeds() {
+        service.removeMember(TaskFixture.队长, 10L, 6L);
+
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
+    @DisplayName("被移除的成员重新加入时复活同一行")
+    void readdingMemberReEnablesTheSameRow() {
+        service.addMember(TaskFixture.队长, 10L, TaskFixture.员工);
+        service.removeMember(TaskFixture.队长, 10L, TaskFixture.员工);
+        service.addMember(TaskFixture.队长, 10L, TaskFixture.员工);
+
+        assertEquals(1, repository.all().size());
+        assertTrue(enabled(10L, TaskFixture.员工));
+    }
+
+    // ── 双向读取 ─────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("按团队与按用户查询得到同一关系，方向不改变归属事实")
+    void queriesFromBothEndsAgree() {
+        service.addMember(TaskFixture.管理员, 10L, TaskFixture.员工);
+        service.addMember(TaskFixture.管理员, 20L, TaskFixture.员工);
+
+        List<UserTeamRelationResponse> byTeam = service.membersOfTeam(10L, 0, 20).items();
+        List<UserTeamRelationResponse> byUser = service.teamsOfUser(TaskFixture.员工, 0, 20).items();
+
+        assertTrue(byTeam.contains(new UserTeamRelationResponse(TaskFixture.员工, 10L)));
+        assertTrue(byUser.contains(new UserTeamRelationResponse(TaskFixture.员工, 10L)));
+        assertTrue(byUser.contains(new UserTeamRelationResponse(TaskFixture.员工, 20L)));
+    }
+
+    @Test
+    @DisplayName("移除成员后两个方向都不再列出该关系")
+    void removedMemberDisappearsFromBothDirections() {
+        service.addMember(TaskFixture.队长, 10L, TaskFixture.员工);
+        service.removeMember(TaskFixture.队长, 10L, TaskFixture.员工);
+
+        assertTrue(service.membersOfTeam(10L, 0, 20).items().isEmpty());
+        assertTrue(service.teamsOfUser(TaskFixture.员工, 0, 20).items().isEmpty());
+    }
+
+    @Test
+    @DisplayName("按用户查询时用户不存在返回 NOT_FOUND")
+    void teamsOfUnknownUserIsNotFound() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.teamsOfUser(99L, 0, 20));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("成员分页给出明确结束判据")
+    void membersPagingHasExplicitEnd() {
+        for (long userId = 100L; userId < 112L; userId++) {
+            fixture.organization.memberOfDepartment(userId, 本部门);
+            service.addMember(TaskFixture.管理员, 10L, userId);
+        }
+
+        PageResponse<UserTeamRelationResponse> first = service.membersOfTeam(10L, 0, 10);
+        PageResponse<UserTeamRelationResponse> second = service.membersOfTeam(10L, 1, 10);
+
+        assertEquals(12, first.total());
+        assertEquals(10, first.items().size());
+        assertTrue(first.hasNext());
+        assertEquals(2, second.items().size());
+        assertFalse(second.hasNext());
+    }
+
+    private boolean enabled(long teamId, long userId) {
+        UserTeam relation = repository.findByUserIdAndTeamId(userId, teamId).orElse(null);
+        return relation != null && !relation.isDisabled();
+    }
+}

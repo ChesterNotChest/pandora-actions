@@ -18,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -55,7 +56,8 @@ class TaskApiTest {
             LocalDateTime.of(2026, 10, 1, 9, 0),
             LocalDateTime.of(2026, 10, 5, 9, 0),
             null,
-            LocalDateTime.of(2026, 10, 1, 9, 0));
+            LocalDateTime.of(2026, 10, 1, 9, 0),
+            List.of(7L, 8L));
 
     private static final String VALID_BODY = """
             {"name":"写周报","detail":"本周详情",

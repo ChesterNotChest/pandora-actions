@@ -51,6 +51,26 @@ public class ApiException extends RuntimeException {
         return new ApiException(ErrorCode.NOT_FOUND, "请求的任务不存在", Map.of());
     }
 
+    /** 请求的用户不存在。文案固定，不回显标识。 */
+    public static ApiException userNotFound() {
+        return new ApiException(ErrorCode.NOT_FOUND, "请求的用户不存在", Map.of());
+    }
+
+    /** 请求的团队不存在。文案固定，不回显标识。 */
+    public static ApiException teamNotFound() {
+        return new ApiException(ErrorCode.NOT_FOUND, "请求的团队不存在", Map.of());
+    }
+
+    /**
+     * 选中的任务与本人已无有效关联。
+     *
+     * <p>与 {@link #forbidden()} 区分：这里是「关系没了」，不是「你看不了」。
+     * 文案同样固定，不回显任务标识或归属。
+     */
+    public static ApiException assignmentNotFound() {
+        return new ApiException(ErrorCode.NOT_FOUND, "选中的任务没有有效关联", Map.of());
+    }
+
     /**
      * 已认证但无权限。
      *

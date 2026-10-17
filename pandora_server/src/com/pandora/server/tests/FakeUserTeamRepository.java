@@ -1,0 +1,108 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.repositories.UserTeamRepository;
+import com.pandora.server.schema.UserTeam;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
+import java.lang.reflect.Field;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * 用户—团队关系仓储的内存替身。
+ *
+ * <p>只按接口语义存取：维护资格、部门一致性与存在性核验都在服务层。
+ * 唯一键（同一对标识只有一条关系）在此也模拟，使「服务层以为可以插第二条」的情形
+ * 在测试里暴露出来。
+ */
+final class FakeUserTeamRepository implements UserTeamRepository {
+
+    private final Map<Long, UserTeam> store = new LinkedHashMap<>();
+    private final AtomicLong sequence = new AtomicLong();
+
+    @Override
+    public UserTeam save(UserTeam relation) {
+        for (UserTeam existing : store.values()) {
+            if (existing != relation
+                    && existing.getUserId().equals(relation.getUserId())
+                    && existing.getTeamId().equals(relation.getTeamId())) {
+                throw new DataIntegrityViolationException("uk_user_team_pair");
+            }
+        }
+        if (read(relation, "id") == null) {
+            write(relation, "id", sequence.incrementAndGet());
+        }
+        store.put((Long) read(relation, "id"), relation);
+        return relation;
+    }
+
+    @Override
+    public Optional<UserTeam> findByUserIdAndTeamId(Long userId, Long teamId) {
+        return store.values().stream()
+                .filter(relation -> relation.getUserId().equals(userId)
+                        && relation.getTeamId().equals(teamId))
+                .findFirst();
+    }
+
+    @Override
+    public Page<UserTeam> findByTeamIdAndDisabledFalseOrderByIdAsc(Long teamId, Pageable pageable) {
+        return toPage(store.values().stream()
+                .filter(relation -> relation.getTeamId().equals(teamId))
+                .filter(relation -> !relation.isDisabled())
+                .sorted(Comparator.comparing(UserTeam::getId))
+                .toList(), pageable);
+    }
+
+    @Override
+    public Page<UserTeam> findByUserIdAndDisabledFalseOrderByIdAsc(Long userId, Pageable pageable) {
+        return toPage(store.values().stream()
+                .filter(relation -> relation.getUserId().equals(userId))
+                .filter(relation -> !relation.isDisabled())
+                .sorted(Comparator.comparing(UserTeam::getId))
+                .toList(), pageable);
+    }
+
+    // ── 供测试构造与断言 ─────────────────────────────────────────
+
+    List<UserTeam> all() {
+        return List.copyOf(store.values());
+    }
+
+    // ── 内部 ─────────────────────────────────────────────────────
+
+    private static Page<UserTeam> toPage(List<UserTeam> sorted, Pageable pageable) {
+        int from = (int) pageable.getOffset();
+        if (from >= sorted.size()) {
+            return new PageImpl<>(List.of(), pageable, sorted.size());
+        }
+        int to = Math.min(from + pageable.getPageSize(), sorted.size());
+        return new PageImpl<>(List.copyOf(sorted.subList(from, to)), pageable, sorted.size());
+    }
+
+    private static Object read(UserTeam relation, String field) {
+        try {
+            Field declared = UserTeam.class.getDeclaredField(field);
+            declared.setAccessible(true);
+            return declared.get(relation);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("读取 " + field + " 失败", e);
+        }
+    }
+
+    private static void write(UserTeam relation, String field, Object value) {
+        try {
+            Field declared = UserTeam.class.getDeclaredField(field);
+            declared.setAccessible(true);
+            declared.set(relation, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("写入 " + field + " 失败", e);
+        }
+    }
+}

@@ -3,24 +3,25 @@ package com.pandora.server.requests;
 import com.pandora.server.schema.TaskStatus;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 任务详情：单对象读取的形状。
  *
- * <p>比摘要多出的是该场景真正需要的说明性内容：详情正文、开始时间、完成时间与创建时间。
- * 「进度」在这里<b>没有独立字段</b> —— 它由 {@code status} 表达，不换算百分比。
- * 详情页的进度区域直接呈现同一个真实状态，不为它另设一个可能与之矛盾的数字。
+ * <p>比摘要多出的是该场景真正需要的说明性内容：详情正文、开始时间、完成时间、创建时间
+ * 与关联人标识。「进度」在这里<b>没有独立字段</b> —— 它由 {@code status} 表达，
+ * 不换算百分比。详情页的进度区域直接呈现同一个真实状态，不为它另设一个可能矛盾的数字。
  *
  * <p>不含优先级与紧急程度：两者的概念与字段已废除，也不由其它数据推导出替代取值。
  *
  * <p>{@code source} 是相对<b>发起本次读取的用户</b>算出的判定，因此同一条任务对不同
  * 用户可以得到不同取值 —— 这正是它不能是存储列的原因。
  *
- * <p>不含关联人：任务—用户关系表属 {@code backend--task-user}，本变更未实现它。
- * 该缺口登记在 {@code QUESTIONS.md}，不用空数组冒充「没有关联人」。
+ * <p>{@code assigneeIds} 只含用户标识，不含姓名：姓名属尚未实现的用户模块，
+ * 不在关系模块里复制一份可能过期的副本。关联人不等于创建者，也不自动成为审核人。
  *
- * <p>见 openspec/specs/backend--task/spec.md 与
- * openspec/specs/frontend--field-task-detail/spec.md。
+ * <p>见 openspec/specs/backend--task/spec.md、openspec/specs/backend--task-user/spec.md
+ * 与 openspec/specs/frontend--field-task-detail/spec.md。
  */
 public record TaskDetailResponse(
         long id,
@@ -32,6 +33,7 @@ public record TaskDetailResponse(
         LocalDateTime startTime,
         LocalDateTime endTime,
         LocalDateTime completedTime,
-        LocalDateTime createdTime
+        LocalDateTime createdTime,
+        List<Long> assigneeIds
 ) {
 }

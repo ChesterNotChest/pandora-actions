@@ -20,11 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 任务模块的门面：控制器进入任务领域的唯一入口，并持有事务边界。
@@ -42,9 +43,6 @@ import java.util.Objects;
 @Service
 public class TaskService {
 
-    /** 一页最多取回的条数。上限存在，是为了让「一页取全表」这种请求不可能发出去。 */
-    private static final int MAX_PAGE_SIZE = 100;
-
     private static final String MISSING_REVIEWER_NOTICE =
             "任务需要上级审核，但系统中没有可用的审核人，任务将保持待审核";
 
@@ -52,17 +50,20 @@ public class TaskService {
     private final TaskPermission permission;
     private final TaskActorFacts actorFacts;
     private final TaskReviewPolicy reviewPolicy;
+    private final TaskUserService taskUserService;
     private final Clock clock;
 
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
                        TaskActorFacts actorFacts,
                        TaskReviewPolicy reviewPolicy,
+                       TaskUserService taskUserService,
                        Clock clock) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
         this.reviewPolicy = reviewPolicy;
+        this.taskUserService = taskUserService;
         this.clock = clock;
     }
 
@@ -73,11 +74,16 @@ public class TaskService {
      *
      * <p>初值由审核起始层决定：需要审核的进入待审核，不需要的进入进行中。
      * 「创建成功」不等于「审核通过」—— 默认所有有上级的职位创建任务都要审核。
+     *
+     * <p>可选关联人与任务创建同事务：先校验用户存在、再落任务、再写关联。
+     * 校验放在落库之前，是为了让「关联端不存在则整体失败」不依赖事务回滚也能成立；
+     * 落库之后的写入失败仍由 {@code @Transactional} 整体回滚。
      */
     @Transactional
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
         requireCreatableBy(actorId);
         requireValidRange(request.startTime(), request.endTime());
+        taskUserService.requireUsersExist(request.assigneeUserIds());
 
         boolean needsReview = reviewPolicy.requiresReview(actorFacts, actorId);
         TaskStatus initialStatus = needsReview ? TaskStatus.PENDING_REVIEW : TaskStatus.IN_PROGRESS;
@@ -91,6 +97,7 @@ public class TaskService {
                 initialStatus,
                 LocalDateTime.now(clock));
         Task saved = repository.save(created);
+        taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
 
         // 需要审核却没有人能审时，任务照旧创建并保持待审核，只把原因带回去。
         // 不自动通过，也不降级成无审核流程 —— 那两种做法都会让审核在无人察觉时消失。
@@ -115,8 +122,7 @@ public class TaskService {
                                                   Collection<TaskStatus> statuses,
                                                   int page,
                                                   int size) {
-        requireValidPaging(page, size);
-
+        Paging.requireValid(page, size);
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values())
                 : List.copyOf(statuses);
@@ -148,6 +154,49 @@ public class TaskService {
         // 两者的 code 不同，且无权限的文案不透露任务内容。
         requireViewable(actorId, task);
         return toDetail(task, actorId);
+    }
+
+    // ── 关联人 ───────────────────────────────────────────────────
+
+    /**
+     * 任务侧改变关联人：关联写入本身不碰状态，关联人变化后再执行一次提交判定。
+     *
+     * <p>两件事分开是规格口径的落点：{@code backend--task-user} 要求「写入关联
+     * SHALL NOT 自行改变任务状态」，而 {@code backend--task} 要求已通过任务的
+     * 关联人变更重新执行提交判定。前者的主体是关系写入，后者的主体是任务模块的
+     * 重新判定 —— 关系写入保持状态中立，判定由任务侧在同一个事务里完成。
+     *
+     * <p>只有关联集合<b>真的</b>变了才重判：一次原样重放不该把已通过的任务送回待审核。
+     */
+    @Transactional
+    public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
+        Task task = requireTask(taskId);
+        Set<Long> before = new LinkedHashSet<>(taskUserService.listAssigneeIds(taskId));
+        List<Long> after = taskUserService.replaceAssignees(actorId, taskId, userIds);
+        boolean changed = !before.equals(new LinkedHashSet<>(after));
+
+        if (changed && task.getStatus() == TaskStatus.IN_PROGRESS) {
+            rejudgeApprovedTask(taskId, task.getCreatorId());
+        }
+        return detail(actorId, taskId);
+    }
+
+    /**
+     * 已通过任务的关键内容变更后重新执行提交判定。
+     *
+     * <p>只有一个方向：进行中 → 待审核。不需要审核的创建者（管理员与创始人）
+     * 不会再进入审核，已经待审核的也不在这里重复处理 —— 那两类路径各自已有入口。
+     */
+    private void rejudgeApprovedTask(long taskId, long creatorId) {
+        if (!reviewPolicy.requiresReview(actorFacts, creatorId)) {
+            return;
+        }
+        int updated = repository.updateStatusIfCurrent(
+                taskId, TaskStatus.IN_PROGRESS, TaskStatus.PENDING_REVIEW, null);
+        if (updated == 0) {
+            // 读取与更新之间状态已变化：整次提交失败，关联写入随之回滚。
+            throw ApiException.stateConflict("任务状态已变化，变更未生效");
+        }
     }
 
     // ── 审核 ─────────────────────────────────────────────────────
@@ -208,13 +257,8 @@ public class TaskService {
                 request.endTime());
         repository.save(task);
 
-        if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS
-                && reviewPolicy.requiresReview(actorFacts, task.getCreatorId())) {
-            int updated = repository.updateStatusIfCurrent(
-                    taskId, TaskStatus.IN_PROGRESS, TaskStatus.PENDING_REVIEW, null);
-            if (updated == 0) {
-                throw ApiException.stateConflict("任务状态已变化，变更未生效");
-            }
+        if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS) {
+            rejudgeApprovedTask(taskId, task.getCreatorId());
         }
         return detail(actorId, taskId);
     }
@@ -355,15 +399,6 @@ public class TaskService {
         }
     }
 
-    private void requireValidPaging(int page, int size) {
-        if (page < 0) {
-            throw ApiException.validation("page", "页码不能为负");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw ApiException.validation("size", "每页条数须在 1 到 " + MAX_PAGE_SIZE + " 之间");
-        }
-    }
-
     private boolean contentChanged(Task task, TaskEditRequest request) {
         return !Objects.equals(task.getName(), request.name().trim())
                 || !Objects.equals(task.getDetail(), normalizeDetail(request.detail()))
@@ -383,45 +418,26 @@ public class TaskService {
     /**
      * 可见的创建者集合；{@code null} 表示不受创建者限制。
      *
-     * <p>判据与 {@link TaskPermission#canView} 同源：两处若各判一次，集合里就会出现
-     * 按详情判定不该出现的条目，而规格要求集合与详情对同一对象得出同一结论。
+     * <p>判据完全由 {@link TaskPermission#visibleCreatorIds} 给出：集合与详情必须
+     * 对同一对象得出同一结论，两处各判一次就会出现集合里带着按详情判定不该出现的条目。
      */
     private List<Long> visibleCreatorIds(long actorId) {
-        return switch (actorFacts.grantFor(actorId, TaskActorFacts.Operation.VIEW)) {
-            case MNG -> null;
-            case HIE -> {
-                List<Long> ids = new ArrayList<>();
-                ids.add(actorId);
-                ids.addAll(actorFacts.userIdsStrictlyBelow(actorId));
-                yield List.copyOf(ids);
-            }
-            // SLF 在任务上还应包含经任务—用户关系产生的关联人；那张表属
-            // backend--task-user，本变更未实现，故当前与 CRT 一样只认创建者本人。
-            // 这条差距登记在 QUESTIONS.md，不是「已实现」。
-            case SLF, CRT -> List.of(actorId);
-            case STP -> List.of();
-        };
+        return permission.visibleCreatorIds(actorId);
     }
 
     /**
      * 来源：相对查看者算出的判定，不是任务的固有属性。
      *
      * <p>同一条上级派发的任务，对下级是公司任务、对上级本人是个人任务 ——
-     * 这正是它不能是存储列的直接证据。
+     * 这正是它不能是存储列的直接证据。摘要形状的同一派生见
+     * {@link TaskSummaryResponse#of}，集合读取与本人关联任务读取共用它。
      */
     private TaskSource sourceFor(Task task, long viewerId) {
         return isCreator(viewerId, task) ? TaskSource.PERSONAL : TaskSource.COMPANY;
     }
 
     private TaskSummaryResponse toSummary(Task task, long viewerId) {
-        return new TaskSummaryResponse(
-                task.getId(),
-                task.getName(),
-                task.getStatus(),
-                sourceFor(task, viewerId),
-                task.getCreatorId(),
-                task.getStartTime(),
-                task.getEndTime());
+        return TaskSummaryResponse.of(task, viewerId);
     }
 
     private TaskDetailResponse toDetail(Task task, long viewerId) {
@@ -435,6 +451,7 @@ public class TaskService {
                 task.getStartTime(),
                 task.getEndTime(),
                 task.getCompletedTime(),
-                task.getCreatedTime());
+                task.getCreatedTime(),
+                taskUserService.listAssigneeIds(task.getId()));
     }
 }

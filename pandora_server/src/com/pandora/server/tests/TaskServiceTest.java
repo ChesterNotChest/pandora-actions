@@ -245,6 +245,89 @@ class TaskServiceTest {
                 .list(员工, List.of(TaskStatus.IN_PROGRESS), 0, 10)
                 .items().stream().map(TaskSummaryResponse::id).toList();
 
-        assertEquals(List.of(3L, 2L, 1L), ids, "结束时间近者先；相同则创建时间新者先");
+        assertEquals(List.of(3L, 2L, 1L), ids, "结束时间近者优先；相同则创建时间新者先");
+    }
+
+    // ── 关联人接入 ───────────────────────────────────────────────
+
+    @Test
+    @DisplayName("创建时指定关联人：关系与任务一同写入，详情返回关联人标识")
+    void creationWithAssigneesWritesRelations() {
+        TaskSubmissionResponse response = fixture.service.create(员工,
+                createRequest("派发", at(1), at(5), List.of(创始人, 老总)));
+
+        assertEquals(List.of(创始人, 老总), response.task().assigneeIds());
+        assertEquals(List.of(创始人, 老总),
+                fixture.service.detail(员工, response.task().id()).assigneeIds());
+    }
+
+    @Test
+    @DisplayName("关联人不存在时整次创建失败，不留下只建了一半的任务")
+    void creationWithUnknownAssigneeWritesNothing() {
+        ApiException ex = assertThrows(ApiException.class, () -> fixture.service.create(
+                员工, createRequest("派发", at(1), at(5), List.of(99L))));
+
+        assertEquals(ErrorCode.NOT_FOUND, ex.getCode());
+        assertEquals(0, fixture.repository.all().size(), "关联端不存在则任务也不应存在");
+    }
+
+    @Test
+    @DisplayName("未指定关联人：详情返回空关联人列表")
+    void creationWithoutAssigneesHasEmptyAssigneeList() {
+        TaskSubmissionResponse response = fixture.service.create(
+                员工, createRequest("无关联", at(1), at(5)));
+
+        assertTrue(response.task().assigneeIds().isEmpty());
+    }
+
+    @Test
+    @DisplayName("已通过任务的关联人变化重新执行提交判定")
+    void assigneeChangeRejudgesApprovedTask() {
+        long taskId = fixture.service.create(老总, createRequest("需重审", at(1), at(5))).task().id();
+        fixture.service.review(管理员, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+
+        var updated = fixture.service.replaceAssignees(老总, taskId, List.of(员工));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, updated.status(),
+                "已通过任务的关键内容变更后回到待审核");
+        assertEquals(List.of(员工), updated.assigneeIds());
+    }
+
+    @Test
+    @DisplayName("原样重放关联人不触发重新判定")
+    void unchangedAssigneeSetDoesNotRejudge() {
+        long taskId = fixture.service.create(老总, createRequest("原样", at(1), at(5))).task().id();
+        fixture.service.review(管理员, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+
+        var updated = fixture.service.replaceAssignees(老总, taskId, List.of());
+
+        assertEquals(TaskStatus.IN_PROGRESS, updated.status(),
+                "一次没有改变集合的写入不应把已通过的任务送回待审核");
+    }
+
+    @Test
+    @DisplayName("不需要审核的创建者：关联人变化不改变进行中")
+    void topLevelTaskStaysInProgressWhenAssigneesChange() {
+        long taskId = fixture.service.create(创始人, createRequest("创始任务", at(1), at(5))).task().id();
+
+        var updated = fixture.service.replaceAssignees(创始人, taskId, List.of(员工));
+
+        assertEquals(TaskStatus.IN_PROGRESS, updated.status());
+    }
+
+    @Test
+    @DisplayName("重新判定撞上并发状态变化：整次提交返回状态冲突")
+    void rejudgeRaceIsStateConflict() {
+        long taskId = fixture.service.create(老总, createRequest("并发", at(1), at(5))).task().id();
+        fixture.service.review(管理员, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        fixture.repository.loseNextUpdateRace = true;
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.replaceAssignees(老总, taskId, List.of(员工)));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
     }
 }

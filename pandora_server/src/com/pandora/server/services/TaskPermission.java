@@ -4,6 +4,9 @@ import com.pandora.server.services.TaskActorFacts.Grant;
 import com.pandora.server.services.TaskActorFacts.Operation;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 任务模块的资源权限与审核资格判定。
  *
@@ -61,6 +64,31 @@ public class TaskPermission {
      */
     public boolean hasAvailableReviewer(long creatorId) {
         return actorFacts.existsAccountStrictlyHigherThan(creatorId);
+    }
+
+    /**
+     * 查看权限对应的创建者范围。
+     *
+     * <p>{@code null} 表示不受创建者限制；空集合表示一条也看不到。集合读取与详情
+     * 判定必须同源：两处若各判一次，集合里就会出现按详情判定不该出现的条目，
+     * 而规格要求两者对同一对象得出同一结论。
+     *
+     * <p>{@code SLF}（自己相关）在任务上还应包含经任务—用户关系产生的关联人；
+     * 该判定尚未接入，见 {@code QUESTIONS.md} Q-87。当前权威矩阵的任务看列没有
+     * {@code SLF}，因此暂无可观察差异 —— 矩阵一旦调整，这里会立刻变成缺口。
+     */
+    public List<Long> visibleCreatorIds(long actorId) {
+        return switch (actorFacts.grantFor(actorId, Operation.VIEW)) {
+            case MNG -> null;
+            case HIE -> {
+                List<Long> ids = new ArrayList<>();
+                ids.add(actorId);
+                ids.addAll(actorFacts.userIdsStrictlyBelow(actorId));
+                yield List.copyOf(ids);
+            }
+            case SLF, CRT -> List.of(actorId);
+            case STP -> List.of();
+        };
     }
 
     /**
