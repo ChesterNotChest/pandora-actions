@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 状态转换矩阵、审核资格、驳回重提与终止。
@@ -165,10 +166,10 @@ class TaskReviewTest {
     void editingCannotBypassReview() {
         long id = pendingTaskOfEmployee();
 
-        TaskDetailResponse after = fixture.service.edit(员工, id, editRequest("改了名字", at(2), at(6)));
+        TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了名字", at(2), at(6)));
 
-        assertEquals(TaskStatus.PENDING_REVIEW, after.status(), "状态不由编辑改写");
-        assertEquals("改了名字", after.name(), "内容确实改了");
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "状态不由编辑改写");
+        assertEquals("改了名字", after.task().name(), "内容确实改了");
     }
 
     @Test
@@ -177,9 +178,9 @@ class TaskReviewTest {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.REJECT);
 
-        TaskDetailResponse after = fixture.service.edit(员工, id, editRequest("改了但没重提", at(2), at(7)));
+        TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了但没重提", at(2), at(7)));
 
-        assertEquals(TaskStatus.REJECTED, after.status());
+        assertEquals(TaskStatus.REJECTED, after.task().status());
     }
 
     @Test
@@ -187,9 +188,9 @@ class TaskReviewTest {
     void contentChangeOnApprovedTaskReopensReview() {
         long id = inProgressTaskOfEmployee();
 
-        TaskDetailResponse after = fixture.service.edit(员工, id, editRequest("改了名称", at(2), at(6)));
+        TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了名称", at(2), at(6)));
 
-        assertEquals(TaskStatus.PENDING_REVIEW, after.status(), "按提交时的职位与起始层重新判定");
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "按提交时的职位与起始层重新判定");
     }
 
     @Test
@@ -197,10 +198,24 @@ class TaskReviewTest {
     void unchangedContentDoesNotReopenReview() {
         long id = inProgressTaskOfEmployee();
 
-        TaskDetailResponse after = fixture.service.edit(员工, id,
+        TaskSubmissionResponse after = fixture.service.edit(员工, id,
                 editRequest("员工任务", at(1), at(5)));
 
-        assertEquals(TaskStatus.IN_PROGRESS, after.status(), "只是重新保存了一遍");
+        assertEquals(TaskStatus.IN_PROGRESS, after.task().status(), "只是重新保存了一遍");
+    }
+
+    @Test
+    @DisplayName("编辑后重审且没有可用上级时，与创建/重提一样返回原因")
+    void reopenedReviewWithoutAvailableReviewerExplainsWhy() {
+        long id = inProgressTaskOfEmployee();
+        fixture.actors.remove(管理员).remove(创始人).remove(老总).remove(队长);
+
+        TaskSubmissionResponse after = fixture.service.edit(员工, id,
+                editRequest("改了名称", at(2), at(6)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status());
+        assertNotNull(after.notice(), "无人可审时必须说明为什么停在待审核");
+        assertTrue(after.notice().contains("审核"), after.notice());
     }
 
     @Test

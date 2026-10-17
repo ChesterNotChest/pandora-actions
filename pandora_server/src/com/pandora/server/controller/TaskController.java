@@ -97,7 +97,7 @@ public class TaskController {
     }
 
     @PutMapping("/{taskId}")
-    public ApiResponse<TaskDetailResponse> edit(
+    public ApiResponse<TaskSubmissionResponse> edit(
             @RequestHeader(name = ACTOR_HEADER, required = false) String actor,
             @PathVariable long taskId,
             @Valid @RequestBody TaskEditRequest request) {

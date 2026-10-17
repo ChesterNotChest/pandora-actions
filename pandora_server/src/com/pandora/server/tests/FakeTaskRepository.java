@@ -46,6 +46,9 @@ final class FakeTaskRepository implements TaskRepository {
      */
     boolean loseNextUpdateRace;
 
+    /** 锁读次数：用来断言内容编辑走的是 {@code SELECT ... FOR UPDATE} 那条路径。 */
+    int lockedReads;
+
     @Override
     public Task save(Task task) {
         if (read(task, "id") == null) {
@@ -59,6 +62,12 @@ final class FakeTaskRepository implements TaskRepository {
     public Optional<Task> findByIdAndDisabledFalse(Long id) {
         Task found = store.get(id);
         return found == null || found.isDisabled() ? Optional.empty() : Optional.of(found);
+    }
+
+    @Override
+    public Optional<Task> findByIdAndDisabledFalseForUpdate(Long id) {
+        lockedReads++;
+        return findByIdAndDisabledFalse(id);
     }
 
     @Override

@@ -43,6 +43,12 @@ final class FakeActorFacts implements TaskActorFacts {
         return this;
     }
 
+    /** 移除一个已登记账号，用于模拟「原审核人已离开、无人可审」。 */
+    FakeActorFacts remove(long userId) {
+        roles.remove(userId);
+        return this;
+    }
+
     @Override
     public Role roleOf(long userId) {
         return roles.getOrDefault(userId, Role.EMPLOYEE);

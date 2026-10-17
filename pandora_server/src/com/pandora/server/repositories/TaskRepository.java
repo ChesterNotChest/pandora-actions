@@ -2,8 +2,10 @@ package com.pandora.server.repositories;
 
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -54,6 +56,23 @@ public interface TaskRepository extends Repository<Task, Long> {
 
     /** 按标识读取未逻辑删除的任务。已逻辑删除的记录不再可见。 */
     Optional<Task> findByIdAndDisabledFalse(Long id);
+
+    /**
+     * 以行锁读取任务：内容编辑在同一事务内「读取 → 校验 → 修改 → 提交」。
+     *
+     * <p><b>为什么必须加锁</b>：Hibernate 默认的实体 UPDATE 会带上 status 与
+     * completedTime 列。若编辑只做普通读取，另一事务的审核／终止可能在读取与 flush
+     * 之间提交，编辑随后用旧值把已提交的状态覆盖回去（已关闭任务被重新打开、
+     * 已审核决定被旧的待审核覆盖）。加行锁后，状态写入只能排在编辑提交之后，
+     * 条件更新会基于新状态重新判定。
+     *
+     * <p>它与 {@link #updateStatusIfCurrent} 的关系：所有状态写入都走带状态谓词的
+     * UPDATE，该 UPDATE 本身会锁行；编辑用 {@code SELECT ... FOR UPDATE} 读取，
+     * 两侧互斥，因此不存在「只在最后一次状态 UPDATE 上加 CAS」的窗口。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Task t WHERE t.id = :id AND t.disabled = false")
+    Optional<Task> findByIdAndDisabledFalseForUpdate(@Param("id") Long id);
 
     /**
      * 集合读取：不按创建者收窄，供完全放行的查看准则使用。

@@ -186,10 +186,12 @@ public class TaskService {
      *
      * <p>只有一个方向：进行中 → 待审核。不需要审核的创建者（管理员与创始人）
      * 不会再进入审核，已经待审核的也不在这里重复处理 —— 那两类路径各自已有入口。
+     *
+     * @return 是否真的把任务送回了待审核；不需要审核时为 {@code false}
      */
-    private void rejudgeApprovedTask(long taskId, long creatorId) {
+    private boolean rejudgeApprovedTask(long taskId, long creatorId) {
         if (!reviewPolicy.requiresReview(actorFacts, creatorId)) {
-            return;
+            return false;
         }
         int updated = repository.updateStatusIfCurrent(
                 taskId, TaskStatus.IN_PROGRESS, TaskStatus.PENDING_REVIEW, null);
@@ -197,6 +199,7 @@ public class TaskService {
             // 读取与更新之间状态已变化：整次提交失败，关联写入随之回滚。
             throw ApiException.stateConflict("任务状态已变化，变更未生效");
         }
+        return true;
     }
 
     // ── 审核 ─────────────────────────────────────────────────────
@@ -236,10 +239,17 @@ public class TaskService {
      *
      * <p>已通过的任务在关键内容变更后重新执行一次提交判定；待审核与已驳回不在此重判 ——
      * 后者要走「修改并重新提交」入口，否则一般编辑就成了绕过审核的后门。
+     *
+     * <p><b>读取用行锁</b>：实体的整行 UPDATE 会带上 status 与 completedTime，
+     * 普通读取后再 save 会用旧值覆盖并发提交的审核／终止结果。行锁让编辑事务与
+     * 状态写入互斥；提交后的状态写入会基于新状态重新判定。
+     *
+     * <p>重判为待审核时与 create/resubmit 一样返回 {@code notice}：没有可用上级账号时，
+     * 调用方需要知道任务为什么停在待审核，而不是只看到一个状态变化。
      */
     @Transactional
-    public TaskDetailResponse edit(long actorId, long taskId, TaskEditRequest request) {
-        Task task = requireTask(taskId);
+    public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
+        Task task = requireTaskForUpdate(taskId);
         if (!permission.canEdit(actorId, task.getCreatorId())) {
             throw ApiException.forbidden();
         }
@@ -257,10 +267,14 @@ public class TaskService {
                 request.endTime());
         repository.save(task);
 
-        if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS) {
-            rejudgeApprovedTask(taskId, task.getCreatorId());
-        }
-        return detail(actorId, taskId);
+        boolean rejudged = contentChanged
+                && task.getStatus() == TaskStatus.IN_PROGRESS
+                && rejudgeApprovedTask(taskId, task.getCreatorId());
+
+        String notice = rejudged && !permission.hasAvailableReviewer(task.getCreatorId())
+                ? MISSING_REVIEWER_NOTICE
+                : null;
+        return new TaskSubmissionResponse(detail(actorId, taskId), notice);
     }
 
     /**
@@ -364,6 +378,16 @@ public class TaskService {
 
     private Task requireTask(long taskId) {
         return repository.findByIdAndDisabledFalse(taskId)
+                .orElseThrow(ApiException::taskNotFound);
+    }
+
+    /**
+     * 以行锁读取任务，供内容编辑在「读取 → 校验 → 修改 → 提交」全程持有。
+     *
+     * <p>锁的持有者是本方法所在的事务：调用方必须处于 {@code @Transactional} 内。
+     */
+    private Task requireTaskForUpdate(long taskId) {
+        return repository.findByIdAndDisabledFalseForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
     }
 

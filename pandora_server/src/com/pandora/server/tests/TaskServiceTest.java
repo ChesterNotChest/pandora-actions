@@ -20,6 +20,7 @@ import static com.pandora.server.tests.TaskFixture.老总;
 import static com.pandora.server.tests.TaskFixture.队长;
 import static com.pandora.server.tests.TaskFixture.at;
 import static com.pandora.server.tests.TaskFixture.createRequest;
+import static com.pandora.server.tests.TaskFixture.editRequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -278,6 +279,17 @@ class TaskServiceTest {
                 员工, createRequest("无关联", at(1), at(5)));
 
         assertTrue(response.task().assigneeIds().isEmpty());
+    }
+
+    @Test
+    @DisplayName("内容编辑以行锁读取任务，避免整行回写覆盖并发状态")
+    void editReadsTaskUnderRowLock() {
+        long taskId = fixture.service.create(员工, createRequest("并发", at(1), at(5))).task().id();
+
+        fixture.service.edit(员工, taskId, editRequest("并发改名", at(1), at(5)));
+
+        assertEquals(1, fixture.repository.lockedReads,
+                "编辑必须走 SELECT ... FOR UPDATE，而不是普通读取");
     }
 
     @Test
