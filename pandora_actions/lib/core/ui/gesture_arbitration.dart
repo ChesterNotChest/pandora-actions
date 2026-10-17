@@ -148,6 +148,7 @@ class ReorderHandle extends StatefulWidget {
     this.enabled = true,
     this.semanticLabel = '拖动排序',
     this.onClaimChanged,
+    this.focusNode,
     this.iconSize = AppIconSize.action,
     this.hitSize = 44,
   });
@@ -162,6 +163,8 @@ class ReorderHandle extends StatefulWidget {
 
   /// 独占状态变化（供外层把横向/纵向手势让位给重排）。
   final ValueChanged<bool>? onClaimChanged;
+
+  final FocusNode? focusNode;
 
   final double iconSize;
   final double hitSize;
@@ -260,6 +263,7 @@ class ReorderHandleState extends State<ReorderHandle> {
             },
             child: FocusableActionDetector(
               enabled: widget.enabled,
+              focusNode: widget.focusNode,
               onShowFocusHighlight: (bool value) {
                 if (_focused != value && mounted) {
                   setState(() => _focused = value);
