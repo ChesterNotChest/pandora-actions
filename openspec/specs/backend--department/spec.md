@@ -101,11 +101,11 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 部门 | Epic | [71163523 部门管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 部门记录标识名称与负责人、创始人创立部门并任命负责人、部门老总只能修改自己负责的部门（部门 段） |
+| 部门 | Epic | [71163523 部门管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 部门记录标识名称与负责人、创始人创立部门并任命负责人、部门老总只能修改自己负责的部门、部门删除时一并删除下属团队（部门 段） |
 | 部门 | Feature | [71163526 部门记录与负责人事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163526) | 部门记录标识名称与负责人 |
 | 部门 | Story | [71163529 部门记录标识名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163529) | 部门记录标识名称与负责人 |
-| 部门 | Feature | [71163532 创立、任命与操作边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163532) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
-| 部门 | Story | [71163535 管理员或创始人创立部门并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163535) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
+| 部门 | Feature | [71163532 创立、任命与操作边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163532) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门、部门删除时一并删除下属团队 |
+| 部门 | Story | [71163535 管理员或创始人创立部门并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163535) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门、部门删除时一并删除下属团队 |
 | 部门 | Story | [71163539 部门老总仅修改自己负责的部门](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163539) | 部门老总只能修改自己负责的部门 |
 | 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 部门集合读取与部门数计数、部门业务异常按统一错误族映射（公共能力 段） |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 部门业务异常按统一错误族映射 |
