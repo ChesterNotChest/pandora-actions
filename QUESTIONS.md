@@ -14,6 +14,8 @@
 |---|---|
 | 待答复 | 尚未有结论 |
 | 搁置 | 本分支继续搁置，待后续单独确认后再落规格 |
+| 待修复 | 已有规格要求明确，实现尚未满足，修复并验证后清退 |
+| 待联调 | 跨模块接缝尚未组合验证，完成接入与验收后清退 |
 
 ## 一览
 
@@ -28,7 +30,8 @@
 | G | 原型流程 | 0 |
 | H | 实现与详细设计中暴露的规格缺口 | 11 |
 | I | 本分支继续搁置的事项 | 0 |
-| | **合计** | **11** |
+| J | 组织模块实现复查与组合联调 | 4 |
+| | **合计** | **15** |
 
 ---
 
@@ -140,6 +143,44 @@
 | 影响 | 若需求方认为对不存在的部门移除也应答成功，需要改这一处判定。 |
 | 状态 | 待答复 |
 
+
+---
+
+## J 组织模块实现复查与组合联调
+
+以下条目来自 PR #16（`feat-dept-team`）从 `035e780` 到 `76a37c3` 的复查，记录于 2026-10-17。Q-99～Q-101 是现有规格与实现之间的差距，不要求重新决定业务规则；Q-102 是跨模块接入待办，不归为组织模块负责人漏做外部业务功能。编号避开其他分支已使用的 Q-89～Q-98。
+
+### Q-99 创建团队时未强制提供负责人
+
+- **文件与条款**：`openspec/specs/backend--team/spec.md`「团队接口面」要求创建请求携带所属部门标识与负责人标识；`pandora_server/src/com/pandora/server/requests/CreateTeamRequest.java`、`services/TeamService.java`（后者相对 `pandora_server/src/com/pandora/server/`）。
+- **问题**：创建 DTO 允许 `leaderId` 为空，服务的 `requireExistingLeader` 与部门归属校验也直接跳过空值，因此可创建未任命负责人的团队。更新时清空负责人是另一条已明示的语义，不应据此放宽创建要求。
+- **影响与待办**：创建行为不符合现有规格。补齐创建路径校验及缺失、显式 null 的回归验证；不将部门创建允许暂不任命的规则直接套用于团队创建。
+- **验证边界**：复查版本仍保留上述路径，新增业务集成测试也用空负责人创建团队，测试通过不能证明该行为符合规格。
+- **状态**：待修复
+
+### Q-100 并发重复新增部门归属未保证成功幂等
+
+- **文件与条款**：`openspec/specs/backend--user-department/spec.md`「关系维护在接口层的幂等语义」；`pandora_server/src/com/pandora/server/services/UserDepartmentService.java` 的 `add`、`repositories/UserDepartmentRepository.java`（后者相对 `pandora_server/src/com/pandora/server/`）、`pandora_server/src/resources/db/migration/V14__user_department.sql`。
+- **问题**：先按用户与部门查询、未命中再插入。两个请求可同时读到不存在，随后其中一个插入触发 `(user_id, dept_id)` 唯一键异常；当前没有原子写入或等效的并发幂等处理，可能返回 500，而非重复新增仍成功。
+- **影响与待办**：顺序重复提交虽可成功，并发重复提交仍可能失败。实现跨事务有效的幂等写入，并在独立测试库验证两次并发请求均成功、存储仍只有一条有效关系。
+- **验证边界**：此前服务层受控交错探针观察到唯一键异常，最新版本相关流程未变；尚未做真实 MySQL 并发复验。新增 MySQL 集成测试覆盖的是顺序重复新增。
+- **状态**：待修复
+
+### Q-101 团队负责人任命与部门归属移除存在并发一致性窗口
+
+- **文件与条款**：`openspec/specs/backend--team/spec.md`「团队归属一个部门」、`openspec/specs/backend--user-department/spec.md`「部门关系维护不得破坏团队归属一致性」；`pandora_server/src/com/pandora/server/services/TeamService.java` 的创建／更新路径及 `UserDepartmentService.java` 的 `remove`。
+- **问题**：团队写入先确认负责人有部门归属，移除归属则先确认用户未担任该部门的团队负责人或成员；两边缺少共同的并发保护。若团队请求已通过归属检查，但团队写入前另一事务移除了归属，最终可能留下负责人不属于所在部门的有效团队。
+- **影响与待办**：单请求校验正确仍不足以保持跨事务约束。协调任命与移除路径的事务并发保护，在独立测试库验证交错提交后不会留下不一致状态；管理员也不能绕过该约束。
+- **验证边界**：此前以真实服务加仓储替身构造交错，观察到有效团队与已停用部门归属并存；最新版本相关检查与写入流程未变。尚未做真实 MySQL 并发复验，当前集成测试未覆盖此交错。
+- **状态**：待修复
+
+### Q-102 组织模块共享认证、姓名与团队成员事实仍需组合接入验收
+
+- **文件与条款**：三份组织规格新增的共享认证及外部事实边界要求；`pandora_server/src/com/pandora/server/services/AuthenticatedCurrentOperatorProvider.java`、`adapters/OrganizationUserFacts.java`、`adapters/UnavailableUserNames.java`、`adapters/UnavailableTeamMembership.java`（后三者相对 `pandora_server/src/com/pandora/server/`），以及共享 `CurrentActorPort`、`UserNamesPort`、`TeamMembershipPort`。
+- **问题**：已撤下自报用户 ID 认证和越界的外部表实现，改为消费共享权限入口与窄接口；但复查版本的认证、姓名和团队成员事实仍存在不可用适配器。缺少认证实现时请求返回 401；需要姓名或成员事实的操作也会明确失败。
+- **影响与待办**：由对应模块负责人完成真实适配器接入，并协调替换不可用适配器的 Bean 注册，验证真实凭据、停用用户、负责人姓名、成员归属保护及失败回滚。保留未接入时拒绝的行为，不以假事实放行。该项为跨模块协同工作，不要求组织模块另建用户或成员持久化。
+- **验证边界**：最新 CI 的 13 条 MySQL 业务集成测试与 4 条摘要查询测试通过，本地 64 条组织服务／控制器测试通过；集成测试中的外部事实由替身提供，尚不能证明全部模块的真实接入已完成。
+- **状态**：待联调
 
 ---
 
