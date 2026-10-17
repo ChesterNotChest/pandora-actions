@@ -182,15 +182,26 @@ curl 的 TTFB/HEAD/Range 不能替代浏览器可用时间。
 
 ## 已知约束
 
-### 浏览器原生 Ctrl+F 不可用
+### Flutter Web 文字与界面验收
 
-Flutter Web 将文字渲染到 canvas 上，**页面文字不存在于 DOM 中**（经实测确认：
-`domInnerTextLength: 0`，语义树默认不构建）。因此浏览器查找、划词翻译、
-自动化测试工具都无法访问页面文字。
+本构建使用 CanvasKit。默认页面的 DOM `innerText` 实测为空，不能用浏览器原生查找代替全文阅读验收。
+阅读、键盘交互、搜索与筛选以对应 OpenSpec 为准，不从渲染方式额外推导业务需求。
 
-HTML renderer（真 DOM）已在 Flutter 3.29 移除，**无退回真 DOM 的选项**。
+常规 `flutter test` 执行独立逻辑与控件测试；另可在真实 Chrome 运行相同交互场景：
 
-**推论**：管理端**必须**在应用内提供搜索/筛选能力。这是功能要求，不是可选项。
+```bash
+flutter test --platform chrome test/chrome_ui_acceptance.dart
+```
+
+此入口显式调用，不重复加入原生测试发现集合。Flutter 3.47.5 在 Windows 的测试服务器有路径兼容问题，
+若 CanvasKit 请求为 404，可在测试 Chrome 启动后，从其启动参数取得 `--remote-debugging-port`，另开终端执行：
+
+```bash
+node tool/browser_sdk_resource_bridge.mjs <调试端口> <Flutter-SDK目录>
+```
+
+辅助工具只向本机 Flutter 测试宿主提供该 SDK 已有的真实引擎文件，不处理业务接口。
+本轮实际结果及限制见 OpenSpec 变更的 `verification.md`。
 
 ### 开发环境前置：Windows 开发者模式
 
@@ -202,8 +213,8 @@ HTML renderer（真 DOM）已在 Flutter 3.29 移除，**无退回真 DOM 的选
 
 ## 相关文档
 
-- 变更提案与设计：`openspec/changes/implement-frontend-specs/`
-- 逐条覆盖记录：`openspec/changes/implement-frontend-specs/coverage/`
-- 入口/会话公共契约：`.cache/frontend-implementation/contracts/frontend--client-entrypoints.md`
-- 能力规范：`openspec/specs/`
+- 变更提案与设计：`../openspec/changes/implement-frontend-specs/`
+- 逐条覆盖记录：`../openspec/changes/implement-frontend-specs/coverage/`
+- 入口／会话接收端口：`lib/core/auth/auth_repository.dart`、`lib/core/runtime/runtime_scope.dart`
+- 能力规范：`../openspec/specs/`
 - 服务端工程：`../pandora_server/`
