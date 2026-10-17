@@ -109,6 +109,8 @@ springdoc:
 # 【本分支不含认证配置】会话有效期、登录失败频控、引导管理员三项随
 # 认证模块移出，见 QUESTIONS.md 的 Q-78。身份由认证模块提供的
 # CurrentActorPort 给出，本文件不再保存任何「开发期身份」开关。
+# 任务、任务—用户与用户—团队模块同样从共享 CurrentActorPort 取身份，
+# 不再接受 X-Actor-User-Id 之类的客户端自报标识。
 # ═══════════════════════════════════════════════════════════════
 pandora:
   business-zone: ${BUSINESS_ZONE:+08:00}
@@ -127,3 +129,10 @@ pandora:
     response-format: ${AI_RESPONSE_FORMAT:json_object}
     connect-timeout-seconds: ${AI_CONNECT_TIMEOUT_SECONDS:15}
     read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:180}
+
+  # ── 任务审核起始层 ──────────────────────────────────────────
+  # 任务创建时，层级不高于该起始层的职位需要上级审核；
+  # 管理员与创始人没有更高职位，恒不要求审核。部署期配置，改后重启生效。
+  # 可选 EMPLOYEE / TEAM_LEAD / DEPARTMENT_HEAD。
+  task:
+    review-start-level: ${TASK_REVIEW_START_LEVEL:DEPARTMENT_HEAD}

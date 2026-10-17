@@ -1,0 +1,353 @@
+package com.pandora.server.services;
+
+import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.requests.PageResult;
+import com.pandora.server.requests.PersonalTopTaskResponse;
+import com.pandora.server.requests.PersonalTopTasksRequest;
+import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskUser;
+import com.pandora.server.services.TaskPermission.TaskViewScope;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 任务—用户关系模块的门面：关联人写入与读取、本人关联任务读取、个人十大任务名单。
+ *
+ * <p>本类持有事务边界，控制器只做请求接入。三条不变量：
+ * <ol>
+ *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，写入它不触发审核，
+ *       也不因任务已通过而重审（这一点与 {@code backend--task-user} 边界段的表述
+ *       存在歧义，登记在 {@code QUESTIONS.md}）。</li>
+ *   <li><b>个人名单只改本人关系行的展示顺序。</b>不要求任务增改权限，不改变任务状态，
+ *       不删除关联事实；取消展示只清空顺序。</li>
+ *   <li><b>移除关联与清空展示顺序在同一个对象操作里完成</b>（{@link TaskUser#disable()}），
+ *       调用方无法只做一半。</li>
+ * </ol>
+ *
+ * <p>排序与分页口径沿用任务模块：本人关联任务复用
+ * {@link TaskRepository#ORDER_BY} 的四项比较键，不另立第二套顺序。
+ *
+ * <p>见 openspec/specs/backend--task-user/spec.md 与
+ * openspec/specs/frontend--field-personal-top-tasks/spec.md。
+ */
+@Service
+public class TaskUserService {
+
+    /** 主页自动展示的条数，也是个人名单的上限。只作用于这两个场景。 */
+    static final int PERSONAL_TOP_LIMIT = 10;
+
+    /** 展示顺序的取值上限，与 {@code V17__task_user.sql} 的 CHECK 一致。 */
+    private static final int MAX_DISPLAY_ORDER = 10;
+
+    private final TaskUserRepository repository;
+    private final TaskRepository taskRepository;
+    private final TaskPermission taskPermission;
+    private final OrganizationFacts organizationFacts;
+
+    public TaskUserService(TaskUserRepository repository,
+                           TaskRepository taskRepository,
+                           TaskPermission taskPermission,
+                           OrganizationFacts organizationFacts) {
+        this.repository = repository;
+        this.taskRepository = taskRepository;
+        this.taskPermission = taskPermission;
+        this.organizationFacts = organizationFacts;
+    }
+
+    // ── 关联人 ───────────────────────────────────────────────────
+
+    /**
+     * 整组替换任务的关联人。
+     *
+     * <p>先核验任务增改权限，再校验用户存在，最后在同一事务内启用/失效关系。
+     * 移除的关联<b>同时清空展示顺序</b>，个人名单不会残留已失效任务的顺序。
+     *
+     * <p>重复提交同一用户按一条处理（幂等成功），不映射成唯一性冲突。
+     */
+    @Transactional
+    public List<Long> replaceAssignees(long actorId, long taskId, List<Long> userIds) {
+        Task task = requireTask(taskId);
+        if (!taskPermission.canEdit(actorId, task.getId(), task.getCreatorId())) {
+            throw ApiException.forbidden();
+        }
+        writeAssignees(taskId, userIds);
+        return listAssigneeIds(taskId);
+    }
+
+    /**
+     * 供任务创建入口在<b>同一事务</b>内调用：权限已由创建入口核验。
+     *
+     * <p>拆成独立方法而不是让创建入口直接操作关系表，是为了让「关联端不存在则整体失败」
+     * 只有一处实现。调用方先调 {@link #requireUsersExist(List)} 再落库任务，
+     * 就能在内存替身也能观察到的位置失败，而不是只依赖事务回滚。
+     */
+    @Transactional
+    public void assignForNewTask(long taskId, List<Long> userIds) {
+        writeAssignees(taskId, userIds);
+    }
+
+    /** 校验关联人都存在；不存在时返回 {@code NOT_FOUND}，不动任何关系。 */
+    public void requireUsersExist(List<Long> userIds) {
+        if (userIds == null) {
+            return;
+        }
+        for (Long userId : userIds) {
+            if (userId == null) {
+                throw ApiException.validation("assigneeUserIds", "关联人标识不能为空");
+            }
+            if (!organizationFacts.userExists(userId)) {
+                throw ApiException.userNotFound();
+            }
+        }
+    }
+
+    /** 读取任务的关联人；核验任务查看权限。 */
+    @Transactional(readOnly = true)
+    public List<Long> listAssigneeIds(long actorId, long taskId) {
+        Task task = requireTask(taskId);
+        if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+            throw ApiException.forbidden();
+        }
+        return listAssigneeIds(taskId);
+    }
+
+    /**
+     * 读取任务的关联人标识，不做权限判定。
+     *
+     * <p>仅供已核验过查看权限的调用方使用（任务详情的装配）。
+     */
+    @Transactional(readOnly = true)
+    public List<Long> listAssigneeIds(long taskId) {
+        return repository.findByTaskIdAndDisabledFalseOrderByIdAsc(taskId).stream()
+                .map(TaskUser::getUserId)
+                .toList();
+    }
+
+    /**
+     * 按用户端读取完整有效关系集合（含未入选个人名单的关系）。
+     *
+     * <p>与 {@link #listAssigneeIds(long)} 构成规格要求的双向查询：同一条关系从任一端
+     * 查询都必须出现，不因查询方向改变归属事实。本方法不做权限判定，供调用模块引用；
+     * 对外接口未暴露他人的完整关联集合。
+     */
+    @Transactional(readOnly = true)
+    public List<Long> relatedTaskIdsOfUser(long userId) {
+        return repository.findByUserIdAndDisabledFalseOrderByIdAsc(userId).stream()
+                .map(TaskUser::getTaskId)
+                .toList();
+    }
+
+    // ── 本人关联任务 ─────────────────────────────────────────────
+
+    /**
+     * 主页「个人关联任务」自动展示的前十条。
+     *
+     * <p>十条上限<b>只</b>作用于这个场景：候选读取与日周月视图都不受它限制。
+     * 有效关联不足十条就返回实际条数，不伪造、不重复补足。任务状态如实返回 ——
+     * 待审核与已驳回不会因为出现在这里而被显示成进行中或已关闭。
+     */
+    @Transactional(readOnly = true)
+    public List<TaskSummaryResponse> homeTopTen(long actorId) {
+        Page<Task> found = assignedTasks(actorId, PageRequest.of(0, PERSONAL_TOP_LIMIT));
+        return found.getContent().stream()
+                .map(task -> TaskSummaryResponse.of(task, actorId))
+                .toList();
+    }
+
+    /**
+     * 个人十大任务的候选：本人全部有效关联且可查看的任务，按分页返回。
+     *
+     * <p>不套用十条上限，也不因名单已满而截断 —— 名单上限只约束「已入选」，
+     * 候选是选择的前提，截断它会让第十一条永远选不进来。
+     */
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> candidateTasks(long actorId, int page, int size) {
+        Paging.requireValid(page, size);
+        Page<Task> found = assignedTasks(actorId, PageRequest.of(page, size));
+        List<TaskSummaryResponse> items = found.getContent().stream()
+                .map(task -> TaskSummaryResponse.of(task, actorId))
+                .toList();
+        return PageResult.of(items, page, size, found.getTotalElements());
+    }
+
+    // ── 个人十大任务名单 ─────────────────────────────────────────
+
+    /**
+     * 本人已保存的名单，按展示顺序升序。
+     *
+     * <p>任务已逻辑删除或本人已无查看权限的条目不再展示；其关系行与展示顺序不在此清理
+     * —— 只有关联本身失效才清空顺序（规格的「关联失效清偏好」说的是关联，不是任务状态）。
+     */
+    @Transactional(readOnly = true)
+    public List<PersonalTopTaskResponse> personalTop(long actorId) {
+        List<PersonalTopTaskResponse> entries = new ArrayList<>();
+        for (TaskUser relation : repository
+                .findByUserIdAndDisplayOrderIsNotNullAndDisabledFalseOrderByDisplayOrderAsc(actorId)) {
+            Task task = taskRepository.findByIdAndDisabledFalse(relation.getTaskId()).orElse(null);
+            if (task == null) {
+                continue;
+            }
+            // 与详情共用同一个判定：关联人一侧也参与 hie/slf，crt 仍只认创建者。
+            if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+                continue;
+            }
+            entries.add(new PersonalTopTaskResponse(
+                    relation.getDisplayOrder(), TaskSummaryResponse.of(task, actorId)));
+        }
+        return entries;
+    }
+
+    /**
+     * 整次替换本人名单。
+     *
+     * <p>提交的是目标状态：未列出的任务其顺序被清空，关联事实保留。任一条目不满足
+     * 关联、权限、顺序唯一或十条上限时整次失败，原名单不变。
+     *
+     * <p>并发写入撞上 {@code (user_id, display_order)} 唯一约束时映射为
+     * {@code STATE_CONFLICT}，而不是让数据库异常冒成 500。
+     */
+    @Transactional
+    public List<PersonalTopTaskResponse> replacePersonalTop(
+            long actorId, List<PersonalTopTasksRequest.Entry> entries) {
+        List<PersonalTopTasksRequest.Entry> requested =
+                entries == null ? List.of() : List.copyOf(entries);
+        validatePersonalTop(requested);
+
+        for (PersonalTopTasksRequest.Entry entry : requested) {
+            TaskUser relation = repository.findByTaskIdAndUserId(entry.taskId(), actorId)
+                    .filter(candidate -> !candidate.isDisabled())
+                    .orElseThrow(ApiException::assignmentNotFound);
+            Task task = taskRepository.findByIdAndDisabledFalse(entry.taskId())
+                    .orElseThrow(ApiException::assignmentNotFound);
+            if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+                throw ApiException.forbidden();
+            }
+        }
+
+        try {
+            // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
+            // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
+            repository.clearDisplayOrders(actorId);
+            for (PersonalTopTasksRequest.Entry entry : requested) {
+                int updated = repository.setDisplayOrder(
+                        entry.taskId(), actorId, entry.displayOrder());
+                if (updated == 0) {
+                    // 关系在读取与写入之间失效：整次提交失败，原名单保持。
+                    throw ApiException.stateConflict("名单已被其他操作改动，本次提交未生效");
+                }
+            }
+        } catch (DataIntegrityViolationException ex) {
+            throw ApiException.stateConflict("展示顺序冲突，名单未改变");
+        }
+        return personalTop(actorId);
+    }
+
+    // ── 内部 ─────────────────────────────────────────────────────
+
+    private void writeAssignees(long taskId, List<Long> userIds) {
+        // 先校验原始输入再拼接目标集合：空标识必须报 VALIDATION_FAILED，
+        // 不能等到不可变集合复制时以 NullPointerException 冒成 500。
+        requireUsersExist(userIds);
+        List<Long> desired = distinct(userIds);
+
+        Map<Long, TaskUser> existing = new LinkedHashMap<>();
+        for (TaskUser relation : repository.findByTaskIdOrderByIdAsc(taskId)) {
+            existing.put(relation.getUserId(), relation);
+        }
+
+        for (Long userId : desired) {
+            TaskUser relation = existing.get(userId);
+            if (relation == null) {
+                repository.save(TaskUser.create(taskId, userId));
+            } else if (relation.isDisabled()) {
+                // 重新关联复活同一行，不插入第二条同键记录。
+                relation.enable();
+                repository.save(relation);
+            }
+        }
+
+        for (TaskUser relation : existing.values()) {
+            if (!desired.contains(relation.getUserId()) && !relation.isDisabled()) {
+                // disable() 同时清空展示顺序，见 TaskUser#disable 的说明。
+                relation.disable();
+                repository.save(relation);
+            }
+        }
+    }
+
+    /**
+     * 去重但保持提交顺序：关联事实不因调用方重复写同一个标识而变成两条。
+     */
+    private static List<Long> distinct(List<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> unique = new LinkedHashSet<>(userIds);
+        unique.remove(null);
+        return List.copyOf(unique);
+    }
+
+    private void validatePersonalTop(List<PersonalTopTasksRequest.Entry> entries) {
+        if (entries.size() > PERSONAL_TOP_LIMIT) {
+            throw ApiException.validation("entries", "个人名单最多十条");
+        }
+        Set<Long> taskIds = new HashSet<>();
+        Set<Integer> orders = new HashSet<>();
+        for (PersonalTopTasksRequest.Entry entry : entries) {
+            if (entry == null || entry.taskId() == null) {
+                throw ApiException.validation("entries", "任务标识不能为空");
+            }
+            Integer order = entry.displayOrder();
+            if (order == null || order < 1 || order > MAX_DISPLAY_ORDER) {
+                throw ApiException.validation("entries", "展示顺序须在 1 到 10 之间");
+            }
+            if (!taskIds.add(entry.taskId())) {
+                throw ApiException.validation("entries", "同一任务不能在名单中重复");
+            }
+            if (!orders.add(order)) {
+                throw ApiException.validation("entries", "展示顺序不能重复");
+            }
+        }
+    }
+
+    private Task requireTask(long taskId) {
+        return taskRepository.findByIdAndDisabledFalse(taskId)
+                .orElseThrow(ApiException::taskNotFound);
+    }
+
+    /**
+     * 本人可见范围内的关联任务；可见范围为空时直接返回空页，不发无意义的 IN 查询。
+     *
+     * <p>这些查询已经限定「关联给操作者本人」。因此 `hie`/`slf` 下关联人一侧必然
+     * 成立（本人就是被关联的那个人），只需 `crt` 再按创建者收窄；过滤仍在仓储查询里
+     * 完成，分页与 {@code total} 不会被内存裁剪扭曲。
+     */
+    private Page<Task> assignedTasks(long actorId, Pageable pageable) {
+        TaskViewScope scope = taskPermission.viewScope(actorId);
+        if (!scope.allowed()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        if (scope.unrestricted() || scope.associationOf(actorId)) {
+            return repository.findAssignedTasks(actorId, pageable);
+        }
+        if (scope.creatorIds().isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        return repository.findAssignedTasksForCreators(actorId, scope.creatorIds(), pageable);
+    }
+}

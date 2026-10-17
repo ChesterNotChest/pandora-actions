@@ -1,0 +1,562 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.requests.PersonalTopTaskResponse;
+import com.pandora.server.requests.PersonalTopTasksRequest;
+import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.TaskUser;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 任务—用户关系的服务层行为：关联人写入、本人关联任务读取与个人十大任务名单。
+ *
+ * <p>判定的是<b>服务层</b>的行为：权限、去重、原子性前提、优先级与状态如实返回。
+ * 数据库层的唯一约束与 JPQL 由仓储契约测试与迁移脚本审阅守卫，本测试不假装覆盖它们。
+ */
+class TaskUserServiceTest {
+
+    private final TaskFixture fixture = new TaskFixture();
+
+    // ── 关联人写入 ───────────────────────────────────────────────
+
+    @Test
+    @DisplayName("整组替换关联人：新增、保留与移除在同一次写入内完成")
+    void replacesAssigneeSetAsAWhole() {
+        long taskId = createTaskAs(TaskFixture.员工, 5);
+
+        List<Long> first = fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, taskId, List.of(TaskFixture.创始人, TaskFixture.老总));
+        assertEquals(List.of(TaskFixture.创始人, TaskFixture.老总), first);
+
+        List<Long> second = fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, taskId, List.of(TaskFixture.老总, TaskFixture.队长));
+        assertEquals(List.of(TaskFixture.老总, TaskFixture.队长), second);
+
+        TaskUser removed = fixture.taskUsers.rowOf(taskId, TaskFixture.创始人);
+        assertNotNull(removed, "被移除的关联保留关系行，只置失效");
+        assertTrue(removed.isDisabled());
+        assertNull(removed.getDisplayOrder());
+    }
+
+    @Test
+    @DisplayName("重复提交同一关联人按一条处理，幂等成功")
+    void deduplicatesRepeatedAssignees() {
+        long taskId = createTaskAs(TaskFixture.员工, 5);
+
+        List<Long> result = fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, taskId,
+                List.of(TaskFixture.创始人, TaskFixture.创始人, TaskFixture.老总));
+
+        assertEquals(List.of(TaskFixture.创始人, TaskFixture.老总), result);
+        assertEquals(2, fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId).size(),
+                "一对标识只有一条关系");
+    }
+
+    @Test
+    @DisplayName("重新关联复活同一行，不新增第二条同键记录")
+    void reEnablesTheSameRelationRow() {
+        long taskId = createTaskAs(TaskFixture.员工, 5);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.创始人));
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of());
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.创始人));
+
+        List<TaskUser> rows = fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId);
+        assertEquals(1, rows.size());
+        assertFalse(rows.get(0).isDisabled());
+    }
+
+    @Test
+    @DisplayName("无任务增改权限时拒绝关联写入，关系不变")
+    void rejectsRelationWriteWithoutEditPermission() {
+        long taskId = createTaskAs(TaskFixture.员工, 5);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.创始人));
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replaceAssignees(
+                        TaskFixture.队长, taskId, List.of(TaskFixture.员工)));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+        List<Long> unchanged = fixture.taskUserService.listAssigneeIds(
+                TaskFixture.员工, taskId);
+        assertEquals(List.of(TaskFixture.创始人), unchanged);
+    }
+
+    @Test
+    @DisplayName("关联人不存在时返回 NOT_FOUND，且不写入任何关系")
+    void rejectsUnknownAssignee() {
+        long taskId = createTaskAs(TaskFixture.员工, 5);
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(99L)));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+        assertTrue(fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId).isEmpty());
+    }
+
+    @Test
+    @DisplayName("任务不存在时返回 NOT_FOUND")
+    void rejectsUnknownTask() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replaceAssignees(TaskFixture.员工, 999L, List.of()));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("按任务与按用户查询得到同一批有效关系，方向不改变归属事实")
+    void queriesFromBothEndsAgree() {
+        long first = createTaskAs(TaskFixture.员工, 1);
+        long second = createTaskAs(TaskFixture.员工, 2);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, first, List.of(TaskFixture.员工, TaskFixture.队长));
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, second, List.of(TaskFixture.员工));
+
+        assertEquals(List.of(TaskFixture.员工, TaskFixture.队长),
+                fixture.taskUserService.listAssigneeIds(first));
+        assertTrue(fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工)
+                .containsAll(List.of(first, second)), "用户端读到完整有效关系");
+        assertEquals(List.of(first),
+                fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.队长));
+    }
+
+    @Test
+    @DisplayName("关联人标识为空时校验失败，不静默丢弃")
+    void nullAssigneeIsRejected() {
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replaceAssignees(
+                        TaskFixture.员工, taskId, java.util.Arrays.asList(TaskFixture.员工, null)));
+
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId).isEmpty());
+    }
+
+    @Test
+    @DisplayName("读取关联人核验任务查看权限：有效关联人可读，无关且创建者更高者被拒")
+    void listingAssigneesRequiresViewPermission() {
+        long taskId = createTaskAs(TaskFixture.管理员, 5);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.管理员, taskId, List.of(TaskFixture.管理员));
+
+        assertEquals(List.of(TaskFixture.管理员),
+                fixture.taskUserService.listAssigneeIds(TaskFixture.管理员, taskId),
+                "创建者与管理端完全放行");
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode(),
+                "员工既非创建者、也非关联人，创建者职位还高于自己");
+    }
+
+    @Test
+    @DisplayName("经任务关联可查看创建者更高的任务：详情、列表与本人关联任务同源")
+    void associationGrantsViewOnTaskCreatedByHigherRole() {
+        long taskId = createTaskAs(TaskFixture.管理员, 5);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
+
+        assertEquals(taskId, fixture.service.detail(TaskFixture.员工, taskId).id(),
+                "员工经关联获得查看权限");
+        assertTrue(fixture.service.list(TaskFixture.员工, null, 0, 10).items().stream()
+                        .anyMatch(item -> item.id() == taskId),
+                "集合读取与详情同源");
+        assertEquals(List.of(taskId), fixture.taskUserService.homeTopTen(TaskFixture.员工)
+                .stream().map(TaskSummaryResponse::id).toList());
+        assertEquals(1, fixture.taskUserService
+                .candidateTasks(TaskFixture.员工, 0, 20).total());
+        assertEquals(List.of(TaskFixture.员工),
+                fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId),
+                "关联人读取也使用同一查看判定");
+    }
+
+    @Test
+    @DisplayName("关联失效后立即失去查看：详情、列表与本人关联任务都不再放行")
+    void disabledRelationNoLongerGrantsView() {
+        long taskId = createTaskAs(TaskFixture.管理员, 5);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
+        fixture.service.detail(TaskFixture.员工, taskId);
+
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId, List.of());
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.service.detail(TaskFixture.员工, taskId));
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+        assertTrue(fixture.service.list(TaskFixture.员工, null, 0, 10).items().isEmpty());
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
+        assertThrows(ApiException.class, () ->
+                fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId));
+    }
+
+    @Test
+    @DisplayName("移除关联人时在同一事务清空其展示顺序")
+    void removingAssigneeClearsItsDisplayOrder() {
+        long taskId = createTaskAs(TaskFixture.员工, 5);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.队长));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.队长,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 3)));
+
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of());
+
+        TaskUser relation = fixture.taskUsers.rowOf(taskId, TaskFixture.队长);
+        assertTrue(relation.isDisabled());
+        assertNull(relation.getDisplayOrder(), "关联失效必须同时清空展示顺序");
+    }
+
+    @Test
+    @DisplayName("关系写入本身不改变任务状态：重新判定是任务侧的动作")
+    void relationWriteDoesNotChangeTaskStatus() {
+        long taskId = createTaskAs(TaskFixture.创始人, 5);   // 创始人无需审核 → 进行中
+
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.创始人, taskId, List.of(TaskFixture.老总));
+
+        assertEquals(TaskStatus.IN_PROGRESS,
+                fixture.service.detail(TaskFixture.创始人, taskId).status(),
+                "关系写入保持状态中立，重新判定由任务侧的入口执行");
+    }
+
+    // ── 主页前十条 ───────────────────────────────────────────────
+
+    @Test
+    @DisplayName("本人关联不足十条时返回实际条数，不补足、不重复")
+    void homeReturnsFewerThanTenWhenFewerAreAssigned() {
+        long taskId = createTaskAs(TaskFixture.员工, 4);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId,
+                List.of(TaskFixture.员工, TaskFixture.员工));
+
+        List<TaskSummaryResponse> home = fixture.taskUserService.homeTopTen(TaskFixture.员工);
+
+        assertEquals(1, home.size());
+        assertEquals(taskId, home.get(0).id());
+    }
+
+    @Test
+    @DisplayName("主页最多返回十条，并按任务查询口径排序")
+    void homeReturnsAtMostTenInTaskOrder() {
+        List<Long> ids = new ArrayList<>();
+        for (int day = 1; day <= 12; day++) {
+            long taskId = createTaskAs(TaskFixture.员工, day);
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+            ids.add(taskId);
+        }
+
+        List<TaskSummaryResponse> home = fixture.taskUserService.homeTopTen(TaskFixture.员工);
+
+        assertEquals(10, home.size());
+        // 结束时间近者先：day 1..10 依次在前，末两条被十条上限截掉。
+        assertEquals(ids.subList(0, 10), home.stream().map(TaskSummaryResponse::id).toList());
+    }
+
+    @Test
+    @DisplayName("待审核与已驳回状态如实返回，不被伪装成进行中或已关闭")
+    void homeKeepsPendingAndRejectedStatusesTruthful() {
+        long pending = createTaskAs(TaskFixture.员工, 5);
+        long rejected = createTaskAs(TaskFixture.员工, 6);
+        fixture.service.review(TaskFixture.队长, rejected,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, pending, List.of(TaskFixture.员工));
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, rejected, List.of(TaskFixture.员工));
+
+        List<TaskSummaryResponse> home = fixture.taskUserService.homeTopTen(TaskFixture.员工);
+
+        assertEquals(TaskStatus.PENDING_REVIEW, statusOf(home, pending));
+        assertEquals(TaskStatus.REJECTED, statusOf(home, rejected));
+    }
+
+    @Test
+    @DisplayName("本人创建但未关联本人的任务不进入本人关联任务")
+    void tasksCreatedButNotAssignedAreExcluded() {
+        createTaskAs(TaskFixture.员工, 5);
+
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+    }
+
+    @Test
+    @DisplayName("关联但无查看权限：crt 查看准则下关联人不自动获得查看，主页与候选都排除")
+    void unviewableAssignedTasksAreExcluded() {
+        // 权威矩阵的任务看列没有 crt；这里显式改成 crt，验证「无查看权限」分支仍成立。
+        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
+                PermissionResource.task, PermissionCriterion.crt);
+        long hidden = createTaskAs(TaskFixture.管理员, 3);
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, hidden, List.of(TaskFixture.员工));
+
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
+        assertEquals(0, fixture.taskUserService
+                .candidateTasks(TaskFixture.员工, 0, 20).total());
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+    }
+
+    @Test
+    @DisplayName("排序复用任务口径：进行中先于待审核，即使结束时间更晚")
+    void homeOrdersInProgressBeforeOtherStatuses() {
+        long founderTask = createTaskAs(TaskFixture.创始人, 20);   // 无需审核 → 进行中
+        long employeeTask = createTaskAs(TaskFixture.员工, 2);      // 需要审核 → 待审核
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.创始人, founderTask, List.of(TaskFixture.创始人));
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, employeeTask, List.of(TaskFixture.创始人));
+
+        List<TaskSummaryResponse> home = fixture.taskUserService.homeTopTen(TaskFixture.创始人);
+
+        assertEquals(2, home.size());
+        assertEquals(TaskStatus.IN_PROGRESS, home.get(0).status());
+        assertEquals(TaskStatus.PENDING_REVIEW, home.get(1).status());
+    }
+
+    // ── 候选 ─────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("候选分页返回全量，不受十条上限截断，跨页不重不漏")
+    void candidatesPageThroughEverything() {
+        Set<Long> expected = new HashSet<>();
+        for (int day = 1; day <= 15; day++) {
+            long taskId = createTaskAs(TaskFixture.员工, day);
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+            expected.add(taskId);
+        }
+
+        var firstPage = fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 10);
+        var secondPage = fixture.taskUserService.candidateTasks(TaskFixture.员工, 1, 10);
+
+        assertEquals(10, firstPage.items().size());
+        assertFalse(firstPage.last());
+        assertEquals(15, firstPage.total());
+        assertEquals(5, secondPage.items().size());
+        assertTrue(secondPage.last());
+
+        Set<Long> union = new HashSet<>();
+        firstPage.items().forEach(item -> union.add(item.id()));
+        secondPage.items().forEach(item -> union.add(item.id()));
+        assertEquals(expected, union);
+    }
+
+    @Test
+    @DisplayName("候选分页参数越界返回校验失败")
+    void candidatesRejectInvalidPaging() {
+        ApiException tooLarge = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.candidateTasks(TaskFixture.员工, 0, 101));
+        assertEquals(ErrorCode.VALIDATION_FAILED, tooLarge.getCode());
+
+        ApiException negative = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.candidateTasks(TaskFixture.员工, -1, 10));
+        assertEquals(ErrorCode.VALIDATION_FAILED, negative.getCode());
+    }
+
+    // ── 个人十大任务 ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("选择与重排只改本人展示顺序，读回保持一致")
+    void selectsAndReordersPersonalTop() {
+        long first = createTaskAs(TaskFixture.员工, 1);
+        long second = createTaskAs(TaskFixture.员工, 2);
+        long third = createTaskAs(TaskFixture.员工, 3);
+        for (long taskId : List.of(first, second, third)) {
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+        }
+
+        List<PersonalTopTaskResponse> selected = fixture.taskUserService.replacePersonalTop(
+                TaskFixture.员工, List.of(
+                        new PersonalTopTasksRequest.Entry(third, 1),
+                        new PersonalTopTasksRequest.Entry(first, 2)));
+        assertEquals(List.of(third, first), taskIds(selected));
+
+        List<PersonalTopTaskResponse> reordered = fixture.taskUserService.replacePersonalTop(
+                TaskFixture.员工, List.of(
+                        new PersonalTopTasksRequest.Entry(first, 1),
+                        new PersonalTopTasksRequest.Entry(third, 2)));
+        assertEquals(List.of(first, third), taskIds(reordered));
+        assertEquals(List.of(first, third), taskIds(fixture.taskUserService.personalTop(TaskFixture.员工)));
+    }
+
+    @Test
+    @DisplayName("取消展示只清空展示顺序，关联事实保留")
+    void cancelingDisplayKeepsTheRelation() {
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
+
+        List<PersonalTopTaskResponse> cleared = fixture.taskUserService.replacePersonalTop(
+                TaskFixture.员工, List.of());
+
+        assertTrue(cleared.isEmpty());
+        TaskUser relation = fixture.taskUsers.rowOf(taskId, TaskFixture.员工);
+        assertNotNull(relation);
+        assertFalse(relation.isDisabled(), "取消展示不等于取消关联");
+        assertNull(relation.getDisplayOrder());
+    }
+
+    @Test
+    @DisplayName("超过十条整次失败，原名单保持不变")
+    void rejectsMoreThanTenEntries() {
+        List<Long> taskIds = new ArrayList<>();
+        for (int day = 1; day <= 11; day++) {
+            long taskId = createTaskAs(TaskFixture.员工, day);
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+            taskIds.add(taskId);
+        }
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskIds.get(0), 1)));
+
+        List<PersonalTopTasksRequest.Entry> eleven = new ArrayList<>();
+        for (int index = 0; index < 11; index++) {
+            eleven.add(new PersonalTopTasksRequest.Entry(taskIds.get(index), index + 1));
+        }
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(TaskFixture.员工, eleven));
+
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertEquals(List.of(taskIds.get(0)),
+                taskIds(fixture.taskUserService.personalTop(TaskFixture.员工)),
+                "原名单不变");
+    }
+
+    @Test
+    @DisplayName("重复任务、重复顺序与越界顺序都是校验失败")
+    void rejectsMalformedEntries() {
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+
+        assertValidation(() -> fixture.taskUserService.replacePersonalTop(
+                TaskFixture.员工, List.of(
+                        new PersonalTopTasksRequest.Entry(taskId, 1),
+                        new PersonalTopTasksRequest.Entry(taskId, 2))));
+        assertValidation(() -> fixture.taskUserService.replacePersonalTop(
+                TaskFixture.员工, List.of(
+                        new PersonalTopTasksRequest.Entry(taskId, 0))));
+        assertValidation(() -> fixture.taskUserService.replacePersonalTop(
+                TaskFixture.员工, List.of(
+                        new PersonalTopTasksRequest.Entry(taskId, 11))));
+    }
+
+    @Test
+    @DisplayName("未与本人关联的任务不能被选入名单")
+    void rejectsTaskWithoutRelation() {
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(
+                        TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1))));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("无查看权限的任务不能被选入名单")
+    void rejectsUnviewableTask() {
+        // 把员工的任务看准则改成 crt：关联事实存在，但查看仍只认创建者。
+        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
+                PermissionResource.task, PermissionCriterion.crt);
+        long taskId = createTaskAs(TaskFixture.管理员, 1);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(
+                        TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1))));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("普通员工无任务编辑权也能选择，只看本人关联与查看权限")
+    void writingPersonalTopDoesNotRequireTaskEditPermission() {
+        // 任务由员工创建、关联给队长：队长可查看下属任务，但不能编辑（增改准则为创建者）。
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, taskId, List.of(TaskFixture.队长));
+
+        var permission = fixture.taskPermission;
+        assertFalse(permission.canEdit(TaskFixture.队长, taskId, TaskFixture.员工));
+        assertTrue(permission.canView(TaskFixture.队长, taskId, TaskFixture.员工));
+
+        List<PersonalTopTaskResponse> saved = fixture.taskUserService.replacePersonalTop(
+                TaskFixture.队长, List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
+
+        assertEquals(List.of(taskId), taskIds(saved));
+    }
+
+    @Test
+    @DisplayName("并发写入顺序槽冲突映射为 STATE_CONFLICT，不冒成 500")
+    void concurrentDisplayOrderConflictMapsToStateConflict() {
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+        fixture.taskUsers.conflictOnNextDisplayOrderWrite = true;
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                        List.of(new PersonalTopTasksRequest.Entry(taskId, 1))));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("关联行失效后名单不再展示该任务")
+    void disabledRelationDisappearsFromPersonalTop() {
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+        fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));
+
+        // 由另一条路径置失效（模拟关联被移除），顺序应在同一个对象操作里被清空。
+        fixture.taskUsers.rowOf(taskId, TaskFixture.员工).disable();
+
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
+    }
+
+    // ── 辅助 ─────────────────────────────────────────────────────
+
+    /** 以指定用户创建一条截止时间在 fixture 当月的任务，返回任务标识。 */
+    private long createTaskAs(long actorId, int endDay) {
+        return fixture.service.create(actorId, TaskFixture.createRequest(
+                "任务" + endDay, TaskFixture.at(1), TaskFixture.at(endDay))).task().id();
+    }
+
+    private static List<Long> taskIds(List<PersonalTopTaskResponse> entries) {
+        return entries.stream().map(entry -> entry.task().id()).toList();
+    }
+
+    private static TaskStatus statusOf(List<TaskSummaryResponse> items, long taskId) {
+        return items.stream()
+                .filter(item -> item.id() == taskId)
+                .map(TaskSummaryResponse::status)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static void assertValidation(Runnable action) {
+        ApiException failure = assertThrows(ApiException.class, action::run);
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+    }
+}

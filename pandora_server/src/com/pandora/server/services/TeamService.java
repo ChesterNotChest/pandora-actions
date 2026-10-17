@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 团队模块的门面。
@@ -148,6 +149,44 @@ public class TeamService {
         requireTeamMaintenance(actor, team, department);
         team.setStatus(RecordStatus.DISABLED);
         teamRepository.save(team);
+    }
+
+    /**
+     * 跨模块只读事实：按标识读取仍有效的团队。
+     *
+     * <p><b>这是模块内部事实入口，不做鉴权。</b>调用方属于另一个领域，应在自己的
+     * 用例里完成授权；本方法只回答「团队是否存在、属于哪个部门、负责人是谁」。
+     * 返回窄记录而不是实体，避免其它模块读到可变字段或写回团队。
+     *
+     * <p>见 {@code standard--backend-server-foundation} 的跨领域调用边界。
+     */
+    @Transactional(readOnly = true)
+    public Optional<TeamFact> findEnabledTeamFact(Integer teamId) {
+        if (teamId == null || teamId <= 0) {
+            return Optional.empty();
+        }
+        return teamRepository.findByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
+                .map(team -> new TeamFact(team.getTeamId(), team.getDeptId(), team.getLeaderId()));
+    }
+
+    /**
+     * 跨模块只读事实：该部门下仍有效团队的标识集合。
+     *
+     * <p>与 {@link #findEnabledTeamFact(Integer)} 一样，这是无鉴权的内部事实入口；
+     * 只返回标识，不复制团队名称、负责人或状态。调用方负责自己的权限判定。
+     */
+    @Transactional(readOnly = true)
+    public List<Integer> enabledTeamIdsOfDepartment(Integer deptId) {
+        if (deptId == null || deptId <= 0) {
+            return List.of();
+        }
+        return teamRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED).stream()
+                .map(Team::getTeamId)
+                .toList();
+    }
+
+    /** 跨模块使用的团队只读事实：标识、所属部门与负责人。 */
+    public record TeamFact(int teamId, int deptId, Long leaderId) {
     }
 
     private void requireView(UserFact actor) {

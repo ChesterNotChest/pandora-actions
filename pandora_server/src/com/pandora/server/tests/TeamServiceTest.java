@@ -28,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -286,5 +288,43 @@ class TeamServiceTest {
         CountResult result = teamService.countTeams();
 
         assertThat(result.count()).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("内部事实：读取有效团队不触发鉴权，且只返回窄记录")
+    void enabledTeamFactNeedsNoAuthorization() {
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(team));
+
+        TeamService.TeamFact fact = teamService.findEnabledTeamFact(21).orElseThrow();
+
+        assertThat(fact.teamId()).isEqualTo(21);
+        assertThat(fact.deptId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(fact.leaderId()).isEqualTo(77L);
+        verifyNoInteractions(currentOperatorProvider, rolePermissionRepository);
+    }
+
+    @Test
+    @DisplayName("内部事实：按部门只返回有效团队标识，不触发鉴权")
+    void departmentTeamIdsNeedNoAuthorization() {
+        Team first = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
+        Team second = OrganizationFixtures.team(22, "研发二队", DEPARTMENT_ID, 78L);
+        when(teamRepository.findByDeptIdAndStatus(DEPARTMENT_ID, RecordStatus.ENABLED))
+                .thenReturn(List.of(first, second));
+
+        assertThat(teamService.enabledTeamIdsOfDepartment(DEPARTMENT_ID))
+                .containsExactly(21, 22);
+        verifyNoInteractions(currentOperatorProvider, rolePermissionRepository);
+    }
+
+    @Test
+    @DisplayName("内部事实：无效标识不查询团队仓储")
+    void invalidTeamFactIdIsEmpty() {
+        assertThat(teamService.findEnabledTeamFact(0)).isEmpty();
+        assertThat(teamService.findEnabledTeamFact(null)).isEmpty();
+        assertThat(teamService.enabledTeamIdsOfDepartment(0)).isEmpty();
+        assertThat(teamService.enabledTeamIdsOfDepartment(null)).isEmpty();
+        verifyNoInteractions(teamRepository);
     }
 }

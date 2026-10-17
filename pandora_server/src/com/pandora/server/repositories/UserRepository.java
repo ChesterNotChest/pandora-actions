@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -66,6 +67,15 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      * @param pageable 分页与排序
      */
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
+
+    /**
+     * 按标识批量读取在职用户。用户姓名等跨模块只读事实由此取得，
+     * 离职用户不返回 —— 姓名接口只服务有效用户。
+     *
+     * @param ids    用户标识集合
+     * @param status 在职状态
+     */
+    List<User> findByIdInAndStatus(Collection<Long> ids, AccountStatus status);
 
     /**
      * 按职位取人。权限判定的「下级」依职位层级判定，故需要这一条。
