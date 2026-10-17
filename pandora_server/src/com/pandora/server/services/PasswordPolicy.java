@@ -59,17 +59,17 @@ public final class PasswordPolicy {
      * 校验一个新口令是否可以接受，不可以则抛出。
      *
      * @param rawPassword 明文新口令
-     * @throws ApiException {@code VALIDATION_FAILED}，字段名为 {@code newPassword}
+     * @throws BusinessException {@code VALIDATION_FAILED}，字段名为 {@code newPassword}
      */
     public static void requireAcceptable(String rawPassword) {
         if (rawPassword == null || rawPassword.isBlank()) {
-            throw ApiException.validation("newPassword", "新密码不能为空");
+            throw BusinessException.invalid("newPassword", "新密码不能为空");
         }
         if (rawPassword.length() < MIN_LENGTH) {
-            throw ApiException.validation("newPassword", "新密码至少 " + MIN_LENGTH + " 个字符");
+            throw BusinessException.invalid("newPassword", "新密码至少 " + MIN_LENGTH + " 个字符");
         }
         if (rawPassword.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
-            throw ApiException.validation("newPassword", "新密码过长");
+            throw BusinessException.invalid("newPassword", "新密码过长");
         }
     }
 }

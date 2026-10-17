@@ -8,7 +8,7 @@ import java.util.Map;
  * <p>这不是业务实体，是接口层的数据形状，因此没有领域假设。
  *
  * @param success 请求是否成功
- * @param data    成功时的数据载荷；失败时为 {@code null}
+ * @param data    数据载荷；一般失败为 null，分阶段操作失败时可保留已提交阶段的独立结果
  * @param error   失败时的错误信息；成功时为 {@code null}
  * @param <T>     数据载荷类型
  */

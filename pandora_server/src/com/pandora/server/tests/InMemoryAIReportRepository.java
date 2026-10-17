@@ -23,7 +23,14 @@ import java.util.concurrent.atomic.AtomicLong;
 class InMemoryAIReportRepository implements AIReportRepository {
 
     private final Map<String, AIReport> byKey = new LinkedHashMap<>();
+    /** 日志表现存原文，按日志行标识；用于复现「提交前核验输入仍是当前原文」。 */
+    private final Map<Long, String> journalContent = new java.util.HashMap<>();
     private final AtomicLong sequence = new AtomicLong();
+
+    /** 登记一条日志行的当前原文。 */
+    void journal(long journalId, String content) {
+        journalContent.put(journalId, content);
+    }
 
     @Override
     public <S extends AIReport> S save(S entity) {
@@ -75,6 +82,24 @@ class InMemoryAIReportRepository implements AIReportRepository {
     @Override
     public Optional<AIReport> findFirstByHolderIdOrderByReportDateDesc(Long holderId) {
         return findByHolderIdOrderByReportDateDesc(holderId).stream().findFirst();
+    }
+
+    @Override
+    public int writeIfSourceCurrent(Long holderId, LocalDate reportDate, String reportContent,
+                                    String sourceDigest, long journalId, String currentContent) {
+        String stored = journalContent.get(journalId);
+        if (stored == null || !stored.equals(currentContent)) {
+            // 日志行里已不是这份原文：本次结果过时，影响 0 行。
+            return 0;
+        }
+        AIReport existing = byKey.get(key(holderId, reportDate));
+        if (existing != null) {
+            existing.replaceContent(reportContent, sourceDigest);
+            save(existing);
+            return 2;
+        }
+        save(new AIReport(holderId, reportDate, reportContent, sourceDigest));
+        return 1;
     }
 
     private static String key(Long holderId, LocalDate reportDate) {

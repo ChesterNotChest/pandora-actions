@@ -22,8 +22,9 @@ import java.time.LocalDateTime;
  * （画像、近期建议、职业规划建议），集合外的键一律拒绝写入 ——
  * 校验在 {@code AiSchemas}，写入是整体替换，不做部分更新。
  *
- * <p>{@code sourceVersion} 记下这份报告对应的是哪一版日志原文。
- * 它是挡住「过时结果覆盖新原文」的依据：版本更旧的结果判为过时，不落库。
+ * <p>{@code sourceDigest} 记下这份报告对应的是哪一版日志原文（内容的
+ * SHA-256）。它是「这份报告由哪份原文生成」的唯一落点，写入时与日志表
+ * 当前内容比对，过时的结果不覆盖新原文对应的报告。
  *
  * <p>报告只能由系统在日志保存后自动生成。用户的直接增改被权限矩阵
  * 的 {@code stp:edit:airp} 拦截 —— 拦截发生在接口层，不在本类。
@@ -50,9 +51,9 @@ public class AIReport {
     @Column(name = "report_content", nullable = false, columnDefinition = "json")
     private String reportContent;
 
-    /** 本份报告对应的日志原文版本；用于挡掉过时结果。 */
-    @Column(name = "source_version", length = 64)
-    private String sourceVersion;
+    /** 本份报告对应的日志原文摘要；用于挡掉过时结果。 */
+    @Column(name = "source_digest", length = 64)
+    private String sourceDigest;
 
     /** 逻辑删除标记。 */
     @Column(name = "status", nullable = false)
@@ -76,20 +77,20 @@ public class AIReport {
      * @param holderId      被分析用户
      * @param reportDate    报告日期
      * @param reportContent 已通过固定键校验的 JSON 内容
-     * @param sourceVersion 对应原文版本
+     * @param sourceDigest  对应原文的内容摘要
      */
-    public AIReport(Long holderId, LocalDate reportDate, String reportContent, String sourceVersion) {
+    public AIReport(Long holderId, LocalDate reportDate, String reportContent, String sourceDigest) {
         this.holderId = holderId;
         this.reportDate = reportDate;
         this.reportContent = reportContent;
-        this.sourceVersion = sourceVersion;
+        this.sourceDigest = sourceDigest;
         this.status = AccountStatus.ENABLED;
     }
 
     /** 用新一版内容整体替换，保留主键与持有者。 */
-    public void replaceContent(String reportContent, String sourceVersion) {
+    public void replaceContent(String reportContent, String sourceDigest) {
         this.reportContent = reportContent;
-        this.sourceVersion = sourceVersion;
+        this.sourceDigest = sourceDigest;
         this.status = AccountStatus.ENABLED;
     }
 
@@ -109,8 +110,8 @@ public class AIReport {
         return reportContent;
     }
 
-    public String getSourceVersion() {
-        return sourceVersion;
+    public String getSourceDigest() {
+        return sourceDigest;
     }
 
     public AccountStatus getStatus() {

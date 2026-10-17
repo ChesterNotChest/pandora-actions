@@ -2,7 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.ReportContent;
 import com.pandora.server.services.AiSchemas;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -31,8 +31,8 @@ class AiSchemasTest {
                 + "\",\"careerAdvice\":\"" + careerAdvice + "\"}";
     }
 
-    private static ApiException expectRejected(String raw) {
-        return assertThrows(ApiException.class, () -> AiSchemas.parseAndValidate(raw));
+    private static BusinessException expectRejected(String raw) {
+        return assertThrows(BusinessException.class, () -> AiSchemas.parseAndValidate(raw));
     }
 
     @Test
@@ -48,8 +48,8 @@ class AiSchemasTest {
     @Test
     @DisplayName("缺键：拒绝")
     void missingKeyIsRejected() {
-        assertEquals(ApiException.AI_UPSTREAM_FAILED,
-                expectRejected(json("- a", "- b", "")).getCode());
+        assertEquals("AI_UPSTREAM_FAILED",
+                expectRejected(json("- a", "- b", "")).code());
     }
 
     @Test

@@ -1,16 +1,16 @@
 # Design
 
-## D1 认证与权限矩阵不在本分支：两个模块只接空壳
+## D1 认证不在本分支，权限矩阵按 dev 已就位的实现接线
 
-本分支负责 `backend--user` 与 `backend--ai-report`。两者规格上确实依赖认证与权限判定，但那两件事**各有其主**：登录/凭据/会话/频控归认证模块，`role_permission` 的建表、种子与管理归 `backend--role-permission`。本分支实现整套 auth 属于越界，已整体撤回。
+本分支负责 `backend--user` 与 `backend--ai-report`。登录/凭据/会话/频控归认证模块，本分支不实现，也不提供任何「开发期身份」开关。
 
-替代方案是两个只有一个实现的空壳接口，把「判定发生在哪」先钉在服务层的调用点上：
+权限判定已经由 `backend--role-permission` 在 dev 落地（`V2__role_permissions.sql`、`PermissionService`、`PermissionEvaluator`）。本分支**不再自建空壳接口**，改为直接接这套实现：
 
-- `PrincipalResolver` —— 回答「这是谁」；`DevPrincipalResolver` 读请求头 `X-Dev-Username`，缺省取 `pandora.dev-principal.username`，解析不到（或目标已离职）即 401，**不自动建账号**。
-- `AccessPolicy` —— 回答「能不能做」；`DevAccessPolicy` **一律放行**。
-- `AuthInterceptor` 只做两件事：换身份、塞请求属性；从 55 行降到 40 行，不再解析凭据、不再查会话、不再重校验准入。
+- 身份：控制器从 `Authorization` 取凭据，交给 `PermissionService.currentActor(token)`；`CurrentActorPort` 未接线时一律 401，静默放行不可能发生。
+- 授权：`PermissionService.require(actor, operation, resource, facts)` 按「职位 × 资源 × 操作」查矩阵，资源事实由调用模块提供。
+- 用户模块反向提供 `UserFactsPort` 的真实实现（`UserFactsAdapter`）：把 `app_user` 的职位名与矩阵行名对应起来，供 `allowed`、`hie` 的下级判定使用。这是本分支唯一需要「跨模块供给」的方向。
 
-代价写在明处：在本分支的默认实现下，**没有认证，也没有授权** —— 请求头写谁就是谁，且任何人都能改他人资料、办理离职、重置他人口令。它只在两个模块联调时成立，认证与权限模块就位后各自替换实现，服务层一行不用改。
+此前撤回的空壳（`PrincipalResolver`、`DevPrincipalResolver`、`AccessPolicy`、`DevAccessPolicy`、`AuthInterceptor`、`WebConfig`）与 `ApiException` 一并删除：同一语义只留一套实现，异常统一由 `BusinessException` 承载。
 
 `LogicalRepository`（只读写、不继承 `CrudRepository`）仍然保留：它是 `standard--backend-data-access` 的全系统约束，不属于任何单一模块。
 
@@ -22,10 +22,12 @@
 - 服务层永远传**明文**过去，从不先行散列，因此不会出现双重散列。
 - 算法取 BCrypt（工作因子 12），参数随散列存储。登录已移出本分支，故「登录成功后按新参数重散列」这一步当前没有调用者，`passwordNeedsUpgrade` 留给认证模块使用。
 
-## D3 报告生成由事件触发，过时结果靠「输入版本」挡掉
+## D3 报告生成由日志端口触发，过时结果靠「提交前核验当前原文」挡掉
 
-- 日志模块保存原文成功后发布 `JournalContentSavedEvent`（持有者、业务日期、原文、输入版本）。报告模块用 `@TransactionalEventListener(AFTER_COMMIT)` 接收：**原文事务提交后**才调用模型，报告失败不回滚原文。
-- 「报告更新只采用当前已保存原文」不靠回查日志表实现（规格明说报告模块**只消费合同提供的已保存输入**，不回读日志表）。改为：`ai_report` 增加 `source_version` 列，写入前与库中已有报告的版本比较 —— 版本更旧的结果判为**过时**，返回 `STATE_CONFLICT` 且不覆盖，与成功更新可区分。
+- 日志模块保存原文成功后经 `JournalReportPort` 调用报告模块：原文事务已经提交，报告失败不回滚原文；生成失败的结局由 `JournalSaveResult` 分别反馈。本分支不再自建事件通道，端口是 dev 已定的接缝。
+- 「提交报告前核验该输入仍是当前日志原文」被压进**一条 SQL**（`AIReportRepository.writeIfSourceCurrent`）：`INSERT ... SELECT ... WHERE journal.content = :原文 ON DUPLICATE KEY UPDATE`。核验与写入同时发生，中间没有窗口；影响 0 行即过时，返回 `STATE_CONFLICT`，既有报告保持不动。
+- 这条判据同时解决两种情形：**较早分析晚到**（旧原文已被改写，旧结果写不进）与**并发/跨实例**（不依赖进程内锁或时钟）。此前用进程内锁串行化，既不能跨实例，锁对象的回收还会让第三个请求绕过临界区 —— 已随本次改造删除。
+- `ai_report` 的 `source_digest` 列存被分析原文的 SHA-256，回答「这份报告由哪一版原文生成」。日志表没有版本列，内容摘要同样能回答这个问题，且比较不依赖时钟。
 - 输入为空（被分析用户在报告日期没有已保存原文）时**不调用模型**，只记一次「无原文」的尝试并如实呈现缺席。
 
 ## D4 生成失败与缺席的区分用进程内尝试记录
@@ -45,10 +47,10 @@
 
 ## D6 接口形状与契约
 
-- 控制器只做请求接入与响应组装；身份解析在拦截器，越权判定在服务层经 `AccessPolicy`，事务边界在服务层方法上；仓储只做数据访问。
-- 表实体放 `schema/`，接口请求与响应形状放 `requests/`，读写形状分离：列表返回分页摘要（含分页结束判据），详情返回该场景的详细字段。
-- 契约由控制器代码派生，刷新 `pandora_server/openapi.json` 与 `pandora_actions/openapi/openapi.json` 两份快照并重生成 Dart 客户端。
+- 控制器只做请求接入与响应组装：从 `Authorization` 取凭据交给 `PermissionService`，不设拦截器；越权判定在服务层经 `PermissionService`，事务边界在服务层方法上；仓储只做数据访问。
+- 表实体放 `schema/`，接口请求与响应形状放 `requests/`，读写形状分离：列表返回分页摘要（含分页结束判据），详情返回该场景的详细字段。分页形状与 dev 的 `PageResult` 统一（`items/page/size/total/last`），本分支不再另立一套。
+- 契约由控制器代码派生，刷新 `pandora_server/openapi.json` 与 `pandora_actions/openapi/openapi.json` 两份快照并重生成 Dart 客户端。合并 dev 后契约是**全量**导出：他人的路径与本次改动同时出现在快照里。
 
 ## 未决问题
 
-本设计不补规格。实现中暴露的缺口（auth 与权限的归属、`source_version` 列、失败记录的进程内限制、用户资料不含部门团队、报告生成在本分支没有发布者）全部登记到仓库根 `QUESTIONS.md` 的 H 组。
+本设计不补规格。实现中暴露的缺口（失败记录的进程内限制、用户资料不含部门团队）登记到仓库根 `QUESTIONS.md` 的 H 组；认证与权限的归属已随 dev 的实现落地，不再是缺口。

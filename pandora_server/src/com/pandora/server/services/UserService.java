@@ -4,8 +4,13 @@ import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Position;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.User;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -20,9 +25,12 @@ import java.util.Locale;
  *
  * <h2>越权判定不在本模块</h2>
  *
- * <p>「谁能看谁、谁能改谁」属于权限模块，本模块只在调用点向
- * {@link AccessPolicy} 问一句。本分支接的是空壳（一律放行），权限模块就位后
- * 换实现即可，本类一行不用改。
+ * <p>「谁能看谁、谁能改谁」由权限矩阵（{@code role_permission}）决定，
+ * 本模块只在调用点向 {@link PermissionService} 问一句，<b>不自己写
+ * 「是不是管理员」这类分支</b> —— 矩阵改一格，这里不用改代码。
+ *
+ * <p>矩阵之外还有一条本模块自己的限制：<b>人员新增与离职限管理员</b>，
+ * 见 {@code backend--user}；它不随矩阵取值放宽。
  *
  * <h2>离职不是删除</h2>
  *
@@ -43,11 +51,11 @@ public class UserService {
     private static final int MAX_AGE = 150;
 
     private final UserRepository userRepository;
-    private final AccessPolicy accessPolicy;
+    private final PermissionService permissions;
 
-    public UserService(UserRepository userRepository, AccessPolicy accessPolicy) {
+    public UserService(UserRepository userRepository, PermissionService permissions) {
         this.userRepository = userRepository;
-        this.accessPolicy = accessPolicy;
+        this.permissions = permissions;
     }
 
     /**
@@ -60,9 +68,12 @@ public class UserService {
      * @return 分页摘要
      */
     @Transactional(readOnly = true)
-    public PageResult<UserDtos.Summary> list(User actor, int page, int size, String status) {
+    public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size, String status) {
         AccountStatus wanted = parseStatus(status);
-        requireCollectionReadable(actor);
+        // 集合读取用与详情同一个资源准则；矩阵里 user 的 view 是「完全放行」，
+        // 但判定仍走矩阵，不在代码里写死「所有人都能看」。
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
+                ResourceFacts.ownedBy(actor));
 
         PageRequest request = PageRequest.of(
                 Math.max(page, 0),
@@ -82,10 +93,10 @@ public class UserService {
      * @return 详情
      */
     @Transactional(readOnly = true)
-    public UserDtos.Detail detail(User actor, Long userId) {
+    public UserDtos.Detail detail(UserFact actor, Long userId) {
         User target = requireExisting(userId);
-        accessPolicy.requireView(actor, target.getId(), target.getPosition(),
-                "没有查看该人员资料的权限");
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
+                ResourceFacts.ownedBy(factOf(target)));
         return toDetail(target);
     }
 
@@ -99,13 +110,13 @@ public class UserService {
      * @return 一次性交付的初始密码
      */
     @Transactional
-    public UserDtos.InitialPasswordDelivered create(User actor, UserDtos.CreateRequest request) {
-        accessPolicy.requireAdministrator(actor, "只有管理员可以录入人员");
+    public UserDtos.InitialPasswordDelivered create(UserFact actor, UserDtos.CreateRequest request) {
+        requireAdministrator(actor);
 
         String username = requireText(request.username(), "username", "登录名不能为空");
         if (userRepository.existsByUsername(username)) {
             // 登录名是已明确的唯一键，重复就是写入冲突，不是校验失败。
-            throw ApiException.stateConflict("登录名已被占用");
+            throw BusinessException.conflict();
         }
 
         Position position = parsePosition(request.position());
@@ -128,8 +139,9 @@ public class UserService {
     /**
      * 变更人员资料（管理端使用）。
      *
-     * <p>非管理员只能改自己（矩阵的「自己」准则）；<b>并且任何人都不能借这
-     * 个接口给自己或他人改职位</b> —— 只有管理员可以改职位。
+     * <p>矩阵里 {@code user} 的 {@code edit} 对管理员是「完全放行」，其余职位是
+     * 「自己」，因此非管理员只能改自己；<b>并且任何人都不能借这个接口给自己或
+     * 他人改职位</b> —— 只有管理员可以改职位。
      *
      * @param actor   操作者
      * @param userId  目标用户
@@ -137,15 +149,15 @@ public class UserService {
      * @return 变更后的详情
      */
     @Transactional
-    public UserDtos.Detail update(User actor, Long userId, UserDtos.UpdateRequest request) {
+    public UserDtos.Detail update(UserFact actor, Long userId, UserDtos.UpdateRequest request) {
         User target = requireExisting(userId);
-        accessPolicy.requireEdit(actor, target.getId(), target.getPosition(),
-                "没有修改该人员资料的权限");
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
+                ResourceFacts.ownedBy(factOf(target)));
 
         if (request.position() != null) {
             Position wanted = parsePosition(request.position());
-            if (actor.getPosition() != Position.ADMIN && wanted != target.getPosition()) {
-                throw ApiException.forbidden("只有管理员可以变更职位");
+            if (actor.role() != Role.ADMIN && wanted != target.getPosition()) {
+                throw BusinessException.forbidden();
             }
             target.setPosition(wanted);
         }
@@ -175,10 +187,10 @@ public class UserService {
      * @return 变更后的详情
      */
     @Transactional
-    public UserDtos.Detail updateSelf(User actor, UserDtos.SelfUpdateRequest request) {
-        User target = requireExisting(actor.getId());
-        accessPolicy.requireEdit(actor, target.getId(), target.getPosition(),
-                "没有修改本人资料的权限");
+    public UserDtos.Detail updateSelf(UserFact actor, UserDtos.SelfUpdateRequest request) {
+        User target = requireExisting(actor.id());
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
+                ResourceFacts.ownedBy(factOf(target)));
 
         if (request.realName() != null) {
             target.setRealName(requireText(request.realName(), "realName", "姓名不能为空"));
@@ -204,8 +216,8 @@ public class UserService {
      * @param userId 目标用户
      */
     @Transactional
-    public void disable(User actor, Long userId) {
-        accessPolicy.requireAdministrator(actor, "只有管理员可以办理离职");
+    public void disable(UserFact actor, Long userId) {
+        requireAdministrator(actor);
         User target = requireExisting(userId);
 
         if (target.getStatus() != AccountStatus.DISABLED) {
@@ -224,8 +236,9 @@ public class UserService {
      * @return 在岗人数
      */
     @Transactional(readOnly = true)
-    public UserDtos.ActiveCount activeCount(User actor) {
-        requireCollectionReadable(actor);
+    public UserDtos.ActiveCount activeCount(UserFact actor) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
+                ResourceFacts.ownedBy(actor));
         return new UserDtos.ActiveCount(userRepository.countByStatus(AccountStatus.ENABLED));
     }
 
@@ -242,10 +255,10 @@ public class UserService {
      * @param newPassword     新口令
      */
     @Transactional
-    public void changeOwnPassword(User actor, String currentPassword, String newPassword) {
-        User target = requireExisting(actor.getId());
+    public void changeOwnPassword(UserFact actor, String currentPassword, String newPassword) {
+        User target = requireExisting(actor.id());
         if (!userRepository.passwordMatches(target, currentPassword)) {
-            throw ApiException.unauthenticated();
+            throw ApiErrors.unauthenticated();
         }
         PasswordPolicy.requireAcceptable(newPassword);
         // 不经手散列：明文只交给仓储的入口。
@@ -260,8 +273,8 @@ public class UserService {
      * @return 一次性交付的新口令
      */
     @Transactional
-    public UserDtos.InitialPasswordDelivered resetPassword(User actor, Long targetUserId) {
-        accessPolicy.requireAdministrator(actor, "只有管理员可以重置他人密码");
+    public UserDtos.InitialPasswordDelivered resetPassword(UserFact actor, Long targetUserId) {
+        requireAdministrator(actor);
         User target = requireExisting(targetUserId);
 
         String newPassword = PasswordPolicy.generateInitial();
@@ -269,16 +282,27 @@ public class UserService {
         return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
     }
 
-    private void requireCollectionReadable(User actor) {
-        accessPolicy.requireView(actor, null, null, "没有查看人员信息的权限");
+    /**
+     * 人员新增与离职限管理员 —— 本模块自己的限制，不随矩阵放宽。
+     *
+     * @param actor 操作者
+     */
+    private static void requireAdministrator(UserFact actor) {
+        if (actor.role() != Role.ADMIN) {
+            throw BusinessException.forbidden();
+        }
+    }
+
+    private static UserFact factOf(User user) {
+        return new UserFact(user.getId(), user.getPosition().role());
     }
 
     private User requireExisting(Long userId) {
         if (userId == null) {
-            throw ApiException.validation("userId", "用户标识不能为空");
+            throw BusinessException.invalid("userId", "用户标识不能为空");
         }
         return userRepository.findById(userId)
-                .orElseThrow(() -> ApiException.notFound("目标用户不存在"));
+                .orElseThrow(() -> ApiErrors.notFound("目标用户不存在"));
     }
 
     private static AccountStatus parseStatus(String status) {
@@ -288,24 +312,24 @@ public class UserService {
         try {
             return AccountStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
-            throw ApiException.validation("status", "在岗状态取值非法");
+            throw BusinessException.invalid("status", "在岗状态取值非法");
         }
     }
 
     private static Position parsePosition(String position) {
         if (position == null || position.isBlank()) {
-            throw ApiException.validation("position", "职位不能为空");
+            throw BusinessException.invalid("position", "职位不能为空");
         }
         try {
             return Position.ofLabel(position.trim());
         } catch (IllegalArgumentException ex) {
-            throw ApiException.validation("position", "职位取值非法");
+            throw BusinessException.invalid("position", "职位取值非法");
         }
     }
 
     private static String requireText(String value, String field, String reason) {
         if (value == null || value.isBlank()) {
-            throw ApiException.validation(field, reason);
+            throw BusinessException.invalid(field, reason);
         }
         return value.trim();
     }
@@ -315,7 +339,7 @@ public class UserService {
             return null;
         }
         if (age < 0 || age > MAX_AGE) {
-            throw ApiException.validation("age", "年龄取值非法");
+            throw BusinessException.invalid("age", "年龄取值非法");
         }
         return age;
     }
@@ -332,7 +356,7 @@ public class UserService {
         }
         String normalized = mbti.trim().toUpperCase(Locale.ROOT);
         if (!normalized.matches("[A-Z]{4}")) {
-            throw ApiException.validation("mbti", "MBTI 需为四个字母");
+            throw BusinessException.invalid("mbti", "MBTI 需为四个字母");
         }
         return normalized;
     }
@@ -350,11 +374,11 @@ public class UserService {
         }
         String trimmed = phone.trim();
         if (trimmed.length() > 32) {
-            throw ApiException.validation("phone", "电话号码过长");
+            throw BusinessException.invalid("phone", "电话号码过长");
         }
         for (int i = 0; i < trimmed.length(); i++) {
             if (Character.isISOControl(trimmed.charAt(i))) {
-                throw ApiException.validation("phone", "电话号码含有非法字符");
+                throw BusinessException.invalid("phone", "电话号码含有非法字符");
             }
         }
         return trimmed;

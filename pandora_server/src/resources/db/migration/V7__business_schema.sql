@@ -1,13 +1,18 @@
 -- ═══════════════════════════════════════════════════════════════
--- V2 业务表结构：本分支负责的两个模块
+-- V7 业务表结构：本分支负责的两个模块
 --
 -- 依据：openspec/specs/backend--user/spec.md
 --       openspec/specs/backend--ai-report/spec.md
 --
 -- 【不含 role_permission】
---   权限矩阵属于 backend--role-permission，表结构与种子数据都不由本分支
---   落地。本分支的越权判定只接一个空壳（AccessPolicy），实现由权限模块
---   替换，见 QUESTIONS.md 的 Q-78。
+--   权限矩阵属于 backend--role-permission，表结构与种子数据由该模块的
+--   V2__role_permissions.sql 落地。本分支只按矩阵判定，不建、不种、不改
+--   那张表；两者通过职位名对应，见 adapters/UserFactsAdapter。
+--
+-- 【版本号为什么是 V7】
+--   dev 已占用 V2（role_permissions）、V4（goals）、V5（goal_home）、
+--   V6（journals）。两份 V2 并存会让 Flyway 在启动时直接失败，故本脚本
+--   排到 V7；app_user 不参与任何外键，排在其后不影响他人的表。
 --
 -- 【列名与取值照抄规格原文】
 --   职位名与逻辑删除标记是中文规格里写的字面量（「部门老总」）与
@@ -67,10 +72,11 @@ CREATE TABLE app_user (
 -- 以「持有者 + 日期」为唯一粒度：当天无则新建、有则编辑，不产生第二份。
 -- report_content 存模型返回的完整 JSON（键取自固定集合，见 AiSchemas）。
 --
--- source_version 是设计文档 3.3.3 列集之外的一列，理由与代价见
+-- source_digest 是设计文档 3.3.3 列集之外的一列，理由与代价见
 -- design.md D5 与 QUESTIONS.md 的 Q-79：规格要求「提交报告前核验该输入
 -- 仍是当前日志原文」，而过时结果不覆盖新原文对应的报告 —— 没有这一列
--- 就没有落点，且报告模块不回读日志表。
+-- 就没有落点可查。它存的是被分析原文的 SHA-256，不是日志版本号：
+-- 日志表没有版本列，而内容摘要同样能回答「这份报告对应哪一版原文」。
 -- ───────────────────────────────────────────────────────────────
 CREATE TABLE ai_report (
     report_id      BIGINT       NOT NULL AUTO_INCREMENT,
@@ -78,8 +84,8 @@ CREATE TABLE ai_report (
     report_date    DATE         NOT NULL COMMENT '报告日期；与持有者共同构成唯一键',
     report_content JSON         NOT NULL
                    COMMENT '固定键 JSON：portrait / recentAdvice / careerAdvice',
-    source_version VARCHAR(64)  NULL
-                   COMMENT '本份报告对应的日志原文版本，用于挡住过时结果',
+    source_digest  VARCHAR(64)  NULL
+                   COMMENT '本份报告对应的日志原文 SHA-256，用于挡住过时结果',
     status         ENUM('ENABLED','DISABLED') NOT NULL DEFAULT 'ENABLED',
     created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

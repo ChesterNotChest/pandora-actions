@@ -1,10 +1,14 @@
 package com.pandora.server.controller;
 
 import com.pandora.server.requests.ApiResponse;
-import com.pandora.server.services.ApiException;
+import com.pandora.server.services.BusinessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -32,6 +36,42 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMethod(
+            org.springframework.web.HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(
+                ApiResponse.fail("VALIDATION_FAILED", "请求方法不受支持", Map.of("method", "请求方法无效")));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadable(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.fail("VALIDATION_FAILED",
+                "请求参数校验失败", Map.of("body", "请求体格式或字段取值无效")));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.fail("VALIDATION_FAILED",
+                "请求参数校验失败", Map.of(ex.getName(), "字段取值格式无效")));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.fail("VALIDATION_FAILED",
+                "请求参数校验失败", Map.of(ex.getParameterName(), "缺少必填字段")));
+    }
+
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConcurrency(ConcurrencyFailureException ex) {
+        return handleBusiness(BusinessException.conflict());
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
+        return ResponseEntity.status(ex.status())
+                .body(ApiResponse.fail(ex.code(), ex.getMessage(), ex.fields()));
+    }
+
     /** 请求体参数校验失败 —— 指明具体是哪些字段。 */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
@@ -42,27 +82,6 @@ public class GlobalExceptionHandler {
         log.warn("参数校验失败: {}", fields);
         return ResponseEntity.badRequest()
                 .body(ApiResponse.fail("VALIDATION_FAILED", "请求参数校验失败", fields));
-    }
-
-    /**
-     * 业务失败 —— 稳定错误码从这里出。
-     *
-     * <p>HTTP 状态与 code 都由抛出方选定，本处理器<b>只做搬运</b>：它不判断
-     * 「这个错该算 403 还是 404」——那是业务语义，只有抛出点知道。在这里再
-     * 猜一次，等于把一处规则拆成两处。
-     */
-    @ExceptionHandler(ApiException.class)
-    public ResponseEntity<ApiResponse<Void>> handleApiException(ApiException ex) {
-        // 4xx 是预期内的业务结果，用 warn；5xx 才是需要追的异常。
-        if (ex.getStatus().is5xxServerError()) {
-            log.error("业务失败：{} {}", ex.getCode(), ex.getMessage(), ex);
-        } else {
-            log.warn("业务失败：{} {}", ex.getCode(), ex.getMessage());
-        }
-        ApiResponse<Void> body = ex.getFields().isEmpty()
-                ? ApiResponse.fail(ex.getCode(), ex.getMessage())
-                : ApiResponse.fail(ex.getCode(), ex.getMessage(), ex.getFields());
-        return ResponseEntity.status(ex.getStatus()).body(body);
     }
 
     /**

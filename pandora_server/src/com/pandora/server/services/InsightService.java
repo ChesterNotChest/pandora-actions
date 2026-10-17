@@ -1,26 +1,30 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.JournalReportPort;
+import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.AIReportRepository;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.AIReportDtos;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.ReportStatus;
+import com.pandora.server.requests.JournalView;
 import com.pandora.server.requests.ReportContent;
+import com.pandora.server.requests.ReportView;
 import com.pandora.server.schema.AIReport;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.User;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.event.EventListener;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 /**
  * 报告生成与读取。输入是<b>已保存的日志原文</b>与用户个人上下文，
@@ -28,31 +32,29 @@ import java.util.concurrent.ConcurrentMap;
  *
  * <h2>触发</h2>
  *
- * <p>由日志原文保存成功后发布的 {@link JournalContentSavedEvent} 触发，
- * 监听在 {@code AFTER_COMMIT}：原文没提交就不触发；报告生成失败也不回滚
- * 原文 —— 两者的事务边界是分开的，这是规格明写的。
+ * <p>由日志模块在原文事务提交后经 {@link JournalReportPort} 调用 ——
+ * 原文没提交就不会调到；报告失败也不回滚原文，两者的事务边界是分开的。
+ * 这条时序由日志模块的 {@code JournalWriter} 保证，本类不再另建事件通道。
  *
- * <h2>只用当前已保存的原文</h2>
+ * <h2>过时结果不覆盖新原文</h2>
  *
- * <p>同一天日志被改写多次时，先发出的那次分析可能后回来。报告表里存着每
- * 一份报告对应的原文版本（{@code source_version}），版本比库里旧的结果直接
- * 判为过时、不写库、报 {@code STATE_CONFLICT} —— 于是「过时」与「成功更新」
- * 是两件可分辨的事。
+ * <p>同一天日志被改写多次时，先发出的那次分析可能后回来。规格要求
+ * <b>提交报告前核验输入仍是当前已保存的原文</b>，因此核验与写入被压成
+ * 一条 SQL（{@link AIReportRepository#writeIfSourceCurrent}）：日志行内容
+ * 变了，影响行数就是 0，本次结果不落库、报 {@code STATE_CONFLICT}。
  *
- * <p>这里<b>不去回读日志表</b>：规格把报告模块的输入限定为「合同提供的已保存
- * 输入」。回读日志表会让两模块在事务上重新缠在一起，恰恰是它想避免的。
+ * <p>这样「较早分析晚到」与「并发分析」用同一套判据解决，不依赖进程内锁 ——
+ * 锁只在单实例内成立，且无法跨实例。
+ *
+ * <p>报告表里同时留下 {@code source_digest}：它回答「这份报告由哪一版原文
+ * 生成」，也让「同一个人的同一天」在库里始终只有一份。
  *
  * <h2>没人改写原文</h2>
  *
- * <p>生成过程对日志原文<b>只读</b>，不改、不回写、不删除。
- *
- * <h2>并发</h2>
- *
- * <p>同一个人同一天的生成在进程内串行（单容器部署）；跨实例时由报告表的
- * 唯一键兜底，最多一份。
+ * <p>核验只读日志表，生成过程对日志原文<b>不改、不回写、不删除</b>。
  */
 @Service
-public class InsightService {
+public class InsightService implements JournalReportPort {
 
     private static final Logger log = LoggerFactory.getLogger(InsightService.class);
 
@@ -64,94 +66,84 @@ public class InsightService {
 
     private final AIReportRepository reportRepository;
     private final UserRepository userRepository;
-    private final AccessPolicy accessPolicy;
+    private final UserFactsPort userFacts;
+    private final PermissionService permissions;
     private final ExternalModelClient modelClient;
     private final ReportAttemptLog attemptLog;
 
-    /** 进程内的「人 + 日」串行锁，避免同一份报告被两次并发生成。 */
-    private final ConcurrentMap<String, Object> generateLocks = new ConcurrentHashMap<>();
-
     public InsightService(AIReportRepository reportRepository,
                           UserRepository userRepository,
-                          AccessPolicy accessPolicy,
+                          UserFactsPort userFacts,
+                          PermissionService permissions,
                           ExternalModelClient modelClient,
                           ReportAttemptLog attemptLog) {
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
-        this.accessPolicy = accessPolicy;
+        this.userFacts = userFacts;
+        this.permissions = permissions;
         this.modelClient = modelClient;
         this.attemptLog = attemptLog;
     }
 
     /**
-     * 日志原文保存成功后触发报告生成。
+     * 日志原文提交成功后生成报告。
      *
-     * <p>只监听已提交的事务：原文没落库就不触发。报告失败时异常照常抛出，
-     * <b>它不会回滚已经提交的原文</b> —— 这正是分开两个事务的目的。
+     * <p>调用方是日志模块，生成主体是系统：这里<b>不判用户权限</b> ——
+     * 矩阵的 {@code stp:edit:airp} 拦的是用户直接增改报告，不是系统自动生成。
      *
-     * @param event 日志模块发布的事件
+     * @param committedJournal 已提交的日志原文
+     * @return 本次生成的结果；无原文时不生成，返回「缺席」
      */
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void onJournalSaved(JournalContentSavedEvent event) {
-        generate(event.holderId(), event.reportDate(), event.journalContent(), event.sourceVersion());
-    }
-
-    /**
-     * 生成或更新某人在某日的报告。
-     *
-     * @param holderId       被分析用户
-     * @param reportDate     报告日期
-     * @param journalContent 已保存的日志原文
-     * @param sourceVersion  该原文的版本
-     * @throws ApiException {@code AI_UPSTREAM_FAILED}（模型不可用或输出不合格）、
-     *                      {@code STATE_CONFLICT}（过时结果）、{@code NOT_FOUND}（用户不存在）
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void generate(Long holderId, LocalDate reportDate, String journalContent, long sourceVersion) {
-        if (holderId == null || reportDate == null) {
-            throw ApiException.validation("holderId", "被分析用户与报告日期不能为空");
-        }
-        Object lock = generateLocks.computeIfAbsent(key(holderId, reportDate), ignored -> new Object());
-        synchronized (lock) {
-            try {
-                doGenerate(holderId, reportDate, journalContent, sourceVersion);
-            } finally {
-                generateLocks.remove(key(holderId, reportDate), lock);
-            }
-        }
-    }
-
-    private void doGenerate(Long holderId, LocalDate reportDate, String journalContent, long sourceVersion) {
-        User holder = userRepository.findById(holderId)
-                .orElseThrow(() -> ApiException.notFound("被分析用户不存在"));
+    @Override
+    @Transactional
+    public ReportView generate(JournalView committedJournal) {
+        long holderId = committedJournal.creatorId();
+        LocalDate reportDate = committedJournal.date();
+        String journalContent = committedJournal.content();
 
         if (journalContent == null || journalContent.isBlank()) {
             // 没有原文就不调用模型：不让它凭空写一份画像出来。
             attemptLog.record(holderId, reportDate, GenerationAttempt.noContent());
             log.info("报告未生成：用户 {} 在 {} 没有已保存的原文", holderId, reportDate);
-            return;
+            return new ReportView(false, null, holderId, reportDate, null, null);
         }
 
-        Optional<AIReport> existing = reportRepository.findByHolderIdAndReportDate(holderId, reportDate);
-        if (existing.isPresent() && isStale(existing.get(), sourceVersion)) {
-            String reason = "过时的生成结果，未覆盖当前报告";
-            attemptLog.record(holderId, reportDate, GenerationAttempt.failed(reason));
-            // 不调用模型：这一版原文已经被更新的一版取代，生成出来也只会被丢掉。
-            throw ApiException.stateConflict(reason);
-        }
-
-        String raw;
+        String digest = digest(journalContent);
         try {
-            raw = modelClient.complete(SYSTEM_PROMPT, buildUserPrompt(holder, reportDate, journalContent));
-            ReportContent content = AiSchemas.parseAndValidate(raw);
-            writeReport(existing, holderId, reportDate, AiSchemas.toJson(content), sourceVersion);
+            ReportContent content = analyze(holderId, reportDate, journalContent, digest,
+                    committedJournal.id(), journalContent);
+            AIReport stored = reportRepository.findByHolderIdAndReportDate(holderId, reportDate)
+                    .orElse(null);
             attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
-        } catch (ApiException ex) {
-            // 模型不可用或输出不合格：本次生成失败，存储里不留部分结果。
+            return new ReportView(true,
+                    stored == null ? null : stored.getId(),
+                    holderId,
+                    reportDate,
+                    content,
+                    null);
+        } catch (BusinessException ex) {
+            // 模型不可用、输出不合格或结果过时：存储里不留部分结果。
             attemptLog.record(holderId, reportDate, GenerationAttempt.failed(ex.getMessage()));
             throw ex;
         }
+    }
+
+    private ReportContent analyze(long holderId, LocalDate reportDate, String journalContent,
+                                  String digest, long journalId, String currentContent) {
+        User holder = userRepository.findById(holderId)
+                .orElseThrow(() -> ApiErrors.notFound("被分析用户不存在"));
+
+        String raw = modelClient.complete(SYSTEM_PROMPT, buildUserPrompt(holder, reportDate, journalContent));
+        ReportContent content = AiSchemas.parseAndValidate(raw);
+
+        int affected = reportRepository.writeIfSourceCurrent(
+                holderId, reportDate, AiSchemas.toJson(content), digest, journalId, currentContent);
+        if (affected == 0) {
+            String reason = "过时的生成结果，未覆盖当前报告";
+            log.info("报告未写入：用户 {} 在 {} 的原文已被更新的一版取代", holderId, reportDate);
+            throw ApiErrors.stateConflict(reason);
+        }
+        return content;
     }
 
     /**
@@ -167,16 +159,16 @@ public class InsightService {
      * @return 读取结果
      */
     @Transactional(readOnly = true)
-    public AIReportDtos.ReportReadResult read(User actor, Long holderId, LocalDate date) {
-        Long targetId = holderId == null ? actor.getId() : holderId;
+    public AIReportDtos.ReportReadResult read(UserFact actor, Long holderId, LocalDate date) {
+        long targetId = holderId == null ? actor.id() : holderId;
         LocalDate reportDate = date == null ? LocalDate.now() : date;
 
-        User holder = userRepository.findById(targetId)
-                .orElseThrow(() -> ApiException.notFound("目标用户不存在"));
-
-        // airp 的查看准则：管理员完全放行，创始人放行自己或下级，其余只放行自己。
-        accessPolicy.requireView(actor, holder.getId(), holder.getPosition(),
-                "没有查看该用户分析报告的权限");
+        // airp 的查看准则由权限矩阵给出：管理员完全放行，创始人放行自己或下级，
+        // 其余只放行自己 —— 老总看下级也拦，这一格在矩阵里就是「自己」。
+        UserFact holder = userFacts.find(targetId)
+                .orElseThrow(() -> ApiErrors.notFound("目标用户不存在"));
+        permissions.require(actor, PermissionOperation.view, PermissionResource.airp,
+                PermissionEvaluator.ResourceFacts.ownedBy(holder));
 
         Optional<AIReport> found = reportRepository.findByHolderIdAndReportDate(targetId, reportDate);
         ReportContent content = found.map(report -> AiSchemas.fromJson(report.getReportContent())).orElse(null);
@@ -190,33 +182,24 @@ public class InsightService {
     }
 
     /**
-     * 库里那一份对应的原文版本是否比本次输入更新。
+     * 原文内容摘要。
      *
-     * <p>版本号缺失（历史数据）时连比较的依据都没有，只能按「不挡」处理 ——
-     * 挡错会把一份合格的新报告丢掉。
+     * <p>用内容摘要而不是版本号：日志表没有版本列，而「这份报告由哪一版
+     * 原文生成」这个问题，内容摘要同样回答得了，且比较不依赖时钟。
+     *
+     * @param content 日志原文
      */
-    private static boolean isStale(AIReport existing, long sourceVersion) {
-        String stored = existing.getSourceVersion();
-        if (stored == null || stored.isBlank()) {
-            return false;
-        }
+    private static String digest(String content) {
         try {
-            return Long.parseLong(stored) > sourceVersion;
-        } catch (NumberFormatException ex) {
-            return false;
-        }
-    }
-
-    private void writeReport(Optional<AIReport> existing, Long holderId, LocalDate reportDate,
-                             String json, long sourceVersion) {
-        String version = Long.toString(sourceVersion);
-        if (existing.isPresent()) {
-            // 更新保留 report_id、持有者与日期，只换内容。
-            AIReport report = existing.get();
-            report.replaceContent(json, version);
-            reportRepository.save(report);
-        } else {
-            reportRepository.save(new AIReport(holderId, reportDate, json, version));
+            MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+            byte[] hashed = sha256.digest(content.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(hashed.length * 2);
+            for (byte b : hashed) {
+                hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw ApiErrors.internalError("原文摘要计算失败");
         }
     }
 
@@ -233,9 +216,5 @@ public class InsightService {
                 【要求】依据以上原文与他本人的基础信息，给出个人画像、近期工作建议与职业规划建议。
                 建议要贴着他写的事情，不要写成通用鸡汤。
                 """.formatted(holder.getRealName(), age, position, mbti, reportDate, journalContent);
-    }
-
-    private static String key(Long holderId, LocalDate date) {
-        return holderId + "@" + date;
     }
 }

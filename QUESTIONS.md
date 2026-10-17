@@ -42,17 +42,19 @@
 
 - **文件**：`backend--user`（用户读写采用用户资源权限、不泄露账号存在性且管理端准入只在凭据校验之后）、`backend--ai-report`（分析结果的可见范围由权限矩阵决定、报告读取显式区分缺席与失败）、`backend--role-permission`（配置加载与自检、访问判定）、`standard--backend-data-access`（逻辑删除）
 - **问题**：`backend--user` 与 `backend--ai-report` 都硬依赖权限矩阵的判定入口与「无物理删除」的仓储基类，而这两样在实现时**尚不存在**：没有它们，两个模块启动即失败，也无法验证。落谁的分支？
-- **答复（2026-10-17）**：认证与权限矩阵都不归本分支 —— 本分支实现的整套 auth 属于越界，予以撤回。两个模块对它们只接空壳：身份由 `PrincipalResolver` 解析（dev 实现读请求头 `X-Dev-Username`，缺省读配置，解析不到即 401，不自动建账号），越权判定只调 `AccessPolicy`（dev 实现一律放行）。
-- **影响**：已删除 `AuthService`、`SessionRegistry`、`LoginAttemptGuard`、`AuthMetrics`、`ClientAddress`、`BootstrapRunner`、`AuthController`、`PermissionService`、`PermissionEntity`、`RolePermission`、`AccessTarget`、`RolePermissionRepository`、`V3__seed_role_permissions.sql` 与 `V2` 的 `role_permission` 建表段，以及 4 份 auth/permission 测试；`AuthDtos` 只剩本人改密形状。`LogicalRepository` 保留 —— 它属 `standard--backend-data-access`，不是权限模块的东西。
-- **代价（两处，必须写在这里）**：① 本分支默认实现下**没有认证也没有授权** —— 请求头写谁就是谁，且任何身份都能改他人资料、办理离职、重置他人口令；② 引导管理员随认证模块移出，空库没有任何账号，dev 需手工种一条用户才能联调。两者都由认证与权限模块就位后消除。
-- **状态**：已按上述答复处理（`feat-ai-user`，见 PR #10）
+- **答复（2026-10-17，第一次）**：认证与权限矩阵都不归本分支 —— 本分支实现的整套 auth 属于越界，予以撤回；两个模块对它们只接空壳。
+- **答复（2026-10-17，dev 合并后更新）**：dev 已落地权限矩阵（`V2__role_permissions.sql`、`PermissionService`）。空壳随之删除，改为直接消费：控制器从 `Authorization` 取凭据交 `PermissionService.currentActor`，服务层按矩阵判定；用户模块反向提供 `UserFactsPort` 的真实实现（`UserFactsAdapter`），把职位名对应到矩阵行名。
+- **影响**：删除 `PrincipalResolver`、`DevPrincipalResolver`、`AccessPolicy`、`DevAccessPolicy`、`AuthInterceptor`、`WebConfig` 与 `ApiException`；`application.yml` 去掉 `pandora.dev-principal`；异常统一由 `BusinessException` 承载。`LogicalRepository` 保留 —— 它属 `standard--backend-data-access`，不是权限模块的东西。
+- **代价（一处）**：认证仍未接线，`CurrentActorPort` 在生产侧一律 401，联调需要认证模块就位；权限判定本身已按真实矩阵执行，不再有「一律放行」的实现。
+- **状态**：已按上述答复处理（`feat/ai-user-report`，见 PR #12）
 
-### Q-79 `ai_report` 增加 `source_version` 一列
+### Q-79 `ai_report` 增加 `source_digest` 一列
 
 - **文件**：`backend--ai-report`（报告更新只采用当前已保存原文）、设计文档 3.3.3 表 3-12
-- **问题**：规格要求「提交报告前核验该输入仍是当前日志原文」「过时的生成结果不得覆盖新原文对应的报告」，而报告模块按规格**只消费日志模块提供的已保存输入、不回读日志表**。这个版本事实没有落点。
-- **影响**：表 3-12 的列集之外增加一列 `source_version VARCHAR(64) NULL`。代价是设计文档的列集需要同步补上这一列；否则文档与库会不一致。
-- **状态**：待答复
+- **问题**：规格要求「提交报告前核验该输入仍是当前日志原文」「过时的生成结果不得覆盖新原文对应的报告」。日志表没有版本列，所以「版本」这个事实没有现成的落点。
+- **答复（2026-10-17）**：不取日志版本号，改取**被分析原文的 SHA-256**，写入 `source_digest`。核验与写入压进同一条 SQL（`INSERT ... SELECT ... WHERE journal.content = :原文 ON DUPLICATE KEY UPDATE`），因此判据不依赖进程内锁、也不依赖时钟，跨实例成立。
+- **影响**：表 3-12 的列集之外增加一列 `source_digest VARCHAR(64) NULL`，设计文档的列集需同步；报告模块会读 `journal` 表的当前内容 —— 这是规格「提交前核验」要求的读，只读该行、只比对内容。
+- **状态**：已按此处理，待需求方确认列集变更
 
 ### Q-80 生成失败的记录放在进程内
 
@@ -85,9 +87,10 @@
 ### Q-84 报告生成在本分支没有发布者
 
 - **文件**：`backend--ai-report`（触发时机为日志变动之后）、`backend--journal`
-- **问题**：报告生成由日志原文保存成功后的事件触发，而日志模块他人在做、尚未落地，因此本分支**没有任何地方会发布该事件** —— 生成链路只能通过测试或直接调服务入口验证。
-- **影响**：这不影响正确性，但意味着在日志模块合并进来之前，AI 报告页在真实环境里拿不到新报告。事件合同已固定（持有者、业务日期、已保存原文、输入版本），日志模块接入时按其发布即可。
-- **状态**：待答复（需确认事件合同是否被日志模块接受）
+- **问题**：报告生成由日志原文保存成功后的事件触发，实现时日志模块尚未落地。
+- **答复（2026-10-17）**：dev 的日志模块已提供 `JournalReportPort`，本分支改为实现该端口（`InsightService`），自建事件通道已删除。`JournalService` 在原文提交后同步调用，失败只影响 `JournalSaveResult`，不回滚原文。
+- **影响**：端到端链路在真实环境可用；生成在保存请求线程内完成（受 `AI_READ_TIMEOUT_SECONDS` 约束），报告慢了会拖慢保存响应 —— 这是日志模块既定的接缝形态，不是本分支另加的选择。
+- **状态**：已按此处理
 
 ### Q-85 MBTI 的取值校验范围
 
@@ -120,6 +123,8 @@
 ---
 
 ## 历史
+
+2026-10-17：Q-80、Q-81 已落实主规格并清退，见 [日志问题答复归档](openspec/changes/archive/2026-10-17-journal-question-decisions/decisions.md)。
 
 2026-10-16：Q-73、Q-76、Q-77 及 Q-75 的禁止团队改属结论已落实主规格，答复记录见 [组织关系问题答复归档](openspec/changes/archive/2026-10-16-organization-question-decisions/decisions.md)。后续补充答复已确认 Q-74 不做历史迁移、编码时清洗数据库，Q-75 部门删除时下属团队一并逻辑删除；结论已同步规格并归档，相关条目全部清退。
 
