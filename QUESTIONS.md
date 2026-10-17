@@ -34,6 +34,8 @@
 
 ## 历史
 
+2026-10-17：Q-80、Q-81 已落实主规格并清退，见 [日志问题答复归档](openspec/changes/archive/2026-10-17-journal-question-decisions/decisions.md)。
+
 2026-10-16：Q-73、Q-76、Q-77 及 Q-75 的禁止团队改属结论已落实主规格，答复记录见 [组织关系问题答复归档](openspec/changes/archive/2026-10-16-organization-question-decisions/decisions.md)。后续补充答复已确认 Q-74 不做历史迁移、编码时清洗数据库，Q-75 部门删除时下属团队一并逻辑删除；结论已同步规格并归档，相关条目全部清退。
 
 **第一批 38 条已于 2026-09-22 全部答复并吸收进规格**，条目按上面的规则清除。去向见各变更 `proposal.md` 中的「吸收需求方答复」表：
