@@ -960,14 +960,15 @@ abstract class Openapi extends ChopperService {
   ///
   ///@param X-Actor-User-Id
   ///@param taskId
-  Future<chopper.Response<ApiResponseTaskDetailResponse>> apiTasksTaskIdPut({
+  Future<chopper.Response<ApiResponseTaskSubmissionResponse>>
+  apiTasksTaskIdPut({
     String? xActorUserId,
     required int? taskId,
     required TaskEditRequest? body,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponseTaskDetailResponse,
-      () => ApiResponseTaskDetailResponse.fromJsonFactory,
+      ApiResponseTaskSubmissionResponse,
+      () => ApiResponseTaskSubmissionResponse.fromJsonFactory,
     );
 
     return _apiTasksTaskIdPut(
@@ -981,7 +982,8 @@ abstract class Openapi extends ChopperService {
   ///@param X-Actor-User-Id
   ///@param taskId
   @PUT(path: '/api/tasks/{taskId}', optionalBody: true)
-  Future<chopper.Response<ApiResponseTaskDetailResponse>> _apiTasksTaskIdPut({
+  Future<chopper.Response<ApiResponseTaskSubmissionResponse>>
+  _apiTasksTaskIdPut({
     @Header('X-Actor-User-Id') String? xActorUserId,
     @Path('taskId') required int? taskId,
     @Body() required TaskEditRequest? body,

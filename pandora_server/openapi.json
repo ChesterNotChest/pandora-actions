@@ -1940,7 +1940,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseTaskDetailResponse"
+                  "$ref": "#/components/schemas/ApiResponseTaskSubmissionResponse"
                 }
               }
             },

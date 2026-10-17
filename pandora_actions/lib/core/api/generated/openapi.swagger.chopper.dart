@@ -806,7 +806,7 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponseTaskDetailResponse>> _apiTasksTaskIdPut({
+  Future<Response<ApiResponseTaskSubmissionResponse>> _apiTasksTaskIdPut({
     String? xActorUserId,
     required int? taskId,
     required TaskEditRequest? body,
@@ -834,10 +834,10 @@ final class _$Openapi extends Openapi {
       headers: $headers,
       tag: swaggerMetaData,
     );
-    return client
-        .send<ApiResponseTaskDetailResponse, ApiResponseTaskDetailResponse>(
-          $request,
-        );
+    return client.send<
+      ApiResponseTaskSubmissionResponse,
+      ApiResponseTaskSubmissionResponse
+    >($request);
   }
 
   @override
