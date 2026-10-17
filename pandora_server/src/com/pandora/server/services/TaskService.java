@@ -245,6 +245,17 @@ public class TaskService {
         return detail(actorId, taskId);
     }
 
+    /** 逻辑删除使用任务写权限，不改变审核状态与完成时间。 */
+    @Transactional
+    public void disable(long actorId, long taskId) {
+        Task task = requireTaskForUpdate(taskId);
+        if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
+            throw ApiException.forbidden();
+        }
+        task.disable();
+        repository.save(task);
+    }
+
     // ── 修改 ─────────────────────────────────────────────────────
 
     /**
