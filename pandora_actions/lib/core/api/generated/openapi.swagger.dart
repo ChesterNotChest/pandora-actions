@@ -57,26 +57,39 @@ abstract class Openapi extends ChopperService {
   }
 
   ///分页读取部门集合
+  ///@param Authorization
   ///@param name
-  ///@param page
-  ///@param size
+  ///@param page 页码从 0 起，默认 0
+  ///@param size 每页条数，默认 20，范围 1–100
   Future<chopper.Response<ApiResponsePageResultDepartmentSummary>>
-  apiDepartmentsGet({String? name, int? page, int? size}) {
+  apiDepartmentsGet({
+    String? authorization,
+    String? name,
+    int? page,
+    int? size,
+  }) {
     generatedMapping.putIfAbsent(
       ApiResponsePageResultDepartmentSummary,
       () => ApiResponsePageResultDepartmentSummary.fromJsonFactory,
     );
 
-    return _apiDepartmentsGet(name: name, page: page, size: size);
+    return _apiDepartmentsGet(
+      authorization: authorization?.toString(),
+      name: name,
+      page: page,
+      size: size,
+    );
   }
 
   ///分页读取部门集合
+  ///@param Authorization
   ///@param name
-  ///@param page
-  ///@param size
+  ///@param page 页码从 0 起，默认 0
+  ///@param size 每页条数，默认 20，范围 1–100
   @GET(path: '/api/departments')
   Future<chopper.Response<ApiResponsePageResultDepartmentSummary>>
   _apiDepartmentsGet({
+    @Header('Authorization') String? authorization,
     @Query('name') String? name,
     @Query('page') int? page,
     @Query('size') int? size,
@@ -84,7 +97,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '分页读取部门集合',
-      operationId: 'list_1',
+      operationId: 'departmentList',
       consumes: [],
       produces: [],
       security: [],
@@ -94,7 +107,9 @@ abstract class Openapi extends ChopperService {
   });
 
   ///创建部门
+  ///@param Authorization
   Future<chopper.Response<ApiResponseDepartmentDetail>> apiDepartmentsPost({
+    String? authorization,
     required CreateDepartmentRequest? body,
   }) {
     generatedMapping.putIfAbsent(
@@ -102,18 +117,23 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseDepartmentDetail.fromJsonFactory,
     );
 
-    return _apiDepartmentsPost(body: body);
+    return _apiDepartmentsPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
   }
 
   ///创建部门
+  ///@param Authorization
   @POST(path: '/api/departments', optionalBody: true)
   Future<chopper.Response<ApiResponseDepartmentDetail>> _apiDepartmentsPost({
+    @Header('Authorization') String? authorization,
     @Body() required CreateDepartmentRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '创建部门',
-      operationId: 'create_2',
+      operationId: 'departmentCreate',
       consumes: [],
       produces: [],
       security: [],
@@ -123,23 +143,28 @@ abstract class Openapi extends ChopperService {
   });
 
   ///读取部门数
-  Future<chopper.Response<ApiResponseCountResult>> apiDepartmentsCountGet() {
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseCountResult>> apiDepartmentsCountGet({
+    String? authorization,
+  }) {
     generatedMapping.putIfAbsent(
       ApiResponseCountResult,
       () => ApiResponseCountResult.fromJsonFactory,
     );
 
-    return _apiDepartmentsCountGet();
+    return _apiDepartmentsCountGet(authorization: authorization?.toString());
   }
 
   ///读取部门数
+  ///@param Authorization
   @GET(path: '/api/departments/count')
   Future<chopper.Response<ApiResponseCountResult>> _apiDepartmentsCountGet({
+    @Header('Authorization') String? authorization,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '读取部门数',
-      operationId: 'count_2',
+      operationId: 'departmentCount',
       consumes: [],
       produces: [],
       security: [],
@@ -149,8 +174,10 @@ abstract class Openapi extends ChopperService {
   });
 
   ///逻辑删除部门
+  ///@param Authorization
   ///@param deptId
   Future<chopper.Response<ApiResponseVoid>> apiDepartmentsDeptIdDelete({
+    String? authorization,
     required int? deptId,
   }) {
     generatedMapping.putIfAbsent(
@@ -158,19 +185,24 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseVoid.fromJsonFactory,
     );
 
-    return _apiDepartmentsDeptIdDelete(deptId: deptId);
+    return _apiDepartmentsDeptIdDelete(
+      authorization: authorization?.toString(),
+      deptId: deptId,
+    );
   }
 
   ///逻辑删除部门
+  ///@param Authorization
   ///@param deptId
   @DELETE(path: '/api/departments/{deptId}')
   Future<chopper.Response<ApiResponseVoid>> _apiDepartmentsDeptIdDelete({
+    @Header('Authorization') String? authorization,
     @Path('deptId') required int? deptId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '逻辑删除部门',
-      operationId: 'delete_1',
+      operationId: 'departmentDelete',
       consumes: [],
       produces: [],
       security: [],
@@ -180,28 +212,34 @@ abstract class Openapi extends ChopperService {
   });
 
   ///读取单个部门详情
+  ///@param Authorization
   ///@param deptId
   Future<chopper.Response<ApiResponseDepartmentDetail>>
-  apiDepartmentsDeptIdGet({required int? deptId}) {
+  apiDepartmentsDeptIdGet({String? authorization, required int? deptId}) {
     generatedMapping.putIfAbsent(
       ApiResponseDepartmentDetail,
       () => ApiResponseDepartmentDetail.fromJsonFactory,
     );
 
-    return _apiDepartmentsDeptIdGet(deptId: deptId);
+    return _apiDepartmentsDeptIdGet(
+      authorization: authorization?.toString(),
+      deptId: deptId,
+    );
   }
 
   ///读取单个部门详情
+  ///@param Authorization
   ///@param deptId
   @GET(path: '/api/departments/{deptId}')
   Future<chopper.Response<ApiResponseDepartmentDetail>>
   _apiDepartmentsDeptIdGet({
+    @Header('Authorization') String? authorization,
     @Path('deptId') required int? deptId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '读取单个部门详情',
-      operationId: 'detail_1',
+      operationId: 'departmentDetail',
       consumes: [],
       produces: [],
       security: [],
@@ -211,9 +249,11 @@ abstract class Openapi extends ChopperService {
   });
 
   ///修改部门
+  ///@param Authorization
   ///@param deptId
   Future<chopper.Response<ApiResponseDepartmentDetail>>
   apiDepartmentsDeptIdPut({
+    String? authorization,
     required int? deptId,
     required UpdateDepartmentRequest? body,
   }) {
@@ -222,21 +262,27 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseDepartmentDetail.fromJsonFactory,
     );
 
-    return _apiDepartmentsDeptIdPut(deptId: deptId, body: body);
+    return _apiDepartmentsDeptIdPut(
+      authorization: authorization?.toString(),
+      deptId: deptId,
+      body: body,
+    );
   }
 
   ///修改部门
+  ///@param Authorization
   ///@param deptId
   @PUT(path: '/api/departments/{deptId}', optionalBody: true)
   Future<chopper.Response<ApiResponseDepartmentDetail>>
   _apiDepartmentsDeptIdPut({
+    @Header('Authorization') String? authorization,
     @Path('deptId') required int? deptId,
     @Body() required UpdateDepartmentRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '修改部门',
-      operationId: 'update_1',
+      operationId: 'departmentUpdate',
       consumes: [],
       produces: [],
       security: [],
@@ -317,7 +363,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'create_1',
+      operationId: 'create',
       consumes: [],
       produces: [],
       security: [],
@@ -348,7 +394,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'count_1',
+      operationId: 'count',
       consumes: [],
       produces: [],
       security: [],
@@ -852,10 +898,12 @@ abstract class Openapi extends ChopperService {
   });
 
   ///分页读取团队集合
+  ///@param Authorization
   ///@param name
-  ///@param page
-  ///@param size
+  ///@param page 页码从 0 起，默认 0
+  ///@param size 每页条数，默认 20，范围 1–100
   Future<chopper.Response<ApiResponsePageResultTeamSummary>> apiTeamsGet({
+    String? authorization,
     String? name,
     int? page,
     int? size,
@@ -865,15 +913,22 @@ abstract class Openapi extends ChopperService {
       () => ApiResponsePageResultTeamSummary.fromJsonFactory,
     );
 
-    return _apiTeamsGet(name: name, page: page, size: size);
+    return _apiTeamsGet(
+      authorization: authorization?.toString(),
+      name: name,
+      page: page,
+      size: size,
+    );
   }
 
   ///分页读取团队集合
+  ///@param Authorization
   ///@param name
-  ///@param page
-  ///@param size
+  ///@param page 页码从 0 起，默认 0
+  ///@param size 每页条数，默认 20，范围 1–100
   @GET(path: '/api/teams')
   Future<chopper.Response<ApiResponsePageResultTeamSummary>> _apiTeamsGet({
+    @Header('Authorization') String? authorization,
     @Query('name') String? name,
     @Query('page') int? page,
     @Query('size') int? size,
@@ -881,7 +936,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '分页读取团队集合',
-      operationId: 'list',
+      operationId: 'teamList',
       consumes: [],
       produces: [],
       security: [],
@@ -891,7 +946,9 @@ abstract class Openapi extends ChopperService {
   });
 
   ///创建团队
+  ///@param Authorization
   Future<chopper.Response<ApiResponseTeamDetail>> apiTeamsPost({
+    String? authorization,
     required CreateTeamRequest? body,
   }) {
     generatedMapping.putIfAbsent(
@@ -899,18 +956,20 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseTeamDetail.fromJsonFactory,
     );
 
-    return _apiTeamsPost(body: body);
+    return _apiTeamsPost(authorization: authorization?.toString(), body: body);
   }
 
   ///创建团队
+  ///@param Authorization
   @POST(path: '/api/teams', optionalBody: true)
   Future<chopper.Response<ApiResponseTeamDetail>> _apiTeamsPost({
+    @Header('Authorization') String? authorization,
     @Body() required CreateTeamRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '创建团队',
-      operationId: 'create',
+      operationId: 'teamCreate',
       consumes: [],
       produces: [],
       security: [],
@@ -920,23 +979,28 @@ abstract class Openapi extends ChopperService {
   });
 
   ///读取团队数
-  Future<chopper.Response<ApiResponseCountResult>> apiTeamsCountGet() {
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseCountResult>> apiTeamsCountGet({
+    String? authorization,
+  }) {
     generatedMapping.putIfAbsent(
       ApiResponseCountResult,
       () => ApiResponseCountResult.fromJsonFactory,
     );
 
-    return _apiTeamsCountGet();
+    return _apiTeamsCountGet(authorization: authorization?.toString());
   }
 
   ///读取团队数
+  ///@param Authorization
   @GET(path: '/api/teams/count')
   Future<chopper.Response<ApiResponseCountResult>> _apiTeamsCountGet({
+    @Header('Authorization') String? authorization,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '读取团队数',
-      operationId: 'count',
+      operationId: 'teamCount',
       consumes: [],
       produces: [],
       security: [],
@@ -946,8 +1010,10 @@ abstract class Openapi extends ChopperService {
   });
 
   ///逻辑删除团队
+  ///@param Authorization
   ///@param teamId
   Future<chopper.Response<ApiResponseVoid>> apiTeamsTeamIdDelete({
+    String? authorization,
     required int? teamId,
   }) {
     generatedMapping.putIfAbsent(
@@ -955,19 +1021,24 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseVoid.fromJsonFactory,
     );
 
-    return _apiTeamsTeamIdDelete(teamId: teamId);
+    return _apiTeamsTeamIdDelete(
+      authorization: authorization?.toString(),
+      teamId: teamId,
+    );
   }
 
   ///逻辑删除团队
+  ///@param Authorization
   ///@param teamId
   @DELETE(path: '/api/teams/{teamId}')
   Future<chopper.Response<ApiResponseVoid>> _apiTeamsTeamIdDelete({
+    @Header('Authorization') String? authorization,
     @Path('teamId') required int? teamId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '逻辑删除团队',
-      operationId: 'delete',
+      operationId: 'teamDelete',
       consumes: [],
       produces: [],
       security: [],
@@ -977,8 +1048,10 @@ abstract class Openapi extends ChopperService {
   });
 
   ///读取单个团队详情
+  ///@param Authorization
   ///@param teamId
   Future<chopper.Response<ApiResponseTeamDetail>> apiTeamsTeamIdGet({
+    String? authorization,
     required int? teamId,
   }) {
     generatedMapping.putIfAbsent(
@@ -986,19 +1059,24 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseTeamDetail.fromJsonFactory,
     );
 
-    return _apiTeamsTeamIdGet(teamId: teamId);
+    return _apiTeamsTeamIdGet(
+      authorization: authorization?.toString(),
+      teamId: teamId,
+    );
   }
 
   ///读取单个团队详情
+  ///@param Authorization
   ///@param teamId
   @GET(path: '/api/teams/{teamId}')
   Future<chopper.Response<ApiResponseTeamDetail>> _apiTeamsTeamIdGet({
+    @Header('Authorization') String? authorization,
     @Path('teamId') required int? teamId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '读取单个团队详情',
-      operationId: 'detail',
+      operationId: 'teamDetail',
       consumes: [],
       produces: [],
       security: [],
@@ -1008,8 +1086,10 @@ abstract class Openapi extends ChopperService {
   });
 
   ///修改团队
+  ///@param Authorization
   ///@param teamId
   Future<chopper.Response<ApiResponseTeamDetail>> apiTeamsTeamIdPut({
+    String? authorization,
     required int? teamId,
     required UpdateTeamRequest? body,
   }) {
@@ -1018,20 +1098,26 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseTeamDetail.fromJsonFactory,
     );
 
-    return _apiTeamsTeamIdPut(teamId: teamId, body: body);
+    return _apiTeamsTeamIdPut(
+      authorization: authorization?.toString(),
+      teamId: teamId,
+      body: body,
+    );
   }
 
   ///修改团队
+  ///@param Authorization
   ///@param teamId
   @PUT(path: '/api/teams/{teamId}', optionalBody: true)
   Future<chopper.Response<ApiResponseTeamDetail>> _apiTeamsTeamIdPut({
+    @Header('Authorization') String? authorization,
     @Path('teamId') required int? teamId,
     @Body() required UpdateTeamRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '修改团队',
-      operationId: 'update',
+      operationId: 'teamUpdate',
       consumes: [],
       produces: [],
       security: [],
@@ -1041,9 +1127,11 @@ abstract class Openapi extends ChopperService {
   });
 
   ///移除用户—部门关系
+  ///@param Authorization
   ///@param userId
   ///@param deptId
   Future<chopper.Response<ApiResponseVoid>> apiUserDepartmentsDelete({
+    String? authorization,
     int? userId,
     int? deptId,
   }) {
@@ -1052,21 +1140,27 @@ abstract class Openapi extends ChopperService {
       () => ApiResponseVoid.fromJsonFactory,
     );
 
-    return _apiUserDepartmentsDelete(userId: userId, deptId: deptId);
+    return _apiUserDepartmentsDelete(
+      authorization: authorization?.toString(),
+      userId: userId,
+      deptId: deptId,
+    );
   }
 
   ///移除用户—部门关系
+  ///@param Authorization
   ///@param userId
   ///@param deptId
   @DELETE(path: '/api/user-departments')
   Future<chopper.Response<ApiResponseVoid>> _apiUserDepartmentsDelete({
+    @Header('Authorization') String? authorization,
     @Query('userId') int? userId,
     @Query('deptId') int? deptId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '移除用户—部门关系',
-      operationId: 'remove',
+      operationId: 'userDepartmentRemove',
       consumes: [],
       produces: [],
       security: [],
@@ -1076,31 +1170,38 @@ abstract class Openapi extends ChopperService {
   });
 
   ///按任一端读取用户—部门关系集合
+  ///@param Authorization
   ///@param userId
   ///@param deptId
   Future<chopper.Response<ApiResponseListUserDepartmentEntry>>
-  apiUserDepartmentsGet({int? userId, int? deptId}) {
+  apiUserDepartmentsGet({String? authorization, int? userId, int? deptId}) {
     generatedMapping.putIfAbsent(
       ApiResponseListUserDepartmentEntry,
       () => ApiResponseListUserDepartmentEntry.fromJsonFactory,
     );
 
-    return _apiUserDepartmentsGet(userId: userId, deptId: deptId);
+    return _apiUserDepartmentsGet(
+      authorization: authorization?.toString(),
+      userId: userId,
+      deptId: deptId,
+    );
   }
 
   ///按任一端读取用户—部门关系集合
+  ///@param Authorization
   ///@param userId
   ///@param deptId
   @GET(path: '/api/user-departments')
   Future<chopper.Response<ApiResponseListUserDepartmentEntry>>
   _apiUserDepartmentsGet({
+    @Header('Authorization') String? authorization,
     @Query('userId') int? userId,
     @Query('deptId') int? deptId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '按任一端读取用户—部门关系集合',
-      operationId: 'read',
+      operationId: 'userDepartmentRead',
       consumes: [],
       produces: [],
       security: [],
@@ -1110,26 +1211,35 @@ abstract class Openapi extends ChopperService {
   });
 
   ///新增用户—部门关系
+  ///@param Authorization
   Future<chopper.Response<ApiResponseUserDepartmentEntry>>
-  apiUserDepartmentsPost({required CreateUserDepartmentRequest? body}) {
+  apiUserDepartmentsPost({
+    String? authorization,
+    required CreateUserDepartmentRequest? body,
+  }) {
     generatedMapping.putIfAbsent(
       ApiResponseUserDepartmentEntry,
       () => ApiResponseUserDepartmentEntry.fromJsonFactory,
     );
 
-    return _apiUserDepartmentsPost(body: body);
+    return _apiUserDepartmentsPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
   }
 
   ///新增用户—部门关系
+  ///@param Authorization
   @POST(path: '/api/user-departments', optionalBody: true)
   Future<chopper.Response<ApiResponseUserDepartmentEntry>>
   _apiUserDepartmentsPost({
+    @Header('Authorization') String? authorization,
     @Body() required CreateUserDepartmentRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '新增用户—部门关系',
-      operationId: 'add',
+      operationId: 'userDepartmentAdd',
       consumes: [],
       produces: [],
       security: [],
@@ -4158,7 +4268,7 @@ extension $UpdateDepartmentRequestExtension on UpdateDepartmentRequest {
 
 @JsonSerializable(explicitToJson: true)
 class UpdateTeamRequest {
-  const UpdateTeamRequest({this.deptId, this.leaderId, required this.teamName});
+  const UpdateTeamRequest({this.leaderId, required this.teamName});
 
   factory UpdateTeamRequest.fromJson(Map<String, dynamic> json) =>
       _$UpdateTeamRequestFromJson(json);
@@ -4166,8 +4276,6 @@ class UpdateTeamRequest {
   static const toJsonFactory = _$UpdateTeamRequestToJson;
   Map<String, dynamic> toJson() => _$UpdateTeamRequestToJson(this);
 
-  @JsonKey(name: 'deptId')
-  final int? deptId;
   @JsonKey(name: 'leaderId')
   final int? leaderId;
   @JsonKey(name: 'teamName')
@@ -4178,8 +4286,6 @@ class UpdateTeamRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is UpdateTeamRequest &&
-            (identical(other.deptId, deptId) ||
-                const DeepCollectionEquality().equals(other.deptId, deptId)) &&
             (identical(other.leaderId, leaderId) ||
                 const DeepCollectionEquality().equals(
                   other.leaderId,
@@ -4197,28 +4303,24 @@ class UpdateTeamRequest {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(deptId) ^
       const DeepCollectionEquality().hash(leaderId) ^
       const DeepCollectionEquality().hash(teamName) ^
       runtimeType.hashCode;
 }
 
 extension $UpdateTeamRequestExtension on UpdateTeamRequest {
-  UpdateTeamRequest copyWith({int? deptId, int? leaderId, String? teamName}) {
+  UpdateTeamRequest copyWith({int? leaderId, String? teamName}) {
     return UpdateTeamRequest(
-      deptId: deptId ?? this.deptId,
       leaderId: leaderId ?? this.leaderId,
       teamName: teamName ?? this.teamName,
     );
   }
 
   UpdateTeamRequest copyWithWrapped({
-    Wrapped<int?>? deptId,
     Wrapped<int?>? leaderId,
     Wrapped<String>? teamName,
   }) {
     return UpdateTeamRequest(
-      deptId: (deptId != null ? deptId.value : this.deptId),
       leaderId: (leaderId != null ? leaderId.value : this.leaderId),
       teamName: (teamName != null ? teamName.value : this.teamName),
     );

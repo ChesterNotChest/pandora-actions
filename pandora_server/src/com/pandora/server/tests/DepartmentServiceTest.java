@@ -57,7 +57,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class DepartmentServiceTest {
 
-    private static final int OPERATOR_ID = 100;
+    private static final long OPERATOR_ID = 100;
 
     @Mock
     private DepartmentRepository departmentRepository;
@@ -101,24 +101,24 @@ class DepartmentServiceTest {
                 .thenReturn(Optional.of(OrganizationFixtures.config(role, entity)));
     }
 
-    private void givenUserFact(int userId, Role role) {
+    private void givenUserFact(long userId, Role role) {
         when(userFacts.findUserFact(userId))
                 .thenReturn(Optional.of(OrganizationFixtures.userFact(userId, role)));
     }
 
     @Test
-    @DisplayName("集合读取：仓储直接给出摘要，页码按 1 起对外，并明示还有下一页")
+    @DisplayName("集合读取：仓储直接给出摘要，页码按 0 起对外，并明示还有下一页")
     void readDepartmentsReturnsPagedSummaries() {
         givenOperator(Role.EMPLOYEE);
         givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
         when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(
-                        List.of(new DepartmentSummary(3, "研发部", 9)), PageRequest.of(0, 20), 40));
+                        List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(0, 20), 40));
 
         PageResult<DepartmentSummary> result = departmentService.readDepartments(null, null, null);
 
-        assertThat(result.items()).containsExactly(new DepartmentSummary(3, "研发部", 9));
-        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.items()).containsExactly(new DepartmentSummary(3, "研发部", 9L));
+        assertThat(result.page()).isEqualTo(0);
         assertThat(result.size()).isEqualTo(20);
         assertThat(result.total()).isEqualTo(40);
         assertThat(result.last()).isFalse();
@@ -131,11 +131,11 @@ class DepartmentServiceTest {
         givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
         when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq("研发"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(
-                        List.of(new DepartmentSummary(3, "研发部", 9)), PageRequest.of(2, 1), 3));
+                        List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(2, 1), 3));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments("研发", 3, 1);
+        PageResult<DepartmentSummary> result = departmentService.readDepartments("研发", 2, 1);
 
-        assertThat(result.page()).isEqualTo(3);
+        assertThat(result.page()).isEqualTo(2);
         assertThat(result.last()).isTrue();
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
         verify(departmentRepository).findSummaries(eq(RecordStatus.ENABLED), eq("研发"), captor.capture());
@@ -173,9 +173,9 @@ class DepartmentServiceTest {
     void createDepartmentWithUnknownLeaderIsRejected() {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        when(userFacts.exists(55)).thenReturn(false);
+        when(userFacts.exists(55L)).thenReturn(false);
 
-        assertThatThrownBy(() -> departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55)))
+        assertThatThrownBy(() -> departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("NOT_FOUND");
@@ -187,12 +187,12 @@ class DepartmentServiceTest {
     void adminCreatesDepartment() {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        when(userFacts.exists(55)).thenReturn(true);
-        when(userFacts.realNameOf(55)).thenReturn(Optional.of("张三"));
+        when(userFacts.exists(55L)).thenReturn(true);
+        when(userFacts.realNameOf(55L)).thenReturn(Optional.of("张三"));
         when(departmentRepository.save(any(Department.class)))
-                .thenReturn(OrganizationFixtures.department(8, "研发部", 55));
+                .thenReturn(OrganizationFixtures.department(8, "研发部", 55L));
 
-        DepartmentDetail detail = departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55));
+        DepartmentDetail detail = departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55L));
 
         assertThat(detail.deptId()).isEqualTo(8);
         assertThat(detail.deptName()).isEqualTo("研发部");
@@ -224,7 +224,7 @@ class DepartmentServiceTest {
         givenOperator(Role.DEPARTMENT_HEAD);
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
         givenUserFact(200, Role.DEPARTMENT_HEAD);
-        Department department = OrganizationFixtures.department(3, "研发部", 200);
+        Department department = OrganizationFixtures.department(3, "研发部", 200L);
         when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
 
         assertThatThrownBy(() -> departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", null)))
@@ -239,7 +239,7 @@ class DepartmentServiceTest {
     void staffCannotUpdateDepartment() {
         givenOperator(Role.EMPLOYEE);
         givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
-        Department department = OrganizationFixtures.department(3, "研发部", 200);
+        Department department = OrganizationFixtures.department(3, "研发部", 200L);
         when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
 
         assertThatThrownBy(() -> departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", null)))
@@ -283,7 +283,7 @@ class DepartmentServiceTest {
         Department department = OrganizationFixtures.department(3, "研发部", OPERATOR_ID);
         when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
         Team first = OrganizationFixtures.team(11, "一队", 3, OPERATOR_ID);
-        Team second = OrganizationFixtures.team(12, "二队", 3, 101);
+        Team second = OrganizationFixtures.team(12, "二队", 3, 101L);
         when(teamRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(List.of(first, second));
 
         departmentService.deleteDepartment(3);

@@ -46,7 +46,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class TeamServiceTest {
 
-    private static final int OPERATOR_ID = 100;
+    private static final long OPERATOR_ID = 100;
 
     private static final int DEPARTMENT_ID = 3;
 
@@ -95,12 +95,12 @@ class TeamServiceTest {
                 .thenReturn(Optional.of(OrganizationFixtures.config(role, entity)));
     }
 
-    private void givenUserFact(int userId, Role role) {
+    private void givenUserFact(long userId, Role role) {
         when(userFacts.findUserFact(userId))
                 .thenReturn(Optional.of(OrganizationFixtures.userFact(userId, role)));
     }
 
-    private Department givenDepartmentLedBy(Integer leaderId) {
+    private Department givenDepartmentLedBy(Long leaderId) {
         Department department = OrganizationFixtures.department(DEPARTMENT_ID, "研发部", leaderId);
         when(departmentService.requireEnabledDepartment(DEPARTMENT_ID)).thenReturn(department);
         return department;
@@ -150,7 +150,7 @@ class TeamServiceTest {
     void departmentHeadCannotCreateTeamInForeignDepartment() {
         givenOperator(Role.DEPARTMENT_HEAD);
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
-        givenDepartmentLedBy(200);
+        givenDepartmentLedBy(200L);
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
                 .isInstanceOf(BusinessException.class)
@@ -164,10 +164,10 @@ class TeamServiceTest {
         givenOperator(Role.DEPARTMENT_HEAD);
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(77)).thenReturn(true);
-        when(userDepartmentService.userBelongsToDepartment(77, DEPARTMENT_ID)).thenReturn(false);
+        when(userFacts.exists(77L)).thenReturn(true);
+        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(false);
 
-        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77)))
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L)))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
                 .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("leaderId"));
@@ -180,9 +180,9 @@ class TeamServiceTest {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(77)).thenReturn(false);
+        when(userFacts.exists(77L)).thenReturn(false);
 
-        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77)))
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("NOT_FOUND");
@@ -194,14 +194,14 @@ class TeamServiceTest {
         givenOperator(Role.DEPARTMENT_HEAD);
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         Department department = givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(77)).thenReturn(true);
-        when(userDepartmentService.userBelongsToDepartment(77, DEPARTMENT_ID)).thenReturn(true);
-        Team persisted = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77);
+        when(userFacts.exists(77L)).thenReturn(true);
+        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(true);
+        Team persisted = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
         when(teamRepository.save(any(Team.class))).thenReturn(persisted);
-        when(userFacts.realNameOf(77)).thenReturn(Optional.of("王五"));
+        when(userFacts.realNameOf(77L)).thenReturn(Optional.of("王五"));
         when(departmentService.findEnabledDepartment(DEPARTMENT_ID)).thenReturn(Optional.of(department));
 
-        TeamDetail detail = teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77));
+        TeamDetail detail = teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L));
 
         assertThat(detail.teamId()).isEqualTo(21);
         assertThat(detail.deptId()).isEqualTo(DEPARTMENT_ID);
@@ -231,7 +231,7 @@ class TeamServiceTest {
         givenUserFact(OPERATOR_ID, Role.TEAM_LEAD);
         Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
         when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
-        givenDepartmentLedBy(200);
+        givenDepartmentLedBy(200L);
 
         assertThatThrownBy(() -> teamService.updateTeam(21, new UpdateTeamRequest("研发二队", null, null)))
                 .isInstanceOf(BusinessException.class)
@@ -248,13 +248,13 @@ class TeamServiceTest {
         Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
         when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
         Department department = givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(77)).thenReturn(true);
-        when(userDepartmentService.userBelongsToDepartment(77, DEPARTMENT_ID)).thenReturn(true);
+        when(userFacts.exists(77L)).thenReturn(true);
+        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(true);
         when(teamRepository.save(team)).thenReturn(team);
-        when(userFacts.realNameOf(77)).thenReturn(Optional.of("王五"));
+        when(userFacts.realNameOf(77L)).thenReturn(Optional.of("王五"));
         when(departmentService.findEnabledDepartment(DEPARTMENT_ID)).thenReturn(Optional.of(department));
 
-        TeamDetail detail = teamService.updateTeam(21, new UpdateTeamRequest("研发二队", 77, null));
+        TeamDetail detail = teamService.updateTeam(21, new UpdateTeamRequest("研发二队", 77L, null));
 
         assertThat(detail.teamName()).isEqualTo("研发二队");
         assertThat(detail.leaderId()).isEqualTo(77);

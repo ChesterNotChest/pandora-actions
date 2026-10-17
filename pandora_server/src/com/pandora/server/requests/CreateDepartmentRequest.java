@@ -16,6 +16,6 @@ public record CreateDepartmentRequest(
         @NotBlank(message = "部门名不能为空")
         @Size(max = 64, message = "部门名不能超过 64 个字符")
         String deptName,
-        Integer leaderId
+        Long leaderId
 ) {
 }

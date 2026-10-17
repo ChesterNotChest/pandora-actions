@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public record DepartmentDetail(
         Integer deptId,
         String deptName,
-        Integer leaderId,
+        Long leaderId,
         String leaderName,
         String status,
         LocalDateTime createdAt

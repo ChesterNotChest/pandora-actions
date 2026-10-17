@@ -37,9 +37,9 @@ public class Team {
     @Column(name = "dept_id", nullable = false)
     private Integer deptId;
 
-    /** 逻辑外键 → {@code app_user.user_id}；团队负责人，可为空。 */
+    /** 逻辑外键 → 共享用户事实中的用户标识；团队负责人，可为空。 */
     @Column(name = "leader_id")
-    private Integer leaderId;
+    private Long leaderId;
 
     @Convert(converter = RecordStatus.RecordStatusConverter.class)
     @Column(name = "status", nullable = false, columnDefinition = "ENUM('ENABLED','DISABLED')")
@@ -56,7 +56,7 @@ public class Team {
     protected Team() {
     }
 
-    public Team(String teamName, Integer deptId, Integer leaderId) {
+    public Team(String teamName, Integer deptId, Long leaderId) {
         this.teamName = teamName;
         this.deptId = deptId;
         this.leaderId = leaderId;
@@ -78,11 +78,11 @@ public class Team {
         return deptId;
     }
 
-    public Integer getLeaderId() {
+    public Long getLeaderId() {
         return leaderId;
     }
 
-    public void setLeaderId(Integer leaderId) {
+    public void setLeaderId(Long leaderId) {
         this.leaderId = leaderId;
     }
 

@@ -23,7 +23,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.function.Function;
 
 /**
  * 部门模块的门面。
@@ -74,7 +73,7 @@ public class DepartmentService {
         Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size));
         Page<DepartmentSummary> found = departmentRepository.findSummaries(
                 RecordStatus.ENABLED, name == null ? "" : name.trim(), pageable);
-        return PageResult.of(found, Function.identity());
+        return new PageResult<>(found.getContent(), found.getNumber(), found.getSize(), found.getTotalElements(), !found.hasNext());
     }
 
     /** 部门数：只计未逻辑删除的记录。 */
@@ -105,7 +104,7 @@ public class DepartmentService {
             throw BusinessException.forbidden();
         }
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept, noFacts());
-        Integer leaderId = requireExistingLeader(request.leaderId());
+        Long leaderId = requireExistingLeader(request.leaderId());
         Department created = departmentRepository.save(new Department(request.deptName().trim(), leaderId));
         return toDetail(created);
     }
@@ -117,7 +116,7 @@ public class DepartmentService {
         Department department = requireEnabledDepartment(deptId);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
-        Integer leaderId = requireExistingLeader(request.leaderId());
+        Long leaderId = requireExistingLeader(request.leaderId());
         department.setDeptName(request.deptName().trim());
         department.setLeaderId(leaderId);
         return toDetail(departmentRepository.save(department));
@@ -181,7 +180,7 @@ public class DepartmentService {
      * 返回 {@code NOT_FOUND} —— 不写入、不生成孤立部门，且文案不区分「不存在」与「已离职」，
      * 免得成为枚举账号的通道。
      */
-    private Integer requireExistingLeader(Integer leaderId) {
+    private Long requireExistingLeader(Long leaderId) {
         if (leaderId == null) {
             return null;
         }
@@ -192,7 +191,7 @@ public class DepartmentService {
     }
 
     private DepartmentDetail toDetail(Department department) {
-        Integer leaderId = department.getLeaderId();
+        Long leaderId = department.getLeaderId();
         String leaderName = leaderId == null ? null : userFacts.realNameOf(leaderId).orElse(null);
         return new DepartmentDetail(
                 department.getDeptId(),
@@ -209,19 +208,24 @@ public class DepartmentService {
     }
 
     /** 以资源负责人构造事实：部门与团队的 {@code edit} 判定只关心负责人是谁。 */
-    ResourceFacts ownedBy(Integer ownerId) {
+    ResourceFacts ownedBy(Long ownerId) {
         return new ResourceFacts(userFacts.findUserFact(ownerId).orElse(null), List.of());
     }
 
-    /** 页码从 1 起对外，从 0 起对 Spring Data。 */
+    /** 页码从 0 起，与共享分页响应一致。 */
     private static int toPageIndex(Integer page) {
-        return page == null || page < 1 ? 0 : page - 1;
+        if (page == null) return 0;
+        if (page < 0) throw BusinessException.invalid("page", "页码不能为负数");
+        return page;
     }
 
     private static int toPageSize(Integer size) {
-        if (size == null || size < 1) {
+        if (size == null) {
             return DEFAULT_PAGE_SIZE;
         }
-        return Math.min(size, MAX_PAGE_SIZE);
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw BusinessException.invalid("size", "每页数量须为 1 至 100");
+        }
+        return size;
     }
 }

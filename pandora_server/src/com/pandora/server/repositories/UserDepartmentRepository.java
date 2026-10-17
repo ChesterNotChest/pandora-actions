@@ -27,7 +27,7 @@ public interface UserDepartmentRepository extends Repository<UserDepartment, Int
      * <p>解除归属后重新加入时复用同一条记录，避免唯一键冲突；
      * 因此这里刻意不带 status 条件。
      */
-    Optional<UserDepartment> findByUserIdAndDeptId(Integer userId, Integer deptId);
+    Optional<UserDepartment> findByUserIdAndDeptId(Long userId, Integer deptId);
 
     /** 按用户端读取仍有效的关系摘要，按部门标识排序以保证两次读取顺序一致。 */
     @Query("""
@@ -36,7 +36,7 @@ public interface UserDepartmentRepository extends Repository<UserDepartment, Int
             where r.userId = :userId and r.status = :status
             order by r.deptId asc
             """)
-    List<UserDepartmentEntry> findEntriesByUserId(@Param("userId") Integer userId,
+    List<UserDepartmentEntry> findEntriesByUserId(@Param("userId") Long userId,
                                                   @Param("status") RecordStatus status);
 
     /** 按部门端读取仍有效的关系摘要，按用户标识排序以保证两次读取顺序一致。 */
@@ -50,5 +50,5 @@ public interface UserDepartmentRepository extends Repository<UserDepartment, Int
                                                   @Param("status") RecordStatus status);
 
     /** 某用户是否已有某部门的有效归属。 */
-    boolean existsByUserIdAndDeptIdAndStatus(Integer userId, Integer deptId, RecordStatus status);
+    boolean existsByUserIdAndDeptIdAndStatus(Long userId, Integer deptId, RecordStatus status);
 }

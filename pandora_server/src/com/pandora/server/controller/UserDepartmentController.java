@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,8 +38,8 @@ public class UserDepartmentController {
 
     /** 按用户端或部门端读取关系集合；必须恰好给出一端。 */
     @GetMapping
-    @Operation(summary = "按任一端读取用户—部门关系集合")
-    public ApiResponse<List<UserDepartmentEntry>> read(@RequestParam(required = false) Integer userId,
+    @Operation(summary = "按任一端读取用户—部门关系集合", operationId = "userDepartmentRead")
+    public ApiResponse<List<UserDepartmentEntry>> read(@RequestHeader(value = "Authorization", required = false) String token, @RequestParam(required = false) Long userId,
                                                        @RequestParam(required = false) Integer deptId) {
         return ApiResponse.ok(userDepartmentService.readRelations(userId, deptId));
     }
@@ -46,15 +47,15 @@ public class UserDepartmentController {
     /** 新增一条归属关系。 */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "新增用户—部门关系")
-    public ApiResponse<UserDepartmentEntry> add(@RequestBody CreateUserDepartmentRequest request) {
+    @Operation(summary = "新增用户—部门关系", operationId = "userDepartmentAdd")
+    public ApiResponse<UserDepartmentEntry> add(@RequestHeader(value = "Authorization", required = false) String token, @RequestBody CreateUserDepartmentRequest request) {
         return ApiResponse.ok(userDepartmentService.add(request));
     }
 
     /** 移除一条归属关系。 */
     @DeleteMapping
-    @Operation(summary = "移除用户—部门关系")
-    public ApiResponse<Void> remove(@RequestParam(required = false) Integer userId,
+    @Operation(summary = "移除用户—部门关系", operationId = "userDepartmentRemove")
+    public ApiResponse<Void> remove(@RequestHeader(value = "Authorization", required = false) String token, @RequestParam(required = false) Long userId,
                                     @RequestParam(required = false) Integer deptId) {
         userDepartmentService.remove(userId, deptId);
         return ApiResponse.ok();

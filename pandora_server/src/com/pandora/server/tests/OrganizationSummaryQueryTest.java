@@ -95,9 +95,9 @@ class OrganizationSummaryQueryTest {
     @DisplayName("部门集合读取只取摘要列，并由数据库按名称与标识排序")
     void departmentSummariesSelectSummaryColumnsAndOrderByKeys() {
         Department first = persist(new Department("Alpha", null));
-        Department second = persist(new Department("Alpha", 30));
-        persist(new Department("Beta", 20));
-        Department stopped = persist(new Department("Alpha-archived", 40));
+        Department second = persist(new Department("Alpha", 30L));
+        persist(new Department("Beta", 20L));
+        Department stopped = persist(new Department("Alpha-archived", 40L));
         stopped.setStatus(RecordStatus.DISABLED);
         flushAndClear();
         SqlCaptureStatementInspector.clear();
@@ -107,7 +107,7 @@ class OrganizationSummaryQueryTest {
 
         assertThat(page.getContent()).containsExactly(
                 new DepartmentSummary(first.getDeptId(), "Alpha", null),
-                new DepartmentSummary(second.getDeptId(), "Alpha", 30));
+                new DepartmentSummary(second.getDeptId(), "Alpha", 30L));
         assertThat(page.getTotalElements()).isEqualTo(2);
 
         String sql = selectOf("from department ");
@@ -121,8 +121,8 @@ class OrganizationSummaryQueryTest {
     @DisplayName("部门集合分页：总数与下一页判据由数据库查询给出")
     void departmentSummariesArePagedByDatabase() {
         Department first = persist(new Department("Alpha", null));
-        Department second = persist(new Department("Alpha", 30));
-        Department third = persist(new Department("Beta", 20));
+        Department second = persist(new Department("Alpha", 30L));
+        Department third = persist(new Department("Beta", 20L));
         flushAndClear();
 
         Page<DepartmentSummary> firstPage = departmentRepository.findSummaries(
@@ -132,11 +132,11 @@ class OrganizationSummaryQueryTest {
 
         assertThat(firstPage.getContent()).containsExactly(
                 new DepartmentSummary(first.getDeptId(), "Alpha", null),
-                new DepartmentSummary(second.getDeptId(), "Alpha", 30));
+                new DepartmentSummary(second.getDeptId(), "Alpha", 30L));
         assertThat(firstPage.getTotalElements()).isEqualTo(3);
         assertThat(firstPage.hasNext()).isTrue();
         assertThat(lastPage.getContent())
-                .containsExactly(new DepartmentSummary(third.getDeptId(), "Beta", 20));
+                .containsExactly(new DepartmentSummary(third.getDeptId(), "Beta", 20L));
         assertThat(lastPage.hasNext()).isFalse();
     }
 
@@ -145,8 +145,8 @@ class OrganizationSummaryQueryTest {
     void teamSummariesSelectSummaryColumnsAndOrderByKeys() {
         Department department = persist(new Department("研发部", null));
         Team alpha = persist(new Team("Alpha队", department.getDeptId(), null));
-        Team beta = persist(new Team("Beta队", department.getDeptId(), 20));
-        Team stopped = persist(new Team("Alpha-archived", department.getDeptId(), 30));
+        Team beta = persist(new Team("Beta队", department.getDeptId(), 20L));
+        Team stopped = persist(new Team("Alpha-archived", department.getDeptId(), 30L));
         stopped.setStatus(RecordStatus.DISABLED);
         flushAndClear();
         SqlCaptureStatementInspector.clear();
@@ -156,7 +156,7 @@ class OrganizationSummaryQueryTest {
 
         assertThat(page.getContent()).containsExactly(
                 new TeamSummary(alpha.getTeamId(), "Alpha队", department.getDeptId(), null),
-                new TeamSummary(beta.getTeamId(), "Beta队", department.getDeptId(), 20));
+                new TeamSummary(beta.getTeamId(), "Beta队", department.getDeptId(), 20L));
         assertThat(page.getTotalElements()).isEqualTo(2);
 
         String sql = selectOf("from team ");
@@ -169,19 +169,19 @@ class OrganizationSummaryQueryTest {
     @Test
     @DisplayName("用户—部门关系读取只取两端标识，并按另一端排序")
     void relationEntriesSelectOnlyBothEnds() {
-        persist(new UserDepartment(77, 3));
-        persist(new UserDepartment(77, 4));
-        UserDepartment stopped = persist(new UserDepartment(77, 5));
+        persist(new UserDepartment(77L, 3));
+        persist(new UserDepartment(77L, 4));
+        UserDepartment stopped = persist(new UserDepartment(77L, 5));
         stopped.setStatus(RecordStatus.DISABLED);
         flushAndClear();
         SqlCaptureStatementInspector.clear();
 
         List<UserDepartmentEntry> entries =
-                userDepartmentRepository.findEntriesByUserId(77, RecordStatus.ENABLED);
+                userDepartmentRepository.findEntriesByUserId(77L, RecordStatus.ENABLED);
 
         assertThat(entries).containsExactly(
-                new UserDepartmentEntry(77, 3),
-                new UserDepartmentEntry(77, 4));
+                new UserDepartmentEntry(77L, 3),
+                new UserDepartmentEntry(77L, 4));
 
         String sql = selectOf("from user_department ");
         assertThat(selectListOf(sql))
@@ -193,7 +193,7 @@ class OrganizationSummaryQueryTest {
         List<UserDepartmentEntry> byDepartment =
                 userDepartmentRepository.findEntriesByDeptId(3, RecordStatus.ENABLED);
 
-        assertThat(byDepartment).containsExactly(new UserDepartmentEntry(77, 3));
+        assertThat(byDepartment).containsExactly(new UserDepartmentEntry(77L, 3));
         String departmentSideSql = selectOf("from user_department ");
         assertThat(selectListOf(departmentSideSql))
                 .contains("user_id", "dept_id")

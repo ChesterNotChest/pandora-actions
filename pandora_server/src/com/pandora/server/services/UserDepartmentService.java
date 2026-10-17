@@ -65,7 +65,7 @@ public class UserDepartmentService {
      * 两端都不给会变成全表读取，那不是查询，是导出。
      */
     @Transactional(readOnly = true)
-    public List<UserDepartmentEntry> readRelations(Integer userId, Integer deptId) {
+    public List<UserDepartmentEntry> readRelations(Long userId, Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
         permissions.require(actor, PermissionOperation.view, PermissionResource.dept, noFacts());
         boolean hasUser = userId != null;
@@ -111,14 +111,17 @@ public class UserDepartmentService {
         return toEntry(userDepartmentRepository.save(new UserDepartment(request.userId(), request.deptId())));
     }
 
-    /** 移除一条归属关系；重复移除与移除不存在的关系都保持成功。 */
+    /** 移除一条归属关系；两端存在时，重复移除与移除不存在的关系都保持成功。 */
     @Transactional
-    public void remove(Integer userId, Integer deptId) {
+    public void remove(Long userId, Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
         requireBothEnds(userId, deptId);
         Department department = departmentService.requireEnabledDepartment(deptId);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
+        if (!userFacts.exists(userId)) {
+            throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
+        }
         requireDirectManagementBoundary(actor, department, userId);
         if (teamMemberFacts.userInvolvedInDepartmentTeams(userId, deptId)) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
@@ -141,14 +144,14 @@ public class UserDepartmentService {
      * 那个模块，重复判定会让两处的规则各自演化。
      */
     @Transactional(readOnly = true)
-    public boolean userBelongsToDepartment(Integer userId, Integer deptId) {
+    public boolean userBelongsToDepartment(Long userId, Integer deptId) {
         if (userId == null || deptId == null) {
             return false;
         }
         return userDepartmentRepository.existsByUserIdAndDeptIdAndStatus(userId, deptId, RecordStatus.ENABLED);
     }
 
-    private void requireBothEnds(Integer userId, Integer deptId) {
+    private void requireBothEnds(Long userId, Integer deptId) {
         Map<String, String> fields = new LinkedHashMap<>();
         if (userId == null) {
             fields.put("userId", "用户标识不能为空");
@@ -167,7 +170,7 @@ public class UserDepartmentService {
      * <p>矩阵上的 {@code crt:edit:dept} 已经要求操作者就是该部门负责人；这里再收紧到
      * 「目标用户须是该部门下属团队的负责人」。管理员与创始人不受此边界限制。
      */
-    private void requireDirectManagementBoundary(UserFact actor, Department department, Integer targetUserId) {
+    private void requireDirectManagementBoundary(UserFact actor, Department department, Long targetUserId) {
         if (actor.role() == Role.DEPARTMENT_HEAD
                 && !teamMemberFacts.userLeadsTeamOfDepartment(targetUserId, department.getDeptId())) {
             throw BusinessException.forbidden();
@@ -182,7 +185,7 @@ public class UserDepartmentService {
         return new ResourceFacts(null, List.of());
     }
 
-    private ResourceFacts ownedBy(Integer ownerId) {
+    private ResourceFacts ownedBy(Long ownerId) {
         return new ResourceFacts(userFacts.findUserFact(ownerId).orElse(null), List.of());
     }
 }

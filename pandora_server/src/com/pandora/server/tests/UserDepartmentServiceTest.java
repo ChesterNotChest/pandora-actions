@@ -45,11 +45,11 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class UserDepartmentServiceTest {
 
-    private static final int OPERATOR_ID = 100;
+    private static final long OPERATOR_ID = 100;
 
     private static final int DEPARTMENT_ID = 3;
 
-    private static final int TARGET_USER_ID = 77;
+    private static final long TARGET_USER_ID = 77;
 
     @Mock
     private UserDepartmentRepository userDepartmentRepository;
@@ -96,12 +96,12 @@ class UserDepartmentServiceTest {
                 .thenReturn(Optional.of(OrganizationFixtures.config(role, entity)));
     }
 
-    private void givenUserFact(int userId, Role role) {
+    private void givenUserFact(long userId, Role role) {
         when(userFacts.findUserFact(userId))
                 .thenReturn(Optional.of(OrganizationFixtures.userFact(userId, role)));
     }
 
-    private Department givenDepartmentLedBy(Integer leaderId) {
+    private Department givenDepartmentLedBy(Long leaderId) {
         Department department = OrganizationFixtures.department(DEPARTMENT_ID, "研发部", leaderId);
         when(departmentService.requireEnabledDepartment(DEPARTMENT_ID)).thenReturn(department);
         return department;
@@ -275,6 +275,7 @@ class UserDepartmentServiceTest {
     @Test
     @DisplayName("移除：破坏团队归属一致性时拒绝，且已有关系不变")
     void removeBlockedWhenTeamConsistencyBreaks() {
+        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
@@ -290,6 +291,7 @@ class UserDepartmentServiceTest {
     @Test
     @DisplayName("移除：关系本就不存在时保持成功，且不改动任何记录")
     void removeMissingRelationSucceeds() {
+        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
@@ -303,6 +305,7 @@ class UserDepartmentServiceTest {
     @Test
     @DisplayName("移除：已停用的关系重复移除仍保持成功")
     void removeAlreadyDisabledSucceeds() {
+        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
@@ -317,6 +320,7 @@ class UserDepartmentServiceTest {
     @Test
     @DisplayName("移除：有效关系被置为停用，而不是删除记录")
     void removeDisablesRelation() {
+        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);

@@ -14,8 +14,8 @@ package com.pandora.server.services;
 public interface TeamMemberFacts {
 
     /** 该用户是否为该部门下属某个有效团队的有效负责人或成员。 */
-    boolean userInvolvedInDepartmentTeams(Integer userId, Integer deptId);
+    boolean userInvolvedInDepartmentTeams(Long userId, Integer deptId);
 
     /** 该用户是否为该部门下属某个有效团队的有效负责人。 */
-    boolean userLeadsTeamOfDepartment(Integer userId, Integer deptId);
+    boolean userLeadsTeamOfDepartment(Long userId, Integer deptId);
 }

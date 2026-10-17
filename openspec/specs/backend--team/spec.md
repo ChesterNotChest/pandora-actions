@@ -183,6 +183,18 @@
 - **WHEN** 在同一查看范围下分别请求团队数与团队集合的分页总数
 - **THEN** 两者相等
 
+### Requirement: 组织接口使用共享认证和零起始分页
+接口 SHALL 在 OpenAPI 中声明 Authorization 请求头，用户引用 SHALL 使用共享用户事实的 64 位整数标识。团队更新契约 SHALL NOT 包含 deptId 字段；服务端 SHALL 拒绝手工提供该字段的请求，并保留负责人 null 表示清空的语义。
+
+组织接口 SHALL 通过共享认证边界取得当前操作者，SHALL NOT 信任客户端自报用户标识。用户身份、角色、姓名以及团队成员关系 SHALL 由所属模块通过窄接口提供，组织模块 SHALL NOT 为这些外部事实另建持久化实现。外部依赖未接入时 SHALL 明确拒绝，SHALL NOT 返回伪造的成功结果。
+
+集合分页 SHALL 使用从 0 起的 page（默认 0）和 1–100 的 size（默认 20）；非法参数 SHALL 返回 400。响应 SHALL 使用 items/page/size/total/last，page 与请求一致；空结果和超出末页 SHALL 返回空 items、实际 total 以及 last=true。
+
+#### Scenario: 第一页与无效页码
+- **WHEN** 调用方省略 page，或传入负数 page
+- **THEN** 省略时读取第 0 页，负数时返回参数错误
+
+
 ## 边界与依赖
 
 团队所属部门见 backend--department，成员关系见 backend--user-team，用户自身部门关系见 backend--user-department，组织树见 frontend--admin-organization。本次管理仅指组织关系维护与负责人任命，不扩大人员资料、任务或审核权限。负责人及成员必须具有团队所在部门的用户—部门关系，团队不得改属。已有无部门团队由编码阶段数据库清洗处理，不增加历史迁移兼容要求。所属部门被逻辑删除时，下属团队 SHALL 一并逻辑删除，不改属其他部门；团队记录及已有关系不作物理删除，不扩大为删除用户、任务或日志。本表仍遵循 standard--backend-data-model-common 的逻辑删除要求；计数与分页引用 standard--api-read-pattern、standard--backend-data-access，供 frontend--admin-home 使用，不另建统计表。

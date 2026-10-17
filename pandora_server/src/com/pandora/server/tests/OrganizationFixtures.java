@@ -22,26 +22,26 @@ final class OrganizationFixtures {
     private OrganizationFixtures() {
     }
 
-    static Department department(int deptId, String deptName, Integer leaderId) {
+    static Department department(int deptId, String deptName, Long leaderId) {
         Department department = new Department(deptName, leaderId);
         ReflectionTestUtils.setField(department, "deptId", deptId);
         return department;
     }
 
-    static Team team(int teamId, String teamName, int deptId, Integer leaderId) {
+    static Team team(int teamId, String teamName, int deptId, Long leaderId) {
         Team team = new Team(teamName, deptId, leaderId);
         ReflectionTestUtils.setField(team, "teamId", teamId);
         return team;
     }
 
-    static UserDepartment relation(int id, int userId, int deptId, RecordStatus status) {
+    static UserDepartment relation(int id, long userId, int deptId, RecordStatus status) {
         UserDepartment relation = new UserDepartment(userId, deptId);
         ReflectionTestUtils.setField(relation, "id", id);
         relation.setStatus(status);
         return relation;
     }
 
-    static UserFact userFact(int userId, Role role) {
+    static UserFact userFact(long userId, Role role) {
         return new UserFact(userId, role);
     }
 

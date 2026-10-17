@@ -57,8 +57,8 @@ public interface TeamRepository extends Repository<Team, Integer> {
     List<Team> findByTeamIdInAndStatus(Collection<Integer> teamIds, RecordStatus status);
 
     /** 某用户是否为某部门下属团队的有效负责人。 */
-    boolean existsByLeaderIdAndDeptIdAndStatus(Integer leaderId, Integer deptId, RecordStatus status);
+    boolean existsByLeaderIdAndDeptIdAndStatus(Long leaderId, Integer deptId, RecordStatus status);
 
     /** 某用户负责的全部有效团队；同部门归属的一致性校验需要它。 */
-    List<Team> findByLeaderIdAndStatus(Integer leaderId, RecordStatus status);
+    List<Team> findByLeaderIdAndStatus(Long leaderId, RecordStatus status);
 }

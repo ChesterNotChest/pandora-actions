@@ -1,5 +1,8 @@
 ## 1. 迁移脚本
 
+> 2026-10-17 范围收缩说明：以下保留归档时的历史记录，不代表当前实现。当前仅实现部门、团队、用户—部门关系三个模块；已撤下外部用户/用户—团队表迁移、实体、仓储及职位转换器，权限复用 dev，认证与外部事实通过窄接口取得，未接入时明确拒绝。组织自有建表迁移为 V7/V8/V9，V11 仅将组织表的外部用户引用扩为 BIGINT。
+
+
 - [x] 1.1 `V2__app_user.sql`：`app_user` 表，含职位枚举与非空姓名，`status` 逻辑删除列，`uk_user_username`
 - [x] 1.2 `V3__role_permission.sql`：`role_permission` 表 + 按需求文档表 3-14 插入 70 条矩阵数据，`uk(role_name, permission_entity)`
 - [x] 1.3 `V4__department.sql`：`department` 表，`dept_name` 非空、`leader_id` 可空

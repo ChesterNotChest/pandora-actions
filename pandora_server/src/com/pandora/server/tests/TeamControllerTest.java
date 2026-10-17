@@ -94,7 +94,7 @@ class TeamControllerTest {
     @DisplayName("修改：不带部门标识时成功，返回团队详情")
     void updateWithoutDepartmentSucceeds() throws Exception {
         when(teamService.updateTeam(eq(21), any())).thenReturn(
-                new TeamDetail(21, "研发二队", 3, "研发部", 77, "王五", "ENABLED", null));
+                new TeamDetail(21, "研发二队", 3, "研发部", 77L, "王五", "ENABLED", null));
 
         mockMvc.perform(put("/api/teams/21")
                         .contentType(MediaType.APPLICATION_JSON)

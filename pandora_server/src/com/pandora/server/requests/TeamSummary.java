@@ -11,5 +11,5 @@ package com.pandora.server.requests;
  * @param deptId   所属部门标识
  * @param leaderId 负责人标识；尚未任命时为空
  */
-public record TeamSummary(Integer teamId, String teamName, Integer deptId, Integer leaderId) {
+public record TeamSummary(Integer teamId, String teamName, Integer deptId, Long leaderId) {
 }

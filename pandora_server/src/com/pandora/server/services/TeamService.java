@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 /**
  * 团队模块的门面。
@@ -77,7 +76,7 @@ public class TeamService {
         Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size));
         Page<TeamSummary> found = teamRepository.findSummaries(
                 RecordStatus.ENABLED, name == null ? "" : name.trim(), pageable);
-        return PageResult.of(found, Function.identity());
+        return new PageResult<>(found.getContent(), found.getNumber(), found.getSize(), found.getTotalElements(), !found.hasNext());
     }
 
     /** 团队数：按团队记录计数，不因成员关系重复计数。 */
@@ -112,7 +111,7 @@ public class TeamService {
         if (!isWithinOrganizationBoundary(actor, department)) {
             throw BusinessException.forbidden();
         }
-        Integer leaderId = requireExistingLeader(request.leaderId());
+        Long leaderId = requireExistingLeader(request.leaderId());
         requireLeaderBelongsToDepartment(leaderId, department.getDeptId());
         Team created = teamRepository.save(new Team(request.teamName().trim(), department.getDeptId(), leaderId));
         return toDetail(created);
@@ -121,19 +120,19 @@ public class TeamService {
     /**
      * 修改团队名称与负责人。
      *
-     * <p>请求中带有非空部门标识时按改属请求拒绝。此判断先于授权与更新的任何一步：
+     * <p>请求中出现部门标识字段（包括 null）时按改属请求拒绝。此判断先于授权与更新的任何一步：
      * 改属不是「无权做某事」，而是「不存在这件事」——任何角色都不得放行，管理员也不例外。
      */
     @Transactional
     public TeamDetail updateTeam(Integer teamId, UpdateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
         Team team = requireEnabledTeam(teamId);
-        if (request.deptId() != null) {
+        if (request.departmentSpecified()) {
             throw BusinessException.forbidden();
         }
         Department department = departmentService.requireEnabledDepartment(team.getDeptId());
         requireTeamMaintenance(actor, team, department);
-        Integer leaderId = requireExistingLeader(request.leaderId());
+        Long leaderId = requireExistingLeader(request.leaderId());
         requireLeaderBelongsToDepartment(leaderId, team.getDeptId());
         team.setTeamName(request.teamName().trim());
         team.setLeaderId(leaderId);
@@ -189,7 +188,7 @@ public class TeamService {
         return false;
     }
 
-    private Integer requireExistingLeader(Integer leaderId) {
+    private Long requireExistingLeader(Long leaderId) {
         if (leaderId == null) {
             return null;
         }
@@ -205,7 +204,7 @@ public class TeamService {
      * <p>这里刻意不自动补建部门关系：自动补建会把「校验失败」变成一条悄悄写下的归属，
      * 而归属该由人来决定。
      */
-    private void requireLeaderBelongsToDepartment(Integer leaderId, Integer deptId) {
+    private void requireLeaderBelongsToDepartment(Long leaderId, Integer deptId) {
         if (leaderId == null) {
             return;
         }
@@ -216,7 +215,7 @@ public class TeamService {
     }
 
     private TeamDetail toDetail(Team team) {
-        Integer leaderId = team.getLeaderId();
+        Long leaderId = team.getLeaderId();
         String leaderName = leaderId == null ? null : userFacts.realNameOf(leaderId).orElse(null);
         String deptName = departmentService.findEnabledDepartment(team.getDeptId())
                 .map(Department::getDeptName)
@@ -236,18 +235,23 @@ public class TeamService {
         return new ResourceFacts(null, List.of());
     }
 
-    private ResourceFacts ownedBy(Integer ownerId) {
+    private ResourceFacts ownedBy(Long ownerId) {
         return new ResourceFacts(userFacts.findUserFact(ownerId).orElse(null), List.of());
     }
 
     private static int toPageIndex(Integer page) {
-        return page == null || page < 1 ? 0 : page - 1;
+        if (page == null) return 0;
+        if (page < 0) throw BusinessException.invalid("page", "页码不能为负数");
+        return page;
     }
 
     private static int toPageSize(Integer size) {
-        if (size == null || size < 1) {
+        if (size == null) {
             return DEFAULT_PAGE_SIZE;
         }
-        return Math.min(size, MAX_PAGE_SIZE);
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw BusinessException.invalid("size", "每页数量须为 1 至 100");
+        }
+        return size;
     }
 }

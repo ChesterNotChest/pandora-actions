@@ -41,8 +41,8 @@ class UserDepartmentControllerTest {
     @Test
     @DisplayName("按用户端查询：返回关系集合")
     void readByUserReturnsRelations() throws Exception {
-        when(userDepartmentService.readRelations(eq(77), eq(null)))
-                .thenReturn(List.of(new UserDepartmentEntry(77, 3)));
+        when(userDepartmentService.readRelations(eq(77L), eq(null)))
+                .thenReturn(List.of(new UserDepartmentEntry(77L, 3)));
 
         mockMvc.perform(get("/api/user-departments").param("userId", "77"))
                 .andExpect(status().isOk())
@@ -81,7 +81,7 @@ class UserDepartmentControllerTest {
     @Test
     @DisplayName("新增：重复提交保持成功（幂等）")
     void addIsIdempotentOnTheWire() throws Exception {
-        when(userDepartmentService.add(any())).thenReturn(new UserDepartmentEntry(77, 3));
+        when(userDepartmentService.add(any())).thenReturn(new UserDepartmentEntry(77L, 3));
 
         mockMvc.perform(post("/api/user-departments")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -97,7 +97,7 @@ class UserDepartmentControllerTest {
         org.mockito.Mockito.doThrow(new BusinessException(
                         "VALIDATION_FAILED", 400, "请求参数校验失败",
                         Map.of("deptId", "移除该归属会破坏团队归属一致性")))
-                .when(userDepartmentService).remove(77, 3);
+                .when(userDepartmentService).remove(77L, 3);
 
         mockMvc.perform(delete("/api/user-departments").param("userId", "77").param("deptId", "3"))
                 .andExpect(status().isBadRequest())

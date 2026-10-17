@@ -30,9 +30,9 @@ public class UserDepartment {
     @Column(name = "id")
     private Integer id;
 
-    /** 逻辑外键 → {@code app_user.user_id}。 */
+    /** 逻辑外键 → 共享用户事实中的用户标识。 */
     @Column(name = "user_id", nullable = false)
-    private Integer userId;
+    private Long userId;
 
     /** 逻辑外键 → {@code department.dept_id}。 */
     @Column(name = "dept_id", nullable = false)
@@ -53,7 +53,7 @@ public class UserDepartment {
     protected UserDepartment() {
     }
 
-    public UserDepartment(Integer userId, Integer deptId) {
+    public UserDepartment(Long userId, Integer deptId) {
         this.userId = userId;
         this.deptId = deptId;
     }
@@ -62,7 +62,7 @@ public class UserDepartment {
         return id;
     }
 
-    public Integer getUserId() {
+    public Long getUserId() {
         return userId;
     }
 

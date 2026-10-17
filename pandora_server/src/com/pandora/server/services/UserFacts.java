@@ -21,14 +21,14 @@ public interface UserFacts {
      * <p>未离职才算有效：把一个已离职的人任命为部门或团队负责人，不是「引用了一个用户」，
      * 而是留下了一条指向已停用账号的关系。
      */
-    boolean exists(Integer userId);
+    boolean exists(Long userId);
 
     /** 该用户及其职位，供权限判定使用；用户不存在或已离职时为空。 */
-    Optional<UserFact> findUserFact(Integer userId);
+    Optional<UserFact> findUserFact(Long userId);
 
     /** 该用户的姓名；用户不存在或已离职时为空。 */
-    Optional<String> realNameOf(Integer userId);
+    Optional<String> realNameOf(Long userId);
 
     /** 批量取姓名，用于集合读取时一次取回负责人姓名，而不是逐条查询。 */
-    Map<Integer, String> realNamesOf(Collection<Integer> userIds);
+    Map<Long, String> realNamesOf(Collection<Long> userIds);
 }

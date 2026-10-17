@@ -17,6 +17,6 @@ public record CreateTeamRequest(
         @Size(max = 64, message = "团队名不能超过 64 个字符")
         String teamName,
         Integer deptId,
-        Integer leaderId
+        Long leaderId
 ) {
 }

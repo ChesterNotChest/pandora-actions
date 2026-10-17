@@ -264,7 +264,7 @@
             "type": "string"
           },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -280,7 +280,7 @@
             "type": "integer"
           },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           },
           "teamName": {
@@ -301,7 +301,7 @@
             "type": "integer"
           },
           "userId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -321,7 +321,7 @@
             "type": "string"
           },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           },
           "leaderName": {
@@ -343,7 +343,7 @@
             "type": "string"
           },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -673,7 +673,7 @@
             "type": "string"
           },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           },
           "leaderName": {
@@ -699,7 +699,7 @@
             "type": "integer"
           },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           },
           "teamId": {
@@ -720,7 +720,7 @@
             "type": "string"
           },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -731,12 +731,8 @@
       },
       "UpdateTeamRequest": {
         "properties": {
-          "deptId": {
-            "format": "int32",
-            "type": "integer"
-          },
           "leaderId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           },
           "teamName": {
@@ -757,7 +753,7 @@
             "type": "integer"
           },
           "userId": {
-            "format": "int32",
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -774,8 +770,16 @@
   "paths": {
     "/api/departments": {
       "get": {
-        "operationId": "list_1",
+        "operationId": "departmentList",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "name",
@@ -785,20 +789,27 @@
             }
           },
           {
+            "description": "页码从 0 起，默认 0",
             "in": "query",
             "name": "page",
             "required": false,
             "schema": {
+              "default": 0,
               "format": "int32",
+              "minimum": 0,
               "type": "integer"
             }
           },
           {
+            "description": "每页条数，默认 20，范围 1–100",
             "in": "query",
             "name": "size",
             "required": false,
             "schema": {
+              "default": 20,
               "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           }
@@ -821,7 +832,17 @@
         ]
       },
       "post": {
-        "operationId": "create_2",
+        "operationId": "departmentCreate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -852,7 +873,17 @@
     },
     "/api/departments/count": {
       "get": {
-        "operationId": "count_2",
+        "operationId": "departmentCount",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -873,8 +904,16 @@
     },
     "/api/departments/{deptId}": {
       "delete": {
-        "operationId": "delete_1",
+        "operationId": "departmentDelete",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "deptId",
@@ -903,8 +942,16 @@
         ]
       },
       "get": {
-        "operationId": "detail_1",
+        "operationId": "departmentDetail",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "deptId",
@@ -933,8 +980,16 @@
         ]
       },
       "put": {
-        "operationId": "update_1",
+        "operationId": "departmentUpdate",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "deptId",
@@ -1035,7 +1090,7 @@
         ]
       },
       "post": {
-        "operationId": "create_1",
+        "operationId": "create",
         "parameters": [
           {
             "in": "header",
@@ -1075,7 +1130,7 @@
     },
     "/api/goals/count": {
       "get": {
-        "operationId": "count_1",
+        "operationId": "count",
         "parameters": [
           {
             "in": "header",
@@ -1663,8 +1718,16 @@
     },
     "/api/teams": {
       "get": {
-        "operationId": "list",
+        "operationId": "teamList",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "name",
@@ -1674,20 +1737,27 @@
             }
           },
           {
+            "description": "页码从 0 起，默认 0",
             "in": "query",
             "name": "page",
             "required": false,
             "schema": {
+              "default": 0,
               "format": "int32",
+              "minimum": 0,
               "type": "integer"
             }
           },
           {
+            "description": "每页条数，默认 20，范围 1–100",
             "in": "query",
             "name": "size",
             "required": false,
             "schema": {
+              "default": 20,
               "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer"
             }
           }
@@ -1710,7 +1780,17 @@
         ]
       },
       "post": {
-        "operationId": "create",
+        "operationId": "teamCreate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1741,7 +1821,17 @@
     },
     "/api/teams/count": {
       "get": {
-        "operationId": "count",
+        "operationId": "teamCount",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1762,8 +1852,16 @@
     },
     "/api/teams/{teamId}": {
       "delete": {
-        "operationId": "delete",
+        "operationId": "teamDelete",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "teamId",
@@ -1792,8 +1890,16 @@
         ]
       },
       "get": {
-        "operationId": "detail",
+        "operationId": "teamDetail",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "teamId",
@@ -1822,8 +1928,16 @@
         ]
       },
       "put": {
-        "operationId": "update",
+        "operationId": "teamUpdate",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "teamId",
@@ -1864,14 +1978,22 @@
     },
     "/api/user-departments": {
       "delete": {
-        "operationId": "remove",
+        "operationId": "userDepartmentRemove",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "userId",
             "required": false,
             "schema": {
-              "format": "int32",
+              "format": "int64",
               "type": "integer"
             }
           },
@@ -1903,14 +2025,22 @@
         ]
       },
       "get": {
-        "operationId": "read",
+        "operationId": "userDepartmentRead",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "userId",
             "required": false,
             "schema": {
-              "format": "int32",
+              "format": "int64",
               "type": "integer"
             }
           },
@@ -1942,7 +2072,17 @@
         ]
       },
       "post": {
-        "operationId": "add",
+        "operationId": "userDepartmentAdd",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

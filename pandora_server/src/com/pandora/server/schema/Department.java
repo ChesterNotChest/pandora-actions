@@ -32,9 +32,9 @@ public class Department {
     @Column(name = "dept_name", nullable = false, length = 64)
     private String deptName;
 
-    /** 逻辑外键 → {@code app_user.user_id}；部门负责人，可为空。 */
+    /** 逻辑外键 → 共享用户事实中的用户标识；部门负责人，可为空。 */
     @Column(name = "leader_id")
-    private Integer leaderId;
+    private Long leaderId;
 
     @Convert(converter = RecordStatus.RecordStatusConverter.class)
     @Column(name = "status", nullable = false, columnDefinition = "ENUM('ENABLED','DISABLED')")
@@ -51,7 +51,7 @@ public class Department {
     protected Department() {
     }
 
-    public Department(String deptName, Integer leaderId) {
+    public Department(String deptName, Long leaderId) {
         this.deptName = deptName;
         this.leaderId = leaderId;
     }
@@ -68,11 +68,11 @@ public class Department {
         this.deptName = deptName;
     }
 
-    public Integer getLeaderId() {
+    public Long getLeaderId() {
         return leaderId;
     }
 
-    public void setLeaderId(Integer leaderId) {
+    public void setLeaderId(Long leaderId) {
         this.leaderId = leaderId;
     }
 

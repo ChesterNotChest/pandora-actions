@@ -9,5 +9,5 @@ package com.pandora.server.requests;
  * @param userId 用户标识
  * @param deptId 部门标识
  */
-public record UserDepartmentEntry(Integer userId, Integer deptId) {
+public record UserDepartmentEntry(Long userId, Integer deptId) {
 }

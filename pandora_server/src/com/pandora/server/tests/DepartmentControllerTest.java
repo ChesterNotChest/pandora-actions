@@ -44,7 +44,7 @@ class DepartmentControllerTest {
     @DisplayName("集合读取：返回统一结构，数据在数据字段中")
     void listReturnsUnifiedEnvelope() throws Exception {
         when(departmentService.readDepartments(any(), any(), any())).thenReturn(
-                new PageResult<>(List.of(new DepartmentSummary(3, "研发部", 9)), 1, 20, 1, false));
+                new PageResult<>(List.of(new DepartmentSummary(3, "研发部", 9L)), 0, 20, 1, true));
 
         mockMvc.perform(get("/api/departments"))
                 .andExpect(status().isOk())
@@ -52,14 +52,14 @@ class DepartmentControllerTest {
                 .andExpect(jsonPath("$.error").isEmpty())
                 .andExpect(jsonPath("$.data.items[0].deptId").value(3))
                 .andExpect(jsonPath("$.data.items[0].deptName").value("研发部"))
-                .andExpect(jsonPath("$.data.last").value(false));
+                .andExpect(jsonPath("$.data.last").value(true));
     }
 
     @Test
     @DisplayName("空集合是成功的读取结果，不是错误")
     void emptyCollectionIsSuccess() throws Exception {
         when(departmentService.readDepartments(any(), any(), any())).thenReturn(
-                new PageResult<>(List.of(), 1, 20, 0, false));
+                new PageResult<>(List.of(), 0, 20, 0, true));
 
         mockMvc.perform(get("/api/departments").param("name", "不存在的部门"))
                 .andExpect(status().isOk())
@@ -149,7 +149,7 @@ class DepartmentControllerTest {
     @DisplayName("详情：返回负责人姓名与状态")
     void detailCarriesLeaderName() throws Exception {
         when(departmentService.readDepartment(3)).thenReturn(
-                new DepartmentDetail(3, "研发部", 9, "张三", "ENABLED", null));
+                new DepartmentDetail(3, "研发部", 9L, "张三", "ENABLED", null));
 
         mockMvc.perform(get("/api/departments/3"))
                 .andExpect(status().isOk())

@@ -737,14 +737,12 @@ Map<String, dynamic> _$UpdateDepartmentRequestToJson(
 
 UpdateTeamRequest _$UpdateTeamRequestFromJson(Map<String, dynamic> json) =>
     UpdateTeamRequest(
-      deptId: (json['deptId'] as num?)?.toInt(),
       leaderId: (json['leaderId'] as num?)?.toInt(),
       teamName: json['teamName'] as String,
     );
 
 Map<String, dynamic> _$UpdateTeamRequestToJson(UpdateTeamRequest instance) =>
     <String, dynamic>{
-      'deptId': instance.deptId,
       'leaderId': instance.leaderId,
       'teamName': instance.teamName,
     };

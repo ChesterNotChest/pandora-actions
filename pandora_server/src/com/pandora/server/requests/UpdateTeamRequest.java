@@ -1,28 +1,48 @@
 package com.pandora.server.requests;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/**
- * 修改团队名称与负责人。
- *
- * <p><b>本形状刻意保留 {@code deptId} 字段，尽管它永远不该被使用。</b>
- * 「团队不得改属」要求请求中不得存在任何可改变部门归属的取值；如果这里直接删掉字段，
- * 客户端发来的 {@code deptId} 会被 Jackson 当作未知字段静默丢弃，接口看起来「成功」了，
- * 而调用方以为改属生效了 —— 那是最坏的一种兼容。
- *
- * <p>因此：请求中带有非空 {@code deptId} 时，服务层按改属请求返回 {@code FORBIDDEN}。
- * 字段为空（省略或显式 null）时视为未请求改属。
- *
- * @param teamName 团队名，必填
- * @param leaderId 团队负责人标识；可空
- * @param deptId   所属部门标识；任何非空取值都会被判为改属并拒绝
- */
-public record UpdateTeamRequest(
-        @NotBlank(message = "团队名不能为空")
-        @Size(max = 64, message = "团队名不能超过 64 个字符")
-        String teamName,
-        Integer leaderId,
-        Integer deptId
-) {
+/** 修改团队名称与负责人；所属部门字段一旦出现（包括 null）即拒绝。 */
+public class UpdateTeamRequest {
+    @JsonProperty
+    @NotBlank(message = "团队名不能为空")
+    @Size(max = 64, message = "团队名不能超过 64 个字符")
+    private String teamName;
+    @JsonProperty
+    private Long leaderId;
+    @Schema(hidden = true)
+    private Integer deptId;
+    @JsonIgnore
+    private boolean departmentSpecified;
+
+    public UpdateTeamRequest() {}
+
+    /** 服务内调用以 null 表示未提供部门字段；HTTP 使用 setter 记录字段出现。 */
+    @JsonCreator(mode = JsonCreator.Mode.DISABLED)
+    public UpdateTeamRequest(String teamName, Long leaderId, Integer deptId) {
+        this.teamName = teamName;
+        this.leaderId = leaderId;
+        this.deptId = deptId;
+        this.departmentSpecified = deptId != null;
+    }
+
+    @Schema(hidden = true)
+    @JsonSetter(value = "deptId", nulls = Nulls.SET)
+    public void setDeptId(Integer deptId) {
+        this.deptId = deptId;
+        this.departmentSpecified = true;
+    }
+
+    public String teamName() { return teamName; }
+    public Long leaderId() { return leaderId; }
+    public Integer deptId() { return deptId; }
+    @JsonIgnore
+    public boolean departmentSpecified() { return departmentSpecified; }
 }
