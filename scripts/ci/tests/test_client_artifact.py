@@ -28,7 +28,7 @@ class ClientArtifactTest(unittest.TestCase):
     def write(self, relative, text):
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8')
+        path.write_bytes(text.encode('utf-8'))
 
     def test_complete_output_and_versions_roundtrip(self):
         verify_manifest(self.root, self.manifest, self.commit)
@@ -59,6 +59,30 @@ class ClientArtifactTest(unittest.TestCase):
         self.write(INPUTS[1], 'different lockfile')
         with self.assertRaisesRegex(ValueError, 'inputs differ'):
             verify_manifest(self.root, self.manifest, self.commit)
+
+    def test_windows_input_line_endings_accept_linux_manifest(self):
+        for relative in INPUTS:
+            self.write(relative, 'generator input\r\n')
+        verify_manifest(self.root, self.manifest, self.commit)
+        self.assertEqual(create_manifest(self.root, self.commit, self.versions), self.manifest)
+        self.write(INPUTS[0], 'changed input\r\n')
+        with self.assertRaisesRegex(ValueError, 'inputs differ'):
+            verify_manifest(self.root, self.manifest, self.commit)
+
+    def test_output_bytes_remain_exact_with_normalized_inputs(self):
+        self.write(GENERATED + '/openapi.swagger.dart', '// generated\r\n')
+        with self.assertRaisesRegex(ValueError, 'Generated output differs'):
+            verify_manifest(self.root, self.manifest, self.commit)
+
+    def test_missing_or_unknown_input_fingerprint_mode_rejected(self):
+        for mode in [None, 'raw-bytes']:
+            damaged = copy.deepcopy(self.manifest)
+            if mode is None:
+                damaged.pop('inputHashMode')
+            else:
+                damaged['inputHashMode'] = mode
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, 'fingerprint mode'):
+                verify_manifest(self.root, damaged, self.commit)
 
     def test_contract_snapshots_must_match(self):
         self.write(SNAPSHOTS[1], json.dumps({'openapi': '3.1.0', 'paths': {'/changed': {}}}))

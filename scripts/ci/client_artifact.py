@@ -19,11 +19,13 @@ INPUTS = ('pandora_actions/pubspec.yaml', 'pandora_actions/pubspec.lock',
 DEFAULT_MANIFEST = ROOT / '.ci-artifacts/client-generation.json'
 
 
-def fingerprint(root, relative):
+def fingerprint(root, relative, *, normalize_lf=False):
     path = root / relative
     if not path.resolve().is_relative_to(root.resolve()):
         raise ValueError(f'File outside checkout: {relative}')
     data = path.read_bytes()
+    if normalize_lf:
+        data = data.replace(b'\r\n', b'\n')
     return {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
 
 
@@ -62,7 +64,8 @@ def create_manifest(root, commit, toolchain, source_ref='', run_url=''):
         'sourceRef': source_ref,
         'runUrl': run_url,
         'toolchain': toolchain,
-        'inputs': {p: fingerprint(root, p) for p in INPUTS},
+        'inputHashMode': 'lf-normalized',
+        'inputs': {p: fingerprint(root, p, normalize_lf=True) for p in INPUTS},
         'files': output_files(root),
     }
 
@@ -76,7 +79,9 @@ def verify_manifest(root, manifest, commit):
     if not isinstance(toolchain, dict) or not all(toolchain.get(key) for key in
                                                ('frameworkVersion', 'dartSdkVersion')):
         raise ValueError('Missing Flutter/Dart version provenance')
-    inputs = {p: fingerprint(root, p) for p in INPUTS}
+    if manifest.get('inputHashMode') != 'lf-normalized':
+        raise ValueError('Unsupported input fingerprint mode')
+    inputs = {p: fingerprint(root, p, normalize_lf=True) for p in INPUTS}
     if manifest.get('inputs') != inputs:
         raise ValueError('Generation inputs differ from the recorded source')
     if manifest.get('files') != output_files(root):
