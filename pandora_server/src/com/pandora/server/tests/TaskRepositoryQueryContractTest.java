@@ -1,12 +1,17 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.schema.TaskStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
 
 import java.lang.reflect.Method;
+import java.util.Collection;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,6 +46,25 @@ class TaskRepositoryQueryContractTest {
     @DisplayName("集合查询排除已逻辑删除的记录")
     void collectionQueryExcludesLogicallyDeletedRows() {
         assertTrue(TaskRepository.FILTER.contains("t.disabled = false"));
+    }
+
+    @Test
+    @DisplayName("可见范围在 SQL 内合并创建者与有效关联人，countQuery 使用同一过滤")
+    void visibilityQueryCombinesCreatorAndActiveAssociationInSql() throws Exception {
+        Method method = TaskRepository.class.getMethod("findSummariesForVisibilityOrderedBy",
+                Collection.class, TaskStatus.class, Collection.class, Collection.class, Pageable.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query, "可见范围查询必须是显式 JPQL，不能退回取回后内存裁剪");
+        for (String text : List.of(query.value(), query.countQuery())) {
+            assertTrue(text.contains("t.creatorId IN :creatorIds"), "创建者一侧：" + text);
+            assertTrue(text.contains("tu.userId IN :associatedUserIds"), "关联人一侧：" + text);
+            assertTrue(text.contains("tu.disabled = false"), "只认有效关联：" + text);
+            assertTrue(text.contains("OR"), "两侧取并集：" + text);
+        }
+        assertTrue(query.value().contains("t.endTime ASC"), "排序仍复用任务口径");
+        assertTrue(query.value().contains("t.createdTime DESC"), "排序仍复用任务口径");
+        assertTrue(query.value().contains("t.id ASC"), "排序仍复用任务口径");
     }
 
     @Test

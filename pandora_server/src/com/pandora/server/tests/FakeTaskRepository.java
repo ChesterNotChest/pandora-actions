@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 
 /**
  * 任务仓储的内存替身，使服务层的行为可以在没有数据库的环境下被验证。
@@ -55,6 +56,16 @@ final class FakeTaskRepository implements TaskRepository {
      * 必须看到已关闭并拒绝修改。
      */
     boolean terminateOnNextLockedRead;
+
+    /**
+     * 关联用户 → 有效关联任务标识的查找。生产 SQL 用子查询完成同一件事；替身不能
+     * 直接依赖 {@link FakeTaskUserRepository}（两者在装配时互为输入），故由夹具绑定。
+     */
+    private Function<Collection<Long>, Collection<Long>> associatedTaskIds = userIds -> List.of();
+
+    void bindAssociatedTasks(Function<Collection<Long>, Collection<Long>> lookup) {
+        this.associatedTaskIds = lookup;
+    }
 
     @Override
     public Task save(Task task) {
@@ -96,6 +107,18 @@ final class FakeTaskRepository implements TaskRepository {
                                                         Collection<Long> creatorIds,
                                                         Pageable pageable) {
         return toPage(select(statuses, creatorIds, firstStatus), pageable);
+    }
+
+    @Override
+    public Page<Task> findSummariesForVisibilityOrderedBy(Collection<TaskStatus> statuses,
+                                                          TaskStatus firstStatus,
+                                                          Collection<Long> creatorIds,
+                                                          Collection<Long> associatedUserIds,
+                                                          Pageable pageable) {
+        Collection<Long> taskIds = associatedUserIds.isEmpty()
+                ? List.of()
+                : associatedTaskIds.apply(associatedUserIds);
+        return toPage(select(statuses, creatorIds, taskIds, firstStatus), pageable);
     }
 
     @Override
@@ -155,12 +178,32 @@ final class FakeTaskRepository implements TaskRepository {
     private List<Task> select(Collection<TaskStatus> statuses,
                               Collection<Long> creatorIds,
                               TaskStatus firstStatus) {
+        return select(statuses, creatorIds, null, firstStatus);
+    }
+
+    private List<Task> select(Collection<TaskStatus> statuses,
+                              Collection<Long> creatorIds,
+                              Collection<Long> associatedTaskIds,
+                              TaskStatus firstStatus) {
         return store.values().stream()
                 .filter(task -> !task.isDisabled())
                 .filter(task -> statuses.contains(task.getStatus()))
-                .filter(task -> creatorIds == null || creatorIds.contains(task.getCreatorId()))
+                .filter(task -> visibleByFacts(task, creatorIds, associatedTaskIds))
                 .sorted(orderWith(firstStatus))
                 .toList();
+    }
+
+    /** 创建者一侧与关联人一侧取并集，与生产查询里的 OR 条件对应。 */
+    private static boolean visibleByFacts(Task task,
+                                          Collection<Long> creatorIds,
+                                          Collection<Long> associatedTaskIds) {
+        if (creatorIds == null && associatedTaskIds == null) {
+            return true;
+        }
+        boolean byCreator = creatorIds != null && creatorIds.contains(task.getCreatorId());
+        boolean byAssociation = associatedTaskIds != null
+                && associatedTaskIds.contains(task.getId());
+        return byCreator || byAssociation;
     }
 
     private List<Task> inWindow(LocalDateTime from, LocalDateTime to) {

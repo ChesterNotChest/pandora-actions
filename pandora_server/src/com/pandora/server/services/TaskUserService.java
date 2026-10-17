@@ -2,12 +2,13 @@ package com.pandora.server.services;
 
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
-import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskUser;
+import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -50,7 +51,7 @@ public class TaskUserService {
     /** 主页自动展示的条数，也是个人名单的上限。只作用于这两个场景。 */
     static final int PERSONAL_TOP_LIMIT = 10;
 
-    /** 展示顺序的取值上限，与 {@code V3__task_user.sql} 的 CHECK 一致。 */
+    /** 展示顺序的取值上限，与 {@code V17__task_user.sql} 的 CHECK 一致。 */
     private static final int MAX_DISPLAY_ORDER = 10;
 
     private final TaskUserRepository repository;
@@ -81,7 +82,7 @@ public class TaskUserService {
     @Transactional
     public List<Long> replaceAssignees(long actorId, long taskId, List<Long> userIds) {
         Task task = requireTask(taskId);
-        if (!taskPermission.canEdit(actorId, task.getCreatorId())) {
+        if (!taskPermission.canEdit(actorId, task.getId(), task.getCreatorId())) {
             throw ApiException.forbidden();
         }
         writeAssignees(taskId, userIds);
@@ -119,7 +120,7 @@ public class TaskUserService {
     @Transactional(readOnly = true)
     public List<Long> listAssigneeIds(long actorId, long taskId) {
         Task task = requireTask(taskId);
-        if (!taskPermission.canView(actorId, task.getCreatorId())) {
+        if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
             throw ApiException.forbidden();
         }
         return listAssigneeIds(taskId);
@@ -175,13 +176,13 @@ public class TaskUserService {
      * 候选是选择的前提，截断它会让第十一条永远选不进来。
      */
     @Transactional(readOnly = true)
-    public PageResponse<TaskSummaryResponse> candidateTasks(long actorId, int page, int size) {
+    public PageResult<TaskSummaryResponse> candidateTasks(long actorId, int page, int size) {
         Paging.requireValid(page, size);
         Page<Task> found = assignedTasks(actorId, PageRequest.of(page, size));
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
                 .toList();
-        return PageResponse.of(items, page, size, found.getTotalElements());
+        return PageResult.of(items, page, size, found.getTotalElements());
     }
 
     // ── 个人十大任务名单 ─────────────────────────────────────────
@@ -194,7 +195,6 @@ public class TaskUserService {
      */
     @Transactional(readOnly = true)
     public List<PersonalTopTaskResponse> personalTop(long actorId) {
-        List<Long> creators = taskPermission.visibleCreatorIds(actorId);
         List<PersonalTopTaskResponse> entries = new ArrayList<>();
         for (TaskUser relation : repository
                 .findByUserIdAndDisplayOrderIsNotNullAndDisabledFalseOrderByDisplayOrderAsc(actorId)) {
@@ -202,7 +202,8 @@ public class TaskUserService {
             if (task == null) {
                 continue;
             }
-            if (creators != null && !creators.contains(task.getCreatorId())) {
+            // 与详情共用同一个判定：关联人一侧也参与 hie/slf，crt 仍只认创建者。
+            if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
                 continue;
             }
             entries.add(new PersonalTopTaskResponse(
@@ -233,7 +234,7 @@ public class TaskUserService {
                     .orElseThrow(ApiException::assignmentNotFound);
             Task task = taskRepository.findByIdAndDisabledFalse(entry.taskId())
                     .orElseThrow(ApiException::assignmentNotFound);
-            if (!taskPermission.canView(actorId, task.getCreatorId())) {
+            if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
         }
@@ -329,14 +330,24 @@ public class TaskUserService {
                 .orElseThrow(ApiException::taskNotFound);
     }
 
-    /** 本人可见范围内的关联任务；可见范围为空时直接返回空页，不发无意义的 IN 查询。 */
+    /**
+     * 本人可见范围内的关联任务；可见范围为空时直接返回空页，不发无意义的 IN 查询。
+     *
+     * <p>这些查询已经限定「关联给操作者本人」。因此 `hie`/`slf` 下关联人一侧必然
+     * 成立（本人就是被关联的那个人），只需 `crt` 再按创建者收窄；过滤仍在仓储查询里
+     * 完成，分页与 {@code total} 不会被内存裁剪扭曲。
+     */
     private Page<Task> assignedTasks(long actorId, Pageable pageable) {
-        List<Long> creators = taskPermission.visibleCreatorIds(actorId);
-        if (creators != null && creators.isEmpty()) {
+        TaskViewScope scope = taskPermission.viewScope(actorId);
+        if (!scope.allowed()) {
             return new PageImpl<>(List.of(), pageable, 0);
         }
-        return creators == null
-                ? repository.findAssignedTasks(actorId, pageable)
-                : repository.findAssignedTasksForCreators(actorId, creators, pageable);
+        if (scope.unrestricted() || scope.associationOf(actorId)) {
+            return repository.findAssignedTasks(actorId, pageable);
+        }
+        if (scope.creatorIds().isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        return repository.findAssignedTasksForCreators(actorId, scope.creatorIds(), pageable);
     }
 }

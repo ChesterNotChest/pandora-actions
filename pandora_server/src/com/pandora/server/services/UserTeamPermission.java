@@ -53,7 +53,7 @@ public class UserTeamPermission {
      *
      * <p>再叠加组织边界：即使矩阵完全放行，部门老总也不直接维护普通成员。
      */
-    public boolean canMaintainMembers(long actorId, long teamId) {
+    public boolean canMaintainMembers(long actorId, int teamId) {
         Role role = actorFacts.roleOf(actorId);
 
         // 规格把「管理员与创始人保留全局组织维护能力」写成职位保证，而不是矩阵格的

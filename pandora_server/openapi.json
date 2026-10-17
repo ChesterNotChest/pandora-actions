@@ -1,6 +1,15 @@
 {
   "components": {
     "schemas": {
+      "ActiveCount": {
+        "properties": {
+          "activeCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ApiError": {
         "properties": {
           "code": {
@@ -18,10 +27,66 @@
         },
         "type": "object"
       },
+      "ApiResponseActiveCount": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ActiveCount"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseCompletionRateResponse": {
         "properties": {
           "data": {
             "$ref": "#/components/schemas/CompletionRateResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseCountResult": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CountResult"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseDepartmentDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DepartmentDetail"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Detail"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -50,6 +115,20 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/GoalView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseInitialPasswordDelivered": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InitialPasswordDelivered"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -157,6 +236,23 @@
         },
         "type": "object"
       },
+      "ApiResponseListUserDepartmentEntry": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UserDepartmentEntry"
+            },
+            "type": "array"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseLong": {
         "properties": {
           "data": {
@@ -172,24 +268,10 @@
         },
         "type": "object"
       },
-      "ApiResponsePageResponseTaskSummaryResponse": {
+      "ApiResponsePageResultDepartmentSummary": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/PageResponseTaskSummaryResponse"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "ApiResponsePageResponseUserTeamRelationResponse": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/PageResponseUserTeamRelationResponse"
+            "$ref": "#/components/schemas/PageResultDepartmentSummary"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -228,6 +310,76 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultSummary"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultTaskSummaryResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultTaskSummaryResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultTeamSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultTeamSummary"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultUserTeamRelationResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultUserTeamRelationResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseReportReadResult": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReportReadResult"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseTaskDetailResponse": {
         "properties": {
           "data": {
@@ -246,6 +398,34 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/TaskSubmissionResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseTeamDetail": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TeamDetail"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseUserDepartmentEntry": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UserDepartmentEntry"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -282,6 +462,17 @@
         },
         "type": "object"
       },
+      "ChangePasswordRequest": {
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CompletionRateResponse": {
         "properties": {
           "applicable": {
@@ -304,6 +495,171 @@
         },
         "type": "object"
       },
+      "CountResult": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CreateDepartmentRequest": {
+        "properties": {
+          "deptName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deptName"
+        ],
+        "type": "object"
+      },
+      "CreateRequest": {
+        "properties": {
+          "age": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mbti": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CreateTeamRequest": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "teamName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamName"
+        ],
+        "type": "object"
+      },
+      "CreateUserDepartmentRequest": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DepartmentDetail": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptName": {
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "leaderName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DepartmentSummary": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptName": {
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Detail": {
+        "properties": {
+          "age": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mbti": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Entry": {
         "properties": {
           "displayOrder": {
@@ -319,6 +675,21 @@
           "displayOrder",
           "taskId"
         ],
+        "type": "object"
+      },
+      "GenerationAttempt": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "GenerationResult": {
@@ -417,6 +788,21 @@
         ],
         "type": "object"
       },
+      "InitialPasswordDelivered": {
+        "properties": {
+          "initialPassword": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "JournalDayCount": {
         "properties": {
           "count": {
@@ -487,42 +873,16 @@
         ],
         "type": "object"
       },
-      "PageResponseTaskSummaryResponse": {
+      "PageResultDepartmentSummary": {
         "properties": {
-          "hasNext": {
-            "type": "boolean"
-          },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/TaskSummaryResponse"
+              "$ref": "#/components/schemas/DepartmentSummary"
             },
             "type": "array"
           },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "PageResponseUserTeamRelationResponse": {
-        "properties": {
-          "hasNext": {
+          "last": {
             "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/UserTeamRelationResponse"
-            },
-            "type": "array"
           },
           "page": {
             "format": "int32",
@@ -591,6 +951,110 @@
         },
         "type": "object"
       },
+      "PageResultSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Summary"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultTaskSummaryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskSummaryResponse"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultTeamSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeamSummary"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultUserTeamRelationResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserTeamRelationResponse"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PersonalTopTaskResponse": {
         "properties": {
           "displayOrder": {
@@ -633,6 +1097,32 @@
         },
         "type": "object"
       },
+      "ReportReadResult": {
+        "properties": {
+          "generatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "holderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastAttempt": {
+            "$ref": "#/components/schemas/GenerationAttempt"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ReportContent"
+          },
+          "reportDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ReportView": {
         "properties": {
           "content": {
@@ -655,6 +1145,55 @@
           },
           "present": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "SelfUpdateRequest": {
+        "properties": {
+          "age": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mbti": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Summary": {
+        "properties": {
+          "age": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mbti": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -861,6 +1400,127 @@
         },
         "type": "object"
       },
+      "TeamDetail": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptName": {
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "leaderName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "teamId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "teamName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TeamSummary": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "teamId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "teamName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateDepartmentRequest": {
+        "properties": {
+          "deptName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deptName"
+        ],
+        "type": "object"
+      },
+      "UpdateRequest": {
+        "properties": {
+          "age": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mbti": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateTeamRequest": {
+        "properties": {
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "teamName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamName"
+        ],
+        "type": "object"
+      },
+      "UserDepartmentEntry": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "UserTeamMemberRequest": {
         "properties": {
           "userId": {
@@ -876,7 +1536,7 @@
       "UserTeamRelationResponse": {
         "properties": {
           "teamId": {
-            "format": "int64",
+            "format": "int32",
             "type": "integer"
           },
           "userId": {
@@ -895,6 +1555,314 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/ai/reports": {
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "holderId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseReportReadResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ai-report-controller"
+        ]
+      }
+    },
+    "/api/departments": {
+      "get": {
+        "operationId": "departmentList",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "页码从 0 起，默认 0",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数，默认 20，范围 1–100",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultDepartmentSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "分页读取部门集合",
+        "tags": [
+          "部门"
+        ]
+      },
+      "post": {
+        "operationId": "departmentCreate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDepartmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDepartmentDetail"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "创建部门",
+        "tags": [
+          "部门"
+        ]
+      }
+    },
+    "/api/departments/count": {
+      "get": {
+        "operationId": "departmentCount",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCountResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "读取部门数",
+        "tags": [
+          "部门"
+        ]
+      }
+    },
+    "/api/departments/{deptId}": {
+      "delete": {
+        "operationId": "departmentDelete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "逻辑删除部门",
+        "tags": [
+          "部门"
+        ]
+      },
+      "get": {
+        "operationId": "departmentDetail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDepartmentDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "读取单个部门详情",
+        "tags": [
+          "部门"
+        ]
+      },
+      "put": {
+        "operationId": "departmentUpdate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "deptId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDepartmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDepartmentDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "修改部门",
+        "tags": [
+          "部门"
+        ]
+      }
+    },
     "/api/goals": {
       "get": {
         "operationId": "page",
@@ -957,7 +1925,7 @@
         ]
       },
       "post": {
-        "operationId": "create_1",
+        "operationId": "create_2",
         "parameters": [
           {
             "in": "header",
@@ -1583,13 +2551,121 @@
         ]
       }
     },
-    "/api/tasks": {
+    "/api/profile": {
       "get": {
-        "operationId": "list",
+        "operationId": "self",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      },
+      "put": {
+        "operationId": "updateSelf",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelfUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      }
+    },
+    "/api/profile/password": {
+      "put": {
+        "operationId": "changePassword",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1638,7 +2714,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResponseTaskSummaryResponse"
+                  "$ref": "#/components/schemas/ApiResponsePageResultTaskSummaryResponse"
                 }
               }
             },
@@ -1650,11 +2726,11 @@
         ]
       },
       "post": {
-        "operationId": "create",
+        "operationId": "create_1",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1694,7 +2770,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1726,7 +2802,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResponseTaskSummaryResponse"
+                  "$ref": "#/components/schemas/ApiResponsePageResultTaskSummaryResponse"
                 }
               }
             },
@@ -1744,7 +2820,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1774,7 +2850,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1802,7 +2878,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1841,6 +2917,14 @@
         "operationId": "completionRate",
         "parameters": [
           {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "month",
             "required": false,
@@ -1868,11 +2952,11 @@
     },
     "/api/tasks/{taskId}": {
       "get": {
-        "operationId": "detail",
+        "operationId": "detail_1",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1909,7 +2993,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1958,7 +3042,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -1995,7 +3079,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2044,7 +3128,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2093,7 +3177,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2142,7 +3226,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2175,13 +3259,147 @@
         ]
       }
     },
-    "/api/teams/{teamId}/members": {
+    "/api/teams": {
       "get": {
-        "operationId": "members",
+        "operationId": "teamList",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "页码从 0 起，默认 0",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数，默认 20，范围 1–100",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTeamSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "分页读取团队集合",
+        "tags": [
+          "团队"
+        ]
+      },
+      "post": {
+        "operationId": "teamCreate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTeamDetail"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "创建团队",
+        "tags": [
+          "团队"
+        ]
+      }
+    },
+    "/api/teams/count": {
+      "get": {
+        "operationId": "teamCount",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCountResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "读取团队数",
+        "tags": [
+          "团队"
+        ]
+      }
+    },
+    "/api/teams/{teamId}": {
+      "delete": {
+        "operationId": "teamDelete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2192,7 +3410,133 @@
             "name": "teamId",
             "required": true,
             "schema": {
-              "format": "int64",
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "逻辑删除团队",
+        "tags": [
+          "团队"
+        ]
+      },
+      "get": {
+        "operationId": "teamDetail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "teamId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTeamDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "读取单个团队详情",
+        "tags": [
+          "团队"
+        ]
+      },
+      "put": {
+        "operationId": "teamUpdate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "teamId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTeamDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "修改团队",
+        "tags": [
+          "团队"
+        ]
+      }
+    },
+    "/api/teams/{teamId}/members": {
+      "get": {
+        "operationId": "members",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "teamId",
+            "required": true,
+            "schema": {
+              "format": "int32",
               "type": "integer"
             }
           },
@@ -2222,7 +3566,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResponseUserTeamRelationResponse"
+                  "$ref": "#/components/schemas/ApiResponsePageResultUserTeamRelationResponse"
                 }
               }
             },
@@ -2238,7 +3582,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2249,7 +3593,7 @@
             "name": "teamId",
             "required": true,
             "schema": {
-              "format": "int64",
+              "format": "int32",
               "type": "integer"
             }
           }
@@ -2287,7 +3631,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2298,7 +3642,7 @@
             "name": "teamId",
             "required": true,
             "schema": {
-              "format": "int64",
+              "format": "int32",
               "type": "integer"
             }
           },
@@ -2329,13 +3673,438 @@
         ]
       }
     },
+    "/api/user-departments": {
+      "delete": {
+        "operationId": "userDepartmentRemove",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "移除用户—部门关系",
+        "tags": [
+          "用户—部门关系"
+        ]
+      },
+      "get": {
+        "operationId": "userDepartmentRead",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "userId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptId",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListUserDepartmentEntry"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "按任一端读取用户—部门关系集合",
+        "tags": [
+          "用户—部门关系"
+        ]
+      },
+      "post": {
+        "operationId": "userDepartmentAdd",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDepartmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUserDepartmentEntry"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "新增用户—部门关系",
+        "tags": [
+          "用户—部门关系"
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInitialPasswordDelivered"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/users/active-count": {
+      "get": {
+        "operationId": "activeCount",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseActiveCount"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}": {
+      "get": {
+        "operationId": "detail",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      },
+      "put": {
+        "operationId": "update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/disable": {
+      "post": {
+        "operationId": "disable_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/password-reset": {
+      "post": {
+        "operationId": "resetPassword",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInitialPasswordDelivered"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
     "/api/users/{userId}/teams": {
       "get": {
         "operationId": "teams",
         "parameters": [
           {
             "in": "header",
-            "name": "X-Actor-User-Id",
+            "name": "Authorization",
             "required": false,
             "schema": {
               "type": "string"
@@ -2376,7 +4145,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResponseUserTeamRelationResponse"
+                  "$ref": "#/components/schemas/ApiResponsePageResultUserTeamRelationResponse"
                 }
               }
             },
@@ -2388,5 +4157,19 @@
         ]
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "description": "部门组织单元的读取与维护",
+      "name": "部门"
+    },
+    {
+      "description": "团队组织单元的读取与维护",
+      "name": "团队"
+    },
+    {
+      "description": "用户与部门的多对多归属关系",
+      "name": "用户—部门关系"
+    }
+  ]
 }

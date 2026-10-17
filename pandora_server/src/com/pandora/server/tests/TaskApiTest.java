@@ -4,10 +4,14 @@ import com.pandora.server.controller.TaskController;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSubmissionResponse;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.requests.TaskSource;
 import com.pandora.server.services.ApiException;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -46,6 +50,8 @@ class TaskApiTest {
 
     private static final long 员工 = 5L;
 
+    private static final String AUTHORIZATION = "Bearer task-test-token";
+
     private static final TaskDetailResponse SAMPLE = new TaskDetailResponse(
             1L,
             "写周报",
@@ -70,6 +76,25 @@ class TaskApiTest {
     @MockitoBean
     private TaskService taskService;
 
+    @MockitoBean
+    private PermissionService permissions;
+
+    /**
+     * Web 切片不启动真实认证；身份解析由共享 {@link PermissionService} 负责，
+     * 这里只验证控制器确实从它取操作者、并且不再读取自报标识头。
+     */
+    @BeforeEach
+    void authenticate() {
+        when(permissions.currentActor(any())).thenAnswer(invocation -> {
+            String token = invocation.getArgument(0);
+            if (token == null || token.isBlank()) {
+                throw ApiException.unauthenticated();
+            }
+            return new UserFact(员工, Role.EMPLOYEE);
+        });
+        when(permissions.currentActor("Bearer invalid")).thenThrow(ApiException.unauthenticated());
+    }
+
     // ── 成功响应 ─────────────────────────────────────────────────
 
     @Test
@@ -79,7 +104,7 @@ class TaskApiTest {
                 .thenReturn(new TaskSubmissionResponse(SAMPLE, null));
 
         mockMvc.perform(post("/api/tasks")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
                 .andExpect(status().isOk())
@@ -97,14 +122,14 @@ class TaskApiTest {
                 .thenReturn(new TaskSubmissionResponse(SAMPLE, null));
 
         mockMvc.perform(post("/api/tasks")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<Long> actor = ArgumentCaptor.forClass(Long.class);
         verify(taskService).create(actor.capture(), any(TaskCreateRequest.class));
-        assertEquals(员工, actor.getValue(), "操作者来自请求，由服务层判定其权限");
+        assertEquals(员工, actor.getValue(), "操作者来自共享认证边界，由服务层判定其权限");
     }
 
     // ── 错误族 ───────────────────────────────────────────────────
@@ -114,7 +139,7 @@ class TaskApiTest {
     void notFoundFamily() throws Exception {
         when(taskService.detail(anyLong(), anyLong())).thenThrow(ApiException.taskNotFound());
 
-        mockMvc.perform(get("/api/tasks/999").header(TaskController.ACTOR_HEADER, String.valueOf(员工)))
+        mockMvc.perform(get("/api/tasks/999").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
@@ -125,7 +150,7 @@ class TaskApiTest {
     void forbiddenFamily() throws Exception {
         when(taskService.detail(anyLong(), anyLong())).thenThrow(ApiException.forbidden());
 
-        mockMvc.perform(get("/api/tasks/1").header(TaskController.ACTOR_HEADER, String.valueOf(员工)))
+        mockMvc.perform(get("/api/tasks/1").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
     }
@@ -137,7 +162,7 @@ class TaskApiTest {
                 .thenThrow(ApiException.stateConflict("只有进行中的任务可以被终止"));
 
         mockMvc.perform(post("/api/tasks/1/terminate")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工)))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("STATE_CONFLICT"))
                 .andExpect(jsonPath("$.error.message").value("只有进行中的任务可以被终止"));
@@ -150,7 +175,7 @@ class TaskApiTest {
                 .thenThrow(ApiException.validation("endTime", "结束时间不能早于开始时间"));
 
         mockMvc.perform(post("/api/tasks")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
                 .andExpect(status().isBadRequest())
@@ -160,7 +185,7 @@ class TaskApiTest {
     }
 
     @Test
-    @DisplayName("未认证：缺少操作者标识时 401，且不进入服务层")
+    @DisplayName("未认证：缺少共享凭据时 401，且不进入服务层")
     void missingActorIsUnauthenticated() throws Exception {
         mockMvc.perform(get("/api/tasks/1"))
                 .andExpect(status().isUnauthorized())
@@ -170,9 +195,9 @@ class TaskApiTest {
     }
 
     @Test
-    @DisplayName("操作者标识不是数字：同样归入未认证")
+    @DisplayName("共享凭据无效：同样归入未认证")
     void malformedActorIsUnauthenticated() throws Exception {
-        mockMvc.perform(get("/api/tasks/1").header(TaskController.ACTOR_HEADER, "abc"))
+        mockMvc.perform(get("/api/tasks/1").header(TaskController.AUTHORIZATION_HEADER, "Bearer invalid"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
     }
@@ -183,7 +208,7 @@ class TaskApiTest {
         when(taskService.detail(anyLong(), anyLong()))
                 .thenThrow(new IllegalStateException("内部细节-数据库口令是 hunter2"));
 
-        mockMvc.perform(get("/api/tasks/1").header(TaskController.ACTOR_HEADER, String.valueOf(员工)))
+        mockMvc.perform(get("/api/tasks/1").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
                 .andExpect(content().string(not(containsString("hunter2"))))
@@ -196,7 +221,7 @@ class TaskApiTest {
     @DisplayName("请求体字段缺失：400 并指明字段名")
     void blankNameIsRejected() throws Exception {
         mockMvc.perform(post("/api/tasks")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"  \",\"startTime\":\"2026-10-01T09:00:00\","
                                 + "\"endTime\":\"2026-10-05T09:00:00\"}"))
@@ -211,7 +236,7 @@ class TaskApiTest {
     @DisplayName("枚举取值不存在：400 而非 500 —— 拼错一个取值不该看起来像服务端崩了")
     void unknownEnumValueIsValidationFailure() throws Exception {
         mockMvc.perform(post("/api/tasks/1/review")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"decision\":\"MAYBE\"}"))
                 .andExpect(status().isBadRequest())
@@ -222,7 +247,7 @@ class TaskApiTest {
     @DisplayName("查询参数类型不符：400 并指明参数名")
     void wrongQueryParameterTypeIsValidationFailure() throws Exception {
         mockMvc.perform(get("/api/tasks")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .param("status", "NOT_A_STATUS"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -232,7 +257,7 @@ class TaskApiTest {
     @Test
     @DisplayName("完成率月份格式不符：400 并指明字段")
     void malformedMonthIsValidationFailure() throws Exception {
-        mockMvc.perform(get("/api/tasks/completion-rate").param("month", "2026/10"))
+        mockMvc.perform(get("/api/tasks/completion-rate").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION).param("month", "2026/10"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.month").exists());
@@ -243,7 +268,7 @@ class TaskApiTest {
     void failureEnvelopeIsIsomorphic() throws Exception {
         when(taskService.detail(anyLong(), anyLong())).thenThrow(ApiException.forbidden());
 
-        mockMvc.perform(get("/api/tasks/1").header(TaskController.ACTOR_HEADER, String.valueOf(员工)))
+        mockMvc.perform(get("/api/tasks/1").header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(jsonPath("$.data").isEmpty())
                 .andExpect(jsonPath("$.error.fields").exists());
     }
@@ -255,7 +280,7 @@ class TaskApiTest {
                 .thenThrow(ApiException.stateConflict("任务状态已变化"));
 
         mockMvc.perform(post("/api/tasks/1/terminate")
-                        .header(TaskController.ACTOR_HEADER, String.valueOf(员工)))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(jsonPath("$.error.message").value("任务状态已变化"));
     }
 }

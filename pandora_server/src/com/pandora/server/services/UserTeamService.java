@@ -1,7 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.UserTeamRepository;
-import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamRelationResponse;
 import com.pandora.server.schema.UserTeam;
 import org.springframework.data.domain.Page;
@@ -16,6 +16,7 @@ import java.util.List;
  *
  * <p>维护资格由 {@link UserTeamPermission} 判定（矩阵团队增改列 + 组织边界），
  * 用户与团队的存在性、团队负责人与所属部门由 {@link OrganizationFacts} 提供。
+ * 后者的生产实现读取真实用户、团队与用户—部门模块，不再由部署配置驱动。
  *
  * <p>两条不变量：
  * <ol>
@@ -53,7 +54,7 @@ public class UserTeamService {
      * 曾移除过的成员会复活同一行。
      */
     @Transactional
-    public UserTeamRelationResponse addMember(long actorId, long teamId, long userId) {
+    public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {
         requireTeam(teamId);
         requireMaintainer(actorId, teamId);
         if (!organizationFacts.userExists(userId)) {
@@ -74,7 +75,7 @@ public class UserTeamService {
      * 保持成功幂等 —— 重复移除不是错误，也不影响任何其它关系。
      */
     @Transactional
-    public void removeMember(long actorId, long teamId, long userId) {
+    public void removeMember(long actorId, int teamId, long userId) {
         requireTeam(teamId);
         requireMaintainer(actorId, teamId);
         repository.findByUserIdAndTeamId(userId, teamId)
@@ -94,7 +95,7 @@ public class UserTeamService {
      * 操作者参数不参与判定，也不把「组织维护范围」当作「可见范围」。
      */
     @Transactional(readOnly = true)
-    public PageResponse<UserTeamRelationResponse> membersOfTeam(long teamId, int page, int size) {
+    public PageResult<UserTeamRelationResponse> membersOfTeam(int teamId, int page, int size) {
         Paging.requireValid(page, size);
         requireTeam(teamId);
         Page<UserTeam> found = repository.findByTeamIdAndDisabledFalseOrderByIdAsc(
@@ -109,7 +110,7 @@ public class UserTeamService {
      * 不为查询方向改变归属事实。
      */
     @Transactional(readOnly = true)
-    public PageResponse<UserTeamRelationResponse> teamsOfUser(long userId, int page, int size) {
+    public PageResult<UserTeamRelationResponse> teamsOfUser(long userId, int page, int size) {
         Paging.requireValid(page, size);
         if (!organizationFacts.userExists(userId)) {
             throw ApiException.userNotFound();
@@ -121,13 +122,13 @@ public class UserTeamService {
 
     // ── 内部 ─────────────────────────────────────────────────────
 
-    private void requireTeam(long teamId) {
+    private void requireTeam(int teamId) {
         if (!organizationFacts.teamExists(teamId)) {
             throw ApiException.teamNotFound();
         }
     }
 
-    private void requireMaintainer(long actorId, long teamId) {
+    private void requireMaintainer(long actorId, int teamId) {
         if (!permission.canMaintainMembers(actorId, teamId)) {
             throw ApiException.forbidden();
         }
@@ -138,8 +139,8 @@ public class UserTeamService {
      *
      * <p>团队未归属部门同样拒绝：无法核验一致性时放行，等于让这条约束失效。
      */
-    private void requireMemberInTeamDepartment(long teamId, long userId) {
-        Long departmentId = organizationFacts.departmentOfTeam(teamId);
+    private void requireMemberInTeamDepartment(int teamId, long userId) {
+        Integer departmentId = organizationFacts.departmentOfTeam(teamId);
         if (departmentId == null) {
             throw ApiException.validation("teamId", "团队未归属部门，无法维护成员关系");
         }
@@ -148,11 +149,11 @@ public class UserTeamService {
         }
     }
 
-    private PageResponse<UserTeamRelationResponse> toPage(Page<UserTeam> found, int page, int size) {
+    private PageResult<UserTeamRelationResponse> toPage(Page<UserTeam> found, int page, int size) {
         List<UserTeamRelationResponse> items = found.getContent().stream()
                 .map(relation -> new UserTeamRelationResponse(
                         relation.getUserId(), relation.getTeamId()))
                 .toList();
-        return PageResponse.of(items, page, size, found.getTotalElements());
+        return PageResult.of(items, page, size, found.getTotalElements());
     }
 }

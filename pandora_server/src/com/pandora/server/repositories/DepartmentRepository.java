@@ -1,0 +1,55 @@
+package com.pandora.server.repositories;
+
+import com.pandora.server.requests.DepartmentSummary;
+import com.pandora.server.schema.Department;
+import com.pandora.server.schema.RecordStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+
+/**
+ * 部门表的数据访问。
+ *
+ * <p>刻意继承 {@link Repository} 而不是 {@code JpaRepository}：后者的
+ * {@code delete*} 一族会把物理删除能力暴露出来，而全系统只允许逻辑删除
+ * （{@code standard--backend-data-model-common} 的「数据访问层无物理删除」）。
+ * 一句话删掉一个继承，比在评审里逐次核对「没有人调用 delete」可靠。
+ */
+public interface DepartmentRepository extends Repository<Department, Integer> {
+
+    /** 写入或更新一条部门记录。 */
+    Department save(Department department);
+
+    /** 按标识读取仍有效的部门。 */
+    Optional<Department> findByDeptIdAndStatus(Integer deptId, RecordStatus status);
+
+    /**
+     * 集合读取：直接按页取回摘要字段，并把稳定排序的键交给数据库。
+     *
+     * <p>返回的是 {@link DepartmentSummary} 而不是 {@link Department}：投影在查询里完成，
+     * 不把 {@code status}、{@code created_at}、{@code updated_at} 取回来再丢掉
+     * （{@code standard--backend-data-access} 的「读取按场景选择字段并分页」）。
+     * 排序键 {@code deptName}、{@code deptId} 都在摘要里，跨页时不重不漏。
+     */
+    @Query(value = """
+            select new com.pandora.server.requests.DepartmentSummary(d.deptId, d.deptName, d.leaderId)
+            from Department d
+            where d.status = :status and d.deptName like concat('%', :name, '%')
+            order by d.deptName asc, d.deptId asc
+            """,
+            countQuery = """
+            select count(d)
+            from Department d
+            where d.status = :status and d.deptName like concat('%', :name, '%')
+            """)
+    Page<DepartmentSummary> findSummaries(@Param("status") RecordStatus status,
+                                          @Param("name") String name,
+                                          Pageable pageable);
+
+    /** 部门数：只计未逻辑删除的记录。 */
+    long countByStatus(RecordStatus status);
+}

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 
 /**
@@ -36,14 +37,22 @@ public interface UserTeamRepository extends Repository<UserTeam, Long> {
     @Query(value = "insert into user_team (user_id, team_id, disabled) "
             + "values (:userId, :teamId, false) "
             + "on duplicate key update disabled = false", nativeQuery = true)
-    int upsert(@Param("userId") Long userId, @Param("teamId") Long teamId);
+    int upsert(@Param("userId") Long userId, @Param("teamId") Integer teamId);
 
     /** 同一对标识的任意一行（含已失效）。逻辑唯一键保证至多一行。 */
-    Optional<UserTeam> findByUserIdAndTeamId(Long userId, Long teamId);
+    Optional<UserTeam> findByUserIdAndTeamId(Long userId, Integer teamId);
 
     /** 按团队读取有效成员关系，按行标识稳定排序。 */
-    Page<UserTeam> findByTeamIdAndDisabledFalseOrderByIdAsc(Long teamId, Pageable pageable);
+    Page<UserTeam> findByTeamIdAndDisabledFalseOrderByIdAsc(Integer teamId, Pageable pageable);
 
     /** 按用户读取有效团队归属，按行标识稳定排序。 */
     Page<UserTeam> findByUserIdAndDisabledFalseOrderByIdAsc(Long userId, Pageable pageable);
+
+    /**
+     * 该用户在给定团队集合中是否有一条有效成员关系。
+     *
+     * <p>供 {@code TeamMembershipPort} 判断「用户是否为某部门下属团队的有效成员」。
+     * 空集合由调用方直接返回 {@code false}，不把空 {@code IN} 交给数据库。
+     */
+    boolean existsByUserIdAndTeamIdInAndDisabledFalse(Long userId, Collection<Integer> teamIds);
 }

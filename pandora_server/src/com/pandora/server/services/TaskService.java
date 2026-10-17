@@ -2,7 +2,7 @@ package com.pandora.server.services;
 
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.CompletionRateResponse;
-import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskEditRequest;
@@ -12,6 +12,7 @@ import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -118,7 +119,7 @@ public class TaskService {
      * @param statuses 场景的状态边界；为空表示不限制状态
      */
     @Transactional(readOnly = true)
-    public PageResponse<TaskSummaryResponse> list(long actorId,
+    public PageResult<TaskSummaryResponse> list(long actorId,
                                                   Collection<TaskStatus> statuses,
                                                   int page,
                                                   int size) {
@@ -128,22 +129,31 @@ public class TaskService {
                 : List.copyOf(statuses);
         PageRequest pageable = PageRequest.of(page, size);
 
-        List<Long> visibleCreators = visibleCreatorIds(actorId);
-        if (visibleCreators != null && visibleCreators.isEmpty()) {
-            // 一条都看不到。此处直接返回空页，不去发一条 creatorId IN () 的查询：
+        TaskViewScope scope = permission.viewScope(actorId);
+        if (!scope.allowed()) {
+            // 一条都看不到。此处直接返回空页，不去发一条 IN () 的查询：
             // 空集合的 IN 是语法上就说不通的比较，靠它的副作用表达「看不到任何任务」
             // 会让结果取决于数据库对空列表的处理。
-            return PageResponse.of(List.of(), page, size, 0);
+            return PageResult.of(List.of(), page, size, 0);
         }
 
-        Page<Task> found = visibleCreators == null
-                ? repository.findSummaries(boundary, pageable)
-                : repository.findSummariesForCreators(boundary, visibleCreators, pageable);
+        Page<Task> found;
+        if (scope.unrestricted()) {
+            found = repository.findSummaries(boundary, pageable);
+        } else if (scope.associatedUserIds().isEmpty()) {
+            // crt：关联人不参与放行，只按创建者收窄。
+            found = repository.findSummariesForCreators(
+                    boundary, scope.creatorIds(), pageable);
+        } else {
+            // hie/slf：创建者与关联人并集在同一条 SQL 里过滤，分页与 total 同源。
+            found = repository.findSummariesForVisibility(
+                    boundary, scope.creatorIds(), scope.associatedUserIds(), pageable);
+        }
 
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> toSummary(task, actorId))
                 .toList();
-        return PageResponse.of(items, page, size, found.getTotalElements());
+        return PageResult.of(items, page, size, found.getTotalElements());
     }
 
     /** 单对象详情读取。 */
@@ -178,7 +188,10 @@ public class TaskService {
         if (changed && task.getStatus() == TaskStatus.IN_PROGRESS) {
             rejudgeApprovedTask(taskId, task.getCreatorId());
         }
-        return detail(actorId, taskId);
+        // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
+        // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
+        // 合法的写入连同响应一起回滚成 403。
+        return toDetail(requireTask(taskId), actorId);
     }
 
     /**
@@ -250,7 +263,7 @@ public class TaskService {
     @Transactional
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
         Task task = requireTaskForUpdate(taskId);
-        if (!permission.canEdit(actorId, task.getCreatorId())) {
+        if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
             throw ApiException.forbidden();
         }
         if (task.getStatus() == TaskStatus.CLOSED) {
@@ -392,17 +405,19 @@ public class TaskService {
     }
 
     private void requireViewable(long actorId, Task task) {
-        if (!permission.canView(actorId, task.getCreatorId())) {
+        if (!permission.canView(actorId, task.getId(), task.getCreatorId())) {
             throw ApiException.forbidden();
         }
     }
 
     /**
-     * 创建者就是操作者本人，因此「能否创建」就是矩阵里 `crt` 那一格的判定：
+     * 创建者就是操作者本人，因此「能否创建」就是矩阵里创建者准则的判定：
      * 任何职位都可以创建任务，被拦截的职位不能。
+     *
+     * <p>请求体里的关联人不参与这里：创建资格不能由调用方通过把自己列进关联人改变。
      */
     private void requireCreatableBy(long actorId) {
-        if (!permission.canEdit(actorId, actorId)) {
+        if (!permission.canCreate(actorId)) {
             throw ApiException.forbidden();
         }
     }
@@ -437,16 +452,6 @@ public class TaskService {
         }
         String trimmed = detail.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    /**
-     * 可见的创建者集合；{@code null} 表示不受创建者限制。
-     *
-     * <p>判据完全由 {@link TaskPermission#visibleCreatorIds} 给出：集合与详情必须
-     * 对同一对象得出同一结论，两处各判一次就会出现集合里带着按详情判定不该出现的条目。
-     */
-    private List<Long> visibleCreatorIds(long actorId) {
-        return permission.visibleCreatorIds(actorId);
     }
 
     /**

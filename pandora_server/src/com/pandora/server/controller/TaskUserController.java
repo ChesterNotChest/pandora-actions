@@ -1,12 +1,13 @@
 package com.pandora.server.controller;
 
 import com.pandora.server.requests.ApiResponse;
-import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskAssigneesRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import jakarta.validation.Valid;
@@ -25,11 +26,11 @@ import java.util.List;
  * 任务—用户关系接口：关联人、本人关联任务与个人十大任务名单。
  *
  * <p>本类<b>只做请求接入与响应组装</b>：不判资源权限、不判状态前提、不开事务。
- * 那三件事都在 {@link TaskUserService} 上。
+ * 那三件事都在 {@link TaskUserService} 与 {@link TaskService} 上。
  *
- * <p>集合读取的路径都带 {@code /assigned} 这一段，与任务自身的
- * {@code /api/tasks/{taskId}} 分开：单段字面量与路径变量的匹配优先级虽由框架保证，
- * 但没有必要让读代码的人去回忆这条规则。
+ * <p>操作者身份取自共享认证边界 {@link PermissionService#currentActor(String)}，
+ * 不接受客户端自报用户标识。集合读取的路径都带 {@code /assigned} 这一段，
+ * 与任务自身的 {@code /api/tasks/{taskId}} 分开。
  *
  * <p>见 openspec/specs/backend--task-user/spec.md 与
  * openspec/specs/backend--task/spec.md。
@@ -40,12 +41,18 @@ public class TaskUserController {
 
     static final String BASE_PATH = "/api/tasks";
 
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+
     private final TaskUserService taskUserService;
     private final TaskService taskService;
+    private final PermissionService permissions;
 
-    public TaskUserController(TaskUserService taskUserService, TaskService taskService) {
+    public TaskUserController(TaskUserService taskUserService,
+                              TaskService taskService,
+                              PermissionService permissions) {
         this.taskUserService = taskUserService;
         this.taskService = taskService;
+        this.permissions = permissions;
     }
 
     /**
@@ -56,34 +63,34 @@ public class TaskUserController {
      */
     @GetMapping("/assigned/home")
     public ApiResponse<List<TaskSummaryResponse>> home(
-            @RequestHeader(name = ActorHeader.NAME, required = false) String actor) {
-        return ApiResponse.ok(taskUserService.homeTopTen(ActorHeader.actorId(actor)));
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
+        return ApiResponse.ok(taskUserService.homeTopTen(actorId(token)));
     }
 
     /** 个人十大任务的候选：本人全部有效关联且可查看的任务，分页。 */
     @GetMapping("/assigned/candidates")
-    public ApiResponse<PageResponse<TaskSummaryResponse>> candidates(
-            @RequestHeader(name = ActorHeader.NAME, required = false) String actor,
+    public ApiResponse<PageResult<TaskSummaryResponse>> candidates(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(
-                taskUserService.candidateTasks(ActorHeader.actorId(actor), page, size));
+                taskUserService.candidateTasks(actorId(token), page, size));
     }
 
     /** 本人已保存的个人十大任务名单，按展示顺序。 */
     @GetMapping("/assigned/personal-top")
     public ApiResponse<List<PersonalTopTaskResponse>> personalTop(
-            @RequestHeader(name = ActorHeader.NAME, required = false) String actor) {
-        return ApiResponse.ok(taskUserService.personalTop(ActorHeader.actorId(actor)));
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
+        return ApiResponse.ok(taskUserService.personalTop(actorId(token)));
     }
 
     /** 整次替换本人名单。请求体是目标状态，未列出的条目被取消展示。 */
     @PutMapping("/assigned/personal-top")
     public ApiResponse<List<PersonalTopTaskResponse>> replacePersonalTop(
-            @RequestHeader(name = ActorHeader.NAME, required = false) String actor,
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @Valid @RequestBody PersonalTopTasksRequest request) {
         return ApiResponse.ok(taskUserService.replacePersonalTop(
-                ActorHeader.actorId(actor), request.entries()));
+                actorId(token), request.entries()));
     }
 
     /**
@@ -94,10 +101,10 @@ public class TaskUserController {
      */
     @GetMapping("/{taskId}/assignees")
     public ApiResponse<List<Long>> assignees(
-            @RequestHeader(name = ActorHeader.NAME, required = false) String actor,
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId) {
         return ApiResponse.ok(
-                taskUserService.listAssigneeIds(ActorHeader.actorId(actor), taskId));
+                taskUserService.listAssigneeIds(actorId(token), taskId));
     }
 
     /**
@@ -109,10 +116,14 @@ public class TaskUserController {
      */
     @PutMapping("/{taskId}/assignees")
     public ApiResponse<TaskDetailResponse> replaceAssignees(
-            @RequestHeader(name = ActorHeader.NAME, required = false) String actor,
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId,
             @Valid @RequestBody TaskAssigneesRequest request) {
         return ApiResponse.ok(taskService.replaceAssignees(
-                ActorHeader.actorId(actor), taskId, request.userIds()));
+                actorId(token), taskId, request.userIds()));
+    }
+
+    private long actorId(String token) {
+        return permissions.currentActor(token).id();
     }
 }

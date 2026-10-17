@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class UserTeamPermissionTest {
 
-    private static final long 团队 = 10L;
-    private static final long 本人负责团队 = 20L;
+    private static final int 团队 = 10;
+    private static final int 本人负责团队 = 20;
 
     private final FakeActorFacts actors = new FakeActorFacts()
             .admin(1L)
@@ -36,8 +36,8 @@ class UserTeamPermissionTest {
 
     private final FakeOrganizationFacts organization = new FakeOrganizationFacts()
             .user(1L).user(2L).user(3L).user(4L).user(5L).user(6L)
-            .team(团队, 6L, 100L)
-            .team(本人负责团队, 4L, 100L);
+            .team(团队, 6L, 100)
+            .team(本人负责团队, 4L, 100);
 
     private final UserTeamPermission permission = new UserTeamPermission(
             actors, FakePermissionCriteria.authoritativeMatrix(), organization);

@@ -8,6 +8,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.lang.reflect.Field;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,7 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
-    public int upsert(Long userId, Long teamId) {
+    public int upsert(Long userId, Integer teamId) {
         UserTeam relation = findByUserIdAndTeamId(userId, teamId).orElse(null);
         if (relation == null) {
             save(UserTeam.create(userId, teamId));
@@ -56,7 +57,7 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
-    public Optional<UserTeam> findByUserIdAndTeamId(Long userId, Long teamId) {
+    public Optional<UserTeam> findByUserIdAndTeamId(Long userId, Integer teamId) {
         return store.values().stream()
                 .filter(relation -> relation.getUserId().equals(userId)
                         && relation.getTeamId().equals(teamId))
@@ -64,7 +65,7 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
-    public Page<UserTeam> findByTeamIdAndDisabledFalseOrderByIdAsc(Long teamId, Pageable pageable) {
+    public Page<UserTeam> findByTeamIdAndDisabledFalseOrderByIdAsc(Integer teamId, Pageable pageable) {
         return toPage(store.values().stream()
                 .filter(relation -> relation.getTeamId().equals(teamId))
                 .filter(relation -> !relation.isDisabled())
@@ -79,6 +80,17 @@ final class FakeUserTeamRepository implements UserTeamRepository {
                 .filter(relation -> !relation.isDisabled())
                 .sorted(Comparator.comparing(UserTeam::getId))
                 .toList(), pageable);
+    }
+
+    @Override
+    public boolean existsByUserIdAndTeamIdInAndDisabledFalse(Long userId, Collection<Integer> teamIds) {
+        if (teamIds == null || teamIds.isEmpty()) {
+            return false;
+        }
+        return store.values().stream()
+                .anyMatch(relation -> relation.getUserId().equals(userId)
+                        && !relation.isDisabled()
+                        && teamIds.contains(relation.getTeamId()));
     }
 
     // ── 供测试构造与断言 ─────────────────────────────────────────

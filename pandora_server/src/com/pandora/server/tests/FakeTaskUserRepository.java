@@ -153,6 +153,16 @@ final class FakeTaskUserRepository implements TaskUserRepository {
 
     // ── 供测试构造与断言 ─────────────────────────────────────────
 
+    /** 有效关系关联给给定用户的任务标识，模拟可见范围子查询，不读取已失效关系。 */
+    List<Long> taskIdsAssociatedWith(Collection<Long> userIds) {
+        return store.values().stream()
+                .filter(relation -> !relation.isDisabled())
+                .filter(relation -> userIds.contains(relation.getUserId()))
+                .map(TaskUser::getTaskId)
+                .distinct()
+                .toList();
+    }
+
     /** 直接放一条关联（可带展示顺序），绕过服务层 —— 用于构造历史数据。 */
     TaskUser seed(long taskId, long userId, Integer displayOrder) {
         TaskUser relation = TaskUser.create(taskId, userId);

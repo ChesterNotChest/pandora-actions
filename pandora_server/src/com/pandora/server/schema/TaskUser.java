@@ -11,7 +11,7 @@ import jakarta.persistence.UniqueConstraint;
 /**
  * 任务—用户关系：一条「任务 — 关联人」关系，以及该关系上的个人展示顺序。
  *
- * <p>字段集合即表结构（{@code V3__task_user.sql}）。三处刻意如此：
+ * <p>字段集合即表结构（{@code V17__task_user.sql}）。三处刻意如此：
  * <ul>
  *   <li><b>没有创建时间</b> —— 本表不按创建时间排序或追溯起点，
  *       {@code standard--backend-data-model-common} 不为此强制加列。</li>
@@ -87,7 +87,7 @@ public class TaskUser {
     /**
      * 设置个人展示顺序。
      *
-     * <p>取值 1..10 由服务层校验，并由 {@code V3__task_user.sql} 的 CHECK 约束兜底；
+     * <p>取值 1..10 由服务层校验，并由 {@code V17__task_user.sql} 的 CHECK 约束兜底；
      * 本方法不再重复一份业务规则，只负责写入这一列。
      */
     public void showAt(int displayOrder) {

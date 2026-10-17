@@ -3,27 +3,23 @@ package com.pandora.server.services;
 import com.pandora.server.schema.Role;
 
 import java.util.List;
+import java.util.Optional;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 
 /**
  * 任务与关系模块对「操作者是谁、职位多高」的全部依赖，收成这一个接缝。
  *
- * <h2>⚠️ 这是一个临时接缝，不是最终设计</h2>
- *
- * <p>职位的权威来源是 {@code backend--user}（职位集合与人员）。该模块<b>尚未实现</b>，
- * 而任务与关系模块无法在没有身份与职位的情况下判定权限、审核资格与组织范围 ——
- * 因此这里先立一道缝，由 {@link ConfiguredTaskActorFacts} 暂以部署配置实现。
- *
- * <p><b>矩阵不在本接口里。</b>「职位 × 资源 × 操作 → 放行准则」来自
+ * <p>职位的权威来源是 {@code backend--user}：生产实现
+ * {@link UserTaskActorFacts} 读取共享 {@code UserFactsPort}，不再使用部署配置
+ * 或客户端自报身份。矩阵不在本接口里 ——「职位 × 资源 × 操作 → 放行准则」来自
  * {@code role_permission} 表，经 {@link PermissionCriteria} 读取；本接口只回答
- * 「这个人是什么职位」。把矩阵搬进来就等于又抄一份，矩阵一改就会漂移。
+ * 「这个人是什么职位」以及由职位导出的账号范围。
  *
- * <p>它们落地后，本接口的<b>实现</b>改为调用用户模块的服务层实现即可，调用方不动。
+ * <p><b>接缝的边界</b>：本接口不读取请求上下文。当前操作者由控制层经共享
+ * {@code CurrentActorPort} 解析后，把标识作为参数传入 —— 服务层不感知 HTTP。
  *
- * <p><b>接缝的边界</b>：本接口不读取请求上下文。当前操作者由控制层从请求中取出后
- * 作为参数传入 —— 服务层不感知 HTTP。
- *
- * <p>见 openspec/changes/archive/2026-10-17-implement-task-user-and-user-team/design.md
- * 决策 D2、{@code QUESTIONS.md} Q-78 与 Q-91。
+ * <p>见 openspec/specs/backend--task/spec.md 与
+ * openspec/specs/backend--role-permission/spec.md。
  */
 public interface TaskActorFacts {
 
@@ -45,6 +41,11 @@ public interface TaskActorFacts {
      * <p>未登记的用户按员工处理 —— 认不出来的人不应比员工更宽。
      */
     Role roleOf(long userId);
+
+    /** 有效用户的资源事实；生产实现须保留共享用户接口的缺席语义。 */
+    default Optional<UserFact> findUserFact(long userId) {
+        return Optional.of(new UserFact(userId, roleOf(userId)));
+    }
 
     /**
      * 用户的职位层级值，越大越高：

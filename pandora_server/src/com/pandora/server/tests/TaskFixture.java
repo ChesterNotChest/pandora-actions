@@ -62,7 +62,8 @@ final class TaskFixture {
     TaskFixture(FakeActorFacts actors) {
         this.actors = actors;
         this.taskUsers = new FakeTaskUserRepository(repository);
-        this.taskPermission = new TaskPermission(actors, criteria);
+        repository.bindAssociatedTasks(taskUsers::taskIdsAssociatedWith);
+        this.taskPermission = new TaskPermission(actors, criteria, taskUsers);
         this.taskUserService = new TaskUserService(
                 taskUsers, repository, taskPermission, organization);
         this.service = new TaskService(

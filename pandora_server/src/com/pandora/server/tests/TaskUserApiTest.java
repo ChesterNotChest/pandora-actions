@@ -1,16 +1,21 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.controller.TaskController;
 import com.pandora.server.controller.TaskUserController;
-import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.requests.TaskSource;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,6 +56,8 @@ class TaskUserApiTest {
 
     private static final long 员工 = 5L;
 
+    private static final String AUTHORIZATION = "Bearer task-user-test-token";
+
     private static final TaskSummaryResponse TASK = new TaskSummaryResponse(
             1L,
             "写周报",
@@ -69,6 +76,20 @@ class TaskUserApiTest {
     @MockitoBean
     private TaskService taskService;
 
+    @MockitoBean
+    private PermissionService permissions;
+
+    @BeforeEach
+    void authenticate() {
+        when(permissions.currentActor(any())).thenAnswer(invocation -> {
+            String token = invocation.getArgument(0);
+            if (token == null || token.isBlank()) {
+                throw ApiException.unauthenticated();
+            }
+            return new UserFact(员工, Role.EMPLOYEE);
+        });
+    }
+
     // ── 成功响应 ─────────────────────────────────────────────────
 
     @Test
@@ -77,7 +98,7 @@ class TaskUserApiTest {
         when(taskUserService.homeTopTen(员工)).thenReturn(List.of(TASK));
 
         mockMvc.perform(get("/api/tasks/assigned/home")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工)))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].id").value(1))
@@ -85,18 +106,18 @@ class TaskUserApiTest {
     }
 
     @Test
-    @DisplayName("候选：分页外壳含 hasNext 与 total")
+    @DisplayName("候选：分页外壳含 last 与 total")
     void candidatesCarryPagingContract() throws Exception {
         when(taskUserService.candidateTasks(员工, 0, 10))
-                .thenReturn(PageResponse.of(List.of(TASK), 0, 10, 15));
+                .thenReturn(PageResult.of(List.of(TASK), 0, 10, 15));
 
         mockMvc.perform(get("/api/tasks/assigned/candidates")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .param("page", "0")
                         .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].id").value(1))
-                .andExpect(jsonPath("$.data.hasNext").value(true))
+                .andExpect(jsonPath("$.data.last").value(false))
                 .andExpect(jsonPath("$.data.total").value(15));
     }
 
@@ -107,7 +128,7 @@ class TaskUserApiTest {
                 .thenReturn(List.of(new PersonalTopTaskResponse(1, TASK)));
 
         mockMvc.perform(get("/api/tasks/assigned/personal-top")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工)))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].displayOrder").value(1))
                 .andExpect(jsonPath("$.data[0].task.id").value(1));
@@ -120,7 +141,7 @@ class TaskUserApiTest {
                 .thenReturn(List.of(new PersonalTopTaskResponse(1, TASK)));
 
         mockMvc.perform(put("/api/tasks/assigned/personal-top")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"entries\":[{\"taskId\":1,\"displayOrder\":1}]}"))
                 .andExpect(status().isOk())
@@ -154,13 +175,13 @@ class TaskUserApiTest {
         when(taskService.replaceAssignees(anyLong(), anyLong(), anyList())).thenReturn(detail);
 
         mockMvc.perform(get("/api/tasks/1/assignees")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工)))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0]").value(2))
                 .andExpect(jsonPath("$.data[1]").value(3));
 
         mockMvc.perform(put("/api/tasks/1/assignees")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userIds\":[2]}"))
                 .andExpect(status().isOk())
@@ -176,7 +197,7 @@ class TaskUserApiTest {
         when(taskUserService.personalTop(员工)).thenThrow(ApiException.assignmentNotFound());
 
         mockMvc.perform(get("/api/tasks/assigned/personal-top")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工)))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
@@ -188,7 +209,7 @@ class TaskUserApiTest {
                 .thenThrow(ApiException.forbidden());
 
         mockMvc.perform(put("/api/tasks/1/assignees")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userIds\":[2]}"))
                 .andExpect(status().isForbidden())
@@ -202,7 +223,7 @@ class TaskUserApiTest {
                 .thenThrow(ApiException.stateConflict("展示顺序冲突，名单未改变"));
 
         mockMvc.perform(put("/api/tasks/assigned/personal-top")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"entries\":[]}"))
                 .andExpect(status().isConflict())
@@ -216,7 +237,7 @@ class TaskUserApiTest {
                 .thenThrow(ApiException.validation("size", "每页条数须在 1 到 100 之间"));
 
         mockMvc.perform(get("/api/tasks/assigned/candidates")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .param("size", "500"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -224,7 +245,7 @@ class TaskUserApiTest {
     }
 
     @Test
-    @DisplayName("未认证：缺少操作者标识时 401，且不进入服务层")
+    @DisplayName("未认证：缺少共享凭据时 401，且不进入服务层")
     void missingActorIsUnauthenticated() throws Exception {
         mockMvc.perform(get("/api/tasks/assigned/home"))
                 .andExpect(status().isUnauthorized())
@@ -240,7 +261,7 @@ class TaskUserApiTest {
                 .thenThrow(new IllegalStateException("内部细节-hunter2"));
 
         mockMvc.perform(get("/api/tasks/assigned/personal-top")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工)))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
                 .andExpect(content().string(not(containsString("hunter2"))));
@@ -262,7 +283,7 @@ class TaskUserApiTest {
         body.append("]}");
 
         mockMvc.perform(put("/api/tasks/assigned/personal-top")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body.toString()))
                 .andExpect(status().isBadRequest())
@@ -275,17 +296,12 @@ class TaskUserApiTest {
     @DisplayName("关联人列表缺失：400 并指明字段")
     void missingAssigneeListIsRejected() throws Exception {
         mockMvc.perform(put("/api/tasks/1/assignees")
-                        .header(TaskUserControllerActor.NAME, String.valueOf(员工))
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.userIds").exists());
 
         verifyNoInteractions(taskUserService);
-    }
-
-    /** 复用生产常量的头名，避免测试与实现各写一份字符串。 */
-    private static final class TaskUserControllerActor {
-        private static final String NAME = com.pandora.server.controller.TaskController.ACTOR_HEADER;
     }
 }

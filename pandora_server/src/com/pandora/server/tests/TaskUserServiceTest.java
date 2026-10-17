@@ -3,6 +3,10 @@ package com.pandora.server.tests;
 import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.ApiException;
@@ -149,15 +153,61 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("读取关联人核验任务查看权限")
+    @DisplayName("读取关联人核验任务查看权限：有效关联人可读，无关且创建者更高者被拒")
     void listingAssigneesRequiresViewPermission() {
         long taskId = createTaskAs(TaskFixture.管理员, 5);
-        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.管理员, taskId, List.of(TaskFixture.管理员));
+
+        assertEquals(List.of(TaskFixture.管理员),
+                fixture.taskUserService.listAssigneeIds(TaskFixture.管理员, taskId),
+                "创建者与管理端完全放行");
 
         ApiException failure = assertThrows(ApiException.class, () ->
                 fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId));
 
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode(),
+                "员工既非创建者、也非关联人，创建者职位还高于自己");
+    }
+
+    @Test
+    @DisplayName("经任务关联可查看创建者更高的任务：详情、列表与本人关联任务同源")
+    void associationGrantsViewOnTaskCreatedByHigherRole() {
+        long taskId = createTaskAs(TaskFixture.管理员, 5);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
+
+        assertEquals(taskId, fixture.service.detail(TaskFixture.员工, taskId).id(),
+                "员工经关联获得查看权限");
+        assertTrue(fixture.service.list(TaskFixture.员工, null, 0, 10).items().stream()
+                        .anyMatch(item -> item.id() == taskId),
+                "集合读取与详情同源");
+        assertEquals(List.of(taskId), fixture.taskUserService.homeTopTen(TaskFixture.员工)
+                .stream().map(TaskSummaryResponse::id).toList());
+        assertEquals(1, fixture.taskUserService
+                .candidateTasks(TaskFixture.员工, 0, 20).total());
+        assertEquals(List.of(TaskFixture.员工),
+                fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId),
+                "关联人读取也使用同一查看判定");
+    }
+
+    @Test
+    @DisplayName("关联失效后立即失去查看：详情、列表与本人关联任务都不再放行")
+    void disabledRelationNoLongerGrantsView() {
+        long taskId = createTaskAs(TaskFixture.管理员, 5);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
+        fixture.service.detail(TaskFixture.员工, taskId);
+
+        fixture.taskUserService.replaceAssignees(TaskFixture.管理员, taskId, List.of());
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.service.detail(TaskFixture.员工, taskId));
         assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+        assertTrue(fixture.service.list(TaskFixture.员工, null, 0, 10).items().isEmpty());
+        assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
+        assertThrows(ApiException.class, () ->
+                fixture.taskUserService.listAssigneeIds(TaskFixture.员工, taskId));
     }
 
     @Test
@@ -247,14 +297,18 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("无查看权限的关联任务不出现在主页与候选中")
+    @DisplayName("关联但无查看权限：crt 查看准则下关联人不自动获得查看，主页与候选都排除")
     void unviewableAssignedTasksAreExcluded() {
+        // 权威矩阵的任务看列没有 crt；这里显式改成 crt，验证「无查看权限」分支仍成立。
+        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
+                PermissionResource.task, PermissionCriterion.crt);
         long hidden = createTaskAs(TaskFixture.管理员, 3);
         fixture.taskUserService.replaceAssignees(TaskFixture.管理员, hidden, List.of(TaskFixture.员工));
 
         assertTrue(fixture.taskUserService.homeTopTen(TaskFixture.员工).isEmpty());
         assertEquals(0, fixture.taskUserService
                 .candidateTasks(TaskFixture.员工, 0, 20).total());
+        assertTrue(fixture.taskUserService.personalTop(TaskFixture.员工).isEmpty());
     }
 
     @Test
@@ -291,10 +345,10 @@ class TaskUserServiceTest {
         var secondPage = fixture.taskUserService.candidateTasks(TaskFixture.员工, 1, 10);
 
         assertEquals(10, firstPage.items().size());
-        assertTrue(firstPage.hasNext());
+        assertFalse(firstPage.last());
         assertEquals(15, firstPage.total());
         assertEquals(5, secondPage.items().size());
-        assertFalse(secondPage.hasNext());
+        assertTrue(secondPage.last());
 
         Set<Long> union = new HashSet<>();
         firstPage.items().forEach(item -> union.add(item.id()));
@@ -420,6 +474,9 @@ class TaskUserServiceTest {
     @Test
     @DisplayName("无查看权限的任务不能被选入名单")
     void rejectsUnviewableTask() {
+        // 把员工的任务看准则改成 crt：关联事实存在，但查看仍只认创建者。
+        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
+                PermissionResource.task, PermissionCriterion.crt);
         long taskId = createTaskAs(TaskFixture.管理员, 1);
         fixture.taskUserService.replaceAssignees(
                 TaskFixture.管理员, taskId, List.of(TaskFixture.员工));
@@ -441,8 +498,8 @@ class TaskUserServiceTest {
                 TaskFixture.员工, taskId, List.of(TaskFixture.队长));
 
         var permission = fixture.taskPermission;
-        assertFalse(permission.canEdit(TaskFixture.队长, TaskFixture.员工));
-        assertTrue(permission.canView(TaskFixture.队长, TaskFixture.员工));
+        assertFalse(permission.canEdit(TaskFixture.队长, taskId, TaskFixture.员工));
+        assertTrue(permission.canView(TaskFixture.队长, taskId, TaskFixture.员工));
 
         List<PersonalTopTaskResponse> saved = fixture.taskUserService.replacePersonalTop(
                 TaskFixture.队长, List.of(new PersonalTopTasksRequest.Entry(taskId, 1)));

@@ -101,10 +101,11 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
                                           Pageable pageable);
 
     /**
-     * 本人关联任务，且创建者属于给定集合 —— 供「自己或下级」的可见范围使用。
+     * 本人关联任务，且创建者属于给定集合 —— 供 {@code crt} 这类只认创建者的查看准则使用。
      *
-     * <p>{@code creatorIds} 为空时调用方应直接返回空页而不查询：空集合的 {@code IN}
-     * 在 SQL 里是没有意义的比较，不该靠它的副作用表达「什么都看不到」。
+     * <p>`hie`/`slf` 下「本人关联」本身就成立，不再按创建者收窄；那两类准则直接使用
+     * {@link #findAssignedTasks}。{@code creatorIds} 为空时调用方应直接返回空页而不查询：
+     * 空集合的 {@code IN} 在 SQL 里是没有意义的比较，不该靠它的副作用表达「什么都看不到」。
      */
     default Page<Task> findAssignedTasksForCreators(Long userId,
                                                     Collection<Long> creatorIds,

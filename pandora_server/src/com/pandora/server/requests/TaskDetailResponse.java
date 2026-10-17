@@ -17,7 +17,7 @@ import java.util.List;
  * <p>{@code source} 是相对<b>发起本次读取的用户</b>算出的判定，因此同一条任务对不同
  * 用户可以得到不同取值 —— 这正是它不能是存储列的原因。
  *
- * <p>{@code assigneeIds} 只含用户标识，不含姓名：姓名属尚未实现的用户模块，
+ * <p>{@code assigneeIds} 只含用户标识，不含姓名：姓名由用户模块的读取接口提供，
  * 不在关系模块里复制一份可能过期的副本。关联人不等于创建者，也不自动成为审核人。
  *
  * <p>见 openspec/specs/backend--task/spec.md、openspec/specs/backend--task-user/spec.md

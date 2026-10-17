@@ -27,7 +27,8 @@ import java.util.Optional;
  *
  * <p>「自己或下级」的可见范围若在内存里过滤，分页就是错的：被筛掉的条目会占掉
  * 一页里的名额，客户端拿到偏短的页、{@code total} 偏大，翻页时还会漏项。
- * 故本层按创建者集合过滤，排序与分页都在过滤后的集合上进行。
+ * 故本层按创建者与有效关联人两侧过滤，排序与分页都在过滤后的集合上进行；
+ * 两侧的并集写在一条 JPQL 里，{@code countQuery} 使用同一条件。
  *
  * <p>见 openspec/specs/backend--task/spec.md、
  * openspec/specs/standard--api-read-pattern/spec.md 与
@@ -90,7 +91,7 @@ public interface TaskRepository extends Repository<Task, Long> {
                                       Pageable pageable);
 
     /**
-     * 集合读取：按创建者集合收窄，供「自己或下级」的查看准则使用。
+     * 集合读取：只按创建者集合收窄，供 {@code crt} 这类不读取关联事实的查看准则使用。
      *
      * <p>{@code creatorIds} 为空时调用方应直接返回空页而不查询 —— 空集合的 {@code IN}
      * 在 SQL 里是无意义的比较，不该靠它的副作用表达「什么都看不到」。
@@ -107,6 +108,42 @@ public interface TaskRepository extends Repository<Task, Long> {
                                                  @Param("firstStatus") TaskStatus firstStatus,
                                                  @Param("creatorIds") Collection<Long> creatorIds,
                                                  Pageable pageable);
+
+    /**
+     * 集合读取：创建者属于给定集合，<b>或</b>任务经有效关系关联给给定用户。
+     *
+     * <p>这是 `hie`/`slf` 的集合口径：两项条件在<b>同一条 SQL</b> 里合并，过滤先于
+     * 排序与分页。若改成取回后再按关联裁剪，被裁掉的条目会占掉一页的名额，
+     * {@code total} 也会偏大 —— 那正是本条要求把可见范围落到仓储的原因。
+     *
+     * <p>{@code associatedUserIds} 为空时调用方应走
+     * {@link #findSummariesForCreatorsOrderedBy}，不要构造空集合的 {@code IN}；
+     * {@code creatorIds} 与 {@code associatedUserIds} 同时为空则完全看不到任务，
+     * 应由调用方直接返回空页。
+     */
+    default Page<Task> findSummariesForVisibility(Collection<TaskStatus> statuses,
+                                                  Collection<Long> creatorIds,
+                                                  Collection<Long> associatedUserIds,
+                                                  Pageable pageable) {
+        return findSummariesForVisibilityOrderedBy(
+                statuses, TaskStatus.IN_PROGRESS, creatorIds, associatedUserIds, pageable);
+    }
+
+    @Query(value = "SELECT t " + FILTER
+            + " AND (t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu "
+            + "WHERE tu.userId IN :associatedUserIds AND tu.disabled = false)) "
+            + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER
+                    + " AND (t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu "
+                    + "WHERE tu.userId IN :associatedUserIds AND tu.disabled = false))")
+    Page<Task> findSummariesForVisibilityOrderedBy(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            Pageable pageable);
 
     /**
      * 完成率的分子：结束时间落在 {@code [from, to)} 内、且状态为给定值的任务数。

@@ -1,9 +1,13 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.requests.PageResponse;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
@@ -158,39 +162,129 @@ class TaskServiceTest {
         fixture.service.create(员工, createRequest("员工二", at(1), at(6)));
         fixture.service.create(队长, createRequest("队长的任务", at(1), at(7)));
 
-        PageResponse<TaskSummaryResponse> byEmployee = fixture.service.list(员工, null, 0, 10);
+        PageResult<TaskSummaryResponse> byEmployee = fixture.service.list(员工, null, 0, 10);
         assertEquals(2, byEmployee.total(), "员工看不到队长创建的任务");
         assertTrue(byEmployee.items().stream().allMatch(item -> item.source() == TaskSource.PERSONAL));
 
-        PageResponse<TaskSummaryResponse> byDepartmentHead = fixture.service.list(老总, null, 0, 10);
+        PageResult<TaskSummaryResponse> byDepartmentHead = fixture.service.list(老总, null, 0, 10);
         assertEquals(3, byDepartmentHead.total(), "老总看自己或下级：三名下级创建的任务都可见");
+    }
+
+    @Test
+    @DisplayName("集合读取：创建者与关联人取并集，关联给本人或下级的任务也进入可见范围")
+    void listIncludesTasksAssociatedWithSelfOrSubordinates() {
+        fixture.repository.seed(1, 队长, TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
+        fixture.repository.seed(2, 创始人, TaskStatus.IN_PROGRESS, at(1), at(6), at(1), null);
+        fixture.taskUsers.seed(2, 老总, null);
+        fixture.repository.seed(3, 创始人, TaskStatus.IN_PROGRESS, at(1), at(7), at(1), null);
+        fixture.taskUsers.seed(3, 队长, null);
+        fixture.repository.seed(4, 创始人, TaskStatus.IN_PROGRESS, at(1), at(8), at(1), null);
+        fixture.taskUsers.seed(4, 创始人, null);
+
+        PageResult<TaskSummaryResponse> first = fixture.service.list(老总, null, 0, 2);
+        PageResult<TaskSummaryResponse> second = fixture.service.list(老总, null, 1, 2);
+
+        assertEquals(3, first.total(), "创建者一侧与关联人一侧合并后的总数");
+        assertEquals(2, first.items().size());
+        assertFalse(first.last());
+        assertEquals(3, second.total(), "分页 total 与过滤同源");
+        assertEquals(List.of(3L), second.items().stream().map(TaskSummaryResponse::id).toList());
+        assertTrue(second.last());
+
+        assertEquals(2L, fixture.service.detail(老总, 2L).id(), "自己的关联可查看");
+        assertEquals(3L, fixture.service.detail(老总, 3L).id(), "下级的关联可查看");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.detail(老总, 4L)).getCode(),
+                "关联给同级的任务不因关联放行");
+    }
+
+    @Test
+    @DisplayName("员工经任务关联可查看创建者更高的任务，详情与列表一致")
+    void employeeSeesTaskAssociatedByHigherCreator() {
+        long taskId = fixture.service.create(管理员,
+                createRequest("派发给员工", at(1), at(5), List.of(员工))).task().id();
+
+        assertEquals(taskId, fixture.service.detail(员工, taskId).id());
+        assertEquals(1, fixture.service.list(员工, null, 0, 10).total());
+    }
+
+    @Test
+    @DisplayName("创建者准则不因关联放行编辑或关联人维护，审核资格也不因关联产生")
+    void associationDoesNotGrantCreatorCriterionActions() {
+        long taskId = fixture.service.create(管理员,
+                createRequest("管理任务", at(1), at(5), List.of(队长))).task().id();
+
+        assertEquals(taskId, fixture.service.detail(队长, taskId).id(), "查看按 hie 放行");
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.edit(队长, taskId, editRequest("越权", at(1), at(5)))).getCode());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.replaceAssignees(队长, taskId, List.of(员工))).getCode());
+        assertFalse(fixture.taskPermission.canReview(队长, 管理员),
+                "关联人不因关联成为审核人");
+    }
+
+    @Test
+    @DisplayName("部门老总的 hie 增改也使用关联事实：关联给本人即可编辑")
+    void departmentHeadCanEditTaskAssociatedToSelf() {
+        long taskId = fixture.service.create(创始人,
+                createRequest("创始任务", at(1), at(5), List.of(老总))).task().id();
+
+        TaskSubmissionResponse response = fixture.service.edit(
+                老总, taskId, editRequest("老总修改", at(1), at(6)));
+
+        assertEquals("老总修改", response.task().name());
+    }
+
+    @Test
+    @DisplayName("部门老总经关联获得增改权，可整组替换关联人；移除自己也不回滚")
+    void departmentHeadCanReplaceAssigneesThroughAssociation() {
+        long taskId = fixture.service.create(创始人,
+                createRequest("创始任务", at(1), at(5), List.of(老总))).task().id();
+
+        var updated = fixture.service.replaceAssignees(老总, taskId, List.of());
+
+        assertTrue(updated.assigneeIds().isEmpty(),
+                "增改权限在写入前已核验；返回操作结果不应因关联消失而回滚");
+    }
+
+    @Test
+    @DisplayName("创建资格不读取请求体关联人：把自己列为关联人不能突破创建拦截")
+    void creationQualificationCannotBeRaisedByAssignees() {
+        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.edit,
+                PermissionResource.task, PermissionCriterion.stp);
+
+        ApiException failure = assertThrows(ApiException.class, () -> fixture.service.create(
+                员工, createRequest("自我提升", at(1), at(5), List.of(员工))));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+        assertEquals(0, fixture.repository.all().size());
     }
 
     @Test
     @DisplayName("空结果是成功：没有可见任务时返回空集合而非错误")
     void emptyResultIsSuccess() {
-        PageResponse<TaskSummaryResponse> page = fixture.service.list(员工, null, 0, 10);
+        PageResult<TaskSummaryResponse> page = fixture.service.list(员工, null, 0, 10);
 
         assertEquals(0, page.total());
         assertTrue(page.items().isEmpty());
-        assertFalse(page.hasNext());
+        assertTrue(page.last());
     }
 
     @Test
-    @DisplayName("分页结束判据明确：末页 hasNext 为 false，无需靠条数猜测")
+    @DisplayName("分页结束判据明确：末页 last 为 true，无需靠条数猜测")
     void lastPageIsExplicit() {
         fixture.service.create(员工, createRequest("一", at(1), at(5)));
         fixture.service.create(员工, createRequest("二", at(1), at(6)));
         fixture.service.create(员工, createRequest("三", at(1), at(7)));
 
-        PageResponse<TaskSummaryResponse> first = fixture.service.list(员工, null, 0, 2);
+        PageResult<TaskSummaryResponse> first = fixture.service.list(员工, null, 0, 2);
         assertEquals(3, first.total());
         assertEquals(2, first.items().size());
-        assertTrue(first.hasNext());
+        assertFalse(first.last());
 
-        PageResponse<TaskSummaryResponse> second = fixture.service.list(员工, null, 1, 2);
+        PageResult<TaskSummaryResponse> second = fixture.service.list(员工, null, 1, 2);
         assertEquals(1, second.items().size());
-        assertFalse(second.hasNext(), "末页给出明确的结束判据");
+        assertTrue(second.last(), "末页给出明确的结束判据");
     }
 
     @Test

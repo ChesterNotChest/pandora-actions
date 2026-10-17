@@ -1,14 +1,16 @@
 package com.pandora.server.services;
 
+import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -26,12 +28,12 @@ import java.util.List;
  * 一名团队长不能编辑下属创建的任务（员工与团队长用 `crt` 准则），却<em>可以</em>审核它。
  * 合并成一个「有没有权限」的布尔值，这个区别就消失了。
  *
- * <p>准则的解释放在这里而不是 {@link PermissionCriteria} 里：`crt` 对任务是「创建者」、
- * 对部门是「负责人」—— 只有任务模块知道任务的资源本身关联人是谁。
+ * <p><b>关联事实</b>：任务的关联人来自 {@code task_user}，只认有效关系
+ * （{@code disabled = false}）。`hie` 与 `slf` 把关联人纳入判定，`crt` 仍只比较创建者。
+ * 因此「本人关联」在查看与增改上都能成立，而不会把关联人提升成创建者或审核人。
  *
- * <p><b>已知缺口</b>：`slf`（自己相关）在任务上还应包含经任务—用户关系产生的关联人；
- * 本判定只比较创建者，见 {@code QUESTIONS.md} Q-87。当前矩阵的任务看列没有 `slf`，
- * 因此暂无可见差异。
+ * <p>本类直接读取关系仓储，而不是依赖 {@link TaskUserService}：后者已经依赖本类，
+ * 反向依赖会形成构造环。关系仓储只提供事实，不参与权限判定。
  *
  * <p>见 openspec/specs/backend--role-permission/spec.md 的权威矩阵与
  * openspec/specs/backend--task/spec.md 的审核合同。
@@ -41,20 +43,37 @@ public class TaskPermission {
 
     private final TaskActorFacts actorFacts;
     private final PermissionCriteria criteria;
+    private final TaskUserRepository taskUsers;
 
-    public TaskPermission(TaskActorFacts actorFacts, PermissionCriteria criteria) {
+    public TaskPermission(TaskActorFacts actorFacts,
+                          PermissionCriteria criteria,
+                          TaskUserRepository taskUsers) {
         this.actorFacts = actorFacts;
         this.criteria = criteria;
+        this.taskUsers = taskUsers;
     }
 
-    /** 任务 看。 */
-    public boolean canView(long actorId, long creatorId) {
-        return allows(actorId, PermissionOperation.view, creatorId);
+    /** 任务 看。关联事实只取有效关系；`crt` 仍只认创建者。 */
+    public boolean canView(long actorId, long taskId, long creatorId) {
+        return allows(actorId, PermissionOperation.view, taskId, creatorId);
     }
 
     /** 任务 增改。删除是逻辑删除，与新增、修改同属此类。 */
-    public boolean canEdit(long actorId, long creatorId) {
-        return allows(actorId, PermissionOperation.edit, creatorId);
+    public boolean canEdit(long actorId, long taskId, long creatorId) {
+        return allows(actorId, PermissionOperation.edit, taskId, creatorId);
+    }
+
+    /**
+     * 创建资格：只比较操作者本人作为创建者，不读取任何关联事实。
+     *
+     * <p>创建请求里的关联人是任务的<b>内容</b>，不是判定输入。若让创建入口带着请求体
+     * 关联人走资源判定，调用方就能通过「把自己列为关联人」改变创建资格；创建时尚无
+     * 任务标识，关联事实也还不存在，这种提升在语义上本就不成立。
+     */
+    public boolean canCreate(long actorId) {
+        UserFact actor = fact(actorId);
+        return PermissionEvaluator.allows(
+                actor, criterion(actorId, PermissionOperation.edit), ResourceFacts.ownedBy(actor));
     }
 
     /**
@@ -62,9 +81,13 @@ public class TaskPermission {
      *
      * <p>刻意<b>不</b>复用 {@link #canEdit}：管理员与创始人同级，因而管理员审不了创始人
      * 创建的任务 —— 若复用完全放行的增改准则，这条资格就被绕过了。
+     *
+     * <p>关联事实也不参与：成为关联人不授予审核资格。
      */
     public boolean canReview(long actorId, long creatorId) {
-        return PermissionEvaluator.canAudit(fact(actorId), fact(creatorId));
+        return actorFacts.findUserFact(creatorId)
+                .map(creator -> PermissionEvaluator.canAudit(fact(actorId), creator))
+                .orElse(false);
     }
 
     /**
@@ -78,32 +101,54 @@ public class TaskPermission {
     }
 
     /**
-     * 查看权限对应的创建者范围。
+     * 查看权限的集合查询范围。
      *
-     * <p>{@code null} 表示不受创建者限制；空集合表示一条也看不到。集合读取与详情
-     * 判定必须同源：两处若各判一次，集合里就会出现按详情判定不该出现的条目，
-     * 而规格要求两者对同一对象得出同一结论。
+     * <p>与 {@link #canView} 同源：{@code creatorIds} 是资源本身关联人（创建者）一侧，
+     * {@code associatedUserIds} 是经任务—用户关系成立的关联人一侧。两者在仓储里用
+     * {@code OR} 合并，使集合、分页总数与详情对同一任务得出同一结论。
      *
-     * <p>{@code slf} 与 {@code hie} 的关联人一侧尚未接入集合查询，见 Q-87：
-     * 当前按「创建者是自己或下级」收窄。
+     * <p>{@code unrestricted} 表示不受创建者或关联人限制；{@code allowed} 为
+     * {@code false} 表示一条也看不到（`stp`）。`crt` 的关联人集合为空 —— 关联不因
+     * 创建者准则放行。
      */
-    public List<Long> visibleCreatorIds(long actorId) {
+    public TaskViewScope viewScope(long actorId) {
         return switch (criterion(actorId, PermissionOperation.view)) {
-            case mng -> null;
+            case mng -> TaskViewScope.all();
             case hie -> {
-                List<Long> ids = new ArrayList<>();
-                ids.add(actorId);
-                ids.addAll(actorFacts.userIdsStrictlyBelow(actorId));
-                yield List.copyOf(ids);
+                // 自己或下级：创建者与关联人都按同一组用户判断。
+                // 用 LinkedHashSet 去重，避免职位事实异常时集合里出现同一个标识两次。
+                LinkedHashSet<Long> related = new LinkedHashSet<>();
+                related.add(actorId);
+                related.addAll(actorFacts.userIdsStrictlyBelow(actorId));
+                List<Long> ids = List.copyOf(related);
+                yield TaskViewScope.limited(ids, ids);
             }
-            case slf, crt -> List.of(actorId);
-            case stp -> List.of();
+            case slf -> TaskViewScope.limited(List.of(actorId), List.of(actorId));
+            case crt -> TaskViewScope.limited(List.of(actorId), List.of());
+            case stp -> TaskViewScope.none();
         };
     }
 
-    private boolean allows(long actorId, PermissionOperation operation, long creatorId) {
-        return PermissionEvaluator.allows(
-                fact(actorId), criterion(actorId, operation), ResourceFacts.ownedBy(fact(creatorId)));
+    private boolean allows(long actorId,
+                           PermissionOperation operation,
+                           long taskId,
+                           long creatorId) {
+        PermissionCriterion criterion = criterion(actorId, operation);
+        UserFact direct = actorFacts.findUserFact(creatorId).orElse(null);
+        // 只有 hie/slf 需要关联事实；crt/mng/stp 不因关联改变结果，也不必读取关系表。
+        ResourceFacts facts = switch (criterion) {
+            case hie, slf -> new ResourceFacts(direct, associatedFacts(taskId));
+            default -> new ResourceFacts(direct, List.of());
+        };
+        return PermissionEvaluator.allows(fact(actorId), criterion, facts);
+    }
+
+    /** 任务的有效关联人；失效关系不参与任何判定。 */
+    private List<UserFact> associatedFacts(long taskId) {
+        return taskUsers.findByTaskIdAndDisabledFalseOrderByIdAsc(taskId).stream()
+                .map(TaskUser::getUserId)
+                .flatMap(id -> actorFacts.findUserFact(id).stream())
+                .toList();
     }
 
     private PermissionCriterion criterion(long actorId, PermissionOperation operation) {
@@ -113,5 +158,40 @@ public class TaskPermission {
     private UserFact fact(long userId) {
         Role role = actorFacts.roleOf(userId);
         return new UserFact(userId, role);
+    }
+
+    /**
+     * 集合读取的可见范围。
+     *
+     * <p>{@code creatorIds} 与 {@code associatedUserIds} 为空时调用方不得发出空集合的
+     * {@code IN} 查询：当前矩阵的受限准则至少包含操作者本人，但把这条不变量写进查询
+     * 之外，才能让「看不到任何任务」由显式空页表达，而不是依赖数据库对空列表的处理。
+     */
+    public record TaskViewScope(boolean unrestricted,
+                                boolean allowed,
+                                List<Long> creatorIds,
+                                List<Long> associatedUserIds) {
+
+        public TaskViewScope {
+            creatorIds = List.copyOf(creatorIds);
+            associatedUserIds = List.copyOf(associatedUserIds);
+        }
+
+        static TaskViewScope all() {
+            return new TaskViewScope(true, true, List.of(), List.of());
+        }
+
+        static TaskViewScope none() {
+            return new TaskViewScope(false, false, List.of(), List.of());
+        }
+
+        static TaskViewScope limited(List<Long> creatorIds, List<Long> associatedUserIds) {
+            return new TaskViewScope(false, true, creatorIds, associatedUserIds);
+        }
+
+        /** 操作者本人的关联是否足以看见任务；`hie` 与 `slf` 为真，`crt` 为假。 */
+        public boolean associationOf(long userId) {
+            return associatedUserIds.contains(userId);
+        }
     }
 }
