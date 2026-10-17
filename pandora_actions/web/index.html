@@ -1,45 +1,41 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
+    管理端 Web 入口页面（员工端为原生 APK，不使用本文件）。
 
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    <base href> 由 `flutter build web --base-href=/admins/` 替换：
+    该值必须与 pandora_server 的挂载路径完全一致，两处是成对修改的关系
+    （见 standard--backend-admin-web-hosting）。改一处必须改另一处。
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Pandora Actions 管理端">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="pandora_actions">
+  <meta name="apple-mobile-web-app-title" content="Pandora Actions 管理端">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>pandora_actions</title>
+  <title>Pandora Actions · 管理后台</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    本页面不引用任何外部域名资源：渲染引擎与中文字体都随产物分发
+    （见 standard--self-contained-build）。新增外部引用会同时违反该标准
+    与 frontend--client-entrypoints 的首屏传输预算。
+  -->
 </head>
 <body>
   <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
+    引导脚本 web/flutter_bootstrap.js 由构建时替换占位符后生成，
+    其中固定使用产物内置的 CanvasKit 渲染器。
   -->
   <script src="flutter_bootstrap.js" async></script>
 </body>

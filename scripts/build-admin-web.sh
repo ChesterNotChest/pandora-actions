@@ -50,6 +50,23 @@ if ! command -v "${FLUTTER_BIN}" >/dev/null 2>&1 && [ ! -f "${FLUTTER_BIN}" ]; t
   exit 1
 fi
 
+# 与 Flutter 来自同一 SDK；仅配置 FLUTTER_BIN 的环境也可运行预算门禁。
+if [ -z "${DART_BIN:-}" ]; then
+  if command -v dart >/dev/null 2>&1; then
+    DART_BIN="dart"
+  else
+    FLUTTER_EXECUTABLE="$(command -v "${FLUTTER_BIN}" || printf '%s' "${FLUTTER_BIN}")"
+    DART_BIN="$(dirname "${FLUTTER_EXECUTABLE}")/dart"
+    if [ ! -f "${DART_BIN}" ]; then
+      DART_BIN="${DART_BIN}.bat"
+    fi
+  fi
+fi
+if ! command -v "${DART_BIN}" >/dev/null 2>&1 && [ ! -f "${DART_BIN}" ]; then
+  echo "!! 找不到 Dart：${DART_BIN}；请通过 DART_BIN 指定 Flutter SDK 中的 Dart。" >&2
+  exit 1
+fi
+
 echo "==> 构建管理端 Web 产物"
 cd "${CLIENT_DIR}"
 "${FLUTTER_BIN}" build web \
@@ -84,6 +101,8 @@ echo "==> 部署到 ${TARGET_DIR}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 echo "==> 生成并校验 HTTP 预压缩资源与校验清单"
 "${PYTHON_BIN}" "${REPO_ROOT}/scripts/precompress_admin_web.py" --web-dir build/web
+"${DART_BIN}" run tool/check_entrypoint_isolation.dart
+"${DART_BIN}" run tool/check_web_release.dart --build-dir build/web --base-href "${ADMIN_BASE_HREF}"
 
 rm -rf "${TARGET_DIR}"
 mkdir -p "${TARGET_DIR}"
