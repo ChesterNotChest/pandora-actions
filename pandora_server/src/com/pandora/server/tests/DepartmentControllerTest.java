@@ -1,12 +1,11 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.controller.DepartmentController;
-import com.pandora.server.requests.BusinessException;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.DepartmentDetail;
 import com.pandora.server.requests.DepartmentSummary;
-import com.pandora.server.requests.ErrorCode;
 import com.pandora.server.requests.PageResult;
+import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.DepartmentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,7 +52,7 @@ class DepartmentControllerTest {
                 .andExpect(jsonPath("$.error").isEmpty())
                 .andExpect(jsonPath("$.data.items[0].deptId").value(3))
                 .andExpect(jsonPath("$.data.items[0].deptName").value("研发部"))
-                .andExpect(jsonPath("$.data.hasNext").value(false));
+                .andExpect(jsonPath("$.data.last").value(false));
     }
 
     @Test
@@ -83,7 +82,7 @@ class DepartmentControllerTest {
     @DisplayName("详情：不存在映射为 404，且与无权限可区分")
     void missingDepartmentIsNotFound() throws Exception {
         when(departmentService.readDepartment(404))
-                .thenThrow(new BusinessException(ErrorCode.NOT_FOUND, "部门不存在"));
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
 
         mockMvc.perform(get("/api/departments/404"))
                 .andExpect(status().isNotFound())
@@ -95,7 +94,7 @@ class DepartmentControllerTest {
     @DisplayName("创建：无权映射为 403")
     void forbiddenCreateIsForbidden() throws Exception {
         when(departmentService.createDepartment(any()))
-                .thenThrow(new BusinessException(ErrorCode.FORBIDDEN, "无权执行该操作"));
+                .thenThrow(BusinessException.forbidden());
 
         mockMvc.perform(post("/api/departments")
                         .contentType(MediaType.APPLICATION_JSON)

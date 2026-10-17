@@ -34,10 +34,10 @@
 
 | 项 | 内容 |
 |---|---|
-| 文件 | `pandora_server/src/resources/db/migration/V2__app_user.sql`、`V3__role_permission.sql`、`V7__user_team.sql` |
+| 文件 | `pandora_server/src/resources/db/migration/V3__app_user.sql`、`V10__user_team.sql` |
 | 条款 | `standard--backend-data-access`「一个表一个文件」与迁移脚本随表演进；`backend--department`「负责人 SHALL 引用有效用户」 |
-| 问题 | 这三张表分属 `backend--user`、`backend--role-permission`、`backend--user-team`，但组织三模块的合同（负责人引用有效用户、按职位放行、团队成员与部门一致）没有它们就不成立。本轮先建表并只提供只读事实能力。若对应模块在自己的分支以别的编号建同一张表，合并时会出现两条建同一张表的脚本，且 `V2`～`V7` 这一段编号必然与他人冲突。 |
-| 影响 | 合并顺序与脚本改名；不处理则 Flyway 在第二次建表时失败。建议由团队为 12 个模块一次性分配版本号段，本轮 6 个脚本可整体改名。 |
+| 问题 | 这两张表分属 `backend--user`、`backend--user-team`，但组织三模块的合同（负责人引用有效用户、团队成员与部门一致）没有它们就不成立。本轮先建表并只提供只读事实能力。权限配置表 `role_permission` 已由最新 dev 的 `V2__role_permissions.sql` 与 `PermissionService` 提供，本模块不再建表；组织模块的脚本已重排为 `V3`、`V7`–`V10`，避开 dev 的 `V4`–`V6`。若对应模块在自己的分支以别的编号建同一张表，合并时仍会出现两条建同一张表的脚本。 |
+| 影响 | 仍存在的合并风险是 `app_user`、`user_team` 的建表归属；不处理则 Flyway 在第二次建表时失败。建议由团队为 12 个模块一次性分配版本号段。 |
 | 状态 | 待答复 |
 
 ### Q-79 组织模块接口的当前操作者来源
@@ -85,6 +85,8 @@
 ## 历史
 
 2026-10-16（组织三模块实现阶段）：新增 Q-78～Q-82 五条，均来自把 `backend--department`、`backend--team`、`backend--user-department` 从规格落成代码时暴露的边界未定。实现按本文件允许的方式继续推进，未因这五条停步；其中 Q-78、Q-79 是合并与上线前必须答复的两条。
+
+2026-10-17：日志模块的 Q-80、Q-81 已落实主规格并清退，见 [日志问题答复归档](openspec/changes/archive/2026-10-17-journal-question-decisions/decisions.md)。该两条与上方组织模块的 Q-80、Q-81 是同号不同题（两分支独立编号），阅读历史时以「日志模块」限定语区分。
 
 2026-10-16：Q-73、Q-76、Q-77 及 Q-75 的禁止团队改属结论已落实主规格，答复记录见 [组织关系问题答复归档](openspec/changes/archive/2026-10-16-organization-question-decisions/decisions.md)。后续补充答复已确认 Q-74 不做历史迁移、编码时清洗数据库，Q-75 部门删除时下属团队一并逻辑删除；结论已同步规格并归档，相关条目全部清退。
 

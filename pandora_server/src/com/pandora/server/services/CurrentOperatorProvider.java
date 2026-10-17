@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+
 /**
  * 当前操作者的来源。
  *
@@ -8,19 +10,12 @@ package com.pandora.server.services;
  * 由本变更提供一个临时实现（见 {@code HeaderCurrentOperatorProvider}），
  * 认证链路落地后替换实现即可，服务层代码不动。
  *
- * <p>不选「没有身份就默认放行」的做法：那会让 {@code FORBIDDEN} 分支永远不触发，
- * 权限判定就成了一段装饰。取不到身份时抛 {@code UNAUTHENTICATED}，与
+ * <p>返回的是权限判定需要的 {@link UserFact}：用户标识与职位都来自服务端用户存储，
+ * 不接受客户端自报。取不到身份时抛 {@code UNAUTHENTICATED}，与
  * 「已认证但无权」的 {@code FORBIDDEN} 保持可区分。
- *
- * <p>见 {@code QUESTIONS.md}。
  */
 public interface CurrentOperatorProvider {
 
-    /**
-     * 取得当前操作者。
-     *
-     * @return 操作者身份与职位
-     * @throws com.pandora.server.requests.BusinessException 无法确定身份时，code 为 {@code UNAUTHENTICATED}
-     */
-    Operator currentOperator();
+    /** 当前请求的操作者；取不到时抛 {@code UNAUTHENTICATED}。 */
+    UserFact currentOperator();
 }

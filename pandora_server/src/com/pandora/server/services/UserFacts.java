@@ -1,5 +1,7 @@
 package com.pandora.server.services;
 
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -21,8 +23,8 @@ public interface UserFacts {
      */
     boolean exists(Integer userId);
 
-    /** 该用户及其职位；用户不存在或已离职时为空。 */
-    Optional<Operator> operatorOf(Integer userId);
+    /** 该用户及其职位，供权限判定使用；用户不存在或已离职时为空。 */
+    Optional<UserFact> findUserFact(Integer userId);
 
     /** 该用户的姓名；用户不存在或已离职时为空。 */
     Optional<String> realNameOf(Integer userId);

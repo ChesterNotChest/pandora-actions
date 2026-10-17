@@ -3,6 +3,7 @@ package com.pandora.server.services;
 import com.pandora.server.repositories.AppUserRepository;
 import com.pandora.server.schema.AppUser;
 import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -34,12 +35,12 @@ public class UserFactsModule implements UserFacts {
     }
 
     @Override
-    public Optional<Operator> operatorOf(Integer userId) {
+    public Optional<UserFact> findUserFact(Integer userId) {
         if (userId == null) {
             return Optional.empty();
         }
         return appUserRepository.findByUserIdAndStatus(userId, RecordStatus.ENABLED)
-                .map(user -> new Operator(user.getUserId(), user.getPositionName()));
+                .map(user -> new UserFact(user.getUserId(), user.getPositionName().toRole()));
     }
 
     @Override

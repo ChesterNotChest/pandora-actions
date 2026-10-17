@@ -1,21 +1,23 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.ports.CurrentActorPort;
+import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
-import com.pandora.server.requests.BusinessException;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.CreateTeamRequest;
-import com.pandora.server.requests.ErrorCode;
 import com.pandora.server.requests.TeamDetail;
 import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.schema.Department;
-import com.pandora.server.schema.PositionName;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Team;
+import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
-import com.pandora.server.services.PermissionGate;
-import com.pandora.server.services.PermissionModule;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.UserDepartmentService;
 import com.pandora.server.services.UserFacts;
@@ -64,29 +66,38 @@ class TeamServiceTest {
     private RolePermissionRepository rolePermissionRepository;
 
     @Mock
+    private CurrentActorPort currentActorPort;
+
+    @Mock
+    private UserFactsPort userFactsPort;
+
+    @Mock
     private CurrentOperatorProvider currentOperatorProvider;
 
     private TeamService teamService;
 
     @BeforeEach
     void setUp() {
-        PermissionGate permissionGate = new PermissionModule(rolePermissionRepository, userFacts);
+        PermissionService permissions =
+                new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
         teamService = new TeamService(teamRepository, departmentService, userDepartmentService,
-                userFacts, permissionGate, currentOperatorProvider);
+                userFacts, permissions, currentOperatorProvider);
     }
 
-    private void givenOperator(PositionName positionName) {
+    private void givenOperator(Role role) {
         when(currentOperatorProvider.currentOperator())
-                .thenReturn(OrganizationFixtures.operator(OPERATOR_ID, positionName));
+                .thenReturn(OrganizationFixtures.userFact(OPERATOR_ID, role));
     }
 
-    private void givenConfig(PositionName roleName, String teamEdit) {
-        // 先造好配置再打桩：夹具内部会创建并打桩模拟对象，放进 thenReturn 参数里会与
-        // 外层打桩交错，被 Mockito 判为「未完成的打桩」。
-        java.util.List<com.pandora.server.schema.RolePermission> configs =
-                OrganizationFixtures.deptAndTeamConfig(roleName, "mng:edit:dept", teamEdit);
-        when(rolePermissionRepository.findByRoleNameAndStatus(roleName, RecordStatus.ENABLED))
-                .thenReturn(configs);
+    private void givenCriterion(Role role, PermissionOperation operation,
+                                PermissionResource resource, String entity) {
+        when(rolePermissionRepository.findActive(role, operation.name(), resource.name()))
+                .thenReturn(Optional.of(OrganizationFixtures.config(role, entity)));
+    }
+
+    private void givenUserFact(int userId, Role role) {
+        when(userFacts.findUserFact(userId))
+                .thenReturn(Optional.of(OrganizationFixtures.userFact(userId, role)));
     }
 
     private Department givenDepartmentLedBy(Integer leaderId) {
@@ -98,67 +109,67 @@ class TeamServiceTest {
     @Test
     @DisplayName("创建团队：缺少所属部门时拒绝，并指明字段")
     void createTeamRequiresDepartment() {
-        givenOperator(PositionName.ADMIN);
+        givenOperator(Role.ADMIN);
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", null, null)))
                 .isInstanceOf(BusinessException.class)
-                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo(ErrorCode.VALIDATION_FAILED))
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
                 .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("deptId"));
     }
 
     @Test
     @DisplayName("创建团队：部门不存在时拒绝")
     void createTeamInMissingDepartmentIsRejected() {
-        givenOperator(PositionName.ADMIN);
+        givenOperator(Role.ADMIN);
         when(departmentService.requireEnabledDepartment(DEPARTMENT_ID))
-                .thenThrow(new BusinessException(ErrorCode.NOT_FOUND, "部门不存在"));
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo(ErrorCode.NOT_FOUND);
+                .isEqualTo("NOT_FOUND");
         verify(teamRepository, never()).save(any(Team.class));
     }
 
     @Test
     @DisplayName("创建团队：员工被拦截，不因其关联部门而放行")
     void staffCannotCreateTeam() {
-        givenOperator(PositionName.STAFF);
-        givenConfig(PositionName.STAFF, "stp:edit:team");
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.team, "stp:edit:team");
         givenDepartmentLedBy(OPERATOR_ID);
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, OPERATOR_ID)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo(ErrorCode.FORBIDDEN);
+                .isEqualTo("FORBIDDEN");
         verify(teamRepository, never()).save(any(Team.class));
     }
 
     @Test
     @DisplayName("创建团队：部门老总不能在别人负责的部门下建团队")
     void departmentHeadCannotCreateTeamInForeignDepartment() {
-        givenOperator(PositionName.DEPARTMENT_HEAD);
-        givenConfig(PositionName.DEPARTMENT_HEAD, "mng:edit:team");
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         givenDepartmentLedBy(200);
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo(ErrorCode.FORBIDDEN);
+                .isEqualTo("FORBIDDEN");
     }
 
     @Test
     @DisplayName("创建团队：负责人不属于团队所属部门时拒绝")
     void createTeamRejectsLeaderOutsideDepartment() {
-        givenOperator(PositionName.DEPARTMENT_HEAD);
-        givenConfig(PositionName.DEPARTMENT_HEAD, "mng:edit:team");
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(77)).thenReturn(true);
         when(userDepartmentService.userBelongsToDepartment(77, DEPARTMENT_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77)))
                 .isInstanceOf(BusinessException.class)
-                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo(ErrorCode.VALIDATION_FAILED))
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
                 .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("leaderId"));
         verify(teamRepository, never()).save(any(Team.class));
     }
@@ -166,22 +177,22 @@ class TeamServiceTest {
     @Test
     @DisplayName("创建团队：负责人不存在时拒绝")
     void createTeamRejectsUnknownLeader() {
-        givenOperator(PositionName.ADMIN);
-        givenConfig(PositionName.ADMIN, "mng:edit:team");
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(77)).thenReturn(false);
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo(ErrorCode.NOT_FOUND);
+                .isEqualTo("NOT_FOUND");
     }
 
     @Test
     @DisplayName("创建团队：负责人已属该部门时写入成功")
     void departmentHeadCreatesTeam() {
-        givenOperator(PositionName.DEPARTMENT_HEAD);
-        givenConfig(PositionName.DEPARTMENT_HEAD, "mng:edit:team");
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         Department department = givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(77)).thenReturn(true);
         when(userDepartmentService.userBelongsToDepartment(77, DEPARTMENT_ID)).thenReturn(true);
@@ -201,22 +212,23 @@ class TeamServiceTest {
     @Test
     @DisplayName("修改团队：请求携带部门标识按改属拒绝，管理员也不例外")
     void updateTeamRejectsDepartmentChange() {
-        givenOperator(PositionName.ADMIN);
+        givenOperator(Role.ADMIN);
         when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED))
                 .thenReturn(Optional.of(OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID)));
 
         assertThatThrownBy(() -> teamService.updateTeam(21, new UpdateTeamRequest("研发一队", null, 9)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo(ErrorCode.FORBIDDEN);
+                .isEqualTo("FORBIDDEN");
         verify(teamRepository, never()).save(any(Team.class));
     }
 
     @Test
     @DisplayName("修改团队：团队长即便是本团队负责人也不放行")
     void teamLeaderCannotUpdateOwnTeam() {
-        givenOperator(PositionName.TEAM_LEADER);
-        givenConfig(PositionName.TEAM_LEADER, "crt:edit:team");
+        givenOperator(Role.TEAM_LEAD);
+        givenCriterion(Role.TEAM_LEAD, PermissionOperation.edit, PermissionResource.team, "crt:edit:team");
+        givenUserFact(OPERATOR_ID, Role.TEAM_LEAD);
         Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
         when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
         givenDepartmentLedBy(200);
@@ -224,15 +236,15 @@ class TeamServiceTest {
         assertThatThrownBy(() -> teamService.updateTeam(21, new UpdateTeamRequest("研发二队", null, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo(ErrorCode.FORBIDDEN);
+                .isEqualTo("FORBIDDEN");
         assertThat(team.getTeamName()).isEqualTo("研发一队");
     }
 
     @Test
     @DisplayName("修改团队：管理员更新名称与负责人成功，所属部门不变")
     void adminUpdatesTeam() {
-        givenOperator(PositionName.ADMIN);
-        givenConfig(PositionName.ADMIN, "mng:edit:team");
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
         when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
         Department department = givenDepartmentLedBy(OPERATOR_ID);
@@ -252,8 +264,8 @@ class TeamServiceTest {
     @Test
     @DisplayName("删除团队：置为停用，不做物理删除")
     void deleteTeamDisablesIt() {
-        givenOperator(PositionName.ADMIN);
-        givenConfig(PositionName.ADMIN, "mng:edit:team");
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
         when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
         givenDepartmentLedBy(OPERATOR_ID);
@@ -267,8 +279,8 @@ class TeamServiceTest {
     @Test
     @DisplayName("团队数：取真实计数")
     void countTeamsReturnsRealCount() {
-        givenOperator(PositionName.STAFF);
-        givenConfig(PositionName.STAFF, "stp:edit:team");
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
         when(teamRepository.countByStatus(RecordStatus.ENABLED)).thenReturn(7L);
 
         CountResult result = teamService.countTeams();

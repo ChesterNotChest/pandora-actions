@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════
--- V6 用户-部门关系表（user_department）
+-- V9 用户-部门关系表（user_department）
 --
 -- 依据：`openspec/specs/backend--user-department/spec.md`、需求文档表 3-4。
 -- 说明：

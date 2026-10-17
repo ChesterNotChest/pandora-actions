@@ -1,10 +1,8 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.TeamRepository;
-import com.pandora.server.requests.BusinessException;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.CreateTeamRequest;
-import com.pandora.server.requests.ErrorCode;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TeamDetail;
 import com.pandora.server.requests.TeamSummary;
@@ -12,22 +10,25 @@ import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
-import com.pandora.server.schema.PositionName;
 import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Team;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
 /**
  * 团队模块的门面。
  *
- * <p>权限判定分两层，两层都必须过：权限矩阵的基础准则（按职位与资源配置），
+ * <p>权限判定分两层，两层都必须过：{@link PermissionService} 给出的权威矩阵准则，
  * 以及本模块的组织边界（部门老总仅限本人负责的部门）。只过一层就放行，等于让
  * 「完全放行」的配置吞掉组织范围，或让组织范围绕过配置。
  */
@@ -46,7 +47,7 @@ public class TeamService {
 
     private final UserFacts userFacts;
 
-    private final PermissionGate permissionGate;
+    private final PermissionService permissions;
 
     private final CurrentOperatorProvider currentOperatorProvider;
 
@@ -54,13 +55,13 @@ public class TeamService {
                        DepartmentService departmentService,
                        UserDepartmentService userDepartmentService,
                        UserFacts userFacts,
-                       PermissionGate permissionGate,
+                       PermissionService permissions,
                        CurrentOperatorProvider currentOperatorProvider) {
         this.teamRepository = teamRepository;
         this.departmentService = departmentService;
         this.userDepartmentService = userDepartmentService;
         this.userFacts = userFacts;
-        this.permissionGate = permissionGate;
+        this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
     }
 
@@ -72,8 +73,7 @@ public class TeamService {
      */
     @Transactional(readOnly = true)
     public PageResult<TeamSummary> readTeams(String name, Integer page, Integer size) {
-        Operator operator = currentOperatorProvider.currentOperator();
-        permissionGate.require(operator, PermissionResource.TEAM, PermissionOperation.VIEW, null);
+        requireView(currentOperatorProvider.currentOperator());
         Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size));
         Page<TeamSummary> found = teamRepository.findSummaries(
                 RecordStatus.ENABLED, name == null ? "" : name.trim(), pageable);
@@ -83,18 +83,15 @@ public class TeamService {
     /** 团队数：按团队记录计数，不因成员关系重复计数。 */
     @Transactional(readOnly = true)
     public CountResult countTeams() {
-        Operator operator = currentOperatorProvider.currentOperator();
-        permissionGate.require(operator, PermissionResource.TEAM, PermissionOperation.VIEW, null);
+        requireView(currentOperatorProvider.currentOperator());
         return new CountResult(teamRepository.countByStatus(RecordStatus.ENABLED));
     }
 
     /** 读取单个团队详情；不存在的团队返回 {@code NOT_FOUND}。 */
     @Transactional(readOnly = true)
     public TeamDetail readTeam(Integer teamId) {
-        Operator operator = currentOperatorProvider.currentOperator();
-        permissionGate.require(operator, PermissionResource.TEAM, PermissionOperation.VIEW, null);
-        Team team = requireEnabledTeam(teamId);
-        return toDetail(team);
+        requireView(currentOperatorProvider.currentOperator());
+        return toDetail(requireEnabledTeam(teamId));
     }
 
     /**
@@ -105,15 +102,15 @@ public class TeamService {
      */
     @Transactional
     public TeamDetail createTeam(CreateTeamRequest request) {
-        Operator operator = currentOperatorProvider.currentOperator();
+        UserFact actor = currentOperatorProvider.currentOperator();
         if (request.deptId() == null) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "请求参数校验失败",
+            throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("deptId", "所属部门不能为空"));
         }
         Department department = departmentService.requireEnabledDepartment(request.deptId());
-        if (!permissionGate.allows(operator, PermissionResource.TEAM, PermissionOperation.EDIT, null)
-                || !isWithinOrganizationBoundary(operator, department)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, PermissionGate.FORBIDDEN_MESSAGE);
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.team, noFacts());
+        if (!isWithinOrganizationBoundary(actor, department)) {
+            throw BusinessException.forbidden();
         }
         Integer leaderId = requireExistingLeader(request.leaderId());
         requireLeaderBelongsToDepartment(leaderId, department.getDeptId());
@@ -129,13 +126,13 @@ public class TeamService {
      */
     @Transactional
     public TeamDetail updateTeam(Integer teamId, UpdateTeamRequest request) {
-        Operator operator = currentOperatorProvider.currentOperator();
+        UserFact actor = currentOperatorProvider.currentOperator();
         Team team = requireEnabledTeam(teamId);
         if (request.deptId() != null) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, PermissionGate.FORBIDDEN_MESSAGE);
+            throw BusinessException.forbidden();
         }
         Department department = departmentService.requireEnabledDepartment(team.getDeptId());
-        requireTeamMaintenance(operator, team, department);
+        requireTeamMaintenance(actor, team, department);
         Integer leaderId = requireExistingLeader(request.leaderId());
         requireLeaderBelongsToDepartment(leaderId, team.getDeptId());
         team.setTeamName(request.teamName().trim());
@@ -146,20 +143,24 @@ public class TeamService {
     /** 逻辑删除团队；不改属、不物理删除，也不牵连用户或团队成员关系记录。 */
     @Transactional
     public void deleteTeam(Integer teamId) {
-        Operator operator = currentOperatorProvider.currentOperator();
+        UserFact actor = currentOperatorProvider.currentOperator();
         Team team = requireEnabledTeam(teamId);
         Department department = departmentService.requireEnabledDepartment(team.getDeptId());
-        requireTeamMaintenance(operator, team, department);
+        requireTeamMaintenance(actor, team, department);
         team.setStatus(RecordStatus.DISABLED);
         teamRepository.save(team);
     }
 
+    private void requireView(UserFact actor) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.team, noFacts());
+    }
+
     private Team requireEnabledTeam(Integer teamId) {
         if (teamId == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "团队不存在");
+            throw new BusinessException("NOT_FOUND", 404, "团队不存在");
         }
         return teamRepository.findByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "团队不存在"));
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "团队不存在"));
     }
 
     /**
@@ -169,22 +170,21 @@ public class TeamService {
      * 那条准则支撑的是「本人负责团队的成员关系维护」（属团队成员模块），
      * 不构成创建团队、任命负责人或改属的授权。
      */
-    private void requireTeamMaintenance(Operator operator, Team team, Department department) {
-        if (!permissionGate.allows(operator, PermissionResource.TEAM, PermissionOperation.EDIT, team.getLeaderId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, PermissionGate.FORBIDDEN_MESSAGE);
-        }
-        if (!isWithinOrganizationBoundary(operator, department)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, PermissionGate.FORBIDDEN_MESSAGE);
+    private void requireTeamMaintenance(UserFact actor, Team team, Department department) {
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.team,
+                ownedBy(team.getLeaderId()));
+        if (!isWithinOrganizationBoundary(actor, department)) {
+            throw BusinessException.forbidden();
         }
     }
 
     /** 组织边界：管理员与创始人全局放行；部门老总仅限本人负责的部门；其余一律不放行。 */
-    private boolean isWithinOrganizationBoundary(Operator operator, Department department) {
-        if (operator.positionName().isAdministratorOrFounder()) {
+    private boolean isWithinOrganizationBoundary(UserFact actor, Department department) {
+        if (actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER) {
             return true;
         }
-        if (operator.positionName() == PositionName.DEPARTMENT_HEAD) {
-            return department.getLeaderId() != null && department.getLeaderId().equals(operator.userId());
+        if (actor.role() == Role.DEPARTMENT_HEAD) {
+            return department.getLeaderId() != null && department.getLeaderId() == actor.id();
         }
         return false;
     }
@@ -194,7 +194,7 @@ public class TeamService {
             return null;
         }
         if (!userFacts.exists(leaderId)) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "指定的负责人不存在");
+            throw new BusinessException("NOT_FOUND", 404, "指定的负责人不存在");
         }
         return leaderId;
     }
@@ -210,7 +210,7 @@ public class TeamService {
             return;
         }
         if (!userDepartmentService.userBelongsToDepartment(leaderId, deptId)) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "请求参数校验失败",
+            throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("leaderId", "负责人必须属于团队所属部门"));
         }
     }
@@ -230,6 +230,14 @@ public class TeamService {
                 leaderName,
                 team.getStatus().name(),
                 team.getCreatedAt());
+    }
+
+    private static ResourceFacts noFacts() {
+        return new ResourceFacts(null, List.of());
+    }
+
+    private ResourceFacts ownedBy(Integer ownerId) {
+        return new ResourceFacts(userFacts.findUserFact(ownerId).orElse(null), List.of());
     }
 
     private static int toPageIndex(Integer page) {

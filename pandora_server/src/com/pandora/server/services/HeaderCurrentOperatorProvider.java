@@ -1,7 +1,6 @@
 package com.pandora.server.services;
 
-import com.pandora.server.requests.BusinessException;
-import com.pandora.server.requests.ErrorCode;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -29,7 +28,7 @@ public class HeaderCurrentOperatorProvider implements CurrentOperatorProvider {
     }
 
     @Override
-    public Operator currentOperator() {
+    public UserFact currentOperator() {
         ServletRequestAttributes attributes =
                 (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attributes == null) {
@@ -40,7 +39,7 @@ public class HeaderCurrentOperatorProvider implements CurrentOperatorProvider {
         if (userId == null) {
             throw unauthenticated();
         }
-        return userFacts.operatorOf(userId).orElseThrow(HeaderCurrentOperatorProvider::unauthenticated);
+        return userFacts.findUserFact(userId).orElseThrow(HeaderCurrentOperatorProvider::unauthenticated);
     }
 
     private static Integer parseUserId(String raw) {
@@ -57,6 +56,6 @@ public class HeaderCurrentOperatorProvider implements CurrentOperatorProvider {
 
     /** 未认证的对外文案统一，不透露请求头名称、用户是否存在等可枚举的差异。 */
     private static BusinessException unauthenticated() {
-        return new BusinessException(ErrorCode.UNAUTHENTICATED, "未认证或凭据无效");
+        return new BusinessException("UNAUTHENTICATED", 401, "未认证或凭据无效");
     }
 }

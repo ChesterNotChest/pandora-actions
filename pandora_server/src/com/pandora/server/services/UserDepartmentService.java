@@ -1,16 +1,16 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.UserDepartmentRepository;
-import com.pandora.server.requests.BusinessException;
 import com.pandora.server.requests.CreateUserDepartmentRequest;
-import com.pandora.server.requests.ErrorCode;
 import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
-import com.pandora.server.schema.PositionName;
 import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.UserDepartment;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,7 +40,7 @@ public class UserDepartmentService {
 
     private final UserFacts userFacts;
 
-    private final PermissionGate permissionGate;
+    private final PermissionService permissions;
 
     private final CurrentOperatorProvider currentOperatorProvider;
 
@@ -48,13 +48,13 @@ public class UserDepartmentService {
                                  DepartmentService departmentService,
                                  TeamMemberFacts teamMemberFacts,
                                  UserFacts userFacts,
-                                 PermissionGate permissionGate,
+                                 PermissionService permissions,
                                  CurrentOperatorProvider currentOperatorProvider) {
         this.userDepartmentRepository = userDepartmentRepository;
         this.departmentService = departmentService;
         this.teamMemberFacts = teamMemberFacts;
         this.userFacts = userFacts;
-        this.permissionGate = permissionGate;
+        this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
     }
 
@@ -66,36 +66,38 @@ public class UserDepartmentService {
      */
     @Transactional(readOnly = true)
     public List<UserDepartmentEntry> readRelations(Integer userId, Integer deptId) {
-        Operator operator = currentOperatorProvider.currentOperator();
-        permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.VIEW, null);
+        UserFact actor = currentOperatorProvider.currentOperator();
+        permissions.require(actor, PermissionOperation.view, PermissionResource.dept, noFacts());
         boolean hasUser = userId != null;
         boolean hasDept = deptId != null;
         if (hasUser == hasDept) {
             Map<String, String> fields = new LinkedHashMap<>();
-            if (!hasUser) {
+            if (hasUser) {
+                fields.put("userId", "按用户端查询时不能同时给出部门标识");
+                fields.put("deptId", "按部门端查询时不能同时给出用户标识");
+            } else {
                 fields.put("userId", "按用户端查询时必须给出用户标识");
-            }
-            if (!hasDept) {
                 fields.put("deptId", "按部门端查询时必须给出部门标识");
             }
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "请求参数校验失败", fields);
+            throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败", fields);
         }
-        List<UserDepartmentEntry> found = hasUser
+        return hasUser
                 ? userDepartmentRepository.findEntriesByUserId(userId, RecordStatus.ENABLED)
                 : userDepartmentRepository.findEntriesByDeptId(deptId, RecordStatus.ENABLED);
-        return found;
     }
 
     /** 新增一条归属关系；同一对标识重复提交保持成功，且存储中仍只有一条关系。 */
     @Transactional
     public UserDepartmentEntry add(CreateUserDepartmentRequest request) {
-        Operator operator = currentOperatorProvider.currentOperator();
+        UserFact actor = currentOperatorProvider.currentOperator();
         requireBothEnds(request.userId(), request.deptId());
         Department department = departmentService.requireEnabledDepartment(request.deptId());
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                ownedBy(department.getLeaderId()));
         if (!userFacts.exists(request.userId())) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "指定的用户不存在");
+            throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
         }
-        requireMaintenanceRight(operator, department, request.userId());
+        requireDirectManagementBoundary(actor, department, request.userId());
         Optional<UserDepartment> existing =
                 userDepartmentRepository.findByUserIdAndDeptId(request.userId(), request.deptId());
         if (existing.isPresent()) {
@@ -112,12 +114,14 @@ public class UserDepartmentService {
     /** 移除一条归属关系；重复移除与移除不存在的关系都保持成功。 */
     @Transactional
     public void remove(Integer userId, Integer deptId) {
-        Operator operator = currentOperatorProvider.currentOperator();
+        UserFact actor = currentOperatorProvider.currentOperator();
         requireBothEnds(userId, deptId);
         Department department = departmentService.requireEnabledDepartment(deptId);
-        requireMaintenanceRight(operator, department, userId);
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                ownedBy(department.getLeaderId()));
+        requireDirectManagementBoundary(actor, department, userId);
         if (teamMemberFacts.userInvolvedInDepartmentTeams(userId, deptId)) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "请求参数校验失败",
+            throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("deptId", "移除该归属会破坏团队归属一致性"));
         }
         Optional<UserDepartment> existing = userDepartmentRepository.findByUserIdAndDeptId(userId, deptId);
@@ -153,28 +157,32 @@ public class UserDepartmentService {
             fields.put("deptId", "部门标识不能为空");
         }
         if (!fields.isEmpty()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "请求参数校验失败", fields);
+            throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败", fields);
         }
     }
 
     /**
-     * 维护资格：先过权限矩阵的部门增改准则，再过本规格的直接管理对象边界。
+     * 直接管理对象边界：部门老总只能维护本人负责部门下团队负责人的部门关系。
      *
-     * <p>管理员与创始人按完全放行维护任意部门；部门老总的 {@code crt:edit:dept} 要求他就是该部门
-     * 负责人，且直接管理对象只有本人负责部门下的团队负责人；团队长与员工被矩阵拦截。
-     * 两个条件都要过：完全放行的配置绕不过直接管理对象边界，组织范围也绕不过矩阵。
+     * <p>矩阵上的 {@code crt:edit:dept} 已经要求操作者就是该部门负责人；这里再收紧到
+     * 「目标用户须是该部门下属团队的负责人」。管理员与创始人不受此边界限制。
      */
-    private void requireMaintenanceRight(Operator operator, Department department, Integer targetUserId) {
-        if (!permissionGate.allows(operator, PermissionResource.DEPT, PermissionOperation.EDIT, department.getLeaderId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, PermissionGate.FORBIDDEN_MESSAGE);
-        }
-        if (operator.positionName() == PositionName.DEPARTMENT_HEAD
+    private void requireDirectManagementBoundary(UserFact actor, Department department, Integer targetUserId) {
+        if (actor.role() == Role.DEPARTMENT_HEAD
                 && !teamMemberFacts.userLeadsTeamOfDepartment(targetUserId, department.getDeptId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, PermissionGate.FORBIDDEN_MESSAGE);
+            throw BusinessException.forbidden();
         }
     }
 
     private static UserDepartmentEntry toEntry(UserDepartment relation) {
         return new UserDepartmentEntry(relation.getUserId(), relation.getDeptId());
+    }
+
+    private static ResourceFacts noFacts() {
+        return new ResourceFacts(null, List.of());
+    }
+
+    private ResourceFacts ownedBy(Integer ownerId) {
+        return new ResourceFacts(userFacts.findUserFact(ownerId).orElse(null), List.of());
     }
 }

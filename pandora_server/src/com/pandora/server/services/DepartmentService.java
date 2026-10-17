@@ -2,19 +2,20 @@ package com.pandora.server.services;
 
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TeamRepository;
-import com.pandora.server.requests.BusinessException;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.DepartmentDetail;
 import com.pandora.server.requests.DepartmentSummary;
-import com.pandora.server.requests.ErrorCode;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UpdateDepartmentRequest;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Team;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,12 +28,10 @@ import java.util.function.Function;
 /**
  * 部门模块的门面。
  *
- * <p>它是 {@code controller} 的唯一入口，也是事务边界与权限判定所在之处。部门模块的逻辑
- * 尚未复杂到需要把实现抽到 {@code DepartmentModule}，故本类兼作实现 —— 为对称而造一个空壳
- * 不是分层，是噪音。
+ * <p>它是 {@code controller} 的唯一入口，也是事务边界与权限判定所在之处。
  *
- * <p>跨模块读取（团队模块要取一个部门）走 {@link #requireEnabledDepartment(Integer)}：
- * 对方没有 {@code Module} 时调它的 {@code Service}，正是服务端基础规范定下的调用方式。
+ * <p>权限判定走 {@link PermissionService}：准则来自 {@code role_permission} 表的权威矩阵，
+ * 本模块只提供资源事实（部门负责人），不自己解析配置、也不自己解释准则。
  */
 @Service
 public class DepartmentService {
@@ -47,19 +46,19 @@ public class DepartmentService {
 
     private final UserFacts userFacts;
 
-    private final PermissionGate permissionGate;
+    private final PermissionService permissions;
 
     private final CurrentOperatorProvider currentOperatorProvider;
 
     public DepartmentService(DepartmentRepository departmentRepository,
                              TeamRepository teamRepository,
                              UserFacts userFacts,
-                             PermissionGate permissionGate,
+                             PermissionService permissions,
                              CurrentOperatorProvider currentOperatorProvider) {
         this.departmentRepository = departmentRepository;
         this.teamRepository = teamRepository;
         this.userFacts = userFacts;
-        this.permissionGate = permissionGate;
+        this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
     }
 
@@ -71,8 +70,7 @@ public class DepartmentService {
      */
     @Transactional(readOnly = true)
     public PageResult<DepartmentSummary> readDepartments(String name, Integer page, Integer size) {
-        Operator operator = currentOperatorProvider.currentOperator();
-        permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.VIEW, null);
+        requireView(currentOperatorProvider.currentOperator());
         Pageable pageable = PageRequest.of(toPageIndex(page), toPageSize(size));
         Page<DepartmentSummary> found = departmentRepository.findSummaries(
                 RecordStatus.ENABLED, name == null ? "" : name.trim(), pageable);
@@ -82,18 +80,15 @@ public class DepartmentService {
     /** 部门数：只计未逻辑删除的记录。 */
     @Transactional(readOnly = true)
     public CountResult countDepartments() {
-        Operator operator = currentOperatorProvider.currentOperator();
-        permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.VIEW, null);
+        requireView(currentOperatorProvider.currentOperator());
         return new CountResult(departmentRepository.countByStatus(RecordStatus.ENABLED));
     }
 
     /** 读取单个部门详情；不存在的部门返回 {@code NOT_FOUND}，不返回空对象。 */
     @Transactional(readOnly = true)
     public DepartmentDetail readDepartment(Integer deptId) {
-        Operator operator = currentOperatorProvider.currentOperator();
-        permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.VIEW, null);
-        Department department = requireEnabledDepartment(deptId);
-        return toDetail(department);
+        requireView(currentOperatorProvider.currentOperator());
+        return toDetail(requireEnabledDepartment(deptId));
     }
 
     /**
@@ -105,11 +100,11 @@ public class DepartmentService {
      */
     @Transactional
     public DepartmentDetail createDepartment(CreateDepartmentRequest request) {
-        Operator operator = currentOperatorProvider.currentOperator();
-        if (!operator.positionName().isAdministratorOrFounder()) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, PermissionGate.FORBIDDEN_MESSAGE);
+        UserFact actor = currentOperatorProvider.currentOperator();
+        if (actor.role() != Role.ADMIN && actor.role() != Role.FOUNDER) {
+            throw BusinessException.forbidden();
         }
-        permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.EDIT, null);
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept, noFacts());
         Integer leaderId = requireExistingLeader(request.leaderId());
         Department created = departmentRepository.save(new Department(request.deptName().trim(), leaderId));
         return toDetail(created);
@@ -118,9 +113,10 @@ public class DepartmentService {
     /** 修改本部门名称与负责人；部门老总只放行自己负责的部门。 */
     @Transactional
     public DepartmentDetail updateDepartment(Integer deptId, UpdateDepartmentRequest request) {
-        Operator operator = currentOperatorProvider.currentOperator();
+        UserFact actor = currentOperatorProvider.currentOperator();
         Department department = requireEnabledDepartment(deptId);
-        permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.EDIT, department.getLeaderId());
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                ownedBy(department.getLeaderId()));
         Integer leaderId = requireExistingLeader(request.leaderId());
         department.setDeptName(request.deptName().trim());
         department.setLeaderId(leaderId);
@@ -135,9 +131,10 @@ public class DepartmentService {
      */
     @Transactional
     public void deleteDepartment(Integer deptId) {
-        Operator operator = currentOperatorProvider.currentOperator();
+        UserFact actor = currentOperatorProvider.currentOperator();
         Department department = requireEnabledDepartment(deptId);
-        permissionGate.require(operator, PermissionResource.DEPT, PermissionOperation.EDIT, department.getLeaderId());
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                ownedBy(department.getLeaderId()));
         department.setStatus(RecordStatus.DISABLED);
         departmentRepository.save(department);
         List<Team> teams = teamRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
@@ -156,7 +153,7 @@ public class DepartmentService {
     @Transactional(readOnly = true)
     public Department requireEnabledDepartment(Integer deptId) {
         return findEnabledDepartment(deptId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "部门不存在"));
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "部门不存在"));
     }
 
     /**
@@ -173,6 +170,10 @@ public class DepartmentService {
         return departmentRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
     }
 
+    private void requireView(UserFact actor) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.dept, noFacts());
+    }
+
     /**
      * 校验被指定的负责人。
      *
@@ -185,7 +186,7 @@ public class DepartmentService {
             return null;
         }
         if (!userFacts.exists(leaderId)) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "指定的负责人不存在");
+            throw new BusinessException("NOT_FOUND", 404, "指定的负责人不存在");
         }
         return leaderId;
     }
@@ -200,6 +201,16 @@ public class DepartmentService {
                 leaderName,
                 department.getStatus().name(),
                 department.getCreatedAt());
+    }
+
+    /** 无关联人的资源事实：{@code mng} 放行，{@code crt} 与 {@code slf} 不放行。 */
+    static ResourceFacts noFacts() {
+        return new ResourceFacts(null, List.of());
+    }
+
+    /** 以资源负责人构造事实：部门与团队的 {@code edit} 判定只关心负责人是谁。 */
+    ResourceFacts ownedBy(Integer ownerId) {
+        return new ResourceFacts(userFacts.findUserFact(ownerId).orElse(null), List.of());
     }
 
     /** 页码从 1 起对外，从 0 起对 Spring Data。 */

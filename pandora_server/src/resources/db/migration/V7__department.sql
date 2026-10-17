@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════
--- V4 部门表（department）
+-- V7 部门表（department）
 --
 -- 依据：`openspec/specs/backend--department/spec.md`、需求文档表 3-3。
 -- 说明：

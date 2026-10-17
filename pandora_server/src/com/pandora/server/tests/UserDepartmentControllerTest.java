@@ -1,9 +1,8 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.controller.UserDepartmentController;
-import com.pandora.server.requests.BusinessException;
-import com.pandora.server.requests.ErrorCode;
 import com.pandora.server.requests.UserDepartmentEntry;
+import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.UserDepartmentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,7 +55,7 @@ class UserDepartmentControllerTest {
     @DisplayName("查询：不给任何一端映射为 400，并指明两端字段")
     void readWithoutAnyEndIsValidationFailure() throws Exception {
         when(userDepartmentService.readRelations(null, null)).thenThrow(new BusinessException(
-                ErrorCode.VALIDATION_FAILED, "请求参数校验失败",
+                "VALIDATION_FAILED", 400, "请求参数校验失败",
                 Map.of("userId", "按用户端查询时必须给出用户标识", "deptId", "按部门端查询时必须给出部门标识")));
 
         mockMvc.perform(get("/api/user-departments"))
@@ -70,7 +69,7 @@ class UserDepartmentControllerTest {
     @DisplayName("新增：关系不存在的一端映射为 404")
     void addWithUnknownEndIsNotFound() throws Exception {
         when(userDepartmentService.add(any()))
-                .thenThrow(new BusinessException(ErrorCode.NOT_FOUND, "指定的用户不存在"));
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "指定的用户不存在"));
 
         mockMvc.perform(post("/api/user-departments")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -96,7 +95,7 @@ class UserDepartmentControllerTest {
     @DisplayName("移除：破坏团队一致性映射为 400，并指明字段")
     void removeBlockedByTeamConsistency() throws Exception {
         org.mockito.Mockito.doThrow(new BusinessException(
-                        ErrorCode.VALIDATION_FAILED, "请求参数校验失败",
+                        "VALIDATION_FAILED", 400, "请求参数校验失败",
                         Map.of("deptId", "移除该归属会破坏团队归属一致性")))
                 .when(userDepartmentService).remove(77, 3);
 

@@ -1,9 +1,8 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.controller.TeamController;
-import com.pandora.server.requests.BusinessException;
-import com.pandora.server.requests.ErrorCode;
 import com.pandora.server.requests.TeamDetail;
+import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.TeamService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,7 @@ class TeamControllerTest {
     @DisplayName("创建：缺少所属部门映射为 400，并指明字段")
     void createWithoutDepartmentIsValidationFailure() throws Exception {
         when(teamService.createTeam(any())).thenThrow(new BusinessException(
-                ErrorCode.VALIDATION_FAILED, "请求参数校验失败", Map.of("deptId", "所属部门不能为空")));
+                "VALIDATION_FAILED", 400, "请求参数校验失败", Map.of("deptId", "所属部门不能为空")));
 
         mockMvc.perform(post("/api/teams")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -67,7 +66,7 @@ class TeamControllerTest {
     @DisplayName("创建：无权限映射为 403")
     void forbiddenCreateIsForbidden() throws Exception {
         when(teamService.createTeam(any()))
-                .thenThrow(new BusinessException(ErrorCode.FORBIDDEN, "无权执行该操作"));
+                .thenThrow(BusinessException.forbidden());
 
         mockMvc.perform(post("/api/teams")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -81,7 +80,7 @@ class TeamControllerTest {
     @DisplayName("修改：请求携带部门标识时按改属拒绝，返回 403")
     void updateWithDepartmentIsForbidden() throws Exception {
         when(teamService.updateTeam(eq(21), any()))
-                .thenThrow(new BusinessException(ErrorCode.FORBIDDEN, "无权执行该操作"));
+                .thenThrow(BusinessException.forbidden());
 
         mockMvc.perform(put("/api/teams/21")
                         .contentType(MediaType.APPLICATION_JSON)
