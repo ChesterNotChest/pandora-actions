@@ -76,11 +76,16 @@ fi
 
 echo "==> 构建管理端 Web 产物"
 cd "${CLIENT_DIR}"
+BACKEND_DEFINES=()
+if [ -n "${PANDORA_API_BASE_URL:-}" ]; then
+  BACKEND_DEFINES+=("--dart-define=PANDORA_API_BASE_URL=${PANDORA_API_BASE_URL}")
+fi
 "${FLUTTER_BIN}" build web \
   --release \
   -t "${ENTRYPOINT}" \
   --base-href="${ADMIN_BASE_HREF}" \
-  --no-web-resources-cdn
+  --no-web-resources-cdn \
+  "${BACKEND_DEFINES[@]}"
 
 if [ ! -f "build/web/index.html" ]; then
   echo "!! 构建产物缺失：build/web/index.html" >&2

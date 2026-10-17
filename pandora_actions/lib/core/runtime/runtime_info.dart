@@ -140,6 +140,7 @@ class RuntimeInfo {
     bool isRelease = kReleaseMode,
     bool isProfile = kProfileMode,
     String? baseHref,
+    Uri? pageUri,
     DateTime? startedAt,
   }) {
     final apiRaw = (defines['PANDORA_API_BASE_URL'] ?? '').trim();
@@ -147,6 +148,15 @@ class RuntimeInfo {
     final labelRaw = (defines['PANDORA_BUILD_LABEL'] ?? '').trim();
     final hrefRaw = (defines['PANDORA_BASE_HREF'] ?? '').trim();
     final rendererRaw = (defines['PANDORA_RENDERER'] ?? '').trim();
+    // Web 与服务端一同发布时直接使用当前页面的源，避免默认构建永远无法
+    // 登录。原生端仍由部署配置提供地址；显式配置始终优先，错误配置不回退。
+    final browserUri = isWeb ? (pageUri ?? Uri.base) : null;
+    final sameOrigin =
+        browserUri != null &&
+            (browserUri.scheme == 'http' || browserUri.scheme == 'https') &&
+            browserUri.host.isNotEmpty
+        ? Uri.parse(browserUri.origin)
+        : null;
 
     final resolvedHref =
         baseHref ??
@@ -168,7 +178,7 @@ class RuntimeInfo {
       startedAt: startedAt ?? DateTime.now(),
       baseHref: resolvedHref,
       buildLabel: labelRaw.isNotEmpty ? labelRaw : null,
-      apiBaseUrl: apiRaw.isEmpty ? null : Uri.tryParse(apiRaw),
+      apiBaseUrl: apiRaw.isEmpty ? sameOrigin : Uri.tryParse(apiRaw),
       defines: Map<String, String>.unmodifiable(defines),
     );
   }
