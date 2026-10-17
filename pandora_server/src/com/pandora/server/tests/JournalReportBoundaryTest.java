@@ -36,7 +36,11 @@ class JournalReportBoundaryTest {
     @Autowired tools.jackson.databind.ObjectMapper json;
 
     @Test void defaultReportDependencyFailsAfterOriginalCommitAndHttpPreservesSavedData() throws Exception {
-        UserFact owner=users.create(Role.EMPLOYEE);
+        // 报告模块已接真实实现：生成会读用户表取个人信息，故被分析人必须真的存在。
+        jdbc.update("insert ignore into app_user(user_id, username, password_hash, real_name, position_name) "
+                + "values (900001,'report-boundary','placeholder','边界测试','员工')");
+        UserFact owner=new UserFact(900001L, Role.EMPLOYEE);
+        users.role(900001L, Role.EMPLOYEE);
         String token=users.authorization(owner);
         String body=mvc.perform(put("/api/journals/daily").header("Authorization",token)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(

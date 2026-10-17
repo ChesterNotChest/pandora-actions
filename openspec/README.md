@@ -13,12 +13,12 @@
 | [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段、进行中/已归档两态状态及读取、编辑、归档合同；公司十大目标由独立有序配置选取并接入员工主页 |
 | [backend--journal](specs/backend--journal/spec.md) | 定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录 |
 | [backend--role-permission](specs/backend--role-permission/spec.md) | 定义职位—权限实体关系这一张配置表的记录形式、权限实体三段语义及权威矩阵，作为各业务表判定访问的共同配置来源 |
-| [backend--task](specs/backend--task/spec.md) | 任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务优先级概念与字段已废除，查询排序与完成率分子已确认，进度与完成率分母口径仍待确认 |
-| [backend--task-user](specs/backend--task-user/spec.md) | 定义任务—用户关系这一张关联表的记录粒度、两端标识与多对多语义，并承载个人十大任务的展示顺序；供任务指定关联人和权限判定引用 |
+| [backend--task](specs/backend--task/spec.md) | 任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务优先级概念与字段已废除；查询排序、完成率分子与分母口径已确认，进度以状态表达 |
+| [backend--task-user](specs/backend--task-user/spec.md) | 定义任务—用户关系这一张关联表的记录粒度、两端标识与多对多语义，并承载个人十大任务的展示顺序；后端已实现关联人读写、主页前十条、候选分页与个人名单读写，用户与组织事实复用共享模块 |
 | [backend--team](specs/backend--team/spec.md) | 定义团队这一张实体表的标识、名称与负责人，以及团队创建与负责人任命按团队权限判定的行为；团队归属一个部门，部门老总管理下属团队及负责人，团队长维护本团队成员 |
 | [backend--user](specs/backend--user/spec.md) | 用户模块：资料与人员生命周期，以及登录、密码、会话和登录失败防护；职位权限与管理端准入引用权限模块 |
 | [backend--user-department](specs/backend--user-department/spec.md) | 定义用户—部门关系这一张关联表的两端标识和多对多归属，以独立记录支持同一用户加入多个部门 |
-| [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为 |
+| [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为；后端已实现成员维护与双向分页读取，用户与团队事实复用共享模块 |
 | [frontend--admin-goal](specs/frontend--admin-goal/spec.md) | 管理端目标管理页：公司十大目标展示配置与未结束目标池两个列区，独立保存有序配置，并提供新建、编辑与归档 |
 | [frontend--admin-goal-archive](specs/frontend--admin-goal-archive/spec.md) | 管理端归档目标页：只读查看已归档目标，查询按目标查看权限放行而与编辑权限分开，本轮不提供恢复、编辑或删除 |
 | [frontend--admin-home](specs/frontend--admin-home/spec.md) | 管理员登录后的首页与统计信息：展示在岗人数、部门数、团队数、目标数与绿墙五项真实计数，只在读取时跨来源聚合；个人「我的」页统计按当前自然月口径独立计算 |

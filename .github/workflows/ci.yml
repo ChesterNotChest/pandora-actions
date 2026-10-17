@@ -41,6 +41,22 @@ jobs:
     name: backend
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # 仓储查询测试要执行真实 SQL 并读 Flyway 迁移后的表结构，故准备独立测试库；
+    # 库名与 OrganizationSummaryQueryTest 的默认值一致，不复用开发库或契约库。
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: pandora_test
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1

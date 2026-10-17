@@ -98,5 +98,41 @@ springdoc:
   # 契约中只收录实际存在的接口，不生成占位
   default-produces-media-type: application/json
 
+# ═══════════════════════════════════════════════════════════════
+# 业务配置
+#
+# 下面几组都由部署环境决定取值，全部给安全默认值并保留覆盖能力 ——
+# 阈值、时长与端点既不得由调用方指定，也不得散进代码。
+# 口令散列的工作因子写在 UserRepository 里，不在此处：它是随散列
+# 一起存储的算法参数，与部署环境无关。
+#
+# 【本分支不含认证配置】会话有效期、登录失败频控、引导管理员三项随
+# 认证模块移出，见 QUESTIONS.md 的 Q-78。身份由认证模块提供的
+# CurrentActorPort 给出，本文件不再保存任何「开发期身份」开关。
+# 任务、任务—用户与用户—团队模块同样从共享 CurrentActorPort 取身份，
+# 不再接受 X-Actor-User-Id 之类的客户端自报标识。
+# ═══════════════════════════════════════════════════════════════
 pandora:
   business-zone: ${BUSINESS_ZONE:+08:00}
+
+  # ── 外部大模型 ──────────────────────────────────────────────
+  # 端点、密钥与模型名属部署期环境配置，不进镜像、不落版本库。
+  # 未配置或不可用时按「不降级、禁止旁路」如实失败 —— 没有开关可关。
+  #
+  # response-format 取值 json_object / json_schema / none：
+  # 请求模式在调用前一次性确定，失败时不于运行中改换模式或替换模型。
+  ai:
+    base-url: ${AI_BASE_URL:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    max-tokens: ${AI_MAX_TOKENS:8192}
+    response-format: ${AI_RESPONSE_FORMAT:json_object}
+    connect-timeout-seconds: ${AI_CONNECT_TIMEOUT_SECONDS:15}
+    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:180}
+
+  # ── 任务审核起始层 ──────────────────────────────────────────
+  # 任务创建时，层级不高于该起始层的职位需要上级审核；
+  # 管理员与创始人没有更高职位，恒不要求审核。部署期配置，改后重启生效。
+  # 可选 EMPLOYEE / TEAM_LEAD / DEPARTMENT_HEAD。
+  task:
+    review-start-level: ${TASK_REVIEW_START_LEVEL:DEPARTMENT_HEAD}

@@ -1,0 +1,105 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.Position;
+import com.pandora.server.schema.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * 用户仓储的内存实现，用于在没有数据库的情况下测服务层。
+ *
+ * <p><b>它继承的是接口的默认方法</b>，因此测试跑的正是生产代码里那套口令
+ * 散列入口 —— 不是另写一份替身逻辑。这一点很重要：若假仓储自己实现散列，
+ * 测过的就不是真东西。
+ */
+class InMemoryUserRepository implements UserRepository {
+
+    private final Map<Long, User> byId = new LinkedHashMap<>();
+    private final AtomicLong sequence = new AtomicLong();
+
+    @Override
+    public <S extends User> S save(S entity) {
+        if (EntityIds.read(entity, "id") == null) {
+            EntityIds.assign(entity, "id", sequence.incrementAndGet());
+            // 建库时由 DEFAULT CURRENT_TIMESTAMP 盖章，这里照着做。
+            EntityIds.assign(entity, "createdAt", LocalDateTime.now());
+        }
+        // updated_at 随更新自动刷新的行为也照搬。
+        EntityIds.assign(entity, "updatedAt", LocalDateTime.now());
+        byId.put(EntityIds.read(entity, "id"), entity);
+        return entity;
+    }
+
+    @Override
+    public Optional<User> findById(Long id) {
+        return Optional.ofNullable(byId.get(id));
+    }
+
+    @Override
+    public boolean existsById(Long id) {
+        return byId.containsKey(id);
+    }
+
+    @Override
+    public List<User> findAll() {
+        return new ArrayList<>(byId.values());
+    }
+
+    @Override
+    public long count() {
+        return byId.size();
+    }
+
+    @Override
+    public Optional<User> findByUsername(String username) {
+        return byId.values().stream()
+                .filter(user -> user.getUsername().equals(username))
+                .findFirst();
+    }
+
+    @Override
+    public boolean existsByUsername(String username) {
+        return findByUsername(username).isPresent();
+    }
+
+    @Override
+    public Page<User> findByStatus(AccountStatus status, Pageable pageable) {
+        List<User> matched = byId.values().stream()
+                .filter(user -> user.getStatus() == status)
+                .sorted(Comparator.comparing(User::getId))
+                .toList();
+        int from = Math.min(pageable.getPageNumber() * pageable.getPageSize(), matched.size());
+        int to = Math.min(from + pageable.getPageSize(), matched.size());
+        return new PageImpl<>(matched.subList(from, to), pageable, matched.size());
+    }
+
+    @Override
+    public List<User> findByIdInAndStatus(java.util.Collection<Long> ids, AccountStatus status) {
+        return byId.values().stream()
+                .filter(user -> ids.contains(user.getId()))
+                .filter(user -> user.getStatus() == status)
+                .toList();
+    }
+
+    @Override
+    public List<User> findByPosition(Position position) {
+        return byId.values().stream().filter(user -> user.getPosition() == position).toList();
+    }
+
+    @Override
+    public long countByStatus(AccountStatus status) {
+        return byId.values().stream().filter(user -> user.getStatus() == status).count();
+    }
+}

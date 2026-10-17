@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-10-16
+# 本变更为「按已确认的页面合同落地实现」：五个 frontend-- capability 的 Requirement
+# 不发生改变，故不产出 spec delta。实现中发现的页面合同缺口登记到 QUESTIONS.md。
+skip_specs: true
