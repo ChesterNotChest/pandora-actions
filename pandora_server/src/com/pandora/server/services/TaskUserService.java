@@ -137,6 +137,20 @@ public class TaskUserService {
                 .toList();
     }
 
+    /**
+     * 按用户端读取完整有效关系集合（含未入选个人名单的关系）。
+     *
+     * <p>与 {@link #listAssigneeIds(long)} 构成规格要求的双向查询：同一条关系从任一端
+     * 查询都必须出现，不因查询方向改变归属事实。本方法不做权限判定，供调用模块引用；
+     * 对外接口未暴露他人的完整关联集合。
+     */
+    @Transactional(readOnly = true)
+    public List<Long> relatedTaskIdsOfUser(long userId) {
+        return repository.findByUserIdAndDisabledFalseOrderByIdAsc(userId).stream()
+                .map(TaskUser::getTaskId)
+                .toList();
+    }
+
     // ── 本人关联任务 ─────────────────────────────────────────────
 
     /**
@@ -245,8 +259,10 @@ public class TaskUserService {
     // ── 内部 ─────────────────────────────────────────────────────
 
     private void writeAssignees(long taskId, List<Long> userIds) {
+        // 先校验原始输入再拼接目标集合：空标识必须报 VALIDATION_FAILED，
+        // 不能等到不可变集合复制时以 NullPointerException 冒成 500。
+        requireUsersExist(userIds);
         List<Long> desired = distinct(userIds);
-        requireUsersExist(desired);
 
         Map<Long, TaskUser> existing = new LinkedHashMap<>();
         for (TaskUser relation : repository.findByTaskIdOrderByIdAsc(taskId)) {

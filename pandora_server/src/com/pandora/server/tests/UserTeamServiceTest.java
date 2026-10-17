@@ -41,7 +41,8 @@ class UserTeamServiceTest {
                 .memberOfDepartment(8L, 其他部门)
                 .team(10L, TaskFixture.队长, 本部门)
                 .team(20L, 7L, 本部门)
-                .team(30L, TaskFixture.队长, 其他部门);
+                .team(30L, TaskFixture.队长, 其他部门)
+                .team(40L, TaskFixture.队长, null);
         service = new UserTeamService(repository, fixture.organization,
                 new UserTeamPermission(fixture.actors, fixture.criteria, fixture.organization));
     }
@@ -127,6 +128,17 @@ class UserTeamServiceTest {
 
         assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
         assertTrue(failure.getFields().containsKey("userId"));
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
+    @DisplayName("团队未归属部门时拒绝写入，无法核验一致性就不放行")
+    void teamWithoutDepartmentIsRejected() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.管理员, 40L, TaskFixture.员工));
+
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(failure.getFields().containsKey("teamId"));
         assertTrue(repository.all().isEmpty());
     }
 

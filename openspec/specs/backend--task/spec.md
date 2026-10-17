@@ -8,7 +8,7 @@
 
 - 规格类型：单表。
 - 对应对象：任务。
-- 实现状态：后端已实现（迁移脚本、实体与枚举、仓储、服务层、接口与测试）；前端页面尚未实现。实现所依赖的 `backend--user`、`backend--role-permission` 尚未落地；`backend--task-user` 已随 `implement-task-user-and-user-team` 落地并接入任务的创建与详情，关联人变化后的重新判定口径见 `QUESTIONS.md` Q-89。相应缺口与临时接缝登记在根目录 `QUESTIONS.md`。
+- 实现状态：后端已实现（迁移脚本、实体与枚举、仓储、服务层、接口与测试）；前端页面尚未实现。`backend--role-permission` 已随合入 dev 落地，任务权限改由 `role_permission` 表读取，不再在任务模块内抄写矩阵；`backend--task-user` 已接入任务的创建与详情，关联人变化后的重新判定口径见 `QUESTIONS.md` Q-89。`backend--user` 仍未落地，`X-Actor-User-Id` 与 `pandora.organization` 是临时接缝，相应缺口登记在根目录 `QUESTIONS.md`。
 
 ## Requirements
 

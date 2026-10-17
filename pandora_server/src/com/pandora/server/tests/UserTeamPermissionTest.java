@@ -1,5 +1,9 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
 import com.pandora.server.services.UserTeamPermission;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -64,6 +68,24 @@ class UserTeamPermissionTest {
     @DisplayName("员工一律拒绝")
     void employeeIsDenied() {
         assertFalse(permission.canMaintainMembers(5L, 团队));
+    }
+
+    @Test
+    @DisplayName("管理员与创始人的全局能力是职位保证，不因矩阵格被改而消失")
+    void adminGlobalCapabilityIsRoleGuarantee() {
+        FakePermissionCriteria noTeamEdit = FakePermissionCriteria.authoritativeMatrix()
+                .put(Role.ADMIN, PermissionOperation.edit, PermissionResource.team,
+                        PermissionCriterion.stp)
+                .put(Role.FOUNDER, PermissionOperation.edit, PermissionResource.team,
+                        PermissionCriterion.stp)
+                .put(Role.TEAM_LEAD, PermissionOperation.edit, PermissionResource.team,
+                        PermissionCriterion.stp);
+        UserTeamPermission guarded = new UserTeamPermission(actors, noTeamEdit, organization);
+
+        assertTrue(guarded.canMaintainMembers(1L, 团队));
+        assertTrue(guarded.canMaintainMembers(2L, 团队));
+        assertFalse(guarded.canMaintainMembers(4L, 本人负责团队),
+                "团队长仍受矩阵拦截约束");
     }
 
     @Test

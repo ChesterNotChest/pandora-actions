@@ -55,6 +55,13 @@ public class UserTeamPermission {
      */
     public boolean canMaintainMembers(long actorId, long teamId) {
         Role role = actorFacts.roleOf(actorId);
+
+        // 规格把「管理员与创始人保留全局组织维护能力」写成职位保证，而不是矩阵格的
+        // 副产品：矩阵该列被改成 stp 时，这两种职位仍应保留全局维护能力。
+        if (role == Role.ADMIN || role == Role.FOUNDER) {
+            return true;
+        }
+
         PermissionCriterion criterion = criteria.criterion(
                 role, PermissionOperation.edit, PermissionResource.team);
 
@@ -68,12 +75,11 @@ public class UserTeamPermission {
         }
 
         return switch (role) {
-            case ADMIN, FOUNDER -> true;
             // 部门老总的直接维护对象是下属团队及负责人，不是普通成员。
             case DEPARTMENT_HEAD -> false;
             // 团队长只维护本人负责的团队；同部门的其它团队同样不放行。
             case TEAM_LEAD -> organizationFacts.ownsTeam(teamId, actorId);
-            case EMPLOYEE -> false;
+            case ADMIN, FOUNDER, EMPLOYEE -> false;
         };
     }
 }

@@ -3,7 +3,10 @@ package com.pandora.server.repositories;
 import com.pandora.server.schema.UserTeam;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -21,6 +24,19 @@ import java.util.Optional;
 public interface UserTeamRepository extends Repository<UserTeam, Long> {
 
     UserTeam save(UserTeam relation);
+
+    /**
+     * 幂等新增或复活一条成员关系。
+     *
+     * <p>用一条 {@code INSERT ... ON DUPLICATE KEY UPDATE} 完成，而不是「先查再写」：
+     * 两个并发请求同时新增同一对标识时，先查后写会让后者撞唯一键并冒成 500，
+     * 而规格要求重复提交保持成功幂等。数据库这一层保证「至多一行、重复即成功」。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "insert into user_team (user_id, team_id, disabled) "
+            + "values (:userId, :teamId, false) "
+            + "on duplicate key update disabled = false", nativeQuery = true)
+    int upsert(@Param("userId") Long userId, @Param("teamId") Long teamId);
 
     /** 同一对标识的任意一行（含已失效）。逻辑唯一键保证至多一行。 */
     Optional<UserTeam> findByUserIdAndTeamId(Long userId, Long teamId);

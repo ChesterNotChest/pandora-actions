@@ -47,6 +47,15 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
     /** 按任务读取有效关联人，稳定按行标识排序。 */
     List<TaskUser> findByTaskIdAndDisabledFalseOrderByIdAsc(Long taskId);
 
+    /**
+     * 按用户读取全部有效关系，稳定按行标识排序。
+     *
+     * <p>这是「按任一端查询得到该端的完整关系集合」的用户端：包含未入选个人名单
+     * （{@code displayOrder} 为空）的关系，供调用模块引用。任务端的对应查询是
+     * {@link #findByTaskIdAndDisabledFalseOrderByIdAsc(Long)}。
+     */
+    List<TaskUser> findByUserIdAndDisabledFalseOrderByIdAsc(Long userId);
+
     /** 同一对标识的任意一行（含已失效）。逻辑唯一键保证至多一行。 */
     Optional<TaskUser> findByTaskIdAndUserId(Long taskId, Long userId);
 

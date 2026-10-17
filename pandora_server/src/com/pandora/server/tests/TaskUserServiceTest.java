@@ -118,6 +118,37 @@ class TaskUserServiceTest {
     }
 
     @Test
+    @DisplayName("按任务与按用户查询得到同一批有效关系，方向不改变归属事实")
+    void queriesFromBothEndsAgree() {
+        long first = createTaskAs(TaskFixture.员工, 1);
+        long second = createTaskAs(TaskFixture.员工, 2);
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, first, List.of(TaskFixture.员工, TaskFixture.队长));
+        fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, second, List.of(TaskFixture.员工));
+
+        assertEquals(List.of(TaskFixture.员工, TaskFixture.队长),
+                fixture.taskUserService.listAssigneeIds(first));
+        assertTrue(fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.员工)
+                .containsAll(List.of(first, second)), "用户端读到完整有效关系");
+        assertEquals(List.of(first),
+                fixture.taskUserService.relatedTaskIdsOfUser(TaskFixture.队长));
+    }
+
+    @Test
+    @DisplayName("关联人标识为空时校验失败，不静默丢弃")
+    void nullAssigneeIsRejected() {
+        long taskId = createTaskAs(TaskFixture.员工, 1);
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replaceAssignees(
+                        TaskFixture.员工, taskId, java.util.Arrays.asList(TaskFixture.员工, null)));
+
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId).isEmpty());
+    }
+
+    @Test
     @DisplayName("读取关联人核验任务查看权限")
     void listingAssigneesRequiresViewPermission() {
         long taskId = createTaskAs(TaskFixture.管理员, 5);

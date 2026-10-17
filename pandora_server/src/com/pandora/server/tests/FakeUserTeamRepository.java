@@ -44,6 +44,18 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
+    public int upsert(Long userId, Long teamId) {
+        UserTeam relation = findByUserIdAndTeamId(userId, teamId).orElse(null);
+        if (relation == null) {
+            save(UserTeam.create(userId, teamId));
+        } else if (relation.isDisabled()) {
+            relation.enable();
+            save(relation);
+        }
+        return 1;
+    }
+
+    @Override
     public Optional<UserTeam> findByUserIdAndTeamId(Long userId, Long teamId) {
         return store.values().stream()
                 .filter(relation -> relation.getUserId().equals(userId)

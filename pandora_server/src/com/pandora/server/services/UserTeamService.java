@@ -61,13 +61,9 @@ public class UserTeamService {
         }
         requireMemberInTeamDepartment(teamId, userId);
 
-        UserTeam relation = repository.findByUserIdAndTeamId(userId, teamId).orElse(null);
-        if (relation == null) {
-            repository.save(UserTeam.create(userId, teamId));
-        } else if (relation.isDisabled()) {
-            relation.enable();
-            repository.save(relation);
-        }
+        // 一条 upsert 完成新增或复活：并发重复提交不会撞唯一键冒成 500，
+        // 重复提交按规格保持成功幂等。
+        repository.upsert(userId, teamId);
         return new UserTeamRelationResponse(userId, teamId);
     }
 
