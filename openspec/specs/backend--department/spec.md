@@ -89,6 +89,81 @@
 - **WHEN** 部门修改在提交阶段失败
 - **THEN** 返回 `INTERNAL_ERROR` 且不含堆栈，名称与负责人保持原值
 
+### Requirement: 部门接口面
+
+部门模块 SHALL 以 `/api/departments` 为前缀暴露接口，全部接口 SHALL 返回统一结构的响应体，SHALL NOT 直接返回持久化实体。接口集合为：
+
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| `GET` | `/api/departments` | 分页读取部门集合，支持按部门名过滤 |
+| `GET` | `/api/departments/count` | 读取部门数，供管理端首页指标 |
+| `GET` | `/api/departments/{deptId}` | 读取单个部门详情 |
+| `POST` | `/api/departments` | 创建部门并任命负责人 |
+| `PUT` | `/api/departments/{deptId}` | 修改本部门名称与负责人 |
+| `DELETE` | `/api/departments/{deptId}` | 逻辑删除部门并一并逻辑删除下属团队 |
+
+无权限与不存在 SHALL 按本规格既有的部门业务异常映射返回，接口前置于该映射之前 SHALL NOT 有额外的放行分支。
+
+#### Scenario: 集合读取
+- **WHEN** 请求 `GET /api/departments`
+- **THEN** 返回统一结构，数据字段为分页的部门摘要集合
+
+#### Scenario: 按名称过滤
+- **WHEN** 请求 `GET /api/departments?name=<片段>`
+- **THEN** 只返回部门名包含该片段的部门；无匹配时返回成功的空集合
+
+#### Scenario: 创建与修改的端点分离
+- **WHEN** 部门老总分别请求 `POST /api/departments` 与 `PUT /api/departments/{deptId}`
+- **THEN** 前者返回 `FORBIDDEN`，后者在其负责该部门时放行，创建与修改的操作边界在接口层保持分离
+
+#### Scenario: 删除端点
+- **WHEN** 有权操作者请求 `DELETE /api/departments/{deptId}`
+- **THEN** 返回成功，该部门与其下属团队被标记为已停用，其它部门及团队不受影响
+
+### Requirement: 部门摘要与详情的字段按场景取用
+
+部门集合读取 SHALL 返回识别与选择所需的摘要字段：部门标识、部门名与负责人标识。单部门读取 SHALL 在摘要之外返回该部门的详细内容：负责人姓名、启用状态与创建时间。两者 SHALL 使用同一对象标识以便对应，字段 SHALL NOT 以「列表不得含详情」为由被机械删减，也 SHALL NOT 把存储字段无差别塞入任一形状。
+
+#### Scenario: 摘要足以识别
+- **WHEN** 读取部门集合
+- **THEN** 每个条目的部门标识、部门名与负责人标识齐备，足以在选择器中区分并选中一个部门
+
+#### Scenario: 详情补充姓名与状态
+- **WHEN** 按部门标识读取详情
+- **THEN** 返回负责人姓名、启用状态与创建时间，且部门标识与集合读取中的一致
+
+#### Scenario: 负责人姓名为空
+- **WHEN** 一个部门尚未任命负责人
+- **THEN** 详情中的负责人标识与姓名均为空，不返回占位或虚构的负责人
+
+### Requirement: 部门集合读取与计数的分页判据
+
+部门集合读取 SHALL 支持分页并按稳定键排序，响应 SHALL 明确给出是否还有下一页，使客户端无须猜测条数即可停止翻页。部门数 SHALL 由独立的计数端点提供，其值 SHALL 与同一查看范围下集合的分页总数一致，SHALL NOT 使用估算、缓存快照或另建的统计表。
+
+#### Scenario: 客户端可判断末页
+- **WHEN** 请求部门集合的最后一页
+- **THEN** 响应明示没有下一页，客户端据此停止翻页
+
+#### Scenario: 跨页不重不漏
+- **WHEN** 逐页遍历部门集合
+- **THEN** 各页并集无重复、无遗漏，重复请求同一页得到相同顺序
+
+#### Scenario: 计数与集合人数一致
+- **WHEN** 在同一查看范围下分别请求部门数与部门集合的分页总数
+- **THEN** 两者相等
+
+### Requirement: 组织接口使用共享认证和零起始分页
+接口 SHALL 在 OpenAPI 中声明 Authorization 请求头，用户引用 SHALL 使用共享用户事实的 64 位整数标识。
+
+组织接口 SHALL 通过共享认证边界取得当前操作者，SHALL NOT 信任客户端自报用户标识。用户身份、角色、姓名以及团队成员关系 SHALL 由所属模块通过窄接口提供，组织模块 SHALL NOT 为这些外部事实另建持久化实现。外部依赖未接入时 SHALL 明确拒绝，SHALL NOT 返回伪造的成功结果。
+
+集合分页 SHALL 使用从 0 起的 page（默认 0）和 1–100 的 size（默认 20）；非法参数 SHALL 返回 400。响应 SHALL 使用 items/page/size/total/last，page 与请求一致；空结果和超出末页 SHALL 返回空 items、实际 total 以及 last=true。
+
+#### Scenario: 第一页与无效页码
+- **WHEN** 调用方省略 page，或传入负数 page
+- **THEN** 省略时读取第 0 页，负数时返回参数错误
+
+
 ## 边界与依赖
 
 成员归属见 `backend--user-department`，团队见 `backend--team`，组织树呈现仍见 `frontend--admin-organization`。部门通过团队所属部门关联包含团队，不在部门表另存重复团队列表。部门老总只直接维护本人负责部门下的团队及负责人，不直接维护普通团队成员关系。团队不得改属其他部门；部门删除时下属团队一并逻辑删除，保留记录及关系，不扩大为删除用户或业务数据。本表遵循 `standard--backend-data-model-common` 的全局逻辑删除要求。权限配置见 `backend--role-permission`，不增加创建者列；部门创建仍限管理员或创始人，不因团队操作按权限矩阵放行而放宽。部门集合读取与部门数计数作为管理端首页「部门数」的真实来源，被 `frontend--admin-home` 引用；聚合与分页判据引用 `standard--api-read-pattern` 与 `standard--backend-data-access`，不在部门表另建统计表。
@@ -96,6 +171,8 @@
 ## CodeArts 关联
 
 本次组织层级、维护范围、管理端准入或对齐流程调整尚未同步到 CodeArts；以下保留既有追踪链接，不代表远端条目已更新。
+
+接口级要求尚未录入 CodeArts：部门接口面、部门摘要与详情的字段按场景取用、部门集合读取与计数的分页判据；以下仅列出已存在的关联，未覆盖部分以本段为准。
 
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
