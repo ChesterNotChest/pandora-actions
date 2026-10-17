@@ -409,7 +409,7 @@ class TaskUserServiceTest {
         fixture.taskUserService.replaceAssignees(
                 TaskFixture.员工, taskId, List.of(TaskFixture.队长));
 
-        var permission = new com.pandora.server.services.TaskPermission(fixture.actors);
+        var permission = fixture.taskPermission;
         assertFalse(permission.canEdit(TaskFixture.队长, TaskFixture.员工));
         assertTrue(permission.canView(TaskFixture.队长, TaskFixture.员工));
 

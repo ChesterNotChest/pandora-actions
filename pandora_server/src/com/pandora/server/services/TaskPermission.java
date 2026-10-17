@@ -1,7 +1,11 @@
 package com.pandora.server.services;
 
-import com.pandora.server.services.TaskActorFacts.Grant;
-import com.pandora.server.services.TaskActorFacts.Operation;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -12,7 +16,8 @@ import java.util.List;
  *
  * <p>判定走两条<b>互不替代</b>的路径：
  * <ul>
- *   <li><b>查看与增改</b>取权威矩阵「任务」两列的放行准则；</li>
+ *   <li><b>查看与增改</b>取权威矩阵「任务」两列的放行准则 —— 准则从
+ *       {@code role_permission} 表读取，本类只负责把它落到任务这一种资源上；</li>
  *   <li><b>审核</b>取独立资格 —— 严格高于创建者职位。成为关联人、部门负责人或团队负责人
  *       都不授予它，一般编辑权限也不授予它。</li>
  * </ul>
@@ -21,8 +26,12 @@ import java.util.List;
  * 一名团队长不能编辑下属创建的任务（员工与团队长用 `crt` 准则），却<em>可以</em>审核它。
  * 合并成一个「有没有权限」的布尔值，这个区别就消失了。
  *
- * <p>准则的解释放在这里而不是 {@link TaskActorFacts} 里：`crt` 对任务是「创建者」、
+ * <p>准则的解释放在这里而不是 {@link PermissionCriteria} 里：`crt` 对任务是「创建者」、
  * 对部门是「负责人」—— 只有任务模块知道任务的资源本身关联人是谁。
+ *
+ * <p><b>已知缺口</b>：`slf`（自己相关）在任务上还应包含经任务—用户关系产生的关联人；
+ * 本判定只比较创建者，见 {@code QUESTIONS.md} Q-87。当前矩阵的任务看列没有 `slf`，
+ * 因此暂无可见差异。
  *
  * <p>见 openspec/specs/backend--role-permission/spec.md 的权威矩阵与
  * openspec/specs/backend--task/spec.md 的审核合同。
@@ -31,19 +40,21 @@ import java.util.List;
 public class TaskPermission {
 
     private final TaskActorFacts actorFacts;
+    private final PermissionCriteria criteria;
 
-    public TaskPermission(TaskActorFacts actorFacts) {
+    public TaskPermission(TaskActorFacts actorFacts, PermissionCriteria criteria) {
         this.actorFacts = actorFacts;
+        this.criteria = criteria;
     }
 
     /** 任务 看。 */
     public boolean canView(long actorId, long creatorId) {
-        return allowed(actorFacts.grantFor(actorId, Operation.VIEW), actorId, creatorId);
+        return allows(actorId, PermissionOperation.view, creatorId);
     }
 
     /** 任务 增改。删除是逻辑删除，与新增、修改同属此类。 */
     public boolean canEdit(long actorId, long creatorId) {
-        return allowed(actorFacts.grantFor(actorId, Operation.EDIT), actorId, creatorId);
+        return allows(actorId, PermissionOperation.edit, creatorId);
     }
 
     /**
@@ -53,7 +64,7 @@ public class TaskPermission {
      * 创建的任务 —— 若复用完全放行的增改准则，这条资格就被绕过了。
      */
     public boolean canReview(long actorId, long creatorId) {
-        return actorFacts.isStrictlyHigher(actorId, creatorId);
+        return PermissionEvaluator.canAudit(fact(actorId), fact(creatorId));
     }
 
     /**
@@ -73,43 +84,34 @@ public class TaskPermission {
      * 判定必须同源：两处若各判一次，集合里就会出现按详情判定不该出现的条目，
      * 而规格要求两者对同一对象得出同一结论。
      *
-     * <p>{@code SLF}（自己相关）在任务上还应包含经任务—用户关系产生的关联人；
-     * 该判定尚未接入，见 {@code QUESTIONS.md} Q-87。当前权威矩阵的任务看列没有
-     * {@code SLF}，因此暂无可观察差异 —— 矩阵一旦调整，这里会立刻变成缺口。
+     * <p>{@code slf} 与 {@code hie} 的关联人一侧尚未接入集合查询，见 Q-87：
+     * 当前按「创建者是自己或下级」收窄。
      */
     public List<Long> visibleCreatorIds(long actorId) {
-        return switch (actorFacts.grantFor(actorId, Operation.VIEW)) {
-            case MNG -> null;
-            case HIE -> {
+        return switch (criterion(actorId, PermissionOperation.view)) {
+            case mng -> null;
+            case hie -> {
                 List<Long> ids = new ArrayList<>();
                 ids.add(actorId);
                 ids.addAll(actorFacts.userIdsStrictlyBelow(actorId));
                 yield List.copyOf(ids);
             }
-            case SLF, CRT -> List.of(actorId);
-            case STP -> List.of();
+            case slf, crt -> List.of(actorId);
+            case stp -> List.of();
         };
     }
 
-    /**
-     * 把放行准则落到任务这一种资源上。
-     *
-     * <p>{@code SLF}（自己相关）在任务上还应包含经任务—用户关系产生的关联人，
-     * 但该关系表属 {@code backend--task-user}，本变更未实现它 ——
-     * 因此当前 {@code SLF} 与 {@code CRT} 一样只认创建者。这条差距登记在
-     * {@code QUESTIONS.md}，不是「已实现」。
-     */
-    private boolean allowed(Grant grant, long actorId, long creatorId) {
-        return switch (grant) {
-            case MNG -> true;
-            case HIE -> isSelfOrSubordinate(actorId, creatorId);
-            case SLF, CRT -> actorId == creatorId;
-            case STP -> false;
-        };
+    private boolean allows(long actorId, PermissionOperation operation, long creatorId) {
+        return PermissionEvaluator.allows(
+                fact(actorId), criterion(actorId, operation), ResourceFacts.ownedBy(fact(creatorId)));
     }
 
-    /** 「自己或下级」。用户没有下级时退化为「自己」，这是规格明确认可的行为。 */
-    private boolean isSelfOrSubordinate(long actorId, long creatorId) {
-        return actorId == creatorId || actorFacts.isStrictlyHigher(actorId, creatorId);
+    private PermissionCriterion criterion(long actorId, PermissionOperation operation) {
+        return criteria.criterion(actorFacts.roleOf(actorId), operation, PermissionResource.task);
+    }
+
+    private UserFact fact(long userId) {
+        Role role = actorFacts.roleOf(userId);
+        return new UserFact(userId, role);
     }
 }

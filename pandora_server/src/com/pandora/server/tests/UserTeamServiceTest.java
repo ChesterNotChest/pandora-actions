@@ -41,10 +41,9 @@ class UserTeamServiceTest {
                 .memberOfDepartment(8L, 其他部门)
                 .team(10L, TaskFixture.队长, 本部门)
                 .team(20L, 7L, 本部门)
-                .team(30L, TaskFixture.队长, 其他部门)
-                .position(7L, com.pandora.server.services.OrganizationFacts.Position.TEAM_LEAD);
-        service = new UserTeamService(
-                repository, fixture.organization, new UserTeamPermission(fixture.organization));
+                .team(30L, TaskFixture.队长, 其他部门);
+        service = new UserTeamService(repository, fixture.organization,
+                new UserTeamPermission(fixture.actors, fixture.criteria, fixture.organization));
     }
 
     // ── 维护资格 ─────────────────────────────────────────────────

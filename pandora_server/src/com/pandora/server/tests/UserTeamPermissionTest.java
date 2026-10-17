@@ -1,6 +1,5 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.services.OrganizationFacts.Position;
 import com.pandora.server.services.UserTeamPermission;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,24 +13,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>特别固定两条容易在「优化权限判断」时被合并掉的差异：
  * 部门老总在矩阵上是团队增改完全放行，却<b>不</b>能直接维护普通成员；
  * 团队长的负责人准则只在本人负责团队上成立，同部门的其它团队同样拒绝。
+ *
+ * <p>矩阵取值来自 {@link FakePermissionCriteria#authoritativeMatrix()}，职位来自
+ * {@link FakeActorFacts}，团队负责人事实来自 {@link FakeOrganizationFacts}。
  */
 class UserTeamPermissionTest {
 
     private static final long 团队 = 10L;
     private static final long 本人负责团队 = 20L;
 
-    private final FakeOrganizationFacts facts = new FakeOrganizationFacts()
+    private final FakeActorFacts actors = new FakeActorFacts()
+            .admin(1L)
+            .founder(2L)
+            .departmentHead(3L)
+            .teamLead(4L)
+            .employee(5L)
+            .teamLead(6L);
+
+    private final FakeOrganizationFacts organization = new FakeOrganizationFacts()
             .user(1L).user(2L).user(3L).user(4L).user(5L).user(6L)
             .team(团队, 6L, 100L)
-            .team(本人负责团队, 4L, 100L)
-            .position(1L, Position.ADMIN)
-            .position(2L, Position.ADMIN)
-            .position(3L, Position.DEPARTMENT_HEAD)
-            .position(4L, Position.TEAM_LEAD)
-            .position(5L, Position.EMPLOYEE)
-            .position(6L, Position.TEAM_LEAD);
+            .team(本人负责团队, 4L, 100L);
 
-    private final UserTeamPermission permission = new UserTeamPermission(facts);
+    private final UserTeamPermission permission = new UserTeamPermission(
+            actors, FakePermissionCriteria.authoritativeMatrix(), organization);
 
     @Test
     @DisplayName("管理员与创始人全局放行")

@@ -1,5 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.schema.Role;
+import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.TaskActorFacts;
 
 import java.util.LinkedHashMap;
@@ -7,73 +9,71 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 职位事实的内存替身，按职位名登记，避免测试里到处出现层级数字。
+ * 职位事实的内存替身，按职位登记，避免测试里到处出现层级数字。
  *
- * <p>与 {@code ConfiguredTaskActorFacts} 用的是同一套层级与准则 —— 那套表的正确性由
- * {@link ConfiguredTaskActorFactsTest} 逐格对照矩阵验证，本替身只负责让上层测试
- * 用「一个员工」「一个老总」这样的说法表达场景。
+ * <p>它只回答「这个人是什么职位」以及由职位导出的层级比较；权限矩阵由
+ * {@link FakePermissionCriteria} 提供。两者分开，矩阵抄错与职位判断写错才不会互相掩盖。
  */
 final class FakeActorFacts implements TaskActorFacts {
 
-    private final Map<Long, Integer> levels = new LinkedHashMap<>();
-    private final Map<Long, Grant> viewGrants = new LinkedHashMap<>();
-    private final Map<Long, Grant> editGrants = new LinkedHashMap<>();
+    private final Map<Long, Role> roles = new LinkedHashMap<>();
 
     FakeActorFacts admin(long userId) {
-        return actor(userId, LEVEL_ADMIN, Grant.MNG, Grant.MNG);
+        return role(userId, Role.ADMIN);
     }
 
     FakeActorFacts founder(long userId) {
-        return actor(userId, LEVEL_ADMIN, Grant.HIE, Grant.MNG);
+        return role(userId, Role.FOUNDER);
     }
 
     FakeActorFacts departmentHead(long userId) {
-        return actor(userId, LEVEL_DEPARTMENT_HEAD, Grant.HIE, Grant.HIE);
+        return role(userId, Role.DEPARTMENT_HEAD);
     }
 
     FakeActorFacts teamLead(long userId) {
-        return actor(userId, LEVEL_TEAM_LEAD, Grant.HIE, Grant.CRT);
+        return role(userId, Role.TEAM_LEAD);
     }
 
     FakeActorFacts employee(long userId) {
-        return actor(userId, LEVEL_EMPLOYEE, Grant.HIE, Grant.CRT);
+        return role(userId, Role.EMPLOYEE);
     }
 
-    FakeActorFacts actor(long userId, int level, Grant view, Grant edit) {
-        levels.put(userId, level);
-        viewGrants.put(userId, view);
-        editGrants.put(userId, edit);
+    FakeActorFacts role(long userId, Role role) {
+        roles.put(userId, role);
         return this;
     }
 
     @Override
-    public Grant grantFor(long userId, Operation operation) {
-        Map<Long, Grant> table = operation == Operation.VIEW ? viewGrants : editGrants;
-        return table.getOrDefault(userId, Grant.CRT);
+    public Role roleOf(long userId) {
+        return roles.getOrDefault(userId, Role.EMPLOYEE);
     }
 
     @Override
     public int levelOf(long userId) {
-        return levels.getOrDefault(userId, LEVEL_EMPLOYEE);
+        return switch (roleOf(userId)) {
+            case ADMIN, FOUNDER -> LEVEL_ADMIN;
+            case DEPARTMENT_HEAD -> LEVEL_DEPARTMENT_HEAD;
+            case TEAM_LEAD -> LEVEL_TEAM_LEAD;
+            case EMPLOYEE -> LEVEL_EMPLOYEE;
+        };
     }
 
     @Override
     public boolean isStrictlyHigher(long actorUserId, long otherUserId) {
-        return levelOf(actorUserId) > levelOf(otherUserId);
+        return PermissionEvaluator.strictlyHigher(roleOf(actorUserId), roleOf(otherUserId));
     }
 
     @Override
     public boolean existsAccountStrictlyHigherThan(long userId) {
         int level = levelOf(userId);
-        return levels.values().stream().anyMatch(candidate -> candidate > level);
+        return roles.keySet().stream().anyMatch(candidate -> levelOf(candidate) > level);
     }
 
     @Override
     public List<Long> userIdsStrictlyBelow(long userId) {
         int level = levelOf(userId);
-        return levels.entrySet().stream()
-                .filter(entry -> entry.getValue() < level)
-                .map(Map.Entry::getKey)
+        return roles.keySet().stream()
+                .filter(candidate -> levelOf(candidate) < level)
                 .sorted()
                 .toList();
     }

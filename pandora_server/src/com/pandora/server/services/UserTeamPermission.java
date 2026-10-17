@@ -1,6 +1,9 @@
 package com.pandora.server.services;
 
-import com.pandora.server.services.OrganizationFacts.Position;
+import com.pandora.server.schema.PermissionCriterion;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Role;
 import org.springframework.stereotype.Component;
 
 /**
@@ -8,8 +11,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>判定同时满足两条，缺一不可：
  * <ol>
- *   <li><b>权限矩阵的团队增改列</b>：管理员/创始人/部门老总为完全放行，
- *       团队长为资源本身关联人（负责人），员工为拦截；</li>
+ *   <li><b>权限矩阵的团队增改列</b>：准则从 {@code role_permission} 表读取，
+ *       管理员/创始人/部门老总为完全放行，团队长为资源本身关联人（负责人），
+ *       员工为拦截；</li>
  *   <li><b>组织维护边界</b>：部门老总只维护下属团队及团队负责人，
  *       <em>不</em>直接维护普通成员；团队长仅维护本人负责的团队。</li>
  * </ol>
@@ -27,25 +31,48 @@ import org.springframework.stereotype.Component;
 @Component
 public class UserTeamPermission {
 
-    private final OrganizationFacts facts;
+    private final TaskActorFacts actorFacts;
+    private final PermissionCriteria criteria;
+    private final OrganizationFacts organizationFacts;
 
-    public UserTeamPermission(OrganizationFacts facts) {
-        this.facts = facts;
+    public UserTeamPermission(TaskActorFacts actorFacts,
+                              PermissionCriteria criteria,
+                              OrganizationFacts organizationFacts) {
+        this.actorFacts = actorFacts;
+        this.criteria = criteria;
+        this.organizationFacts = organizationFacts;
     }
 
     /**
      * 操作者能否维护该团队的成员关系。
      *
-     * <p>矩阵层的员工拦截与组织层的边界在同一个 switch 里表达：两种拒绝对调用方
-     * 是同一个结果（`FORBIDDEN`），分成两层布尔值只会让调用方忘记合并。
+     * <p>先在矩阵层取准则并解释：{@code mng} 直接放行，{@code crt} 只认负责人，
+     * {@code stp} 拒绝。矩阵当前对团队增改只使用这三种准则；若将来出现
+     * {@code hie}/{@code slf}，这里按「负责人本人」保守解释，不把成员关系当成
+     * 团队负责人事实。
+     *
+     * <p>再叠加组织边界：即使矩阵完全放行，部门老总也不直接维护普通成员。
      */
     public boolean canMaintainMembers(long actorId, long teamId) {
-        return switch (facts.positionOf(actorId)) {
-            case ADMIN -> true;
+        Role role = actorFacts.roleOf(actorId);
+        PermissionCriterion criterion = criteria.criterion(
+                role, PermissionOperation.edit, PermissionResource.team);
+
+        boolean matrixAllows = switch (criterion) {
+            case mng -> true;
+            case crt, hie, slf -> organizationFacts.ownsTeam(teamId, actorId);
+            case stp -> false;
+        };
+        if (!matrixAllows) {
+            return false;
+        }
+
+        return switch (role) {
+            case ADMIN, FOUNDER -> true;
             // 部门老总的直接维护对象是下属团队及负责人，不是普通成员。
             case DEPARTMENT_HEAD -> false;
             // 团队长只维护本人负责的团队；同部门的其它团队同样不放行。
-            case TEAM_LEAD -> facts.ownsTeam(teamId, actorId);
+            case TEAM_LEAD -> organizationFacts.ownsTeam(teamId, actorId);
             case EMPLOYEE -> false;
         };
     }

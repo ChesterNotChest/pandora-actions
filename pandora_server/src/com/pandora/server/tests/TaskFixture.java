@@ -2,7 +2,6 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
-import com.pandora.server.services.OrganizationFacts.Position;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewPolicy;
 import com.pandora.server.services.TaskService;
@@ -15,7 +14,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * 服务层测试的共用装配：内存仓储 + 职位替身 + 组织事实替身 + 固定时钟。
+ * 服务层测试的共用装配：内存仓储 + 职位替身 + 权限矩阵替身 + 组织事实替身 + 固定时钟。
  *
  * <p>时钟固定，使「创建时间」与默认统计月份都是确定值 —— 否则完成率的用例会在
  * 月初与月末的临界时刻偶发失败，而那种失败极难复现。
@@ -23,7 +22,9 @@ import java.util.List;
  * <p>默认把五个职位都登记上，因此「有可用审核人」是常态；需要「无人可审」的场景
  * 用 {@link #TaskFixture(FakeActorFacts)} 只登记创建者本人。
  *
- * <p>组织事实默认只登记这五名用户与他们的职位分组，<b>不</b>假设任何团队或部门归属：
+ * <p>权限矩阵使用 {@link FakePermissionCriteria#authoritativeMatrix()}，与
+ * {@code role_permission} 的种子值同源；职位事实来自 {@link FakeActorFacts}。
+ * 组织事实默认只登记这五名用户，<b>不</b>假设任何团队或部门归属：
  * 团队与部门必须由用例显式登记，否则「成员必须归属团队所属部门」这条约束会因为
  * 替身里的默认值而被悄悄满足。
  */
@@ -41,9 +42,11 @@ final class TaskFixture {
 
     final FakeTaskRepository repository = new FakeTaskRepository();
     final FakeActorFacts actors;
+    final FakePermissionCriteria criteria = FakePermissionCriteria.authoritativeMatrix();
     final FakeOrganizationFacts organization = new FakeOrganizationFacts();
     final FakeTaskUserRepository taskUsers;
     final TaskReviewPolicy reviewPolicy = new TaskReviewPolicy();
+    final TaskPermission taskPermission;
     final TaskUserService taskUserService;
     final TaskService service;
 
@@ -59,18 +62,13 @@ final class TaskFixture {
     TaskFixture(FakeActorFacts actors) {
         this.actors = actors;
         this.taskUsers = new FakeTaskUserRepository(repository);
-        TaskPermission permission = new TaskPermission(actors);
+        this.taskPermission = new TaskPermission(actors, criteria);
         this.taskUserService = new TaskUserService(
-                taskUsers, repository, permission, organization);
+                taskUsers, repository, taskPermission, organization);
         this.service = new TaskService(
-                repository, permission, actors, reviewPolicy, taskUserService, FIXED_CLOCK);
+                repository, taskPermission, actors, reviewPolicy, taskUserService, FIXED_CLOCK);
 
         organization.user(管理员).user(创始人).user(老总).user(队长).user(员工);
-        organization.position(管理员, Position.ADMIN)
-                .position(创始人, Position.ADMIN)
-                .position(老总, Position.DEPARTMENT_HEAD)
-                .position(队长, Position.TEAM_LEAD)
-                .position(员工, Position.EMPLOYEE);
     }
 
     static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end) {

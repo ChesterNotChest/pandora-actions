@@ -12,32 +12,16 @@ package com.pandora.server.services;
  * 因此这里先立一道缝，由 {@link ConfiguredOrganizationFacts} 暂以部署配置实现。
  *
  * <p>它们落地后，本接口的<b>实现</b>改为调用各模块的服务层实现即可，关系模块的
- * 对外行为不变。职位层级继续以 {@code TaskActorFacts} 为唯一来源，本接口只转发，
- * 不复制第二份职位表。
+ * 对外行为不变。职位事实不在此重复：它继续以 {@code TaskActorFacts} 为唯一来源，
+ * 权限矩阵则由 {@link PermissionCriteria} 读取，本接口只回答「存不存在、归谁、属哪个部门」。
  *
  * <p><b>接缝的边界</b>：本接口不读取请求上下文，也不返回用户或团队的业务字段；
  * 它只回答「存不存在、归谁、属哪个部门」。关联关系本身由两张关系表承载。
  *
- * <p>见 openspec/changes/implement-task-user-and-user-team/design.md 决策 D2，
- * 以及根目录 {@code QUESTIONS.md} 中关于该接缝的登记条目。
+ * <p>见 openspec/changes/archive/2026-10-17-implement-task-user-and-user-team/design.md
+ * 决策 D2，以及根目录 {@code QUESTIONS.md} 中关于该接缝的登记条目。
  */
 public interface OrganizationFacts {
-
-    /** 组织维护用的职位分组。管理员与创始人同组，两者都保留全局组织维护能力。 */
-    enum Position {
-
-        /** 员工：没有任何组织维护能力。 */
-        EMPLOYEE,
-
-        /** 团队长：只能维护本人负责团队的成员。 */
-        TEAM_LEAD,
-
-        /** 部门老总：维护下属团队及负责人，不直接维护普通成员。 */
-        DEPARTMENT_HEAD,
-
-        /** 管理员与创始人：全局组织维护能力。 */
-        ADMIN
-    }
 
     /** 该用户在用户模块中是否存在（未逻辑删除）。 */
     boolean userExists(long userId);
@@ -58,11 +42,4 @@ public interface OrganizationFacts {
 
     /** 该用户是否为该团队的负责人。成员关系不能替代负责人事实。 */
     boolean ownsTeam(long teamId, long userId);
-
-    /**
-     * 用户的职位分组。
-     *
-     * <p>未登记的用户按员工处理 —— 认不出来的人不应比员工更宽。
-     */
-    Position positionOf(long userId);
 }

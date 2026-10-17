@@ -1,8 +1,7 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.schema.Role;
 import com.pandora.server.services.ConfiguredTaskActorFacts;
-import com.pandora.server.services.TaskActorFacts.Grant;
-import com.pandora.server.services.TaskActorFacts.Operation;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -13,11 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 临时接缝所内置的矩阵抄写是否正确，以及职位层级的比较。
+ * 临时职位接缝：配置解析、层级比较与「可用审核人」计数。
  *
- * <p>这些断言逐格对照 {@code backend--role-permission} 的权威矩阵「任务」两列。
- * 矩阵改动时，此处必须同步 —— 这正是该实现被要求尽早替换的原因：
- * 规格是权威来源，抄在代码里的表不是。
+ * <p>权限矩阵不在这里校验 —— 它已迁到 {@code role_permission} 表，由
+ * {@link TaskPermissionTest} 用权威取值验证解释层，由权限模块的
+ * {@code PermissionEvaluatorTest} 与 MySQL 契约测试验证矩阵本身。
  */
 class ConfiguredTaskActorFactsTest {
 
@@ -39,27 +38,26 @@ class ConfiguredTaskActorFactsTest {
     }
 
     @Test
-    @DisplayName("矩阵「任务 看」一列：管理完全放行，其余自己或下级")
-    void viewColumnMatchesMatrix() {
+    @DisplayName("配置的职位名解析为职位枚举，未知值与未知用户按员工处理")
+    void roleResolutionFallsBackToEmployee() {
         ConfiguredTaskActorFacts facts = 默认人员();
+        facts.setActors(Map.of(管理员, "ADMIN", 员工, "NOT_A_ROLE"));
 
-        assertEquals(Grant.MNG, facts.grantFor(管理员, Operation.VIEW));
-        assertEquals(Grant.HIE, facts.grantFor(创始人, Operation.VIEW));
-        assertEquals(Grant.HIE, facts.grantFor(老总, Operation.VIEW));
-        assertEquals(Grant.HIE, facts.grantFor(队长, Operation.VIEW));
-        assertEquals(Grant.HIE, facts.grantFor(员工, Operation.VIEW));
+        assertEquals(Role.ADMIN, facts.roleOf(管理员));
+        assertEquals(Role.EMPLOYEE, facts.roleOf(员工), "拼错的职位名不比员工更宽");
+        assertEquals(Role.EMPLOYEE, facts.roleOf(999L), "未登记的用户按员工处理");
     }
 
     @Test
-    @DisplayName("矩阵「任务 增改」一列：管理/创始完全放行、老总自己或下级、队长与员工用创建者")
-    void editColumnMatchesMatrix() {
+    @DisplayName("层级依次为管理员=创始人 > 部门老总 > 团队长 > 员工")
+    void hierarchyIsOrdered() {
         ConfiguredTaskActorFacts facts = 默认人员();
 
-        assertEquals(Grant.MNG, facts.grantFor(管理员, Operation.EDIT));
-        assertEquals(Grant.MNG, facts.grantFor(创始人, Operation.EDIT));
-        assertEquals(Grant.HIE, facts.grantFor(老总, Operation.EDIT));
-        assertEquals(Grant.CRT, facts.grantFor(队长, Operation.EDIT));
-        assertEquals(Grant.CRT, facts.grantFor(员工, Operation.EDIT));
+        assertEquals(ConfiguredTaskActorFacts.LEVEL_ADMIN, facts.levelOf(管理员));
+        assertEquals(ConfiguredTaskActorFacts.LEVEL_ADMIN, facts.levelOf(创始人));
+        assertEquals(ConfiguredTaskActorFacts.LEVEL_DEPARTMENT_HEAD, facts.levelOf(老总));
+        assertEquals(ConfiguredTaskActorFacts.LEVEL_TEAM_LEAD, facts.levelOf(队长));
+        assertEquals(ConfiguredTaskActorFacts.LEVEL_EMPLOYEE, facts.levelOf(员工));
     }
 
     @Test
@@ -69,30 +67,29 @@ class ConfiguredTaskActorFactsTest {
 
         assertFalse(facts.isStrictlyHigher(管理员, 创始人));
         assertFalse(facts.isStrictlyHigher(创始人, 管理员));
+        assertFalse(facts.isStrictlyHigher(队长, 队长), "同级不算下级");
     }
 
     @Test
-    @DisplayName("层级依次为管理员=创始人 > 部门老总 > 团队长 > 员工")
-    void hierarchyIsOrdered() {
+    @DisplayName("严格高于关系覆盖全部层级")
+    void strictlyHigherFollowsHierarchy() {
         ConfiguredTaskActorFacts facts = 默认人员();
 
         assertTrue(facts.isStrictlyHigher(老总, 队长));
         assertTrue(facts.isStrictlyHigher(队长, 员工));
         assertTrue(facts.isStrictlyHigher(创始人, 老总));
         assertFalse(facts.isStrictlyHigher(员工, 队长));
-        assertFalse(facts.isStrictlyHigher(队长, 队长), "同级不算下级");
     }
 
     @Test
-    @DisplayName("未登记的用户按员工处理：认不出来的人不该比员工更宽")
+    @DisplayName("未登记的用户在最低层：不算任何人的下级，也不会比员工更宽")
     void unknownUserFallsBackToEmployee() {
         ConfiguredTaskActorFacts facts = 默认人员();
-
         long 陌生人 = 999L;
-        assertEquals(Grant.HIE, facts.grantFor(陌生人, Operation.VIEW));
-        assertEquals(Grant.CRT, facts.grantFor(陌生人, Operation.EDIT));
-        assertFalse(facts.isStrictlyHigher(陌生人, 员工), "不入表的人在最低层");
+
+        assertFalse(facts.isStrictlyHigher(陌生人, 员工));
         assertTrue(facts.isStrictlyHigher(队长, 陌生人));
+        assertEquals(Role.EMPLOYEE, facts.roleOf(陌生人));
     }
 
     @Test
@@ -106,5 +103,15 @@ class ConfiguredTaskActorFactsTest {
         ConfiguredTaskActorFacts 有人 = 默认人员();
         assertTrue(有人.existsAccountStrictlyHigherThan(员工));
         assertFalse(有人.existsAccountStrictlyHigherThan(管理员), "管理员与创始人之上没有人");
+    }
+
+    @Test
+    @DisplayName("严格下级的集合与管理员的空集合一致")
+    void strictlyBelowListsLowerRanks() {
+        ConfiguredTaskActorFacts facts = 默认人员();
+
+        assertEquals(java.util.List.of(队长, 员工), facts.userIdsStrictlyBelow(老总));
+        assertEquals(java.util.List.of(老总, 队长, 员工), facts.userIdsStrictlyBelow(管理员),
+                "创始人同级，不在管理员的下级集合里");
     }
 }

@@ -1,6 +1,5 @@
 package com.pandora.server.services;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +19,8 @@ import java.util.Objects;
  * 越权可能被放行或被误拒 —— 这正是它必须被替换、而不是被当成真实组织数据的原因。
  *
  * <p>替换方式：本类实现改为注入各模块的服务层实现，接口与调用方都不动。
- * 职位层级不在此配置：它沿用 {@code TaskActorFacts} 的单一来源，本类只做转发。
+ * 职位与权限矩阵不在此配置：职位沿用 {@code TaskActorFacts}，矩阵由
+ * {@link PermissionCriteria} 读取 {@code role_permission} 表。
  *
  * <p>配置形如：
  * <pre>
@@ -48,9 +48,6 @@ public class ConfiguredOrganizationFacts implements OrganizationFacts {
     /** 团队标识 → 负责人与所属部门。 */
     private Map<Long, Team> teams = new LinkedHashMap<>();
 
-    /** 职位事实的单一来源。由 Spring 注入；测试可直接调用 setter。 */
-    private TaskActorFacts actorFacts;
-
     public List<Long> getUsers() {
         return users;
     }
@@ -73,11 +70,6 @@ public class ConfiguredOrganizationFacts implements OrganizationFacts {
 
     public void setTeams(Map<Long, Team> teams) {
         this.teams = teams == null ? new LinkedHashMap<>() : teams;
-    }
-
-    @Autowired
-    public void setActorFacts(TaskActorFacts actorFacts) {
-        this.actorFacts = actorFacts;
     }
 
     @Override
@@ -105,25 +97,6 @@ public class ConfiguredOrganizationFacts implements OrganizationFacts {
     public boolean ownsTeam(long teamId, long userId) {
         Team team = teams.get(teamId);
         return team != null && Objects.equals(team.getOwnerId(), userId);
-    }
-
-    @Override
-    public Position positionOf(long userId) {
-        if (actorFacts == null) {
-            // 缺少职位来源时按员工处理：认不出来的人不应比员工更宽。
-            return Position.EMPLOYEE;
-        }
-        int level = actorFacts.levelOf(userId);
-        if (level >= TaskActorFacts.LEVEL_ADMIN) {
-            return Position.ADMIN;
-        }
-        if (level >= TaskActorFacts.LEVEL_DEPARTMENT_HEAD) {
-            return Position.DEPARTMENT_HEAD;
-        }
-        if (level >= TaskActorFacts.LEVEL_TEAM_LEAD) {
-            return Position.TEAM_LEAD;
-        }
-        return Position.EMPLOYEE;
     }
 
     /** 一条团队的配置：负责人标识与所属部门标识。 */
