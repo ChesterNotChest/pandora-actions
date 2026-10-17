@@ -25,8 +25,10 @@
 ## D3 报告生成由日志端口触发，过时结果靠「提交前核验当前原文」挡掉
 
 - 日志模块保存原文成功后经 `JournalReportPort` 调用报告模块：原文事务已经提交，报告失败不回滚原文；生成失败的结局由 `JournalSaveResult` 分别反馈。本分支不再自建事件通道，端口是 dev 已定的接缝。
-- 「提交报告前核验该输入仍是当前日志原文」被压进**一条 SQL**（`AIReportRepository.writeIfSourceCurrent`）：`INSERT ... SELECT ... WHERE journal.content = :原文 ON DUPLICATE KEY UPDATE`。核验与写入同时发生，中间没有窗口；影响 0 行即过时，返回 `STATE_CONFLICT`，既有报告保持不动。
+- 「提交报告前核验该输入仍是当前日志原文」被压进**一条 SQL**（`AIReportRepository.writeIfSourceCurrent`）：`INSERT ... SELECT ... WHERE journal.content = cast(:原文 as binary) ON DUPLICATE KEY UPDATE`。核验与写入同时发生，中间没有窗口；影响 0 行即过时，返回 `STATE_CONFLICT`，既有报告保持不动。
+- 比较必须是**逐字节**的：库的排序规则是 `utf8mb4_unicode_ci`，直接用 `=` 会忽略大小写、重音与尾随空格 —— 那样「只改了大小写」的旧结果会被当成当前原文写回去。`CAST(... AS BINARY)` 之后这三种改动都算新原文。
 - 这条判据同时解决两种情形：**较早分析晚到**（旧原文已被改写，旧结果写不进）与**并发/跨实例**（不依赖进程内锁或时钟）。此前用进程内锁串行化，既不能跨实例，锁对象的回收还会让第三个请求绕过临界区 —— 已随本次改造删除。
+- 「本次生成成功」的记录挂在**事务提交之后**（`TransactionSynchronization#afterCommit`）：写库成功不等于提交成功，提交阶段回滚时读取不能把「没生成」说成「已生成」。写入或事务本身抛错时记一次 `FAILED` 并按 `INTERNAL_ERROR` 上抛。
 - `ai_report` 的 `source_digest` 列存被分析原文的 SHA-256，回答「这份报告由哪一版原文生成」。日志表没有版本列，内容摘要同样能回答这个问题，且比较不依赖时钟。
 - 输入为空（被分析用户在报告日期没有已保存原文）时**不调用模型**，只记一次「无原文」的尝试并如实呈现缺席。
 

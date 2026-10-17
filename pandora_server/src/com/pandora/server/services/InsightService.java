@@ -17,8 +17,12 @@ import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -114,7 +118,9 @@ public class InsightService implements JournalReportPort {
                     committedJournal.id(), journalContent);
             AIReport stored = reportRepository.findByHolderIdAndReportDate(holderId, reportDate)
                     .orElse(null);
-            attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
+            // 成功要等事务提交之后才记账：写库成功不等于报告真的落了库，
+            // 提交阶段失败时把它记成成功，读取就会把「没生成」说成「已生成」。
+            recordAfterCommit(holderId, reportDate);
             return new ReportView(true,
                     stored == null ? null : stored.getId(),
                     holderId,
@@ -125,7 +131,36 @@ public class InsightService implements JournalReportPort {
             // 模型不可用、输出不合格或结果过时：存储里不留部分结果。
             attemptLog.record(holderId, reportDate, GenerationAttempt.failed(ex.getMessage()));
             throw ex;
+        } catch (DataAccessException | TransactionException ex) {
+            // 写入或事务本身失败：同样要留下「失败」的一次尝试，
+            // 否则读取会把上一次的成功当成这一次的结果。
+            log.error("报告写入失败：用户 {} 在 {}", holderId, reportDate, ex);
+            attemptLog.record(holderId, reportDate, GenerationAttempt.failed("报告写入失败"));
+            throw ApiErrors.internalError("报告写入失败");
         }
+    }
+
+    /**
+     * 成功记账：当前有事务就挂到提交之后，没有就立即记。
+     *
+     * <p>用同步回调而不是随手记一笔，是因为本方法参与调用方（日志模块）的事务：
+     * 此刻写下的「成功」可能在提交阶段被回滚掉。挂在 {@code afterCommit} 上，
+     * 只有真的提交了才会留下这条记录。
+     *
+     * @param holderId   被分析用户
+     * @param reportDate 报告日期
+     */
+    private void recordAfterCommit(long holderId, LocalDate reportDate) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
+            }
+        });
     }
 
     private ReportContent analyze(long holderId, LocalDate reportDate, String journalContent,

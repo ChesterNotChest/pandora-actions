@@ -25,11 +25,18 @@ class InMemoryAIReportRepository implements AIReportRepository {
     private final Map<String, AIReport> byKey = new LinkedHashMap<>();
     /** 日志表现存原文，按日志行标识；用于复现「提交前核验输入仍是当前原文」。 */
     private final Map<Long, String> journalContent = new java.util.HashMap<>();
+    /** 非空时下一次写入直接抛错。 */
+    private RuntimeException failure;
     private final AtomicLong sequence = new AtomicLong();
 
     /** 登记一条日志行的当前原文。 */
     void journal(long journalId, String content) {
         journalContent.put(journalId, content);
+    }
+
+    /** 让下一次写入抛错，用于验证「写入失败」也被记录。 */
+    void failWith(RuntimeException failure) {
+        this.failure = failure;
     }
 
     @Override
@@ -87,6 +94,9 @@ class InMemoryAIReportRepository implements AIReportRepository {
     @Override
     public int writeIfSourceCurrent(Long holderId, LocalDate reportDate, String reportContent,
                                     String sourceDigest, long journalId, String currentContent) {
+        if (failure != null) {
+            throw failure;
+        }
         String stored = journalContent.get(journalId);
         if (stored == null || !stored.equals(currentContent)) {
             // 日志行里已不是这份原文：本次结果过时，影响 0 行。

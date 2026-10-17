@@ -65,6 +65,27 @@ class ReportWriteMysqlTest {
 
     @Test
     @Transactional
+    @DisplayName("只改大小写、重音或尾随空格：也算新原文，旧结果不得写入")
+    void collationDifferencesCountAsNewContent() {
+        long journalId = givenJournal("Alpha cafe");
+        assertEquals(1, reports.writeIfSourceCurrent(HOLDER_ID, DAY, content("甲"), "digest-a",
+                journalId, "Alpha cafe"));
+        String stored = storedContent();
+
+        // 库的排序规则是 utf8mb4_unicode_ci：直接比较会把这三种改动判成「没变」。
+        for (String variant : java.util.List.of("alpha cafe", "Alpha café", "Alpha cafe ")) {
+            jdbc.update("update journal set content = ? where id = ?", variant, journalId);
+
+            int affected = reports.writeIfSourceCurrent(HOLDER_ID, DAY, content("旧结果"), "digest-a",
+                    journalId, "Alpha cafe");
+
+            assertEquals(0, affected, "「" + variant + "」已是新原文，旧结果不得写入");
+            assertEquals(stored, storedContent(), "既有报告不被旧结果覆盖");
+        }
+    }
+
+    @Test
+    @Transactional
     @DisplayName("同一人同一天：并发写入收敛为一行")
     void concurrentWritesKeepSingleReport() {
         long journalId = givenJournal("并发原文");

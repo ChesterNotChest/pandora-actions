@@ -15,6 +15,13 @@ import com.pandora.server.services.ReportAttemptLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.UnexpectedRollbackException;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicLong;
@@ -195,6 +202,34 @@ class InsightServiceTest {
     }
 
     @Test
+    @DisplayName("提交失败：不得留下「成功」的尝试记录")
+    void commitFailureIsNotRecordedAsSuccess() {
+        User holder = givenUser("alice", Position.STAFF);
+        reports.journal(JOURNAL_ID, "原文");
+        TransactionTemplate transaction = new TransactionTemplate(new FailingCommitManager());
+
+        assertThrows(TransactionException.class, () -> transaction.execute(status ->
+                insight.generate(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY))));
+
+        AIReportDtos.GenerationAttempt last = attemptLog.last(holder.getId(), DAY).orElse(null);
+        assertTrue(last == null || !"SUCCEEDED".equals(last.outcome()),
+                "写库成功但提交失败时，读取不能显示「已生成」");
+    }
+
+    @Test
+    @DisplayName("写入失败：记一次 FAILED，并按 INTERNAL_ERROR 抛出")
+    void dataAccessFailureIsRecordedAsFailed() {
+        User holder = givenUser("alice", Position.STAFF);
+        reports.failWith(new DataAccessResourceFailureException("数据库不可用"));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> generate(holder, "原文"));
+
+        assertEquals("INTERNAL_ERROR", ex.code());
+        assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertEquals(0, reports.count());
+    }
+
+    @Test
     @DisplayName("更新保留报告标识、持有者与日期，只换内容")
     void updateKeepsIdentity() {
         User holder = givenUser("alice", Position.STAFF);
@@ -319,5 +354,35 @@ class InsightServiceTest {
         assertEquals(1, reports.count());
         // 生成过程对用户资料只读：职位不会被写回。
         assertEquals(Position.STAFF, holder.getPosition());
+    }
+
+    /**
+     * 事务管理器替身：把事务「提交失败」这一步暴露出来。
+     *
+     * <p>调用 {@code generate} 时它仍会登记同步回调，因此能验证「成功」是不是
+     * 真的挂在提交之后 —— 提交抛错时那条回调不该被执行。
+     */
+    private static final class FailingCommitManager extends AbstractPlatformTransactionManager {
+
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, TransactionDefinition definition) {
+            // 事务同步由父类的 startTransaction 负责，这里不重复激活。
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+            // 提交阶段失败：afterCommit 回调不该被执行。
+            throw new UnexpectedRollbackException("提交阶段失败");
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
+            // 失败路径无需额外动作。
+        }
     }
 }

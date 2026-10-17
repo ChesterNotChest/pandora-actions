@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -35,6 +37,9 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** MySQL 的「重复键」错误码。 */
+    private static final int MYSQL_DUPLICATE_ENTRY = 1062;
 
     @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnsupportedMethod(
@@ -64,6 +69,34 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConcurrencyFailureException.class)
     public ResponseEntity<ApiResponse<Void>> handleConcurrency(ConcurrencyFailureException ex) {
         return handleBusiness(BusinessException.conflict());
+    }
+
+    /**
+     * 唯一键写入冲突 —— 按 409 处理。
+     *
+     * <p>「先查再写」的预检在并发下会同时通过，落库时才由唯一键挡住；
+     * 这时抛的是 {@link DataIntegrityViolationException}，它<b>不是</b>
+     * {@link ConcurrencyFailureException}，不映射就会掉进兜底 500。
+     *
+     * <p>只认重复键（MySQL 1062）：非空、外键、长度这类完整性错误仍按 500
+     * 抛出 —— 那是实现缺陷，不该被说成「已经存在」。
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIntegrity(DataIntegrityViolationException ex) {
+        if (isDuplicateKey(ex)) {
+            log.warn("唯一键冲突: {}", ex.getMostSpecificCause().getMessage());
+            return handleBusiness(BusinessException.conflict());
+        }
+        return handleUnexpected(ex);
+    }
+
+    private static boolean isDuplicateKey(DataIntegrityViolationException ex) {
+        Throwable cause = ex.getMostSpecificCause();
+        if (cause instanceof SQLException sqlException && sqlException.getErrorCode() == MYSQL_DUPLICATE_ENTRY) {
+            return true;
+        }
+        String message = cause.getMessage();
+        return message != null && message.contains("Duplicate entry");
     }
 
     @ExceptionHandler(BusinessException.class)
