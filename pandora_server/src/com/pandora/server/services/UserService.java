@@ -3,10 +3,7 @@ package com.pandora.server.services;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
-import com.pandora.server.schema.AccessTarget;
 import com.pandora.server.schema.AccountStatus;
-import com.pandora.server.schema.PermissionEntity.Operation;
-import com.pandora.server.schema.PermissionEntity.Resource;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import org.springframework.data.domain.Page;
@@ -19,12 +16,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 人员生命周期：录入、变更、离职、在岗计数，以及资料的读取。
+ * 人员生命周期：录入、变更、离职、在岗计数，以及资料的读取与口令维护。
  *
- * <h2>增删只由管理员做</h2>
+ * <h2>越权判定不在本模块</h2>
  *
- * <p>录用新人与让人离职这两件事以<b>职位是否等于管理员</b>为门槛；
- * 查看与修改他人资料则走权限矩阵的「用户」资源。两条线都过，操作才成立。
+ * <p>「谁能看谁、谁能改谁」属于权限模块，本模块只在调用点向
+ * {@link AccessPolicy} 问一句。本分支接的是空壳（一律放行），权限模块就位后
+ * 换实现即可，本类一行不用改。
  *
  * <h2>离职不是删除</h2>
  *
@@ -45,15 +43,11 @@ public class UserService {
     private static final int MAX_AGE = 150;
 
     private final UserRepository userRepository;
-    private final PermissionService permissionService;
-    private final SessionRegistry sessionRegistry;
+    private final AccessPolicy accessPolicy;
 
-    public UserService(UserRepository userRepository,
-                       PermissionService permissionService,
-                       SessionRegistry sessionRegistry) {
+    public UserService(UserRepository userRepository, AccessPolicy accessPolicy) {
         this.userRepository = userRepository;
-        this.permissionService = permissionService;
-        this.sessionRegistry = sessionRegistry;
+        this.accessPolicy = accessPolicy;
     }
 
     /**
@@ -69,16 +63,6 @@ public class UserService {
     public PageResult<UserDtos.Summary> list(User actor, int page, int size, String status) {
         AccountStatus wanted = parseStatus(status);
         requireCollectionReadable(actor);
-
-        if (!permissionService.mayReadWholeCollection(actor, Resource.USER)) {
-            // 矩阵若收紧为「只看自己」，取数范围就在这里收窄 —— 不是返回后再隐藏。
-            User self = userRepository.findById(actor.getId())
-                    .orElseThrow(() -> ApiException.notFound("目标用户不存在"));
-            if (self.getStatus() != wanted) {
-                return PageResult.of(List.of(), page, size, 0);
-            }
-            return PageResult.of(List.of(toSummary(self)), page, size, 1);
-        }
 
         PageRequest request = PageRequest.of(
                 Math.max(page, 0),
@@ -100,8 +84,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserDtos.Detail detail(User actor, Long userId) {
         User target = requireExisting(userId);
-        permissionService.require(actor, Resource.USER, Operation.VIEW,
-                AccessTarget.ownedBy(target.getId(), target.getPosition()),
+        accessPolicy.requireView(actor, target.getId(), target.getPosition(),
                 "没有查看该人员资料的权限");
         return toDetail(target);
     }
@@ -117,10 +100,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.InitialPasswordDelivered create(User actor, UserDtos.CreateRequest request) {
-        AuthService.requireAdministrator(actor, "只有管理员可以录入人员");
-        permissionService.require(actor, Resource.USER, Operation.EDIT,
-                AccessTarget.ownedBy(actor.getId(), actor.getPosition()),
-                "没有录入人员的权限");
+        accessPolicy.requireAdministrator(actor, "只有管理员可以录入人员");
 
         String username = requireText(request.username(), "username", "登录名不能为空");
         if (userRepository.existsByUsername(username)) {
@@ -159,8 +139,7 @@ public class UserService {
     @Transactional
     public UserDtos.Detail update(User actor, Long userId, UserDtos.UpdateRequest request) {
         User target = requireExisting(userId);
-        permissionService.require(actor, Resource.USER, Operation.EDIT,
-                AccessTarget.ownedBy(target.getId(), target.getPosition()),
+        accessPolicy.requireEdit(actor, target.getId(), target.getPosition(),
                 "没有修改该人员资料的权限");
 
         if (request.position() != null) {
@@ -198,8 +177,7 @@ public class UserService {
     @Transactional
     public UserDtos.Detail updateSelf(User actor, UserDtos.SelfUpdateRequest request) {
         User target = requireExisting(actor.getId());
-        permissionService.require(actor, Resource.USER, Operation.EDIT,
-                AccessTarget.ownedBy(target.getId(), target.getPosition()),
+        accessPolicy.requireEdit(actor, target.getId(), target.getPosition(),
                 "没有修改本人资料的权限");
 
         if (request.realName() != null) {
@@ -220,24 +198,20 @@ public class UserService {
     /**
      * 办理离职：置 {@code DISABLED}，记录保留。
      *
-     * <p>同时撤销该账号仍有效的会话：人已经不在岗，手上的凭据不该还能用。
+     * <p>本人的凭据随之作废不在本模块 —— 会话属于认证模块，本分支不含它。
      *
      * @param actor  操作者
      * @param userId 目标用户
      */
     @Transactional
     public void disable(User actor, Long userId) {
-        AuthService.requireAdministrator(actor, "只有管理员可以办理离职");
+        accessPolicy.requireAdministrator(actor, "只有管理员可以办理离职");
         User target = requireExisting(userId);
-        permissionService.require(actor, Resource.USER, Operation.EDIT,
-                AccessTarget.ownedBy(target.getId(), target.getPosition()),
-                "没有办理该人员离职的权限");
 
         if (target.getStatus() != AccountStatus.DISABLED) {
             target.setStatus(AccountStatus.DISABLED);
             userRepository.save(target);
         }
-        sessionRegistry.revokeAllOf(target.getId());
     }
 
     /**
@@ -252,18 +226,51 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserDtos.ActiveCount activeCount(User actor) {
         requireCollectionReadable(actor);
-        if (!permissionService.mayReadWholeCollection(actor, Resource.USER)) {
-            User self = userRepository.findById(actor.getId())
-                    .orElseThrow(() -> ApiException.notFound("目标用户不存在"));
-            return new UserDtos.ActiveCount(self.isActive() ? 1L : 0L);
-        }
         return new UserDtos.ActiveCount(userRepository.countByStatus(AccountStatus.ENABLED));
     }
 
+    /**
+     * 本人改密：先核验当前口令，再按口令策略收新口令。
+     *
+     * <p>核验失败与「没有这个人」给同一个答案（401）—— 两句话不一样，就等于
+     * 告诉对方这个登录名在不在。
+     *
+     * <p>改完不撤销任何凭据：会话属于认证模块，本分支不含它。
+     *
+     * @param actor           操作者本人
+     * @param currentPassword 当前口令
+     * @param newPassword     新口令
+     */
+    @Transactional
+    public void changeOwnPassword(User actor, String currentPassword, String newPassword) {
+        User target = requireExisting(actor.getId());
+        if (!userRepository.passwordMatches(target, currentPassword)) {
+            throw ApiException.unauthenticated();
+        }
+        PasswordPolicy.requireAcceptable(newPassword);
+        // 不经手散列：明文只交给仓储的入口。
+        userRepository.saveWithPassword(target, newPassword);
+    }
+
+    /**
+     * 管理员重置他人口令：新口令在本次响应里交付一次，之后读不出来。
+     *
+     * @param actor        操作者
+     * @param targetUserId 目标用户
+     * @return 一次性交付的新口令
+     */
+    @Transactional
+    public UserDtos.InitialPasswordDelivered resetPassword(User actor, Long targetUserId) {
+        accessPolicy.requireAdministrator(actor, "只有管理员可以重置他人密码");
+        User target = requireExisting(targetUserId);
+
+        String newPassword = PasswordPolicy.generateInitial();
+        userRepository.saveWithPassword(target, newPassword);
+        return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
+    }
+
     private void requireCollectionReadable(User actor) {
-        permissionService.require(actor, Resource.USER, Operation.VIEW,
-                AccessTarget.ownedBy(actor.getId(), actor.getPosition()),
-                "没有查看人员信息的权限");
+        accessPolicy.requireView(actor, null, null, "没有查看人员信息的权限");
     }
 
     private User requireExisting(Long userId) {

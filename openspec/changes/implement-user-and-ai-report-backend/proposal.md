@@ -10,12 +10,10 @@
 
 - 新增 `app_user` 表与 `User` 实体：登录名、口令散列、姓名、年龄、职位名、电话号码、MBTI，加逻辑删除标记与生命周期时间列。
 - 新增职位集合与层级（管理员 = 创始人 > 部门老总 > 团队长 > 员工），管理员与创始人保持两个独立取值。
-- 新增口令写入的唯一仓储入口：散列转换与持久化收在一处，人员建立、引导创建、本人改密、管理员重置四条路径都经它。
-- 新增认证链路：登录（登录失败对外只呈现统一结果）、会话凭据（服务端可撤销、有绝对有效期）、退出、本人改密、管理员重置。
-- 新增登录失败频控与防护：按账号与来源两个维度计数，阈值/窗口/延迟由部署配置，防护有有效期与恢复上限，不改账号状态。
-- 新增认证可观测计数与安全日志（不含凭据）。
-- 新增人员生命周期：管理员新增（初始口令由系统生成、一次性交付）、变更、离职（`DISABLED`，不物理删除）、在岗人数计数。
-- 新增人员列表与详情的分页读取，按 `user` 资源的查看与增改准则放行。
+- 新增口令写入的唯一仓储入口：散列转换与持久化收在一处，人员建立、本人改密、管理员重置三条路径都经它。
+- 新增人员生命周期：新增（初始口令由系统生成、一次性交付）、变更、离职（`DISABLED`，不物理删除）、在岗人数计数。
+- 新增人员列表与详情的分页读取，以及本人资料的读取与修改。
+- 新增本人改密（核验当前口令）与管理员重置他人口令（独立端点、新口令一次性交付）。
 
 **AI 分析报告模块（`backend--ai-report`）**
 
@@ -26,10 +24,16 @@
 - 新增报告读取：按 `airp` 的查看准则判定，显式区分缺席、拦截与生成失败。
 - **明确不降级、不建旁路**：不提供「关闭 AI」或「使用模拟数据」一类的开关。
 
-**跨模块前置（为让上述两个模块可运行而落地，归属见 design.md 决策 D1）**
+**跨模块接缝（只接空壳，归属见 design.md 决策 D1）**
 
-- 新增 `role_permission` 表与判定服务：按「职位名 — 权限实体名」的对应关系判定，准则 `mng/hie/slf/crt/stp` 收敛在一处，无下级时 `hie` 退化为 `slf`，下级依职位层级判定。
+- 新增 `PrincipalResolver` 与 dev 实现：身份由请求头 `X-Dev-Username` 指定、缺省读配置，解析不到即 401；不实现登录、凭据、会话与频控。
+- 新增 `AccessPolicy` 与 dev 实现（一律放行）：把越权判定的调用点先钉在服务层，实现由 `backend--role-permission` 替换。
 - 新增只读基类 `LogicalRepository`：不继承 `CrudRepository`，数据访问层因此没有物理删除可调。
+
+**明确移出本分支**
+
+- 认证：登录、退出、管理端准入、会话凭据、登录失败频控、引导管理员。
+- 权限矩阵：`role_permission` 建表、种子数据与判定服务。
 
 **不属于本分支**
 
@@ -50,7 +54,7 @@
 ## Impact
 
 - **代码**：`pandora_server/src/com/pandora/server/{schema,repositories,services,requests,controller,tests}` 六个目录新增文件；`pom.xml` 增加 `spring-security-crypto`（只取 BCrypt，不引整套 starter-security）。
-- **数据库**：新增迁移 `V2__business_schema.sql`（`app_user`、`role_permission`、`ai_report` 三张表）与 `V3__seed_role_permissions.sql`（权限矩阵 70 行）。`V1__baseline.sql` 不动。
-- **接口**：新增 `/api/auth/**`、`/api/profile/**`、`/api/admin/users/**`、`/api/ai/report` 下的接口，`pandora_server/openapi.json` 与 `pandora_actions/openapi/openapi.json` 两份契约快照随之刷新，生成的 Dart 客户端同步重生成。
-- **配置**：`application.yml` 新增 `pandora.session`、`pandora.login-guard`、`pandora.bootstrap-admin`、`pandora.ai` 四组配置；`.env.example` 补上对应键。
+- **数据库**：新增迁移 `V2__business_schema.sql`（`app_user` 与 `ai_report` 两张表）。`V1__baseline.sql` 不动。
+- **接口**：新增 `/api/users/**`、`/api/profile/**`、`/api/ai/reports` 下的接口，`pandora_server/openapi.json` 契约快照随之刷新；客户端侧快照与 Dart 客户端待 Flutter 3.47.5 环境补齐。
+- **配置**：`application.yml` 新增 `pandora.dev-principal` 与 `pandora.ai` 两组配置；`.env.example` 补上对应键。
 - **部署**：外部大模型端点、模型名与密钥仍走部署期环境变量，不进镜像、不落版本库。

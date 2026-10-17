@@ -7,9 +7,6 @@ import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.ReportStatus;
 import com.pandora.server.requests.ReportContent;
 import com.pandora.server.schema.AIReport;
-import com.pandora.server.schema.AccessTarget;
-import com.pandora.server.schema.PermissionEntity.Operation;
-import com.pandora.server.schema.PermissionEntity.Resource;
 import com.pandora.server.schema.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,7 +64,7 @@ public class InsightService {
 
     private final AIReportRepository reportRepository;
     private final UserRepository userRepository;
-    private final PermissionService permissionService;
+    private final AccessPolicy accessPolicy;
     private final ExternalModelClient modelClient;
     private final ReportAttemptLog attemptLog;
 
@@ -76,12 +73,12 @@ public class InsightService {
 
     public InsightService(AIReportRepository reportRepository,
                           UserRepository userRepository,
-                          PermissionService permissionService,
+                          AccessPolicy accessPolicy,
                           ExternalModelClient modelClient,
                           ReportAttemptLog attemptLog) {
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
-        this.permissionService = permissionService;
+        this.accessPolicy = accessPolicy;
         this.modelClient = modelClient;
         this.attemptLog = attemptLog;
     }
@@ -178,8 +175,7 @@ public class InsightService {
                 .orElseThrow(() -> ApiException.notFound("目标用户不存在"));
 
         // airp 的查看准则：管理员完全放行，创始人放行自己或下级，其余只放行自己。
-        permissionService.require(actor, Resource.AIRP, Operation.VIEW,
-                AccessTarget.ownedBy(holder.getId(), holder.getPosition()),
+        accessPolicy.requireView(actor, holder.getId(), holder.getPosition(),
                 "没有查看该用户分析报告的权限");
 
         Optional<AIReport> found = reportRepository.findByHolderIdAndReportDate(targetId, reportDate);

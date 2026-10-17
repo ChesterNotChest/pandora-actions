@@ -2,16 +2,13 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.AIReportDtos;
 import com.pandora.server.requests.ReportContent;
-import com.pandora.server.schema.AccessTarget;
-import com.pandora.server.schema.PermissionEntity.Operation;
-import com.pandora.server.schema.PermissionEntity.Resource;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.ApiException;
+import com.pandora.server.services.DevAccessPolicy;
 import com.pandora.server.services.ExternalModelClient;
 import com.pandora.server.services.InsightService;
 import com.pandora.server.services.JournalContentSavedEvent;
-import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.ReportAttemptLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -65,28 +62,15 @@ class InsightServiceTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final InMemoryAIReportRepository reports = new InMemoryAIReportRepository();
-    private final InMemoryRolePermissionRepository matrix = new InMemoryRolePermissionRepository();
     private final ReportAttemptLog attemptLog = new ReportAttemptLog();
 
     private StubModelClient model;
-    private PermissionService permissions;
     private InsightService insight;
 
     @BeforeEach
     void setUp() {
-        for (Position position : Position.values()) {
-            matrix.add(position, "stp:edit:airp");
-        }
-        matrix.add(Position.ADMIN, "mng:view:airp");
-        matrix.add(Position.FOUNDER, "hie:view:airp");
-        matrix.add(Position.DEPT_HEAD, "slf:view:airp");
-        matrix.add(Position.TEAM_LEAD, "slf:view:airp");
-        matrix.add(Position.STAFF, "slf:view:airp");
-        permissions = new PermissionService(matrix);
-        permissions.loadAndVerify();
-
         model = new StubModelClient(VALID_OUTPUT);
-        insight = new InsightService(reports, users, permissions, model, attemptLog);
+        insight = new InsightService(reports, users, new DevAccessPolicy(), model, attemptLog);
     }
 
     private User givenUser(String username, Position position) {
@@ -233,14 +217,15 @@ class InsightServiceTest {
     }
 
     @Test
-    @DisplayName("可见范围由 airp 的查看配置决定：员工看不到别人的报告")
-    void staffCannotReadOthersReport() {
+    @DisplayName("读取报告经 AccessPolicy：判定拒绝时如实抛出")
+    void readAsksAccessPolicy() {
         User holder = givenUser("alice", Position.STAFF);
         User peer = givenUser("bob", Position.STAFF);
         insight.generate(holder.getId(), DAY, "原文", 100L);
 
+        InsightService denying = new InsightService(reports, users, new DenyingAccessPolicy(), model, attemptLog);
         ApiException ex = assertThrows(ApiException.class,
-                () -> insight.read(peer, holder.getId(), DAY));
+                () -> denying.read(peer, holder.getId(), DAY));
 
         assertEquals(ApiException.FORBIDDEN, ex.getCode());
     }
@@ -254,19 +239,6 @@ class InsightServiceTest {
 
         assertEquals("AVAILABLE", insight.read(admin, holder.getId(), DAY).status());
         assertEquals("AVAILABLE", insight.read(holder, holder.getId(), DAY).status());
-    }
-
-    @Test
-    @DisplayName("创始人放行自己或下级；对同级不放行")
-    void founderReadsSubordinatesOnly() {
-        User founder = givenUser("founder", Position.FOUNDER);
-        User peer = givenUser("otherFounder", Position.FOUNDER);
-        User staff = givenUser("alice", Position.STAFF);
-        insight.generate(peer.getId(), DAY, "原文", 100L);
-        insight.generate(staff.getId(), DAY, "原文", 100L);
-
-        assertEquals("AVAILABLE", insight.read(founder, staff.getId(), DAY).status());
-        assertThrows(ApiException.class, () -> insight.read(founder, peer.getId(), DAY));
     }
 
     @Test
@@ -309,15 +281,8 @@ class InsightServiceTest {
     }
 
     @Test
-    @DisplayName("报告不被用户直接增改：airp 的 edit 对全部职位拦截，系统生成不受其约束")
-    void reportEditIsBlockedForEveryone() {
-        for (Position position : Position.values()) {
-            User actor = givenUser("actor" + position.name(), position);
-            assertFalse(permissions.allows(actor, Resource.AIRP, Operation.EDIT,
-                    AccessTarget.ownedBy(actor.getId(), actor.getPosition())),
-                    position.label() + " 不应被放行直接增改报告");
-        }
-        // 系统生成走的是服务入口，不经这道拦截。
+    @DisplayName("报告只能由系统生成：接口层没有增改入口，写入只经服务入口")
+    void reportIsOnlyWrittenBySystem() {
         User holder = givenUser("alice", Position.STAFF);
         insight.generate(holder.getId(), DAY, "原文", 100L);
         assertEquals(1, reports.count());

@@ -3,7 +3,7 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
-import com.pandora.server.services.AuthService;
+import com.pandora.server.schema.User;
 import com.pandora.server.services.UserService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,11 +16,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 人员管理。人员列表、详情、录入、变更、离职与在岗计数。
+ * 人员管理。人员列表、详情、录入、变更、离职、重置口令与在岗计数。
  *
- * <p>本控制器只接参数、调服务、装响应。<b>权限判定全在 {@code UserService}
- * 里按用户资源权限与管理员限制当场执行</b>，这里不做任何「哪种职位能调哪个
- * 接口」的判断 —— 权限规则只有一处，放在服务层。
+ * <p>本控制器只接参数、调服务、装响应。<b>本层不做任何「哪种职位能调哪个
+ * 接口」的判断</b>：越权判定只有一处，在服务层经 {@code AccessPolicy} 发生。
+ *
+ * <p>动作本身的边界在这里是可见的：「重置口令」是独立端点，与「变更资料」
+ * 分开 —— 有资料修改权限不等于可以改别人的口令。
  *
  * <p>响应里永远没有口令：唯一的例外是录入与重置完成后的一次性交付，
  * 它只在当次响应里出现一次。
@@ -30,11 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
-    private final AuthService authService;
 
-    public UserController(UserService userService, AuthService authService) {
+    public UserController(UserService userService) {
         this.userService = userService;
-        this.authService = authService;
     }
 
     /**
@@ -47,11 +47,11 @@ public class UserController {
      */
     @GetMapping
     public ApiResponse<PageResult<UserDtos.Summary>> list(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) AuthService.AuthenticatedUser actor,
+            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String status) {
-        return ApiResponse.ok(userService.list(actor.user(), page, size, status));
+        return ApiResponse.ok(userService.list(actor, page, size, status));
     }
 
     /**
@@ -63,8 +63,8 @@ public class UserController {
      */
     @GetMapping("/active-count")
     public ApiResponse<UserDtos.ActiveCount> activeCount(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) AuthService.AuthenticatedUser actor) {
-        return ApiResponse.ok(userService.activeCount(actor.user()));
+            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor) {
+        return ApiResponse.ok(userService.activeCount(actor));
     }
 
     /**
@@ -75,9 +75,9 @@ public class UserController {
      */
     @GetMapping("/{userId}")
     public ApiResponse<UserDtos.Detail> detail(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) AuthService.AuthenticatedUser actor,
+            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
             @PathVariable Long userId) {
-        return ApiResponse.ok(userService.detail(actor.user(), userId));
+        return ApiResponse.ok(userService.detail(actor, userId));
     }
 
     /**
@@ -88,9 +88,9 @@ public class UserController {
      */
     @PostMapping
     public ApiResponse<UserDtos.InitialPasswordDelivered> create(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) AuthService.AuthenticatedUser actor,
+            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
             @RequestBody UserDtos.CreateRequest request) {
-        return ApiResponse.ok(userService.create(actor.user(), request));
+        return ApiResponse.ok(userService.create(actor, request));
     }
 
     /**
@@ -102,10 +102,10 @@ public class UserController {
      */
     @PutMapping("/{userId}")
     public ApiResponse<UserDtos.Detail> update(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) AuthService.AuthenticatedUser actor,
+            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
             @PathVariable Long userId,
             @RequestBody UserDtos.UpdateRequest request) {
-        return ApiResponse.ok(userService.update(actor.user(), userId, request));
+        return ApiResponse.ok(userService.update(actor, userId, request));
     }
 
     /**
@@ -116,25 +116,25 @@ public class UserController {
      */
     @PostMapping("/{userId}/disable")
     public ApiResponse<Void> disable(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) AuthService.AuthenticatedUser actor,
+            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
             @PathVariable Long userId) {
-        userService.disable(actor.user(), userId);
+        userService.disable(actor, userId);
         return ApiResponse.ok();
     }
 
     /**
-     * 重置他人密码：独立授权动作，只有管理员可执行。
+     * 重置他人密码：独立授权动作。
      *
-     * <p>与「变更资料」分开是规格要求 —— 有资料修改权限不等于可以改别人的
-     * 口令。新密码由系统生成，只在本次响应里一次性交付。
+     * <p>与「变更资料」分开是规格要求。新密码由系统生成，只在本次响应里
+     * 一次性交付，之后读不出来。
      *
      * @param actor  当前身份
      * @param userId 目标用户
      */
     @PostMapping("/{userId}/password-reset")
     public ApiResponse<UserDtos.InitialPasswordDelivered> resetPassword(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) AuthService.AuthenticatedUser actor,
+            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
             @PathVariable Long userId) {
-        return ApiResponse.ok(authService.resetPassword(actor.user(), userId));
+        return ApiResponse.ok(userService.resetPassword(actor, userId));
     }
 }

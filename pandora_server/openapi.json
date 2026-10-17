@@ -69,20 +69,6 @@
         },
         "type": "object"
       },
-      "ApiResponseLoginResult": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/LoginResult"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ApiResponsePageResultSummary": {
         "properties": {
           "data": {
@@ -158,24 +144,6 @@
         },
         "type": "object"
       },
-      "CurrentUser": {
-        "properties": {
-          "position": {
-            "type": "string"
-          },
-          "realName": {
-            "type": "string"
-          },
-          "userId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "Detail": {
         "properties": {
           "age": {
@@ -241,32 +209,6 @@
           },
           "username": {
             "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "LoginRequest": {
-        "properties": {
-          "password": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "LoginResult": {
-        "properties": {
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "token": {
-            "type": "string"
-          },
-          "user": {
-            "$ref": "#/components/schemas/CurrentUser"
           }
         },
         "type": "object"
@@ -453,86 +395,6 @@
         },
         "tags": [
           "ai-report-controller"
-        ]
-      }
-    },
-    "/api/auth/admin/login": {
-      "post": {
-        "operationId": "adminLogin",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseLoginResult"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "auth-controller"
-        ]
-      }
-    },
-    "/api/auth/login": {
-      "post": {
-        "operationId": "login",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseLoginResult"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "auth-controller"
-        ]
-      }
-    },
-    "/api/auth/logout": {
-      "post": {
-        "operationId": "logout",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "auth-controller"
         ]
       }
     },

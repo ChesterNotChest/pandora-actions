@@ -42,8 +42,10 @@
 
 - **文件**：`backend--user`（用户读写采用用户资源权限、不泄露账号存在性且管理端准入只在凭据校验之后）、`backend--ai-report`（分析结果的可见范围由权限矩阵决定、报告读取显式区分缺席与失败）、`backend--role-permission`（配置加载与自检、访问判定）、`standard--backend-data-access`（逻辑删除）
 - **问题**：`backend--user` 与 `backend--ai-report` 都硬依赖权限矩阵的判定入口与「无物理删除」的仓储基类，而这两样在实现时**尚不存在**：没有它们，两个模块启动即失败，也无法验证。落谁的分支？
-- **影响**：本次在 `feat-ai-user` 上同时落地了最小的一份 `role_permission`（建表 + 矩阵 70 行种子 + 只读判定服务）与 `LogicalRepository`，只为让两个模块能跑起来；**未**实现该模块的矩阵配置管理接口。若 `backend--role-permission` 的负责人在自己的分支上已有同名文件，**以其为准**，本分支的应删除而不是合并。
-- **状态**：待答复（合并时对齐即可）
+- **答复（2026-10-17）**：认证与权限矩阵都不归本分支 —— 本分支实现的整套 auth 属于越界，予以撤回。两个模块对它们只接空壳：身份由 `PrincipalResolver` 解析（dev 实现读请求头 `X-Dev-Username`，缺省读配置，解析不到即 401，不自动建账号），越权判定只调 `AccessPolicy`（dev 实现一律放行）。
+- **影响**：已删除 `AuthService`、`SessionRegistry`、`LoginAttemptGuard`、`AuthMetrics`、`ClientAddress`、`BootstrapRunner`、`AuthController`、`PermissionService`、`PermissionEntity`、`RolePermission`、`AccessTarget`、`RolePermissionRepository`、`V3__seed_role_permissions.sql` 与 `V2` 的 `role_permission` 建表段，以及 4 份 auth/permission 测试；`AuthDtos` 只剩本人改密形状。`LogicalRepository` 保留 —— 它属 `standard--backend-data-access`，不是权限模块的东西。
+- **代价（两处，必须写在这里）**：① 本分支默认实现下**没有认证也没有授权** —— 请求头写谁就是谁，且任何身份都能改他人资料、办理离职、重置他人口令；② 引导管理员随认证模块移出，空库没有任何账号，dev 需手工种一条用户才能联调。两者都由认证与权限模块就位后消除。
+- **状态**：已按上述答复处理（`feat-ai-user`，见 PR #10）
 
 ### Q-79 `ai_report` 增加 `source_version` 一列
 

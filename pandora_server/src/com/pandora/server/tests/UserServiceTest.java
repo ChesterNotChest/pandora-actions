@@ -6,8 +6,7 @@ import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.ApiException;
-import com.pandora.server.services.PermissionService;
-import com.pandora.server.services.SessionRegistry;
+import com.pandora.server.services.DevAccessPolicy;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,29 +23,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 人员生命周期：管理员限制、初始口令一次性交付、资料变更、离职、在岗计数。
+ * 人员生命周期：初始口令一次性交付、资料变更、离职、在岗计数、口令维护。
+ *
+ * <p>越权判定不在本类范围内：本分支接的是空壳 {@link DevAccessPolicy}
+ * （一律放行），判定规则属于权限模块。这里只验动作本身。
  */
 class UserServiceTest {
 
     private static final AtomicLong IDS = new AtomicLong(2000);
 
     private final InMemoryUserRepository repository = new InMemoryUserRepository();
-    private final InMemoryRolePermissionRepository matrix = new InMemoryRolePermissionRepository();
-    private final SessionRegistry sessions = new SessionRegistry(java.time.Clock.systemDefaultZone(), 1);
 
-    private PermissionService permissions;
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        // 用户资源的权威取值：查看对全部职位完全放行，增改只有管理员放行、其余只能改自己。
-        for (Position position : Position.values()) {
-            matrix.add(position, "mng:view:user");
-            matrix.add(position, position == Position.ADMIN ? "mng:edit:user" : "slf:edit:user");
-        }
-        permissions = new PermissionService(matrix);
-        permissions.loadAndVerify();
-        userService = new UserService(repository, permissions, sessions);
+        userService = new UserService(repository, new DevAccessPolicy());
     }
 
     private User givenUser(String username, Position position) {
@@ -101,12 +93,13 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("非管理员录入：拦截")
-    void nonAdminCannotCreate() {
+    @DisplayName("录入经 AccessPolicy：判定拒绝时如实抛出且不落库")
+    void createAsksAccessPolicy() {
         User founder = givenUser("founder", Position.FOUNDER);
+        UserService denying = new UserService(repository, new DenyingAccessPolicy());
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> userService.create(founder, create("newbie", "员工")));
+                () -> denying.create(founder, create("newbie", "员工")));
 
         assertEquals(ApiException.FORBIDDEN, ex.getCode());
         assertTrue(repository.findByUsername("newbie").isEmpty());
@@ -184,12 +177,13 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("非管理员改他人资料：按「自己」准则拦截，目标不变")
-    void nonAdminCannotUpdateOthers() {
+    @DisplayName("变更资料经 AccessPolicy：判定拒绝时如实抛出，目标不变")
+    void updateAsksAccessPolicy() {
         User staff = givenUser("staff", Position.STAFF);
         User peer = givenUser("peer", Position.STAFF);
+        UserService denying = new UserService(repository, new DenyingAccessPolicy());
 
-        ApiException ex = assertThrows(ApiException.class, () -> userService.update(staff, peer.getId(),
+        ApiException ex = assertThrows(ApiException.class, () -> denying.update(staff, peer.getId(),
                 new UserDtos.UpdateRequest("被改了", null, null, null, null)));
 
         assertEquals(ApiException.FORBIDDEN, ex.getCode());
@@ -207,17 +201,15 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("离职：置 DISABLED 且记录保留，已有会话被撤销")
-    void disableKeepsRecordAndRevokesSessions() {
+    @DisplayName("离职：置 DISABLED 且记录保留")
+    void disableKeepsRecord() {
         User admin = givenUser("root", Position.ADMIN);
         User staff = givenUser("staff", Position.STAFF);
-        SessionRegistry.Session session = sessions.issue(staff.getId(), SessionRegistry.Channel.FIELD);
 
         userService.disable(admin, staff.getId());
 
         User stored = repository.findById(staff.getId()).orElseThrow();
         assertEquals(AccountStatus.DISABLED, stored.getStatus());
-        assertTrue(sessions.resolve(session.token()).isEmpty());
         // 记录仍在表里。
         assertEquals(1, repository.findAll().stream()
                 .filter(user -> user.getUsername().equals("staff")).count());

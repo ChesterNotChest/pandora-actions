@@ -1,9 +1,13 @@
 -- ═══════════════════════════════════════════════════════════════
--- V2 业务表结构：本分支负责的两个模块，加上它们共同依赖的一张配置表
+-- V2 业务表结构：本分支负责的两个模块
 --
 -- 依据：openspec/specs/backend--user/spec.md
 --       openspec/specs/backend--ai-report/spec.md
---       openspec/specs/backend--role-permission/spec.md（判定前置，见 design.md D1）
+--
+-- 【不含 role_permission】
+--   权限矩阵属于 backend--role-permission，表结构与种子数据都不由本分支
+--   落地。本分支的越权判定只接一个空壳（AccessPolicy），实现由权限模块
+--   替换，见 QUESTIONS.md 的 Q-78。
 --
 -- 【列名与取值照抄规格原文】
 --   职位名与逻辑删除标记是中文规格里写的字面量（「部门老总」）与
@@ -55,29 +59,6 @@ CREATE TABLE app_user (
     UNIQUE KEY uk_user_username (username),
     KEY idx_user_position (position_name),
     KEY idx_user_status (status)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
-
--- ───────────────────────────────────────────────────────────────
--- 职位—权限关系（role_permission）
---
--- 权限判定的唯一来源：判定查这张表，不散成代码里的分支。
--- 矩阵以「职位名 — 权限实体名」的对应关系逐格展开（V3），不另建表。
---
--- 本次只为「本分支的两个模块能运行」而落地最小一份，归属见
--- design.md D1 与 QUESTIONS.md 的 Q-78。
--- ───────────────────────────────────────────────────────────────
-CREATE TABLE role_permission (
-    id                BIGINT       NOT NULL AUTO_INCREMENT,
-    role_name         ENUM('管理员','创始人','部门老总','团队长','员工') NOT NULL
-                      COMMENT '职位名；与 app_user.position_name 逻辑关联',
-    permission_entity VARCHAR(64)  NOT NULL
-                      COMMENT '权限实体串，形如 hie:edit:task',
-    status            ENUM('ENABLED','DISABLED') NOT NULL DEFAULT 'ENABLED',
-    created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    -- 同一「职位 × 资源 × 操作」只允许一个准则，故 (职位名, 权限实体名) 唯一
-    UNIQUE KEY uk_role_permission (role_name, permission_entity)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ───────────────────────────────────────────────────────────────
