@@ -1,0 +1,81 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/widgets.dart';
+
+import '../api/adapters/auth_repository_adapter.dart';
+import '../auth/auth_repository.dart';
+import '../auth/auth_session_controller.dart';
+import '../auth/session_store.dart';
+import '../router/app_router.dart';
+import 'client_endpoint.dart';
+import 'runtime_info.dart';
+import 'runtime_scope.dart';
+
+/// 入口启动流程：绑定、路由策略、运行时信息、会话控制器。
+///
+/// 刻意保持"零业务请求"：启动只读取本机会话记录（本地安全存储），
+/// 不预取组织、人员、任务等登录后页面的数据（见
+/// frontend--client-entrypoints「管理端以发布构建加载当前页面所需资源」）。
+class ClientBootstrap {
+  const ClientBootstrap._();
+
+  /// 创建运行时依赖并（可选）开始恢复本机会话。
+  ///
+  /// [repositoryFactory] 是接真实适配器的唯一注入口；为 null 时使用
+  /// [AuthRepositoryAdapter.create]（当前为未连接实现，动作明确失败）。
+  ///
+  /// [isWeb] 与 [isRelease]/[isProfile] 一样是可注入的平台事实（默认取编译期常量），
+  /// 用于在测试里验证 Web 部署属性（管理端默认基础路径 `/admins/`）。
+  static Future<RuntimeHandle> start(
+    ClientEndpoint endpoint, {
+    AuthRepositoryFactory? repositoryFactory,
+    SessionStore? sessionStore,
+    Map<String, String> defines = RuntimeDefines.all,
+    DateTime Function()? clock,
+    bool restoreSessionOnStart = true,
+    bool initializeBindings = true,
+    bool usePathRouting = true,
+    bool isWeb = kIsWeb,
+  }) async {
+    if (initializeBindings) {
+      WidgetsFlutterBinding.ensureInitialized();
+    }
+    if (usePathRouting) {
+      // 仅 Web 生效；原生与测试环境为空操作。
+      AppRouter.usePathRouting();
+    }
+
+    final info = RuntimeInfo.resolve(
+      endpoint: endpoint,
+      defines: defines,
+      isWeb: isWeb,
+      startedAt: clock?.call(),
+    );
+    final repository =
+        repositoryFactory?.call(info) ?? AuthRepositoryAdapter.create(info);
+    final store = sessionStore ?? const SecureSessionStore();
+    final session = AuthSessionController(
+      endpoint: endpoint,
+      repository: repository,
+      store: store,
+      clock: clock,
+    );
+
+    final handle = RuntimeHandle(
+      info: info,
+      authRepository: repository,
+      session: session,
+      sessionStore: store,
+    );
+    if (restoreSessionOnStart) {
+      // 不阻塞首帧：登录页必须尽快可用；恢复完成后由 refreshListenable 重新判定。
+      unawaited(session.restore());
+    }
+    return handle;
+  }
+
+  /// 当前环境是否已接真实业务接口（本轮为 false：契约暂定）。
+  static bool get isBusinessApiConnected =>
+      AuthRepositoryAdapter.isContractConnected;
+}
