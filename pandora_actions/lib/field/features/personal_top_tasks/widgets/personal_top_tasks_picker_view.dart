@@ -91,16 +91,28 @@ class _CandidateRow extends StatelessWidget {
             ),
             const SizedBox(width: AppSpace.xs),
             Expanded(
-              child: OverflowText(
-                task.title,
-                key: Key('personal-top-tasks-candidate-${task.taskId}'),
-                style: text.body,
-                onTap: onToggle,
-                semanticsLabel: '${task.title}；${selected ? '已选' : '未选'}，点击可切换',
+              // 与已选名单同一信息层级：标题占主行，状态退到下一行，
+              // 避免复选框和状态标签把窄屏上的任务名挤成一两个字。
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  OverflowText(
+                    task.title,
+                    key: Key('personal-top-tasks-candidate-${task.taskId}'),
+                    style: text.body,
+                    onTap: onToggle,
+                    semanticsLabel:
+                        '${task.title}；${selected ? '已选' : '未选'}，点击可切换',
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: PersonalTopTaskStatusLabel(task: task),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: AppSpace.xs),
-            PersonalTopTaskStatusLabel(task: task),
           ],
         ),
       ),

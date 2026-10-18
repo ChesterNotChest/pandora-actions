@@ -4,12 +4,17 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_models.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/widgets/personal_top_tasks_drag_handle.dart';
 
-/// 名单中的一行：紧凑的「任务标题 + 状态」。
+/// 名单中的一行：任务标题占主行，状态退到次级信息行。
 ///
 /// 复用既有紧凑列表呈现：信息卡片 [PaperCard]、状态标签 [TaskStatusChip]、
 /// 放不下的单行标题用 [OverflowText]（自动滚动 + 按住左右拖动 + 点按进详情，
 /// 由公共控件按滑动阈值区分点击与拖动，不截断）。编辑模式只在两侧增加本规格
 /// 已定义的控件：左侧三横线把手、右侧圆形 X；只读名单不渲染这两个控件。
+///
+/// 标题与状态**不并排争宽**：窄屏、大字号且同时有把手与圆形 X 时，状态若留在
+/// 主行会把标题挤成一两个字。这里让标题独占主行宽度，状态另起一行左对齐；
+/// 行高由内容自然撑开，不缩字号、不固定行高。任务行不额外生成「任务01」、
+/// 内部 ID 或占位标签，服务端返回的真实标题原样交给 [OverflowText]。
 class PersonalTopTaskRow extends StatelessWidget {
   const PersonalTopTaskRow({
     super.key,
@@ -59,19 +64,27 @@ class PersonalTopTaskRow extends StatelessWidget {
       ],
       Expanded(
         child: MergeSemantics(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Expanded(
-                child: OverflowText(
-                  task.title,
-                  key: Key('personal-top-tasks-title-${task.taskId}'),
-                  style: text.body,
-                  onTap: onOpenDetail,
-                  semanticsLabel: '${task.title}；进入完整详情',
+              OverflowText(
+                task.title,
+                key: Key('personal-top-tasks-title-${task.taskId}'),
+                style: text.body,
+                onTap: onOpenDetail,
+                semanticsLabel: '${task.title}；进入完整详情',
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              // 状态是次级信息：另起一行左对齐，把整行主宽度留给标题。
+              // 状态原文可能较长（未识别状态），用可换行容器约束，不反向挤压标题。
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PersonalTopTaskStatusLabel(
+                  key: Key('personal-top-tasks-status-${task.taskId}'),
+                  task: task,
                 ),
               ),
-              const SizedBox(width: AppSpace.xs),
-              PersonalTopTaskStatusLabel(task: task),
             ],
           ),
         ),

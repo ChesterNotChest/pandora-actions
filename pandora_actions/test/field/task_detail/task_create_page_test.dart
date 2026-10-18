@@ -28,6 +28,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('task-create-name')), '新任务');
     await tester.enterText(find.byKey(const Key('task-create-detail')), '创建详情');
 
+    await tester.ensureVisible(find.byKey(const Key('task-create-submit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-create-submit')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -61,6 +63,8 @@ void main() {
     );
 
     await tester.enterText(find.byKey(const Key('task-create-name')), '重复任务');
+    await tester.ensureVisible(find.byKey(const Key('task-create-submit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('task-create-submit')));
     await tester.pumpAndSettle();
 

@@ -36,21 +36,21 @@ Future<void> pumpReadPage(
 
 void main() {
   group('只读全文', () {
-    testWidgets('展示两部分原文与引用任务，不提供保存、修改或重写', (WidgetTester tester) async {
+    testWidgets('展示单一正文与引用任务，不提供保存、修改或重写', (WidgetTester tester) async {
       final FakeJournalRepository repository = FakeJournalRepository(
         todayEntry: sampleEntry(
           id: 'jrn-old',
           businessDate: DateTime(2026, 8, 20),
-          worked: '历史原文',
-          plan: '历史计划',
+          body: '历史原文\n\n历史计划',
           references: <JournalTaskRef>[sampleTask('t1', title: '关联任务')],
         ),
       );
 
       await pumpReadPage(tester, repository: repository, journalId: 'jrn-old');
 
-      expect(find.text('历史原文'), findsOneWidget);
-      expect(find.text('历史计划'), findsOneWidget);
+      expect(find.textContaining('历史原文'), findsOneWidget);
+      expect(find.textContaining('历史计划'), findsOneWidget);
+      expect(find.text('正文'), findsOneWidget);
       expect(find.text('引用任务'), findsOneWidget);
 
       // 历史不可修改：没有保存、修改或重写入口，也没有可编辑输入框。
@@ -91,7 +91,7 @@ void main() {
     testWidgets('从首页进入今天的日志同样只读，不覆盖日志页编辑草稿', (WidgetTester tester) async {
       final RecordingJournalNavigator navigator = RecordingJournalNavigator();
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(id: 'jrn-today', worked: '今天的原文'),
+        todayEntry: sampleEntry(id: 'jrn-today', body: '今天的原文'),
       );
 
       await pumpReadPage(
@@ -120,8 +120,7 @@ void main() {
         todayEntry: sampleEntry(
           id: 'jrn-old',
           businessDate: DateTime(2026, 8, 20),
-          worked: '原文仍在',
-          plan: '计划仍在',
+          body: '原文仍在\n\n计划仍在',
           reportState: JournalReportState.failed,
           reportMessage: '模型输出不合格',
         ),
@@ -131,8 +130,8 @@ void main() {
 
       expect(find.textContaining('AI 报告暂时无法生成'), findsOneWidget);
       expect(find.textContaining('模型输出不合格'), findsWidgets);
-      expect(find.text('原文仍在'), findsOneWidget);
-      expect(find.text('计划仍在'), findsOneWidget);
+      expect(find.textContaining('原文仍在'), findsOneWidget);
+      expect(find.textContaining('计划仍在'), findsOneWidget);
     });
 
     testWidgets('超长原文完整呈现，不用省略号截断', (WidgetTester tester) async {
@@ -141,7 +140,7 @@ void main() {
         todayEntry: sampleEntry(
           id: 'jrn-old',
           businessDate: DateTime(2026, 8, 20),
-          worked: longText,
+          body: longText,
         ),
       );
 
@@ -201,7 +200,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(id: 'jrn-nav', worked: '导航进入的原文'),
+        todayEntry: sampleEntry(id: 'jrn-nav', body: '导航进入的原文'),
       );
       await tester.pumpWidget(
         journalTestHost(

@@ -17,15 +17,18 @@ import 'package:pandora_actions/field/features/journal/ui/journal_date_bar.dart'
 import 'package:pandora_actions/field/features/journal/ui/journal_editor_card.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_history_entry.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_layout.dart';
-import 'package:pandora_actions/field/features/journal/ui/journal_task_picker_sheet.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_reference_section.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_task_picker_page.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
+import 'package:pandora_actions/field/navigation/journal_face_header.dart';
 
 /// 员工端日志主页面（底部入口 3 的日志面，路由 `/journal`）。
 ///
 /// 规格 `frontend--field-journal`：
-/// * 主页面**只**承载当天日志编辑区（首屏约占可用内容高度的 70%）与首屏底部的
-///   「历史日志 · 查看全部」入口，不嵌入历史摘要列表、不混入任务列表；
+/// * 主页面**只**承载当天日志单一正文编辑区（v3 正文卡 + 外部引用 Tag 构成主要
+///   编辑空间）与首屏底部的「历史日志 · 查看全部」入口，不嵌入历史摘要列表、
+///   不混入任务列表；
 /// * 每人每天一条：进入时读取当天已有日志，保存更新同一条；
 /// * 支持手动引用任务（引用不依赖 AI 拆解）；
 /// * 历史列表与只读全文是**独立子路由**（`/journal/history`、`/journal/history/:id`），
@@ -136,7 +139,9 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     return FieldPageFrame(
       key: const Key('field-journal-frame'),
       // 页眉不显示栏目名，也不放刷新入口（刷新按下拉手势）；当天日期在正文日期栏。
-      header: const PageHeader(),
+      // 两面的切换动作固定在共用 PageHeader 内；没有日志入口作用域时 helper
+      // 返回空动作，独立控件测试不会出现无目标按钮。
+      header: PageHeader(actions: journalFaceHeaderActions(context)),
       isVisible: _visible,
       onRefresh: () => editor.refresh(),
       child: ListenableBuilder(
@@ -158,14 +163,10 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
         constraints.maxHeight.isFinite && constraints.maxHeight > 0
         ? constraints.maxHeight
         : JournalLayout.fallbackExtent;
-    final double editorExtent = math.max(
+    final double cardExtent = math.max(
       JournalLayout.minEditorExtent,
-      available * JournalLayout.editorViewportFraction,
+      available * JournalLayout.bodyCardViewportFraction,
     );
-    // 页面边距属于正文，不能把卡片直接贴在屏幕左右边缘；日期与编辑卡合成
-    // 顶部内容组，只用 spaceBetween 把「历史日志」入口收在首屏底部。
-    // 之前把日期、卡片、入口三者一起 spaceBetween，多出来的高度被分到日期
-    // 与卡片之间，形成截图里那条约 80dp 的顶部空带。
     const EdgeInsets pagePadding = EdgeInsets.fromLTRB(
       AppSpace.fieldPage,
       AppSpace.xs,
@@ -191,13 +192,7 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
                   businessDate: editor.openBusinessDate,
                 ),
                 const SizedBox(height: AppSpace.sm),
-                ConstrainedBox(
-                  key: const Key('journal-editor-area'),
-                  // 70% 是编辑区的**下限**：常规内容由卡片内 spaceBetween
-                  // 撑满；引用、提示或字号让内容更高时整页可滚动，不裁切。
-                  constraints: BoxConstraints(minHeight: editorExtent),
-                  child: _buildEditorRegion(context, editor),
-                ),
+                _buildEditingRegion(context, editor, cardExtent),
               ],
             ),
             Padding(
@@ -213,9 +208,12 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     );
   }
 
-  Widget _buildEditorRegion(
+  /// 正文卡 + 卡外引用 Tag 区。正文卡固定高度，保证保存/重写始终在卡片底部；
+  /// 引用 Tag 区有最大高度并可区内滚动，引用再多也不会把正文和操作挤走。
+  Widget _buildEditingRegion(
     BuildContext context,
     JournalEditorController editor,
+    double cardExtent,
   ) {
     if (!_visible && editor.phase == JournalEditorPhase.loading) {
       // 不在可见范围且还没有数据：不请求，也不呈现加载态。
@@ -227,12 +225,26 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
       errorMessage: editor.failureMessage,
       deniedMessage: editor.failureMessage ?? '当前账号没有查看或写入本人日志的权限。',
       onRetry: () => editor.load(force: true),
-      child: JournalEditorCard(
-        controller: editor,
-        onPickReferences: () => _pickReferences(context, editor),
-        onOpenTaskDetail: (String taskId) =>
-            _navigator.openTaskDetail(context, taskId),
-        onLoadToday: () => _confirmLoadToday(context, editor),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            key: const Key('journal-editor-area'),
+            height: cardExtent,
+            child: JournalEditorCard(
+              controller: editor,
+              onLoadToday: () => _confirmLoadToday(context, editor),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          JournalReferenceSection(
+            references: editor.draft.references,
+            onRemove: editor.removeReference,
+            onOpenTask: (String taskId) =>
+                _navigator.openTaskDetail(context, taskId),
+            onPick: () => _pickReferences(context, editor),
+          ),
+        ],
       ),
     );
   }
@@ -256,7 +268,7 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     BuildContext context,
     JournalEditorController editor,
   ) async {
-    final List<JournalTaskRef>? selection = await JournalTaskPickerSheet.show(
+    final List<JournalTaskRef>? selection = await JournalTaskPickerPage.show(
       context,
       repository: _resolvedRepository,
       initiallySelected: editor.draft.references,

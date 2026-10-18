@@ -141,13 +141,10 @@ class HomeApiRepository implements FieldHomeRepository {
       );
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
-    final String preview = decoded.workedText.isNotEmpty
-        ? decoded.workedText
-        : decoded.planText;
     return HomeJournalSummary(
       id: FieldApiMapping.idOf(raw.id, 'journals[].id'),
       businessDate: FieldApiMapping.businessDateOf(day),
-      text: preview,
+      text: decoded.body,
     );
   }
 

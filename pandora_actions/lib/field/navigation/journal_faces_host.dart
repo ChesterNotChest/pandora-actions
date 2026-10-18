@@ -4,8 +4,8 @@ import 'package:pandora_actions/field/navigation/journal_face.dart';
 
 /// 把日志入口的翻转面状态放进树上。
 ///
-/// 控制器由 `FieldShell` 持有（一个入口一个面状态），翻转控件与两个面共用它。
-/// 作用域同时携带**当前面**这个值：两个面的宿主与翻转控件都通过它取面，
+/// 控制器由 `FieldShell` 持有（一个入口一个面状态），页眉切换动作与两个面共用它。
+/// 作用域同时携带**当前面**这个值：两个面的宿主与页眉动作都通过它取面，
 /// 因此不需要任何一方去监听控制器 —— 依赖 `InheritedWidget` 的组件天然会在
 /// 面变化时重建，既不会漏刷新，也不会在路由被替换（元素已 deactivate）时
 /// 对着旧元素 `setState`。
@@ -51,7 +51,7 @@ class FieldJournalFaceScope extends InheritedWidget {
 /// * **不可见的那一面**拿到 `FieldPageScope(isVisible: false)` 并被
 ///   `TickerMode(enabled: false)` 停掉动画：不常驻加载态、不发无效请求。
 /// * 本组件**只读**面状态（来自 [FieldJournalFaceScope]），不写：写面只有两个
-///   来源 —— 用户按翻转控件（`FieldShell`），或深链进入某个面根时由外壳按 URL
+///   来源 —— 用户按面根页眉中的切换动作，或深链进入某个面根时由外壳按 URL
 ///   定面。宿主若在 `didChangeDependencies` 里改共享控制器，会在同一帧内触发
 ///   祖先 `setState`（构建期报错），并在同一栏内换路由时击中已 deactivate 的
 ///   旧宿主。

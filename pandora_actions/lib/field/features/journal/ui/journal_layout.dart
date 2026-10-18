@@ -5,29 +5,27 @@
 class JournalLayout {
   const JournalLayout._();
 
-  /// 当天编辑区占可用内容高度的比例。
+  /// v3 已确认版式中，正文编辑卡占可用内容高度的比例。
   ///
-  /// SPEC「当天编辑与历史阅读分区」：常规首屏编辑区约占可用内容高度（扣除安全区、
-  /// 页眉与底部导航后）的 70%，首屏底部露出「历史日志 · 查看全部」入口。
-  static const double editorViewportFraction = 0.70;
+  /// 引用任务在卡片外以可换行 Tag 呈现，所以卡片本身约 60%；加上引用区后，
+  /// 整块“正文 + 引用”编辑空间仍在七成上下。卡片有独立正文滚动区，操作永远
+  /// 固定在卡片底部，长引用不会挤掉正文和保存动作。
+  static const double bodyCardViewportFraction = 0.60;
 
-  /// 小屏 / 软键盘 / 系统字号放大时的编辑区下限。
-  ///
-  /// 编辑区只是**下限**约束：内容（两段原文、引用、提示与操作）更多时由整页
-  /// 纵向滚动，不再把卡片钉死在这个高度里裁切内容。
+  /// 小屏 / 软键盘 / 系统字号放大时的编辑卡下限。
   static const double minEditorExtent = 220;
 
   /// 布局约束不可有限取值时的兜底高度（例如无约束的测试容器）。
   static const double fallbackExtent = 640;
 
-  /// 3 条及以上引用的堆叠区上限；超出部分可纵向拖动查看。
-  ///
-  /// 引用只有 1–2 条时不设上限，按真实行高自然展开，避免为了预留
-  /// 「以后可能更多」的空白而挤压两段原文。
-  static const double referenceStackMaxHeight = 112;
+  /// 已引用任务 Tag 云的高度上限；超出后区内纵向滚动，不让整页无限长高。
+  static const double referenceTagAreaMaxHeight = 132;
 
-  /// 引用达到该条数后才给堆叠区设上限（1–2 条自然展开）。
-  static const int referenceStackCapAt = 3;
+  /// 单个引用 Tag 的最大宽度；长任务名在 Tag 内单行横拖/自动滚动看全。
+  static const double referenceTagMaxWidth = 200;
+
+  /// 引用选择页顶部已选 Tag 区域的高度上限。
+  static const double pickerSelectedTagMaxHeight = 110;
 
   /// 历史列表分页大小。
   static const int historyPageSize = 20;

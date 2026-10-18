@@ -166,7 +166,10 @@ void main() {
     expect(currentLocation(router), FieldRoutes.journal);
 
     // 先留下一段未保存草稿。
-    await tester.enterText(find.byType(PaperTextField).at(0), '未保存的工作');
+    await tester.enterText(
+      find.byKey(const Key('journal-body-field')),
+      '未保存的工作',
+    );
     await tester.pump();
     expect(draftStore.entryCount, 1);
 
@@ -256,7 +259,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(currentLocation(router), '/journal/history/$readId');
-    expect(find.text('历史全文原文'), findsOneWidget);
+    expect(find.textContaining('历史全文原文'), findsOneWidget);
     // 同样是 push 上来的 overlay：来源列表与外壳仍挂载（被遮挡），可 pop 回来源。
     expect(router.canPop(), isTrue);
     expect(find.byType(FieldShell, skipOffstage: false), findsOneWidget);

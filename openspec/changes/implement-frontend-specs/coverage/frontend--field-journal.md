@@ -1,5 +1,22 @@
 # Coverage — frontend--field-journal
 
+## 2026-10-18：单正文与用户确认后的布局
+
+本节取代下方旧 owner 快照中的双字段、双保存按钮、重写入口和选择 sheet 描述；历史记录仅用于追溯。当前主规格与第 23 组任务为准。
+
+| 当前要求 | 实现与回归 |
+|---|---|
+| 日志只有一篇正文 | `JournalDraft.body` / `JournalEntry.body`；`JournalEditorCard` 单输入，`JournalReadPage` 单全文；领域、编辑、阅读及 API 测试 |
+| 不丢旧工作/计划文字与引用 | `JournalContentCodec` v2 单正文，v1 无损合并旧段；不符合已知格式的内容按完整原文保留；codec 往返、emoji、损坏标记与旧引用回归 |
+| 变动后才可保存 | 正文框右下角圆形 √、48dp 命中；controller 也拒绝无改动写入；字段拒绝保留草稿，AI 失败但原文已保存时更新保存基线 |
+| 引用紧凑且完整可操作 | 自适应宽度胶囊入口、Wrap 已选 Tag；独立 `JournalTaskPickerPage`，跨页勾选、固定确认、取消不改草稿；picker 和页面测试 |
+| 页眉与双面切换 | 真实 `PageHeader` 承载 `journalFaceHeaderActions`；外壳保留双面状态与草稿，不使用右下浮动控件；双面导航集成测试 |
+| 约 70% 编辑空间与历史入口 | 正常页眉和底栏约束下计算正文空间；小屏、长正文与键盘模拟可滚动到操作；真实组件截图见当前 verification |
+
+本轮不修改后端表结构、历史数据或 AI 接口。完整门禁、实际组件截图与原生验收边界见 [verification.md](../verification.md) 的最新记录。
+
+## 旧 owner 覆盖快照（历史）
+
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
 Owner：`frontend--field-journal` DSH。规格：`openspec/specs/frontend--field-journal/spec.md`（6 Requirement / 21 Scenario）。

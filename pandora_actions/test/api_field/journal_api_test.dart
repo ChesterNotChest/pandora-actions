@@ -17,8 +17,7 @@ DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 void main() {
   test('journal 当天解码/历史 0 基分页/引用候选走真实路径与凭据', () async {
     const JournalDraft todayDraft = JournalDraft(
-      workedText: '今天工作',
-      planText: '明天计划',
+      body: '今天工作\n\n明天计划',
       references: <JournalTaskRef>[
         JournalTaskRef(taskId: '9', title: '候选任务', status: TaskStatus.closed),
       ],
@@ -98,8 +97,7 @@ void main() {
 
     final JournalEntry? today = await repository.loadTodayJournal();
     expect(today?.id, '100');
-    expect(today?.workedText, '今天工作');
-    expect(today?.planText, '明天计划');
+    expect(today?.body, '今天工作\n\n明天计划');
     expect(today?.references.single.taskId, '9');
 
     final page = await repository.listJournalHistory(offset: 20, limit: 20);
@@ -114,16 +112,17 @@ void main() {
     );
     expect(candidates.items.single.taskId, '9');
     expect(candidates.items.single.status, TaskStatus.closed);
+    expect(candidates.items.single.startDate, DateTime(2026, 10, 1));
+    expect(candidates.items.single.endDate, DateTime(2026, 10, 2));
 
     for (final http.Request request in harness.requests) {
       expect(request.headers['Authorization'], 'Bearer test-token');
     }
   });
 
-  test('journal 保存把两段与引用写入 content；报告失败按 data.saved 识别为部分成功', () async {
+  test('journal 保存把单一正文与引用写入 content；报告失败按 data.saved 识别为部分成功', () async {
     const JournalDraft draft = JournalDraft(
-      workedText: ' 完成接口  ',
-      planText: '\n明天补测试\n',
+      body: ' 完成接口  \n明天补测试\n',
       references: <JournalTaskRef>[JournalTaskRef(taskId: '9', title: '候选任务')],
     );
     final FieldApiTestHarness harness = FieldApiTestHarness((
@@ -138,8 +137,7 @@ void main() {
       final JournalDraft sent = JournalContentCodec.decode(
         body['content'] as String,
       );
-      expect(sent.workedText, draft.workedText);
-      expect(sent.planText, draft.planText);
+      expect(sent.body, draft.body);
       expect(sent.references.single.taskId, '9');
 
       return jsonResponse(
@@ -173,8 +171,7 @@ void main() {
 
     final result = await repository.saveTodayJournal(draft);
     expect(result.entry.id, '101');
-    expect(result.entry.workedText, draft.workedText);
-    expect(result.entry.planText, draft.planText);
+    expect(result.entry.body, draft.body);
     expect(result.entry.references.single.taskId, '9');
     expect(result.reportFailed, isTrue);
     expect(result.reportMessage, contains('报告生成失败'));
@@ -197,7 +194,7 @@ void main() {
     );
 
     await expectLater(
-      repository.saveTodayJournal(const JournalDraft(workedText: '内容')),
+      repository.saveTodayJournal(const JournalDraft(body: '内容')),
       throwsA(
         isA<JournalFailure>().having(
           (JournalFailure f) => f.kind,

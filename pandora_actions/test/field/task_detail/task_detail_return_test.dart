@@ -11,6 +11,7 @@ import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
+import 'package:pandora_actions/field/navigation/journal_face_header.dart';
 import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 
@@ -35,6 +36,7 @@ class _SourcePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: PageHeader(actions: journalFaceHeaderActions(context)),
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

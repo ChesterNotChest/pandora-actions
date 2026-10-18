@@ -25,13 +25,13 @@ enum JournalReportState {
 /// 一条个人日志的页面视图。
 ///
 /// 不是 API DTO，不序列化：真实适配器负责把服务端响应映射成这里的视图数据。
+/// 日志只有单一 [body]；旧编码的两段原文在 codec 层合并进来，页面不再区分。
 @immutable
 class JournalEntry {
   const JournalEntry({
     required this.id,
     required this.businessDate,
-    required this.workedText,
-    required this.planText,
+    required this.body,
     this.references = const <JournalTaskRef>[],
     this.reportState = JournalReportState.notRequested,
     this.reportMessage,
@@ -43,11 +43,8 @@ class JournalEntry {
   /// 业务日期（东八区，日粒度）。
   final DateTime businessDate;
 
-  /// 当天工作原文。
-  final String workedText;
-
-  /// 后续计划原文。
-  final String planText;
+  /// 唯一正文原文。
+  final String body;
 
   /// 手动引用的任务。
   final List<JournalTaskRef> references;
@@ -66,11 +63,7 @@ class JournalEntry {
       JournalBusinessDay.isSameDay(businessDate, day);
 
   /// 转成编辑草稿（当天编辑区读取已有日志时使用）。
-  JournalDraft toDraft() => JournalDraft(
-    workedText: workedText,
-    planText: planText,
-    references: references,
-  );
+  JournalDraft toDraft() => JournalDraft(body: body, references: references);
 
   @override
   String toString() =>
