@@ -12,9 +12,13 @@ import 'journal_status_banner.dart';
 
 /// 当天日志编辑卡片：当天工作 + 后续计划 + 引用任务 + 保存 / 整篇重写。
 ///
-/// 需要**有界高度**的父容器（页面按首屏比例给它 70% 的可用内容高度）：
-/// 卡片内部把正文放在独立纵向滚动区里，软键盘、小屏与系统字号放大时靠它
-/// 收缩，两部分内容结构与保存、重写动作都不会丢失。
+/// 卡片只接收一个**下限高度**（页面给可用内容高度的 70%）：
+/// - 内容较少时用 `spaceBetween` 把操作区留在卡片底部，填满这张纸；
+/// - 两段原文、引用或系统字号让内容超过下限时，卡片随内容长高，由页面整页
+///   纵向滚动。卡片内部不再套第二个固定高度滚动区，避免引用区被操作区
+///   挡住或被硬裁切。
+/// - 外框不再是重轮廓；两段输入区保留标准 `1` 像素输入框边框，避免
+///   「大黑框套两个黑框」的重复边框。
 class JournalEditorCard extends StatefulWidget {
   const JournalEditorCard({
     super.key,
@@ -95,61 +99,94 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
 
   @override
   Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final JournalEditorController controller = widget.controller;
     final Map<JournalField, String> errors = controller.fieldErrors;
 
     return PaperCard(
-      emphasized: true,
+      key: const Key('journal-editor-card'),
+      // 重点层级交给主操作与输入框；卡片本身只做内容表面，不与输入框重复描边。
+      hairline: false,
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
-          Expanded(
-            child: SingleChildScrollView(
-              // 编辑区自身滚动位置：页面被遮挡再回来时按同一 key 恢复
-              // （不改变正文内容，内容仍以控制器里的草稿为准）。
-              key: const PageStorageKey<String>('journal-editor-scroll'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.md,
+              AppSpace.md,
+              AppSpace.md,
+              AppSpace.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                PaperTextField(
+                  label: JournalField.worked.label,
+                  hintText: '今天完成了哪些工作',
+                  controller: _worked,
+                  // 默认按 3 行呈现，输入变长后再长到 5 行；不让空输入框
+                  // 一开始就硬占最大行高，把引用区和首屏入口挤走。
+                  minLines: 3,
+                  maxLines: 5,
+                  errorText: errors[JournalField.worked],
+                  onChanged: controller.updateWorkedText,
+                ),
+                const SizedBox(height: AppSpace.formRow),
+                PaperTextField(
+                  label: JournalField.plan.label,
+                  hintText: '接下来计划做什么',
+                  controller: _plan,
+                  minLines: 2,
+                  maxLines: 4,
+                  errorText: errors[JournalField.plan],
+                  onChanged: controller.updatePlanText,
+                ),
+                const SizedBox(height: AppSpace.md),
+                JournalReferenceSection(
+                  references: controller.draft.references,
+                  onRemove: controller.removeReference,
+                  onOpenTask: widget.onOpenTaskDetail,
+                  onPick: widget.onPickReferences,
+                ),
+              ],
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              // 只用一条轻分隔把「填写区」和「提交区」分开；不是第二层卡片边框。
+              border: Border(
+                top: BorderSide(color: colors.hairline, width: AppStroke.hair),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.md,
+                AppSpace.sm,
+                AppSpace.md,
+                AppSpace.md,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  PaperTextField(
-                    label: JournalField.worked.label,
-                    hintText: '今天完成了哪些工作',
-                    controller: _worked,
-                    maxLines: 5,
-                    errorText: errors[JournalField.worked],
-                    onChanged: controller.updateWorkedText,
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      controller.hasExistingEntry
+                          ? '今天已有日志：保存会更新当天同一条，不会新建第二条。'
+                          : '今天还没有日志：保存后创建当天这一条。',
+                      style: text.dense,
+                    ),
                   ),
-                  const SizedBox(height: AppSpace.formRow),
-                  PaperTextField(
-                    label: JournalField.plan.label,
-                    hintText: '接下来计划做什么',
-                    controller: _plan,
-                    maxLines: 4,
-                    errorText: errors[JournalField.plan],
-                    onChanged: controller.updatePlanText,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  JournalReferenceSection(
-                    references: controller.draft.references,
-                    onRemove: controller.removeReference,
-                    onOpenTask: widget.onOpenTaskDetail,
-                    onPick: widget.onPickReferences,
-                  ),
+                  _buildFeedback(context),
+                  const SizedBox(height: AppSpace.xs),
+                  _buildActions(context, controller),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            controller.hasExistingEntry
-                ? '今天已有日志：保存会更新当天同一条，不会新建第二条。'
-                : '今天还没有日志：保存后创建当天这一条。',
-            style: text.dense,
-          ),
-          _buildFeedback(context),
-          const SizedBox(height: AppSpace.xs),
-          _buildActions(context, controller),
         ],
       ),
     );
@@ -237,36 +274,61 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
     BuildContext context,
     JournalEditorController controller,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        PaperButton(
-          key: const Key('journal-save-button'),
-          label: controller.submitLabel,
-          icon: PaperGlyph.save,
-          expand: true,
-          onPressed: controller.canSubmit
-              ? () async {
-                  await controller.submit();
-                }
-              : null,
-        ),
-        const SizedBox(height: AppSpace.xs),
-        PaperButton(
-          key: const Key('journal-rewrite-button'),
-          label: '整篇重写',
-          variant: PaperButtonVariant.secondary,
-          icon: PaperGlyph.edit,
-          expand: true,
-          // 确认框由用户决定是否继续，不是「提交中」：动作返回 void，
-          // 按钮不进入提交中（否则对话框开着时转圈动画永不停）。
-          onPressed: controller.canRewrite
-              ? () {
-                  unawaited(_confirmRewrite(context));
-                }
-              : null,
-        ),
-      ],
+    final Widget save = PaperButton(
+      key: const Key('journal-save-button'),
+      label: controller.submitLabel,
+      icon: PaperGlyph.save,
+      expand: true,
+      onPressed: controller.canSubmit
+          ? () async {
+              await controller.submit();
+            }
+          : null,
+    );
+    final Widget rewrite = PaperButton(
+      key: const Key('journal-rewrite-button'),
+      label: '整篇重写',
+      variant: PaperButtonVariant.secondary,
+      icon: PaperGlyph.edit,
+      expand: true,
+      // 确认框由用户决定是否继续，不是「提交中」：动作返回 void，
+      // 按钮不进入提交中（否则对话框开着时转圈动画永不停）。
+      onPressed: controller.canRewrite
+          ? () {
+              unawaited(_confirmRewrite(context));
+            }
+          : null,
+    );
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // 并排只在**两个动作都能完整显示**时使用：4 个中文字 + 24 图标 +
+        // 8 图标距 + 两侧 16 内边距。宽度不足或字号更大时改为上下排列，
+        // 不通过截断文字或缩小命中高度来省空间。
+        final double scaledLabelWidth = MediaQuery.textScalerOf(context)
+            .scale(AppDims.navSize);
+        final bool sideBySide =
+            constraints.maxWidth >= 288 &&
+            scaledLabelWidth <= AppDims.navSize * 1.3 + 0.01;
+        if (sideBySide) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(child: save),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(child: rewrite),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            save,
+            const SizedBox(height: AppSpace.xs),
+            rewrite,
+          ],
+        );
+      },
     );
   }
 

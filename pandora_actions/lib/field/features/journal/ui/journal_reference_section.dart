@@ -39,28 +39,46 @@ class JournalReferenceSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        PaperSectionTitle(
-          '已引用任务',
-          trailing: PaperButton(
-            label: '引用任务',
-            variant: PaperButtonVariant.secondary,
-            icon: PaperGlyph.tasks,
-            height: 40,
-            // 打开选择面板不是「提交」：动作返回 void，按钮不进入提交中，
-            // 否则面板开着时按钮一直转圈（动画永不停，测试也等不到静止）。
-            onPressed: onPick == null
-                ? null
-                : () {
-                    onPick!();
-                  },
+        // 标题与按钮用 Wrap 而非固定 Row：放大字号时按钮换到下一行，
+        // 不挤压标题，也不把按钮文字裁成省略号。
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.xs,
+            runSpacing: AppSpace.xs,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text('已引用任务', style: text.section),
+              ),
+              PaperButton(
+                label: '引用任务',
+                variant: PaperButtonVariant.secondary,
+                icon: PaperGlyph.tasks,
+                height: 40,
+                // 打开选择面板不是「提交」：动作返回 void，按钮不进入提交中，
+                // 否则面板开着时按钮一直转圈（动画永不停，测试也等不到静止）。
+                onPressed: onPick == null
+                    ? null
+                    : () {
+                        onPick!();
+                      },
+              ),
+            ],
           ),
         ),
         if (references.isEmpty)
           Text('尚未引用任务。引用后任务仍与本人有效关联。', style: text.dense)
         else
           OverflowStack(
-            maxHeight: JournalLayout.referenceStackMaxHeight,
+            // 1–2 条按真实行高自然展开；3 条起才给上限，超出后区内纵向拖动。
+            maxHeight: references.length < JournalLayout.referenceStackCapAt
+                ? null
+                : JournalLayout.referenceStackMaxHeight,
             padding: EdgeInsets.zero,
+            semanticLabel: '已引用任务',
             children: references
                 .map(
                   (JournalTaskRef reference) => _JournalReferenceRow(

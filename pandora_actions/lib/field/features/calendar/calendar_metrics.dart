@@ -6,6 +6,8 @@
 ///
 /// 几何按当前文字缩放计算：字体放大时格子同步变高，不裁剪、不重排；
 /// 同一状态下的格子高度只由本文件决定，因此「加载中 / 失败 / 有数据」三态完全一致。
+/// 月格高度另由可用视口按周数平分（见 `calendar_month_view.dart`），
+/// 但只由「周数 + 视口 + 文字缩放」决定，与任务条数无关。
 library;
 
 import 'package:flutter/material.dart';
@@ -19,61 +21,74 @@ import 'calendar_models.dart';
 class CalendarMetrics {
   const CalendarMetrics._();
 
-  /// 状态条固定高度：加载、失败、就绪三态**同一高度**，网格不因状态变化重排。
-  static const double statusStripHeight = 44;
+  /// 月格水平内边距。窄屏下 7 列每列只有约 46dp，横向留白必须尽量小。
+  static const double monthCellPaddingX = 4;
 
-  /// 月格内边距。
-  static const double monthCellPadding = 4;
+  /// 月格纵向内边距。
+  static const double monthCellPaddingY = 2;
 
-  /// 月格内的行间距。
-  static const double monthRowGap = 2;
+  /// 月格任务行间距（紧凑档：任务行按条目自上而下紧排）。
+  static const double monthRowGap = 0;
 
-  /// 日期格日号行高度。
+  /// 日期格日号行高度（按文字缩放）。
   static double dayNumberHeight(BuildContext context) =>
-      _scaled(context, AppDims.navSize) * AppDims.navHeight + AppSpace.xxs;
+      _scaled(context, AppDims.navSize) * AppDims.navHeight;
 
-  /// 一个月格任务行的高度（一个任务条目 = 一行，标题折行不改变计数）。
-  static double monthTaskRowHeight(BuildContext context) =>
-      _scaled(context, AppDims.denseSize) * AppDims.denseHeight + AppSpace.xxs;
-
-  /// 省略号提示行高度。
-  static double monthHintRowHeight(BuildContext context) =>
-      _scaled(context, AppDims.denseSize) + AppSpace.xxs;
-
-  /// 月格固定总高：日号行 + 3 个任务行 + 省略号行。
+  /// 一个月格任务行的高度。
   ///
-  /// 固定高度是「加载与失败时保持整月平铺、数据到达后不变形」的实现基础：
-  /// 任务多少都不改变格子尺寸，也不在格内纵向滚动。
-  static double monthCellHeight(BuildContext context) =>
-      monthCellPadding * 2 +
+  /// 与 `dense` 字级完全一致（`14 / 400 / 1.5`）：不为塞下 6 周而压行高。
+  static double monthTaskRowHeight(BuildContext context) =>
+      _scaled(context, AppDims.denseSize) * AppDims.denseHeight;
+
+  /// 省略号提示行高度（与 dense 行高一致，省略号图标也按此尺寸绘制）。
+  static double monthHintRowHeight(BuildContext context) =>
+      _scaled(context, AppDims.denseSize);
+
+  /// 月格内容所需的最小高度：日号 + 3 个任务行 + 省略号行 + 上下留白。
+  ///
+  /// 360×800 下约 `19.6 + 3 × 21 + 14 + 4 = 100.6`；6 周月为 603.6，
+  /// 仍在底部导航之上的可用高度内。视口更高时每个格子按周数平分剩余高度。
+  static double monthCellMinHeight(BuildContext context) =>
+      monthCellPaddingY * 2 +
       dayNumberHeight(context) +
       MonthCellSummary.maxRows * (monthTaskRowHeight(context) + monthRowGap) +
       monthHintRowHeight(context);
 
-  /// 周视图日期轴高度（七个自然日，按 `YYYY.MM.DD` / `周X` 两行呈现）。
+  /// 月格固定总高（最小高度）。
   ///
-  /// 「今天」标记占固定高度的一行：某天是不是今天都不改变日期轴高度，
-  /// 因此日期轴与下方任务条区的位置在三态与各周之间保持一致。
-  static double weekAxisHeight(BuildContext context) =>
-      weekTodaySlotHeight(context) +
-      _scaled(context, AppDims.denseSize) * AppDims.denseHeight +
-      _scaled(context, AppDims.navSize) * AppDims.navHeight +
-      AppSpace.xs;
+  /// 月视图实际使用「视口可用高度 ÷ 周数」，但绝不低于本值；两者都只由
+  /// 周数、视口与文字缩放决定，加载/失败/有数据不会改变格子位置。
+  static double monthCellHeight(BuildContext context) =>
+      monthCellMinHeight(context);
 
-  /// 日期轴里「今天」标记那一行的高度（每列都预留）。
-  static double weekTodaySlotHeight(BuildContext context) =>
-      _scaled(context, AppDims.denseSize) * AppDims.denseHeight + AppSpace.xxs;
+  /// 周视图固定日期轴高度（七个自然日，每列两行：日号 + 星期）。
+  ///
+  /// 日期轴使用紧凑可视标签（`17` / `周一`），完整
+  /// `YYYY.MM.DD 周X` 保留在周范围行与语义标签中，避免 7 列互相覆盖。
+  static double weekAxisHeight(BuildContext context) =>
+      2 * AppSpace.xxs +
+      _scaled(context, AppDims.navSize) * AppDims.navHeight +
+      _scaled(context, AppDims.denseSize) * AppDims.denseHeight;
 
   /// 周视图任务条高度 —— 足以看清单行任务名，不为多塞行而压扁。
   static double weekBarHeight(BuildContext context) =>
-      _scaled(context, AppDims.denseSize) * AppDims.denseHeight + AppSpace.xs;
+      _scaled(context, AppDims.denseSize) * AppDims.denseHeight + AppSpace.sm;
 
   /// 周视图任务条间距。
   static const double weekBarGap = 4;
 
-  /// 周视图任务条堆叠区的总高。
+  /// 周视图任务条堆叠区的每行高度。
   static double weekStackHeight(BuildContext context) =>
       weekBarHeight(context) + weekBarGap;
+
+  /// 周视图任务条与日期列的页面边距。
+  ///
+  /// 周视图是 7 列密集数据，采用间距档位中的紧凑档 `8`（普通页面边距仍为 16）：
+  /// 窄屏 `DD` 日号与 `周X` 仍完整落在列内，不靠缩字或相互覆盖。
+  static const double weekContentPadding = AppSpace.xs;
+
+  /// 任务条与日期列边界之间的内缩，避免相邻日期条首尾相贴。
+  static const double weekBarInset = 2;
 
   /// 日视图任务卡之间的间距。
   static const double dayCardGap = AppSpace.xs;
@@ -137,6 +152,9 @@ class CalendarKeys {
   static Key weekDayHeader(DateTime day) =>
       ValueKey<String>('calendar-week-day-${AppDate.dayShort(day)}');
 
+  /// 周视图范围标题（完整日粒度日期）。
+  static const Key weekRange = ValueKey<String>('calendar-week-range');
+
   /// 周视图的一条任务条。
   static Key weekBar(String taskId) =>
       ValueKey<String>('calendar-week-bar-$taskId');
@@ -144,12 +162,18 @@ class CalendarKeys {
   /// 周视图任务条堆叠区。
   static const Key weekStack = ValueKey<String>('calendar-week-stack');
 
+  /// 周视图空状态。
+  static const Key weekEmpty = ValueKey<String>('calendar-week-empty');
+
   /// 日视图的一条任务项。
   static Key dayTaskItem(String taskId) =>
       ValueKey<String>('calendar-day-task-$taskId');
 
   /// 日视图列表。
   static const Key dayList = ValueKey<String>('calendar-day-list');
+
+  /// 日视图空状态。
+  static const Key dayEmpty = ValueKey<String>('calendar-day-empty');
 }
 
 /// 任务行 / 任务条的着色 —— 与 `core` 的 [TaskColor] **同一算法**。

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_day.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
@@ -161,23 +162,50 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
       JournalLayout.minEditorExtent,
       available * JournalLayout.editorViewportFraction,
     );
+    // 页面边距属于正文，不能把卡片直接贴在屏幕左右边缘；日期与编辑卡合成
+    // 顶部内容组，只用 spaceBetween 把「历史日志」入口收在首屏底部。
+    // 之前把日期、卡片、入口三者一起 spaceBetween，多出来的高度被分到日期
+    // 与卡片之间，形成截图里那条约 80dp 的顶部空带。
+    const EdgeInsets pagePadding = EdgeInsets.fromLTRB(
+      AppSpace.fieldPage,
+      AppSpace.xs,
+      AppSpace.fieldPage,
+      AppSpace.md,
+    );
     return SingleChildScrollView(
       key: const Key('journal-body'),
+      padding: pagePadding,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: available),
+        constraints: BoxConstraints(
+          minHeight: math.max(0, available - pagePadding.vertical),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            JournalDateBar(businessDate: editor.openBusinessDate),
-            SizedBox(
-              key: const Key('journal-editor-area'),
-              height: editorExtent,
-              child: _buildEditorRegion(context, editor),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                JournalDateBar(
+                  key: const Key('journal-date-bar'),
+                  businessDate: editor.openBusinessDate,
+                ),
+                const SizedBox(height: AppSpace.sm),
+                ConstrainedBox(
+                  key: const Key('journal-editor-area'),
+                  // 70% 是编辑区的**下限**：常规内容由卡片内 spaceBetween
+                  // 撑满；引用、提示或字号让内容更高时整页可滚动，不裁切。
+                  constraints: BoxConstraints(minHeight: editorExtent),
+                  child: _buildEditorRegion(context, editor),
+                ),
+              ],
             ),
-            JournalHistoryEntry(
-              key: const Key('journal-history-entry'),
-              onTap: () => _navigator.openHistory(context),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: JournalHistoryEntry(
+                key: const Key('journal-history-entry'),
+                onTap: () => _navigator.openHistory(context),
+              ),
             ),
           ],
         ),

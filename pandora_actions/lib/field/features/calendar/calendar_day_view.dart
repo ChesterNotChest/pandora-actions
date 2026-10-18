@@ -18,7 +18,6 @@ import 'calendar_repository.dart';
 class CalendarDayView extends StatelessWidget {
   const CalendarDayView({
     super.key,
-    required this.day,
     required this.tasks,
     required this.hasMore,
     required this.isLoadingMore,
@@ -28,11 +27,7 @@ class CalendarDayView extends StatelessWidget {
     required this.onOpenTask,
     required this.onRetry,
     required this.onLoadMore,
-    required this.onRefresh,
   });
-
-  /// 所选日期。
-  final DateTime day;
 
   /// 已加载的该日任务（按 `backend--task` 口径排序）。
   final List<CalendarTask> tasks;
@@ -51,13 +46,12 @@ class CalendarDayView extends StatelessWidget {
   final ValueChanged<String> onOpenTask;
   final VoidCallback onRetry;
   final VoidCallback onLoadMore;
-  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
     if (tasks.isEmpty) {
       // 没有已加载内容时，按真实状态呈现：读取中 / 失败 / 权限不足 / 这一日为空。
-      return _stateRegion(context);
+      return _stateRegion();
     }
     return _DayTaskList(
       tasks: tasks,
@@ -70,7 +64,7 @@ class CalendarDayView extends StatelessWidget {
     );
   }
 
-  Widget _stateRegion(BuildContext context) {
+  Widget _stateRegion() {
     switch (phase) {
       case CalendarPagePhase.denied:
         return AsyncRegion(
@@ -94,13 +88,19 @@ class CalendarDayView extends StatelessWidget {
       case CalendarPagePhase.refreshing:
       case CalendarPagePhase.ready:
         if (isEmpty) {
-          return AsyncRegion(
-            phase: AsyncPhase.empty,
-            emptyTitle: '这一天没有任务',
-            emptyMessage:
-                '${AppDate.day(day)}没有归属该日的任务；'
-                '这里不会用其它日期的任务或占位条目填充。',
-            onRefreshSemanticsAction: onRefresh,
+          // 空状态只说明「这一天没有任务」与下一步，不再用占位条目或
+          // 看起来像读取失败的「重新读取」按钮填充整屏。
+          // 下拉刷新与读屏的等价刷新动作由外层 FieldPageFrame / PullToRefresh 提供。
+          return const Padding(
+            padding: EdgeInsets.all(AppSpace.lg),
+            child: Center(
+              child: PaperEmptyState(
+                key: CalendarKeys.dayEmpty,
+                glyph: PaperGlyph.calendar,
+                title: '这一天没有任务',
+                message: '下拉可刷新；其他日期请回到周视图查看。',
+              ),
+            ),
           );
         }
         return const AsyncRegion(

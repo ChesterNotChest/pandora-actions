@@ -6,11 +6,13 @@ import 'calendar_controller.dart';
 import 'calendar_metrics.dart';
 import 'calendar_repository.dart';
 
-/// 日历数据状态条 —— 高度固定，**不改变**下方网格/日期轴/列表的形状与位置。
+/// 日历数据状态 —— 以**浮层**呈现，不再用固定高度的空条占据版面。
 ///
-/// 月视图在首取加载中与取数失败时仍按整月七列网格平铺：状态只用本条的
-/// 固定高度位置表达，不把月份缩略成卡片，也不压缩网格高度给提示腾位置。
-/// 失败在这里给出可识别的文字与**数据区重试**入口（页眉不放刷新）。
+/// 月视图在首取加载中与取数失败时仍按整月七列网格平铺：状态浮层叠在网格之上，
+/// 不压缩网格高度，也不改变日期格位置；数据到达或被重试成功后浮层消失，
+/// 网格不重排。失败浮层给出可识别的文字与**数据区重试**入口（页眉不放刷新）。
+///
+/// 没有需要呈现的状态（加载完成、未截断）时返回零尺寸，页面自然收起空位。
 class CalendarStatusStrip extends StatelessWidget {
   const CalendarStatusStrip({
     super.key,
@@ -26,7 +28,7 @@ class CalendarStatusStrip extends StatelessWidget {
   final CalendarPagePhase phase;
   final CalendarFailure? failure;
 
-  /// 达到取数上限仍未到末页 —— 如实说明，不假装完整。
+  /// 达到取数上限仍未到页尾 —— 如实说明，不假装完整。
   final bool truncated;
 
   final String loadingLabel;
@@ -39,25 +41,28 @@ class CalendarStatusStrip extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
 
-    late final Widget content;
-    switch (phase) {
-      case CalendarPagePhase.idle:
-        // 尚未读取或页面不可见：不呈现加载态，也不留下常驻提示。
-        content = const SizedBox.shrink();
-      case CalendarPagePhase.loading:
-        content = _progress(colors, text, loadingLabel);
-      case CalendarPagePhase.refreshing:
-        content = _progress(colors, text, refreshingLabel);
-      case CalendarPagePhase.failed:
-      case CalendarPagePhase.denied:
-        content = _failureRow(colors, text);
-      case CalendarPagePhase.ready:
-        content = truncated
+    final Widget? content = switch (phase) {
+      CalendarPagePhase.idle => null,
+      CalendarPagePhase.loading => _progress(
+        colors,
+        text,
+        loadingLabel,
+        compact: true,
+      ),
+      CalendarPagePhase.refreshing => _progress(
+        colors,
+        text,
+        refreshingLabel,
+        compact: true,
+      ),
+      CalendarPagePhase.failed ||
+      CalendarPagePhase.denied => _failureRow(colors, text),
+      CalendarPagePhase.ready =>
+        truncated
             ? Semantics(
                 liveRegion: true,
                 label: truncatedLabel,
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     // 提示不靠颜色单独表意：图标（形状）+ 文字同时在场。
                     PaperIcon(
@@ -66,38 +71,57 @@ class CalendarStatusStrip extends StatelessWidget {
                       color: colors.inkMuted,
                     ),
                     const SizedBox(width: AppSpace.iconText),
-                    Flexible(
+                    Expanded(
                       child: Text(
                         truncatedLabel,
                         style: text.dense,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
               )
-            : const SizedBox.shrink();
-    }
+            : null,
+    };
+    if (content == null) return const SizedBox.shrink();
 
-    return SizedBox(
-      key: CalendarKeys.statusStrip,
-      height: CalendarMetrics.statusStripHeight,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.fieldPage),
-          child: content,
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        // 平板/桌面预览时不把失败提示拉成整行长条。
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Material(
+          key: CalendarKeys.statusStrip,
+          color: colors.surface,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.fieldBorder,
+            side: BorderSide(color: colors.hairline, width: AppStroke.hair),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.sm,
+              vertical: AppSpace.xs,
+            ),
+            child: content,
+          ),
         ),
       ),
     );
   }
 
-  Widget _progress(AppColors colors, AppTextStyles text, String label) {
+  Widget _progress(
+    AppColors colors,
+    AppTextStyles text,
+    String label, {
+    required bool compact,
+  }) {
     return Semantics(
       liveRegion: true,
       label: label,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: <Widget>[
           SizedBox(
             width: AppSpace.md,
@@ -108,7 +132,7 @@ class CalendarStatusStrip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.iconText),
-          Text(label, style: text.dense),
+          Flexible(child: Text(label, style: text.dense)),
         ],
       ),
     );
@@ -133,7 +157,7 @@ class CalendarStatusStrip extends StatelessWidget {
             child: Text(
               message,
               style: text.dense.copyWith(color: colors.danger),
-              maxLines: 1,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -143,7 +167,7 @@ class CalendarStatusStrip extends StatelessWidget {
               label: '重新读取',
               icon: PaperGlyph.refreshHint,
               variant: PaperButtonVariant.secondary,
-              height: 32,
+              height: 36,
               onPressed: onRetry,
               semanticHint: '相当于下拉刷新',
             ),

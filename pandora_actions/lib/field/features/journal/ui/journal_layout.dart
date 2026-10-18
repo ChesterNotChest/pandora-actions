@@ -13,14 +13,21 @@ class JournalLayout {
 
   /// 小屏 / 软键盘 / 系统字号放大时的编辑区下限。
   ///
-  /// 低于此值时不再按比例压缩（否则输入区会缩到无法使用），改为整页纵向滚动。
+  /// 编辑区只是**下限**约束：内容（两段原文、引用、提示与操作）更多时由整页
+  /// 纵向滚动，不再把卡片钉死在这个高度里裁切内容。
   static const double minEditorExtent = 220;
 
   /// 布局约束不可有限取值时的兜底高度（例如无约束的测试容器）。
   static const double fallbackExtent = 640;
 
-  /// 已引用任务堆叠区的最大高度；超出部分可纵向拖动查看。
-  static const double referenceStackMaxHeight = 156;
+  /// 3 条及以上引用的堆叠区上限；超出部分可纵向拖动查看。
+  ///
+  /// 引用只有 1–2 条时不设上限，按真实行高自然展开，避免为了预留
+  /// 「以后可能更多」的空白而挤压两段原文。
+  static const double referenceStackMaxHeight = 112;
+
+  /// 引用达到该条数后才给堆叠区设上限（1–2 条自然展开）。
+  static const int referenceStackCapAt = 3;
 
   /// 历史列表分页大小。
   static const int historyPageSize = 20;

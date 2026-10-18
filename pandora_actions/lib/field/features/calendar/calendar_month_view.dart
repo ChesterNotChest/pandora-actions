@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -17,6 +19,12 @@ import 'calendar_status_strip.dart';
 /// * 每格按既有顺序最多 **3 个任务行**，多出的以下方省略号提示（不写 `+n`），格内不纵向滚动；
 /// * 年月标题用 `YYYY.MM`，可点击打开**确认式**年月面板；保留前后月箭头与按需出现的「回到本月」；
 /// * 首取加载中与取数失败时**仍按整月平铺**，日期格行列位置与有数据时一致，数据到达不重排。
+///
+/// 版面要点（本轮修正）：
+/// * 状态提示改为叠在网格上的浮层，不再用固定 44dp 空条把标题与表头撑开；
+/// * 行高按「可用高度 ÷ 该月的实际周数」计算，6 周月也能完整落在视口内；
+///   文字放大到确实放不下时才让整张网格纵向滚动，格子本身仍不滚动；
+/// * 行高只由周数/视口/文字缩放决定，不因任务条数、加载或失败状态改变。
 class CalendarMonthView extends StatelessWidget {
   const CalendarMonthView({
     super.key,
@@ -76,27 +84,17 @@ class CalendarMonthView extends StatelessWidget {
           onNextMonth: onNextMonth,
           onBackToCurrentMonth: onBackToCurrentMonth,
         ),
-        CalendarStatusStrip(
-          phase: phase,
-          failure: failure,
-          truncated: truncated,
-          loadingLabel: '正在读取本月任务…',
-          refreshingLabel: '正在刷新本月任务…',
-          onRetry: onRetry,
-        ),
         const _WeekdayHeader(),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.fieldPage,
-              vertical: AppSpace.xs,
-            ),
-            child: _MonthGrid(
-              grid: grid,
-              today: today,
-              summaries: summaries,
-              onOpenWeek: onOpenWeek,
-            ),
+          child: _MonthBody(
+            grid: grid,
+            today: today,
+            summaries: summaries,
+            phase: phase,
+            failure: failure,
+            truncated: truncated,
+            onOpenWeek: onOpenWeek,
+            onRetry: onRetry,
           ),
         ),
       ],
@@ -129,9 +127,9 @@ class _MonthTitleBar extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(
-        left: AppSpace.fieldPage,
+        left: AppSpace.xxs,
         right: AppSpace.fieldPage,
-        top: AppSpace.xs,
+        top: AppSpace.xxs,
       ),
       child: Row(
         children: <Widget>[
@@ -154,13 +152,13 @@ class _MonthTitleBar extends StatelessWidget {
                   onTap: onPickMonth,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.xs,
+                      horizontal: AppSpace.xxs,
                       vertical: AppSpace.xxs,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        // 可压缩：窄屏或大字号下不产生 RenderFlex 溢出（月份仍是同一格式）。
+                        // 可压缩：窄屏或大字号下不产生 RenderFlex 溢出。
                         Flexible(
                           child: Text(
                             AppDate.month(month),
@@ -219,7 +217,7 @@ class _WeekdayHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.fieldPage,
-        vertical: AppSpace.xxs,
+        vertical: AppSpace.xxs / 2,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -232,11 +230,11 @@ class _WeekdayHeader extends StatelessWidget {
             for (final String label in AppDate.weekdayLabels)
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+                  padding: const EdgeInsets.only(bottom: AppSpace.xxs / 2),
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: text.dense,
+                    style: text.nav,
                     maxLines: 1,
                   ),
                 ),
@@ -248,24 +246,104 @@ class _WeekdayHeader extends StatelessWidget {
   }
 }
 
-/// 整月七列网格 —— 行列位置只由网格决定，与数据、加载、失败状态无关。
+/// 月网格所在区域：按视口算行高，把状态以浮层叠在网格上。
+class _MonthBody extends StatelessWidget {
+  const _MonthBody({
+    required this.grid,
+    required this.today,
+    required this.summaries,
+    required this.phase,
+    required this.failure,
+    required this.truncated,
+    required this.onOpenWeek,
+    required this.onRetry,
+  });
+
+  final CalendarMonthGrid grid;
+  final DateTime today;
+  final Map<DateTime, MonthCellSummary> summaries;
+  final CalendarPagePhase phase;
+  final CalendarFailure? failure;
+  final bool truncated;
+  final ValueChanged<DateTime> onOpenWeek;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int weeks = grid.weekCount;
+        final double verticalPadding = AppSpace.xs;
+        final double available = math.max(
+          0,
+          constraints.maxHeight - verticalPadding * 2,
+        );
+        final double minCellHeight = CalendarMetrics.monthCellMinHeight(
+          context,
+        );
+        // 行高只由周数、视口与文字缩放决定；任务多少、加载或失败都不改变。
+        final double cellHeight = math.max(minCellHeight, available / weeks);
+        final double contentHeight = cellHeight * weeks;
+        final bool overflows = contentHeight > available + 0.5;
+
+        final Widget gridView = _MonthGrid(
+          grid: grid,
+          today: today,
+          summaries: summaries,
+          cellHeight: cellHeight,
+          onOpenWeek: onOpenWeek,
+        );
+        final EdgeInsets padding = const EdgeInsets.symmetric(
+          horizontal: AppSpace.fieldPage,
+          vertical: AppSpace.xs,
+        );
+
+        return Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: overflows
+                  ? SingleChildScrollView(padding: padding, child: gridView)
+                  : Padding(padding: padding, child: gridView),
+            ),
+            Positioned(
+              top: verticalPadding,
+              left: AppSpace.fieldPage,
+              right: AppSpace.fieldPage,
+              child: CalendarStatusStrip(
+                phase: phase,
+                failure: failure,
+                truncated: truncated,
+                loadingLabel: '正在读取本月任务…',
+                refreshingLabel: '正在刷新本月任务…',
+                onRetry: onRetry,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 整月七列网格 —— 行列位置只由网格与视口决定，与数据、加载、失败状态无关。
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.grid,
     required this.today,
     required this.summaries,
+    required this.cellHeight,
     required this.onOpenWeek,
   });
 
   final CalendarMonthGrid grid;
   final DateTime today;
   final Map<DateTime, MonthCellSummary> summaries;
+  final double cellHeight;
   final ValueChanged<DateTime> onOpenWeek;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
-    final double cellHeight = CalendarMetrics.monthCellHeight(context);
     final int weeks = grid.weekCount;
 
     return DecoratedBox(
@@ -330,7 +408,10 @@ class _MonthGrid extends StatelessWidget {
   }
 }
 
-/// 一个日期格：日号 + 最多 3 个任务行 + 省略号提示行（固定高度）。
+/// 一个日期格：日号 + 最多 3 个任务行 + 省略号提示行。
+///
+/// 格子高度由外部按视口给定；任务行只按实际条数自上而下排，不预留 3 个空槽
+/// （格子本身仍是固定高度，所以加载/失败/有数据的位置一致）。
 class _MonthDayCell extends StatelessWidget {
   const _MonthDayCell({
     required this.day,
@@ -376,7 +457,10 @@ class _MonthDayCell extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(CalendarMetrics.monthCellPadding),
+            padding: const EdgeInsets.symmetric(
+              horizontal: CalendarMetrics.monthCellPaddingX,
+              vertical: CalendarMetrics.monthCellPaddingY,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -407,30 +491,23 @@ class _MonthDayCell extends StatelessWidget {
                     ),
                   ),
                 ),
-                // 三个任务行槽位**固定存在**：任务少于 3 条也不收缩，格子不重排。
-                for (
-                  int index = 0;
-                  index < MonthCellSummary.maxRows;
-                  index++
-                ) ...<Widget>[
+                for (final CalendarTask task in rows) ...<Widget>[
                   SizedBox(
                     height: rowHeight,
-                    child: index < rows.length
-                        ? _MonthTaskRow(
-                            day: day,
-                            task: rows[index],
-                            onTap: onOpenWeek,
-                          )
-                        : null,
+                    child: _MonthTaskRow(
+                      day: day,
+                      task: task,
+                      onTap: onOpenWeek,
+                    ),
                   ),
-                  const SizedBox(height: CalendarMetrics.monthRowGap),
+                  if (CalendarMetrics.monthRowGap > 0)
+                    const SizedBox(height: CalendarMetrics.monthRowGap),
                 ],
-                SizedBox(
-                  height: hintHeight,
-                  child: summary.hasHidden
-                      ? _MonthHiddenHint(day: day, onTap: onOpenWeek)
-                      : null,
-                ),
+                if (summary.hasHidden)
+                  SizedBox(
+                    height: hintHeight,
+                    child: _MonthHiddenHint(day: day, onTap: onOpenWeek),
+                  ),
               ],
             ),
           ),
@@ -474,27 +551,13 @@ class _MonthTaskRow extends StatelessWidget {
             borderRadius: AppRadius.chipBorder,
             border: Border.all(color: border, width: AppStroke.hair),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           alignment: Alignment.centerLeft,
-          child: Row(
-            children: <Widget>[
-              if (CalendarTaskTint.isUnknown(task)) ...<Widget>[
-                PaperIcon(
-                  PaperGlyph.warning,
-                  size: AppDims.denseSize,
-                  color: ink,
-                ),
-                const SizedBox(width: AppSpace.xxs),
-              ],
-              Expanded(
-                child: OverflowText(
-                  task.calendarLine,
-                  style: text.dense.copyWith(color: ink, height: 1.2),
-                  onTap: () => onTap(day),
-                  showEdgeHint: true,
-                ),
-              ),
-            ],
+          child: OverflowText(
+            task.calendarLine,
+            style: text.dense.copyWith(color: ink),
+            onTap: () => onTap(day),
+            showEdgeHint: true,
           ),
         ),
       ),
@@ -523,11 +586,10 @@ class _MonthHiddenHint extends StatelessWidget {
         key: CalendarKeys.hiddenHint(day),
         behavior: HitTestBehavior.opaque,
         onTap: () => onTap(day),
-        child: Align(
-          alignment: Alignment.centerLeft,
+        child: Center(
           child: PaperIcon(
             PaperGlyph.more,
-            size: AppSpace.md,
+            size: CalendarMetrics.monthHintRowHeight(context),
             color: colors.inkMuted,
           ),
         ),

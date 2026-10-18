@@ -520,9 +520,14 @@ void main() {
       for (final DateTime day in week) {
         expect(find.byKey(CalendarKeys.weekDayHeader(day)), findsOneWidget);
       }
-      // 日期表头用统一日粒度格式（YYYY.MM.DD 与 周X 两行同属一个格式）。
-      expect(find.text(AppDate.dayShort(week.first)), findsOneWidget);
+      // 日期表头用完整日粒度格式（周范围行），列内用 `DD` 日号 + 星期，
+      // 避免 7 列并排时 `YYYY.MM.DD` 相互覆盖。
+      expect(
+        find.text('${AppDate.day(week.first)} – ${AppDate.day(week.last)}'),
+        findsOneWidget,
+      );
       expect(find.text(AppDate.weekdayLabel(week.first.weekday)), findsWidgets);
+      expect(find.text('${week.first.day}'), findsOneWidget);
 
       await disposeCalendarPage(tester);
     });
@@ -629,6 +634,7 @@ void main() {
       await settle(tester);
 
       expect(find.text('这一天没有任务'), findsOneWidget);
+      expect(find.text('重新读取'), findsNothing);
       expect(find.byKey(CalendarKeys.dayTaskItem('other')), findsNothing);
 
       await disposeCalendarPage(tester);
@@ -885,12 +891,12 @@ void main() {
       final List<DateTime> week = CalendarDateMath.weekDays(day);
       final int callsBefore = repository.calls;
 
-      // 从状态条所在的**页面空白区**（此处当前没有子控件）下拉超过共用阈值并释放：
-      // 页面正文面整体接收手势，触点不必落在网格、任务条或卡片上。
-      final Offset stripCenter = tester.getCenter(
-        find.byKey(CalendarKeys.statusStrip),
+      // 从状态浮层之外的页面空白区下拉：页面正文面整体接收手势，
+      // 触点不必落在网格、任务条或卡片上。
+      final Offset blankArea = tester.getCenter(
+        find.byKey(CalendarKeys.weekRange),
       );
-      await tester.dragFrom(stripCenter, const Offset(0, 220));
+      await tester.dragFrom(blankArea, const Offset(0, 220));
       await tester.pump();
       await tester.pump();
       await tester.pump();
