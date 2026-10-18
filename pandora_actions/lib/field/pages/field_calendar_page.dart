@@ -52,6 +52,20 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
   /// 路由/应用可见性（页面被详情等路由遮挡、应用退到后台时为 false）。
   bool _frameVisible = true;
 
+  double _horizontalTravel = 0;
+
+  void _finishHorizontalDrag(DragEndDetails details) {
+    final double travel = _horizontalTravel;
+    _horizontalTravel = 0;
+    if (!(_scopeVisible && _frameVisible)) return;
+    // 短促横滑或足够距离的拖动才翻页，轻触和纵向滚动不改变日期。
+    final double velocity = details.primaryVelocity ?? 0;
+    if (travel.abs() < 48 && !(travel.abs() >= 24 && velocity.abs() >= 300)) {
+      return;
+    }
+    _controller.showAdjacentPeriod(forward: travel < 0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -134,6 +148,17 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
   /// 月视图的 `CalendarMonthHeader` 是 PageHeader 的 `contextWidget`，不再另外
   /// 绘制正文工具栏，也不重复搬移一份月份标题。
   PageHeader _header(CalendarController controller) {
+    final VoidCallback? createTask = FieldPageActions.maybeOf(context)
+        ?.openTaskCreate;
+    final List<HeaderAction> actions = <HeaderAction>[
+      if (createTask != null)
+        HeaderAction(
+          glyph: PaperGlyph.plus,
+          semanticLabel: '新建任务',
+          tooltip: '新建任务',
+          onPressed: createTask,
+        ),
+    ];
     if (controller.level == CalendarLevel.month) {
       return PageHeader(
         contextWidget: CalendarMonthHeader(
@@ -145,15 +170,14 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
           onBackToCurrentMonth: controller.backToCurrentMonth,
         ),
         automaticallyImplyLeading: false,
-        actions: const <HeaderAction>[],
+        actions: actions,
       );
     }
     return PageHeader(
       contextLabel: _contextLabel(controller),
       showBack: true,
       onBack: () => controller.goBackOneLevel(),
-      // 页眉不放刷新入口，也没有未定义的页级动作。
-      actions: const <HeaderAction>[],
+      actions: actions,
     );
   }
 
@@ -178,12 +202,25 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
           _frameVisible = visible;
           _syncVisibility();
         },
-        child: ColoredBox(
-          // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
-          // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
-          // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
-          color: AppTheme.colors(context).paper,
-          child: _body(controller),
+        child: Semantics(
+          onScrollLeft: () => controller.showAdjacentPeriod(forward: true),
+          onScrollRight: () => controller.showAdjacentPeriod(forward: false),
+          child: GestureDetector(
+            key: const Key('calendar-period-swipe'),
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (_) => _horizontalTravel = 0,
+            onHorizontalDragUpdate: (details) =>
+                _horizontalTravel += details.primaryDelta ?? 0,
+            onHorizontalDragEnd: _finishHorizontalDrag,
+            onHorizontalDragCancel: () => _horizontalTravel = 0,
+            child: ColoredBox(
+              // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
+              // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
+              // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
+              color: AppTheme.colors(context).paper,
+              child: _body(controller),
+            ),
+          ),
         ),
       ),
     );

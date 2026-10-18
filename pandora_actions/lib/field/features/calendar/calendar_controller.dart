@@ -306,6 +306,26 @@ class CalendarController extends ChangeNotifier {
 
   // ---- 月份导航 ---------------------------------------------------------
 
+  /// 按当前粒度翻到相邻日期范围，保留视图层级及最初进入的月份。
+  void showAdjacentPeriod({required bool forward}) {
+    if (_disposed || !_visible) return;
+    final int step = forward ? 1 : -1;
+    switch (_level) {
+      case CalendarLevel.month:
+        showMonth(CalendarDateMath.addMonths(_visibleMonth, step));
+        return;
+      case CalendarLevel.week:
+        _weekStart = CalendarDateMath.addDays(_weekStart, step * 7);
+        _selectedDay = CalendarDateMath.addDays(_selectedDay, step * 7);
+      case CalendarLevel.day:
+        _selectedDay = CalendarDateMath.addDays(_selectedDay, step);
+        // 日视图跨周后，返回该日所在周；继续返回仍回到进入前的月份。
+        _weekStart = CalendarDateMath.startOfWeek(_selectedDay);
+    }
+    _notify();
+    unawaited(ensureLoaded());
+  }
+
   /// 显示某个月（`YYYY.MM` 面板确认后也走这里）。
   void showMonth(DateTime month) {
     final DateTime value = CalendarDateMath.startOfMonth(month);
@@ -479,6 +499,12 @@ class CalendarController extends ChangeNotifier {
     final Object key = dayKey;
     final int epoch = _dayEpoch + 1;
     _dayEpoch = epoch;
+    if (_dayLoadedKey != key) {
+      // 翻日不能在新日期下沿用前一天的任务或分页游标。
+      _dayTasks.clear();
+      _dayHasMore = false;
+      _dayAttempted = false;
+    }
     _dayLoadedKey = key;
     _dayLoading = true;
     _dayLoadingMore = false;
