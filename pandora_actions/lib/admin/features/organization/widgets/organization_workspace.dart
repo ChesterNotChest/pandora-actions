@@ -219,13 +219,14 @@ class _MasterDetail extends StatelessWidget {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // 组织树是浏览主体：堆叠时不再让它只占 2/5。1:1 给树列表留出
+                  // 可浏览的高度（1024×768、1.3 字号下从不足一行提升到两行以上），
+                  // 详情仍在自身区域内滚动、动作区固定在底部。
                   Expanded(
-                    flex: 2,
                     child: OrganizationTreePanel(controller: controller),
                   ),
                   const SizedBox(height: AppSpace.md),
                   Expanded(
-                    flex: 3,
                     child: OrganizationDetailPanel(controller: controller),
                   ),
                 ],

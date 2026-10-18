@@ -35,17 +35,23 @@ String viewportToken(Size size) =>
 
 String scaleToken(double scale) => 'scale-${scale.toStringAsFixed(1)}';
 
-/// 输出根目录（仓库根 `.cache/ui-audit/fixes/web`）。
-Directory auditOutputDirectory() {
+/// 输出根目录（仓库根 `.cache/ui-audit/fixes/web`，保留历史截图）。
+Directory auditOutputDirectory() =>
+    _repoCacheDirectory(<String>['ui-audit', 'fixes', 'web']);
+
+/// 本轮最终审计输出目录（仓库根 `.cache/ui-audit/web-final`）。
+///
+/// 新截图写这里，历史 `fixes/web` 截图保持不动。
+Directory auditFinalOutputDirectory() =>
+    _repoCacheDirectory(<String>['ui-audit', 'web-final']);
+
+Directory _repoCacheDirectory(List<String> segments) {
   final Directory packageRoot = Directory.current;
   final Directory repoRoot = packageRoot.parent.path.endsWith('pandora-actions')
       ? packageRoot.parent
       : packageRoot;
   final Directory output = Directory(
-    '${repoRoot.path}${Platform.pathSeparator}.cache'
-    '${Platform.pathSeparator}ui-audit'
-    '${Platform.pathSeparator}fixes'
-    '${Platform.pathSeparator}web',
+    <String>[repoRoot.path, '.cache', ...segments].join(Platform.pathSeparator),
   );
   output.createSync(recursive: true);
   return output;
@@ -227,8 +233,12 @@ const Key auditBoundaryKey = Key('ui-audit-repaint-boundary');
 ///
 /// `toImage` / `toByteData` / 文件写入全部放进 [WidgetTester.runAsync]：
 /// 这些是引擎与 IO 的真实异步任务，在 fakeAsync 区域里等待会挂起。
-Future<String> captureAuditPng(WidgetTester tester, String name) async {
-  final Directory output = auditOutputDirectory();
+Future<String> captureAuditPng(
+  WidgetTester tester,
+  String name, {
+  Directory? directory,
+}) async {
+  final Directory output = directory ?? auditOutputDirectory();
   final String? path = await tester.runAsync(() async {
     final RenderRepaintBoundary boundary = tester
         .renderObject<RenderRepaintBoundary>(find.byKey(auditBoundaryKey));

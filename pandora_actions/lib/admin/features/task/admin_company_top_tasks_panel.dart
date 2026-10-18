@@ -102,17 +102,22 @@ class _AdminCompanyTopTasksPanelState extends State<AdminCompanyTopTasksPanel> {
                 AdminNotice.info(controller.message!),
               ],
               const SizedBox(height: AppSpace.sm),
-              _displayPreview(context),
-              const SizedBox(height: AppSpace.md),
               if (!controller.readOnly) ...<Widget>[
+                // 编辑区优先：先看到已选名单与排序/显示开关，再核对主页效果，
+                // 最后进入候选列表。只读职位仍先看到完整预览与只读说明。
                 _selectedList(context),
                 const SizedBox(height: AppSpace.md),
+                _displayPreview(context),
+                const SizedBox(height: AppSpace.md),
                 _candidateList(context),
-              ] else
+              ] else ...<Widget>[
+                _displayPreview(context),
+                const SizedBox(height: AppSpace.sm),
                 Text(
                   '当前职位只能查看该配置；修改只允许管理员与创始人。',
                   style: AppTheme.text(context).dense,
                 ),
+              ],
             ],
           ),
         );
@@ -126,6 +131,39 @@ class _AdminCompanyTopTasksPanelState extends State<AdminCompanyTopTasksPanel> {
     final List<TaskView> displayed = controller.displayedTasks;
     final List<String> unavailable = controller.unavailableTaskIds;
 
+    // 预览是只读核对区，不应先把首屏占满；给内部列表一个稳定的可视高度，
+    // 多出的条目在预览卡内滚动。已选名单（真正的编辑区）因此能进入首屏，
+    // 同时不隐藏任何预览条目、不改动业务数据。
+    const double previewListMaxHeight = AppSpace.xl * 5;
+
+    final List<Widget> previewRows = <Widget>[
+      for (int i = 0; i < displayed.length; i += 1)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+          child: Row(
+            children: <Widget>[
+              SizedBox(
+                width: AppSpace.lg,
+                child: Text('${i + 1}.', style: text.dense),
+              ),
+              Expanded(
+                child: AdminFullText(
+                  displayed[i].name,
+                  style: text.body,
+                  semanticLabel: displayed[i].name,
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Text(
+                '${taskSourceText(displayed[i], widget.viewerId)} · ',
+                style: text.dense,
+              ),
+              TaskStatusChip(status: displayed[i].status, dense: true),
+            ],
+          ),
+        ),
+    ];
+
     return PaperCard(
       padding: const EdgeInsets.all(AppSpace.sm),
       child: Column(
@@ -138,31 +176,20 @@ class _AdminCompanyTopTasksPanelState extends State<AdminCompanyTopTasksPanel> {
           if (displayed.isEmpty)
             Text('当前没有可展示的条目（主页显示为空态，不补入其他任务）。', style: text.dense)
           else
-            for (int i = 0; i < displayed.length; i += 1)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                child: Row(
-                  children: <Widget>[
-                    SizedBox(
-                      width: AppSpace.lg,
-                      child: Text('${i + 1}.', style: text.dense),
-                    ),
-                    Expanded(
-                      child: AdminFullText(
-                        displayed[i].name,
-                        style: text.body,
-                        semanticLabel: displayed[i].name,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                    Text(
-                      '${taskSourceText(displayed[i], widget.viewerId)} · ',
-                      style: text.dense,
-                    ),
-                    TaskStatusChip(status: displayed[i].status, dense: true),
-                  ],
+            ConstrainedBox(
+              key: const Key('top-preview-scroll'),
+              constraints: const BoxConstraints(
+                maxHeight: previewListMaxHeight,
+              ),
+              child: Scrollbar(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: previewRows,
+                  ),
                 ),
               ),
+            ),
           if (unavailable.isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpace.xs),
             AdminNotice.info(
@@ -180,37 +207,55 @@ class _AdminCompanyTopTasksPanelState extends State<AdminCompanyTopTasksPanel> {
     final CompanyTopTasksController controller = widget.controller;
     final List<CompanyTopTaskEntry> entries = controller.entries;
 
+    final Widget actions = Wrap(
+      spacing: AppSpace.xs,
+      runSpacing: AppSpace.xs,
+      alignment: WrapAlignment.end,
+      children: <Widget>[
+        AdminActionButton(
+          label: controller.isSaving ? '保存中…' : '保存',
+          icon: PaperGlyph.save,
+          onPressed: () {
+            unawaited(controller.save());
+          },
+          disabledReason: controller.isDirty ? null : '没有需要保存的修改。',
+        ),
+        AdminActionButton(
+          label: '放弃修改',
+          onPressed: controller.isDirty ? controller.discardChanges : null,
+          disabledReason: controller.isDirty ? null : '没有未保存的修改。',
+        ),
+      ],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        PaperSectionTitle(
-          '已入选名单（顺序 = 主页展示顺序）',
-          subtitle: '左侧把手拖动排序，右侧圆形叉号移出；移出后不自动补位',
-          trailing: SizedBox(
-            width: 320,
-            child: Wrap(
-              spacing: AppSpace.xs,
-              runSpacing: AppSpace.xs,
-              alignment: WrapAlignment.end,
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            // 1024 桌面或 1.3 字号时，320 宽的固定动作列会把「已入选名单」
+            // 标题和说明压成两三行；这种宽度下让动作单独成行，标题与说明
+            // 使用整行宽度。1366 / 1.0 仍保持标题右侧的动作布局。
+            final bool compact = constraints.maxWidth < 900;
+            if (!compact) {
+              return PaperSectionTitle(
+                '已入选名单（顺序 = 主页展示顺序）',
+                subtitle: '左侧把手拖动排序，右侧圆形叉号移出；移出后不自动补位',
+                trailing: SizedBox(width: 320, child: actions),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                AdminActionButton(
-                  label: controller.isSaving ? '保存中…' : '保存',
-                  icon: PaperGlyph.save,
-                  onPressed: () {
-                    unawaited(controller.save());
-                  },
-                  disabledReason: controller.isDirty ? null : '没有需要保存的修改。',
+                const PaperSectionTitle(
+                  '已入选名单（顺序 = 主页展示顺序）',
+                  subtitle: '左侧把手拖动排序，右侧圆形叉号移出；移出后不自动补位',
                 ),
-                AdminActionButton(
-                  label: '放弃修改',
-                  onPressed: controller.isDirty
-                      ? controller.discardChanges
-                      : null,
-                  disabledReason: controller.isDirty ? null : '没有未保存的修改。',
-                ),
+                Align(alignment: Alignment.centerRight, child: actions),
+                const SizedBox(height: AppSpace.xs),
               ],
-            ),
-          ),
+            );
+          },
         ),
         if (entries.isEmpty)
           Text('名单为空：从下方候选列表勾选并按「确认选择」加入。', style: text.dense)
@@ -264,9 +309,11 @@ class _AdminCompanyTopTasksPanelState extends State<AdminCompanyTopTasksPanel> {
                                 style: text.dense,
                               )
                             else
-                              Text(
-                                '${taskSourceText(task, widget.viewerId)} · 创建者 ${task.creatorName} · ${task.status.label}',
+                              AdminFullText(
+                                '${taskSourceText(task, widget.viewerId)} · '
+                                '创建者 ${task.creatorName} · ${task.status.label}',
                                 style: text.dense,
+                                semanticLabel: '${task.name}：来源、创建者与状态',
                               ),
                           ],
                         ),
