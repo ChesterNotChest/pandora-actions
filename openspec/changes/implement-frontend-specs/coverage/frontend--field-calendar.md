@@ -1,5 +1,16 @@
 # Coverage — frontend--field-calendar
 
+## 2026-10-18：确认布局与年月页眉纠正
+
+当前主规格、第 23 组任务和最新 [verification.md](../verification.md) 为准。下方旧 owner 快照中的分层/遮盖描述已被用户取消，不再作为实现要求。
+
+- 月视图：每日前三个可见任务仍按既有查询排序确定；同一周连续可见日期合并成条，跨周分段，不跨过真实隐藏日期。保持三个物理行位和对应日期的省略号。
+- 月视图的年月选择与前后月箭头进入正常 `PageHeader`，正文从星期表头开始，不保留空页眉加第二层年月工具栏。可用空间充足时整月均分行高，不足时按可读最小值整体滚动。
+- 周视图：日期不重叠者可合行，重叠者向下分行，条互不遮挡；月周条内只显示任务名，日视图保留真实状态与日期、发起/接收信息。
+- 真实任务列表读取契约未返回的人员姓名按缺失显示，不为改善截图编造姓名。布局、导航、加载失败与滚动测试见对应 calendar 测试，实际图由主代理目视复核。
+
+## 旧 owner 覆盖快照（历史）
+
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
 Owner: `frontend--field-calendar` DSH（官方 provider=deepseek-official, model=deepseek-flash）。
@@ -16,13 +27,13 @@ Owner: `frontend--field-calendar` DSH（官方 provider=deepseek-official, model
 | `.../calendar_repository.dart` | 应用层端口 `FieldCalendarRepository`、默认 `UnavailableCalendarRepository`（任何读取真实失败）、`CalendarUnavailable`/`CalendarFailure`/`CalendarFailureKind` |
 | `.../calendar_clock.dart` | 东八区业务时钟（「今天/当前月」判据） |
 | `.../calendar_date_math.dart` | 整月七列网格、周一起始的周、月份加减（纯函数） |
-| `.../calendar_layout.dart` | 排序（`backend--task` 四项比较键）、月格摘要（≤3 行 + 省略号判据）、周视图合行与绘制层级（纯函数） |
+| `.../calendar_layout.dart` | 排序（`backend--task` 四项比较键）、月格摘要（≤3 行 + 省略号判据）、周视图合行与重叠任务向下分行（纯函数；本轮验证见最新验收记录） |
 | `.../calendar_controller.dart` | `CalendarController`：层级导航、加载协调（`LoadCoordinator`）、月/周范围读取、日分页、可见性作废、刷新保留上下文 |
 | `.../calendar_metrics.dart` | 日历版面几何（按文字缩放计算）+ 稳定测试 Key + 任务行/条着色入口（复用 `AppColors.taskTint`） |
 | `.../calendar_status_strip.dart` | 固定高度的数据状态条（加载 / 失败 + 重试 / 未全部载入），不改变网格形状 |
 | `.../calendar_month_view.dart` | 月视图（年月标题 + 箭头 + 按需「回到本月」、星期表头、整月网格、月格任务行、省略号提示） |
 | `.../calendar_month_picker.dart` | 年月选择面板（年 + 月 + **确认/取消**） |
-| `.../calendar_week_view.dart` | 周视图（七个自然日日期轴、跨天任务条合行与分层、条内名称） |
+| `.../calendar_week_view.dart` | 周视图（七个自然日日期轴、跨天任务条合行与向下分行、条内名称） |
 | `.../calendar_day_view.dart` | 日视图（按日筛选、视口驱动分页、空态/失败态、点任务进详情） |
 | `pandora_actions/test/field/calendar/calendar_test_support.dart` | 测试替身与夹具（**仅测试**：`FakeCalendarRepository`、记录型 `FieldPageActions`、挂载助手），固定业务时钟 2026-09-15 |
 | `pandora_actions/test/field/calendar/calendar_date_math_test.dart` | 10 个日期计算测试 |
@@ -154,7 +165,7 @@ python .cache/frontend-implementation/self_check.py frontend--field-calendar
 | 周的范围 | `CalendarDateMath.weekDays`（周一为首日，7 天）；`_WeekAxis` 逐日表头 | 日期测试 › 周范围 › 「以周一为首日、周日为末日」；控件测试 › 「点击日期格进入该日期所在周」 | 代码 + 测试（已执行通过，见 §1.3） |
 | 跨月或跨年 | `weekDays` 用「年月日」构造连续 7 天，不截断 | 日期测试 › 「跨年的一周仍是连续七天，不截断于年末」；控件测试 › 「从月末日期进入的周仍覆盖连续七天（可跨月）」 | 代码 + 测试（已执行通过，见 §1.3） |
 | 不补充任务时刻 | 视图只有 7 个自然日列与任务条，无小时槽/时刻/全天区；模型无新增时间字段 | 控件测试 › 「周视图不新增小时槽、具体时刻或全天区」（`全天`/`00:00`/`09:00`/`12:00` 均不存在） | 代码 + 测试（已执行通过，见 §1.3） |
-| 重叠任务条的覆盖顺序 | `CalendarTaskLayout.weekLayout` 的 `paintIndex`：跨度降序、跨度相同按清单顺序；`_WeekBarStack` 按该顺序放入 `Stack`（后者在上层） | 布局测试 › 「绘制层级：跨度大的在下层，跨度相同按清单顺序」；控件测试 › 「重叠的条分别占行，条高与字号足以看清单行名称」 | 代码 + 测试（已执行通过，见 §1.3） |
+| 日期重叠的任务分行 | 用户取消互相遮盖；当前要求重叠任务向下分行、独立阅读和点击 | 旧绘制层级用例不再作为验收依据；按本轮最新验证记录验收 | 本轮待验证 |
 
 ### R8 日视图按日期筛选并覆盖该日完整任务（4 Scenario）
 
@@ -178,7 +189,7 @@ python .cache/frontend-implementation/self_check.py frontend--field-calendar
 | Scenario | 实现位置 | 测试与证据 | 等级 |
 |---|---|---|---|
 | 不重叠的条合并到同一行 | `weekLayout` 合行：按起始列 first-fit 放进第一条不冲突的行 | 布局测试 › 「日期范围互不重叠的条合并在同一行，按起始日期从左到右」「同一行永远不出现重叠的条」；控件测试 › 「互不重叠的两条排在同一行，按起始日期从左到右」（`getRect.top` 相等、left 递增） | 代码 + 测试（已执行通过，见 §1.3） |
-| 重叠的条仍按层级绘制 | 同上（重叠者另起一行）+ `paintIndex` 层级 | 布局测试 › 「确实重叠的条各占一行，行数由实际需要决定」+「绘制层级…」 | 代码 + 测试（已执行通过，见 §1.3） |
+| 重叠的条向下排布 | 重叠者另起一行，超高时整体纵向滚动，取消跨度绘制层级 | 以本轮不相交几何、长列表末条可达和实际渲染证据验收 | 本轮待验证 |
 | 条内名称可读 | `CalendarMetrics.weekBarHeight`（随文字缩放，≥28 逻辑像素）；条内 `OverflowText` 使用密集数据档字号 | 控件测试 › 「重叠的条分别占行，条高与字号足以看清单行名称」（高度 ≥28、字号 = `AppDims.denseSize`） | 代码 + 测试（已执行通过，见 §1.3） |
 | 条不使用高饱和实心色 | `CalendarTaskTint` 复用 `AppColors.taskTint`（0.60 叠加内容表面）+ `taskBorder` 细边界 | 控件测试 › 「任务条使用低饱和半透明底色与细边界」（底色 == `AppColors.light.taskTint(ongoing)`，且 ≠ `AppPalette.skyLight`） | 代码 + 测试（已执行通过，见 §1.3） |
 

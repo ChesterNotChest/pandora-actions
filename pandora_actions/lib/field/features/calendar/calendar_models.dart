@@ -25,6 +25,9 @@ class CalendarTask {
     this.status,
     this.rawStatus,
     this.createdAt,
+    this.creatorId,
+    this.creatorName,
+    this.assigneeNames = const <String>[],
   });
 
   /// 任务标识 —— 点击后按它打开完整详情。
@@ -48,6 +51,15 @@ class CalendarTask {
   /// 创建时刻，仅用于 `backend--task` 排序口径的第三项；缺失时按 id 兜底。
   final DateTime? createdAt;
 
+  /// 创建人标识（服务端 `creatorId`）。只用于真实呈现/缺失提示，不猜姓名。
+  final String? creatorId;
+
+  /// 创建人姓名；读取契约未给出时为 `null`，页面如实显示「未提供」。
+  final String? creatorName;
+
+  /// 接收/关联人姓名；读取契约未给出时为空，页面如实显示「未提供」。
+  final List<String> assigneeNames;
+
   /// 开始日（日粒度）。
   DateTime get startDay => AppDate.dateOnly(start);
 
@@ -65,11 +77,27 @@ class CalendarTask {
     return raw.isEmpty ? '未知状态' : raw;
   }
 
-  /// 单行呈现：`任务名 · 状态名`。
+  /// 月/周任务条只显示任务名称；状态不进入条内文字。
   ///
-  /// 状态名随行显示，使状态区别不依赖色相（`frontend--design-language`）；
-  /// 名称超出时由共用 `OverflowText` 在条内自动滚动与手动拖动，不截断、不移动本条。
-  String get calendarLine => '$title · $statusLabel';
+  /// 状态仍通过颜色、语义名称与日视图状态标签表达；月/周条不为状态牺牲名称宽度。
+  String get calendarLine => title;
+
+  /// 创建人显示：真实姓名 > 真实缺失提示。不把 id 编成姓名。
+  String get creatorLabel {
+    final String name = (creatorName ?? '').trim();
+    if (name.isNotEmpty) return name;
+    final String id = (creatorId ?? '').trim();
+    return id.isEmpty ? '未提供' : '姓名未提供（ID $id）';
+  }
+
+  /// 接收/关联人显示：只列服务端实际给出的姓名；没有就如实显示未提供。
+  String get assigneeLabel {
+    final List<String> names = assigneeNames
+        .map((String value) => value.trim())
+        .where((String value) => value.isNotEmpty)
+        .toList(growable: false);
+    return names.isEmpty ? '未提供' : names.join('、');
+  }
 
   /// 该任务是否覆盖某一天（含首尾，日粒度）。
   bool covers(DateTime day) {
@@ -93,11 +121,24 @@ class CalendarTask {
       other.rawStatus == rawStatus &&
       other.start == start &&
       other.end == end &&
-      other.createdAt == createdAt;
+      other.createdAt == createdAt &&
+      other.creatorId == creatorId &&
+      other.creatorName == creatorName &&
+      listEquals(other.assigneeNames, assigneeNames);
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, status, rawStatus, start, end, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    title,
+    status,
+    rawStatus,
+    start,
+    end,
+    createdAt,
+    creatorId,
+    creatorName,
+    Object.hashAll(assigneeNames),
+  );
 
   @override
   String toString() =>

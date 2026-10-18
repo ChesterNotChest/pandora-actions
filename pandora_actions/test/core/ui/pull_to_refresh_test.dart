@@ -549,10 +549,61 @@ void main() {
       expect(find.text('2026.09.01 周二'), findsOneWidget);
     });
 
-    testWidgets('无上下文无动作时收紧空栏占位', (tester) async {
+    testWidgets('无上下文无动作时仍保留标准高度的真实页眉区域', (tester) async {
       await pumpPaper(tester, const PageHeader());
-      final Size size = tester.getSize(find.byType(PageHeader));
-      expect(size.height, lessThan(24));
+      final Finder header = find.byType(PageHeader);
+      expect(header, findsOneWidget);
+      // 52 内容区 + 8 顶部留白；不是 4 / 0。
+      expect(PageHeader.contentHeight, greaterThanOrEqualTo(48));
+      expect(PageHeader.standardHeight, 60);
+      expect(tester.getSize(header).height, PageHeader.standardHeight);
+      expect(
+        const PageHeader().preferredSize.height,
+        PageHeader.standardHeight,
+      );
+      // 兼容参数不能再把空页眉压扁。
+      expect(
+        const PageHeader(denseWhenEmpty: false).preferredSize.height,
+        PageHeader.standardHeight,
+      );
+
+      // 空页眉只有纸面留白：没有栏目名、占位图标、刷新/更多菜单。
+      expect(
+        find.descendant(of: header, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: header, matching: find.byType(PaperIconButton)),
+        findsNothing,
+      );
+      expect(find.text('主页'), findsNothing);
+      expect(find.text('视图'), findsNothing);
+      expect(find.text('日志'), findsNothing);
+      expect(find.text('AI 分析'), findsNothing);
+      expect(find.text('我的'), findsNothing);
+      expect(find.text('刷新'), findsNothing);
+      expect(find.text('更多'), findsNothing);
+    });
+
+    testWidgets('必要返回导航可点且命中范围不小于标准触点', (tester) async {
+      int backs = 0;
+      await pumpPaper(
+        tester,
+        PageHeader(showBack: true, onBack: () => backs += 1),
+      );
+      final Finder back = find.byTooltip('返回上一页');
+      expect(back, findsOneWidget);
+      final Size hit = tester.getSize(find.byType(PaperIconButton));
+      expect(hit.width, greaterThanOrEqualTo(AppIconSize.headerHit));
+      expect(hit.height, greaterThanOrEqualTo(AppIconSize.headerHit));
+
+      await tester.tap(back);
+      await tester.pump();
+      expect(backs, 1);
+      // 返回页眉不额外生成栏目名、刷新或更多菜单。
+      expect(find.text('任务详情'), findsNothing);
+      expect(find.text('刷新'), findsNothing);
+      expect(find.text('更多'), findsNothing);
     });
 
     testWidgets('仅承载必要返回导航、具体业务上下文与页面动作', (tester) async {
@@ -573,10 +624,18 @@ void main() {
       );
       // 具体任务名保留。
       expect(find.text('整理九月复盘材料'), findsOneWidget);
-      // 不出现页面类型标题。
+      // 不出现页面类型标题或栏目名。
       expect(find.text('任务详情'), findsNothing);
       expect(find.text('主页'), findsNothing);
+      expect(find.text('视图'), findsNothing);
+      expect(find.text('日志'), findsNothing);
+      expect(find.text('AI 分析'), findsNothing);
       expect(find.text('我的'), findsNothing);
+      // 页面眉有动作时仍是标准高度，内容不被压扁。
+      expect(
+        tester.getSize(find.byType(PageHeader)).height,
+        PageHeader.standardHeight,
+      );
 
       await tester.tap(find.byType(PaperIconButton));
       await tester.pump();

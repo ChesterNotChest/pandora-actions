@@ -177,6 +177,10 @@ class CalendarController extends ChangeNotifier {
   Map<DateTime, MonthCellSummary> get monthSummaries =>
       CalendarTaskLayout.monthSummaries(monthGrid, rangeTasks);
 
+  /// 月视图连续跨天条布局：每天前 3 可见任务合并为连续 segment。
+  MonthBandLayout get monthBands =>
+      CalendarTaskLayout.monthBandLayout(grid: monthGrid, tasks: rangeTasks);
+
   /// 当前层级的读取阶段。
   CalendarPagePhase get phase {
     if (_level == CalendarLevel.day) return dayPhase;
@@ -262,6 +266,9 @@ class CalendarController extends ChangeNotifier {
   void openWeekFor(DateTime day) {
     final DateTime value = CalendarDateMath.dateOnly(day);
     _weekStart = CalendarDateMath.startOfWeek(value);
+    // 记住是从哪一天进入的：周视图据此给所选日期画轮廓（形状标记，不只靠颜色）；
+    // 从日返回周时也仍能标出同一日期。
+    _selectedDay = value;
     _level = CalendarLevel.week;
     _notify();
     unawaited(ensureLoaded());

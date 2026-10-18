@@ -263,11 +263,38 @@ void main() {
       expect(find.text('+86 138-0000-0000'), findsOneWidget);
       expect(find.text('INTJ'), findsOneWidget);
       expect(find.text('职位'), findsOneWidget);
-      expect(find.text('只读'), findsNWidgets(2));
+      // 只读标志不再常驻显示；不可编辑事实改由 tooltip + 非可见语义表达。
+      expect(find.text('只读'), findsNothing);
+      expect(find.byType(PaperTextField), findsNothing);
+      for (final String hint in <String>[
+        '用户标识由系统维护，本人不能修改',
+        '职位由管理员维护，本人不能修改',
+      ]) {
+        expect(find.byTooltip(hint), findsOneWidget, reason: hint);
+        expect(
+          find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is Semantics && widget.properties.hint == hint,
+          ),
+          findsOneWidget,
+          reason: '$hint 的只读语义必须保留',
+        );
+      }
       // 废除字段不得作为标签或字段出现（说明文字里提到它们是刻意的）。
       expect(find.text('职称'), findsNothing);
       expect(find.text('晋升通道'), findsNothing);
       expect(find.text('入职时间'), findsNothing);
+
+      // 真实语义树里仍能读到「为何不能改」，即使没有可见彩块。
+      final SemanticsHandle handle = tester.ensureSemantics();
+      try {
+        expect(
+          tester.getSemantics(find.text('u-1001')).getSemanticsData().hint,
+          contains('用户标识由系统维护'),
+        );
+      } finally {
+        handle.dispose();
+      }
     });
 
     testWidgets('姓名缺失时如实显示未填写，不伪造', (tester) async {
@@ -279,11 +306,18 @@ void main() {
       expect(find.text('未填写'), findsNWidgets(3)); // 年龄、电话、MBTI
     });
 
-    testWidgets('概览不设页眉（无栏目名、无刷新入口），刷新由公共容器提供', (tester) async {
+    testWidgets('概览保留空页眉：无栏目名/返回/刷新，页面仍有标准页眉高度', (tester) async {
       await pumpProfile(tester, repository: FakeProfileRepository());
 
-      expect(find.byType(PageHeader), findsNothing);
+      final Finder headerFinder = find.byType(PageHeader);
+      expect(headerFinder, findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
+      final PageHeader header = tester.widget<PageHeader>(headerFinder);
+      expect(header.contextLabel, isNull);
+      expect(header.showBack, isFalse);
+      expect(header.actions, isEmpty);
+      expect(tester.getSize(headerFinder).height, PageHeader.standardHeight);
+      expect(find.byTooltip('返回上一页'), findsNothing);
       expect(find.text('我的'), findsNothing);
       expect(find.byType(PullToRefresh), findsOneWidget);
       // 页眉永不提供刷新动作（公共契约）。
@@ -440,7 +474,21 @@ void main() {
       );
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'INTJ');
       expect(find.text('u-1001'), findsOneWidget);
-      expect(find.text('只读'), findsNWidgets(2));
+      expect(find.text('只读'), findsNothing);
+      for (final String hint in <String>[
+        '用户标识由系统维护，本人不能修改',
+        '职位由管理员维护，本人不能修改',
+      ]) {
+        expect(find.byTooltip(hint), findsOneWidget, reason: hint);
+        expect(
+          find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is Semantics && widget.properties.hint == hint,
+          ),
+          findsOneWidget,
+          reason: '$hint 的只读语义必须保留',
+        );
+      }
       expect(find.text('职称'), findsNothing);
 
       // 子页页眉只承载返回与真实上下文（本人姓名），不放刷新入口。
@@ -670,10 +718,15 @@ void main() {
 
       await tapHeaderBack(tester);
 
-      // 回到概览：编辑表单与子页页眉消失，概览入口仍在
-      // （概览的入口行文案同样叫「修改个人信息」，故用字段与页眉判定）。
+      // 回到概览：编辑表单消失，子页上下文与返回消失；空页眉仍保留。
       expect(find.byType(PaperTextField), findsNothing);
-      expect(find.byType(PageHeader), findsNothing);
+      final PageHeader header = tester.widget<PageHeader>(
+        find.byType(PageHeader),
+      );
+      expect(header.showBack, isFalse);
+      expect(header.contextLabel, isNull);
+      expect(header.actions, isEmpty);
+      expect(find.byTooltip('返回上一页'), findsNothing);
       expect(find.byKey(ProfileOverviewSection.editEntryKey), findsOneWidget);
     });
 
@@ -707,6 +760,9 @@ void main() {
       expect(find.byType(PaperTextField), findsNWidgets(3));
       expect(fieldLabels(tester), <String>['当前密码', '新密码', '确认新密码']);
       expect(find.text('当前账号'), findsOneWidget);
+      // 当前账号只是只读信息，不显示常驻「只读」标志，也不能切换账号。
+      expect(find.text('只读'), findsNothing);
+      expect(find.byTooltip('只能修改当前登录账号的密码'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (Widget widget) =>

@@ -155,7 +155,8 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
     GoRouter.maybeOf(context)?.go(FieldRoutes.login);
   }
 
-  /// 页眉：概览不设页眉（无栏目名、无刷新图标）；子页只保留返回与真实上下文（本人姓名）。
+  /// 页眉：概览交给 `FieldPageFrame` 保留空页眉（无栏目名、无返回、无刷新），
+  /// 子页只保留返回与真实上下文（本人姓名）。
   PageHeader? _header() {
     switch (_section) {
       case ProfileSection.overview:
@@ -201,21 +202,25 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
     final bool refreshable = _section != ProfileSection.password;
 
     // 子页按返回键回到概览，而不是把整个页面弹出。
-    return PopScope<Object?>(
-      canPop: _section == ProfileSection.overview,
-      onPopInvokedWithResult: (bool didPop, Object? result) {
-        if (didPop) return;
-        if (_section != ProfileSection.overview) _closeSection();
-      },
-      child: FieldPageFrame(
-        header: _header(),
-        // 概览是顶层入口，不需要返回导航。
-        showBackWhenNoHeader: false,
-        isVisible: _visible,
-        onRefresh: refreshable ? _refresh : null,
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (BuildContext context, Widget? child) => switch (_section) {
+    //
+    // 页眉上下文取自已读取的本人姓名；直接深链到 /profile/edit 时首帧
+    // 姓名尚未到达，必须在 controller 读取完成后重建页眉，不能只在正文
+    // 的 ListenableBuilder 里刷新。否则子页会一直显示「本人」。
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (BuildContext context, Widget? child) => PopScope<Object?>(
+        canPop: _section == ProfileSection.overview,
+        onPopInvokedWithResult: (bool didPop, Object? result) {
+          if (didPop) return;
+          if (_section != ProfileSection.overview) _closeSection();
+        },
+        child: FieldPageFrame(
+          header: _header(),
+          // 概览是顶层入口，不需要返回导航。
+          showBackWhenNoHeader: false,
+          isVisible: _visible,
+          onRefresh: refreshable ? _refresh : null,
+          child: switch (_section) {
             ProfileSection.overview => ProfileOverviewSection(
               controller: _controller,
               onOpenEdit: () => _openSection(ProfileSection.edit),

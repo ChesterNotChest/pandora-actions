@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
-import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 
 import 'support/field_navigation_harness.dart';
@@ -54,13 +53,13 @@ void main() {
       expect(find.text('面:日志').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('点击右下角翻转控件在两面之间切换', (tester) async {
+    testWidgets('点击页眉切换控件在两面之间切换', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
       await harness.tapTab(tester, '日志');
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
 
       expect(
@@ -70,7 +69,7 @@ void main() {
       expect(find.text('面:个人十大任务').hitTestable(), findsOneWidget);
       expect(find.text('面:日志').hitTestable(), findsNothing);
 
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
       expect(harness.shellState.activeJournalFace, JournalFace.journal);
       expect(find.text('面:日志').hitTestable(), findsOneWidget);
@@ -89,7 +88,7 @@ void main() {
         reason: '还没翻过去的那一面不应构建',
       );
 
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
 
       expect(
@@ -110,35 +109,29 @@ void main() {
 
       await harness.go(tester, FieldRoutes.journal);
 
-      Tooltip flipTooltip() => tester.widget<Tooltip>(
-        find.descendant(
-          of: find.byType(JournalFlipButton),
-          matching: find.byType(Tooltip),
-        ),
-      );
-      expect(flipTooltip().message, '切换到个人十大任务');
+      expect(find.byTooltip('切换到个人十大任务'), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byType(JournalFlipButton),
+        find.ancestor(
+          of: find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
           matching: find.byType(Semantics),
         ),
         findsWidgets,
       );
 
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
-      expect(flipTooltip().message, '切换到日志');
+      expect(find.byTooltip('切换到日志'), findsOneWidget);
 
       expect(
-        JournalFlipButton.tooltipFor(JournalFace.journal),
-        isNot(JournalFlipButton.tooltipFor(JournalFace.personalTopTasks)),
+        JournalFaceTooltip.forFace(JournalFace.journal),
+        isNot(JournalFaceTooltip.forFace(JournalFace.personalTopTasks)),
         reason: '两面文案必须互不相同',
       );
       final probeController = JournalFaceController();
       addTearDown(probeController.dispose);
       expect(
         probeController.flipTooltip,
-        JournalFlipButton.tooltipFor(JournalFace.journal),
+        JournalFaceTooltip.forFace(JournalFace.journal),
         reason: '动作控制器与控件必须给出同一份文案，避免两处文案漂移',
       );
     });
@@ -150,7 +143,9 @@ void main() {
       await harness.go(tester, FieldRoutes.journal);
 
       // 页面 owner 用同一动作翻转，不必自己拼路径、也不换路由。
-      final context = tester.element(find.byType(JournalFlipButton));
+      final context = tester.element(
+        find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
+      );
       FieldPageActions.of(context).setJournalFace(JournalFace.personalTopTasks);
       await pumpFrames(tester);
 
@@ -178,7 +173,7 @@ void main() {
       await harness.push(tester, FieldRoutes.taskDetailPath('t-1'));
       expect(harness.shellState.activeBranch, FieldBranch.journal);
       expect(
-        find.byType(JournalFlipButton),
+        find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
         findsNothing,
         reason: '详情页不是日志面根，不呈现翻转控件',
       );
@@ -203,7 +198,7 @@ void main() {
       await harness.pump(tester);
 
       await harness.go(tester, FieldRoutes.journal);
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
       expect(
         harness.shellState.activeJournalFace,
@@ -229,7 +224,7 @@ void main() {
       await harness.go(tester, FieldRoutes.journal);
       expect(harness.visiblePage(), FieldRoutes.journal);
 
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
       expect(harness.visiblePage(), FieldRoutes.journalPersonalTopTasks);
 
@@ -249,17 +244,17 @@ void main() {
       await harness.pump(tester);
 
       await harness.go(tester, FieldRoutes.calendar);
-      expect(find.byType(JournalFlipButton), findsNothing);
+      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsNothing);
 
       await harness.go(tester, FieldRoutes.journal);
-      expect(find.byType(JournalFlipButton), findsOneWidget);
+      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsOneWidget);
 
       await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
-      expect(find.byType(JournalFlipButton), findsOneWidget);
+      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsOneWidget);
 
       // 日志子路由（历史列表）没有：子页里没有「翻转日志」这回事。
       await harness.go(tester, FieldRoutes.journalHistory);
-      expect(find.byType(JournalFlipButton), findsNothing);
+      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsNothing);
       expect(harness.shellState.activeBranch, FieldBranch.journal);
     });
   });

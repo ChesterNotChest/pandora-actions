@@ -1,0 +1,314 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/features/profile/profile_section.dart';
+import 'package:pandora_actions/field/navigation/field_page_actions.dart';
+import 'package:pandora_actions/field/navigation/field_tabs.dart';
+import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/field/pages/field_profile_page.dart';
+
+import '../../field/home/home_audit_support.dart';
+import '../../field/profile/profile_test_doubles.dart';
+
+/// 页眉实际生产 Widget 的窄屏/大字渲染证据。
+///
+/// - 真实页面：首页（含新建动作 / 空页眉）与「我的」概览（空页眉）、
+///   编辑子页（返回 + 本人姓名上下文）；
+/// - 360×800 / 390×844，1.3 字号，浅/深色；
+/// - 加载内嵌 NotoSansSC 与 MaterialIcons；
+/// - 每个例子同时断言页眉标准高度、安全区、内容约束与必要动作。
+void main() {
+  const Size phoneSmall = Size(360, 800);
+  const Size phoneLarge = Size(390, 844);
+  const List<Brightness> brightnesses = <Brightness>[
+    Brightness.light,
+    Brightness.dark,
+  ];
+
+  for (final Size viewport in <Size>[phoneSmall, phoneLarge]) {
+    for (final Brightness brightness in brightnesses) {
+      for (final _HeaderExample example in _HeaderExample.values) {
+        final String token =
+            '${viewport.width.toInt()}x${viewport.height.toInt()}'
+            '-scale-1.3-${brightness == Brightness.dark ? 'dark' : 'light'}'
+            '-${example.token}';
+        testWidgets('${viewport.width.toInt()}x${viewport.height.toInt()} / '
+            '1.3 / ${brightness == Brightness.dark ? 'dark' : 'light'} / '
+            '${example.label}', (WidgetTester tester) async {
+          await _pumpHeaderPage(
+            tester,
+            viewport: viewport,
+            brightness: brightness,
+            page: _pageFor(example),
+            selectedIndex: example.isProfile ? 4 : 0,
+            settle: example.isProfile,
+          );
+
+          expect(tester.takeException(), isNull);
+          final Finder header = find.byType(PageHeader);
+          expect(header, findsOneWidget, reason: '${example.label} 必须保留页眉');
+          expect(
+            tester.getSize(header).height,
+            PageHeader.standardHeight + 24,
+            reason: '标准页眉高度 + 状态栏安全区，不能被压缩',
+          );
+
+          final Material material = tester.widget<Material>(
+            find.descendant(of: header, matching: find.byType(Material)).first,
+          );
+          expect(material.color, AppColors.of(brightness).paper);
+          expect(material.elevation, 0);
+          expect(
+            find.descendant(of: header, matching: find.byType(Divider)),
+            findsNothing,
+          );
+          // 页眉内不得出现栏目名或页面类型标题。
+          for (final String forbidden in <String>[
+            '主页',
+            '视图',
+            '日志',
+            'AI 分析',
+            '我的',
+            '任务详情',
+            '刷新',
+            '更多',
+          ]) {
+            expect(
+              find.descendant(of: header, matching: find.text(forbidden)),
+              findsNothing,
+              reason: '${example.label} 页眉出现了「$forbidden」',
+            );
+          }
+
+          final Finder headerIcons = find.descendant(
+            of: header,
+            matching: find.byType(PaperIconButton),
+          );
+          switch (example) {
+            case _HeaderExample.homeAction:
+              final Finder create = find.descendant(
+                of: header,
+                matching: find.byTooltip('新建任务'),
+              );
+              expect(create, findsOneWidget);
+              expect(headerIcons, findsOneWidget);
+              expect(
+                tester.getSize(headerIcons).height,
+                greaterThanOrEqualTo(AppIconSize.headerHit),
+              );
+              expect(
+                find.descendant(of: header, matching: find.byType(Text)),
+                findsNothing,
+                reason: '首页页眉只放真实动作，不造栏目名',
+              );
+            case _HeaderExample.homeEmpty:
+              expect(headerIcons, findsNothing);
+              expect(
+                find.descendant(of: header, matching: find.byType(Text)),
+                findsNothing,
+              );
+            case _HeaderExample.profileEmpty:
+              expect(headerIcons, findsNothing);
+              expect(
+                find.descendant(of: header, matching: find.byType(Text)),
+                findsNothing,
+              );
+              expect(header.hitTestable(), findsOneWidget);
+            case _HeaderExample.profileEditBack:
+              final Finder back = find.descendant(
+                of: header,
+                matching: find.byTooltip('返回上一页'),
+              );
+              expect(back, findsOneWidget);
+              expect(headerIcons, findsOneWidget);
+              expect(
+                tester.getSize(headerIcons).height,
+                greaterThanOrEqualTo(AppIconSize.headerHit),
+              );
+              expect(
+                find.descendant(of: header, matching: find.text('张三')),
+                findsOneWidget,
+                reason: '子页页眉保留真实上下文（本人姓名），不显示页面类型标题',
+              );
+          }
+
+          final String path = await _captureHeaderPng(tester, token);
+          debugPrint('HEADER_AUDIT $path');
+        });
+      }
+    }
+  }
+}
+
+enum _HeaderExample {
+  homeAction('首页（含新建动作）', 'home-action', isProfile: false),
+  homeEmpty('首页（空页眉）', 'home-empty', isProfile: false),
+  profileEmpty('我的概览（空页眉）', 'profile-empty', isProfile: true),
+  profileEditBack('编辑子页（返回 + 姓名）', 'profile-edit-back', isProfile: true);
+
+  const _HeaderExample(this.label, this.token, {required this.isProfile});
+
+  final String label;
+  final String token;
+  final bool isProfile;
+}
+
+Widget _pageFor(_HeaderExample example) {
+  switch (example) {
+    case _HeaderExample.homeAction:
+      return FieldPageActionsScope(
+        actions: _homeActions(withCreate: true),
+        child: FieldHomePage(
+          repository: readyHomeRepository(),
+          clock: TestHomeClock(DateTime(2026, 9, 20)),
+        ),
+      );
+    case _HeaderExample.homeEmpty:
+      return FieldPageActionsScope(
+        actions: _homeActions(withCreate: false),
+        child: FieldHomePage(
+          repository: HomeTestRepository(),
+          clock: TestHomeClock(DateTime(2026, 9, 20)),
+        ),
+      );
+    case _HeaderExample.profileEmpty:
+      return FieldProfilePage(
+        repository: FakeProfileRepository(),
+        clock: fixedClock(),
+      );
+    case _HeaderExample.profileEditBack:
+      return FieldProfilePage(
+        repository: FakeProfileRepository(),
+        clock: fixedClock(),
+        section: ProfileSection.edit,
+      );
+  }
+}
+
+FieldPageActions _homeActions({required bool withCreate}) => FieldPageActions(
+  openTaskDetail: (_) {},
+  openJournalDetail: (_) {},
+  setJournalFace: (_) {},
+  goToBranch: (_) {},
+  openTaskCreate: withCreate ? () {} : null,
+);
+
+const Key _boundaryKey = Key('header-audit-boundary');
+
+Future<void> _pumpHeaderPage(
+  WidgetTester tester, {
+  required Size viewport,
+  required Brightness brightness,
+  required Widget page,
+  required int selectedIndex,
+  required bool settle,
+}) async {
+  await loadEmbeddedHomeFont();
+  tester.view.physicalSize = viewport;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: brightness == Brightness.dark
+          ? ThemeMode.dark
+          : ThemeMode.light,
+      builder: (BuildContext context, Widget? child) {
+        final MediaQueryData media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: const TextScaler.linear(1.3),
+            padding: const EdgeInsets.only(top: 24),
+            viewPadding: const EdgeInsets.only(top: 24),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: RepaintBoundary(
+        key: _boundaryKey,
+        child: Scaffold(
+          body: Column(
+            children: <Widget>[
+              Expanded(child: page),
+              NavigationBar(
+                height: 64,
+                selectedIndex: selectedIndex,
+                onDestinationSelected: (_) {},
+                destinations: <Widget>[
+                  for (final descriptor in FieldTabRegistry.descriptors)
+                    NavigationDestination(
+                      icon: PaperIcon(
+                        descriptor.glyph,
+                        size: descriptor.iconSize,
+                      ),
+                      selectedIcon: PaperIcon(
+                        descriptor.glyph,
+                        size: descriptor.iconSize,
+                      ),
+                      label: descriptor.label,
+                      tooltip: descriptor.tooltip,
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 48));
+  await tester.pump(const Duration(milliseconds: 48));
+  if (settle) {
+    // 资料页读取完成后页眉上下文才从「本人」变为真实姓名；首页有自动滚动
+    // 计时器，不能 pumpAndSettle。
+    await tester.pumpAndSettle(const Duration(milliseconds: 48));
+  }
+}
+
+Future<String> _captureHeaderPng(WidgetTester tester, String name) async {
+  final RenderRepaintBoundary boundary = tester
+      .renderObject<RenderRepaintBoundary>(find.byKey(_boundaryKey));
+  final String? path = await tester.runAsync<String>(() async {
+    final Directory output = _outputDirectory();
+    final ui.Image image = await boundary.toImage(pixelRatio: 3);
+    final ByteData? data = await image.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    image.dispose();
+    if (data == null) {
+      throw StateError('无法编码页眉审计截图：$name');
+    }
+    final File file = File('${output.path}${Platform.pathSeparator}$name.png');
+    await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+    return file.path;
+  });
+  if (path == null) {
+    throw StateError('页眉截图未能在真实异步中完成：$name');
+  }
+  return path;
+}
+
+Directory _outputDirectory() {
+  final Directory packageRoot = Directory.current;
+  final Directory repoRoot = packageRoot.parent.path.endsWith('pandora-actions')
+      ? packageRoot.parent
+      : packageRoot;
+  final Directory output = Directory(
+    '${repoRoot.path}${Platform.pathSeparator}.cache'
+    '${Platform.pathSeparator}ui-audit'
+    '${Platform.pathSeparator}implementation-v3'
+    '${Platform.pathSeparator}header',
+  );
+  output.createSync(recursive: true);
+  return output;
+}

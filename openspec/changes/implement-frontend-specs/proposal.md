@@ -19,7 +19,7 @@
 
 ### Modified Capabilities
 
-无需求变更；直接引用 `openspec/specs/frontend--*/spec.md` 及相关标准作为验收依据。`skip_specs: true` 表示无需重复需求增量，不豁免任何既有行为。
+首轮直接实现既有规格。2026-10-18 用户确认界面方案后，直接修正以下主规格作为本轮验收依据：`frontend--field-journal` 的单正文与引用选择、`frontend--field-calendar` 的月跨天连接与月周仅名称、`frontend--design-language` 与 `standard--frontend-visual-style` 的保留页眉区域。主规格中的最新要求覆盖首轮旧描述；`skip_specs: true` 仅表示本变更不重复维护同文增量，不豁免已确认的主规格及其更新。
 
 ## Impact
 

@@ -40,92 +40,116 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
     final controller = widget.controller;
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
+
+    final Widget header = Row(
+      children: [
+        PaperIcon(PaperGlyph.list, semanticLabel: '组织树', color: colors.ink),
+        const SizedBox(width: AppSpace.iconText),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('组织节点', style: text.nav),
+              OrganizationEllipsisText(
+                '共 ${controller.visibleDepartments.length} 个部门 / '
+                '${controller.visibleTeamCount} 个团队',
+                style: text.dense.copyWith(color: colors.inkMuted),
+              ),
+            ],
+          ),
+        ),
+        PaperIconButton(
+          key: OrganizationKeys.refresh,
+          glyph: PaperGlyph.refreshHint,
+          semanticLabel: '重新读取组织架构',
+          tooltip: '重新读取',
+          enabled: !controller.isBusy,
+          onPressed: controller.isBusy ? null : controller.refresh,
+        ),
+      ],
+    );
+
+    final Widget filter = Row(
+      children: [
+        Expanded(
+          child: PaperTextField(
+            key: OrganizationKeys.filterField,
+            label: '筛选部门或团队名称',
+            hintText: '输入名称筛选',
+            controller: _filterController,
+            onChanged: controller.setFilter,
+          ),
+        ),
+        if (controller.isFiltered) ...[
+          const SizedBox(width: AppSpace.xs),
+          PaperIconButton(
+            key: OrganizationKeys.clearFilter,
+            glyph: PaperGlyph.close,
+            semanticLabel: '清除筛选',
+            tooltip: '清除筛选',
+            onPressed: _clearFilter,
+          ),
+        ],
+      ],
+    );
+
+    final List<Widget> notices = <Widget>[
+      if (controller.isFiltered) ...[
+        const SizedBox(height: AppSpace.xs),
+        OrganizationEllipsisText(
+          '筛选「${controller.filter.trim()}」：匹配 '
+          '${controller.visibleDepartments.length} 个部门 / '
+          '${controller.visibleTeamCount} 个团队',
+          style: text.dense.copyWith(color: colors.inkMuted),
+        ),
+      ],
+      if (controller.isPartial) ...[
+        const SizedBox(height: AppSpace.xs),
+        OrganizationNoticeBlock(
+          key: OrganizationKeys.partialNotice,
+          lines: <String>[
+            '当前只读取到部分组织数据，组织树可能不完整。',
+            if (controller.partialReason != null) controller.partialReason!,
+          ],
+          icon: PaperGlyph.warning,
+          tone: OrganizationNoticeTone.warning,
+          semanticLabel: '部分数据提示',
+        ),
+      ],
+    ];
+
     return PaperCard(
       key: OrganizationKeys.tree,
       padding: const EdgeInsets.all(AppSpace.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // 堆叠布局下组织树占满工作区宽（≥600）。把标题与筛选放到同一行，
+          // 可把 1.3 字号下原本约 148 高的固定头部压到约 80，给树列表留出
+          // 至少两行节点；并排布局的 340 窄栏仍保持标题、筛选上下排列。
+          final bool horizontalHeader = constraints.maxWidth >= 600;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PaperIcon(
-                PaperGlyph.list,
-                semanticLabel: '组织树',
-                color: colors.ink,
-              ),
-              const SizedBox(width: AppSpace.iconText),
-              Expanded(
-                child: Column(
+              if (horizontalHeader)
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('组织节点', style: text.nav),
-                    OrganizationEllipsisText(
-                      '共 ${controller.visibleDepartments.length} 个部门 / '
-                      '${controller.visibleTeamCount} 个团队',
-                      style: text.dense.copyWith(color: colors.inkMuted),
-                    ),
+                    Expanded(child: header),
+                    const SizedBox(width: AppSpace.md),
+                    SizedBox(width: 300, child: filter),
                   ],
-                ),
-              ),
-              PaperIconButton(
-                key: OrganizationKeys.refresh,
-                glyph: PaperGlyph.refreshHint,
-                semanticLabel: '重新读取组织架构',
-                tooltip: '重新读取',
-                enabled: !controller.isBusy,
-                onPressed: controller.isBusy ? null : controller.refresh,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Row(
-            children: [
-              Expanded(
-                child: PaperTextField(
-                  key: OrganizationKeys.filterField,
-                  label: '筛选部门或团队名称',
-                  hintText: '输入名称筛选',
-                  controller: _filterController,
-                  onChanged: controller.setFilter,
-                ),
-              ),
-              if (controller.isFiltered) ...[
-                const SizedBox(width: AppSpace.xs),
-                PaperIconButton(
-                  key: OrganizationKeys.clearFilter,
-                  glyph: PaperGlyph.close,
-                  semanticLabel: '清除筛选',
-                  tooltip: '清除筛选',
-                  onPressed: _clearFilter,
-                ),
+                )
+              else ...[
+                header,
+                const SizedBox(height: AppSpace.xs),
+                filter,
               ],
+              ...notices,
+              const SizedBox(height: AppSpace.xs),
+              Expanded(child: _buildTreeList(context, controller)),
             ],
-          ),
-          if (controller.isFiltered) ...[
-            const SizedBox(height: AppSpace.xs),
-            OrganizationEllipsisText(
-              '筛选「${controller.filter.trim()}」：匹配 '
-              '${controller.visibleDepartments.length} 个部门 / '
-              '${controller.visibleTeamCount} 个团队',
-              style: text.dense.copyWith(color: colors.inkMuted),
-            ),
-          ],
-          if (controller.isPartial) ...[
-            const SizedBox(height: AppSpace.xs),
-            OrganizationNoticeBlock(
-              key: OrganizationKeys.partialNotice,
-              lines: <String>[
-                '当前只读取到部分组织数据，组织树可能不完整。',
-                if (controller.partialReason != null) controller.partialReason!,
-              ],
-              icon: PaperGlyph.warning,
-              tone: OrganizationNoticeTone.warning,
-              semanticLabel: '部分数据提示',
-            ),
-          ],
-          const SizedBox(height: AppSpace.xs),
-          Expanded(child: _buildTreeList(context, controller)),
-        ],
+          );
+        },
       ),
     );
   }

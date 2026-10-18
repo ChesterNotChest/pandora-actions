@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_branch_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
+import 'package:pandora_actions/field/navigation/journal_face_header.dart';
 import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 
 import 'pump_support.dart';
@@ -223,8 +225,19 @@ class FieldNavigationHarness {
 
   Widget _page(BuildContext context, String path, FieldBranch branch) {
     final custom = pageFor?.call(context, path);
-    if (custom != null) return custom;
-    return BranchProbe(key: ValueKey<String>('probe:$path'), branch: branch);
+    final Widget page =
+        custom ??
+        BranchProbe(key: ValueKey<String>('probe:$path'), branch: branch);
+    // 探测页也承担与真实面根相同的页眉职责；带自有页眉的专项页面不重复包裹。
+    if (page is BranchProbe && FieldRoutes.isJournalFaceRoot(path)) {
+      return Builder(
+        builder: (BuildContext context) => FieldPageFrame(
+          header: PageHeader(actions: journalFaceHeaderActions(context)),
+          child: page,
+        ),
+      );
+    }
+    return page;
   }
 
   Future<void> pump(WidgetTester tester) async {

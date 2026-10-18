@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_icon.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_branch_visibility.dart';
@@ -40,7 +39,7 @@ import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 /// * go_router 的容器已对非当前栏 `Offstage` + `TickerMode(enabled: false)`，
 ///   外壳再补一层 `TickerMode`，双保险。
 ///
-/// 外壳只画导航与翻转控件，不画页面内容；页眉与下拉刷新归各页面。
+/// 外壳只画底部导航，不画页面内容；页眉、页眉中的双面切换与下拉刷新归各页面。
 class FieldShell extends StatefulWidget {
   const FieldShell({
     super.key,
@@ -87,7 +86,7 @@ class FieldShellState extends State<FieldShell> {
           branch: FieldPageVisibilityController(visible: false),
       };
 
-  /// 日志入口当前是哪一面。翻转控件与两个面共用同一个控制器。
+  /// 日志入口当前是哪一面。页眉切换动作与两个面共用同一个控制器。
   final JournalFaceController _journalFace = JournalFaceController();
 
   FieldBranch? _lastActive;
@@ -112,18 +111,6 @@ class FieldShellState extends State<FieldShell> {
 
   /// 日志入口当前呈现的面。
   JournalFace get activeJournalFace => _journalFace.value;
-
-  /// 当前**实时**位置（含查询串）。由路由器读取：压上详情路由时也能反映真实位置，
-  /// 用于判断是否还在栏根、是否还该显示翻转控件。
-  String get _liveLocation =>
-      GoRouter.maybeOf(context)?.state.uri.toString() ?? FieldRoutes.home;
-
-  /// 当前是否正处在某个栏根（而不是栏根之上的子页 / 详情）。
-  bool get isAtBranchRoot => FieldRoutes.shellRoots.contains(_liveLocation);
-
-  /// 是否呈现右下角翻转控件：只在日志入口的两个面根上呈现。
-  /// 进入历史列表等子页、或压上详情时隐藏。
-  bool get showsJournalFlip => FieldRoutes.isJournalFaceRoot(_liveLocation);
 
   @override
   void initState() {
@@ -156,8 +143,9 @@ class FieldShellState extends State<FieldShell> {
     super.dispose();
   }
 
-  /// 用户按了翻转控件（或页面调用了 setJournalFace）→ 外壳重建，
-  /// 翻转控件的文字说明与两个面随之更新。
+  /// 用户按了页眉切换动作（或页面调用了 setJournalFace）→ 外壳重建，
+  /// 作用域里的当前面与两个面随之更新；页眉动作本身由各面根页面从
+  /// `journalFaceHeaderActions` 取得，不再由外壳叠加悬浮控件。
   void _onJournalFaceChanged() {
     if (_syncingFace || !mounted) return;
     setState(() {});
@@ -247,25 +235,14 @@ class FieldShellState extends State<FieldShell> {
             openTaskCreate: () => context.push(FieldRoutes.taskCreate),
             openJournalDetail: (String journalId) =>
                 context.push(FieldRoutes.journalDetailPath(journalId)),
-            // 翻转只改面，不换路由：另一面的草稿与位置必须保留。
+            // 双面切换只改面，不换路由：另一面的草稿与位置必须保留。
             setJournalFace: _journalFace.show,
             goToBranch: _selectBranch,
           ),
           child: Scaffold(
-            body: Stack(
-              children: <Widget>[
-                Positioned.fill(child: widget.navigationShell),
-                if (showsJournalFlip)
-                  Positioned(
-                    right: AppSpace.md,
-                    bottom: AppSpace.md,
-                    child: JournalFlipButton(
-                      face: face,
-                      onPressed: _journalFace.toggle,
-                    ),
-                  ),
-              ],
-            ),
+            // 页面自己提供 PageHeader；外壳不再用 Stack 叠加右下角悬浮控件。
+            // 切换动作固定在两面根页面的正常页眉中（见 journal_face_header.dart）。
+            body: widget.navigationShell,
             // 导航外观（纸面底、柔和黄指示底、主文字色图形与文字）由主题的
             // `navigationBarTheme` 统一给出，外壳不再各自覆写一套配色。
             bottomNavigationBar: NavigationBar(
@@ -302,70 +279,5 @@ class FieldShellState extends State<FieldShell> {
       if (tabs[i].branch != branchOrder[i]) return true;
     }
     return false;
-  }
-}
-
-/// 日志入口右下角的翻转控件（↔）。
-///
-/// 规格要求带**文字说明**：文案随目标面变化、两面互不相同、简短。
-/// 日志面显示「切换到个人十大任务」，另一面显示「切换到日志」。
-/// 说明同时作为 `Tooltip`（悬停/长按/首次呈现可发现）与无障碍名称，
-/// 不让用户只凭一个图标去猜作用。命中范围 48×48（≥ 最小触摸尺寸）。
-class JournalFlipButton extends StatelessWidget {
-  const JournalFlipButton({
-    super.key,
-    required this.face,
-    required this.onPressed,
-  });
-
-  final JournalFace face;
-  final VoidCallback onPressed;
-
-  /// 文案的唯一来源；与 `JournalFaceController.flipTooltip` 一致。
-  static String tooltipFor(JournalFace face) =>
-      JournalFaceTooltip.forFace(face);
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final String tooltip = tooltipFor(face);
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        child: Material(
-          color: colors.paper,
-          shape: CircleBorder(
-            side: BorderSide(color: colors.ink, width: AppStroke.hair),
-          ),
-          elevation: 0,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onPressed,
-            child: SizedBox(
-              width: AppIconSize.headerHit,
-              height: AppIconSize.headerHit,
-              // 「↔」由同一系列的两个方向折线拼出，不引入第二套图标语言。
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  PaperIcon(
-                    PaperGlyph.chevronLeft,
-                    size: AppIconSize.action,
-                    color: colors.ink,
-                  ),
-                  PaperIcon(
-                    PaperGlyph.chevronRight,
-                    size: AppIconSize.action,
-                    color: colors.ink,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -10,9 +10,6 @@ class GoalArchiveTexts {
   /// 页眉上下文：本页正在阅读的对象集合（不是栏目名/页面类型标题）。
   static const String pageContext = '已归档目标';
 
-  /// 只读标记：本页不提供编辑、删除或恢复。
-  static const String readOnlyBadge = '只读';
-
   static const String emptyTitle = '暂无已归档目标';
   static const String emptyMessage = '目标被归档后会出现在这里；本页不展示进行中的目标，也不填充占位数据。';
 

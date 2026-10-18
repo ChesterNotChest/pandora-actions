@@ -86,15 +86,15 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
     if (effective) unawaited(_controller.ensureLoaded());
   }
 
-  /// 页眉只承载具体业务上下文：周视图给周范围、日视图给所选日期；
-  /// 月视图的月份标题属于正文（可点击打开年月面板），不重复搬入页眉。
+  /// 页眉只承载具体业务上下文：日视图给所选日期。
+  ///
+  /// 月视图的月份标题属于正文（可点击打开年月面板）；周视图的完整周范围
+  /// 属于正文日期栏（`CalendarWeekView`），都不重复搬入页眉。
   String? _contextLabel(CalendarController controller) {
     switch (controller.level) {
       case CalendarLevel.month:
-        return null;
       case CalendarLevel.week:
-        return '${AppDate.dayShort(controller.weekStart)} - '
-            '${AppDate.dayShort(controller.weekEnd)}';
+        return null;
       case CalendarLevel.day:
         return AppDate.day(controller.selectedDay);
     }
@@ -129,6 +129,34 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
     controller.applyMonthSelection(selected.year, selected.month);
   }
 
+  /// 页眉上下文：月级把年月选择与翻月放在真实 PageHeader；周/日沿用日期上下文。
+  ///
+  /// 月视图的 `CalendarMonthHeader` 是 PageHeader 的 `contextWidget`，不再另外
+  /// 绘制正文工具栏，也不重复搬移一份月份标题。
+  PageHeader _header(CalendarController controller) {
+    if (controller.level == CalendarLevel.month) {
+      return PageHeader(
+        contextWidget: CalendarMonthHeader(
+          month: controller.visibleMonth,
+          showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
+          onPickMonth: () => unawaited(_pickMonth()),
+          onPreviousMonth: controller.showPreviousMonth,
+          onNextMonth: controller.showNextMonth,
+          onBackToCurrentMonth: controller.backToCurrentMonth,
+        ),
+        automaticallyImplyLeading: false,
+        actions: const <HeaderAction>[],
+      );
+    }
+    return PageHeader(
+      contextLabel: _contextLabel(controller),
+      showBack: true,
+      onBack: () => controller.goBackOneLevel(),
+      // 页眉不放刷新入口，也没有未定义的页级动作。
+      actions: const <HeaderAction>[],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final CalendarController controller = _controller;
@@ -142,13 +170,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         controller.goBackOneLevel();
       },
       child: FieldPageFrame(
-        header: PageHeader(
-          contextLabel: _contextLabel(controller),
-          showBack: controller.level != CalendarLevel.month,
-          onBack: () => controller.goBackOneLevel(),
-          // 页眉不放刷新入口，也没有未定义的页级动作。
-          actions: const <HeaderAction>[],
-        ),
+        header: _header(controller),
         isVisible: _scopeVisible,
         onRefresh: controller.refresh,
         onVisibilityChanged: (bool visible) {
@@ -173,16 +195,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         return CalendarMonthView(
           month: controller.visibleMonth,
           today: controller.today,
+          selectedDay: controller.selectedDay,
           grid: controller.monthGrid,
-          summaries: controller.monthSummaries,
+          bands: controller.monthBands,
           phase: controller.phase,
           failure: controller.failure,
           truncated: controller.rangeTruncated,
-          showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
-          onPickMonth: () => unawaited(_pickMonth()),
-          onPreviousMonth: controller.showPreviousMonth,
-          onNextMonth: controller.showNextMonth,
-          onBackToCurrentMonth: controller.backToCurrentMonth,
           onOpenWeek: controller.openWeekFor,
           onRetry: () => unawaited(controller.retry()),
         );
@@ -191,6 +209,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         return CalendarWeekView(
           weekStart: controller.weekStart,
           today: controller.today,
+          selectedDay: controller.selectedDay,
           layout: CalendarTaskLayout.weekLayout(
             weekStart: controller.weekStart,
             tasks: controller.rangeTasks,
@@ -205,7 +224,6 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
 
       case CalendarLevel.day:
         return CalendarDayView(
-          day: controller.selectedDay,
           tasks: controller.dayTasks,
           hasMore: controller.dayHasMore,
           isLoadingMore: controller.isLoadingMoreDay,
@@ -215,7 +233,6 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
           onOpenTask: _openTaskDetail,
           onRetry: () => unawaited(controller.retryDay()),
           onLoadMore: () => unawaited(controller.loadMoreDay()),
-          onRefresh: () => unawaited(controller.refresh()),
         );
     }
   }

@@ -12,12 +12,16 @@ class PaperTestHost extends StatelessWidget {
     this.brightness = Brightness.light,
     this.textScale = 1.0,
     this.mediaSize = const Size(420, 800),
+    this.padding = EdgeInsets.zero,
   });
 
   final Widget child;
   final Brightness brightness;
   final double textScale;
   final Size mediaSize;
+
+  /// 模拟状态栏/刘海等安全区；[PageHeader] 的 `SafeArea` 会消费它。
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +34,11 @@ class PaperTestHost extends StatelessWidget {
           : ThemeMode.light,
       builder: (BuildContext context, Widget? inner) {
         return MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            padding: padding,
+            viewPadding: padding,
+          ),
           child: inner ?? const SizedBox.shrink(),
         );
       },
@@ -47,6 +54,7 @@ Future<void> pumpPaper(
   Brightness brightness = Brightness.light,
   double textScale = 1.0,
   Size mediaSize = const Size(420, 800),
+  EdgeInsets padding = EdgeInsets.zero,
 }) async {
   tester.view.physicalSize = mediaSize;
   tester.view.devicePixelRatio = 1.0;
@@ -56,6 +64,7 @@ Future<void> pumpPaper(
       brightness: brightness,
       textScale: textScale,
       mediaSize: mediaSize,
+      padding: padding,
       child: child,
     ),
   );

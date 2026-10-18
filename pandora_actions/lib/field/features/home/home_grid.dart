@@ -6,7 +6,9 @@
 /// * 任何状态下（默认、空态、加载中、失败、权限）都不改格数、不撑高某一格、
 ///   不把其余格挤出屏幕；
 /// * 条目放不下时**在格内解决**：格内 [OverflowStack] 纵向拖动查看全部条目，
-///   单行文本用 [OverflowText] 自动滚动 —— 都不改变格高与格的位置。
+///   条目中的单行文本用 [OverflowText] 自动滚动 —— 都不改变格高与格的位置；
+/// * 格标题不缩字号：窄格放不下时按主题区块标题档换行（最多两行），
+///   而不是单行滚动后只能看到半句。
 library;
 
 import 'dart:async';
@@ -56,18 +58,18 @@ class HomeFourGrid extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(child: _cell(context, HomeSectionId.companyGoals)),
-              const SizedBox(width: AppSpace.sm),
+              const SizedBox(width: AppSpace.xs),
               Expanded(child: _cell(context, HomeSectionId.companyTasks)),
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.xs),
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(child: _cell(context, HomeSectionId.myRelatedTasks)),
-              const SizedBox(width: AppSpace.sm),
+              const SizedBox(width: AppSpace.xs),
               Expanded(child: _cell(context, HomeSectionId.recentJournals)),
             ],
           ),
@@ -85,6 +87,9 @@ class HomeFourGrid extends StatelessWidget {
       scrollController: cellScrollControllers[id],
       // 失败重试只重读该格，其他格内容与位置不变。
       onRetry: () => controller.retry(id),
+      // 空态的辅助技术刷新等价于页面下拉：复用同一次 refreshAll 协调，
+      // 不另外拼一条请求链。
+      onRefreshAll: () => unawaited(controller.refreshAll()),
     );
   }
 
@@ -129,6 +134,7 @@ class HomeSectionCard extends StatelessWidget {
     required this.state,
     required this.items,
     required this.onRetry,
+    this.onRefreshAll,
     this.scrollController,
   });
 
@@ -143,6 +149,12 @@ class HomeSectionCard extends StatelessWidget {
   /// 该格自己的失败重试；重试**只**重读该格。
   final Future<void> Function() onRetry;
 
+  /// 页面级刷新（与下拉刷新同一个 `refreshAll`）。
+  ///
+  /// 空态没有可见重试；读屏的等价刷新走这里，而不是逐格重读或另起请求。
+  /// 为 null 时（单独摆放该格）回退到 [onRetry]。
+  final VoidCallback? onRefreshAll;
+
   /// 格内列表的滚动控制器（由页面持有，见 [HomeFourGrid.cellScrollControllers]）。
   final ScrollController? scrollController;
 
@@ -156,15 +168,30 @@ class HomeSectionCard extends StatelessWidget {
 
     return PaperCard(
       clip: true,
-      padding: const EdgeInsets.all(AppSpace.sm),
+      // 四宫格格宽很窄：水平外边距收至 `8`，把可用宽度留给内容；正文区域
+      // 不再叠加 AsyncRegion 的 `16` 内边距（见 [_cellPanelPadding]），避免双重
+      // padding 把说明挤成一行一两个字、把按钮截成「重…」。
+      // 垂直方向再用 `4` 的紧凑档位，给 1.3 字号下的失败恢复按钮留出完整
+      // 落点，而不是贴着卡片圆角下缘。
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.xs,
+        vertical: AppSpace.xxs,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          // 标题字号仍用主题的区块标题档（不缩小字号）。窄格中放不下时
+          // 折成两行完整可读，而不是单行滚动后只剩半句。
           Semantics(
             header: true,
-            child: OverflowText(section.title, style: text.section),
+            child: Text(
+              section.title,
+              style: text.section,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-          const SizedBox(height: AppSpace.xs),
+          const SizedBox(height: AppSpace.xxs),
           Expanded(child: _body(context)),
         ],
       ),
@@ -176,7 +203,11 @@ class HomeSectionCard extends StatelessWidget {
       case HomeSectionStatus.idle:
       case HomeSectionStatus.loading:
         return _inCellScroll(
-          const AsyncRegion(phase: AsyncPhase.loading, loadingLabel: '正在读取'),
+          const AsyncRegion(
+            phase: AsyncPhase.loading,
+            loadingLabel: '正在读取',
+            padding: _cellPanelPadding,
+          ),
         );
       case HomeSectionStatus.empty:
         return _inCellScroll(
@@ -184,8 +215,19 @@ class HomeSectionCard extends StatelessWidget {
             phase: AsyncPhase.empty,
             emptyTitle: '暂无内容',
             emptyMessage: section.emptyMessage,
-            // 空态也要能被重新读取（下拉手势之外的等价操作）。
-            onRefreshSemanticsAction: () => unawaited(onRetry()),
+            padding: _cellPanelPadding,
+            // 空态不是失败，不显示可见的重试按钮。等价刷新只作为读屏的
+            // 自定义语义动作，并走页面已有的下拉刷新协调（同一次
+            // refreshAll），避免另起请求路径。
+            onRefreshSemanticsAction: () {
+              final VoidCallback? refreshAll = onRefreshAll;
+              if (refreshAll == null) {
+                // 独立摆放该格时没有页面级刷新：只重读本格。
+                unawaited(onRetry());
+                return;
+              }
+              refreshAll();
+            },
           ),
         );
       case HomeSectionStatus.denied:
@@ -194,6 +236,7 @@ class HomeSectionCard extends StatelessWidget {
           AsyncRegion(
             phase: AsyncPhase.denied,
             deniedMessage: state.errorMessage,
+            padding: _cellPanelPadding,
           ),
         );
       case HomeSectionStatus.failed:
@@ -203,6 +246,7 @@ class HomeSectionCard extends StatelessWidget {
             errorTitle: section.failureTitle,
             errorMessage: state.errorMessage,
             onRetry: () => unawaited(onRetry()),
+            padding: _cellPanelPadding,
           ),
         );
       case HomeSectionStatus.ready:
@@ -223,6 +267,9 @@ class HomeSectionCard extends StatelessWidget {
     }
   }
 
+  /// 格内状态面板不再叠加第二层 `16` 内边距：卡片自身已有水平 `8`、垂直 `4` 的外边距。
+  static const EdgeInsets _cellPanelPadding = EdgeInsets.zero;
+
   /// 把状态面板放进**格内**的纵向可滚动区。
   ///
   /// 说明文字在小屏或系统字号放大时可能高于一格的高度：格高固定不可变，
@@ -231,11 +278,16 @@ class HomeSectionCard extends StatelessWidget {
   Widget _inCellScroll(Widget panel) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        return SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: panel,
-          ),
+        return CustomScrollView(
+          primary: false,
+          slivers: <Widget>[
+            SliverToBoxAdapter(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: panel,
+              ),
+            ),
+          ],
         );
       },
     );

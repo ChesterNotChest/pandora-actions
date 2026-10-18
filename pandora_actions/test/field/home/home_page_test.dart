@@ -89,6 +89,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await _flush(tester);
       expect(find.text('暂无内容'), findsNWidgets(4));
+      // 空结果不是失败：不出现可见的「重新读取」按钮。
+      expect(find.text('重新读取'), findsNothing);
+      expect(find.byType(PaperButton), findsNothing);
       _expectFourEqualCells(tester);
     });
 
@@ -208,6 +211,15 @@ void main() {
       );
       expect(find.text('读取失败'), findsOneWidget);
       expect(find.text('任务暂时读不到，请稍后重试。'), findsOneWidget);
+      // 失败格保留可见重试；空态格没有可见重试。
+      expect(find.text('重新读取'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _cellOf(HomeSectionId.companyGoals),
+          matching: find.byType(PaperButton),
+        ),
+        findsNothing,
+      );
       // 错误码只作诊断，不进页面。
       expect(find.textContaining('INTERNAL_ERROR'), findsNothing);
       // 成功的两格继续展示有效内容。
@@ -502,6 +514,49 @@ void main() {
   });
 
   group('刷新与重试', () {
+    testWidgets('格内从中段下滑到顶仅滚当前栏目，不拖动整页或触发刷新', (WidgetTester tester) async {
+      final FakeHomeRepository repo = FakeHomeRepository()
+        ..related = <HomeTaskSummary>[
+          for (int i = 1; i <= 10; i++) sampleTask('r$i'),
+        ];
+      await tester.pumpWidget(host(repo));
+      await _flush(tester);
+      final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
+      final ScrollPosition position = tester
+          .state<ScrollableState>(_stackScrollerOf(cell))
+          .position;
+      position.jumpTo(100);
+      await tester.pump();
+      final Map<HomeSectionId, Rect> before = <HomeSectionId, Rect>{
+        for (final HomeSectionId id in HomeSectionId.values)
+          id: _rectOf(tester, id),
+      };
+      final TestGesture gesture = await tester.startGesture(
+        tester.getCenter(_stackOf(cell)),
+      );
+      await gesture.moveBy(const Offset(0, 24));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 50));
+      await tester.pump();
+      expect(position.pixels, lessThan(100));
+      for (final HomeSectionId id in HomeSectionId.values) {
+        expect(_rectOf(tester, id), before[id], reason: id.name);
+      }
+      await gesture.moveBy(const Offset(0, 160));
+      await tester.pump();
+      expect(position.pixels, 0);
+      for (final HomeSectionId id in HomeSectionId.values) {
+        expect(_rectOf(tester, id), before[id], reason: id.name);
+      }
+      await gesture.up();
+      await _flush(tester);
+      expect(repo.relatedCalls, 1);
+      expect(repo.goalsCalls, 1);
+      expect(repo.companyTaskCalls, 1);
+      expect(repo.journalCalls, 1);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('空态也能下拉刷新，四格分别重新读取且仍是四宫格', (WidgetTester tester) async {
       final FakeHomeRepository repo = FakeHomeRepository();
       await tester.pumpWidget(host(repo));

@@ -256,32 +256,28 @@ class _AdminTaskPageState extends State<AdminTaskPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpace.adminWork,
-                right: AppSpace.adminWork,
-                top: AppSpace.md,
-              ),
-              child: Wrap(
-                spacing: AppSpace.xs,
-                runSpacing: AppSpace.xs,
-                children: <Widget>[
-                  AdminFilterChip(
-                    label: '任务管理',
-                    selected: _section == AdminTaskSection.management,
-                    onSelected: () =>
-                        setState(() => _section = AdminTaskSection.management),
+            // 工作区的 24 边距由外壳统一提供；本页第一行与人员、目标、
+            // 组织页的正文左边线/上边线对齐，不再叠加页内 padding。
+            Wrap(
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xs,
+              children: <Widget>[
+                AdminFilterChip(
+                  label: '任务管理',
+                  selected: _section == AdminTaskSection.management,
+                  onSelected: () =>
+                      setState(() => _section = AdminTaskSection.management),
+                ),
+                AdminFilterChip(
+                  label: '公司十大任务',
+                  selected: _section == AdminTaskSection.companyTopTasks,
+                  onSelected: () => setState(
+                    () => _section = AdminTaskSection.companyTopTasks,
                   ),
-                  AdminFilterChip(
-                    label: '公司十大任务',
-                    selected: _section == AdminTaskSection.companyTopTasks,
-                    onSelected: () => setState(
-                      () => _section = AdminTaskSection.companyTopTasks,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+            const SizedBox(height: AppSpace.sm),
             Expanded(child: _body(context)),
           ],
         ),
@@ -299,46 +295,37 @@ class _AdminTaskPageState extends State<AdminTaskPage> {
       );
     }
 
-    const EdgeInsets padding = EdgeInsets.all(AppSpace.adminWork);
-
+    // 外层 `AdminWorkArea` 已提供 24 边距：本页内容直接使用同一工作区宽度，
+    // 不再叠加第二层 padding，否则会和人员、目标、组织页的左边线错开 24。
     if (_section == AdminTaskSection.companyTopTasks) {
-      return Padding(
-        padding: padding,
-        child: AdminCompanyTopTasksPanel(
-          controller: _topTasks,
-          viewerId: widget.actor?.userId,
-        ),
+      return AdminCompanyTopTasksPanel(
+        controller: _topTasks,
+        viewerId: widget.actor?.userId,
       );
     }
 
     final AdminTaskFormController? form = _form;
     if (form != null) {
-      return Padding(
-        padding: padding,
-        child: AdminTaskFormPanel(
-          controller: form,
-          // 取消本身可能弹「放弃未保存修改」确认：用同步壳包住，别让按钮等待对话。
-          onCancel: () {
-            unawaited(_cancelForm());
-          },
-          onSubmitted: _handleSubmitted,
-        ),
+      return AdminTaskFormPanel(
+        controller: form,
+        // 取消本身可能弹「放弃未保存修改」确认：用同步壳包住，别让按钮等待对话。
+        onCancel: () {
+          unawaited(_cancelForm());
+        },
+        onSubmitted: _handleSubmitted,
       );
     }
 
-    return Padding(
-      padding: padding,
-      child: AdminTaskListPanel(
-        controller: _list,
-        actor: widget.actor,
-        viewerId: widget.actor?.userId,
-        onCreate: () => _openForm(null),
-        onEdit: _openForm,
-        onOpenDetail: _openDetail,
-        onDelete: _deleteTask,
-        notice: _notice,
-        failureMessage: _failure,
-      ),
+    return AdminTaskListPanel(
+      controller: _list,
+      actor: widget.actor,
+      viewerId: widget.actor?.userId,
+      onCreate: () => _openForm(null),
+      onEdit: _openForm,
+      onOpenDetail: _openDetail,
+      onDelete: _deleteTask,
+      notice: _notice,
+      failureMessage: _failure,
     );
   }
 }

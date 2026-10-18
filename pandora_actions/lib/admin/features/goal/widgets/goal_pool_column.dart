@@ -76,32 +76,40 @@ class GoalPoolColumn extends StatelessWidget {
         deniedMessage: controller.poolFailure?.message,
         onRefreshSemanticsAction: () => controller.refreshPool(),
         refreshSemanticsLabel: '重新读取目标池',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            const GoalTableHeaderRow(),
-            Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                itemCount: goals.length,
-                itemBuilder: (BuildContext context, int index) {
-                  final AdminGoal goal = goals[index];
-                  return GoalTableRow(
-                    key: ValueKey<String>('goal-pool-row-${goal.id}'),
-                    goal: goal,
-                    keyPrefix: 'goal-pool',
-                    actions: _RowActions(
-                      controller: controller,
-                      goal: goal,
-                      onEdit: () => unawaited(_openEdit(context, goal)),
-                      onArchive: () =>
-                          unawaited(_confirmArchive(context, goal)),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            // 五列表格需要完整列宽；窄列改为紧凑行，字段与动作一个不少。
+            final bool compact =
+                constraints.maxWidth < GoalTableRow.compactBreakpoint;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (!compact) const GoalTableHeaderRow(),
+                Expanded(
+                  child: ListView.builder(
+                    padding: EdgeInsets.zero,
+                    itemCount: goals.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final AdminGoal goal = goals[index];
+                      return GoalTableRow(
+                        key: ValueKey<String>('goal-pool-row-${goal.id}'),
+                        goal: goal,
+                        keyPrefix: 'goal-pool',
+                        compact: compact,
+                        actions: _RowActions(
+                          controller: controller,
+                          goal: goal,
+                          onEdit: () => unawaited(_openEdit(context, goal)),
+                          onArchive: () =>
+                              unawaited(_confirmArchive(context, goal)),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
       footer: _PoolFooter(controller: controller),

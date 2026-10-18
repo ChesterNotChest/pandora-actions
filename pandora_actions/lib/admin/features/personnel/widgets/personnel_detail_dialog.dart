@@ -15,6 +15,10 @@ import 'personnel_credential_dialog.dart';
 import 'personnel_form_dialog.dart';
 import 'personnel_status_chip.dart';
 
+/// 详情标签列宽度：随系统字号放宽，避免 1.3 字号下「登录名」与值贴在一起。
+double _labelWidth(BuildContext context) =>
+    56 * MediaQuery.textScalerOf(context).scale(1);
+
 /// 打开人员详情。
 ///
 /// 详情承载完整生命周期动作：变更资料、重置密码（独立授权动作）、离职
@@ -267,7 +271,10 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SizedBox(width: 56, child: Text('状态', style: text.nav)),
+              SizedBox(
+                width: _labelWidth(context),
+                child: Text('状态', style: text.nav),
+              ),
               Expanded(child: PersonnelStatusChip(status: person.status)),
             ],
           ),
@@ -357,7 +364,10 @@ class _DetailLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SizedBox(width: 56, child: Text(label, style: text.nav)),
+          SizedBox(
+            width: _labelWidth(context),
+            child: Text(label, style: text.nav),
+          ),
           Expanded(
             child: fullText
                 ? AdminOverflowText(

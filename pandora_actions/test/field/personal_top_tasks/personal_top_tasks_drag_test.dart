@@ -106,7 +106,7 @@ void main() {
       await tester.pump();
       await gesture.moveBy(const Offset(0, -40));
       await tester.pump();
-      await gesture.moveTo(Offset(firstRow.center.dx, firstRow.top - 40));
+      await gesture.moveTo(Offset(firstRow.center.dx, firstRow.top - 120));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
 
@@ -433,7 +433,9 @@ void main() {
         expect(customActionIds, contains(moveUpId));
 
         tester.semantics.performAction(
-          find.semantics.byLabel(RegExp('拖动排序：任务 t2')),
+          find.semantics.byLabel(
+            RegExp('拖动排序：${RegExp.escape(personalTopTaskTitle('t2'))}'),
+          ),
           SemanticsAction.customAction,
           args: moveUpId,
         );

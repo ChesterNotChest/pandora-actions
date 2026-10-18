@@ -26,4 +26,4 @@ export 'ui/journal_layout.dart';
 export 'ui/journal_read_page.dart';
 export 'ui/journal_reference_section.dart';
 export 'ui/journal_status_banner.dart';
-export 'ui/journal_task_picker_sheet.dart';
+export 'ui/journal_task_picker_page.dart';

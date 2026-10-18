@@ -94,13 +94,17 @@ class _OverflowStackState extends State<OverflowStack> {
         ? column
         : Padding(padding: widget.padding!, child: column);
 
-    final Widget scroller = SingleChildScrollView(
+    // 使用标准 sliver viewport，使刷新仲裁能识别本列表的真实滚动位置。
+    // SingleChildScrollView 的私有 viewport 不继承 RenderViewportBase，
+    // 旧实现会把列表中段的下拉误判成整页刷新，连其他栏目也一起下移。
+    final Widget scroller = CustomScrollView(
       controller: _controller,
       primary: false,
+      shrinkWrap: true,
       physics: widget.dragEnabled
           ? const ClampingScrollPhysics()
           : const NeverScrollableScrollPhysics(),
-      child: body,
+      slivers: <Widget>[SliverToBoxAdapter(child: body)],
     );
 
     final Widget sized = widget.maxHeight == null

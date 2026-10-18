@@ -1,5 +1,13 @@
 # Coverage — frontend--field-home
 
+## 2026-10-18：格内下滑隔离复核
+
+首页仍直接使用任务名称、目标原文和日志正文摘要，不新增标题字段或后端约定。用户看到的「任务05 · 已驳回状态样本」来自此前写入的验收 seed 名称；本次只按原种子清单、ID、所有者和旧文案精确清理 8 条任务名称与 2 条目标内容，其他表校验和及任务/目标非名称字段保持不变。不在前端添加删词规则，也不修改真实业务原文。
+
+`OverflowStack` 过去使用的 `SingleChildScrollView` 私有 viewport 不被共享下拉刷新对 `RenderViewportBase` 的检查识别，导致列表中段回滚时整页也下移。改为标准 sliver viewport 后，共享仲裁可以读取真实滚动位置；首页状态面板采用相同的可识别 viewport。起点重新下拉仍可刷新，辅助技术刷新入口保留。
+
+新增真实 `FieldHomePage` 手势回归：从栏目中段开始下滑至顶部，同次手势仅滚当前栏目，四格外框位置不变，四个数据源调用次数均不增加。旧实现会将左上格从 y=76 移到 y=150，回归失败；修复后通过。首页与共享 UI 合计 305 项专项检查通过，最终全量门禁另见 verification 当前记录。
+
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
 Owner: `frontend--field-home` DSH（官方 provider=deepseek-official, model=deepseek-flash）。

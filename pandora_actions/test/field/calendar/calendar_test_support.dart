@@ -42,6 +42,9 @@ CalendarTask calendarTask(
   TaskStatus? status,
   String? rawStatus,
   DateTime? createdAt,
+  String? creatorId,
+  String? creatorName,
+  List<String> assigneeNames = const <String>[],
 }) => CalendarTask(
   id: id,
   title: title,
@@ -50,6 +53,9 @@ CalendarTask calendarTask(
   status: status,
   rawStatus: rawStatus,
   createdAt: createdAt,
+  creatorId: creatorId,
+  creatorName: creatorName,
+  assigneeNames: assigneeNames,
 );
 
 /// 按日期范围返回预置任务的测试替身。
