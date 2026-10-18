@@ -393,6 +393,7 @@ class TaskDetailFailure implements Exception {
     this.kind, {
     this.message = '',
     this.fieldErrors = const <TaskDraftField, String>{},
+    this.partialSaved = false,
   });
 
   /// 未连接真实业务契约时的默认失败 —— 页面据此显式报告不可用。
@@ -423,6 +424,11 @@ class TaskDetailFailure implements Exception {
 
   /// 字段级错误（校验失败时来自服务端；提交失败后展示在对应字段下）。
   final Map<TaskDraftField, String> fieldErrors;
+
+  /// 失败是否发生在服务端已保存任务内容之后（如关联人替换或详情补全失败）。
+  ///
+  /// 为 true 时页面不得说“任务未修改”，而应提示核对后刷新。
+  final bool partialSaved;
 
   /// 可直接呈现给用户的文字：普通用户能看懂，不含接口/生成器/测试替身等内部细节。
   String get userMessage => message.isNotEmpty ? message : messageOf(kind);

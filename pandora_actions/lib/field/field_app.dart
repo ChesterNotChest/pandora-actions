@@ -61,6 +61,7 @@ class FieldApp extends StatefulWidget {
     super.key,
     this.slots = const FieldPageSlots(),
     this.dataSources,
+    this.dataSourcesFactory,
   });
 
   /// 页面接线点；见 [FieldPageSlots]。默认全部为各页真实实现。
@@ -68,6 +69,10 @@ class FieldApp extends StatefulWidget {
 
   /// 测试或嵌入方注入的真实适配器集合；生产省略时从 RuntimeScope 创建。
   final FieldDataSources? dataSources;
+
+  /// 测试/嵌入方按运行时构造适配器集合的工厂。生产省略，使用共享
+  /// `BackendApi` 的默认装配；每次登录会话变更都会重新调用。
+  final FieldDataSources Function(RuntimeHandle runtime)? dataSourcesFactory;
 
   @override
   State<FieldApp> createState() => _FieldAppState();
@@ -82,34 +87,74 @@ class _FieldAppState extends State<FieldApp> {
   FieldDataSources? _dataSources;
   RuntimeHandle? _runtime;
 
+  /// token + identity 的会话作用域。资料名称/职位刷新不改变它，因此普通
+  /// 会话校验不会清掉页面草稿；退出、换人、重新登录会改变它。
+  String? _sessionScopeKey;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // RuntimeScope 由入口包在应用根之上（见 lib/main_field.dart）。
     final RuntimeHandle? runtime = RuntimeScope.maybeOf(context);
-    if (!identical(runtime, _runtime)) {
-      _backendDependencies?.dispose();
-      _backendDependencies = null;
-      _runtime = runtime;
-      if (widget.dataSources == null && runtime != null) {
-        _backendDependencies = FieldBackendDependencies.tryCreate(runtime);
-      }
-      _dataSources = widget.dataSources ?? _backendDependencies?.dataSources;
-    }
     final AuthSessionController? resolved = runtime?.session;
-    if (!identical(resolved, _session)) {
-      _session?.removeListener(_onSessionChanged);
-      _session = resolved;
-      _session?.addListener(_onSessionChanged);
-      _authRepository = runtime?.authRepository;
-      _router?.dispose();
-      _router = resolved == null ? null : _buildRouter(resolved);
+    if (identical(runtime, _runtime) && identical(resolved, _session)) {
+      return;
     }
+    _session?.removeListener(_onSessionChanged);
+    _router?.dispose();
+    _router = null;
+    _backendDependencies?.dispose();
+    _backendDependencies = null;
+    _dataSources = null;
+    _sessionScopeKey = null;
+    _runtime = runtime;
+    _session = resolved;
+    _authRepository = runtime?.authRepository;
+    _session?.addListener(_onSessionChanged);
+    _syncSessionScope();
   }
 
   void _onSessionChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(_syncSessionScope);
   }
+
+  /// 只在 token 或用户身份变化时重建数据源与路由。
+  ///
+  /// 这样 A 退出后 B 登录不会复用 A 的 `ProfileApiRepository` 缓存，也不会
+  /// 复用 A 保活的页面；而同一会话的 `/me` 校验、姓名/职位/准入字段刷新
+  /// 不会改变 key，未保存草稿不会被误清。
+  void _syncSessionScope() {
+    final AuthSession? authSession = _session?.state.session;
+    final String? nextKey = _scopeKeyOf(authSession);
+    if (nextKey == _sessionScopeKey && _router != null) {
+      return;
+    }
+    _sessionScopeKey = nextKey;
+    _router?.dispose();
+    _router = null;
+    _backendDependencies?.dispose();
+    _backendDependencies = null;
+    _dataSources = null;
+    if (authSession == null || _session == null) {
+      // 未登录仍保留登录路由（外壳不渲染工作区），但不创建业务适配器。
+      _router = _session == null ? null : _buildRouter(_session!);
+      return;
+    }
+    if (widget.dataSources != null) {
+      _dataSources = widget.dataSources;
+    } else if (widget.dataSourcesFactory != null && _runtime != null) {
+      _dataSources = widget.dataSourcesFactory!(_runtime!);
+    } else if (_runtime != null) {
+      _backendDependencies = FieldBackendDependencies.tryCreate(_runtime!);
+      _dataSources = _backendDependencies?.dataSources;
+    }
+    _router = _buildRouter(_session!);
+  }
+
+  static String? _scopeKeyOf(AuthSession? session) => session == null
+      ? null
+      : '${session.endpoint.name}\u0000${session.user.id}\u0000${session.token}';
 
   @override
   void dispose() {

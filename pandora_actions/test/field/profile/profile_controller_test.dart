@@ -507,8 +507,10 @@ void main() {
 
     test('成功：请求带当前密码核验，控制器不保留密码内容', () async {
       final FakeProfileRepository repo = FakeProfileRepository();
+      final FakeProfileSession session = FakeProfileSession();
       final FieldProfileController controller = controllerWith(
         repository: repo,
+        session: session,
       );
 
       final bool ok = await controller.changeOwnPassword(
@@ -526,17 +528,51 @@ void main() {
       expect(controller.passwordPhase, ProfileSubmitPhase.succeeded);
       expect(controller.passwordError, isNull);
       expect(controller.passwordErrors, isEmpty);
+      // 改密成功只清本机会话，不再发 logout 假请求。
+      expect(session.clearAfterPasswordCalls, 1);
+      expect(session.revokeCalls, 0);
+      expect(session.clearCalls, 0);
+      expect(controller.passwordReauthRequired, isFalse);
     });
 
-    test('当前密码核验失败：如实失败，不宣称已修改', () async {
+    test('成功但本机会话清理失败：改密仍算成功并明确要求重新登录', () async {
+      final FakeProfileRepository repo = FakeProfileRepository();
+      final FakeProfileSession session = FakeProfileSession(
+        clearAfterPasswordError: StateError('storage unavailable'),
+      );
+      final FieldProfileController controller = controllerWith(
+        repository: repo,
+        session: session,
+      );
+
+      final bool ok = await controller.changeOwnPassword(
+        const ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: 'new-pass-1',
+          confirmPassword: 'new-pass-1',
+        ),
+      );
+
+      expect(ok, isTrue);
+      expect(repo.passwordCalls, 1);
+      expect(controller.passwordPhase, ProfileSubmitPhase.succeeded);
+      expect(controller.passwordReauthRequired, isTrue);
+      expect(controller.passwordSessionClearError, isNotNull);
+      expect(session.clearAfterPasswordCalls, 1);
+      expect(session.revokeCalls, 0);
+    });
+
+    test('当前密码核验失败：如实失败，不宣称已修改并保持会话', () async {
       final FakeProfileRepository repo = FakeProfileRepository(
         passwordError: const ProfileFailure(
           ProfileFailureKind.unauthenticated,
           message: '当前密码不正确',
         ),
       );
+      final FakeProfileSession session = FakeProfileSession();
       final FieldProfileController controller = controllerWith(
         repository: repo,
+        session: session,
       );
 
       final bool ok = await controller.changeOwnPassword(
@@ -550,6 +586,9 @@ void main() {
       expect(ok, isFalse);
       expect(controller.passwordPhase, ProfileSubmitPhase.failed);
       expect(controller.passwordError, isA<ProfileFailure>());
+      expect(controller.passwordReauthRequired, isFalse);
+      expect(session.clearAfterPasswordCalls, 0);
+      expect(session.revokeCalls, 0);
     });
 
     test('提交中重复调用与结果重置', () async {

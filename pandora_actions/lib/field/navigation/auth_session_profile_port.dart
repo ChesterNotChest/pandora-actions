@@ -37,6 +37,22 @@ class AuthSessionProfilePort implements ProfileSessionPort {
       isRetryable: true,
     );
   }
+
+  /// 改密成功后服务端已撤销全部 session：不再发 logout 假请求，直接把当前
+  /// 本机会话按明确的 401 失效语义清掉，让路由守卫回到登录页。
+  @override
+  Future<void> clearLocalSessionAfterPasswordChange() async {
+    if (controller.state.session == null) return;
+    await controller.handleFailure(
+      AppFailure.unauthorized(message: '密码已修改，请使用新密码重新登录。'),
+    );
+    if (controller.state.session != null) {
+      throw const ProfileSessionRevokeFailure(
+        '密码已修改，但本机会话未能自动退出，请手动重新登录。',
+        isRetryable: false,
+      );
+    }
+  }
 }
 
 /// 会话撤销未获服务端确认时抛出的失败（页面据此提示可重试）。

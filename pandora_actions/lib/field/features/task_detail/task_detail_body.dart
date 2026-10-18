@@ -298,7 +298,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         ),
       if (_controller.actionFailure != null)
         _FailureBanner(
-          title: '操作未完成',
+          title: _controller.actionFailure!.partialSaved ? '部分操作已完成' : '操作未完成',
           message: _controller.actionFailure!.userMessage,
           onDismiss: _controller.clearActionFailure,
         ),

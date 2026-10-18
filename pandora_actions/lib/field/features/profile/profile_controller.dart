@@ -100,6 +100,8 @@ class FieldProfileController extends ChangeNotifier {
   Object? _passwordError;
   Map<ProfilePasswordField, String> _passwordErrors =
       const <ProfilePasswordField, String>{};
+  bool _passwordReauthRequired = false;
+  Object? _passwordSessionClearError;
 
   ProfileLogoutPhase _logoutPhase = ProfileLogoutPhase.idle;
   Object? _logoutError;
@@ -147,6 +149,11 @@ class FieldProfileController extends ChangeNotifier {
   ProfileSubmitPhase get passwordPhase => _passwordPhase;
   Object? get passwordError => _passwordError;
   Map<ProfilePasswordField, String> get passwordErrors => _passwordErrors;
+
+  /// 改密已成功、但本机会话未能自动清除时为 true：不得提示“可继续使用
+  /// 当前会话”，应引导用户用新密码重新登录。
+  bool get passwordReauthRequired => _passwordReauthRequired;
+  Object? get passwordSessionClearError => _passwordSessionClearError;
 
   ProfileLogoutPhase get logoutPhase => _logoutPhase;
   Object? get logoutError => _logoutError;
@@ -402,6 +409,8 @@ class FieldProfileController extends ChangeNotifier {
     _passwordPhase = ProfileSubmitPhase.idle;
     _passwordError = null;
     _passwordErrors = const <ProfilePasswordField, String>{};
+    _passwordReauthRequired = false;
+    _passwordSessionClearError = null;
     _notify();
   }
 
@@ -427,8 +436,13 @@ class FieldProfileController extends ChangeNotifier {
     _passwordErrors = const <ProfilePasswordField, String>{};
     _passwordPhase = ProfileSubmitPhase.submitting;
     _passwordError = null;
+    _passwordReauthRequired = false;
+    _passwordSessionClearError = null;
     _notify();
 
+    // 改密成功后服务端会撤销全部 session；这里预先固定会话端口，避免
+    // 请求期间运行时依赖变化后拿到另一实例。
+    final ProfileSessionPort session = sessionPort;
     try {
       await _repository.changeOwnPassword(
         ProfilePasswordChange(
@@ -439,6 +453,16 @@ class FieldProfileController extends ChangeNotifier {
       _passwordPhase = ProfileSubmitPhase.succeeded;
       _passwordError = null;
       _notify();
+      // 服务端已经明确成功：不再发 logout 假请求，只清本机会话并回登录。
+      try {
+        await session.clearLocalSessionAfterPasswordChange();
+      } catch (error) {
+        if (_disposed) return true;
+        // 改密成功是已经发生的事实，不能因为本机清理失败改判为改密失败。
+        _passwordReauthRequired = true;
+        _passwordSessionClearError = error;
+        _notify();
+      }
       return true;
     } catch (error) {
       _passwordPhase = ProfileSubmitPhase.failed;
@@ -520,6 +544,8 @@ class FieldProfileController extends ChangeNotifier {
     _passwordPhase = ProfileSubmitPhase.idle;
     _passwordError = null;
     _passwordErrors = const <ProfilePasswordField, String>{};
+    _passwordReauthRequired = false;
+    _passwordSessionClearError = null;
   }
 
   // ------------------------------------------------------------------ 生命周期

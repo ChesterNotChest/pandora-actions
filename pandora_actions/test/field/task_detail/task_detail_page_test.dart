@@ -361,6 +361,28 @@ void main() {
       await drainSnackBar(tester);
     });
 
+    testWidgets('部分成功如实说明内容已保存、关联人更新未完成', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository =
+          FakeTaskDetailRepository(view: buildView(status: TaskStatus.rejected))
+            ..failAction['resubmit'] = const TaskDetailFailure(
+              TaskDetailFailureKind.serverError,
+              message: '任务内容已保存，关联人员更新未完成，请核对后重试。',
+              partialSaved: true,
+            );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldWithLabel('任务名称'), '已保存内容');
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('任务内容已保存，关联人员更新未完成，请核对后重试。'), findsOneWidget);
+      expect(find.text('部分操作已完成'), findsOneWidget);
+      expect(find.text('提交'), findsOneWidget, reason: '失败后保留草稿供核对');
+      expect(repository.calls, <String>['load', 'resubmit']);
+    });
+
     testWidgets('服务端校验失败：字段错误展示且草稿保留', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository =
           FakeTaskDetailRepository(view: buildView(status: TaskStatus.rejected))

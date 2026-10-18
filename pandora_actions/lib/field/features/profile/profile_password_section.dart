@@ -40,6 +40,9 @@ class ProfilePasswordSection extends StatefulWidget {
   );
   static const Key errorKey = ValueKey<String>('profile-password-error');
   static const Key successKey = ValueKey<String>('profile-password-success');
+  static const Key reauthRequiredKey = ValueKey<String>(
+    'profile-password-reauth-required',
+  );
 
   @override
   State<ProfilePasswordSection> createState() => _ProfilePasswordSectionState();
@@ -130,6 +133,8 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
     final ProfileUser? user = controller.user;
     final bool submitting =
         controller.passwordPhase == ProfileSubmitPhase.submitting;
+    final bool reauthRequired = controller.passwordReauthRequired;
+    final bool locked = submitting || reauthRequired;
     final Object? error = controller.passwordError;
     final Map<ProfilePasswordField, String> errors = controller.passwordErrors;
 
@@ -155,7 +160,7 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
           key: ProfilePasswordSection.currentFieldKey,
           controller: _current,
           focusNode: _currentFocus,
-          enabled: !submitting,
+          enabled: !locked,
           label: '当前密码',
           helperText: '用于核验是本人操作',
           errorText: errors[ProfilePasswordField.currentPassword],
@@ -168,7 +173,7 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
           key: ProfilePasswordSection.newFieldKey,
           controller: _newPassword,
           focusNode: _newFocus,
-          enabled: !submitting,
+          enabled: !locked,
           label: '新密码',
           helperText: '修改成功后旧密码立即失效',
           errorText: errors[ProfilePasswordField.newPassword],
@@ -181,14 +186,14 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
           key: ProfilePasswordSection.confirmFieldKey,
           controller: _confirm,
           focusNode: _confirmFocus,
-          enabled: !submitting,
+          enabled: !locked,
           label: '确认新密码',
           helperText: '两次输入需一致',
           errorText: errors[ProfilePasswordField.confirmPassword],
           obscureText: true,
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) {
-            if (!submitting) _submit();
+            if (!locked) _submit();
           },
         ),
         const SizedBox(height: AppSpace.md),
@@ -204,11 +209,20 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
         ],
         if (controller.passwordPhase ==
             ProfileSubmitPhase.succeeded) ...<Widget>[
-          const ProfileNotice(
-            key: ProfilePasswordSection.successKey,
-            message: '密码已修改，请使用新密码登录。',
-            glyph: PaperGlyph.check,
-          ),
+          if (reauthRequired)
+            const ProfileNotice(
+              key: ProfilePasswordSection.reauthRequiredKey,
+              title: '密码已修改，请重新登录',
+              message: '密码已经修改成功，但本机会话未能自动退出。请使用新密码重新登录。',
+              glyph: PaperGlyph.warning,
+              isError: true,
+            )
+          else
+            const ProfileNotice(
+              key: ProfilePasswordSection.successKey,
+              message: '密码已修改，请使用新密码登录。',
+              glyph: PaperGlyph.check,
+            ),
           const SizedBox(height: AppSpace.md),
         ],
         PaperButton(
@@ -217,9 +231,11 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
           icon: PaperGlyph.lock,
           expand: true,
           // onPressed 返回 Future → 提交中显示进度并忽略重复提交（控制器同样拒绝并发）。
-          onPressed: () async {
-            await _submit();
-          },
+          onPressed: locked
+              ? null
+              : () async {
+                  await _submit();
+                },
           semanticHint: '核验当前密码后修改本人密码',
         ),
         const SizedBox(height: AppSpace.xs),

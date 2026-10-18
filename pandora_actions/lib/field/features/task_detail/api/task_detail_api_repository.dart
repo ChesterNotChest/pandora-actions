@@ -83,6 +83,7 @@ class TaskDetailApiRepository
 
   @override
   Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft) async {
+    final gen.TaskDetailResponse updated;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -103,19 +104,18 @@ class TaskDetailApiRepository
             gen.TaskSubmissionResponse.fromJson,
             'tasks/{id} 编辑结果',
           );
-      final gen.TaskDetailResponse? updated = result.task;
-      if (updated == null) {
+      final gen.TaskDetailResponse? task = result.task;
+      if (task == null) {
         throw AppFailure.malformedResponse(
           developerDetail: 'tasks/{id} 编辑响应缺少 task。',
         );
       }
-      if (_sameIds(updated.assigneeIds, _idsOf(draft.assignees))) {
-        return await _view(updated);
-      }
-      return await replaceAssignees(taskId, draft.assignees);
+      updated = task;
     } catch (error) {
+      // 第一步被服务端拒绝：没有任何内容已保存，不能标 partialSaved。
       throw _failure(error);
     }
+    return _afterContentSaved(taskId, updated, draft);
   }
 
   @override
@@ -131,6 +131,7 @@ class TaskDetailApiRepository
     String taskId,
     TaskDetailDraft draft,
   ) async {
+    final gen.TaskDetailResponse updated;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -151,21 +152,57 @@ class TaskDetailApiRepository
             gen.TaskSubmissionResponse.fromJson,
             'tasks/{id}/resubmit',
           );
-      final gen.TaskDetailResponse? updated = result.task;
-      if (updated == null) {
+      final gen.TaskDetailResponse? task = result.task;
+      if (task == null) {
         throw AppFailure.malformedResponse(
           developerDetail: 'tasks/{id}/resubmit 响应缺少 task。',
         );
       }
-      if (_sameIds(updated.assigneeIds, _idsOf(draft.assignees))) {
-        return await _view(updated);
-      }
-      // 现有后端没有“内容 + 关联人”的原子重提请求体；关联人必须走整组替换。
-      // 若这里失败，页面会如实报失败；服务端可能已保存内容，刷新后可核对。
-      return await replaceAssignees(taskId, draft.assignees);
+      updated = task;
     } catch (error) {
+      // 重提请求本身被拒绝：任务状态/内容未提交，不能标 partialSaved。
       throw _failure(error);
     }
+    return _afterContentSaved(taskId, updated, draft);
+  }
+
+  /// 内容 PUT/POST 已成功返回后的第二段动作。
+  ///
+  /// 现有后端没有“内容 + 关联人”的原子请求，且详情补全需要再读用户姓名；
+  /// 这两步任一失败时，内容（以及重提时的状态迁移）已经落库，必须保留原始
+  /// 失败类别但显式标记 [TaskDetailFailure.partialSaved]。
+  Future<TaskDetailView> _afterContentSaved(
+    String taskId,
+    gen.TaskDetailResponse updated,
+    TaskDetailDraft draft,
+  ) async {
+    bool assigneeStep = true;
+    try {
+      final List<int> desiredAssigneeIds = _idsOf(draft.assignees);
+      assigneeStep = !_sameIds(updated.assigneeIds, desiredAssigneeIds);
+      if (assigneeStep) {
+        return await replaceAssignees(taskId, draft.assignees);
+      }
+      return await _view(updated);
+    } on TaskDetailFailure catch (failure) {
+      throw _partialFailure(failure, assigneeStep: assigneeStep);
+    } catch (error) {
+      throw _partialFailure(_failure(error), assigneeStep: assigneeStep);
+    }
+  }
+
+  TaskDetailFailure _partialFailure(
+    TaskDetailFailure failure, {
+    required bool assigneeStep,
+  }) {
+    return TaskDetailFailure(
+      failure.kind,
+      message: assigneeStep
+          ? '任务内容已保存，关联人员更新未完成，请核对后重试。'
+          : '任务内容已保存，但详情人员信息刷新未完成，请重新读取确认。',
+      fieldErrors: failure.fieldErrors,
+      partialSaved: true,
+    );
   }
 
   @override

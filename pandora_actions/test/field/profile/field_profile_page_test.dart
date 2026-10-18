@@ -762,7 +762,8 @@ void main() {
 
     testWidgets('成功后提示已修改、请求带当前密码核验、界面不回显并清空输入', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
-      await pumpProfile(tester, repository: repo);
+      final FakeProfileSession session = FakeProfileSession();
+      await pumpProfile(tester, repository: repo, session: session);
       await openPassword(tester);
 
       await tester.enterText(
@@ -786,6 +787,8 @@ void main() {
       expect(find.byKey(ProfilePasswordSection.successKey), findsOneWidget);
       expect(find.textContaining('密码已修改'), findsOneWidget);
       expect(find.byKey(ProfilePasswordSection.errorKey), findsNothing);
+      expect(session.clearAfterPasswordCalls, 1);
+      expect(session.revokeCalls, 0);
 
       final Iterable<String> leaked = tester
           .widgetList<Text>(find.byType(Text))
@@ -805,6 +808,39 @@ void main() {
       }
     });
 
+    testWidgets('改密成功但本机会话清除失败：保留改密成功并要求重新登录', (tester) async {
+      final FakeProfileRepository repo = FakeProfileRepository();
+      final FakeProfileSession session = FakeProfileSession(
+        clearAfterPasswordError: StateError('storage unavailable'),
+      );
+      await pumpProfile(tester, repository: repo, session: session);
+      await openPassword(tester);
+
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.currentFieldKey),
+        'old-pass-1',
+      );
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.newFieldKey),
+        'new-pass-1',
+      );
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.confirmFieldKey),
+        'new-pass-1',
+      );
+      await tester.tap(find.byKey(ProfilePasswordSection.submitButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(repo.passwordCalls, 1);
+      expect(
+        find.byKey(ProfilePasswordSection.reauthRequiredKey),
+        findsOneWidget,
+      );
+      expect(find.byKey(ProfilePasswordSection.successKey), findsNothing);
+      expect(find.text('密码已修改，请重新登录'), findsOneWidget);
+      expect(session.clearAfterPasswordCalls, 1);
+    });
+
     testWidgets('当前密码核验失败：如实失败、原密码未变更、可修正重试', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository(
         passwordError: const ProfileFailure(
@@ -812,7 +848,8 @@ void main() {
           message: '当前密码不正确',
         ),
       );
-      await pumpProfile(tester, repository: repo);
+      final FakeProfileSession session = FakeProfileSession();
+      await pumpProfile(tester, repository: repo, session: session);
       await openPassword(tester);
 
       await tester.enterText(
@@ -834,6 +871,7 @@ void main() {
       expect(find.byKey(ProfilePasswordSection.successKey), findsNothing);
       expect(find.text('当前密码核验失败'), findsOneWidget);
       expect(find.textContaining('原密码未变更'), findsOneWidget);
+      expect(session.clearAfterPasswordCalls, 0);
 
       repo.passwordError = null;
       await tester.enterText(
@@ -843,6 +881,7 @@ void main() {
       await tester.tap(find.byKey(ProfilePasswordSection.submitButtonKey));
       await tester.pumpAndSettle();
       expect(find.byKey(ProfilePasswordSection.successKey), findsOneWidget);
+      expect(session.clearAfterPasswordCalls, 1);
     });
 
     testWidgets('改密页不接刷新手势，返回回到概览', (tester) async {

@@ -100,6 +100,13 @@ abstract interface class ProfileSessionPort {
 
   /// 清除本机登录凭据、当前用户状态与个人数据缓存。
   Future<void> clearLocalSession();
+
+  /// 改密成功后服务端已撤销全部会话时，清除本机会话并回到登录态。
+  ///
+  /// 该动作**不**再调用服务端 logout；普通 logout 的
+  /// [clearLocalSession] 仍要求先确认服务端撤销。实现应通过共享会话控制器
+  /// 让会话失效，使路由守卫回到登录页；若本机状态仍未清空则抛错。
+  Future<void> clearLocalSessionAfterPasswordChange();
 }
 
 /// 未接入会话实现时的默认实现：撤销与清理都显式失败。
@@ -118,5 +125,10 @@ class UnavailableProfileSession implements ProfileSessionPort {
   @override
   Future<void> clearLocalSession() async {
     throw BackendUnavailable('清理本机登录信息', detail: detail);
+  }
+
+  @override
+  Future<void> clearLocalSessionAfterPasswordChange() async {
+    throw BackendUnavailable('改密后重新登录', detail: detail);
   }
 }

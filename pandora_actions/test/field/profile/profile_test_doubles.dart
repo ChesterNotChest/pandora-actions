@@ -106,17 +106,24 @@ class FakeProfileRepository implements ProfileRepository {
 
 /// 可控的会话/退出替身：记录调用顺序，便于断言「先撤销、后清理」。
 class FakeProfileSession implements ProfileSessionPort {
-  FakeProfileSession({this.revokeError, this.clearError});
+  FakeProfileSession({
+    this.revokeError,
+    this.clearError,
+    this.clearAfterPasswordError,
+  });
 
   Object? revokeError;
   Object? clearError;
+  Object? clearAfterPasswordError;
 
   int revokeCalls = 0;
   int clearCalls = 0;
+  int clearAfterPasswordCalls = 0;
   final List<String> calls = <String>[];
 
   Completer<void>? revokeGate;
   Completer<void>? clearGate;
+  Completer<void>? clearAfterPasswordGate;
 
   @override
   Future<void> revokeCurrentSession() async {
@@ -135,6 +142,16 @@ class FakeProfileSession implements ProfileSessionPort {
     final Completer<void>? gate = clearGate;
     if (gate != null) await gate.future;
     final Object? error = clearError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> clearLocalSessionAfterPasswordChange() async {
+    clearAfterPasswordCalls++;
+    calls.add('clearAfterPassword');
+    final Completer<void>? gate = clearAfterPasswordGate;
+    if (gate != null) await gate.future;
+    final Object? error = clearAfterPasswordError;
     if (error != null) throw error;
   }
 }
