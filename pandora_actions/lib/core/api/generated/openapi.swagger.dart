@@ -1419,6 +1419,39 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  Future<chopper.Response<ApiResponseListTaskSummaryResponse>>
+  apiTasksAssignedUpcomingHomeGet({String? authorization}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListTaskSummaryResponse,
+      () => ApiResponseListTaskSummaryResponse.fromJsonFactory,
+    );
+
+    return _apiTasksAssignedUpcomingHomeGet(
+      authorization: authorization?.toString(),
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @GET(path: '/api/tasks/assigned/upcoming-home')
+  Future<chopper.Response<ApiResponseListTaskSummaryResponse>>
+  _apiTasksAssignedUpcomingHomeGet({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'upcomingHome',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-user-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   ///@param month
   Future<chopper.Response<ApiResponseCompletionRateResponse>>
   apiTasksCompletionRateGet({String? authorization, String? month}) {

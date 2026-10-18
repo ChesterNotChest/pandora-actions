@@ -1216,6 +1216,38 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseListTaskSummaryResponse>>
+  _apiTasksAssignedUpcomingHomeGet({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'upcomingHome',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-user-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tasks/assigned/upcoming-home');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseListTaskSummaryResponse,
+      ApiResponseListTaskSummaryResponse
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseCompletionRateResponse>>
   _apiTasksCompletionRateGet({
     String? authorization,

@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewPolicy;
 import com.pandora.server.services.TaskService;
@@ -47,6 +48,7 @@ final class TaskFixture {
     final FakeTaskUserRepository taskUsers;
     final TaskReviewPolicy reviewPolicy = new TaskReviewPolicy();
     final TaskPermission taskPermission;
+    final BusinessDate businessDate;
     final TaskUserService taskUserService;
     final TaskService service;
 
@@ -60,14 +62,20 @@ final class TaskFixture {
     }
 
     TaskFixture(FakeActorFacts actors) {
+        this(actors, FIXED_CLOCK);
+    }
+
+    /** 用可替换的时钟构造，便于验证东八区业务日边界；权限事实仍走同一套替身。 */
+    TaskFixture(FakeActorFacts actors, Clock clock) {
         this.actors = actors;
         this.taskUsers = new FakeTaskUserRepository(repository);
         repository.bindAssociatedTasks(taskUsers::taskIdsAssociatedWith);
         this.taskPermission = new TaskPermission(actors, criteria, taskUsers);
+        this.businessDate = new BusinessDate(clock, "+08:00");
         this.taskUserService = new TaskUserService(
-                taskUsers, repository, taskPermission, organization);
+                taskUsers, repository, taskPermission, organization, businessDate);
         this.service = new TaskService(
-                repository, taskPermission, actors, reviewPolicy, taskUserService, FIXED_CLOCK);
+                repository, taskPermission, actors, reviewPolicy, taskUserService, clock);
 
         organization.user(管理员).user(创始人).user(老总).user(队长).user(员工);
     }

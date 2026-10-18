@@ -3157,6 +3157,36 @@
         ]
       }
     },
+    "/api/tasks/assigned/upcoming-home": {
+      "get": {
+        "operationId": "upcomingHome",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTaskSummaryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-user-controller"
+        ]
+      }
+    },
     "/api/tasks/completion-rate": {
       "get": {
         "operationId": "completionRate",
