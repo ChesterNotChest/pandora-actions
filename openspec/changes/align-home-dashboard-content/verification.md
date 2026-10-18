@@ -1,5 +1,33 @@
 # Verification — align-home-dashboard-content
 
+## 当前集成补验（2026-10-19）
+
+本节覆盖后续追加的 APP/Web 交互及说明删减；以下旧章节保留历史证据。本节源码尚未发布到运行环境或 APK，不引用此前发布结果作为当前验收。
+
+- 首页和「我的」概览顶部 24px；首页加号在 Stack 中有真实 48px 命中框，边缘点击回归验证；今日日志保留正文全文并在右下区内滚动。
+- 日志日期与跨年周范围进入 PageHeader；翻阅保持月/周/日类型；视图页加号复用真实任务新建动作。
+- 引用胶囊区固定 112px，包括空态；视觉 32–44px、触点至少 44px。IndependentScrollRegion 结合真实 ScrollController 与命中链，使正文输入、全文阅读、引用区及嵌套列表的纵向手势由区域消费；页面空白与主滚动起点仍支持刷新。
+- 常驻权限/查看维护范围/状态规则介绍及附属容器和间距删除。任务详情保留真实状态值与可执行动作；日志全文删除「本页只读」提示块。表单校验、真实失败及删除/终止确认保留。
+- 成员候选按真实关系、操作者负责范围及身份过滤；未知身份排除；身份筛选变更不会误提交隐藏旧选项。恢复入口仍按事实与权限显示，确认加入部门后需用户再次提交原动作。
+- 目标池跨页选择完整读取、请求合并、版本冲突保留草稿并可恢复、归档同步配置且保留其它草稿、详情与归档返回均有回归。`admin_goal_backend_flow_test.dart` 使用真实适配器和有状态 HTTP 替身，不声称线上 MySQL 联调已完成。
+- 主代理检查目标管理 1493×722 亮/暗截图、组织成员表单截图、周视图跨年窄屏及首页/日志/个人概览截图；来源均为实际生产 Widget，未重新生成既有 SVG。
+- DSH 官方渠道参与各模块实现与验证，后续因 402 额度耗尽结束；主代理接管集成、剩余删减、测试修正与最终验证。
+
+最终检查：
+
+| 检查 | 当前结果 | 本地证据 |
+|---|---|---|
+| 完整 frontend 检查 | 格式零改动、静态分析无问题、2094 测试全部通过 | `.cache/ui-audit/dev-delivery/final-frontend-check-v5.log` |
+| 最后两处入口说明/间距删减回归 | 个人资料、页眉、组织 278 测试通过；随后再次完整格式/静态分析通过 | `.cache/ui-audit/dev-delivery/final-copy-followup-tests.log` |
+| 行覆盖率 | 18332/20869，87.84%；上述微量删减后未重新采集覆盖率 | `.ci-artifacts/frontend-coverage.json` |
+| Web release 构建 | 成功；入口隔离和 16 MiB 门禁通过，上界 16754602 字节 | `.cache/ui-audit/dev-delivery/final-web-build-v2.log` |
+| 压缩资源校验 | 42 原始资源、15 gzip 变体均通过 | `scripts/precompress_admin_web.py --web-dir pandora_server/src/resources/static/admins --check` |
+| OpenSpec 全量严格校验 | 56 passed，0 failed | `.cache/ui-audit/dev-delivery/final-spec-validation.log` |
+
+源码分批提交：`4d6cc56` 视图翻阅与新建入口、`3c8a299` 管理端说明删减、`7517051` 成员身份筛选与组织/人员说明删减、`1300ccc` 目标业务闭环、`dbfc85b` 员工端布局/说明删减与滚动边界。本轮不改后端、generated、数据库或 Jenkins；尚未 push/deploy，也未生成新 APK。
+
+## 此前阶段验收
+
 日期：2026-10-18
 
 ## 主代理增量验收
@@ -91,3 +119,49 @@ openspec validate align-home-dashboard-content --strict
 3. **生成客户端**：新端点需要契约重生成与适配器接线；本轮代理未手写 generated 文件，真实联调后置。
 4. **今天边界**：后端需以 `BusinessDate`（Asia/Shanghai）的今天 00:00 为下界；今天已经过去的时刻仍保留，昨天 23:59 排除。测试应由后端 owner 覆盖今天 00:00 / 今天 23:59 / 昨天 23:59。
 5. **正常未写与失败**：首页右下必须保持 `empty`（友善提醒 + 写日志入口、无重试）与 `failed`（失败 + 重试）分离；真实 UI 测试由首页 owner 补证。
+
+## 6. Follow-up 验证：首页顶部再压缩与日志日期入页眉
+
+日期：2026-10-19。范围仅员工端首页顶部布局与日志主页面页眉；未改后端、generated、`lib/admin/**`、`frontend--design-language` 或历史详情日期语义，未 commit/push/deploy。
+
+### 6.1 实现结果
+
+- 首页 `FieldHomePage`：顶部操作区 `48 -> 24`。无动作保留 24 空白；有动作时可视圆 `36 -> 24`，命中区保持 `48x48`（透明外框跨出留白），视觉圆完整落在 24px 留白内且不压四区；`SafeArea` 顶部 24 保留，四区起点由 `72 -> 48`。
+- 日志 `FieldJournalPage`：当天日期从正文 `JournalDateBar` 移入实际 `PageHeader.contextWidget`，与 `journalFaceHeaderActions` 的固定双面切换同排；`_JournalHeaderDate` 只订阅 `JournalEditorController.openBusinessDate`，跨日未载入今天时仍显示上一业务日，载入今天后随编辑器更新；正文不再重复日期。
+- `JournalDateBar` 保留统一 `AppDate.day` 格式与语义名，改为页眉单行 body/600，左侧补 12 与正文 16 边距对齐；不影响正文、引用保存或历史只读日期语义。
+- 同步主规格 `frontend--field-home`、`frontend--field-journal`、`standard--frontend-visual-style` 与本 change 对应 delta；`frontend--design-language` 未触碰。
+
+### 6.2 命令与结果
+
+工作目录 `E:\AI\pandora-actions\pandora_actions`：
+
+| 命令/范围 | 结果 |
+|---|---|
+| `flutter test --no-pub --concurrency=1 --timeout=30s test/field/home/home_page_test.dart` | **27 passed** |
+| `flutter test --no-pub --concurrency=1 --timeout=30s test/field/journal/field_journal_page_test.dart` | **22 passed** |
+| `flutter test --no-pub --concurrency=1 --timeout=60s test/field/journal/journal_flip_integration_test.dart` | **1 passed** |
+| `flutter test --no-pub --concurrency=1 --timeout=60s test/field/journal/journal_navigation_integration_test.dart` | **2 passed** |
+| `flutter test --no-pub --concurrency=1 --timeout=60s test/field/journal/journal_visual_golden_test.dart` | **5 passed** |
+| `flutter test --no-pub --concurrency=1 --timeout=60s test/field/followup/field_header_followup_visual_test.dart` | **12 passed** |
+| `flutter test --no-pub --concurrency=1 --timeout=60s test/core/ui/header_visual_audit_test.dart` | **16 passed** |
+| `flutter analyze --no-pub`（本轮 3 个生产文件 + 5 个测试文件） | **No issues found** |
+| `dart format --output=none --set-exit-if-changed`（本轮 8 个 Dart 文件） | **0 changed** |
+| `openspec validate --specs` | **49 passed / 0 failed** |
+| `openspec validate align-home-dashboard-content --strict` | **valid**；仅保留旧有 2 条 `frontend--design-language` / `frontend--field-home` ADDED 已存在于 main 的 INFO |
+
+导航集成曾因并行 owner 正在修改的 `profile_edit_section.dart` / `profile_password_section.dart` 常量错误而编译失败；其修改落定后同一命令通过。该失败不是本轮文件造成，本轮未改这些文件。
+
+### 6.3 断言覆盖
+
+- 首页：360/390/420 宽、1.3 字号、亮/暗均断言 `SafeArea` 顶部 24、top action 24、可视圆 24、命中 `>=48x48`、可视圆底边不越过四区、命中区左缘点击可触发；无完整 `PageHeader`。
+- 日志：360/390/420 宽、1.3 字号、亮/暗均断言日期文本在真实 `PageHeader` 内且全页只出现一次、正文无日期、日期与切换同排不重叠、切换命中 `>=48`、页眉高度 `24 + PageHeader.standardHeight`、无溢出异常。
+- 行为：跨日后页眉仍显示编辑器打开的业务日，确认「载入今天」后更新；离开可见范围再返回会重新读取当天日志且页眉日期正确、唯一；日志正文/引用保存与导航集成测试保持通过。
+
+### 6.4 真实 Widget 截图
+
+目录 `.cache/ui-audit/field-header-followup/`：
+
+- 主证据：`home-{360x800,390x844,420x900}-scale-1.3-{light,dark}.png` 与 `journal-...` 同名 12 张（生产 Widget + 内嵌 NotoSansSC/MaterialIcons + 真实导航外壳）。
+- 页眉专项：`header-audit/` 16 张（首页有/无动作及「我的」标准页眉对照）。
+- 日志整页回归：`journal-final/` 5 张（含 1.3 字号与键盘视图）。
+- 人工已查看 360/390/420 的亮暗首页与日志图：圆形入口位于右侧留白、未压标题；日志日期在页眉左侧、切换在右侧，未溢出；暗色对比与正文无异常。旧 `implementation-v3/header` 与 `implementation-v3/journal` 图片保留，未被本轮覆盖。
