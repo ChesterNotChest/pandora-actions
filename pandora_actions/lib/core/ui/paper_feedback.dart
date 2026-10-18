@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../theme/app_theme.dart';
 import 'paper_button.dart';
@@ -98,6 +99,11 @@ enum AsyncPhase {
 ///
 /// - 失败与权限不足**必须**有文字说明，并提供数据区重试入口；
 ///   页眉不放刷新按钮，重试属于错误恢复，不因移除页眉刷新而删除。
+/// - **空结果不是失败**：空态不显示可见的「重试 / 重新读取」按钮；
+///   刷新由外层已有的下拉刷新承担。辅助技术仍有等价刷新动作
+///   （[onRefreshSemanticsAction]），以不可见的自定义语义动作呈现，
+///   并应接到调用方已有的刷新协调，避免重复请求。
+/// - 真正的业务空态动作（新建 / 新增等，[emptyAction]）仍可见。
 /// - 空态与短内容仍可被下拉刷新命中：空态自身保持可滚动，不用固定占位撑满。
 /// - 已有内容时刷新（[isRefreshing]）只给轻量进行中提示，不遮挡旧内容、
 ///   不把旧数据标为已更新。
@@ -150,6 +156,9 @@ class AsyncRegion extends StatelessWidget {
   final String refreshSemanticsLabel;
 
   /// 等价于下拉刷新的辅助技术操作 —— 短页/空页也要能触发刷新。
+  ///
+  /// 空态只把它作为**不可见**的自定义语义动作呈现，不渲染可见按钮；
+  /// 调用方应让它复用外层刷新协调（例如页面已有的下拉刷新 / `refreshAll`）。
   final VoidCallback? onRefreshSemanticsAction;
 
   final EdgeInsetsGeometry padding;
@@ -224,8 +233,10 @@ class AsyncRegion extends StatelessWidget {
             glyph: PaperGlyph.overflowVertical,
             title: emptyTitle,
             message: emptyMessage,
-            action:
-                emptyAction ?? _semanticRefreshButton(context, label: '重新读取'),
+            // 业务动作（新建 / 新增等）照常可见；空态本身没有重试按钮。
+            action: emptyAction,
+            // 空不是失败：等价刷新只作为读屏的自定义动作，不占可见位置。
+            refreshAction: onRefreshSemanticsAction,
           ),
         );
 
@@ -264,17 +275,6 @@ class AsyncRegion extends StatelessWidget {
     }
   }
 
-  Widget _semanticRefreshButton(BuildContext context, {required String label}) {
-    if (onRefreshSemanticsAction == null) return const SizedBox.shrink();
-    return PaperButton(
-      label: label,
-      icon: PaperGlyph.refreshHint,
-      variant: PaperButtonVariant.secondary,
-      onPressed: onRefreshSemanticsAction,
-      semanticHint: '相当于下拉$refreshSemanticsLabel',
-    );
-  }
-
   Widget _panel(BuildContext context, Widget content) {
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeight ?? 160),
@@ -290,13 +290,14 @@ class AsyncRegion extends StatelessWidget {
     required String title,
     String? message,
     Widget? action,
+    VoidCallback? refreshAction,
     bool isError = false,
   }) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final Color titleColor = isError ? colors.danger : colors.ink;
 
-    return Column(
+    Widget body = Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         // 提示不靠颜色单表意：图标（形状）+ 文字同时在场。
@@ -315,6 +316,26 @@ class AsyncRegion extends StatelessWidget {
           const SizedBox(height: AppSpace.xxs),
           Text(message, textAlign: TextAlign.center, style: text.dense),
         ],
+      ],
+    );
+
+    // 等价的辅助技术刷新：合并成一条可读的说明节点，附带不可见自定义动作。
+    // 动作复用调用方传入的刷新回调（外层已有的加载/刷新协调），不新增请求路径。
+    if (refreshAction != null) {
+      body = MergeSemantics(
+        child: Semantics(
+          customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
+            emptyRefreshSemanticsAction: refreshAction,
+          },
+          child: body,
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        body,
         if (action != null) ...<Widget>[
           const SizedBox(height: AppSpace.sm),
           action,
@@ -323,6 +344,13 @@ class AsyncRegion extends StatelessWidget {
     );
   }
 }
+
+/// 空态的无可见按钮等价刷新动作。
+///
+/// 读屏在本地操作菜单中可发现并触发；不是按钮、不占布局位置。
+const CustomSemanticsAction emptyRefreshSemanticsAction = CustomSemanticsAction(
+  label: '刷新本区域数据',
+);
 
 /// 已有内容时的刷新进行中提示：可见但不遮挡旧内容。
 class _RefreshingBar extends StatelessWidget {
