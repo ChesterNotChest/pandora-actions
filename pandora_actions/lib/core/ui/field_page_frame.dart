@@ -54,7 +54,10 @@ class FieldPageFrame extends StatefulWidget {
   /// 可见性变化（供页面把分页/轮询一并停掉）。
   final ValueChanged<bool>? onVisibilityChanged;
 
-  /// 没有显式页眉时，为二级页面保留必要返回导航。
+  /// 没有显式页眉时是否显示返回导航。
+  ///
+  /// 页眉区域**始终保留**：该参数为 `false` 时仍创建空 [PageHeader]，
+  /// 只是不显示返回；它不再用来把 `Scaffold.appBar` 置空。
   final bool showBackWhenNoHeader;
 
   @override
@@ -180,9 +183,11 @@ class FieldPageFrameState extends State<FieldPageFrame>
             child: body,
           );
 
-    final PageHeader? header =
-        widget.header ??
-        (widget.showBackWhenNoHeader ? PageHeader(showBack: true) : null);
+    // 页眉是员工页面结构的固定部分：即使页面没有配置上下文/动作，也保留
+    // 真实 PageHeader 区域（标准高度），只按 [showBackWhenNoHeader] 决定返回。
+    // 不允许再生成 appBar == null 的「无页眉」页面。
+    final PageHeader header =
+        widget.header ?? PageHeader(showBack: widget.showBackWhenNoHeader);
 
     return Scaffold(
       backgroundColor: widget.backgroundColor ?? colors.paper,

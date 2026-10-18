@@ -179,7 +179,7 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
               // 权限/准入被拒同样保留「重新读取」这一读取恢复入口（不是写操作）。
               deniedAction: _recoveryReadButton(),
               onRefreshSemanticsAction: _controller.refresh,
-              child: _buildList(colors, styles),
+              child: _buildList(styles),
             ),
           ),
         ],
@@ -198,7 +198,7 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
     );
   }
 
-  Widget _buildList(AppColors colors, AppTextStyles styles) {
+  Widget _buildList(AppTextStyles styles) {
     final List<GoalSummary> goals = _controller.items;
     return ListView.builder(
       key: const ValueKey<String>('goal-archive-list'),
@@ -207,7 +207,7 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
       itemCount: goals.length + 2,
       itemBuilder: (BuildContext context, int index) {
         if (index == 0) {
-          return _buildListHeader(colors, styles);
+          return _buildListHeader(styles);
         }
         final int itemIndex = index - 1;
         if (itemIndex < goals.length) {
@@ -232,7 +232,7 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
     );
   }
 
-  Widget _buildListHeader(AppColors colors, AppTextStyles styles) {
+  Widget _buildListHeader(AppTextStyles styles) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xs),
       child: Column(
@@ -247,8 +247,6 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
                 ),
                 style: styles.dense,
               ),
-              const SizedBox(width: AppSpace.xs),
-              _ReadOnlyBadge(colors: colors, styles: styles),
               const Spacer(),
               // 管理端为鼠标键盘语境：刷新入口放在数据区（页眉不放刷新按钮）。
               PaperButton(
@@ -280,30 +278,6 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
           _ColumnHeader(styles: styles),
         ],
       ),
-    );
-  }
-}
-
-/// 只读标记：本页不提供编辑、删除或恢复。颜色不单独表意（有明确文字）。
-class _ReadOnlyBadge extends StatelessWidget {
-  const _ReadOnlyBadge({required this.colors, required this.styles});
-
-  final AppColors colors;
-  final AppTextStyles styles;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.xs,
-        vertical: AppSpace.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: colors.butter,
-        borderRadius: AppRadius.chipBorder,
-        border: Border.all(color: colors.hairline, width: AppStroke.hair),
-      ),
-      child: Text(GoalArchiveTexts.readOnlyBadge, style: styles.nav),
     );
   }
 }

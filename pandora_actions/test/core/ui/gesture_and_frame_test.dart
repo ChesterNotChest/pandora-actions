@@ -316,7 +316,79 @@ void main() {
 
       expect(find.bySemanticsLabel('返回'), findsOneWidget);
       expect(find.text('任务详情'), findsNothing);
+      expect(
+        tester.getSize(find.byType(PageHeader)).height,
+        PageHeader.standardHeight,
+      );
       handle.dispose();
+    });
+
+    testWidgets('省略页眉且关闭默认返回时仍保留空页眉（appBar 不为 null）', (tester) async {
+      await pumpPaper(
+        tester,
+        const FieldPageFrame(
+          showBackWhenNoHeader: false,
+          child: Center(child: Text('正文')),
+        ),
+      );
+
+      final Finder frame = find.byType(FieldPageFrame);
+      final Scaffold scaffold = tester.widget<Scaffold>(
+        find.descendant(of: frame, matching: find.byType(Scaffold)),
+      );
+      expect(scaffold.appBar, isA<PageHeader>());
+      final PageHeader header = scaffold.appBar! as PageHeader;
+      expect(header.showBack, isFalse);
+      expect(header.contextLabel, isNull);
+      expect(header.actions, isEmpty);
+      expect(find.byType(PageHeader), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(PageHeader)).height,
+        PageHeader.standardHeight,
+      );
+      expect(find.byTooltip('返回上一页'), findsNothing);
+      expect(find.byType(PaperIconButton), findsNothing);
+      // 页眉与正文共用纸面底色，且没有分割线。
+      expect(find.byType(Divider), findsNothing);
+    });
+
+    testWidgets('显式空页眉同样保留标准高度且不生成占位内容', (tester) async {
+      await pumpPaper(
+        tester,
+        const FieldPageFrame(
+          header: PageHeader(),
+          child: Center(child: Text('正文')),
+        ),
+      );
+      final Finder header = find.byType(PageHeader);
+      expect(header, findsOneWidget);
+      expect(tester.getSize(header).height, PageHeader.standardHeight);
+      expect(
+        find.descendant(of: header, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(find.byType(PaperIconButton), findsNothing);
+    });
+
+    testWidgets('页眉 SafeArea 消费状态栏，正文从页眉下开始', (tester) async {
+      await pumpPaper(
+        tester,
+        const FieldPageFrame(
+          header: PageHeader(),
+          child: Center(child: Text('正文')),
+        ),
+        padding: const EdgeInsets.only(top: 24),
+      );
+      final Finder header = find.byType(PageHeader);
+      expect(header, findsOneWidget);
+      expect(
+        tester.getSize(header).height,
+        PageHeader.standardHeight + 24,
+        reason: '页眉安全区加在标准高度之外，不能挤压页眉内容',
+      );
+      final Rect headerRect = tester.getRect(header);
+      final Rect bodyRect = tester.getRect(find.text('正文'));
+      expect(bodyRect.top, greaterThanOrEqualTo(headerRect.bottom));
     });
   });
 

@@ -107,7 +107,8 @@ void main() {
       expect(find.byType(GoalArchiveRow), findsOneWidget);
       expect(find.text('张三'), findsOneWidget);
       expect(find.text(AppDate.day(editedAt)), findsOneWidget);
-      expect(find.text(GoalArchiveTexts.readOnlyBadge), findsOneWidget);
+      // 只读仍由页面行为与文案承担，不再常驻显示「只读」彩块。
+      expect(find.text('只读'), findsNothing);
       expect(
         find.text(GoalArchiveTexts.countSummary(total: 1, loaded: 1)),
         findsOneWidget,

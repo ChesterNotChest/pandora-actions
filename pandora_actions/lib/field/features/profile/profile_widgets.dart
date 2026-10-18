@@ -8,42 +8,14 @@ import '../../../core/ui/paper_ui.dart';
 // 公共视觉与交互一律取自 `core/ui/paper_ui.dart`（frontend--design-language owner，
 // 已发布）：PaperCard/PaperButton/PaperIcon/AsyncRegion/PageHeader/PaperTextField/
 // ReadOnlyText/OverflowText/PaperSectionTitle/FieldPageFrame/PullToRefresh。
-// 本文件只放本页特有的排布（信息行、动作行、只读标记、提示条）：不写颜色常量、
+// 本文件只放本页特有的排布（信息行、动作行、只读语义、提示条）：不写颜色常量、
 // 不另建刷新容器、不复制全文/溢出组件，也不自绘按钮或图标。
 
-/// 只读标记：用**文字**说明字段为何不可改，不靠颜色或灰化暗示。
-class ProfileReadOnlyChip extends StatelessWidget {
-  const ProfileReadOnlyChip({super.key, this.hint});
-
-  /// 悬停/长按/聚焦时可发现的补充说明。
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
-    final Widget chip = Semantics(
-      label: '只读字段',
-      hint: hint,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.xs,
-          vertical: AppSpace.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.lilac,
-          borderRadius: AppRadius.chipBorder,
-          border: Border.all(color: colors.hairline, width: AppStroke.hair),
-        ),
-        child: Text('只读', style: text.dense.copyWith(color: colors.ink)),
-      ),
-    );
-    if (hint == null) return chip;
-    return Tooltip(message: hint!, child: chip);
-  }
-}
-
-/// 信息行：左标签 + 右值（[ReadOnlyText]，长文本完整可读不截断）+ 可选只读标记。
+/// 信息行：左标签 + 右值（[ReadOnlyText]，长文本完整可读不截断）。
+///
+/// 只读字段不再显示常驻「只读」彩块；不可编辑的事实改由**非可见语义**
+/// （`Semantics.hint`）和必要的 [Tooltip] 表达。实际权限不变，行内仍没有
+/// 任何编辑控件。
 class ProfileInfoRow extends StatelessWidget {
   const ProfileInfoRow({
     super.key,
@@ -63,21 +35,33 @@ class ProfileInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
+    Widget content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(width: 88, child: Text(label, style: text.dense)),
+        Expanded(
+          child: ReadOnlyText(value, key: valueKey, style: text.body),
+        ),
+      ],
+    );
+
+    if (readOnly) {
+      content = MergeSemantics(
+        child: Semantics(hint: readOnlyHint ?? '只读字段，不能修改', child: content),
+      );
+      if (readOnlyHint != null) {
+        // 悬停/长按可发现原因；语义已由上面的 Semantics 提供，避免重复播报。
+        content = Tooltip(
+          message: readOnlyHint!,
+          excludeFromSemantics: true,
+          child: content,
+        );
+      }
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(width: 88, child: Text(label, style: text.dense)),
-          Expanded(
-            child: ReadOnlyText(value, key: valueKey, style: text.body),
-          ),
-          if (readOnly) ...<Widget>[
-            const SizedBox(width: AppSpace.xs),
-            ProfileReadOnlyChip(hint: readOnlyHint),
-          ],
-        ],
-      ),
+      child: content,
     );
   }
 }
