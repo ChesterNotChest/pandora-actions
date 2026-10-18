@@ -12,7 +12,6 @@ class GoalColumnFrame extends StatelessWidget {
     required this.title,
     required this.body,
     this.titleSuffix,
-    this.subtitle,
     this.actions = const <Widget>[],
     this.footer,
   });
@@ -22,7 +21,6 @@ class GoalColumnFrame extends StatelessWidget {
 
   /// 标题旁的数量摘要等上下文，不替代标题。
   final String? titleSuffix;
-  final String? subtitle;
   final List<Widget> actions;
 
   /// 内容区（超出时在内容区内滚动）。
@@ -48,7 +46,7 @@ class GoalColumnFrame extends StatelessWidget {
             runSpacing: AppSpace.xs,
             children: <Widget>[
               // 标题与数量摘要可换行：窄列 + 1.3 字号时，固定单行会把
-              // 「展示配置 · 已选 6/10」顶出列区 24 像素。
+              // 「已选 6/10」顶出列区 24 像素。
               Wrap(
                 spacing: AppSpace.xs,
                 runSpacing: AppSpace.xxs,
@@ -73,14 +71,6 @@ class GoalColumnFrame extends StatelessWidget {
                 ),
             ],
           ),
-          if (subtitle != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xxs),
-              child: Text(
-                subtitle!,
-                style: text.dense.copyWith(color: colors.inkMuted),
-              ),
-            ),
           const SizedBox(height: AppSpace.sm),
           Expanded(child: body),
           if (footer != null) ...<Widget>[

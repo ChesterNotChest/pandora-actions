@@ -35,6 +35,11 @@ class AdminGoalController extends ChangeNotifier {
     '当前职位没有新增、编辑或归档目标的权限',
   );
 
+  static const GoalFailure _configDraftLockedFailure = GoalFailure(
+    GoalFailureKind.validation,
+    '配置正在保存，请稍候再修改',
+  );
+
   final Map<String, AdminGoal> _goalCache = <String, AdminGoal>{};
 
   bool _disposed = false;
@@ -52,9 +57,17 @@ class AdminGoalController extends ChangeNotifier {
   GoalListPhase _poolPhase = GoalListPhase.idle;
   GoalFailure? _poolFailure;
   final List<AdminGoal> _pool = <AdminGoal>[];
+
+  /// 服务端已经消费到的下一条目标位置。
+  ///
+  /// 不能使用 `_pool.length`：上游若混入已归档记录，本地过滤后长度会小于
+  /// 服务端已返回的条数，继续按本地长度取下一页会重复读取同一批服务端记录。
+  int _poolNextOffset = 0;
   bool _poolHasMore = false;
   bool _poolLoadingMore = false;
+  Future<void>? _poolLoadMoreInFlight;
   bool _poolRefreshing = false;
+  int? _poolRefreshingEpoch;
   GoalFailure? _poolMoreFailure;
   GoalFailure? _poolReconcileFailure;
   int? _poolTotal;
@@ -65,6 +78,8 @@ class AdminGoalController extends ChangeNotifier {
   List<String> _draftIds = <String>[];
   bool _configSaving = false;
   bool _configRefreshing = false;
+  int? _configRefreshingEpoch;
+  bool _configRecoveryNeeded = false;
   GoalFailure? _configWriteFailure;
   GoalFailure? _configEditFailure;
 
@@ -72,6 +87,7 @@ class AdminGoalController extends ChangeNotifier {
   String? _actionFailureGoalId;
   GoalFailure? _archiveFailure;
   bool _creating = false;
+  bool _archiving = false;
   final Set<String> _busyGoalIds = <String>{};
 
   // ---------------------------------------------------------------- 只读状态
@@ -132,13 +148,27 @@ class AdminGoalController extends ChangeNotifier {
   /// 本地配置编辑被拒绝的原因（例如已达十条）。
   GoalFailure? get configEditFailure => _configEditFailure;
 
+  /// 是否正在保存或归档：此时展示配置的草稿不再接受编辑，避免保存请求
+  /// 发出后又改动草稿、成功回包把新改动覆盖掉。
+  bool get configWriteBusy => _configSaving || _archiving;
+
+  /// 展示配置草稿当前是否可编辑（有权限且没有配置写入在途）。
+  bool get canMutateConfigDraft => canConfigure && !configWriteBusy;
+
+  /// 保存失败后是否需要重新读取配置以取得新的乐观锁版本。
+  bool get configRecoveryNeeded => _configRecoveryNeeded;
+
+  /// 目标池是否有写入在途；刷新与分页在写入期间不发起，避免旧列表覆盖
+  /// 刚确认的写入结果。
+  bool get poolWriteBusy => _creating || _archiving || _busyGoalIds.isNotEmpty;
+
   /// 还能再加入几条（不自动补位，只反映剩余名额）。
   int get configSlots {
     final int left = maxConfigEntries - _draftIds.length;
     return left < 0 ? 0 : left;
   }
 
-  bool get canAddMoreToConfig => canConfigure && configSlots > 0;
+  bool get canAddMoreToConfig => canMutateConfigDraft && configSlots > 0;
 
   bool get creating => _creating;
 
@@ -191,7 +221,9 @@ class AdminGoalController extends ChangeNotifier {
     _configPhase = GoalListPhase.loading;
     _configFailure = null;
     _poolRefreshing = false;
+    _poolRefreshingEpoch = null;
     _configRefreshing = false;
+    _configRefreshingEpoch = null;
     _actionFailure = null;
     _actionFailureGoalId = null;
     _archiveFailure = null;
@@ -258,6 +290,7 @@ class AdminGoalController extends ChangeNotifier {
       _pool
         ..clear()
         ..addAll(ongoing);
+      _poolNextOffset = page.items.length;
       _poolHasMore = page.hasMore;
       _poolTotal = page.total;
       _poolFailure = null;
@@ -288,6 +321,7 @@ class AdminGoalController extends ChangeNotifier {
       _configFailure = null;
       _configWriteFailure = null;
       _configEditFailure = null;
+      _configRecoveryNeeded = false;
       _configPhase = GoalListPhase.ready;
     } catch (error) {
       if (_configStale(epoch)) {
@@ -305,7 +339,7 @@ class AdminGoalController extends ChangeNotifier {
 
   /// 目标池显式刷新：作废本栏在途旧响应；有旧内容时以轻量刷新呈现，不遮旧内容。
   Future<void> refreshPool() async {
-    if (_disposed) {
+    if (_disposed || _poolRefreshing || poolWriteBusy) {
       return;
     }
     final int epoch = ++_poolEpoch;
@@ -314,14 +348,20 @@ class AdminGoalController extends ChangeNotifier {
       _poolPhase = GoalListPhase.loading;
     }
     _poolRefreshing = hadContent;
+    _poolRefreshingEpoch = epoch;
     _poolFailure = null;
     _notify();
-    await _loadPool(epoch);
-    if (_poolStale(epoch)) {
-      return;
+    try {
+      await _loadPool(epoch);
+    } finally {
+      // 写入会推进世代号让在途刷新失效；失效的刷新也必须收掉自己的
+      // 「正在刷新」标记，否则页面会永久停在刷新状态。
+      if (_poolRefreshingEpoch == epoch) {
+        _poolRefreshing = false;
+        _poolRefreshingEpoch = null;
+        _notify();
+      }
     }
-    _poolRefreshing = false;
-    _notify();
   }
 
   /// 展示配置显式刷新。
@@ -329,7 +369,7 @@ class AdminGoalController extends ChangeNotifier {
   /// 未保存草稿**不被覆盖**：本次重读若使配置顺序发生变化且用户仍有未保存修改，
   /// 如实提示「已在别处更新、修改已保留」；服务端顺序未变则不制造冲突提示。
   Future<void> refreshConfig() async {
-    if (_disposed) {
+    if (_disposed || _configRefreshing || configWriteBusy) {
       return;
     }
     final int epoch = ++_configEpoch;
@@ -338,15 +378,23 @@ class AdminGoalController extends ChangeNotifier {
       _configPhase = GoalListPhase.loading;
     }
     _configRefreshing = hadContent;
+    _configRefreshingEpoch = epoch;
     _configFailure = null;
     _notify();
     final List<String> savedBefore = List<String>.from(_configSavedIds);
     final bool hadDraft = configDirty;
-    await _loadConfig(epoch);
+    try {
+      await _loadConfig(epoch);
+    } finally {
+      if (_configRefreshingEpoch == epoch) {
+        _configRefreshing = false;
+        _configRefreshingEpoch = null;
+      }
+    }
     if (_configStale(epoch)) {
+      _notify();
       return;
     }
-    _configRefreshing = false;
     // 只有在「本次重读确实改动了配置」且「用户仍有未保存修改」时才提示已在别处更新：
     // 服务端顺序未变时不要制造冲突感。
     if (hadDraft && configDirty && !listEquals(savedBefore, _configSavedIds)) {
@@ -354,22 +402,41 @@ class AdminGoalController extends ChangeNotifier {
         GoalFailureKind.conflict,
         '配置已在别处更新；你的未保存修改已保留，可保存或撤销',
       );
+      _configRecoveryNeeded = false;
     }
     _notify();
   }
 
   /// 读取目标池下一页；失败保留已加载内容并给出可重试的失败文字。
-  Future<void> loadMorePool() async {
-    if (_disposed || _poolLoadingMore || !_poolHasMore) {
-      return;
+  ///
+  /// 同一时刻只有一个分页请求；[ensurePoolComplete] 会复用在途请求，避免
+  /// 打开选择器时叠加第二次相同读取。
+  Future<void> loadMorePool() {
+    if (_disposed || !_poolHasMore || poolWriteBusy) {
+      return Future<void>.value();
     }
+    final Future<void>? inFlight = _poolLoadMoreInFlight;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final Future<void> future = _runLoadMorePool();
+    _poolLoadMoreInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_poolLoadMoreInFlight, future)) {
+        _poolLoadMoreInFlight = null;
+      }
+    });
+  }
+
+  Future<void> _runLoadMorePool() async {
+    final int offset = _poolNextOffset;
     _poolLoadingMore = true;
     _poolMoreFailure = null;
     _notify();
     final int epoch = _poolEpoch;
     try {
       final GoalPage page = await repository.listOngoingGoals(
-        offset: _pool.length,
+        offset: offset,
         limit: pageSize,
       );
       if (_poolStale(epoch)) {
@@ -384,8 +451,16 @@ class AdminGoalController extends ChangeNotifier {
       ];
       _cacheAll(added);
       _pool.addAll(added);
+      // 以服务端实际消费的条数推进；本地过滤不改变下一页位置。
+      _poolNextOffset = offset + page.items.length;
       _poolHasMore = page.hasMore;
       _poolTotal = page.total ?? _poolTotal;
+      if (page.hasMore && page.items.isEmpty) {
+        _poolMoreFailure = const GoalFailure(
+          GoalFailureKind.unexpected,
+          '没有取得更多目标，请重新读取目标池',
+        );
+      }
     } catch (error) {
       if (_poolStale(epoch)) {
         return;
@@ -395,6 +470,45 @@ class AdminGoalController extends ChangeNotifier {
       _poolLoadingMore = false;
       _notify();
     }
+  }
+
+  /// 把目标池余下各页读完，供选择器展示完整候选。
+  ///
+  /// 读取失败时保留已加载内容并返回 false；调用方不应在候选不完整时打开
+  /// 选择器，否则确认整批名单会把尚未加载的已选目标静默丢掉。
+  Future<bool> ensurePoolComplete() async {
+    if (_disposed || _poolPhase != GoalListPhase.ready || poolWriteBusy) {
+      return false;
+    }
+    var guard = 0;
+    while (_poolHasMore) {
+      final int before = _poolNextOffset;
+      await loadMorePool();
+      if (_poolMoreFailure != null) {
+        return false;
+      }
+      if (!_poolHasMore) {
+        break;
+      }
+      if (_poolNextOffset <= before) {
+        _poolMoreFailure = const GoalFailure(
+          GoalFailureKind.unexpected,
+          '没有取得更多目标，请重新读取目标池',
+        );
+        _notify();
+        return false;
+      }
+      guard += 1;
+      if (guard > 1000) {
+        _poolMoreFailure = const GoalFailure(
+          GoalFailureKind.unexpected,
+          '目标数量异常，请重新读取目标池',
+        );
+        _notify();
+        return false;
+      }
+    }
+    return true;
   }
 
   // ------------------------------------------------------------------ 写入
@@ -420,6 +534,13 @@ class AdminGoalController extends ChangeNotifier {
       return false;
     }
     if (_creating) {
+      return false;
+    }
+    if (_busyGoalIds.isNotEmpty || _archiving) {
+      _setActionFailure(
+        const GoalFailure(GoalFailureKind.validation, '有目标正在处理，请稍候再试'),
+        null,
+      );
       return false;
     }
     _creating = true;
@@ -474,7 +595,11 @@ class AdminGoalController extends ChangeNotifier {
       _setActionFailure(denial, goalId);
       return false;
     }
-    if (_busyGoalIds.contains(goalId)) {
+    if (_creating || _archiving || _busyGoalIds.isNotEmpty) {
+      _setActionFailure(
+        const GoalFailure(GoalFailureKind.validation, '有目标正在处理，请稍候再试'),
+        goalId,
+      );
       return false;
     }
     _busyGoalIds.add(goalId);
@@ -522,10 +647,24 @@ class AdminGoalController extends ChangeNotifier {
       _setActionFailure(denial, goalId);
       return false;
     }
-    if (_busyGoalIds.contains(goalId)) {
+    if (_configSaving) {
+      const GoalFailure failure = GoalFailure(
+        GoalFailureKind.validation,
+        '展示配置正在保存，请稍候再归档',
+      );
+      _archiveFailure = failure;
+      _setActionFailure(failure, goalId);
+      return false;
+    }
+    if (_creating || _archiving || _busyGoalIds.isNotEmpty) {
+      _setActionFailure(
+        const GoalFailure(GoalFailureKind.validation, '有目标正在处理，请稍候再试'),
+        goalId,
+      );
       return false;
     }
     _busyGoalIds.add(goalId);
+    _archiving = true;
     _setActionFailure(null, goalId);
     _archiveFailure = null;
     final int poolEpoch = ++_poolEpoch;
@@ -537,16 +676,33 @@ class AdminGoalController extends ChangeNotifier {
       if (_disposed) {
         return false;
       }
+      final bool keepDraft = configDirty;
       _cacheAll(<AdminGoal>[outcome.archivedGoal]);
+      final bool removedFromPool = _pool.any(
+        (AdminGoal goal) => goal.id == goalId,
+      );
       _pool.removeWhere((AdminGoal goal) => goal.id == goalId);
+      // 服务端列表因归档整体前移一位；若后续重读失败，分页应从调整后的
+      // 位置继续，不能跳过后一条。
+      if (removedFromPool && _poolNextOffset > 0) {
+        _poolNextOffset -= 1;
+      }
       final int? total = _poolTotal;
       if (total != null && total > 0) {
         _poolTotal = total - 1;
       }
-      // 状态变更与配置变更来自同一次提交，本地据此一致收敛。
-      _applySavedConfig(outcome.displayConfig, resetDraft: true);
+      // 状态变更与配置变更来自同一次提交，本地据此一致收敛。用户若在归档
+      // 期间仍有未保存的展示草稿，只剔除已归档目标并保留其余修改。
+      _applySavedConfig(outcome.displayConfig, resetDraft: !keepDraft);
+      if (keepDraft) {
+        _draftIds = <String>[
+          for (final String id in _draftIds)
+            if (id != goalId) id,
+        ];
+      }
       _configWriteFailure = null;
       _configEditFailure = null;
+      _configRecoveryNeeded = false;
       _archiveFailure = null;
       await _reconcilePool(poolEpoch);
       return true;
@@ -560,6 +716,7 @@ class AdminGoalController extends ChangeNotifier {
       _setActionFailure(failure, goalId);
       return false;
     } finally {
+      _archiving = false;
       _busyGoalIds.remove(goalId);
       _notify();
     }
@@ -571,6 +728,10 @@ class AdminGoalController extends ChangeNotifier {
   bool addToConfig(String goalId) {
     if (!canConfigure) {
       _setConfigEditFailure(_configDeniedFailure);
+      return false;
+    }
+    if (configWriteBusy) {
+      _setConfigEditFailure(_configDraftLockedFailure);
       return false;
     }
     final AdminGoal? goal = _goalCache[goalId];
@@ -600,6 +761,10 @@ class AdminGoalController extends ChangeNotifier {
       _setConfigEditFailure(_configDeniedFailure);
       return false;
     }
+    if (configWriteBusy) {
+      _setConfigEditFailure(_configDraftLockedFailure);
+      return false;
+    }
     if (!_draftIds.contains(goalId)) {
       return false;
     }
@@ -612,6 +777,10 @@ class AdminGoalController extends ChangeNotifier {
   bool applyConfigSelection(List<String> goalIds) {
     if (!canConfigure) {
       _setConfigEditFailure(_configDeniedFailure);
+      return false;
+    }
+    if (configWriteBusy) {
+      _setConfigEditFailure(_configDraftLockedFailure);
       return false;
     }
     final List<String> unique = <String>[];
@@ -645,6 +814,10 @@ class AdminGoalController extends ChangeNotifier {
       _setConfigEditFailure(_configDeniedFailure);
       return false;
     }
+    if (configWriteBusy) {
+      _setConfigEditFailure(_configDraftLockedFailure);
+      return false;
+    }
     final List<String>? reordered = GoalDisplayConfigPolicy.reorder(
       _draftIds,
       from,
@@ -664,8 +837,12 @@ class AdminGoalController extends ChangeNotifier {
 
   /// 撤销未保存修改，回到服务端已保存顺序。
   void revertConfigDraft() {
+    if (configWriteBusy) {
+      return;
+    }
     _configEditFailure = null;
     _configWriteFailure = null;
+    _configRecoveryNeeded = false;
     _setDraft(_configSavedIds);
   }
 
@@ -675,11 +852,14 @@ class AdminGoalController extends ChangeNotifier {
       _setConfigEditFailure(_configDeniedFailure);
       return false;
     }
-    if (!configDirty) {
-      return true;
-    }
-    if (_configSaving) {
+    if (_archiving) {
+      _setConfigWriteFailure(
+        const GoalFailure(GoalFailureKind.validation, '正在归档目标，请稍候再保存'),
+      );
       return false;
+    }
+    if (!configDirty || _configSaving) {
+      return !_configSaving;
     }
     final List<String> ids = List<String>.from(_draftIds);
     if (!GoalDisplayConfigPolicy.isValidSelection(ids)) {
@@ -689,6 +869,7 @@ class AdminGoalController extends ChangeNotifier {
       return false;
     }
     _configSaving = true;
+    _configRecoveryNeeded = false;
     _setConfigWriteFailure(null);
     ++_configEpoch; // 作废更早的配置读取，避免旧回包覆盖本次保存
     try {
@@ -697,13 +878,19 @@ class AdminGoalController extends ChangeNotifier {
         return false;
       }
       _applySavedConfig(saved, resetDraft: true);
+      _configWriteFailure = null;
+      _configRecoveryNeeded = false;
+      _configEditFailure = null;
       return true;
     } catch (error) {
       if (_disposed) {
         return false;
       }
-      // 保存失败保留修改，并明确提示未保存。
-      _configWriteFailure = GoalFailure.from(error);
+      // 保存失败保留修改，并明确提示未保存。版本冲突必须重新读取配置取得
+      // 新的 revision 后才能再保存；直接重试会继续冲突。
+      final GoalFailure failure = GoalFailure.from(error);
+      _configWriteFailure = failure;
+      _configRecoveryNeeded = failure.kind == GoalFailureKind.conflict;
       return false;
     } finally {
       _configSaving = false;
@@ -724,10 +911,11 @@ class AdminGoalController extends ChangeNotifier {
   }
 
   void clearConfigWriteFailure() {
-    if (_configWriteFailure == null) {
+    if (_configWriteFailure == null && !_configRecoveryNeeded) {
       return;
     }
     _configWriteFailure = null;
+    _configRecoveryNeeded = false;
     _notify();
   }
 
@@ -850,6 +1038,7 @@ class AdminGoalController extends ChangeNotifier {
       _pool
         ..clear()
         ..addAll(ongoing);
+      _poolNextOffset = page.items.length;
       _poolHasMore = page.hasMore;
       _poolTotal = page.total;
       _poolFailure = null;

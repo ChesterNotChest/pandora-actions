@@ -35,14 +35,15 @@ class GoalPoolColumn extends StatelessWidget {
     return GoalColumnFrame(
       title: '目标池',
       titleSuffix: controller.poolTotal == null
-          ? '进行中'
-          : '进行中 · 共 ${controller.poolTotal} 条',
+          ? null
+          : '共 ${controller.poolTotal} 条',
       actions: <Widget>[
         PaperIconButton(
           glyph: PaperGlyph.refreshHint,
           semanticLabel: '刷新目标池',
           tooltip: '重新读取目标池',
           size: 20,
+          enabled: !controller.poolWriteBusy && !controller.poolRefreshing,
           onPressed: () => controller.refreshPool(),
         ),
         if (controller.canEdit)
@@ -52,7 +53,9 @@ class GoalPoolColumn extends StatelessWidget {
             height: 36,
             // 打开表单不是「提交中」：不要把这个 Future 交给按钮，
             // 否则对话框开着时按钮会一直转圈（也如实反映真实状态）。
-            onPressed: () => unawaited(_openCreate(context)),
+            onPressed: controller.poolWriteBusy
+                ? null
+                : () => unawaited(_openCreate(context)),
           ),
         PaperButton(
           label: '查看归档目标',
@@ -68,7 +71,6 @@ class GoalPoolColumn extends StatelessWidget {
           isEmpty: controller.poolIsEmpty,
         ),
         emptyTitle: '目标池为空',
-        emptyMessage: controller.canEdit ? '当前没有进行中的目标，可先新建目标。' : '当前没有进行中的目标。',
         errorTitle: '目标池读取失败',
         errorMessage: controller.poolFailure?.message,
         onRetry: () => controller.refreshPool(),
@@ -122,7 +124,6 @@ class GoalPoolColumn extends StatelessWidget {
       context,
       title: '新建目标',
       confirmLabel: '创建',
-      helperText: '创建者与最近编辑时间会自动记录。',
       onSubmit: (String value) async {
         final bool ok = await controller.createGoal(value);
         if (ok) {
@@ -160,8 +161,8 @@ class GoalPoolColumn extends StatelessWidget {
       context,
       title: '归档目标',
       message:
-          '确认归档「${goal.text}」？归档立即生效，该目标不再出现在目标池，'
-          '也会从公司十大目标配置中移出，不进入任何审核状态。',
+          '确认归档「${goal.text}」？归档立即生效：该目标不再出现在目标池，'
+          '也会从公司十大目标中移出。',
       confirmLabel: '归档',
       danger: true,
     );
@@ -188,6 +189,8 @@ class _RowActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool busy = controller.isBusy(goal.id);
+    final bool writeBusy = controller.poolWriteBusy;
+    final bool configBusy = controller.configWriteBusy;
     final bool inConfig = controller.configDraftIds.contains(goal.id);
     final bool atLimit = controller.configSlots == 0;
 
@@ -223,7 +226,7 @@ class _RowActions extends StatelessWidget {
             tooltip: tooltip,
             size: 20,
             hitSize: 40,
-            enabled: !inConfig && !atLimit && !busy,
+            enabled: !inConfig && !atLimit && !busy && !configBusy,
             onPressed: () => controller.addToConfig(goal.id),
           ),
         if (controller.canEdit) ...<Widget>[
@@ -234,7 +237,7 @@ class _RowActions extends StatelessWidget {
             tooltip: '编辑目标原文',
             size: 20,
             hitSize: 40,
-            enabled: !busy,
+            enabled: !writeBusy,
             onPressed: onEdit,
           ),
           PaperButton(
@@ -242,7 +245,7 @@ class _RowActions extends StatelessWidget {
             label: '归档',
             variant: PaperButtonVariant.danger,
             height: 32,
-            onPressed: busy ? null : onArchive,
+            onPressed: writeBusy || controller.configSaving ? null : onArchive,
           ),
         ],
       ],
@@ -275,13 +278,6 @@ class _PoolFooter extends StatelessWidget {
               style: text.dense.copyWith(color: colors.inkMuted),
             ),
           ),
-        if (!controller.canEdit)
-          Text(
-            controller.accessResolved
-                ? '当前职位仅可查看目标，不能新建、编辑或归档。'
-                : '当前无法确认修改权限，已按只读呈现。',
-            style: text.dense.copyWith(color: colors.inkMuted),
-          ),
         if (archiveFailure != null)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xxs),
@@ -294,7 +290,7 @@ class _PoolFooter extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.xxs),
             child: Text(
-              '修改已保留，但列表暂时无法刷新：${reconcileFailure.message}',
+              '修改已保存，但列表暂时无法刷新：${reconcileFailure.message}',
               style: text.dense.copyWith(color: colors.danger),
             ),
           ),
@@ -312,7 +308,9 @@ class _PoolFooter extends StatelessWidget {
                 icon: PaperGlyph.refreshHint,
                 variant: PaperButtonVariant.secondary,
                 height: 32,
-                onPressed: () => controller.loadMorePool(),
+                onPressed: controller.poolWriteBusy
+                    ? null
+                    : () => controller.loadMorePool(),
               ),
             ],
           )
@@ -325,10 +323,13 @@ class _PoolFooter extends StatelessWidget {
               label: '加载更多',
               variant: PaperButtonVariant.secondary,
               height: 32,
-              onPressed: () => controller.loadMorePool(),
+              onPressed: controller.poolWriteBusy
+                  ? null
+                  : () => controller.loadMorePool(),
             ),
           )
-        else if (controller.poolPhase == GoalListPhase.ready)
+        else if (controller.poolPhase == GoalListPhase.ready &&
+            controller.poolGoals.isNotEmpty)
           Text('没有更多了', style: text.dense.copyWith(color: colors.inkMuted)),
       ],
     );

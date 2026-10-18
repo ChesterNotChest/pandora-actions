@@ -329,6 +329,117 @@ void main() {
       expect(controller.configWriteFailure?.message, contains('未保存修改已保留'));
     });
 
+    test('版本冲突后重新读取配置可恢复，草稿保留且再次保存成功', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1'), fakeGoal('g2'), fakeGoal('g3')],
+        configIds: <String>['g1', 'g2'],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      controller.removeFromConfig('g1');
+      repository.saveFailure = const GoalFailure(
+        GoalFailureKind.conflict,
+        '配置已在别处更新',
+      );
+
+      expect(await controller.saveConfig(), isFalse);
+      expect(controller.configDirty, isTrue);
+      expect(controller.configRecoveryNeeded, isTrue);
+      expect(controller.configDraftIds, <String>['g2']);
+
+      repository.saveFailure = null;
+      repository.setServerConfig(<String>['g2', 'g3']);
+      await controller.refreshConfig();
+
+      expect(controller.configRecoveryNeeded, isFalse);
+      expect(controller.configDirty, isTrue);
+      expect(controller.configDraftIds, <String>['g2']);
+      expect(controller.configSavedIds, <String>['g2', 'g3']);
+
+      expect(await controller.saveConfig(), isTrue);
+      expect(repository.lastSavedConfigIds, <String>['g2']);
+      expect(controller.configDirty, isFalse);
+      expect(controller.configWriteFailure, isNull);
+    });
+
+    test('保存期间不允许再改草稿，成功后不会吞掉后续修改', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1'), fakeGoal('g2')],
+        configIds: <String>['g1', 'g2'],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      controller.removeFromConfig('g1');
+      final Completer<void> gate = Completer<void>();
+      repository.nextSaveGate = gate;
+      final Future<bool> saving = controller.saveConfig();
+      await pumpEventQueue();
+
+      expect(controller.configWriteBusy, isTrue);
+      expect(controller.canMutateConfigDraft, isFalse);
+      expect(controller.removeFromConfig('g2'), isFalse);
+      expect(controller.configDraftIds, <String>['g2']);
+
+      gate.complete();
+      expect(await saving, isTrue);
+      expect(controller.configDraftIds, <String>['g2']);
+      expect(controller.configDirty, isFalse);
+      expect(repository.lastSavedConfigIds, <String>['g2']);
+    });
+
+    test('刷新被写入作废时收掉刷新标记', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1')],
+        configIds: <String>['g1'],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      final Completer<void> gate = Completer<void>();
+      repository.nextConfigReadGate = gate;
+      final Future<void> refreshing = controller.refreshConfig();
+      await pumpEventQueue();
+      expect(controller.configRefreshing, isTrue);
+
+      expect(await controller.archiveGoal('g1'), isTrue);
+      gate.complete();
+      await refreshing;
+      expect(controller.configRefreshing, isFalse);
+    });
+
+    test('刷新被目标池写入作废时收掉刷新标记', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1')],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      final Completer<void> gate = Completer<void>();
+      repository.nextOngoingGate = gate;
+      final Future<void> refreshing = controller.refreshPool();
+      await pumpEventQueue();
+      expect(controller.poolRefreshing, isTrue);
+
+      expect(await controller.archiveGoal('g1'), isTrue);
+      gate.complete();
+      await refreshing;
+      expect(controller.poolRefreshing, isFalse);
+    });
+
     test('刷新时配置顺序未变则不制造「已在别处更新」，草稿仍保留', () async {
       final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
         ongoing: <AdminGoal>[fakeGoal('g1'), fakeGoal('g2')],
@@ -456,6 +567,79 @@ void main() {
       expect(await controller.archiveGoal('g2'), isTrue);
       expect(repository.lastArchiveConfigIds, <String>['g1']);
       expect(controller.configDraftIds, <String>['g1']);
+    });
+
+    test('归档成功时保留未保存草稿，只移除被归档目标', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1'), fakeGoal('g2'), fakeGoal('g3')],
+        configIds: <String>['g1', 'g2', 'g3'],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      // 先制造一个未保存草稿：移出 g2，顺序变为 g1、g3。
+      controller.removeFromConfig('g2');
+      expect(controller.configDirty, isTrue);
+
+      // 归档草稿中的 g1；服务端权威配置变为 g2、g3。
+      expect(await controller.archiveGoal('g1'), isTrue);
+
+      expect(controller.configSavedIds, <String>['g2', 'g3']);
+      expect(controller.configDraftIds, <String>['g3']);
+      expect(controller.configDirty, isTrue);
+
+      expect(await controller.saveConfig(), isTrue);
+      expect(repository.lastSavedConfigIds, <String>['g3']);
+    });
+
+    test('写入成功但目标池重读失败时保留已确认结果并如实提示', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1')],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      repository.ongoingFailure = const GoalFailure(
+        GoalFailureKind.network,
+        '列表暂时不可用',
+      );
+
+      expect(await controller.createGoal('重读失败的新目标'), isTrue);
+      expect(controller.actionFailure, isNull);
+      expect(controller.poolReconcileFailure?.message, '列表暂时不可用');
+      expect(
+        controller.poolGoals.map((AdminGoal goal) => goal.text),
+        contains('重读失败的新目标'),
+      );
+    });
+
+    test('归档成功但目标池重读失败时展示配置仍同步移除并如实提示', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1'), fakeGoal('g2')],
+        configIds: <String>['g1', 'g2'],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      repository.ongoingFailure = const GoalFailure(
+        GoalFailureKind.network,
+        '列表暂时不可用',
+      );
+
+      expect(await controller.archiveGoal('g1'), isTrue);
+      expect(_ids(controller.poolGoals), <String>['g2']);
+      expect(controller.configSavedIds, <String>['g2']);
+      expect(controller.archiveFailure, isNull);
+      expect(controller.poolReconcileFailure?.message, '列表暂时不可用');
     });
 
     test('归档成功后归档页数据源包含该目标', () async {
@@ -661,6 +845,68 @@ void main() {
       expect(controller.poolGoals, hasLength(25));
       expect(controller.poolHasMore, isFalse);
       expect(controller.poolMoreFailure, isNull);
+    });
+
+    test('按服务端已消费条数翻页：上游混入已归档记录也不重复或漏页', () async {
+      final List<AdminGoal> mixed = <AdminGoal>[
+        fakeGoal('a1', status: GoalStatus.archived),
+        fakeGoal('a2', status: GoalStatus.archived),
+        fakeGoal('a3', status: GoalStatus.archived),
+        ...List<AdminGoal>.generate(27, (int i) => fakeGoal('g${i + 1}')),
+      ];
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: mixed,
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+        pageSize: 20,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      expect(controller.poolGoals, hasLength(17));
+      expect(controller.poolHasMore, isTrue);
+
+      await controller.loadMorePool();
+
+      expect(repository.ongoingOffsets, <int>[0, 20]);
+      expect(controller.poolHasMore, isFalse);
+      expect(controller.poolGoals, hasLength(27));
+      expect(
+        controller.poolGoals.any((AdminGoal goal) => goal.id.startsWith('a')),
+        isFalse,
+      );
+      expect(
+        controller.poolGoals.map((AdminGoal goal) => goal.id).toSet(),
+        hasLength(27),
+      );
+    });
+
+    test('选择器读取完全部分页，后页候选与已选目标都可保留', () async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: List<AdminGoal>.generate(45, (int i) => fakeGoal('g${i + 1}')),
+        configIds: <String>['g41'],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+        pageSize: 20,
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      expect(controller.poolHasMore, isTrue);
+      expect(controller.configDraftIds, <String>['g41']);
+
+      expect(await controller.ensurePoolComplete(), isTrue);
+
+      expect(repository.ongoingOffsets, <int>[0, 20, 40]);
+      expect(controller.poolHasMore, isFalse);
+      expect(controller.poolGoals, hasLength(45));
+      expect(
+        controller.poolGoals.map((AdminGoal goal) => goal.id),
+        contains('g45'),
+      );
+      expect(controller.configDraftIds, <String>['g41']);
     });
 
     test('加载更多失败保留已加载内容且不显示为已到末尾', () async {

@@ -18,14 +18,12 @@ class GoalEditDialog extends StatefulWidget {
     required this.onSubmit,
     this.initialText,
     this.fieldLabel = '目标原文',
-    this.helperText,
   });
 
   final String title;
   final String confirmLabel;
   final String? initialText;
   final String fieldLabel;
-  final String? helperText;
 
   /// 返回 `null` 表示成功；返回文字表示失败原因。
   final Future<String?> Function(String text) onSubmit;
@@ -37,7 +35,6 @@ class GoalEditDialog extends StatefulWidget {
     required Future<String?> Function(String text) onSubmit,
     String? initialText,
     String fieldLabel = '目标原文',
-    String? helperText,
   }) {
     return showDialog<bool>(
       context: context,
@@ -47,7 +44,6 @@ class GoalEditDialog extends StatefulWidget {
         onSubmit: onSubmit,
         initialText: initialText,
         fieldLabel: fieldLabel,
-        helperText: helperText,
       ),
     );
   }
@@ -119,8 +115,6 @@ class _GoalEditDialogState extends State<GoalEditDialog> {
             PaperTextField(
               label: widget.fieldLabel,
               controller: _controller,
-              hintText: '填写目标的完整原文',
-              helperText: widget.helperText,
               errorText: _fieldError,
               minLines: 2,
               maxLines: 4,
@@ -147,7 +141,11 @@ class _GoalEditDialogState extends State<GoalEditDialog> {
               ? null
               : () => Navigator.of(context).pop(false),
         ),
-        PaperButton(label: widget.confirmLabel, height: 40, onPressed: _submit),
+        PaperButton(
+          label: widget.confirmLabel,
+          height: 40,
+          onPressed: _submitting ? null : _submit,
+        ),
       ],
     );
   }

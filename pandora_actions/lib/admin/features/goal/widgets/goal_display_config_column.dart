@@ -31,18 +31,19 @@ class GoalDisplayConfigColumn extends StatelessWidget {
     final List<AdminGoal> goals = controller.configDraftGoals;
     final bool editable = controller.canConfigure;
     final String configSummary =
-        '展示配置 · 已选 ${goals.length}/${AdminGoalController.maxConfigEntries}';
+        '已选 ${goals.length}/${AdminGoalController.maxConfigEntries}';
+    final bool configBusy = controller.configWriteBusy;
 
     return GoalColumnFrame(
       title: '公司十大目标',
       titleSuffix: configSummary,
-      subtitle: '选取与顺序独立保存，不影响目标本身。',
       actions: <Widget>[
         PaperIconButton(
           glyph: PaperGlyph.refreshHint,
           semanticLabel: '刷新公司十大目标配置',
           tooltip: '重新读取展示配置（不覆盖未保存修改）',
           size: 20,
+          enabled: !configBusy && !controller.configRefreshing,
           onPressed: () => controller.refreshConfig(),
         ),
         if (editable)
@@ -52,13 +53,14 @@ class GoalDisplayConfigColumn extends StatelessWidget {
             variant: PaperButtonVariant.secondary,
             height: 36,
             // 打开选择器不是「提交中」：不要把 Future 交给按钮，避免常驻转圈。
-            onPressed: () => unawaited(_openPicker(context)),
+            onPressed: configBusy || controller.poolWriteBusy
+                ? null
+                : () => unawaited(_openPicker(context)),
           ),
       ],
       body: AsyncRegion(
         phase: goalAsyncPhase(controller.configPhase, isEmpty: goals.isEmpty),
         emptyTitle: '尚未配置公司十大目标',
-        emptyMessage: editable ? '从目标池显式选择最多十条进行中的目标。' : '管理员尚未配置公司十大目标。',
         errorTitle: '展示配置读取失败',
         errorMessage: controller.configFailure?.message,
         onRetry: () => controller.refreshConfig(),
@@ -99,6 +101,7 @@ class GoalDisplayConfigColumn extends StatelessWidget {
               goal: goal,
               index: index,
               editable: editable,
+              draftEnabled: controller.canMutateConfigDraft,
               isFirst: index == 0,
               isLast: index == goals.length - 1,
               controller: controller,
@@ -106,12 +109,25 @@ class GoalDisplayConfigColumn extends StatelessWidget {
           },
         ),
       ),
-      footer: _ConfigFooter(controller: controller),
+      footer: editable ? _ConfigFooter(controller: controller) : null,
     );
   }
 
   Future<void> _openPicker(BuildContext context) async {
     controller.clearConfigEditFailure();
+    // 候选必须完整：选择器确认的是整批名单，不能把尚未翻到页的已选目标
+    // 当成未选择而静默丢掉。
+    final bool complete = await controller.ensurePoolComplete();
+    if (!context.mounted) {
+      return;
+    }
+    if (!complete) {
+      final String message =
+          controller.poolMoreFailure?.message ?? '暂时无法读取全部目标，请稍后重试';
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     await GoalPickerDialog.show(
       context,
       candidates: controller.poolGoals,
@@ -134,6 +150,7 @@ class _ConfigRow extends StatelessWidget {
     required this.goal,
     required this.index,
     required this.editable,
+    required this.draftEnabled,
     required this.isFirst,
     required this.isLast,
     required this.controller,
@@ -142,6 +159,7 @@ class _ConfigRow extends StatelessWidget {
   final AdminGoal goal;
   final int index;
   final bool editable;
+  final bool draftEnabled;
   final bool isFirst;
   final bool isLast;
   final AdminGoalController controller;
@@ -167,10 +185,11 @@ class _ConfigRow extends StatelessWidget {
                 key: ValueKey<String>('goal-config-handle-${goal.id}'),
                 index: index,
                 goalText: goal.text,
-                onMoveUp: isFirst
+                enabled: draftEnabled,
+                onMoveUp: isFirst || !draftEnabled
                     ? null
                     : () => controller.moveConfigEntryBy(index, -1),
-                onMoveDown: isLast
+                onMoveDown: isLast || !draftEnabled
                     ? null
                     : () => controller.moveConfigEntryBy(index, 1),
               ),
@@ -193,6 +212,7 @@ class _ConfigRow extends StatelessWidget {
               GoalRemoveButton(
                 key: ValueKey<String>('goal-config-remove-${goal.id}'),
                 goalText: goal.text,
+                enabled: draftEnabled,
                 onPressed: () => controller.removeFromConfig(goal.id),
               ),
           ],
@@ -213,57 +233,51 @@ class _ConfigFooter extends StatelessWidget {
     final text = AppTheme.text(context);
     final GoalFailure? editFailure = controller.configEditFailure;
     final GoalFailure? writeFailure = controller.configWriteFailure;
-    final bool canRevert = controller.configDirty;
-    final bool canSave = controller.configDirty && !controller.configSaving;
+    final bool canRevert =
+        controller.configDirty && !controller.configWriteBusy;
+    final bool canSave = controller.configDirty && !controller.configWriteBusy;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!controller.canConfigure)
-          Text(
-            controller.accessResolved
-                ? '当前职位仅可查看公司十大目标，不能修改配置。'
-                : '当前无法确认修改权限，已按只读呈现。',
-            style: text.dense.copyWith(color: colors.inkMuted),
-          )
-        else
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.xxs,
-            children: <Widget>[
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.xs,
+          runSpacing: AppSpace.xxs,
+          children: <Widget>[
+            if (controller.configDirty)
               Text(
-                controller.configDirty ? '有未保存的修改' : '配置已保存',
+                '有未保存的修改',
                 style: text.dense.copyWith(color: colors.inkMuted),
               ),
-              Wrap(
-                spacing: AppSpace.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  PaperButton(
-                    label: '撤销修改',
-                    variant: PaperButtonVariant.secondary,
-                    height: 32,
-                    onPressed: canRevert
-                        ? () => controller.revertConfigDraft()
-                        : null,
-                  ),
-                  PaperButton(
-                    label: '保存配置',
-                    icon: PaperGlyph.save,
-                    height: 32,
-                    onPressed: canSave ? () => controller.saveConfig() : null,
-                  ),
-                ],
-              ),
-            ],
-          ),
+            Wrap(
+              spacing: AppSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                PaperButton(
+                  label: '撤销修改',
+                  variant: PaperButtonVariant.secondary,
+                  height: 32,
+                  onPressed: canRevert
+                      ? () => controller.revertConfigDraft()
+                      : null,
+                ),
+                PaperButton(
+                  label: '保存配置',
+                  icon: PaperGlyph.save,
+                  height: 32,
+                  onPressed: canSave ? () => controller.saveConfig() : null,
+                ),
+              ],
+            ),
+          ],
+        ),
         if (controller.configRefreshing)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs),
             child: Text(
-              '正在重新读取配置…',
+              '正在重新读取…',
               style: text.dense.copyWith(color: colors.inkMuted),
             ),
           ),
@@ -278,12 +292,32 @@ class _ConfigFooter extends StatelessWidget {
         if (writeFailure != null)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs),
-            child: Text(
-              controller.configDirty
-                  ? '保存失败：${writeFailure.message}；'
-                        '你的修改仍保留在页面上，尚未保存。'
-                  : writeFailure.message,
-              style: text.dense.copyWith(color: colors.danger),
+            child: Wrap(
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text(
+                  // 读到的服务端配置变化不等于本次保存失败；只有真正的写入
+                  // 失败才加“保存失败”，避免把别处更新误报成没保存。
+                  controller.configDirty &&
+                          (controller.configRecoveryNeeded ||
+                              writeFailure.kind != GoalFailureKind.conflict)
+                      ? '保存失败：${writeFailure.message}。你的修改仍未保存。'
+                      : writeFailure.message,
+                  style: text.dense.copyWith(color: colors.danger),
+                ),
+                if (controller.configRecoveryNeeded)
+                  PaperButton(
+                    label: '重新读取配置',
+                    icon: PaperGlyph.refreshHint,
+                    variant: PaperButtonVariant.secondary,
+                    height: 32,
+                    onPressed: controller.configWriteBusy
+                        ? null
+                        : () => controller.refreshConfig(),
+                  ),
+              ],
             ),
           ),
       ],

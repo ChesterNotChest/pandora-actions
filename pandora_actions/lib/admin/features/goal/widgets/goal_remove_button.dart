@@ -22,7 +22,7 @@ class GoalRemoveButton extends StatelessWidget {
   Widget build(BuildContext context) => PaperIconButton(
     glyph: PaperGlyph.remove,
     semanticLabel: '$actionLabel：$goalText',
-    tooltip: '$actionLabel（只移出配置，不删除、不归档）',
+    tooltip: actionLabel,
     onPressed: onPressed,
     enabled: enabled,
     focusNode: focusNode,
