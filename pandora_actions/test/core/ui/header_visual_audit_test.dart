@@ -18,11 +18,12 @@ import '../../field/profile/profile_test_doubles.dart';
 
 /// 页眉实际生产 Widget 的窄屏/大字渲染证据。
 ///
-/// - 真实页面：首页（含新建动作 / 空页眉）与「我的」概览（空页眉）、
-///   编辑子页（返回 + 本人姓名上下文）；
+/// - 真实页面：首页（无完整页眉 + 圆形新建 / 无动作留白）与「我的」概览
+///   （标准空页眉）、编辑子页（标准页眉 + 返回 + 本人姓名上下文）；
 /// - 360×800 / 390×844，1.3 字号，浅/深色；
 /// - 加载内嵌 NotoSansSC 与 MaterialIcons；
-/// - 每个例子同时断言页眉标准高度、安全区、内容约束与必要动作。
+/// - 首页断言状态栏安全区 + 48px 紧凑顶部、36/48 圆形新建可达；其他页
+///   继续断言页眉标准高度、安全区、内容约束与必要动作。
 void main() {
   const Size phoneSmall = Size(360, 800);
   const Size phoneLarge = Size(390, 844);
@@ -41,101 +42,98 @@ void main() {
         testWidgets('${viewport.width.toInt()}x${viewport.height.toInt()} / '
             '1.3 / ${brightness == Brightness.dark ? 'dark' : 'light'} / '
             '${example.label}', (WidgetTester tester) async {
+          bool createTapped = false;
           await _pumpHeaderPage(
             tester,
             viewport: viewport,
             brightness: brightness,
-            page: _pageFor(example),
+            page: _pageFor(example, onCreate: () => createTapped = true),
             selectedIndex: example.isProfile ? 4 : 0,
             settle: example.isProfile,
           );
 
           expect(tester.takeException(), isNull);
-          final Finder header = find.byType(PageHeader);
-          expect(header, findsOneWidget, reason: '${example.label} 必须保留页眉');
-          expect(
-            tester.getSize(header).height,
-            PageHeader.standardHeight + 24,
-            reason: '标准页眉高度 + 状态栏安全区，不能被压缩',
-          );
 
-          final Material material = tester.widget<Material>(
-            find.descendant(of: header, matching: find.byType(Material)).first,
-          );
-          expect(material.color, AppColors.of(brightness).paper);
-          expect(material.elevation, 0);
-          expect(
-            find.descendant(of: header, matching: find.byType(Divider)),
-            findsNothing,
-          );
-          // 页眉内不得出现栏目名或页面类型标题。
-          for (final String forbidden in <String>[
-            '主页',
-            '视图',
-            '日志',
-            'AI 分析',
-            '我的',
-            '任务详情',
-            '刷新',
-            '更多',
-          ]) {
+          if (example.isHome) {
+            _expectHomeCompactTop(tester, example);
+            if (example == _HeaderExample.homeAction) {
+              final Finder plus = find.byTooltip('新建任务');
+              final Rect hit = tester.getRect(plus);
+              // 命中区边缘在 36px 可视圆之外，仍必须可触发。
+              await tester.tapAt(hit.topLeft + const Offset(2, 2));
+              await tester.pump();
+              expect(createTapped, isTrue);
+            }
+          } else {
+            final Finder header = find.byType(PageHeader);
+            expect(header, findsOneWidget, reason: '${example.label} 必须保留页眉');
             expect(
-              find.descendant(of: header, matching: find.text(forbidden)),
-              findsNothing,
-              reason: '${example.label} 页眉出现了「$forbidden」',
+              tester.getSize(header).height,
+              PageHeader.standardHeight + 24,
+              reason: '标准页眉高度 + 状态栏安全区，不能被压缩',
             );
-          }
 
-          final Finder headerIcons = find.descendant(
-            of: header,
-            matching: find.byType(PaperIconButton),
-          );
-          switch (example) {
-            case _HeaderExample.homeAction:
-              final Finder create = find.descendant(
-                of: header,
-                matching: find.byTooltip('新建任务'),
-              );
-              expect(create, findsOneWidget);
-              expect(headerIcons, findsOneWidget);
+            final Material material = tester.widget<Material>(
+              find
+                  .descendant(of: header, matching: find.byType(Material))
+                  .first,
+            );
+            expect(material.color, AppColors.of(brightness).paper);
+            expect(material.elevation, 0);
+            expect(
+              find.descendant(of: header, matching: find.byType(Divider)),
+              findsNothing,
+            );
+            // 页眉内不得出现栏目名或页面类型标题。
+            for (final String forbidden in <String>[
+              '主页',
+              '视图',
+              '日志',
+              'AI 分析',
+              '我的',
+              '任务详情',
+              '刷新',
+              '更多',
+            ]) {
               expect(
-                tester.getSize(headerIcons).height,
-                greaterThanOrEqualTo(AppIconSize.headerHit),
-              );
-              expect(
-                find.descendant(of: header, matching: find.byType(Text)),
+                find.descendant(of: header, matching: find.text(forbidden)),
                 findsNothing,
-                reason: '首页页眉只放真实动作，不造栏目名',
+                reason: '${example.label} 页眉出现了「$forbidden」',
               );
-            case _HeaderExample.homeEmpty:
-              expect(headerIcons, findsNothing);
-              expect(
-                find.descendant(of: header, matching: find.byType(Text)),
-                findsNothing,
-              );
-            case _HeaderExample.profileEmpty:
-              expect(headerIcons, findsNothing);
-              expect(
-                find.descendant(of: header, matching: find.byType(Text)),
-                findsNothing,
-              );
-              expect(header.hitTestable(), findsOneWidget);
-            case _HeaderExample.profileEditBack:
-              final Finder back = find.descendant(
-                of: header,
-                matching: find.byTooltip('返回上一页'),
-              );
-              expect(back, findsOneWidget);
-              expect(headerIcons, findsOneWidget);
-              expect(
-                tester.getSize(headerIcons).height,
-                greaterThanOrEqualTo(AppIconSize.headerHit),
-              );
-              expect(
-                find.descendant(of: header, matching: find.text('张三')),
-                findsOneWidget,
-                reason: '子页页眉保留真实上下文（本人姓名），不显示页面类型标题',
-              );
+            }
+
+            final Finder headerIcons = find.descendant(
+              of: header,
+              matching: find.byType(PaperIconButton),
+            );
+            switch (example) {
+              case _HeaderExample.profileEmpty:
+                expect(headerIcons, findsNothing);
+                expect(
+                  find.descendant(of: header, matching: find.byType(Text)),
+                  findsNothing,
+                );
+                expect(header.hitTestable(), findsOneWidget);
+              case _HeaderExample.profileEditBack:
+                final Finder back = find.descendant(
+                  of: header,
+                  matching: find.byTooltip('返回上一页'),
+                );
+                expect(back, findsOneWidget);
+                expect(headerIcons, findsOneWidget);
+                expect(
+                  tester.getSize(headerIcons).height,
+                  greaterThanOrEqualTo(AppIconSize.headerHit),
+                );
+                expect(
+                  find.descendant(of: header, matching: find.text('张三')),
+                  findsOneWidget,
+                  reason: '子页页眉保留真实上下文（本人姓名），不显示页面类型标题',
+                );
+              case _HeaderExample.homeAction:
+              case _HeaderExample.homeEmpty:
+                fail('首页应走紧凑顶部断言，不应进入标准页眉分支');
+            }
           }
 
           final String path = await _captureHeaderPng(tester, token);
@@ -147,8 +145,8 @@ void main() {
 }
 
 enum _HeaderExample {
-  homeAction('首页（含新建动作）', 'home-action', isProfile: false),
-  homeEmpty('首页（空页眉）', 'home-empty', isProfile: false),
+  homeAction('首页（无完整页眉 + 新建动作）', 'home-action', isProfile: false),
+  homeEmpty('首页（无完整页眉 + 空动作留白）', 'home-empty', isProfile: false),
   profileEmpty('我的概览（空页眉）', 'profile-empty', isProfile: true),
   profileEditBack('编辑子页（返回 + 姓名）', 'profile-edit-back', isProfile: true);
 
@@ -157,13 +155,15 @@ enum _HeaderExample {
   final String label;
   final String token;
   final bool isProfile;
+
+  bool get isHome => !isProfile;
 }
 
-Widget _pageFor(_HeaderExample example) {
+Widget _pageFor(_HeaderExample example, {VoidCallback? onCreate}) {
   switch (example) {
     case _HeaderExample.homeAction:
       return FieldPageActionsScope(
-        actions: _homeActions(withCreate: true),
+        actions: _homeActions(withCreate: true, onCreate: onCreate),
         child: FieldHomePage(
           repository: readyHomeRepository(),
           clock: TestHomeClock(DateTime(2026, 9, 20)),
@@ -191,13 +191,66 @@ Widget _pageFor(_HeaderExample example) {
   }
 }
 
-FieldPageActions _homeActions({required bool withCreate}) => FieldPageActions(
+FieldPageActions _homeActions({
+  required bool withCreate,
+  VoidCallback? onCreate,
+}) => FieldPageActions(
   openTaskDetail: (_) {},
   openJournalDetail: (_) {},
   setJournalFace: (_) {},
   goToBranch: (_) {},
-  openTaskCreate: withCreate ? () {} : null,
+  openTaskCreate: withCreate ? (onCreate ?? () {}) : null,
 );
+
+/// 首页明确局部例外：无 PageHeader，顶部安全区 24 + 紧凑操作区 48。
+void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
+  expect(find.byType(PageHeader), findsNothing, reason: '首页不应有完整页眉');
+
+  final Finder page = find.byType(FieldHomePage);
+  expect(page, findsOneWidget);
+  final Finder scaffoldFinder = find.descendant(
+    of: page,
+    matching: find.byType(Scaffold),
+  );
+  expect(scaffoldFinder, findsOneWidget);
+  expect(tester.widget<Scaffold>(scaffoldFinder).appBar, isNull);
+
+  final Finder topAction = find.byKey(FieldHomePage.topActionKey);
+  expect(topAction, findsOneWidget);
+  final Rect topRect = tester.getRect(topAction);
+  expect(topRect.top, closeTo(24, 0.5), reason: 'SafeArea 状态栏 24 必须保留');
+  expect(topRect.height, 48, reason: '紧凑顶部操作区固定 48');
+  expect(
+    find.descendant(of: topAction, matching: find.byType(Text)),
+    findsNothing,
+    reason: '顶部只放圆形动作或留白，不造标题',
+  );
+
+  if (example == _HeaderExample.homeAction) {
+    final Finder plus = find.byTooltip('新建任务');
+    expect(plus, findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(FieldHomePage.createTaskVisualKey)),
+      const Size(36, 36),
+      reason: '圆新建可视 36',
+    );
+    final Rect hit = tester.getRect(plus);
+    expect(hit.width, greaterThanOrEqualTo(48), reason: '圆新建命中宽至少 48');
+    expect(hit.height, greaterThanOrEqualTo(48), reason: '圆新建命中高至少 48');
+    expect(hit.left, greaterThanOrEqualTo(topRect.left));
+    expect(hit.top, greaterThanOrEqualTo(topRect.top));
+    expect(hit.right, lessThanOrEqualTo(topRect.right + 0.5));
+    expect(hit.bottom, lessThanOrEqualTo(topRect.bottom + 0.5));
+  } else {
+    expect(find.byTooltip('新建任务'), findsNothing);
+    expect(find.byKey(FieldHomePage.createTaskVisualKey), findsNothing);
+    expect(
+      find.descendant(of: topAction, matching: find.byType(PaperIconButton)),
+      findsNothing,
+    );
+    expect(topRect.height, 48, reason: '无动作仍保留同一 48 空白');
+  }
+}
 
 const Key _boundaryKey = Key('header-audit-boundary');
 

@@ -24,7 +24,7 @@ import 'package:pandora_actions/field/pages/field_home_page.dart';
 /// - 仓库是测试端口替身，不进入生产代码。
 class HomeTestRepository implements FieldHomeRepository {
   List<HomeGoalSummary> goals = const <HomeGoalSummary>[];
-  List<HomeCompanyTaskEntry> companyTasks = const <HomeCompanyTaskEntry>[];
+  List<HomeTaskSummary> companyTasks = const <HomeTaskSummary>[];
   List<HomeTaskSummary> related = const <HomeTaskSummary>[];
   List<HomeJournalSummary> journals = const <HomeJournalSummary>[];
 
@@ -35,7 +35,7 @@ class HomeTestRepository implements FieldHomeRepository {
 
   /// 非空时该格保持读取中，直到测试主动完成它。
   Completer<List<HomeGoalSummary>>? goalsGate;
-  Completer<List<HomeCompanyTaskEntry>>? companyTasksGate;
+  Completer<List<HomeTaskSummary>>? companyTasksGate;
   Completer<List<HomeTaskSummary>>? relatedGate;
   Completer<List<HomeJournalSummary>>? journalsGate;
 
@@ -61,9 +61,9 @@ class HomeTestRepository implements FieldHomeRepository {
   }
 
   @override
-  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks() {
+  Future<List<HomeTaskSummary>> loadCompanyTopTasks() {
     companyTaskCalls++;
-    return _answer<HomeCompanyTaskEntry>(
+    return _answer<HomeTaskSummary>(
       companyTasks,
       companyTasksError,
       companyTasksGate,
@@ -105,8 +105,8 @@ HomeJournalSummary testJournal(String id, DateTime date) =>
 
 HomeTestRepository readyHomeRepository() => HomeTestRepository()
   ..goals = <HomeGoalSummary>[testGoal('g1')]
-  ..companyTasks = <HomeCompanyTaskEntry>[
-    HomeCompanyTaskEntry(task: testTask('t1', dueAt: DateTime(2026, 9, 22))),
+  ..companyTasks = <HomeTaskSummary>[
+    testTask('t1', dueAt: DateTime(2026, 9, 22)),
   ]
   ..related = <HomeTaskSummary>[testTask('r1')]
   ..journals = <HomeJournalSummary>[testJournal('j1', DateTime(2026, 9, 20))];
@@ -133,7 +133,7 @@ HomeTestRepository failedHomeRepository() => HomeTestRepository()
 
 HomeTestRepository loadingHomeRepository() => HomeTestRepository()
   ..goalsGate = Completer<List<HomeGoalSummary>>()
-  ..companyTasksGate = Completer<List<HomeCompanyTaskEntry>>()
+  ..companyTasksGate = Completer<List<HomeTaskSummary>>()
   ..relatedGate = Completer<List<HomeTaskSummary>>()
   ..journalsGate = Completer<List<HomeJournalSummary>>();
 
@@ -207,6 +207,7 @@ Future<void> pumpHomeAudit(
   required Brightness brightness,
   double textScale = 1.3,
   bool withNavigation = true,
+  FieldPageActions? actions,
 }) async {
   await loadEmbeddedHomeFont();
   tester.view.physicalSize = viewport;
@@ -219,6 +220,7 @@ Future<void> pumpHomeAudit(
       brightness: brightness,
       textScale: textScale,
       withNavigation: withNavigation,
+      actions: actions,
     ),
   );
   await tester.pump();
@@ -231,19 +233,22 @@ Widget homeAuditApp({
   required Brightness brightness,
   double textScale = 1.3,
   bool withNavigation = true,
+  FieldPageActions? actions,
 }) {
   final Widget page = FieldHomePage(
     repository: repository,
     clock: TestHomeClock(DateTime(2026, 9, 20)),
   );
   final Widget scoped = FieldPageActionsScope(
-    actions: FieldPageActions(
-      openTaskDetail: (_) {},
-      openTaskCreate: () {},
-      openJournalDetail: (_) {},
-      setJournalFace: (_) {},
-      goToBranch: (_) {},
-    ),
+    actions:
+        actions ??
+        FieldPageActions(
+          openTaskDetail: (_) {},
+          openTaskCreate: () {},
+          openJournalDetail: (_) {},
+          setJournalFace: (_) {},
+          goToBranch: (_) {},
+        ),
     child: page,
   );
 
@@ -300,14 +305,18 @@ Widget homeAuditApp({
   );
 }
 
-Future<String> captureHomeAuditPng(WidgetTester tester, String name) async {
+Future<String> captureHomeAuditPng(
+  WidgetTester tester,
+  String name, {
+  Directory? outputDirectory,
+}) async {
   final RenderRepaintBoundary boundary = tester
       .renderObject<RenderRepaintBoundary>(find.byKey(homeAuditBoundaryKey));
 
   // `toImage` / `toByteData` / 文件写入都必须整体放在 runAsync 里：
   // 只包其中一段会让 fakeAsync 与真实异步互相等待，测试写完文件也不退出。
   final String? path = await tester.runAsync<String>(() async {
-    final Directory output = _outputDirectory();
+    final Directory output = outputDirectory ?? _defaultOutputDirectory();
     final ui.Image image = await boundary.toImage(pixelRatio: 3);
     final ByteData? data = await image.toByteData(
       format: ui.ImageByteFormat.png,
@@ -326,20 +335,28 @@ Future<String> captureHomeAuditPng(WidgetTester tester, String name) async {
   return path;
 }
 
-Directory _outputDirectory() {
+/// `.cache/ui-audit/` 下的审计输出目录；供需要显式选择落盘位置的新审计使用。
+///
+/// [relativePath] 使用 `/` 分隔，例如 `home-ongoing-compact` 或
+/// `fixes/shared-home`；内部按当前平台分隔符拼装。
+Directory homeAuditCacheDirectory(String relativePath) {
   final Directory packageRoot = Directory.current;
   final Directory repoRoot = packageRoot.parent.path.endsWith('pandora-actions')
       ? packageRoot.parent
       : packageRoot;
+  final String suffix = relativePath.split('/').join(Platform.pathSeparator);
   final Directory output = Directory(
     '${repoRoot.path}${Platform.pathSeparator}.cache'
     '${Platform.pathSeparator}ui-audit'
-    '${Platform.pathSeparator}fixes'
-    '${Platform.pathSeparator}shared-home',
+    '${Platform.pathSeparator}$suffix',
   );
   output.createSync(recursive: true);
   return output;
 }
+
+/// 既有首页审计画廊的默认输出位置，保持原目录不变。
+Directory _defaultOutputDirectory() =>
+    homeAuditCacheDirectory('fixes/shared-home');
 
 String viewportToken(Size size) =>
     '${size.width.toInt()}x${size.height.toInt()}';

@@ -120,9 +120,14 @@ void main() {
           expect(tester.takeException(), isNull);
 
           _expectFourEqualCells(tester);
-          expect(find.text('暂无内容'), findsNWidgets(4));
+          expect(find.text('暂无内容'), findsNWidgets(3));
+          expect(
+            find.text(HomeSectionId.recentJournals.emptyTitle),
+            findsOneWidget,
+          );
           expect(find.text('重新读取'), findsNothing);
-          expect(find.byType(PaperButton), findsNothing);
+          expect(find.widgetWithText(PaperButton, '重新读取'), findsNothing);
+          expect(find.widgetWithText(PaperButton, '写今天的日志'), findsOneWidget);
           for (final HomeSectionId id in HomeSectionId.values) {
             _expectTitleNotTruncated(tester, id);
             _expectSectionMessageNotTruncated(tester, id, id.emptyMessage);
@@ -169,9 +174,10 @@ void main() {
           expect(repository.companyTaskCalls, 2);
           expect(repository.relatedCalls, 2);
           expect(repository.journalCalls, 2);
-          // 刷新后仍是空态，仍没有可见重试。
+          // 刷新后仍是空态，仍没有可见重试；业务写日志入口保留。
           expect(find.text('重新读取'), findsNothing);
-          expect(find.byType(PaperButton), findsNothing);
+          expect(find.widgetWithText(PaperButton, '重新读取'), findsNothing);
+          expect(find.widgetWithText(PaperButton, '写今天的日志'), findsOneWidget);
         });
       }
     }
@@ -318,7 +324,7 @@ void main() {
 
     // 让四个读取都停在在途状态，再连续触发两次辅助刷新。
     repository.goalsGate = Completer<List<HomeGoalSummary>>();
-    repository.companyTasksGate = Completer<List<HomeCompanyTaskEntry>>();
+    repository.companyTasksGate = Completer<List<HomeTaskSummary>>();
     repository.relatedGate = Completer<List<HomeTaskSummary>>();
     repository.journalsGate = Completer<List<HomeJournalSummary>>();
 
@@ -358,7 +364,8 @@ void main() {
     repository.journalsGate!.complete(const <Never>[]);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 32));
-    expect(find.text('暂无内容'), findsNWidgets(4));
+    expect(find.text('暂无内容'), findsNWidgets(3));
+    expect(find.text(HomeSectionId.recentJournals.emptyTitle), findsOneWidget);
   });
 }
 

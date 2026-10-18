@@ -140,6 +140,7 @@ class FieldHomeController extends ChangeNotifier {
     this.timeout = const Duration(seconds: 10),
     this.maxItemsPerSection = 10,
   }) : clock = clock ?? const FieldHomeClock() {
+    _lastVisibleBusinessDay = this.clock.businessToday();
     // 槽位的运行时依赖收敛成一个参数（仓库、超时、可见性、通知），
     // 槽位因此不必反向依赖控制器的公开成员，也不会出现「参数只赋给字段」的写法。
     final _SlotHost host = _SlotHost(
@@ -161,18 +162,13 @@ class FieldHomeController extends ChangeNotifier {
             .take(maxItemsPerSection)
             .toList(growable: false),
       ),
-      // 到达形状是管理端配置项，呈现形状是任务摘要：两个类型参数分别写清，
-      // 避免把「配置项」当成「任务」而无法编译或错意。
-      _Slot<HomeCompanyTaskEntry, HomeTaskSummary>(
+      _Slot<HomeTaskSummary, HomeTaskSummary>(
         host: host,
         id: HomeSectionId.companyTasks,
+        // 专用 upcoming-home 端点已按截止时间升序、id 兜底返回候选；
+        // 页面只做今天/未来过滤与十条上限，不重排服务端顺序。
         fetch: (FieldHomeRepository r) => r.loadCompanyTopTasks(),
-        // 逐条显示开关来自管理端：关掉的条目不出现也不补位；顺序保持管理端配置。
-        build: (List<HomeCompanyTaskEntry> raw) => raw
-            .where((HomeCompanyTaskEntry entry) => entry.showInHome)
-            .map((HomeCompanyTaskEntry entry) => entry.task)
-            .take(maxItemsPerSection)
-            .toList(growable: false),
+        build: (List<HomeTaskSummary> raw) => _upcomingTasks(raw),
       ),
       _Slot<HomeTaskSummary, HomeTaskSummary>(
         host: host,
@@ -187,7 +183,7 @@ class FieldHomeController extends ChangeNotifier {
         host: host,
         id: HomeSectionId.recentJournals,
         fetch: (FieldHomeRepository r) => r.loadRecentJournals(),
-        build: (List<HomeJournalSummary> raw) => _journalWindow(raw),
+        build: (List<HomeJournalSummary> raw) => _todayJournal(raw),
       ),
     ];
   }
@@ -204,8 +200,8 @@ class FieldHomeController extends ChangeNotifier {
   /// 每格最多展示的条目数（规格确认的十条上限）。
   final int maxItemsPerSection;
 
-  /// 右下的自然日窗口：今天及之前九天。
-  static const int journalWindowDays = 10;
+  /// 右下只展示今天的一条日志。
+  static const int maxJournalItems = 1;
 
   late final List<_SlotBase> _slots;
 
@@ -213,11 +209,14 @@ class FieldHomeController extends ChangeNotifier {
   bool _disposed = false;
   bool _refreshing = false;
 
+  /// 上次进入可见范围时的业务日；跨天后切回会强制重读两个“今天相关”区。
+  late DateTime _lastVisibleBusinessDay;
+
   _Slot<HomeGoalSummary, HomeGoalSummary> get _goals =>
       _slots[0] as _Slot<HomeGoalSummary, HomeGoalSummary>;
 
-  _Slot<HomeCompanyTaskEntry, HomeTaskSummary> get _companyTasks =>
-      _slots[1] as _Slot<HomeCompanyTaskEntry, HomeTaskSummary>;
+  _Slot<HomeTaskSummary, HomeTaskSummary> get _companyTasks =>
+      _slots[1] as _Slot<HomeTaskSummary, HomeTaskSummary>;
 
   _Slot<HomeTaskSummary, HomeTaskSummary> get _relatedTasks =>
       _slots[2] as _Slot<HomeTaskSummary, HomeTaskSummary>;
@@ -228,13 +227,14 @@ class FieldHomeController extends ChangeNotifier {
   /// 左上：公司十大目标（管理端配置）。
   HomeSectionState<HomeGoalSummary> get companyGoals => _goals.state;
 
-  /// 右上：公司十大任务（管理端配置）。
+  /// 右上：与本人关联、今天或未来到期的最近任务（自动）。
   HomeSectionState<HomeTaskSummary> get companyTasks => _companyTasks.state;
 
-  /// 左下：与自己有关联的任务前十条（系统自动）。
+  /// 左下：标题「个人十大任务」；数据仍是系统自动取本人关联任务前十条，
+  /// 不改为个人十大任务面的手选名单，排序口径不变。
   HomeSectionState<HomeTaskSummary> get myRelatedTasks => _relatedTasks.state;
 
-  /// 右下：最近十天的日志（本人）。
+  /// 右下：本人今天的单条日志。
   HomeSectionState<HomeJournalSummary> get recentJournals => _journals.state;
 
   /// 按标识取状态（供页面统一渲染）。
@@ -298,6 +298,17 @@ class FieldHomeController extends ChangeNotifier {
       _notify();
       return;
     }
+    // 跨天后切回：右上“今天/未来”与右下“今天”都可能过期，强制重读；
+    // 左上/左下口径不变，仍复用已有内容。手动 refreshAll 同样会重取。
+    final DateTime today = clock.businessToday();
+    final bool dayChanged =
+        FieldHomeClock.dayIndex(today) !=
+        FieldHomeClock.dayIndex(_lastVisibleBusinessDay);
+    _lastVisibleBusinessDay = today;
+    if (dayChanged) {
+      unawaited(_companyTasks.beginRead(force: true));
+      unawaited(_journals.beginRead(force: true));
+    }
     unawaited(loadAllIfNeeded());
   }
 
@@ -342,22 +353,28 @@ class FieldHomeController extends ChangeNotifier {
     }
   }
 
-  /// 右下窗口：今天及之前九天，日期倒序；窗口外的更早记录**不补足**。
-  List<HomeJournalSummary> _journalWindow(List<HomeJournalSummary> raw) {
+  /// 右上：只保留截止日为今天或未来的任务，最多十条；保持服务端顺序。
+  List<HomeTaskSummary> _upcomingTasks(List<HomeTaskSummary> raw) {
     final int today = FieldHomeClock.dayIndex(clock.businessToday());
-    final List<HomeJournalSummary> inWindow = raw.where((
-      HomeJournalSummary entry,
-    ) {
-      final int distance = today - FieldHomeClock.dayIndex(entry.businessDate);
-      return distance >= 0 && distance < journalWindowDays;
-    }).toList();
-    // 日期倒序是规格对右下的明确展示顺序（日志按业务日期唯一），不是任务比较键。
-    inWindow.sort(
-      (HomeJournalSummary a, HomeJournalSummary b) =>
-          FieldHomeClock.dayIndex(b.businessDate)
-              .compareTo(FieldHomeClock.dayIndex(a.businessDate)),
-    );
-    return inWindow.take(maxItemsPerSection).toList(growable: false);
+    return raw
+        .where((HomeTaskSummary task) {
+          final DateTime? dueAt = task.dueAt;
+          return dueAt != null && FieldHomeClock.dayIndex(dueAt) >= today;
+        })
+        .take(maxItemsPerSection)
+        .toList(growable: false);
+  }
+
+  /// 右下：只保留业务日为今天的日志，且只展示一条；历史不补位。
+  List<HomeJournalSummary> _todayJournal(List<HomeJournalSummary> raw) {
+    final int today = FieldHomeClock.dayIndex(clock.businessToday());
+    return raw
+        .where(
+          (HomeJournalSummary entry) =>
+              FieldHomeClock.dayIndex(entry.businessDate) == today,
+        )
+        .take(maxJournalItems)
+        .toList(growable: false);
   }
 }
 
@@ -416,9 +433,8 @@ class _SlotHost {
 /// 一格的读取槽：`TRaw` 是**到达形状**（端口返回什么），
 /// `TView` 是**呈现形状**（页面要展示什么）。
 ///
-/// 两者分开是必要的：右上「公司十大任务」的端口返回管理端配置项
-/// （`HomeCompanyTaskEntry`，含逐条显示开关），呈现的是任务摘要
-/// （`HomeTaskSummary`）。合并成一个类型会把配置项当成任务，编译不过。
+/// 右上与左下当前都直接到达任务摘要，但仍保留两个类型参数：槽位是四区共用
+/// 的通用机制，未来其他格若需要「配置项 → 摘要」映射时不必再改机制。
 class _Slot<TRaw, TView> extends _SlotBase {
   _Slot({
     required this.host,

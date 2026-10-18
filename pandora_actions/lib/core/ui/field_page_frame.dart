@@ -31,9 +31,20 @@ class FieldPageFrame extends StatefulWidget {
     this.backgroundColor,
     this.onVisibilityChanged,
     this.showBackWhenNoHeader = true,
-  });
+    this.showAppBar = true,
+  }) : assert(
+         showAppBar || header == null,
+         'showAppBar=false 时不接受 PageHeader；无页眉页面由内容自行提供顶部留白。',
+       );
 
   final PageHeader? header;
+
+  /// 是否渲染标准 [PageHeader]。默认 `true`，其他页面不受影响。
+  ///
+  /// 明确批准的无页眉页面（当前仅首页）可设为 `false`：不生成
+  /// `Scaffold.appBar`，但仍保留安全区、下拉刷新、可见性/生命周期与
+  /// [KeepAlive] —— 只是把顶部空间交给页面自己的紧凑操作区。
+  final bool showAppBar;
   final Widget child;
 
   /// 真实刷新动作；为 `null` 时不虚构刷新请求（纯静态说明页不接刷新）。
@@ -56,8 +67,9 @@ class FieldPageFrame extends StatefulWidget {
 
   /// 没有显式页眉时是否显示返回导航。
   ///
-  /// 页眉区域**始终保留**：该参数为 `false` 时仍创建空 [PageHeader]，
-  /// 只是不显示返回；它不再用来把 `Scaffold.appBar` 置空。
+  /// 默认情况下页眉区域**始终保留**：该参数为 `false` 时仍创建空
+  /// [PageHeader]，只是不显示返回；它不用于移除页眉。只有在明确的
+  /// [showAppBar] = `false` 页面例外中才会没有 `Scaffold.appBar`。
   final bool showBackWhenNoHeader;
 
   @override
@@ -164,13 +176,16 @@ class FieldPageFrameState extends State<FieldPageFrame>
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
+    final bool showAppBar = widget.showAppBar;
 
     Widget body = widget.child;
     if (widget.padding != null) {
       body = Padding(padding: widget.padding!, child: body);
     }
     if (widget.safeArea) {
-      body = SafeArea(top: false, child: body);
+      // 有页眉时页眉自己消费状态栏；无页眉的首页由正文 SafeArea 消费顶部
+      // 安全区，不能因为去掉 appBar 就把内容顶到状态栏下面。
+      body = SafeArea(top: !showAppBar, child: body);
     }
 
     final Widget refreshed = widget.onRefresh == null
@@ -183,11 +198,13 @@ class FieldPageFrameState extends State<FieldPageFrame>
             child: body,
           );
 
-    // 页眉是员工页面结构的固定部分：即使页面没有配置上下文/动作，也保留
-    // 真实 PageHeader 区域（标准高度），只按 [showBackWhenNoHeader] 决定返回。
-    // 不允许再生成 appBar == null 的「无页眉」页面。
-    final PageHeader header =
-        widget.header ?? PageHeader(showBack: widget.showBackWhenNoHeader);
+    // 默认页眉是员工页面结构的固定部分：即使没有上下文/动作，也保留真实
+    // PageHeader 区域（标准高度），只按 [showBackWhenNoHeader] 决定返回。
+    // 只有页面显式声明 [showAppBar] = false（当前仅首页）才移除 appBar；
+    // 刷新、SafeArea、可见性与生命周期仍由本框架继续承载。
+    final PageHeader? header = showAppBar
+        ? (widget.header ?? PageHeader(showBack: widget.showBackWhenNoHeader))
+        : null;
 
     return Scaffold(
       backgroundColor: widget.backgroundColor ?? colors.paper,

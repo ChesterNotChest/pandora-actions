@@ -7,9 +7,11 @@ import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/home_tiles.dart';
+import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
+import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 
 /// 主页的实际交互与版式行为：四宫格在任何状态下成立、四格独立读取、
@@ -63,6 +65,61 @@ void main() {
       expect(first.height, greaterThan(0));
     });
 
+    testWidgets('首页无完整页眉：无动作仍保留 48 高顶部空白，四区从其下开始', (WidgetTester tester) async {
+      await tester.pumpWidget(host(_readyRepository()));
+      await _flush(tester);
+
+      expect(find.byType(PageHeader), findsNothing);
+      final Finder frame = find.byType(FieldPageFrame);
+      final Scaffold scaffold = tester.widget<Scaffold>(
+        find.descendant(of: frame, matching: find.byType(Scaffold)),
+      );
+      expect(scaffold.appBar, isNull);
+
+      final Finder topAction = find.byKey(FieldHomePage.topActionKey);
+      expect(topAction, findsOneWidget);
+      expect(tester.getSize(topAction).height, 48);
+      expect(find.byTooltip('新建任务'), findsNothing);
+      expect(
+        tester.getRect(topAction).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(HomeFourGrid)).top + 0.5),
+      );
+    });
+
+    testWidgets('首页顶部圆形新建按钮：36px 可视、48px 命中，不遮四区', (WidgetTester tester) async {
+      int created = 0;
+      final FieldPageActions actions = FieldPageActions(
+        openTaskDetail: (_) {},
+        openJournalDetail: (_) {},
+        setJournalFace: (_) {},
+        goToBranch: (_) {},
+        openTaskCreate: () => created++,
+      );
+      await tester.pumpWidget(host(_readyRepository(), actions: actions));
+      await _flush(tester);
+
+      expect(find.byType(PageHeader), findsNothing);
+      expect(
+        tester.getSize(find.byKey(FieldHomePage.createTaskVisualKey)),
+        const Size(36, 36),
+      );
+      final Finder button = find.byTooltip('新建任务');
+      expect(button, findsOneWidget);
+      final Rect hit = tester.getRect(button);
+      expect(hit.width, greaterThanOrEqualTo(48));
+      expect(hit.height, greaterThanOrEqualTo(48));
+      expect(
+        hit.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(HomeFourGrid)).top + 0.5),
+        reason: '顶部按钮不得覆盖四区内容',
+      );
+
+      // 点命中区边缘（在 36px 可视圆之外）也应触发，证明命中区不是 36。
+      await tester.tapAt(hit.topLeft + const Offset(2, 2));
+      await tester.pump();
+      expect(created, 1);
+    });
+
     testWidgets('加载中仍是四宫格，四个标题都在', (WidgetTester tester) async {
       // 让四格都停留在「读取中」一小段时间，再让它们完成：
       // 测试结束时不允许留下未触发的计时器。
@@ -73,7 +130,7 @@ void main() {
       // 延迟完成的必须是**真实空结果**：省略 computation 的
       // `Future<T>.delayed` 会以 null 完成，对非空类型是运行时错误，不是空态。
       repo.onGoals = () => _slowEmpty<HomeGoalSummary>(slow);
-      repo.onCompanyTasks = () => _slowEmpty<HomeCompanyTaskEntry>(slow);
+      repo.onCompanyTasks = () => _slowEmpty<HomeTaskSummary>(slow);
       repo.onRelated = () => _slowEmpty<HomeTaskSummary>(slow);
       repo.onJournals = () => _slowEmpty<HomeJournalSummary>(slow);
       await tester.pumpWidget(host(repo));
@@ -88,7 +145,11 @@ void main() {
       // 读取完成后仍是四宫格（真实空态）。
       await tester.pump(const Duration(milliseconds: 500));
       await _flush(tester);
-      expect(find.text('暂无内容'), findsNWidgets(4));
+      expect(find.text('暂无内容'), findsNWidgets(3));
+      expect(
+        find.text(HomeSectionId.recentJournals.emptyTitle),
+        findsOneWidget,
+      );
       // 空结果不是失败：不出现可见的「重新读取」按钮。
       expect(find.text('重新读取'), findsNothing);
       expect(find.byType(PaperButton), findsNothing);
@@ -246,8 +307,8 @@ void main() {
 
       // 让公司任务这次能成功，然后只点该格的重试。
       repo.companyTasksError = null;
-      repo.companyTasks = <HomeCompanyTaskEntry>[
-        HomeCompanyTaskEntry(task: sampleTask('t1')),
+      repo.companyTasks = <HomeTaskSummary>[
+        sampleTask('t1', dueAt: DateTime(2026, 9, 22)),
       ];
       await tester.tap(
         find.descendant(
@@ -270,12 +331,11 @@ void main() {
   group('只读与详情跳转', () {
     testWidgets('点击任务项打开完整详情：整块可点、路径正确、不弹窗、不就地展开', (WidgetTester tester) async {
       final List<String> openedTasks = <String>[];
+      final DateTime closedDue = DateTime(2026, 9, 22);
       final FakeHomeRepository repo = FakeHomeRepository()
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(task: sampleTask('t1')),
-          HomeCompanyTaskEntry(
-            task: sampleTask('t2', status: TaskStatus.closed),
-          ),
+        ..companyTasks = <HomeTaskSummary>[
+          sampleTask('t1', dueAt: DateTime(2026, 9, 21)),
+          sampleTask('t2', status: TaskStatus.closed, dueAt: closedDue),
         ];
       await tester.pumpWidget(host(repo, actions: _spy(tasks: openedTasks)));
       await _flush(tester);
@@ -293,14 +353,17 @@ void main() {
       await tester.pump();
       expect(openedTasks, <String>['t1']);
 
-      // 同一格内另一块区域（状态标签）同样进入该任务详情。
+      // 同一格的另一块区域（名称下方的日期）同样进入该任务详情：
+      // 状态标签已全部移除，用稳定的任务条/日期定位，仍验证整行可点。
+      final Finder closedTile = find.ancestor(
+        of: find.text('任务 t2'),
+        matching: find.byType(HomeTaskTile),
+      );
       await tester.tap(
-        find
-            .descendant(
-              of: _cellOf(HomeSectionId.companyTasks),
-              matching: find.byType(TaskStatusChip),
-            )
-            .last,
+        find.descendant(
+          of: closedTile,
+          matching: find.text(AppDate.day(closedDue)),
+        ),
       );
       await tester.pump();
       expect(openedTasks, <String>['t1', 't2']);
@@ -319,18 +382,45 @@ void main() {
       }
     });
 
-    testWidgets('已关闭任务如实展示状态，不伪装进行中', (WidgetTester tester) async {
+    testWidgets('已关闭任务保留真实状态：无可见状态字，底色与语义仍是已关闭', (WidgetTester tester) async {
       final FakeHomeRepository repo = FakeHomeRepository()
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(
-            task: sampleTask('t9', status: TaskStatus.closed),
+        ..companyTasks = <HomeTaskSummary>[
+          sampleTask(
+            't9',
+            status: TaskStatus.closed,
+            dueAt: DateTime(2026, 9, 22),
           ),
         ];
       await tester.pumpWidget(host(repo));
       await _flush(tester);
 
-      expect(find.text('已关闭'), findsOneWidget);
+      // 四种状态的可见标签都已移除，不把状态伪装成进行中。
+      expect(find.text('已关闭'), findsNothing);
       expect(find.text('进行中'), findsNothing);
+      final Finder tile = find.ancestor(
+        of: find.text('任务 t9'),
+        matching: find.byType(HomeTaskTile),
+      );
+      expect(
+        tester
+            .widget<Material>(
+              find.descendant(of: tile, matching: find.byType(Material)).first,
+            )
+            .color,
+        AppTheme.colors(tester.element(tile)).taskTint(TaskStatus.closed),
+        reason: '真实状态仍由任务行底色承载',
+      );
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is Semantics && widget.properties.label == '任务 t9，已关闭',
+          ),
+        ),
+        findsOneWidget,
+        reason: '读屏语义仍保留已关闭状态',
+      );
     });
 
     testWidgets('点击日志摘要进入只读全文（复用日志子路由动作）', (WidgetTester tester) async {
@@ -351,6 +441,65 @@ void main() {
       // 主页没有就地编辑入口，也没有把日志变成可编辑控件。
       expect(find.byType(EditableText), findsNothing);
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('今天没有日志时是友善空态，写日志入口走既有导航', (WidgetTester tester) async {
+      JournalFace? face;
+      FieldBranch? branch;
+      final FieldPageActions actions = FieldPageActions(
+        openTaskDetail: (_) {},
+        openJournalDetail: (_) {},
+        setJournalFace: (JournalFace value) => face = value,
+        goToBranch: (FieldBranch value) => branch = value,
+      );
+      await tester.pumpWidget(host(FakeHomeRepository(), actions: actions));
+      await _flush(tester);
+
+      final Finder cell = _cellOf(HomeSectionId.recentJournals);
+      expect(
+        find.descendant(of: cell, matching: find.text('今天还没有写日志')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: cell,
+          matching: find.text(HomeSectionId.recentJournals.emptyMessage),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: cell, matching: find.textContaining('缺失')),
+        findsNothing,
+      );
+      expect(find.text('重新读取'), findsNothing);
+      final Finder write = find.widgetWithText(PaperButton, '写今天的日志');
+      expect(write, findsOneWidget);
+
+      await tester.tap(write);
+      await tester.pump();
+      expect(face, JournalFace.journal);
+      expect(branch, FieldBranch.journal);
+    });
+
+    testWidgets('右下只展示今天的一条日志，历史不入格', (WidgetTester tester) async {
+      final List<String> openedJournals = <String>[];
+      final FakeHomeRepository repo = FakeHomeRepository()
+        ..journals = <HomeJournalSummary>[
+          sampleJournal('j1', DateTime(2026, 9, 20)),
+          sampleJournal('j2', DateTime(2026, 9, 19)),
+        ];
+      await tester.pumpWidget(
+        host(repo, actions: _spy(journals: openedJournals)),
+      );
+      await _flush(tester);
+
+      expect(find.byType(HomeJournalTile), findsOneWidget);
+      expect(find.text('j1 的日志原文'), findsOneWidget);
+      expect(find.text('j2 的日志原文'), findsNothing);
+
+      await tester.tap(find.text('j1 的日志原文'));
+      await tester.pump();
+      expect(openedJournals, <String>['j1']);
     });
 
     testWidgets('主页不提供编辑与「全部」入口', (WidgetTester tester) async {
@@ -425,7 +574,7 @@ void main() {
 
       // 格内条目超出一格能显示的数量：格内可纵向拖动。
       await tester.drag(
-        find.descendant(of: cell, matching: find.byType(TaskStatusChip)).first,
+        find.descendant(of: cell, matching: find.byType(HomeTaskTile)).first,
         const Offset(0, -140),
       );
       await tester.pump();
@@ -561,7 +710,11 @@ void main() {
       final FakeHomeRepository repo = FakeHomeRepository();
       await tester.pumpWidget(host(repo));
       await _flush(tester);
-      expect(find.text('暂无内容'), findsNWidgets(4));
+      expect(find.text('暂无内容'), findsNWidgets(3));
+      expect(
+        find.text(HomeSectionId.recentJournals.emptyTitle),
+        findsOneWidget,
+      );
       expect(repo.goalsCalls, 1);
       expect(repo.companyTaskCalls, 1);
       expect(repo.relatedCalls, 1);
@@ -600,7 +753,7 @@ void main() {
       final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
       final Finder scroller = _stackScrollerOf(cell);
       await tester.drag(
-        find.descendant(of: cell, matching: find.byType(TaskStatusChip)).first,
+        find.descendant(of: cell, matching: find.byType(HomeTaskTile)).first,
         const Offset(0, -140),
       );
       await tester.pump();
@@ -685,8 +838,8 @@ void main() {
 
       final FakeHomeRepository replacement = FakeHomeRepository()
         ..goals = <HomeGoalSummary>[sampleGoal('g9')]
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(task: sampleTask('t9')),
+        ..companyTasks = <HomeTaskSummary>[
+          sampleTask('t9', dueAt: DateTime(2026, 9, 22)),
         ]
         ..related = <HomeTaskSummary>[sampleTask('r9')]
         ..journals = <HomeJournalSummary>[
@@ -749,7 +902,7 @@ void main() {
 
       // 拖到格内末尾：最后一条落在格内**可见视口**里（格高不变）。
       await tester.drag(
-        find.descendant(of: cell, matching: find.byType(TaskStatusChip)).first,
+        find.descendant(of: cell, matching: find.byType(HomeTaskTile)).first,
         const Offset(0, -600),
       );
       await tester.pump();
@@ -847,8 +1000,8 @@ FieldPageActions _spy({List<String>? tasks, List<String>? journals}) =>
 
 FakeHomeRepository _readyRepository() => FakeHomeRepository()
   ..goals = <HomeGoalSummary>[sampleGoal('g1')]
-  ..companyTasks = <HomeCompanyTaskEntry>[
-    HomeCompanyTaskEntry(task: sampleTask('t1')),
+  ..companyTasks = <HomeTaskSummary>[
+    sampleTask('t1', dueAt: DateTime(2026, 9, 22)),
   ]
   ..related = <HomeTaskSummary>[sampleTask('r1')]
   ..journals = <HomeJournalSummary>[sampleJournal('j1', DateTime(2026, 9, 20))];
@@ -936,7 +1089,7 @@ HomeTaskSummary sampleTask(
 HomeJournalSummary sampleJournal(String id, DateTime date) =>
     HomeJournalSummary(id: id, businessDate: date, text: '$id 的日志原文');
 
-/// 业务时钟替身：把「今天」固定为 2026-09-20，使最近十天窗口可断言。
+/// 业务时钟替身：把「今天」固定为 2026-09-20，使右上/右下当天口径可断言。
 class FixedHomeClock extends FieldHomeClock {
   const FixedHomeClock(this.fixed);
 
@@ -954,7 +1107,7 @@ class FakeHomeRepository implements FieldHomeRepository {
   int journalCalls = 0;
 
   List<HomeGoalSummary> goals = const <HomeGoalSummary>[];
-  List<HomeCompanyTaskEntry> companyTasks = const <HomeCompanyTaskEntry>[];
+  List<HomeTaskSummary> companyTasks = const <HomeTaskSummary>[];
   List<HomeTaskSummary> related = const <HomeTaskSummary>[];
   List<HomeJournalSummary> journals = const <HomeJournalSummary>[];
 
@@ -964,7 +1117,7 @@ class FakeHomeRepository implements FieldHomeRepository {
   Object? journalError;
 
   Future<List<HomeGoalSummary>> Function()? onGoals;
-  Future<List<HomeCompanyTaskEntry>> Function()? onCompanyTasks;
+  Future<List<HomeTaskSummary>> Function()? onCompanyTasks;
   Future<List<HomeTaskSummary>> Function()? onRelated;
   Future<List<HomeJournalSummary>> Function()? onJournals;
 
@@ -979,13 +1132,13 @@ class FakeHomeRepository implements FieldHomeRepository {
   }
 
   @override
-  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks() {
+  Future<List<HomeTaskSummary>> loadCompanyTopTasks() {
     companyTaskCalls++;
     if (onCompanyTasks != null) return onCompanyTasks!();
     if (companyTasksError != null) {
-      return Future<List<HomeCompanyTaskEntry>>.error(companyTasksError!);
+      return Future<List<HomeTaskSummary>>.error(companyTasksError!);
     }
-    return Future<List<HomeCompanyTaskEntry>>.value(companyTasks);
+    return Future<List<HomeTaskSummary>>.value(companyTasks);
   }
 
   @override

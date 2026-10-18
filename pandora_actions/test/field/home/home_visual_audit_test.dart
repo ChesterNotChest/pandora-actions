@@ -58,7 +58,11 @@ void _registerMixedAudit() {
           brightness: brightness,
         );
         expect(tester.takeException(), isNull);
-        final String path = await captureHomeAuditPng(tester, name);
+        final String path = await captureHomeAuditPng(
+          tester,
+          name,
+          outputDirectory: homeAuditCacheDirectory('home-density-final'),
+        );
         debugPrint('HOME_AUDIT $path');
       });
     }
@@ -93,7 +97,11 @@ void _registerAudit({
           textScale: textScale,
         );
         expect(tester.takeException(), isNull);
-        final String path = await captureHomeAuditPng(tester, name);
+        final String path = await captureHomeAuditPng(
+          tester,
+          name,
+          outputDirectory: homeAuditCacheDirectory('home-density-final'),
+        );
         debugPrint('HOME_AUDIT $path');
 
         if (state == _HomeAuditState.loading) {
@@ -119,8 +127,13 @@ HomeTestRepository _mixedAuditRepository() => HomeTestRepository()
     for (int i = 1; i <= 4; i++)
       HomeTaskSummary(
         id: 'r$i',
-        title: i == 1 ? '跟进华东区域仓储自动化试点验收' : '关联任务 $i',
-        status: i.isEven ? TaskStatus.closed : TaskStatus.ongoing,
+        title: const <String>[
+          '跟进华东区域仓储自动化试点验收',
+          '推进客户成功分级服务标准与续约风险复盘',
+          '完成华南区域仓配流程复盘与责任人确认',
+          '整理第三季度经营复盘缺口数据并同步区域负责人',
+        ][i - 1],
+        status: TaskStatus.values[i % TaskStatus.values.length],
         dueAt: DateTime(2026, 9, 20 + i),
       ),
   ]
@@ -131,30 +144,47 @@ HomeTestRepository _readyAuditRepository() => HomeTestRepository()
     testGoal('g1'),
     const HomeGoalSummary(id: 'g2', text: '把跨境履约时效从平均 72 小时压缩到 48 小时以内'),
   ]
-  ..companyTasks = <HomeCompanyTaskEntry>[
-    HomeCompanyTaskEntry(
-      task: HomeTaskSummary(
-        id: 't1',
-        title: '完成第三季度经营复盘与下季度目标拆解',
-        status: TaskStatus.ongoing,
-        dueAt: DateTime(2026, 9, 22),
-      ),
+  ..companyTasks = <HomeTaskSummary>[
+    HomeTaskSummary(
+      id: 't1',
+      title: '完成第三季度经营复盘与下季度目标拆解',
+      status: TaskStatus.ongoing,
+      dueAt: DateTime(2026, 9, 21),
     ),
-    HomeCompanyTaskEntry(
-      task: HomeTaskSummary(
-        id: 't2',
-        title: '整理客户成功分级服务标准',
-        status: TaskStatus.closed,
-        dueAt: DateTime(2026, 9, 21),
-      ),
+    HomeTaskSummary(
+      id: 't2',
+      title: '整理客户成功分级服务标准与续约风险清单',
+      status: TaskStatus.closed,
+      dueAt: DateTime(2026, 9, 22),
+    ),
+    HomeTaskSummary(
+      id: 't3',
+      title: '供应商准入材料与合规复核',
+      status: TaskStatus.pendingReview,
+      dueAt: DateTime(2026, 9, 23),
+    ),
+    HomeTaskSummary(
+      id: 't4',
+      title: '预算调整申请与费用重排说明',
+      status: TaskStatus.rejected,
+      dueAt: DateTime(2026, 9, 24),
     ),
   ]
   ..related = <HomeTaskSummary>[
     for (int i = 1; i <= 8; i++)
       HomeTaskSummary(
         id: 'r$i',
-        title: i == 1 ? '跟进华东区域仓储自动化试点验收' : '关联任务 $i',
-        status: i.isEven ? TaskStatus.closed : TaskStatus.ongoing,
+        title: const <String>[
+          '跟进华东区域仓储自动化试点验收',
+          '推进客户成功分级服务标准与续约风险复盘',
+          '完成华南区域仓配流程复盘与责任人确认',
+          '整理第三季度经营复盘缺口数据并同步区域负责人',
+          '制定供应商准入材料复核清单',
+          '确认重点客户季度服务响应与续约计划',
+          '完成预算调整说明与费用重排方案',
+          '跟进客户现场需求复盘与交付风险确认',
+        ][i - 1],
+        status: TaskStatus.values[i % TaskStatus.values.length],
         dueAt: DateTime(2026, 9, 20 + i),
       ),
   ]

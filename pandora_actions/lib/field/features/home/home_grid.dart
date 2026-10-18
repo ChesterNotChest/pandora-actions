@@ -6,9 +6,9 @@
 /// * 任何状态下（默认、空态、加载中、失败、权限）都不改格数、不撑高某一格、
 ///   不把其余格挤出屏幕；
 /// * 条目放不下时**在格内解决**：格内 [OverflowStack] 纵向拖动查看全部条目，
-///   条目中的单行文本用 [OverflowText] 自动滚动 —— 都不改变格高与格的位置；
-/// * 格标题不缩字号：窄格放不下时按主题区块标题档换行（最多两行），
-///   而不是单行滚动后只能看到半句。
+///   条目标题/目标/日志正文按首页局部例外自然换行 —— 都不改变格高与格的位置；
+/// * 四区共用一个内容面与细十字分隔，不各自套 PaperCard；区标题使用现有
+///   body 档（16 / 600），最多两行，不再用 20px 区标题在窄格中占位。
 library;
 
 import 'dart:async';
@@ -31,8 +31,20 @@ class HomeFourGrid extends StatelessWidget {
     required this.controller,
     required this.onOpenTask,
     required this.onOpenJournal,
+    this.onWriteJournal,
     this.cellScrollControllers = const <HomeSectionId, ScrollController>{},
   });
+
+  /// 四区之间只保留细十字分隔，不再使用四个独立的大圆角卡片。
+  static const Key topVerticalDividerKey = Key(
+    'field-home-grid-vertical-divider-top',
+  );
+  static const Key bottomVerticalDividerKey = Key(
+    'field-home-grid-vertical-divider-bottom',
+  );
+  static const Key horizontalDividerKey = Key(
+    'field-home-grid-horizontal-divider',
+  );
 
   final FieldHomeController controller;
 
@@ -41,6 +53,10 @@ class HomeFourGrid extends StatelessWidget {
 
   /// 打开日志只读全文。
   final void Function(HomeJournalSummary journal) onOpenJournal;
+
+  /// 空态「写今天的日志」动作；仅当外壳提供真实日志导航时才传入。
+  /// 不新增路由，不伪造编辑入口。
+  final VoidCallback? onWriteJournal;
 
   /// 每格内容的滚动控制器，**由页面持有**（位于页面框架之上）。
   ///
@@ -51,40 +67,79 @@ class HomeFourGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(child: _cell(context, HomeSectionId.companyGoals)),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(child: _cell(context, HomeSectionId.companyTasks)),
-            ],
+    final AppColors colors = AppTheme.colors(context);
+
+    // 一个统一内容面 + 细十字分隔：去掉四个独立 PaperCard、卡片间距与重复
+    // 外边距，把可用空间留给标题、任务与日志正文。四区仍由 Expanded 等分，
+    // 任何状态下都是两行两列同时可见。
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: AppRadius.cardBorder,
+        border: Border.all(color: colors.hairline, width: AppStroke.hair),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(child: _cell(context, HomeSectionId.companyGoals)),
+                Container(
+                  key: topVerticalDividerKey,
+                  width: AppStroke.hair,
+                  color: colors.hairline,
+                ),
+                Expanded(child: _cell(context, HomeSectionId.companyTasks)),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpace.xs),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(child: _cell(context, HomeSectionId.myRelatedTasks)),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(child: _cell(context, HomeSectionId.recentJournals)),
-            ],
+          Container(
+            key: horizontalDividerKey,
+            height: AppStroke.hair,
+            color: colors.hairline,
           ),
-        ),
-      ],
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(child: _cell(context, HomeSectionId.myRelatedTasks)),
+                Container(
+                  key: bottomVerticalDividerKey,
+                  width: AppStroke.hair,
+                  color: colors.hairline,
+                ),
+                Expanded(child: _cell(context, HomeSectionId.recentJournals)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _cell(BuildContext context, HomeSectionId id) {
+    final VoidCallback? writeJournal = id == HomeSectionId.recentJournals
+        ? onWriteJournal
+        : null;
     return HomeSectionCard(
       key: HomeSectionCard.keyFor(id),
       section: id,
       state: controller.stateOf(id),
       items: _itemsOf(id),
       scrollController: cellScrollControllers[id],
+      // 空态的业务动作只来自真实导航；没有时保持纯说明，不造假入口。
+      emptyAction: writeJournal == null
+          ? null
+          : PaperButton(
+              label: '写今天的日志',
+              variant: PaperButtonVariant.secondary,
+              height: 36,
+              onPressed: writeJournal,
+              semanticHint: '前往日志页写今天的日志',
+            ),
       // 失败重试只重读该格，其他格内容与位置不变。
       onRetry: () => controller.retry(id),
       // 空态的辅助技术刷新等价于页面下拉：复用同一次 refreshAll 协调，
@@ -136,6 +191,7 @@ class HomeSectionCard extends StatelessWidget {
     required this.onRetry,
     this.onRefreshAll,
     this.scrollController,
+    this.emptyAction,
   });
 
   final HomeSectionId section;
@@ -158,6 +214,9 @@ class HomeSectionCard extends StatelessWidget {
   /// 格内列表的滚动控制器（由页面持有，见 [HomeFourGrid.cellScrollControllers]）。
   final ScrollController? scrollController;
 
+  /// 空态业务动作（当前只有日志格「写今天的日志」）；不是重试入口。
+  final Widget? emptyAction;
+
   /// 测试与集成用的稳定标识（每格一个，不随状态变化）。
   static ValueKey<String> keyFor(HomeSectionId id) =>
       ValueKey<String>('field-home-section-${id.name}');
@@ -166,27 +225,24 @@ class HomeSectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
 
-    return PaperCard(
-      clip: true,
-      // 四宫格格宽很窄：水平外边距收至 `8`，把可用宽度留给内容；正文区域
-      // 不再叠加 AsyncRegion 的 `16` 内边距（见 [_cellPanelPadding]），避免双重
-      // padding 把说明挤成一行一两个字、把按钮截成「重…」。
-      // 垂直方向再用 `4` 的紧凑档位，给 1.3 字号下的失败恢复按钮留出完整
-      // 落点，而不是贴着卡片圆角下缘。
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.xs,
-        vertical: AppSpace.xxs,
+    // 区标题降到现有 body 档（16 / 600），不再用 20px 区块标题在窄格中
+    // 占两行；正常字号下多数标题一行即可，1.3 字号最多两行。
+    // 内容区只保留这一层 padding，不再叠加 PaperCard 的 16 与条目自身的外框。
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.xs,
+        AppSpace.xs,
+        AppSpace.xs,
+        AppSpace.xxs,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // 标题字号仍用主题的区块标题档（不缩小字号）。窄格中放不下时
-          // 折成两行完整可读，而不是单行滚动后只剩半句。
           Semantics(
             header: true,
             child: Text(
               section.title,
-              style: text.section,
+              style: text.body.copyWith(fontWeight: FontWeight.w600),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -207,15 +263,18 @@ class HomeSectionCard extends StatelessWidget {
             phase: AsyncPhase.loading,
             loadingLabel: '正在读取',
             padding: _cellPanelPadding,
+            minHeight: 0,
           ),
         );
       case HomeSectionStatus.empty:
         return _inCellScroll(
           AsyncRegion(
             phase: AsyncPhase.empty,
-            emptyTitle: '暂无内容',
+            emptyTitle: section.emptyTitle,
             emptyMessage: section.emptyMessage,
+            emptyAction: emptyAction,
             padding: _cellPanelPadding,
+            minHeight: 0,
             // 空态不是失败，不显示可见的重试按钮。等价刷新只作为读屏的
             // 自定义语义动作，并走页面已有的下拉刷新协调（同一次
             // refreshAll），避免另起请求路径。
@@ -237,6 +296,7 @@ class HomeSectionCard extends StatelessWidget {
             phase: AsyncPhase.denied,
             deniedMessage: state.errorMessage,
             padding: _cellPanelPadding,
+            minHeight: 0,
           ),
         );
       case HomeSectionStatus.failed:
@@ -247,6 +307,7 @@ class HomeSectionCard extends StatelessWidget {
             errorMessage: state.errorMessage,
             onRetry: () => unawaited(onRetry()),
             padding: _cellPanelPadding,
+            minHeight: 0,
           ),
         );
       case HomeSectionStatus.ready:
@@ -267,7 +328,7 @@ class HomeSectionCard extends StatelessWidget {
     }
   }
 
-  /// 格内状态面板不再叠加第二层 `16` 内边距：卡片自身已有水平 `8`、垂直 `4` 的外边距。
+  /// 状态面板不再叠加第二层内边距：区自身已有水平 `8` 与上下紧凑留白。
   static const EdgeInsets _cellPanelPadding = EdgeInsets.zero;
 
   /// 把状态面板放进**格内**的纵向可滚动区。

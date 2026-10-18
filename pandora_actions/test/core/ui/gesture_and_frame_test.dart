@@ -390,6 +390,39 @@ void main() {
       final Rect bodyRect = tester.getRect(find.text('正文'));
       expect(bodyRect.top, greaterThanOrEqualTo(headerRect.bottom));
     });
+
+    testWidgets('显式无 appBar 模式仍保留安全区、下拉刷新与可见性框架', (tester) async {
+      int refreshes = 0;
+      final List<bool> visibility = <bool>[];
+      await pumpPaper(
+        tester,
+        FieldPageFrame(
+          showAppBar: false,
+          onRefresh: () async => refreshes += 1,
+          onVisibilityChanged: visibility.add,
+          child: const Center(child: Text('无页眉正文')),
+        ),
+        padding: const EdgeInsets.only(top: 24),
+      );
+
+      final Finder frame = find.byType(FieldPageFrame);
+      final Scaffold scaffold = tester.widget<Scaffold>(
+        find.descendant(of: frame, matching: find.byType(Scaffold)),
+      );
+      expect(scaffold.appBar, isNull);
+      expect(find.byType(PageHeader), findsNothing);
+      expect(find.byType(PullToRefresh), findsOneWidget);
+      expect(tester.getRect(find.text('无页眉正文')).top, greaterThanOrEqualTo(24));
+      expect(visibility, <bool>[true]);
+
+      await dragVertically(
+        tester,
+        const Offset(210, 400),
+        kPullToRefreshThreshold + 40,
+      );
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+    });
   });
 
   group('日期栏等既有正文上下文保留原位', () {
