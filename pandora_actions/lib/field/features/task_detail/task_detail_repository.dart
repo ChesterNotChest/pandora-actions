@@ -15,6 +15,12 @@ abstract interface class TaskDetailRepository {
   /// 读取任务详情。权限不足/不存在/失败都以 [TaskDetailFailure] 区分返回。
   Future<TaskDetailView> loadTask(String taskId);
 
+  /// 创建任务。创建者由服务端从凭据判定；状态由服务端审核策略判定。
+  Future<TaskDetailView> createTask(TaskDetailDraft draft);
+
+  /// 一般编辑：只改名称、详情、起止时间与关联人，不直接改状态。
+  Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft);
+
   /// 审核接受：待审核 → 进行中。仅严格高于创建者职位的上级有资格。
   Future<TaskDetailView> acceptTask(String taskId);
 
@@ -23,6 +29,15 @@ abstract interface class TaskDetailRepository {
 
   /// 修改并重新提交：已驳回 → 按提交时职位与审核起始层进入待审核或进行中。
   Future<TaskDetailView> resubmitTask(String taskId, TaskDetailDraft draft);
+
+  /// 整组替换关联人，返回服务端重新判定后的任务详情。
+  Future<TaskDetailView> replaceAssignees(
+    String taskId,
+    List<TaskPerson> assignees,
+  );
+
+  /// 逻辑删除。服务端保留记录并使其不再出现在任务读取中。
+  Future<void> deleteTask(String taskId);
 
   /// 终止（既有标记完成动作）：进行中 → 已关闭，并记录完成时间。
   Future<TaskDetailView> terminateTask(String taskId);
@@ -40,6 +55,14 @@ class UnavailableTaskDetailRepository implements TaskDetailRepository {
       Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
 
   @override
+  Future<TaskDetailView> createTask(TaskDetailDraft draft) =>
+      Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
+
+  @override
+  Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft) =>
+      Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
+
+  @override
   Future<TaskDetailView> acceptTask(String taskId) =>
       Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
 
@@ -50,6 +73,16 @@ class UnavailableTaskDetailRepository implements TaskDetailRepository {
   @override
   Future<TaskDetailView> resubmitTask(String taskId, TaskDetailDraft draft) =>
       Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
+
+  @override
+  Future<TaskDetailView> replaceAssignees(
+    String taskId,
+    List<TaskPerson> assignees,
+  ) => Future<TaskDetailView>.error(TaskDetailFailure.unavailable);
+
+  @override
+  Future<void> deleteTask(String taskId) =>
+      Future<void>.error(TaskDetailFailure.unavailable);
 
   @override
   Future<TaskDetailView> terminateTask(String taskId) =>

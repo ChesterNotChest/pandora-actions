@@ -221,8 +221,58 @@ class TaskDetailController extends ChangeNotifier {
     notAllowedMessage: '只有任务创建者可以终止进行中的任务。',
   );
 
-  /// 提交「修改并重新提交」。本地校验不过或服务端拒绝时保留草稿与字段错误。
-  Future<bool> submitResubmission() async {
+  /// 逻辑删除：从任务读取中移除，记录仍在服务端保留。
+  Future<bool> delete() async {
+    if (_disposed) return false;
+    if (!canPerform(TaskDetailAction.delete)) {
+      _actionFailure = const TaskDetailFailure(
+        TaskDetailFailureKind.forbidden,
+        message: '只有任务创建者可以删除该任务。',
+      );
+      _safeNotify();
+      return false;
+    }
+    if (_isSubmitting) return false;
+    _isSubmitting = true;
+    _actionFailure = null;
+    _safeNotify();
+    try {
+      await _repository.deleteTask(taskId).timeout(timeout);
+      if (_disposed) return false;
+      _view = null;
+      _draft = null;
+      _phase = TaskDetailPhase.notFound;
+      return true;
+    } on TimeoutException {
+      if (!_disposed) {
+        _actionFailure = const TaskDetailFailure(
+          TaskDetailFailureKind.timeout,
+          message: '删除超时，结果尚未确认。请重新读取任务后再操作。',
+        );
+      }
+      return false;
+    } on TaskDetailFailure catch (failure) {
+      if (!_disposed) _applyActionFailure(failure);
+      return false;
+    } catch (_) {
+      if (!_disposed) {
+        _actionFailure = const TaskDetailFailure(
+          TaskDetailFailureKind.unknown,
+          message: '删除失败，请重试。',
+        );
+      }
+      return false;
+    } finally {
+      if (!_disposed) {
+        _isSubmitting = false;
+        _safeNotify();
+      }
+    }
+  }
+
+  /// 提交编辑。已驳回任务走「修改并重新提交」；其他未关闭任务走一般编辑。
+  /// 本地校验不过或服务端拒绝时保留草稿与字段错误。
+  Future<bool> submitEdit() async {
     if (_disposed) return false;
     final TaskDetailDraft? draft = _draft;
     if (draft == null) {
@@ -233,10 +283,12 @@ class TaskDetailController extends ChangeNotifier {
       _safeNotify();
       return false;
     }
-    if (!canPerform(TaskDetailAction.editAndResubmit)) {
+    final bool resubmit = canPerform(TaskDetailAction.editAndResubmit);
+    final bool general = canPerform(TaskDetailAction.edit);
+    if (!resubmit && !general) {
       _actionFailure = const TaskDetailFailure(
         TaskDetailFailureKind.stateConflict,
-        message: '只有已驳回任务的创建者可以修改并重新提交。',
+        message: '当前任务状态或身份不允许编辑。',
       );
       _safeNotify();
       return false;
@@ -249,10 +301,17 @@ class TaskDetailController extends ChangeNotifier {
       return false;
     }
     final TaskDetailDraft submitted = draft;
+    final TaskDetailAction action = resubmit
+        ? TaskDetailAction.editAndResubmit
+        : TaskDetailAction.edit;
     final bool ok = await _perform(
-      TaskDetailAction.editAndResubmit,
-      () => _repository.resubmitTask(taskId, submitted),
-      notAllowedMessage: '只有已驳回任务的创建者可以修改并重新提交。',
+      action,
+      () => resubmit
+          ? _repository.resubmitTask(taskId, submitted)
+          : _repository.editTask(taskId, submitted),
+      notAllowedMessage: resubmit
+          ? '只有已驳回任务的创建者可以修改并重新提交。'
+          : '只有任务创建者可以编辑未关闭的任务。',
     );
     if (ok) {
       _draft = null;
@@ -261,6 +320,9 @@ class TaskDetailController extends ChangeNotifier {
     }
     return ok;
   }
+
+  /// 兼容既有调用名：语义等同于 [submitEdit]。
+  Future<bool> submitResubmission() => submitEdit();
 
   Future<bool> _perform(
     TaskDetailAction action,
@@ -339,12 +401,13 @@ class TaskDetailController extends ChangeNotifier {
 
   // ------------------------------------------------------------------ 编辑草稿
 
-  /// 进入编辑。仅「已驳回 + 创建者」生效；其他状态不产生草稿（编辑不冒充审核）。
+  /// 进入编辑。仅创建者、且任务未关闭时生效；已驳回走重新提交，其他走一般编辑。
   void beginEdit() {
     if (_disposed) return;
     final TaskDetailView? view = _view;
     if (view == null) return;
-    if (!view.availableActions.contains(TaskDetailAction.editAndResubmit)) {
+    if (!view.availableActions.contains(TaskDetailAction.editAndResubmit) &&
+        !view.availableActions.contains(TaskDetailAction.edit)) {
       return;
     }
     _draft = TaskDetailDraft.fromView(view);

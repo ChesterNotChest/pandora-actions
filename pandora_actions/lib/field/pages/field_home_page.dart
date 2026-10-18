@@ -212,9 +212,17 @@ class _FieldHomePageState extends State<FieldHomePage> {
     // 把祖先标脏，触发 “setState() or markNeedsBuild() called during build”。
     // 放在框架内部后，通知只落在正在构建的那棵子树上，是框架允许的。
     return FieldPageFrame(
-      // 主页没有常驻业务上下文，也没有页级动作：页眉收紧留白，
-      // 不显示栏目名、不放刷新入口、不为填空加图标。
-      header: const PageHeader(),
+      header: PageHeader(
+        actions: <HeaderAction>[
+          if (_actions?.openTaskCreate != null)
+            HeaderAction(
+              glyph: PaperGlyph.plus,
+              semanticLabel: '新建任务',
+              tooltip: '新建任务',
+              onPressed: _actions!.openTaskCreate,
+            ),
+        ],
+      ),
       isVisible: visible,
       // 刷新只用共用下拉手势（阈值与反馈由 PullToRefresh 唯一定义）。
       onRefresh: _controller.refreshAll,

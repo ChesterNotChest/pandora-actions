@@ -244,6 +244,7 @@ class FieldShellState extends State<FieldShell> {
             // 外壳与五个栏的 Navigator 都留在下面，pop 即回到来源页原位。
             openTaskDetail: (String taskId) =>
                 context.push(FieldRoutes.taskDetailPath(taskId)),
+            openTaskCreate: () => context.push(FieldRoutes.taskCreate),
             openJournalDetail: (String journalId) =>
                 context.push(FieldRoutes.journalDetailPath(journalId)),
             // 翻转只改面，不换路由：另一面的草稿与位置必须保留。

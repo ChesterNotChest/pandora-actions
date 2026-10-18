@@ -4,6 +4,9 @@ import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/router/app_router.dart';
 import 'package:pandora_actions/core/runtime/runtime.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/field/api/field_backend_dependencies.dart';
+import 'package:pandora_actions/field/api/field_data_sources.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_branch_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
@@ -13,6 +16,7 @@ import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
+import 'package:pandora_actions/field/pages/field_task_create_page.dart';
 
 /// 员工端应用根。入口文件为 `lib/main_field.dart`。
 ///
@@ -53,10 +57,17 @@ import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 /// 详情与只读全文放在根 Navigator 上，`push` 后外壳与五个栏都留在下面，
 /// `pop` 回到来源页原位（`frontend--field-task-detail`「返回进入它的来源页面」）。
 class FieldApp extends StatefulWidget {
-  const FieldApp({super.key, this.slots = const FieldPageSlots()});
+  const FieldApp({
+    super.key,
+    this.slots = const FieldPageSlots(),
+    this.dataSources,
+  });
 
   /// 页面接线点；见 [FieldPageSlots]。默认全部为各页真实实现。
   final FieldPageSlots slots;
+
+  /// 测试或嵌入方注入的真实适配器集合；生产省略时从 RuntimeScope 创建。
+  final FieldDataSources? dataSources;
 
   @override
   State<FieldApp> createState() => _FieldAppState();
@@ -67,23 +78,44 @@ class _FieldAppState extends State<FieldApp> {
   AuthRepository? _authRepository;
   GoRouter? _router;
   FieldPageDependencies _dependencies = FieldPageDependencies.none;
+  FieldBackendDependencies? _backendDependencies;
+  FieldDataSources? _dataSources;
+  RuntimeHandle? _runtime;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // RuntimeScope 由入口包在应用根之上（见 lib/main_field.dart）。
     final RuntimeHandle? runtime = RuntimeScope.maybeOf(context);
+    if (!identical(runtime, _runtime)) {
+      _backendDependencies?.dispose();
+      _backendDependencies = null;
+      _runtime = runtime;
+      if (widget.dataSources == null && runtime != null) {
+        _backendDependencies = FieldBackendDependencies.tryCreate(runtime);
+      }
+      _dataSources = widget.dataSources ?? _backendDependencies?.dataSources;
+    }
     final AuthSessionController? resolved = runtime?.session;
-    if (identical(resolved, _session)) return;
-    _authRepository = runtime?.authRepository;
-    _session = resolved;
-    _router?.dispose();
-    _router = resolved == null ? null : _buildRouter(resolved);
+    if (!identical(resolved, _session)) {
+      _session?.removeListener(_onSessionChanged);
+      _session = resolved;
+      _session?.addListener(_onSessionChanged);
+      _authRepository = runtime?.authRepository;
+      _router?.dispose();
+      _router = resolved == null ? null : _buildRouter(resolved);
+    }
+  }
+
+  void _onSessionChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _session?.removeListener(_onSessionChanged);
     _router?.dispose();
+    _backendDependencies?.dispose();
     super.dispose();
   }
 
@@ -102,6 +134,7 @@ class _FieldAppState extends State<FieldApp> {
       _dependencies = FieldPageDependencies.fromRuntime(
         sessionController: session,
         authRepository: _authRepository,
+        dataSources: _dataSources,
       );
       content = FieldPageDependenciesScope(
         dependencies: _dependencies,
@@ -153,6 +186,22 @@ class _FieldAppState extends State<FieldApp> {
         ),
 
         // ---- 根 Navigator 上的 overlay：压在外壳之上，pop 即回来源页 ----
+        GoRoute(
+          path: FieldRoutes.taskCreate,
+          builder: (BuildContext context, GoRouterState state) =>
+              FieldTaskCreatePage(
+                repository:
+                    _dependencies.taskDetailRepository ??
+                    const UnavailableTaskDetailRepository(),
+                assigneeDirectory:
+                    _dependencies.assigneeDirectory ??
+                    const UnavailableTaskAssigneeDirectory(),
+                onBack: () => context.pop(),
+                onCreated: (view) => context.pushReplacement(
+                  FieldRoutes.taskDetailPath(view.id),
+                ),
+              ),
+        ),
         GoRoute(
           path: FieldRoutes.taskDetail,
           builder: (BuildContext context, GoRouterState state) => _page(

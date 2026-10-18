@@ -277,28 +277,40 @@ class ProfileOverviewSection extends StatelessWidget {
               ),
               const SizedBox(height: AppSpace.md),
               const PaperSectionTitle('工作量'),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Text(
-                    '${stats.workloadTaskCount}',
-                    key: workloadValueKey,
-                    style: text.pageTitle,
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  // 窄屏（360px）下说明文字换行，不横向溢出。
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                      child: Text('个不同任务（本月日志中引用，同一任务只计一次）', style: text.dense),
+              if (!stats.workloadAvailable)
+                ReadOnlyText(
+                  '当前后端没有日志引用任务的存储契约，暂时无法统计本月工作量。',
+                  key: workloadValueKey,
+                  style: text.body,
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Text(
+                      '${stats.workloadTaskCount}',
+                      key: workloadValueKey,
+                      style: text.pageTitle,
                     ),
-                  ),
-                ],
-              ),
-              if (stats.isZero) ...<Widget>[
+                    const SizedBox(width: AppSpace.xs),
+                    // 窄屏（360px）下说明文字换行，不横向溢出。
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+                        child: Text(
+                          '个不同任务（本月日志中引用，同一任务只计一次）',
+                          style: text.dense,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              if (stats.savedDays.isEmpty) ...<Widget>[
                 const SizedBox(height: AppSpace.xs),
                 ReadOnlyText(
-                  '本月还没有保存过日志，因此活跃度与工作量都是 0。',
+                  stats.workloadAvailable
+                      ? '本月还没有保存过日志，因此活跃度与工作量都是 0。'
+                      : '本月还没有保存过日志，因此活跃度是 0。',
                   key: zeroNoteKey,
                   style: text.dense,
                 ),

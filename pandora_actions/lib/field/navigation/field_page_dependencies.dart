@@ -1,6 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/field/api/field_data_sources.dart';
+import 'package:pandora_actions/field/features/ai/ai_analysis_repository.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/home/home_repository.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
+import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_repository.dart';
 import 'package:pandora_actions/field/features/profile/profile_repository.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 import 'package:pandora_actions/field/navigation/auth_session_profile_port.dart';
 
 /// 路由交给页面的依赖包。
@@ -15,6 +22,7 @@ class FieldPageDependencies {
     this.authRepository,
     this.session,
     this.profileSession,
+    this.dataSources,
   });
 
   /// 本入口的会话控制器（登录、退出、失效处理的唯一入口）。
@@ -29,6 +37,29 @@ class FieldPageDependencies {
   /// 「我的」页需要的会话端口（服务端撤销 + 清本机凭据）。
   final ProfileSessionPort? profileSession;
 
+  /// 当前会话的真实后端适配器；独立 widget 测试没有运行时，保持 null。
+  final FieldDataSources? dataSources;
+
+  FieldHomeRepository? get homeRepository => dataSources?.homeRepository;
+
+  FieldCalendarRepository? get calendarRepository =>
+      dataSources?.calendarRepository;
+
+  JournalRepository? get journalRepository => dataSources?.journalRepository;
+
+  PersonalTopTasksRepository? get personalTopTasksRepository =>
+      dataSources?.personalTopTasksRepository;
+
+  TaskDetailRepository? get taskDetailRepository =>
+      dataSources?.taskDetailRepository;
+
+  TaskAssigneeDirectory? get assigneeDirectory =>
+      dataSources?.assigneeDirectory;
+
+  AiAnalysisRepository? get aiRepository => dataSources?.aiRepository;
+
+  ProfileRepository? get profileRepository => dataSources?.profileRepository;
+
   /// 由运行时会话控制器与鉴权端口组装。
   ///
   /// [authRepository] 省略时取 [AuthSessionController.repository]
@@ -36,11 +67,13 @@ class FieldPageDependencies {
   static FieldPageDependencies fromRuntime({
     required AuthSessionController sessionController,
     AuthRepository? authRepository,
+    FieldDataSources? dataSources,
   }) => FieldPageDependencies(
     sessionController: sessionController,
     authRepository: authRepository ?? sessionController.repository,
     session: sessionController.state.session,
     profileSession: AuthSessionProfilePort(sessionController),
+    dataSources: dataSources,
   );
 
   /// 什么都没有的默认值：仅用于独立 widget 测试。

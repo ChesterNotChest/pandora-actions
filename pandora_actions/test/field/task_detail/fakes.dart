@@ -135,6 +135,68 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
   }
 
   @override
+  Future<TaskDetailView> createTask(TaskDetailDraft draft) async {
+    calls.add('create');
+    lastDraft = draft;
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['create'];
+    if (failure != null) throw failure;
+    view = view.copyWith(
+      name: draft.name.trim(),
+      detail: draft.detail,
+      startAt: draft.startAt,
+      deadline: draft.deadline,
+      assignees: draft.assignees,
+    );
+    return view;
+  }
+
+  @override
+  Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft) async {
+    calls.add('edit');
+    lastDraft = draft;
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['edit'];
+    if (failure != null) throw failure;
+    view = view.copyWith(
+      name: draft.name.trim(),
+      detail: draft.detail,
+      startAt: draft.startAt,
+      deadline: draft.deadline,
+      assignees: draft.assignees,
+    );
+    return view;
+  }
+
+  @override
+  Future<TaskDetailView> replaceAssignees(
+    String taskId,
+    List<TaskPerson> assignees,
+  ) async {
+    calls.add('assignees');
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['assignees'];
+    if (failure != null) throw failure;
+    view = view.copyWith(assignees: assignees);
+    return view;
+  }
+
+  @override
+  Future<void> deleteTask(String taskId) async {
+    calls.add('delete');
+    final Completer<void>? gate = actionGate;
+    if (gate != null) await gate.future;
+    final TaskDetailFailure? failure = failAction['delete'];
+    if (failure != null) throw failure;
+    deleted = true;
+  }
+
+  bool deleted = false;
+
+  @override
   Future<TaskDetailView> terminateTask(String taskId) async {
     calls.add('terminate');
     final Completer<void>? gate = actionGate;

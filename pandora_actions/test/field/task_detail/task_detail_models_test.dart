@@ -42,7 +42,7 @@ void main() {
           status: TaskStatus.pendingReview,
           viewerRole: TaskViewerRole.creator,
         ).availableActions,
-        isEmpty,
+        <TaskDetailAction>{TaskDetailAction.edit, TaskDetailAction.delete},
       );
       expect(
         buildView(
@@ -59,7 +59,10 @@ void main() {
           status: TaskStatus.rejected,
           viewerRole: TaskViewerRole.creator,
         ).availableActions,
-        <TaskDetailAction>{TaskDetailAction.editAndResubmit},
+        <TaskDetailAction>{
+          TaskDetailAction.editAndResubmit,
+          TaskDetailAction.delete,
+        },
       );
       expect(
         buildView(
@@ -84,7 +87,11 @@ void main() {
           status: TaskStatus.ongoing,
           viewerRole: TaskViewerRole.creator,
         ).availableActions,
-        <TaskDetailAction>{TaskDetailAction.terminate},
+        <TaskDetailAction>{
+          TaskDetailAction.edit,
+          TaskDetailAction.terminate,
+          TaskDetailAction.delete,
+        },
       );
       expect(
         buildView(
@@ -95,15 +102,24 @@ void main() {
       );
     });
 
-    test('已关闭没有任何动作：不能重提，也不能再次终止', () {
+    test('已关闭不能重提或终止，创建者仍可逻辑删除', () {
       for (final TaskViewerRole role in TaskViewerRole.values) {
+        final Set<TaskDetailAction> actions = buildView(
+          status: TaskStatus.closed,
+          viewerRole: role,
+        ).availableActions;
         expect(
-          buildView(
-            status: TaskStatus.closed,
-            viewerRole: role,
-          ).availableActions,
+          actions.intersection(<TaskDetailAction>{
+            TaskDetailAction.edit,
+            TaskDetailAction.editAndResubmit,
+            TaskDetailAction.terminate,
+          }),
           isEmpty,
-          reason: '已关闭任务对 $role 也必须没有任何动作',
+          reason: '已关闭任务对 $role 不能编辑、重提或终止',
+        );
+        expect(
+          actions.contains(TaskDetailAction.delete),
+          role == TaskViewerRole.creator,
         );
       }
     });
@@ -131,7 +147,7 @@ void main() {
           if (status != TaskStatus.ongoing) {
             expect(actions, isNot(contains(TaskDetailAction.terminate)));
           }
-          expect(actions.length, lessThanOrEqualTo(2));
+          expect(actions.length, lessThanOrEqualTo(3));
         }
       }
     });

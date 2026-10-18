@@ -27,10 +27,14 @@ class FieldPageActions {
     required this.openJournalDetail,
     required this.setJournalFace,
     required this.goToBranch,
+    this.openTaskCreate,
   });
 
   /// 打开任务完整详情（`/task/:id`）。
   final void Function(String taskId) openTaskDetail;
+
+  /// 打开“新建任务”页（`/task/new`）。仅独立 widget 测试可省略。
+  final void Function()? openTaskCreate;
 
   /// 打开日志只读全文（`/journal/history/:id`）；首页日志摘要复用同一路径。
   final void Function(String journalId) openJournalDetail;

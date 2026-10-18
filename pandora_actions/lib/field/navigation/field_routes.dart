@@ -58,6 +58,9 @@ class FieldRoutes {
   /// 任务完整详情，归 `frontend--field-task-detail`。不是顶层页。
   static const String taskDetail = '/task/:id';
 
+  /// 新建任务。必须排在参数路由之前注册，避免被 `:id` 吞掉。
+  static const String taskCreate = '/task/new';
+
   /// 任务详情的具体路径，供主页、个人十大任务面等处的标题点击使用。
   static String taskDetailPath(String taskId) => '/task/$taskId';
 

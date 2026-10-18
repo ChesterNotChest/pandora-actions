@@ -99,38 +99,56 @@ class FieldPageSlots {
   bool get isFullyWired => true;
 
   Widget buildHome(FieldPageContext context) =>
-      home?.call(context) ?? const FieldHomePage();
+      home?.call(context) ?? FieldHomePage(repository: context.homeRepository);
 
   Widget buildCalendar(FieldPageContext context) =>
-      calendar?.call(context) ?? const FieldCalendarPage();
+      calendar?.call(context) ??
+      FieldCalendarPage(repository: context.calendarRepository);
 
   Widget buildJournal(FieldPageContext context) =>
-      journal?.call(context) ?? const FieldJournalPage();
+      journal?.call(context) ??
+      FieldJournalPage(repository: context.journalRepository);
 
   Widget buildPersonalTopTasks(FieldPageContext context) =>
-      personalTopTasks?.call(context) ?? const FieldPersonalTopTasksPage();
+      personalTopTasks?.call(context) ??
+      FieldPersonalTopTasksPage(repository: context.personalTopTasksRepository);
 
   Widget buildJournalHistory(FieldPageContext context) =>
-      journalHistory?.call(context) ?? const JournalHistoryPage();
+      journalHistory?.call(context) ??
+      JournalHistoryPage(repository: context.journalRepository);
 
   Widget buildJournalHistoryDetail(FieldPageContext context, String id) =>
-      journalHistoryDetail?.call(context, id) ?? JournalDetailPage(id: id);
+      journalHistoryDetail?.call(context, id) ??
+      JournalDetailPage(id: id, repository: context.journalRepository);
 
   Widget buildAi(FieldPageContext context) =>
-      ai?.call(context) ?? const FieldAiPage();
+      ai?.call(context) ?? FieldAiPage(repository: context.aiRepository);
 
   Widget buildProfile(FieldPageContext context) =>
-      profile?.call(context) ?? const FieldProfilePage();
+      profile?.call(context) ??
+      FieldProfilePage(
+        repository: context.profileRepository,
+        session: context.profileSession,
+      );
 
   Widget buildProfileSection(
     FieldPageContext context,
     ProfileSection section,
   ) =>
       profileSection?.call(context, section) ??
-      FieldProfilePage(section: section);
+      FieldProfilePage(
+        repository: context.profileRepository,
+        session: context.profileSession,
+        section: section,
+      );
 
   Widget buildTaskDetail(FieldPageContext context, String id) =>
-      taskDetail?.call(context, id) ?? FieldTaskDetailPage(taskId: id);
+      taskDetail?.call(context, id) ??
+      FieldTaskDetailPage(
+        taskId: id,
+        repository: context.taskDetailRepository,
+        assigneeDirectory: context.assigneeDirectory,
+      );
 }
 
 /// 页面尚未接入时的呈现。

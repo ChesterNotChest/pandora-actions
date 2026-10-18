@@ -49,9 +49,12 @@ enum TaskViewerRole {
 
 /// 详情页可执行的任务动作。
 ///
-/// 这里**没有**「一般编辑」：一般编辑不能改写状态、不能代替审核
-/// （`backend--task`「一般编辑不能代替审核」），故不作为一个可用动作暴露。
+/// 一般编辑只改内容与关联人，不直接改写状态；已通过任务内容变化后的重审
+/// 仍由服务端判定。关闭后的任务不提供编辑。
 enum TaskDetailAction {
+  /// 一般编辑：仅创建者，且任务未关闭。
+  edit,
+
   /// 审核接受：待审核 → 进行中（严格上级）。
   accept,
 
@@ -63,6 +66,9 @@ enum TaskDetailAction {
 
   /// 终止（既有标记完成动作）：进行中 → 已关闭（创建者）。
   terminate,
+
+  /// 逻辑删除：从任务读取中移除，记录仍在服务端保留（创建者）。
+  delete,
 }
 
 /// 详情页读取到的任务事实。
@@ -108,9 +114,10 @@ class TaskDetailView {
 
   /// 任务需要审核时，系统内是否存在具备资格的严格上级。
   ///
-  /// 为 `false` 时页面如实提示「缺少审核人」，任务保持待审核 —— 不自动通过、
-  /// 不降级为无审核流程。
-  final bool reviewerAvailable;
+  /// `false` 时页面如实提示「缺少审核人」，任务保持待审核 —— 不自动通过、
+  /// 不降级为无审核流程。`null` 表示当前响应/目录读取无法确认，UI 不作
+  /// 「没有审核人」的断言。
+  final bool? reviewerAvailable;
 
   bool get isCreator => viewerRole == TaskViewerRole.creator;
 
@@ -131,22 +138,37 @@ class TaskDetailView {
   Set<TaskDetailAction> get availableActions {
     switch (status) {
       case TaskStatus.pendingReview:
-        return isStrictSuperior
+        if (isStrictSuperior) {
+          return const <TaskDetailAction>{
+            TaskDetailAction.accept,
+            TaskDetailAction.reject,
+          };
+        }
+        return isCreator
             ? const <TaskDetailAction>{
-                TaskDetailAction.accept,
-                TaskDetailAction.reject,
+                TaskDetailAction.edit,
+                TaskDetailAction.delete,
               }
             : const <TaskDetailAction>{};
       case TaskStatus.rejected:
         return isCreator
-            ? const <TaskDetailAction>{TaskDetailAction.editAndResubmit}
+            ? const <TaskDetailAction>{
+                TaskDetailAction.editAndResubmit,
+                TaskDetailAction.delete,
+              }
             : const <TaskDetailAction>{};
       case TaskStatus.ongoing:
         return isCreator
-            ? const <TaskDetailAction>{TaskDetailAction.terminate}
+            ? const <TaskDetailAction>{
+                TaskDetailAction.edit,
+                TaskDetailAction.terminate,
+                TaskDetailAction.delete,
+              }
             : const <TaskDetailAction>{};
       case TaskStatus.closed:
-        return const <TaskDetailAction>{};
+        return isCreator
+            ? const <TaskDetailAction>{TaskDetailAction.delete}
+            : const <TaskDetailAction>{};
     }
   }
 

@@ -407,7 +407,10 @@ void main() {
 
       expect(controller.view?.status, TaskStatus.pendingReview);
       expect(controller.view?.reviewerAvailable, isFalse);
-      expect(controller.availableActions, isEmpty);
+      expect(controller.availableActions, <TaskDetailAction>{
+        TaskDetailAction.edit,
+        TaskDetailAction.delete,
+      });
       controller.dispose();
     });
   });
@@ -509,7 +512,7 @@ void main() {
   });
 
   group('修改并重新提交（已驳回 + 创建者）', () {
-    test('非已驳回状态不能进入编辑（编辑不冒充审核）', () async {
+    test('待审核创建者可一般编辑，但不会冒充审核或改写状态', () async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
@@ -523,9 +526,11 @@ void main() {
       await controller.ensureLoaded();
 
       controller.beginEdit();
-      expect(controller.isEditing, isFalse);
-      expect(await controller.submitResubmission(), isFalse);
-      expect(repository.calls, <String>['load']);
+      expect(controller.isEditing, isTrue);
+      controller.updateDraft(name: '改过的名称');
+      expect(await controller.submitResubmission(), isTrue);
+      expect(repository.calls, <String>['load', 'edit']);
+      expect(controller.view?.status, TaskStatus.pendingReview);
       controller.dispose();
     });
 

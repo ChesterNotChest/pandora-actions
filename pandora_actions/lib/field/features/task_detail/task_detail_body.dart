@@ -200,6 +200,29 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     await _run(_controller.terminate, '已终止，任务转为已关闭。');
   }
 
+  void _confirmDelete() {
+    unawaited(_confirmAndDelete());
+  }
+
+  Future<void> _confirmAndDelete() async {
+    final bool confirmed = await showPaperConfirmDialog(
+      context,
+      title: '删除任务？',
+      message: '删除后任务不再出现在任务读取中；服务端记录仍保留，不会被物理删除。',
+      confirmLabel: '删除',
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+    final bool ok = await _controller.delete();
+    if (!mounted || !ok) return;
+    final VoidCallback? injected = widget.onBack;
+    if (injected != null) {
+      injected();
+      return;
+    }
+    TaskDetailReturn.goBack(context, source: widget.source);
+  }
+
   // ------------------------------------------------------------------ 构建
 
   @override
@@ -468,6 +491,16 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         ),
       );
     }
+    if (actions.contains(TaskDetailAction.edit)) {
+      buttons.add(
+        PaperButton(
+          label: '编辑任务',
+          icon: PaperGlyph.edit,
+          onPressed: busy ? null : _controller.beginEdit,
+          semanticHint: '修改名称、详情、起止时间与关联人；不直接改写状态',
+        ),
+      );
+    }
     if (actions.contains(TaskDetailAction.editAndResubmit)) {
       buttons.add(
         PaperButton(
@@ -486,6 +519,17 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           icon: PaperGlyph.check,
           onPressed: busy ? null : _confirmTerminate,
           semanticHint: '终止进行中的任务并记录完成时间',
+        ),
+      );
+    }
+    if (actions.contains(TaskDetailAction.delete)) {
+      buttons.add(
+        PaperButton(
+          label: '删除任务',
+          variant: PaperButtonVariant.secondary,
+          icon: PaperGlyph.close,
+          onPressed: busy ? null : _confirmDelete,
+          semanticHint: '逻辑删除任务；服务端记录保留但任务不再出现在读取中',
         ),
       );
     }
@@ -538,7 +582,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         if (view.isStrictSuperior) {
           return '你严格高于任务创建者的职位，可以接受或驳回。审核是独立动作，一般编辑不能代替。';
         }
-        if (!view.reviewerAvailable) {
+        if (view.reviewerAvailable == false) {
           return '当前没有具备资格的上级可审核，任务保持待审核。';
         }
         if (view.isCreator) {
@@ -550,7 +594,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
             ? '任务已被驳回。修改并重新提交后，是否再次进入待审核由提交时的职位与审核起始层决定。'
             : '等待任务创建者修改后重新提交。';
       case TaskStatus.ongoing:
-        return view.isCreator ? '终止后任务转为已关闭并记录完成时间，不能撤销。' : '任务正在执行中。';
+        return view.isCreator ? '可编辑任务信息；终止后任务转为已关闭并记录完成时间，不能撤销。' : '任务正在执行中。';
       case TaskStatus.closed:
         return '任务已关闭：不能重新提交，也不能再次终止。';
     }
