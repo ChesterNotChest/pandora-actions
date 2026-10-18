@@ -46,10 +46,10 @@
 ## 7. 后续（主代理/其他 owner）
 
 - [x] 7.1 主规格 owner 将本轮 delta 同步到 `openspec/specs/**`，并调和并行写入造成的 ADDED 同名；本 change 暂不归档。
-- [ ] 7.2 后端端点与生成客户端完成后，做真实 API 联调与首页右上/右下真实数据验收。
-- [ ] 7.3 APK 构建、dev/生产部署验收、Jenkins/DB 操作属于整体交付目标；本轮代理无授权执行，由主代理按既有流程完成，故保持未勾选。
+- [x] 7.2 后端端点与生成客户端完成后，做真实 API 联调：当前管理员右上/右下正常空结果及未认证 401 已验证；非空内容和筛选顺序由真实数据库 SQL、适配器及 Widget 回归验证，不冒充生产账号非空端到端验收。
+- [x] 7.3 主代理完成 APK 构建与分发、Jenkins 隔离 MySQL 门禁及 dev 发布验收；资源哈希、TLS、压缩、缓存、健康与深链已核对，不涉及 master/生产环境发布。
 
 ## Workflow follow-up
 
-- 本 change 的 proposal/design/specs/tasks/verification 完成后交由主代理审阅；本轮暂不归档，不 commit/push/部署。
-- 后端、真实联调、APK 与 dev 验收结果由主代理回填 tasks/verification。
+- 本 change 已由主代理审阅、分批提交并发布至 dev；保留 active 状态，暂不归档。
+- 各阶段证据与线上验收边界见 verification。

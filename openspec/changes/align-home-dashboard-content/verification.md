@@ -4,6 +4,16 @@
 
 ## 主代理增量验收
 
+### dev 发布验收
+
+代码版 `ccf48fe18cd243cca330a5787aa94930b8ace740` 已由 Jenkins 第 8 次成功构建并部署。前端 2016 项、后端 456 项测试全部通过，后端零跳过；契约重新导出及生成漂移、严格规格、基础设施、管理端 release 和资源预算门禁均通过。主代理核对线上提交、TLS、JS/引导/WASM/字体哈希、gzip、缓存重新验证、304、业务深链及健康 UP。
+
+真实认证请求验证新 `upcoming-home`、旧 `/assigned/home` 和今天日志查询均返回当前管理员的正常空结果；无凭据的新接口返回 401。部门及部门成员真实读取成功。非空任务顺序、全部状态及日期边界由真实数据库 SQL 与回归验证，本轮未借用其他账号凭据或把夹具称作生产非空端到端验收。
+
+v5 APK 已发布至 `https://10.126.59.25:20008/downloads/pandora-field-ui-layout-v5-20261018.apk`，67048569 字节，SHA-256 `aff073bc32df14259434ed5c7f571ba75885d857adad836e9a20794227909dd8`。上传与实际 HTTPS 下载哈希一致，273 个生产 Dart 文件构建前后无变化；旧 APK 保留。没有重启 Jenkins，没有变更 master 或部署拓扑。
+
+本地证据：`dev-delivery/jenkins-8.log`、`deployment-verification.json`、`home-membership-live-verification.json`、`apk-v5-publication.json`。下文 owner 的待验收表述均为发布前阶段记录。
+
 后端及契约已单独提交 `2f28b80`。主代理复核了控制器身份来源、东八区日期边界、权限集合和仓储查询：过滤及截止时间/id 排序先于数据库十条上限，旧 `/assigned/home` 不变。后端专项实际 57 项通过、零失败/错误/跳过，其中 SQLite 两项执行真实 SQL；全量 MySQL 验证仍由后续隔离 CI 门禁完成。
 
 首次 HTTP 导出存在中文解码污染，已改为原始响应字节严格 UTF-8 解码后重新导出。主代理做结构核对，原有契约完全一致，只新增 `GET /api/tasks/assigned/upcoming-home`；随后清理生成缓存并实际执行 `scripts/generate-clients.sh`，两份快照一致，生成物只新增对应请求方法。生成客户端未手工修改。当前生成物下主代理再次执行首页真实适配器测试，2 项通过；证据为本地 `dev-delivery/home-client-generation-corrected.log` 与 `home-api-parent.log`。
