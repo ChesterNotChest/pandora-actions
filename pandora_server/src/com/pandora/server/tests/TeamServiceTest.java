@@ -1,0 +1,330 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.ports.CurrentActorPort;
+import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.TeamRepository;
+import com.pandora.server.requests.CountResult;
+import com.pandora.server.requests.CreateTeamRequest;
+import com.pandora.server.requests.TeamDetail;
+import com.pandora.server.requests.UpdateTeamRequest;
+import com.pandora.server.schema.Department;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.RecordStatus;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Team;
+import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.CurrentOperatorProvider;
+import com.pandora.server.services.DepartmentService;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.TeamService;
+import com.pandora.server.services.UserDepartmentService;
+import com.pandora.server.services.UserFacts;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/**
+ * 团队服务的行为。
+ *
+ * <p>部门模块与用户—部门模块被模拟：它们的事实由本测试直接给出，
+ * 这样「团队负责人必须属于团队所属部门」这类跨模块约束才能在不受另一模块实现影响的情况下被验证。
+ */
+@ExtendWith(MockitoExtension.class)
+class TeamServiceTest {
+
+    private static final long OPERATOR_ID = 100;
+
+    private static final int DEPARTMENT_ID = 3;
+
+    @Mock
+    private TeamRepository teamRepository;
+
+    @Mock
+    private DepartmentService departmentService;
+
+    @Mock
+    private UserDepartmentService userDepartmentService;
+
+    @Mock
+    private UserFacts userFacts;
+
+    @Mock
+    private RolePermissionRepository rolePermissionRepository;
+
+    @Mock
+    private CurrentActorPort currentActorPort;
+
+    @Mock
+    private UserFactsPort userFactsPort;
+
+    @Mock
+    private CurrentOperatorProvider currentOperatorProvider;
+
+    private TeamService teamService;
+
+    @BeforeEach
+    void setUp() {
+        PermissionService permissions =
+                new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
+        teamService = new TeamService(teamRepository, departmentService, userDepartmentService,
+                userFacts, permissions, currentOperatorProvider);
+    }
+
+    private void givenOperator(Role role) {
+        when(currentOperatorProvider.currentOperator())
+                .thenReturn(OrganizationFixtures.userFact(OPERATOR_ID, role));
+    }
+
+    private void givenCriterion(Role role, PermissionOperation operation,
+                                PermissionResource resource, String entity) {
+        when(rolePermissionRepository.findActive(role, operation.name(), resource.name()))
+                .thenReturn(Optional.of(OrganizationFixtures.config(role, entity)));
+    }
+
+    private void givenUserFact(long userId, Role role) {
+        when(userFacts.findUserFact(userId))
+                .thenReturn(Optional.of(OrganizationFixtures.userFact(userId, role)));
+    }
+
+    private Department givenDepartmentLedBy(Long leaderId) {
+        Department department = OrganizationFixtures.department(DEPARTMENT_ID, "研发部", leaderId);
+        when(departmentService.requireEnabledDepartment(DEPARTMENT_ID)).thenReturn(department);
+        return department;
+    }
+
+    @Test
+    @DisplayName("创建团队：缺少所属部门时拒绝，并指明字段")
+    void createTeamRequiresDepartment() {
+        givenOperator(Role.ADMIN);
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("deptId"));
+    }
+
+    @Test
+    @DisplayName("创建团队：部门不存在时拒绝")
+    void createTeamInMissingDepartmentIsRejected() {
+        givenOperator(Role.ADMIN);
+        when(departmentService.requireEnabledDepartment(DEPARTMENT_ID))
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+        verify(teamRepository, never()).save(any(Team.class));
+    }
+
+    @Test
+    @DisplayName("创建团队：员工被拦截，不因其关联部门而放行")
+    void staffCannotCreateTeam() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.team, "stp:edit:team");
+        givenDepartmentLedBy(OPERATOR_ID);
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, OPERATOR_ID)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verify(teamRepository, never()).save(any(Team.class));
+    }
+
+    @Test
+    @DisplayName("创建团队：部门老总不能在别人负责的部门下建团队")
+    void departmentHeadCannotCreateTeamInForeignDepartment() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        givenDepartmentLedBy(200L);
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("创建团队：负责人不属于团队所属部门时拒绝")
+    void createTeamRejectsLeaderOutsideDepartment() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        givenDepartmentLedBy(OPERATOR_ID);
+        when(userFacts.exists(77L)).thenReturn(true);
+        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(false);
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("leaderId"));
+        verify(teamRepository, never()).save(any(Team.class));
+    }
+
+    @Test
+    @DisplayName("创建团队：负责人不存在时拒绝")
+    void createTeamRejectsUnknownLeader() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        givenDepartmentLedBy(OPERATOR_ID);
+        when(userFacts.exists(77L)).thenReturn(false);
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("创建团队：负责人已属该部门时写入成功")
+    void departmentHeadCreatesTeam() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        Department department = givenDepartmentLedBy(OPERATOR_ID);
+        when(userFacts.exists(77L)).thenReturn(true);
+        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(true);
+        Team persisted = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
+        when(teamRepository.save(any(Team.class))).thenReturn(persisted);
+        when(userFacts.realNameOf(77L)).thenReturn(Optional.of("王五"));
+        when(departmentService.findEnabledDepartment(DEPARTMENT_ID)).thenReturn(Optional.of(department));
+
+        TeamDetail detail = teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L));
+
+        assertThat(detail.teamId()).isEqualTo(21);
+        assertThat(detail.deptId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(detail.deptName()).isEqualTo("研发部");
+        assertThat(detail.leaderName()).isEqualTo("王五");
+    }
+
+    @Test
+    @DisplayName("修改团队：请求携带部门标识按改属拒绝，管理员也不例外")
+    void updateTeamRejectsDepartmentChange() {
+        givenOperator(Role.ADMIN);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID)));
+
+        assertThatThrownBy(() -> teamService.updateTeam(21, new UpdateTeamRequest("研发一队", null, 9)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verify(teamRepository, never()).save(any(Team.class));
+    }
+
+    @Test
+    @DisplayName("修改团队：团队长即便是本团队负责人也不放行")
+    void teamLeaderCannotUpdateOwnTeam() {
+        givenOperator(Role.TEAM_LEAD);
+        givenCriterion(Role.TEAM_LEAD, PermissionOperation.edit, PermissionResource.team, "crt:edit:team");
+        givenUserFact(OPERATOR_ID, Role.TEAM_LEAD);
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
+        givenDepartmentLedBy(200L);
+
+        assertThatThrownBy(() -> teamService.updateTeam(21, new UpdateTeamRequest("研发二队", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        assertThat(team.getTeamName()).isEqualTo("研发一队");
+    }
+
+    @Test
+    @DisplayName("修改团队：管理员更新名称与负责人成功，所属部门不变")
+    void adminUpdatesTeam() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
+        Department department = givenDepartmentLedBy(OPERATOR_ID);
+        when(userFacts.exists(77L)).thenReturn(true);
+        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(true);
+        when(teamRepository.save(team)).thenReturn(team);
+        when(userFacts.realNameOf(77L)).thenReturn(Optional.of("王五"));
+        when(departmentService.findEnabledDepartment(DEPARTMENT_ID)).thenReturn(Optional.of(department));
+
+        TeamDetail detail = teamService.updateTeam(21, new UpdateTeamRequest("研发二队", 77L, null));
+
+        assertThat(detail.teamName()).isEqualTo("研发二队");
+        assertThat(detail.leaderId()).isEqualTo(77);
+        assertThat(team.getDeptId()).isEqualTo(DEPARTMENT_ID);
+    }
+
+    @Test
+    @DisplayName("删除团队：置为停用，不做物理删除")
+    void deleteTeamDisablesIt() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
+        givenDepartmentLedBy(OPERATOR_ID);
+
+        teamService.deleteTeam(21);
+
+        assertThat(team.getStatus()).isEqualTo(RecordStatus.DISABLED);
+        verify(teamRepository).save(team);
+    }
+
+    @Test
+    @DisplayName("团队数：取真实计数")
+    void countTeamsReturnsRealCount() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.team, "mng:view:team");
+        when(teamRepository.countByStatus(RecordStatus.ENABLED)).thenReturn(7L);
+
+        CountResult result = teamService.countTeams();
+
+        assertThat(result.count()).isEqualTo(7L);
+    }
+
+    @Test
+    @DisplayName("内部事实：读取有效团队不触发鉴权，且只返回窄记录")
+    void enabledTeamFactNeedsNoAuthorization() {
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(team));
+
+        TeamService.TeamFact fact = teamService.findEnabledTeamFact(21).orElseThrow();
+
+        assertThat(fact.teamId()).isEqualTo(21);
+        assertThat(fact.deptId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(fact.leaderId()).isEqualTo(77L);
+        verifyNoInteractions(currentOperatorProvider, rolePermissionRepository);
+    }
+
+    @Test
+    @DisplayName("内部事实：按部门只返回有效团队标识，不触发鉴权")
+    void departmentTeamIdsNeedNoAuthorization() {
+        Team first = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
+        Team second = OrganizationFixtures.team(22, "研发二队", DEPARTMENT_ID, 78L);
+        when(teamRepository.findByDeptIdAndStatus(DEPARTMENT_ID, RecordStatus.ENABLED))
+                .thenReturn(List.of(first, second));
+
+        assertThat(teamService.enabledTeamIdsOfDepartment(DEPARTMENT_ID))
+                .containsExactly(21, 22);
+        verifyNoInteractions(currentOperatorProvider, rolePermissionRepository);
+    }
+
+    @Test
+    @DisplayName("内部事实：无效标识不查询团队仓储")
+    void invalidTeamFactIdIsEmpty() {
+        assertThat(teamService.findEnabledTeamFact(0)).isEmpty();
+        assertThat(teamService.findEnabledTeamFact(null)).isEmpty();
+        assertThat(teamService.enabledTeamIdsOfDepartment(0)).isEmpty();
+        assertThat(teamService.enabledTeamIdsOfDepartment(null)).isEmpty();
+        verifyNoInteractions(teamRepository);
+    }
+}

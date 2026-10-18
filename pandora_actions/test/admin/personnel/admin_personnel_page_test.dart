@@ -1,0 +1,650 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
+import 'package:pandora_actions/admin/features/personnel/personnel_repository.dart';
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_list_view.dart';
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_status_chip.dart';
+import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
+import 'package:pandora_actions/admin/shell/admin_long_text.dart';
+import 'package:pandora_actions/admin/shell/admin_session.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+
+import 'support/fake_admin_session_port.dart';
+import 'support/fake_personnel_repository.dart';
+
+/// `frontend--admin-personnel` 的实际交互验收：
+/// 列表形态、完整生命周期、独立重置授权、一次性交付、只读他人资料、分页与失败态。
+void main() {
+  /// 有限帧推进：转场、列表读取与微任务在有限帧内完成。
+  ///
+  /// 不使用 `pumpAndSettle`：树里只要存在持续动画（例如按钮的「提交中」指示、
+  /// 文本光标、自动滚动），它会一直等到超时——那既不能证明行为，也不能作为失败依据。
+  /// 断言仍然检查明确可见/提交状态，不降低强度。
+  Future<void> pumpFrames(WidgetTester tester, {int frames = 24}) async {
+    for (int i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    required AdminPersonnelRepository repository,
+    PersonnelOperator? viewer,
+    Size surface = const Size(1200, 800),
+    ThemeData? theme,
+    double textScale = 1,
+    Widget Function(Widget child)? wrap,
+  }) async {
+    tester.view.physicalSize = surface;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Widget page = AdminPersonnelPage(repository: repository, viewer: viewer);
+    if (wrap != null) page = wrap(page);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme ?? AppTheme.light(),
+        home: Builder(
+          builder: (BuildContext context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: page,
+          ),
+        ),
+      ),
+    );
+    await pumpFrames(tester);
+  }
+
+  List<Personnel> manyPeople(int count) => <Personnel>[
+    for (int i = 1; i <= count; i++)
+      testPersonnel(id: 'u-$i', name: '成员$i', phone: '010-000$i'),
+  ];
+
+  /// 页面上可被读出的只读文本（一次性凭据由 [ReadOnlyText] 以 SelectableText 呈现）。
+  Iterable<String> readOnlyTexts(WidgetTester tester) => tester
+      .widgetList<SelectableText>(find.byType(SelectableText))
+      .map((SelectableText widget) => widget.data ?? '');
+
+  Future<void> fillCreateForm(
+    WidgetTester tester, {
+    String username = 'li-si',
+    String name = '李四',
+    String age = '28',
+    String phone = '0000-1234',
+    String position = '团队长',
+  }) async {
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-username')),
+      username,
+    );
+    await tester.enterText(find.byKey(const Key('personnel-form-name')), name);
+    await tester.enterText(find.byKey(const Key('personnel-form-age')), age);
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-phone')),
+      phone,
+    );
+    await tester.tap(find.byKey(const Key('personnel-form-position')));
+    await pumpFrames(tester);
+    await tester.tap(find.text(position).last);
+    await pumpFrames(tester);
+  }
+
+  group('列表形态与状态呈现', () {
+    testWidgets('管理员以列表看到人员、职位、电话、MBTI 与在职/已离职', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(
+            id: 'u-1',
+            name: '张三',
+            age: 30,
+            position: PositionName.staff,
+            phone: '010-0001',
+            mbti: MbtiType.intj,
+          ),
+          testPersonnel(
+            id: 'u-2',
+            name: '李四',
+            age: 45,
+            position: PositionName.departmentHead,
+            phone: '+86 020-0002',
+            status: PersonnelStatus.disabled,
+          ),
+        ],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      expect(find.byType(PersonnelListView), findsOneWidget);
+      expect(find.text('张三'), findsOneWidget);
+      expect(find.text('李四'), findsOneWidget);
+      expect(find.text('部门老总'), findsWidgets);
+      expect(find.text('INTJ'), findsOneWidget);
+      expect(find.text('共 2 名人员'), findsOneWidget);
+
+      // 状态带完整文字 + 图标，不靠颜色单独表意。
+      expect(find.byType(PersonnelStatusChip), findsNWidgets(2));
+      expect(
+        find.ancestor(
+          of: find.text('已离职'),
+          matching: find.byType(PersonnelStatusChip),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: find.text('在职'),
+          matching: find.byType(PersonnelStatusChip),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('按视口可见需求取下一页，末页由服务端 hasMore 显式给出后停止', (
+      WidgetTester tester,
+    ) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: manyPeople(25),
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        surface: const Size(1200, 700),
+      );
+
+      expect(repository.calls.first, 'list(0,20)');
+      expect(find.text('成员1'), findsOneWidget);
+
+      // 滚到已加载末尾附近：无论第二页是首屏视口需求触发还是滚动触发，都只取一页。
+      await tester.drag(find.byType(ListView), const Offset(0, -4000));
+      await pumpFrames(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -4000));
+      await pumpFrames(tester);
+
+      expect(repository.calls, <String>[
+        'list(0,20)',
+        'list(20,20)',
+      ], reason: '末页由 hasMore 显式给出，不再请求第三页');
+      expect(find.text('成员25'), findsOneWidget);
+      expect(find.text('已到最后一页'), findsOneWidget);
+    });
+
+    testWidgets('空列表显示空态并可新建，不填充占位条目', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository();
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      expect(find.text('还没有人员记录'), findsOneWidget);
+      expect(find.text('新建人员'), findsWidgets);
+      expect(find.byType(PersonnelStatusChip), findsNothing);
+    });
+
+    testWidgets('搜索与状态筛选作为查询条件交给数据层，可清除', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(id: 'u-1', name: '张三'),
+          testPersonnel(id: 'u-2', name: '李四'),
+        ],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.enterText(find.byKey(const Key('personnel-search')), '李');
+      await tester.tap(find.text('搜索'));
+      await pumpFrames(tester);
+
+      expect(repository.listQueries.last.keyword, '李');
+      expect(find.text('李四'), findsOneWidget);
+      expect(find.text('张三'), findsNothing);
+      expect(find.text('筛选结果 1 条'), findsOneWidget);
+
+      await tester.tap(find.text('清除筛选'));
+      await pumpFrames(tester);
+
+      expect(find.text('张三'), findsOneWidget);
+      expect(repository.listQueries.last.keyword, '');
+    });
+  });
+
+  group('权限：增删改与重置只限管理员', () {
+    testWidgets('非管理员看不到任何写入口，详情只读', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(tester, repository: repository, viewer: headViewer);
+
+      expect(find.text('张三'), findsOneWidget);
+      expect(find.text('新建人员'), findsNothing);
+      expect(find.text('查看'), findsOneWidget);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+
+      expect(find.text('编辑资料'), findsNothing);
+      expect(find.text('重置密码'), findsNothing);
+      expect(find.text('离职'), findsNothing);
+      expect(find.text('关闭'), findsOneWidget);
+      expect(repository.updateCallCount, 0);
+      expect(repository.disableCallCount, 0);
+      expect(repository.resetCallCount, 0);
+    });
+
+    testWidgets('身份未知同样不提供写入口', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(tester, repository: repository, viewer: null);
+
+      expect(find.text('新建人员'), findsNothing);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+
+      expect(find.text('编辑资料'), findsNothing);
+      expect(find.text('重置密码'), findsNothing);
+      expect(find.text('离职'), findsNothing);
+    });
+  });
+
+  group('新增人员与一次性初始密码', () {
+    testWidgets('表单内没有新密码字段', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository();
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('新建人员').first);
+      await pumpFrames(tester);
+
+      final Iterable<TextField> fields = tester.widgetList<TextField>(
+        find.byType(TextField),
+      );
+      expect(fields.where((TextField field) => field.obscureText), isEmpty);
+      expect(find.byKey(const Key('personnel-form-password')), findsNothing);
+      expect(find.textContaining('资料编辑不包含密码'), findsOneWidget);
+    });
+
+    testWidgets('提交成功后一次性交付初始密码，关闭后不再显示', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository()
+        ..generatedPassword = 'Init#2026';
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('新建人员').first);
+      await pumpFrames(tester);
+      await fillCreateForm(tester);
+
+      await tester.tap(find.text('创建人员'));
+      await pumpFrames(tester);
+
+      expect(repository.createCallCount, 1);
+      expect(repository.lastCreateDraft!.name, '李四');
+      expect(repository.lastCreateDraft!.position, PositionName.teamLead);
+      expect(repository.lastCreateDraft!.phone, '0000-1234');
+
+      // 一次性交付浮层：只有「我已交付，关闭」，没有取消。
+      expect(find.text('人员已创建'), findsOneWidget);
+      expect(readOnlyTexts(tester), contains('Init#2026'));
+      expect(find.text('我已交付，关闭'), findsOneWidget);
+      expect(find.text('取消'), findsNothing);
+
+      await tester.tap(find.text('我已交付，关闭'));
+      await pumpFrames(tester);
+
+      expect(readOnlyTexts(tester), isNot(contains('Init#2026')));
+      expect(find.text('Init#2026'), findsNothing);
+      expect(find.text('人员已创建'), findsNothing);
+      expect(repository.listCallCount, greaterThan(1), reason: '新建后刷新列表');
+      expect(find.text('李四'), findsWidgets);
+    });
+
+    testWidgets('提交失败保留表单并给出错误文字，不出现成功浮层', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository()
+        ..createFailure = const PersonnelFailure(
+          PersonnelFailureKind.stateConflict,
+        );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('新建人员').first);
+      await pumpFrames(tester);
+      await fillCreateForm(tester);
+      await tester.tap(find.text('创建人员'));
+      await pumpFrames(tester);
+
+      expect(find.byKey(const Key('personnel-form-name')), findsOneWidget);
+      expect(find.textContaining('刷新后重试'), findsOneWidget);
+      expect(find.text('人员已创建'), findsNothing);
+      expect(find.text('我已交付，关闭'), findsNothing);
+    });
+
+    testWidgets('提交中显示进度、忽略重复提交并拒绝取消', (WidgetTester tester) async {
+      final Completer<void> gate = Completer<void>();
+      final FakePersonnelRepository repository = FakePersonnelRepository()
+        ..createGate = gate;
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('新建人员').first);
+      await pumpFrames(tester);
+      await fillCreateForm(tester);
+
+      await tester.tap(find.text('创建人员'));
+      await tester.pump();
+
+      expect(repository.createCallCount, 1);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+
+      // 提交中不接受取消，也不接受重复提交。
+      await tester.tap(find.text('取消'), warnIfMissed: false);
+      await tester.pump();
+      expect(find.byKey(const Key('personnel-form-name')), findsOneWidget);
+      expect(repository.createCallCount, 1);
+
+      gate.complete();
+      await pumpFrames(tester);
+
+      expect(find.text('人员已创建'), findsOneWidget);
+    });
+  });
+
+  group('独立的重置密码动作', () {
+    testWidgets('管理员确认后重置并一次性交付新密码，详情此后不回显', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      )..generatedPassword = 'Reset#2026';
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+      expect(find.text('重置密码'), findsOneWidget);
+
+      await tester.tap(find.text('重置密码'));
+      await pumpFrames(tester);
+      expect(find.textContaining('旧密码立即失效'), findsOneWidget);
+
+      await tester.tap(find.text('重置密码').last);
+      await pumpFrames(tester);
+
+      expect(repository.resetCallCount, 1);
+      expect(find.text('密码已重置'), findsOneWidget);
+      expect(readOnlyTexts(tester), contains('Reset#2026'));
+      expect(find.text('取消'), findsNothing);
+
+      await tester.tap(find.text('我已交付，关闭'));
+      await pumpFrames(tester);
+
+      expect(readOnlyTexts(tester), isNot(contains('Reset#2026')));
+      expect(find.text('Reset#2026'), findsNothing);
+      expect(find.textContaining('只在刚才的浮层中出现过一次'), findsOneWidget);
+    });
+
+    testWidgets('取消确认不发起重置请求', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('重置密码'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('取消'));
+      await pumpFrames(tester);
+
+      expect(repository.resetCallCount, 0);
+      expect(find.text('密码已重置'), findsNothing);
+    });
+  });
+
+  group('离职：DISABLED 且记录保留', () {
+    testWidgets('确认后标记为已离职并保留记录，界面同步状态', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('离职'));
+      await pumpFrames(tester);
+
+      expect(find.textContaining('记录仍会保留'), findsOneWidget);
+      await tester.tap(find.text('标记为已离职'));
+      await pumpFrames(tester);
+
+      expect(repository.disableCallCount, 1);
+      expect(repository.records.length, 1, reason: '离职不删除记录');
+      expect(repository.records.single.isDisabled, isTrue);
+      expect(find.text('已标记为已离职，记录保留。'), findsOneWidget);
+    });
+
+    testWidgets('取消确认不发起离职请求', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('离职'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('取消'));
+      await pumpFrames(tester);
+
+      expect(repository.disableCallCount, 0);
+      expect(repository.records.single.isDisabled, isFalse);
+    });
+  });
+
+  group('完整生命周期：变更资料', () {
+    testWidgets('管理员变更资料走独立表单，不含密码字段', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(
+            id: 'u-1',
+            name: '张三',
+            age: 30,
+            position: PositionName.staff,
+            phone: '+86 010-0001',
+          ),
+        ],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('编辑资料'));
+      await pumpFrames(tester);
+
+      expect(find.textContaining('正在变更 张三'), findsOneWidget);
+      final Iterable<TextField> fields = tester.widgetList<TextField>(
+        find.byType(TextField),
+      );
+      expect(fields.where((TextField field) => field.obscureText), isEmpty);
+
+      await tester.enterText(
+        find.byKey(const Key('personnel-form-phone')),
+        '+86 010-0002',
+      );
+      await tester.enterText(find.byKey(const Key('personnel-form-age')), '31');
+      await tester.tap(find.text('保存'));
+      await pumpFrames(tester);
+
+      expect(repository.updateCallCount, 1);
+      expect(repository.lastUpdateUserId, 'u-1');
+      expect(repository.lastUpdateDraft!.phone, '+86 010-0002');
+      expect(repository.lastUpdateDraft!.age, 31);
+      expect(find.text('资料已保存。'), findsOneWidget);
+      expect(find.text('+86 010-0002'), findsWidgets);
+    });
+  });
+
+  group('读取失败与权限态', () {
+    testWidgets('未连接后端时如实报错，不渲染任何人员', (WidgetTester tester) async {
+      await pumpPage(
+        tester,
+        repository: const UnavailableAdminPersonnelRepository(),
+        viewer: adminViewer,
+      );
+
+      expect(find.text('人员列表读取失败'), findsOneWidget);
+      expect(find.textContaining('暂时无法访问人员数据'), findsWidgets);
+      expect(find.text('重新读取'), findsOneWidget);
+      expect(find.byType(PersonnelStatusChip), findsNothing);
+    });
+
+    testWidgets('无权限读取显示权限态，文案统一', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository()
+        ..listFailure = const PersonnelFailure(PersonnelFailureKind.forbidden);
+      await pumpPage(tester, repository: repository, viewer: headViewer);
+
+      expect(find.text('没有查看人员资料的权限'), findsOneWidget);
+      expect(find.text('没有执行该操作的权限。'), findsWidgets);
+    });
+
+    testWidgets('详情读取失败给出重试入口，重试后显示完整字段', (WidgetTester tester) async {
+      final FakePersonnelRepository repository =
+          FakePersonnelRepository(
+              records: <Personnel>[
+                testPersonnel(id: 'u-1', name: '张三', phone: '0000-1234'),
+              ],
+            )
+            ..loadFailure = const PersonnelFailure(
+              PersonnelFailureKind.backendUnavailable,
+            );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+
+      expect(find.textContaining('暂时无法访问人员数据'), findsWidgets);
+      expect(find.text('编号'), findsNothing);
+
+      repository.loadFailure = null;
+      await tester.tap(find.text('重试'));
+      await pumpFrames(tester);
+
+      expect(find.text('编号'), findsOneWidget);
+      expect(find.text('0000-1234'), findsWidgets);
+    });
+
+    testWidgets('管理端准入被拒时上报外壳（降级退出管理端）', (WidgetTester tester) async {
+      final RecordingAdminSessionPort port = RecordingAdminSessionPort();
+      final AdminAccessGuard guard = AdminAccessGuard(port);
+      addTearDown(port.dispose);
+      addTearDown(guard.dispose);
+      final FakePersonnelRepository repository = FakePersonnelRepository()
+        ..listFailure = const PersonnelFailure(
+          PersonnelFailureKind.admissionDenied,
+        );
+
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        wrap: (Widget child) =>
+            AdminSessionScope(session: port, guard: guard, child: child),
+      );
+
+      expect(port.reportedDenials, <AdminDenialReason>[
+        AdminDenialReason.downgradedToEmployee,
+      ], reason: '只上报一次，且原因明确为降级');
+      expect(find.textContaining('管理端登录资格已失效'), findsWidgets);
+    });
+
+    testWidgets('普通业务权限不足不上报外壳，避免误退出管理端', (WidgetTester tester) async {
+      final RecordingAdminSessionPort port = RecordingAdminSessionPort();
+      final AdminAccessGuard guard = AdminAccessGuard(port);
+      addTearDown(port.dispose);
+      addTearDown(guard.dispose);
+      final FakePersonnelRepository repository = FakePersonnelRepository()
+        ..listFailure = const PersonnelFailure(PersonnelFailureKind.forbidden);
+
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: headViewer,
+        wrap: (Widget child) =>
+            AdminSessionScope(session: port, guard: guard, child: child),
+      );
+
+      expect(port.reportedDenials, isEmpty);
+      expect(find.text('没有查看人员资料的权限'), findsOneWidget);
+    });
+  });
+
+  group('长文本、主题与窄屏', () {
+    testWidgets('长姓名与长电话号码可在浮层读到完整原值', (WidgetTester tester) async {
+      const String longName = '欧阳长风测试超长姓名占位';
+      const String longPhone = '+86 010-0000-1111-2222-3333-4444';
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(id: 'u-1', name: longName, phone: longPhone),
+        ],
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        surface: const Size(1000, 800),
+      );
+
+      expect(find.text(longPhone), findsOneWidget);
+
+      final TestGesture gesture = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(find.text(longPhone)));
+      await pumpFrames(tester);
+
+      final Finder overlay = find.byKey(AdminFullTextOverlay.overlayKey);
+      expect(overlay, findsOneWidget, reason: '悬停读出完整原文');
+      expect(
+        tester
+            .widget<SelectableText>(
+              find.descendant(
+                of: overlay,
+                matching: find.byType(SelectableText),
+              ),
+            )
+            .data,
+        longPhone,
+      );
+    });
+
+    testWidgets('深色主题与放大文字下仍完整呈现列表', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(id: 'u-1', name: '张三', mbti: MbtiType.estj),
+        ],
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        theme: AppTheme.dark(),
+        textScale: 1.3,
+      );
+
+      expect(find.text('张三'), findsOneWidget);
+      expect(find.text('ESTJ'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('窄屏使用同字段的卡片列表', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        surface: const Size(600, 900),
+      );
+
+      expect(find.text('编号'), findsOneWidget);
+      expect(find.text('电话'), findsOneWidget);
+      expect(find.text('查看资料'), findsOneWidget);
+      expect(find.text('姓名'), findsNothing, reason: '窄屏不使用表格表头');
+    });
+  });
+}

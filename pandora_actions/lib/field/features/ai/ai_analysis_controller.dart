@@ -1,0 +1,195 @@
+import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/ui/load_coordinator.dart';
+
+import 'ai_analysis_models.dart';
+import 'ai_analysis_repository.dart';
+import 'ai_objective_stats.dart';
+
+/// AI 分析页的控制器 —— 读取协调、客观数据计算与三个板块的展开状态。
+///
+/// 读取走 `frontend--design-language` 的共用加载协调 [LoadCoordinator]：
+/// 下拉刷新、数据区重试与切回复用同一轮（同 key 不叠加并发、旧世代响应作废、
+/// 统一超时），页面不自建第二套刷新/加载机制。
+///
+/// 设计要点：
+///
+/// * **只读**：控制器没有生成动作，刷新只重新读取，不重新发起模型生成；
+/// * 失败保留已展示内容与展开状态，旧数据不会被清空，也不会被标为本次结果；
+/// * [invalidate] 作废在途读取并结束「进行中」，不留常驻加载态。
+class AiAnalysisController extends ChangeNotifier {
+  /// 公开构造：命名参数保持可读（`repository` / `clock` / `timeout`）。
+  ///
+  /// 内部委托给私有定位构造，字段全部用 initializing formals 赋值 ——
+  /// 私有字段无法作为**命名**参数（`this._x` 只允许定位参数），
+  /// 因此不用「命名参数 + 字段赋值」的写法（会触发 `prefer_initializing_formals`）。
+  factory AiAnalysisController({
+    required AiAnalysisRepository repository,
+    DateTime Function()? clock,
+    Duration timeout = defaultTimeout,
+  }) {
+    return AiAnalysisController._(
+      repository,
+      clock ?? DateTime.now,
+      timeout,
+      LoadCoordinator(defaultTimeout: timeout),
+    );
+  }
+
+  AiAnalysisController._(
+    this._repository,
+    this._clock,
+    this._timeout,
+    this._coordinator,
+  ) {
+    _coordinator.addListener(_onCoordinatorChanged);
+  }
+
+  /// 共用请求层的有限超时（与 [LoadCoordinator.defaultTimeoutValue] 一致）。
+  static const Duration defaultTimeout = LoadCoordinator.defaultTimeoutValue;
+
+  /// 「当前用户 + AI 分析页」这一数据源与查询条件的指纹。
+  static const Object readKey = 'ai-analysis:subject-self';
+
+  final AiAnalysisRepository _repository;
+  final DateTime Function() _clock;
+  final Duration _timeout;
+  final LoadCoordinator _coordinator;
+
+  final Set<AiSection> _expanded = <AiSection>{};
+
+  AiAnalysisSnapshot? _snapshot;
+  AiObjectiveData? _objective;
+
+  /// 是否已经发起过首屏读取 —— 保证「首屏仅一次」与「重新进入复用」。
+  bool _attempted = false;
+
+  String? _invalidationReason;
+  bool _disposed = false;
+
+  /// 当前读取阶段（直接来自共用加载协调）。
+  LoadPhase get loadPhase {
+    final LoadPhase phase = _coordinator.phaseOf(readKey);
+    if (phase == LoadPhase.idle && _snapshot != null) return LoadPhase.ready;
+    if (phase == LoadPhase.stale) {
+      return _snapshot == null ? LoadPhase.idle : LoadPhase.ready;
+    }
+    return phase;
+  }
+
+  bool get isLoading => loadPhase == LoadPhase.loading;
+
+  bool get isRefreshing => loadPhase == LoadPhase.refreshing;
+
+  bool get hasData => _snapshot != null;
+
+  /// 本轮读取失败的原因；没有失败时为 `null`。
+  AppFailure? get failure {
+    final Object? error = _coordinator.errorOf(readKey);
+    if (error == null) return null;
+    return mapAiReadFailure(error);
+  }
+
+  /// 权限判定为不可读：与「读取失败」分开呈现，且不显示任何报告内容。
+  bool get isDenied =>
+      loadPhase == LoadPhase.failed && failure?.kind == FailureKind.forbidden;
+
+  AiAnalysisSnapshot? get snapshot => _snapshot;
+
+  AiReport? get report => _snapshot?.report;
+
+  AiGenerationFailure? get generationFailure => _snapshot?.generationFailure;
+
+  AiObjectiveData? get objective => _objective;
+
+  /// 因何被作废：`'hidden'` / `'disposed'`；未作废时为 `null`。
+  String? get invalidationReason => _invalidationReason;
+
+  /// 该板块当前是否展开。多个板块可同时展开，互不联动。
+  bool isExpanded(AiSection section) => _expanded.contains(section);
+
+  /// 展开 / 收起该板块。只影响本板块，不改变其他板块的状态。
+  void toggleSection(AiSection section) {
+    if (!_expanded.remove(section)) {
+      _expanded.add(section);
+    }
+    _notify();
+  }
+
+  /// 首屏读取：仅在从未尝试过时发起，已取到数据时复用，不重复请求。
+  Future<void> loadIfNeeded() async {
+    if (_disposed || _attempted) return;
+    _attempted = true;
+    await _run(refresh: false);
+  }
+
+  /// 下拉刷新：重新读取当前上下文（客观数据与报告），**不**发起模型生成。
+  Future<void> refresh() => _run(refresh: true);
+
+  /// 数据区重试：读取失败后重新读取；已有内容时按刷新处理，保留旧内容。
+  Future<void> retry() => _run(refresh: _snapshot != null);
+
+  /// 离开可见范围（或页面销毁）：作废在途读取，结束「进行中」。
+  ///
+  /// 已有数据时保持可读（不把旧内容当成本次结果），没有数据时回到未读取状态，
+  /// 下次可见再读；两种情况都不会留下常驻加载态。
+  void invalidate([String reason = 'hidden']) {
+    _invalidationReason = reason;
+    _coordinator.cancel(readKey);
+    if (_snapshot == null) _attempted = false;
+    _notify();
+  }
+
+  Future<void> _run({required bool refresh}) async {
+    if (_disposed) return;
+
+    final DateTime now = _clock();
+    _invalidationReason = null;
+    final LoadRequest request = LoadRequest(
+      key: readKey,
+      timeout: _timeout,
+      load: () => _repository.load(now: now),
+    );
+
+    // 同一数据源不叠加并发：协调器把并发的 read/refresh 合并到同一轮。
+    final LoadResult<Object?> result = refresh
+        ? await _coordinator.refresh(request)
+        : await _coordinator.read(request);
+
+    if (_disposed) return;
+    // 本轮已作废（页面离开 / 被新上下文取代）：迟到响应不回写。
+    if (result.phase == LoadPhase.stale) return;
+    // 失败保留已展示内容与展开状态；错误由 failure 如实给出。
+    if (result.phase == LoadPhase.failed) return;
+
+    final Object? data = result.data;
+    if (data is! AiAnalysisSnapshot) return;
+
+    _snapshot = data;
+    _objective = computeAiObjectiveData(
+      tasks: data.tasks,
+      journals: data.journals,
+      now: now,
+    );
+    _notify();
+  }
+
+  void _onCoordinatorChanged() => _notify();
+
+  void _notify() {
+    if (_disposed) return;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _invalidationReason = 'disposed';
+    _coordinator.removeListener(_onCoordinatorChanged);
+    _coordinator.cancel(readKey);
+    // 不销毁协调器：在途读取的迟到回包仍会通知它（协调器内部按世代丢弃），
+    // 对已销毁的 ChangeNotifier 发通知会在 debug 下抛断言。协调器不持有
+    // 系统资源，未销毁不影响正确性。
+    super.dispose();
+  }
+}

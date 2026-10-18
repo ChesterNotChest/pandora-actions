@@ -53,6 +53,26 @@ public enum Position {
     }
 
     /**
+     * 对应权限矩阵的行名。
+     *
+     * <p>两套取值不同：本枚举是用户表与界面用的中文职位名，
+     * {@link Role} 是 {@code role_permission} 的行名。语义一一对应，
+     * 转换只在这里发生一次 —— 服务层不自己拼字符串，否则矩阵的行名与
+     * 用户表的取值会各说各话。
+     *
+     * <p>用穷举 {@code switch} 而不是按名称拼接：新增职位时编译期就会漏出来。
+     */
+    public Role role() {
+        return switch (this) {
+            case ADMIN -> Role.ADMIN;
+            case FOUNDER -> Role.FOUNDER;
+            case DEPT_HEAD -> Role.DEPARTMENT_HEAD;
+            case TEAM_LEAD -> Role.TEAM_LEAD;
+            case STAFF -> Role.EMPLOYEE;
+        };
+    }
+
+    /**
      * 本职位是否严格高于另一个职位。
      *
      * <p>这是「下级」判定的唯一依据：{@code actor} 严格高于 {@code target}

@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+import 'paper_icon.dart';
+import 'paper_icon_button.dart';
+
+/// 页眉中的一个页级动作。
+///
+/// 动作集合**只来自页面已定义的业务**：不编造功能、不保留占位，
+/// 也**不包含刷新** —— 刷新统一由下拉手势执行。
+@immutable
+class HeaderAction {
+  const HeaderAction({
+    required this.glyph,
+    required this.semanticLabel,
+    this.tooltip,
+    this.onPressed,
+    this.enabled = true,
+    this.isContext = false,
+  });
+
+  /// 由业务上下文（具体任务名、阅读对象、常驻日期等）生成的纯文本书签。
+  ///
+  /// 它不是栏目名，也不是「任务详情」这类页面类型标题；仅用于需要常驻标识的场景。
+  factory HeaderAction.context(String text) => HeaderAction(
+    glyph: PaperGlyph.info,
+    semanticLabel: text,
+    onPressed: null,
+    enabled: false,
+    isContext: true,
+  );
+
+  final PaperGlyph glyph;
+
+  /// 准确的无障碍名称。
+  final String semanticLabel;
+
+  /// 图形含义不明确时提供的、可发现的简短文字说明。
+  final String? tooltip;
+
+  final VoidCallback? onPressed;
+  final bool enabled;
+
+  /// 是否是纯上下文（不可操作，只承载具体名称或日期）。
+  final bool isContext;
+}
+
+/// 员工端页眉。
+///
+/// - 仅承载必要返回导航、已确认需常驻的业务上下文与页级动作；
+/// - **不**重复显示「主页」「我的」「任务详情」等栏目或页面类型标题，
+///   也不以栏目图标或标志填空（顶层入口由底部导航识别）；
+/// - **不**提供刷新图标、刷新文字或把刷新藏进更多菜单；
+/// - 沿用页面纸面底色，无底部分割线、栏框或投影；
+/// - 没有上下文或动作时自然留白并收紧空栏占位。
+class PageHeader extends StatelessWidget implements PreferredSizeWidget {
+  const PageHeader({
+    super.key,
+    this.contextLabel,
+    this.showBack = false,
+    this.onBack,
+    this.actions = const <HeaderAction>[],
+    this.bottom,
+    this.bottomHeight = 56,
+    this.automaticallyImplyLeading = true,
+    this.denseWhenEmpty = true,
+  });
+
+  /// 具体任务名称、阅读对象或常驻日期等业务上下文；
+  /// 不是「任务详情」这类页面类型标题。
+  final String? contextLabel;
+
+  /// 仅按进入路径保留的必要返回导航。
+  final bool showBack;
+
+  final VoidCallback? onBack;
+
+  /// 页级动作（页面已定义业务的那些）。
+  final List<HeaderAction> actions;
+
+  /// 正文日期栏、月份切换一类的既有正文上下文：**保留原位**，不重复搬入页眉。
+  ///
+  /// 只在确实需要与页眉同层排布时使用；给出高度以便页眉上报 [preferredSize]。
+  final Widget? bottom;
+
+  /// [bottom] 的高度，用于计算 [preferredSize]。
+  final double bottomHeight;
+
+  final bool automaticallyImplyLeading;
+
+  /// 无上下文无动作时收紧空栏，不留固定高度空标题栏。
+  final bool denseWhenEmpty;
+
+  /// 页眉永不提供刷新动作（供集成断言）。
+  static const bool exposesRefreshAction = false;
+
+  @override
+  Size get preferredSize => Size.fromHeight(
+    _contentHeight +
+        (bottom == null ? 0 : bottomHeight) +
+        (denseWhenEmpty && _isEmpty ? 0 : AppSpace.xs),
+  );
+
+  bool get _isEmpty =>
+      (contextLabel == null || contextLabel!.trim().isEmpty) &&
+      actions.isEmpty &&
+      !showBack;
+
+  double get _contentHeight => denseWhenEmpty && _isEmpty ? 4 : 52;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final bool hasLabel =
+        contextLabel != null && contextLabel!.trim().isNotEmpty;
+
+    final List<Widget> leading = <Widget>[
+      if (showBack)
+        PaperIconButton(
+          glyph: PaperGlyph.back,
+          semanticLabel: '返回',
+          tooltip: '返回上一页',
+          onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+        )
+      else if (automaticallyImplyLeading &&
+          Navigator.of(context).canPop() &&
+          !_isEmpty)
+        PaperIconButton(
+          glyph: PaperGlyph.back,
+          semanticLabel: '返回',
+          tooltip: '返回上一页',
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+    ];
+
+    final Widget content = Row(
+      children: <Widget>[
+        ...leading,
+        if (hasLabel)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpace.xxs,
+                right: AppSpace.xs,
+              ),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  contextLabel!,
+                  style: text.body.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          )
+        else
+          const Spacer(),
+        for (final HeaderAction action in actions)
+          if (action.isContext)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+              child: Center(
+                child: Text(action.semanticLabel, style: text.dense),
+              ),
+            )
+          else
+            PaperIconButton(
+              glyph: action.glyph,
+              semanticLabel: action.semanticLabel,
+              tooltip: action.tooltip,
+              enabled: action.enabled,
+              onPressed: action.onPressed,
+            ),
+      ],
+    );
+
+    return Material(
+      // 页眉与页面共用纸面底色：无底部分割线、独立栏框或投影。
+      color: colors.paper,
+      elevation: 0,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: AppSpace.xxs,
+            right: AppSpace.xxs,
+            top: denseWhenEmpty && _isEmpty ? 0 : AppSpace.xxs,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(height: _contentHeight, child: content),
+              ?bottom,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

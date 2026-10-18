@@ -9,5 +9,4 @@ public class PandoraServerApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(PandoraServerApplication.class, args);
 	}
-
 }

@@ -1,0 +1,1640 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'openapi.swagger.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+ActiveCount _$ActiveCountFromJson(Map<String, dynamic> json) =>
+    ActiveCount(activeCount: (json['activeCount'] as num?)?.toInt());
+
+Map<String, dynamic> _$ActiveCountToJson(ActiveCount instance) =>
+    <String, dynamic>{'activeCount': instance.activeCount};
+
+ApiError _$ApiErrorFromJson(Map<String, dynamic> json) => ApiError(
+  code: json['code'] as String?,
+  fields: json['fields'] as Map<String, dynamic>?,
+  message: json['message'] as String?,
+);
+
+Map<String, dynamic> _$ApiErrorToJson(ApiError instance) => <String, dynamic>{
+  'code': instance.code,
+  'fields': instance.fields,
+  'message': instance.message,
+};
+
+ApiResponseActiveCount _$ApiResponseActiveCountFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseActiveCount(
+  data: json['data'] == null
+      ? null
+      : ActiveCount.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseActiveCountToJson(
+  ApiResponseActiveCount instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseCompletionRateResponse _$ApiResponseCompletionRateResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCompletionRateResponse(
+  data: json['data'] == null
+      ? null
+      : CompletionRateResponse.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCompletionRateResponseToJson(
+  ApiResponseCompletionRateResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseCountResult _$ApiResponseCountResultFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCountResult(
+  data: json['data'] == null
+      ? null
+      : CountResult.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCountResultToJson(
+  ApiResponseCountResult instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseDepartmentDetail _$ApiResponseDepartmentDetailFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseDepartmentDetail(
+  data: json['data'] == null
+      ? null
+      : DepartmentDetail.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseDepartmentDetailToJson(
+  ApiResponseDepartmentDetail instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseDetail _$ApiResponseDetailFromJson(Map<String, dynamic> json) =>
+    ApiResponseDetail(
+      data: json['data'] == null
+          ? null
+          : Detail.fromJson(json['data'] as Map<String, dynamic>),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseDetailToJson(ApiResponseDetail instance) =>
+    <String, dynamic>{
+      'data': instance.data?.toJson(),
+      'error': instance.error?.toJson(),
+      'success': instance.success,
+    };
+
+ApiResponseGoalHomeView _$ApiResponseGoalHomeViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseGoalHomeView(
+  data: json['data'] == null
+      ? null
+      : GoalHomeView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseGoalHomeViewToJson(
+  ApiResponseGoalHomeView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseGoalView _$ApiResponseGoalViewFromJson(Map<String, dynamic> json) =>
+    ApiResponseGoalView(
+      data: json['data'] == null
+          ? null
+          : GoalView.fromJson(json['data'] as Map<String, dynamic>),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseGoalViewToJson(
+  ApiResponseGoalView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseInitialPasswordDelivered
+_$ApiResponseInitialPasswordDeliveredFromJson(Map<String, dynamic> json) =>
+    ApiResponseInitialPasswordDelivered(
+      data: json['data'] == null
+          ? null
+          : InitialPasswordDelivered.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseInitialPasswordDeliveredToJson(
+  ApiResponseInitialPasswordDelivered instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseJournalSaveResult _$ApiResponseJournalSaveResultFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseJournalSaveResult(
+  data: json['data'] == null
+      ? null
+      : JournalSaveResult.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseJournalSaveResultToJson(
+  ApiResponseJournalSaveResult instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseJournalView _$ApiResponseJournalViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseJournalView(
+  data: json['data'] == null
+      ? null
+      : JournalView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseJournalViewToJson(
+  ApiResponseJournalView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseListJournalDayCount _$ApiResponseListJournalDayCountFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseListJournalDayCount(
+  data:
+      (json['data'] as List<dynamic>?)
+          ?.map((e) => JournalDayCount.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseListJournalDayCountToJson(
+  ApiResponseListJournalDayCount instance,
+) => <String, dynamic>{
+  'data': instance.data?.map((e) => e.toJson()).toList(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseListLong _$ApiResponseListLongFromJson(Map<String, dynamic> json) =>
+    ApiResponseListLong(
+      data:
+          (json['data'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseListLongToJson(
+  ApiResponseListLong instance,
+) => <String, dynamic>{
+  'data': instance.data,
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseListPersonalTopTaskResponse
+_$ApiResponseListPersonalTopTaskResponseFromJson(Map<String, dynamic> json) =>
+    ApiResponseListPersonalTopTaskResponse(
+      data:
+          (json['data'] as List<dynamic>?)
+              ?.map(
+                (e) =>
+                    PersonalTopTaskResponse.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          [],
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseListPersonalTopTaskResponseToJson(
+  ApiResponseListPersonalTopTaskResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.map((e) => e.toJson()).toList(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseListTaskSummaryResponse _$ApiResponseListTaskSummaryResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseListTaskSummaryResponse(
+  data:
+      (json['data'] as List<dynamic>?)
+          ?.map((e) => TaskSummaryResponse.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseListTaskSummaryResponseToJson(
+  ApiResponseListTaskSummaryResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.map((e) => e.toJson()).toList(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseListUserDepartmentEntry _$ApiResponseListUserDepartmentEntryFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseListUserDepartmentEntry(
+  data:
+      (json['data'] as List<dynamic>?)
+          ?.map((e) => UserDepartmentEntry.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseListUserDepartmentEntryToJson(
+  ApiResponseListUserDepartmentEntry instance,
+) => <String, dynamic>{
+  'data': instance.data?.map((e) => e.toJson()).toList(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseLoginResult _$ApiResponseLoginResultFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseLoginResult(
+  data: json['data'] == null
+      ? null
+      : LoginResult.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseLoginResultToJson(
+  ApiResponseLoginResult instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseLong _$ApiResponseLongFromJson(Map<String, dynamic> json) =>
+    ApiResponseLong(
+      data: (json['data'] as num?)?.toInt(),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseLongToJson(ApiResponseLong instance) =>
+    <String, dynamic>{
+      'data': instance.data,
+      'error': instance.error?.toJson(),
+      'success': instance.success,
+    };
+
+ApiResponsePageResultDepartmentSummary
+_$ApiResponsePageResultDepartmentSummaryFromJson(Map<String, dynamic> json) =>
+    ApiResponsePageResultDepartmentSummary(
+      data: json['data'] == null
+          ? null
+          : PageResultDepartmentSummary.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponsePageResultDepartmentSummaryToJson(
+  ApiResponsePageResultDepartmentSummary instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultGoalView _$ApiResponsePageResultGoalViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultGoalView(
+  data: json['data'] == null
+      ? null
+      : PageResultGoalView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultGoalViewToJson(
+  ApiResponsePageResultGoalView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultJournalView _$ApiResponsePageResultJournalViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultJournalView(
+  data: json['data'] == null
+      ? null
+      : PageResultJournalView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultJournalViewToJson(
+  ApiResponsePageResultJournalView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultSummary _$ApiResponsePageResultSummaryFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultSummary(
+  data: json['data'] == null
+      ? null
+      : PageResultSummary.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultSummaryToJson(
+  ApiResponsePageResultSummary instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultTaskSummaryResponse
+_$ApiResponsePageResultTaskSummaryResponseFromJson(Map<String, dynamic> json) =>
+    ApiResponsePageResultTaskSummaryResponse(
+      data: json['data'] == null
+          ? null
+          : PageResultTaskSummaryResponse.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponsePageResultTaskSummaryResponseToJson(
+  ApiResponsePageResultTaskSummaryResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultTeamSummary _$ApiResponsePageResultTeamSummaryFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultTeamSummary(
+  data: json['data'] == null
+      ? null
+      : PageResultTeamSummary.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultTeamSummaryToJson(
+  ApiResponsePageResultTeamSummary instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultUserTeamRelationResponse
+_$ApiResponsePageResultUserTeamRelationResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultUserTeamRelationResponse(
+  data: json['data'] == null
+      ? null
+      : PageResultUserTeamRelationResponse.fromJson(
+          json['data'] as Map<String, dynamic>,
+        ),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultUserTeamRelationResponseToJson(
+  ApiResponsePageResultUserTeamRelationResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseReportReadResult _$ApiResponseReportReadResultFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseReportReadResult(
+  data: json['data'] == null
+      ? null
+      : ReportReadResult.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseReportReadResultToJson(
+  ApiResponseReportReadResult instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseSessionInfo _$ApiResponseSessionInfoFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseSessionInfo(
+  data: json['data'] == null
+      ? null
+      : SessionInfo.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseSessionInfoToJson(
+  ApiResponseSessionInfo instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseTaskDetailResponse _$ApiResponseTaskDetailResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseTaskDetailResponse(
+  data: json['data'] == null
+      ? null
+      : TaskDetailResponse.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseTaskDetailResponseToJson(
+  ApiResponseTaskDetailResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseTaskSubmissionResponse _$ApiResponseTaskSubmissionResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseTaskSubmissionResponse(
+  data: json['data'] == null
+      ? null
+      : TaskSubmissionResponse.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseTaskSubmissionResponseToJson(
+  ApiResponseTaskSubmissionResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseTeamDetail _$ApiResponseTeamDetailFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseTeamDetail(
+  data: json['data'] == null
+      ? null
+      : TeamDetail.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseTeamDetailToJson(
+  ApiResponseTeamDetail instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseUserDepartmentEntry _$ApiResponseUserDepartmentEntryFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseUserDepartmentEntry(
+  data: json['data'] == null
+      ? null
+      : UserDepartmentEntry.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseUserDepartmentEntryToJson(
+  ApiResponseUserDepartmentEntry instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseUserTeamRelationResponse
+_$ApiResponseUserTeamRelationResponseFromJson(Map<String, dynamic> json) =>
+    ApiResponseUserTeamRelationResponse(
+      data: json['data'] == null
+          ? null
+          : UserTeamRelationResponse.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseUserTeamRelationResponseToJson(
+  ApiResponseUserTeamRelationResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseVoid _$ApiResponseVoidFromJson(Map<String, dynamic> json) =>
+    ApiResponseVoid(
+      data: json['data'],
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseVoidToJson(ApiResponseVoid instance) =>
+    <String, dynamic>{
+      'data': instance.data,
+      'error': instance.error?.toJson(),
+      'success': instance.success,
+    };
+
+AuthUser _$AuthUserFromJson(Map<String, dynamic> json) => AuthUser(
+  position: json['position'] as String?,
+  realName: json['realName'] as String?,
+  userId: (json['userId'] as num?)?.toInt(),
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$AuthUserToJson(AuthUser instance) => <String, dynamic>{
+  'position': instance.position,
+  'realName': instance.realName,
+  'userId': instance.userId,
+  'username': instance.username,
+};
+
+ChangePasswordRequest _$ChangePasswordRequestFromJson(
+  Map<String, dynamic> json,
+) => ChangePasswordRequest(
+  currentPassword: json['currentPassword'] as String?,
+  newPassword: json['newPassword'] as String?,
+);
+
+Map<String, dynamic> _$ChangePasswordRequestToJson(
+  ChangePasswordRequest instance,
+) => <String, dynamic>{
+  'currentPassword': instance.currentPassword,
+  'newPassword': instance.newPassword,
+};
+
+CompletionRateResponse _$CompletionRateResponseFromJson(
+  Map<String, dynamic> json,
+) => CompletionRateResponse(
+  applicable: json['applicable'] as bool?,
+  completed: (json['completed'] as num?)?.toInt(),
+  executable: (json['executable'] as num?)?.toInt(),
+  month: json['month'] as String?,
+  ratePercent: (json['ratePercent'] as num?)?.toDouble(),
+);
+
+Map<String, dynamic> _$CompletionRateResponseToJson(
+  CompletionRateResponse instance,
+) => <String, dynamic>{
+  'applicable': instance.applicable,
+  'completed': instance.completed,
+  'executable': instance.executable,
+  'month': instance.month,
+  'ratePercent': instance.ratePercent,
+};
+
+CountResult _$CountResultFromJson(Map<String, dynamic> json) =>
+    CountResult(count: (json['count'] as num?)?.toInt());
+
+Map<String, dynamic> _$CountResultToJson(CountResult instance) =>
+    <String, dynamic>{'count': instance.count};
+
+CreateDepartmentRequest _$CreateDepartmentRequestFromJson(
+  Map<String, dynamic> json,
+) => CreateDepartmentRequest(
+  deptName: json['deptName'] as String,
+  leaderId: (json['leaderId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$CreateDepartmentRequestToJson(
+  CreateDepartmentRequest instance,
+) => <String, dynamic>{
+  'deptName': instance.deptName,
+  'leaderId': instance.leaderId,
+};
+
+CreateRequest _$CreateRequestFromJson(Map<String, dynamic> json) =>
+    CreateRequest(
+      age: (json['age'] as num?)?.toInt(),
+      mbti: json['mbti'] as String?,
+      phone: json['phone'] as String?,
+      position: json['position'] as String?,
+      realName: json['realName'] as String?,
+      username: json['username'] as String?,
+    );
+
+Map<String, dynamic> _$CreateRequestToJson(CreateRequest instance) =>
+    <String, dynamic>{
+      'age': instance.age,
+      'mbti': instance.mbti,
+      'phone': instance.phone,
+      'position': instance.position,
+      'realName': instance.realName,
+      'username': instance.username,
+    };
+
+CreateTeamRequest _$CreateTeamRequestFromJson(Map<String, dynamic> json) =>
+    CreateTeamRequest(
+      deptId: (json['deptId'] as num?)?.toInt(),
+      leaderId: (json['leaderId'] as num?)?.toInt(),
+      teamName: json['teamName'] as String,
+    );
+
+Map<String, dynamic> _$CreateTeamRequestToJson(CreateTeamRequest instance) =>
+    <String, dynamic>{
+      'deptId': instance.deptId,
+      'leaderId': instance.leaderId,
+      'teamName': instance.teamName,
+    };
+
+CreateUserDepartmentRequest _$CreateUserDepartmentRequestFromJson(
+  Map<String, dynamic> json,
+) => CreateUserDepartmentRequest(
+  deptId: (json['deptId'] as num?)?.toInt(),
+  userId: (json['userId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$CreateUserDepartmentRequestToJson(
+  CreateUserDepartmentRequest instance,
+) => <String, dynamic>{'deptId': instance.deptId, 'userId': instance.userId};
+
+DepartmentDetail _$DepartmentDetailFromJson(Map<String, dynamic> json) =>
+    DepartmentDetail(
+      createdAt: json['createdAt'] == null
+          ? null
+          : DateTime.parse(json['createdAt'] as String),
+      deptId: (json['deptId'] as num?)?.toInt(),
+      deptName: json['deptName'] as String?,
+      leaderId: (json['leaderId'] as num?)?.toInt(),
+      leaderName: json['leaderName'] as String?,
+      status: json['status'] as String?,
+    );
+
+Map<String, dynamic> _$DepartmentDetailToJson(DepartmentDetail instance) =>
+    <String, dynamic>{
+      'createdAt': instance.createdAt?.toIso8601String(),
+      'deptId': instance.deptId,
+      'deptName': instance.deptName,
+      'leaderId': instance.leaderId,
+      'leaderName': instance.leaderName,
+      'status': instance.status,
+    };
+
+DepartmentSummary _$DepartmentSummaryFromJson(Map<String, dynamic> json) =>
+    DepartmentSummary(
+      deptId: (json['deptId'] as num?)?.toInt(),
+      deptName: json['deptName'] as String?,
+      leaderId: (json['leaderId'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$DepartmentSummaryToJson(DepartmentSummary instance) =>
+    <String, dynamic>{
+      'deptId': instance.deptId,
+      'deptName': instance.deptName,
+      'leaderId': instance.leaderId,
+    };
+
+Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
+  age: (json['age'] as num?)?.toInt(),
+  createdAt: json['createdAt'] == null
+      ? null
+      : DateTime.parse(json['createdAt'] as String),
+  mbti: json['mbti'] as String?,
+  phone: json['phone'] as String?,
+  position: json['position'] as String?,
+  realName: json['realName'] as String?,
+  status: json['status'] as String?,
+  updatedAt: json['updatedAt'] == null
+      ? null
+      : DateTime.parse(json['updatedAt'] as String),
+  userId: (json['userId'] as num?)?.toInt(),
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$DetailToJson(Detail instance) => <String, dynamic>{
+  'age': instance.age,
+  'createdAt': instance.createdAt?.toIso8601String(),
+  'mbti': instance.mbti,
+  'phone': instance.phone,
+  'position': instance.position,
+  'realName': instance.realName,
+  'status': instance.status,
+  'updatedAt': instance.updatedAt?.toIso8601String(),
+  'userId': instance.userId,
+  'username': instance.username,
+};
+
+Entry _$EntryFromJson(Map<String, dynamic> json) => Entry(
+  displayOrder: (json['displayOrder'] as num).toInt(),
+  taskId: (json['taskId'] as num).toInt(),
+);
+
+Map<String, dynamic> _$EntryToJson(Entry instance) => <String, dynamic>{
+  'displayOrder': instance.displayOrder,
+  'taskId': instance.taskId,
+};
+
+GenerationAttempt _$GenerationAttemptFromJson(Map<String, dynamic> json) =>
+    GenerationAttempt(
+      at: json['at'] == null ? null : DateTime.parse(json['at'] as String),
+      outcome: json['outcome'] as String?,
+      reason: json['reason'] as String?,
+    );
+
+Map<String, dynamic> _$GenerationAttemptToJson(GenerationAttempt instance) =>
+    <String, dynamic>{
+      'at': instance.at?.toIso8601String(),
+      'outcome': instance.outcome,
+      'reason': instance.reason,
+    };
+
+GenerationResult _$GenerationResultFromJson(Map<String, dynamic> json) =>
+    GenerationResult(
+      code: json['code'] as String?,
+      report: json['report'] == null
+          ? null
+          : ReportView.fromJson(json['report'] as Map<String, dynamic>),
+      status: (json['status'] as num?)?.toInt(),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$GenerationResultToJson(GenerationResult instance) =>
+    <String, dynamic>{
+      'code': instance.code,
+      'report': instance.report?.toJson(),
+      'status': instance.status,
+      'success': instance.success,
+    };
+
+GoalHomeView _$GoalHomeViewFromJson(Map<String, dynamic> json) => GoalHomeView(
+  goals:
+      (json['goals'] as List<dynamic>?)
+          ?.map((e) => GoalView.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  revision: (json['revision'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$GoalHomeViewToJson(GoalHomeView instance) =>
+    <String, dynamic>{
+      'goals': instance.goals?.map((e) => e.toJson()).toList(),
+      'revision': instance.revision,
+    };
+
+GoalHomeWrite _$GoalHomeWriteFromJson(Map<String, dynamic> json) =>
+    GoalHomeWrite(
+      goalIds:
+          (json['goalIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
+      revision: (json['revision'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$GoalHomeWriteToJson(GoalHomeWrite instance) =>
+    <String, dynamic>{
+      'goalIds': instance.goalIds,
+      'revision': instance.revision,
+    };
+
+GoalView _$GoalViewFromJson(Map<String, dynamic> json) => GoalView(
+  content: json['content'] as String?,
+  creatorId: (json['creatorId'] as num?)?.toInt(),
+  editedAt: json['editedAt'] == null
+      ? null
+      : DateTime.parse(json['editedAt'] as String),
+  id: (json['id'] as num?)?.toInt(),
+  state: goalViewStateNullableFromJson(json['state']),
+);
+
+Map<String, dynamic> _$GoalViewToJson(GoalView instance) => <String, dynamic>{
+  'content': instance.content,
+  'creatorId': instance.creatorId,
+  'editedAt': instance.editedAt?.toIso8601String(),
+  'id': instance.id,
+  'state': goalViewStateNullableToJson(instance.state),
+};
+
+GoalWrite _$GoalWriteFromJson(Map<String, dynamic> json) =>
+    GoalWrite(content: json['content'] as String);
+
+Map<String, dynamic> _$GoalWriteToJson(GoalWrite instance) => <String, dynamic>{
+  'content': instance.content,
+};
+
+InitialPasswordDelivered _$InitialPasswordDeliveredFromJson(
+  Map<String, dynamic> json,
+) => InitialPasswordDelivered(
+  initialPassword: json['initialPassword'] as String?,
+  userId: (json['userId'] as num?)?.toInt(),
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$InitialPasswordDeliveredToJson(
+  InitialPasswordDelivered instance,
+) => <String, dynamic>{
+  'initialPassword': instance.initialPassword,
+  'userId': instance.userId,
+  'username': instance.username,
+};
+
+JournalDayCount _$JournalDayCountFromJson(Map<String, dynamic> json) =>
+    JournalDayCount(
+      count: (json['count'] as num?)?.toInt(),
+      date: json['date'] == null
+          ? null
+          : DateTime.parse(json['date'] as String),
+    );
+
+Map<String, dynamic> _$JournalDayCountToJson(JournalDayCount instance) =>
+    <String, dynamic>{
+      'count': instance.count,
+      'date': _dateToJson(instance.date),
+    };
+
+JournalSaveResult _$JournalSaveResultFromJson(Map<String, dynamic> json) =>
+    JournalSaveResult(
+      generation: json['generation'] == null
+          ? null
+          : GenerationResult.fromJson(
+              json['generation'] as Map<String, dynamic>,
+            ),
+      journal: json['journal'] == null
+          ? null
+          : JournalView.fromJson(json['journal'] as Map<String, dynamic>),
+      saved: json['saved'] as bool?,
+    );
+
+Map<String, dynamic> _$JournalSaveResultToJson(JournalSaveResult instance) =>
+    <String, dynamic>{
+      'generation': instance.generation?.toJson(),
+      'journal': instance.journal?.toJson(),
+      'saved': instance.saved,
+    };
+
+JournalView _$JournalViewFromJson(Map<String, dynamic> json) => JournalView(
+  content: json['content'] as String?,
+  creatorId: (json['creatorId'] as num?)?.toInt(),
+  date: json['date'] == null ? null : DateTime.parse(json['date'] as String),
+  id: (json['id'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$JournalViewToJson(JournalView instance) =>
+    <String, dynamic>{
+      'content': instance.content,
+      'creatorId': instance.creatorId,
+      'date': _dateToJson(instance.date),
+      'id': instance.id,
+    };
+
+JournalWrite _$JournalWriteFromJson(Map<String, dynamic> json) => JournalWrite(
+  content: json['content'] as String,
+  creatorId: (json['creatorId'] as num).toInt(),
+  date: DateTime.parse(json['date'] as String),
+);
+
+Map<String, dynamic> _$JournalWriteToJson(JournalWrite instance) =>
+    <String, dynamic>{
+      'content': instance.content,
+      'creatorId': instance.creatorId,
+      'date': _dateToJson(instance.date),
+    };
+
+LoginRequest _$LoginRequestFromJson(Map<String, dynamic> json) => LoginRequest(
+  password: json['password'] as String?,
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$LoginRequestToJson(LoginRequest instance) =>
+    <String, dynamic>{
+      'password': instance.password,
+      'username': instance.username,
+    };
+
+LoginResult _$LoginResultFromJson(Map<String, dynamic> json) => LoginResult(
+  adminAdmission: json['adminAdmission'] as String?,
+  expiresAt: json['expiresAt'] == null
+      ? null
+      : DateTime.parse(json['expiresAt'] as String),
+  token: json['token'] as String?,
+  user: json['user'] == null
+      ? null
+      : AuthUser.fromJson(json['user'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$LoginResultToJson(LoginResult instance) =>
+    <String, dynamic>{
+      'adminAdmission': instance.adminAdmission,
+      'expiresAt': instance.expiresAt?.toIso8601String(),
+      'token': instance.token,
+      'user': instance.user?.toJson(),
+    };
+
+PageResultDepartmentSummary _$PageResultDepartmentSummaryFromJson(
+  Map<String, dynamic> json,
+) => PageResultDepartmentSummary(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => DepartmentSummary.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultDepartmentSummaryToJson(
+  PageResultDepartmentSummary instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PageResultGoalView _$PageResultGoalViewFromJson(Map<String, dynamic> json) =>
+    PageResultGoalView(
+      items:
+          (json['items'] as List<dynamic>?)
+              ?.map((e) => GoalView.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      last: json['last'] as bool?,
+      page: (json['page'] as num?)?.toInt(),
+      size: (json['size'] as num?)?.toInt(),
+      total: (json['total'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$PageResultGoalViewToJson(PageResultGoalView instance) =>
+    <String, dynamic>{
+      'items': instance.items?.map((e) => e.toJson()).toList(),
+      'last': instance.last,
+      'page': instance.page,
+      'size': instance.size,
+      'total': instance.total,
+    };
+
+PageResultJournalView _$PageResultJournalViewFromJson(
+  Map<String, dynamic> json,
+) => PageResultJournalView(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => JournalView.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultJournalViewToJson(
+  PageResultJournalView instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PageResultSummary _$PageResultSummaryFromJson(Map<String, dynamic> json) =>
+    PageResultSummary(
+      items:
+          (json['items'] as List<dynamic>?)
+              ?.map((e) => Summary.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      last: json['last'] as bool?,
+      page: (json['page'] as num?)?.toInt(),
+      size: (json['size'] as num?)?.toInt(),
+      total: (json['total'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$PageResultSummaryToJson(PageResultSummary instance) =>
+    <String, dynamic>{
+      'items': instance.items?.map((e) => e.toJson()).toList(),
+      'last': instance.last,
+      'page': instance.page,
+      'size': instance.size,
+      'total': instance.total,
+    };
+
+PageResultTaskSummaryResponse _$PageResultTaskSummaryResponseFromJson(
+  Map<String, dynamic> json,
+) => PageResultTaskSummaryResponse(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => TaskSummaryResponse.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultTaskSummaryResponseToJson(
+  PageResultTaskSummaryResponse instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PageResultTeamSummary _$PageResultTeamSummaryFromJson(
+  Map<String, dynamic> json,
+) => PageResultTeamSummary(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => TeamSummary.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultTeamSummaryToJson(
+  PageResultTeamSummary instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PageResultUserTeamRelationResponse _$PageResultUserTeamRelationResponseFromJson(
+  Map<String, dynamic> json,
+) => PageResultUserTeamRelationResponse(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map(
+            (e) => UserTeamRelationResponse.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultUserTeamRelationResponseToJson(
+  PageResultUserTeamRelationResponse instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+PersonalTopTaskResponse _$PersonalTopTaskResponseFromJson(
+  Map<String, dynamic> json,
+) => PersonalTopTaskResponse(
+  displayOrder: (json['displayOrder'] as num?)?.toInt(),
+  task: json['task'] == null
+      ? null
+      : TaskSummaryResponse.fromJson(json['task'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$PersonalTopTaskResponseToJson(
+  PersonalTopTaskResponse instance,
+) => <String, dynamic>{
+  'displayOrder': instance.displayOrder,
+  'task': instance.task?.toJson(),
+};
+
+PersonalTopTasksRequest _$PersonalTopTasksRequestFromJson(
+  Map<String, dynamic> json,
+) => PersonalTopTasksRequest(
+  entries:
+      (json['entries'] as List<dynamic>?)
+          ?.map((e) => Entry.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+);
+
+Map<String, dynamic> _$PersonalTopTasksRequestToJson(
+  PersonalTopTasksRequest instance,
+) => <String, dynamic>{
+  'entries': instance.entries.map((e) => e.toJson()).toList(),
+};
+
+ReportContent _$ReportContentFromJson(Map<String, dynamic> json) =>
+    ReportContent(
+      careerAdvice: json['careerAdvice'] as String?,
+      portrait: json['portrait'] as String?,
+      recentAdvice: json['recentAdvice'] as String?,
+    );
+
+Map<String, dynamic> _$ReportContentToJson(ReportContent instance) =>
+    <String, dynamic>{
+      'careerAdvice': instance.careerAdvice,
+      'portrait': instance.portrait,
+      'recentAdvice': instance.recentAdvice,
+    };
+
+ReportReadResult _$ReportReadResultFromJson(Map<String, dynamic> json) =>
+    ReportReadResult(
+      generatedAt: json['generatedAt'] == null
+          ? null
+          : DateTime.parse(json['generatedAt'] as String),
+      holderId: (json['holderId'] as num?)?.toInt(),
+      lastAttempt: json['lastAttempt'] == null
+          ? null
+          : GenerationAttempt.fromJson(
+              json['lastAttempt'] as Map<String, dynamic>,
+            ),
+      report: json['report'] == null
+          ? null
+          : ReportContent.fromJson(json['report'] as Map<String, dynamic>),
+      reportDate: json['reportDate'] == null
+          ? null
+          : DateTime.parse(json['reportDate'] as String),
+      status: json['status'] as String?,
+    );
+
+Map<String, dynamic> _$ReportReadResultToJson(ReportReadResult instance) =>
+    <String, dynamic>{
+      'generatedAt': instance.generatedAt?.toIso8601String(),
+      'holderId': instance.holderId,
+      'lastAttempt': instance.lastAttempt?.toJson(),
+      'report': instance.report?.toJson(),
+      'reportDate': _dateToJson(instance.reportDate),
+      'status': instance.status,
+    };
+
+ReportView _$ReportViewFromJson(Map<String, dynamic> json) => ReportView(
+  content: json['content'] == null
+      ? null
+      : ReportContent.fromJson(json['content'] as Map<String, dynamic>),
+  date: json['date'] == null ? null : DateTime.parse(json['date'] as String),
+  holderId: (json['holderId'] as num?)?.toInt(),
+  id: (json['id'] as num?)?.toInt(),
+  latestGenerationCode: json['latestGenerationCode'] as String?,
+  present: json['present'] as bool?,
+);
+
+Map<String, dynamic> _$ReportViewToJson(ReportView instance) =>
+    <String, dynamic>{
+      'content': instance.content?.toJson(),
+      'date': _dateToJson(instance.date),
+      'holderId': instance.holderId,
+      'id': instance.id,
+      'latestGenerationCode': instance.latestGenerationCode,
+      'present': instance.present,
+    };
+
+SelfUpdateRequest _$SelfUpdateRequestFromJson(Map<String, dynamic> json) =>
+    SelfUpdateRequest(
+      age: (json['age'] as num?)?.toInt(),
+      mbti: json['mbti'] as String?,
+      phone: json['phone'] as String?,
+      realName: json['realName'] as String?,
+    );
+
+Map<String, dynamic> _$SelfUpdateRequestToJson(SelfUpdateRequest instance) =>
+    <String, dynamic>{
+      'age': instance.age,
+      'mbti': instance.mbti,
+      'phone': instance.phone,
+      'realName': instance.realName,
+    };
+
+SessionInfo _$SessionInfoFromJson(Map<String, dynamic> json) => SessionInfo(
+  adminAdmission: json['adminAdmission'] as String?,
+  expiresAt: json['expiresAt'] == null
+      ? null
+      : DateTime.parse(json['expiresAt'] as String),
+  user: json['user'] == null
+      ? null
+      : AuthUser.fromJson(json['user'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$SessionInfoToJson(SessionInfo instance) =>
+    <String, dynamic>{
+      'adminAdmission': instance.adminAdmission,
+      'expiresAt': instance.expiresAt?.toIso8601String(),
+      'user': instance.user?.toJson(),
+    };
+
+Summary _$SummaryFromJson(Map<String, dynamic> json) => Summary(
+  age: (json['age'] as num?)?.toInt(),
+  mbti: json['mbti'] as String?,
+  phone: json['phone'] as String?,
+  position: json['position'] as String?,
+  realName: json['realName'] as String?,
+  status: json['status'] as String?,
+  userId: (json['userId'] as num?)?.toInt(),
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$SummaryToJson(Summary instance) => <String, dynamic>{
+  'age': instance.age,
+  'mbti': instance.mbti,
+  'phone': instance.phone,
+  'position': instance.position,
+  'realName': instance.realName,
+  'status': instance.status,
+  'userId': instance.userId,
+  'username': instance.username,
+};
+
+TaskAssigneesRequest _$TaskAssigneesRequestFromJson(
+  Map<String, dynamic> json,
+) => TaskAssigneesRequest(
+  userIds:
+      (json['userIds'] as List<dynamic>?)
+          ?.map((e) => (e as num).toInt())
+          .toList() ??
+      [],
+);
+
+Map<String, dynamic> _$TaskAssigneesRequestToJson(
+  TaskAssigneesRequest instance,
+) => <String, dynamic>{'userIds': instance.userIds};
+
+TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
+    TaskCreateRequest(
+      assigneeUserIds:
+          (json['assigneeUserIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
+      detail: json['detail'] as String?,
+      endTime: DateTime.parse(json['endTime'] as String),
+      name: json['name'] as String,
+      startTime: DateTime.parse(json['startTime'] as String),
+    );
+
+Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
+    <String, dynamic>{
+      'assigneeUserIds': instance.assigneeUserIds,
+      'detail': instance.detail,
+      'endTime': instance.endTime.toIso8601String(),
+      'name': instance.name,
+      'startTime': instance.startTime.toIso8601String(),
+    };
+
+TaskDetailResponse _$TaskDetailResponseFromJson(Map<String, dynamic> json) =>
+    TaskDetailResponse(
+      assigneeIds:
+          (json['assigneeIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
+      completedTime: json['completedTime'] == null
+          ? null
+          : DateTime.parse(json['completedTime'] as String),
+      createdTime: json['createdTime'] == null
+          ? null
+          : DateTime.parse(json['createdTime'] as String),
+      creatorId: (json['creatorId'] as num?)?.toInt(),
+      detail: json['detail'] as String?,
+      endTime: json['endTime'] == null
+          ? null
+          : DateTime.parse(json['endTime'] as String),
+      id: (json['id'] as num?)?.toInt(),
+      name: json['name'] as String?,
+      source: taskDetailResponseSourceNullableFromJson(json['source']),
+      startTime: json['startTime'] == null
+          ? null
+          : DateTime.parse(json['startTime'] as String),
+      status: taskDetailResponseStatusNullableFromJson(json['status']),
+    );
+
+Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
+    <String, dynamic>{
+      'assigneeIds': instance.assigneeIds,
+      'completedTime': instance.completedTime?.toIso8601String(),
+      'createdTime': instance.createdTime?.toIso8601String(),
+      'creatorId': instance.creatorId,
+      'detail': instance.detail,
+      'endTime': instance.endTime?.toIso8601String(),
+      'id': instance.id,
+      'name': instance.name,
+      'source': taskDetailResponseSourceNullableToJson(instance.source),
+      'startTime': instance.startTime?.toIso8601String(),
+      'status': taskDetailResponseStatusNullableToJson(instance.status),
+    };
+
+TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
+    TaskEditRequest(
+      detail: json['detail'] as String?,
+      endTime: DateTime.parse(json['endTime'] as String),
+      name: json['name'] as String,
+      startTime: DateTime.parse(json['startTime'] as String),
+    );
+
+Map<String, dynamic> _$TaskEditRequestToJson(TaskEditRequest instance) =>
+    <String, dynamic>{
+      'detail': instance.detail,
+      'endTime': instance.endTime.toIso8601String(),
+      'name': instance.name,
+      'startTime': instance.startTime.toIso8601String(),
+    };
+
+TaskReviewRequest _$TaskReviewRequestFromJson(Map<String, dynamic> json) =>
+    TaskReviewRequest(
+      decision: taskReviewRequestDecisionFromJson(json['decision']),
+    );
+
+Map<String, dynamic> _$TaskReviewRequestToJson(TaskReviewRequest instance) =>
+    <String, dynamic>{
+      'decision': taskReviewRequestDecisionToJson(instance.decision),
+    };
+
+TaskSubmissionResponse _$TaskSubmissionResponseFromJson(
+  Map<String, dynamic> json,
+) => TaskSubmissionResponse(
+  notice: json['notice'] as String?,
+  task: json['task'] == null
+      ? null
+      : TaskDetailResponse.fromJson(json['task'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$TaskSubmissionResponseToJson(
+  TaskSubmissionResponse instance,
+) => <String, dynamic>{
+  'notice': instance.notice,
+  'task': instance.task?.toJson(),
+};
+
+TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
+    TaskSummaryResponse(
+      creatorId: (json['creatorId'] as num?)?.toInt(),
+      endTime: json['endTime'] == null
+          ? null
+          : DateTime.parse(json['endTime'] as String),
+      id: (json['id'] as num?)?.toInt(),
+      name: json['name'] as String?,
+      source: taskSummaryResponseSourceNullableFromJson(json['source']),
+      startTime: json['startTime'] == null
+          ? null
+          : DateTime.parse(json['startTime'] as String),
+      status: taskSummaryResponseStatusNullableFromJson(json['status']),
+    );
+
+Map<String, dynamic> _$TaskSummaryResponseToJson(
+  TaskSummaryResponse instance,
+) => <String, dynamic>{
+  'creatorId': instance.creatorId,
+  'endTime': instance.endTime?.toIso8601String(),
+  'id': instance.id,
+  'name': instance.name,
+  'source': taskSummaryResponseSourceNullableToJson(instance.source),
+  'startTime': instance.startTime?.toIso8601String(),
+  'status': taskSummaryResponseStatusNullableToJson(instance.status),
+};
+
+TeamDetail _$TeamDetailFromJson(Map<String, dynamic> json) => TeamDetail(
+  createdAt: json['createdAt'] == null
+      ? null
+      : DateTime.parse(json['createdAt'] as String),
+  deptId: (json['deptId'] as num?)?.toInt(),
+  deptName: json['deptName'] as String?,
+  leaderId: (json['leaderId'] as num?)?.toInt(),
+  leaderName: json['leaderName'] as String?,
+  status: json['status'] as String?,
+  teamId: (json['teamId'] as num?)?.toInt(),
+  teamName: json['teamName'] as String?,
+);
+
+Map<String, dynamic> _$TeamDetailToJson(TeamDetail instance) =>
+    <String, dynamic>{
+      'createdAt': instance.createdAt?.toIso8601String(),
+      'deptId': instance.deptId,
+      'deptName': instance.deptName,
+      'leaderId': instance.leaderId,
+      'leaderName': instance.leaderName,
+      'status': instance.status,
+      'teamId': instance.teamId,
+      'teamName': instance.teamName,
+    };
+
+TeamSummary _$TeamSummaryFromJson(Map<String, dynamic> json) => TeamSummary(
+  deptId: (json['deptId'] as num?)?.toInt(),
+  leaderId: (json['leaderId'] as num?)?.toInt(),
+  teamId: (json['teamId'] as num?)?.toInt(),
+  teamName: json['teamName'] as String?,
+);
+
+Map<String, dynamic> _$TeamSummaryToJson(TeamSummary instance) =>
+    <String, dynamic>{
+      'deptId': instance.deptId,
+      'leaderId': instance.leaderId,
+      'teamId': instance.teamId,
+      'teamName': instance.teamName,
+    };
+
+UpdateDepartmentRequest _$UpdateDepartmentRequestFromJson(
+  Map<String, dynamic> json,
+) => UpdateDepartmentRequest(
+  deptName: json['deptName'] as String,
+  leaderId: (json['leaderId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$UpdateDepartmentRequestToJson(
+  UpdateDepartmentRequest instance,
+) => <String, dynamic>{
+  'deptName': instance.deptName,
+  'leaderId': instance.leaderId,
+};
+
+UpdateRequest _$UpdateRequestFromJson(Map<String, dynamic> json) =>
+    UpdateRequest(
+      age: (json['age'] as num?)?.toInt(),
+      mbti: json['mbti'] as String?,
+      phone: json['phone'] as String?,
+      position: json['position'] as String?,
+      realName: json['realName'] as String?,
+    );
+
+Map<String, dynamic> _$UpdateRequestToJson(UpdateRequest instance) =>
+    <String, dynamic>{
+      'age': instance.age,
+      'mbti': instance.mbti,
+      'phone': instance.phone,
+      'position': instance.position,
+      'realName': instance.realName,
+    };
+
+UpdateTeamRequest _$UpdateTeamRequestFromJson(Map<String, dynamic> json) =>
+    UpdateTeamRequest(
+      leaderId: (json['leaderId'] as num?)?.toInt(),
+      teamName: json['teamName'] as String,
+    );
+
+Map<String, dynamic> _$UpdateTeamRequestToJson(UpdateTeamRequest instance) =>
+    <String, dynamic>{
+      'leaderId': instance.leaderId,
+      'teamName': instance.teamName,
+    };
+
+UserDepartmentEntry _$UserDepartmentEntryFromJson(Map<String, dynamic> json) =>
+    UserDepartmentEntry(
+      deptId: (json['deptId'] as num?)?.toInt(),
+      userId: (json['userId'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$UserDepartmentEntryToJson(
+  UserDepartmentEntry instance,
+) => <String, dynamic>{'deptId': instance.deptId, 'userId': instance.userId};
+
+UserTeamMemberRequest _$UserTeamMemberRequestFromJson(
+  Map<String, dynamic> json,
+) => UserTeamMemberRequest(userId: (json['userId'] as num).toInt());
+
+Map<String, dynamic> _$UserTeamMemberRequestToJson(
+  UserTeamMemberRequest instance,
+) => <String, dynamic>{'userId': instance.userId};
+
+UserTeamRelationResponse _$UserTeamRelationResponseFromJson(
+  Map<String, dynamic> json,
+) => UserTeamRelationResponse(
+  teamId: (json['teamId'] as num?)?.toInt(),
+  userId: (json['userId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$UserTeamRelationResponseToJson(
+  UserTeamRelationResponse instance,
+) => <String, dynamic>{'teamId': instance.teamId, 'userId': instance.userId};

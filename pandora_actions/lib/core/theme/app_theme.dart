@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// 员工端与管理端共用的主题。
+import 'app_colors.dart';
+import 'app_tokens.dart';
+
+export 'app_colors.dart';
+export 'app_tokens.dart';
+
+/// 员工端与管理端共用的主题 —— `standard--frontend-visual-style` 的实现入口。
 ///
 /// ⚠️ `fontFamily` 必须显式指定为内嵌的 NotoSansSC。
 ///
@@ -10,23 +16,426 @@ import 'package:flutter/material.dart';
 ///
 /// 该字体经 pubspec.yaml 的 fonts 段落打包进产物，不产生任何外部请求。
 /// 见 openspec/changes/archive/2026-09-19-bootstrap-scaffold/design.md 技术验证结论 3.10。
+///
+/// 色板、字级、间距与圆角全部来自 [AppColors] / [AppTextStyles] / [AppSpace] /
+/// [AppRadius]：页面引用角色名，**不自行选择近似颜色或新档位**。
 class AppTheme {
   const AppTheme._();
 
   /// 内嵌中文字体族名，须与 pubspec.yaml 中的声明一致。
-  static const String fontFamily = 'NotoSansSC';
+  static const String fontFamily = AppThemeFont.family;
 
-  static const Color _seed = Color(0xFF3F51B5);
+  static ThemeData light() => of(Brightness.light);
 
-  static ThemeData light() => _build(Brightness.light);
+  static ThemeData dark() => of(Brightness.dark);
 
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData of(Brightness brightness) {
+    final AppColors colors = AppColors.of(brightness);
+    final AppTextStyles text = AppTextStyles.of(colors);
+    final ColorScheme scheme = _scheme(colors);
 
-  static ThemeData _build(Brightness brightness) {
+    final OutlineInputBorder focusedBorder = OutlineInputBorder(
+      borderRadius: AppRadius.fieldBorder,
+      borderSide: BorderSide(color: colors.ink, width: AppStroke.strong),
+    );
+    final OutlineInputBorder idleBorder = OutlineInputBorder(
+      borderRadius: AppRadius.fieldBorder,
+      borderSide: BorderSide(color: colors.inkMuted, width: AppStroke.hair),
+    );
+
     return ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: _seed, brightness: brightness),
       useMaterial3: true,
+      brightness: brightness,
       fontFamily: fontFamily,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: colors.paper,
+      canvasColor: colors.paper,
+      dividerColor: colors.hairline,
+      splashFactory: InkSparkle.splashFactory,
+      extensions: <ThemeExtension<dynamic>>[colors],
+      textTheme: text.applyTo(
+        (brightness == Brightness.dark ? ThemeData.dark() : ThemeData.light())
+            .textTheme,
+      ),
+      dividerTheme: DividerThemeData(
+        color: colors.hairline,
+        thickness: AppStroke.hair,
+        space: AppSpace.md,
+      ),
+      appBarTheme: AppBarTheme(
+        // 页眉与页面共用纸面底色：无底部分割线、独立栏框或投影。
+        backgroundColor: colors.paper,
+        foregroundColor: colors.ink,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: text.body.copyWith(fontWeight: FontWeight.w600),
+        iconTheme: IconThemeData(color: colors.ink, size: AppIconSize.action),
+      ),
+      cardTheme: CardThemeData(
+        color: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.cardBorder,
+          side: BorderSide(color: colors.hairline, width: AppStroke.hair),
+        ),
+      ),
+      iconTheme: IconThemeData(color: colors.ink, size: AppIconSize.action),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: colors.ink),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: colors.ink,
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+        ),
+        textStyle: text.dense.copyWith(color: colors.paper),
+      ),
+      // 文字动作按钮统一胶囊外形；页面按语义选用主要/次要/危险，不互换视觉角色。
+      filledButtonTheme: FilledButtonThemeData(
+        style: _primaryStyle(colors, text),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: _primaryStyle(colors, text),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _secondaryStyle(colors, text),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return colors.inkMuted.withValues(alpha: 0.6);
+            }
+            return colors.ink;
+          }),
+          textStyle: WidgetStatePropertyAll(text.nav),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: AppRadius.pillOf(48)),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.sm,
+        ),
+        border: idleBorder,
+        enabledBorder: idleBorder,
+        disabledBorder: idleBorder.copyWith(
+          borderSide: BorderSide(
+            color: colors.inkMuted.withValues(alpha: 0.5),
+            width: AppStroke.hair,
+          ),
+        ),
+        focusedBorder: focusedBorder,
+        errorBorder: OutlineInputBorder(
+          borderRadius: AppRadius.fieldBorder,
+          borderSide: BorderSide(color: colors.danger, width: AppStroke.strong),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: AppRadius.fieldBorder,
+          borderSide: BorderSide(color: colors.danger, width: AppStroke.strong),
+        ),
+        labelStyle: text.dense,
+        hintStyle: text.dense.copyWith(color: colors.inkMuted),
+        helperStyle: text.dense,
+        errorStyle: text.dense.copyWith(color: colors.danger),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.chip / 2),
+        ),
+        side: BorderSide(color: colors.inkMuted, width: AppStroke.hair),
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return colors.ink;
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStatePropertyAll(colors.paper),
+        overlayColor: WidgetStatePropertyAll(
+          colors.butter.withValues(alpha: 0.5),
+        ),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return colors.ink;
+          return colors.inkMuted;
+        }),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return colors.ink;
+          return colors.surface;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return colors.butter;
+          return colors.hairline;
+        }),
+        trackOutlineColor: WidgetStatePropertyAll(colors.inkMuted),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(colors.surface),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: AppRadius.fieldBorder),
+          ),
+        ),
+        // DropdownMenuThemeData.textStyle 要的是 TextStyle，不是状态属性包装。
+        textStyle: text.body,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.fieldBorder,
+          side: BorderSide(color: colors.hairline, width: AppStroke.hair),
+        ),
+        textStyle: text.body,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+        titleTextStyle: text.section,
+        contentTextStyle: text.body,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.card),
+          ),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: colors.ink,
+        contentTextStyle: text.body.copyWith(color: colors.paper),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: colors.paper,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: colors.butter,
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return text.nav;
+          }
+          return text.nav.copyWith(color: colors.inkMuted);
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return IconThemeData(
+              color: colors.ink,
+              size: AppIconSize.navigation,
+            );
+          }
+          return IconThemeData(
+            color: colors.inkMuted,
+            size: AppIconSize.navigation,
+          );
+        }),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: const WidgetStatePropertyAll(0),
+        radius: const Radius.circular(0),
+        thumbColor: WidgetStatePropertyAll(colors.inkMuted),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: colors.ink,
+        textColor: colors.ink,
+        titleTextStyle: text.body,
+        subtitleTextStyle: text.dense,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: colors.ink,
+        selectionColor: colors.butter.withValues(alpha: 0.6),
+        selectionHandleColor: colors.ink,
+      ),
     );
   }
+
+  /// 取当前主题的语义色板 —— 页面取色的唯一入口。
+  static AppColors colors(BuildContext context) =>
+      Theme.of(context).extension<AppColors>() ??
+      AppColors.of(Theme.of(context).brightness);
+
+  /// 取当前主题的文字层级 —— 页面取字级的唯一入口。
+  static AppTextStyles text(BuildContext context) =>
+      AppTextStyles.of(colors(context));
+
+  /// 供 `MaterialApp.theme` 之外的场景（测试、导出）直接取扩展。
+  static ThemeExtension<AppColors> colorsExtension(Brightness brightness) =>
+      AppColors.of(brightness);
+
+  /// 由纸面色板推导的 Material 配色，不使用默认种子色另外生成第三套外观。
+  static ColorScheme _scheme(AppColors colors) {
+    final bool isDark = colors.brightness == Brightness.dark;
+    return ColorScheme(
+      brightness: colors.brightness,
+      primary: colors.ink,
+      onPrimary: colors.paper,
+      primaryContainer: colors.butter,
+      onPrimaryContainer: colors.ink,
+      secondary: colors.coral,
+      onSecondary: colors.ink,
+      secondaryContainer: colors.coral,
+      onSecondaryContainer: colors.ink,
+      tertiary: colors.lilac,
+      onTertiary: colors.ink,
+      tertiaryContainer: colors.lilac,
+      onTertiaryContainer: colors.ink,
+      error: colors.danger,
+      onError: isDark ? AppPalette.surfaceDark : AppPalette.surfaceLight,
+      errorContainer: colors.coral,
+      onErrorContainer: colors.danger,
+      surface: colors.surface,
+      onSurface: colors.ink,
+      surfaceContainerLowest: colors.paper,
+      surfaceContainerLow: colors.paper,
+      surfaceContainer: colors.surface,
+      surfaceContainerHigh: colors.surface,
+      surfaceContainerHighest: colors.surface,
+      onSurfaceVariant: colors.inkMuted,
+      outline: colors.inkMuted,
+      outlineVariant: colors.hairline,
+      shadow: Colors.black,
+      scrim: Colors.black,
+      inverseSurface: colors.ink,
+      onInverseSurface: colors.paper,
+      inversePrimary: colors.butter,
+      surfaceTint: Colors.transparent,
+    );
+  }
+
+  static ButtonStyle _primaryStyle(AppColors colors, AppTextStyles text) =>
+      _pillStyle(
+        colors,
+        text,
+        background: colors.ink,
+        foreground: colors.paper,
+      );
+
+  static ButtonStyle _secondaryStyle(AppColors colors, AppTextStyles text) =>
+      _pillStyle(
+        colors,
+        text,
+        background: colors.paper,
+        foreground: colors.ink,
+        side: BorderSide(color: colors.ink, width: AppStroke.hair),
+      );
+
+  static ButtonStyle _pillStyle(
+    AppColors colors,
+    AppTextStyles text, {
+    required Color background,
+    required Color foreground,
+    BorderSide? side,
+  }) {
+    return ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return background.withValues(alpha: 0.4);
+        }
+        if (states.contains(WidgetState.pressed)) {
+          return Color.alphaBlend(
+            colors.coralAccent.withValues(alpha: 0.25),
+            background,
+          );
+        }
+        return background;
+      }),
+      foregroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return foreground.withValues(alpha: 0.7);
+        }
+        return foreground;
+      }),
+      overlayColor: WidgetStatePropertyAll(
+        colors.coralAccent.withValues(alpha: 0.18),
+      ),
+      textStyle: WidgetStatePropertyAll(text.nav),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: AppSpace.md),
+      ),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+      side: WidgetStatePropertyAll(side),
+      // 胶囊：圆角半径固定为按钮高度的一半。
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: AppRadius.pillOf(48)),
+      ),
+    );
+  }
+}
+
+/// 日粒度 / 月粒度的统一日期格式。
+///
+/// 员工端各处（当天日志日期栏、历史日志摘要、日视图与周视图表头、月视图标题）
+/// 只用这里的两种写法，不并存连字符日期或缺星期的第二套写法。
+class AppDate {
+  const AppDate._();
+
+  static const List<String> _weekdayLabels = <String>[
+    '周一',
+    '周二',
+    '周三',
+    '周四',
+    '周五',
+    '周六',
+    '周日',
+  ];
+
+  /// 日粒度统一格式：`YYYY.MM.DD 周X`。例：`2026.09.01 周二`。
+  static String day(DateTime date) =>
+      '${dayShort(date)} ${weekdayLabel(date.weekday)}';
+
+  /// 日粒度但不带星期：`YYYY.MM.DD`。紧凑表头仍推荐 [day]。
+  static String dayShort(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}.'
+      '${date.month.toString().padLeft(2, '0')}.'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  /// 月粒度统一格式：`YYYY.MM`。例：`2026.09`。
+  static String month(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}.'
+      '${date.month.toString().padLeft(2, '0')}';
+
+  /// 单字星期名，`DateTime.weekday` 为 1..7（周一..周日）。
+  static String weekdayLabel(int weekday) {
+    if (weekday < DateTime.monday || weekday > DateTime.sunday) {
+      throw ArgumentError.value(weekday, 'weekday', '取值须在 1..7');
+    }
+    return _weekdayLabels[weekday - 1];
+  }
+
+  /// 全部星期名，按周一开始 —— 周视图表头直接取用。
+  static List<String> get weekdayLabels =>
+      List<String>.unmodifiable(_weekdayLabels);
+
+  /// 去掉时间部分。页面比较「同一天」统一用它，避免时区/时刻引起的相等判断错误。
+  static DateTime dateOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  /// 两个时刻是否同一自然日。
+  static bool isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// 该日期所在周的周一（零时刻）。
+  static DateTime startOfWeek(DateTime value) {
+    final DateTime date = dateOnly(value);
+    return date.subtract(Duration(days: date.weekday - DateTime.monday));
+  }
+
+  /// 该日期所在月的 1 日（零时刻）。
+  static DateTime startOfMonth(DateTime value) =>
+      DateTime(value.year, value.month);
 }

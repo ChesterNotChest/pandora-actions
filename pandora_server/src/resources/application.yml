@@ -106,19 +106,39 @@ springdoc:
 # 口令散列的工作因子写在 UserRepository 里，不在此处：它是随散列
 # 一起存储的算法参数，与部署环境无关。
 #
-# 【本分支不含认证配置】会话有效期、登录失败频控、引导管理员三项随
-# 认证模块移出，见 QUESTIONS.md 的 Q-78。
+# 【认证配置在本文件 pandora.auth / pandora.bootstrap-admin】
+# 会话有效期、登录失败频控与首个管理员引导都由部署环境决定取值；
+# 阈值与时长不得由调用方指定，引导口令不落版本库、不写日志。
+# 身份由认证模块经共享 CurrentActorPort 给出，本文件不保存任何
+# 「开发期身份」开关。任务、任务—用户与用户—团队模块同样从共享
+# CurrentActorPort 取身份，不再接受 X-Actor-User-Id 之类的客户端自报标识。
 # ═══════════════════════════════════════════════════════════════
 pandora:
+  business-zone: ${BUSINESS_ZONE:+08:00}
 
-  # ── 开发期身份 ──────────────────────────────────────────────
-  # 本分支只接空壳：身份由请求头 X-Dev-Username 指定，缺省取这里。
-  # 留空即「解析不到身份」，所有 /api 接口一律 401。
-  #
-  # ⚠️ 这不是认证：没有凭据校验，请求头写谁就是谁。认证模块就位后
-  # DevPrincipalResolver 被替换，本项随之作废。
-  dev-principal:
-    username: ${DEV_PRINCIPAL_USERNAME:}
+  # ── 认证与登录失败防护 ──────────────────────────────────────
+  # session-seconds：会话绝对有效期，签发后不延长。
+  # account/source-threshold：账号维度与来源维度的失败阈值。
+  # window-seconds：计数窗口；block-seconds：单次防护时长；
+  # max-block-seconds：重复触发时防护延长的总上限。
+  auth:
+    session-seconds: ${AUTH_SESSION_SECONDS:28800}
+    account-threshold: ${AUTH_ACCOUNT_THRESHOLD:5}
+    source-threshold: ${AUTH_SOURCE_THRESHOLD:20}
+    window-seconds: ${AUTH_WINDOW_SECONDS:900}
+    block-seconds: ${AUTH_BLOCK_SECONDS:900}
+    max-block-seconds: ${AUTH_MAX_BLOCK_SECONDS:3600}
+    # 只有显式列出的代理对端（IP 或 IPv4 CIDR，逗号分隔）才采信
+    # X-Forwarded-For；默认空列表表示只信 TCP 对端，内网直连也不自动信任。
+    trusted-proxies: ${AUTH_TRUSTED_PROXIES:}
+
+  # ── 首次管理员引导 ──────────────────────────────────────────
+  # 只在 app_user 为空时按这两个值建立管理员；已有任何用户则跳过。
+  # 生产部署必须通过环境变量注入，不得把真实口令写入版本库。
+  bootstrap-admin:
+    username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    real-name: ${BOOTSTRAP_ADMIN_REAL_NAME:管理员}
 
   # ── 外部大模型 ──────────────────────────────────────────────
   # 端点、密钥与模型名属部署期环境配置，不进镜像、不落版本库。
@@ -134,3 +154,10 @@ pandora:
     response-format: ${AI_RESPONSE_FORMAT:json_object}
     connect-timeout-seconds: ${AI_CONNECT_TIMEOUT_SECONDS:15}
     read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:180}
+
+  # ── 任务审核起始层 ──────────────────────────────────────────
+  # 任务创建时，层级不高于该起始层的职位需要上级审核；
+  # 管理员与创始人没有更高职位，恒不要求审核。部署期配置，改后重启生效。
+  # 可选 EMPLOYEE / TEAM_LEAD / DEPARTMENT_HEAD。
+  task:
+    review-start-level: ${TASK_REVIEW_START_LEVEL:DEPARTMENT_HEAD}

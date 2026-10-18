@@ -101,11 +101,11 @@ public class ExternalModelClient {
      * @param systemPrompt 系统提示词，承载角色与输出合同
      * @param userPrompt   用户提示词，承载本次的输入上下文
      * @return 模型返回的内容文本
-     * @throws ApiException {@code AI_UPSTREAM_FAILED}，未配置、超时、报错或返回为空
+     * @throws BusinessException {@code AI_UPSTREAM_FAILED}，未配置、超时、报错或返回为空
      */
     public String complete(String systemPrompt, String userPrompt) {
         if (baseUrl.isEmpty() || apiKey.isEmpty() || model.isEmpty()) {
-            throw ApiException.aiUpstreamFailed("分析服务未配置，无法生成报告");
+            throw ApiErrors.upstreamFailed("分析服务未配置，无法生成报告");
         }
 
         String body = MAPPER.writeValueAsString(buildRequestBody(systemPrompt, userPrompt));
@@ -123,16 +123,16 @@ public class ExternalModelClient {
                     java.nio.charset.StandardCharsets.UTF_8));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw ApiException.aiUpstreamFailed("分析服务调用被中断");
+            throw ApiErrors.upstreamFailed("分析服务调用被中断");
         } catch (Exception ex) {
             // 超时、连不上、DNS 失败都归到这里。文案不带内部细节，原因进日志。
             log.warn("外部模型调用失败：{}", ex.toString());
-            throw ApiException.aiUpstreamFailed("分析服务暂时不可用");
+            throw ApiErrors.upstreamFailed("分析服务暂时不可用");
         }
 
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             log.warn("外部模型返回状态 {}，响应体前 200 字：{}", response.statusCode(), head(response.body()));
-            throw ApiException.aiUpstreamFailed("分析服务返回异常");
+            throw ApiErrors.upstreamFailed("分析服务返回异常");
         }
         return extractContent(response.body());
     }
@@ -149,16 +149,16 @@ public class ExternalModelClient {
         try {
             root = MAPPER.readTree(responseBody);
         } catch (RuntimeException ex) {
-            throw ApiException.aiUpstreamFailed("分析服务返回无法解析");
+            throw ApiErrors.upstreamFailed("分析服务返回无法解析");
         }
         JsonNode choice = root.path("choices").path(0);
         String finishReason = choice.path("finish_reason").asString("");
         if ("length".equals(finishReason)) {
-            throw ApiException.aiUpstreamFailed("分析服务输出被截断");
+            throw ApiErrors.upstreamFailed("分析服务输出被截断");
         }
         String content = choice.path("message").path("content").asString("");
         if (content == null || content.isBlank()) {
-            throw ApiException.aiUpstreamFailed("分析服务返回内容为空");
+            throw ApiErrors.upstreamFailed("分析服务返回内容为空");
         }
         return content;
     }

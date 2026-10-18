@@ -3,12 +3,13 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.requests.UserDtos;
-import com.pandora.server.schema.User;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,21 +23,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/profile")
 public class ProfileController {
 
+    private final PermissionService permissions;
     private final UserService userService;
 
-    public ProfileController(UserService userService) {
+    public ProfileController(PermissionService permissions, UserService userService) {
+        this.permissions = permissions;
         this.userService = userService;
     }
 
     /**
      * 查看本人资料。
      *
-     * @param actor 当前身份
+     * @param token 认证模块签发的凭据
      */
     @GetMapping
     public ApiResponse<UserDtos.Detail> self(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor) {
-        return ApiResponse.ok(userService.detail(actor, actor.getId()));
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        UserFact actor = permissions.currentActor(token);
+        return ApiResponse.ok(userService.detail(actor, actor.id()));
     }
 
     /**
@@ -44,14 +48,14 @@ public class ProfileController {
      *
      * <p>可改字段里没有职位。归属关系也不在这里。
      *
-     * @param actor   当前身份
+     * @param token   认证模块签发的凭据
      * @param request 变更请求
      */
     @PutMapping
     public ApiResponse<UserDtos.Detail> updateSelf(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestBody UserDtos.SelfUpdateRequest request) {
-        return ApiResponse.ok(userService.updateSelf(actor, request));
+        return ApiResponse.ok(userService.updateSelf(permissions.currentActor(token), request));
     }
 
     /**
@@ -60,14 +64,15 @@ public class ProfileController {
      * <p>必须带当前口令 —— 这是对操作者本人的一次重认证，仅凭「已解析出身份」
      * 不足以为改密作证。核验失败按未认证处理，不区分「口令不对」与「没有这个人」。
      *
-     * @param actor   当前身份
+     * @param token   认证模块签发的凭据
      * @param request 含当前口令与新口令
      */
     @PutMapping("/password")
     public ApiResponse<Void> changePassword(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestBody AuthDtos.ChangePasswordRequest request) {
-        userService.changeOwnPassword(actor, request.currentPassword(), request.newPassword());
+        userService.changeOwnPassword(permissions.currentActor(token),
+                request.currentPassword(), request.newPassword());
         return ApiResponse.ok();
     }
 }

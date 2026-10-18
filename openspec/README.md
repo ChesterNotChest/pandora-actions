@@ -2,7 +2,7 @@
 
 命名规则见 [procedure--spec-naming](specs/procedure--spec-naming/spec.md)。主规格按四类前缀组织：`backend--` 为业务表模块的完整合同，`standard--backend-` 为后端公共技术标准；前端按页面分工，流程与跨端约定独立。
 
-当前共 48 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端准入归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。
+当前共 49 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端准入归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。两端共用的视觉标准统一归 [前端视觉标准](specs/standard--frontend-visual-style/spec.md)，员工端页眉与下拉刷新等交互归 [员工端统一交互](specs/frontend--design-language/spec.md)。
 
 本轮合并已统一权限至 backend--role-permission，报告至 backend--ai-report；旧裸名、重复权限及旧分析机制不再作为活动规格。原 frontend--field-task 已退役：全任务浏览归 frontend--field-calendar 的月周日视图，完整详情归 frontend--field-task-detail，日志入口另一面改为 frontend--field-personal-top-tasks。历史归档保持原样，具体确认和编号映射见根目录 [front_change_summary.md](../front_change_summary.md)。
 
@@ -13,12 +13,12 @@
 | [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段、进行中/已归档两态状态及读取、编辑、归档合同；公司十大目标由独立有序配置选取并接入员工主页 |
 | [backend--journal](specs/backend--journal/spec.md) | 定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录 |
 | [backend--role-permission](specs/backend--role-permission/spec.md) | 定义职位—权限实体关系这一张配置表的记录形式、权限实体三段语义及权威矩阵，作为各业务表判定访问的共同配置来源 |
-| [backend--task](specs/backend--task/spec.md) | 任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务优先级概念与字段已废除，查询排序与完成率分子已确认，进度与完成率分母口径仍待确认 |
-| [backend--task-user](specs/backend--task-user/spec.md) | 定义任务—用户关系这一张关联表的记录粒度、两端标识与多对多语义，并承载个人十大任务的展示顺序；供任务指定关联人和权限判定引用 |
+| [backend--task](specs/backend--task/spec.md) | 任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务优先级概念与字段已废除；查询排序、完成率分子与分母口径已确认，进度以状态表达 |
+| [backend--task-user](specs/backend--task-user/spec.md) | 定义任务—用户关系这一张关联表的记录粒度、两端标识与多对多语义，并承载个人十大任务的展示顺序；后端已实现关联人读写、主页前十条、候选分页与个人名单读写，用户与组织事实复用共享模块 |
 | [backend--team](specs/backend--team/spec.md) | 定义团队这一张实体表的标识、名称与负责人，以及团队创建与负责人任命按团队权限判定的行为；团队归属一个部门，部门老总管理下属团队及负责人，团队长维护本团队成员 |
 | [backend--user](specs/backend--user/spec.md) | 用户模块：资料与人员生命周期，以及登录、密码、会话和登录失败防护；职位权限与管理端准入引用权限模块 |
 | [backend--user-department](specs/backend--user-department/spec.md) | 定义用户—部门关系这一张关联表的两端标识和多对多归属，以独立记录支持同一用户加入多个部门 |
-| [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为 |
+| [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为；后端已实现成员维护与双向分页读取，用户与团队事实复用共享模块 |
 | [frontend--admin-goal](specs/frontend--admin-goal/spec.md) | 管理端目标管理页：公司十大目标展示配置与未结束目标池两个列区，独立保存有序配置，并提供新建、编辑与归档 |
 | [frontend--admin-goal-archive](specs/frontend--admin-goal-archive/spec.md) | 管理端归档目标页：只读查看已归档目标，查询按目标查看权限放行而与编辑权限分开，本轮不提供恢复、编辑或删除 |
 | [frontend--admin-home](specs/frontend--admin-home/spec.md) | 管理员登录后的首页与统计信息：展示在岗人数、部门数、团队数、目标数与绿墙五项真实计数，只在读取时跨来源聚合；个人「我的」页统计按当前自然月口径独立计算 |
@@ -27,7 +27,7 @@
 | [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，导航按业务闭环组织并含目标管理入口；登录时允许管理员、创始人、部门老总及团队长通过后端职位准入，员工不能进入 |
 | [frontend--admin-system](specs/frontend--admin-system/spec.md) | 管理端现有 /system 系统信息页：列出运行平台、构建模式与渲染器信息，并可返回首页 |
 | [frontend--admin-task](specs/frontend--admin-task/spec.md) | 管理端任务页面提供原有完整增删改查及两端一致的来源判定，并为员工端主页设置公司十大任务的选取、展示顺序与显示方式 |
-| [frontend--client-entrypoints](specs/frontend--client-entrypoints/spec.md) | Flutter 工程里两个入口如何并存：两个入口文件与各自产物彼此独立，共享目录允许两端共同引用的契约生成物但不容纳端特有业务逻辑 |
+| [frontend--client-entrypoints](specs/frontend--client-entrypoints/spec.md) | Flutter 双入口与共享目录边界，以及管理端 release 构建、首屏传输预算和冷暖浏览器加载验收 |
 | [frontend--design-language](specs/frontend--design-language/spec.md) | 员工端跨页面共用的呈现与交互约定 |
 | [frontend--field-ai](specs/frontend--field-ai/spec.md) | 员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；各板块默认原文摘要，独立展开或收起，全文采用统一阅读层级 |
 | [frontend--field-calendar](specs/frontend--field-calendar/spec.md) | 员工端视图页面以任务为内容，提供月、周、日三级子视图：月格最多三个任务行、更多以下方省略号提示，支持年月确认选择与按需出现的「回到本月」；周与日点任务项进入完整详情并逐级返回 |
@@ -41,7 +41,7 @@
 | [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 每次需求修改后检查规格对齐并将未决问题登记到 QUESTIONS.md；原型这一整套做法：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |
 | [procedure--spec-naming](specs/procedure--spec-naming/spec.md) | 规格库自身的命名、分类与迁移规则：四类门类前缀、后端一表一规格、前端一页一规格、公共能力独立、只依已确认内容划分，以及迁移记录与历史归档的要求 |
 | [standard--api-read-pattern](specs/standard--api-read-pattern/spec.md) | 跨两端共用的读取合同：集合读取按场景返回分页摘要、单对象读取返回详细获取，并规定同一资源权限、稳定排序、分页结束、空结果与不存在的判据；不限定方法命名 |
-| [standard--backend-admin-web-hosting](specs/standard--backend-admin-web-hosting/spec.md) | 管理端 Web 产物如何从服务端对外提供：`/admins` 下的静态资源、单页应用深层路由的回退，以及与构建基础路径成对的约定 |
+| [standard--backend-admin-web-hosting](specs/standard--backend-admin-web-hosting/spec.md) | 管理端 `/admins` 同源静态托管、预压缩协商、缓存及版本更新、深链与缺失资源边界，以及最终镜像 HTTP 验收 |
 | [standard--backend-api-contract](specs/standard--backend-api-contract/spec.md) | 接口定义如何只有一份且不漂移：契约由服务端实现派生并随版本库提交，两端据此生成客户端而不手写，导出与生成的链路本身由持续集成把关 |
 | [standard--backend-containerized-deployment](specs/standard--backend-containerized-deployment/spec.md) | 服务端的部署形态：单一容器同时承载接口与管理端产物、镜像不含构建工具链、配置经环境变量注入、内存受限运行、数据库不对公网暴露、数据持久化，以及容器的健康检查 |
 | [standard--backend-data-access](specs/standard--backend-data-access/spec.md) | 服务端与数据库之间的那层规矩：连接池按环境区分，数据形状按其变更原因分处 `schema/`（实体）与 `requests/`（通讯形状），表结构只由版本化迁移脚本演进 —— 应用启动时不建表、不改表 |
@@ -52,7 +52,8 @@
 | [standard--code-style](specs/standard--code-style/spec.md) | 仓库级的提交、脚本与业务规格书写规范：提交信息的内容与格式、保证规范生效的 Git 钩子、脚本入库时的换行与执行位，以及后端业务按表、前端业务按页面的 SPEC 粒度 |
 | [standard--codearts-traceability](specs/standard--codearts-traceability/spec.md) | backend/frontend 主规格末尾的 CodeArts 需求项链接、跨模块页面归属、待录入状态与双向追溯维护 |
 | [standard--pull-request-format](specs/standard--pull-request-format/spec.md) | 规定团队 PR 如何表达本次新增与修复，让模板和自动校验共享清晰边界；栏目不要求凑数，自动检查负责结构，评审继续确认描述是否符合实际变更 |
+| [standard--frontend-visual-style](specs/standard--frontend-visual-style/spec.md) | 两端共用的纸面与柔和手账视觉语言：浅深双主题色板、NotoSansSC 文字层级、手绘轮廓、图标系列、组件状态、尺寸档位和本地视觉资源统一维护；参考图内容不转为业务要求 |
 | [standard--repo-layout](specs/standard--repo-layout/spec.md) | 仓库自身的形状：顶层只留三个目录、客户端工程同时承载两端、忽略规则覆盖三套工具链 |
 | [standard--scope-boundaries](specs/standard--scope-boundaries/spec.md) | 系统做什么、不做什么：以汇总展示既有信息为主、只服务内部人员、提供任务上级审核、不做通用流程执行与地图，排期只呈现；并定下单公司前提下预留多公司余地、权限按职位角色判定这两条边界 |
-| [standard--self-contained-build](specs/standard--self-contained-build/spec.md) | 产物必须在无外网的内网里可用这一条架构约束：运行时不向任何外部域名发起请求（唯一例外是服务端按部署期配置调用外部大模型服务完成 AI 报告生成，未配置或失败时明确失败），渲染引擎与中文字体随产物一同分发，且这些构建参数由持续集成守住 |
+| [standard--self-contained-build](specs/standard--self-contained-build/spec.md) | 无外网可用的架构约束：引擎与中文字形随产物分发，字体优化保留覆盖，Web 大资源构建期预压缩；仅服务端 AI 报告可按部署期配置调用外部模型，持续集成守住资源与入包要求 |
 | [standard--test-coverage](specs/standard--test-coverage/spec.md) | 定义 Java 与 Flutter 回归测试执行后的代码覆盖率记录、有效范围及基线使用方式，帮助团队发现缺少测试的代码；指标独立于测试断言和业务场景正确性，避免把报告数字当成验收完成 |

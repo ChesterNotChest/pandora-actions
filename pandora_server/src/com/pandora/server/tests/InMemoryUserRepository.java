@@ -86,6 +86,14 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public List<User> findByIdInAndStatus(java.util.Collection<Long> ids, AccountStatus status) {
+        return byId.values().stream()
+                .filter(user -> ids.contains(user.getId()))
+                .filter(user -> user.getStatus() == status)
+                .toList();
+    }
+
+    @Override
     public List<User> findByPosition(Position position) {
         return byId.values().stream().filter(user -> user.getPosition() == position).toList();
     }

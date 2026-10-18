@@ -1,18 +1,16 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.controller.AuthInterceptor;
-import com.pandora.server.controller.WebConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.FilterType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -27,21 +25,43 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code org.springframework.boot.webmvc.test.autoconfigure}，
  * 而 {@code MockMvc} 本身仍在 {@code org.springframework.test.web.servlet}。
  *
- * <p><b>为什么要排除身份拦截器</b>：{@code @WebMvcTest} 的切片会把
- * {@code HandlerInterceptor} 与 {@code WebMvcConfigurer} 一并纳入 ——
- * 这两类在 Boot 里属于「Web 层」。而本项目的身份拦截器依赖认证服务，
- * 认证服务又依赖仓储，于是这个专门用来测「没有数据库也能跑」的切片
- * 会被一根依赖链拖垮。排除的是<b>装配</b>，不是断言：被测的异常映射
- * 与拦截器无关。
+ * <p>身份不经过拦截器：控制器各自从 {@code Authorization} 取凭据并交给
+ * {@code PermissionService}，因此这个切片里没有需要排除的 Web 组件。
  */
-@WebMvcTest(controllers = ExceptionProbeController.class,
-        excludeFilters = @ComponentScan.Filter(
-                type = FilterType.ASSIGNABLE_TYPE,
-                classes = {AuthInterceptor.class, WebConfig.class}))
+@WebMvcTest(controllers = ExceptionProbeController.class)
 class GlobalExceptionHandlerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Test
+    void malformedBodyDoesNotExposeParserDetails() throws Exception {
+        mockMvc.perform(post("/test/body").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"count\":\"private-input\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.body").exists())
+                .andExpect(content().string(not(containsString("private-input"))));
+    }
+
+    @Test
+    void missingAndMalformedQueryParametersIdentifyTheirField() throws Exception {
+        for (String url : new String[]{"/test/parameter", "/test/parameter?count=private-input"}) {
+            mockMvc.perform(get(url)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields.count").exists())
+                    .andExpect(content().string(not(containsString("private-input"))));
+        }
+    }
+
+    @Test
+    void persistenceConflictIsSafeAndDistinctFromPermissionDenial() throws Exception {
+        mockMvc.perform(get("/test/conflict")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("STATE_CONFLICT"))
+                .andExpect(content().string(not(containsString(ExceptionProbeController.INTERNAL_SECRET))));
+        mockMvc.perform(get("/test/forbidden")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+    }
 
     @Test
     @DisplayName("未预期异常：返回统一结构，且不泄露内部信息")

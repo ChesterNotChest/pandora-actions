@@ -107,7 +107,7 @@ public final class AiSchemas {
      *
      * @param raw 模型返回的原始文本
      * @return 已校验通过的内容
-     * @throws ApiException {@code AI_UPSTREAM_FAILED}，任何一条判据不过
+     * @throws BusinessException {@code AI_UPSTREAM_FAILED}，任何一条判据不过
      */
     public static ReportContent parseAndValidate(String raw) {
         if (raw == null || raw.isBlank()) {
@@ -160,7 +160,7 @@ public final class AiSchemas {
                     root.path("recentAdvice").asString(""),
                     root.path("careerAdvice").asString(""));
         } catch (RuntimeException ex) {
-            throw ApiException.internalError("报告内容无法读取");
+            throw ApiErrors.internalError("报告内容无法读取");
         }
     }
 
@@ -228,7 +228,7 @@ public final class AiSchemas {
         return value.codePointCount(0, value.length());
     }
 
-    private static ApiException fail(String reason) {
-        return ApiException.aiUpstreamFailed("分析服务返回的内容不符合约定：" + reason);
+    private static BusinessException fail(String reason) {
+        return ApiErrors.upstreamFailed("分析服务返回的内容不符合约定：" + reason);
     }
 }

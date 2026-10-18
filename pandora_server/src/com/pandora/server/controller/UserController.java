@@ -3,14 +3,14 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
-import com.pandora.server.schema.User;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,7 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 人员管理。人员列表、详情、录入、变更、离职、重置口令与在岗计数。
  *
  * <p>本控制器只接参数、调服务、装响应。<b>本层不做任何「哪种职位能调哪个
- * 接口」的判断</b>：越权判定只有一处，在服务层经 {@code AccessPolicy} 发生。
+ * 接口」的判断</b>：越权判定只有一处，在服务层经 {@code PermissionService}
+ * 按权限矩阵发生。
  *
  * <p>动作本身的边界在这里是可见的：「重置口令」是独立端点，与「变更资料」
  * 分开 —— 有资料修改权限不等于可以改别人的口令。
@@ -31,27 +32,29 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/users")
 public class UserController {
 
+    private final PermissionService permissions;
     private final UserService userService;
 
-    public UserController(UserService userService) {
+    public UserController(PermissionService permissions, UserService userService) {
+        this.permissions = permissions;
         this.userService = userService;
     }
 
     /**
      * 人员列表。
      *
-     * @param actor  当前身份
+     * @param token  认证模块签发的凭据；身份由服务端解析，不接收客户端自报
      * @param page   页码，从 0 起
      * @param size   页大小
      * @param status 在职状态筛选，缺省为 ENABLED
      */
     @GetMapping
     public ApiResponse<PageResult<UserDtos.Summary>> list(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String status) {
-        return ApiResponse.ok(userService.list(actor, page, size, status));
+        return ApiResponse.ok(userService.list(permissions.currentActor(token), page, size, status));
     }
 
     /**
@@ -59,66 +62,66 @@ public class UserController {
      *
      * <p>路径比 {@code /{userId}} 更具体，故不会被它抢走。
      *
-     * @param actor 当前身份
+     * @param token 认证模块签发的凭据
      */
     @GetMapping("/active-count")
     public ApiResponse<UserDtos.ActiveCount> activeCount(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor) {
-        return ApiResponse.ok(userService.activeCount(actor));
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        return ApiResponse.ok(userService.activeCount(permissions.currentActor(token)));
     }
 
     /**
      * 人员详情。
      *
-     * @param actor  当前身份
+     * @param token  认证模块签发的凭据
      * @param userId 目标用户
      */
     @GetMapping("/{userId}")
     public ApiResponse<UserDtos.Detail> detail(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable Long userId) {
-        return ApiResponse.ok(userService.detail(actor, userId));
+        return ApiResponse.ok(userService.detail(permissions.currentActor(token), userId));
     }
 
     /**
      * 录入人员。初始密码由系统生成，在本次响应里一次性交付。
      *
-     * @param actor   当前身份
+     * @param token   认证模块签发的凭据
      * @param request 录入请求；其中不接受任何密码字段
      */
     @PostMapping
     public ApiResponse<UserDtos.InitialPasswordDelivered> create(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestBody UserDtos.CreateRequest request) {
-        return ApiResponse.ok(userService.create(actor, request));
+        return ApiResponse.ok(userService.create(permissions.currentActor(token), request));
     }
 
     /**
      * 变更人员资料。
      *
-     * @param actor   当前身份
+     * @param token   认证模块签发的凭据
      * @param userId  目标用户
      * @param request 变更请求
      */
     @PutMapping("/{userId}")
     public ApiResponse<UserDtos.Detail> update(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable Long userId,
             @RequestBody UserDtos.UpdateRequest request) {
-        return ApiResponse.ok(userService.update(actor, userId, request));
+        return ApiResponse.ok(userService.update(permissions.currentActor(token), userId, request));
     }
 
     /**
      * 办理离职：置 DISABLED，记录保留。
      *
-     * @param actor  当前身份
+     * @param token  认证模块签发的凭据
      * @param userId 目标用户
      */
     @PostMapping("/{userId}/disable")
     public ApiResponse<Void> disable(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable Long userId) {
-        userService.disable(actor, userId);
+        userService.disable(permissions.currentActor(token), userId);
         return ApiResponse.ok();
     }
 
@@ -128,13 +131,13 @@ public class UserController {
      * <p>与「变更资料」分开是规格要求。新密码由系统生成，只在本次响应里
      * 一次性交付，之后读不出来。
      *
-     * @param actor  当前身份
+     * @param token  认证模块签发的凭据
      * @param userId 目标用户
      */
     @PostMapping("/{userId}/password-reset")
     public ApiResponse<UserDtos.InitialPasswordDelivered> resetPassword(
-            @RequestAttribute(AuthInterceptor.AUTHENTICATED_USER) User actor,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable Long userId) {
-        return ApiResponse.ok(userService.resetPassword(actor, userId));
+        return ApiResponse.ok(userService.resetPassword(permissions.currentActor(token), userId));
     }
 }

@@ -5,13 +5,14 @@ import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
-import com.pandora.server.services.ApiException;
-import com.pandora.server.services.DevAccessPolicy;
+import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
@@ -25,20 +26,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 人员生命周期：初始口令一次性交付、资料变更、离职、在岗计数、口令维护。
  *
- * <p>越权判定不在本类范围内：本分支接的是空壳 {@link DevAccessPolicy}
- * （一律放行），判定规则属于权限模块。这里只验动作本身。
+ * <p>越权判定按权限矩阵走 {@code PermissionService}：测试用的是与种子数据
+ * 同形的内存矩阵，因此「管理员能改别人、员工只能改自己」这类结论来自矩阵，
+ * 而不是被测代码里的分支。
  */
 class UserServiceTest {
 
     private static final AtomicLong IDS = new AtomicLong(2000);
 
     private final InMemoryUserRepository repository = new InMemoryUserRepository();
+    private final List<Long> revokedUserIds = new ArrayList<>();
 
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(repository, new DevAccessPolicy());
+        userService = new UserService(repository, TestPermissions.forUsers(repository),
+                revokedUserIds::add);
     }
 
     private User givenUser(String username, Position position) {
@@ -46,6 +50,11 @@ class UserServiceTest {
         EntityIds.assign(user, "id", IDS.incrementAndGet());
         repository.saveWithPassword(user, "initial-password");
         return user;
+    }
+
+    /** 权限判定用的身份事实：与控制器解析出来的形状一致。 */
+    private static UserFact actor(User user) {
+        return TestPermissions.fact(user);
     }
 
     private static UserDtos.CreateRequest create(String username, String position) {
@@ -58,10 +67,17 @@ class UserServiceTest {
         User admin = givenUser("root", Position.ADMIN);
 
         UserDtos.InitialPasswordDelivered delivered =
-                userService.create(admin, create("newbie", "员工"));
+                userService.create(actor(admin), create("newbie", "员工"));
 
         assertNotNull(delivered.initialPassword());
         assertTrue(delivered.initialPassword().length() >= 8);
+        // record 默认 toString 会带出一次性口令；响应日志不得泄露。
+        assertFalse(delivered.toString().contains(delivered.initialPassword()));
+        // 覆写 toString 不改变 JSON 交付：接口仍一次性返回该口令。
+        String json = tools.jackson.databind.json.JsonMapper.builder()
+                .build()
+                .writeValueAsString(delivered);
+        assertTrue(json.contains(delivered.initialPassword()));
         User stored = repository.findById(delivered.userId()).orElseThrow();
         // 交付的口令与存储的散列对得上，但存储里没有明文。
         assertTrue(repository.passwordMatches(stored, delivered.initialPassword()));
@@ -93,15 +109,15 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("录入经 AccessPolicy：判定拒绝时如实抛出且不落库")
-    void createAsksAccessPolicy() {
+    @DisplayName("录入限管理员：创始人也不能录入")
+    void createIsAdministratorOnly() {
         User founder = givenUser("founder", Position.FOUNDER);
-        UserService denying = new UserService(repository, new DenyingAccessPolicy());
 
-        ApiException ex = assertThrows(ApiException.class,
-                () -> denying.create(founder, create("newbie", "员工")));
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.create(actor(founder), create("newbie", "员工")));
 
-        assertEquals(ApiException.FORBIDDEN, ex.getCode());
+        assertEquals("FORBIDDEN", ex.code());
+        assertEquals(403, ex.status());
         assertTrue(repository.findByUsername("newbie").isEmpty());
     }
 
@@ -111,11 +127,11 @@ class UserServiceTest {
         User admin = givenUser("root", Position.ADMIN);
         givenUser("taken", Position.STAFF);
 
-        ApiException ex = assertThrows(ApiException.class,
-                () -> userService.create(admin, create("taken", "员工")));
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.create(actor(admin), create("taken", "员工")));
 
-        assertEquals(ApiException.STATE_CONFLICT, ex.getCode());
-        assertEquals(409, ex.getStatus().value());
+        assertEquals("STATE_CONFLICT", ex.code());
+        assertEquals(409, ex.status());
     }
 
     @Test
@@ -123,12 +139,12 @@ class UserServiceTest {
     void invalidPositionIsValidationFailure() {
         User admin = givenUser("root", Position.ADMIN);
 
-        ApiException ex = assertThrows(ApiException.class,
-                () -> userService.create(admin, create("newbie", "总经理")));
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.create(actor(admin), create("newbie", "总经理")));
 
-        assertEquals(ApiException.VALIDATION_FAILED, ex.getCode());
-        assertEquals(400, ex.getStatus().value());
-        assertTrue(ex.getFields().containsKey("position"));
+        assertEquals("VALIDATION_FAILED", ex.code());
+        assertEquals(400, ex.status());
+        assertTrue(ex.fields().containsKey("position"));
         assertTrue(repository.findByUsername("newbie").isEmpty());
     }
 
@@ -137,13 +153,13 @@ class UserServiceTest {
     void invalidAgeAndMbti() {
         User admin = givenUser("root", Position.ADMIN);
 
-        ApiException ageEx = assertThrows(ApiException.class, () -> userService.create(admin,
+        BusinessException ageEx = assertThrows(BusinessException.class, () -> userService.create(actor(admin),
                 new UserDtos.CreateRequest("newbie", "新同事", 999, "员工", null, null)));
-        assertTrue(ageEx.getFields().containsKey("age"));
+        assertTrue(ageEx.fields().containsKey("age"));
 
-        ApiException mbtiEx = assertThrows(ApiException.class, () -> userService.create(admin,
+        BusinessException mbtiEx = assertThrows(BusinessException.class, () -> userService.create(actor(admin),
                 new UserDtos.CreateRequest("newbie", "新同事", 30, "员工", null, "INFPX")));
-        assertTrue(mbtiEx.getFields().containsKey("mbti"));
+        assertTrue(mbtiEx.fields().containsKey("mbti"));
     }
 
     @Test
@@ -151,42 +167,41 @@ class UserServiceTest {
     void phoneStaysText() {
         User admin = givenUser("root", Position.ADMIN);
 
-        UserDtos.InitialPasswordDelivered delivered = userService.create(admin,
+        UserDtos.InitialPasswordDelivered delivered = userService.create(actor(admin),
                 new UserDtos.CreateRequest("newbie", "新同事", null, "员工", "0010-88886666", null));
 
         assertEquals("0010-88886666",
                 repository.findById(delivered.userId()).orElseThrow().getPhone());
-        assertEquals("0010-88886666", userService.detail(admin, delivered.userId()).phone());
+        assertEquals("0010-88886666", userService.detail(actor(admin), delivered.userId()).phone());
     }
 
     @Test
-    @DisplayName("管理员可变更职位，非管理员改自己的职位被拦")
+    @DisplayName("职位变更：管理员可改他人，非管理员改自己的职位被拦")
     void positionChangeRequiresAdmin() {
         User admin = givenUser("root", Position.ADMIN);
         User staff = givenUser("staff", Position.STAFF);
         User peer = givenUser("peer", Position.STAFF);
 
-        userService.update(admin, peer.getId(),
+        userService.update(actor(admin), peer.getId(),
                 new UserDtos.UpdateRequest("peer姓名", 30, "团队长", null, null));
         assertEquals(Position.TEAM_LEAD, repository.findById(peer.getId()).orElseThrow().getPosition());
 
-        ApiException ex = assertThrows(ApiException.class, () -> userService.update(staff, staff.getId(),
-                new UserDtos.UpdateRequest("staff姓名", 30, "管理员", null, null)));
-        assertEquals(ApiException.FORBIDDEN, ex.getCode());
+        BusinessException ex = assertThrows(BusinessException.class, () -> userService.update(actor(staff),
+                staff.getId(), new UserDtos.UpdateRequest("staff姓名", 30, "管理员", null, null)));
+        assertEquals("FORBIDDEN", ex.code());
         assertEquals(Position.STAFF, repository.findById(staff.getId()).orElseThrow().getPosition());
     }
 
     @Test
-    @DisplayName("变更资料经 AccessPolicy：判定拒绝时如实抛出，目标不变")
-    void updateAsksAccessPolicy() {
+    @DisplayName("变更他人资料：矩阵里 user 的 edit 对自己以外不放行")
+    void updateOthersIsForbiddenForNonAdmin() {
         User staff = givenUser("staff", Position.STAFF);
         User peer = givenUser("peer", Position.STAFF);
-        UserService denying = new UserService(repository, new DenyingAccessPolicy());
 
-        ApiException ex = assertThrows(ApiException.class, () -> denying.update(staff, peer.getId(),
-                new UserDtos.UpdateRequest("被改了", null, null, null, null)));
+        BusinessException ex = assertThrows(BusinessException.class, () -> userService.update(actor(staff),
+                peer.getId(), new UserDtos.UpdateRequest("被改了", null, null, null, null)));
 
-        assertEquals(ApiException.FORBIDDEN, ex.getCode());
+        assertEquals("FORBIDDEN", ex.code());
         assertEquals("peer姓名", repository.findById(peer.getId()).orElseThrow().getRealName());
     }
 
@@ -206,13 +221,15 @@ class UserServiceTest {
         User admin = givenUser("root", Position.ADMIN);
         User staff = givenUser("staff", Position.STAFF);
 
-        userService.disable(admin, staff.getId());
+        userService.disable(actor(admin), staff.getId());
 
         User stored = repository.findById(staff.getId()).orElseThrow();
         assertEquals(AccountStatus.DISABLED, stored.getStatus());
         // 记录仍在表里。
         assertEquals(1, repository.findAll().stream()
                 .filter(user -> user.getUsername().equals("staff")).count());
+        // 停用同时撤销该用户的全部会话。
+        assertTrue(revokedUserIds.contains(staff.getId()));
     }
 
     @Test
@@ -222,12 +239,12 @@ class UserServiceTest {
         User staff = givenUser("staff", Position.STAFF);
         givenUser("left", Position.STAFF);
 
-        assertEquals(3L, userService.activeCount(admin).activeCount());
+        assertEquals(3L, userService.activeCount(actor(admin)).activeCount());
 
-        userService.disable(admin, staff.getId());
-        userService.disable(admin, repository.findByUsername("left").orElseThrow().getId());
+        userService.disable(actor(admin), staff.getId());
+        userService.disable(actor(admin), repository.findByUsername("left").orElseThrow().getId());
 
-        assertEquals(1L, userService.activeCount(admin).activeCount());
+        assertEquals(1L, userService.activeCount(actor(admin)).activeCount());
     }
 
     @Test
@@ -238,16 +255,16 @@ class UserServiceTest {
             givenUser("user" + i, Position.STAFF);
         }
 
-        PageResult<UserDtos.Summary> first = userService.list(admin, 0, 2, null);
+        PageResult<UserDtos.Summary> first = userService.list(actor(admin), 0, 2, null);
         assertEquals(2, first.items().size());
         assertEquals(5, first.total());
-        assertTrue(first.hasMore());
+        assertFalse(first.last());
 
-        PageResult<UserDtos.Summary> last = userService.list(admin, 2, 2, null);
+        PageResult<UserDtos.Summary> last = userService.list(actor(admin), 2, 2, null);
         assertEquals(1, last.items().size());
-        assertFalse(last.hasMore());
+        assertTrue(last.last());
         // 以主键兜底排序：两次请求顺序一致。
-        assertEquals(userService.list(admin, 0, 2, null).items().get(0).userId(),
+        assertEquals(userService.list(actor(admin), 0, 2, null).items().get(0).userId(),
                 first.items().get(0).userId());
     }
 
@@ -256,11 +273,11 @@ class UserServiceTest {
     void listFiltersByStatus() {
         User admin = givenUser("root", Position.ADMIN);
         User left = givenUser("left", Position.STAFF);
-        userService.disable(admin, left.getId());
+        userService.disable(actor(admin), left.getId());
 
-        assertTrue(userService.list(admin, 0, 20, null).items().stream()
+        assertTrue(userService.list(actor(admin), 0, 20, null).items().stream()
                 .noneMatch(item -> item.username().equals("left")));
-        assertEquals(1, userService.list(admin, 0, 20, "DISABLED").items().size());
+        assertEquals(1, userService.list(actor(admin), 0, 20, "DISABLED").items().size());
     }
 
     @Test
@@ -268,20 +285,63 @@ class UserServiceTest {
     void missingUserIsNotFound() {
         User admin = givenUser("root", Position.ADMIN);
 
-        ApiException ex = assertThrows(ApiException.class, () -> userService.detail(admin, 99999L));
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.detail(actor(admin), 99999L));
 
-        assertEquals(ApiException.NOT_FOUND, ex.getCode());
+        assertEquals("NOT_FOUND", ex.code());
     }
 
     @Test
-    @DisplayName("查看他人资料：完全放行（任一职位都可查看）")
+    @DisplayName("查看他人资料：矩阵里 user 的 view 完全放行，任一职位都可查看")
     void anyoneCanViewAnotherProfile() {
         User staff = givenUser("staff", Position.STAFF);
         User peer = givenUser("peer", Position.STAFF);
 
-        UserDtos.Detail detail = userService.detail(staff, peer.getId());
+        UserDtos.Detail detail = userService.detail(actor(staff), peer.getId());
 
         assertEquals(peer.getId(), detail.userId());
         assertEquals("peer", detail.username());
+    }
+
+    @Test
+    @DisplayName("本人改密：核验当前口令后写新散列，旧口令失效并撤销全部会话")
+    void changeOwnPasswordRevokesAllSessions() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        userService.changeOwnPassword(actor(staff), "initial-password", "new-password-1");
+
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertTrue(repository.passwordMatches(stored, "new-password-1"));
+        assertFalse(repository.passwordMatches(stored, "initial-password"));
+        assertEquals(List.of(staff.getId()), revokedUserIds);
+    }
+
+    @Test
+    @DisplayName("本人改密失败：当前口令不变、不撤销会话")
+    void failedPasswordChangeChangesNothing() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> userService.changeOwnPassword(actor(staff), "wrong-password", "new-password-1"));
+
+        assertEquals("UNAUTHENTICATED", error.code());
+        assertTrue(repository.passwordMatches(
+                repository.findById(staff.getId()).orElseThrow(), "initial-password"));
+        assertTrue(revokedUserIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("管理员重置他人密码：旧口令失效、新口令一次性交付并撤销目标全部会话")
+    void resetPasswordRevokesTargetSessions() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+
+        UserDtos.InitialPasswordDelivered delivered =
+                userService.resetPassword(actor(admin), staff.getId());
+
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertTrue(repository.passwordMatches(stored, delivered.initialPassword()));
+        assertFalse(repository.passwordMatches(stored, "initial-password"));
+        assertEquals(List.of(staff.getId()), revokedUserIds);
     }
 }

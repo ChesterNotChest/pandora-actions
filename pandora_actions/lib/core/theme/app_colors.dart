@@ -1,0 +1,310 @@
+import 'package:flutter/material.dart';
+
+import '../ui/task_status.dart';
+import 'app_tokens.dart';
+
+/// 当前主题的语义色板。
+///
+/// 页面只引用角色名，不直接写字面色值：浅色值带进深色页面是本规格明确禁止的。
+@immutable
+class AppColors extends ThemeExtension<AppColors> implements TaskColors {
+  const AppColors({
+    required this.brightness,
+    required this.paper,
+    required this.surface,
+    required this.ink,
+    required this.inkMuted,
+    required this.butter,
+    required this.coral,
+    required this.mint,
+    required this.sky,
+    required this.lilac,
+    required this.coralAccent,
+    required this.danger,
+  });
+
+  final Brightness brightness;
+
+  /// 纸面底色：页面框架、导航背景、柔和底层。
+  final Color paper;
+
+  /// 内容表面：正文、表单与信息承载区域。
+  final Color surface;
+
+  /// 主文字与关键轮廓。
+  final Color ink;
+
+  /// 次要文字（仍满足对比度）。
+  final Color inkMuted;
+
+  /// 柔和黄：局部重点、选择背景。
+  final Color butter;
+
+  /// 珊瑚粉：辅助色块。
+  final Color coral;
+
+  /// 浅绿：辅助信息与卡片底色。
+  final Color mint;
+
+  /// 浅蓝：辅助信息与卡片底色。
+  final Color sky;
+
+  /// 淡紫：辅助信息与卡片底色。
+  final Color lilac;
+
+  /// 珊瑚强调色：仅小面积装饰填色。
+  final Color coralAccent;
+
+  /// 失败与危险色：必须同时有明确文字。
+  final Color danger;
+
+  /// 任务状态底色叠加到内容表面时使用的不透明度（标准规定 `0.60`）。
+  static const double taskTintOpacity = 0.60;
+
+  /// 任务状态底色的原始色板角色。
+  Color taskRole(TaskStatus status) {
+    switch (status) {
+      case TaskStatus.pendingReview:
+        return butter;
+      case TaskStatus.ongoing:
+        return sky;
+      case TaskStatus.rejected:
+        return coral;
+      case TaskStatus.closed:
+        return lilac;
+    }
+  }
+
+  /// 半透明叠加到内容表面之后的**最终**底色 —— 各处引用同一计算，避免页面各算一套。
+  @override
+  Color taskTint(TaskStatus status) => Color.alphaBlend(
+    taskRole(status).withValues(alpha: taskTintOpacity),
+    surface,
+  );
+
+  /// 叠加底色上的任务文字色。低饱和底色可能吞掉次要文字，这里回升到主文字色。
+  @override
+  Color taskInk(TaskStatus status) => ink;
+
+  /// 重叠任务条赖以分辨的细边界。
+  @override
+  Color get taskBorder => ink;
+
+  /// 普通列表分隔、表格网格与日历辅助线的轻视觉重量。
+  Color get hairline => ink.withValues(alpha: 0.18);
+
+  /// 键盘焦点轮廓（`2` 像素重点轮廓）。
+  Color get focus =>
+      brightness == Brightness.dark ? const Color(0xFFFFE59A) : ink;
+
+  static const AppColors light = AppColors(
+    brightness: Brightness.light,
+    paper: AppPalette.paperLight,
+    surface: AppPalette.surfaceLight,
+    ink: AppPalette.inkLight,
+    inkMuted: AppPalette.inkMutedLight,
+    butter: AppPalette.butterLight,
+    coral: AppPalette.coralLight,
+    mint: AppPalette.mintLight,
+    sky: AppPalette.skyLight,
+    lilac: AppPalette.lilacLight,
+    coralAccent: AppPalette.coralAccentLight,
+    danger: AppPalette.dangerLight,
+  );
+
+  static const AppColors dark = AppColors(
+    brightness: Brightness.dark,
+    paper: AppPalette.paperDark,
+    surface: AppPalette.surfaceDark,
+    ink: AppPalette.inkDark,
+    inkMuted: AppPalette.inkMutedDark,
+    butter: AppPalette.butterDark,
+    coral: AppPalette.coralDark,
+    mint: AppPalette.mintDark,
+    sky: AppPalette.skyDark,
+    lilac: AppPalette.lilacDark,
+    coralAccent: AppPalette.coralAccentDark,
+    danger: AppPalette.dangerDark,
+  );
+
+  static AppColors of(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  @override
+  AppColors copyWith({
+    Brightness? brightness,
+    Color? paper,
+    Color? surface,
+    Color? ink,
+    Color? inkMuted,
+    Color? butter,
+    Color? coral,
+    Color? mint,
+    Color? sky,
+    Color? lilac,
+    Color? coralAccent,
+    Color? danger,
+  }) {
+    return AppColors(
+      brightness: brightness ?? this.brightness,
+      paper: paper ?? this.paper,
+      surface: surface ?? this.surface,
+      ink: ink ?? this.ink,
+      inkMuted: inkMuted ?? this.inkMuted,
+      butter: butter ?? this.butter,
+      coral: coral ?? this.coral,
+      mint: mint ?? this.mint,
+      sky: sky ?? this.sky,
+      lilac: lilac ?? this.lilac,
+      coralAccent: coralAccent ?? this.coralAccent,
+      danger: danger ?? this.danger,
+    );
+  }
+
+  @override
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) {
+    if (other is! AppColors) return this;
+    return AppColors(
+      brightness: t < 0.5 ? brightness : other.brightness,
+      paper: Color.lerp(paper, other.paper, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      inkMuted: Color.lerp(inkMuted, other.inkMuted, t)!,
+      butter: Color.lerp(butter, other.butter, t)!,
+      coral: Color.lerp(coral, other.coral, t)!,
+      mint: Color.lerp(mint, other.mint, t)!,
+      sky: Color.lerp(sky, other.sky, t)!,
+      lilac: Color.lerp(lilac, other.lilac, t)!,
+      coralAccent: Color.lerp(coralAccent, other.coralAccent, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AppColors &&
+        other.brightness == brightness &&
+        other.paper == paper &&
+        other.surface == surface &&
+        other.ink == ink &&
+        other.inkMuted == inkMuted &&
+        other.butter == butter &&
+        other.coral == coral &&
+        other.mint == mint &&
+        other.sky == sky &&
+        other.lilac == lilac &&
+        other.coralAccent == coralAccent &&
+        other.danger == danger;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    brightness,
+    paper,
+    surface,
+    ink,
+    inkMuted,
+    butter,
+    coral,
+    mint,
+    sky,
+    lilac,
+    coralAccent,
+    danger,
+  );
+}
+
+/// 文字层级：字号 / 字重 / 行高倍数，浅深主题与两端一致。
+@immutable
+class AppTextStyles {
+  const AppTextStyles({
+    required this.pageTitle,
+    required this.section,
+    required this.body,
+    required this.dense,
+    required this.nav,
+  });
+
+  /// 业务规格需要呈现的页面标题：`28 / 700 / 1.25`。
+  final TextStyle pageTitle;
+
+  /// 区块标题：`20 / 600 / 1.3`。
+  final TextStyle section;
+
+  /// 正文：`16 / 400 / 1.5`。
+  final TextStyle body;
+
+  /// 密集数据及说明：`14 / 400 / 1.5`。
+  final TextStyle dense;
+
+  /// 导航与标签：`14 / 600 / 1.4`。
+  final TextStyle nav;
+
+  factory AppTextStyles.of(AppColors colors) {
+    const family = AppThemeFont.family;
+    return AppTextStyles(
+      pageTitle: const TextStyle(
+        fontFamily: family,
+        fontSize: AppDims.pageTitleSize,
+        fontWeight: AppDims.pageTitleWeight,
+        height: AppDims.pageTitleHeight,
+      ).copyWith(color: colors.ink),
+      section: const TextStyle(
+        fontFamily: family,
+        fontSize: AppDims.sectionSize,
+        fontWeight: AppDims.sectionWeight,
+        height: AppDims.sectionHeight,
+      ).copyWith(color: colors.ink),
+      body: const TextStyle(
+        fontFamily: family,
+        fontSize: AppDims.bodySize,
+        fontWeight: AppDims.bodyWeight,
+        height: AppDims.bodyHeight,
+      ).copyWith(color: colors.ink),
+      dense: const TextStyle(
+        fontFamily: family,
+        fontSize: AppDims.denseSize,
+        fontWeight: AppDims.denseWeight,
+        height: AppDims.denseHeight,
+      ).copyWith(color: colors.inkMuted),
+      nav: const TextStyle(
+        fontFamily: family,
+        fontSize: AppDims.navSize,
+        fontWeight: AppDims.navWeight,
+        height: AppDims.navHeight,
+      ).copyWith(color: colors.ink),
+    );
+  }
+
+  /// 把层级映射到 Material 的 [TextTheme]，让未显式取样的 Material 组件也停在同一条基线上。
+  TextTheme applyTo(TextTheme base) {
+    return base
+        .apply(fontFamily: AppThemeFont.family)
+        .copyWith(
+          displayLarge: pageTitle,
+          displayMedium: pageTitle,
+          displaySmall: pageTitle,
+          headlineLarge: pageTitle,
+          headlineMedium: pageTitle,
+          headlineSmall: section,
+          titleLarge: section,
+          titleMedium: nav,
+          titleSmall: nav,
+          bodyLarge: body,
+          bodyMedium: body,
+          bodySmall: dense,
+          labelLarge: nav,
+          labelMedium: nav,
+          labelSmall: dense,
+        );
+  }
+}
+
+/// 字体族名，供主题与文本层级共用，避免两处字符串不同步。
+class AppThemeFont {
+  const AppThemeFont._();
+
+  /// 内嵌中文字体族名，须与 pubspec.yaml 中的声明一致。
+  static const String family = 'NotoSansSC';
+}

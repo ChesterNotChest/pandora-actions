@@ -1,0 +1,866 @@
+import 'package:flutter/foundation.dart';
+
+import 'goal_models.dart';
+import 'goal_repository.dart';
+
+/// 管理端目标页的控制器：展示配置栏与目标池栏的读取、草稿、写入与失败状态。
+///
+/// 设计要点（逐条对应主 SPEC 与 coverage 记录）：
+/// - 两栏状态互相独立：一栏失败或为空不影响另一栏，两栏容器高度由布局保证；
+/// - 写入动作只对有目标增改放行的职位可用（管理/创始），且本地拒绝不替代服务端判定；
+/// - 展示配置是**草稿**：拖动、移出、选择都只改本地，保存成功才以服务端结果收敛；
+/// - 保存失败保留修改并给出文字；归档与展示配置在同一次提交内一致生效；
+/// - 归档、移出只做紧凑前移，**不自动补位**；
+/// - 过期响应：两栏各自维护世代号，刷新只作废本栏在途读取；迟到的旧回包不回写，
+///   dispose 之后不再通知。
+class AdminGoalController extends ChangeNotifier {
+  AdminGoalController({required this.repository, this.pageSize = 20});
+
+  /// 可注入的应用层端口；默认实现见 [UnavailableAdminGoalRepository]。
+  final AdminGoalRepository repository;
+
+  /// 每页读取条数（末页判据来自 [GoalPage.hasMore]，不以条数猜）。
+  final int pageSize;
+
+  /// 公司十大目标最多十条。
+  static const int maxConfigEntries = GoalDisplayConfigPolicy.maxEntries;
+
+  static const GoalFailure _configDeniedFailure = GoalFailure(
+    GoalFailureKind.denied,
+    '当前职位没有修改公司十大目标的权限',
+  );
+
+  static const GoalFailure _writeDeniedFailure = GoalFailure(
+    GoalFailureKind.denied,
+    '当前职位没有新增、编辑或归档目标的权限',
+  );
+
+  final Map<String, AdminGoal> _goalCache = <String, AdminGoal>{};
+
+  bool _disposed = false;
+  bool _loadedOnce = false;
+  Future<void>? _loadInFlight;
+
+  int _accessEpoch = 0;
+  int _poolEpoch = 0;
+  int _configEpoch = 0;
+
+  AdminGoalAccess _access = const AdminGoalAccess.unknown();
+  bool _accessResolved = false;
+  GoalFailure? _accessFailure;
+
+  GoalListPhase _poolPhase = GoalListPhase.idle;
+  GoalFailure? _poolFailure;
+  final List<AdminGoal> _pool = <AdminGoal>[];
+  bool _poolHasMore = false;
+  bool _poolLoadingMore = false;
+  bool _poolRefreshing = false;
+  GoalFailure? _poolMoreFailure;
+  GoalFailure? _poolReconcileFailure;
+  int? _poolTotal;
+
+  GoalListPhase _configPhase = GoalListPhase.idle;
+  GoalFailure? _configFailure;
+  List<String> _configSavedIds = <String>[];
+  List<String> _draftIds = <String>[];
+  bool _configSaving = false;
+  bool _configRefreshing = false;
+  GoalFailure? _configWriteFailure;
+  GoalFailure? _configEditFailure;
+
+  GoalFailure? _actionFailure;
+  String? _actionFailureGoalId;
+  GoalFailure? _archiveFailure;
+  bool _creating = false;
+  final Set<String> _busyGoalIds = <String>{};
+
+  // ---------------------------------------------------------------- 只读状态
+
+  /// 当前查看者放行事实（已按职位裁剪）。未确认身份时为 unknown。
+  AdminGoalAccess get access => _access;
+
+  /// 是否已确认当前查看者的职位与放行事实。
+  bool get accessResolved => _accessResolved;
+
+  /// 身份/放行事实读取失败（不影响数据栏各自呈现真实状态）。
+  GoalFailure? get accessFailure => _accessFailure;
+
+  /// 是否可执行目标增改（新建/编辑原文/归档）与展示配置写入。
+  bool get canEdit => _access.canEdit;
+
+  /// 是否可编辑展示配置（拖动排序、移出、选择、保存）。与 [canEdit] 同源。
+  bool get canConfigure => _access.canEdit;
+
+  GoalListPhase get poolPhase => _poolPhase;
+  GoalFailure? get poolFailure => _poolFailure;
+
+  /// 目标池：界面标题统一为「目标池」，只含进行中目标。
+  List<AdminGoal> get poolGoals => List<AdminGoal>.unmodifiable(_pool);
+  bool get poolIsEmpty => _poolPhase == GoalListPhase.ready && _pool.isEmpty;
+  bool get poolHasMore => _poolHasMore;
+  bool get poolLoadingMore => _poolLoadingMore;
+  bool get poolRefreshing => _poolRefreshing;
+  GoalFailure? get poolMoreFailure => _poolMoreFailure;
+
+  /// 写入已确认但列表未能重新读取（保留本地已确认结果并如实提示）。
+  GoalFailure? get poolReconcileFailure => _poolReconcileFailure;
+  int? get poolTotal => _poolTotal;
+
+  GoalListPhase get configPhase => _configPhase;
+  GoalFailure? get configFailure => _configFailure;
+
+  /// 已保存的展示配置（服务端权威顺序）。
+  List<AdminGoal> get configGoals => _resolve(_configSavedIds);
+
+  /// 当前草稿顺序（含未保存的拖动/移出/新增）。
+  List<AdminGoal> get configDraftGoals => _resolve(_draftIds);
+
+  List<String> get configSavedIds => List<String>.unmodifiable(_configSavedIds);
+  List<String> get configDraftIds => List<String>.unmodifiable(_draftIds);
+
+  int get configSelectedCount => _draftIds.length;
+
+  /// 展示配置是否有未保存修改。
+  bool get configDirty => !listEquals(_draftIds, _configSavedIds);
+
+  bool get configSaving => _configSaving;
+  bool get configRefreshing => _configRefreshing;
+
+  /// 保存/刷新等配置写入的失败（保存失败时草稿保留）。
+  GoalFailure? get configWriteFailure => _configWriteFailure;
+
+  /// 本地配置编辑被拒绝的原因（例如已达十条）。
+  GoalFailure? get configEditFailure => _configEditFailure;
+
+  /// 还能再加入几条（不自动补位，只反映剩余名额）。
+  int get configSlots {
+    final int left = maxConfigEntries - _draftIds.length;
+    return left < 0 ? 0 : left;
+  }
+
+  bool get canAddMoreToConfig => canConfigure && configSlots > 0;
+
+  bool get creating => _creating;
+
+  /// 某条目标是否有在途写入（编辑/归档）。
+  bool isBusy(String goalId) => _busyGoalIds.contains(goalId);
+
+  /// 最近一次写入动作的失败（新建/编辑/归档），成功时清空。
+  GoalFailure? get actionFailure => _actionFailure;
+
+  /// 失败所属目标（归档失败时为被归档目标 id；新建时为 null）。
+  String? get actionFailureGoalId => _actionFailureGoalId;
+
+  /// 归档动作的失败：目标池行内据此给出「归档失败、数据未变」的文字；重新尝试或成功即清空。
+  GoalFailure? get archiveFailure => _archiveFailure;
+
+  /// 是否已有一次成功的读取（用于「首屏只读一次」）。
+  bool get hasLoaded => _loadedOnce;
+
+  // ------------------------------------------------------------------ 读取
+
+  /// 首次进入读取：身份/放行事实 + 两栏各自读取。
+  ///
+  /// 已加载过则复用，不重复请求；[force] 为真时重新读取。
+  Future<void> load({bool force = false}) {
+    if (_disposed) {
+      return Future<void>.value();
+    }
+    if (_loadedOnce && !force) {
+      return Future<void>.value();
+    }
+    final Future<void>? inFlight = _loadInFlight;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final Future<void> future = _runLoad();
+    _loadInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_loadInFlight, future)) {
+        _loadInFlight = null;
+      }
+    });
+  }
+
+  Future<void> _runLoad() async {
+    final int accessEpoch = ++_accessEpoch;
+    final int poolEpoch = ++_poolEpoch;
+    final int configEpoch = ++_configEpoch;
+    _poolPhase = GoalListPhase.loading;
+    _poolFailure = null;
+    _configPhase = GoalListPhase.loading;
+    _configFailure = null;
+    _poolRefreshing = false;
+    _configRefreshing = false;
+    _actionFailure = null;
+    _actionFailureGoalId = null;
+    _archiveFailure = null;
+    _notify();
+
+    AdminGoalAccess? loaded;
+    try {
+      final AdminGoalAccess raw = await repository.loadAccess();
+      if (_accessStale(accessEpoch)) {
+        return;
+      }
+      _access = GoalPermissionPolicy.effective(raw);
+      _accessResolved = true;
+      _accessFailure = null;
+      loaded = _access;
+    } catch (error) {
+      if (_accessStale(accessEpoch)) {
+        return;
+      }
+      _access = const AdminGoalAccess.unknown();
+      _accessResolved = false;
+      _accessFailure = GoalFailure.from(error);
+    }
+
+    if (loaded != null && !loaded.canView) {
+      const GoalFailure denied = GoalFailure(
+        GoalFailureKind.denied,
+        '当前职位没有查看目标的权限',
+      );
+      _poolPhase = GoalListPhase.denied;
+      _poolFailure = denied;
+      _configPhase = GoalListPhase.denied;
+      _configFailure = denied;
+      _loadedOnce = true;
+      _notify();
+      return;
+    }
+
+    await Future.wait(<Future<void>>[
+      _loadPool(poolEpoch),
+      _loadConfig(configEpoch),
+    ]);
+    if (_disposed) {
+      return;
+    }
+    _loadedOnce = true;
+    _notify();
+  }
+
+  Future<void> _loadPool(int epoch) async {
+    try {
+      final GoalPage page = await repository.listOngoingGoals(
+        offset: 0,
+        limit: pageSize,
+      );
+      if (_poolStale(epoch)) {
+        return;
+      }
+      // 目标池只列进行中目标：即使上游混入已归档记录也不呈现。
+      final List<AdminGoal> ongoing = page.items
+          .where((AdminGoal goal) => goal.isOngoing)
+          .toList(growable: false);
+      _cacheAll(ongoing);
+      _pool
+        ..clear()
+        ..addAll(ongoing);
+      _poolHasMore = page.hasMore;
+      _poolTotal = page.total;
+      _poolFailure = null;
+      _poolMoreFailure = null;
+      _poolReconcileFailure = null;
+      _poolPhase = GoalListPhase.ready;
+    } catch (error) {
+      if (_poolStale(epoch)) {
+        return;
+      }
+      final GoalFailure failure = GoalFailure.from(error);
+      _poolFailure = failure;
+      _poolPhase = failure.isDenied
+          ? GoalListPhase.denied
+          : GoalListPhase.failed;
+    }
+    // 本栏一有结果就通知：另一栏仍在读取时也要各自呈现真实状态。
+    _notify();
+  }
+
+  Future<void> _loadConfig(int epoch) async {
+    try {
+      final List<AdminGoal> saved = await repository.loadDisplayConfig();
+      if (_configStale(epoch)) {
+        return;
+      }
+      _applySavedConfig(saved, resetDraft: !configDirty);
+      _configFailure = null;
+      _configWriteFailure = null;
+      _configEditFailure = null;
+      _configPhase = GoalListPhase.ready;
+    } catch (error) {
+      if (_configStale(epoch)) {
+        return;
+      }
+      final GoalFailure failure = GoalFailure.from(error);
+      _configFailure = failure;
+      _configPhase = failure.isDenied
+          ? GoalListPhase.denied
+          : GoalListPhase.failed;
+    }
+    // 同上：展示配置读取完成即呈现，不等目标池。
+    _notify();
+  }
+
+  /// 目标池显式刷新：作废本栏在途旧响应；有旧内容时以轻量刷新呈现，不遮旧内容。
+  Future<void> refreshPool() async {
+    if (_disposed) {
+      return;
+    }
+    final int epoch = ++_poolEpoch;
+    final bool hadContent = _pool.isNotEmpty;
+    if (!hadContent) {
+      _poolPhase = GoalListPhase.loading;
+    }
+    _poolRefreshing = hadContent;
+    _poolFailure = null;
+    _notify();
+    await _loadPool(epoch);
+    if (_poolStale(epoch)) {
+      return;
+    }
+    _poolRefreshing = false;
+    _notify();
+  }
+
+  /// 展示配置显式刷新。
+  ///
+  /// 未保存草稿**不被覆盖**：本次重读若使配置顺序发生变化且用户仍有未保存修改，
+  /// 如实提示「已在别处更新、修改已保留」；服务端顺序未变则不制造冲突提示。
+  Future<void> refreshConfig() async {
+    if (_disposed) {
+      return;
+    }
+    final int epoch = ++_configEpoch;
+    final bool hadContent = _configSavedIds.isNotEmpty || configDirty;
+    if (!hadContent) {
+      _configPhase = GoalListPhase.loading;
+    }
+    _configRefreshing = hadContent;
+    _configFailure = null;
+    _notify();
+    final List<String> savedBefore = List<String>.from(_configSavedIds);
+    final bool hadDraft = configDirty;
+    await _loadConfig(epoch);
+    if (_configStale(epoch)) {
+      return;
+    }
+    _configRefreshing = false;
+    // 只有在「本次重读确实改动了配置」且「用户仍有未保存修改」时才提示已在别处更新：
+    // 服务端顺序未变时不要制造冲突感。
+    if (hadDraft && configDirty && !listEquals(savedBefore, _configSavedIds)) {
+      _configWriteFailure = const GoalFailure(
+        GoalFailureKind.conflict,
+        '配置已在别处更新；你的未保存修改已保留，可保存或撤销',
+      );
+    }
+    _notify();
+  }
+
+  /// 读取目标池下一页；失败保留已加载内容并给出可重试的失败文字。
+  Future<void> loadMorePool() async {
+    if (_disposed || _poolLoadingMore || !_poolHasMore) {
+      return;
+    }
+    _poolLoadingMore = true;
+    _poolMoreFailure = null;
+    _notify();
+    final int epoch = _poolEpoch;
+    try {
+      final GoalPage page = await repository.listOngoingGoals(
+        offset: _pool.length,
+        limit: pageSize,
+      );
+      if (_poolStale(epoch)) {
+        return;
+      }
+      final Set<String> existing = <String>{
+        for (final AdminGoal goal in _pool) goal.id,
+      };
+      final List<AdminGoal> added = <AdminGoal>[
+        for (final AdminGoal goal in page.items)
+          if (goal.isOngoing && existing.add(goal.id)) goal,
+      ];
+      _cacheAll(added);
+      _pool.addAll(added);
+      _poolHasMore = page.hasMore;
+      _poolTotal = page.total ?? _poolTotal;
+    } catch (error) {
+      if (_poolStale(epoch)) {
+        return;
+      }
+      _poolMoreFailure = GoalFailure.from(error);
+    } finally {
+      _poolLoadingMore = false;
+      _notify();
+    }
+  }
+
+  // ------------------------------------------------------------------ 写入
+
+  /// 新建目标。失败时返回 false，内容由调用方（表单）保留并展示 [actionFailure]。
+  Future<bool> createGoal(String text) async {
+    final String trimmed = text.trim();
+    final String? invalid = GoalTextValidator.validate(trimmed);
+    if (invalid != null) {
+      _setActionFailure(
+        GoalFailure(
+          GoalFailureKind.validation,
+          invalid,
+          fieldErrors: <String, String>{'text': invalid},
+        ),
+        null,
+      );
+      return false;
+    }
+    final GoalFailure? denial = _writeDenial();
+    if (denial != null) {
+      _setActionFailure(denial, null);
+      return false;
+    }
+    if (_creating) {
+      return false;
+    }
+    _creating = true;
+    _setActionFailure(null, null);
+    final int poolEpoch = ++_poolEpoch;
+    try {
+      final AdminGoal created = await repository.createGoal(trimmed);
+      if (_disposed) {
+        return false;
+      }
+      _cacheAll(<AdminGoal>[created]);
+      if (created.isOngoing &&
+          !_pool.any((AdminGoal goal) => goal.id == created.id)) {
+        final int previousTotal = _poolTotal ?? _pool.length;
+        _pool.add(created);
+        _poolTotal = previousTotal + 1;
+      }
+      await _reconcilePool(poolEpoch);
+      return true;
+    } catch (error) {
+      if (_disposed) {
+        return false;
+      }
+      _actionFailure = GoalFailure.from(error);
+      return false;
+    } finally {
+      _creating = false;
+      _notify();
+    }
+  }
+
+  /// 编辑目标原文。失败时不改变既有内容与顺序，由表单保留输入。
+  Future<bool> updateGoalText({
+    required String goalId,
+    required String text,
+  }) async {
+    final String trimmed = text.trim();
+    final String? invalid = GoalTextValidator.validate(trimmed);
+    if (invalid != null) {
+      _setActionFailure(
+        GoalFailure(
+          GoalFailureKind.validation,
+          invalid,
+          fieldErrors: <String, String>{'text': invalid},
+        ),
+        goalId,
+      );
+      return false;
+    }
+    final GoalFailure? denial = _writeDenial();
+    if (denial != null) {
+      _setActionFailure(denial, goalId);
+      return false;
+    }
+    if (_busyGoalIds.contains(goalId)) {
+      return false;
+    }
+    _busyGoalIds.add(goalId);
+    _setActionFailure(null, goalId);
+    final int poolEpoch = ++_poolEpoch;
+    try {
+      final AdminGoal updated = await repository.updateGoalText(
+        goalId: goalId,
+        text: trimmed,
+      );
+      if (_disposed) {
+        return false;
+      }
+      _cacheAll(<AdminGoal>[updated]);
+      final int index = _pool.indexWhere((AdminGoal goal) => goal.id == goalId);
+      if (index >= 0) {
+        if (updated.isOngoing) {
+          _pool[index] = updated;
+        } else {
+          _pool.removeAt(index);
+        }
+      }
+      await _reconcilePool(poolEpoch);
+      return true;
+    } catch (error) {
+      if (_disposed) {
+        return false;
+      }
+      _actionFailure = GoalFailure.from(error);
+      return false;
+    } finally {
+      _busyGoalIds.remove(goalId);
+      _notify();
+    }
+  }
+
+  /// 归档进行中目标。
+  ///
+  /// 服务端在同一个事务里归档目标并从公司十大目标配置移除它（乐观锁版本）；
+  /// 页面以服务端返回的权威配置收敛，后续条目整体前移，不自动补位。
+  /// 失败时目标池与展示配置都保持不变。
+  Future<bool> archiveGoal(String goalId) async {
+    final GoalFailure? denial = _writeDenial();
+    if (denial != null) {
+      _setActionFailure(denial, goalId);
+      return false;
+    }
+    if (_busyGoalIds.contains(goalId)) {
+      return false;
+    }
+    _busyGoalIds.add(goalId);
+    _setActionFailure(null, goalId);
+    _archiveFailure = null;
+    final int poolEpoch = ++_poolEpoch;
+    ++_configEpoch; // 归档写入展示配置：作废更早的配置读取
+    try {
+      final GoalArchiveOutcome outcome = await repository.archiveGoal(
+        goalId: goalId,
+      );
+      if (_disposed) {
+        return false;
+      }
+      _cacheAll(<AdminGoal>[outcome.archivedGoal]);
+      _pool.removeWhere((AdminGoal goal) => goal.id == goalId);
+      final int? total = _poolTotal;
+      if (total != null && total > 0) {
+        _poolTotal = total - 1;
+      }
+      // 状态变更与配置变更来自同一次提交，本地据此一致收敛。
+      _applySavedConfig(outcome.displayConfig, resetDraft: true);
+      _configWriteFailure = null;
+      _configEditFailure = null;
+      _archiveFailure = null;
+      await _reconcilePool(poolEpoch);
+      return true;
+    } catch (error) {
+      if (_disposed) {
+        return false;
+      }
+      final GoalFailure failure = GoalFailure.from(error);
+      // 归档失败：目标池与展示配置整体不变，行内如实提示。
+      _archiveFailure = failure;
+      _setActionFailure(failure, goalId);
+      return false;
+    } finally {
+      _busyGoalIds.remove(goalId);
+      _notify();
+    }
+  }
+
+  // -------------------------------------------------------------- 展示配置
+
+  /// 把进行中目标加入展示配置草稿（追加到末尾）。已达十条或不在进行中返回 false。
+  bool addToConfig(String goalId) {
+    if (!canConfigure) {
+      _setConfigEditFailure(_configDeniedFailure);
+      return false;
+    }
+    final AdminGoal? goal = _goalCache[goalId];
+    if (goal == null || !goal.isOngoing) {
+      _setConfigEditFailure(
+        const GoalFailure(GoalFailureKind.validation, '只能把进行中的目标加入公司十大目标'),
+      );
+      return false;
+    }
+    if (_draftIds.contains(goalId)) {
+      return true;
+    }
+    if (_draftIds.length >= maxConfigEntries) {
+      _setConfigEditFailure(
+        const GoalFailure(GoalFailureKind.validation, '公司十大目标最多十条，请先移出一条再添加'),
+      );
+      return false;
+    }
+    _draftIds = <String>[..._draftIds, goalId];
+    _setConfigEditFailure(null);
+    return true;
+  }
+
+  /// 从展示配置移出：只移出配置，后续条目紧凑前移，不删除、不归档、不补位。
+  bool removeFromConfig(String goalId) {
+    if (!canConfigure) {
+      _setConfigEditFailure(_configDeniedFailure);
+      return false;
+    }
+    if (!_draftIds.contains(goalId)) {
+      return false;
+    }
+    _draftIds = GoalDisplayConfigPolicy.without(_draftIds, goalId);
+    _setConfigEditFailure(null);
+    return true;
+  }
+
+  /// 选择器确认：整批替换草稿名单。超过十条、含重复未去重或非进行中目标一律拒绝。
+  bool applyConfigSelection(List<String> goalIds) {
+    if (!canConfigure) {
+      _setConfigEditFailure(_configDeniedFailure);
+      return false;
+    }
+    final List<String> unique = <String>[];
+    for (final String id in goalIds) {
+      if (!unique.contains(id)) {
+        unique.add(id);
+      }
+    }
+    if (unique.length > maxConfigEntries) {
+      _setConfigEditFailure(
+        const GoalFailure(GoalFailureKind.validation, '公司十大目标最多十条'),
+      );
+      return false;
+    }
+    for (final String id in unique) {
+      if (_goalCache[id]?.isOngoing != true) {
+        _setConfigEditFailure(
+          const GoalFailure(GoalFailureKind.validation, '只能选择进行中的目标'),
+        );
+        return false;
+      }
+    }
+    _draftIds = unique;
+    _setConfigEditFailure(null);
+    return true;
+  }
+
+  /// 拖动落点排序：把 [from] 移到 [to]。
+  bool moveConfigEntry(int from, int to) {
+    if (!canConfigure) {
+      _setConfigEditFailure(_configDeniedFailure);
+      return false;
+    }
+    final List<String>? reordered = GoalDisplayConfigPolicy.reorder(
+      _draftIds,
+      from,
+      to,
+    );
+    if (reordered == null) {
+      return false;
+    }
+    _draftIds = reordered;
+    _setConfigEditFailure(null);
+    return true;
+  }
+
+  /// 键盘/辅助技术等价重排：把第 [index] 条上移或下移 [delta] 位。
+  bool moveConfigEntryBy(int index, int delta) =>
+      moveConfigEntry(index, index + delta);
+
+  /// 撤销未保存修改，回到服务端已保存顺序。
+  void revertConfigDraft() {
+    _configEditFailure = null;
+    _configWriteFailure = null;
+    _setDraft(_configSavedIds);
+  }
+
+  /// 保存展示配置。失败时保留草稿并返回 false。
+  Future<bool> saveConfig() async {
+    if (!canConfigure) {
+      _setConfigEditFailure(_configDeniedFailure);
+      return false;
+    }
+    if (!configDirty) {
+      return true;
+    }
+    if (_configSaving) {
+      return false;
+    }
+    final List<String> ids = List<String>.from(_draftIds);
+    if (!GoalDisplayConfigPolicy.isValidSelection(ids)) {
+      _setConfigEditFailure(
+        const GoalFailure(GoalFailureKind.validation, '公司十大目标最多十条且不能重复'),
+      );
+      return false;
+    }
+    _configSaving = true;
+    _setConfigWriteFailure(null);
+    ++_configEpoch; // 作废更早的配置读取，避免旧回包覆盖本次保存
+    try {
+      final List<AdminGoal> saved = await repository.saveDisplayConfig(ids);
+      if (_disposed) {
+        return false;
+      }
+      _applySavedConfig(saved, resetDraft: true);
+      return true;
+    } catch (error) {
+      if (_disposed) {
+        return false;
+      }
+      // 保存失败保留修改，并明确提示未保存。
+      _configWriteFailure = GoalFailure.from(error);
+      return false;
+    } finally {
+      _configSaving = false;
+      _notify();
+    }
+  }
+
+  void clearActionFailure() {
+    if (_actionFailure == null &&
+        _actionFailureGoalId == null &&
+        _archiveFailure == null) {
+      return;
+    }
+    _actionFailure = null;
+    _actionFailureGoalId = null;
+    _archiveFailure = null;
+    _notify();
+  }
+
+  void clearConfigWriteFailure() {
+    if (_configWriteFailure == null) {
+      return;
+    }
+    _configWriteFailure = null;
+    _notify();
+  }
+
+  void clearConfigEditFailure() {
+    if (_configEditFailure == null) {
+      return;
+    }
+    _configEditFailure = null;
+    _notify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------------ 内部
+
+  bool _accessStale(int epoch) => _disposed || epoch != _accessEpoch;
+
+  bool _poolStale(int epoch) => _disposed || epoch != _poolEpoch;
+
+  bool _configStale(int epoch) => _disposed || epoch != _configEpoch;
+
+  void _notify() {
+    if (_disposed) {
+      return;
+    }
+    notifyListeners();
+  }
+
+  void _cacheAll(Iterable<AdminGoal> goals) {
+    for (final AdminGoal goal in goals) {
+      _goalCache[goal.id] = goal;
+    }
+  }
+
+  List<AdminGoal> _resolve(List<String> ids) {
+    return <AdminGoal>[
+      for (final String id in ids)
+        if (_goalCache[id] != null) _goalCache[id]!,
+    ];
+  }
+
+  void _setDraft(List<String> ids) {
+    _draftIds = List<String>.from(ids);
+    _notify();
+  }
+
+  void _setActionFailure(GoalFailure? failure, String? goalId) {
+    _actionFailure = failure;
+    _actionFailureGoalId = failure == null ? null : goalId;
+    _notify();
+  }
+
+  void _setConfigEditFailure(GoalFailure? failure) {
+    _configEditFailure = failure;
+    _notify();
+  }
+
+  void _setConfigWriteFailure(GoalFailure? failure) {
+    _configWriteFailure = failure;
+    _notify();
+  }
+
+  GoalFailure? _writeDenial() => canEdit ? null : _writeDeniedFailure;
+
+  /// 把服务端给出的权威配置收敛到本地；未保存草稿按 [resetDraft] 决定是否保留。
+  void _applySavedConfig(List<AdminGoal> saved, {required bool resetDraft}) {
+    final Set<String> seen = <String>{};
+    final List<AdminGoal> canonical = <AdminGoal>[];
+    for (final AdminGoal goal in saved) {
+      if (!goal.isOngoing || !seen.add(goal.id)) {
+        continue;
+      }
+      canonical.add(goal);
+      if (canonical.length == maxConfigEntries) {
+        break;
+      }
+    }
+    _cacheAll(canonical);
+    _configSavedIds = <String>[for (final AdminGoal goal in canonical) goal.id];
+    if (resetDraft) {
+      _draftIds = List<String>.from(_configSavedIds);
+      return;
+    }
+    // 保留草稿：只剔除已确认不再是进行中的条目，紧凑前移，不补位。
+    _draftIds = <String>[
+      for (final String id in _draftIds)
+        if (!_knownNonOngoing(id)) id,
+    ];
+  }
+
+  bool _knownNonOngoing(String id) {
+    final AdminGoal? goal = _goalCache[id];
+    return goal != null && !goal.isOngoing;
+  }
+
+  /// 写入成功后按服务端重新读取目标池（顺序与计数以服务端为准）。
+  ///
+  /// 重新读取失败时保留已确认的本地结果，并把「未能刷新」如实记录下来，
+  /// 不把失败伪装成成功，也不丢弃已确认的变更。
+  Future<void> _reconcilePool(int epoch) async {
+    final int limit = _pool.isEmpty
+        ? pageSize
+        : (_pool.length < pageSize ? pageSize : _pool.length);
+    try {
+      final GoalPage page = await repository.listOngoingGoals(
+        offset: 0,
+        limit: limit,
+      );
+      if (_poolStale(epoch)) {
+        return;
+      }
+      final List<AdminGoal> ongoing = page.items
+          .where((AdminGoal goal) => goal.isOngoing)
+          .toList(growable: false);
+      _cacheAll(ongoing);
+      _pool
+        ..clear()
+        ..addAll(ongoing);
+      _poolHasMore = page.hasMore;
+      _poolTotal = page.total;
+      _poolFailure = null;
+      _poolMoreFailure = null;
+      _poolReconcileFailure = null;
+      _poolPhase = GoalListPhase.ready;
+    } catch (error) {
+      if (_poolStale(epoch)) {
+        return;
+      }
+      _poolReconcileFailure = GoalFailure.from(error);
+    }
+  }
+}
