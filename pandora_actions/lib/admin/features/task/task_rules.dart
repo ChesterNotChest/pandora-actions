@@ -55,12 +55,12 @@ class AdminTaskPolicy {
   /// 未取得身份时的统一说明。
   ///
   /// 面向用户：只说明当前只能查看、写入动作暂不可用，不提会话/鉴权等实现细节。
-  static const String missingActorReason = '尚未取得当前登录身份：读取照常，创建、编辑、审核与终止暂时停用。';
+  static const String missingActorReason = '暂时无法确认你的登录身份，创建、编辑、审核与终止暂不可用。';
 
   String? adminEndBlockReason(TaskActor? actor) {
     if (actor == null) return missingActorReason;
     if (!actor.position.hasAdminEndAdmission) {
-      return '当前职位（${actor.position.label}）没有管理端准入资格：管理端只允许管理员、创始人、部门老总与团队长。';
+      return '当前职位（${actor.position.label}）不能使用管理端，请联系管理员。';
     }
     return null;
   }
@@ -126,13 +126,10 @@ class AdminTaskPolicy {
   String? reviewBlockReason(TaskActor? actor, TaskView task) {
     if (actor == null) return missingActorReason;
     if (task.status != TaskStatus.pendingReview) {
-      return '只有待审核任务可以审核，当前状态为${task.status.label}。';
+      return '当前任务不是待审核状态，不能审核。';
     }
     if (!actor.position.isStrictlyHigherThan(task.creatorPosition)) {
-      if (actor.position.isSameLevelAs(task.creatorPosition)) {
-        return '审核需要严格高于创建者的职位：${actor.position.label}与创建者（${task.creatorPosition.label}）同级，不能审核。';
-      }
-      return '审核需要严格高于创建者的职位：当前职位（${actor.position.label}）不高于创建者（${task.creatorPosition.label}）。';
+      return '审核人的职位需要高于创建者，当前不能审核。';
     }
     return null;
   }
@@ -147,13 +144,13 @@ class AdminTaskPolicy {
   String? terminateBlockReason(TaskActor? actor, TaskView task) {
     if (actor == null) return missingActorReason;
     if (task.status == TaskStatus.pendingReview) {
-      return '待审核任务不能直接标记完成，须由有资格的上级接受或驳回。';
+      return '待审核任务不能终止。';
     }
     if (task.status == TaskStatus.rejected) {
-      return '已驳回任务不能被终止为已关闭：驳回是审核动作，不等于任务完成。';
+      return '已驳回任务不能终止。';
     }
     if (task.status == TaskStatus.closed) {
-      return '任务已关闭。已关闭任务不再提交，也不再终止。';
+      return '任务已关闭，不能再终止。';
     }
     if (task.creatorId != actor.userId) {
       return '只有任务创建者可以终止进行中的任务。';
@@ -171,7 +168,7 @@ class AdminTaskPolicy {
   String? resubmitBlockReason(TaskActor? actor, TaskView task) {
     if (actor == null) return missingActorReason;
     if (task.status != TaskStatus.rejected) {
-      return '只有已驳回任务需要「修改并重新提交」，当前状态为${task.status.label}。';
+      return '当前任务不是已驳回状态，不能重新提交。';
     }
     if (task.creatorId != actor.userId) {
       return '只有任务创建者可以修改并重新提交已驳回任务。';
@@ -191,40 +188,6 @@ class AdminTaskPolicy {
   }
 }
 
-/// 表单与保存动作的说明文案**唯一来源**（同一句不在两处各写一遍）。
-///
-/// [TaskEditPlan.notice] 与表单在「暂无可执行动作」时的固定说明都取自这里，
-/// 因此规则解释不会随是否已修改而消失，也不会出现两份措辞。
-class TaskEditNotice {
-  const TaskEditNotice._();
-
-  static const String pendingReviewGeneralEdit =
-      '待审核任务的一般编辑只修改内容，不会改变审核状态，也不能代替上级审核。';
-
-  static const String ongoingKeyContentChange =
-      '名称、详情、关联人或起止时间发生变更：按提交时创建者的当前职位与审核起始层重新判定，'
-      '可能需要上级重新审核（届时任务回到待审核）。';
-
-  static const String rejectedResubmit =
-      '重新提交保留同一任务标识与关联，并按提交时的职位和审核起始层进入待审核或进行中。';
-
-  static const String closedNoResubmit = '已关闭任务不再提交：可查看详情，或另行创建新任务。';
-
-  /// 按任务当前状态给出稳定说明：先讲清规则，再让用户决定是否修改。
-  static String? ofStatus(TaskStatus status) {
-    switch (status) {
-      case TaskStatus.pendingReview:
-        return pendingReviewGeneralEdit;
-      case TaskStatus.ongoing:
-        return ongoingKeyContentChange;
-      case TaskStatus.rejected:
-        return rejectedResubmit;
-      case TaskStatus.closed:
-        return closedNoResubmit;
-    }
-  }
-}
-
 /// 一次保存会走哪条应用层动作。
 enum TaskEditIntent {
   /// 一般编辑：内容变化不触发重新判定（待审核任务只改内容，不改状态）。
@@ -237,14 +200,13 @@ enum TaskEditIntent {
   resubmitRejected,
 }
 
-/// 保存动作的计划：动作名称、是否会改变状态、以及给用户的明确说明。
+/// 保存动作的计划：动作名称与是否会改变状态。
 @immutable
 class TaskEditPlan {
   const TaskEditPlan({
     required this.intent,
     required this.actionLabel,
     required this.mayChangeStatus,
-    this.notice,
   });
 
   final TaskEditIntent intent;
@@ -253,7 +215,6 @@ class TaskEditPlan {
   final String actionLabel;
 
   final bool mayChangeStatus;
-  final String? notice;
 
   /// 该类动作是否必须经用户确认（状态可能变化时确认）。
   bool get requiresConfirmation => mayChangeStatus;
@@ -281,23 +242,11 @@ class TaskEditAssessment {
       : 'TaskEditAssessment(blocked: $blockedReason)';
 }
 
-/// 新建任务的说明：管理员与创始人没有更高职位，创建后直接进行中；
-/// 其余职位默认需要上级审核。实际状态以保存结果为准。
-String taskCreateExpectationNote(TaskActor? actor) {
-  if (actor == null) {
-    return '尚未取得登录身份，无法给出审核预期。';
-  }
-  if (actor.position.isAdminOrFounder) {
-    return '${actor.position.label}没有更高职位，创建后直接进入进行中（以实际保存结果为准）。';
-  }
-  return '默认需要上级审核：创建后进入待审核，由严格高于创建者职位的上级接受或驳回（以实际保存结果为准）。';
-}
-
 /// 判定本次保存走哪条动作，或在不能保存时给出原因。
 ///
 /// 关键内容 = 名称、详情、关联人、起止时间（`backend--task`）。一般编辑
 /// **不能**改写状态：待审核任务保存后仍是待审核；已通过任务一旦改动关键内容，
-/// 必须走「提交变更并重新判定审核」而不是通用编辑。
+/// 必须走「提交变更并重新审核」而不是通用编辑。
 TaskEditAssessment assessTaskEdit({
   required TaskView task,
   required TaskDraft draft,
@@ -315,9 +264,7 @@ TaskEditAssessment assessTaskEdit({
   }
 
   if (task.status == TaskStatus.closed) {
-    return const TaskEditAssessment.blocked(
-      '已关闭任务不再提交：已关闭表示完成，不重新进入审核，也不能改回进行中。',
-    );
+    return const TaskEditAssessment.blocked('任务已关闭，不能再修改。');
   }
 
   final bool keyContentChanged = !draft.keyContent.sameAs(task.keyContent);
@@ -332,7 +279,6 @@ TaskEditAssessment assessTaskEdit({
           intent: TaskEditIntent.generalEdit,
           actionLabel: '保存修改',
           mayChangeStatus: false,
-          notice: TaskEditNotice.pendingReviewGeneralEdit,
         ),
       );
 
@@ -343,9 +289,8 @@ TaskEditAssessment assessTaskEdit({
       return const TaskEditAssessment.allowed(
         TaskEditPlan(
           intent: TaskEditIntent.reviseAfterPassed,
-          actionLabel: '提交变更并重新判定审核',
+          actionLabel: '提交变更并重新审核',
           mayChangeStatus: true,
-          notice: TaskEditNotice.ongoingKeyContentChange,
         ),
       );
 
@@ -358,7 +303,6 @@ TaskEditAssessment assessTaskEdit({
           intent: TaskEditIntent.resubmitRejected,
           actionLabel: '修改并重新提交',
           mayChangeStatus: true,
-          notice: TaskEditNotice.rejectedResubmit,
         ),
       );
 
@@ -377,7 +321,6 @@ TaskEditAssessment assessTaskCreate({required TaskActor? actor}) {
       intent: TaskEditIntent.generalEdit,
       actionLabel: '创建任务',
       mayChangeStatus: false,
-      notice: taskCreateExpectationNote(actor),
     ),
   );
 }
@@ -395,7 +338,7 @@ String? taskRowEditBlockReason(
   final String? base = policy.editBlockReason(actor, task);
   if (base != null) return base;
   if (task.status == TaskStatus.closed) {
-    return '已关闭任务不再提交：已关闭表示完成，不重新进入审核。';
+    return '任务已关闭，不能再修改。';
   }
   return null;
 }

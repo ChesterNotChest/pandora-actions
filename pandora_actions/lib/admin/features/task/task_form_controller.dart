@@ -84,16 +84,6 @@ class AdminTaskFormController extends ChangeNotifier {
   String get actionLabel =>
       assessment.plan?.actionLabel ?? (isCreate ? '创建任务' : '保存修改');
 
-  /// 表单说明：有可执行动作时用动作说明；尚无修改时按任务当前状态给出同一份规则说明，
-  /// 让用户**动手之前**就知道这次编辑会不会影响审核状态。
-  String? get notice {
-    final TaskEditPlan? plan = assessment.plan;
-    if (plan != null) return plan.notice;
-    final TaskView? original = _task;
-    if (original == null) return null;
-    return TaskEditNotice.ofStatus(original.status);
-  }
-
   /// 关键内容变更会重新判定审核：这类保存需要用户先确认。
   bool get requiresConfirmation =>
       assessment.plan?.requiresConfirmation ?? false;
@@ -254,7 +244,7 @@ class AdminTaskFormController extends ChangeNotifier {
     );
     if (!validation.isValid) {
       _errors = validation.errors;
-      _failureMessage = '表单未通过校验：${validation.errors.values.join(' ')}';
+      _failureMessage = '请先修正以下内容：${validation.errors.values.join(' ')}';
       _failureFieldErrors = const <String, String>{};
       notifyListeners();
       return false;
@@ -278,8 +268,8 @@ class AdminTaskFormController extends ChangeNotifier {
             result.task.status != original.status) {
           // 一般编辑不得改写状态：若返回了状态变化，如实报冲突。
           _failureMessage =
-              '保存结果的状态与一般编辑不符（${original.status.label} → ${result.task.status.label}）：'
-              '一般编辑不会改变审核状态，本次修改未被接受。';
+              '本次修改未被接受：任务状态已在别处变化'
+              '（${original.status.label} → ${result.task.status.label}），请重新读取后再编辑。';
           return false;
         }
       } else {

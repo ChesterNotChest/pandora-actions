@@ -165,7 +165,7 @@ class _AdminTaskPageState extends State<AdminTaskPage> {
       confirmed = await showPaperConfirmDialog(
         context,
         title: '删除任务',
-        message: '将逻辑删除「${task.name}」：资源被标记为已删除而不是从存储中移除。',
+        message: '确认删除「${task.name}」？删除后将不再出现在任务列表和主页。',
         confirmLabel: '删除',
         danger: true,
       );
@@ -181,7 +181,7 @@ class _AdminTaskPageState extends State<AdminTaskPage> {
       await _repository.deleteTask(task.id);
       if (!mounted) return;
       setState(() {
-        _notice = '已逻辑删除「${task.name}」。';
+        _notice = '已删除「${task.name}」。';
       });
       await _list.reload();
     } catch (error) {
@@ -237,7 +237,7 @@ class _AdminTaskPageState extends State<AdminTaskPage> {
     if (_admissionDenied) {
       return AsyncRegion(
         phase: AsyncPhase.denied,
-        deniedTitle: '没有管理端准入资格',
+        deniedTitle: '无法使用管理端',
         deniedMessage: _policy.adminEndBlockReason(widget.actor),
         minHeight: 280,
       );

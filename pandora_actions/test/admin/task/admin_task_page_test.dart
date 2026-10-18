@@ -197,7 +197,7 @@ void main() {
     await pumpFrames(tester);
     // 字段级错误定位 + 表单级摘要，两处都说明同一原因。
     expect(find.text('任务名称不能为空。'), findsOneWidget);
-    expect(find.textContaining('表单未通过校验'), findsOneWidget);
+    expect(find.textContaining('请先修正'), findsOneWidget);
     expect(repository.calls.contains('create'), isFalse);
 
     await tester.enterText(
@@ -228,7 +228,6 @@ void main() {
     await tapVisible(tester, buttonIn(rowOf('a'), '编辑'));
     await pumpFrames(tester);
     expect(find.text('编辑任务'), findsOneWidget);
-    expect(find.textContaining('关键内容'), findsWidgets);
 
     await tester.enterText(
       find.widgetWithText(PaperTextField, '任务名称（必填）'),
@@ -236,18 +235,18 @@ void main() {
     );
     // 输入后先推一帧：动作名称随草稿变化重建，否则找到的还是旧标签。
     await tester.pump();
-    expect(find.widgetWithText(PaperButton, '提交变更并重新判定审核'), findsOneWidget);
-    await tapVisible(tester, find.widgetWithText(PaperButton, '提交变更并重新判定审核'));
+    expect(find.widgetWithText(PaperButton, '提交变更并重新审核'), findsOneWidget);
+    await tapVisible(tester, find.widgetWithText(PaperButton, '提交变更并重新审核'));
     await pumpFrames(tester);
 
     // 状态可能变化 → 必须先确认。
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.textContaining('重新判定'), findsWidgets);
+    expect(find.textContaining('重新审核'), findsWidgets);
     await tapVisible(
       tester,
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(PaperButton, '提交变更并重新判定审核'),
+        matching: find.widgetWithText(PaperButton, '提交变更并重新审核'),
       ),
     );
     await pumpFrames(tester);
@@ -272,8 +271,6 @@ void main() {
 
     await tapVisible(tester, buttonIn(rowOf('a'), '编辑'));
     await pumpFrames(tester);
-    // 规则说明在动手之前就可见：一般编辑不改写审核状态。
-    expect(find.textContaining('不会改变审核状态'), findsWidgets);
 
     await tester.enterText(
       find.widgetWithText(PaperTextField, '任务名称（必填）'),
@@ -292,7 +289,7 @@ void main() {
     );
   });
 
-  testWidgets('删除是逻辑删除：确认后从列表移除', (WidgetTester tester) async {
+  testWidgets('删除任务：确认后从列表移除', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: adminActor,
       tasks: <TaskView>[sampleTask(id: 'a', name: '将被删除')],
@@ -301,7 +298,9 @@ void main() {
 
     await tapVisible(tester, buttonIn(rowOf('a'), '删除'));
     await pumpFrames(tester);
-    expect(find.textContaining('逻辑删除'), findsWidgets);
+    expect(find.textContaining('确认删除'), findsWidgets);
+    expect(find.textContaining('逻辑删除'), findsNothing);
+    expect(find.textContaining('存储中移除'), findsNothing);
 
     await tapVisible(
       tester,
@@ -314,7 +313,7 @@ void main() {
 
     expect(repository.calls.contains('delete'), isTrue);
     expect(rowOf('a'), findsNothing);
-    expect(find.textContaining('已逻辑删除'), findsWidgets);
+    expect(find.textContaining('已删除'), findsWidgets);
     // 取消确认时不删除。
     await tapVisible(tester, find.widgetWithText(PaperButton, '新建任务').first);
     await pumpFrames(tester);
@@ -323,15 +322,15 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('员工没有管理端准入：直接拒绝且不发起任何请求', (WidgetTester tester) async {
+  testWidgets('员工无法使用管理端：直接拒绝且不发起任何请求', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: staffActor,
       tasks: <TaskView>[sampleTask(id: 'a')],
     );
     await pumpTaskPage(tester, repository: repository, actor: staffActor);
 
-    expect(find.text('没有管理端准入资格'), findsOneWidget);
-    expect(find.textContaining('管理端只允许管理员、创始人、部门老总与团队长'), findsOneWidget);
+    expect(find.text('无法使用管理端'), findsOneWidget);
+    expect(find.textContaining('不能使用管理端，请联系管理员'), findsOneWidget);
     expect(repository.calls, isEmpty);
     expect(find.byType(AdminTaskRow), findsNothing);
   });
@@ -379,14 +378,13 @@ void main() {
 
     // 列表→详情的实际交互：详情页呈现同一份内容与真实状态。
     expect(find.text('任务属性'), findsOneWidget);
-    expect(find.textContaining('进度以状态表达'), findsOneWidget);
     expect(find.text('创始人创建的任务'), findsWidgets);
     // 管理员与创始人同级：审核入口不接受操作，并写明原因。
     final PaperButton accept = tester.widget<PaperButton>(
       find.widgetWithText(PaperButton, '接受'),
     );
     expect(accept.onPressed, isNull);
-    expect(find.textContaining('同级'), findsWidgets);
+    expect(find.textContaining('职位需要高于创建者'), findsWidgets);
   });
 
   testWidgets('长任务名：悬停给出完整原文浮层，Escape 关闭', (WidgetTester tester) async {

@@ -161,7 +161,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(GoalArchiveTexts.emptyTitle), findsOneWidget);
-      expect(find.text(GoalArchiveTexts.emptyMessage), findsOneWidget);
       expect(find.byType(GoalArchiveRow), findsNothing);
       expectNoWriteAffordance(tester);
     });
@@ -546,7 +545,6 @@ void main() {
       expect(find.text(GoalArchiveTexts.errorTitle), findsOneWidget);
       expect(find.textContaining('服务端返回失败'), findsOneWidget);
       expect(find.text(GoalArchiveTexts.emptyTitle), findsNothing);
-      expect(find.text(GoalArchiveTexts.emptyMessage), findsNothing);
 
       // 恢复读取入口仍在，并可真的重新读到数据。
       expect(find.text(GoalArchiveTexts.refreshLabel), findsOneWidget);

@@ -27,7 +27,7 @@ void main() {
 
       expect(guard.notice, isNotNull);
       expect(guard.notice!.status, AdminAdmissionStatus.deniedDowngraded);
-      expect(guard.notice!.message, contains('管理端登录态已清除'));
+      expect(guard.notice!.message, contains('当前职位已不能使用管理端'));
       expect(guard.allowsWorkspace, isFalse);
       expect(port.clearAdminSessionCalls, 1);
       expect(port.adminSessionActive, isFalse);
@@ -129,7 +129,7 @@ void main() {
         AdminDenialReason.downgradedToEmployee,
       );
       expect(downgraded.status, AdminAdmissionStatus.deniedDowngraded);
-      expect(downgraded.message, contains('员工端登录不受影响'));
+      expect(downgraded.message, contains('请重新登录'));
     });
 
     test('相同取值的快照相等（避免重复通知）', () {

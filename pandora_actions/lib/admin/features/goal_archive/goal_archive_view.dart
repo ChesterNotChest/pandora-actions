@@ -166,7 +166,6 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
               // （同样不遮挡旧内容），见 [_buildListHeader]。
               loadingLabel: '正在读取归档目标',
               emptyTitle: GoalArchiveTexts.emptyTitle,
-              emptyMessage: GoalArchiveTexts.emptyMessage,
               errorTitle: GoalArchiveTexts.errorTitle,
               errorMessage: GoalArchiveTexts.failureMessage(failure),
               onRetry: _controller.retry,

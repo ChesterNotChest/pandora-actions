@@ -370,7 +370,7 @@ void main() {
       // 默认草稿名称为空：必填校验失败。
       expect(await controller.submit(), isFalse);
       expect(controller.errorOfName, isNotNull);
-      expect(controller.failureMessage, contains('校验'));
+      expect(controller.failureMessage, contains('请先修正'));
       expect(repository.calls.contains('create'), isFalse);
       controller.dispose();
     });
@@ -434,7 +434,7 @@ void main() {
       );
       controller.setName('修改后的名称');
       expect(await controller.submit(), isFalse);
-      expect(controller.failureMessage, contains('一般编辑不会改变审核状态'));
+      expect(controller.failureMessage, contains('任务状态已在别处变化'));
       controller.dispose();
     });
 
@@ -544,7 +544,7 @@ void main() {
       );
       controller.setName('任务名');
       expect(await controller.submit(), isFalse);
-      expect(controller.blockedReason, contains('尚未取得当前登录身份'));
+      expect(controller.blockedReason, contains('暂时无法确认你的登录身份'));
       expect(repository.calls.contains('create'), isFalse);
       controller.dispose();
     });

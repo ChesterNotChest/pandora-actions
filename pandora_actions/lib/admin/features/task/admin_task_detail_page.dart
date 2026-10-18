@@ -136,9 +136,8 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
       context,
       title: '${decision.label}任务',
       message: decision == TaskReviewDecision.accept
-          ? '接受「${task.name}」后任务原子转为进行中，已有任务—用户关系保持不变。'
-          : '驳回「${task.name}」后任务转为已驳回：原文及关联保留，且不记录完成时间；'
-                '创建者修改后可重新提交。',
+          ? '确认接受「${task.name}」？任务将进入进行中。'
+          : '确认驳回「${task.name}」？任务将转为已驳回。',
       confirmLabel: decision.label,
       danger: decision == TaskReviewDecision.reject,
     );
@@ -152,9 +151,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
     final bool confirmed = await showPaperConfirmDialog(
       context,
       title: '终止任务',
-      message:
-          '终止「${task.name}」后状态转为已关闭，并记录完成时间（既有标记完成动作）。'
-          '已关闭任务不再提交审核。',
+      message: '确认终止「${task.name}」？任务将关闭并记录完成时间。',
       confirmLabel: '终止并标记完成',
     );
     if (!confirmed || !mounted) return;
@@ -167,7 +164,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
     final bool confirmed = await showPaperConfirmDialog(
       context,
       title: '删除任务',
-      message: '将逻辑删除「${task.name}」：资源被标记为已删除而不是从存储中移除。',
+      message: '确认删除「${task.name}」？删除后将不再出现在任务列表和主页。',
       confirmLabel: '删除',
       danger: true,
     );
@@ -175,7 +172,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
     final bool success = await _controller.delete();
     if (!mounted || !success) return;
     setState(() {
-      _pageNotice = '已逻辑删除该任务。';
+      _pageNotice = '已删除该任务。';
     });
     if (Navigator.of(context).canPop()) {
       _back();
@@ -227,7 +224,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
                         glyph: PaperGlyph.remove,
                         semanticLabel: '删除任务：${task.name}',
                         tooltip: _policy.canDeleteTask(widget.actor, task)
-                            ? '逻辑删除任务'
+                            ? '删除任务'
                             : '没有删除该任务的权限',
                         enabled:
                             _policy.canDeleteTask(widget.actor, task) &&
@@ -344,12 +341,6 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  '进度以状态表达：已关闭表示完成；进行中只表示正在执行，不推算完成程度，'
-                  '待审核与已驳回分别如实显示（不生成百分比）。',
-                  style: text.dense,
-                ),
               ],
             ),
           ),
@@ -368,7 +359,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
                 AdminKeyValue(
                   label: '完成时间',
                   value: task.completedAt == null
-                      ? '未记录（仅由进行中终止为已关闭时记录；审核驳回不记录）'
+                      ? '未记录'
                       : AppDate.day(task.completedAt!),
                 ),
                 AdminKeyValue(
@@ -388,7 +379,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
                 ),
                 AdminKeyValue(label: '任务标识', value: task.id),
                 if (task.logicallyDeleted)
-                  const AdminNotice.error('该任务已被逻辑删除，不再出现在列表与主页展示中。'),
+                  const AdminNotice.error('该任务已删除，不能再修改。'),
               ],
             ),
           ),
@@ -397,7 +388,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                PaperSectionTitle('任务详情', subtitle: '完整可读：段落可在区域内滚动到末尾，不截断'),
+                PaperSectionTitle('任务详情'),
                 AdminKeyValue(
                   label: '详情原文',
                   value: task.detail.isEmpty ? '（无详情）' : task.detail,
@@ -411,23 +402,13 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                PaperSectionTitle('任务动作', subtitle: '审核与终止按职位层级与任务状态判定'),
-                if (task.status == TaskStatus.pendingReview)
-                  AdminNotice.info(
-                    reviewReason == null
-                        ? '该任务待审核：接受转为进行中，驳回转为已驳回。'
-                        : '审核不可用：$reviewReason',
-                  ),
-                if (task.status == TaskStatus.ongoing)
-                  AdminNotice.info(
-                    terminateReason == null
-                        ? '该任务进行中：创建者可终止（标记完成）并记录完成时间。'
-                        : '终止不可用：$terminateReason',
-                  ),
-                if (task.status == TaskStatus.rejected)
-                  AdminNotice.info('该任务已驳回：创建者修改后可重新提交，按提交时的职位与审核起始层重新判定。'),
-                if (task.status == TaskStatus.closed)
-                  AdminNotice.info('该任务已关闭：不再提交、不再终止；如需新工作请另行创建任务。'),
+                PaperSectionTitle('任务动作'),
+                if (task.status == TaskStatus.pendingReview &&
+                    reviewReason != null)
+                  AdminNotice.info('审核不可用：$reviewReason'),
+                if (task.status == TaskStatus.ongoing &&
+                    terminateReason != null)
+                  AdminNotice.info('终止不可用：$terminateReason'),
                 const SizedBox(height: AppSpace.xs),
                 Wrap(
                   spacing: AppSpace.xs,
@@ -492,7 +473,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
                       onPressed: () {
                         unawaited(_controller.load());
                       },
-                      semanticHint: '重新读取该任务（页眉不提供刷新）',
+                      semanticHint: '重新读取该任务',
                     ),
                   ],
                 ),

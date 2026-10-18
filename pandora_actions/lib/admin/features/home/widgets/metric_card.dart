@@ -4,7 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/paper_ui.dart';
 import '../admin_home_models.dart';
 
-/// 单个计数指标卡：指标名称、真实数值、来源口径说明。
+/// 单个计数指标卡：指标名称与数值。
 ///
 /// 状态由 [AsyncRegion] 统一呈现：读取中、真实数值（含真实 0）、失败、无权限。
 /// **失败与无权限不显示 0**，只说「暂不可用」并给出重试入口。
@@ -92,8 +92,6 @@ class MetricCard extends StatelessWidget {
                 ? Text('${state.requireValue}', style: text.pageTitle)
                 : null,
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text(metric.sourceNote, style: text.dense),
         ],
       ),
     );

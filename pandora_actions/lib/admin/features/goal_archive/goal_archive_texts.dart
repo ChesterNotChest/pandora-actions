@@ -11,15 +11,12 @@ class GoalArchiveTexts {
   static const String pageContext = '已归档目标';
 
   static const String emptyTitle = '暂无已归档目标';
-  static const String emptyMessage = '目标被归档后会出现在这里；本页不展示进行中的目标，也不填充占位数据。';
 
   static const String errorTitle = '读取失败';
-  static const String deniedTitle = '没有目标查看权限';
-  static const String deniedMessage =
-      '归档查询按目标的查看准则判定，与增改权限无关；本次请求被拒绝，未返回任何归档目标。';
-  static const String admissionDeniedTitle = '没有管理端访问资格';
-  static const String admissionDeniedMessage =
-      '管理端准入未通过；准入与目标查看是两项独立判定。请以管理员、创始人、部门老总或团队长的身份登录后重试。';
+  static const String deniedTitle = '没有查看权限';
+  static const String deniedMessage = '当前账号没有查看归档目标的权限，请联系管理员。';
+  static const String admissionDeniedTitle = '无法使用管理端';
+  static const String admissionDeniedMessage = '当前账号暂时无法使用管理端，请重新登录或联系管理员。';
   static const String unauthenticatedTitle = '登录状态已失效';
   static const String unauthenticatedMessage = '请重新登录管理端后再读取归档目标。';
 
@@ -52,7 +49,7 @@ class GoalArchiveTexts {
   /// 初次查询与刷新失败同样适用：本页失败时**不展示**上一次归档结果，
   /// 因此这里不给「上次结果仍可读」一类提示（见 controller 的 `_applyFirstPageFailure`）。
   static String failureMessage(GoalArchiveFailure? failure) {
-    if (failure == null) return '未取得归档目标。';
+    if (failure == null) return '暂时无法读取归档目标。';
     return failure.description;
   }
 

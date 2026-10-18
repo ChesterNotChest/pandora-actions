@@ -393,7 +393,7 @@ class TaskDraft {
       );
       if (unknown.isNotEmpty) {
         errors[TaskFormField.relatedUsers] =
-            '关联人不在可选范围内（${unknown.join('、')}），请重新选择。';
+            '以下关联人当前不可选（${unknown.join('、')}），请重新选择。';
       }
     }
     if (errors.isEmpty) return TaskDraftValidation.valid;

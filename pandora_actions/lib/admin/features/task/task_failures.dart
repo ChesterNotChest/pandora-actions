@@ -113,7 +113,7 @@ class TaskFailure implements Exception {
       case TaskFailureCode.unauthenticated:
         return '登录状态已失效，请重新登录后再试。';
       case TaskFailureCode.admissionDenied:
-        return '管理端准入已失效，请重新登录。';
+        return '管理端登录已失效，请重新登录。';
       case TaskFailureCode.stateConflict:
         return message.isEmpty ? '任务状态已被其他操作改变，请重新读取后再试。' : message;
       case TaskFailureCode.internalError:
@@ -170,7 +170,7 @@ String taskErrorTitle(Object? error) {
       case TaskFailureCode.unauthenticated:
         return '登录状态已失效';
       case TaskFailureCode.admissionDenied:
-        return '管理端准入已失效';
+        return '管理端登录已失效';
       case TaskFailureCode.notFound:
         return '任务不存在';
       case TaskFailureCode.stateConflict:

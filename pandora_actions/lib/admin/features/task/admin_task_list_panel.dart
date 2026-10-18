@@ -145,7 +145,6 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
       controller: _keyword,
       textInputAction: TextInputAction.search,
       onFieldSubmitted: controller.setKeyword,
-      helperText: '回车或点「查询」按关键字过滤',
     );
 
     final Widget queryButton = AdminActionButton(
@@ -222,7 +221,6 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
           unawaited(controller.retry());
         },
         emptyTitle: '当前筛选没有任务',
-        emptyMessage: '可以调整状态筛选或关键字；管理端也可以直接新建任务。',
         emptyAction: AdminActionButton(
           label: '新建任务',
           icon: PaperGlyph.plus,
@@ -282,7 +280,7 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
                 widget.onDelete(task);
               },
               disabledReason: canDelete ? null : editReason,
-              semanticHint: '逻辑删除该任务',
+              semanticHint: '删除该任务',
             ),
           ],
         );

@@ -139,11 +139,11 @@ void main() {
       final snapshot = mapAdminSessionState(
         AuthSessionState(
           status: AuthStatus.signedOut,
-          failure: AppFailure.admissionDenied(message: '职位已变更，管理端登录态已清除。'),
+          failure: AppFailure.admissionDenied(message: '职位已变更，请重新登录。'),
         ),
       );
       expect(snapshot.status, AdminAdmissionStatus.deniedDowngraded);
-      expect(snapshot.message, '职位已变更，管理端登录态已清除。');
+      expect(snapshot.message, '职位已变更，请重新登录。');
     });
 
     test('未给出准入结论的失败映射为不可用，并保留可展示说明', () {
@@ -251,7 +251,7 @@ void main() {
 
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.byType(AdminNavRail), findsNothing);
-      expect(find.textContaining('管理端登录态已清除'), findsOneWidget);
+      expect(find.textContaining('当前职位已不能使用管理端'), findsOneWidget);
       // 只清管理端本机会话；员工端会话保持不变。
       expect(store.contains(ClientEndpoint.admin), isFalse);
       expect(store.contains(ClientEndpoint.field), isTrue);
@@ -474,7 +474,7 @@ void main() {
 
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.byType(AdminLoginGate), findsNothing);
-      expect(find.textContaining('正在确认管理端准入'), findsOneWidget);
+      expect(find.textContaining('正在确认管理端登录'), findsOneWidget);
 
       // 恢复完成后按服务端结论进入工作区。
       await controller.restore();

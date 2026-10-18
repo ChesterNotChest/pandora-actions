@@ -16,48 +16,13 @@ void main() {
       );
 
       final String allText = HomeMetricId.values
-          .map((HomeMetricId id) => '${id.label}${id.sourceNote}')
+          .map((HomeMetricId id) => id.label)
           .join();
       for (final String forbidden in <String>['任务', '效率', '完成率', '占比']) {
         expect(
           allText.contains(forbidden),
           isFalse,
           reason: '指标文字不得出现「$forbidden」',
-        );
-      }
-    });
-
-    test('每项都有面向管理用户的业务口径说明', () {
-      for (final HomeMetricId id in HomeMetricId.values) {
-        expect(id.sourceNote.trim(), isNotEmpty);
-      }
-      // 业务口径：谁计、谁不计（不是实现字段名）。
-      expect(HomeMetricId.activeHeadcount.sourceNote, contains('在岗'));
-      expect(HomeMetricId.activeHeadcount.sourceNote, contains('离职'));
-      expect(HomeMetricId.departmentCount.sourceNote, contains('已删除'));
-      expect(HomeMetricId.teamCount.sourceNote, contains('已删除'));
-      expect(HomeMetricId.goalCount.sourceNote, contains('已归档'));
-      expect(HomeMetricId.goalCount.sourceNote, contains('仍计入'));
-      expect(HomeMetricId.journalWall.sourceNote, contains('每天'));
-      expect(HomeMetricId.journalWall.sourceNote, contains('日志'));
-    });
-
-    test('用户可见口径不出现实现术语', () {
-      final String allText = HomeMetricId.values
-          .map((HomeMetricId id) => '${id.label}${id.sourceNote}')
-          .join();
-      for (final String jargon in <String>[
-        'DISABLED',
-        '逻辑删除',
-        '聚合',
-        '记录数',
-        '东八区',
-        'OpenAPI',
-      ]) {
-        expect(
-          allText.contains(jargon),
-          isFalse,
-          reason: '产品文案不得出现实现术语「$jargon」',
         );
       }
     });
@@ -103,10 +68,10 @@ void main() {
       final List<MetricFailure> failures = <MetricFailure>[
         MetricFailure.unavailable('未连接'),
         MetricFailure.denied('无权限'),
-        MetricFailure.timeout(const Duration(seconds: 10), label: '团队数'),
-        MetricFailure.invalidRead('读数重复'),
-        MetricFailure.cancelled('绿墙'),
-        MetricFailure.unexpected(StateError('x'), label: '目标数'),
+        MetricFailure.timeout(),
+        MetricFailure.invalidRead(cause: StateError('读数重复')),
+        MetricFailure.cancelled(),
+        MetricFailure.unexpected(StateError('x')),
       ];
       for (final MetricFailure failure in failures) {
         expect(failure.message.trim(), isNotEmpty);
@@ -117,10 +82,10 @@ void main() {
         );
         expect(failure.message.contains('0 人'), isFalse);
       }
-      expect(failures[2].message, contains('10 秒'));
-      expect(failures[3].message, contains('暂不可用'));
+      expect(failures[2].message, contains('暂不可用'));
+      expect(failures[3].message, contains('请稍后重试'));
       expect(failures[4].kind, MetricFailureKind.cancelled);
-      expect(failures[4].message, contains('已取消'));
+      expect(failures[4].message, contains('已中断'));
       expect(failures[5].cause, isA<StateError>());
     });
   });
@@ -155,13 +120,21 @@ void main() {
       );
     });
 
-    test('失败文字说明后端契约缺失，不伪装成功', () {
+    test('失败文字说明暂不可用，不伪装成功，也不暴露实现细节', () {
       const BackendUnavailable failure = BackendUnavailable();
-      // 给用户的是业务语言：说明接口尚未接入、承诺不显示模拟数据；
-      // 技术原因（OpenAPI 为空 / Q-96）留在端口注释与 coverage，不进产品文案。
-      expect(failure.message, contains('接口尚未接入'));
-      expect(failure.message, contains('不会显示模拟数据'));
-      expect(failure.message, isNot(contains('OpenAPI')));
+      // 给用户的是业务语言；技术原因留在端口注释与 coverage，不进产品文案。
+      expect(failure.message, contains('暂不可用'));
+      expect(failure.message, contains('请稍后重试'));
+      for (final String jargon in <String>[
+        'OpenAPI',
+        '契约',
+        '接口',
+        '后端',
+        '适配器',
+        '模拟数据',
+      ]) {
+        expect(failure.message, isNot(contains(jargon)), reason: jargon);
+      }
       expect(failure.toString(), contains('BackendUnavailable'));
     });
   });
