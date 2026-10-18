@@ -425,6 +425,75 @@ class AdminOrganizationController extends ChangeNotifier {
     );
   }
 
+  Future<OrgActionResult> updateTeam(TeamUpdateDraft draft) {
+    final errors = <String, String>{};
+    final team = _snapshot?.teamOf(draft.teamId);
+    final department = _snapshot?.departmentOfTeam(draft.teamId);
+    if (team == null || department == null) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(
+          const <String, String>{},
+          message: OrgValidationMessages.teamNotVisible,
+          developerDetail: 'teamId=${draft.teamId}',
+        ),
+      );
+    }
+    final name = draft.name.trim();
+    if (name.isEmpty) {
+      errors[OrgFieldIds.name] = OrgValidationMessages.teamNameRequired;
+    }
+    final leader = _personOf(draft.leaderUserId);
+    if (draft.leaderUserId.isNotEmpty && leader == null) {
+      errors[OrgFieldIds.leader] = OrgValidationMessages.personNotInDirectory(
+        draft.leaderUserId,
+      );
+    } else if (leader != null &&
+        leader.membershipIn(team.departmentId) == false) {
+      errors[OrgFieldIds.leader] = OrgValidationMessages.departmentConsistency(
+        leader.name,
+        department.name,
+      );
+    }
+    if (errors.isNotEmpty) {
+      return Future<OrgActionResult>.value(_validationFailure(errors));
+    }
+    return _mutate(
+      request: () => repository.updateTeam(
+        TeamUpdateDraft(
+          teamId: team.id,
+          name: name,
+          leaderUserId: draft.leaderUserId,
+        ),
+      ),
+      successMessage: OrgSuccessMessages.teamUpdated(
+        name,
+        department.name,
+        leader?.name ?? '尚未任命负责人',
+      ),
+    );
+  }
+
+  Future<OrgActionResult> deleteTeam(TeamDeletion deletion) {
+    final team = _snapshot?.teamOf(deletion.teamId);
+    final department = _snapshot?.departmentOfTeam(deletion.teamId);
+    if (team == null || department == null) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(
+          const <String, String>{},
+          message: OrgValidationMessages.teamNotVisible,
+          developerDetail: 'teamId=${deletion.teamId}',
+        ),
+      );
+    }
+    return _mutate(
+      request: () => repository.deleteTeam(TeamDeletion(teamId: team.id)),
+      successMessage: OrgSuccessMessages.teamDeleted(
+        team.name,
+        department.name,
+      ),
+    );
+  }
+
   Future<OrgActionResult> assignTeamLeader(LeaderAssignment assignment) {
     final errors = <String, String>{};
     final team = _snapshot?.teamOf(assignment.teamId);

@@ -33,6 +33,12 @@ abstract class OrganizationRepository {
   /// 在指定部门下新建团队并任命负责人（团队不得改属部门）。
   Future<void> createTeam(NewTeamDraft draft);
 
+  /// 修改团队名称与（可空的）负责人；团队所属部门不可变更。
+  Future<void> updateTeam(TeamUpdateDraft draft);
+
+  /// 逻辑删除团队；不删除用户、成员关系或任务记录。
+  Future<void> deleteTeam(TeamDeletion deletion);
+
   /// 任命/更换团队负责人。
   Future<void> assignTeamLeader(LeaderAssignment assignment);
 
@@ -52,7 +58,7 @@ class UnconnectedOrganizationRepository implements OrganizationRepository {
   /// 依赖状态说明：**仅供诊断与 coverage 记录使用，不得进入任何界面文案**
   /// （用户看到的失败说明是 [OrganizationFailures.backendUnavailableMessage]）。
   static const String dependencyNote =
-      '业务 OpenAPI 当前为空（paths/schemas 均无）；组织架构的读取与维护尚未接入真实契约。';
+      '未注入真实组织适配器（无 RuntimeScope 或未配置 PANDORA_API_BASE_URL）。';
 
   Future<T> _unavailable<T>() async =>
       throw OrganizationFailures.backendUnavailable;
@@ -71,6 +77,12 @@ class UnconnectedOrganizationRepository implements OrganizationRepository {
 
   @override
   Future<void> createTeam(NewTeamDraft draft) => _unavailable();
+
+  @override
+  Future<void> updateTeam(TeamUpdateDraft draft) => _unavailable();
+
+  @override
+  Future<void> deleteTeam(TeamDeletion deletion) => _unavailable();
 
   @override
   Future<void> assignTeamLeader(LeaderAssignment assignment) => _unavailable();

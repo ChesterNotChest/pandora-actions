@@ -19,6 +19,17 @@ class PersonnelValidation {
   static final RegExp _controlCharacters = RegExp(r'[\x00-\x1F\x7F]');
   static final RegExp _digitsOnly = RegExp(r'^[0-9]+$');
 
+  /// 登录名：新增人员时必填、单行；编辑时身份字段不可改写。
+  ///
+  /// 服务端以登录名作为唯一键，必须由管理员在录入时给出；前端不做字符集与
+  /// 长度限制，重复冲突由服务端 `STATE_CONFLICT` 如实返回。
+  static String? validateUsername(String raw) {
+    final String value = raw.trim();
+    if (value.isEmpty) return '请填写登录名。';
+    if (_controlCharacters.hasMatch(value)) return '登录名不能包含换行或控制字符。';
+    return null;
+  }
+
   /// 姓名：必填、单行；不设长度上限（长度口径未确认）。
   static String? validateName(String raw) {
     final String value = raw.trim();

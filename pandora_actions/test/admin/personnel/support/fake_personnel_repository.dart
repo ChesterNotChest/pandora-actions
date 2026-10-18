@@ -99,6 +99,7 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
     _idSeed += 1;
     final Personnel created = Personnel(
       id: 'u-new-$_idSeed',
+      username: draft.username,
       name: draft.name,
       age: draft.age,
       position: draft.position,

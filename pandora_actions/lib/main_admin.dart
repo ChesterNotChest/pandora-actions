@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'admin/admin_app.dart';
+import 'admin/shell/admin_backend_dependencies.dart';
 import 'core/auth/auth_repository.dart';
 import 'core/auth/session_store.dart';
 import 'core/runtime/runtime.dart';
@@ -55,6 +56,17 @@ Future<RuntimeHandle> startAdminRuntime({
   );
 }
 
-/// 管理端应用根（运行时上下文 + 管理端外壳）。
-Widget adminAppRoot(RuntimeHandle runtime) =>
-    RuntimeScope(handle: runtime, child: const AdminApp());
+/// 管理端应用根（运行时上下文 + 管理端外壳 + 真实业务端口）。
+///
+/// 只有配置了 `PANDORA_API_BASE_URL` 时才创建真实适配器；否则页面保留
+/// 显式不可用默认实现，不伪造数据。
+Widget adminAppRoot(RuntimeHandle runtime) {
+  final dependencies = AdminBackendDependencies.tryCreate(runtime);
+  return RuntimeScope(
+    handle: runtime,
+    child: AdminApp(
+      dependencies: dependencies,
+      ownsDependencies: dependencies != null,
+    ),
+  );
+}

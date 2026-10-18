@@ -6,6 +6,7 @@ import '../core/runtime/runtime_scope.dart';
 import '../core/theme/app_theme.dart';
 import 'shell/admin_auth_adapter.dart';
 import 'shell/admin_page_bindings.dart';
+import 'shell/admin_page_dependencies.dart';
 import 'shell/admin_routes.dart';
 import 'shell/admin_session.dart';
 
@@ -31,6 +32,8 @@ class AdminApp extends StatefulWidget {
   const AdminApp({
     super.key,
     this.session,
+    this.dependencies,
+    this.ownsDependencies = false,
     this.bindings = AdminPageBindings.production,
     this.loginBuilder,
     this.router,
@@ -38,6 +41,12 @@ class AdminApp extends StatefulWidget {
   });
 
   final AdminSessionPort? session;
+
+  /// 生产真实端口；为 null 时各页面使用显式失败的未连接默认实现。
+  final AdminPageDependencies? dependencies;
+
+  /// 是否由本应用负责释放 [dependencies]（入口创建自建 BackendApi 时为 true）。
+  final bool ownsDependencies;
   final AdminPageBindings bindings;
   final AdminLoginPageBuilder? loginBuilder;
   final GoRouter? router;
@@ -97,12 +106,15 @@ class _AdminAppState extends State<AdminApp> {
     _router.dispose();
     _guard.dispose();
     _adapter?.dispose();
+    if (widget.ownsDependencies) {
+      widget.dependencies?.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
+    final app = MaterialApp.router(
       title: 'Pandora Actions · 管理后台',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
@@ -114,5 +126,8 @@ class _AdminAppState extends State<AdminApp> {
         child: child ?? const SizedBox.shrink(),
       ),
     );
+    final dependencies = widget.dependencies;
+    if (dependencies == null) return app;
+    return AdminPageDependenciesScope(dependencies: dependencies, child: app);
   }
 }

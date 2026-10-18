@@ -294,6 +294,26 @@ class _TeamDetail extends StatelessWidget {
       // 同上：打开对话框的动作不返回 Future，避免按钮停留在提交中（无限进度动画）。
       if (policy.canAssignTeamLeader(team))
         PaperButton(
+          key: OrganizationKeys.editTeam,
+          label: '修改团队',
+          variant: PaperButtonVariant.secondary,
+          icon: PaperGlyph.edit,
+          onPressed: () => unawaited(
+            showUpdateTeamDialog(context, controller, department, team),
+          ),
+        ),
+      if (policy.canAssignTeamLeader(team))
+        PaperButton(
+          key: OrganizationKeys.deleteTeam,
+          label: '删除团队',
+          variant: PaperButtonVariant.danger,
+          icon: PaperGlyph.remove,
+          onPressed: () => unawaited(
+            showDeleteTeamDialog(context, controller, department, team),
+          ),
+        ),
+      if (policy.canAssignTeamLeader(team))
+        PaperButton(
           key: OrganizationKeys.assignLeader,
           label: '任命负责人',
           icon: PaperGlyph.person,

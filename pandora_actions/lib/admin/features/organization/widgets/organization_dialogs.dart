@@ -628,6 +628,76 @@ Future<void> showCreateTeamDialog(
   );
 }
 
+/// 修改团队名称与负责人（可清空负责人；所属部门不可变更）。
+Future<void> showUpdateTeamDialog(
+  BuildContext context,
+  AdminOrganizationController controller,
+  OrgDepartment department,
+  OrgTeam team,
+) async {
+  final candidates = controller.leaderCandidates;
+  await showDialog<bool>(
+    context: context,
+    builder: (_) => OrganizationFormDialog(
+      title: '修改团队',
+      target: '团队「${team.name}」（归属部门：${department.name}）',
+      noticeLines: <String>[
+        '团队所属部门不可变更；如需换部门，应新建团队并由服务端旧关系保留。',
+        '负责人可留空表示暂不任命；非空时其用户—部门关系必须包含「${department.name}」。',
+        if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
+      ],
+      fields: <OrgFormFieldSpec>[
+        OrgFormFieldSpec.text(
+          id: OrgFieldIds.name,
+          label: '团队名称',
+          hint: '例如：后端组',
+          initialValue: team.name,
+          requiredMessage: OrgValidationMessages.teamNameRequired,
+        ),
+        OrgFormFieldSpec.person(
+          id: OrgFieldIds.leader,
+          label: '团队负责人（可留空）',
+          candidates: candidates,
+          hint: '从用户目录中选择；留空表示暂不任命',
+          initialValue: team.leader?.id ?? '',
+        ),
+      ],
+      submitLabel: '保存团队',
+      onSubmit: (values) => controller.updateTeam(
+        TeamUpdateDraft(
+          teamId: team.id,
+          name: values[OrgFieldIds.name] ?? '',
+          leaderUserId: values[OrgFieldIds.leader] ?? '',
+        ),
+      ),
+    ),
+  );
+}
+
+/// 逻辑删除团队：不删除用户、成员关系或任务记录。
+Future<void> showDeleteTeamDialog(
+  BuildContext context,
+  AdminOrganizationController controller,
+  OrgDepartment department,
+  OrgTeam team,
+) async {
+  await showDialog<bool>(
+    context: context,
+    builder: (_) => OrganizationConfirmDialog(
+      title: '删除团队',
+      target: '团队「${team.name}」（部门：${department.name}）',
+      message: '确认逻辑删除该团队？团队不再作为有效组织节点展示。',
+      rules: <String>[
+        '团队成员关系记录保留，不删除用户。',
+        '任务与日志记录保持保留，不受团队删除影响。',
+        '团队不会被改属其他部门，也不能从本页恢复。',
+      ],
+      confirmLabel: '删除团队',
+      onConfirm: () => controller.deleteTeam(TeamDeletion(teamId: team.id)),
+    ),
+  );
+}
+
 /// 任命/更换团队负责人。
 Future<void> showAssignLeaderDialog(
   BuildContext context,

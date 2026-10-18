@@ -10,10 +10,14 @@ void main() {
   PersonnelFormController buildCreate(
     FakePersonnelRepository repository, {
     PersonnelAccess? access,
-  }) => PersonnelFormController(
-    repository: repository,
-    access: access ?? PersonnelAccess.forOperator(adminViewer),
-  );
+  }) {
+    final form = PersonnelFormController(
+      repository: repository,
+      access: access ?? PersonnelAccess.forOperator(adminViewer),
+    );
+    form.updateUsername('li-si');
+    return form;
+  }
 
   void fillValid(PersonnelFormController form) {
     form.updateName('李四');

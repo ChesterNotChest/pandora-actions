@@ -249,6 +249,8 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (person.username.isNotEmpty)
+          _DetailLine(label: '登录名', value: person.username, fullText: true),
         _DetailLine(label: '姓名', value: person.name, fullText: true),
         _DetailLine(label: '年龄', value: person.age?.toString() ?? '未填写'),
         _DetailLine(label: '职位', value: person.position.label),

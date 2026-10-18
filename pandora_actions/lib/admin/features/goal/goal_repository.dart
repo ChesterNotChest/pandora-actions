@@ -36,13 +36,10 @@ abstract class AdminGoalRepository {
 
   /// 归档进行中目标。
   ///
-  /// [displayConfigIds] 是归档后应生效的完整有序名单：状态变更与该配置变更
-  /// 必须在**同一次提交**内一致生效（不留「已归档仍占位」或「已移出但状态未改」），
-  /// 也不自动补入其它目标。返回值是这次提交后的权威结果。
-  Future<GoalArchiveOutcome> archiveGoal({
-    required String goalId,
-    required List<String> displayConfigIds,
-  });
+  /// 服务端在同一个事务内把目标置为 `ARCHIVED` 并从公司十大目标配置中移除它
+  /// （`revision` 乐观锁保护），因此这里不再提交一份可能覆盖他人配置的名单。
+  /// 返回值是这次提交后的权威结果（归档目标 + 移除该目标后的展示配置）。
+  Future<GoalArchiveOutcome> archiveGoal({required String goalId});
 
   /// 保存展示配置（最多十条、互不重复）；返回保存后的权威顺序。
   Future<List<AdminGoal>> saveDisplayConfig(List<String> goalIds);
@@ -85,10 +82,8 @@ class UnavailableAdminGoalRepository implements AdminGoalRepository {
   }) async => throw writeFailure;
 
   @override
-  Future<GoalArchiveOutcome> archiveGoal({
-    required String goalId,
-    required List<String> displayConfigIds,
-  }) async => throw writeFailure;
+  Future<GoalArchiveOutcome> archiveGoal({required String goalId}) async =>
+      throw writeFailure;
 
   @override
   Future<List<AdminGoal>> saveDisplayConfig(List<String> goalIds) async =>

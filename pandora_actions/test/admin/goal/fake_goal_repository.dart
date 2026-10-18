@@ -191,13 +191,9 @@ class FakeAdminGoalRepository implements AdminGoalRepository {
   }
 
   @override
-  Future<GoalArchiveOutcome> archiveGoal({
-    required String goalId,
-    required List<String> displayConfigIds,
-  }) async {
+  Future<GoalArchiveOutcome> archiveGoal({required String goalId}) async {
     archiveCalls++;
     lastArchivedGoalId = goalId;
-    lastArchiveConfigIds = List<String>.of(displayConfigIds);
     final GoalFailure? failure = archiveFailure;
     if (failure != null) {
       throw failure;
@@ -210,7 +206,11 @@ class FakeAdminGoalRepository implements AdminGoalRepository {
         .removeAt(index)
         .copyWith(status: GoalStatus.archived, lastEditedAt: now);
     archived.insert(0, archivedGoal);
-    _configIds = List<String>.of(displayConfigIds);
+    _configIds = <String>[
+      for (final id in _configIds)
+        if (id != goalId) id,
+    ];
+    lastArchiveConfigIds = List<String>.of(_configIds);
     return GoalArchiveOutcome(
       archivedGoal: archivedGoal,
       displayConfig: _resolveConfig(),

@@ -62,6 +62,16 @@ class OrgSuccessMessages {
     String leaderName,
   ) => '已在部门「$departmentName」下创建团队「$teamName」，负责人：$leaderName。';
 
+  static String teamUpdated(
+    String teamName,
+    String departmentName,
+    String leaderName,
+  ) => '已更新部门「$departmentName」下的团队「$teamName」，负责人：$leaderName。';
+
+  static String teamDeleted(String teamName, String departmentName) =>
+      '已逻辑删除部门「$departmentName」下的团队「$teamName」：团队不再作为有效节点展示，'
+      '成员关系、用户、任务与日志记录保持保留。';
+
   static String leaderAssigned(String teamName, String leaderName) =>
       '团队「$teamName」的负责人已任命为「$leaderName」。';
 

@@ -51,6 +51,30 @@ class NewTeamDraft {
   final String leaderUserId;
 }
 
+/// 修改团队名称与（可空的）负责人；团队所属部门不可变更。
+@immutable
+class TeamUpdateDraft {
+  const TeamUpdateDraft({
+    required this.teamId,
+    required this.name,
+    required this.leaderUserId,
+  });
+
+  final String teamId;
+  final String name;
+
+  /// 空串表示清空负责人。
+  final String leaderUserId;
+}
+
+/// 逻辑删除团队：成员关系与用户/任务记录保留。
+@immutable
+class TeamDeletion {
+  const TeamDeletion({required this.teamId});
+
+  final String teamId;
+}
+
 /// 任命/更换团队负责人。
 @immutable
 class LeaderAssignment {

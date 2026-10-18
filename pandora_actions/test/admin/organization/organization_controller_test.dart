@@ -36,7 +36,7 @@ void main() {
       expect(controller.loadFailure?.userMessage, contains('稍后重试'));
       expect(controller.loadFailure?.userMessage, isNot(contains('OpenAPI')));
       expect(controller.loadFailure?.userMessage, isNot(contains('契约')));
-      expect(controller.loadFailure?.developerDetail, contains('OpenAPI'));
+      expect(controller.loadFailure?.developerDetail, contains('未注入真实组织适配器'));
       expect(controller.isRefreshing, isFalse);
       expect(controller.isBusy, isFalse);
     });

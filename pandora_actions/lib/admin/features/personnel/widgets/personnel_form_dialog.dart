@@ -31,6 +31,9 @@ class _PersonnelFormDialog extends StatefulWidget {
 }
 
 class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
+  late final TextEditingController _username = TextEditingController(
+    text: widget.controller.values.username,
+  );
   late final TextEditingController _name = TextEditingController(
     text: widget.controller.values.name,
   );
@@ -43,6 +46,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
 
   @override
   void dispose() {
+    _username.dispose();
     _name.dispose();
     _age.dispose();
     _phone.dispose();
@@ -85,6 +89,18 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     ),
                   Text('资料编辑不包含密码；初始密码与重置密码都由系统生成。', style: text.dense),
                   const SizedBox(height: AppSpace.sm),
+                  if (editing == null) ...<Widget>[
+                    PaperTextField(
+                      key: const Key('personnel-form-username'),
+                      label: '登录名',
+                      controller: _username,
+                      helperText: '新增人员时必填；登录名是唯一身份，建立后不可改写',
+                      errorText: controller.fieldError(PersonnelField.username),
+                      onChanged: controller.updateUsername,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: AppSpace.formRow),
+                  ],
                   PaperTextField(
                     key: const Key('personnel-form-name'),
                     label: '姓名',

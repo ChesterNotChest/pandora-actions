@@ -513,8 +513,8 @@ class AdminGoalController extends ChangeNotifier {
 
   /// 归档进行中目标。
   ///
-  /// 归档与展示配置的变更在同一次提交内一致生效：提交的名单是
-  /// 「当前草稿剔除该目标」后的紧凑名单（后续条目整体前移，不自动补位）。
+  /// 服务端在同一个事务里归档目标并从公司十大目标配置移除它（乐观锁版本）；
+  /// 页面以服务端返回的权威配置收敛，后续条目整体前移，不自动补位。
   /// 失败时目标池与展示配置都保持不变。
   Future<bool> archiveGoal(String goalId) async {
     final GoalFailure? denial = _writeDenial();
@@ -530,14 +530,9 @@ class AdminGoalController extends ChangeNotifier {
     _archiveFailure = null;
     final int poolEpoch = ++_poolEpoch;
     ++_configEpoch; // 归档写入展示配置：作废更早的配置读取
-    final List<String> nextConfigIds = GoalDisplayConfigPolicy.without(
-      _draftIds,
-      goalId,
-    );
     try {
       final GoalArchiveOutcome outcome = await repository.archiveGoal(
         goalId: goalId,
-        displayConfigIds: nextConfigIds,
       );
       if (_disposed) {
         return false;

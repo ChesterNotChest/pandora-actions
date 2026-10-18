@@ -11,6 +11,7 @@ import '../pages/admin_organization_page.dart' show AdminOrganizationPage;
 import '../pages/admin_personnel_page.dart' show AdminPersonnelPage;
 import '../pages/admin_system_page.dart' show AdminSystemPage;
 import '../pages/admin_task_page.dart' show AdminTaskPage;
+import 'admin_page_dependencies.dart';
 import 'admin_routes.dart';
 import 'admin_session.dart';
 
@@ -173,33 +174,53 @@ class AdminUnavailablePage extends StatelessWidget {
 // 正式绑定实现
 // ---------------------------------------------------------------------------
 
-Widget _homePage(BuildContext context, GoRouterState state) =>
-    const AdminHomePage();
+Widget _homePage(BuildContext context, GoRouterState state) => AdminHomePage(
+  repository: AdminPageDependenciesScope.maybeOf(context)?.home,
+);
 
-Widget _personnelPage(BuildContext context, GoRouterState state) =>
-    AdminSessionConsumer(
-      builder: (context, snapshot) {
-        final principal = snapshot.principal;
-        return AdminPersonnelPage(
-          viewer: principal == null
-              ? null
-              : PersonnelOperator(
-                  id: principal.userId,
-                  name: principal.displayName,
-                  position: personnelPositionOf(principal.position),
-                ),
-        );
-      },
-    );
+Widget _personnelPage(BuildContext context, GoRouterState state) {
+  final dependencies = AdminPageDependenciesScope.maybeOf(context);
+  return AdminSessionConsumer(
+    builder: (context, snapshot) {
+      final principal = snapshot.principal;
+      final viewer = principal == null
+          ? null
+          : PersonnelOperator(
+              id: principal.userId,
+              name: principal.displayName,
+              position: personnelPositionOf(principal.position),
+            );
+      if (dependencies == null) {
+        return AdminPersonnelPage(viewer: viewer);
+      }
+      return AdminPersonnelPage(
+        repository: dependencies.personnel,
+        viewer: viewer,
+      );
+    },
+  );
+}
 
 Widget _organizationPage(BuildContext context, GoRouterState state) =>
-    const AdminOrganizationPage();
+    AdminOrganizationPage(
+      repository: AdminPageDependenciesScope.maybeOf(context)?.organization,
+    );
 
-Widget _goalsPage(BuildContext context, GoRouterState state) =>
-    AdminGoalPage(onOpenArchive: () => openGoalArchive(context));
+Widget _goalsPage(BuildContext context, GoRouterState state) => AdminGoalPage(
+  repository: AdminPageDependenciesScope.maybeOf(context)?.goals,
+  onOpenArchive: () => openGoalArchive(context),
+);
 
-Widget _goalArchivePage(BuildContext context, GoRouterState state) =>
-    AdminGoalArchivePage(onBack: () => returnFromGoalArchive(context));
+Widget _goalArchivePage(BuildContext context, GoRouterState state) {
+  final dependencies = AdminPageDependenciesScope.maybeOf(context);
+  if (dependencies == null) {
+    return AdminGoalArchivePage(onBack: () => returnFromGoalArchive(context));
+  }
+  return AdminGoalArchivePage(
+    repository: dependencies.goalArchive,
+    onBack: () => returnFromGoalArchive(context),
+  );
+}
 
 /// 从目标管理页进入归档目标页。
 ///
@@ -221,22 +242,23 @@ void returnFromGoalArchive(BuildContext context) {
   context.go(AdminRoutes.goals);
 }
 
-Widget _tasksPage(BuildContext context, GoRouterState state) =>
-    AdminSessionConsumer(
-      builder: (context, snapshot) {
-        final principal = snapshot.principal;
-        final position = taskPositionOf(principal?.position);
-        return AdminTaskPage(
-          actor: (principal == null || position == null)
-              ? null
-              : TaskPerson(
-                  userId: principal.userId,
-                  name: principal.displayName,
-                  position: position,
-                ),
-        );
-      },
-    );
+Widget _tasksPage(BuildContext context, GoRouterState state) {
+  final dependencies = AdminPageDependenciesScope.maybeOf(context);
+  return AdminSessionConsumer(
+    builder: (context, snapshot) {
+      final principal = snapshot.principal;
+      final position = taskPositionOf(principal?.position);
+      final actor = (principal == null || position == null)
+          ? null
+          : TaskPerson(
+              userId: principal.userId,
+              name: principal.displayName,
+              position: position,
+            );
+      return AdminTaskPage(repository: dependencies?.tasks, actor: actor);
+    },
+  );
+}
 
 Widget _systemPage(BuildContext context, GoRouterState state) =>
     const AdminSystemPage();

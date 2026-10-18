@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -57,28 +59,83 @@ class AdminShell extends StatelessWidget {
         notice: scope?.notifier?.notice,
       );
     }
-    return Scaffold(
-      backgroundColor: scheme.surface,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final narrow = constraints.maxWidth < narrowBreakpoint;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              AdminNavRail(
-                location: location,
-                narrow: narrow,
-                onSelect: (path) => _handleSelect(context, path),
-              ),
-              Expanded(
-                child: AdminWorkArea(padding: contentPadding, child: child),
-              ),
-            ],
-          );
-        },
+    return _AdmissionRefresh(
+      session: scope?.session,
+      location: location,
+      child: Scaffold(
+        backgroundColor: scheme.surface,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow = constraints.maxWidth < narrowBreakpoint;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                AdminNavRail(
+                  location: location,
+                  narrow: narrow,
+                  onSelect: (path) => _handleSelect(context, path),
+                ),
+                Expanded(
+                  child: AdminWorkArea(padding: contentPadding, child: child),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+/// 每次进入业务路由时向服务端复核管理端准入。
+///
+/// 服务端在 `/api/admin/auth/me` 按用户**当前**职位复核；职位降级后，刷新
+/// 结果会驱动 [AdminAccessGuard] 清除管理端登录态并回到登录页。刷新失败不
+/// 伪造成新的准入结论，只保留上一次服务端已签发的快照。
+class _AdmissionRefresh extends StatefulWidget {
+  const _AdmissionRefresh({
+    required this.session,
+    required this.location,
+    required this.child,
+  });
+
+  final AdminSessionPort? session;
+  final String location;
+  final Widget child;
+
+  @override
+  State<_AdmissionRefresh> createState() => _AdmissionRefreshState();
+}
+
+class _AdmissionRefreshState extends State<_AdmissionRefresh> {
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AdmissionRefresh oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location != widget.location) _refresh();
+  }
+
+  void _refresh() {
+    final session = widget.session;
+    if (session == null) return;
+    unawaited(_run(session));
+  }
+
+  Future<void> _run(AdminSessionPort session) async {
+    try {
+      await session.refreshAdmission();
+    } catch (_) {
+      // 刷新失败不伪造成准入；保留现有快照，由页面/外壳按失败关闭处理。
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// 未取得管理端准入时的工作区占位。

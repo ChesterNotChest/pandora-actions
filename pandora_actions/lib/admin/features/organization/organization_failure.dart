@@ -23,7 +23,7 @@ class OrganizationFailures {
 
   /// 未连接的真实原因：**只用于诊断与覆盖记录，不进入界面文案**。
   static const String backendUnavailableDeveloperDetail =
-      '业务 OpenAPI 当前为空（paths/schemas 均无）；组织架构的真实读写适配尚未接入。';
+      '未注入真实组织适配器（无 RuntimeScope 或未配置 PANDORA_API_BASE_URL）。';
 
   /// 未连接真实后端的统一失败（`FailureKind.backendUnavailable`）。
   ///

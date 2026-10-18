@@ -192,6 +192,8 @@ class _PersonnelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpace.xs),
+          if (person.username.isNotEmpty)
+            _FieldLine(label: '登录名', value: person.username, fullText: true),
           _FieldLine(label: '职位', value: person.position.label),
           _FieldLine(label: '年龄', value: person.age?.toString() ?? '未填写'),
           _FieldLine(

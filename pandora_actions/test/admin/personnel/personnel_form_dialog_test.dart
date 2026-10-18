@@ -120,6 +120,10 @@ void main() {
   });
 
   testWidgets('服务端字段错误回填到对应字段位置', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1400, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final FakePersonnelRepository repository = FakePersonnelRepository()
       ..createFailure = const PersonnelFailure(
         PersonnelFailureKind.validationFailed,
@@ -127,6 +131,10 @@ void main() {
       );
     await openForm(tester, repository);
 
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-username')),
+      'li-si',
+    );
     await tester.enterText(find.byKey(const Key('personnel-form-name')), '李四');
     await tester.enterText(find.byKey(const Key('personnel-form-age')), '28');
     await tester.enterText(

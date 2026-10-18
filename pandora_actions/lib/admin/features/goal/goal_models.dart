@@ -126,6 +126,41 @@ enum AdminGoalRole {
   const AdminGoalRole(this.label);
 
   final String label;
+
+  /// 宽松解析服务端职位名（中文标签或既有英文名）；无法识别返回 null。
+  static AdminGoalRole? tryParse(Object? raw) {
+    if (raw is AdminGoalRole) return raw;
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    if (text.isEmpty) return null;
+    for (final role in AdminGoalRole.values) {
+      if (role.label == text || role.name == text) return role;
+    }
+    final normalized = text.replaceAll(RegExp(r'[\s_\-]'), '').toLowerCase();
+    switch (normalized) {
+      case 'admin':
+      case 'administrator':
+      case '管理员':
+        return AdminGoalRole.admin;
+      case 'founder':
+      case '创始人':
+        return AdminGoalRole.founder;
+      case 'depthead':
+      case 'departmenthead':
+      case '部门老总':
+        return AdminGoalRole.departmentHead;
+      case 'teamlead':
+      case 'teamleader':
+      case '团队长':
+        return AdminGoalRole.teamLead;
+      case 'staff':
+      case 'employee':
+      case '员工':
+        return AdminGoalRole.employee;
+      default:
+        return null;
+    }
+  }
 }
 
 /// 当前查看者对目标资源的放行事实（由适配器/会话提供）。

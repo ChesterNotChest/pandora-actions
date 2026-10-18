@@ -23,6 +23,7 @@ enum PersonnelFormMode {
 @immutable
 class PersonnelFormValues {
   const PersonnelFormValues({
+    this.username = '',
     this.name = '',
     this.age = '',
     this.position,
@@ -32,6 +33,7 @@ class PersonnelFormValues {
 
   /// 由既有记录回填（编辑模式）。年龄未填写时保持空输入。
   factory PersonnelFormValues.from(Personnel personnel) => PersonnelFormValues(
+    username: personnel.username,
     name: personnel.name,
     age: personnel.age?.toString() ?? '',
     position: personnel.position,
@@ -39,6 +41,7 @@ class PersonnelFormValues {
     mbti: personnel.mbti,
   );
 
+  final String username;
   final String name;
   final String age;
   final PositionName? position;
@@ -46,6 +49,7 @@ class PersonnelFormValues {
   final MbtiType? mbti;
 
   PersonnelFormValues copyWith({
+    String? username,
     String? name,
     String? age,
     PositionName? position,
@@ -55,6 +59,7 @@ class PersonnelFormValues {
     bool clearMbti = false,
   }) {
     return PersonnelFormValues(
+      username: username ?? this.username,
       name: name ?? this.name,
       age: age ?? this.age,
       position: clearPosition ? null : (position ?? this.position),
@@ -144,6 +149,10 @@ class PersonnelFormController extends ChangeNotifier {
   /// 是否允许提交（页面级权限事实）。
   bool get canSubmit => access.canManageOthers;
 
+  /// 变更登录名（仅新增时使用）。
+  void updateUsername(String value) =>
+      _update(_values.copyWith(username: value), PersonnelField.username);
+
   /// 变更姓名。
   void updateName(String value) =>
       _update(_values.copyWith(name: value), PersonnelField.name);
@@ -174,13 +183,22 @@ class PersonnelFormController extends ChangeNotifier {
 
   /// 本地校验；返回是否通过。
   bool validate() {
-    _fieldErrors = PersonnelValidation.validateForm(
+    final errors = PersonnelValidation.validateForm(
       name: _values.name,
       age: _values.age,
       position: _values.position,
       phone: _values.phone,
       mbti: _values.mbti,
     );
+    if (!isEditing) {
+      final usernameError = PersonnelValidation.validateUsername(
+        _values.username,
+      );
+      if (usernameError != null) {
+        errors[PersonnelField.username] = usernameError;
+      }
+    }
+    _fieldErrors = errors;
     _failure = null;
     _notify();
     return _fieldErrors.isEmpty;
@@ -206,6 +224,7 @@ class PersonnelFormController extends ChangeNotifier {
     if (position == null) return null;
 
     final PersonnelDraft draft = PersonnelDraft(
+      username: isEditing ? '' : _values.username.trim(),
       name: _values.name.trim(),
       age: age,
       position: position,

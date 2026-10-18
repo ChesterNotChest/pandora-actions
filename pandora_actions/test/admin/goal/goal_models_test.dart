@@ -31,10 +31,7 @@ void main() {
       await expectUnavailable(
         () => repository.updateGoalText(goalId: 'g1', text: '原文'),
       );
-      await expectUnavailable(
-        () =>
-            repository.archiveGoal(goalId: 'g1', displayConfigIds: <String>[]),
-      );
+      await expectUnavailable(() => repository.archiveGoal(goalId: 'g1'));
       await expectUnavailable(
         () => repository.saveDisplayConfig(<String>['g1']),
       );

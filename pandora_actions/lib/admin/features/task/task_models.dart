@@ -51,6 +51,41 @@ enum TaskPosition {
 
   /// 管理端准入：管理员、创始人、部门老总、团队长；员工被服务端拒绝。
   bool get hasAdminEndAdmission => this != staff;
+
+  /// 宽松解析服务端职位名（中文标签或既有英文名）；无法识别返回 null。
+  static TaskPosition? tryParse(Object? raw) {
+    if (raw is TaskPosition) return raw;
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    if (text.isEmpty) return null;
+    for (final position in TaskPosition.values) {
+      if (position.label == text || position.name == text) return position;
+    }
+    final normalized = text.replaceAll(RegExp(r'[\s_\-]'), '').toLowerCase();
+    switch (normalized) {
+      case 'admin':
+      case 'administrator':
+      case '管理员':
+        return TaskPosition.admin;
+      case 'founder':
+      case '创始人':
+        return TaskPosition.founder;
+      case 'depthead':
+      case 'departmenthead':
+      case '部门老总':
+        return TaskPosition.departmentHead;
+      case 'teamlead':
+      case 'teamleader':
+      case '团队长':
+        return TaskPosition.teamLead;
+      case 'staff':
+      case 'employee':
+      case '员工':
+        return TaskPosition.staff;
+      default:
+        return null;
+    }
+  }
 }
 
 /// 任务相关的人（当前操作者或关联人）。

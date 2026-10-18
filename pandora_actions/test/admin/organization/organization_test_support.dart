@@ -64,6 +64,8 @@ class FakeOrganizationRepository implements OrganizationRepository {
       <DepartmentUpdateDraft>[];
   final List<DepartmentDeletion> deletedDepartments = <DepartmentDeletion>[];
   final List<NewTeamDraft> createdTeams = <NewTeamDraft>[];
+  final List<TeamUpdateDraft> updatedTeams = <TeamUpdateDraft>[];
+  final List<TeamDeletion> deletedTeams = <TeamDeletion>[];
   final List<LeaderAssignment> leaderAssignments = <LeaderAssignment>[];
   final List<MemberAddition> memberAdditions = <MemberAddition>[];
   final List<MemberRemoval> memberRemovals = <MemberRemoval>[];
@@ -165,6 +167,43 @@ class FakeOrganizationRepository implements OrganizationRepository {
           )
         else
           department,
+    ]);
+  }
+
+  @override
+  Future<void> updateTeam(TeamUpdateDraft draft) async {
+    await _write('updateTeam');
+    updatedTeams.add(draft);
+    final leader = _personOf(draft.leaderUserId);
+    _replaceTeam(
+      draft.teamId,
+      (team) => OrgTeam(
+        id: team.id,
+        name: draft.name,
+        departmentId: team.departmentId,
+        leader: leader,
+        members: team.members,
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteTeam(TeamDeletion deletion) async {
+    await _write('deleteTeam');
+    deletedTeams.add(deletion);
+    final snapshot = overview?.snapshot;
+    if (snapshot == null) return;
+    overview = _withDepartments(snapshot, <OrgDepartment>[
+      for (final department in snapshot.departments)
+        OrgDepartment(
+          id: department.id,
+          name: department.name,
+          leader: department.leader,
+          teams: <OrgTeam>[
+            for (final team in department.teams)
+              if (team.id != deletion.teamId) team,
+          ],
+        ),
     ]);
   }
 

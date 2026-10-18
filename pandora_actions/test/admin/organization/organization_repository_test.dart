@@ -106,23 +106,20 @@ void main() {
         }
 
         // 真实原因仍可诊断，但只留在 developerDetail。
-        expect(failure.developerDetail, contains('OpenAPI'));
+        expect(failure.developerDetail, contains('未注入真实组织适配器'));
         expect(
           failure.diagnostic,
-          contains('OpenAPI'),
+          contains('未注入真实组织适配器'),
           reason: '诊断串保留原因，便于定位而无需回显给用户',
         );
       }
     });
 
     test('依赖说明仅供诊断与覆盖记录，并如实描述未完成状态', () {
+      expect(UnconnectedOrganizationRepository.dependencyNote, contains('未注入'));
       expect(
         UnconnectedOrganizationRepository.dependencyNote,
-        contains('OpenAPI'),
-      );
-      expect(
-        UnconnectedOrganizationRepository.dependencyNote,
-        contains('尚未接入'),
+        contains('PANDORA_API_BASE_URL'),
       );
     });
   });

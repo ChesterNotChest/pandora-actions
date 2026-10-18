@@ -70,11 +70,16 @@ void main() {
 
   Future<void> fillCreateForm(
     WidgetTester tester, {
+    String username = 'li-si',
     String name = '李四',
     String age = '28',
     String phone = '0000-1234',
     String position = '团队长',
   }) async {
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-username')),
+      username,
+    );
     await tester.enterText(find.byKey(const Key('personnel-form-name')), name);
     await tester.enterText(find.byKey(const Key('personnel-form-age')), age);
     await tester.enterText(

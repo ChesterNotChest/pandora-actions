@@ -412,6 +412,50 @@ void main() {
       expect(find.text('D 组'), findsWidgets);
     });
 
+    testWidgets('修改团队成功：提交名称与负责人并重新读取', (tester) async {
+      final fake = adminRepository();
+      await pumpOrganizationPage(tester, repository: fake);
+      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(OrganizationKeys.editTeam));
+      await pumpUntilDialogSubmittable(tester);
+
+      await tester.enterText(
+        find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
+        'A 组改名',
+      );
+      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
+      await pumpUntilDialogClosed(tester);
+      await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
+
+      expect(fake.updatedTeams.single.teamId, 't1');
+      expect(fake.updatedTeams.single.name, 'A 组改名');
+      expect(fake.updatedTeams.single.leaderUserId, 'u-lead1');
+      expect(find.text('A 组改名'), findsWidgets);
+    });
+
+    testWidgets('删除团队：确认后逻辑移除团队节点并保留记录', (tester) async {
+      final fake = adminRepository();
+      await pumpOrganizationPage(tester, repository: fake);
+      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(OrganizationKeys.deleteTeam));
+      await pumpUntilDialogSubmittable(tester);
+      expect(find.textContaining('逻辑删除'), findsWidgets);
+      expect(find.textContaining('成员关系记录保留'), findsWidgets);
+
+      await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
+      await pumpUntilDialogClosed(tester);
+      await pumpUntil(
+        tester,
+        () => find.byKey(OrganizationKeys.teamNode('t1')).evaluate().isEmpty,
+        describe: '已删除团队从组织树移除',
+      );
+
+      expect(fake.deletedTeams.single.teamId, 't1');
+      expect(find.byKey(OrganizationKeys.teamNode('t1')), findsNothing);
+    });
+
     testWidgets('任命负责人：部门一致性不满足时前端拒绝且不调用仓库', (tester) async {
       final fake = adminRepository();
       await pumpOrganizationPage(tester, repository: fake);

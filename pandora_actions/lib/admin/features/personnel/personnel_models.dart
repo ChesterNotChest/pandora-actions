@@ -179,6 +179,7 @@ class Personnel {
   const Personnel({
     required this.id,
     required this.name,
+    this.username = '',
     this.age,
     required this.position,
     required this.phone,
@@ -191,6 +192,9 @@ class Personnel {
 
   /// 姓名。
   final String name;
+
+  /// 登录名（新增人员时由管理员填写；服务端返回的稳定身份字段）。
+  final String username;
 
   /// 年龄；`null` 表示未填写（可空口径未确认，不自行要求必填）。
   final int? age;
@@ -214,6 +218,7 @@ class Personnel {
   Personnel copyWith({
     String? id,
     String? name,
+    String? username,
     int? age,
     bool clearAge = false,
     PositionName? position,
@@ -225,6 +230,7 @@ class Personnel {
     return Personnel(
       id: id ?? this.id,
       name: name ?? this.name,
+      username: username ?? this.username,
       age: clearAge ? null : (age ?? this.age),
       position: position ?? this.position,
       phone: phone ?? this.phone,
@@ -239,6 +245,7 @@ class Personnel {
     return other is Personnel &&
         other.id == id &&
         other.name == name &&
+        other.username == username &&
         other.age == age &&
         other.position == position &&
         other.phone == phone &&
@@ -247,11 +254,13 @@ class Personnel {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, age, position, phone, mbti, status);
+  int get hashCode =>
+      Object.hash(id, name, username, age, position, phone, mbti, status);
 
   @override
   String toString() =>
-      'Personnel($id, $name, ${age ?? '未填写'}, ${position.label}, $phone, '
+      'Personnel($id, $name, $username, ${age ?? '未填写'}, ${position.label}, '
+      '$phone, '
       '${mbti?.label ?? '未填写'}, ${status.label})';
 }
 
@@ -265,12 +274,16 @@ class Personnel {
 @immutable
 class PersonnelDraft {
   const PersonnelDraft({
+    this.username = '',
     required this.name,
     this.age,
     required this.position,
     required this.phone,
     this.mbti,
   });
+
+  /// 登录名：新增时服务端必填；编辑时身份字段不可改写，适配器不会提交它。
+  final String username;
 
   final String name;
   final int? age;
@@ -283,6 +296,7 @@ class PersonnelDraft {
     if (identical(this, other)) return true;
     return other is PersonnelDraft &&
         other.name == name &&
+        other.username == username &&
         other.age == age &&
         other.position == position &&
         other.phone == phone &&
@@ -290,11 +304,12 @@ class PersonnelDraft {
   }
 
   @override
-  int get hashCode => Object.hash(name, age, position, phone, mbti);
+  int get hashCode => Object.hash(username, name, age, position, phone, mbti);
 
   @override
   String toString() =>
-      'PersonnelDraft($name, ${age ?? '未填写'}, ${position.label}, $phone, '
+      'PersonnelDraft($username, $name, ${age ?? '未填写'}, ${position.label}, '
+      '$phone, '
       '${mbti?.label ?? '未填写'})';
 }
 
@@ -517,6 +532,7 @@ class PersonnelAccess {
 
 /// 可定位到字段的校验/失败目标。
 enum PersonnelField {
+  username('登录名'),
   name('姓名'),
   age('年龄'),
   position('职位'),
