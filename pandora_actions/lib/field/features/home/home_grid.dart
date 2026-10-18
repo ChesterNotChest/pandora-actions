@@ -278,11 +278,16 @@ class HomeSectionCard extends StatelessWidget {
   Widget _inCellScroll(Widget panel) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        return SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: panel,
-          ),
+        return CustomScrollView(
+          primary: false,
+          slivers: <Widget>[
+            SliverToBoxAdapter(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: panel,
+              ),
+            ),
+          ],
         );
       },
     );

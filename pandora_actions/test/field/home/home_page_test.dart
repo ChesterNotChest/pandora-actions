@@ -514,6 +514,49 @@ void main() {
   });
 
   group('刷新与重试', () {
+    testWidgets('格内从中段下滑到顶仅滚当前栏目，不拖动整页或触发刷新', (WidgetTester tester) async {
+      final FakeHomeRepository repo = FakeHomeRepository()
+        ..related = <HomeTaskSummary>[
+          for (int i = 1; i <= 10; i++) sampleTask('r$i'),
+        ];
+      await tester.pumpWidget(host(repo));
+      await _flush(tester);
+      final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
+      final ScrollPosition position = tester
+          .state<ScrollableState>(_stackScrollerOf(cell))
+          .position;
+      position.jumpTo(100);
+      await tester.pump();
+      final Map<HomeSectionId, Rect> before = <HomeSectionId, Rect>{
+        for (final HomeSectionId id in HomeSectionId.values)
+          id: _rectOf(tester, id),
+      };
+      final TestGesture gesture = await tester.startGesture(
+        tester.getCenter(_stackOf(cell)),
+      );
+      await gesture.moveBy(const Offset(0, 24));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 50));
+      await tester.pump();
+      expect(position.pixels, lessThan(100));
+      for (final HomeSectionId id in HomeSectionId.values) {
+        expect(_rectOf(tester, id), before[id], reason: id.name);
+      }
+      await gesture.moveBy(const Offset(0, 160));
+      await tester.pump();
+      expect(position.pixels, 0);
+      for (final HomeSectionId id in HomeSectionId.values) {
+        expect(_rectOf(tester, id), before[id], reason: id.name);
+      }
+      await gesture.up();
+      await _flush(tester);
+      expect(repo.relatedCalls, 1);
+      expect(repo.goalsCalls, 1);
+      expect(repo.companyTaskCalls, 1);
+      expect(repo.journalCalls, 1);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('空态也能下拉刷新，四格分别重新读取且仍是四宫格', (WidgetTester tester) async {
       final FakeHomeRepository repo = FakeHomeRepository();
       await tester.pumpWidget(host(repo));
