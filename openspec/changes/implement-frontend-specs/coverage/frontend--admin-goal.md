@@ -1,6 +1,8 @@
 # Coverage — frontend--admin-goal
 
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
+>
+> 2026-10-18 补充：公司十大任务管理端手选配置已由 `align-home-dashboard-content` 清退（删除配置面板/模型/控制器及入口，证据见 `.cache/ui-audit/home-data-final/admin-cleanup-report.md`）。本文件记录的「公司十大目标」展示配置与目标功能不受影响。
 
 Owner: `frontend--admin-goal` DSH（官方 provider=deepseek-official，model=deepseek-flash）
 交付文件见文末「文件清单」。证据分级：代码 / 单元测试 / 控件测试 / 集成检查 / 真实联调。
@@ -20,7 +22,7 @@ Owner: `frontend--admin-goal` DSH（官方 provider=deepseek-official，model=de
 | 未结束池不含已归档 | `goal_controller.dart` `_loadPool` / `_reconcilePool`：即使上游混入已归档记录也过滤；`goal_archive_controller`（归档页）相反只留已归档 | `goal_controller_test.dart` ▸「目标池不呈现已归档目标（即使上游混入）」；`admin_goal_page_test.dart` ▸「已归档目标不出现在目标池」 |
 | 字段与状态范围 | `widgets/goal_table.dart`：表头 `目标原文 / 创建者 / 最近编辑时间 / 状态`（+操作）；`GoalStatusLabel` 只显示「进行中 / 已归档」文字，**不借用** `TaskStatusChip` 的任务四状态与配色；时间为 `AppDate.day`（`YYYY.MM.DD 周X`） | `admin_goal_page_test.dart` ▸「目标池表格只呈现已确认字段与两态状态」（逐字断言 `期限/紧急度/待审核/已驳回/已关闭/未结束` 均不出现，且断言 `2026.09.01 周二`） |
 
-页面不改动右上「公司十大任务」：本 owner 未触碰导航与任务页；该入口由 `frontend--admin-shell` / `frontend--admin-task` 保留（`lib/admin/features/task/admin_company_top_tasks_panel.dart` 仍在，未被我修改）。
+页面不改动右上「公司十大任务」：本 owner 未触碰导航与任务页；该配置已在 `align-home-dashboard-content` 中清退，管理端任务页与导航不再保留公司十大任务手选配置，`company_top_task_*` 文件及配置测试已删除（证据见 `.cache/ui-audit/home-data-final/admin-cleanup-report.md`）。本页负责的公司十大目标展示配置不受影响。
 
 ## 2. Requirement: 十大目标与目标池两栏等高对齐
 

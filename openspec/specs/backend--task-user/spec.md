@@ -77,15 +77,7 @@
 - **THEN** 候选按分页返回全部可查看关联任务，不被主页前十条上限截断
 
 ### Requirement: 首页公司十大任务按东八区业务日与截止时间读取
-任务用户模块 SHALL 为首页右上「公司十大任务」提供独立读取 `GET /api/tasks/assigned/upcoming-home`，返回 `ApiResponse<List<TaskSummaryResponse>>`。当前用户 SHALL 仅由共享 `PermissionService` 从当前凭据解析，接口 SHALL NOT 接收 `userId` 等调用方自报身份，也 SHALL NOT 提供可放宽条数的分页参数。
-
-集合 SHALL 同时满足：任务与当前用户存在有效关联、任务未逻辑删除、当前用户具备该任务的查看权限。任意任务状态 SHALL 均可出现；查询 SHALL NOT 因状态为待审核、已驳回或已关闭而排除任务，也 SHALL NOT 改写任务状态或关联事实。
-
-截止时间 SHALL 按服务端东八区业务日判断：仅保留截止时间落在业务日今天或未来的任务，等价于 `endTime >= 今天 00:00（UTC+08:00）`。因此今天已经过去的时刻仍属于今天并保留，昨天及更早的任务排除；业务日边界以服务端 `BusinessDate`（共享东八区时钟）为准。
-
-结果 SHALL 按截止时间升序，截止时间相同时按任务 id 升序稳定兜底；状态 SHALL NOT 作为本场景的排序键。查询 SHALL 先完成关联、删除、查看权限与日期过滤，再排序，最后应用十条上限；SHALL NOT 先取现有前十条再过滤。超过十条 SHALL 返回排序后的前十条，不足十条 SHALL 返回实际条数，SHALL NOT 伪造、重复或补足数据。
-
-本读取 SHALL NOT 改变 `GET /api/tasks/assigned/home` 的语义或排序：该接口仍是左下「本人关联任务」自动前十条，继续沿用 `backend--task` 的四键任务排序。
+任务用户模块 SHALL 提供 `GET /api/tasks/assigned/upcoming-home`，返回 `ApiResponse<List<TaskSummaryResponse>>`。身份 SHALL 仅由共享 `PermissionService` 从凭据解析，不接收自报身份或可放宽条数的分页参数。集合 SHALL 同时满足当前用户有效关联、任务未删除且有查看权限；全状态保留，不改写状态或关联。日期 SHALL 使用共享 `BusinessDate` 东八区时钟，仅保留 `endTime >= 今天 00:00（UTC+08:00）`。查询 SHALL 先过滤完整候选，再按截止时间和 id 升序排序，最后取最多十条；不足十条返回实际数据，不伪造或重复补足。旧 `/assigned/home` 的集合与四键排序 SHALL 保持不变。
 
 #### Scenario: 身份只取当前登录用户
 - **WHEN** 调用方请求公司十大任务且只提供共享认证凭据

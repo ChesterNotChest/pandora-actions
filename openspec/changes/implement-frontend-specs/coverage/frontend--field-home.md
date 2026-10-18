@@ -1,5 +1,43 @@
 # Coverage — frontend--field-home
 
+## 2026-10-18：首页内容密度最终方案（取代同日 ongoing-only 中间稿）
+
+用户随后推翻了「只隐藏 ongoing、保留原状态行高度/无日期空行」的中间理解，最终要求把首页做成**简洁且足够显示内容的 2×2 内容分区**。此前 `+99` 通过仅是按错误理解执行的中间快照，不再作为最终结果；本节及最终 `+107` 测试/PNG 取代之。
+
+实现：
+
+- `home_grid.dart`：四区共用一个内容面 + 1px 细十字分隔；移除四个独立 `PaperCard`、卡片间距与重复 padding。区标题降为现有 body 档（16 / 600），最多两行。读取状态面板不再叠加 16px padding 与 160px 最小高度。
+- `home_tiles.dart`：四种任务状态一律不构建可见状态标签，真实状态保留在任务行底色与完整 `Semantics` 中；业务原名不拼接、不删除状态词。任务标题 `Text` 自然换行、最多两行并明确省略，点击详情读全文；目标原文完整换行，不省略；日志显示日期 + 3 行正文并可点开全文；任务日期用既有格式和次要色，不再依赖 `OverflowText`。
+- 任务条保留可点击整行与至少 48px 触控高度，不锁原 68/80px 固定高度；标题变长时自然增高。四区等高、区内独立滚动、下拉刷新仲裁与空态/失败区分不变。
+- 公共视觉规范引用既有 `frontend--field-calendar` 月/周任务条仅显示名称的例外，并新增首页四状态无可见标签与首页内容密度局部例外；其他页面不受影响。
+- 首页现在不渲染完整页眉：`FieldPageFrame` 新增明确可选的 `showAppBar=false`（默认仍为标准页眉），无 appBar 时继续使用 SafeArea、下拉刷新、可见性/生命周期与 KeepAlive；`field_home_page.dart` 在顶部安全区后保留 48px 空白操作区，仅在有 `openTaskCreate` 时显示右侧 36px 圆形新建按钮（48px 命中），无动作时保留同一留白。其他页面页眉不变。
+- 数据口径更正（2026-10-18）：右上 `loadCompanyTopTasks` 保留端口名但改为调用 `GET /api/tasks/assigned/upcoming-home`，自动取本人关联、今天/未来最近十条；controller 只过滤今天/未来并取十条，服务端保证截止升序/id 兜底，所有状态保留。左下 `loadMyRelatedTasks` 仍为 `/api/tasks/assigned/home`，取数与四键排序完全不动。
+- 右下 `loadRecentJournals` 保留端口名但改为 `GET /api/journals?creatorId=self&start=today&end=today&page=0&size=1`，只展示今天一条；空态标题「今天还没有写日志」+ 友好提示，无空态重试；有真实 `setJournalFace`/`goToBranch` 时给「写今天的日志」入口；跨天切回强制重取右上/右下，手动刷新重取 today。`HomeCompanyTaskEntry`/管理端手选配置已从 home 模型/端口移除。
+
+新增 `test/field/home/home_density_test.dart`（10 例）：统一内容面/细十字/四区等高、四状态无可见标签+底色+语义+原文、状态不改变卡片高度、自然换行与 body 区标题、360/1.3 浅深点击与两区独立滚动、4 张真实 PNG 审计。`home_page_test.dart`（27 例）新增顶部无页眉/圆形新建入口、今天空态写日志、右下单条日志用例；`home_controller_test.dart`（26 例）新增跨天切回强制重取与当天过滤；`test/api_field/home_api_test.dart`（2 例）改为 upcoming-home + `/api/journals` 当天查询，使用生成的 `apiTasksAssignedUpcomingHomeGet` 已通过。删除临时 `_task_tile_height_probe_test.dart` 与旧 `home_ongoing_compact_test.dart`。`home_visual_audit_test.dart` 显式把审计输出指向 `home-density-final`，`home_audit_support.dart` 的默认输出仍保持 `fixes/shared-home`；`test/core/ui/gesture_and_frame_test.dart` 新增无 appBar 模式安全区/刷新回归。
+
+执行（工作目录 `pandora_actions`）：
+
+```
+flutter analyze --no-pub lib/core/ui/field_page_frame.dart lib/field/pages/field_home_page.dart lib/field/features/home/home_models.dart lib/field/features/home/home_repository.dart lib/field/features/home/home_controller.dart lib/field/features/home/home_grid.dart lib/field/features/home/home_tiles.dart test/field/home test/core/ui/gesture_and_frame_test.dart
+dart format lib/core/ui/field_page_frame.dart lib/field/pages/field_home_page.dart lib/field/features/home test/field/home test/core/ui/gesture_and_frame_test.dart test/api_field/home_api_test.dart
+flutter test --no-pub --concurrency=1 --timeout=30s test/field/home
+flutter test --no-pub --concurrency=1 --timeout=30s test/core/ui/gesture_and_frame_test.dart
+flutter test --no-pub --concurrency=1 --timeout=30s test/api_field/home_api_test.dart
+```
+
+结果：首页 `test exit=0`（`+107: All tests passed!`），构成为控制器 26 + 密度专项 10 + 窄屏/1.3 版式 16 + 页面交互 27 + 既有视觉审计 28；框架 `gesture_and_frame_test` 27 例、API `home_api_test` 2 例通过；全量受影响 analyze `exit=0`、format `16 files (0 changed)`。生成方法 `apiTasksAssignedUpcomingHomeGet` 已由主代理刷新并完成编译。主规格 `frontend--field-home`、admin-task、admin-shell、visual、design-language 与 `implement-frontend-specs` 均 strict valid；`align-home-dashboard-content` delta 的 R4 Scenario 同步与 design-language ADDED INFO 由 delta owner 收尾，本轮未改 delta。format/analyze/test/openspec 日志见 `.cache/ui-audit/home-density-final/`。
+
+真实生产 Widget 截图（`FieldHomePage` + `loadEmbeddedHomeFont`，PNG 非 SVG；混合图含真实空态、读取失败与成功内容）：
+
+* `.cache/ui-audit/home-density-final/390x844-scale-1.0-light-density-mixed.png`
+* `.cache/ui-audit/home-density-final/420x900-scale-1.0-light-density-mixed.png`
+* `.cache/ui-audit/home-density-final/360x800-scale-1.3-dark-density-mixed.png`
+* `.cache/ui-audit/home-density-final/390x844-scale-1.0-light-density-ready.png`（全四区成功；右上 9/21→9/24 排序）
+* `.cache/ui-audit/home-density-final/360x800-scale-1.0-light-empty.png`（今天未写 + 「写今天的日志」入口；左下「个人十大任务」）
+
+边界：只改 `home_grid.dart`、`home_tiles.dart`、`field_home_page.dart`、`core/ui/field_page_frame.dart` 的明确可选无 appBar 模式、`test/field/home/**`、受影响框架测试、本页主规格、本覆盖文件、公共视觉规范与 `frontend--design-language` 的首页局部例外；未改后端/模型/API/数据/排序/路由，未 commit/push/部署。`tasks.md`、`verification.md` 由主代理维护。
+
 ## 2026-10-18：格内下滑隔离复核
 
 首页仍直接使用任务名称、目标原文和日志正文摘要，不新增标题字段或后端约定。用户看到的「任务05 · 已驳回状态样本」来自此前写入的验收 seed 名称；本次只按原种子清单、ID、所有者和旧文案精确清理 8 条任务名称与 2 条目标内容，其他表校验和及任务/目标非名称字段保持不变。不在前端添加删词规则，也不修改真实业务原文。
@@ -11,7 +49,7 @@
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
 Owner: `frontend--field-home` DSH（官方 provider=deepseek-official, model=deepseek-flash）。
-规格：`openspec/specs/frontend--field-home/spec.md`（8 Requirement / 20 Scenario）。
+规格：`openspec/specs/frontend--field-home/spec.md`（12 Requirement / 33 Scenario，含 2026-10-18 的首页内容密度最终方案、顶部无完整页眉例外、右上自动即将到期、个人十大任务标题与今天日志）。
 相关合同：`frontend--design-language`、`frontend--field-navigation`、`backend--goal`、
 `backend--task`、`backend--task-user`、`backend--journal`、`standard--frontend-visual-style`。
 
@@ -19,14 +57,19 @@ Owner: `frontend--field-home` DSH（官方 provider=deepseek-official, model=dee
 
 | 文件 | 内容 |
 |---|---|
-| `pandora_actions/lib/field/pages/field_home_page.dart` | `FieldHomePage`（`const FieldHomePage({Key? key, FieldHomeRepository? repository, FieldHomeClock? clock})`） |
+| `pandora_actions/lib/field/pages/field_home_page.dart` | `FieldHomePage`（`const FieldHomePage({Key? key, FieldHomeRepository? repository, FieldHomeClock? clock})`；顶部 48px 空白操作区与圆形新建入口） |
+| `pandora_actions/lib/core/ui/field_page_frame.dart` | `FieldPageFrame` 新增可选 `showAppBar=false`；默认标准页眉，无 appBar 时仍保留安全区/刷新/可见性 |
 | `pandora_actions/lib/field/features/home/home_models.dart` | 四格标识/固定标题/空态文字、目标与任务与日志视图模型、业务时钟（东八区） |
-| `pandora_actions/lib/field/features/home/home_repository.dart` | `FieldHomeRepository` 应用层端口、`UnconnectedFieldHomeRepository`（四读全部真实失败）、`FieldHomeUnavailable`/`FieldHomeFailure` |
+| `pandora_actions/lib/field/features/home/home_repository.dart` | `FieldHomeRepository` 应用层端口、`UnconnectedFieldHomeRepository`（四读全部真实失败）、`FieldHomeUnavailable`/`FieldHomeFailure`；右上/右下端口名沿用但语义已更新 |
+| `pandora_actions/lib/field/features/home/api/home_api_repository.dart` | 右上 upcoming-home、左下 assigned/home、右下今天 `/api/journals` 的真实适配器 |
 | `pandora_actions/lib/field/features/home/home_controller.dart` | `FieldHomeController`：四格独立状态、单格重试、四格刷新、可见性作废、十条上限与近十天窗口 |
-| `pandora_actions/lib/field/features/home/home_grid.dart` | `HomeFourGrid`（等分 2×2）、`HomeSectionCard`（标题常驻 + 格内状态 + 格内滚动） |
-| `pandora_actions/lib/field/features/home/home_tiles.dart` | `HomeGoalTile`/`HomeTaskTile`/`HomeJournalTile`（全只读；任务点击进详情、日志点击进全文） |
-| `pandora_actions/test/field/home/home_controller_test.dart` | 25 个控制器行为测试（含「未知异常不泄露内部细节」） |
-| `pandora_actions/test/field/home/home_page_test.dart` | 22 个控件/交互测试（含真实 go_router 进入与返回、文案不泄露实现细节） |
+| `pandora_actions/lib/field/features/home/home_grid.dart` | `HomeFourGrid`（统一内容面 + 细十字分隔、等分 2×2）、`HomeSectionCard`（body 区标题 + 独立滚动） |
+| `pandora_actions/lib/field/features/home/home_tiles.dart` | `HomeGoalTile`/`HomeTaskTile`/`HomeJournalTile`（自然换行、四状态无可见标签；任务点击进详情、日志点击进全文） |
+| `pandora_actions/test/field/home/home_controller_test.dart` | 26 个控制器行为测试（含右上今天/未来过滤、右下单条今天、跨天切回强制重取） |
+| `pandora_actions/test/field/home/home_page_test.dart` | 27 个控件/交互测试（含无完整页眉/圆形新建入口、今天空态写日志、右下单条日志） |
+| `pandora_actions/test/field/home/home_density_test.dart` | 10 个统一内容面、四状态无标签、状态高度不变、自然换行、独立滚动/点击与截图审计测试 |
+| `pandora_actions/test/api_field/home_api_test.dart` | 右上 upcoming-home、左下 assigned/home、右下 `/api/journals` 当天查询；2 例通过 |
+| `pandora_actions/test/core/ui/gesture_and_frame_test.dart` | 新增无 appBar 模式安全区、刷新与可见性框架回归 |
 | `.cache/frontend-implementation/contracts/frontend--field-home.md` | 先于实现发布的公共签名与边界 |
 | 本文件 | 覆盖记录 |
 
@@ -176,34 +219,38 @@ DTO、端点、适配、Mock/mock、模拟、替身、服务端、Exception、St
 
 ## 2. 逐 Requirement / Scenario 覆盖
 
-### R1 主页四格固定标题与位置（2 Scenario）
+### R1 主页四格固定标题与位置（3 Scenario）
 
 | Scenario | 实现位置 | 已写测试 | 等级 |
 |---|---|---|---|
 | 四格标题（不出现旧的来源/优先级分区标题） | `home_models.dart` `HomeSectionId`（title 常量）；`home_grid.dart` `HomeFourGrid` 2×2 固定位置 + `HomeSectionCard` 标题常驻 | `home_page_test.dart` › 四宫格版式 › 「四格使用固定大标题与位置，不出现旧口径标题」（四标题各一、左上/右上/左下/右下的相对位置、`来源/优先级/重要紧急` 均不存在）；`home_controller_test.dart` › 四格标识 › 「标题与顺序固定为规格表格」「每格空态说明各不相同且不含旧口径标题」 | 代码 + 测试（本人实跑通过，§1.3） |
-| 按设置展示公司目标（无配置=真实空态，不用替代/模拟目标） | `home_controller.dart` `_journalWindow`/goals build（只保留 `isOngoing`、按配置顺序、取前十条、不补位）；`home_grid.dart` 空态走 `AsyncRegion(empty)` | `home_controller_test.dart` › 每格数据口径 › 「目标只展示进行中配置，归档项移除且不补位」；`home_page_test.dart` › 四宫格读取状态 › 「一格失败、一格空、两格成功」（空态文案为该格自己的 `emptyMessage`） | 代码 + 测试（本人实跑通过，§1.3） |
+| 按设置展示公司目标（无配置=真实空态，不用替代/模拟目标） | `home_controller.dart` goals build（只保留 `isOngoing`、按配置顺序、取前十条、不补位）；`home_grid.dart` 空态走 `AsyncRegion(empty)` | `home_controller_test.dart` › 每格数据口径 › 「目标只展示进行中配置，归档项移除且不补位」；`home_page_test.dart` › 四宫格读取状态 › 「一格失败、一格空、两格成功」（空态文案为该格自己的 `emptyMessage`） | 代码 + 测试（本人实跑通过，§1.3） |
+| 标题更名不改变数据（左下标题「个人十大任务」） | `home_models.dart` `HomeSectionId.myRelatedTasks` 标题；controller related build 与 `loadMyRelatedTasks` 未改 | `home_controller_test.dart` › 四格标识 › 「标题与顺序固定为规格表格」；› 每格数据口径 › 关联任务顺序/不足十条 | 代码 + 测试（首页 107 通过） |
 
-### R2 公司十大任务读取管理端设置（2 Scenario）
+### R2 公司十大任务展示本人即将到期任务（3 Scenario）
 
 | Scenario | 实现位置 | 已写测试 | 等级 |
 |---|---|---|---|
-| 按设置展示（≤10、顺序与显示设置来自管理端） | `home_controller.dart` companyTasks build（`showInHome` 过滤 → 保持配置顺序 → `take(10)`）；`home_tiles.dart` `HomeTaskTile` 如实呈现状态 | `home_controller_test.dart` › 每格数据口径 › 「公司任务按管理端显示开关过滤、保留已关闭状态、不补位」（含已关闭任务保留、关闭项不出现、无中间空位） | 代码 + 测试（本人实跑通过，§1.3） |
-| 不按个人收到的任务替换 | 结构保证：右上只调用 `loadCompanyTopTasks()`，与 `loadMyRelatedTasks()` 是两个独立端口与两个独立格 | `home_controller_test.dart` › 首屏读取 › 「四格各自读取一次，各自呈现自己的数据」（两格数据互不影响）；`home_page_test.dart` › 四格读取状态 › 「单格重试只重读该格」 | 代码 + 测试（本人实跑通过，§1.3） |
+| 自动取今天与未来（服务端截止升序/id 兜底、最多十条） | `home_controller.dart` `_upcomingTasks`（只过滤 due>=今天、取10、保持服务端顺序）；`home_api_repository.dart` 调 `apiTasksAssignedUpcomingHomeGet` | `home_controller_test.dart` › 每格数据口径 › 「右上只保留截止今天/未来的任务，保持服务端顺序，最多十条且保留关闭态」；`home_api_test.dart` 路径/映射 2 例通过 | 代码 + 测试 |
+| 所有状态均可 | `_upcomingTasks` 不按 status 过滤；`HomeTaskTile` 只换底色/语义 | 同上：today-closed 保留；`home_density_test.dart` 四状态无可见标签/底色/语义 | 代码 + 测试 |
+| 服务端排除无效项 | 专用 upcoming-home 端点负责删除/不可见/无效关联；页面不再扫描全量任务 | `home_api_test.dart` 请求路径/映射；controller 只过滤与截断 | 代码 + 测试 |
 
-### R3 个人关联任务展示前十条（3 Scenario）
+### R3 个人关联任务展示前十条（4 Scenario，可见标题「个人十大任务」）
 
 | Scenario | 实现位置 | 已写测试 | 等级 |
 |---|---|---|---|
 | 关联任务超过十条 | `home_controller.dart` related build（保持服务端顺序、`take(10)`，**不重排**、不实现 `backend--task` 比较键） | `home_controller_test.dart` › 每格数据口径 › 「本人关联任务保持服务端顺序并只取前十条（不重排、不补足）」（故意打乱状态与时间，仍保持 r1..r10 到达顺序） | 代码 + 测试（本人实跑通过，§1.3） |
 | 关联任务不足十条 | 同上（不补足） | 同上 › 「关联任务不足十条时只展示已有条目」 | 代码 + 测试（本人实跑通过，§1.3） |
 | 不由本人维护 | 页面无勾选/排序/维护入口；端口只读；与个人十大名单（他人 capability）无数据通道 | `home_page_test.dart` › 只读与详情跳转 › 「主页不提供编辑与「全部」入口」（无 `PaperTextField/TextField/EditableText`、无「全部/编辑/保存/新增/删除」文字） | 代码 + 测试（本人实跑通过，§1.3） |
+| 标题与自动列表一致 | 页面仍无选择/排序/移除控件；标题纯展示 | `home_page_test.dart` › 「主页不提供编辑与「全部」入口」 | 代码 + 测试 |
 
-### R4 本人日志展示近十个自然日（2 Scenario）
+### R4 今天的日志摘要（3 Scenario）
 
 | Scenario | 实现位置 | 已写测试 | 等级 |
 |---|---|---|---|
-| 日期范围与顺序（今天及之前九天、日期倒序） | `home_controller.dart` `_journalWindow`（按 `FieldHomeClock` 东八区业务日过滤 [今天-9, 今天]、日期倒序、`take(10)`） | `home_controller_test.dart` › 每格数据口径 › 「日志只保留今天及之前九天，日期倒序，缺失日期不补足」（固定 2026-09-20：排除十天前/更早/明天） | 代码 + 测试（本人实跑通过，§1.3） |
-| 缺失日期不补足（更早记录不补位） | 同上（窗口外一律丢弃，不向更早取记录） | 同上 › 「日志不足十条时按实际天数呈现，不向更早日期补足」（4 天 → 4 条） | 代码 + 测试（本人实跑通过，§1.3） |
+| 今天有日志（只一条、点击只读全文） | `home_api_repository.dart` `apiJournalsGet(creatorId,start=end=today,page=0,size=1)`；`home_controller.dart` `_todayJournal` 过滤今天并 take(1)；`HomeJournalTile` 摘要/点击全文 | `home_controller_test.dart` › 「右下只展示今天的一条日志，历史与未来都不补位」；`home_page_test.dart` › 「右下只展示今天的一条日志，历史不入格」 | 代码 + 测试（首页 107 通过） |
+| 今天没有日志（友善提示、无空态重试、可写日志） | `HomeSectionId.emptyTitle/emptyMessage`；`home_grid.dart` 空态 `emptyAction` 只在真实导航存在时给 `写今天的日志`；`field_home_page.dart` `setJournalFace`+`goToBranch` | `home_page_test.dart` › 「今天没有日志时是友善空态，写日志入口走既有导航」；`home_narrow_layout_test.dart` 空态写入口且无重试 | 代码 + 测试 |
+| 跨天与刷新（按新今天重取，不沿用昨天） | `home_controller.setVisible` 跨天强制重读右上/右下；`refreshAll` 重取 | `home_controller_test.dart` › 「跨天后切回只强制重读右上/右下，左上/左下保持」 | 代码 + 测试 |
 
 ### R5 主页摘要允许详情阅读（2 Scenario）
 
