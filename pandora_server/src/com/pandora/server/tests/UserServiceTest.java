@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
@@ -34,12 +35,14 @@ class UserServiceTest {
     private static final AtomicLong IDS = new AtomicLong(2000);
 
     private final InMemoryUserRepository repository = new InMemoryUserRepository();
+    private final List<Long> revokedUserIds = new ArrayList<>();
 
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(repository, TestPermissions.forUsers(repository));
+        userService = new UserService(repository, TestPermissions.forUsers(repository),
+                revokedUserIds::add);
     }
 
     private User givenUser(String username, Position position) {
@@ -68,6 +71,13 @@ class UserServiceTest {
 
         assertNotNull(delivered.initialPassword());
         assertTrue(delivered.initialPassword().length() >= 8);
+        // record 默认 toString 会带出一次性口令；响应日志不得泄露。
+        assertFalse(delivered.toString().contains(delivered.initialPassword()));
+        // 覆写 toString 不改变 JSON 交付：接口仍一次性返回该口令。
+        String json = tools.jackson.databind.json.JsonMapper.builder()
+                .build()
+                .writeValueAsString(delivered);
+        assertTrue(json.contains(delivered.initialPassword()));
         User stored = repository.findById(delivered.userId()).orElseThrow();
         // 交付的口令与存储的散列对得上，但存储里没有明文。
         assertTrue(repository.passwordMatches(stored, delivered.initialPassword()));
@@ -218,6 +228,8 @@ class UserServiceTest {
         // 记录仍在表里。
         assertEquals(1, repository.findAll().stream()
                 .filter(user -> user.getUsername().equals("staff")).count());
+        // 停用同时撤销该用户的全部会话。
+        assertTrue(revokedUserIds.contains(staff.getId()));
     }
 
     @Test
@@ -289,5 +301,47 @@ class UserServiceTest {
 
         assertEquals(peer.getId(), detail.userId());
         assertEquals("peer", detail.username());
+    }
+
+    @Test
+    @DisplayName("本人改密：核验当前口令后写新散列，旧口令失效并撤销全部会话")
+    void changeOwnPasswordRevokesAllSessions() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        userService.changeOwnPassword(actor(staff), "initial-password", "new-password-1");
+
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertTrue(repository.passwordMatches(stored, "new-password-1"));
+        assertFalse(repository.passwordMatches(stored, "initial-password"));
+        assertEquals(List.of(staff.getId()), revokedUserIds);
+    }
+
+    @Test
+    @DisplayName("本人改密失败：当前口令不变、不撤销会话")
+    void failedPasswordChangeChangesNothing() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> userService.changeOwnPassword(actor(staff), "wrong-password", "new-password-1"));
+
+        assertEquals("UNAUTHENTICATED", error.code());
+        assertTrue(repository.passwordMatches(
+                repository.findById(staff.getId()).orElseThrow(), "initial-password"));
+        assertTrue(revokedUserIds.isEmpty());
+    }
+
+    @Test
+    @DisplayName("管理员重置他人密码：旧口令失效、新口令一次性交付并撤销目标全部会话")
+    void resetPasswordRevokesTargetSessions() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+
+        UserDtos.InitialPasswordDelivered delivered =
+                userService.resetPassword(actor(admin), staff.getId());
+
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertTrue(repository.passwordMatches(stored, delivered.initialPassword()));
+        assertFalse(repository.passwordMatches(stored, "initial-password"));
+        assertEquals(List.of(staff.getId()), revokedUserIds);
     }
 }

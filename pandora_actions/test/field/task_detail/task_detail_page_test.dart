@@ -1,0 +1,769 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_body.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
+import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
+import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
+import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
+
+import 'fakes.dart';
+
+/// 按字段标签定位输入框（PaperTextField 的 label 是字段的可访问名称）。
+Finder fieldWithLabel(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(TextFormField));
+
+/// 让 SnackBar 的自动关闭计时器走完，避免测试结束时留下未完成的计时器。
+Future<void> drainSnackBar(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+}
+
+Future<void> pumpPage(
+  WidgetTester tester, {
+  required TaskDetailRepository repository,
+  TaskAssigneeDirectory? directory,
+  TaskDetailSource source = TaskDetailSource.unknown,
+  VoidCallback? onBack,
+  bool tallViewport = true,
+}) async {
+  if (tallViewport) {
+    // 详情页比默认 600 逻辑像素的测试窗口高。默认窗口下 ListView 只构建首屏可见的
+    // 卡片，靠后的区块（关联人、时间、可执行的操作）根本不在树上 —— 断言会把
+    // 「还没滚动到」误判成「页面没渲染」。内容断言用一个够高的窗口让整页一次可见；
+    // 小屏下「滚动即可到达」由专门的用例覆盖。
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+  final FieldPageVisibilityController controller =
+      FieldPageVisibilityController();
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light(),
+      home: FieldPageScope(
+        controller: controller,
+        isVisible: true,
+        child: TaskDetailBody(
+          taskId: 't1',
+          repository: repository,
+          assigneeDirectory: directory ?? FakeAssigneeDirectory(),
+          source: source,
+          onBack: onBack,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('可见属性（Requirement 1）', () {
+    testWidgets('名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比', (
+      WidgetTester tester,
+    ) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('整理季度任务台账'), findsOneWidget);
+      expect(find.text('进行中'), findsWidgets); // 名称卡与进度区都显示真实状态
+      expect(find.text('把本季度所有任务的起止时间与关联人核对一遍。'), findsOneWidget);
+      expect(find.text('李二'), findsOneWidget);
+      expect(find.text('王三'), findsOneWidget);
+      expect(find.text('2026.09.15 周二'), findsOneWidget);
+      expect(find.text('2026.09.01 周二'), findsOneWidget);
+
+      expect(find.textContaining('%'), findsNothing, reason: '进度不换算百分比');
+      expect(find.textContaining('优先级'), findsNothing);
+      expect(find.textContaining('紧急'), findsNothing);
+      expect(find.textContaining('职称'), findsNothing);
+      // 页眉不重复显示「任务详情」这类页面类型标题。
+      expect(find.text('任务详情'), findsNothing);
+    });
+
+    testWidgets('详情未填写与无关联人时如实说明，不编造内容', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(detail: '   ', assignees: const <TaskPerson>[]),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('未填写'), findsOneWidget);
+      expect(find.text('暂无关联人'), findsOneWidget);
+    });
+
+    testWidgets('四种状态各自如实呈现，不把待审核伪装成进行中', (WidgetTester tester) async {
+      for (final TaskStatus status in TaskStatus.values) {
+        final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+          view: buildView(
+            name: '任务-${status.name}',
+            status: status,
+            viewerRole: TaskViewerRole.other,
+          ),
+        );
+        await pumpPage(tester, repository: repository);
+        expect(find.text(status.label), findsWidgets, reason: '$status 必须如实显示');
+        expect(find.text('任务-${status.name}'), findsOneWidget);
+      }
+    });
+  });
+
+  group('读取状态（失败、无权限、不存在都不是空任务）', () {
+    testWidgets('加载中给出进行中文字', (WidgetTester tester) async {
+      final Completer<void> gate = Completer<void>();
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      )..loadGate = gate;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: TaskDetailBody(
+            taskId: 't1',
+            repository: repository,
+            assigneeDirectory: FakeAssigneeDirectory(),
+          ),
+        ),
+      );
+      await tester.pump(); // 首帧后触发读取
+      await tester.pump();
+
+      expect(find.text('正在读取任务'), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('整理季度任务台账'), findsOneWidget);
+    });
+
+    testWidgets('未注入适配器：显示当前服务暂不可用并提供重试', (WidgetTester tester) async {
+      await pumpPage(
+        tester,
+        repository: const UnavailableTaskDetailRepository(),
+      );
+
+      expect(find.text('加载失败'), findsOneWidget);
+      expect(find.text('当前服务暂不可用，请稍后再试。'), findsOneWidget);
+      expect(find.text('重新读取'), findsOneWidget);
+      expect(find.text('整理季度任务台账'), findsNothing);
+    });
+
+    testWidgets('失败后重试可恢复真实内容', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      )..failLoad = TaskDetailFailure.fromCode('INTERNAL_ERROR');
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('服务处理失败，请稍后重试。'), findsOneWidget);
+      expect(repository.loadCount, 1);
+
+      repository.failLoad = null;
+      await tester.tap(find.text('重新读取'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('整理季度任务台账'), findsOneWidget);
+      expect(repository.loadCount, 2);
+    });
+
+    testWidgets('不存在：明确说明、不提供无意义重试、不显示任何任务内容', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      )..failLoad = TaskDetailFailure.notFound;
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('任务不存在'), findsOneWidget);
+      expect(find.text('该任务不存在，或已被删除。'), findsOneWidget);
+      expect(find.text('重新读取'), findsNothing);
+      expect(find.text('整理季度任务台账'), findsNothing);
+      // 仍有返回入口（页眉）。
+      expect(find.byTooltip('返回上一页'), findsOneWidget);
+    });
+
+    testWidgets('无权限：显示没有查看权限与返回入口，不显示内容', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      )..failLoad = TaskDetailFailure.forbidden;
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('没有查看权限'), findsOneWidget);
+      expect(find.text('当前账号没有查看或执行该操作的权限。'), findsOneWidget);
+      expect(find.text('返回'), findsOneWidget);
+      expect(find.text('整理季度任务台账'), findsNothing);
+    });
+  });
+
+  group('审核动作（待审核 + 严格上级）', () {
+    testWidgets('严格上级接受后进行中，并给出成功文字', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.strictSuperior,
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('接受'), findsOneWidget);
+      expect(find.text('驳回'), findsOneWidget);
+
+      await tester.tap(find.text('接受'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'accept']);
+      expect(find.text('进行中'), findsWidgets);
+      expect(find.text('已接受，任务进入进行中。'), findsOneWidget);
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('严格上级驳回后转为已驳回，不显示完成时间', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.strictSuperior,
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('驳回'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'reject']);
+      expect(find.text('已驳回'), findsWidgets);
+      expect(find.text('完成时间'), findsNothing);
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('创建者看不到审核入口，只看到等待审核的真实说明', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.creator,
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('接受'), findsNothing);
+      expect(find.text('驳回'), findsNothing);
+      expect(find.text('修改并重新提交'), findsNothing, reason: '待审核不能靠编辑绕成进行中');
+      expect(find.text('等待严格高于你的上级审核；审核通过前不会进入进行中。'), findsOneWidget);
+    });
+
+    testWidgets('没有可用上级时如实提示缺少审核人', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.creator,
+          reviewerAvailable: false,
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('当前没有具备资格的上级可审核，任务保持待审核。'), findsOneWidget);
+      expect(find.text('待审核'), findsWidgets);
+    });
+
+    testWidgets('并发冲突：接受失败后状态仍是待审核并提示刷新', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.strictSuperior,
+        ),
+      )..failAction['accept'] = TaskDetailFailure.fromCode('STATE_CONFLICT');
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('接受'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('操作未完成'), findsOneWidget);
+      expect(find.text('任务状态已经变化，请刷新后重试。'), findsOneWidget);
+      expect(find.text('待审核'), findsWidgets);
+      expect(find.text('已接受，任务进入进行中。'), findsNothing);
+    });
+  });
+
+  group('修改并重新提交（已驳回 + 创建者）', () {
+    testWidgets('名称为空时给出字段错误文字且不发请求', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      expect(find.text('提交'), findsOneWidget);
+
+      await tester.enterText(fieldWithLabel('任务名称'), '');
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('请填写任务名称'), findsOneWidget);
+      expect(find.text('请先修正标出的字段。'), findsOneWidget);
+      expect(repository.calls, <String>['load'], reason: '本地校验不通过不得发请求');
+    });
+
+    testWidgets('日期格式非法时给出明确格式文字，不发请求', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(fieldWithLabel('截止时间'), '明天');
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('日期格式应为 YYYY.MM.DD，例：2026.09.01'), findsOneWidget);
+      expect(repository.calls, <String>['load']);
+    });
+
+    testWidgets('合法修改提交后按服务端判定进入待审核（编辑没有绕过审核）', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      )..resubmitStatus = TaskStatus.pendingReview;
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(fieldWithLabel('任务名称'), '修好之后的任务');
+      await tester.enterText(fieldWithLabel('详情'), '补充了核对说明。');
+      await tester.enterText(fieldWithLabel('截止时间'), '2026.09.20');
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'resubmit']);
+      expect(repository.lastDraft?.name, '修好之后的任务');
+      expect(repository.lastDraft?.detail, '补充了核对说明。');
+      expect(repository.lastDraft?.deadline, DateTime(2026, 9, 20));
+      expect(find.text('待审核'), findsWidgets);
+      expect(find.text('修好之后的任务'), findsOneWidget);
+      expect(find.text('提交'), findsNothing, reason: '提交成功后退出编辑');
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('按审核起始层无需审核时可直接进行中（状态由服务端给出）', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      )..resubmitStatus = TaskStatus.ongoing;
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldWithLabel('任务名称'), '无需审核的任务');
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('进行中'), findsWidgets);
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('部分成功如实说明内容已保存、关联人更新未完成', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository =
+          FakeTaskDetailRepository(view: buildView(status: TaskStatus.rejected))
+            ..failAction['resubmit'] = const TaskDetailFailure(
+              TaskDetailFailureKind.serverError,
+              message: '任务内容已保存，关联人员更新未完成，请核对后重试。',
+              partialSaved: true,
+            );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldWithLabel('任务名称'), '已保存内容');
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('任务内容已保存，关联人员更新未完成，请核对后重试。'), findsOneWidget);
+      expect(find.text('部分操作已完成'), findsOneWidget);
+      expect(find.text('提交'), findsOneWidget, reason: '失败后保留草稿供核对');
+      expect(repository.calls, <String>['load', 'resubmit']);
+    });
+
+    testWidgets('服务端校验失败：字段错误展示且草稿保留', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository =
+          FakeTaskDetailRepository(view: buildView(status: TaskStatus.rejected))
+            ..failAction['resubmit'] = TaskDetailFailure.fromCode(
+              'VALIDATION_FAILED',
+              fieldErrors: const <TaskDraftField, String>{
+                TaskDraftField.name: '名称不符合要求',
+              },
+            );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldWithLabel('任务名称'), '仍然不合法');
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('名称不符合要求'), findsOneWidget);
+      expect(find.text('提交'), findsOneWidget, reason: '失败后仍留在编辑态');
+      expect(find.text('已驳回'), findsWidgets);
+      expect(repository.lastDraft?.name, '仍然不合法');
+    });
+
+    testWidgets('关联人：只读展示与编辑态移除、浮层选择（真实交互）', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      final FakeAssigneeDirectory directory = FakeAssigneeDirectory();
+      await pumpPage(tester, repository: repository, directory: directory);
+
+      expect(find.text('李二'), findsOneWidget);
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+
+      // 移除一名关联人（真实编辑动作，只改草稿）。
+      await tester.tap(find.byTooltip('移除 李二'));
+      await tester.pumpAndSettle();
+      expect(find.text('李二'), findsNothing);
+
+      // 通过浮层从目录中选回（点第一项：李二）。
+      await tester.tap(find.text('添加关联人'));
+      await tester.pumpAndSettle();
+      expect(directory.queries, isNotEmpty);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('李二'), findsOneWidget);
+    });
+
+    testWidgets('关联人目录未接入时浮层如实报失败，不显示成「没有可选人员」', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        directory: const UnavailableTaskAssigneeDirectory(),
+      );
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('添加关联人'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('当前服务暂不可用，请稍后再试。'), findsOneWidget);
+      expect(find.text('没有可关联的人员'), findsNothing);
+      expect(find.text('重试'), findsOneWidget);
+    });
+
+    testWidgets('非创建者看不到重提入口', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.rejected,
+          viewerRole: TaskViewerRole.other,
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('修改并重新提交'), findsNothing);
+      expect(find.text('等待任务创建者修改后重新提交。'), findsOneWidget);
+    });
+  });
+
+  group('终止（进行中 + 创建者）', () {
+    testWidgets('确认对话框：取消不产生请求；确认后已关闭并记录完成时间', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.ongoing),
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('终止（标记完成）'));
+      await tester.pumpAndSettle();
+      expect(find.text('终止任务？'), findsOneWidget);
+
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(repository.calls, <String>['load']);
+      expect(find.text('进行中'), findsWidgets);
+
+      await tester.tap(find.text('终止（标记完成）'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('终止'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'terminate']);
+      expect(find.text('已关闭'), findsWidgets);
+      expect(find.text('完成时间'), findsOneWidget);
+      expect(find.text('2026.09.20 周日'), findsOneWidget);
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('进行中任务的严格上级不能终止', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.ongoing,
+          viewerRole: TaskViewerRole.strictSuperior,
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('终止（标记完成）'), findsNothing);
+      expect(find.text('任务正在执行中。'), findsOneWidget);
+    });
+
+    testWidgets('已关闭任务没有任何动作，并明确说明不能重提或终止', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.closed,
+          completedAt: DateTime(2026, 9, 20),
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(find.text('终止（标记完成）'), findsNothing);
+      expect(find.text('修改并重新提交'), findsNothing);
+      expect(find.text('接受'), findsNothing);
+      expect(find.text('驳回'), findsNothing);
+      expect(find.text('任务已关闭：不能重新提交，也不能再次终止。'), findsOneWidget);
+      expect(find.text('完成时间'), findsOneWidget);
+    });
+  });
+
+  group('刷新与可见性（design-language）', () {
+    testWidgets('刷新入口接到本页读取：数据区重试与下拉共用同一次读取协调', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      await pumpPage(tester, repository: repository);
+      expect(repository.loadCount, 1);
+
+      // 本页必须把统一刷新容器接上（下拉手势与无障碍刷新动作都在 core/ui 的
+      // 共用组件里，由它的测试覆盖）；这里验证接上之后**真的重新读取当前任务**：
+      // 数据区重试与下拉走的是同一个 refresh 链。
+      final FieldPageFrame frameWidget = tester.widget<FieldPageFrame>(
+        find.byType(FieldPageFrame),
+      );
+      expect(frameWidget.onRefresh, isNotNull, reason: '页面必须接入统一刷新容器');
+
+      final FieldPageFrameState frame = tester.state<FieldPageFrameState>(
+        find.byType(FieldPageFrame),
+      );
+      await frame.retry();
+      await tester.pumpAndSettle();
+      expect(repository.loadCount, 2, reason: '刷新入口要重新读取当前任务');
+      expect(find.text('整理季度任务台账'), findsWidgets);
+    });
+
+    testWidgets('刷新失败保留旧内容并给出可读的失败文字', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      await pumpPage(tester, repository: repository);
+      expect(repository.loadCount, 1);
+
+      repository.failLoad = const TaskDetailFailure(
+        TaskDetailFailureKind.serverError,
+        message: '服务处理失败，请稍后重试。',
+      );
+      final FieldPageFrameState frame = tester.state<FieldPageFrameState>(
+        find.byType(FieldPageFrame),
+      );
+      await frame.retry();
+      await tester.pumpAndSettle();
+
+      expect(find.text('读取失败'), findsOneWidget);
+      expect(find.text('服务处理失败，请稍后重试。'), findsOneWidget);
+      expect(find.text('整理季度任务台账'), findsWidgets, reason: '旧内容必须保留');
+    });
+
+    testWidgets('小屏：首屏之外的区块不被丢失，滚动即可到达', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.strictSuperior,
+        ),
+      );
+      await pumpPage(tester, repository: repository, tallViewport: false);
+
+      // 600 高窗口下操作区在首屏之外（ListView 惰性构建）：这里先确认它确实
+      // 还没进树，再确认滚动后出现且可点 —— 「看不到」不等于「没有」。
+      expect(find.text('接受'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('接受'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('接受'), findsOneWidget);
+      expect(find.text('驳回'), findsOneWidget);
+
+      // 滚动到底后，最下面的时间与操作区都在树上。
+      await tester.scrollUntilVisible(
+        find.text('截止时间'),
+        -240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('截止时间'), findsOneWidget);
+    });
+
+    testWidgets('不可见时不请求也不显示加载态；变为可见后只请求一次', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      final FieldPageVisibilityController visibility =
+          FieldPageVisibilityController(visible: false);
+      final GlobalKey<State<TaskDetailBody>> key =
+          GlobalKey<State<TaskDetailBody>>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: FieldPageScope(
+            controller: visibility,
+            isVisible: false,
+            child: TaskDetailBody(
+              key: key,
+              taskId: 't1',
+              repository: repository,
+              assigneeDirectory: FakeAssigneeDirectory(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repository.loadCount, 0);
+      expect(find.text('正在读取任务'), findsNothing);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: FieldPageScope(
+            controller: visibility,
+            isVisible: true,
+            child: TaskDetailBody(
+              key: key,
+              taskId: 't1',
+              repository: repository,
+              assigneeDirectory: FakeAssigneeDirectory(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repository.loadCount, 1);
+      expect(find.text('整理季度任务台账'), findsOneWidget);
+    });
+  });
+
+  group('返回来源与未保存修改', () {
+    testWidgets('有未保存修改时返回需要确认；取消则留在编辑态', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      bool left = false;
+      await pumpPage(
+        tester,
+        repository: repository,
+        onBack: () => left = true,
+        source: TaskDetailSource.calendar,
+      );
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.enterText(fieldWithLabel('任务名称'), '改了一半');
+
+      await tester.tap(find.byTooltip('返回上一页'));
+      await tester.pumpAndSettle();
+      expect(find.text('放弃未提交的修改？'), findsOneWidget);
+
+      await tester.tap(find.text('继续编辑'));
+      await tester.pumpAndSettle();
+      expect(left, isFalse);
+      expect(find.text('提交'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('返回上一页'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('放弃并返回'));
+      await tester.pumpAndSettle();
+      expect(left, isTrue);
+    });
+
+    testWidgets('没有未保存修改时返回不弹确认', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      bool left = false;
+      await pumpPage(
+        tester,
+        repository: repository,
+        onBack: () => left = true,
+        source: TaskDetailSource.home,
+      );
+
+      await tester.tap(find.byTooltip('返回上一页'));
+      await tester.pumpAndSettle();
+
+      expect(left, isTrue);
+      expect(find.text('放弃未提交的修改？'), findsNothing);
+    });
+
+    testWidgets('页眉不提供刷新入口', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      await pumpPage(tester, repository: repository);
+
+      expect(PageHeader.exposesRefreshAction, isFalse);
+      expect(find.byTooltip('刷新'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is PaperIconButton &&
+              widget.glyph == PaperGlyph.refreshHint,
+        ),
+        findsNothing,
+      );
+    });
+  });
+
+  group('构造约定（路由 owner 接线）', () {
+    testWidgets('FieldTaskDetailPage 可 const 构造且 repository 可选注入', (
+      WidgetTester tester,
+    ) async {
+      const FieldTaskDetailPage page = FieldTaskDetailPage(taskId: 't1');
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: page));
+      await tester.pumpAndSettle();
+
+      // 未注入适配器：如实报不可用，不显示空任务。
+      expect(find.text('当前服务暂不可用，请稍后再试。'), findsOneWidget);
+      expect(find.text('整理季度任务台账'), findsNothing);
+    });
+
+    testWidgets('导航契约里的 TaskDetailPage(id:) 兼容入口行为一致', (
+      WidgetTester tester,
+    ) async {
+      const TaskDetailPage page = TaskDetailPage(id: 't1');
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: page));
+      await tester.pumpAndSettle();
+
+      expect(find.text('当前服务暂不可用，请稍后再试。'), findsOneWidget);
+    });
+
+    testWidgets('注入适配器后呈现真实读取结果', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: FieldTaskDetailPage(taskId: 't1', repository: repository),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('整理季度任务台账'), findsOneWidget);
+      expect(repository.calls, <String>['load']);
+    });
+  });
+}

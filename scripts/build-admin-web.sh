@@ -4,6 +4,8 @@
 #
 # 用法（Git Bash / WSL / Linux）：
 #   ./scripts/build-admin-web.sh
+# Windows 推荐从仓库根运行 python scripts/ci/run_checks.py frontend-build。
+# 直接在 Git Bash 中调用时，PYTHON_BIN 须指向可用的 Python 3，避免系统占位程序。
 #
 # 若 flutter 不在 PATH 上，用环境变量指定：
 #   FLUTTER_BIN=/e/flutter/bin/flutter ./scripts/build-admin-web.sh
@@ -26,6 +28,11 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# 参数自动转换已关闭；Windows 原生 Python 不能使用 /e/... 这样的 MSYS 路径。
+# Git Bash 与原生工具都接受 E:/...；Linux 上没有 cygpath，保持原路径。
+if command -v cygpath >/dev/null 2>&1; then
+  REPO_ROOT="$(cygpath -m "${REPO_ROOT}")"
+fi
 
 # 管理端挂载路径 —— 必须与 pandora_server 中 AdminWebConfig.ADMIN_PATH 一致。
 # 两者成对修改：改这里必须改那里，反之亦然。
@@ -50,12 +57,35 @@ if ! command -v "${FLUTTER_BIN}" >/dev/null 2>&1 && [ ! -f "${FLUTTER_BIN}" ]; t
   exit 1
 fi
 
+# 与 Flutter 来自同一 SDK；仅配置 FLUTTER_BIN 的环境也可运行预算门禁。
+if [ -z "${DART_BIN:-}" ]; then
+  if command -v dart >/dev/null 2>&1; then
+    DART_BIN="dart"
+  else
+    FLUTTER_EXECUTABLE="$(command -v "${FLUTTER_BIN}" || printf '%s' "${FLUTTER_BIN}")"
+    DART_BIN="$(dirname "${FLUTTER_EXECUTABLE}")/dart"
+    if [ ! -f "${DART_BIN}" ]; then
+      DART_BIN="${DART_BIN}.bat"
+    fi
+  fi
+fi
+if ! command -v "${DART_BIN}" >/dev/null 2>&1 && [ ! -f "${DART_BIN}" ]; then
+  echo "!! 找不到 Dart：${DART_BIN}；请通过 DART_BIN 指定 Flutter SDK 中的 Dart。" >&2
+  exit 1
+fi
+
 echo "==> 构建管理端 Web 产物"
 cd "${CLIENT_DIR}"
+BACKEND_DEFINES=()
+if [ -n "${PANDORA_API_BASE_URL:-}" ]; then
+  BACKEND_DEFINES+=("--dart-define=PANDORA_API_BASE_URL=${PANDORA_API_BASE_URL}")
+fi
 "${FLUTTER_BIN}" build web \
+  --release \
   -t "${ENTRYPOINT}" \
   --base-href="${ADMIN_BASE_HREF}" \
-  --no-web-resources-cdn
+  --no-web-resources-cdn \
+  "${BACKEND_DEFINES[@]}"
 
 if [ ! -f "build/web/index.html" ]; then
   echo "!! 构建产物缺失：build/web/index.html" >&2
@@ -80,9 +110,16 @@ else
 fi
 
 echo "==> 部署到 ${TARGET_DIR}"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+echo "==> 生成并校验 HTTP 预压缩资源与校验清单"
+"${PYTHON_BIN}" "${REPO_ROOT}/scripts/precompress_admin_web.py" --web-dir build/web
+"${DART_BIN}" run tool/check_entrypoint_isolation.dart
+"${DART_BIN}" run tool/check_web_release.dart --build-dir build/web --base-href "${ADMIN_BASE_HREF}"
+
 rm -rf "${TARGET_DIR}"
 mkdir -p "${TARGET_DIR}"
 cp -r build/web/. "${TARGET_DIR}/"
+"${PYTHON_BIN}" "${REPO_ROOT}/scripts/precompress_admin_web.py" --web-dir "${TARGET_DIR}" --check
 
 echo "==> 完成。产物大小：$(du -sh "${TARGET_DIR}" | cut -f1)"
 echo "    该目录已被 .gitignore 忽略，不会进入版本库。"

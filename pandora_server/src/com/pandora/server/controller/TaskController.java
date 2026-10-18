@@ -15,6 +15,7 @@ import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -105,6 +106,14 @@ public class TaskController {
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId) {
         return ApiResponse.ok(taskService.detail(actorId(token), taskId));
+    }
+
+    @DeleteMapping("/{taskId}")
+    public ApiResponse<Void> disable(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @PathVariable long taskId) {
+        taskService.disable(actorId(token), taskId);
+        return ApiResponse.ok();
     }
 
     @PutMapping("/{taskId}")

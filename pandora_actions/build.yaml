@@ -39,5 +39,5 @@ targets:
           # 两端共用同一份客户端：契约里只有服务端接口，
           # 员工端与管理端各自挑选需要的部分调用。
           build_only_models: false
-          # 中文等非 ASCII 内容保持原样，不做转义
+          # path/operation 的正则白名单；空列表表示不过滤任何接口。
           include_paths: []
