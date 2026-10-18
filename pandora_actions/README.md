@@ -55,6 +55,13 @@ flutter build web -t lib/main_admin.dart \
 
 ### 本地开发
 
+员工端 APK 通过 `--dart-define=PANDORA_API_BASE_URL=https://<host>:<port>`
+指定后端地址。自签证书环境还需同时提供 `PANDORA_TLS_PIN_HOST` 和
+`PANDORA_TLS_PIN_SHA256`（证书 DER 的 SHA-256，64 位十六进制）；这些是公开的
+部署参数，可放入本机 JSON 文件后使用 `--dart-define-from-file=<path>` 构建。
+正常系统信任链仍按默认方式验证；仅对指定主机、匹配指纹且处于有效期内的
+证书追加原生信任。Web 仍由浏览器处理信任。换证书后须更新指纹并重新分发 APK。
+
 ```bash
 flutter run -t lib/main_field.dart     # 跑员工端
 flutter run -t lib/main_admin.dart     # 跑管理端

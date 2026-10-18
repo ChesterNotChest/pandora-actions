@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../errors/app_failure.dart';
 import '../runtime/runtime_scope.dart';
 import 'generated/client_index.dart';
+import 'transport_client.dart';
 
 /// 后端非 2xx / `success=false` 响应里仍然携带的业务数据。
 ///
@@ -69,7 +70,7 @@ class BackendApi {
     http.Client? httpClient,
     Duration requestTimeout = const Duration(seconds: 30),
   }) {
-    final client = httpClient ?? http.Client();
+    final client = httpClient ?? createTransportClient();
     return BackendApi._(
       baseUrl: baseUrl,
       token: token,
@@ -97,7 +98,7 @@ class BackendApi {
         'PANDORA_API_BASE_URL 未配置或不是绝对 http(s) 地址，无法创建 BackendApi。',
       );
     }
-    final client = httpClient ?? http.Client();
+    final client = httpClient ?? createTransportClient();
     return BackendApi._(
       baseUrl: baseUrl!,
       token: () => runtime.session.session?.token,
