@@ -55,28 +55,12 @@ class AdminTaskPolicy {
   /// 未取得身份时的统一说明。
   ///
   /// 面向用户：只说明当前只能查看、写入动作暂不可用，不提会话/鉴权等实现细节。
-  static const String missingActorReason =
-      '尚未取得当前登录身份：读取照常，创建、编辑、审核、终止与公司十大任务配置暂时停用。';
+  static const String missingActorReason = '尚未取得当前登录身份：读取照常，创建、编辑、审核与终止暂时停用。';
 
   String? adminEndBlockReason(TaskActor? actor) {
     if (actor == null) return missingActorReason;
     if (!actor.position.hasAdminEndAdmission) {
       return '当前职位（${actor.position.label}）没有管理端准入资格：管理端只允许管理员、创始人、部门老总与团队长。';
-    }
-    return null;
-  }
-
-  // ── 公司十大任务配置 ──────────────────────────────────────────────────────
-
-  /// 公司十大任务配置属于独立管理能力：只允许管理员与创始人修改。
-  /// 部门老总与团队长即使能登录管理端，也**不得**修改。
-  bool canConfigureCompanyTopTasks(TaskActor? actor) =>
-      actor != null && actor.position.isAdminOrFounder;
-
-  String? companyTopTasksBlockReason(TaskActor? actor) {
-    if (actor == null) return missingActorReason;
-    if (!actor.position.isAdminOrFounder) {
-      return '公司十大任务配置只允许管理员与创始人修改，当前职位（${actor.position.label}）只能查看。';
     }
     return null;
   }

@@ -3,7 +3,6 @@ import '../../../../core/errors/app_failure.dart';
 import '../../../../core/ui/paged_list.dart';
 import '../../../../core/ui/task_status.dart';
 import '../../api/admin_api_context.dart';
-import '../company_top_task_config.dart';
 import '../task_failures.dart';
 import '../task_models.dart';
 import '../task_repository.dart';
@@ -15,8 +14,6 @@ import '../task_repository.dart';
 /// 生成客户端已有的端点。
 ///
 /// 已知契约缺口：
-/// - 服务端没有「公司十大任务」配置读写端点（Q107），对应方法显式抛
-///   `TaskFailureCode.unavailable`，不返回空配置或假保存；
 /// - 服务端没有按关键字搜索任务或候选人的端点，关键字查询显式报告缺口，
 ///   不读取全量集合冒充按需分页；
 /// - 一般编辑与关联人替换是两个端点，不是一次原子提交。
@@ -343,40 +340,6 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     } on Object catch (error) {
       throw _mapFailure(error);
     }
-  }
-
-  @override
-  Future<PageResult<TaskView>> listCompanyTaskCandidates(
-    TaskCandidateQuery query, {
-    required int offset,
-    required int limit,
-  }) {
-    // 服务端没有「全公司任务候选」专用端点；使用同一任务集合读取，并在
-    // 适配器侧按关键字过滤。管理员可见全公司，创始人仍受服务端 hie 查看范围
-    // 限制（报告里明确记录，不把它说成完整全公司集合）。
-    return listTasks(
-      TaskListQuery(keyword: query.keyword),
-      offset: offset,
-      limit: limit,
-    );
-  }
-
-  @override
-  Future<CompanyTopTasksView> readCompanyTopTasks() async {
-    throw const TaskFailure(
-      TaskFailureCode.unavailable,
-      '公司十大任务配置暂时不可用，当前无法读取；未显示模拟配置。',
-    );
-  }
-
-  @override
-  Future<CompanyTopTasksView> saveCompanyTopTasks(
-    CompanyTopTaskConfig config,
-  ) async {
-    throw const TaskFailure(
-      TaskFailureCode.unavailable,
-      '公司十大任务配置暂时无法保存，本次修改未生效，也未改动任务数据。',
-    );
   }
 
   Future<TaskDetailResponse> _detail(int taskId) async {

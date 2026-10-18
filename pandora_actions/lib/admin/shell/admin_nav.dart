@@ -96,7 +96,7 @@ class AdminRouteContext {
 ///
 /// 六个条目固定为 首页 / 人员管理 / 组织架构 / 目标管理 / 任务管理 / 系统信息：
 /// - 「目标管理」是目标管理页入口（含公司十大目标展示配置与目标池）；
-/// - 「公司十大任务」入口保留在「任务管理」条目内，未被删除或改名为目标；
+/// - 「任务管理」只承载任务增删改查、筛选、状态与权限，不再包含公司十大任务配置；
 /// - 归档目标页**不是**导航项，只由目标管理页进入；
 /// - 导航可见性不承担授权：条目对所有已准入职位一致可见，
 ///   业务动作仍按 `backend--role-permission` 由服务端判定。
@@ -146,7 +146,7 @@ class AdminNav {
     id: 'tasks',
     path: AdminRoutes.tasks,
     label: '任务管理',
-    description: '任务增删改查与公司十大任务设置',
+    description: '任务增删改查、筛选、状态与权限',
     group: AdminNavGroup.operation,
     icon: Icons.assignment_outlined,
     matchesSubPaths: true,

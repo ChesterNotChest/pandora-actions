@@ -298,15 +298,6 @@ void main() {
       expect(policy.canResubmitTask(adminActor, rejectedMine), isFalse);
     });
 
-    test('公司十大任务配置只允许管理员与创始人修改', () {
-      expect(policy.canConfigureCompanyTopTasks(adminActor), isTrue);
-      expect(policy.canConfigureCompanyTopTasks(founderActor), isTrue);
-      expect(policy.canConfigureCompanyTopTasks(headActor), isFalse);
-      expect(policy.canConfigureCompanyTopTasks(leadActor), isFalse);
-      expect(policy.canConfigureCompanyTopTasks(staffActor), isFalse);
-      expect(policy.companyTopTasksBlockReason(headActor), contains('管理员与创始人'));
-    });
-
     test('管理端准入：员工被拒绝，未接入身份时给出明确原因', () {
       expect(policy.canEnterAdminEnd(staffActor), isFalse);
       expect(policy.canEnterAdminEnd(leadActor), isTrue);

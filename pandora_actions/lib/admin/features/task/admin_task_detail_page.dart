@@ -167,9 +167,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
     final bool confirmed = await showPaperConfirmDialog(
       context,
       title: '删除任务',
-      message:
-          '将逻辑删除「${task.name}」：资源被标记为已删除而不是从存储中移除。'
-          '若该任务在公司十大任务名单中，它会从主页展示中消失，后续条目整体前移且不自动补位。',
+      message: '将逻辑删除「${task.name}」：资源被标记为已删除而不是从存储中移除。',
       confirmLabel: '删除',
       danger: true,
     );

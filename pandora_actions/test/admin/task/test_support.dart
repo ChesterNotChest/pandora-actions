@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/admin/features/task/company_top_task_config.dart';
 import 'package:pandora_actions/admin/features/task/task_failures.dart';
 import 'package:pandora_actions/admin/features/task/task_models.dart';
 import 'package:pandora_actions/admin/features/task/task_repository.dart';
@@ -113,20 +112,16 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
   FakeAdminTaskRepository({
     List<TaskView>? tasks,
     List<TaskAssignee>? members,
-    CompanyTopTaskConfig? topConfig,
     this.actor,
   }) : tasks = <TaskView>[...?tasks],
-       members = <TaskAssignee>[...?members],
-       topConfig = topConfig ?? const CompanyTopTaskConfig();
+       members = <TaskAssignee>[...?members];
 
   final List<TaskView> tasks;
   final List<TaskAssignee> members;
   final TaskActor? actor;
 
-  CompanyTopTaskConfig topConfig;
-
   /// 按操作名注入失败（`list` / `read` / `create` / `update` / `resubmit` /
-  /// `terminate` / `review` / `delete` / `members` / `candidates` / `config` / `saveConfig`）。
+  /// `terminate` / `review` / `delete` / `members`）。
   final Map<String, Object> failures = <String, Object>{};
 
   /// 调用记录，用于断言「不重复请求」「保存后才持久化」等行为。
@@ -354,37 +349,5 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
   Future<List<TaskAssignee>> listAssignableMembers() async {
     await _before('members');
     return List<TaskAssignee>.unmodifiable(members);
-  }
-
-  @override
-  Future<PageResult<TaskView>> listCompanyTaskCandidates(
-    TaskCandidateQuery query, {
-    required int offset,
-    required int limit,
-  }) async {
-    await _before('candidates');
-    final List<TaskView> filtered = _sorted(
-      tasks.where((TaskView t) => !t.logicallyDeleted && query.matches(t)),
-    );
-    return _page(filtered, offset, limit);
-  }
-
-  List<TaskView> _tasksInConfig() => tasks
-      .where((TaskView t) => topConfig.contains(t.id))
-      .toList(growable: false);
-
-  @override
-  Future<CompanyTopTasksView> readCompanyTopTasks() async {
-    await _before('config');
-    return CompanyTopTasksView(config: topConfig, tasks: _tasksInConfig());
-  }
-
-  @override
-  Future<CompanyTopTasksView> saveCompanyTopTasks(
-    CompanyTopTaskConfig config,
-  ) async {
-    await _before('saveConfig');
-    topConfig = config;
-    return CompanyTopTasksView(config: topConfig, tasks: _tasksInConfig());
   }
 }

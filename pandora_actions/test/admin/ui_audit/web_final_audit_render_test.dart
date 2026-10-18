@@ -315,13 +315,18 @@ void main() {
       auditMeasure('task.$suffix.create', create);
       expect(
         firstSection.left,
-        moreOrLessEquals(contentLeft(tester), epsilon: 0.1),
-        reason: '任务页第一行与其它页使用同一工作区边距',
+        greaterThanOrEqualTo(contentLeft(tester) - 0.1),
+        reason: '状态筛选属于工具栏内部，不得越过工作区左缘',
+      );
+      expect(
+        firstSection.right,
+        lessThanOrEqualTo(work.right + 0.1),
+        reason: '状态筛选不得越出工作区右缘',
       );
       expect(
         create.left,
         moreOrLessEquals(contentLeft(tester), epsilon: 0.1),
-        reason: '工具栏不得再叠加 24 的页内边距',
+        reason: '工具栏不得再叠加 24 的页内边距（新建任务为第一个控件）',
       );
 
       final Finder allFilter = find.widgetWithText(AdminFilterChip, '全部');
@@ -390,95 +395,6 @@ void main() {
       expect(work.contains(card.topLeft), isTrue);
       expect(card.right, lessThanOrEqualTo(work.right));
       await capture(tester, 'system-$suffix');
-    });
-
-    testWidgets('公司十大任务 $suffix：已选名单标题与动作不互挤', (WidgetTester tester) async {
-      await pumpAuditPage(
-        tester,
-        viewport: viewport,
-        location: AdminRoutes.tasks,
-        textScale: scale,
-        page: AdminTaskPage(
-          repository: auditTaskRepository(withTopConfig: true),
-          actor: auditAdminActor,
-          initialSection: AdminTaskSection.companyTopTasks,
-        ),
-      );
-      await expectClean(tester, '公司十大任务 $suffix 不应有布局异常');
-      final Finder title = find.text('已入选名单（顺序 = 主页展示顺序）');
-      final Finder section = find.ancestor(
-        of: title,
-        matching: find.byType(PaperSectionTitle),
-      );
-      final Finder save = find.widgetWithText(PaperButton, '保存');
-      expect(title, findsOneWidget);
-      expect(section, findsOneWidget);
-      expect(save, findsOneWidget);
-      final Rect titleRect = tester.getRect(title);
-      final Rect sectionRect = tester.getRect(section);
-      final Rect saveRect = tester.getRect(save);
-      auditMeasure('task.top.$suffix.title', titleRect);
-      auditMeasure('task.top.$suffix.section', sectionRect);
-      auditMeasure('task.top.$suffix.save', saveRect);
-      final bool stackedHeader = saveRect.top >= sectionRect.bottom;
-      if (stackedHeader) {
-        expect(
-          sectionRect.width,
-          moreOrLessEquals(workRect(tester).width - 48, epsilon: 0.1),
-          reason: '窄列时标题与说明应使用整行宽度，不再被 320 动作列压窄',
-        );
-      } else {
-        expect(saveRect.left, greaterThan(titleRect.right));
-      }
-
-      final Finder meta = find.descendant(
-        of: find.byKey(const ValueKey<String>('top-entry-task-long-1')),
-        matching: find.textContaining('创建者 袁员工'),
-      );
-      expect(meta, findsOneWidget);
-      final Size metaSize = tester.getSize(meta);
-      auditMeasure('task.top.$suffix.meta', tester.getRect(meta));
-      expect(
-        metaSize.height,
-        lessThan(scale > 1.2 ? 30 : 24),
-        reason: '已选名单的次级信息应单行，不出现孤立单字换行',
-      );
-      expect(metaSize.width, greaterThan(200));
-
-      // 编辑区优先后的首屏回归：1024×768、1.3 字号下前两条已选名单
-      // 应完整出现在视口内，而不是被预览挤到只剩一行。
-      final Rect firstEntry = tester.getRect(
-        find.byKey(const ValueKey<String>('top-entry-task-long-1')),
-      );
-      final Rect secondEntry = tester.getRect(
-        find.byKey(const ValueKey<String>('top-entry-task-long-2')),
-      );
-      auditMeasure('task.top.$suffix.entry1', firstEntry);
-      auditMeasure('task.top.$suffix.entry2', secondEntry);
-      expect(firstEntry.bottom, lessThanOrEqualTo(768));
-      expect(secondEntry.bottom, lessThanOrEqualTo(768));
-
-      // 预览排在编辑区之后，并在卡片内限制可视高度；不再把已选名单推出首屏。
-      final Rect previewTitle = tester.getRect(find.text('主页展示预览'));
-      final Rect previewScroll = tester.getRect(
-        find.byKey(const Key('top-preview-scroll')),
-      );
-      auditMeasure('task.top.$suffix.previewTitle', previewTitle);
-      auditMeasure('task.top.$suffix.previewScroll', previewScroll);
-      expect(previewTitle.top, greaterThan(secondEntry.bottom));
-      expect(previewScroll.height, lessThanOrEqualTo(160));
-      await capture(tester, 'task-top-$suffix');
-
-      if (viewport.width == 1024 && scale > 1.2) {
-        await tester.ensureVisible(find.text('已入选名单（顺序 = 主页展示顺序）'));
-        await tester.pumpAndSettle(const Duration(milliseconds: 50));
-        await capture(tester, 'task-top-selected-1024x768-scale-1.3');
-
-        // 预览仍在同一页，只是排到编辑区之后；单独保存一张供人工核对。
-        await tester.ensureVisible(find.text('主页展示预览'));
-        await tester.pumpAndSettle(const Duration(milliseconds: 50));
-        await capture(tester, 'task-top-preview-1024x768-scale-1.3');
-      }
     });
   }
 
@@ -652,7 +568,7 @@ void main() {
     await capture(tester, 'org-dialog-assign-leader-1024x768-scale-1.3');
   });
 
-  testWidgets('深色 1024×768、1.3：任务配置与组织页无溢出', (WidgetTester tester) async {
+  testWidgets('深色 1024×768、1.3：任务页与组织页无溢出', (WidgetTester tester) async {
     await pumpAuditPage(
       tester,
       viewport: const Size(1024, 768),
@@ -660,13 +576,12 @@ void main() {
       textScale: 1.3,
       brightness: Brightness.dark,
       page: AdminTaskPage(
-        repository: auditTaskRepository(withTopConfig: true),
+        repository: auditTaskRepository(),
         actor: auditAdminActor,
-        initialSection: AdminTaskSection.companyTopTasks,
       ),
     );
-    await expectClean(tester, '深色公司十大任务不应有布局异常');
-    await capture(tester, 'task-top-1024x768-scale-1.3-dark');
+    await expectClean(tester, '深色任务页不应有布局异常');
+    await capture(tester, 'task-1024x768-scale-1.3-dark');
 
     await pumpAuditPage(
       tester,

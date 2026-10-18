@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/admin/features/goal_archive/goal_archive_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
-import 'package:pandora_actions/admin/features/task/company_top_task_config.dart';
 import 'package:pandora_actions/admin/features/task/task_models.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart' show TaskStatus;
 
@@ -170,7 +169,7 @@ List<TaskView> auditTasks() => <TaskView>[
   ),
 ];
 
-FakeAdminTaskRepository auditTaskRepository({bool withTopConfig = false}) {
+FakeAdminTaskRepository auditTaskRepository() {
   final List<TaskView> tasks = auditTasks();
   return FakeAdminTaskRepository(
     actor: auditAdminActor,
@@ -197,14 +196,6 @@ FakeAdminTaskRepository auditTaskRepository({bool withTopConfig = false}) {
         position: TaskPosition.staff,
       ),
     ],
-    topConfig: withTopConfig
-        ? CompanyTopTaskConfig(
-            entries: <CompanyTopTaskEntry>[
-              for (final TaskView task in tasks.take(5))
-                CompanyTopTaskEntry(taskId: task.id),
-            ],
-          )
-        : const CompanyTopTaskConfig(),
   );
 }
 
