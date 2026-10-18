@@ -4,6 +4,8 @@ import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -49,6 +51,34 @@ class FrontendCredentialFlowMysqlTest {
     @Autowired UserRepository users;
     @Autowired PlatformTransactionManager transactions;
     @Autowired Clock clock;
+    @Autowired JdbcTemplate jdbc;
+    private String suffix;
+
+    /** HTTP 写入有独立提交，不能靠测试外层事务回滚；只清理本例拥有的随机标识。 */
+    @AfterEach
+    void removeOwnedFixtures() {
+        if (suffix == null) return;
+        String database = jdbc.queryForObject("select database()", String.class);
+        if (database == null || !database.startsWith("pandora_test")) {
+            throw new IllegalStateException("Fixture cleanup requires an isolated test database");
+        }
+        String ownedUsers = "select user_id from app_user where username in (?, ?)";
+        String admin = "api_admin_" + suffix;
+        String staff = "api_staff_" + suffix;
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            jdbc.update("delete from task_user where user_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from task where creator_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from ai_report where holder_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from journal where creator_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from goal where creator_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from user_team where user_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from team where team_name = ?", "接口验收团队" + suffix);
+            jdbc.update("delete from user_department where user_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from department where dept_name = ?", "接口验收部门" + suffix);
+            jdbc.update("delete from auth_session where user_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from app_user where username in (?, ?)", admin, staff);
+        });
+    }
 
     private JsonNode exchange(MockHttpServletRequestBuilder request, Object body, int expected) throws Exception {
         if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
@@ -66,7 +96,7 @@ class FrontendCredentialFlowMysqlTest {
 
     @Test
     void realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout() throws Exception {
-        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String username = "api_admin_" + suffix;
         String password = "Test-" + UUID.randomUUID();
         new TransactionTemplate(transactions).execute(status ->
