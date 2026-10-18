@@ -6,14 +6,34 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_admission.dart';
+import '../personnel_affiliation_controller.dart';
 import '../personnel_detail_controller.dart';
 import '../personnel_form_controller.dart';
 import '../personnel_models.dart';
 import '../personnel_repository.dart';
+import '../../organization/organization_models.dart';
+import '../../organization/organization_repository.dart';
 import 'personnel_confirm_dialog.dart';
 import 'personnel_credential_dialog.dart';
 import 'personnel_form_dialog.dart';
 import 'personnel_status_chip.dart';
+
+/// 从人员详情进入组织页的上下文；只带标识，不复制关系状态。
+typedef OpenOrganizationForPersonnel = Future<void> Function({
+  String? userId,
+  String? departmentId,
+  String? teamId,
+});
+
+/// 详情浮层请求的下一步组织导航。浮层先关闭，再由页面执行真实路由导航；
+/// 这样 GoRouter 的目标页不会被仍打开的详情弹层挡住。
+@immutable
+class PersonnelOrganizationTarget {
+  const PersonnelOrganizationTarget({this.departmentId, this.teamId});
+
+  final String? departmentId;
+  final String? teamId;
+}
 
 /// 详情标签列宽度：随系统字号放宽，避免 1.3 字号下「登录名」与值贴在一起。
 double _labelWidth(BuildContext context) =>
@@ -25,16 +45,21 @@ double _labelWidth(BuildContext context) =>
 /// （`DISABLED`，记录保留）。非管理员在此只读 —— 不显示任何写动作入口，
 /// 服务端仍按 `backend--role-permission` 独立拒绝。
 ///
+/// 返回非 null 表示操作者要求进入组织维护；调用方必须先关闭本浮层、执行真实
+/// 路由 push，再在返回后重新打开同一人员详情。
+///
 /// [controller] 由调用方创建与释放；一次性密码不在详情中留存或回显。
-Future<void> showPersonnelDetailDialog(
+Future<PersonnelOrganizationTarget?> showPersonnelDetailDialog(
   BuildContext context, {
   required String userId,
   required PersonnelDetailController controller,
   required AdminPersonnelRepository repository,
   required PersonnelAccess access,
   required Future<void> Function() onChanged,
+  OrganizationRepository? organizationRepository,
+  bool canOpenOrganization = false,
 }) {
-  return showDialog<void>(
+  return showDialog<PersonnelOrganizationTarget>(
     context: context,
     builder: (BuildContext context) => _PersonnelDetailDialog(
       userId: userId,
@@ -42,6 +67,8 @@ Future<void> showPersonnelDetailDialog(
       repository: repository,
       access: access,
       onChanged: onChanged,
+      organizationRepository: organizationRepository,
+      canOpenOrganization: canOpenOrganization,
     ),
   );
 }
@@ -53,6 +80,8 @@ class _PersonnelDetailDialog extends StatefulWidget {
     required this.repository,
     required this.access,
     required this.onChanged,
+    this.organizationRepository,
+    this.canOpenOrganization = false,
   });
 
   final String userId;
@@ -60,6 +89,8 @@ class _PersonnelDetailDialog extends StatefulWidget {
   final AdminPersonnelRepository repository;
   final PersonnelAccess access;
   final Future<void> Function() onChanged;
+  final OrganizationRepository? organizationRepository;
+  final bool canOpenOrganization;
 
   @override
   State<_PersonnelDetailDialog> createState() => _PersonnelDetailDialogState();
@@ -69,18 +100,39 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
   String? _message;
   bool _busy = false;
   bool _reportedAdmissionDenied = false;
+  PersonnelAffiliationController? _affiliation;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_handleControllerChanged);
     widget.controller.load(widget.userId);
+    final organization = widget.organizationRepository;
+    if (organization != null) {
+      _affiliation = PersonnelAffiliationController(repository: organization);
+      _affiliation!.addListener(_handleAffiliationChanged);
+      unawaited(_affiliation!.load(widget.userId));
+    }
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_handleControllerChanged);
+    _affiliation?.removeListener(_handleAffiliationChanged);
+    _affiliation?.dispose();
     super.dispose();
+  }
+
+  void _handleAffiliationChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// 先关闭详情浮层，把导航交给页面；目标页因此不会被本浮层挡住。
+  void _requestOrganization({String? departmentId, String? teamId}) {
+    if (!widget.canOpenOrganization || _busy) return;
+    Navigator.of(context).pop(
+      PersonnelOrganizationTarget(departmentId: departmentId, teamId: teamId),
+    );
   }
 
   /// 详情/写动作收到管理端准入拒绝时同样上报外壳（普通 FORBIDDEN 不上报）。
@@ -279,6 +331,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
             ],
           ),
         ),
+        ..._buildAffiliationSection(context),
         if (controller.failure != null) ...<Widget>[
           const SizedBox(height: AppSpace.sm),
           Text(
@@ -301,6 +354,172 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
         ],
       ],
     );
+  }
+
+  List<Widget> _buildAffiliationSection(BuildContext context) {
+    final affiliationController = _affiliation;
+    if (affiliationController == null) return const <Widget>[];
+    final AppTextStyles text = AppTheme.text(context);
+    final AppColors colors = AppTheme.colors(context);
+    final PersonnelAffiliation? affiliation = affiliationController.affiliation;
+    final children = <Widget>[
+      const SizedBox(height: AppSpace.sm),
+      const Divider(height: AppSpace.lg),
+      Row(
+        children: <Widget>[
+          Expanded(child: Text('部门与团队归属', style: text.nav)),
+          if (affiliationController.isLoading)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: AppStroke.strong),
+            ),
+        ],
+      ),
+      const SizedBox(height: AppSpace.xs),
+    ];
+
+    if (affiliation == null && affiliationController.isLoading) {
+      children.add(Text('正在读取部门与团队归属…', style: text.dense));
+      return children;
+    }
+    if (affiliation == null) {
+      children.add(
+        Text(
+          affiliationController.errorMessage ?? '部门与团队归属暂时不可用。',
+          style: text.dense.copyWith(color: colors.danger),
+        ),
+      );
+      final failure = affiliationController.failure;
+      if (failure != null && failure.isRetryable) {
+        children.add(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PaperButton(
+              key: const Key('personnel-affiliation-retry'),
+              label: '重试',
+              variant: PaperButtonVariant.secondary,
+              height: 36,
+              onPressed: affiliationController.retry,
+            ),
+          ),
+        );
+      }
+      return children;
+    }
+
+    if (affiliation.isEmpty) {
+      children.add(
+        Text(
+          '该人员暂无部门或团队归属。',
+          key: const Key('personnel-affiliation-empty'),
+          style: text.dense.copyWith(color: colors.inkMuted),
+        ),
+      );
+    } else {
+      for (final OrgDepartment department in affiliation.departments) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const PaperIcon(
+                  PaperGlyph.list,
+                  size: AppIconSize.action,
+                  semanticLabel: '部门',
+                ),
+                const SizedBox(width: AppSpace.iconText),
+                Expanded(
+                  child: Text(
+                    '${department.name} · ${affiliation.departmentRole(department)}',
+                    style: text.dense,
+                  ),
+                ),
+                if (widget.canOpenOrganization &&
+                    affiliation.canManageDepartment(department))
+                  PaperButton(
+                    key: Key(
+                      'personnel-affiliation-department-${department.id}',
+                    ),
+                    label: '维护部门',
+                    variant: PaperButtonVariant.secondary,
+                    height: 32,
+                    onPressed: _busy
+                        ? null
+                        : () =>
+                              _requestOrganization(departmentId: department.id),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
+      for (final OrgTeam team in affiliation.teams) {
+        final department = affiliation.departmentOfTeam(team);
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const PaperIcon(
+                  PaperGlyph.tasks,
+                  size: AppIconSize.action,
+                  semanticLabel: '团队',
+                ),
+                const SizedBox(width: AppSpace.iconText),
+                Expanded(
+                  child: Text(
+                    '${team.name}（${department?.name ?? '部门'}）· '
+                    '${affiliation.teamRole(team)}',
+                    style: text.dense,
+                  ),
+                ),
+                if (widget.canOpenOrganization &&
+                    affiliation.canManageTeam(team))
+                  PaperButton(
+                    key: Key('personnel-affiliation-team-${team.id}'),
+                    label: '维护团队',
+                    variant: PaperButtonVariant.secondary,
+                    height: 32,
+                    onPressed: _busy
+                        ? null
+                        : () => _requestOrganization(teamId: team.id),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+
+    if (widget.canOpenOrganization &&
+        affiliation.isEmpty &&
+        affiliation.canAssignAnyDepartment) {
+      children.add(
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PaperButton(
+            key: const Key('personnel-affiliation-assign'),
+            label: '去分配部门',
+            icon: PaperGlyph.plus,
+            variant: PaperButtonVariant.secondary,
+            height: 36,
+            onPressed: _busy ? null : () => _requestOrganization(),
+          ),
+        ),
+      );
+    }
+    if (!affiliation.isEmpty) {
+      children.add(
+        Text(
+          '维护入口按当前组织资格提供；后端仍是最终授权方。',
+          style: text.dense.copyWith(color: colors.inkMuted),
+        ),
+      );
+    }
+    return children;
   }
 
   List<Widget> _buildActions(

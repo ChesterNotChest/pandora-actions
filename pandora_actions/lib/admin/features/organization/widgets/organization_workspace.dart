@@ -27,9 +27,22 @@ import 'organization_tree_panel.dart';
 ///
 /// 工作区外边距由管理端外壳的 `AdminWorkArea`（24 逻辑像素）提供，本页不再叠加。
 class OrganizationWorkspace extends StatefulWidget {
-  const OrganizationWorkspace({super.key, required this.controller});
+  const OrganizationWorkspace({
+    super.key,
+    required this.controller,
+    this.onOpenPersonnel,
+    this.onReturn,
+    this.returnLabel = '返回人员详情',
+  });
 
   final AdminOrganizationController controller;
+
+  /// 从成员行进入人员详情；返回后页面负责刷新组织关系。
+  final Future<void> Function(String userId)? onOpenPersonnel;
+
+  /// 从人员详情进入时提供明确可点击的返回动作。
+  final VoidCallback? onReturn;
+  final String returnLabel;
 
   /// 并排布局所需的最小可用宽度（低于它改为上下堆叠）。
   static const double sideBySideMinWidth = 820;
@@ -105,13 +118,22 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
           key: OrganizationKeys.workspace,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ScopeBar(controller: widget.controller),
+            _ScopeBar(
+              controller: widget.controller,
+              onReturn: widget.onReturn,
+              returnLabel: widget.returnLabel,
+            ),
             if (hasBanners) ...[
               const SizedBox(height: AppSpace.sm),
               _FeedbackBanners(controller: widget.controller),
             ],
             const SizedBox(height: AppSpace.sm),
-            Expanded(child: _WorkspaceBody(controller: widget.controller)),
+            Expanded(
+              child: _WorkspaceBody(
+                controller: widget.controller,
+                onOpenPersonnel: widget.onOpenPersonnel,
+              ),
+            ),
           ],
         );
       },
@@ -125,9 +147,10 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
 /// 与本页“两栏各自区内滚动”的有界布局冲突。刷新中提示在这里按同一语义给出
 /// （轻量、不遮旧内容、不把旧数据标为已更新）。
 class _WorkspaceBody extends StatelessWidget {
-  const _WorkspaceBody({required this.controller});
+  const _WorkspaceBody({required this.controller, this.onOpenPersonnel});
 
   final AdminOrganizationController controller;
+  final Future<void> Function(String userId)? onOpenPersonnel;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +160,12 @@ class _WorkspaceBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (controller.isRefreshing) const _RefreshingLine(),
-          Expanded(child: _MasterDetail(controller: controller)),
+          Expanded(
+            child: _MasterDetail(
+              controller: controller,
+              onOpenPersonnel: onOpenPersonnel,
+            ),
+          ),
         ],
       );
     }
@@ -201,9 +229,10 @@ class _RefreshingLine extends StatelessWidget {
 
 /// 主从布局：并排或上下堆叠，均由可用宽度与文字缩放决定。
 class _MasterDetail extends StatelessWidget {
-  const _MasterDetail({required this.controller});
+  const _MasterDetail({required this.controller, this.onOpenPersonnel});
 
   final AdminOrganizationController controller;
+  final Future<void> Function(String userId)? onOpenPersonnel;
 
   @override
   Widget build(BuildContext context) {
@@ -227,7 +256,10 @@ class _MasterDetail extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpace.md),
                   Expanded(
-                    child: OrganizationDetailPanel(controller: controller),
+                    child: OrganizationDetailPanel(
+                      controller: controller,
+                      onOpenPersonnel: onOpenPersonnel,
+                    ),
                   ),
                 ],
               )
@@ -240,7 +272,10 @@ class _MasterDetail extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpace.lg),
                   Expanded(
-                    child: OrganizationDetailPanel(controller: controller),
+                    child: OrganizationDetailPanel(
+                      controller: controller,
+                      onOpenPersonnel: onOpenPersonnel,
+                    ),
                   ),
                 ],
               );
@@ -256,9 +291,15 @@ class _MasterDetail extends StatelessWidget {
 
 /// 当前登录身份与维护范围：查看范围与维护范围分开写明。
 class _ScopeBar extends StatelessWidget {
-  const _ScopeBar({required this.controller});
+  const _ScopeBar({
+    required this.controller,
+    this.onReturn,
+    this.returnLabel = '返回人员详情',
+  });
 
   final AdminOrganizationController controller;
+  final VoidCallback? onReturn;
+  final String returnLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -314,6 +355,16 @@ class _ScopeBar extends StatelessWidget {
               ],
             ),
           ),
+          if (onReturn != null) ...[
+            const SizedBox(width: AppSpace.sm),
+            PaperButton(
+              key: OrganizationKeys.returnToOrigin,
+              label: returnLabel,
+              icon: PaperGlyph.back,
+              variant: PaperButtonVariant.secondary,
+              onPressed: onReturn,
+            ),
+          ],
           if (policy?.canCreateDepartment ?? false) ...[
             const SizedBox(width: AppSpace.sm),
             PaperButton(

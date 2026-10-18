@@ -13,6 +13,7 @@ class OrganizationKeys {
 
   static const Key workspace = Key('org.workspace');
   static const Key scopeBar = Key('org.scopeBar');
+  static const Key returnToOrigin = Key('org.action.return');
   static const Key tree = Key('org.tree');
   static const Key treeList = Key('org.tree.list');
   static const Key detail = Key('org.detail');
@@ -30,6 +31,12 @@ class OrganizationKeys {
   static const Key dialogSubmit = Key('org.dialog.submit');
   static const Key dialogCancel = Key('org.dialog.cancel');
   static const Key dialogError = Key('org.dialog.error');
+  static const Key dialogRecovery = Key('org.dialog.recovery');
+  static const Key joinDepartment = Key('org.recovery.joinDepartment');
+  static const Key joinDepartmentDialog = Key('org.recovery.dialog');
+  static const Key joinDepartmentConfirm = Key('org.recovery.confirm');
+  static const Key joinDepartmentCancel = Key('org.recovery.cancel');
+  static const Key joinDepartmentError = Key('org.recovery.error');
 
   static const Key createDepartment = Key('org.action.createDepartment');
   static const Key editDepartment = Key('org.action.editDepartment');
@@ -39,6 +46,12 @@ class OrganizationKeys {
   static const Key deleteTeam = Key('org.action.deleteTeam');
   static const Key assignLeader = Key('org.action.assignLeader');
   static const Key addMember = Key('org.action.addMember');
+  static const Key addDepartmentMember = Key('org.action.addDepartmentMember');
+  static const Key maintainDepartmentMembers = Key(
+    'org.action.maintainDepartmentMembers',
+  );
+  static const Key initialContextNotice = Key('org.initialContextNotice');
+  static const Key departmentMemberSection = Key('org.departmentMemberSection');
 
   static Key departmentNode(String id) => Key('org.node.department.$id');
   static Key departmentToggle(String id) =>
@@ -46,8 +59,14 @@ class OrganizationKeys {
   static Key teamNode(String id) => Key('org.node.team.$id');
   static Key teamToggle(String id) => Key('org.node.team.toggle.$id');
   static Key memberRow(String userId) => Key('org.member.$userId');
+  static Key departmentMemberRow(String userId) =>
+      Key('org.departmentMember.$userId');
   static Key removeMember(String userId) =>
       Key('org.action.removeMember.$userId');
+  static Key removeDepartmentMember(String userId) =>
+      Key('org.action.removeDepartmentMember.$userId');
+  static Key openPersonnel(String userId) =>
+      Key('org.action.openPersonnel.$userId');
   static Key formField(String fieldId) => Key('org.field.$fieldId');
 
   /// 部门详情里用于切换到某个团队的行。

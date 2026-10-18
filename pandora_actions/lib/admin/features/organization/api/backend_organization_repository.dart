@@ -29,41 +29,57 @@ class BackendOrganizationRepository implements OrganizationRepository {
       final byId = <int, AdminUserRecord>{
         for (final user in users) user.id: user,
       };
-      final directory = await _activeDirectory();
 
       final departments = await _readAllDepartments();
-      final teams = await _readAllTeams();
       final departmentIds = <int>{
         for (final department in departments)
           if (department.deptId != null) department.deptId!,
       };
 
+      // 部门成员关系是部门列表与团队候选的同一事实来源，必须先于团队候选读取。
+      final membersByDepartment = <int, List<int>>{};
+      final departmentIdsByUser = <int, Set<int>>{};
+      for (final deptId in departmentIds) {
+        final memberIds = await _readDepartmentMemberIds(deptId);
+        membersByDepartment[deptId] = memberIds;
+        for (final userId in memberIds) {
+          departmentIdsByUser.putIfAbsent(userId, () => <int>{}).add(deptId);
+        }
+      }
+
+      final directory = await _activeDirectory(byId, departmentIdsByUser);
+
+      final teams = await _readAllTeams();
       final teamsByDepartment = <int, List<OrgTeam>>{};
       var partial = false;
       String? partialReason;
       for (final team in teams) {
         final teamId = team.teamId;
-        final departmentId = team.deptId;
-        if (teamId == null || departmentId == null) {
+        final teamDepartmentId = team.deptId;
+        if (teamId == null || teamDepartmentId == null) {
           partial = true;
           partialReason ??= '部分团队缺少标识或所属部门，未纳入组织树。';
           continue;
         }
-        if (!departmentIds.contains(departmentId)) {
+        if (!departmentIds.contains(teamDepartmentId)) {
           partial = true;
           partialReason ??= '部分团队引用了当前不可见的部门，未纳入组织树。';
           continue;
         }
-        final members = await _readTeamMembers(teamId);
+        final members = await _readTeamMembers(
+          teamId,
+          byId,
+          departmentIdsByUser,
+        );
         final mapped = OrgTeam(
           id: '$teamId',
           name: team.teamName ?? '',
-          departmentId: '$departmentId',
-          leader: _personOrNull(team.leaderId, byId),
+          departmentId: '$teamDepartmentId',
+          leader: _personOrNull(team.leaderId, byId, departmentIdsByUser),
           members: members,
         );
         teamsByDepartment
-            .putIfAbsent(departmentId, () => <OrgTeam>[])
+            .putIfAbsent(teamDepartmentId, () => <OrgTeam>[])
             .add(mapped);
       }
 
@@ -73,10 +89,19 @@ class BackendOrganizationRepository implements OrganizationRepository {
             OrgDepartment(
               id: '${department.deptId}',
               name: department.deptName ?? '',
-              leader: _personOrNull(department.leaderId, byId),
+              leader: _personOrNull(
+                department.leaderId,
+                byId,
+                departmentIdsByUser,
+              ),
               teams: List<OrgTeam>.unmodifiable(
                 teamsByDepartment[department.deptId] ?? const <OrgTeam>[],
               ),
+              members: List<OrgPerson>.unmodifiable(<OrgPerson>[
+                for (final userId
+                    in membersByDepartment[department.deptId] ?? const <int>[])
+                  _person(userId, byId, departmentIdsByUser),
+              ]),
             ),
       ];
 
@@ -96,16 +121,14 @@ class BackendOrganizationRepository implements OrganizationRepository {
     }
   }
 
-  Future<List<OrgPerson>> _activeDirectory() async {
+  Future<List<OrgPerson>> _activeDirectory(
+    Map<int, AdminUserRecord> byId,
+    Map<int, Set<int>> departmentIdsByUser,
+  ) async {
     final users = await _context.users.loadActive();
     return List<OrgPerson>.unmodifiable(<OrgPerson>[
       for (final user in users)
-        OrgPerson(
-          id: '${user.id}',
-          name: user.name,
-          position: OrgPosition.parse(user.positionName),
-          departmentIds: null,
-        ),
+        _person(user.id, byId, departmentIdsByUser, fallback: user),
     ]);
   }
 
@@ -118,15 +141,56 @@ class BackendOrganizationRepository implements OrganizationRepository {
     );
   }
 
-  OrgPerson? _personOrNull(int? userId, Map<int, AdminUserRecord> users) {
-    if (userId == null) return null;
-    final user = users[userId];
+  OrgPerson _person(
+    int userId,
+    Map<int, AdminUserRecord> users,
+    Map<int, Set<int>> departmentIdsByUser, {
+    AdminUserRecord? fallback,
+  }) {
+    final user = users[userId] ?? fallback;
     return OrgPerson(
       id: '$userId',
       name: user?.name ?? '$userId',
       position: OrgPosition.parse(user?.positionName),
-      departmentIds: null,
+      departmentIds: Set<String>.unmodifiable(<String>{
+        for (final deptId in departmentIdsByUser[userId] ?? const <int>{})
+          '$deptId',
+      }),
     );
+  }
+
+  OrgPerson? _personOrNull(
+    int? userId,
+    Map<int, AdminUserRecord> users,
+    Map<int, Set<int>> departmentIdsByUser,
+  ) {
+    if (userId == null) return null;
+    // 负责人记录若不在用户目录中，仍保留其部门关系未知，交由后端一致性校验。
+    if (!users.containsKey(userId)) {
+      return OrgPerson(id: '$userId', name: '$userId');
+    }
+    return _person(userId, users, departmentIdsByUser);
+  }
+
+  Future<List<int>> _readDepartmentMemberIds(int deptId) async {
+    final data = await _context.api.invoke(
+      (client, authorization) => client.apiUserDepartmentsGet(
+        authorization: authorization,
+        deptId: deptId,
+      ),
+    );
+    final entries = _listOfJson(data)
+        .map(UserDepartmentEntry.fromJson)
+        .toList(growable: false);
+    final ids = <int>[];
+    for (final entry in entries) {
+      final userId = entry.userId;
+      if (userId == null) {
+        throw AppFailure.malformedResponse(message: '部门成员关系缺少用户标识。');
+      }
+      ids.add(userId);
+    }
+    return List<int>.unmodifiable(ids);
   }
 
   Future<List<DepartmentSummary>> _readAllDepartments() async {
@@ -181,10 +245,11 @@ class BackendOrganizationRepository implements OrganizationRepository {
     return result;
   }
 
-  Future<List<OrgPerson>> _readTeamMembers(int teamId) async {
-    final byId = <int, AdminUserRecord>{
-      for (final user in await _context.users.loadAll()) user.id: user,
-    };
+  Future<List<OrgPerson>> _readTeamMembers(
+    int teamId,
+    Map<int, AdminUserRecord> byId,
+    Map<int, Set<int>> departmentIdsByUser,
+  ) async {
     final result = <OrgPerson>[];
     var page = 0;
     while (true) {
@@ -206,15 +271,7 @@ class BackendOrganizationRepository implements OrganizationRepository {
         if (userId == null) {
           throw AppFailure.malformedResponse(message: '团队成员缺少用户标识。');
         }
-        final user = byId[userId];
-        result.add(
-          OrgPerson(
-            id: '$userId',
-            name: user?.name ?? '$userId',
-            position: OrgPosition.parse(user?.positionName),
-            departmentIds: null,
-          ),
-        );
+        result.add(_person(userId, byId, departmentIdsByUser));
       }
       if (last) break;
       page += 1;
@@ -346,6 +403,48 @@ class BackendOrganizationRepository implements OrganizationRepository {
         userId: _id(removal.userId, field: 'userId'),
       ),
     );
+  }
+
+  @override
+  Future<void> addDepartmentMember(DepartmentMemberAddition addition) async {
+    await _call(
+      (client, authorization) => client.apiUserDepartmentsPost(
+        authorization: authorization,
+        body: CreateUserDepartmentRequest(
+          deptId: _id(addition.departmentId, field: 'deptId'),
+          userId: _id(addition.userId, field: 'userId'),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> removeDepartmentMember(DepartmentMemberRemoval removal) async {
+    await _call(
+      (client, authorization) => client.apiUserDepartmentsDelete(
+        authorization: authorization,
+        deptId: _id(removal.departmentId, field: 'deptId'),
+        userId: _id(removal.userId, field: 'userId'),
+      ),
+    );
+  }
+
+  /// 统一响应体 `data` 可能是 JSON 数组；generated 包装类型的 `fromJson` 只接受
+  /// 带 `data` 的对象，因此这里按普通 JSON 解析 `UserDepartmentEntry`。
+  List<Map<String, dynamic>> _listOfJson(Object? data) {
+    if (data is! List) {
+      throw AppFailure.malformedResponse(message: '部门成员关系响应不是列表。');
+    }
+    final result = <Map<String, dynamic>>[];
+    for (final item in data) {
+      if (item is! Map) {
+        throw AppFailure.malformedResponse(message: '部门成员关系条目格式不正确。');
+      }
+      result.add(<String, dynamic>{
+        for (final entry in item.entries) entry.key.toString(): entry.value,
+      });
+    }
+    return result;
   }
 
   Future<Object?> _call(

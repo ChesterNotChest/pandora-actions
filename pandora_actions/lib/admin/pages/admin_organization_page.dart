@@ -18,10 +18,37 @@ import '../features/organization/widgets/organization_workspace.dart';
 ///   [UnconnectedOrganizationRepository]：读取与维护都**真实失败**（业务 OpenAPI
 ///   未配置时），不返回空数据冒充成功，也不显示假负责人或假成员。
 class AdminOrganizationPage extends StatefulWidget {
-  const AdminOrganizationPage({super.key, this.repository});
+  const AdminOrganizationPage({
+    super.key,
+    this.repository,
+    this.initialDepartmentId,
+    this.initialTeamId,
+    this.focusUserId,
+    this.sessionKey,
+    this.onOpenPersonnel,
+    this.onReturn,
+    this.returnLabel = '返回人员详情',
+  });
 
   /// 可选注入的应用层端口；未注入时为未连接实现（显式失败）。
   final OrganizationRepository? repository;
+
+  /// 外部携带的首选节点（来自路由查询参数或跨页入口）。
+  final String? initialDepartmentId;
+  final String? initialTeamId;
+
+  /// 外部携带的人员上下文：定位其可见部门/团队，或说明目标缺失。
+  final String? focusUserId;
+
+  /// 当前会话标识；变化时重建控制器，旧会话响应不得回写。
+  final String? sessionKey;
+
+  /// 打开人员详情（生产绑定通过路由携带 userId）；返回后刷新组织关系。
+  final Future<void> Function(String userId)? onOpenPersonnel;
+
+  /// 从人员详情进入时提供明确可点击的返回动作。
+  final VoidCallback? onReturn;
+  final String returnLabel;
 
   @override
   State<AdminOrganizationPage> createState() => _AdminOrganizationPageState();
@@ -39,7 +66,11 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
   @override
   void didUpdateWidget(covariant AdminOrganizationPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.repository, widget.repository)) {
+    if (!identical(oldWidget.repository, widget.repository) ||
+        oldWidget.sessionKey != widget.sessionKey ||
+        oldWidget.initialDepartmentId != widget.initialDepartmentId ||
+        oldWidget.initialTeamId != widget.initialTeamId ||
+        oldWidget.focusUserId != widget.focusUserId) {
       _controller.dispose();
       _controller = _createController();
     }
@@ -49,10 +80,22 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
     final controller = AdminOrganizationController(
       repository:
           widget.repository ?? const UnconnectedOrganizationRepository(),
+      initialDepartmentId: widget.initialDepartmentId,
+      initialTeamId: widget.initialTeamId,
+      focusUserId: widget.focusUserId,
     );
     // 首屏读取：失败按失败呈现，不留常驻加载态，也不填充占位数据。
     unawaited(controller.load());
     return controller;
+  }
+
+  Future<void> _openPersonnel(String userId) async {
+    final handler = widget.onOpenPersonnel;
+    if (handler == null) return;
+    await handler(userId);
+    if (!mounted) return;
+    // 人员详情可能只读；仍重新读取，确保返回后不保留过期关系。
+    await _controller.refresh();
   }
 
   @override
@@ -68,7 +111,16 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
     // 本页不自带外边距，也不接管外壳的左侧导航。
     return Scaffold(
       backgroundColor: colors.paper,
-      body: SafeArea(child: OrganizationWorkspace(controller: _controller)),
+      body: SafeArea(
+        child: OrganizationWorkspace(
+          controller: _controller,
+          onOpenPersonnel: widget.onOpenPersonnel == null
+              ? null
+              : _openPersonnel,
+          onReturn: widget.onReturn,
+          returnLabel: widget.returnLabel,
+        ),
+      ),
     );
   }
 }

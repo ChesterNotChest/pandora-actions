@@ -180,6 +180,7 @@ Widget _homePage(BuildContext context, GoRouterState state) => AdminHomePage(
 
 Widget _personnelPage(BuildContext context, GoRouterState state) {
   final dependencies = AdminPageDependenciesScope.maybeOf(context);
+  final query = state.uri.queryParameters;
   return AdminSessionConsumer(
     builder: (context, snapshot) {
       final principal = snapshot.principal;
@@ -196,15 +197,105 @@ Widget _personnelPage(BuildContext context, GoRouterState state) {
       return AdminPersonnelPage(
         repository: dependencies.personnel,
         viewer: viewer,
+        organizationRepository: dependencies.organization,
+        initialUserId: _queryValue(query, 'userId'),
+        onOpenOrganization:
+            ({String? userId, String? departmentId, String? teamId}) async {
+              await context.push(
+                _adminUri(
+                  AdminRoutes.organization,
+                  userId: userId,
+                  departmentId: departmentId,
+                  teamId: teamId,
+                  from: 'personnel',
+                ),
+              );
+            },
       );
     },
   );
 }
 
-Widget _organizationPage(BuildContext context, GoRouterState state) =>
-    AdminOrganizationPage(
-      repository: AdminPageDependenciesScope.maybeOf(context)?.organization,
-    );
+Widget _organizationPage(BuildContext context, GoRouterState state) {
+  final dependencies = AdminPageDependenciesScope.maybeOf(context);
+  final query = state.uri.queryParameters;
+  return AdminSessionConsumer(
+    builder: (context, snapshot) {
+      final fromPersonnel = _queryValue(query, 'from') == 'personnel';
+      return AdminOrganizationPage(
+        repository: dependencies?.organization,
+        initialDepartmentId: _queryValue(query, 'deptId'),
+        initialTeamId: _queryValue(query, 'teamId'),
+        focusUserId: _queryValue(query, 'userId'),
+        sessionKey: _sessionFactsKey(snapshot),
+        onReturn: fromPersonnel
+            ? () {
+                if (context.canPop()) {
+                  context.pop();
+                  return;
+                }
+                context.go(
+                  _adminUri(
+                    AdminRoutes.personnel,
+                    userId: _queryValue(query, 'userId'),
+                  ),
+                );
+              }
+            : null,
+        onOpenPersonnel: (String userId) async {
+          await context.push(_adminUri(AdminRoutes.personnel, userId: userId));
+        },
+      );
+    },
+  );
+}
+
+String? _queryValue(Map<String, String> query, String key) {
+  final value = query[key]?.trim();
+  return value == null || value.isEmpty ? null : value;
+}
+
+String? _nonBlank(String? value) {
+  final text = value?.trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+String _adminUri(
+  String path, {
+  String? userId,
+  String? departmentId,
+  String? teamId,
+  String? from,
+}) {
+  final query = <String, String>{
+    if (_nonBlank(userId) != null) 'userId': userId!.trim(),
+    if (_nonBlank(departmentId) != null) 'deptId': departmentId!.trim(),
+    if (_nonBlank(teamId) != null) 'teamId': teamId!.trim(),
+    if (_nonBlank(from) != null) 'from': from!.trim(),
+  };
+  return Uri(
+    path: path,
+    queryParameters: query.isEmpty ? null : query,
+  ).toString();
+}
+
+/// 只用现有会话事实构成页面代际键：状态、身份、职位、显示名与说明。
+///
+/// 同一用户职位或准入状态变化会得到不同的键；页面据此重建控制器并丢弃旧
+/// viewer 的迟到读取，而无需新增持久化字段。
+String? _sessionFactsKey(AdminSessionSnapshot snapshot) {
+  final principal = snapshot.principal;
+  if (principal == null && snapshot.status == AdminAdmissionStatus.checking) {
+    return null;
+  }
+  return <String>[
+    snapshot.status.name,
+    principal?.userId ?? '',
+    principal?.position?.name ?? '',
+    principal?.displayName ?? '',
+    snapshot.message ?? '',
+  ].join(':');
+}
 
 Widget _goalsPage(BuildContext context, GoRouterState state) => AdminGoalPage(
   repository: AdminPageDependenciesScope.maybeOf(context)?.goals,

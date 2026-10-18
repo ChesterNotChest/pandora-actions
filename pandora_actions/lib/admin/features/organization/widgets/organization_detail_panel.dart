@@ -17,9 +17,16 @@ import 'organization_dialogs.dart';
 /// 一个连贯的承载区：节点上下文 → 当前身份的资格说明 → 详情与成员 → 授权动作。
 /// 不把同一组团队关系再铺成第二个列表栏或额外的任命窄栏。
 class OrganizationDetailPanel extends StatelessWidget {
-  const OrganizationDetailPanel({super.key, required this.controller});
+  const OrganizationDetailPanel({
+    super.key,
+    required this.controller,
+    this.onOpenPersonnel,
+  });
 
   final AdminOrganizationController controller;
+
+  /// 从成员行进入人员详情（携带用户标识）；返回后由页面刷新组织数据。
+  final Future<void> Function(String userId)? onOpenPersonnel;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +54,7 @@ class OrganizationDetailPanel extends StatelessWidget {
               controller: controller,
               department: department,
               policy: policy,
+              onOpenPersonnel: onOpenPersonnel,
             );
     } else {
       final team = snapshot.teamOf(selection.id);
@@ -58,6 +66,7 @@ class OrganizationDetailPanel extends StatelessWidget {
               department: department,
               team: team,
               policy: policy,
+              onOpenPersonnel: onOpenPersonnel,
             );
     }
     return PaperCard(
@@ -148,17 +157,19 @@ class _MissingNodeDetail extends StatelessWidget {
   }
 }
 
-/// 部门详情：负责人、下属团队、部门删除规则与授权动作。
+/// 部门详情：负责人、部门成员、下属团队、部门删除规则与授权动作。
 class _DepartmentDetail extends StatelessWidget {
   const _DepartmentDetail({
     required this.controller,
     required this.department,
     required this.policy,
+    required this.onOpenPersonnel,
   });
 
   final AdminOrganizationController controller;
   final OrgDepartment department;
   final OrganizationPolicy policy;
+  final Future<void> Function(String userId)? onOpenPersonnel;
 
   @override
   Widget build(BuildContext context) {
@@ -171,10 +182,8 @@ class _DepartmentDetail extends StatelessWidget {
           .map((team) => team.name)
           .toList(growable: false),
     );
+    final canManageMembers = policy.canManageDepartmentMembers(department);
     final actions = <Widget>[
-      // 打开对话框的动作**不返回** showDialog 的 Future：PaperButton 在 onPressed
-      // 返回 Future 期间会进入提交中并显示进度动画，而该 Future 要到对话框关闭才完成，
-      // 会让按钮在对话框打开期间一直转圈（进度动画永不结束）。
       if (policy.canCreateTeamIn(department))
         PaperButton(
           key: OrganizationKeys.createTeam,
@@ -182,6 +191,21 @@ class _DepartmentDetail extends StatelessWidget {
           icon: PaperGlyph.plus,
           onPressed: () =>
               unawaited(showCreateTeamDialog(context, controller, department)),
+        ),
+      if (canManageMembers)
+        PaperButton(
+          key: OrganizationKeys.addDepartmentMember,
+          label: '添加部门成员',
+          variant: PaperButtonVariant.secondary,
+          icon: PaperGlyph.plus,
+          onPressed: () => unawaited(
+            showAddDepartmentMemberDialog(
+              context,
+              controller,
+              department,
+              preferredUserId: controller.focusUserId,
+            ),
+          ),
         ),
       if (policy.canManageDepartmentRecords)
         PaperButton(
@@ -218,7 +242,8 @@ class _DepartmentDetail extends StatelessWidget {
                 _DetailHeader(
                   icon: PaperGlyph.list,
                   title: department.name,
-                  subtitle: '部门 · 团队 ${department.teamCount} 个',
+                  subtitle:
+                      '部门 · 团队 ${department.teamCount} 个 · 成员 ${department.memberCount} 名',
                 ),
                 const SizedBox(height: AppSpace.sm),
                 OrganizationNoticeBlock(
@@ -232,6 +257,16 @@ class _DepartmentDetail extends StatelessWidget {
                   icon: PaperGlyph.info,
                   semanticLabel: '当前身份的维护范围',
                 ),
+                if (controller.initialContextNotice != null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  OrganizationNoticeBlock(
+                    key: OrganizationKeys.initialContextNotice,
+                    lines: <String>[controller.initialContextNotice!],
+                    icon: PaperGlyph.person,
+                    tone: OrganizationNoticeTone.info,
+                    semanticLabel: '从人员详情进入的上下文',
+                  ),
+                ],
                 const SizedBox(height: AppSpace.sm),
                 const OrganizationHairline(),
                 const SizedBox(height: AppSpace.sm),
@@ -240,6 +275,39 @@ class _DepartmentDetail extends StatelessWidget {
                   value: leaderLabel(department.leader),
                   icon: PaperGlyph.person,
                 ),
+                OrganizationSectionTitle('部门成员（${department.memberCount}）'),
+                if (department.members.isEmpty)
+                  Text(
+                    '该部门暂无成员。成员关系读取成功，空结果并不代表失败。',
+                    style: text.dense.copyWith(color: colors.inkMuted),
+                  )
+                else
+                  for (final member in department.members)
+                    OrganizationPersonRow(
+                      key: OrganizationKeys.departmentMemberRow(member.id),
+                      person: member,
+                      trailing: _MemberActions(
+                        userId: member.id,
+                        canRemove: controller.canManageDepartmentMember(
+                          department,
+                          member,
+                        ),
+                        onOpenPersonnel: onOpenPersonnel,
+                        onRemove: () => unawaited(
+                          showRemoveDepartmentMemberDialog(
+                            context,
+                            controller,
+                            department,
+                            member,
+                          ),
+                        ),
+                        removeKey: OrganizationKeys.removeDepartmentMember(
+                          member.id,
+                        ),
+                        openKey: OrganizationKeys.openPersonnel(member.id),
+                      ),
+                    ),
+                const SizedBox(height: AppSpace.sm),
                 OrganizationSectionTitle('下属团队（${department.teamCount}）'),
                 if (department.teams.isEmpty)
                   Text(
@@ -260,7 +328,9 @@ class _DepartmentDetail extends StatelessWidget {
                 const OrganizationSectionTitle('维护范围说明'),
                 AdminScrollableText(
                   text:
-                      '用户—部门关系（含普通成员）不在本页维护：本页维护团队、团队负责人与团队成员关系；'
+                      '部门成员关系按「用户 + 部门」对维护，用户可以归属多个部门；'
+                      '团队成员必须已归属团队所属部门。移除部门关系不会自动移除团队关系，'
+                      '仍涉及团队时服务端会拒绝以保护一致性。'
                       '${OrganizationPolicy.scopeSeparationNote}',
                   style: text.dense.copyWith(color: colors.inkMuted),
                 ),
@@ -282,12 +352,14 @@ class _TeamDetail extends StatelessWidget {
     required this.department,
     required this.team,
     required this.policy,
+    required this.onOpenPersonnel,
   });
 
   final AdminOrganizationController controller;
   final OrgDepartment department;
   final OrgTeam team;
   final OrganizationPolicy policy;
+  final Future<void> Function(String userId)? onOpenPersonnel;
 
   @override
   Widget build(BuildContext context) {
@@ -334,6 +406,15 @@ class _TeamDetail extends StatelessWidget {
           onPressed: () =>
               unawaited(showAddMemberDialog(context, controller, team)),
         ),
+      if (policy.canManageDepartmentMembers(department))
+        PaperButton(
+          key: OrganizationKeys.maintainDepartmentMembers,
+          label: '维护部门成员',
+          variant: PaperButtonVariant.secondary,
+          icon: PaperGlyph.list,
+          onPressed: () =>
+              controller.select(OrgSelection.department(department.id)),
+        ),
     ];
     // 与部门详情相同：可滚动内容包含头部与资格说明，动作区固定底部。
     return Column(
@@ -361,6 +442,16 @@ class _TeamDetail extends StatelessWidget {
                   icon: PaperGlyph.info,
                   semanticLabel: '当前身份的维护范围',
                 ),
+                if (controller.initialContextNotice != null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  OrganizationNoticeBlock(
+                    key: OrganizationKeys.initialContextNotice,
+                    lines: <String>[controller.initialContextNotice!],
+                    icon: PaperGlyph.person,
+                    tone: OrganizationNoticeTone.info,
+                    semanticLabel: '从人员详情进入的上下文',
+                  ),
+                ],
                 const SizedBox(height: AppSpace.sm),
                 const OrganizationHairline(),
                 const SizedBox(height: AppSpace.sm),
@@ -392,29 +483,27 @@ class _TeamDetail extends StatelessWidget {
                     OrganizationPersonRow(
                       key: OrganizationKeys.memberRow(member.id),
                       person: member,
-                      trailing: canManageMembers
-                          ? PaperIconButton(
-                              key: OrganizationKeys.removeMember(member.id),
-                              glyph: PaperGlyph.remove,
-                              semanticLabel:
-                                  '将「${member.name}」移出团队「${team.name}」',
-                              tooltip: '移除成员',
-                              onPressed: () => unawaited(
-                                showRemoveMemberDialog(
-                                  context,
-                                  controller,
-                                  team,
-                                  member,
-                                ),
-                              ),
-                            )
-                          : null,
+                      trailing: _MemberActions(
+                        userId: member.id,
+                        canRemove: canManageMembers,
+                        onOpenPersonnel: onOpenPersonnel,
+                        onRemove: () => unawaited(
+                          showRemoveMemberDialog(
+                            context,
+                            controller,
+                            team,
+                            member,
+                          ),
+                        ),
+                        removeKey: OrganizationKeys.removeMember(member.id),
+                        openKey: OrganizationKeys.openPersonnel(member.id),
+                      ),
                     ),
                 const SizedBox(height: AppSpace.sm),
                 AdminScrollableText(
-                  text:
-                      '负责人与成员的用户—部门关系必须包含团队所属部门；不满足时服务端返回 '
-                      'VALIDATION_FAILED，本页不自动补建部门关系。',
+                  text: policy.canManageDepartmentMembers(department)
+                      ? '候选只来自本部门成员，并已排除现有成员；缺少部门归属时先维护部门成员，不自动补建。'
+                      : '候选只来自本部门成员；普通成员需管理员/创始人加入部门，部门老总只维护本人部门下团队负责人，不自动补建。',
                   style: text.dense.copyWith(color: colors.inkMuted),
                 ),
                 const SizedBox(height: AppSpace.sm),
@@ -423,6 +512,51 @@ class _TeamDetail extends StatelessWidget {
           ),
         ),
         _ActionArea(actions: actions, emptyNote: '当前身份没有该团队的维护入口，仅按查看权限浏览。'),
+      ],
+    );
+  }
+}
+
+/// 成员行的查看/移除动作：查看人员资料是只读动作，移除按当前资格提供。
+class _MemberActions extends StatelessWidget {
+  const _MemberActions({
+    required this.userId,
+    required this.canRemove,
+    required this.onOpenPersonnel,
+    required this.onRemove,
+    required this.removeKey,
+    required this.openKey,
+  });
+
+  final String userId;
+  final bool canRemove;
+  final Future<void> Function(String userId)? onOpenPersonnel;
+  final VoidCallback onRemove;
+  final Key removeKey;
+  final Key openKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = onOpenPersonnel;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (open != null)
+          PaperIconButton(
+            key: openKey,
+            glyph: PaperGlyph.person,
+            semanticLabel: '查看该人员资料',
+            tooltip: '查看资料',
+            onPressed: () => unawaited(open(userId)),
+          ),
+        if (canRemove)
+          PaperIconButton(
+            key: removeKey,
+            glyph: PaperGlyph.remove,
+            semanticLabel: '移除该成员关系',
+            tooltip: '移除',
+            onPressed: onRemove,
+          ),
       ],
     );
   }

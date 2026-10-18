@@ -101,6 +101,16 @@ class OrgPerson {
   String get displayLabel =>
       position == OrgPosition.unknown ? name : '$name（${position.label}）';
 
+  /// 用已知的部门归属事实回填摘要（适配器读取用户—部门关系后使用）。
+  ///
+  /// 不传参数表示保留原事实；[departmentIds] 为 `null` 表示事实未知。
+  OrgPerson withDepartmentIds(Set<String>? departmentIds) => OrgPerson(
+    id: id,
+    name: name,
+    position: position,
+    departmentIds: departmentIds,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is OrgPerson &&
@@ -165,7 +175,7 @@ class OrgTeam {
       'OrgTeam($id, $name, dept=$departmentId, members=${members.length})';
 }
 
-/// 部门：包含其下团队，并带有部门负责人事实。
+/// 部门：包含其下团队、部门负责人事实与用户—部门成员关系。
 @immutable
 class OrgDepartment {
   const OrgDepartment({
@@ -173,6 +183,7 @@ class OrgDepartment {
     required this.name,
     this.leader,
     this.teams = const <OrgTeam>[],
+    this.members = const <OrgPerson>[],
   });
 
   final String id;
@@ -180,7 +191,14 @@ class OrgDepartment {
   final OrgPerson? leader;
   final List<OrgTeam> teams;
 
+  /// 部门成员（`backend--user-department` 的真实关系事实）。
+  final List<OrgPerson> members;
+
   int get teamCount => teams.length;
+
+  int get memberCount => members.length;
+
+  bool hasMember(String userId) => members.any((member) => member.id == userId);
 
   @override
   bool operator ==(Object other) =>
@@ -188,13 +206,21 @@ class OrgDepartment {
       other.id == id &&
       other.name == name &&
       other.leader == leader &&
-      listEquals(other.teams, teams);
+      listEquals(other.teams, teams) &&
+      listEquals(other.members, members);
 
   @override
-  int get hashCode => Object.hash(id, name, leader, Object.hashAll(teams));
+  int get hashCode => Object.hash(
+    id,
+    name,
+    leader,
+    Object.hashAll(teams),
+    Object.hashAll(members),
+  );
 
   @override
-  String toString() => 'OrgDepartment($id, $name, teams=${teams.length})';
+  String toString() =>
+      'OrgDepartment($id, $name, teams=${teams.length}, members=${members.length})';
 }
 
 /// 一次组织架构读取的完整结果（按查看权限过滤后的真实数据）。
@@ -271,6 +297,9 @@ class OrganizationSnapshot {
     for (final department in departments) {
       final leader = department.leader;
       if (leader != null && leader.id == id) return leader;
+      for (final member in department.members) {
+        if (member.id == id) return member;
+      }
       for (final team in department.teams) {
         final teamLeader = team.leader;
         if (teamLeader != null && teamLeader.id == id) return teamLeader;
@@ -280,6 +309,78 @@ class OrganizationSnapshot {
       }
     }
     return null;
+  }
+
+  /// 用户可见的组织归属（部门端事实），按部门名称稳定排序。
+  List<OrgDepartment> departmentsOfPerson(String userId) {
+    final result = <OrgDepartment>[
+      for (final department in departments)
+        if (department.hasMember(userId)) department,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    return List<OrgDepartment>.unmodifiable(result);
+  }
+
+  /// 用户负责的团队（负责人事实），按部门名称、团队名称稳定排序。
+  List<OrgTeam> teamsLedBy(String userId) {
+    final result =
+        <OrgTeam>[
+          for (final department in departments)
+            for (final team in department.teams)
+              if (team.leader?.id == userId) team,
+        ]..sort((a, b) {
+          final byDepartment = (departmentOfTeam(a.id)?.name ?? '').compareTo(
+            departmentOfTeam(b.id)?.name ?? '',
+          );
+          return byDepartment != 0 ? byDepartment : a.name.compareTo(b.name);
+        });
+    return List<OrgTeam>.unmodifiable(result);
+  }
+
+  /// 用户以成员关系加入的团队，按部门名称、团队名称稳定排序。
+  List<OrgTeam> teamsJoinedBy(String userId) {
+    final result =
+        <OrgTeam>[
+          for (final department in departments)
+            for (final team in department.teams)
+              if (team.hasMember(userId)) team,
+        ]..sort((a, b) {
+          final byDepartment = (departmentOfTeam(a.id)?.name ?? '').compareTo(
+            departmentOfTeam(b.id)?.name ?? '',
+          );
+          return byDepartment != 0 ? byDepartment : a.name.compareTo(b.name);
+        });
+    return List<OrgTeam>.unmodifiable(result);
+  }
+
+  /// 部门下团队的负责人（去重），供部门老总的部门关系候选用。
+  List<OrgPerson> teamLeadersOfDepartment(String departmentId) {
+    final department = departmentOf(departmentId);
+    if (department == null) return const <OrgPerson>[];
+    final byId = <String, OrgPerson>{};
+    for (final team in department.teams) {
+      final leader = team.leader;
+      if (leader != null) byId[leader.id] = leader;
+    }
+    final result = byId.values.toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    return List<OrgPerson>.unmodifiable(result);
+  }
+
+  /// 用户是否为部门下任一团队的负责人。
+  bool personLeadsTeamOfDepartment(String userId, String departmentId) {
+    final department = departmentOf(departmentId);
+    if (department == null) return false;
+    return department.teams.any((team) => team.leader?.id == userId);
+  }
+
+  /// 用户在该部门下负责或加入的团队（用于移除部门关系时解释约束）。
+  List<OrgTeam> teamsOfPersonInDepartment(String userId, String departmentId) {
+    final department = departmentOf(departmentId);
+    if (department == null) return const <OrgTeam>[];
+    return List<OrgTeam>.unmodifiable(<OrgTeam>[
+      for (final team in department.teams)
+        if (team.leader?.id == userId || team.hasMember(userId)) team,
+    ]);
   }
 }
 
@@ -365,4 +466,40 @@ class OrgFieldIds {
   static const String leader = 'leader';
   static const String member = 'member';
   static const String department = 'department';
+}
+
+/// 可明确恢复的部门关系缺口：目标人员、目标部门与「已加载确实缺归属」事实。
+///
+/// 只有控制器在本地一致性校验确认 `membershipIn(department) == false` 且当前
+/// 身份按 policy 可以维护该成员的部门关系时才生成。未知事实、未指定目标、
+/// 无权限与普通读取/写入失败都不会产生本对象。
+@immutable
+class OrgDepartmentJoinProposal {
+  const OrgDepartmentJoinProposal({
+    required this.personId,
+    required this.personName,
+    required this.departmentId,
+    required this.departmentName,
+  });
+
+  final String personId;
+  final String personName;
+  final String departmentId;
+  final String departmentName;
+
+  @override
+  bool operator ==(Object other) =>
+      other is OrgDepartmentJoinProposal &&
+      other.personId == personId &&
+      other.personName == personName &&
+      other.departmentId == departmentId &&
+      other.departmentName == departmentName;
+
+  @override
+  int get hashCode =>
+      Object.hash(personId, personName, departmentId, departmentName);
+
+  @override
+  String toString() =>
+      'OrgDepartmentJoinProposal($personName / $departmentName)';
 }

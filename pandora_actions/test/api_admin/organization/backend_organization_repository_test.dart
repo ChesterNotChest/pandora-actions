@@ -109,6 +109,14 @@ void main() {
         'last': true,
       });
     }
+    if (path == '/api/user-departments' && request.method == 'GET') {
+      final deptId = request.url.queryParameters['deptId'];
+      if (deptId != '10') return ok(<dynamic>[]);
+      return ok(<Map<String, dynamic>>[
+        <String, dynamic>{'userId': 2, 'deptId': 10},
+        <String, dynamic>{'userId': 3, 'deptId': 10},
+      ]);
+    }
     return apiFail('NOT_FOUND', 'unexpected $path');
   }
 
@@ -128,6 +136,11 @@ void main() {
     expect(department.teams.single.leader?.name, '部门负责人');
     expect(department.teams.single.members.single.id, '3');
     expect(department.teams.single.members.single.name, '团队成员');
+    expect(department.members.map((person) => person.id), <String>['2', '3']);
+    expect(department.leader?.departmentIds, <String>{'10'});
+    expect(department.teams.single.members.single.departmentIds, <String>{
+      '10',
+    });
     expect(overview.snapshot.directory.map((person) => person.id), <String>[
       '1',
       '2',
@@ -279,6 +292,81 @@ void main() {
     await expectLater(
       repository.createTeam(
         const NewTeamDraft(departmentId: '10', name: '团队', leaderUserId: '3'),
+      ),
+      throwsA(
+        isA<AppFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          FailureKind.forbidden,
+        ),
+      ),
+    );
+  });
+
+  test('部门成员维护使用生成客户端：POST 对写入、DELETE 按对移除', () async {
+    backend.handler = (http.Request request) async {
+      if (request.method == 'POST' &&
+          request.url.path == '/api/user-departments') {
+        return ok(<String, dynamic>{'deptId': 10, 'userId': 3});
+      }
+      if (request.method == 'DELETE' &&
+          request.url.path == '/api/user-departments') {
+        return ok(null);
+      }
+      return apiFail(
+        'NOT_FOUND',
+        'unexpected ${request.method} ${request.url}',
+      );
+    };
+
+    await repository.addDepartmentMember(
+      const DepartmentMemberAddition(departmentId: '10', userId: '3'),
+    );
+    await repository.removeDepartmentMember(
+      const DepartmentMemberRemoval(departmentId: '10', userId: '3'),
+    );
+
+    final add = backend.requests[0];
+    expect(add.method, 'POST');
+    expect(add.url.path, '/api/user-departments');
+    expect(requestJson(add), <String, dynamic>{'deptId': 10, 'userId': 3});
+
+    final remove = backend.requests[1];
+    expect(remove.method, 'DELETE');
+    expect(remove.url.path, '/api/user-departments');
+    expect(remove.url.queryParameters, <String, String>{
+      'userId': '3',
+      'deptId': '10',
+    });
+  });
+
+  test('部门成员 400 保留校验类别与字段，不伪装成功', () async {
+    backend.handler = (http.Request request) async => apiFail(
+      'VALIDATION_FAILED',
+      '请求参数校验失败',
+      fields: <String, dynamic>{'deptId': '移除该归属会破坏团队归属一致性'},
+    );
+
+    await expectLater(
+      repository.removeDepartmentMember(
+        const DepartmentMemberRemoval(departmentId: '10', userId: '3'),
+      ),
+      throwsA(
+        isA<AppFailure>()
+            .having((failure) => failure.kind, 'kind', FailureKind.validation)
+            .having((failure) => failure.fieldName, 'fieldName', 'deptId')
+            .having((failure) => failure.code, 'code', 'VALIDATION_FAILED'),
+      ),
+    );
+  });
+
+  test('部门成员 403 原样成为 AppFailure.forbidden', () async {
+    backend.handler = (http.Request request) async =>
+        apiFail('FORBIDDEN', '没有该操作权限', status: 403);
+
+    await expectLater(
+      repository.addDepartmentMember(
+        const DepartmentMemberAddition(departmentId: '10', userId: '3'),
       ),
       throwsA(
         isA<AppFailure>().having(

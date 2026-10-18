@@ -16,10 +16,22 @@ import 'organization_repository.dart';
 /// [AppFailure]），可在单元测试中注入替身仓库直接驱动。控制器从不伪造数据：
 /// 读取失败即失败，空集合即空集合，维护失败按 [AppFailure] 如实呈现。
 class AdminOrganizationController extends ChangeNotifier {
-  AdminOrganizationController({required this.repository});
+  AdminOrganizationController({
+    required this.repository,
+    String? initialDepartmentId,
+    String? initialTeamId,
+    this.focusUserId,
+  }) : _initialDepartmentId = _blankToNull(initialDepartmentId),
+       _initialTeamId = _blankToNull(initialTeamId);
 
   /// 应用层端口：读取与维护都经它完成；未连接实现在读取时显式失败。
   final OrganizationRepository repository;
+
+  /// 外部携带的人员上下文（例如从人员详情进入）；只用于定位与提示，不改变资格。
+  final String? focusUserId;
+
+  final String? _initialDepartmentId;
+  final String? _initialTeamId;
 
   AsyncPhase _phase = AsyncPhase.loading;
   OrganizationOverview? _overview;
@@ -29,15 +41,23 @@ class AdminOrganizationController extends ChangeNotifier {
   bool _isRefreshing = false;
   bool _isSubmitting = false;
   bool _hasLoadedOnce = false;
+  bool _initialTargetApplied = false;
+  bool _shouldRevealSelection = false;
   bool _disposed = false;
   String _filter = '';
   OrgSelection? _selection;
   String? _selectionNotice;
+  String? _initialContextNotice;
   String? _actionMessage;
   AppFailure? _actionFailure;
   Future<void>? _inFlightRead;
   final Set<String> _expandedDepartments = <String>{};
   final Set<String> _expandedTeams = <String>{};
+
+  static String? _blankToNull(String? value) {
+    final text = value?.trim();
+    return text == null || text.isEmpty ? null : text;
+  }
 
   // ---------------------------------------------------------------- 读取状态
 
@@ -82,6 +102,16 @@ class AdminOrganizationController extends ChangeNotifier {
   /// 所选节点在重新读取后消失时的如实说明（例如部门已被逻辑删除）。
   String? get selectionNotice => _selectionNotice;
 
+  /// 外部上下文第一次定位后的说明（目标缺失或已定位到人员归属）。
+  String? get initialContextNotice => _initialContextNotice;
+
+  /// 外部携带的人员上下文名称（人员不在当前可见目录时退回标识）。
+  String? get focusPersonName {
+    final userId = focusUserId;
+    if (userId == null) return null;
+    return _overview?.snapshot.personOf(userId)?.name ?? userId;
+  }
+
   /// 组织树当前呈现的部门（筛选只影响呈现，不改变已读取数据）。
   List<OrgDepartment> get visibleDepartments {
     final snapshot = _overview?.snapshot;
@@ -103,6 +133,7 @@ class AdminOrganizationController extends ChangeNotifier {
             name: department.name,
             leader: department.leader,
             teams: teams,
+            members: department.members,
           ),
         );
       }
@@ -117,13 +148,74 @@ class AdminOrganizationController extends ChangeNotifier {
 
   bool get hasFilterMatches => visibleDepartments.isNotEmpty;
 
-  /// 团队详情里可选择的候选人员：用户目录减去当前成员，按姓名稳定排序。
+  /// 部门成员候选：真实用户目录减去当前部门成员。
+  ///
+  /// 部门老总再收紧到「本人负责部门下团队的负责人」；其它身份没有写入口时为空。
+  /// 候选为空是成功的空结果，不是失败。
+  List<OrgPerson> departmentMemberCandidatesFor(OrgDepartment department) {
+    final snapshot = _overview?.snapshot;
+    final policy = _policy;
+    if (snapshot == null || policy == null) return const <OrgPerson>[];
+    if (!policy.canManageDepartmentMembers(department)) {
+      return const <OrgPerson>[];
+    }
+    return List<OrgPerson>.unmodifiable(
+      snapshot.sortedDirectory.where((person) {
+        if (department.hasMember(person.id)) return false;
+        return policy.canManageDepartmentMember(department, person);
+      }),
+    );
+  }
+
+  /// 团队详情里可选择的候选人员：**真实部门成员**减去当前成员，按姓名稳定排序。
+  ///
+  /// 不退回全量用户目录：缺少部门归属时页面给出先维护部门成员的路径，
+  /// 而不是让用户提交后才收到一致性失败。空结果不视为读取失败。
   List<OrgPerson> memberCandidatesFor(OrgTeam team) {
     final snapshot = _overview?.snapshot;
     if (snapshot == null) return const <OrgPerson>[];
-    return List<OrgPerson>.unmodifiable(
-      snapshot.sortedDirectory.where((person) => !team.hasMember(person.id)),
-    );
+    final department = snapshot.departmentOfTeam(team.id);
+    if (department == null) return const <OrgPerson>[];
+    final directoryIds = snapshot.directory.map((person) => person.id).toSet();
+    final result =
+        department.members
+            .where(
+              (person) =>
+                  directoryIds.contains(person.id) &&
+                  !team.hasMember(person.id),
+            )
+            .toList(growable: false)
+          ..sort((a, b) {
+            final byName = a.name.compareTo(b.name);
+            return byName != 0 ? byName : a.id.compareTo(b.id);
+          });
+    return List<OrgPerson>.unmodifiable(result);
+  }
+
+  /// 部门成员是否可被当前身份维护（用于列表里的移除入口）。
+  bool canManageDepartmentMember(OrgDepartment department, OrgPerson person) =>
+      _policy?.canManageDepartmentMember(department, person) ?? false;
+
+  /// 当前身份是否可维护该部门的成员关系。
+  bool canManageDepartmentMembers(OrgDepartment department) =>
+      _policy?.canManageDepartmentMembers(department) ?? false;
+
+  /// 用户仍涉及该部门团队时的角色说明，供移除部门关系前的提示与 400 指引使用。
+  List<String> teamRelationsOfDepartmentMember(
+    String departmentId,
+    String userId,
+  ) {
+    final snapshot = _overview?.snapshot;
+    if (snapshot == null) return const <String>[];
+    final department = snapshot.departmentOf(departmentId);
+    if (department == null) return const <String>[];
+    return List<String>.unmodifiable(<String>[
+      for (final team in department.teams)
+        if (team.leader?.id == userId)
+          '「${team.name}」负责人'
+        else if (team.hasMember(userId))
+          '「${team.name}」成员',
+    ]);
   }
 
   /// 负责人候选：整个用户目录（是否属于团队部门由一致性校验判定）。
@@ -171,6 +263,7 @@ class AdminOrganizationController extends ChangeNotifier {
     _notify();
     try {
       final overview = await repository.loadOverview();
+      if (_disposed) return;
       _overview = overview;
       _policy = OrganizationPolicy.fromSnapshot(
         overview.viewer,
@@ -181,15 +274,19 @@ class AdminOrganizationController extends ChangeNotifier {
       _refreshFailure = null;
       _phase = overview.snapshot.isEmpty ? AsyncPhase.empty : AsyncPhase.ready;
     } on AppFailure catch (failure) {
+      if (_disposed) return;
       _applyReadFailure(failure, hadContent: hadContent);
     } catch (error) {
+      if (_disposed) return;
       _applyReadFailure(
         AppFailure.unknown(cause: error),
         hadContent: hadContent,
       );
     } finally {
-      _isRefreshing = false;
-      _notify();
+      if (!_disposed) {
+        _isRefreshing = false;
+        _notify();
+      }
     }
   }
 
@@ -224,21 +321,130 @@ class AdminOrganizationController extends ChangeNotifier {
     }
     _expandedTeams.removeWhere((id) => !teamIds.contains(id));
     _reconcileSelection(snapshot);
+    if (!_shouldRevealSelection) return;
+    _shouldRevealSelection = false;
+    final selection = _selection;
+    if (selection == null) return;
+    if (selection.kind == OrgNodeKind.department) {
+      _expandedDepartments.add(selection.id);
+      return;
+    }
+    final team = snapshot.teamOf(selection.id);
+    if (team != null) {
+      _expandedDepartments.add(team.departmentId);
+      _expandedTeams.add(team.id);
+    }
   }
 
   void _reconcileSelection(OrganizationSnapshot snapshot) {
     final current = _selection;
     if (current != null && _selectionExists(snapshot, current)) return;
+
+    final requested = _requestedInitialSelection();
+    if (!_initialTargetApplied) {
+      _initialTargetApplied = true;
+      if (requested != null && _selectionExists(snapshot, requested)) {
+        _selection = requested;
+        _selectionNotice = null;
+        _initialContextNotice = _contextNotice(snapshot, requested);
+        _shouldRevealSelection = true;
+        return;
+      }
+      if (requested != null) {
+        _initialContextNotice = _missingRequestedContextNotice(snapshot);
+      } else {
+        final focus = _selectionForFocusUser(snapshot);
+        if (focus != null) {
+          _selection = focus;
+          _selectionNotice = null;
+          _initialContextNotice = _contextNotice(snapshot, focus);
+          _shouldRevealSelection = true;
+          return;
+        }
+        if (focusUserId != null) {
+          _initialContextNotice =
+              '未能从「${focusPersonName ?? focusUserId}」的归属定位到可见部门，已回到可用节点；'
+              '可重新选择部门后再维护。';
+        }
+      }
+    }
+
+    if (current != null && _selectionExists(snapshot, current)) return;
     final fallback = snapshot.departments.isEmpty
         ? null
         : OrgSelection.department(snapshot.departments.first.id);
     _selection = fallback;
+    if (fallback != null) _shouldRevealSelection = true;
     if (current != null && fallback != null) {
       final name = snapshot.departmentOf(fallback.id)?.name ?? fallback.id;
       _selectionNotice = '原所选节点已不在当前可见范围内（可能已被逻辑删除或超出查看范围），已切换到「$name」。';
     } else if (current != null) {
       _selectionNotice = '原所选节点已不在当前可见范围内，当前没有可展示的节点。';
     }
+  }
+
+  OrgSelection? _requestedInitialSelection() {
+    final teamId = _initialTeamId;
+    if (teamId != null) return OrgSelection.team(teamId);
+    final departmentId = _initialDepartmentId;
+    if (departmentId != null) return OrgSelection.department(departmentId);
+    return null;
+  }
+
+  String _missingRequestedContextNotice(OrganizationSnapshot snapshot) {
+    final requested = _requestedInitialSelection();
+    if (requested != null) {
+      final label = requested.kind == OrgNodeKind.team ? '团队' : '部门';
+      return '请求查看的$label已不在当前可见范围内，已回到可用节点；请重新读取后再试。';
+    }
+    return '请求查看的节点已不在当前可见范围内，已回到可用节点。';
+  }
+
+  /// 人员上下文没有携带节点时，优先落到其已有部门，其次落到可维护的部门/团队。
+  OrgSelection? _selectionForFocusUser(OrganizationSnapshot snapshot) {
+    final userId = focusUserId;
+    if (userId == null) return null;
+    for (final department in snapshot.departments) {
+      if (department.hasMember(userId)) {
+        return OrgSelection.department(department.id);
+      }
+    }
+    final ledTeam = snapshot.teamsLedBy(userId).firstOrNull;
+    if (ledTeam != null) return OrgSelection.team(ledTeam.id);
+    final policy = _policy;
+    if (policy != null) {
+      for (final department in snapshot.departments) {
+        if (policy.canManageDepartmentMembers(department)) {
+          return OrgSelection.department(department.id);
+        }
+      }
+      for (final department in snapshot.departments) {
+        for (final team in department.teams) {
+          if (policy.canManageMembers(team)) return OrgSelection.team(team.id);
+        }
+      }
+    }
+    return null;
+  }
+
+  String? _contextNotice(
+    OrganizationSnapshot snapshot,
+    OrgSelection selection,
+  ) {
+    final userId = focusUserId;
+    if (userId == null) return null;
+    final name = focusPersonName ?? userId;
+    if (selection.kind == OrgNodeKind.team) {
+      final team = snapshot.teamOf(selection.id);
+      if (team == null) return null;
+      return '从人员详情进入：正在查看「$name」与团队「${team.name}」的关系。';
+    }
+    final department = snapshot.departmentOf(selection.id);
+    if (department == null) return null;
+    final member = department.hasMember(userId);
+    return member
+        ? '从人员详情进入：正在查看「$name」在部门「${department.name}」的归属，该人员当前已在部门成员列表中。'
+        : '从人员详情进入：正在查看部门「${department.name}」；「$name」尚未加入本部门，可在此部门成员列表中先添加部门归属。';
   }
 
   bool _selectionExists(OrganizationSnapshot snapshot, OrgSelection selection) {
@@ -383,6 +589,7 @@ class AdminOrganizationController extends ChangeNotifier {
 
   Future<OrgActionResult> createTeam(NewTeamDraft draft) {
     final errors = <String, String>{};
+    final joins = <OrgDepartmentJoinProposal>[];
     final department = _snapshot?.departmentOf(draft.departmentId);
     if (department == null) {
       errors[OrgFieldIds.department] =
@@ -405,9 +612,13 @@ class AdminOrganizationController extends ChangeNotifier {
         leader.name,
         department.name,
       );
+      final join = _departmentJoinProposal(department, leader);
+      if (join != null) joins.add(join);
     }
     if (errors.isNotEmpty) {
-      return Future<OrgActionResult>.value(_validationFailure(errors));
+      return Future<OrgActionResult>.value(
+        _validationFailure(errors, departmentJoins: joins),
+      );
     }
     return _mutate(
       request: () => repository.createTeam(
@@ -427,6 +638,7 @@ class AdminOrganizationController extends ChangeNotifier {
 
   Future<OrgActionResult> updateTeam(TeamUpdateDraft draft) {
     final errors = <String, String>{};
+    final joins = <OrgDepartmentJoinProposal>[];
     final team = _snapshot?.teamOf(draft.teamId);
     final department = _snapshot?.departmentOfTeam(draft.teamId);
     if (team == null || department == null) {
@@ -453,9 +665,13 @@ class AdminOrganizationController extends ChangeNotifier {
         leader.name,
         department.name,
       );
+      final join = _departmentJoinProposal(department, leader);
+      if (join != null) joins.add(join);
     }
     if (errors.isNotEmpty) {
-      return Future<OrgActionResult>.value(_validationFailure(errors));
+      return Future<OrgActionResult>.value(
+        _validationFailure(errors, departmentJoins: joins),
+      );
     }
     return _mutate(
       request: () => repository.updateTeam(
@@ -496,6 +712,7 @@ class AdminOrganizationController extends ChangeNotifier {
 
   Future<OrgActionResult> assignTeamLeader(LeaderAssignment assignment) {
     final errors = <String, String>{};
+    final joins = <OrgDepartmentJoinProposal>[];
     final team = _snapshot?.teamOf(assignment.teamId);
     final department = _snapshot?.departmentOfTeam(assignment.teamId);
     if (team == null || department == null) {
@@ -519,9 +736,13 @@ class AdminOrganizationController extends ChangeNotifier {
         leader.name,
         department.name,
       );
+      final join = _departmentJoinProposal(department, leader);
+      if (join != null) joins.add(join);
     }
     if (errors.isNotEmpty) {
-      return Future<OrgActionResult>.value(_validationFailure(errors));
+      return Future<OrgActionResult>.value(
+        _validationFailure(errors, departmentJoins: joins),
+      );
     }
     return _mutate(
       request: () => repository.assignTeamLeader(
@@ -612,6 +833,162 @@ class AdminOrganizationController extends ChangeNotifier {
     );
   }
 
+  Future<OrgActionResult> addDepartmentMember(
+    DepartmentMemberAddition addition, {
+    bool allowExisting = false,
+  }) {
+    final errors = <String, String>{};
+    final snapshot = _snapshot;
+    final policy = _policy;
+    final department = snapshot?.departmentOf(addition.departmentId);
+    if (department == null) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(
+          const <String, String>{},
+          message: OrgValidationMessages.departmentNotVisible,
+          developerDetail: 'departmentId=${addition.departmentId}',
+        ),
+      );
+    }
+    if (policy == null || !policy.canManageDepartmentMembers(department)) {
+      return Future<OrgActionResult>.value(
+        OrgActionResult.failed(
+          AppFailure(
+            FailureKind.forbidden,
+            message: '当前身份没有该部门成员关系的维护入口，服务端仍会独立拒绝。',
+          ),
+        ),
+      );
+    }
+    final person = snapshot!.personOf(addition.userId);
+    final wasMember = department.hasMember(addition.userId);
+    if (addition.userId.isEmpty) {
+      errors[OrgFieldIds.member] =
+          OrgValidationMessages.departmentMemberRequired;
+    } else if (person == null) {
+      errors[OrgFieldIds.member] = OrgValidationMessages.personNotInDirectory(
+        addition.userId,
+      );
+    } else if (!allowExisting && wasMember) {
+      errors[OrgFieldIds.member] =
+          OrgValidationMessages.departmentMemberAlready(
+            person.name,
+            department.name,
+          );
+    } else if (!policy.canManageDepartmentMember(department, person)) {
+      errors[OrgFieldIds.member] =
+          OrgValidationMessages.departmentMemberOutsideDirectScope(
+            person.name,
+            department.name,
+          );
+    }
+    if (errors.isNotEmpty) {
+      return Future<OrgActionResult>.value(_validationFailure(errors));
+    }
+    return _mutate(
+      request: () => repository.addDepartmentMember(
+        DepartmentMemberAddition(
+          departmentId: department.id,
+          userId: addition.userId,
+        ),
+      ),
+      successMessage: wasMember
+          ? OrgSuccessMessages.departmentMemberAlready(
+              department.name,
+              person!.name,
+            )
+          : OrgSuccessMessages.departmentMemberAdded(
+              department.name,
+              person!.name,
+            ),
+    );
+  }
+
+  Future<OrgActionResult> removeDepartmentMember(
+    DepartmentMemberRemoval removal,
+  ) {
+    final snapshot = _snapshot;
+    final policy = _policy;
+    final department = snapshot?.departmentOf(removal.departmentId);
+    if (department == null) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(
+          const <String, String>{},
+          message: OrgValidationMessages.departmentNotVisible,
+          developerDetail: 'departmentId=${removal.departmentId}',
+        ),
+      );
+    }
+    if (policy == null || !policy.canManageDepartmentMembers(department)) {
+      return Future<OrgActionResult>.value(
+        OrgActionResult.failed(
+          AppFailure(
+            FailureKind.forbidden,
+            message: '当前身份没有该部门成员关系的维护入口，服务端仍会独立拒绝。',
+          ),
+        ),
+      );
+    }
+    final member = department.members.firstWhereOrNull(
+      (person) => person.id == removal.userId,
+    );
+    if (member == null) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(
+          const <String, String>{},
+          message: OrgValidationMessages.departmentMemberNotInDepartment(
+            snapshot?.personOf(removal.userId)?.name ?? removal.userId,
+            department.name,
+          ),
+        ),
+      );
+    }
+    if (!policy.canManageDepartmentMember(department, member)) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(
+          const <String, String>{},
+          message: OrgValidationMessages.departmentMemberOutsideDirectScope(
+            member.name,
+            department.name,
+          ),
+        ),
+      );
+    }
+    final teamRelations = teamRelationsOfDepartmentMember(
+      department.id,
+      member.id,
+    );
+    return _mutate(
+      request: () => repository.removeDepartmentMember(
+        DepartmentMemberRemoval(departmentId: department.id, userId: member.id),
+      ),
+      successMessage: OrgSuccessMessages.departmentMemberRemoved(
+        department.name,
+        member.name,
+      ),
+      mapFailure: (failure) {
+        if (failure.kind != FailureKind.validation || teamRelations.isEmpty) {
+          return failure;
+        }
+        return AppFailure(
+          failure.kind,
+          code: failure.code,
+          statusCode: failure.statusCode,
+          fieldName: failure.fieldName,
+          fields: failure.fields,
+          cause: failure.cause,
+          stackTrace: failure.stackTrace,
+          developerDetail: failure.developerDetail,
+          message: OrgValidationMessages.departmentRemovalBlocked(
+            member.name,
+            department.name,
+            teamRelations,
+          ),
+        );
+      },
+    );
+  }
+
   // ---------------------------------------------------------------- 内部实现
 
   OrganizationSnapshot? get _snapshot => _overview?.snapshot;
@@ -621,6 +998,26 @@ class AdminOrganizationController extends ChangeNotifier {
     return _snapshot?.personOf(userId);
   }
 
+  /// 仅在「目标人员 + 目标部门 + 已加载的缺归属事实 + policy 允许」都成立时，
+  /// 生成可显式确认的加入部门恢复项。未知归属事实不生成。
+  OrgDepartmentJoinProposal? _departmentJoinProposal(
+    OrgDepartment department,
+    OrgPerson person,
+  ) {
+    if (person.membershipIn(department.id) != false) return null;
+    final policy = _policy;
+    if (policy == null ||
+        !policy.canManageDepartmentMember(department, person)) {
+      return null;
+    }
+    return OrgDepartmentJoinProposal(
+      personId: person.id,
+      personName: person.name,
+      departmentId: department.id,
+      departmentName: department.name,
+    );
+  }
+
   /// 应用层校验失败：共享失败类型 + 页面字段错误表（校验不通过时不调用仓库）。
   ///
   /// [message] 是用户可见文案；[developerDetail] 只用于诊断（例如目标标识），不进界面。
@@ -628,6 +1025,8 @@ class AdminOrganizationController extends ChangeNotifier {
     Map<String, String> fieldErrors, {
     String? message,
     String? developerDetail,
+    List<OrgDepartmentJoinProposal> departmentJoins =
+        const <OrgDepartmentJoinProposal>[],
   }) {
     return OrgActionResult.failed(
       AppFailure(
@@ -637,6 +1036,9 @@ class AdminOrganizationController extends ChangeNotifier {
         developerDetail: developerDetail,
       ),
       fieldErrors: Map<String, String>.unmodifiable(fieldErrors),
+      departmentJoins: List<OrgDepartmentJoinProposal>.unmodifiable(
+        departmentJoins,
+      ),
     );
   }
 
@@ -644,6 +1046,7 @@ class AdminOrganizationController extends ChangeNotifier {
   Future<OrgActionResult> _mutate({
     required Future<void> Function() request,
     required String successMessage,
+    AppFailure Function(AppFailure failure)? mapFailure,
   }) async {
     if (_isSubmitting) {
       return OrgActionResult.failed(
@@ -659,9 +1062,10 @@ class AdminOrganizationController extends ChangeNotifier {
       await request();
       result = OrgActionResult.ok(successMessage);
     } on AppFailure catch (failure) {
+      final mapped = mapFailure?.call(failure) ?? failure;
       result = OrgActionResult.failed(
-        failure,
-        fieldErrors: OrganizationFailures.fieldErrorsOf(failure),
+        mapped,
+        fieldErrors: OrganizationFailures.fieldErrorsOf(mapped),
       );
     } catch (error) {
       result = OrgActionResult.failed(AppFailure.unknown(cause: error));
@@ -701,16 +1105,21 @@ class AdminOrganizationController extends ChangeNotifier {
 class OrgActionResult {
   const OrgActionResult.ok(String this.message)
     : failure = null,
-      fieldErrors = const <String, String>{};
+      fieldErrors = const <String, String>{},
+      departmentJoins = const <OrgDepartmentJoinProposal>[];
 
   const OrgActionResult.failed(
     AppFailure this.failure, {
     this.fieldErrors = const <String, String>{},
+    this.departmentJoins = const <OrgDepartmentJoinProposal>[],
   }) : message = null;
 
   final String? message;
   final AppFailure? failure;
   final Map<String, String> fieldErrors;
+
+  /// 只有具备明确人员/部门/缺归属事实与维护资格时才有值；未知失败一律为空。
+  final List<OrgDepartmentJoinProposal> departmentJoins;
 
   bool get isOk => failure == null;
 

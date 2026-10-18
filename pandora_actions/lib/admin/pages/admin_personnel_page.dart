@@ -14,6 +14,7 @@ import '../features/personnel/widgets/personnel_credential_dialog.dart';
 import '../features/personnel/widgets/personnel_detail_dialog.dart';
 import '../features/personnel/widgets/personnel_form_dialog.dart';
 import '../features/personnel/widgets/personnel_list_view.dart';
+import '../features/organization/organization_repository.dart';
 
 /// 管理端人员管理页（路由 `/personnel`）。
 ///
@@ -39,6 +40,9 @@ class AdminPersonnelPage extends StatefulWidget {
     this.repository = const UnavailableAdminPersonnelRepository(),
     this.viewer,
     this.pageSize = PersonnelListController.defaultPageSize,
+    this.organizationRepository,
+    this.initialUserId,
+    this.onOpenOrganization,
   });
 
   /// 人员数据端口；默认未连接真实后端。
@@ -50,6 +54,15 @@ class AdminPersonnelPage extends StatefulWidget {
   /// 每页条数。
   final int pageSize;
 
+  /// 组织关系端口：用于人员详情的部门/团队归属读取；未注入时不显示归属区域。
+  final OrganizationRepository? organizationRepository;
+
+  /// 外部携带的用户标识：首屏直接打开该人员详情，而不是列表首行。
+  final String? initialUserId;
+
+  /// 从人员归属进入组织页；返回后详情与列表由本页重新读取。
+  final OpenOrganizationForPersonnel? onOpenOrganization;
+
   @override
   State<AdminPersonnelPage> createState() => _AdminPersonnelPageState();
 }
@@ -60,6 +73,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
   bool _openingForm = false;
   bool _openingDetail = false;
   bool _reportedAdmissionDenied = false;
+  bool _initialDetailOpened = false;
 
   PersonnelAccess get _access => PersonnelAccess.forOperator(
     widget.viewer ?? const PersonnelOperator.unknown(),
@@ -72,6 +86,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     _controller.setVisible(true);
     _controller.addListener(_handleControllerChanged);
     _controller.loadInitialIfNeeded();
+    _scheduleInitialDetail();
   }
 
   @override
@@ -79,15 +94,32 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.repository != widget.repository ||
         oldWidget.viewer != widget.viewer ||
-        oldWidget.pageSize != widget.pageSize) {
+        oldWidget.pageSize != widget.pageSize ||
+        oldWidget.organizationRepository != widget.organizationRepository) {
       _controller.removeListener(_handleControllerChanged);
       _controller.dispose();
       _controller = _createController();
       _controller.setVisible(true);
       _controller.addListener(_handleControllerChanged);
       _reportedAdmissionDenied = false;
+      _initialDetailOpened = false;
       _controller.loadInitialIfNeeded();
+      _scheduleInitialDetail();
+    } else if (oldWidget.initialUserId != widget.initialUserId) {
+      _initialDetailOpened = false;
+      _scheduleInitialDetail();
     }
+  }
+
+  void _scheduleInitialDetail() {
+    if (widget.initialUserId == null || _initialDetailOpened) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initialDetailOpened) return;
+      final userId = widget.initialUserId;
+      if (userId == null || userId.trim().isEmpty) return;
+      _initialDetailOpened = true;
+      unawaited(_openDetailById(userId));
+    });
   }
 
   @override
@@ -156,6 +188,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
         );
         if (!mounted) return;
       }
+      await _offerContinueAssignment(result.personnel);
+      if (!mounted) return;
       await _controller.refresh();
     } finally {
       form.dispose();
@@ -163,27 +197,91 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
     }
   }
 
-  Future<void> _openDetail(Personnel person) async {
+  /// 新增后继续分配归属：凭据已交付后再询问，取消不影响已创建的人员记录。
+  Future<void> _offerContinueAssignment(Personnel created) async {
+    final handler = widget.onOpenOrganization;
+    if (handler == null) return;
+    final bool? continueAssignment = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        final text = AppTheme.text(context);
+        return AlertDialog(
+          title: Text('继续分配部门与团队？', style: text.section),
+          content: SizedBox(
+            width: 420,
+            child: Text(
+              '「${created.name}」已创建。现在可以前往组织架构，把该人员加入部门；'
+              '加入部门后才能继续加入该部门下的团队。也可以稍后从人员详情进入。',
+              style: text.body,
+            ),
+          ),
+          actions: <Widget>[
+            PaperButton(
+              key: const Key('personnel-assignment-later'),
+              label: '稍后分配',
+              variant: PaperButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+            PaperButton(
+              key: const Key('personnel-assignment-continue'),
+              label: '继续分配',
+              icon: PaperGlyph.plus,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (continueAssignment != true || !mounted) return;
+    await handler(userId: created.id);
+    if (!mounted) return;
+    await _controller.refresh();
+  }
+
+  Future<void> _openDetail(Personnel person) => _openDetailById(person.id);
+
+  Future<void> _openDetailById(String userId) async {
     // 打开浮层期间忽略重复触发（浮层出现前后的短窗口内，行内按钮仍在命中范围内）。
     if (_openingDetail) return;
     _openingDetail = true;
-    final PersonnelDetailController detail = PersonnelDetailController(
-      repository: widget.repository,
-      access: _access,
-    );
     try {
-      await showPersonnelDetailDialog(
-        context,
-        userId: person.id,
-        controller: detail,
-        repository: widget.repository,
-        access: _access,
-        onChanged: () async {
-          if (mounted) await _controller.refresh();
-        },
-      );
+      // 浮层请求进入组织页时先关闭自己，避免 GoRouter 目标页被旧弹层挡住；
+      // 从组织页返回后再重新打开同一人员详情，完成刷新闭环。
+      while (mounted) {
+        if (!mounted) break;
+        final PersonnelDetailController detail = PersonnelDetailController(
+          repository: widget.repository,
+          access: _access,
+        );
+        PersonnelOrganizationTarget? target;
+        try {
+          target = await showPersonnelDetailDialog(
+            context,
+            userId: userId,
+            controller: detail,
+            repository: widget.repository,
+            access: _access,
+            organizationRepository: widget.organizationRepository,
+            canOpenOrganization: widget.onOpenOrganization != null,
+            onChanged: () async {
+              if (mounted) await _controller.refresh();
+            },
+          );
+        } finally {
+          detail.dispose();
+        }
+        if (!mounted || target == null) break;
+        final handler = widget.onOpenOrganization;
+        if (handler == null) break;
+        await handler(
+          userId: userId,
+          departmentId: target.departmentId,
+          teamId: target.teamId,
+        );
+        if (!mounted) break;
+        await _controller.refresh();
+      }
     } finally {
-      detail.dispose();
       _openingDetail = false;
     }
   }

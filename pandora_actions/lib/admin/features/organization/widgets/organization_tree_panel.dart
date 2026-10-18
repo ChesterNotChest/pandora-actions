@@ -297,7 +297,7 @@ class _DepartmentTreeTile extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.xs),
               Text(
-                '团队 ${department.teamCount}',
+                '团队 ${department.teamCount} · 成员 ${department.memberCount}',
                 style: text.dense.copyWith(color: colors.inkMuted),
               ),
               if (selected) ...[

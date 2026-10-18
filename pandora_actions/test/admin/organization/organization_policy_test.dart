@@ -38,6 +38,16 @@ void main() {
         expect(policy.canAssignTeamLeader(teamC), isTrue);
         expect(policy.canManageMembers(teamA), isTrue);
         expect(policy.canManageMembers(teamC), isTrue);
+        expect(policy.canManageDepartmentMembers(departmentD1), isTrue);
+        expect(policy.canManageDepartmentMembers(departmentD2), isTrue);
+        expect(
+          policy.canManageDepartmentMember(departmentD1, personMember1),
+          isTrue,
+        );
+        expect(
+          policy.canManageDepartmentMember(departmentD1, personLead1),
+          isTrue,
+        );
       }
     });
   });
@@ -62,6 +72,26 @@ void main() {
       final policy = policyFor(departmentHeadViewer);
       expect(policy.canManageMembers(teamA), isFalse);
       expect(policy.canManageMembers(teamB), isFalse);
+    });
+
+    test('部门关系只维护本人部门下团队负责人', () {
+      final policy = policyFor(departmentHeadViewer);
+      expect(policy.canManageDepartmentMembers(departmentD1), isTrue);
+      expect(policy.canManageDepartmentMembers(departmentD2), isFalse);
+      expect(
+        policy.canManageDepartmentMember(departmentD1, personLead1),
+        isTrue,
+      );
+      expect(
+        policy.canManageDepartmentMember(departmentD1, personMember1),
+        isFalse,
+        reason: '普通成员不在部门老总直接维护范围',
+      );
+      expect(
+        policy.canManageDepartmentMember(departmentD2, personOtherDept),
+        isFalse,
+        reason: '其它部门一律不放行',
+      );
     });
 
     test('没有负责部门时不因职位名称放行', () {
@@ -99,6 +129,11 @@ void main() {
       expect(policy.canCreateTeamIn(departmentD1), isFalse);
       expect(policy.canAssignTeamLeader(teamA), isFalse);
       expect(policy.canChangeTeamDepartment, isFalse);
+      expect(policy.canManageDepartmentMembers(departmentD1), isFalse);
+      expect(
+        policy.canManageDepartmentMember(departmentD1, personLead1),
+        isFalse,
+      );
     });
 
     test('负责人事实与职位必须同时匹配', () {
@@ -130,6 +165,11 @@ void main() {
         expect(policy.canCreateTeamIn(departmentD1), isFalse);
         expect(policy.canAssignTeamLeader(teamA), isFalse);
         expect(policy.canManageMembers(teamA), isFalse);
+        expect(policy.canManageDepartmentMembers(departmentD1), isFalse);
+        expect(
+          policy.canManageDepartmentMember(departmentD1, personMember1),
+          isFalse,
+        );
         expect(policy.hasAnyMaintenanceEntry, isFalse);
       }
     });

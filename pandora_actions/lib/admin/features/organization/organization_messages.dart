@@ -12,10 +12,20 @@ class OrgValidationMessages {
   static const String departmentLeaderRequired = '请选择部门负责人';
   static const String teamLeaderRequired = '请选择团队负责人';
   static const String memberRequired = '请选择要加入团队的成员';
+  static const String departmentMemberRequired = '请选择要加入部门的人员';
   static const String formHasErrors = '请先修正表单中标出的字段';
   static const String operationInProgress = '上一次维护操作仍在进行，请稍候再试';
   static const String noCandidateUsers =
       '当前没有可选的用户：本次读取未提供用户目录，或可见范围内没有符合条件的人员。';
+
+  static String noDepartmentMemberCandidates(String departmentName) =>
+      '当前没有可加入「$departmentName」的候选人员：候选来自真实用户目录与现有部门成员，已在部门中的人员不会重复出现。';
+
+  static String noTeamMemberCandidates(String departmentName) =>
+      '当前没有已归属「$departmentName」且尚未加入本团队的人员。'
+      '请先在部门「$departmentName」的成员列表中添加其部门关系；'
+      '普通成员需管理员或创始人先加入部门，部门老总只维护本人负责部门下团队负责人，'
+      '再加入团队。';
 
   static String personNotInDirectory(String personName) =>
       '「$personName」不在本次可选的用户目录中，请重新选择。';
@@ -40,6 +50,32 @@ class OrgValidationMessages {
 
   static String memberAlreadyInTeam(String personName, String teamName) =>
       '「$personName」已经是团队「$teamName」的成员。';
+
+  static String departmentMemberAlready(
+    String personName,
+    String departmentName,
+  ) => '「$personName」已经是部门「$departmentName」的成员。';
+
+  static String departmentMemberNotInDepartment(
+    String personName,
+    String departmentName,
+  ) => '「$personName」不在部门「$departmentName」的当前成员列表中，请重新读取后再试。';
+
+  static String departmentMemberOutsideDirectScope(
+    String personName,
+    String departmentName,
+  ) =>
+      '部门老总只能维护本人负责部门下团队负责人的部门关系；「$personName」不是「$departmentName」下团队的负责人，不能直接维护其部门归属。';
+
+  /// 移除部门关系会破坏团队一致性时的可操作指引：列出用户仍涉及的团队及角色。
+  static String departmentRemovalBlocked(
+    String personName,
+    String departmentName,
+    List<String> teamRoles,
+  ) =>
+      '「$personName」仍涉及「$departmentName」下的团队：${teamRoles.join('、')}。'
+      '移除其部门归属会破坏团队负责人/成员的部门一致性，服务端已拒绝本次操作。'
+      '请先移除对应团队关系；若其仍是团队负责人，请先更换团队负责人，再移除部门归属。';
 }
 
 /// 维护动作成功后的如实说明（不夸大、不含未返回的字段）。
@@ -80,6 +116,21 @@ class OrgSuccessMessages {
 
   static String memberRemoved(String teamName, String personName) =>
       '已移除「$personName」与团队「$teamName」的成员关系（用户与团队记录保留）。';
+
+  static String departmentMemberAdded(
+    String departmentName,
+    String personName,
+  ) => '已将「$personName」加入部门「$departmentName」的成员关系。';
+
+  static String departmentMemberAlready(
+    String departmentName,
+    String personName,
+  ) => '已确认「$personName」在部门「$departmentName」的成员关系（已存在，未重复写入）。';
+
+  static String departmentMemberRemoved(
+    String departmentName,
+    String personName,
+  ) => '已移除「$personName」与部门「$departmentName」的成员关系（用户与部门记录保留）。';
 }
 
 /// 逻辑删除规则：组织树上删除部门时必须显示的业务规则。
