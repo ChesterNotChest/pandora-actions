@@ -162,7 +162,7 @@ Future<void> _loadMaterialIcons() async {
     // 某些测试资源包不带 MaterialIcons；回退到当前 Flutter SDK 的字体文件。
     final Directory? fontDir = _materialFontDirectory();
     final File file = File(
-      '${fontDir?.path}${Platform.pathSeparator}materialicons-regular.otf',
+      '${fontDir?.path}${Platform.pathSeparator}MaterialIcons-Regular.otf',
     );
     if (file.existsSync()) {
       bytes = ByteData.sublistView(file.readAsBytesSync());

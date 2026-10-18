@@ -67,11 +67,11 @@ File _materialIconsFont() {
           '${Platform.pathSeparator}cache'
           '${Platform.pathSeparator}artifacts'
           '${Platform.pathSeparator}material_fonts'
-          '${Platform.pathSeparator}materialicons-regular.otf',
+          '${Platform.pathSeparator}MaterialIcons-Regular.otf',
     // flutter_tester: <flutter>/bin/cache/artifacts/engine/<platform>/
     '${File(Platform.resolvedExecutable).parent.parent.parent.path}'
         '${Platform.pathSeparator}material_fonts'
-        '${Platform.pathSeparator}materialicons-regular.otf',
+        '${Platform.pathSeparator}MaterialIcons-Regular.otf',
   ];
   for (final String path in candidates) {
     final File file = File(path);
