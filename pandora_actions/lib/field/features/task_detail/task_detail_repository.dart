@@ -1,8 +1,8 @@
 // 任务详情页的**应用层端口**。
 //
-// 端口由页面自己定义（AGENT-INSTRUCTIONS 第 8/5 条）：具体业务 API 适配仍按 Q-96 后置，
-// 因此这里不写端点、不写请求 DTO、不做序列化。真实适配器由服务端派生契约到位后
-// 生成并注入；在那之前，默认实现 [UnavailableTaskDetailRepository] 对每个方法
+// 端口由页面自己定义（AGENT-INSTRUCTIONS 第 8/5 条）：具体 API 调用收在独立适配器，
+// 因此这里不写端点、不写请求 DTO、不做序列化。生产入口已注入基于生成客户端的
+// 真实适配器；未配置来源时，默认实现 [UnavailableTaskDetailRepository] 对每个方法
 // **显式失败**（BackendUnavailable），既不返回空任务，也不假装写入成功。
 
 import 'task_detail_models.dart';

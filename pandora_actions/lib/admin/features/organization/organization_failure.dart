@@ -8,7 +8,7 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 /// 伪装成空组织树、假负责人或成功提示。
 ///
 /// 这里只承载组织模块特有的两件事：
-/// 1. 未连接后端时的统一失败（业务 OpenAPI 当前为空）；
+/// 1. 未连接后端时的统一失败（生产入口已接入真实适配器；独立控件未注入时）；
 /// 2. 供真实适配器使用的「组织模块后端稳定错误码 → 共享失败类别」映射，
 ///    错误表见 `backend--department` / `backend--team` / `backend--user-team` /
 ///    `backend--user-department` / `standard--backend-server-foundation`。

@@ -8,7 +8,7 @@
 ///    `FieldPageActions`，页面内不展开、不弹窗、不盖浮层；
 /// 4. **四格各自读取**：一格失败不影响其他格，失败给说明与重试，空结果与失败区分。
 ///
-/// 数据来自可注入的 [FieldHomeRepository]。业务 OpenAPI 当前为空，默认实现
+/// 数据来自可注入的 [FieldHomeRepository]。生产入口已接入真实适配器；独立控件未注入时，默认实现
 /// [UnconnectedFieldHomeRepository] 对四个读取**真实失败**（不返回假数据、假空态
 /// 或假成功）——这是依赖状态的真实呈现，不是演示回退。
 library;

@@ -16,7 +16,7 @@ import '../features/organization/widgets/organization_workspace.dart';
 /// - 查看范围与维护范围分开：树按查看权限展示可见节点，维护动作另有资格说明；
 /// - 数据来自可注入的 [OrganizationRepository]。未注入时使用
 ///   [UnconnectedOrganizationRepository]：读取与维护都**真实失败**（业务 OpenAPI
-///   当前为空），不返回空数据冒充成功，也不显示假负责人或假成员。
+///   未配置时），不返回空数据冒充成功，也不显示假负责人或假成员。
 class AdminOrganizationPage extends StatefulWidget {
   const AdminOrganizationPage({super.key, this.repository});
 

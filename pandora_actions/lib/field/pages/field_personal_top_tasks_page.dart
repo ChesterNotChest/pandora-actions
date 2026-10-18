@@ -36,7 +36,7 @@ class FieldPersonalTopTasksPage extends StatefulWidget {
   });
 
   /// 应用层数据端口。为 `null` 时使用未连接实现：读取与保存都**真实报失败**，
-  /// 不返回空结果、不生产假数据（业务 OpenAPI 当前为空）。
+  /// 不返回空结果、不生产假数据（生产入口已接入真实适配器；独立控件未注入时）。
   final PersonalTopTasksRepository? repository;
 
   /// 打开任务完整详情的注入点。

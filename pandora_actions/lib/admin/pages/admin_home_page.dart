@@ -15,7 +15,7 @@ import '../features/home/admin_home_view.dart';
 ///
 /// 使用方式（给路由 owner）：
 /// - `const AdminHomePage()`：未注入端口 → 五项都如实报「暂不可用」（后端业务
-///   OpenAPI 当前为空），绝不显示模拟数据；
+///   未配置真实数据源时），绝不显示模拟数据；
 /// - `AdminHomePage(repository: adapter)`：注入真实适配器后读取真实计数。
 ///
 /// 本页只写右侧工作区内容：不定义路由、不渲染栏目名/类型标题，左侧导航与工作区

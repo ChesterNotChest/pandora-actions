@@ -21,7 +21,7 @@ import '../navigation/field_routes.dart';
 /// 数据边界：页面只依赖注入的应用层端口 [ProfileRepository] / [ProfileSessionPort]。
 /// 未显式注入时，会话端口从外壳的 `FieldPageDependencies.profileSession` 解析
 /// （真实外壳里是会话控制器上的独立适配器：服务端撤销 + 清本端凭据），
-/// 业务数据端口在业务契约就位前是**显式失败**实现（Q-96）——
+/// 业务数据端口未注入时使用**显式失败**实现——
 /// 不返回假数据、不把「没有接口」显示成「没有记录」，也不伪造写入或退出成功。
 ///
 /// 视觉与交互基线全部取自 `core/ui/paper_ui.dart`：`FieldPageFrame`（页眉 + 统一

@@ -1,6 +1,6 @@
 // 人员管理的应用层视图数据。
 //
-// **这不是 API DTO，也不参与序列化**：业务 OpenAPI 当前为空，页面不猜端点、
+// **这不是 API DTO，也不参与序列化**：生产入口已接入真实适配器；独立控件未注入时，页面不猜端点、
 // 不手写请求/响应形状。这里只描述页面要呈现与提交的字段，真实适配器由服务端
 // 派生契约生成后再实现（见 `.cache/frontend-implementation/contracts/frontend--admin-personnel.md`）。
 //

@@ -23,7 +23,7 @@ import '../navigation/field_page_visibility.dart';
 /// 返回逐级且与进入路径一致（日 → 周 → 月，跨月周返回最初进入的月份）。
 ///
 /// 数据边界：本页只声明它需要读到什么（`FieldCalendarRepository`）。
-/// 业务 OpenAPI 当前为空，因此默认实现 [UnavailableCalendarRepository] 对任何读取
+/// 生产入口已接入真实适配器；独立控件未注入时，因此默认实现 [UnavailableCalendarRepository] 对任何读取
 /// 都**真实失败**并给出失败说明与重试入口 —— 不用空结果、模拟数据或假成功替代。
 /// 测试可注入明确的测试替身；生产没有回退路径。
 ///

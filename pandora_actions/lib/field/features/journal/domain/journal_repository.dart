@@ -8,8 +8,8 @@ import 'journal_task_ref.dart';
 
 /// 日志的应用层数据端口（页面自有视图数据，**不是** API DTO，不序列化）。
 ///
-/// 业务 OpenAPI 当前为空：本端口是页面与未来「服务端派生契约 + 生成客户端」
-/// 之间唯一约定点。默认实现见 [UnavailableJournalRepository]：未连接时显式失败。
+/// 生产入口已接入真实适配器，本端口隔离页面与「服务端派生契约 + 生成客户端」。
+/// 未注入来源时使用 [UnavailableJournalRepository] 显式失败。
 ///
 /// 实现方（后续适配器）必须遵守：
 /// * 每人每天至多一条：`saveTodayJournal` 对当天已有记录做**更新**，不新建第二条；

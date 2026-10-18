@@ -7,8 +7,8 @@ import 'ai_copy.dart';
 /// AI 分析页的应用层端口。
 ///
 /// **不是** API DTO、不序列化、不猜端点：真实实现由 `backend--ai-report` 与
-/// `backend--task` 派生契约生成客户端后接线。具体业务 API 适配仍按 Q-96 后置，生产默认实现
-/// 是 [UnavailableAiAnalysisRepository]，它**如实失败**，不返回空结果冒充成功。
+/// `backend--task` 派生契约的生成客户端接线，具体调用收在独立适配器。
+/// 未注入来源时使用 [UnavailableAiAnalysisRepository] 如实失败，不返回空结果冒充成功。
 ///
 /// 失败一律使用两端共用的 [AppFailure] 表达（`core/errors/app_failure.dart`），
 /// 页面不另立异常类型 —— 与「无报告（成功的缺席）」区分：

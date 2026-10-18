@@ -3,8 +3,8 @@ import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_t
 /// 个人十大任务的**应用层端口**。
 ///
 /// 刻意不是 API DTO：这里没有端点、HTTP 方法、查询参数名或响应字段名，也不做序列化。
-/// 真实实现由后端派生的生成客户端承担（业务 OpenAPI 当前为空，故本仓只有未连接实现）；
-/// 契约到位后新增一个适配器即可，页面与控制器不改。
+/// 真实适配器调用后端派生的生成客户端，由生产入口注入；
+/// 未配置数据源的独立控件使用显式失败默认实现，页面和控制器保持端口隔离。
 ///
 /// 权限与资格由服务端判定（`backend--task` / `backend--task-user`）：本端口只如实
 /// 转述「本人有效关联且可查看」的结果，不新增权限规则，也不用创建者身份代替关联资格。
@@ -37,7 +37,7 @@ abstract interface class PersonalTopTasksRepository {
 /// 与 `standard--backend-server-foundation` 的稳定 code 语义对应，但不含 HTTP 细节：
 /// 页面只需要知道「怎么向用户交代」，接口形状由适配器负责。
 enum PersonalTopTasksFailureKind {
-  /// 尚未连接后端服务（具体业务 API 适配仍按 Q-96 后置）。
+  /// 尚未连接后端服务（具体 API 调用收在独立适配器）。
   unavailable,
 
   /// 没有访问权限。

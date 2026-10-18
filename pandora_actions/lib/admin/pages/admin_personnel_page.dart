@@ -27,8 +27,8 @@ import '../features/personnel/widgets/personnel_list_view.dart';
 ///
 /// 依赖注入（统一入口约定）：
 /// - 主类可 `const` 构造；`repository` 可选注入，默认
-///   [UnavailableAdminPersonnelRepository] **显式失败**（业务 OpenAPI 当前为空，
-///   不猜端点、不造演示数据、不把空结果当成功）；
+///   [UnavailableAdminPersonnelRepository] **显式失败**；生产入口注入真实适配器，
+///   独立控件未注入时不猜端点、不造演示数据、不把空结果当成功；
 /// - `viewer` 为会话提供的操作者职位事实（来自 `core/auth`，尚未发布）；
 ///   未注入即视为身份未知 → 不提供任何写动作入口，读取失败如实呈现。
 ///

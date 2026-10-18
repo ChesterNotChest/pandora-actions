@@ -6,7 +6,7 @@ import 'profile_models.dart';
 ///
 /// 由页面 owner 定义，**不是** HTTP 契约：不序列化、不写端点、不猜字段名。
 /// 真实实现必须由 `standard--backend-api-contract` 派生的两端共用客户端驱动；
-/// 具体 API 绑定仍按 Q-96 后置，因此生产路径只有 [UnavailableProfileRepository]。
+/// 生产路径由独立 API 适配器实现；未注入时使用 [UnavailableProfileRepository]。
 ///
 /// 失败约定：
 /// * 业务失败抛 [ProfileFailure]（字段级错误放在 `fieldErrors`，键为应用层字段名）；
@@ -57,7 +57,7 @@ class ProfilePasswordChange {
 /// [detail] 是**诊断信息**（供日志与联调排查），不会出现在界面文案里。
 class UnavailableProfileRepository implements ProfileRepository {
   const UnavailableProfileRepository({
-    this.detail = '业务数据端口未接入（具体 API 绑定按 Q-96 后置）',
+    this.detail = '业务数据端口未配置（未注入真实 API 适配器）',
   });
 
   final String detail;
