@@ -204,32 +204,36 @@ class _DepartmentDetail extends StatelessWidget {
           ),
         ),
     ];
+    // 详情头部、资格说明与字段一起区内滚动，动作区固定在底部。
+    // 这样在 1024×768、字号 1.3 等详情高度较小时，固定块本身不会超过卡片高度
+    // 而溢出；关键动作始终可见，长内容滚动读到末尾。
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DetailHeader(
-          icon: PaperGlyph.list,
-          title: department.name,
-          subtitle: '部门 · 团队 ${department.teamCount} 个',
-        ),
-        const SizedBox(height: AppSpace.sm),
-        OrganizationNoticeBlock(
-          key: OrganizationKeys.scopeNote,
-          lines: <String>[
-            policy.scopeSummary,
-            policy.maintenanceHintForDepartment(department),
-            if (controller.selectionNotice != null) controller.selectionNotice!,
-          ],
-          icon: PaperGlyph.info,
-          semanticLabel: '当前身份的维护范围',
-        ),
-        const SizedBox(height: AppSpace.sm),
-        const OrganizationHairline(),
         Expanded(
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _DetailHeader(
+                  icon: PaperGlyph.list,
+                  title: department.name,
+                  subtitle: '部门 · 团队 ${department.teamCount} 个',
+                ),
+                const SizedBox(height: AppSpace.sm),
+                OrganizationNoticeBlock(
+                  key: OrganizationKeys.scopeNote,
+                  lines: <String>[
+                    policy.scopeSummary,
+                    policy.maintenanceHintForDepartment(department),
+                    if (controller.selectionNotice != null)
+                      controller.selectionNotice!,
+                  ],
+                  icon: PaperGlyph.info,
+                  semanticLabel: '当前身份的维护范围',
+                ),
+                const SizedBox(height: AppSpace.sm),
+                const OrganizationHairline(),
                 const SizedBox(height: AppSpace.sm),
                 OrganizationFieldRow(
                   label: '部门负责人',
@@ -331,32 +335,34 @@ class _TeamDetail extends StatelessWidget {
               unawaited(showAddMemberDialog(context, controller, team)),
         ),
     ];
+    // 与部门详情相同：可滚动内容包含头部与资格说明，动作区固定底部。
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DetailHeader(
-          icon: PaperGlyph.tasks,
-          title: team.name,
-          subtitle: '团队 · 归属部门：${department.name}',
-        ),
-        const SizedBox(height: AppSpace.sm),
-        OrganizationNoticeBlock(
-          key: OrganizationKeys.scopeNote,
-          lines: <String>[
-            policy.scopeSummary,
-            policy.maintenanceHintForTeam(team),
-            if (controller.selectionNotice != null) controller.selectionNotice!,
-          ],
-          icon: PaperGlyph.info,
-          semanticLabel: '当前身份的维护范围',
-        ),
-        const SizedBox(height: AppSpace.sm),
-        const OrganizationHairline(),
         Expanded(
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _DetailHeader(
+                  icon: PaperGlyph.tasks,
+                  title: team.name,
+                  subtitle: '团队 · 归属部门：${department.name}',
+                ),
+                const SizedBox(height: AppSpace.sm),
+                OrganizationNoticeBlock(
+                  key: OrganizationKeys.scopeNote,
+                  lines: <String>[
+                    policy.scopeSummary,
+                    policy.maintenanceHintForTeam(team),
+                    if (controller.selectionNotice != null)
+                      controller.selectionNotice!,
+                  ],
+                  icon: PaperGlyph.info,
+                  semanticLabel: '当前身份的维护范围',
+                ),
+                const SizedBox(height: AppSpace.sm),
+                const OrganizationHairline(),
                 const SizedBox(height: AppSpace.sm),
                 OrganizationFieldRow(
                   label: '归属部门',

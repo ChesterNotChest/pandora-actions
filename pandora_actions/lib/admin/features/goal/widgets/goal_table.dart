@@ -74,15 +74,21 @@ class GoalStatusLabel extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
+        // 紧凑表格列内也能完整显示两态名称：状态名不换行、不拆成竖排单字。
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.xs,
+          horizontal: AppSpace.xxs,
           vertical: 2,
         ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.chip),
           border: Border.all(color: colors.hairline, width: AppStroke.hair),
         ),
-        child: Text(status.label, style: text.dense),
+        child: Text(
+          status.label,
+          style: text.dense,
+          maxLines: 1,
+          softWrap: false,
+        ),
       ),
     );
   }
@@ -96,7 +102,15 @@ class GoalTableRow extends StatelessWidget {
     required this.keyPrefix,
     this.actions,
     this.leading,
+    this.compact = false,
   });
+
+  /// 低于该内容宽度时，固定五列表格改为两段式紧凑行。
+  ///
+  /// 1024×768 的管理端目标池列内容宽约 322，1366×768 约 493：两者都放不下
+  /// 「目标原文 / 创建者 / 最近编辑时间 / 状态 / 操作」五列。继续硬排会把
+  /// 「进行中」拆成三个竖排单字、把编辑时间截成「2026.09…」。
+  static const double compactBreakpoint = 560;
 
   final AdminGoal goal;
 
@@ -108,6 +122,9 @@ class GoalTableRow extends StatelessWidget {
 
   /// 行首附加区（如展示配置的序号）。
   final Widget? leading;
+
+  /// 窄列使用紧凑行：原文与状态一行，创建者/编辑时间一行，动作一行。
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -122,13 +139,82 @@ class GoalTableRow extends StatelessWidget {
       ),
     );
 
+    final BoxDecoration decoration = BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: colors.hairline, width: AppStroke.hair),
+      ),
+    );
+
+    if (compact) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+        decoration: decoration,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ?leading,
+                Expanded(
+                  child: AdminOverflowText(
+                    key: ValueKey<String>('$keyPrefix-text-${goal.id}'),
+                    text: goal.text,
+                    style: text.dense,
+                    semanticsLabel: '目标原文：${goal.text}',
+                  ),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                GoalStatusLabel(status: goal.status),
+              ],
+            ),
+            const SizedBox(height: AppSpace.xxs),
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final Widget creator = AdminOverflowText(
+                  key: ValueKey<String>('$keyPrefix-creator-${goal.id}'),
+                  text: '创建者：${goal.creatorName}',
+                  style: text.dense,
+                  semanticsLabel: '创建者：${goal.creatorName}',
+                );
+                final Widget editedAt = AdminOverflowText(
+                  key: ValueKey<String>('$keyPrefix-editedAt-${goal.id}'),
+                  text: '最近编辑：${AppDate.day(goal.lastEditedAt)}',
+                  style: text.dense,
+                  semanticsLabel: '最近编辑时间：${AppDate.day(goal.lastEditedAt)}',
+                );
+                // 列宽更小时把创建者与编辑时间分两行，避免为了并排而截断完整日期。
+                if (constraints.maxWidth < 400) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      creator,
+                      const SizedBox(height: 2),
+                      editedAt,
+                    ],
+                  );
+                }
+                return Row(
+                  children: <Widget>[
+                    Expanded(flex: 3, child: creator),
+                    const SizedBox(width: AppSpace.xs),
+                    Expanded(flex: 5, child: editedAt),
+                  ],
+                );
+              },
+            ),
+            if (actions != null) ...<Widget>[
+              const SizedBox(height: AppSpace.xxs),
+              Align(alignment: Alignment.centerRight, child: actions),
+            ],
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: colors.hairline, width: AppStroke.hair),
-        ),
-      ),
+      decoration: decoration,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
@@ -152,11 +238,11 @@ class GoalTableRow extends StatelessWidget {
             GoalTableColumns.creator,
           ),
           cell(
-            Text(
-              AppDate.day(goal.lastEditedAt),
+            AdminOverflowText(
+              key: ValueKey<String>('$keyPrefix-editedAt-${goal.id}'),
+              text: AppDate.day(goal.lastEditedAt),
               style: text.dense,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              semanticsLabel: '最近编辑时间：${AppDate.day(goal.lastEditedAt)}',
             ),
             GoalTableColumns.editedAt,
           ),

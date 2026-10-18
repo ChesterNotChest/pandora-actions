@@ -47,20 +47,22 @@ class GoalColumnFrame extends StatelessWidget {
             spacing: AppSpace.sm,
             runSpacing: AppSpace.xs,
             children: <Widget>[
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              // 标题与数量摘要可换行：窄列 + 1.3 字号时，固定单行会把
+              // 「展示配置 · 已选 6/10」顶出列区 24 像素。
+              Wrap(
+                spacing: AppSpace.xs,
+                runSpacing: AppSpace.xxs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   Semantics(
                     header: true,
                     child: Text(title, style: text.section),
                   ),
-                  if (titleSuffix != null) ...<Widget>[
-                    const SizedBox(width: AppSpace.xs),
+                  if (titleSuffix != null)
                     Text(
                       titleSuffix!,
                       style: text.dense.copyWith(color: colors.inkMuted),
                     ),
-                  ],
                 ],
               ),
               if (actions.isNotEmpty)

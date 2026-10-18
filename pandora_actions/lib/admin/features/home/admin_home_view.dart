@@ -22,8 +22,10 @@ class AdminHomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // stretch：卡片与绿墙占满工作区宽度。否则 Column 会按子项固有宽度收缩，
+    // 宽屏上绿墙卡只占一部分宽度，与指标行右侧对不齐。
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Align(
           alignment: Alignment.centerRight,
@@ -42,22 +44,44 @@ class AdminHomeView extends StatelessWidget {
                 ? 4
                 : (constraints.maxWidth >= twoColumnBreakpoint ? 2 : 1);
             const double gap = AppSpace.md;
-            final double cardWidth =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
+            final List<HomeMetricId> metrics = HomeMetricId.countMetrics;
+            // 同一行用 stretch 统一卡片高度：单行 4 张或 2×2 时，同一行的
+            // 口径说明行数不同也不会让卡片高低参差。
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                for (final HomeMetricId id in HomeMetricId.countMetrics)
-                  SizedBox(
-                    width: cardWidth,
-                    child: MetricCard(
-                      metric: id,
-                      state: controller.countState(id),
-                      isRefreshing: controller.isRefreshing,
-                      onRetry: () => controller.retry(id),
+                for (
+                  int start = 0;
+                  start < metrics.length;
+                  start += columns
+                ) ...[
+                  if (start > 0) const SizedBox(height: gap),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (
+                          int offset = 0;
+                          offset < columns;
+                          offset++
+                        ) ...<Widget>[
+                          if (offset > 0) const SizedBox(width: gap),
+                          Expanded(
+                            child: MetricCard(
+                              metric: metrics[start + offset],
+                              state: controller.countState(
+                                metrics[start + offset],
+                              ),
+                              isRefreshing: controller.isRefreshing,
+                              onRetry: () =>
+                                  controller.retry(metrics[start + offset]),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
+                ],
               ],
             );
           },
