@@ -17,6 +17,12 @@ enum TaskFailureCode {
   /// 已认证但无权限（与「不存在」保持可区分）。
   forbidden,
 
+  /// 登录状态失效（401）；仍应触发共享会话清理，不等同于普通 403。
+  unauthenticated,
+
+  /// 管理端准入被服务端拒绝（403 + adminAdmission=DENIED）。
+  admissionDenied,
+
   /// 审核非待审核任务、终止非进行中任务、一般编辑改写状态、并发审核。
   stateConflict,
 
@@ -43,7 +49,12 @@ class TaskFailure implements Exception {
     this.code,
     this.message, {
     this.fieldErrors = const <String, String>{},
-  });
+    this.partialSaved = false,
+    this.writeConfirmed = false,
+  }) : assert(
+         !(partialSaved && writeConfirmed),
+         'partialSaved 与 writeConfirmed 不能同时为真',
+       );
 
   final TaskFailureCode code;
 
@@ -53,6 +64,17 @@ class TaskFailure implements Exception {
   /// 字段级失败说明（`VALIDATION_FAILED` 指明失败字段时使用）。
   final Map<String, String> fieldErrors;
 
+  /// 第一阶段（任务内容/重提）已由成功响应确认，随后的关联人员替换失败。
+  ///
+  /// 只用于「内容已保存、关联人员未完成」的部分提交；不得用于首次写入失败。
+  final bool partialSaved;
+
+  /// 写入已由成功响应确认，但之后的姓名/职位目录读取或展示映射失败。
+  ///
+  /// 这仍然是「已保存」，不能显示成「数据没有变更」；与 [partialSaved] 分开，
+  /// 因为后者还有第二个写请求未完成。
+  final bool writeConfirmed;
+
   /// 未接入真实后端：不是空结果，也不是成功。
   bool get isUnavailable => code == TaskFailureCode.unavailable;
 
@@ -61,8 +83,26 @@ class TaskFailure implements Exception {
 
   bool get isNotFound => code == TaskFailureCode.notFound;
 
+  /// 部分提交的固定用户文案。
+  static const String partialSavedMessage = '任务内容已保存，关联人员更新未完成，请核对后重试。';
+
   /// 面向用户的文字：明确、可读、不泄露无权对象。
   String get displayMessage {
+    if (partialSaved) {
+      return partialSavedMessage;
+    }
+    if (writeConfirmed) {
+      switch (code) {
+        case TaskFailureCode.unauthenticated:
+          return '任务已保存，但登录状态已失效，暂时无法刷新显示；请重新登录后核对任务。';
+        case TaskFailureCode.forbidden:
+          return '任务已保存，但当前账号没有读取人员资料的权限，暂时无法刷新显示；请核对任务列表。';
+        case TaskFailureCode.network:
+          return '任务已保存，但人员资料读取网络失败，暂时无法刷新显示；请稍后刷新核对。';
+        default:
+          return '任务已保存，但人员资料读取失败，暂时无法刷新显示；请稍后刷新核对。';
+      }
+    }
     switch (code) {
       case TaskFailureCode.validation:
         return message.isEmpty ? '提交的内容不合法，请按提示修改后重试。' : message;
@@ -70,6 +110,10 @@ class TaskFailure implements Exception {
         return '该任务不存在或已被移除。';
       case TaskFailureCode.forbidden:
         return '没有执行该操作的权限。';
+      case TaskFailureCode.unauthenticated:
+        return '登录状态已失效，请重新登录后再试。';
+      case TaskFailureCode.admissionDenied:
+        return '管理端准入已失效，请重新登录。';
       case TaskFailureCode.stateConflict:
         return message.isEmpty ? '任务状态已被其他操作改变，请重新读取后再试。' : message;
       case TaskFailureCode.internalError:
@@ -84,7 +128,9 @@ class TaskFailure implements Exception {
   }
 
   @override
-  String toString() => 'TaskFailure(${code.name}): $message';
+  String toString() =>
+      'TaskFailure(${code.name}${partialSaved ? ', partialSaved' : ''}'
+      '${writeConfirmed ? ', writeConfirmed' : ''}): $message';
 }
 
 /// 未接入真实后端的显式失败。
@@ -114,11 +160,17 @@ String describeTaskError(Object? error) {
 /// 失败类别对应的页面标题，供 `AsyncRegion` 使用。
 String taskErrorTitle(Object? error) {
   if (error is TaskFailure) {
+    if (error.partialSaved) return '任务内容已保存';
+    if (error.writeConfirmed) return '任务已保存';
     switch (error.code) {
       case TaskFailureCode.unavailable:
         return '任务数据暂不可用';
       case TaskFailureCode.forbidden:
         return '没有访问权限';
+      case TaskFailureCode.unauthenticated:
+        return '登录状态已失效';
+      case TaskFailureCode.admissionDenied:
+        return '管理端准入已失效';
       case TaskFailureCode.notFound:
         return '任务不存在';
       case TaskFailureCode.stateConflict:

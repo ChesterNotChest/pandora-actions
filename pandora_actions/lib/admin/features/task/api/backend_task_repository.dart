@@ -97,6 +97,7 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
 
   @override
   Future<TaskMutationResult> createTask(TaskDraft draft) async {
+    var writeSucceeded = false;
     try {
       final data = await _context.api.invoke(
         (client, authorization) => client.apiTasksPost(
@@ -113,6 +114,9 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
           ),
         ),
       );
+      // invoke 返回即代表服务端已接受写入；之后的解析、目录读取或展示映射
+      // 失败只能报告「已保存但刷新失败」，绝不能再说「数据没有变更」。
+      writeSucceeded = true;
       final submission = TaskSubmissionResponse.fromJson(asJsonMap(data));
       final task = submission.task;
       if (task == null) {
@@ -123,24 +127,36 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
         task: _toTaskView(task, users),
         notice: submission.notice,
       );
-    } on TaskFailure {
+    } on TaskFailure catch (failure) {
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
       rethrow;
     } on Object catch (error) {
-      throw _mapFailure(error);
+      final failure = _mapFailure(error);
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
+      throw failure;
     }
   }
 
   @override
   Future<TaskMutationResult> updateTask(String taskId, TaskDraft draft) async {
+    var writeSucceeded = false;
     try {
       final id = _id(taskId, field: 'taskId');
       final current = await _detail(id);
-      final submission = await _editContent(id, draft, resubmit: false);
+      final submission = await _editContent(
+        id,
+        draft,
+        resubmit: false,
+        onWriteSucceeded: () => writeSucceeded = true,
+      );
       return await _finishMutation(submission, current: current, draft: draft);
-    } on TaskFailure {
+    } on TaskFailure catch (failure) {
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
       rethrow;
     } on Object catch (error) {
-      throw _mapFailure(error);
+      final failure = _mapFailure(error);
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
+      throw failure;
     }
   }
 
@@ -149,15 +165,24 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     String taskId,
     TaskDraft draft,
   ) async {
+    var writeSucceeded = false;
     try {
       final id = _id(taskId, field: 'taskId');
       final current = await _detail(id);
-      final submission = await _editContent(id, draft, resubmit: true);
+      final submission = await _editContent(
+        id,
+        draft,
+        resubmit: true,
+        onWriteSucceeded: () => writeSucceeded = true,
+      );
       return await _finishMutation(submission, current: current, draft: draft);
-    } on TaskFailure {
+    } on TaskFailure catch (failure) {
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
       rethrow;
     } on Object catch (error) {
-      throw _mapFailure(error);
+      final failure = _mapFailure(error);
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
+      throw failure;
     }
   }
 
@@ -165,6 +190,7 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     int taskId,
     TaskDraft draft, {
     required bool resubmit,
+    required void Function() onWriteSucceeded,
   }) async {
     final body = TaskEditRequest(
       name: draft.trimmedName,
@@ -185,6 +211,9 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
               body: body,
             ),
     );
+    // 2xx 已返回即确认第一阶段写入成功；解析失败也必须按「已保存但刷新失败」
+    // 处理，而不是首次写入失败。
+    onWriteSucceeded();
     return TaskSubmissionResponse.fromJson(asJsonMap(data));
   }
 
@@ -204,13 +233,21 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
       for (final id in draft.relatedUserIds) _id(id, field: 'relatedUserIds'),
     };
     if (!_sameIds(before, after)) {
-      final data = await _context.api.invoke(
-        (client, authorization) => client.apiTasksTaskIdAssigneesPut(
-          authorization: authorization,
-          taskId: currentId,
-          body: TaskAssigneesRequest(userIds: after.toList(growable: false)),
-        ),
-      );
+      final dynamic data;
+      try {
+        data = await _context.api.invoke(
+          (client, authorization) => client.apiTasksTaskIdAssigneesPut(
+            authorization: authorization,
+            taskId: currentId,
+            body: TaskAssigneesRequest(userIds: after.toList(growable: false)),
+          ),
+        );
+      } on Object catch (error) {
+        // 内容阶段已经由 2xx 确认，第二阶段的失败是部分提交；保留原始类别/
+        // 字段，不重试、不回滚，也不把它说成「数据没有变更」。
+        throw _withPartial(_mapFailure(error));
+      }
+      // 第二阶段也已成功；以下解析/目录/展示失败由外层标记为 writeConfirmed。
       finalDetail = TaskDetailResponse.fromJson(asJsonMap(data));
     }
     final users = await _userMap();
@@ -222,6 +259,7 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
 
   @override
   Future<TaskMutationResult> terminateTask(String taskId) async {
+    var writeSucceeded = false;
     try {
       final data = await _context.api.invoke(
         (client, authorization) => client.apiTasksTaskIdTerminatePost(
@@ -229,14 +267,18 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
           taskId: _id(taskId, field: 'taskId'),
         ),
       );
+      writeSucceeded = true;
       final users = await _userMap();
       return TaskMutationResult(
         task: _toTaskView(TaskDetailResponse.fromJson(asJsonMap(data)), users),
       );
-    } on TaskFailure {
+    } on TaskFailure catch (failure) {
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
       rethrow;
     } on Object catch (error) {
-      throw _mapFailure(error);
+      final failure = _mapFailure(error);
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
+      throw failure;
     }
   }
 
@@ -245,6 +287,7 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     String taskId,
     TaskReviewDecision decision,
   ) async {
+    var writeSucceeded = false;
     try {
       final data = await _context.api.invoke(
         (client, authorization) => client.apiTasksTaskIdReviewPost(
@@ -257,14 +300,18 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
           ),
         ),
       );
+      writeSucceeded = true;
       final users = await _userMap();
       return TaskMutationResult(
         task: _toTaskView(TaskDetailResponse.fromJson(asJsonMap(data)), users),
       );
-    } on TaskFailure {
+    } on TaskFailure catch (failure) {
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
       rethrow;
     } on Object catch (error) {
-      throw _mapFailure(error);
+      final failure = _mapFailure(error);
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
+      throw failure;
     }
   }
 
@@ -460,9 +507,9 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
       FailureKind.backendUnavailable ||
       FailureKind.admissionUnavailable => TaskFailureCode.unavailable,
       FailureKind.network || FailureKind.timeout => TaskFailureCode.network,
-      FailureKind.unauthorized ||
-      FailureKind.forbidden ||
-      FailureKind.admissionDenied => TaskFailureCode.forbidden,
+      FailureKind.unauthorized => TaskFailureCode.unauthenticated,
+      FailureKind.forbidden => TaskFailureCode.forbidden,
+      FailureKind.admissionDenied => TaskFailureCode.admissionDenied,
       FailureKind.notFound => TaskFailureCode.notFound,
       FailureKind.validation ||
       FailureKind.malformedResponse => TaskFailureCode.validation,
@@ -481,6 +528,26 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
       fieldErrors: field == null
           ? const <String, String>{}
           : <String, String>{field: error.userMessage},
+    );
+  }
+
+  TaskFailure _withPartial(TaskFailure failure) {
+    if (failure.partialSaved) return failure;
+    return TaskFailure(
+      failure.code,
+      failure.message,
+      fieldErrors: failure.fieldErrors,
+      partialSaved: true,
+    );
+  }
+
+  TaskFailure _withWriteConfirmed(TaskFailure failure) {
+    if (failure.partialSaved || failure.writeConfirmed) return failure;
+    return TaskFailure(
+      failure.code,
+      failure.message,
+      fieldErrors: failure.fieldErrors,
+      writeConfirmed: true,
     );
   }
 

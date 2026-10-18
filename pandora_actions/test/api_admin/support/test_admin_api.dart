@@ -17,9 +17,11 @@ class TestAdminApi implements AdminApi {
     required http.Client httpClient,
     String token = 'test-token',
     Uri? baseUrl,
+    void Function()? onUnauthorized,
   }) : _backend = BackendApi(
          baseUrl: baseUrl ?? Uri.parse('http://localhost:8080'),
          token: () => token,
+         onUnauthorized: onUnauthorized,
          httpClient: httpClient,
        );
 
@@ -39,8 +41,12 @@ class TestAdminApi implements AdminApi {
 
 /// 一次 Mock 后端的请求记录与响应路由。
 class MockBackend {
-  MockBackend({String token = 'test-token'}) {
-    api = TestAdminApi(httpClient: MockClient(_handle), token: token);
+  MockBackend({String token = 'test-token', void Function()? onUnauthorized}) {
+    api = TestAdminApi(
+      httpClient: MockClient(_handle),
+      token: token,
+      onUnauthorized: onUnauthorized,
+    );
   }
 
   final List<http.Request> requests = <http.Request>[];

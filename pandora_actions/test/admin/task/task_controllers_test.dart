@@ -440,6 +440,38 @@ void main() {
       controller.dispose();
     });
 
+    test('部分提交失败：保留草稿并明确内容已保存/关联人未完成', () async {
+      final TaskView task = sampleTask(
+        id: 't1',
+        creatorId: 'u-staff',
+        status: TaskStatus.pendingReview,
+      );
+      final FakeAdminTaskRepository repository =
+          FakeAdminTaskRepository(actor: staffActor, tasks: <TaskView>[task])
+            ..failures['update'] = const TaskFailure(
+              TaskFailureCode.internalError,
+              '关联人保存失败',
+              partialSaved: true,
+            );
+      final AdminTaskFormController controller = AdminTaskFormController(
+        repository: repository,
+        actor: staffActor,
+        task: task,
+      );
+      controller.setName('修改后的名称');
+      controller.setDetail('修改后的说明');
+
+      expect(await controller.submit(), isFalse);
+      expect(controller.failureMessage, TaskFailure.partialSavedMessage);
+      expect(controller.failureMessage, isNot(contains('数据没有变更')));
+      expect(controller.draft.name, '修改后的名称');
+      expect(controller.draft.detail, '修改后的说明');
+      expect(controller.isDirty, isTrue);
+      expect(controller.succeeded, isFalse);
+      expect(repository.calls.where((call) => call == 'update').length, 1);
+      controller.dispose();
+    });
+
     test('已通过任务的关键内容变更走 resubmit（不是通用编辑）', () async {
       final TaskView task = sampleTask(id: 't1', creatorId: 'u-staff');
       final FakeAdminTaskRepository repository = FakeAdminTaskRepository(

@@ -211,6 +211,390 @@ void main() {
     expect(editBody.containsKey('status'), isFalse);
   });
 
+  TaskDraft editDraft({
+    List<String> relatedUserIds = const <String>['2', '3'],
+  }) => TaskDraft(
+    name: '目标拆解任务',
+    detail: '把目标拆成可执行步骤',
+    startAt: DateTime(2026, 10, 1, 9),
+    endAt: DateTime(2026, 10, 5, 18),
+    relatedUserIds: relatedUserIds,
+  );
+
+  test('内容更新成功后关联人 PUT 500：标记部分提交且不重发', () async {
+    var assigneeCalls = 0;
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
+        return ok(<String, dynamic>{
+          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
+          'notice': null,
+        });
+      }
+      if (request.url.path == '/api/tasks/5/assignees' &&
+          request.method == 'PUT') {
+        assigneeCalls++;
+        return apiFail('INTERNAL_ERROR', '关联人保存失败', status: 500);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.updateTask('5', editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
+            .having(
+              (failure) => failure.writeConfirmed,
+              'writeConfirmed',
+              isFalse,
+            )
+            .having(
+              (failure) => failure.code,
+              'code',
+              TaskFailureCode.internalError,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              TaskFailure.partialSavedMessage,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'not unchanged',
+              isNot(contains('数据没有变更')),
+            ),
+      ),
+    );
+
+    expect(assigneeCalls, 1);
+    expect(
+      backend.requests.map(
+        (request) => '${request.method} ${request.url.path}',
+      ),
+      <String>[
+        'GET /api/tasks/5',
+        'PUT /api/tasks/5',
+        'PUT /api/tasks/5/assignees',
+      ],
+    );
+  });
+
+  test('驳回重提成功后关联人 PUT 403：保留 forbidden/fields 但仍标记部分提交', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(status: 'REJECTED', assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5/resubmit') {
+        return ok(<String, dynamic>{
+          'task': detail(status: 'PENDING_REVIEW', assignees: <int>[2]),
+          'notice': '重新提交后保持待审核',
+        });
+      }
+      if (request.url.path == '/api/tasks/5/assignees') {
+        return apiFail('FORBIDDEN', '关联人更新被拒绝', status: 403);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.resubmitTask('5', editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
+            .having(
+              (failure) => failure.code,
+              'code',
+              TaskFailureCode.forbidden,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              TaskFailure.partialSavedMessage,
+            ),
+      ),
+    );
+
+    expect(
+      backend.requests.map(
+        (request) => '${request.method} ${request.url.path}',
+      ),
+      <String>[
+        'GET /api/tasks/5',
+        'POST /api/tasks/5/resubmit',
+        'PUT /api/tasks/5/assignees',
+      ],
+    );
+  });
+
+  test('关联人 PUT 400：部分提交保留 validation 字段错误', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
+        return ok(<String, dynamic>{
+          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
+          'notice': null,
+        });
+      }
+      if (request.url.path == '/api/tasks/5/assignees') {
+        return apiFail(
+          'VALIDATION_FAILED',
+          '关联人格式错误',
+          fields: <String, dynamic>{'userIds': '关联人格式错误'},
+        );
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.updateTask('5', editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
+            .having(
+              (failure) => failure.code,
+              'code',
+              TaskFailureCode.validation,
+            )
+            .having(
+              (failure) => failure.fieldErrors['relatedUsers'],
+              'field error',
+              contains('关联人格式错误'),
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              TaskFailure.partialSavedMessage,
+            ),
+      ),
+    );
+  });
+
+  test('首段内容 PUT 失败：不标记部分提交，仍说明数据没有变更', () async {
+    var assigneeCalls = 0;
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
+        return apiFail('INTERNAL_ERROR', '内容保存失败', status: 500);
+      }
+      if (request.url.path == '/api/tasks/5/assignees') {
+        assigneeCalls++;
+        return ok(detail(assignees: <int>[2, 3]));
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.updateTask('5', editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isFalse)
+            .having(
+              (failure) => failure.writeConfirmed,
+              'writeConfirmed',
+              isFalse,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              contains('数据没有变更'),
+            ),
+      ),
+    );
+
+    expect(assigneeCalls, 0);
+    expect(
+      backend.requests.map(
+        (request) => '${request.method} ${request.url.path}',
+      ),
+      <String>['GET /api/tasks/5', 'PUT /api/tasks/5'],
+    );
+  });
+
+  test('新建已成功但姓名目录读取失败：报告已保存/刷新失败，不说未变更', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks' && request.method == 'POST') {
+        return ok(<String, dynamic>{
+          'task': detail(id: 7, status: 'IN_PROGRESS', assignees: <int>[2]),
+          'notice': null,
+        });
+      }
+      if (request.url.path == '/api/users') {
+        return apiFail('INTERNAL_ERROR', '人员目录读取失败', status: 500);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.createTask(editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isFalse)
+            .having(
+              (failure) => failure.writeConfirmed,
+              'writeConfirmed',
+              isTrue,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              contains('任务已保存'),
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'not unchanged',
+              isNot(contains('数据没有变更')),
+            ),
+      ),
+    );
+
+    expect(backend.requests.first.url.path, '/api/tasks');
+    expect(backend.requests.last.url.path, '/api/users');
+  });
+
+  test('编辑已成功但姓名目录读取失败：仍报告已保存/刷新失败', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
+        return ok(<String, dynamic>{
+          'task': detail(status: 'PENDING_REVIEW', assignees: <int>[2]),
+          'notice': null,
+        });
+      }
+      if (request.url.path == '/api/users') {
+        return apiFail('INTERNAL_ERROR', '人员目录读取失败', status: 500);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.updateTask(
+        '5',
+        editDraft(relatedUserIds: const <String>['2']),
+      ),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isFalse)
+            .having(
+              (failure) => failure.writeConfirmed,
+              'writeConfirmed',
+              isTrue,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              contains('任务已保存'),
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'not unchanged',
+              isNot(contains('数据没有变更')),
+            ),
+      ),
+    );
+
+    expect(
+      backend.requests.map(
+        (request) => '${request.method} ${request.url.path}',
+      ),
+      <String>['GET /api/tasks/5', 'PUT /api/tasks/5', 'GET /api/users'],
+    );
+  });
+
+  test('关联人 PUT 401：保留未认证类别并触发共享会话失效回调', () async {
+    var unauthorized = 0;
+    final localBackend = MockBackend(onUnauthorized: () => unauthorized += 1);
+    final localRepository = BackendAdminTaskRepository(
+      AdminApiContext(
+        api: localBackend.api,
+        actor: const AdminActor(userId: '1', positionName: '管理员'),
+      ),
+    );
+    localBackend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
+        return ok(<String, dynamic>{
+          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
+          'notice': null,
+        });
+      }
+      if (request.url.path == '/api/tasks/5/assignees') {
+        return apiFail('UNAUTHENTICATED', '登录状态失效', status: 401);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      localRepository.updateTask('5', editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
+            .having(
+              (failure) => failure.code,
+              'code',
+              TaskFailureCode.unauthenticated,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              TaskFailure.partialSavedMessage,
+            ),
+      ),
+    );
+    expect(unauthorized, 1);
+  });
+
+  test('关联人 PUT 403 adminAdmission=DENIED：部分提交保留准入类别', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
+        return ok(<String, dynamic>{
+          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
+          'notice': null,
+        });
+      }
+      if (request.url.path == '/api/tasks/5/assignees') {
+        return apiFail(
+          'FORBIDDEN',
+          '管理端准入已失效，请重新登录',
+          status: 403,
+          fields: <String, dynamic>{'adminAdmission': 'DENIED'},
+        );
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.updateTask('5', editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
+            .having(
+              (failure) => failure.code,
+              'code',
+              TaskFailureCode.admissionDenied,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              TaskFailure.partialSavedMessage,
+            ),
+      ),
+    );
+  });
+
   test('审核、终止使用独立端点并返回服务端状态', () async {
     backend.handler = (http.Request request) async {
       if (request.url.path == '/api/users') return usersResponse(request);
