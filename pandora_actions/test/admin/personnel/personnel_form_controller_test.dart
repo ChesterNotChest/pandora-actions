@@ -249,7 +249,7 @@ void main() {
 
       expect(await form.submit(), isNull);
       expect(form.fieldError(PersonnelField.phone), '该号码已被占用。');
-      expect(form.submitError, contains('不符合要求'));
+      expect(form.submitError, contains('请检查表单中标出的内容'));
 
       form.updatePhone('0000-9999');
       expect(form.fieldError(PersonnelField.phone), isNull);

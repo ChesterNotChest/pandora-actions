@@ -61,8 +61,8 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
         PaperIconButton(
           key: OrganizationKeys.refresh,
           glyph: PaperGlyph.refreshHint,
-          semanticLabel: '重新读取组织架构',
-          tooltip: '重新读取',
+          semanticLabel: '刷新组织架构',
+          tooltip: '刷新',
           enabled: !controller.isBusy,
           onPressed: controller.isBusy ? null : controller.refresh,
         ),
@@ -107,10 +107,7 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
         const SizedBox(height: AppSpace.xs),
         OrganizationNoticeBlock(
           key: OrganizationKeys.partialNotice,
-          lines: <String>[
-            '当前只读取到部分组织数据，组织树可能不完整。',
-            if (controller.partialReason != null) controller.partialReason!,
-          ],
+          lines: <String>[controller.partialReason ?? '部分组织信息未能加载。'],
           icon: PaperGlyph.warning,
           tone: OrganizationNoticeTone.warning,
           semanticLabel: '部分数据提示',
@@ -164,10 +161,7 @@ class _OrganizationTreePanelState extends State<OrganizationTreePanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             OrganizationNoticeBlock(
-              lines: <String>[
-                '没有匹配「${controller.filter.trim()}」的部门或团队。',
-                '筛选只作用于本次已读取的可见节点，不代表这些名称在系统中不存在。',
-              ],
+              lines: <String>['没有匹配「${controller.filter.trim()}」的部门或团队。'],
               icon: PaperGlyph.info,
               tone: OrganizationNoticeTone.info,
               semanticLabel: '筛选无结果',

@@ -17,8 +17,7 @@ class OrganizationKeys {
   static const Key tree = Key('org.tree');
   static const Key treeList = Key('org.tree.list');
   static const Key detail = Key('org.detail');
-  static const Key scopeNote = Key('org.scopeNote');
-  static const Key logicDeleteRule = Key('org.logicDeleteRule');
+  static const Key selectionNotice = Key('org.selectionNotice');
   static const Key filterField = Key('org.filter');
   static const Key clearFilter = Key('org.filter.clear');
   static const Key refresh = Key('org.refresh');
@@ -65,6 +64,8 @@ class OrganizationKeys {
       Key('org.action.removeMember.$userId');
   static Key removeDepartmentMember(String userId) =>
       Key('org.action.removeDepartmentMember.$userId');
+  static Key identityFilter(String fieldId) =>
+      Key('org.filter.identity.$fieldId');
   static Key openPersonnel(String userId) =>
       Key('org.action.openPersonnel.$userId');
   static Key formField(String fieldId) => Key('org.field.$fieldId');

@@ -201,7 +201,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
         isReset: true,
       );
       if (!mounted) return;
-      setState(() => _message = '密码已重置，旧密码立即失效；新密码只在刚才的浮层中出现过一次。');
+      setState(() => _message = '密码已重置，旧密码立即失效；新密码只显示一次。');
       await widget.onChanged();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -275,7 +275,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
             child: CircularProgressIndicator(strokeWidth: AppStroke.strong),
           ),
           const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text('正在读取人员资料', style: text.dense)),
+          Expanded(child: Text('正在加载人员资料', style: text.dense)),
         ],
       );
     }
@@ -285,7 +285,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            controller.errorMessage ?? '人员资料读取失败。',
+            controller.errorMessage ?? '人员资料加载失败。',
             style: text.body.copyWith(color: colors.danger),
           ),
           const SizedBox(height: AppSpace.sm),
@@ -380,7 +380,7 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
     ];
 
     if (affiliation == null && affiliationController.isLoading) {
-      children.add(Text('正在读取部门与团队归属…', style: text.dense));
+      children.add(Text('正在加载部门与团队归属…', style: text.dense));
       return children;
     }
     if (affiliation == null) {
@@ -508,14 +508,6 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
             height: 36,
             onPressed: _busy ? null : () => _requestOrganization(),
           ),
-        ),
-      );
-    }
-    if (!affiliation.isEmpty) {
-      children.add(
-        Text(
-          '维护入口按当前组织资格提供；后端仍是最终授权方。',
-          style: text.dense.copyWith(color: colors.inkMuted),
         ),
       );
     }

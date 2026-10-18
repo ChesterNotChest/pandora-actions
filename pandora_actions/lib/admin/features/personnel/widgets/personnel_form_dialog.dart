@@ -87,7 +87,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                         style: text.dense,
                       ),
                     ),
-                  Text('资料编辑不包含密码；初始密码与重置密码都由系统生成。', style: text.dense),
+                  Text('密码由系统生成，资料编辑不能设置密码。', style: text.dense),
                   const SizedBox(height: AppSpace.sm),
                   if (editing == null) ...<Widget>[
                     PaperTextField(

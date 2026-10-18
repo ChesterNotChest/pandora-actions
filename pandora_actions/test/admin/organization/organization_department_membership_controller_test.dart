@@ -55,7 +55,7 @@ void main() {
       );
 
       expect(result.isOk, isFalse);
-      expect(result.fieldErrors[OrgFieldIds.member], contains('已经是部门'));
+      expect(result.fieldErrors[OrgFieldIds.member], contains('已在部门'));
       expect(fake.departmentMemberAdditions, isEmpty);
     });
 
@@ -85,7 +85,7 @@ void main() {
         const DepartmentMemberAddition(departmentId: 'd1', userId: 'u-nodep'),
       );
       expect(ordinary.isOk, isFalse);
-      expect(ordinary.fieldErrors[OrgFieldIds.member], contains('只能维护'));
+      expect(ordinary.fieldErrors[OrgFieldIds.member], contains('请由管理员或创始人'));
       expect(fake.departmentMemberAdditions, isEmpty);
 
       final leader = await controller.addDepartmentMember(
@@ -172,7 +172,7 @@ void main() {
       expect(emptyUser.departmentJoins, isEmpty);
     });
 
-    test('部门成员候选：排除已有成员，空结果为可预期空集合', () async {
+    test('部门成员候选：排除已有成员与身份未知人员', () async {
       final fake = adminRepository();
       final controller = controllerWith(fake);
       await controller.load();
@@ -181,7 +181,48 @@ void main() {
 
       expect(candidates.any((person) => person.id == 'u-m1'), isFalse);
       expect(candidates.any((person) => person.id == 'u-nodep'), isTrue);
+      expect(
+        candidates.any((person) => person.id == 'u-unknown-role'),
+        isFalse,
+      );
+      expect(
+        controller.leaderCandidates.any(
+          (person) => person.id == 'u-unknown-role',
+        ),
+        isFalse,
+      );
       expect(controller.memberCandidatesFor(teamB), isNotEmpty);
+    });
+
+    test('提交时拒绝身份未知的目标人员', () async {
+      final fake = adminRepository();
+      final controller = controllerWith(fake);
+      await controller.load();
+
+      final department = await controller.addDepartmentMember(
+        const DepartmentMemberAddition(
+          departmentId: 'd1',
+          userId: 'u-unknown-role',
+        ),
+      );
+      expect(department.isOk, isFalse);
+      expect(department.fieldErrors[OrgFieldIds.member], contains('职位信息不完整'));
+
+      final team = await controller.addTeamMember(
+        const MemberAddition(teamId: 't1', userId: 'u-unknown-role'),
+      );
+      expect(team.isOk, isFalse);
+      expect(team.fieldErrors[OrgFieldIds.member], contains('职位信息不完整'));
+
+      final leader = await controller.assignTeamLeader(
+        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-unknown-role'),
+      );
+      expect(leader.isOk, isFalse);
+      expect(leader.fieldErrors[OrgFieldIds.leader], contains('职位信息不完整'));
+      expect(leader.departmentJoins, isEmpty);
+      expect(fake.departmentMemberAdditions, isEmpty);
+      expect(fake.memberAdditions, isEmpty);
+      expect(fake.leaderAssignments, isEmpty);
     });
 
     test('按团队名筛选时保留部门成员与人数', () async {
@@ -246,7 +287,7 @@ void main() {
         allowExisting: true,
       );
       expect(idempotent.isOk, isTrue);
-      expect(idempotent.message, contains('已存在'));
+      expect(idempotent.message, contains('已在部门'));
       expect(fake.departmentMemberAdditions.single.userId, 'u-m1');
       expect(
         controller.snapshot!.departmentOf('d1')!.hasMember('u-m1'),
@@ -274,8 +315,8 @@ void main() {
       expect(result.failure?.kind, FailureKind.validation);
       expect(result.failure?.code, 'VALIDATION_FAILED');
       expect(result.failure?.message, contains('「A 组」负责人'));
-      expect(result.failure?.message, contains('先移除对应团队关系'));
-      expect(result.failure?.message, contains('先更换团队负责人'));
+      expect(result.failure?.message, contains('请先退出这些团队'));
+      expect(result.failure?.message, contains('请先更换负责人'));
       expect(
         controller.snapshot!.departmentOf('d1')!.hasMember('u-lead1'),
         isTrue,
@@ -350,7 +391,7 @@ void main() {
       await controller.load();
 
       expect(controller.selection, const OrgSelection.department('d1'));
-      expect(controller.initialContextNotice, contains('请求查看的部门已不在'));
+      expect(controller.initialContextNotice, contains('请求查看的部门已不可用'));
     });
 
     test('人员没有部门时回落到可维护部门并保留提示', () async {

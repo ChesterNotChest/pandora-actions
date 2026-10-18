@@ -74,7 +74,7 @@ void main() {
         find.byKey(OrganizationKeys.removeDepartmentMember('u-nodep')),
       );
       await pumpUntilDialogSubmittable(tester);
-      expect(find.textContaining('只移除这一条用户—部门关系'), findsOneWidget);
+      expect(find.textContaining('只影响该人员在这个部门的归属'), findsOneWidget);
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilDialogClosed(tester);
       await pumpUntil(
@@ -184,7 +184,10 @@ void main() {
 
       await tester.tap(find.byKey(OrganizationKeys.addDepartmentMember));
       await pumpUntilDialogSubmittable(tester);
-      expect(find.textContaining('部门老总只能维护'), findsWidgets);
+      expect(
+        find.byKey(OrganizationKeys.formField(OrgFieldIds.member)),
+        findsOneWidget,
+      );
       await selectPersonOption(
         tester,
         OrganizationKeys.formField(OrgFieldIds.member),
@@ -222,17 +225,53 @@ void main() {
   });
 
   group('团队候选与一致性失败', () {
-    testWidgets('团队成员候选只来自部门成员，缺部门归属给出先维护路径', (tester) async {
+    testWidgets('团队成员候选只来自部门成员', (tester) async {
       await pumpOrganizationPage(tester, repository: adminRepository());
       await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(OrganizationKeys.addMember));
       await pumpUntilDialogSubmittable(tester);
 
-      expect(find.textContaining('候选仅包含已归属「研发部」的部门成员'), findsWidgets);
       expect(find.text('无部门庚（员工）'), findsNothing);
-      expect(find.textContaining('请先在部门「研发部」的成员列表中添加其部门关系'), findsWidgets);
-      expect(find.textContaining('普通成员需管理员或创始人'), findsWidgets);
+      expect(find.text('职位未知壬'), findsNothing);
+    });
+
+    testWidgets('团队成员可按身份筛选，未知身份不在候选', (tester) async {
+      await pumpOrganizationPage(tester, repository: adminRepository());
+      await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(OrganizationKeys.addMember));
+      await pumpUntilDialogSubmittable(tester);
+
+      await tester.tap(
+        find.byKey(OrganizationKeys.identityFilter(OrgFieldIds.member)),
+      );
+      await pumpUntil(
+        tester,
+        () => find.text('团队长').hitTestable().evaluate().isNotEmpty,
+        describe: '身份筛选菜单打开',
+      );
+      await tester.tap(find.text('团队长').hitTestable().last);
+      await pumpUntilDialogSubmittable(tester);
+
+      await tester.tap(
+        find.byKey(OrganizationKeys.formField(OrgFieldIds.member)),
+      );
+      await pumpUntil(
+        tester,
+        () => find.text('队长乙（团队长）').hitTestable().evaluate().isNotEmpty,
+        describe: '团队长候选可见',
+      );
+      expect(
+        find.text('老总甲（部门老总）').hitTestable(),
+        findsNothing,
+        reason: '身份筛选只呈现团队长',
+      );
+      expect(
+        find.text('职位未知壬').hitTestable(),
+        findsNothing,
+        reason: '未知身份不作为可添加候选',
+      );
     });
 
     testWidgets('400 破坏团队一致性：保留表单并显示先移除团队关系/更换负责人指引', (tester) async {
@@ -256,7 +295,7 @@ void main() {
       expect(
         find.descendant(
           of: dialogError,
-          matching: find.textContaining('请先移除对应团队关系'),
+          matching: find.textContaining('请先退出这些团队'),
         ),
         findsOneWidget,
         reason: '400 必须给出可操作指引',
@@ -264,7 +303,7 @@ void main() {
       expect(
         find.descendant(
           of: dialogError,
-          matching: find.textContaining('若其仍是团队负责人，请先更换团队负责人'),
+          matching: find.textContaining('请先更换负责人'),
         ),
         findsOneWidget,
       );
@@ -290,7 +329,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(OrganizationKeys.dialogError),
-          matching: find.textContaining('先移除对应团队关系'),
+          matching: find.textContaining('请先退出这些团队'),
         ),
         findsOneWidget,
       );
@@ -330,7 +369,7 @@ void main() {
         repository: adminRepository(),
         initialDepartmentId: 'missing',
       );
-      expect(find.textContaining('请求查看的部门已不在当前可见范围内'), findsOneWidget);
+      expect(find.textContaining('请求查看的部门已不可用'), findsOneWidget);
       expect(find.byKey(OrganizationKeys.detail), findsOneWidget);
     });
 
@@ -397,7 +436,7 @@ void main() {
         '外部己（员工）',
       );
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilText(tester, '尚无「研发部」的用户—部门关系');
+      await pumpUntilText(tester, '还未加入「研发部」');
     }
 
     testWidgets('管理员确认加入部门后可再次提交原任命', (tester) async {
@@ -414,7 +453,7 @@ void main() {
 
       expect(find.textContaining('外部己'), findsWidgets);
       expect(find.textContaining('研发部'), findsWidgets);
-      expect(find.textContaining('不会自动重试'), findsWidgets);
+      expect(find.textContaining('请再次提交原操作'), findsWidgets);
       await tester.tap(find.byKey(OrganizationKeys.joinDepartmentConfirm));
       await pumpUntil(
         tester,
@@ -508,13 +547,13 @@ void main() {
           onSubmit: (_) async => throw StateError('boom'),
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpUntilKey(tester, OrganizationKeys.dialog);
       await tester.enterText(
         find.byKey(OrganizationKeys.formField(OrgFieldIds.name)),
         '保留的草稿',
       );
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await tester.pumpAndSettle();
+      await pumpUntilKey(tester, OrganizationKeys.dialogError);
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(OrganizationKeys.dialogError), findsOneWidget);

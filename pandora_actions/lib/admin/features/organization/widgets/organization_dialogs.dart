@@ -28,7 +28,8 @@ class OrgFormFieldSpec {
     this.requiredMessage,
   }) : kind = OrgFormFieldKind.text,
        candidates = const <OrgPerson>[],
-       emptyMessage = null;
+       emptyMessage = null,
+       showIdentityFilter = false;
 
   const OrgFormFieldSpec.person({
     required this.id,
@@ -39,6 +40,7 @@ class OrgFormFieldSpec {
     this.initialValue = '',
     this.requiredMessage,
     this.emptyMessage,
+    this.showIdentityFilter = false,
   }) : kind = OrgFormFieldKind.person;
 
   final String id;
@@ -52,6 +54,9 @@ class OrgFormFieldSpec {
 
   /// 人员候选为空时的可操作说明；未提供时使用通用的「没有可选用户」文案。
   final String? emptyMessage;
+
+  /// 候选包含多种身份时，是否提供按身份筛选；筛选只影响呈现，不改变权限。
+  final bool showIdentityFilter;
 }
 
 /// 连贯的维护表单承载区（对话框）：明确目标上下文、字段校验、提交与取消。
@@ -99,6 +104,7 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
   final Map<String, FocusNode> _focusNodes = <String, FocusNode>{};
   final Map<String, String> _values = <String, String>{};
   final Map<String, String> _fieldErrors = <String, String>{};
+  final Map<String, String> _identityFilters = <String, String>{};
   String? _message;
   String? _recoveryMessage;
   OrgDepartmentJoinProposal? _joinProposal;
@@ -169,7 +175,7 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
     final failure = result.failure;
     _applyErrors(
       result.fieldErrors,
-      failure?.userMessage ?? '提交失败，未产生任何变更。',
+      failure?.userMessage ?? '提交失败，请重试或刷新后确认最新状态。',
       joinProposal: result.departmentJoins.firstOrNull,
     );
   }
@@ -216,7 +222,7 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
       _joinProposal = null;
       _recoveryMessage =
           '已为「${proposal.personName}」加入部门「${proposal.departmentName}」。'
-          '请再次提交原操作；本次没有自动重试。';
+          '请再次提交原操作。';
     });
   }
 
@@ -278,7 +284,7 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
                   lines: <String>[_recoveryMessage!],
                   icon: PaperGlyph.check,
                   tone: OrganizationNoticeTone.success,
-                  semanticLabel: '部门关系已恢复，可再次提交',
+                  semanticLabel: '部门已添加，可再次提交',
                 ),
                 const SizedBox(height: AppSpace.sm),
               ],
@@ -289,8 +295,7 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
                     Expanded(
                       child: Text(
                         '将「${_joinProposal!.personName}」加入所属部门'
-                        '「${_joinProposal!.departmentName}」后可再次提交原操作；'
-                        '不会自动重试。',
+                        '「${_joinProposal!.departmentName}」后，请再次提交原操作。',
                         style: text.dense.copyWith(color: colors.inkMuted),
                       ),
                     ),
@@ -385,25 +390,93 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
             ],
           );
         }
-        final value = _values[field.id];
-        return PaperDropdownField<String>(
-          key: OrganizationKeys.formField(field.id),
-          label: field.label,
-          hintText: field.hint ?? '从用户目录中选择（按姓名排序）',
-          value: (value == null || value.isEmpty) ? null : value,
-          errorText: error,
-          items: <PaperDropdownItem<String>>[
-            for (final person in field.candidates)
-              PaperDropdownItem<String>(
-                value: person.id,
-                label: person.displayLabel,
+        final identityFilter = _identityFilters[field.id] ?? '';
+        final positions = <OrgPosition>{
+          for (final person in field.candidates)
+            if (person.position != OrgPosition.unknown) person.position,
+        }.toList()..sort((a, b) => a.index.compareTo(b.index));
+        final visibleCandidates = identityFilter.isEmpty
+            ? field.candidates
+            : field.candidates
+                  .where((person) => person.position.name == identityFilter)
+                  .toList(growable: false);
+        final value = _values[field.id] ?? '';
+        final valueInCandidates = field.candidates.any(
+          (person) => person.id == value,
+        );
+        final placeholder = value.isNotEmpty && !valueInCandidates;
+        final items = <PaperDropdownItem<String>>[
+          for (final person in visibleCandidates)
+            PaperDropdownItem<String>(
+              value: person.id,
+              label: person.displayLabel,
+            ),
+          if (placeholder)
+            PaperDropdownItem<String>(
+              value: value,
+              label: '当前人员信息不完整',
+              enabled: false,
+            ),
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (field.showIdentityFilter && positions.length > 1) ...[
+              PaperDropdownField<String>(
+                key: OrganizationKeys.identityFilter(field.id),
+                label: '按身份筛选',
+                hintText: '全部身份',
+                value: identityFilter.isEmpty ? null : identityFilter,
+                items: <PaperDropdownItem<String>>[
+                  const PaperDropdownItem<String>(value: '', label: '全部身份'),
+                  for (final position in positions)
+                    PaperDropdownItem<String>(
+                      value: position.name,
+                      label: position.label,
+                    ),
+                ],
+                onChanged: (String? selected) {
+                  final next = selected ?? '';
+                  setState(() {
+                    _identityFilters[field.id] = next;
+                    final selectedPerson = field.candidates.firstWhereOrNull(
+                      (person) => person.id == _values[field.id],
+                    );
+                    if (next.isNotEmpty &&
+                        selectedPerson?.position.name != next) {
+                      _values[field.id] = '';
+                    }
+                    _joinProposal = null;
+                    _recoveryMessage = null;
+                  });
+                },
+              ),
+              const SizedBox(height: AppSpace.xs),
+            ],
+            if (items.isEmpty)
+              OrganizationNoticeBlock(
+                lines: const <String>[
+                  OrgValidationMessages.noIdentityCandidates,
+                ],
+                icon: PaperGlyph.info,
+                tone: OrganizationNoticeTone.info,
+                semanticLabel: '当前身份筛选没有可选项',
+              )
+            else
+              PaperDropdownField<String>(
+                key: OrganizationKeys.formField(field.id),
+                label: field.label,
+                hintText: field.hint ?? '按姓名选择',
+                value: value.isEmpty ? null : value,
+                errorText: error,
+                items: items,
+                onChanged: (String? selected) => setState(() {
+                  _values[field.id] = selected ?? '';
+                  _joinProposal = null;
+                  _recoveryMessage = null;
+                }),
               ),
           ],
-          onChanged: (String? selected) => setState(() {
-            _values[field.id] = selected ?? '';
-            _joinProposal = null;
-            _recoveryMessage = null;
-          }),
         );
     }
   }
@@ -451,7 +524,7 @@ class _DepartmentJoinConfirmDialogState
     }
     setState(() {
       _submitting = false;
-      _message = result.failure?.userMessage ?? '加入部门失败，未产生任何变更。';
+      _message = result.failure?.userMessage ?? '加入部门失败，请重试或刷新后确认最新状态。';
     });
   }
 
@@ -488,7 +561,7 @@ class _DepartmentJoinConfirmDialogState
                 lines: <String>[
                   '人员「${widget.proposal.personName}」',
                   '部门「${widget.proposal.departmentName}」',
-                  '只新增或确认这一条部门关系；加入后请回到原表单再次提交原操作，不会自动重试。',
+                  '加入后请回到原表单再次提交。',
                 ],
                 icon: PaperGlyph.warning,
                 tone: OrganizationNoticeTone.warning,
@@ -528,7 +601,7 @@ class _DepartmentJoinConfirmDialogState
               if (_submitting) ...[
                 const SizedBox(height: AppSpace.sm),
                 Text(
-                  '正在写入部门关系…',
+                  '正在加入部门…',
                   style: text.dense.copyWith(color: colors.inkMuted),
                 ),
               ],
@@ -593,7 +666,7 @@ class _OrganizationConfirmDialogState extends State<OrganizationConfirmDialog> {
     }
     setState(() {
       _submitting = false;
-      _message = result.failure?.userMessage ?? '操作失败，未产生任何变更。';
+      _message = result.failure?.userMessage ?? '操作失败，请重试或刷新后确认最新状态。';
     });
   }
 
@@ -728,10 +801,10 @@ Future<void> showCreateDepartmentDialog(
     context: context,
     builder: (_) => OrganizationFormDialog(
       title: '新建部门',
-      target: '在公司组织下新建一个部门，并任命该部门的负责人。',
+      target: '新建部门并指定负责人。',
       noticeLines: <String>[
-        '部门创建仅限管理员或创始人；部门名称与部门负责人必填。',
-        '指定的部门负责人必须是一名已存在的用户。',
+        '部门名称和负责人必填。',
+        '负责人必须是现有人员。',
         if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
       ],
       fields: <OrgFormFieldSpec>[
@@ -746,7 +819,7 @@ Future<void> showCreateDepartmentDialog(
           id: OrgFieldIds.leader,
           label: '部门负责人',
           candidates: candidates,
-          hint: '从用户目录中选择',
+          hint: '按姓名选择',
           requiredMessage: OrgValidationMessages.departmentLeaderRequired,
         ),
       ],
@@ -774,7 +847,7 @@ Future<void> showUpdateDepartmentDialog(
       title: '修改部门',
       target: '修改部门「${department.name}」的名称与负责人。',
       noticeLines: <String>[
-        '修改只影响部门记录本身，不改变其下团队与成员关系。',
+        '只修改部门名称和负责人，不影响团队与成员。',
         if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
       ],
       fields: <OrgFormFieldSpec>[
@@ -824,7 +897,7 @@ Future<void> showDeleteDepartmentDialog(
     builder: (_) => OrganizationConfirmDialog(
       title: '删除部门',
       target: '部门「${department.name}」（负责人：${leaderLabel(department.leader)}）',
-      message: '确认删除该部门？删除后该部门与其下团队都不再作为有效组织节点展示。',
+      message: '删除后，该部门及其下团队将不再显示。用户、任务与日志记录保留。',
       rules: rule.lines,
       confirmLabel: '确认删除',
       danger: true,
@@ -848,9 +921,8 @@ Future<void> showCreateTeamDialog(
       title: '新建团队',
       target: '在部门「${department.name}」下新建团队，并任命团队负责人。',
       noticeLines: <String>[
-        '新团队归属该部门，创建后不可改属其他部门。',
-        '团队负责人的用户—部门关系必须包含「${department.name}」；不满足时会被拒绝，'
-            '本页不自动补建部门关系。',
+        '新团队归属该部门，创建后不可更改。',
+        '负责人须先属于「${department.name}」；未加入时可先添加部门成员，再提交。',
         if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
       ],
       fields: <OrgFormFieldSpec>[
@@ -864,7 +936,7 @@ Future<void> showCreateTeamDialog(
           id: OrgFieldIds.leader,
           label: '团队负责人',
           candidates: candidates,
-          hint: '从用户目录中选择',
+          hint: '按姓名选择',
           requiredMessage: OrgValidationMessages.teamLeaderRequired,
         ),
       ],
@@ -901,8 +973,8 @@ Future<void> showUpdateTeamDialog(
       title: '修改团队',
       target: '团队「${team.name}」（归属部门：${department.name}）',
       noticeLines: <String>[
-        '团队所属部门不可变更；如需换部门，应新建团队并由服务端旧关系保留。',
-        '负责人可留空表示暂不任命；非空时其用户—部门关系必须包含「${department.name}」。',
+        '团队所属部门不可更改；如需换部门，请新建团队。',
+        '负责人可暂不指定；指定时须先属于「${department.name}」。',
         if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
       ],
       fields: <OrgFormFieldSpec>[
@@ -917,7 +989,7 @@ Future<void> showUpdateTeamDialog(
           id: OrgFieldIds.leader,
           label: '团队负责人（可留空）',
           candidates: candidates,
-          hint: '从用户目录中选择；留空表示暂不任命',
+          hint: '按姓名选择；留空表示暂不指定',
           initialValue: team.leader?.id ?? '',
         ),
       ],
@@ -952,12 +1024,8 @@ Future<void> showDeleteTeamDialog(
     builder: (_) => OrganizationConfirmDialog(
       title: '删除团队',
       target: '团队「${team.name}」（部门：${department.name}）',
-      message: '确认逻辑删除该团队？团队不再作为有效组织节点展示。',
-      rules: <String>[
-        '团队成员关系记录保留，不删除用户。',
-        '任务与日志记录保持保留，不受团队删除影响。',
-        '团队不会被改属其他部门，也不能从本页恢复。',
-      ],
+      message: '确认删除该团队？删除后不再显示。',
+      rules: <String>['成员、用户、任务与日志记录保留。', '团队不会改属其他部门。'],
       confirmLabel: '删除团队',
       onConfirm: () => controller.deleteTeam(TeamDeletion(teamId: team.id)),
     ),
@@ -979,8 +1047,7 @@ Future<void> showAssignLeaderDialog(
       target: '团队「${team.name}」（部门：${department.name}）',
       noticeLines: <String>[
         '当前负责人：${leaderLabel(team.leader)}。',
-        '负责人必须已具有「${department.name}」的用户—部门关系；不满足时会被拒绝，'
-            '本页不自动补建部门关系。',
+        '负责人须先属于「${department.name}」；未加入时可使用「加入所属部门」后再次提交。',
         if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
       ],
       fields: <OrgFormFieldSpec>[
@@ -988,7 +1055,7 @@ Future<void> showAssignLeaderDialog(
           id: OrgFieldIds.leader,
           label: '团队负责人',
           candidates: candidates,
-          hint: '从用户目录中选择',
+          hint: '按姓名选择',
           initialValue: team.leader?.id ?? '',
           requiredMessage: OrgValidationMessages.teamLeaderRequired,
         ),
@@ -1026,25 +1093,17 @@ Future<void> showAddMemberDialog(
       title: '添加团队成员',
       target: '团队「${team.name}」（部门：$departmentName）',
       noticeLines: <String>[
-        '当前成员 ${team.memberCount} 名；候选仅包含已归属「$departmentName」的部门成员，'
-            '并已排除现有团队成员。',
-        '缺少部门归属时不自动补建：若目标人员尚未归属本部门，'
-            '请先在部门「$departmentName」的成员列表中添加其部门关系，'
-            '再加入团队；普通成员需管理员或创始人维护，'
-            '部门老总只维护本人负责部门下团队负责人。',
-        if (candidates.isEmpty)
-          OrgValidationMessages.noTeamMemberCandidates(departmentName),
+        if (candidates.isEmpty) OrgValidationMessages.noTeamMemberCandidates,
       ],
       fields: <OrgFormFieldSpec>[
         OrgFormFieldSpec.person(
           id: OrgFieldIds.member,
           label: '团队成员',
           candidates: candidates,
-          hint: '从部门成员中选择（已排除现有成员）',
+          hint: '按姓名选择',
           requiredMessage: OrgValidationMessages.memberRequired,
-          emptyMessage: OrgValidationMessages.noTeamMemberCandidates(
-            departmentName,
-          ),
+          emptyMessage: OrgValidationMessages.noTeamMemberCandidates,
+          showIdentityFilter: true,
         ),
       ],
       submitLabel: '添加成员',
@@ -1075,25 +1134,19 @@ Future<void> showAddDepartmentMemberDialog(
       title: '添加部门成员',
       target: '部门「${department.name}」（当前成员 ${department.memberCount} 名）',
       noticeLines: <String>[
-        '候选来自真实用户目录，并已排除当前部门成员。',
-        if (controller.policy?.viewer.position == OrgPosition.departmentHead)
-          '部门老总只能维护本人负责部门下团队负责人的部门关系；普通成员不会出现在候选中。'
-        else
-          '加入部门后，该人员才能被加入本部门下的团队；本页不自动补建团队关系。',
         if (candidates.isEmpty)
-          OrgValidationMessages.noDepartmentMemberCandidates(department.name),
+          OrgValidationMessages.noDepartmentMemberCandidates,
       ],
       fields: <OrgFormFieldSpec>[
         OrgFormFieldSpec.person(
           id: OrgFieldIds.member,
           label: '部门成员',
           candidates: candidates,
-          hint: '从用户目录中选择（已排除现有部门成员）',
+          hint: '按姓名选择',
           initialValue: preferred?.id ?? '',
           requiredMessage: OrgValidationMessages.departmentMemberRequired,
-          emptyMessage: OrgValidationMessages.noDepartmentMemberCandidates(
-            department.name,
-          ),
+          emptyMessage: OrgValidationMessages.noDepartmentMemberCandidates,
+          showIdentityFilter: true,
         ),
       ],
       submitLabel: '添加部门成员',
@@ -1122,17 +1175,16 @@ Future<void> showRemoveDepartmentMemberDialog(
     context: context,
     builder: (_) => OrganizationConfirmDialog(
       title: '移除部门成员',
-      target: '用户「${member.displayLabel}」／部门「${department.name}」',
-      message: '确认移除该用户与部门的这一条成员关系？',
+      target: '人员「${member.displayLabel}」／部门「${department.name}」',
+      message: '确认将该人员移出部门？',
       rules: <String>[
-        '只移除这一条用户—部门关系，其它部门归属不受影响。',
-        '不删除用户或部门记录。',
+        '只影响该人员在这个部门的归属，其它部门不受影响。',
+        '不会删除人员或部门。',
         if (teamRelations.isEmpty)
-          '该用户目前没有涉及本部门下的团队关系。'
+          '该人员目前不在本部门团队中。'
         else
-          '该用户仍涉及本部门下的团队：${teamRelations.join('、')}。'
-              '若服务端判定移除会破坏团队一致性，将拒绝本次操作；'
-              '请先移除对应团队关系，仍为团队负责人时先更换负责人。',
+          '该人员仍在以下团队中：${teamRelations.join('、')}。'
+              '请先退出这些团队；若仍是团队负责人，请先更换负责人。',
       ],
       confirmLabel: '确认移除',
       danger: true,
@@ -1154,12 +1206,12 @@ Future<void> showRemoveMemberDialog(
     context: context,
     builder: (_) => OrganizationConfirmDialog(
       title: '移除团队成员',
-      target: '用户「${member.displayLabel}」／团队「${team.name}」',
-      message: '确认移除该用户与团队的成员关系？',
+      target: '人员「${member.displayLabel}」／团队「${team.name}」',
+      message: '确认将该人员移出团队？',
       rules: const <String>[
-        '只移除这一条用户—团队关系，其它团队归属不受影响。',
-        '不删除用户或团队记录，也不改变用户—部门关系。',
-        '移除后该用户不再出现在本团队成员列表中。',
+        '只影响该人员在这个团队的成员身份。',
+        '不会删除人员或团队，也不会改变其部门归属。',
+        '移除后该人员不再显示在本团队中。',
       ],
       confirmLabel: '确认移除',
       danger: true,

@@ -237,7 +237,7 @@ void main() {
     expect(drainLayoutExceptions(tester), isEmpty);
     expect(find.textContaining('梁知行'), findsWidgets);
     expect(find.textContaining('产品与体验设计部'), findsWidgets);
-    expect(find.textContaining('不会自动重试'), findsWidgets);
+    expect(find.textContaining('请再次提交原操作'), findsWidgets);
     final path = await captureAuditPng(
       tester,
       'org-recovery-join-department-1493x722-light',

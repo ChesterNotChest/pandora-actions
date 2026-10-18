@@ -424,7 +424,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       case AsyncPhase.loading:
         return const AsyncRegion(
           phase: AsyncPhase.loading,
-          loadingLabel: '正在读取人员列表',
+          loadingLabel: '正在加载人员列表',
           minHeight: 240,
         );
       case AsyncPhase.denied:
@@ -437,7 +437,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
       case AsyncPhase.failed:
         return AsyncRegion(
           phase: AsyncPhase.failed,
-          errorTitle: '人员列表读取失败',
+          errorTitle: '人员列表加载失败',
           errorMessage: controller.errorMessage,
           onRetry: controller.retry,
           onRefreshSemanticsAction: controller.refresh,

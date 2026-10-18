@@ -58,12 +58,12 @@ class BackendOrganizationRepository implements OrganizationRepository {
         final teamDepartmentId = team.deptId;
         if (teamId == null || teamDepartmentId == null) {
           partial = true;
-          partialReason ??= '部分团队缺少标识或所属部门，未纳入组织树。';
+          partialReason ??= '部分团队信息不完整，未能显示。';
           continue;
         }
         if (!departmentIds.contains(teamDepartmentId)) {
           partial = true;
-          partialReason ??= '部分团队引用了当前不可见的部门，未纳入组织树。';
+          partialReason ??= '部分团队所属部门不可用，未能显示。';
           continue;
         }
         final members = await _readTeamMembers(

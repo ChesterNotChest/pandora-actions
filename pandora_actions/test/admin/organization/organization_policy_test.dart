@@ -68,7 +68,7 @@ void main() {
       expect(policy.canAssignTeamLeader(teamC), isFalse);
     });
 
-    test('不直接维护普通成员，即使团队在本人负责部门下', () {
+    test('不维护普通成员，即使团队在本人负责部门下', () {
       final policy = policyFor(departmentHeadViewer);
       expect(policy.canManageMembers(teamA), isFalse);
       expect(policy.canManageMembers(teamB), isFalse);
@@ -170,7 +170,6 @@ void main() {
           policy.canManageDepartmentMember(departmentD1, personMember1),
           isFalse,
         );
-        expect(policy.hasAnyMaintenanceEntry, isFalse);
       }
     });
   });
@@ -187,36 +186,6 @@ void main() {
       ]) {
         expect(policyFor(viewer).canChangeTeamDepartment, isFalse);
       }
-    });
-  });
-
-  group('范围说明', () {
-    test('部门老总写明只维护本人部门且不维护普通成员', () {
-      final summary = policyFor(departmentHeadViewer).scopeSummary;
-      expect(summary, contains('研发部'));
-      expect(summary, contains('不直接维护普通成员'));
-    });
-
-    test('团队长写明只维护本团队且不能创建/任命/改属', () {
-      final summary = policyFor(teamLeaderViewer).scopeSummary;
-      expect(summary, contains('A 组'));
-      expect(summary, contains('不能创建团队'));
-      expect(summary, contains('改变团队所属部门'));
-    });
-
-    test('没有负责节点的职位如实说明没有维护入口', () {
-      final policy = policyFor(
-        const OrganizationViewer(
-          userId: 'u-lead-nobody',
-          displayName: '无团队队长',
-          position: OrgPosition.teamLeader,
-        ),
-      );
-      expect(policy.scopeSummary, contains('没有由您负责的团队'));
-    });
-
-    test('查看范围与维护范围分开说明', () {
-      expect(OrganizationPolicy.scopeSeparationNote, contains('不是同一集合'));
     });
   });
 }

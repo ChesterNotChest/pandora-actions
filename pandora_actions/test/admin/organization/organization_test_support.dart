@@ -463,6 +463,12 @@ const OrgPerson personUnknownDepartments = OrgPerson(
   name: '关系未知辛',
   position: OrgPosition.employee,
 );
+const OrgPerson personUnknownRole = OrgPerson(
+  id: 'u-unknown-role',
+  name: '职位未知壬',
+  position: OrgPosition.unknown,
+  departmentIds: <String>{},
+);
 
 const List<OrgPerson> directoryFixture = <OrgPerson>[
   personAdmin,
@@ -476,6 +482,7 @@ const List<OrgPerson> directoryFixture = <OrgPerson>[
   personOtherDept,
   personNoDepartment,
   personUnknownDepartments,
+  personUnknownRole,
 ];
 
 const OrgTeam teamA = OrgTeam(

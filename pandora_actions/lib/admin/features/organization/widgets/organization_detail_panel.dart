@@ -6,7 +6,6 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_controller.dart';
-import '../organization_messages.dart';
 import '../organization_models.dart';
 import '../organization_policy.dart';
 import 'organization_common.dart';
@@ -38,13 +37,13 @@ class OrganizationDetailPanel extends StatelessWidget {
       child = const _MessageDetail(
         icon: PaperGlyph.info,
         title: '组织详情',
-        message: '读取组织架构后，这里显示所选节点的详情与维护动作。',
+        message: '选择部门或团队后，这里显示详情和可维护操作。',
       );
     } else if (selection == null) {
       child = _MessageDetail(
         icon: PaperGlyph.list,
         title: '尚未选择组织节点',
-        message: '请在上方组织树中选择部门或团队。\n${policy.scopeSummary}',
+        message: '请在上方组织树中选择部门或团队。',
       );
     } else if (selection.kind == OrgNodeKind.department) {
       final department = snapshot.departmentOf(selection.id);
@@ -132,21 +131,19 @@ class _MissingNodeDetail extends StatelessWidget {
           children: [
             const PaperIcon(PaperGlyph.warning, semanticLabel: '节点已不可见'),
             const SizedBox(width: AppSpace.iconText),
-            Expanded(child: Text('所选节点已不在当前读取结果中', style: text.section)),
+            Expanded(child: Text('所选节点已不可用', style: text.section)),
           ],
         ),
         const SizedBox(height: AppSpace.sm),
         AdminScrollableText(
-          text:
-              controller.selectionNotice ??
-              '该节点可能已被逻辑删除或超出当前查看范围，请重新读取组织架构后重新选择。',
+          text: controller.selectionNotice ?? '该节点可能已被删除，或不在你可查看的范围内。请刷新后重新选择。',
           style: text.body,
         ),
         const SizedBox(height: AppSpace.sm),
         Align(
           alignment: Alignment.centerLeft,
           child: PaperButton(
-            label: '重新读取组织架构',
+            label: '刷新组织架构',
             variant: PaperButtonVariant.secondary,
             icon: PaperGlyph.refreshHint,
             onPressed: controller.isBusy ? null : controller.refresh,
@@ -175,13 +172,6 @@ class _DepartmentDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
-    final rule = DepartmentDeletionRule(
-      departmentName: department.name,
-      teamCount: department.teamCount,
-      teamNames: department.teams
-          .map((team) => team.name)
-          .toList(growable: false),
-    );
     final canManageMembers = policy.canManageDepartmentMembers(department);
     final actions = <Widget>[
       if (policy.canCreateTeamIn(department))
@@ -246,19 +236,16 @@ class _DepartmentDetail extends StatelessWidget {
                       '部门 · 团队 ${department.teamCount} 个 · 成员 ${department.memberCount} 名',
                 ),
                 const SizedBox(height: AppSpace.sm),
-                OrganizationNoticeBlock(
-                  key: OrganizationKeys.scopeNote,
-                  lines: <String>[
-                    policy.scopeSummary,
-                    policy.maintenanceHintForDepartment(department),
-                    if (controller.selectionNotice != null)
-                      controller.selectionNotice!,
-                  ],
-                  icon: PaperGlyph.info,
-                  semanticLabel: '当前身份的维护范围',
-                ),
-                if (controller.initialContextNotice != null) ...[
+                if (controller.selectionNotice != null) ...[
+                  OrganizationNoticeBlock(
+                    key: OrganizationKeys.selectionNotice,
+                    lines: <String>[controller.selectionNotice!],
+                    icon: PaperGlyph.info,
+                    semanticLabel: '所选节点已切换',
+                  ),
                   const SizedBox(height: AppSpace.sm),
+                ],
+                if (controller.initialContextNotice != null) ...[
                   OrganizationNoticeBlock(
                     key: OrganizationKeys.initialContextNotice,
                     lines: <String>[controller.initialContextNotice!],
@@ -266,8 +253,8 @@ class _DepartmentDetail extends StatelessWidget {
                     tone: OrganizationNoticeTone.info,
                     semanticLabel: '从人员详情进入的上下文',
                   ),
+                  const SizedBox(height: AppSpace.sm),
                 ],
-                const SizedBox(height: AppSpace.sm),
                 const OrganizationHairline(),
                 const SizedBox(height: AppSpace.sm),
                 OrganizationFieldRow(
@@ -278,7 +265,7 @@ class _DepartmentDetail extends StatelessWidget {
                 OrganizationSectionTitle('部门成员（${department.memberCount}）'),
                 if (department.members.isEmpty)
                   Text(
-                    '该部门暂无成员。成员关系读取成功，空结果并不代表失败。',
+                    '该部门暂无成员。',
                     style: text.dense.copyWith(color: colors.inkMuted),
                   )
                 else
@@ -318,28 +305,11 @@ class _DepartmentDetail extends StatelessWidget {
                   for (final team in department.teams)
                     _TeamLinkRow(controller: controller, team: team),
                 const SizedBox(height: AppSpace.sm),
-                const OrganizationSectionTitle('部门删除规则（逻辑删除）'),
-                AdminScrollableText(
-                  text: rule.lines.join('\n'),
-                  key: OrganizationKeys.logicDeleteRule,
-                  style: text.body,
-                ),
-                const SizedBox(height: AppSpace.sm),
-                const OrganizationSectionTitle('维护范围说明'),
-                AdminScrollableText(
-                  text:
-                      '部门成员关系按「用户 + 部门」对维护，用户可以归属多个部门；'
-                      '团队成员必须已归属团队所属部门。移除部门关系不会自动移除团队关系，'
-                      '仍涉及团队时服务端会拒绝以保护一致性。'
-                      '${OrganizationPolicy.scopeSeparationNote}',
-                  style: text.dense.copyWith(color: colors.inkMuted),
-                ),
-                const SizedBox(height: AppSpace.sm),
               ],
             ),
           ),
         ),
-        _ActionArea(actions: actions, emptyNote: '当前身份没有该部门的维护入口，仅按查看权限浏览。'),
+        _ActionArea(actions: actions),
       ],
     );
   }
@@ -431,19 +401,16 @@ class _TeamDetail extends StatelessWidget {
                   subtitle: '团队 · 归属部门：${department.name}',
                 ),
                 const SizedBox(height: AppSpace.sm),
-                OrganizationNoticeBlock(
-                  key: OrganizationKeys.scopeNote,
-                  lines: <String>[
-                    policy.scopeSummary,
-                    policy.maintenanceHintForTeam(team),
-                    if (controller.selectionNotice != null)
-                      controller.selectionNotice!,
-                  ],
-                  icon: PaperGlyph.info,
-                  semanticLabel: '当前身份的维护范围',
-                ),
-                if (controller.initialContextNotice != null) ...[
+                if (controller.selectionNotice != null) ...[
+                  OrganizationNoticeBlock(
+                    key: OrganizationKeys.selectionNotice,
+                    lines: <String>[controller.selectionNotice!],
+                    icon: PaperGlyph.info,
+                    semanticLabel: '所选节点已切换',
+                  ),
                   const SizedBox(height: AppSpace.sm),
+                ],
+                if (controller.initialContextNotice != null) ...[
                   OrganizationNoticeBlock(
                     key: OrganizationKeys.initialContextNotice,
                     lines: <String>[controller.initialContextNotice!],
@@ -451,20 +418,14 @@ class _TeamDetail extends StatelessWidget {
                     tone: OrganizationNoticeTone.info,
                     semanticLabel: '从人员详情进入的上下文',
                   ),
+                  const SizedBox(height: AppSpace.sm),
                 ],
-                const SizedBox(height: AppSpace.sm),
                 const OrganizationHairline(),
                 const SizedBox(height: AppSpace.sm),
                 OrganizationFieldRow(
                   label: '归属部门',
                   value: '${department.name}（不可变更）',
                   icon: PaperGlyph.lock,
-                ),
-                AdminScrollableText(
-                  text:
-                      '团队归属部门由显式关联决定：本页不提供改属入口，任何角色都不能改属，'
-                      '服务端同样以 FORBIDDEN 拒绝改属请求。',
-                  style: text.dense.copyWith(color: colors.inkMuted),
                 ),
                 const SizedBox(height: AppSpace.formRow),
                 OrganizationFieldRow(
@@ -500,18 +461,11 @@ class _TeamDetail extends StatelessWidget {
                       ),
                     ),
                 const SizedBox(height: AppSpace.sm),
-                AdminScrollableText(
-                  text: policy.canManageDepartmentMembers(department)
-                      ? '候选只来自本部门成员，并已排除现有成员；缺少部门归属时先维护部门成员，不自动补建。'
-                      : '候选只来自本部门成员；普通成员需管理员/创始人加入部门，部门老总只维护本人部门下团队负责人，不自动补建。',
-                  style: text.dense.copyWith(color: colors.inkMuted),
-                ),
-                const SizedBox(height: AppSpace.sm),
               ],
             ),
           ),
         ),
-        _ActionArea(actions: actions, emptyNote: '当前身份没有该团队的维护入口，仅按查看权限浏览。'),
+        _ActionArea(actions: actions),
       ],
     );
   }
@@ -646,37 +600,26 @@ class _TeamLinkRow extends StatelessWidget {
 }
 
 class _ActionArea extends StatelessWidget {
-  const _ActionArea({required this.actions, required this.emptyNote});
+  const _ActionArea({required this.actions});
 
   final List<Widget> actions;
-  final String emptyNote;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.colors(context);
-    final text = AppTheme.text(context);
+    if (actions.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpace.sm),
         const OrganizationHairline(),
-        if (actions.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.xs),
-            child: Text(
-              emptyNote,
-              style: text.dense.copyWith(color: colors.inkMuted),
-            ),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.xs,
-              children: actions,
-            ),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.sm),
+          child: Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xs,
+            children: actions,
           ),
+        ),
       ],
     );
   }
