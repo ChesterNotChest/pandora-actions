@@ -24,6 +24,71 @@ class _PendingSessionStore implements SessionStore {
   Future<void> clear(ClientEndpoint endpoint) async {}
 }
 
+/// 可分别卡住登录返回与 /me 返回的仓库，用于复现旧响应覆盖新会话。
+class _ControllableAuthRepository implements AuthRepository {
+  _ControllableAuthRepository({
+    required this.endpoint,
+    required this.loginSession,
+    required this.refreshCompleter,
+  });
+
+  @override
+  final ClientEndpoint endpoint;
+
+  AuthSession loginSession;
+  final Completer<AuthSession> refreshCompleter;
+  int loginCalls = 0;
+  int refreshCalls = 0;
+
+  @override
+  Future<AuthSession> login({
+    required String username,
+    required String password,
+  }) async {
+    loginCalls++;
+    return loginSession;
+  }
+
+  @override
+  Future<void> logout(AuthSession session) async {}
+
+  @override
+  Future<AuthSession> refreshSession(AuthSession session) {
+    refreshCalls++;
+    return refreshCompleter.future;
+  }
+}
+
+/// clear 可挂起的存储：验证旧 clear 不会删除新登录的 write。
+class _BlockingClearSessionStore implements SessionStore {
+  _BlockingClearSessionStore(this.stored);
+
+  AuthSession? stored;
+  final Completer<void> clearStarted = Completer<void>();
+  final Completer<void> clearRelease = Completer<void>();
+  int writeCount = 0;
+  int clearCount = 0;
+
+  @override
+  Future<AuthSession?> read(ClientEndpoint endpoint) async => stored;
+
+  @override
+  Future<void> write(ClientEndpoint endpoint, AuthSession session) async {
+    writeCount++;
+    stored = session;
+  }
+
+  @override
+  Future<void> clear(ClientEndpoint endpoint) async {
+    clearCount++;
+    if (!clearStarted.isCompleted) {
+      clearStarted.complete();
+    }
+    await clearRelease.future;
+    stored = null;
+  }
+}
+
 void main() {
   AuthSessionController buildController({
     ClientEndpoint endpoint = ClientEndpoint.field,
@@ -413,6 +478,33 @@ void main() {
       expect(store.stored, isNull);
     });
 
+    test('普通 403 只记录失败，不登出也不清存储', () async {
+      final store = FailingSessionStore(initial: fakeSession());
+      final controller = buildController(store: store);
+      await controller.restore();
+
+      await controller.handleFailure(AppFailure.forbidden());
+
+      expect(controller.isSignedIn, isTrue);
+      expect(controller.state.failure?.kind, FailureKind.forbidden);
+      expect(store.stored, isNotNull);
+    });
+
+    test('401 清除存储失败时保留可见警告，状态已退出登录', () async {
+      final store = FailingSessionStore(
+        initial: fakeSession(),
+        clearFailure: AppFailure.storage(message: '删除失败'),
+      );
+      final controller = buildController(store: store);
+      await controller.restore();
+
+      await controller.handleFailure(AppFailure.unauthorized());
+
+      expect(controller.isSignedIn, isFalse);
+      expect(controller.state.persistenceWarning?.kind, FailureKind.storage);
+      expect(store.stored, isNotNull, reason: '清除失败本身不应被静默');
+    });
+
     test('网络或契约失败不会把用户登出', () async {
       final store = FailingSessionStore(initial: fakeSession());
       final controller = buildController(store: store);
@@ -581,6 +673,105 @@ void main() {
       final controller = buildController();
 
       expect(await controller.validateSession(), isA<AuthValidationRejected>());
+    });
+  });
+
+  group('并发时序：旧校验/旧清除不得覆盖新登录', () {
+    test('校验挂起时新登录成功：旧成功回包不覆盖新会话', () async {
+      final refresh = Completer<AuthSession>();
+      final repository = _ControllableAuthRepository(
+        endpoint: ClientEndpoint.field,
+        loginSession: fakeSession(
+          token: 'token-B',
+          user: fakeUser(displayName: '新会话B'),
+        ),
+        refreshCompleter: refresh,
+      );
+      final store = FailingSessionStore(
+        initial: fakeSession(
+          token: 'token-A',
+          user: fakeUser(displayName: '旧会话A'),
+        ),
+      );
+      final controller = buildController(repository: repository, store: store);
+      await controller.restore();
+
+      final validation = controller.validateSession();
+      await Future<void>.delayed(Duration.zero);
+      final loginOutcome = await controller.login(
+        username: 'B',
+        password: 'pw',
+      );
+      expect(loginOutcome, isA<AuthLoginSucceeded>());
+      expect(controller.session?.token, 'token-B');
+
+      refresh.complete(
+        fakeSession(
+          token: 'token-A',
+          user: fakeUser(displayName: '旧校验结果'),
+        ),
+      );
+      final outcome = await validation;
+
+      expect(outcome, isA<AuthValidationInconclusive>());
+      expect(controller.session?.token, 'token-B');
+      expect(controller.user?.displayName, '新会话B');
+      expect(store.stored?.token, 'token-B');
+      // B 登录写了一次；旧 A 校验结果没有再次写入覆盖它。
+      expect(store.writeCount, 1);
+    });
+
+    test('校验挂起时新登录成功：旧 401 不清新会话', () async {
+      final refresh = Completer<AuthSession>();
+      final repository = _ControllableAuthRepository(
+        endpoint: ClientEndpoint.field,
+        loginSession: fakeSession(token: 'token-B'),
+        refreshCompleter: refresh,
+      );
+      final store = FailingSessionStore(initial: fakeSession(token: 'token-A'));
+      final controller = buildController(repository: repository, store: store);
+      await controller.restore();
+
+      final validation = controller.validateSession();
+      await Future<void>.delayed(Duration.zero);
+      await controller.login(username: 'B', password: 'pw');
+
+      refresh.completeError(AppFailure.unauthorized());
+      final outcome = await validation;
+
+      expect(outcome, isA<AuthValidationInconclusive>());
+      expect(controller.isSignedIn, isTrue);
+      expect(controller.session?.token, 'token-B');
+      expect(store.stored?.token, 'token-B');
+      expect(store.clearCount, 0, reason: '旧 401 不应清理新会话的存储');
+    });
+
+    test('旧 401 清除挂起后开始新登录：clear 结束不误删新 write', () async {
+      final store = _BlockingClearSessionStore(fakeSession(token: 'token-A'));
+      final repository = _ControllableAuthRepository(
+        endpoint: ClientEndpoint.field,
+        loginSession: fakeSession(token: 'token-B'),
+        refreshCompleter: Completer<AuthSession>(),
+      );
+      final controller = buildController(repository: repository, store: store);
+      await controller.restore();
+
+      final clearFailure = controller.handleFailure(AppFailure.unauthorized());
+      await store.clearStarted.future;
+
+      final login = controller.login(username: 'B', password: 'pw');
+      expect(controller.state.status, AuthStatus.signingIn);
+      store.clearRelease.complete();
+
+      await clearFailure;
+      final outcome = await login;
+
+      expect(outcome, isA<AuthLoginSucceeded>());
+      expect(controller.state.status, AuthStatus.signedIn);
+      expect(controller.session?.token, 'token-B');
+      expect(store.stored?.token, 'token-B');
+      expect(store.clearCount, 1);
+      expect(store.writeCount, 1);
     });
   });
 

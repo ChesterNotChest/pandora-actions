@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../errors/app_failure.dart';
@@ -170,6 +172,19 @@ class AuthSessionController extends ChangeNotifier {
   AuthSessionState _state = AuthSessionState.initial;
   bool _disposed = false;
 
+  /// 认证状态代次：登录、退出、清除会话等会改变「当前是谁」的操作递增。
+  ///
+  /// 异步结果回来时若代次已变，说明操作已被更新的一次取代，旧结果不得再
+  /// 改状态或写存储。校验请求只捕获代次，不递增；新登录会使之自然失效。
+  int _authEpoch = 0;
+
+  /// 本机安全存储的写入/清除串行队列。
+  ///
+  /// 关键约束：旧的 clear 绝不能在新登录的 write 之后才完成。Dart 单线程
+  /// 但 Future 可交错，这里让 clear/write 按调用顺序排队，后发登录的 write
+  /// 必然排在旧 clear 之后，最终本机保存的是新会话。
+  Future<void> _storageTail = Future<void>.value();
+
   AuthSessionState get state => _state;
 
   bool get isSignedIn => _state.isSignedIn;
@@ -252,6 +267,7 @@ class AuthSessionController extends ChangeNotifier {
           : '登录请求正在处理中，请稍候。';
       return AuthLoginFailed(AppFailure.busy(message: message));
     }
+    final int epoch = ++_authEpoch;
     _set(const AuthSessionState(status: AuthStatus.signingIn));
     final AuthSession session;
     try {
@@ -260,12 +276,22 @@ class AuthSessionController extends ChangeNotifier {
         password: password,
       );
     } on AppFailure catch (failure) {
+      if (epoch != _authEpoch) {
+        return AuthLoginFailed(_supersededLogin());
+      }
       _set(AuthSessionState(status: AuthStatus.signedOut, failure: failure));
       return AuthLoginFailed(failure);
     } on Object catch (error, stackTrace) {
+      if (epoch != _authEpoch) {
+        return AuthLoginFailed(_supersededLogin());
+      }
       final failure = AppFailure.from(error, stackTrace);
       _set(AuthSessionState(status: AuthStatus.signedOut, failure: failure));
       return AuthLoginFailed(failure);
+    }
+
+    if (epoch != _authEpoch) {
+      return AuthLoginFailed(_supersededLogin());
     }
 
     if (session.endpoint != endpoint) {
@@ -284,6 +310,9 @@ class AuthSessionController extends ChangeNotifier {
       if (rejection != null) {
         // 拒绝结果绝不持久化，也绝不进入工作区。
         await _clearStored();
+        if (epoch != _authEpoch) {
+          return AuthLoginFailed(_supersededLogin());
+        }
         _set(
           AuthSessionState(status: AuthStatus.signedOut, failure: rejection),
         );
@@ -294,10 +323,15 @@ class AuthSessionController extends ChangeNotifier {
     AppFailure? warning;
     var persisted = false;
     try {
-      await store.write(endpoint, session);
+      await _serializedStorage(() => store.write(endpoint, session));
       persisted = true;
     } on Object catch (error, stackTrace) {
       warning = _asStorageFailure(error, stackTrace);
+    }
+    if (epoch != _authEpoch) {
+      // 写存储期间状态已被更新（例如退出）；登录写入本身可能已落盘，
+      // 由后续 clear/新登录按串行顺序收拾，不再把旧登录标成已登录。
+      return AuthLoginFailed(_supersededLogin());
     }
     _set(
       AuthSessionState(
@@ -319,6 +353,7 @@ class AuthSessionController extends ChangeNotifier {
   /// failure 已设置，界面应提示失败并允许重试，不得宣称退出完成。
   Future<bool> logout() async {
     final current = _state.session;
+    final int epoch = ++_authEpoch;
     if (current == null) {
       _set(const AuthSessionState(status: AuthStatus.signedOut));
       return true;
@@ -327,6 +362,9 @@ class AuthSessionController extends ChangeNotifier {
     try {
       await repository.logout(current);
     } on AppFailure catch (failure) {
+      if (epoch != _authEpoch) {
+        return false;
+      }
       _set(
         AuthSessionState(
           status: AuthStatus.signedIn,
@@ -336,6 +374,9 @@ class AuthSessionController extends ChangeNotifier {
       );
       return false;
     } on Object catch (error, stackTrace) {
+      if (epoch != _authEpoch) {
+        return false;
+      }
       final failure = AppFailure.from(error, stackTrace);
       _set(
         AuthSessionState(
@@ -347,6 +388,9 @@ class AuthSessionController extends ChangeNotifier {
       return false;
     }
     final warning = await _clearStored();
+    if (epoch != _authEpoch) {
+      return false;
+    }
     _set(
       AuthSessionState(
         status: AuthStatus.signedOut,
@@ -362,18 +406,39 @@ class AuthSessionController extends ChangeNotifier {
     if (current == null) {
       return AuthValidationRejected(AppFailure.unauthorized(message: '当前未登录。'));
     }
+    final int epoch = _authEpoch;
+    final String token = current.token;
     final AuthSession updated;
     try {
       updated = await repository.refreshSession(current);
     } on AppFailure catch (failure) {
+      if (!_isCurrentSession(epoch, token)) {
+        return _staleValidation();
+      }
       await handleFailure(failure);
+      if (_hasNewerAuthActivity(token)) {
+        // 清除期间已有新登录完成或正在登录：旧请求的失败不得再表达为
+        // 当前会话被拒。
+        return _staleValidation();
+      }
       return failure.requiresReauthentication || failure.blocksAdminWorkspace
           ? AuthValidationRejected(failure)
           : AuthValidationInconclusive(failure);
     } on Object catch (error, stackTrace) {
+      if (!_isCurrentSession(epoch, token)) {
+        return _staleValidation();
+      }
       final failure = AppFailure.from(error, stackTrace);
       await handleFailure(failure);
+      if (_hasNewerAuthActivity(token)) {
+        return _staleValidation();
+      }
       return AuthValidationInconclusive(failure);
+    }
+
+    if (!_isCurrentSession(epoch, token)) {
+      // 校验请求在途时已完成新登录/退出：旧响应不得覆盖新会话。
+      return _staleValidation();
     }
 
     if (updated.endpoint != endpoint) {
@@ -384,6 +449,9 @@ class AuthSessionController extends ChangeNotifier {
             '与当前入口 ${endpoint.name} 不匹配。',
       );
       await handleFailure(failure);
+      if (_hasNewerAuthActivity(token)) {
+        return _staleValidation();
+      }
       return AuthValidationRejected(failure);
     }
     if (endpoint.isAdmin && !updated.canEnterAdminWorkspace) {
@@ -393,14 +461,20 @@ class AuthSessionController extends ChangeNotifier {
             : null,
       );
       await handleFailure(failure);
+      if (_hasNewerAuthActivity(token)) {
+        return _staleValidation();
+      }
       return AuthValidationRejected(failure);
     }
 
     AppFailure? warning;
     try {
-      await store.write(endpoint, updated);
+      await _serializedStorage(() => store.write(endpoint, updated));
     } on Object catch (error, stackTrace) {
       warning = _asStorageFailure(error, stackTrace);
+    }
+    if (!_isCurrentSession(epoch, token)) {
+      return _staleValidation();
     }
     _set(
       AuthSessionState(
@@ -430,7 +504,14 @@ class AuthSessionController extends ChangeNotifier {
       _set(_state.copyWith(failure: failure));
       return;
     }
+    final AuthSession expected = _state.session!;
+    final int epoch = ++_authEpoch;
     final warning = await _clearStored();
+    if (epoch != _authEpoch || _state.session?.token != expected.token) {
+      // 清除期间新登录已完成（或状态已被新操作接管）：旧会话的失败
+      // 不得清掉新会话；串行存储队列保证新 write 排在旧 clear 之后。
+      return;
+    }
     _set(
       AuthSessionState(
         status: AuthStatus.signedOut,
@@ -462,12 +543,51 @@ class AuthSessionController extends ChangeNotifier {
 
   Future<AppFailure?> _clearStored() async {
     try {
-      await store.clear(endpoint);
+      await _serializedStorage(() => store.clear(endpoint));
       return null;
     } on Object catch (error, stackTrace) {
       return _asStorageFailure(error, stackTrace);
     }
   }
+
+  /// 串行执行一次本机存储写入/清除，并保留调用顺序。
+  ///
+  /// 仅用于 write/clear；read 不排队，避免启动读取被挂起的写拖住。
+  Future<T> _serializedStorage<T>(Future<T> Function() action) {
+    final Future<void> previous = _storageTail;
+    final Completer<void> gate = Completer<void>();
+    _storageTail = gate.future;
+    return () async {
+      try {
+        await previous;
+      } on Object {
+        // 前一个写/清除的失败由它自己的调用点上报；队列继续前进。
+      }
+      try {
+        return await action();
+      } finally {
+        gate.complete();
+      }
+    }();
+  }
+
+  /// 异步结果回来时，原会话是否仍是当前状态。
+  bool _isCurrentSession(int epoch, String token) =>
+      epoch == _authEpoch && _state.session?.token == token;
+
+  /// 是否出现了取代原会话的新认证活动（登录中/恢复中/退出的新代次）。
+  bool _hasNewerAuthActivity(String token) =>
+      _state.status == AuthStatus.restoring ||
+      _state.status == AuthStatus.signingIn ||
+      _state.status == AuthStatus.signingOut ||
+      (_state.isSignedIn && _state.session?.token != token);
+
+  AuthValidationInconclusive _staleValidation() => AuthValidationInconclusive(
+    AppFailure.cancelled(message: '会话状态已更新，已忽略旧的校验结果。'),
+  );
+
+  AppFailure _supersededLogin() =>
+      AppFailure.cancelled(message: '登录已被更新的操作取代，请重试。');
 
   AppFailure _asStorageFailure(Object error, StackTrace stackTrace) {
     final failure = AppFailure.from(error, stackTrace);
