@@ -31,7 +31,8 @@
 | H | 实现与详细设计中暴露的规格缺口 | 11 |
 | I | 本分支继续搁置的事项 | 0 |
 | J | 组织模块实现复查与组合联调 | 4 |
-| | **合计** | **15** |
+| K | 组织模块规格决策（feat-dept-team） | 5 |
+| | **合计** | **20** |
 
 ---
 
@@ -184,7 +185,50 @@
 
 ---
 
+## K 组织模块规格决策（feat-dept-team）
+
+以下 5 条来自 2026-10-18 在 `a3b87e6` 上对 `backend--department`、`backend--team`、`backend--user-department` 三份主规格与实现的逐条复核。与 J 组的区别：J 组是「规格已明确、实现未满足」，本组是「规格本身没有答案，需要需求方定」。编号用 `Q-feat-dept-team-` 前缀，避免与 trunk 及其他分支的数字编号相撞（2026-10-17 已出现 Q-80/Q-81 两支同号不同题）。其余分支的既有编号一律不改。
+
+### Q-feat-dept-team-1 部门老总任命新负责人与部门归属校验互为前置
+
+- **文件与条款**：`pandora_server/src/com/pandora/server/services/TeamService.java`（`createTeam` → `requireLeaderBelongsToDepartment`）、`services/UserDepartmentService.java`（`requireDirectManagementBoundary`）；`backend--team`「部门负责人创建团队并任命负责人」「负责人及成员的用户—部门归属 SHALL 包含团队所属部门」；`backend--user-department`「部门老总 SHALL 只能维护本人负责部门下团队负责人的部门关系」。
+- **问题**：两条约束互为前置。创建团队要求负责人已属于该部门；而部门老总把一名用户加入该部门，又要求该用户已经是该部门下属团队的负责人。结果是部门老总无法把一个还没进本部门的人任命为团队负责人，只有管理员或创始人能完成「先把人纳入部门」这一步。规格写的是部门老总 SHALL 能在本人负责的部门下创建团队并任命负责人。
+- **影响与待办**：任命权实际依赖管理员代办。需要定：允许老总在创建团队或任命负责人时于同一事务内一并写入该部门关系，还是规格写明该步骤归管理员。两种结论的接口形状不同，结论出来前实现维持现状并登记于此。
+- **状态**：待答复
+
+### Q-feat-dept-team-2 负责人只校验存在性，不校验职位，且允许被清空
+
+- **文件与条款**：`services/TeamService.java`、`services/DepartmentService.java` 的 `requireExistingLeader`；`adapters/UserFactsAdapter.java`（停用用户不提供事实）；`backend--team`「负责人 SHALL 引用已存在用户」；`backend--department`「部门负责人 id SHALL 对应一名用户」。
+- **问题**：负责人只校验「用户存在且未离职」，不校验职位。员工可被任命为团队负责人，但员工的团队增改准则是拦截、组织边界也只放行管理员、创始人与部门老总，于是该团队此后除管理员与部门老总外无人能维护，负责人自己也改不了。部门侧同理：负责人换成非部门老总职位的用户后，该部门即脱离「本人负责」的维护范围。另外 `updateDepartment` 允许把负责人置空，部门老总清空自己的负责人身份后即失去该部门维护权，属自锁。
+- **影响与待办**：需要定：负责人是否必须是团队长（团队）/ 部门老总（部门）职位；部门负责人是否允许清空。团队侧「null 表示清空」已在主规格明示，部门侧没有对应表述。结论前不改现状。
+- **状态**：待答复
+
+### Q-feat-dept-team-3 用户—部门关系集合的读取范围未定义
+
+- **文件与条款**：`services/UserDepartmentService.java`（`readRelations` 复用 `view:dept`）；`pandora_server/src/resources/db/migration/V2__role_permissions.sql`（五职位「部门看」均为完全放行）；`backend--user-department`「用户—部门关系接口面」只写「查询 SHALL 按任一端给出该端的完整关系集合」，未写读取准则。
+- **问题**：关系集合的读取沿用了「部门看」准则，而矩阵中五个职位对部门看都是完全放行，因此任何已认证用户都能按用户端或部门端读出全员的部门归属，含他人归属。权限矩阵的七类资源里不含这张关系表，规格也没有给出它的读取范围。
+- **影响与待办**：若组织架构对全员公开属有意，规格需补一句读取准则；若不是，需要为这张表单独定义查看准则或按调用方裁剪返回。`frontend--admin-organization` 的取数方式受此结论影响。
+- **状态**：待答复
+
+### Q-feat-dept-team-4 字段校验、引用存在性与授权的判定顺序三个端点各不相同
+
+- **文件与条款**：`services/DepartmentService.java`（`createDepartment` 先判角色再看负责人）、`services/TeamService.java`（`createTeam` 先字段、再部门存在、最后授权）、`services/UserDepartmentService.java`（`add` 先两端非空、部门存在、授权，最后判用户存在）；三份规格的业务异常表与 `standard--backend-server-foundation` 的错误族。
+- **问题**：同一种「请求既缺字段又无权」的场景，三个端点给出三种 code：部门老总带不存在的负责人创建部门得 `FORBIDDEN`；员工创建团队缺部门得 `VALIDATION_FAILED`；无权的调用方新增关系得 `FORBIDDEN` 而用户不存在则得 `NOT_FOUND`。规格错误表只列触发条件，没有规定优先级。
+- **影响与待办**：客户端无法用一套规则处理错误，测试只能按各端点现状固化行为。需要定统一顺序（字段格式 → 授权 → 引用存在性，或相反）并写进服务端基础规格；结论前不改现状。
+- **状态**：待答复
+
+### Q-feat-dept-team-5 离职用户的部门归属无法通过接口移除
+
+- **文件与条款**：`services/UserDepartmentService.java`（`remove` 中的 `userFacts.exists` 检查）、`adapters/UserFactsAdapter.java`（`DISABLED` 用户不提供事实）；`backend--user-department` 错误表 `NOT_FOUND`「写入时任一端（用户或部门）记录不存在」与「移除关系 SHALL 以逻辑唯一键定位；关系不存在时 SHALL 保持成功」。
+- **问题**：移除路径现在也校验用户存在，而用户事实对离职用户返回空，于是离职人员的部门归属无法通过接口移除，也没有其他接口可以清理。规格的 `NOT_FOUND` 只针对写入，移除的原意是维护动作，两者不一致。
+- **影响与待办**：需要定：离职用户的归属保留为历史事实（那就需要给出停用部门或团队时的清理口径），还是允许移除（那就不该在移除路径上要求用户为在用状态）。结论前不改现状，避免移除语义被实现自行改写。
+- **状态**：待答复
+
+---
+
 ## 历史
+
+2026-10-18：在 `a3b87e6`（已含 dev 合并与 `035e780` 认证改造）上复核组织三模块，新增 K 组 Q-feat-dept-team-1～5。复核中确认以下旧问题已由上游提交覆盖，故不再登记：自报用户标识与共享认证并存（已改为 `AuthenticatedCurrentOperatorProvider` 走 `CurrentActorPort`，缺口仅剩 J 组 Q-102 的适配器待联调）；团队更新请求中显式 null 的 `deptId`（`UpdateTeamRequest` 已按字段出现即拒绝，主规格也已写明更新契约不含 `deptId`）；创建团队缺负责人（已登记为 Q-99 待修复，本次不重复）。编号改前缀仅用于本分支新条目，既有 Q-78～Q-102 一律不改号。
 
 2026-10-17：合并组织模块问题，原组织 Q-80/Q-81 调整为 Q-90/Q-91，避免覆盖 dev 同号主题；原组织 Q-82 已按现行规格处理，依台账规则清退。一览按 11 项待确认问题计数（不计已处理的 Q-78/Q-84）。组织 Q-78/Q-79 的旧越界实现已撤下。
 
