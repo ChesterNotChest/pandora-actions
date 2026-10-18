@@ -58,7 +58,31 @@ void main() {
       );
 
       expect(find.text(AppDate.month(monthStart)), findsOneWidget);
-      for (final String label in AppDate.weekdayLabels) {
+      // 年月选择与翻月位于真实 PageHeader，且正文不重复一份。
+      expect(find.byType(PageHeader), findsOneWidget);
+      expect(find.byKey(CalendarKeys.monthTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byKey(CalendarKeys.monthTitle),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byKey(CalendarKeys.previousMonth),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byKey(CalendarKeys.nextMonth),
+        ),
+        findsOneWidget,
+      );
+      for (final String label in <String>['一', '二', '三', '四', '五', '六', '日']) {
         expect(find.text(label), findsOneWidget);
       }
       expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
@@ -429,12 +453,17 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('重叠的条分别占行，条高与字号足以看清单行名称', (WidgetTester tester) async {
+    testWidgets('重叠的跨天条向下分行、绝不互相覆盖，条高与字号仍可读', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       final FakeCalendarRepository repository = FakeCalendarRepository(
         <CalendarTask>[
           task('long', '长任务', day, end: CalendarDateMath.addDays(day, 2)),
-          task('short', '短任务', CalendarDateMath.addDays(day, 1)),
+          task(
+            'short',
+            '短任务',
+            CalendarDateMath.addDays(day, 1),
+            end: CalendarDateMath.addDays(day, 2),
+          ),
         ],
       );
       await pumpCalendarPage(
@@ -453,22 +482,25 @@ void main() {
         find.byKey(CalendarKeys.weekBar('short')),
       );
 
-      expect(longBar.top, isNot(shortBar.top), reason: '重叠的条不得挤在同一行');
+      // 重叠任务向下分到不同行，绝不叠加覆盖。
+      expect(shortBar.top, greaterThan(longBar.top));
+      expect(longBar.overlaps(shortBar), isFalse);
       expect(longBar.height, greaterThanOrEqualTo(28));
       expect(shortBar.height, greaterThanOrEqualTo(28));
       // 横向长度只由覆盖日期决定：跨度大的条更长。
       expect(longBar.width, greaterThan(shortBar.width));
 
-      // 条内名称仍以密集数据档字号呈现，没有被压小。
+      // 条内只显示任务名称；状态不进条内文字。
       final Text name = tester.widget<Text>(
         find
             .descendant(
               of: find.byKey(CalendarKeys.weekBar('short')),
-              matching: find.text('短任务 · 进行中'),
+              matching: find.text('短任务'),
             )
             .first,
       );
       expect(name.style?.fontSize, AppDims.denseSize);
+      expect(find.text('短任务 · 进行中'), findsNothing);
 
       await disposeCalendarPage(tester);
     });
@@ -486,15 +518,15 @@ void main() {
       await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
       await settle(tester);
 
-      final Container bar = tester.widget<Container>(
+      final DecoratedBox bar = tester.widget<DecoratedBox>(
         find
             .descendant(
               of: find.byKey(CalendarKeys.weekBar('a')),
-              matching: find.byType(Container),
+              matching: find.byType(DecoratedBox),
             )
             .first,
       );
-      final BoxDecoration decoration = bar.decoration! as BoxDecoration;
+      final BoxDecoration decoration = bar.decoration as BoxDecoration;
 
       expect(decoration.color, AppColors.light.taskTint(TaskStatus.ongoing));
       expect(decoration.color, isNot(AppPalette.skyLight));
@@ -523,7 +555,9 @@ void main() {
       // 日期表头用完整日粒度格式（周范围行），列内用 `DD` 日号 + 星期，
       // 避免 7 列并排时 `YYYY.MM.DD` 相互覆盖。
       expect(
-        find.text('${AppDate.day(week.first)} – ${AppDate.day(week.last)}'),
+        find.text(
+          '${AppDate.dayShort(week.first)} — ${AppDate.dayShort(week.last)}',
+        ),
         findsOneWidget,
       );
       expect(find.text(AppDate.weekdayLabel(week.first.weekday)), findsWidgets);
@@ -609,9 +643,19 @@ void main() {
       await settle(tester);
       await settle(tester);
 
+      expect(find.byKey(CalendarKeys.dayTaskItem('t01')), findsOneWidget);
+
+      // 卡片按自然高度显示，25 条超出视口；向下滚动触发按视口加载下一页。
+      for (int i = 0; i < 8; i++) {
+        await tester.drag(
+          find.byKey(CalendarKeys.dayList),
+          const Offset(0, -1200),
+        );
+        await settle(tester);
+      }
+
       expect(repository.calls, greaterThanOrEqualTo(2));
       expect(find.byKey(CalendarKeys.dayTaskItem('t25')), findsOneWidget);
-      expect(find.byKey(CalendarKeys.dayTaskItem('t01')), findsOneWidget);
       expect(find.text('没有更多了'), findsOneWidget);
 
       await disposeCalendarPage(tester);

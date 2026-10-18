@@ -177,6 +177,10 @@ class CalendarController extends ChangeNotifier {
   Map<DateTime, MonthCellSummary> get monthSummaries =>
       CalendarTaskLayout.monthSummaries(monthGrid, rangeTasks);
 
+  /// 月视图连续跨天条布局：每天前 3 可见任务合并为连续 segment。
+  MonthBandLayout get monthBands =>
+      CalendarTaskLayout.monthBandLayout(grid: monthGrid, tasks: rangeTasks);
+
   /// 当前层级的读取阶段。
   CalendarPagePhase get phase {
     if (_level == CalendarLevel.day) return dayPhase;

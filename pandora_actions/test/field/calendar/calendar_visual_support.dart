@@ -179,7 +179,7 @@ Future<void> settleCalendarVisual(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// 截图写入仓库根目录 `.cache/ui-audit/fixes/calendar/`，供主 Agent 肉眼复核。
+/// 截图写入仓库根目录 `.cache/ui-audit/implementation-v3/calendar/`，供主 Agent 肉眼复核。
 ///
 /// `toImage` / `toByteData` 与文件写入必须完整放在 [WidgetTester.runAsync] 内：
 /// widget 测试的 fakeAsync 不会驱动引擎的栅格与 IO Future，只包住局部会挂住进程。
@@ -200,7 +200,7 @@ Future<void> captureCalendarPng(
       );
       if (data == null) throw StateError('截图编码失败：$fileName');
       final Directory output = Directory(
-        '${_repositoryRoot().path}/.cache/ui-audit/fixes/calendar',
+        '${_repositoryRoot().path}/.cache/ui-audit/implementation-v3/calendar',
       )..createSync(recursive: true);
       File('${output.path}/$fileName')
           .writeAsBytesSync(data.buffer.asUint8List(), flush: true);

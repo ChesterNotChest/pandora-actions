@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_date_math.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_layout.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 
 import 'calendar_test_support.dart';
+import 'calendar_visual_fixtures_v3.dart';
 import 'calendar_visual_support.dart';
 
 void main() {
   setUpAll(loadNotoSansScForTests);
 
-  final DateTime augustToday = visualDate(2026, 8, 15);
-  final DateTime octoberToday = visualDate(2026, 10, 15);
+  final DateTime octoberToday = visualDate(2026, 10, 18);
   final DateTime selectedOctoberDay = visualDate(2026, 10, 15);
   final DateTime emptyOctoberDay = visualDate(2026, 10, 21);
 
@@ -25,11 +27,20 @@ void main() {
   }) async {
     final Finder cell = find.byKey(CalendarKeys.dayCell(day));
     await tester.ensureVisible(cell);
-    await tester.tap(cell);
+    final Rect cellRect = tester.getRect(cell);
+    // 点日期格顶部的日号区域：月任务条会盖住格中部，但日期格与任务条
+    // 都进入同一周；这里用日期格本身，顺便保留“所选日期=day”。
+    await tester.tapAt(Offset(cellRect.left + 8, cellRect.top + 8));
     await settleCalendarVisual(tester);
     expect(find.byKey(CalendarKeys.weekRange), findsOneWidget);
     expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);
     expect(navTop(size), greaterThan(0));
+  }
+
+  Future<void> backToMonth(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('返回上一页').first);
+    await settleCalendarVisual(tester);
+    expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
   }
 
   Future<void> openDay(
@@ -44,8 +55,154 @@ void main() {
     await settleCalendarVisual(tester);
   }
 
-  group('月视图实际版面', () {
-    testWidgets('360×800 浅色：6 周月完整落在底部导航之上，格内不拥挤、不溢出', (
+  group('月视图 · approved v3', () {
+    testWidgets('390×844 浅色：跨天一根连续条、跨周分段、隐藏省略号与形状标记', (
+      WidgetTester tester,
+    ) async {
+      const Size size = Size(390, 844);
+      final GlobalKey shotKey = await pumpCalendarVisual(
+        tester,
+        config: CalendarVisualConfig(
+          size: size,
+          dark: false,
+          textScale: 1,
+          businessToday: octoberToday,
+        ),
+        repository: FakeCalendarRepository(monthV3Tasks()),
+      );
+      expect(find.byType(PageHeader), findsOneWidget);
+
+      // 先进入 10.15 所在周再返回月，使 selectedDay=15 且 today=18 可同时呈现。
+      await openWeek(tester, selectedOctoberDay, size: size);
+      await backToMonth(tester);
+      expect(tester.takeException(), isNull);
+
+      final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
+        AppDate.startOfMonth(octoberToday),
+      );
+      expect(grid.weekCount, 5);
+      expect(find.byType(PageHeader), findsOneWidget);
+      // 年月选择/翻月只在真实 PageHeader 内出现一份，正文不再有重复工具栏。
+      expect(find.byKey(CalendarKeys.monthTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byKey(CalendarKeys.monthTitle),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byKey(CalendarKeys.previousMonth),
+        ),
+        findsOneWidget,
+      );
+      // 五周月自然分配正文高度：最后一行贴近底部导航上方的正文底边，
+      // 不在 PageHeader 下方再留一条重复工具栏的空白。
+      final Rect lastWeekRow = tester.getRect(
+        find.byKey(CalendarKeys.dayCell(grid.days.last)),
+      );
+      expect(lastWeekRow.bottom, greaterThan(navTop(size) - 40));
+      expect(lastWeekRow.bottom, lessThanOrEqualTo(navTop(size)));
+
+      // 跨周任务：week1 尾段与 week2 头段各一根；周内不按天碎片化。
+      final Finder week1 = find.byKey(
+        CalendarKeys.monthTaskBar('acceptance', visualDate(2026, 10, 9)),
+      );
+      final Finder week2 = find.byKey(
+        CalendarKeys.monthTaskBar('acceptance', visualDate(2026, 10, 12)),
+      );
+      expect(week1, findsOneWidget);
+      expect(week2, findsOneWidget);
+      expect(
+        find.byKey(
+          CalendarKeys.monthTaskBar('acceptance', visualDate(2026, 10, 10)),
+        ),
+        findsNothing,
+        reason: '同周内不得按天重复画 pill',
+      );
+      final double cellWidth = tester
+          .getSize(find.byKey(CalendarKeys.dayCell(visualDate(2026, 10, 12))))
+          .width;
+      expect(
+        tester.getSize(week2).width,
+        greaterThan(cellWidth * 2.4),
+        reason: '连续段应横跨 3 个日期列',
+      );
+      expect(
+        find.descendant(of: week2, matching: find.text('版本验收')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('进行中'), findsNothing, reason: '月条不显示状态文字');
+
+      // 每天最多 3 条，10.14 / 10.15 的第 4 条只以省略号提示。
+      expect(
+        find.byKey(CalendarKeys.hiddenHint(visualDate(2026, 10, 14))),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(CalendarKeys.hiddenHint(visualDate(2026, 10, 15))),
+        findsOneWidget,
+      );
+      expect(find.textContaining('+'), findsNothing);
+
+      // 今天填充 + 所选轮廓：两者都可由语义验证。
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      expect(
+        find.bySemanticsLabel(
+          RegExp('^${RegExp.escape(AppDate.day(octoberToday))}.*今天'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp('^${RegExp.escape(AppDate.day(selectedOctoberDay))}.*所选日期'),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+
+      await captureCalendarPng(tester, shotKey, 'month-390x844-light.png');
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('360×800 浅色 1.3：页眉内非本月紧凑「回到本月」仍可操作且不溢出', (
+      WidgetTester tester,
+    ) async {
+      const Size size = Size(360, 800);
+      await pumpCalendarVisual(
+        tester,
+        config: CalendarVisualConfig(
+          size: size,
+          dark: false,
+          textScale: 1.3,
+          businessToday: octoberToday,
+        ),
+        repository: FakeCalendarRepository(monthV3Tasks()),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(CalendarKeys.previousMonth));
+      await settleCalendarVisual(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('2026.09'), findsOneWidget);
+      final Finder back = find.byKey(CalendarKeys.backToCurrentMonth);
+      expect(back, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(PageHeader), matching: back),
+        findsOneWidget,
+      );
+
+      await tester.tap(back);
+      await settleCalendarVisual(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('2026.10'), findsOneWidget);
+      expect(find.byKey(CalendarKeys.backToCurrentMonth), findsNothing);
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('360×800 浅色 1.3、6 周月：整网格滚动可达第 6 行且不裁切', (
       WidgetTester tester,
     ) async {
       const Size size = Size(360, 800);
@@ -54,114 +211,49 @@ void main() {
         config: CalendarVisualConfig(
           size: size,
           dark: false,
-          textScale: 1,
-          businessToday: augustToday,
-        ),
-        repository: FakeCalendarRepository(monthVisualTasks()),
-      );
-      expect(tester.takeException(), isNull);
-
-      final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
-        AppDate.startOfMonth(augustToday),
-      );
-      expect(grid.weekCount, 6, reason: '2026.08 是 6 周月，必须完整铺开 6 行');
-      expect(find.byKey(CalendarKeys.dayCell(grid.days.first)), findsOneWidget);
-      expect(find.byKey(CalendarKeys.dayCell(grid.days.last)), findsOneWidget);
-
-      final Rect first = tester.getRect(
-        find.byKey(CalendarKeys.dayCell(grid.days.first)),
-      );
-      final Rect last = tester.getRect(
-        find.byKey(CalendarKeys.dayCell(grid.days.last)),
-      );
-      expect(first.top, greaterThanOrEqualTo(0));
-      expect(
-        last.bottom,
-        lessThanOrEqualTo(navTop(size)),
-        reason: '第 6 行不能藏到底部导航或视口之外',
-      );
-      // 6 行铺满可用高度，没有固定 44dp 状态空条造成的额外留白。
-      expect(last.bottom - first.top, greaterThan(580));
-      expect(
-        tester.getRect(find.byKey(CalendarKeys.monthTitle)).height,
-        greaterThan(0),
-      );
-
-      // 同一列相邻两行在纵向上首尾相接，不发生跨界覆盖。
-      final Rect day1 = tester.getRect(
-        find.byKey(CalendarKeys.dayCell(grid.days[0])),
-      );
-      final Rect day8 = tester.getRect(
-        find.byKey(CalendarKeys.dayCell(grid.days[7])),
-      );
-      expect(day8.top, closeTo(day1.bottom, 0.5));
-
-      await captureCalendarPng(tester, shotKey, 'month-360x800-light.png');
-      await disposeCalendarPage(tester);
-    });
-
-    testWidgets('390×844 深色 1.3 倍字号：不横向溢出，第 6 行可纵向滚动到达', (
-      WidgetTester tester,
-    ) async {
-      const Size size = Size(390, 844);
-      final GlobalKey shotKey = await pumpCalendarVisual(
-        tester,
-        config: CalendarVisualConfig(
-          size: size,
-          dark: true,
           textScale: 1.3,
-          businessToday: augustToday,
+          businessToday: visualDate(2026, 8, 15),
         ),
-        repository: FakeCalendarRepository(monthVisualTasks()),
+        repository: FakeCalendarRepository(monthSixWeekV3Tasks()),
       );
       expect(tester.takeException(), isNull);
 
       final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
-        AppDate.startOfMonth(augustToday),
+        visualDate(2026, 8, 1),
       );
-      final Finder lastCell = find.byKey(CalendarKeys.dayCell(grid.days.last));
-      final Rect beforeRect = tester.getRect(lastCell);
-      expect(
-        beforeRect.bottom,
-        greaterThan(navTop(size)),
-        reason: '大字号下第 6 行至少有一部分需要滚动才能看到',
-      );
-
-      // 先截取未滚动的顶部；截图后不要再向下拖回，否则会触发外层下拉刷新。
-      await captureCalendarPng(tester, shotKey, 'month-390x844-dark-1.3.png');
-
-      await tester.drag(
-        find.byKey(CalendarKeys.monthGrid),
-        const Offset(0, -260),
-      );
-      await settleCalendarVisual(tester);
-      final Rect afterRect = tester.getRect(lastCell);
-      expect(
-        afterRect.top,
-        lessThan(beforeRect.top),
-        reason: '整张网格可以纵向滚动，第 6 行可达',
-      );
-      expect(
-        afterRect.bottom,
-        lessThanOrEqualTo(navTop(size)),
-        reason: '滚到底后第 6 行完整可见',
-      );
-      expect(tester.takeException(), isNull);
-
+      expect(grid.weekCount, 6);
+      expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
       await captureCalendarPng(
         tester,
         shotKey,
-        'month-390x844-dark-1.3-scrolled.png',
+        'month-360x800-sixweek-1.3.png',
+      );
+
+      final Finder lastCell = find.byKey(CalendarKeys.dayCell(grid.days.last));
+      expect(lastCell, findsOneWidget);
+      await tester.drag(
+        find.byKey(CalendarKeys.monthGrid),
+        const Offset(0, -1200),
+      );
+      await settleCalendarVisual(tester);
+      expect(
+        tester.getRect(lastCell).bottom,
+        lessThanOrEqualTo(navTop(size)),
+        reason: '滚动后第 6 行完整可见，不裁在导航后',
+      );
+      expect(tester.takeException(), isNull);
+      await captureCalendarPng(
+        tester,
+        shotKey,
+        'month-360x800-sixweek-1.3-scrolled.png',
       );
       await disposeCalendarPage(tester);
     });
   });
 
-  group('周视图实际版面', () {
-    testWidgets('360×800 浅色：七列日期各自合法，完整日期在语义与周范围行中', (
-      WidgetTester tester,
-    ) async {
-      const Size size = Size(360, 800);
+  group('周视图 · approved v3', () {
+    testWidgets('390×844 浅色：非重叠合行、跨天条与完整日期语义', (WidgetTester tester) async {
+      const Size size = Size(390, 844);
       final GlobalKey shotKey = await pumpCalendarVisual(
         tester,
         config: CalendarVisualConfig(
@@ -170,154 +262,20 @@ void main() {
           textScale: 1,
           businessToday: octoberToday,
         ),
-        repository: FakeCalendarRepository(weekVisualTasks()),
+        repository: FakeCalendarRepository(weekV3Tasks()),
       );
       await openWeek(tester, selectedOctoberDay, size: size);
+      expect(find.byType(PageHeader), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      final List<DateTime> days = CalendarDateMath.weekDays(selectedOctoberDay);
+      expect(find.text('2026.10.12 — 2026.10.18'), findsOneWidget);
       final SemanticsHandle semantics = tester.ensureSemantics();
-      Rect? previous;
-      for (final DateTime day in days) {
-        final Rect rect = tester.getRect(
-          find.byKey(CalendarKeys.weekDayHeader(day)),
-        );
-        expect(rect.width, greaterThan(0));
-        expect(
-          rect.left,
-          greaterThanOrEqualTo(CalendarMetrics.weekContentPadding - 0.5),
-        );
-        expect(
-          rect.right,
-          lessThanOrEqualTo(
-            size.width - CalendarMetrics.weekContentPadding + 0.5,
-          ),
-        );
-        if (previous != null) {
-          expect(
-            rect.left,
-            greaterThanOrEqualTo(previous.right - 0.5),
-            reason: '${AppDate.day(day)} 列不能与前一列重叠',
-          );
-        }
-        previous = rect;
-        // 可视标签是规格允许的 `DD` 日号 + `周X`；完整 `YYYY.MM.DD 周X`
-        // 必须仍可被读屏获取，且周范围行显示完整起止日期。
-        expect(find.text('${day.day}'), findsOneWidget);
-        expect(
-          find.bySemanticsLabel(
-            RegExp('^${RegExp.escape(AppDate.day(day))}(，|\$)'),
-          ),
-          findsOneWidget,
-        );
-      }
+      final rangeNode = tester.getSemantics(find.byKey(CalendarKeys.weekRange));
+      expect(rangeNode.label, contains(AppDate.day(visualDate(2026, 10, 12))));
+      expect(rangeNode.label, contains(AppDate.day(visualDate(2026, 10, 18))));
       semantics.dispose();
 
-      // 周范围行使用完整日粒度格式，不能只剩一个年份/月份。
-      expect(
-        find.text('${AppDate.day(days.first)} – ${AppDate.day(days.last)}'),
-        findsOneWidget,
-      );
-
-      // 所有任务条落在自己的日期列范围内，且不压到列外。
-      for (final String id in <String>[
-        'w-whole',
-        'w-mid',
-        'w-overlap',
-        'w-fri',
-        'w-sat',
-        'w-sun',
-      ]) {
-        final Rect bar = tester.getRect(find.byKey(CalendarKeys.weekBar(id)));
-        expect(
-          bar.left,
-          greaterThanOrEqualTo(CalendarMetrics.weekContentPadding - 0.5),
-        );
-        expect(bar.width, greaterThan(8));
-        expect(
-          bar.right,
-          lessThanOrEqualTo(
-            size.width - CalendarMetrics.weekContentPadding + 0.5,
-          ),
-        );
-      }
-
-      // 不重叠的周五/周六条排在同一行；与整周任务重叠的条另起一行。
-      final Rect friday = tester.getRect(
-        find.byKey(CalendarKeys.weekBar('w-fri')),
-      );
-      final Rect saturday = tester.getRect(
-        find.byKey(CalendarKeys.weekBar('w-sat')),
-      );
-      final Rect whole = tester.getRect(
-        find.byKey(CalendarKeys.weekBar('w-whole')),
-      );
-      expect(friday.top, saturday.top);
-      expect(whole.top, isNot(friday.top));
-
-      await captureCalendarPng(tester, shotKey, 'week-360x800-light.png');
-      await disposeCalendarPage(tester);
-    });
-
-    testWidgets('390×844 深色 1.3：条内名称仍可读，溢出时可上下拖动查看', (
-      WidgetTester tester,
-    ) async {
-      const Size size = Size(390, 844);
-      final GlobalKey shotKey = await pumpCalendarVisual(
-        tester,
-        config: CalendarVisualConfig(
-          size: size,
-          dark: true,
-          textScale: 1.3,
-          businessToday: octoberToday,
-        ),
-        repository: FakeCalendarRepository(weekVisualTasks()),
-      );
-      await openWeek(tester, selectedOctoberDay, size: size);
-      expect(tester.takeException(), isNull);
-
-      final Finder bar = find.byKey(CalendarKeys.weekBar('w-whole'));
-      expect(tester.getRect(bar).height, greaterThanOrEqualTo(30));
-      final Text name = tester.widget<Text>(
-        find
-            .descendant(of: bar, matching: find.text('火箭队协作平台 v2 交付 · 进行中'))
-            .first,
-      );
-      expect(name.style?.fontSize, AppDims.denseSize);
-      await captureCalendarPng(tester, shotKey, 'week-390x844-dark-1.3.png');
-      await disposeCalendarPage(tester);
-    });
-
-    testWidgets('360×800 浅色 1.3：DD 与周X 两行日期不互相覆盖，完整范围换行不横向溢出', (
-      WidgetTester tester,
-    ) async {
-      const Size size = Size(360, 800);
-      final GlobalKey shotKey = await pumpCalendarVisual(
-        tester,
-        config: CalendarVisualConfig(
-          size: size,
-          dark: false,
-          textScale: 1.3,
-          businessToday: octoberToday,
-        ),
-        repository: FakeCalendarRepository(weekVisualTasks()),
-      );
-      await openWeek(tester, selectedOctoberDay, size: size);
-      expect(tester.takeException(), isNull);
-
       final List<DateTime> days = CalendarDateMath.weekDays(selectedOctoberDay);
-      final Finder range = find.byKey(CalendarKeys.weekRange);
-      final Rect rangeRect = tester.getRect(range);
-      expect(
-        rangeRect.height,
-        greaterThan(40),
-        reason: '1.3 倍字号下完整范围必须换行，而不是挤出屏幕',
-      );
-      expect(
-        rangeRect.right,
-        lessThanOrEqualTo(size.width - AppSpace.fieldPage + 0.5),
-      );
-
       Rect? previous;
       for (final DateTime day in days) {
         final Rect rect = tester.getRect(
@@ -328,13 +286,160 @@ void main() {
         }
         previous = rect;
         expect(find.text('${day.day}'), findsOneWidget);
+        expect(find.text(AppDate.weekdayLabel(day.weekday)), findsWidgets);
       }
 
-      await captureCalendarPng(tester, shotKey, 'week-360x800-light-1.3.png');
+      final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
+        weekStart: CalendarDateMath.startOfWeek(selectedOctoberDay),
+        tasks: weekV3Tasks(),
+      );
+      // 至少一行承载了两条非重叠任务，验证 02-week 的合行。
+      expect(
+        List<int>.generate(
+          layout.rowCount,
+          (int row) => row,
+        ).any((int row) => layout.barsInRow(row).length >= 2),
+        isTrue,
+      );
+      // 条内只显示任务名。
+      expect(find.text('版本验收'), findsOneWidget);
+      expect(find.textContaining('· 进行中'), findsNothing);
+      expect(find.textContaining('待审核'), findsNothing);
+
+      await captureCalendarPng(tester, shotKey, 'week-390x844-light.png');
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('周任务条超出可视高度时可上下拖动，滚动后底部条目可达', (WidgetTester tester) async {
+    testWidgets('360×800 深色 1.3：窄屏长名单行可达，重叠仍不覆盖', (WidgetTester tester) async {
+      const Size size = Size(360, 800);
+      final GlobalKey shotKey = await pumpCalendarVisual(
+        tester,
+        config: CalendarVisualConfig(
+          size: size,
+          dark: true,
+          textScale: 1.3,
+          businessToday: octoberToday,
+        ),
+        repository: FakeCalendarRepository(weekV3Tasks()),
+      );
+      await openWeek(tester, selectedOctoberDay, size: size);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PageHeader), findsOneWidget);
+
+      final Rect rangeRect = tester.getRect(find.byKey(CalendarKeys.weekRange));
+      expect(
+        rangeRect.right,
+        lessThanOrEqualTo(
+          size.width - CalendarMetrics.weekContentPadding + 0.5,
+        ),
+      );
+      Rect? previous;
+      for (final DateTime day in CalendarDateMath.weekDays(
+        selectedOctoberDay,
+      )) {
+        final Rect rect = tester.getRect(
+          find.byKey(CalendarKeys.weekDayHeader(day)),
+        );
+        if (previous != null) {
+          expect(rect.left, greaterThanOrEqualTo(previous.right - 0.5));
+        }
+        previous = rect;
+      }
+
+      final Finder customerBar = find.byKey(CalendarKeys.weekBar('customer'));
+      final Finder longName = find.descendant(
+        of: customerBar,
+        matching: find.byType(OverflowText),
+      );
+      expect(longName, findsOneWidget);
+      final OverflowText longNameWidget = tester.widget<OverflowText>(longName);
+      expect(longNameWidget.text, '客户现场支持排期确认');
+      expect(
+        tester.state<OverflowTextState>(longName).hasOverflow,
+        isTrue,
+        reason: '窄屏长名在条内必须有可横向查看的余量',
+      );
+      expect(find.textContaining('已驳回'), findsNothing);
+
+      // 有重叠任务的周：任意两条任务条垂直位置不重合。
+      final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
+        weekStart: CalendarDateMath.startOfWeek(selectedOctoberDay),
+        tasks: weekV3Tasks(),
+      );
+      for (int row = 0; row < layout.rowCount; row++) {
+        final List<WeekBar> bars = layout.barsInRow(row);
+        for (int i = 0; i < bars.length; i++) {
+          for (int j = i + 1; j < bars.length; j++) {
+            expect(
+              bars[i].endColumn < bars[j].startColumn ||
+                  bars[j].endColumn < bars[i].startColumn,
+              isTrue,
+            );
+          }
+        }
+      }
+
+      await captureCalendarPng(tester, shotKey, 'week-360x800-dark-1.3.png');
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('390×844 浅色：重叠任务向下分行、绝不覆盖（week-separated）', (
+      WidgetTester tester,
+    ) async {
+      const Size size = Size(390, 844);
+      final GlobalKey shotKey = await pumpCalendarVisual(
+        tester,
+        config: CalendarVisualConfig(
+          size: size,
+          dark: false,
+          textScale: 1,
+          businessToday: octoberToday,
+        ),
+        repository: FakeCalendarRepository(weekOverlapV3Tasks()),
+      );
+      await openWeek(tester, selectedOctoberDay, size: size);
+      expect(tester.takeException(), isNull);
+
+      final List<String> ids = <String>[
+        'customer-wide',
+        'regression-small',
+        'equal-earlier',
+        'equal-later',
+      ];
+      final List<Rect> rects = <Rect>[
+        for (final String id in ids)
+          tester.getRect(find.byKey(CalendarKeys.weekBar(id))),
+      ];
+      for (int i = 0; i < rects.length; i++) {
+        for (int j = i + 1; j < rects.length; j++) {
+          expect(
+            rects[i].overlaps(rects[j]),
+            isFalse,
+            reason: '${ids[i]} 与 ${ids[j]} 绝不能互相覆盖',
+          );
+        }
+      }
+      // 至少两条重叠任务被排到不同行（向下排布）。
+      expect(rects.map((Rect rect) => rect.top).toSet().length, greaterThan(1));
+
+      await captureCalendarPng(tester, shotKey, 'week-separated.png');
+
+      // 仍可从日期进入该日完整列表。
+      await tester.tap(
+        find.byKey(CalendarKeys.weekDayHeader(selectedOctoberDay)),
+      );
+      await settleCalendarVisual(tester);
+      for (final String id in ids) {
+        expect(
+          find.byKey(CalendarKeys.dayTaskItem(id)),
+          findsOneWidget,
+          reason: '$id 必须可通过日期进入日列表到达',
+        );
+      }
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('390×844 浅色 1.3：周任务条溢出可上下拖动到底', (WidgetTester tester) async {
       const Size size = Size(390, 844);
       final GlobalKey shotKey = await pumpCalendarVisual(
         tester,
@@ -344,28 +449,32 @@ void main() {
           textScale: 1.3,
           businessToday: octoberToday,
         ),
-        repository: FakeCalendarRepository(weekOverflowTasks()),
+        repository: FakeCalendarRepository(weekOverflowV3Tasks()),
       );
       await openWeek(tester, selectedOctoberDay, size: size);
       expect(tester.takeException(), isNull);
 
-      // 最旧创建的整周任务排在最后一行，首屏必定在可视区之外。
-      final Finder lastBar = find.byKey(CalendarKeys.weekBar('w-over-01'));
-      expect(lastBar, findsOneWidget);
-      final double beforeTop = tester.getRect(lastBar).top;
+      final Finder bottomBar = find.byKey(CalendarKeys.weekBar('w-over-01'));
+      expect(bottomBar, findsOneWidget);
+      final double beforeTop = tester.getRect(bottomBar).top;
       expect(
         beforeTop,
         greaterThan(navTop(size)),
-        reason: '18 行在 1.3 倍字号下超出可视高度',
+        reason: '30 条两两合并后仍有 15 行，首屏放不下',
       );
 
-      await tester.drag(
-        find.byKey(CalendarKeys.weekStack),
-        const Offset(0, -320),
+      for (int i = 0; i < 4; i++) {
+        await tester.drag(
+          find.byKey(CalendarKeys.weekStack),
+          const Offset(0, -1000),
+        );
+        await settleCalendarVisual(tester);
+      }
+      expect(
+        tester.getRect(bottomBar).top,
+        lessThan(beforeTop),
+        reason: '按住任务区上下拖动应滚动到底部条目',
       );
-      await settleCalendarVisual(tester);
-      final double afterTop = tester.getRect(lastBar).top;
-      expect(afterTop, lessThan(beforeTop), reason: '按住任务区上下拖动应滚动任务条');
       expect(tester.takeException(), isNull);
       await captureCalendarPng(
         tester,
@@ -374,151 +483,104 @@ void main() {
       );
       await disposeCalendarPage(tester);
     });
-    testWidgets('360×800 浅色空周：日期轴照常铺开，空状态无可见重试按钮', (WidgetTester tester) async {
-      const Size size = Size(360, 800);
+  });
+
+  group('日视图 · approved v3', () {
+    testWidgets('390×844 浅色：状态、起止与发起/接收层级完整', (WidgetTester tester) async {
+      const Size size = Size(390, 844);
       final GlobalKey shotKey = await pumpCalendarVisual(
         tester,
         config: CalendarVisualConfig(
           size: size,
           dark: false,
           textScale: 1,
+          businessToday: octoberToday,
+        ),
+        repository: FakeCalendarRepository(dayV3Tasks()),
+      );
+      await openDay(tester, selectedOctoberDay, size: size);
+      expect(find.byType(PageHeader), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      expect(find.text('需求评审'), findsOneWidget);
+      expect(find.text('待审核'), findsOneWidget);
+      expect(find.text('开始 2026.10.13 周二'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(CalendarKeys.dayTaskItem('d-review')),
+          matching: find.text('截止 2026.10.15 周四'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('发起 李维 · 接收 ChesterNotChest'), findsOneWidget);
+      expect(find.text('发起 苏文岚 · 接收 ChesterNotChest'), findsOneWidget);
+      for (final String id in <String>[
+        'd-review',
+        'd-dashboard',
+        'd-customer',
+        'd-training',
+      ]) {
+        expect(find.byKey(CalendarKeys.dayTaskItem(id)), findsOneWidget);
+      }
+      // 日卡按内容自然增高，不压标题。
+      expect(
+        tester.getSize(find.byKey(CalendarKeys.dayTaskItem('d-review'))).height,
+        greaterThan(120),
+      );
+
+      await captureCalendarPng(tester, shotKey, 'day-390x844-light.png');
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('360×800 浅色 1.3 空日：无可见重试按钮，空状态可读', (WidgetTester tester) async {
+      const Size size = Size(360, 800);
+      final GlobalKey shotKey = await pumpCalendarVisual(
+        tester,
+        config: CalendarVisualConfig(
+          size: size,
+          dark: false,
+          textScale: 1.3,
           businessToday: octoberToday,
         ),
         repository: FakeCalendarRepository(<CalendarTask>[]),
       );
-      await openWeek(tester, selectedOctoberDay, size: size);
-      expect(tester.takeException(), isNull);
-
-      expect(find.byKey(CalendarKeys.weekEmpty), findsOneWidget);
-      expect(find.text('这一周没有任务'), findsOneWidget);
-      expect(find.text('重新读取'), findsNothing);
-      // 日期轴仍是七个连续自然日。
-      for (final DateTime day in CalendarDateMath.weekDays(
-        selectedOctoberDay,
-      )) {
-        expect(find.byKey(CalendarKeys.weekDayHeader(day)), findsOneWidget);
-      }
-
-      await captureCalendarPng(tester, shotKey, 'week-empty-360x800-light.png');
-      await disposeCalendarPage(tester);
-    });
-  });
-
-  group('日视图实际版面', () {
-    testWidgets('360×800 浅色：8 条任务与长标题不横向溢出、不压住状态标签', (
-      WidgetTester tester,
-    ) async {
-      const Size size = Size(360, 800);
-      final GlobalKey shotKey = await pumpCalendarVisual(
-        tester,
-        config: CalendarVisualConfig(
-          size: size,
-          dark: false,
-          textScale: 1,
-          businessToday: octoberToday,
-        ),
-        repository: FakeCalendarRepository(dayVisualTasks()),
-      );
-      await openDay(tester, selectedOctoberDay, size: size);
-      expect(tester.takeException(), isNull);
-
-      expect(find.byKey(CalendarKeys.dayList), findsOneWidget);
-      for (int index = 1; index <= 8; index++) {
-        final Finder item = find.byKey(CalendarKeys.dayTaskItem('d-$index'));
-        expect(item, findsOneWidget);
-        final Rect rect = tester.getRect(item);
-        expect(rect.left, greaterThanOrEqualTo(AppSpace.fieldPage - 0.5));
-        expect(
-          rect.right,
-          lessThanOrEqualTo(size.width - AppSpace.fieldPage + 0.5),
-        );
-      }
-
-      // 任务名是单行自动滚动控件，不使用省略号作为唯一手段。
-      final Text longName = tester.widget<Text>(
-        find
-            .descendant(
-              of: find.byKey(CalendarKeys.dayTaskItem('d-2')),
-              matching: find.text('完成 Q4 版本需求评审并同步各项目组排期，标题很长用于验证单行滚动'),
-            )
-            .first,
-      );
-      expect(longName.maxLines, 1);
-      expect(longName.overflow, TextOverflow.visible);
-
-      await captureCalendarPng(tester, shotKey, 'day-360x800-light.png');
-      await disposeCalendarPage(tester);
-    });
-
-    testWidgets('360×800 浅色空日：只呈现克制的空状态，不出现伪重试按钮', (WidgetTester tester) async {
-      const Size size = Size(360, 800);
-      final GlobalKey shotKey = await pumpCalendarVisual(
-        tester,
-        config: CalendarVisualConfig(
-          size: size,
-          dark: false,
-          textScale: 1,
-          businessToday: octoberToday,
-        ),
-        repository: FakeCalendarRepository(weekVisualTasks()),
-      );
-      await openDay(tester, emptyOctoberDay, size: size);
-      expect(tester.takeException(), isNull);
-
-      expect(find.byKey(CalendarKeys.dayEmpty), findsOneWidget);
-      expect(find.text('这一天没有任务'), findsOneWidget);
-      expect(find.text('重新读取'), findsNothing);
-      expect(find.textContaining('占位条目'), findsNothing);
-      final Rect empty = tester.getRect(find.byKey(CalendarKeys.dayEmpty));
-      expect(empty.center.dx, closeTo(size.width / 2, 2));
-      expect(empty.center.dy, closeTo((24 + navTop(size)) / 2, 60));
-
-      await captureCalendarPng(tester, shotKey, 'day-empty-360x800-light.png');
-      await disposeCalendarPage(tester);
-    });
-
-    testWidgets('390×844 深色 1.3 倍字号空日：空状态可读且不溢出', (WidgetTester tester) async {
-      const Size size = Size(390, 844);
-      final GlobalKey shotKey = await pumpCalendarVisual(
-        tester,
-        config: CalendarVisualConfig(
-          size: size,
-          dark: true,
-          textScale: 1.3,
-          businessToday: octoberToday,
-        ),
-        repository: FakeCalendarRepository(weekVisualTasks()),
-      );
       await openDay(tester, emptyOctoberDay, size: size);
       expect(tester.takeException(), isNull);
       expect(find.byKey(CalendarKeys.dayEmpty), findsOneWidget);
       expect(find.text('这一天没有任务'), findsOneWidget);
+      expect(find.text('重新读取'), findsNothing);
       await captureCalendarPng(
         tester,
         shotKey,
-        'day-empty-390x844-dark-1.3.png',
+        'day-empty-360x800-light-1.3.png',
       );
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('390×844 深色 1.3 倍字号日列表：长标题自动滚动区域不撑破卡片', (
-      WidgetTester tester,
-    ) async {
-      const Size size = Size(390, 844);
-      final GlobalKey shotKey = await pumpCalendarVisual(
+    testWidgets('人员姓名缺失时显示真实缺失，不编造姓名', (WidgetTester tester) async {
+      const Size size = Size(360, 800);
+      await pumpCalendarVisual(
         tester,
         config: CalendarVisualConfig(
           size: size,
-          dark: true,
-          textScale: 1.3,
+          dark: false,
+          textScale: 1,
           businessToday: octoberToday,
         ),
-        repository: FakeCalendarRepository(dayVisualTasks()),
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask(
+            'missing-people',
+            '无人员信息任务',
+            selectedOctoberDay,
+            status: TaskStatus.ongoing,
+            createdAt: DateTime(2026, 10, 1),
+            creatorId: '99',
+          ),
+        ]),
       );
       await openDay(tester, selectedOctoberDay, size: size);
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(CalendarKeys.dayTaskItem('d-2')), findsOneWidget);
-      await captureCalendarPng(tester, shotKey, 'day-390x844-dark-1.3.png');
+      expect(find.text('无人员信息任务'), findsOneWidget);
+      expect(find.text('发起 姓名未提供（ID 99） · 接收 未提供'), findsOneWidget);
       await disposeCalendarPage(tester);
     });
   });

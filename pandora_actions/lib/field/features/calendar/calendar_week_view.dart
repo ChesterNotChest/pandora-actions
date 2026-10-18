@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
@@ -14,13 +15,11 @@ import 'calendar_status_strip.dart';
 ///
 /// 契约（`frontend--field-calendar`）：
 /// * 点是**日期**进入该日的日视图，点是**任务条**进入任务完整详情；
-/// * 周范围使用完整日粒度格式 `YYYY.MM.DD 周X`，七列内按规格的窄屏例外使用
-///   分行紧凑标签 `DD` / `周X`（完整日期保留在语义标签与日视图表头）；
-/// * 周日期轴仍用标准 dense/nav 行高，不为塞下七列压行高或缩字；
-/// * 日期范围互不重叠的条**合并在同一行**，确实重叠的条分别占行，
-///   绘制顺序按「跨度大在下层、跨度相同按清单稳定顺序」；
-/// * 条的高度与字号足以看清单行任务名，横向长度只由覆盖日期决定；
-/// * 任务条超出一屏时可上下拖动查看，不出现常驻滚动条；
+/// * 周范围用完整日期；七列日期轴用 `D` 日号 + `周X` 两行，完整日期保留在
+///   语义标签与日视图标题中；
+/// * 日期范围互不重叠的条合并在同一行；确实重叠的条向下分到不同行，
+///   绝不互相覆盖，整个任务区可纵向滚动；
+/// * 条内只显示任务名称；状态在语义与日视图中表达；
 /// * 不新增小时槽、具体时刻定位或全天区，也不新增任务时间字段。
 class CalendarWeekView extends StatelessWidget {
   const CalendarWeekView({
@@ -43,10 +42,10 @@ class CalendarWeekView extends StatelessWidget {
   /// 业务今天。
   final DateTime today;
 
-  /// 进入本周时所选的日期（用于形状标记，不只是颜色）。
+  /// 进入本周时所选的日期（形状标记）。
   final DateTime selectedDay;
 
-  /// 任务条布局（合行 + 绘制顺序）。
+  /// 任务条布局（first-fit 合行 + 重叠分行 + 稳定绘制序号）。
   final WeekBarLayout layout;
 
   final CalendarPagePhase phase;
@@ -88,8 +87,10 @@ class CalendarWeekView extends StatelessWidget {
                   ),
                   child: _WeekTimeline(
                     layout: layout,
+                    selectedDay: selectedDay,
                     showEmpty: ready,
                     onOpenTask: onOpenTask,
+                    onOpenDay: onOpenDay,
                   ),
                 ),
               ),
@@ -114,7 +115,7 @@ class CalendarWeekView extends StatelessWidget {
   }
 }
 
-/// 周范围行：完整 `YYYY.MM.DD 周X`，横向放不下时自然换行，不裁掉年份。
+/// 周范围行：完整 `YYYY.MM.DD — YYYY.MM.DD`；完整星期在语义里保留。
 class _WeekRangeHeader extends StatelessWidget {
   const _WeekRangeHeader({required this.days});
 
@@ -123,24 +124,27 @@ class _WeekRangeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
-    final String start = AppDate.day(days.first);
-    final String end = AppDate.day(days.last);
+    final String start = AppDate.dayShort(days.first);
+    final String end = AppDate.dayShort(days.last);
+    final String semantics =
+        '${AppDate.day(days.first)} 至 '
+        '${AppDate.day(days.last)}';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpace.fieldPage,
+        CalendarMetrics.weekContentPadding,
         AppSpace.xxs,
-        AppSpace.fieldPage,
+        CalendarMetrics.weekContentPadding,
         AppSpace.xxs,
       ),
       child: Semantics(
         header: true,
-        label: '$start 至 $end',
+        label: semantics,
         child: Text(
-          '$start – $end',
+          '$start — $end',
           key: CalendarKeys.weekRange,
           style: text.section,
-          // 这是完整日期，不允许用省略号裁掉任何一天。
+          // 1.3 倍字号下允许换行，不横向溢出、不裁掉年份。
           softWrap: true,
         ),
       ),
@@ -148,10 +152,7 @@ class _WeekRangeHeader extends StatelessWidget {
   }
 }
 
-/// 七个自然日的紧凑日期轴：`DD` + `周X`（两行）。
-///
-/// 完整 `YYYY.MM.DD 周X` 在周范围行与每列语义标签中保留；窄屏七列不重复年月。
-/// 今天用柔和黄填充（形状），所选日期用 2px 轮廓（形状），不靠颜色单独表意。
+/// 七个自然日的日期轴：日号 + 周X；完整日期在语义标签中。
 class _WeekAxis extends StatelessWidget {
   const _WeekAxis({
     required this.days,
@@ -180,7 +181,6 @@ class _WeekAxis extends StatelessWidget {
           ),
         ),
         child: SizedBox(
-          // 固定高度：某天是不是今天/所选都不改变日期轴高度，条区位置保持稳定。
           height: CalendarMetrics.weekAxisHeight(context),
           child: Row(
             children: <Widget>[
@@ -225,55 +225,56 @@ class _WeekDayHeader extends StatelessWidget {
       if (isSelected) '所选日期',
     ].join('，');
 
-    return Semantics(
-      container: true,
-      button: true,
-      selected: isSelected,
-      label: label,
-      hint: '进入这一天的日视图',
-      // 可视文字是紧凑的 `DD` / 周X：读屏只读完整日期，
-      // 不把紧凑文字重复拼进名称。
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: CalendarKeys.weekDayHeader(day),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          decoration: BoxDecoration(
-            color: isToday ? colors.butter : null,
-            borderRadius: AppRadius.chipBorder,
-          ),
-          // 轮廓画在前景：不占子项布局宽度，1.3 倍字号下 `10.15` 不会被边框挤掉末位。
-          foregroundDecoration: isSelected
-              ? BoxDecoration(
-                  borderRadius: AppRadius.chipBorder,
-                  border: Border.all(
-                    color: colors.ink,
-                    width: AppStroke.strong,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: isSelected,
+        label: label,
+        hint: '进入这一天的日视图',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: CalendarKeys.weekDayHeader(day),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              color: isToday ? colors.butter : null,
+              borderRadius: AppRadius.fieldBorder,
+            ),
+            // 前景轮廓不占文字宽度，大字号下日号不会被边框挤掉。
+            foregroundDecoration: isSelected
+                ? BoxDecoration(
+                    borderRadius: AppRadius.fieldBorder,
+                    border: Border.all(
+                      color: colors.ink,
+                      width: AppStroke.hair,
+                    ),
+                  )
+                : null,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Text(
+                  '${day.day}',
+                  textAlign: TextAlign.center,
+                  style: text.section.copyWith(
+                    color: isToday || isSelected ? colors.ink : colors.inkMuted,
+                    fontWeight: FontWeight.w600,
                   ),
-                )
-              : null,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Text(
-                '${day.day}',
-                textAlign: TextAlign.center,
-                style: text.dense.copyWith(
-                  color: isToday || isSelected ? colors.ink : colors.inkMuted,
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-              ),
-              Text(
-                AppDate.weekdayLabel(day.weekday),
-                textAlign: TextAlign.center,
-                style: text.nav.copyWith(
-                  color: isToday || isSelected ? colors.ink : colors.inkMuted,
+                Text(
+                  AppDate.weekdayLabel(day.weekday),
+                  textAlign: TextAlign.center,
+                  style: text.dense.copyWith(
+                    color: isToday || isSelected ? colors.ink : colors.inkMuted,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -285,13 +286,17 @@ class _WeekDayHeader extends StatelessWidget {
 class _WeekTimeline extends StatelessWidget {
   const _WeekTimeline({
     required this.layout,
+    required this.selectedDay,
     required this.showEmpty,
     required this.onOpenTask,
+    required this.onOpenDay,
   });
 
   final WeekBarLayout layout;
+  final DateTime selectedDay;
   final bool showEmpty;
   final ValueChanged<String> onOpenTask;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -312,7 +317,9 @@ class _WeekTimeline extends StatelessWidget {
                     height: contentHeight,
                     child: _WeekBarCanvas(
                       layout: layout,
+                      selectedDay: selectedDay,
                       onOpenTask: onOpenTask,
+                      onOpenDay: onOpenDay,
                     ),
                   ),
                 ],
@@ -388,17 +395,25 @@ class _WeekColumnLinesPainter extends CustomPainter {
       oldDelegate.color != color || oldDelegate.columns != columns;
 }
 
-/// 任务条画布：条的长度由覆盖日期决定，行号由合行结果决定。
+/// 任务条画布：条的长度由覆盖日期决定，行号由 first-fit 合行/重叠分行决定。
 class _WeekBarCanvas extends StatelessWidget {
-  const _WeekBarCanvas({required this.layout, required this.onOpenTask});
+  const _WeekBarCanvas({
+    required this.layout,
+    required this.selectedDay,
+    required this.onOpenTask,
+    required this.onOpenDay,
+  });
 
   final WeekBarLayout layout;
+  final DateTime selectedDay;
   final ValueChanged<String> onOpenTask;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
     final double barHeight = CalendarMetrics.weekBarHeight(context);
     final double unit = CalendarMetrics.weekStackHeight(context);
+    final double inset = CalendarMetrics.weekBarInset(context);
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -410,17 +425,18 @@ class _WeekBarCanvas extends StatelessWidget {
             // 已按绘制顺序（跨度大在下层）排列：列表靠后的画在上层。
             for (final WeekBar bar in layout.bars)
               Positioned(
-                left:
-                    bar.startColumn * columnWidth +
-                    CalendarMetrics.weekBarInset,
+                left: bar.startColumn * columnWidth + inset,
                 top: bar.row * unit,
-                width:
-                    (bar.spanColumns * columnWidth -
-                            2 * CalendarMetrics.weekBarInset)
-                        .clamp(1.0, double.infinity)
-                        .toDouble(),
+                width: (bar.spanColumns * columnWidth - 2 * inset)
+                    .clamp(1.0, double.infinity)
+                    .toDouble(),
                 height: barHeight,
-                child: _WeekTaskBar(bar: bar, onOpenTask: onOpenTask),
+                child: _WeekTaskBar(
+                  bar: bar,
+                  selectedDay: selectedDay,
+                  onOpenTask: onOpenTask,
+                  onOpenDay: onOpenDay,
+                ),
               ),
           ],
         );
@@ -431,10 +447,17 @@ class _WeekBarCanvas extends StatelessWidget {
 
 /// 一条任务条：低饱和半透明底色 + 细轮廓 + 条内单行名称。
 class _WeekTaskBar extends StatelessWidget {
-  const _WeekTaskBar({required this.bar, required this.onOpenTask});
+  const _WeekTaskBar({
+    required this.bar,
+    required this.selectedDay,
+    required this.onOpenTask,
+    required this.onOpenDay,
+  });
 
   final WeekBar bar;
+  final DateTime selectedDay;
   final ValueChanged<String> onOpenTask;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -442,46 +465,51 @@ class _WeekTaskBar extends StatelessWidget {
     final CalendarTask task = bar.task;
     final Color fill = CalendarTaskTint.fill(context, task);
     final Color border = CalendarTaskTint.border(context, task);
-    final Color ink = CalendarTaskTint.ink(context, task);
+    final Color ink = AppTheme.colors(context).ink;
+    final DateTime dayForList = task.covers(selectedDay)
+        ? selectedDay
+        : task.startDay;
 
     return Semantics(
+      container: true,
       button: true,
       label:
           '${task.title}，状态${task.statusLabel}，'
-          '${AppDate.dayShort(task.startDay)} 至 ${AppDate.dayShort(task.endDay)}',
-      hint: '打开任务详情',
+          '${AppDate.day(task.startDay)} 至 ${AppDate.day(task.endDay)}',
+      hint: '打开任务详情；也可点上方日期查看当日完整列表',
+      customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
+        const CustomSemanticsAction(label: '查看本日全部任务'): () =>
+            onOpenDay(dayForList),
+      },
+      excludeSemantics: true,
       child: GestureDetector(
         key: CalendarKeys.weekBar(task.id),
         behavior: HitTestBehavior.opaque,
         onTap: () => onOpenTask(task.id),
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: fill,
             borderRadius: AppRadius.chipBorder,
-            // 重叠时仍能分辨上下两条：1 像素主文字色边界。
             border: Border.all(color: border, width: AppStroke.hair),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-          alignment: Alignment.centerLeft,
-          child: Row(
-            children: <Widget>[
-              if (CalendarTaskTint.isUnknown(task)) ...<Widget>[
-                PaperIcon(
-                  PaperGlyph.warning,
-                  size: AppDims.denseSize,
-                  color: ink,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: <Widget>[
+                if (bar.continuesBefore)
+                  PaperIcon(PaperGlyph.chevronLeft, size: 12, color: ink),
+                Expanded(
+                  child: OverflowText(
+                    task.title,
+                    style: text.dense.copyWith(color: ink),
+                    onTap: () => onOpenTask(task.id),
+                    showEdgeHint: true,
+                  ),
                 ),
-                const SizedBox(width: AppSpace.xxs),
+                if (bar.continuesAfter)
+                  PaperIcon(PaperGlyph.chevronRight, size: 12, color: ink),
               ],
-              Expanded(
-                child: OverflowText(
-                  task.calendarLine,
-                  style: text.dense.copyWith(color: ink),
-                  onTap: () => onOpenTask(task.id),
-                  showEdgeHint: true,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

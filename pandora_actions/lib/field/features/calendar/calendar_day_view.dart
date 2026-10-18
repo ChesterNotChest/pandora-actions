@@ -14,6 +14,8 @@ import 'calendar_repository.dart';
 /// * 多于一屏时按 design-language 的分页合同继续加载，直到该日全部任务可达，
 ///   不以首屏或一句计数代替；末页由后端 `hasMore == false` 显式给出；
 /// * 没有任务时呈现空状态，不用其它日期任务或占位条目填充；
+/// * 任务项保留 D01 必要层级：名称、真实状态、开始/截止日期、发起/接收人；
+///   人员姓名缺失时如实显示缺失，不编造姓名；
 /// * 点击任务项进入该任务完整详情页。
 class CalendarDayView extends StatelessWidget {
   const CalendarDayView({
@@ -88,9 +90,8 @@ class CalendarDayView extends StatelessWidget {
       case CalendarPagePhase.refreshing:
       case CalendarPagePhase.ready:
         if (isEmpty) {
-          // 空状态只说明「这一天没有任务」与下一步，不再用占位条目或
-          // 看起来像读取失败的「重新读取」按钮填充整屏。
-          // 下拉刷新与读屏的等价刷新动作由外层 FieldPageFrame / PullToRefresh 提供。
+          // 正常空结果不是失败：不显示可见的「重试 / 重新读取」按钮。
+          // 下拉刷新与读屏等价动作仍由外层 FieldPageFrame / PullToRefresh 提供。
           return const Padding(
             padding: EdgeInsets.all(AppSpace.lg),
             child: Center(
@@ -186,7 +187,7 @@ class _DayTaskListState extends State<_DayTaskList> {
       controller: _controller,
       padding: const EdgeInsets.fromLTRB(
         AppSpace.fieldPage,
-        AppSpace.xs,
+        AppSpace.sm,
         AppSpace.fieldPage,
         AppSpace.lg,
       ),
@@ -197,7 +198,7 @@ class _DayTaskListState extends State<_DayTaskList> {
         if (index == widget.tasks.length) {
           return PaperListFooter(
             isLoading: widget.isLoadingMore,
-            // 只把面向用户的说明交给底部提示，不把诊断细节（接口/契约等）呈现给用户。
+            // 只把面向用户的说明交给底部提示，不把诊断细节呈现给用户。
             error: widget.failure?.userMessage,
             hasMore: widget.hasMore,
             onRetry: widget.onRetry,
@@ -212,7 +213,10 @@ class _DayTaskListState extends State<_DayTaskList> {
   }
 }
 
-/// 一条该日任务：状态标签 + 单行名称（超出自动滚动/可拖动）+ 跨天起止（既有字段）。
+/// 一条该日任务：名称、状态、起止日期、发起/接收人 + 详情入口。
+///
+/// 卡片随内容自然增高，标题保持单行自动滚动，不压扁；人员信息缺什么就显示
+/// 「未提供」，不用假姓名填充。
 class _DayTaskCard extends StatelessWidget {
   const _DayTaskCard({required this.task, required this.onOpenTask});
 
@@ -224,59 +228,95 @@ class _DayTaskCard extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final TaskStatus? status = task.status;
+    final Color stripe = status == null
+        ? colors.hairline
+        : colors.taskTint(status);
 
     return PaperCard(
       key: CalendarKeys.dayTaskItem(task.id),
       onTap: () => onOpenTask(task.id),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xs,
-      ),
+      padding: EdgeInsets.zero,
+      hairline: false,
+      clip: true,
       semanticLabel: '${task.title}，状态${task.statusLabel}，打开任务详情',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: OverflowText(
-                  task.title,
-                  style: text.body,
-                  onTap: () => onOpenTask(task.id),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: stripe,
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(AppRadius.card),
                 ),
               ),
-              const SizedBox(width: AppSpace.xs),
-              if (status != null)
-                TaskStatusChip(status: status, dense: true)
-              else
-                // 未知状态不伪装成四状态之一：形状 + 原文同时在场。
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
                 Row(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    PaperIcon(
-                      PaperGlyph.warning,
-                      size: AppDims.denseSize,
-                      color: colors.danger,
+                    Expanded(
+                      child: OverflowText(
+                        task.title,
+                        style: text.body.copyWith(fontWeight: FontWeight.w600),
+                        onTap: () => onOpenTask(task.id),
+                      ),
                     ),
-                    const SizedBox(width: AppSpace.xxs),
-                    Text(
-                      task.statusLabel,
-                      style: text.dense.copyWith(color: colors.danger),
+                    const SizedBox(width: AppSpace.xs),
+                    PaperIcon(
+                      PaperGlyph.chevronRight,
+                      size: AppIconSize.action,
+                      color: colors.inkMuted,
                     ),
                   ],
                 ),
-            ],
-          ),
-          if (task.spanDays > 1) ...<Widget>[
-            const SizedBox(height: AppSpace.xxs),
-            Text(
-              '跨天任务：${AppDate.dayShort(task.startDay)} 至 '
-              '${AppDate.dayShort(task.endDay)}',
-              style: text.dense,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+                const SizedBox(height: AppSpace.xs),
+                if (status != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TaskStatusChip(
+                      status: status,
+                      dense: true,
+                      compact: true,
+                    ),
+                  )
+                else
+                  // 未知状态不伪装成四状态之一：形状 + 原文同时在场。
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      PaperIcon(
+                        PaperGlyph.warning,
+                        size: AppDims.denseSize,
+                        color: colors.danger,
+                      ),
+                      const SizedBox(width: AppSpace.xxs),
+                      Text(
+                        task.statusLabel,
+                        style: text.dense.copyWith(color: colors.danger),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: AppSpace.xs),
+                Text('开始 ${AppDate.day(task.startDay)}', style: text.dense),
+                const SizedBox(height: 2),
+                Text('截止 ${AppDate.day(task.endDay)}', style: text.dense),
+                const SizedBox(height: 2),
+                Text(
+                  '发起 ${task.creatorLabel} · 接收 ${task.assigneeLabel}',
+                  style: text.dense,
+                ),
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );

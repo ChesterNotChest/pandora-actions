@@ -94,6 +94,9 @@ class CalendarApiRepository implements FieldCalendarRepository {
       end: FieldApiMapping.businessDateOf(end),
       status: parsed,
       rawStatus: rawStatus,
+      // 任务列表契约只返回 creatorId，不返回姓名/关联人姓名。
+      // 日视图需要的人员层级如实显示缺失，不从 id 编造姓名。
+      creatorId: raw.creatorId?.toString(),
     );
   }
 

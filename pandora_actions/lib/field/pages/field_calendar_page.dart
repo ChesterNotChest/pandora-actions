@@ -129,6 +129,34 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
     controller.applyMonthSelection(selected.year, selected.month);
   }
 
+  /// 页眉上下文：月级把年月选择与翻月放在真实 PageHeader；周/日沿用日期上下文。
+  ///
+  /// 月视图的 `CalendarMonthHeader` 是 PageHeader 的 `contextWidget`，不再另外
+  /// 绘制正文工具栏，也不重复搬移一份月份标题。
+  PageHeader _header(CalendarController controller) {
+    if (controller.level == CalendarLevel.month) {
+      return PageHeader(
+        contextWidget: CalendarMonthHeader(
+          month: controller.visibleMonth,
+          showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
+          onPickMonth: () => unawaited(_pickMonth()),
+          onPreviousMonth: controller.showPreviousMonth,
+          onNextMonth: controller.showNextMonth,
+          onBackToCurrentMonth: controller.backToCurrentMonth,
+        ),
+        automaticallyImplyLeading: false,
+        actions: const <HeaderAction>[],
+      );
+    }
+    return PageHeader(
+      contextLabel: _contextLabel(controller),
+      showBack: true,
+      onBack: () => controller.goBackOneLevel(),
+      // 页眉不放刷新入口，也没有未定义的页级动作。
+      actions: const <HeaderAction>[],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final CalendarController controller = _controller;
@@ -142,13 +170,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         controller.goBackOneLevel();
       },
       child: FieldPageFrame(
-        header: PageHeader(
-          contextLabel: _contextLabel(controller),
-          showBack: controller.level != CalendarLevel.month,
-          onBack: () => controller.goBackOneLevel(),
-          // 页眉不放刷新入口，也没有未定义的页级动作。
-          actions: const <HeaderAction>[],
-        ),
+        header: _header(controller),
         isVisible: _scopeVisible,
         onRefresh: controller.refresh,
         onVisibilityChanged: (bool visible) {
@@ -173,16 +195,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         return CalendarMonthView(
           month: controller.visibleMonth,
           today: controller.today,
+          selectedDay: controller.selectedDay,
           grid: controller.monthGrid,
-          summaries: controller.monthSummaries,
+          bands: controller.monthBands,
           phase: controller.phase,
           failure: controller.failure,
           truncated: controller.rangeTruncated,
-          showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
-          onPickMonth: () => unawaited(_pickMonth()),
-          onPreviousMonth: controller.showPreviousMonth,
-          onNextMonth: controller.showNextMonth,
-          onBackToCurrentMonth: controller.backToCurrentMonth,
           onOpenWeek: controller.openWeekFor,
           onRetry: () => unawaited(controller.retry()),
         );
