@@ -4,6 +4,7 @@ import com.pandora.server.repositories.*;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.*;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,8 +30,18 @@ class JournalMysqlTest {
     @Autowired PlatformTransactionManager manager;
     @Autowired JournalRepository journals;
     @Autowired JournalAccess access;
+    private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
     private PermissionEvaluator.UserFact user(Role role) {
-        return users.create(role);
+        PermissionEvaluator.UserFact user = users.create(role);
+        fixtureUsers.add(user.id());
+        return user;
+    }
+    @AfterEach void removeOwnedJournalRows() {
+        try {
+            TestDatabaseFixtures.deleteJournalRowsFor(jdbc, fixtureUsers);
+        } finally {
+            fixtureUsers.clear();
+        }
     }
     private void code(int expected, Runnable work) {
         assertEquals(expected, assertThrows(BusinessException.class, work::run).status());
@@ -38,6 +49,27 @@ class JournalMysqlTest {
     private void seed(PermissionEvaluator.UserFact owner, LocalDate date, String content, boolean disabled) {
         jdbc.update("insert into journal(content,creator_id,business_date,disabled) values(?,?,?,?)",
                 content, owner.id(), date, disabled);
+    }
+    @Test void fixtureIdentityDoesNotCollideWithPersistedJournalRows() {
+        TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
+        long legacyCreator=1L;
+        LocalDate residualDate=dates.today().minusDays(400);
+        int inserted=0;
+        try {
+            inserted=jdbc.update("insert ignore into journal(content,creator_id,business_date,disabled) values(?,?,?,false)",
+                    "隔离前残留",legacyCreator,residualDate);
+            PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE);
+            assertTrue(owner.id()>ModuleTestConfiguration.TestUsers.LEGACY_ID_LIMIT,
+                    "测试身份必须避开持久化测试库中 1-based 的历史 ID 区间");
+            assertNotEquals(legacyCreator,owner.id());
+            seed(owner,dates.today(),"本轮新身份",false);
+            assertEquals(1,jdbc.queryForObject(
+                    "select count(*) from journal where creator_id=? and business_date=?",
+                    Integer.class,owner.id(),dates.today()));
+        } finally {
+            if(inserted==1) jdbc.update(
+                    "delete from journal where creator_id=? and business_date=?",legacyCreator,residualDate);
+        }
     }
     @Test void rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites() {
         PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE), peer=user(Role.EMPLOYEE), admin=user(Role.ADMIN);
