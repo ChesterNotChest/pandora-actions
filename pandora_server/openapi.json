@@ -253,6 +253,20 @@
         },
         "type": "object"
       },
+      "ApiResponseLoginResult": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LoginResult"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseLong": {
         "properties": {
           "data": {
@@ -380,6 +394,20 @@
         },
         "type": "object"
       },
+      "ApiResponseSessionInfo": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SessionInfo"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseTaskDetailResponse": {
         "properties": {
           "data": {
@@ -458,6 +486,24 @@
           },
           "success": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "AuthUser": {
+        "properties": {
+          "position": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -873,6 +919,35 @@
         ],
         "type": "object"
       },
+      "LoginRequest": {
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LoginResult": {
+        "properties": {
+          "adminAdmission": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUser"
+          }
+        },
+        "type": "object"
+      },
       "PageResultDepartmentSummary": {
         "properties": {
           "items": {
@@ -1163,6 +1238,21 @@
           },
           "realName": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SessionInfo": {
+        "properties": {
+          "adminAdmission": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUser"
           }
         },
         "type": "object"
@@ -1555,6 +1645,68 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/auth/login": {
+      "post": {
+        "operationId": "adminAuthLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLoginResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "管理端登录",
+        "tags": [
+          "认证"
+        ]
+      }
+    },
+    "/api/admin/auth/me": {
+      "get": {
+        "operationId": "adminAuthMe",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSessionInfo"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "校验当前管理端会话",
+        "tags": [
+          "认证"
+        ]
+      }
+    },
     "/api/ai/reports": {
       "get": {
         "operationId": "read",
@@ -1600,6 +1752,99 @@
         },
         "tags": [
           "ai-report-controller"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "authLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLoginResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "员工端登录",
+        "tags": [
+          "认证"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "authLogout",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "退出当前会话",
+        "tags": [
+          "认证"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "authMe",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSessionInfo"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "校验当前员工端会话",
+        "tags": [
+          "认证"
         ]
       }
     },
@@ -2063,7 +2308,7 @@
     },
     "/api/goals/{id}": {
       "delete": {
-        "operationId": "disable",
+        "operationId": "disable_1",
         "parameters": [
           {
             "in": "header",
@@ -2951,6 +3196,43 @@
       }
     },
     "/api/tasks/{taskId}": {
+      "delete": {
+        "operationId": "disable",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "task-controller"
+        ]
+      },
       "get": {
         "operationId": "detail_1",
         "parameters": [
@@ -4022,7 +4304,7 @@
     },
     "/api/users/{userId}/disable": {
       "post": {
-        "operationId": "disable_1",
+        "operationId": "disable_2",
         "parameters": [
           {
             "in": "header",

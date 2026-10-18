@@ -73,6 +73,7 @@ class AppFailure implements Exception {
     this.message,
     this.statusCode,
     this.fieldName,
+    this.fields = const <String, String>{},
     this.cause,
     this.stackTrace,
     this.developerDetail,
@@ -344,6 +345,11 @@ class AppFailure implements Exception {
 
   /// 表单字段名（校验失败时用于定位）。
   final String? fieldName;
+
+  /// 服务端返回的全部字段级错误；无字段错误时为空 Map，不为 null。
+  ///
+  /// 与单个 [fieldName] 并存：页面可优先定位第一个字段，同时保留全部信息。
+  final Map<String, String> fields;
 
   /// 原始错误，仅诊断用，不展示。
   final Object? cause;

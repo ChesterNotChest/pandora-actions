@@ -19,6 +19,64 @@ final class _$Openapi extends Openapi {
   final Type definitionType = Openapi;
 
   @override
+  Future<Response<ApiResponseLoginResult>> _apiAdminAuthLoginPost({
+    required LoginRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '管理端登录',
+      operationId: 'adminAuthLogin',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/auth/login');
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseLoginResult, ApiResponseLoginResult>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseSessionInfo>> _apiAdminAuthMeGet({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '校验当前管理端会话',
+      operationId: 'adminAuthMe',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/admin/auth/me');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseSessionInfo, ApiResponseSessionInfo>(
+      $request,
+    );
+  }
+
+  @override
   Future<Response<ApiResponseReportReadResult>> _apiAiReportsGet({
     String? authorization,
     int? holderId,
@@ -54,6 +112,92 @@ final class _$Openapi extends Openapi {
         .send<ApiResponseReportReadResult, ApiResponseReportReadResult>(
           $request,
         );
+  }
+
+  @override
+  Future<Response<ApiResponseLoginResult>> _apiAuthLoginPost({
+    required LoginRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '员工端登录',
+      operationId: 'authLogin',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/auth/login');
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseLoginResult, ApiResponseLoginResult>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseVoid>> _apiAuthLogoutPost({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '退出当前会话',
+      operationId: 'authLogout',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/auth/logout');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseSessionInfo>> _apiAuthMeGet({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '校验当前员工端会话',
+      operationId: 'authMe',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/auth/me');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseSessionInfo, ApiResponseSessionInfo>(
+      $request,
+    );
   }
 
   @override
@@ -426,7 +570,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'disable',
+      operationId: 'disable_1',
       consumes: [],
       produces: [],
       security: [],
@@ -1104,6 +1248,35 @@ final class _$Openapi extends Openapi {
       ApiResponseCompletionRateResponse,
       ApiResponseCompletionRateResponse
     >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseVoid>> _apiTasksTaskIdDelete({
+    String? authorization,
+    required int? taskId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'disable',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tasks/${taskId}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
   }
 
   @override
@@ -1916,7 +2089,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'disable_1',
+      operationId: 'disable_2',
       consumes: [],
       produces: [],
       security: [],

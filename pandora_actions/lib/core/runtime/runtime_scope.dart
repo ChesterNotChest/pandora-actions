@@ -15,12 +15,18 @@ class RuntimeHandle {
     required this.authRepository,
     required this.session,
     required this.sessionStore,
+    this.businessApiConnected = false,
   });
 
   final RuntimeInfo info;
 
-  /// 鉴权端口。生产默认是未连接实现（明确失败），由父在契约就绪后注入真实适配器。
+  /// 鉴权端口。生产入口在配置了 `PANDORA_API_BASE_URL` 时注入基于 generated
+  /// 客户端的真实实现；未配置时仍是明确失败的 [UnavailableAuthRepository]。
   final AuthRepository authRepository;
+
+  /// 本入口是否已接真实业务 API。由这次启动实际创建的仓库判定，而不是按
+  /// 编译期常量猜测。
+  final bool businessApiConnected;
 
   /// 本入口的会话控制器（员工端与管理端各自独立）。
   final AuthSessionController session;

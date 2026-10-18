@@ -56,6 +56,66 @@ abstract class Openapi extends ChopperService {
     return _$Openapi(newClient);
   }
 
+  ///管理端登录
+  Future<chopper.Response<ApiResponseLoginResult>> apiAdminAuthLoginPost({
+    required LoginRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseLoginResult,
+      () => ApiResponseLoginResult.fromJsonFactory,
+    );
+
+    return _apiAdminAuthLoginPost(body: body);
+  }
+
+  ///管理端登录
+  @POST(path: '/api/admin/auth/login', optionalBody: true)
+  Future<chopper.Response<ApiResponseLoginResult>> _apiAdminAuthLoginPost({
+    @Body() required LoginRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '管理端登录',
+      operationId: 'adminAuthLogin',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  });
+
+  ///校验当前管理端会话
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseSessionInfo>> apiAdminAuthMeGet({
+    String? authorization,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseSessionInfo,
+      () => ApiResponseSessionInfo.fromJsonFactory,
+    );
+
+    return _apiAdminAuthMeGet(authorization: authorization?.toString());
+  }
+
+  ///校验当前管理端会话
+  ///@param Authorization
+  @GET(path: '/api/admin/auth/me')
+  Future<chopper.Response<ApiResponseSessionInfo>> _apiAdminAuthMeGet({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '校验当前管理端会话',
+      operationId: 'adminAuthMe',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  });
+
   ///
   ///@param Authorization
   ///@param holderId
@@ -95,6 +155,97 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["ai-report-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///员工端登录
+  Future<chopper.Response<ApiResponseLoginResult>> apiAuthLoginPost({
+    required LoginRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseLoginResult,
+      () => ApiResponseLoginResult.fromJsonFactory,
+    );
+
+    return _apiAuthLoginPost(body: body);
+  }
+
+  ///员工端登录
+  @POST(path: '/api/auth/login', optionalBody: true)
+  Future<chopper.Response<ApiResponseLoginResult>> _apiAuthLoginPost({
+    @Body() required LoginRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '员工端登录',
+      operationId: 'authLogin',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  });
+
+  ///退出当前会话
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseVoid>> apiAuthLogoutPost({
+    String? authorization,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiAuthLogoutPost(authorization: authorization?.toString());
+  }
+
+  ///退出当前会话
+  ///@param Authorization
+  @POST(path: '/api/auth/logout', optionalBody: true)
+  Future<chopper.Response<ApiResponseVoid>> _apiAuthLogoutPost({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '退出当前会话',
+      operationId: 'authLogout',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  });
+
+  ///校验当前员工端会话
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseSessionInfo>> apiAuthMeGet({
+    String? authorization,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseSessionInfo,
+      () => ApiResponseSessionInfo.fromJsonFactory,
+    );
+
+    return _apiAuthMeGet(authorization: authorization?.toString());
+  }
+
+  ///校验当前员工端会话
+  ///@param Authorization
+  @GET(path: '/api/auth/me')
+  Future<chopper.Response<ApiResponseSessionInfo>> _apiAuthMeGet({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '校验当前员工端会话',
+      operationId: 'authMe',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
       deprecated: false,
     ),
   });
@@ -547,7 +698,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'disable',
+      operationId: 'disable_1',
       consumes: [],
       produces: [],
       security: [],
@@ -1295,6 +1446,44 @@ abstract class Openapi extends ChopperService {
       description: '',
       summary: '',
       operationId: 'completionRate',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  Future<chopper.Response<ApiResponseVoid>> apiTasksTaskIdDelete({
+    String? authorization,
+    required int? taskId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiTasksTaskIdDelete(
+      authorization: authorization?.toString(),
+      taskId: taskId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param taskId
+  @DELETE(path: '/api/tasks/{taskId}')
+  Future<chopper.Response<ApiResponseVoid>> _apiTasksTaskIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('taskId') required int? taskId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'disable',
       consumes: [],
       produces: [],
       security: [],
@@ -2295,7 +2484,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'disable_1',
+      operationId: 'disable_2',
       consumes: [],
       produces: [],
       security: [],
@@ -3547,6 +3736,73 @@ extension $ApiResponseListUserDepartmentEntryExtension
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseLoginResult {
+  const ApiResponseLoginResult({this.data, this.error, this.success});
+
+  factory ApiResponseLoginResult.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseLoginResultFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseLoginResultToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseLoginResultToJson(this);
+
+  @JsonKey(name: 'data')
+  final LoginResult? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseLoginResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseLoginResult &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseLoginResultExtension on ApiResponseLoginResult {
+  ApiResponseLoginResult copyWith({
+    LoginResult? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseLoginResult(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseLoginResult copyWithWrapped({
+    Wrapped<LoginResult?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseLoginResult(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseLong {
   const ApiResponseLong({this.data, this.error, this.success});
 
@@ -4179,6 +4435,73 @@ extension $ApiResponseReportReadResultExtension on ApiResponseReportReadResult {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseSessionInfo {
+  const ApiResponseSessionInfo({this.data, this.error, this.success});
+
+  factory ApiResponseSessionInfo.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseSessionInfoFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseSessionInfoToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseSessionInfoToJson(this);
+
+  @JsonKey(name: 'data')
+  final SessionInfo? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseSessionInfoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseSessionInfo &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseSessionInfoExtension on ApiResponseSessionInfo {
+  ApiResponseSessionInfo copyWith({
+    SessionInfo? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseSessionInfo(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseSessionInfo copyWithWrapped({
+    Wrapped<SessionInfo?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseSessionInfo(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseTaskDetailResponse {
   const ApiResponseTaskDetailResponse({this.data, this.error, this.success});
 
@@ -4588,6 +4911,91 @@ extension $ApiResponseVoidExtension on ApiResponseVoid {
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AuthUser {
+  const AuthUser({this.position, this.realName, this.userId, this.username});
+
+  factory AuthUser.fromJson(Map<String, dynamic> json) =>
+      _$AuthUserFromJson(json);
+
+  static const toJsonFactory = _$AuthUserToJson;
+  Map<String, dynamic> toJson() => _$AuthUserToJson(this);
+
+  @JsonKey(name: 'position')
+  final String? position;
+  @JsonKey(name: 'realName')
+  final String? realName;
+  @JsonKey(name: 'userId')
+  final int? userId;
+  @JsonKey(name: 'username')
+  final String? username;
+  static const fromJsonFactory = _$AuthUserFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AuthUser &&
+            (identical(other.position, position) ||
+                const DeepCollectionEquality().equals(
+                  other.position,
+                  position,
+                )) &&
+            (identical(other.realName, realName) ||
+                const DeepCollectionEquality().equals(
+                  other.realName,
+                  realName,
+                )) &&
+            (identical(other.userId, userId) ||
+                const DeepCollectionEquality().equals(other.userId, userId)) &&
+            (identical(other.username, username) ||
+                const DeepCollectionEquality().equals(
+                  other.username,
+                  username,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(position) ^
+      const DeepCollectionEquality().hash(realName) ^
+      const DeepCollectionEquality().hash(userId) ^
+      const DeepCollectionEquality().hash(username) ^
+      runtimeType.hashCode;
+}
+
+extension $AuthUserExtension on AuthUser {
+  AuthUser copyWith({
+    String? position,
+    String? realName,
+    int? userId,
+    String? username,
+  }) {
+    return AuthUser(
+      position: position ?? this.position,
+      realName: realName ?? this.realName,
+      userId: userId ?? this.userId,
+      username: username ?? this.username,
+    );
+  }
+
+  AuthUser copyWithWrapped({
+    Wrapped<String?>? position,
+    Wrapped<String?>? realName,
+    Wrapped<int?>? userId,
+    Wrapped<String?>? username,
+  }) {
+    return AuthUser(
+      position: (position != null ? position.value : this.position),
+      realName: (realName != null ? realName.value : this.realName),
+      userId: (userId != null ? userId.value : this.userId),
+      username: (username != null ? username.value : this.username),
     );
   }
 }
@@ -6254,6 +6662,156 @@ extension $JournalWriteExtension on JournalWrite {
 }
 
 @JsonSerializable(explicitToJson: true)
+class LoginRequest {
+  const LoginRequest({this.password, this.username});
+
+  factory LoginRequest.fromJson(Map<String, dynamic> json) =>
+      _$LoginRequestFromJson(json);
+
+  static const toJsonFactory = _$LoginRequestToJson;
+  Map<String, dynamic> toJson() => _$LoginRequestToJson(this);
+
+  @JsonKey(name: 'password')
+  final String? password;
+  @JsonKey(name: 'username')
+  final String? username;
+  static const fromJsonFactory = _$LoginRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is LoginRequest &&
+            (identical(other.password, password) ||
+                const DeepCollectionEquality().equals(
+                  other.password,
+                  password,
+                )) &&
+            (identical(other.username, username) ||
+                const DeepCollectionEquality().equals(
+                  other.username,
+                  username,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(password) ^
+      const DeepCollectionEquality().hash(username) ^
+      runtimeType.hashCode;
+}
+
+extension $LoginRequestExtension on LoginRequest {
+  LoginRequest copyWith({String? password, String? username}) {
+    return LoginRequest(
+      password: password ?? this.password,
+      username: username ?? this.username,
+    );
+  }
+
+  LoginRequest copyWithWrapped({
+    Wrapped<String?>? password,
+    Wrapped<String?>? username,
+  }) {
+    return LoginRequest(
+      password: (password != null ? password.value : this.password),
+      username: (username != null ? username.value : this.username),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class LoginResult {
+  const LoginResult({
+    this.adminAdmission,
+    this.expiresAt,
+    this.token,
+    this.user,
+  });
+
+  factory LoginResult.fromJson(Map<String, dynamic> json) =>
+      _$LoginResultFromJson(json);
+
+  static const toJsonFactory = _$LoginResultToJson;
+  Map<String, dynamic> toJson() => _$LoginResultToJson(this);
+
+  @JsonKey(name: 'adminAdmission')
+  final String? adminAdmission;
+  @JsonKey(name: 'expiresAt')
+  final DateTime? expiresAt;
+  @JsonKey(name: 'token')
+  final String? token;
+  @JsonKey(name: 'user')
+  final AuthUser? user;
+  static const fromJsonFactory = _$LoginResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is LoginResult &&
+            (identical(other.adminAdmission, adminAdmission) ||
+                const DeepCollectionEquality().equals(
+                  other.adminAdmission,
+                  adminAdmission,
+                )) &&
+            (identical(other.expiresAt, expiresAt) ||
+                const DeepCollectionEquality().equals(
+                  other.expiresAt,
+                  expiresAt,
+                )) &&
+            (identical(other.token, token) ||
+                const DeepCollectionEquality().equals(other.token, token)) &&
+            (identical(other.user, user) ||
+                const DeepCollectionEquality().equals(other.user, user)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(adminAdmission) ^
+      const DeepCollectionEquality().hash(expiresAt) ^
+      const DeepCollectionEquality().hash(token) ^
+      const DeepCollectionEquality().hash(user) ^
+      runtimeType.hashCode;
+}
+
+extension $LoginResultExtension on LoginResult {
+  LoginResult copyWith({
+    String? adminAdmission,
+    DateTime? expiresAt,
+    String? token,
+    AuthUser? user,
+  }) {
+    return LoginResult(
+      adminAdmission: adminAdmission ?? this.adminAdmission,
+      expiresAt: expiresAt ?? this.expiresAt,
+      token: token ?? this.token,
+      user: user ?? this.user,
+    );
+  }
+
+  LoginResult copyWithWrapped({
+    Wrapped<String?>? adminAdmission,
+    Wrapped<DateTime?>? expiresAt,
+    Wrapped<String?>? token,
+    Wrapped<AuthUser?>? user,
+  }) {
+    return LoginResult(
+      adminAdmission: (adminAdmission != null
+          ? adminAdmission.value
+          : this.adminAdmission),
+      expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
+      token: (token != null ? token.value : this.token),
+      user: (user != null ? user.value : this.user),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class PageResultDepartmentSummary {
   const PageResultDepartmentSummary({
     this.items,
@@ -7379,6 +7937,81 @@ extension $SelfUpdateRequestExtension on SelfUpdateRequest {
       mbti: (mbti != null ? mbti.value : this.mbti),
       phone: (phone != null ? phone.value : this.phone),
       realName: (realName != null ? realName.value : this.realName),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class SessionInfo {
+  const SessionInfo({this.adminAdmission, this.expiresAt, this.user});
+
+  factory SessionInfo.fromJson(Map<String, dynamic> json) =>
+      _$SessionInfoFromJson(json);
+
+  static const toJsonFactory = _$SessionInfoToJson;
+  Map<String, dynamic> toJson() => _$SessionInfoToJson(this);
+
+  @JsonKey(name: 'adminAdmission')
+  final String? adminAdmission;
+  @JsonKey(name: 'expiresAt')
+  final DateTime? expiresAt;
+  @JsonKey(name: 'user')
+  final AuthUser? user;
+  static const fromJsonFactory = _$SessionInfoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is SessionInfo &&
+            (identical(other.adminAdmission, adminAdmission) ||
+                const DeepCollectionEquality().equals(
+                  other.adminAdmission,
+                  adminAdmission,
+                )) &&
+            (identical(other.expiresAt, expiresAt) ||
+                const DeepCollectionEquality().equals(
+                  other.expiresAt,
+                  expiresAt,
+                )) &&
+            (identical(other.user, user) ||
+                const DeepCollectionEquality().equals(other.user, user)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(adminAdmission) ^
+      const DeepCollectionEquality().hash(expiresAt) ^
+      const DeepCollectionEquality().hash(user) ^
+      runtimeType.hashCode;
+}
+
+extension $SessionInfoExtension on SessionInfo {
+  SessionInfo copyWith({
+    String? adminAdmission,
+    DateTime? expiresAt,
+    AuthUser? user,
+  }) {
+    return SessionInfo(
+      adminAdmission: adminAdmission ?? this.adminAdmission,
+      expiresAt: expiresAt ?? this.expiresAt,
+      user: user ?? this.user,
+    );
+  }
+
+  SessionInfo copyWithWrapped({
+    Wrapped<String?>? adminAdmission,
+    Wrapped<DateTime?>? expiresAt,
+    Wrapped<AuthUser?>? user,
+  }) {
+    return SessionInfo(
+      adminAdmission: (adminAdmission != null
+          ? adminAdmission.value
+          : this.adminAdmission),
+      expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
+      user: (user != null ? user.value : this.user),
     );
   }
 }

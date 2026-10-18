@@ -22,8 +22,9 @@ class ClientBootstrap {
 
   /// 创建运行时依赖并（可选）开始恢复本机会话。
   ///
-  /// [repositoryFactory] 是接真实适配器的唯一注入口；为 null 时使用
-  /// [AuthRepositoryAdapter.create]（当前为未连接实现，动作明确失败）。
+  /// [repositoryFactory] 是测试与集成注入的入口；为 null 时使用
+  /// [AuthRepositoryAdapter.create]：配置了合法 `PANDORA_API_BASE_URL` 就
+  /// 返回真实 generated 客户端实现，未配置才返回明确失败的不可用实现。
   ///
   /// [isWeb] 与 [isRelease]/[isProfile] 一样是可注入的平台事实（默认取编译期常量），
   /// 用于在测试里验证 Web 部署属性（管理端默认基础路径 `/admins/`）。
@@ -65,6 +66,7 @@ class ClientBootstrap {
     final handle = RuntimeHandle(
       info: info,
       authRepository: repository,
+      businessApiConnected: repository is BackendAuthRepository,
       session: session,
       sessionStore: store,
     );
@@ -75,7 +77,8 @@ class ClientBootstrap {
     return handle;
   }
 
-  /// 当前环境是否已接真实业务接口（本轮为 false：契约暂定）。
+  /// 编译期是否配置了后端地址；运行时请优先读
+  /// `RuntimeHandle.businessApiConnected`（它反映本次启动实际注入的仓库）。
   static bool get isBusinessApiConnected =>
       AuthRepositoryAdapter.isContractConnected;
 }

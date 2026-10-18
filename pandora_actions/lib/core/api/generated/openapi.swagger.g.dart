@@ -335,6 +335,26 @@ Map<String, dynamic> _$ApiResponseListUserDepartmentEntryToJson(
   'success': instance.success,
 };
 
+ApiResponseLoginResult _$ApiResponseLoginResultFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseLoginResult(
+  data: json['data'] == null
+      ? null
+      : LoginResult.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseLoginResultToJson(
+  ApiResponseLoginResult instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseLong _$ApiResponseLongFromJson(Map<String, dynamic> json) =>
     ApiResponseLong(
       data: (json['data'] as num?)?.toInt(),
@@ -518,6 +538,26 @@ Map<String, dynamic> _$ApiResponseReportReadResultToJson(
   'success': instance.success,
 };
 
+ApiResponseSessionInfo _$ApiResponseSessionInfoFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseSessionInfo(
+  data: json['data'] == null
+      ? null
+      : SessionInfo.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseSessionInfoToJson(
+  ApiResponseSessionInfo instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseTaskDetailResponse _$ApiResponseTaskDetailResponseFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseTaskDetailResponse(
@@ -635,6 +675,20 @@ Map<String, dynamic> _$ApiResponseVoidToJson(ApiResponseVoid instance) =>
       'error': instance.error?.toJson(),
       'success': instance.success,
     };
+
+AuthUser _$AuthUserFromJson(Map<String, dynamic> json) => AuthUser(
+  position: json['position'] as String?,
+  realName: json['realName'] as String?,
+  userId: (json['userId'] as num?)?.toInt(),
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$AuthUserToJson(AuthUser instance) => <String, dynamic>{
+  'position': instance.position,
+  'realName': instance.realName,
+  'userId': instance.userId,
+  'username': instance.username,
+};
 
 ChangePasswordRequest _$ChangePasswordRequestFromJson(
   Map<String, dynamic> json,
@@ -977,6 +1031,36 @@ Map<String, dynamic> _$JournalWriteToJson(JournalWrite instance) =>
       'date': _dateToJson(instance.date),
     };
 
+LoginRequest _$LoginRequestFromJson(Map<String, dynamic> json) => LoginRequest(
+  password: json['password'] as String?,
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$LoginRequestToJson(LoginRequest instance) =>
+    <String, dynamic>{
+      'password': instance.password,
+      'username': instance.username,
+    };
+
+LoginResult _$LoginResultFromJson(Map<String, dynamic> json) => LoginResult(
+  adminAdmission: json['adminAdmission'] as String?,
+  expiresAt: json['expiresAt'] == null
+      ? null
+      : DateTime.parse(json['expiresAt'] as String),
+  token: json['token'] as String?,
+  user: json['user'] == null
+      ? null
+      : AuthUser.fromJson(json['user'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$LoginResultToJson(LoginResult instance) =>
+    <String, dynamic>{
+      'adminAdmission': instance.adminAdmission,
+      'expiresAt': instance.expiresAt?.toIso8601String(),
+      'token': instance.token,
+      'user': instance.user?.toJson(),
+    };
+
 PageResultDepartmentSummary _$PageResultDepartmentSummaryFromJson(
   Map<String, dynamic> json,
 ) => PageResultDepartmentSummary(
@@ -1254,6 +1338,23 @@ Map<String, dynamic> _$SelfUpdateRequestToJson(SelfUpdateRequest instance) =>
       'mbti': instance.mbti,
       'phone': instance.phone,
       'realName': instance.realName,
+    };
+
+SessionInfo _$SessionInfoFromJson(Map<String, dynamic> json) => SessionInfo(
+  adminAdmission: json['adminAdmission'] as String?,
+  expiresAt: json['expiresAt'] == null
+      ? null
+      : DateTime.parse(json['expiresAt'] as String),
+  user: json['user'] == null
+      ? null
+      : AuthUser.fromJson(json['user'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$SessionInfoToJson(SessionInfo instance) =>
+    <String, dynamic>{
+      'adminAdmission': instance.adminAdmission,
+      'expiresAt': instance.expiresAt?.toIso8601String(),
+      'user': instance.user?.toJson(),
     };
 
 Summary _$SummaryFromJson(Map<String, dynamic> json) => Summary(

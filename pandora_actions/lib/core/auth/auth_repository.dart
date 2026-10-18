@@ -5,14 +5,14 @@ import 'auth_session.dart';
 
 /// 鉴权端口。
 ///
-/// 生产实现必须由服务端派生的 OpenAPI 契约生成适配器后接入（当前两份
-/// OpenAPI 均为空，因此默认实现是 [UnavailableAuthRepository]）。
-/// 页面只依赖本端口，不直接发请求、不自造端点、不手写传输 DTO。
+/// 生产实现由 `core/api/adapters` 使用服务端派生的 OpenAPI generated 客户端
+/// 接入（见 `AuthRepositoryAdapter`）；页面只依赖本端口，不直接发请求、
+/// 不自造端点、不手写传输 DTO。
 ///
 /// 失败一律抛 [AppFailure]：
 /// - 凭据错误 → [FailureKind.unauthorized]；
 /// - 管理端准入被拒（含职位降级）→ [FailureKind.admissionDenied]；
-/// - 契约未就绪 → [FailureKind.backendUnavailable]。
+/// - 配置缺失或后端不可达 → 对应失败类别，绝不伪成功。
 abstract interface class AuthRepository {
   /// 本适配器所属入口。控制器会校验它与入口一致，防止两端串用。
   ClientEndpoint get endpoint;

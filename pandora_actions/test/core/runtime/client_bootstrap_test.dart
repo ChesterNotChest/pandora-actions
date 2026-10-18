@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pandora_actions/core/api/adapters/auth_repository_adapter.dart';
 import 'package:pandora_actions/core/auth/auth_repository.dart';
 import 'package:pandora_actions/core/auth/auth_session.dart';
 import 'package:pandora_actions/core/auth/auth_session_controller.dart';
@@ -69,6 +70,7 @@ void main() {
       addTearDown(handle.dispose);
 
       expect(handle.authRepository, isA<UnavailableAuthRepository>());
+      expect(handle.businessApiConnected, isFalse);
       expect(ClientBootstrap.isBusinessApiConnected, isFalse);
 
       final outcome = await handle.session.login(username: 'u', password: 'p');
@@ -80,8 +82,26 @@ void main() {
       expect(handle.session.state.failure?.code, 'AUTH_UNAVAILABLE');
       expect(
         handle.session.state.failure?.developerDetail,
-        contains('AuthRepositoryAdapter'),
+        contains('PANDORA_API_BASE_URL'),
       );
+    });
+
+    test('配置后端地址时生产默认路径注入真实适配器', () async {
+      final handle = await ClientBootstrap.start(
+        ClientEndpoint.field,
+        sessionStore: FailingSessionStore(),
+        defines: const <String, String>{
+          'PANDORA_API_BASE_URL': 'https://pandora.example.com',
+        },
+        restoreSessionOnStart: false,
+        initializeBindings: false,
+        usePathRouting: false,
+      );
+      addTearDown(handle.dispose);
+
+      expect(handle.authRepository, isA<BackendAuthRepository>());
+      expect(handle.businessApiConnected, isTrue);
+      expect(handle.info.apiBaseUrl.toString(), 'https://pandora.example.com');
     });
 
     test('管理端 Web 启动带默认 /admins/ 基础路径', () async {

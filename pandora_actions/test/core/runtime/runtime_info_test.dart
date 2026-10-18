@@ -122,10 +122,13 @@ void main() {
     });
   });
 
-  group('接口适配隔离层（本轮未连接）', () {
-    test('当前没有已审核的业务契约：适配层明确报告未连接', () {
+  group('接口适配隔离层（未配置后端地址时）', () {
+    test('无后端地址时明确报告不可用，不伪登录', () {
       expect(AuthRepositoryAdapter.isContractConnected, isFalse);
-      expect(AuthRepositoryAdapter.pendingReason, contains('未接入'));
+      expect(
+        AuthRepositoryAdapter.pendingReason,
+        contains('PANDORA_API_BASE_URL'),
+      );
     });
 
     test('两个入口都返回明确失败的鉴权端口，且端绑定正确', () async {
