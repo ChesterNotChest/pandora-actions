@@ -41,18 +41,24 @@ Future<void> _loadFonts() async {
   await iconLoader.load();
 }
 
+/// 用受版本管理的仓库标志定位根目录；干净 checkout 没有 `.cache`，
+/// worktree 的 `.git` 也可能是文件，二者都不能作为根目录判断依据。
 Directory _repositoryRoot() {
   Directory dir = Directory.current.absolute;
   while (true) {
-    // 仓库根同时有 pandora_actions/ 与 .cache/ui-audit；测试进程的当前目录
-    // 是包根，不能因为包内也出现 .cache 就把截图写进 pandora_actions/.cache。
-    if (Directory('${dir.path}/pandora_actions').existsSync() &&
-        Directory('${dir.path}/.cache/ui-audit').existsSync()) {
-      return dir;
-    }
-    if (Directory('${dir.path}/.git').existsSync()) return dir;
+    final bool hasPackageMarker = File(
+      '${dir.path}/pandora_actions/pubspec.yaml',
+    ).existsSync();
+    final bool hasCiMarker = File('${dir.path}/scripts/ci/run_checks.py')
+        .existsSync();
+    if (hasPackageMarker && hasCiMarker) return dir;
     final Directory parent = dir.parent;
-    if (parent.path == dir.path) return Directory.current.absolute;
+    if (parent.path == dir.path) {
+      throw StateError(
+        '找不到仓库根目录（需同时含 pandora_actions/pubspec.yaml 与 '
+        'scripts/ci/run_checks.py）',
+      );
+    }
     dir = parent;
   }
 }
@@ -291,11 +297,10 @@ Future<void> _capture(
   String name,
 ) async {
   final GoldenFileComparator previous = goldenFileComparator;
-  goldenFileComparator = _ImageComparator(
-    Directory(
-      '${_repositoryRoot().path}/.cache/ui-audit/implementation-v3/journal',
-    ),
-  );
+  final Directory output = Directory(
+    '${_repositoryRoot().path}/.cache/ui-audit/implementation-v3/journal',
+  )..createSync(recursive: true);
+  goldenFileComparator = _ImageComparator(output);
   addTearDown(() => goldenFileComparator = previous);
   await expectLater(find.byKey(captureKey), matchesGoldenFile(name));
 }

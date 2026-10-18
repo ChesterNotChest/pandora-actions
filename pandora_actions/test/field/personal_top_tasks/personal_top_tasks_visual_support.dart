@@ -181,16 +181,24 @@ Future<void> capturePersonalTopPng(
   });
 }
 
+/// 用受版本管理的仓库标志定位根目录；干净 checkout 没有 `.cache`，
+/// worktree 的 `.git` 也可能是文件，二者都不能作为根目录判断依据。
 Directory _repositoryRoot() {
   Directory current = Directory.current.absolute;
   while (true) {
-    if (Directory('${current.path}/.cache/ui-audit').existsSync() &&
-        Directory('${current.path}/pandora_actions').existsSync()) {
-      return current;
-    }
-    if (Directory('${current.path}/.git').existsSync()) return current;
+    final bool hasPackageMarker = File(
+      '${current.path}/pandora_actions/pubspec.yaml',
+    ).existsSync();
+    final bool hasCiMarker = File('${current.path}/scripts/ci/run_checks.py')
+        .existsSync();
+    if (hasPackageMarker && hasCiMarker) return current;
     final Directory parent = current.parent;
-    if (parent.path == current.path) return Directory.current.absolute;
+    if (parent.path == current.path) {
+      throw StateError(
+        '找不到仓库根目录（需同时含 pandora_actions/pubspec.yaml 与 '
+        'scripts/ci/run_checks.py）',
+      );
+    }
     current = parent;
   }
 }
