@@ -45,6 +45,7 @@ void main() {
 
       expect(find.text('选择任务'), findsOneWidget);
       expect(find.text('已选 2/10'), findsOneWidget);
+      expect(find.textContaining('只显示与本人有效关联'), findsNothing);
       // 已入选条目仍在列（不被过滤），并且预先勾选。
       expect(
         find.byKey(const Key('personal-top-tasks-candidate-t1')),

@@ -138,7 +138,6 @@ class _JournalTaskPickerPageState extends State<JournalTaskPickerPage> {
       errorMessage: _picker.failureMessage,
       deniedMessage: _picker.failureMessage ?? '当前账号没有查看本人关联任务的权限，无法引用任务。',
       emptyTitle: '没有可引用的任务',
-      emptyMessage: '已引用的任务会保留；只有与本人有效关联且可查看的任务才能新增引用。',
       onRetry: () => _picker.retry(),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.fieldPage),
       child: _buildList(context),

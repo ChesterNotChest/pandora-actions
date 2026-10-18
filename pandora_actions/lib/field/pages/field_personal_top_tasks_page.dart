@@ -204,7 +204,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
       return error.message;
     }
     if (error != null) {
-      return '读取失败：$error';
+      return '读取失败，请重试。';
     }
     return null;
   }
@@ -267,7 +267,6 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
               onRetry: _retryRegion,
               loadingLabel: '正在读取可选任务',
               emptyTitle: '没有可选择的任务',
-              emptyMessage: '只有与本人有效关联且可查看的任务才能入选；当前没有可选条目。',
               errorTitle: '候选读取失败',
               errorMessage: _pickerErrorMessage ?? '读取失败，请重试。',
               deniedTitle: '没有访问权限',
@@ -342,11 +341,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        PaperSectionTitle(
-          title,
-          trailing: Text(count, style: text.dense),
-          subtitle: pickerOpen ? '只显示与本人有效关联且可查看的任务；已入选条目同样在列，不会被排除。' : null,
-        ),
+        PaperSectionTitle(title, trailing: Text(count, style: text.dense)),
         if (unsavedHint != null)
           Text(
             unsavedHint,

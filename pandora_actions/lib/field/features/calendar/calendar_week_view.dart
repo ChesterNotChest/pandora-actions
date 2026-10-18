@@ -15,7 +15,9 @@ import 'calendar_status_strip.dart';
 ///
 /// 契约（`frontend--field-calendar`）：
 /// * 点是**日期**进入该日的日视图，点是**任务条**进入任务完整详情；
-/// * 周范围用完整日期；七列日期轴用 `D` 日号 + `周X` 两行，完整日期保留在
+/// * 完整周范围由 `FieldCalendarPage` 的实际 `PageHeader` 承载
+///   （[CalendarWeekRange]），正文不再单独占一条日期栏；
+/// * 七列日期轴用 `D` 日号 + `周X` 两行，完整日期保留在
 ///   语义标签与日视图标题中；
 /// * 日期范围互不重叠的条合并在同一行；确实重叠的条向下分到不同行，
 ///   绝不互相覆盖，整个任务区可纵向滚动；
@@ -67,7 +69,6 @@ class CalendarWeekView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _WeekRangeHeader(days: days),
         _WeekAxis(
           days: days,
           today: today,
@@ -115,15 +116,21 @@ class CalendarWeekView extends StatelessWidget {
   }
 }
 
-/// 周范围行：完整 `YYYY.MM.DD — YYYY.MM.DD`；完整星期在语义里保留。
-class _WeekRangeHeader extends StatelessWidget {
-  const _WeekRangeHeader({required this.days});
+/// 周范围页眉内容：完整 `YYYY.MM.DD—YYYY.MM.DD`，跨年仍保留四位年份。
+///
+/// 由 `FieldCalendarPage` 作为真实 `PageHeader.contextWidget` 承载，正文不再
+/// 重复周范围日期栏；完整星期保留在读屏语义与日视图表头中。紧凑破折号减少
+/// 窄屏占用，但不省略年份、月份或日期。
+class CalendarWeekRange extends StatelessWidget {
+  const CalendarWeekRange({super.key, required this.weekStart});
 
-  final List<DateTime> days;
+  /// 周一（本周首日）。
+  final DateTime weekStart;
 
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
+    final List<DateTime> days = CalendarDateMath.weekDays(weekStart);
     final String start = AppDate.dayShort(days.first);
     final String end = AppDate.dayShort(days.last);
     final String semantics =
@@ -131,21 +138,20 @@ class _WeekRangeHeader extends StatelessWidget {
         '${AppDate.day(days.last)}';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        CalendarMetrics.weekContentPadding,
-        AppSpace.xxs,
-        CalendarMetrics.weekContentPadding,
-        AppSpace.xxs,
-      ),
+      // 页眉外框已有 4；这里补到 12，靠近正文 16 的对齐但不挤压日期。
+      padding: const EdgeInsets.only(left: AppSpace.xs),
       child: Semantics(
         header: true,
         label: semantics,
         child: Text(
-          '$start — $end',
+          '$start—$end',
           key: CalendarKeys.weekRange,
-          style: text.section,
-          // 1.3 倍字号下允许换行，不横向溢出、不裁掉年份。
-          softWrap: true,
+          style: text.body.copyWith(fontWeight: FontWeight.w600),
+          maxLines: 1,
+          softWrap: false,
+          // 正常 360/390/420 与 1.3 字号下应完整显示；极端缩放仍保留明确
+          // 省略号，不用压缩字号或覆盖相邻加号来硬塞。
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );

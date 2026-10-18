@@ -35,6 +35,7 @@ class JournalEditorCard extends StatefulWidget {
 }
 
 class _JournalEditorCardState extends State<JournalEditorCard> {
+  final ScrollController _bodyScroll = ScrollController();
   late final TextEditingController _body = TextEditingController(
     text: widget.controller.draft.body,
   );
@@ -59,6 +60,7 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
   void dispose() {
     widget.controller.removeListener(_syncFromController);
     _body.dispose();
+    _bodyScroll.dispose();
     super.dispose();
   }
 
@@ -113,24 +115,28 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                child: Semantics(
-                  textField: true,
-                  label: '正文',
-                  child: TextField(
-                    key: const Key('journal-body-field'),
-                    controller: _body,
-                    expands: true,
-                    maxLines: null,
-                    minLines: null,
-                    textAlignVertical: TextAlignVertical.top,
-                    keyboardType: TextInputType.multiline,
-                    textInputAction: TextInputAction.newline,
-                    style: text.body,
-                    cursorColor: colors.ink,
-                    decoration: const InputDecoration.collapsed(
-                      hintText: '记录今天的工作、进展和计划',
+                child: IndependentScrollRegion(
+                  controller: _bodyScroll,
+                  child: Semantics(
+                    textField: true,
+                    label: '正文',
+                    child: TextField(
+                      key: const Key('journal-body-field'),
+                      controller: _body,
+                      scrollController: _bodyScroll,
+                      expands: true,
+                      maxLines: null,
+                      minLines: null,
+                      textAlignVertical: TextAlignVertical.top,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      style: text.body,
+                      cursorColor: colors.ink,
+                      decoration: const InputDecoration.collapsed(
+                        hintText: '记录今天的工作、进展和计划',
+                      ),
+                      onChanged: controller.updateBody,
                     ),
-                    onChanged: controller.updateBody,
                   ),
                 ),
               ),
@@ -160,7 +166,7 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
         JournalStatusBanner(
           tone: JournalBannerTone.danger,
           message:
-              '已跨过当天零点（东八区）：本页打开的是 '
+              '已跨过当天零点：当前编辑的仍是 '
               '${AppDate.day(controller.openBusinessDate)}，现在已是 '
               '${AppDate.day(controller.currentBusinessDate)}。'
               '这次保存会被拒绝，请载入今天后重新填写。',

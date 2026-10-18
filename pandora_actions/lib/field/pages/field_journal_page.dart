@@ -138,10 +138,14 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     final JournalEditorController editor = _editor!;
     return FieldPageFrame(
       key: const Key('field-journal-frame'),
-      // 页眉不显示栏目名，也不放刷新入口（刷新按下拉手势）；当天日期在正文日期栏。
-      // 两面的切换动作固定在共用 PageHeader 内；没有日志入口作用域时 helper
-      // 返回空动作，独立控件测试不会出现无目标按钮。
-      header: PageHeader(actions: journalFaceHeaderActions(context)),
+      // 当天日期是页眉的常驻业务上下文，与固定的「日志 / 个人十大任务」
+      // 切换动作在同一页眉内并置；正文不再重复日期。日期随编辑器打开的
+      // 业务日变化，跨日载入今天后与编辑器保持一致。
+      header: PageHeader(
+        key: const Key('journal-page-header'),
+        contextWidget: _JournalHeaderDate(editor: editor),
+        actions: journalFaceHeaderActions(context),
+      ),
       isVisible: _visible,
       onRefresh: () => editor.refresh(),
       child: ListenableBuilder(
@@ -187,11 +191,6 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                JournalDateBar(
-                  key: const Key('journal-date-bar'),
-                  businessDate: editor.openBusinessDate,
-                ),
-                const SizedBox(height: AppSpace.sm),
                 _buildEditingRegion(context, editor, cardExtent),
               ],
             ),
@@ -292,5 +291,26 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     );
     if (!confirmed) return;
     await editor.startNewBusinessDay();
+  }
+}
+
+/// 页眉中的当天日期：只订阅编辑器而不重建整个页面框架。
+///
+/// 日期随 `openBusinessDate` 更新；正文、下拉刷新与页面保活状态不因日期
+/// 变化而重置。日期仍是界面上唯一的当天日期，不与正文重复。
+class _JournalHeaderDate extends StatelessWidget {
+  const _JournalHeaderDate({required this.editor});
+
+  final JournalEditorController editor;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: editor,
+      builder: (BuildContext context, Widget? child) => JournalDateBar(
+        key: const Key('journal-header-date'),
+        businessDate: editor.openBusinessDate,
+      ),
+    );
   }
 }

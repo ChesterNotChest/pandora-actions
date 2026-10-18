@@ -100,10 +100,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
     if (effective) unawaited(_controller.ensureLoaded());
   }
 
-  /// 页眉只承载具体业务上下文：日视图给所选日期。
-  ///
-  /// 月视图的月份标题属于正文（可点击打开年月面板）；周视图的完整周范围
-  /// 属于正文日期栏（`CalendarWeekView`），都不重复搬入页眉。
+  /// 日视图页眉上下文为所选日期；月、周在 [_header] 里用专用页眉控件。
   String? _contextLabel(CalendarController controller) {
     switch (controller.level) {
       case CalendarLevel.month:
@@ -143,10 +140,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
     controller.applyMonthSelection(selected.year, selected.month);
   }
 
-  /// 页眉上下文：月级把年月选择与翻月放在真实 PageHeader；周/日沿用日期上下文。
-  ///
-  /// 月视图的 `CalendarMonthHeader` 是 PageHeader 的 `contextWidget`，不再另外
-  /// 绘制正文工具栏，也不重复搬移一份月份标题。
+  /// 页眉上下文：月级年月选择/翻月、周级完整起止日期都放在真实 PageHeader；
+  /// 日级以所选日期为上下文。正文不再另占一条日期栏。
   PageHeader _header(CalendarController controller) {
     final VoidCallback? createTask = FieldPageActions.maybeOf(context)
         ?.openTaskCreate;
@@ -170,6 +165,14 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
           onBackToCurrentMonth: controller.backToCurrentMonth,
         ),
         automaticallyImplyLeading: false,
+        actions: actions,
+      );
+    }
+    if (controller.level == CalendarLevel.week) {
+      return PageHeader(
+        contextWidget: CalendarWeekRange(weekStart: controller.weekStart),
+        showBack: true,
+        onBack: () => controller.goBackOneLevel(),
         actions: actions,
       );
     }

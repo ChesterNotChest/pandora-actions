@@ -14,6 +14,9 @@ import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.d
 import 'package:pandora_actions/field/features/journal/journal_navigator.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_layout.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_task_picker_page.dart';
+import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
+import 'package:pandora_actions/field/navigation/journal_face.dart';
+import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 import 'package:pandora_actions/field/pages/field_journal_page.dart';
 
 import 'support/journal_test_support.dart';
@@ -46,6 +49,64 @@ Future<void> pumpJournalPage(
     await tester.pumpAndSettle();
     return;
   }
+  await pumpRouteFrames(tester);
+}
+
+/// 带真实顶部安全区、可调字号和双面作用域的日志主页宿主。
+///
+/// 页眉断言需要这两项：状态栏安全区与「日志 / 个人十大任务」切换作用域。
+Future<void> pumpJournalScopedPage(
+  WidgetTester tester, {
+  required FakeJournalRepository repository,
+  Size surface = const Size(390, 844),
+  double textScale = 1.3,
+  ThemeData? theme,
+  JournalFaceController? face,
+  FieldPageVisibilityController? visibility,
+  JournalClock? clock,
+  JournalDraftStore? draftStore,
+}) async {
+  tester.view.physicalSize = surface * 3.0;
+  tester.view.devicePixelRatio = 3.0;
+  addTearDown(tester.view.reset);
+
+  Widget page = FieldJournalPage(
+    repository: repository,
+    clock: clock ?? TestJournalClock(journalTestInstant),
+    draftStore: draftStore ?? InMemoryJournalDraftStore(),
+  );
+  if (face != null) {
+    page = FieldJournalFaceScope(
+      controller: face,
+      face: JournalFace.journal,
+      child: page,
+    );
+  }
+  if (visibility != null) {
+    page = FieldPageScope(
+      controller: visibility,
+      isVisible: visibility.isVisible,
+      child: page,
+    );
+  }
+
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme ?? AppTheme.light(),
+      builder: (BuildContext context, Widget? child) {
+        final MediaQueryData media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(textScale),
+            padding: const EdgeInsets.only(top: 24),
+            viewPadding: const EdgeInsets.only(top: 24),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: Scaffold(body: page),
+    ),
+  );
   await pumpRouteFrames(tester);
 }
 
@@ -125,24 +186,125 @@ void main() {
       );
     });
 
-    testWidgets('日期只出现一次，正文只有一个输入区', (tester) async {
-      await pumpJournalPage(tester, repository: FakeJournalRepository());
+    testWidgets('日期只出现一次且实际位于页眉，正文只有一个输入区', (tester) async {
+      final JournalFaceController face = JournalFaceController();
+      addTearDown(face.dispose);
+      await pumpJournalScopedPage(
+        tester,
+        repository: FakeJournalRepository(),
+        face: face,
+      );
 
       expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
+      final Finder headerDate = find.byKey(const Key('journal-header-date'));
+      expect(headerDate, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(PageHeader), matching: headerDate),
+        findsOneWidget,
+        reason: '当天日期必须是真实 PageHeader 的内容',
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('journal-body')),
+          matching: headerDate,
+        ),
+        findsNothing,
+        reason: '正文不再重复日期',
+      );
+      expect(find.byKey(const Key('journal-date-bar')), findsNothing);
       expect(find.text('当天工作'), findsNothing);
       expect(find.text('后续计划'), findsNothing);
       expect(bodyField(), findsOneWidget);
       expect(find.text('正文'), findsOneWidget);
     });
 
-    testWidgets('页眉仍是共享 PageHeader，不放刷新入口或栏目标题', (tester) async {
-      await pumpJournalPage(tester, repository: FakeJournalRepository());
+    testWidgets('页眉仍是共享 PageHeader，日期与固定切换动作并置，不放刷新入口', (tester) async {
+      final JournalFaceController face = JournalFaceController();
+      addTearDown(face.dispose);
+      await pumpJournalScopedPage(
+        tester,
+        repository: FakeJournalRepository(),
+        face: face,
+      );
 
-      expect(find.byType(PageHeader), findsOneWidget);
+      final Finder header = find.byType(PageHeader);
+      expect(header, findsOneWidget);
       expect(find.byIcon(Icons.refresh), findsNothing);
       expect(find.text('刷新'), findsNothing);
       expect(find.text('日志'), findsNothing);
       expect(PageHeader.exposesRefreshAction, isFalse);
+
+      final Finder date = find.byKey(const Key('journal-header-date'));
+      final Finder toggle = find.byTooltip('切换到个人十大任务');
+      expect(find.descendant(of: header, matching: date), findsOneWidget);
+      expect(find.descendant(of: header, matching: toggle), findsOneWidget);
+      final Rect dateRect = tester.getRect(date);
+      final Rect toggleRect = tester.getRect(toggle);
+      expect(
+        dateRect.right,
+        lessThanOrEqualTo(toggleRect.left),
+        reason: '日期与切换动作同排并置，不互相覆盖',
+      );
+      expect(
+        toggleRect.width,
+        greaterThanOrEqualTo(48),
+        reason: '切换动作命中区至少 48',
+      );
+      expect(
+        toggleRect.height,
+        greaterThanOrEqualTo(48),
+        reason: '切换动作命中区至少 48',
+      );
+      expect(dateRect.top, greaterThanOrEqualTo(tester.getRect(header).top));
+      expect(dateRect.bottom, lessThanOrEqualTo(tester.getRect(header).bottom));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('360/420 宽、1.3 字号：页眉日期与切换不溢出且都在页眉内', (tester) async {
+      final JournalFaceController face = JournalFaceController();
+      addTearDown(face.dispose);
+      for (final double width in <double>[360, 420]) {
+        await pumpJournalScopedPage(
+          tester,
+          repository: FakeJournalRepository(),
+          surface: Size(width, width == 360 ? 800 : 900),
+          face: face,
+        );
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${width.toInt()} 宽不得溢出',
+        );
+
+        final Finder header = find.byType(PageHeader);
+        expect(header, findsOneWidget, reason: '${width.toInt()} 宽仍使用共享页眉');
+        expect(
+          tester.getSize(header).height,
+          PageHeader.standardHeight + 24,
+          reason: '${width.toInt()} 宽保留状态栏安全区与标准页眉高度',
+        );
+        final Finder date = find.byKey(const Key('journal-header-date'));
+        final Finder toggle = find.byTooltip('切换到个人十大任务');
+        expect(find.descendant(of: header, matching: date), findsOneWidget);
+        expect(find.descendant(of: header, matching: toggle), findsOneWidget);
+        expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
+        expect(date.hitTestable(), findsOneWidget);
+        expect(toggle.hitTestable(), findsOneWidget);
+        expect(
+          tester.getRect(date).right,
+          lessThanOrEqualTo(tester.getRect(toggle).left),
+          reason: '${width.toInt()} 宽日期不得压到切换动作',
+        );
+        expect(
+          tester.getRect(toggle).bottom,
+          lessThanOrEqualTo(tester.getRect(header).bottom + 0.5),
+        );
+        expect(
+          tester.getRect(toggle).height,
+          greaterThanOrEqualTo(48),
+          reason: '${width.toInt()} 宽切换命中区仍至少 48',
+        );
+      }
     });
 
     testWidgets('深色主题同样渲染单一正文与保存勾', (tester) async {
@@ -517,12 +679,122 @@ void main() {
       await pumpJournalPage(tester, repository: repository, draftStore: store);
 
       expect(find.text('未保存的正文'), findsOneWidget);
-      expect(find.textContaining('已恢复本机未保存的草稿'), findsOneWidget);
+      expect(find.textContaining('已恢复上次未保存的内容'), findsOneWidget);
+      expect(find.textContaining('本机'), findsNothing);
       expect(repository.saveCount, 0);
+    });
+
+    testWidgets('离开再返回可见范围会刷新，页眉日期仍是唯一且正确', (tester) async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '服务端正文'),
+      );
+      final FieldPageVisibilityController visibility =
+          FieldPageVisibilityController(visible: true);
+      addTearDown(visibility.dispose);
+      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
+
+      await pumpJournalScopedPage(
+        tester,
+        repository: repository,
+        visibility: visibility,
+        draftStore: store,
+        textScale: 1.0,
+      );
+      expect(repository.todayLoadCount, 1);
+      final Finder header = find.byType(PageHeader);
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.text(journalTestBusinessDateLabel),
+        ),
+        findsOneWidget,
+      );
+
+      visibility.markHidden();
+      await pumpJournalScopedPage(
+        tester,
+        repository: repository,
+        visibility: visibility,
+        draftStore: store,
+        textScale: 1.0,
+      );
+      expect(repository.todayLoadCount, 1);
+
+      visibility.markVisible();
+      await pumpJournalScopedPage(
+        tester,
+        repository: repository,
+        visibility: visibility,
+        draftStore: store,
+        textScale: 1.0,
+      );
+      await pumpRouteFrames(tester);
+
+      expect(repository.todayLoadCount, 2, reason: '返回可见范围后刷新当天日志');
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.text(journalTestBusinessDateLabel),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 
   group('跨日、小屏与长文本', () {
+    testWidgets('跨日时页眉日期仍与编辑器一致，载入今天后随编辑器更新', (tester) async {
+      final TestJournalClock clock = TestJournalClock(journalTestInstant);
+      final JournalFaceController face = JournalFaceController();
+      addTearDown(face.dispose);
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(id: 'jrn-8', body: '昨天正文'),
+      );
+      await pumpJournalScopedPage(
+        tester,
+        repository: repository,
+        clock: clock,
+        face: face,
+      );
+
+      Finder headerDateText(String label) => find.descendant(
+        of: find.byType(PageHeader),
+        matching: find.text(label),
+      );
+
+      expect(headerDateText(journalTestBusinessDateLabel), findsOneWidget);
+      expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
+
+      clock.instant = journalTestInstant.add(const Duration(hours: 16));
+      await tester.enterText(bodyField(), '昨天的补充');
+      await tester.pump();
+
+      // 编辑器仍锚定昨天：页眉日期继续显示昨天，不擅自跳到系统今天。
+      expect(headerDateText(journalTestBusinessDateLabel), findsOneWidget);
+      expect(
+        headerDateText(AppDate.day(journalNextBusinessDate)),
+        findsNothing,
+      );
+      expect(find.textContaining('已跨过当天零点'), findsWidgets);
+      expect(find.textContaining('东八区'), findsNothing);
+
+      await tester.tap(find.text('载入今天'));
+      await pumpRouteFrames(tester);
+      expect(find.text('确认载入今天'), findsOneWidget);
+      await tester.tap(find.text('确认载入今天'));
+      await tester.pumpAndSettle();
+
+      // 载入今天后，页眉与编辑器采用同一新业务日，且没有重复日期。
+      expect(
+        headerDateText(AppDate.day(journalNextBusinessDate)),
+        findsOneWidget,
+      );
+      expect(headerDateText(journalTestBusinessDateLabel), findsNothing);
+      expect(find.text(AppDate.day(journalNextBusinessDate)), findsOneWidget);
+      expect(repository.saveCount, 0);
+    });
+
     testWidgets('跨过东八区日界后保存勾禁用，并给出载入今天入口', (tester) async {
       final TestJournalClock clock = TestJournalClock(journalTestInstant);
       final FakeJournalRepository repository = FakeJournalRepository(
@@ -547,6 +819,7 @@ void main() {
       await pumpRouteFrames(tester);
       expect(repository.saveCount, 0);
       expect(find.textContaining('已跨过当天零点'), findsWidgets);
+      expect(find.textContaining('东八区'), findsNothing);
       expect(find.text('载入今天'), findsOneWidget);
     });
 

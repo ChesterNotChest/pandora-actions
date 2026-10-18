@@ -25,6 +25,12 @@ void main() {
       ),
     );
 
+    // 新建页不常驻解释审核机制；创建结果由后续页面状态说明。
+    expect(find.textContaining('创建成功'), findsNothing);
+    expect(find.textContaining('服务端'), findsNothing);
+    expect(find.textContaining('审核起始层'), findsNothing);
+    expect(find.textContaining('审核通过'), findsNothing);
+
     await tester.enterText(find.byKey(const Key('task-create-name')), '新任务');
     await tester.enterText(find.byKey(const Key('task-create-detail')), '创建详情');
 

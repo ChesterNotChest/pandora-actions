@@ -319,7 +319,7 @@ class JournalEditorController extends ChangeNotifier {
   void beginRewrite() {
     _draft = _draft.copyWith(body: '');
     _fieldErrors = const <JournalField, String>{};
-    _statusMessage = '已清空当天正文；保存后会覆盖当天同一条日志（不新建第二条）。';
+    _statusMessage = '已清空当天正文；保存后会覆盖当天日志。';
     _persistDraft();
     _safeNotify();
   }
@@ -352,7 +352,7 @@ class JournalEditorController extends ChangeNotifier {
     if (!JournalBusinessDay.isSameDay(openBusinessDate, today)) {
       _phase = JournalEditorPhase.dayRolledOver;
       _statusMessage =
-          '已跨过当天零点（东八区）：本页打开的是上一天的内容，这次保存会被拒绝。'
+          '已跨过当天零点：当前编辑的仍是上一天的内容，这次保存会被拒绝。'
           '请载入今天后重新填写。';
       _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
       _safeNotify();
@@ -495,7 +495,7 @@ class JournalEditorController extends ChangeNotifier {
       _draft = stored;
       _fieldErrors = const <JournalField, String>{};
       _openBusinessDate = currentBusinessDate;
-      _statusMessage = '已恢复本机未保存的草稿（尚未保存）。';
+      _statusMessage = '已恢复上次未保存的内容。';
       _lastSubmitStatus = null;
     } else if (!keepDraft) {
       _draft = serverDraft;

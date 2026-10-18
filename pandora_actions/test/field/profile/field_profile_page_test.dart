@@ -163,6 +163,8 @@ void main() {
       '端口',
       '后端',
       '服务端',
+      '存储',
+      '本机',
       '推测',
       'Q-7',
       'Q-8',
@@ -306,20 +308,76 @@ void main() {
       expect(find.text('未填写'), findsNWidgets(3)); // 年龄、电话、MBTI
     });
 
-    testWidgets('概览保留空页眉：无栏目名/返回/刷新，页面仍有标准页眉高度', (tester) async {
+    testWidgets('概览 SafeArea 保留：紧凑留白从安全区下方开始，子页返回栏恢复', (tester) async {
+      setSurface(tester, const Size(390, 844));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.3),
+              padding: const EdgeInsets.only(top: 24),
+              viewPadding: const EdgeInsets.only(top: 24),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: FieldProfilePage(
+            repository: FakeProfileRepository(),
+            clock: fixedClock(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final Finder topWhitespace = find.byKey(
+        FieldProfilePage.topWhitespaceKey,
+      );
+      expect(tester.getRect(topWhitespace).top, 24, reason: '系统 SafeArea 不变');
+      expect(tester.getRect(topWhitespace).height, 24);
+      expect(find.byType(PageHeader), findsNothing);
+
+      await openEdit(tester);
+      final Finder header = find.byType(PageHeader);
+      expect(header, findsOneWidget);
+      expect(
+        tester.getSize(header).height,
+        PageHeader.standardHeight + 24,
+        reason: '子页保留标准返回栏并自行消费系统安全区',
+      );
+      expect(find.byTooltip('返回上一页'), findsOneWidget);
+      expect(
+        find.descendant(of: header, matching: find.text('张三')),
+        findsOneWidget,
+      );
+
+      await tapHeaderBack(tester);
+      expect(find.byType(PageHeader), findsNothing);
+      expect(tester.getRect(topWhitespace).top, 24);
+    });
+
+    testWidgets('概览不保留完整空页眉：24px 紧凑留白，无栏目名/返回/刷新', (tester) async {
       await pumpProfile(tester, repository: FakeProfileRepository());
 
-      final Finder headerFinder = find.byType(PageHeader);
-      expect(headerFinder, findsOneWidget);
+      // 顶层概览不再生成完整空 PageHeader，只保留与首页一致的 24px 留白。
+      expect(find.byType(PageHeader), findsNothing);
       expect(find.byType(AppBar), findsNothing);
-      final PageHeader header = tester.widget<PageHeader>(headerFinder);
-      expect(header.contextLabel, isNull);
-      expect(header.showBack, isFalse);
-      expect(header.actions, isEmpty);
-      expect(tester.getSize(headerFinder).height, PageHeader.standardHeight);
+      final Finder topWhitespace = find.byKey(
+        FieldProfilePage.topWhitespaceKey,
+      );
+      expect(topWhitespace, findsOneWidget);
+      expect(tester.getSize(topWhitespace).height, 24);
       expect(find.byTooltip('返回上一页'), findsNothing);
       expect(find.text('我的'), findsNothing);
       expect(find.byType(PullToRefresh), findsOneWidget);
+      expect(
+        tester.getRect(topWhitespace).bottom,
+        lessThanOrEqualTo(
+          tester
+              .getRect(find.byKey(ProfileOverviewSection.identityRegionKey))
+              .top,
+        ),
+        reason: '概览内容必须从紧凑留白下方开始',
+      );
       // 页眉永不提供刷新动作（公共契约）。
       expect(PageHeader.exposesRefreshAction, isFalse);
     });
@@ -357,6 +415,27 @@ void main() {
       expect(find.text('本月已保存 0 天（共 28 天）'), findsOneWidget);
       expect(find.byKey(ProfileOverviewSection.zeroNoteKey), findsOneWidget);
       expect(find.text('本月统计读取失败'), findsNothing);
+    });
+
+    testWidgets('工作量无法统计时只给短提示，不解释存储契约或后端', (tester) async {
+      final FakeProfileRepository repo = FakeProfileRepository(
+        stats: ProfileMonthlyStats.of(
+          month: february,
+          savedDays: <int>[3],
+          referencedTaskIds: <String>['t-1'],
+          workloadAvailable: false,
+        ),
+      );
+      await pumpProfile(tester, repository: repo);
+
+      expect(find.text('本月工作量暂无法统计。'), findsOneWidget);
+      expect(
+        find.byKey(ProfileOverviewSection.workloadValueKey),
+        findsOneWidget,
+      );
+      expect(find.textContaining('契约'), findsNothing);
+      expect(find.textContaining('后端'), findsNothing);
+      expect(find.textContaining('存储'), findsNothing);
     });
 
     testWidgets('统计读取失败时不显示任何数字（失败与零值可区分）', (tester) async {
@@ -718,15 +797,14 @@ void main() {
 
       await tapHeaderBack(tester);
 
-      // 回到概览：编辑表单消失，子页上下文与返回消失；空页眉仍保留。
+      // 回到概览：编辑表单消失，子页页眉与返回消失；恢复 24px 紧凑留白。
       expect(find.byType(PaperTextField), findsNothing);
-      final PageHeader header = tester.widget<PageHeader>(
-        find.byType(PageHeader),
-      );
-      expect(header.showBack, isFalse);
-      expect(header.contextLabel, isNull);
-      expect(header.actions, isEmpty);
+      expect(find.byType(PageHeader), findsNothing);
       expect(find.byTooltip('返回上一页'), findsNothing);
+      expect(
+        tester.getSize(find.byKey(FieldProfilePage.topWhitespaceKey)).height,
+        24,
+      );
       expect(find.byKey(ProfileOverviewSection.editEntryKey), findsOneWidget);
     });
 

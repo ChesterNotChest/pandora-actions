@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -268,7 +269,15 @@ void main() {
       expect(find.byType(PageHeader), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      expect(find.text('2026.10.12 — 2026.10.18'), findsOneWidget);
+      expect(find.text('2026.10.12—2026.10.18'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byKey(CalendarKeys.weekRange),
+        ),
+        findsOneWidget,
+        reason: '周范围位于真实页眉，正文不重复日期栏',
+      );
       final SemanticsHandle semantics = tester.ensureSemantics();
       final rangeNode = tester.getSemantics(find.byKey(CalendarKeys.weekRange));
       expect(rangeNode.label, contains(AppDate.day(visualDate(2026, 10, 12))));
@@ -326,13 +335,18 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(PageHeader), findsOneWidget);
 
-      final Rect rangeRect = tester.getRect(find.byKey(CalendarKeys.weekRange));
+      final Finder range = find.byKey(CalendarKeys.weekRange);
+      final RenderParagraph rangeParagraph = tester
+          .renderObject<RenderParagraph>(range);
       expect(
-        rangeRect.right,
-        lessThanOrEqualTo(
-          size.width - CalendarMetrics.weekContentPadding + 0.5,
-        ),
+        rangeParagraph.didExceedMaxLines,
+        isFalse,
+        reason: '360 宽 1.3 字号下周范围不得截断',
       );
+      final Rect rangeRect = tester.getRect(range);
+      final Rect headerRect = tester.getRect(find.byType(PageHeader));
+      expect(rangeRect.left, greaterThanOrEqualTo(headerRect.left));
+      expect(rangeRect.right, lessThanOrEqualTo(headerRect.right + 0.5));
       Rect? previous;
       for (final DateTime day in CalendarDateMath.weekDays(
         selectedOctoberDay,

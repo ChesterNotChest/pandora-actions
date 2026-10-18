@@ -359,7 +359,7 @@ void main() {
         '修改本人密码',
         '读取当月活跃度与工作量',
         '退出登录',
-        '清理本机登录信息',
+        '完成退出',
       ];
       for (final String operation in operations) {
         final String message = describeProfileError(

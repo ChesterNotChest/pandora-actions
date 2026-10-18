@@ -185,7 +185,7 @@ void main() {
   });
 
   group('自然换行与内容密度', () {
-    testWidgets('任务两行省略、目标完整换行、日志三行，区标题用 body 档', (WidgetTester tester) async {
+    testWidgets('任务两行省略、目标与今天日志完整换行，区标题用 body 档', (WidgetTester tester) async {
       const String longTitle =
           '推进进行中事项的复盘并完成第三季度经营分析、下季度目标拆解与客户成功分级服务标准同步，覆盖全部区域负责人';
       const String longGoal =
@@ -270,13 +270,13 @@ void main() {
       expect(goalParagraph.size.height, greaterThan(30));
 
       final Text journal = tester.widget<Text>(find.text(longJournal));
-      expect(journal.maxLines, 3);
-      expect(journal.overflow, TextOverflow.ellipsis);
+      expect(journal.maxLines, isNull);
       expect(
         tester
             .renderObject<RenderParagraph>(find.text(longJournal))
             .didExceedMaxLines,
-        isTrue,
+        isFalse,
+        reason: '今天的日志不能在第三行截断，完整正文应可在日志区滚动阅读',
       );
 
       // 首页不再用单行横向跑马灯理解标题/正文。
@@ -314,6 +314,56 @@ void main() {
   });
 
   group('独立滚动与点击可达', () {
+    testWidgets('今天的长日志可在本区读到末句且仍可打开全文', (WidgetTester tester) async {
+      final String body =
+          '${List<String>.filled(30, '完成客户回访并整理反馈，下一步跟进需求确认。').join('\n')}\n末句：已确认交付安排。';
+      final HomeTestRepository repository = _densityRepository()
+        ..journals = <HomeJournalSummary>[
+          HomeJournalSummary(
+            id: 'today-full',
+            businessDate: DateTime(2026, 9, 20),
+            text: body,
+          ),
+        ];
+      final List<String> opened = <String>[];
+      await pumpHomeAudit(
+        tester,
+        repository: repository,
+        viewport: const Size(360, 800),
+        brightness: Brightness.light,
+        textScale: 1.3,
+        actions: _spy(<String>[], opened),
+      );
+      final ScrollableState journal = tester.state<ScrollableState>(
+        _stackScrollerOf(HomeSectionId.recentJournals),
+      );
+      final ScrollableState tasks = tester.state<ScrollableState>(
+        _stackScrollerOf(HomeSectionId.myRelatedTasks),
+      );
+      expect(journal.position.maxScrollExtent, greaterThan(0));
+      expect(tester.widget<Text>(find.text(body)).maxLines, isNull);
+
+      await tester.drag(
+        _stackOf(HomeSectionId.recentJournals),
+        const Offset(0, -220),
+      );
+      await tester.pumpAndSettle();
+      expect(journal.position.pixels, greaterThan(0));
+      expect(tasks.position.pixels, 0);
+      expect(repository.journalCalls, 1);
+
+      journal.position.jumpTo(journal.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final Rect cell = tester.getRect(_cellOf(HomeSectionId.recentJournals));
+      final Rect paragraph = tester.getRect(find.text(body));
+      expect(paragraph.bottom, lessThanOrEqualTo(cell.bottom));
+      expect(paragraph.bottom, greaterThan(cell.top));
+      await tester.tapAt(Offset(paragraph.center.dx, paragraph.bottom - 8));
+      await tester.pump();
+      expect(opened, <String>['today-full']);
+      expect(tester.takeException(), isNull);
+    });
+
     for (final Brightness brightness in <Brightness>[
       Brightness.light,
       Brightness.dark,

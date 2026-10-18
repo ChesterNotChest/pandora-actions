@@ -163,9 +163,7 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
     final TaskDetailView? view = controller.view;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          view == null ? '已提交，任务状态以服务端判定为准。' : '已提交，当前状态：${view.status.label}。',
-        ),
+        content: Text(view == null ? '已提交。' : '已提交，当前状态：${view.status.label}。'),
       ),
     );
   }
@@ -190,12 +188,6 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           PaperSectionTitle(resubmit ? '修改并重新提交' : '编辑任务'),
-          Text(
-            resubmit
-                ? '提交后是否再次进入待审核，由提交时的职位与审核起始层决定。'
-                : '编辑不会直接改写任务状态；已通过任务的内容变更由服务端重新判定是否送审。',
-            style: text.dense,
-          ),
           const SizedBox(height: AppSpace.sm),
           PaperTextField(
             label: '任务名称',

@@ -562,7 +562,8 @@ void main() {
       await second.load();
       expect(second.draft.body, '未保存的正文');
       expect(second.isDirty, isTrue);
-      expect(second.statusMessage, contains('已恢复本机未保存的草稿'));
+      expect(second.statusMessage, contains('已恢复上次未保存的内容'));
+      expect(second.statusMessage, isNot(contains('本机')));
 
       await second.submit();
       expect(store.entryCount, 0);

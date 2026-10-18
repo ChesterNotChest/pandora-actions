@@ -47,7 +47,7 @@ class JournalReadPage extends StatefulWidget {
   /// 导航出口；null 时使用 go_router 真实路由。
   final JournalNavigator? navigator;
 
-  /// 时钟（判断「是不是今天的日志」只影响提示文案）。
+  /// 业务时钟，传给阅读控制器。
   final JournalClock? clock;
 
   @override
@@ -173,15 +173,6 @@ class _JournalReadPageState extends State<JournalReadPage> {
       key: const Key('journal-read-body'),
       padding: const EdgeInsets.all(AppSpace.fieldPage),
       children: <Widget>[
-        if (entry.isSameBusinessDate(
-          JournalBusinessDay.businessDateOf(_clock.now()),
-        )) ...<Widget>[
-          const JournalStatusBanner(
-            message: '这是今天的日志，本视图与历史一样只读；修改请回到日志页的当天编辑区。',
-            tone: JournalBannerTone.info,
-          ),
-          const SizedBox(height: AppSpace.md),
-        ],
         _ReadBodyCard(body: entry.body),
         if (entry.references.isNotEmpty) ...<Widget>[
           const SizedBox(height: AppSpace.md),
@@ -202,7 +193,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
             message:
                 'AI 报告暂时无法生成：'
                 '${entry.reportMessage ?? '未提供失败说明'}。'
-                '日志原文已保存，本页可继续只读查看。',
+                '日志原文已保存。',
           ),
         ],
       ],

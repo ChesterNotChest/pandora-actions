@@ -24,7 +24,7 @@ class AuthSessionProfilePort implements ProfileSessionPort {
     if (revoked) return;
     final AppFailure? failure = controller.state.failure;
     throw ProfileSessionRevokeFailure(
-      failure?.userMessage ?? '服务端未确认会话已撤销，请重试。',
+      failure?.userMessage ?? '退出未完成，请重试。',
       isRetryable: failure?.isRetryable ?? true,
     );
   }
@@ -33,7 +33,7 @@ class AuthSessionProfilePort implements ProfileSessionPort {
   Future<void> clearLocalSession() async {
     if (controller.state.session == null) return;
     throw ProfileSessionRevokeFailure(
-      controller.state.failure?.userMessage ?? '会话尚未撤销，本机凭据保留。',
+      controller.state.failure?.userMessage ?? '退出尚未完成，请重试。',
       isRetryable: true,
     );
   }
@@ -48,7 +48,7 @@ class AuthSessionProfilePort implements ProfileSessionPort {
     );
     if (controller.state.session != null) {
       throw const ProfileSessionRevokeFailure(
-        '密码已修改，但本机会话未能自动退出，请手动重新登录。',
+        '密码已修改，请重新登录。',
         isRetryable: false,
       );
     }

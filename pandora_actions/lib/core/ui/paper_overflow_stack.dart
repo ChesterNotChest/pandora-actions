@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'gesture_arbitration.dart';
 import 'paper_hint.dart';
 
 /// 容器内**纵向堆叠**的条目超出可用高度时，按住上下拖动查看全部条目。
@@ -107,9 +108,15 @@ class _OverflowStackState extends State<OverflowStack> {
       slivers: <Widget>[SliverToBoxAdapter(child: body)],
     );
 
+    // 有滚动余量的格内堆叠是独立滚动区：在顶部、中段、末尾拖动都只滚本条，
+    // 不把整页一起下移。内容不足一屏时标记不生效，仍可从空白处下拉刷新。
+    final Widget interactive = widget.dragEnabled
+        ? IndependentScrollRegion(child: scroller)
+        : scroller;
+
     final Widget sized = widget.maxHeight == null
-        ? scroller
-        : SizedBox(height: widget.maxHeight, child: scroller);
+        ? interactive
+        : SizedBox(height: widget.maxHeight, child: interactive);
 
     // 溢出状态在 build 当帧同步算出：首帧就正确，不依赖帧回调。
     final ScrollOverflow overflow = scrollOverflowOf(_controller);

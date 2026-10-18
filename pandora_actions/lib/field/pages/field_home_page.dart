@@ -232,14 +232,14 @@ class _FieldHomePageState extends State<FieldHomePage> {
     // 放在框架内部后，通知只落在正在构建的那棵子树上，是框架允许的。
     final VoidCallback? createTask = _actions?.openTaskCreate;
     return FieldPageFrame(
-      // 首页明确例外：不再渲染完整 PageHeader，顶部 48px 空白操作区由
+      // 首页明确例外：不再渲染完整 PageHeader，顶部 24px 空白操作区由
       // 页面自己提供；安全区、下拉刷新、可见性与生命周期仍由框架承载。
       showAppBar: false,
       isVisible: visible,
       // 刷新只用共用下拉手势（阈值与反馈由 PullToRefresh 唯一定义）。
       onRefresh: _controller.refreshAll,
       onVisibilityChanged: _controller.setVisible,
-      // 顶部操作区已包含原 16px 顶部内边距 + 约 30px 呼吸区，因此不再叠加
+      // 顶部操作区已包含原 16px 顶部内边距与紧凑呼吸区，因此不再叠加
       // 顶部 padding；左右与底部仍沿用页面边距。
       padding: const EdgeInsets.fromLTRB(
         AppSpace.fieldPage,
@@ -247,47 +247,65 @@ class _FieldHomePageState extends State<FieldHomePage> {
         AppSpace.fieldPage,
         AppSpace.fieldPage,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: <Widget>[
-          SizedBox(
-            key: FieldHomePage.topActionKey,
-            height: _homeTopActionHeight,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: createTask == null
-                  ? const SizedBox.shrink()
-                  : _HomeCreateButton(onPressed: createTask),
-            ),
-          ),
-          Expanded(
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (BuildContext context, Widget? child) => HomeFourGrid(
-                controller: _controller,
-                onOpenTask: _openTask,
-                onOpenJournal: _openJournal,
-                onWriteJournal: _actions == null ? null : _writeJournal,
-                cellScrollControllers: _cellScrollControllers,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const SizedBox(
+                key: FieldHomePage.topActionKey,
+                height: _homeTopActionHeight,
               ),
-            ),
+              Expanded(
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (BuildContext context, Widget? child) =>
+                      HomeFourGrid(
+                        controller: _controller,
+                        onOpenTask: _openTask,
+                        onOpenJournal: _openJournal,
+                        onWriteJournal: _actions == null ? null : _writeJournal,
+                        cellScrollControllers: _cellScrollControllers,
+                      ),
+                ),
+              ),
+            ],
           ),
+          if (createTask != null)
+            Positioned(
+              top: 0,
+              right: 0,
+              // 命中区必须在实际父布局内；OverflowBox 只能画出超界部分，
+              // 无法让越过 24px 父框的触点命中。透明下半部覆盖正文边角，
+              // 可视圆仍完整位于顶部留白内。
+              child: _HomeCreateButton(onPressed: createTask),
+            ),
         ],
       ),
     );
   }
 }
 
-/// 首页顶部操作区高度：原页眉 60 的一半 + 原顶部内边距，合计约 48。
+/// 首页顶部操作区高度：在当前 48px 紧凑顶部基础上再收一半。
 ///
-/// 它同时是圆按钮的 48px 命中区底座；没有新建任务动作时保留同一高度，
-/// 避免四区位置随权限/外壳动作变化而跳动。
-const double _homeTopActionHeight = 48;
+/// 无动作时同样保留 24px 留白，避免四区位置随权限/外壳动作变化而跳动。
+/// 新建按钮的可视小圆收缩到 24px 以完整落在留白内；命中区仍保持 48px，
+/// 通过页内浮层保留完整命中范围，不让视觉圆覆盖四区内容。
+const double _homeTopActionHeight = 24;
 
-/// 首页专属的小圆形新建入口：36px 可视圆 + 48px 命中区。
+/// 首页新建入口的触控命中边长（不随顶部留白收缩）。
+const double _homeCreateHitSize = 48;
+
+/// 首页新建入口的可视小圆直径；完整落在 24px 留白内，不压四区内容。
+const double _homeCreateVisualSize = 24;
+
+/// 24px 可视圆内的加号视觉尺寸。
+const double _homeCreateGlyphSize = 16;
+
+/// 首页专属的小圆形新建入口：24px 可视圆 + 48px 命中区。
 ///
 /// 纸面底色、细墨线轮廓、极轻浮起；无文字标题，语义与 tooltip 仍为
-/// 「新建任务」。它位于顶部留白右侧，不覆盖四区内容。
+/// 「新建任务」。它位于顶部留白右侧，可视圆不覆盖四区内容。
 class _HomeCreateButton extends StatelessWidget {
   const _HomeCreateButton({required this.onPressed});
 
@@ -304,14 +322,15 @@ class _HomeCreateButton extends StatelessWidget {
       child: Tooltip(
         message: '新建任务',
         child: SizedBox(
-          width: _homeTopActionHeight,
-          height: _homeTopActionHeight,
+          width: _homeCreateHitSize,
+          height: _homeCreateHitSize,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onPressed,
-              child: Center(
+              child: Align(
+                alignment: Alignment.topCenter,
                 child: Material(
                   color: colors.paper,
                   elevation: 1,
@@ -324,12 +343,12 @@ class _HomeCreateButton extends StatelessWidget {
                   ),
                   child: const SizedBox(
                     key: FieldHomePage.createTaskVisualKey,
-                    width: 36,
-                    height: 36,
+                    width: _homeCreateVisualSize,
+                    height: _homeCreateVisualSize,
                     child: Center(
                       child: PaperIcon(
                         PaperGlyph.plus,
-                        size: AppIconSize.action,
+                        size: _homeCreateGlyphSize,
                       ),
                     ),
                   ),

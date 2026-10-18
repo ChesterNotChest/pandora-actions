@@ -24,8 +24,9 @@ import 'support/journal_test_support.dart';
 
 /// 生产组件 + 真实外壳约束 + 内嵌 NotoSansSC/MaterialIcons 的 v3 视觉证据。
 ///
-/// 图片写到仓库根目录 `.cache/ui-audit/implementation-v3/journal/`。比较器只负责
-/// 落 PNG 供主 Agent 目视检查；布局、可点击性、文本结构由断言守住。
+/// 图片写到仓库根目录 `.cache/ui-audit/field-header-followup/journal-final/`
+/// （页眉日期调整后的新证据；旧 `implementation-v3/journal/` 保留不覆盖）。
+/// 比较器只负责落 PNG 供主 Agent 目视检查；布局、可点击性、文本结构由断言守住。
 
 Future<void> _loadFonts() async {
   final ByteData noto = await rootBundle.load('assets/fonts/NotoSansSC-VF.ttf');
@@ -298,7 +299,7 @@ Future<void> _capture(
 ) async {
   final GoldenFileComparator previous = goldenFileComparator;
   final Directory output = Directory(
-    '${_repositoryRoot().path}/.cache/ui-audit/implementation-v3/journal',
+    '${_repositoryRoot().path}/.cache/ui-audit/field-header-followup/journal-final',
   )..createSync(recursive: true);
   goldenFileComparator = _ImageComparator(output);
   addTearDown(() => goldenFileComparator = previous);
@@ -363,6 +364,15 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      find.descendant(
+        of: find.byType(PageHeader),
+        matching: find.text(journalTestBusinessDateLabel),
+      ),
+      findsOneWidget,
+      reason: '当天日期应位于实际页眉',
+    );
+    expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
     expect(find.text('正文'), findsOneWidget);
     expect(find.text('当天工作'), findsNothing);
     expect(find.text('后续计划'), findsNothing);

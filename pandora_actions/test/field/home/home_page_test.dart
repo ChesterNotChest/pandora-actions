@@ -65,7 +65,7 @@ void main() {
       expect(first.height, greaterThan(0));
     });
 
-    testWidgets('首页无完整页眉：无动作仍保留 48 高顶部空白，四区从其下开始', (WidgetTester tester) async {
+    testWidgets('首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始', (WidgetTester tester) async {
       await tester.pumpWidget(host(_readyRepository()));
       await _flush(tester);
 
@@ -78,7 +78,7 @@ void main() {
 
       final Finder topAction = find.byKey(FieldHomePage.topActionKey);
       expect(topAction, findsOneWidget);
-      expect(tester.getSize(topAction).height, 48);
+      expect(tester.getSize(topAction).height, 24);
       expect(find.byTooltip('新建任务'), findsNothing);
       expect(
         tester.getRect(topAction).bottom,
@@ -86,7 +86,9 @@ void main() {
       );
     });
 
-    testWidgets('首页顶部圆形新建按钮：36px 可视、48px 命中，不遮四区', (WidgetTester tester) async {
+    testWidgets('首页顶部圆形新建按钮：24px 可视、48px 命中，视觉不遮四区', (
+      WidgetTester tester,
+    ) async {
       int created = 0;
       final FieldPageActions actions = FieldPageActions(
         openTaskDetail: (_) {},
@@ -99,23 +101,35 @@ void main() {
       await _flush(tester);
 
       expect(find.byType(PageHeader), findsNothing);
-      expect(
-        tester.getSize(find.byKey(FieldHomePage.createTaskVisualKey)),
-        const Size(36, 36),
+      final Size visualSize = tester.getSize(
+        find.byKey(FieldHomePage.createTaskVisualKey),
       );
+      expect(visualSize, const Size(24, 24));
       final Finder button = find.byTooltip('新建任务');
       expect(button, findsOneWidget);
       final Rect hit = tester.getRect(button);
       expect(hit.width, greaterThanOrEqualTo(48));
       expect(hit.height, greaterThanOrEqualTo(48));
+
+      // 视觉小圆完整落在 24px 留白内，不覆盖四区内容；48px 命中区用透明
+      // 外框向上、下扩展，不改变四区起点。
+      final Rect topAction = tester.getRect(
+        find.byKey(FieldHomePage.topActionKey),
+      );
+      final Rect visual = tester.getRect(
+        find.byKey(FieldHomePage.createTaskVisualKey),
+      );
+      expect(visual.top, greaterThanOrEqualTo(topAction.top - 0.5));
+      expect(visual.bottom, lessThanOrEqualTo(topAction.bottom + 0.5));
       expect(
-        hit.bottom,
+        visual.bottom,
         lessThanOrEqualTo(tester.getRect(find.byType(HomeFourGrid)).top + 0.5),
-        reason: '顶部按钮不得覆盖四区内容',
+        reason: '圆形视觉不得盖住四区内容',
       );
 
-      // 点命中区边缘（在 36px 可视圆之外）也应触发，证明命中区不是 36。
-      await tester.tapAt(hit.topLeft + const Offset(2, 2));
+      // 点命中区左侧边缘（在 24px 可视圆之外、24px 留白高度内）也应触发，
+      // 证明命中区不是可视圆的 24px。
+      await tester.tapAt(hit.centerLeft + const Offset(2, 0));
       await tester.pump();
       expect(created, 1);
     });
@@ -680,9 +694,28 @@ void main() {
         for (final HomeSectionId id in HomeSectionId.values)
           id: _rectOf(tester, id),
       };
-      final TestGesture gesture = await tester.startGesture(
-        tester.getCenter(_stackOf(cell)),
+
+      // 从**完整落在格内视口中的任务**起手：几何中心可能落在条目间隙，
+      // 间隙不属于滚动视图命中路径，会被误判成页面下拉。这里断言的是
+      // 「从格内条目中段下滑只滚该格」本身，不应依赖固定几何中心。
+      final Rect viewport = tester.getRect(_stackOf(cell));
+      Offset start = Offset.zero;
+      final Finder tiles = find.descendant(
+        of: cell,
+        matching: find.byType(HomeTaskTile),
       );
+      for (int i = 0; i < tiles.evaluate().length; i++) {
+        final Finder tile = tiles.at(i);
+        final Rect rect = tester.getRect(tile);
+        if (rect.top >= viewport.top - 1 &&
+            rect.bottom <= viewport.bottom + 1) {
+          start = tester.getCenter(tile);
+          break;
+        }
+      }
+      expect(start, isNot(Offset.zero), reason: '应至少有一条完整落在格内视口中');
+
+      final TestGesture gesture = await tester.startGesture(start);
       await gesture.moveBy(const Offset(0, 24));
       await tester.pump();
       await gesture.moveBy(const Offset(0, 50));

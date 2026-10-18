@@ -42,16 +42,16 @@ class ProfileApiRepository implements ProfileRepository {
       final ProfileUser current = _cachedProfile ?? await readOwnProfile();
       final Map<String, String> clearingErrors = <String, String>{
         if (current.age != null && draft.ageText.trim().isEmpty)
-          'age': '当前后端暂不支持清空已填写的年龄，请保留原值或填写新值。',
+          'age': '年龄不能留空，请填写或保留原值。',
         if ((current.phone ?? '').isNotEmpty && draft.phone.trim().isEmpty)
-          'phone': '当前后端暂不支持清空已填写的电话，请保留原值或填写新值。',
+          'phone': '电话号码不能留空，请填写或保留原值。',
         if ((current.mbti ?? '').isNotEmpty && draft.mbti.trim().isEmpty)
-          'mbti': '当前后端暂不支持清空已填写的 MBTI，请保留原值或填写新值。',
+          'mbti': 'MBTI 不能留空，请填写或保留原值。',
       };
       if (clearingErrors.isNotEmpty) {
         throw ProfileFailure(
           ProfileFailureKind.validation,
-          message: '服务端当前不支持清空已填写的可选资料字段。',
+          message: '请检查标出的字段。',
           fieldErrors: clearingErrors,
         );
       }

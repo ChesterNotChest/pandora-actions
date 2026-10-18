@@ -18,13 +18,26 @@ class JournalLayout {
   /// 布局约束不可有限取值时的兜底高度（例如无约束的测试容器）。
   static const double fallbackExtent = 640;
 
-  /// 已引用任务 Tag 云的高度上限；超出后区内纵向滚动，不让整页无限长高。
-  static const double referenceTagAreaMaxHeight = 132;
+  /// 已引用任务内容区的**固定运行高度**。
+  ///
+  /// 112 = 两整行 44dp 触控槽（88）加 24dp 下一行露出，提示还可以继续滑动；
+  /// 不随引用条数变化，空态也占同一高度，避免区域忽高忽低把历史入口推走。
+  /// 360×800 小屏与 1.3 字号下仍能完整显示两行 Tag，不靠压缩字号换取空间。
+  static const double referenceAreaHeight = 112;
+
+  /// 兼容旧名：原“最大高度”现在就是固定运行高度。
+  static const double referenceTagAreaMaxHeight = referenceAreaHeight;
+
+  /// 单个引用 Tag 的固定布局槽高，内含至少 44dp 的移除触控区。
+  ///
+  /// 视觉胶囊可以比槽更矮（约 32–36dp），但点击/移除/读屏命中的外包络
+  /// 不得小于该值，槽内垂直居中以缩小的视觉换取更轻的密度。
+  static const double referenceTagSlotHeight = 44;
 
   /// 单个引用 Tag 的最大宽度；长任务名在 Tag 内单行横拖/自动滚动看全。
   static const double referenceTagMaxWidth = 200;
 
-  /// 引用选择页顶部已选 Tag 区域的高度上限。
+  /// 引用选择页顶部已选 Tag 区域的固定高度。
   static const double pickerSelectedTagMaxHeight = 110;
 
   /// 历史列表分页大小。

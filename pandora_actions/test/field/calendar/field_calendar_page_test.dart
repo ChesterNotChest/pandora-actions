@@ -8,6 +8,7 @@ import 'package:pandora_actions/field/features/calendar/calendar_date_math.dart'
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 
 import 'calendar_test_support.dart';
 
@@ -552,13 +553,20 @@ void main() {
       for (final DateTime day in week) {
         expect(find.byKey(CalendarKeys.weekDayHeader(day)), findsOneWidget);
       }
-      // 日期表头用完整日粒度格式（周范围行），列内用 `DD` 日号 + 星期，
-      // 避免 7 列并排时 `YYYY.MM.DD` 相互覆盖。
+      // 日期范围在实际 PageHeader 内；正文日期轴只用 `DD` 日号 + 星期。
       expect(
         find.text(
-          '${AppDate.dayShort(week.first)} — ${AppDate.dayShort(week.last)}',
+          '${AppDate.dayShort(week.first)}—${AppDate.dayShort(week.last)}',
         ),
         findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byKey(CalendarKeys.weekRange),
+        ),
+        findsOneWidget,
+        reason: '周范围必须实际位于页眉，正文不另占日期栏',
       );
       expect(find.text(AppDate.weekdayLabel(week.first.weekday)), findsWidgets);
       expect(find.text('${week.first.day}'), findsOneWidget);
@@ -935,11 +943,10 @@ void main() {
       final List<DateTime> week = CalendarDateMath.weekDays(day);
       final int callsBefore = repository.calls;
 
-      // 从状态浮层之外的页面空白区下拉：页面正文面整体接收手势，
-      // 触点不必落在网格、任务条或卡片上。
-      final Offset blankArea = tester.getCenter(
-        find.byKey(CalendarKeys.weekRange),
-      );
+      // 从周视图正文左上角的空白边距下拉：周范围已在页眉，正文不再有
+      // 日期栏可作触点；这里验证页面正文面仍整体接收刷新手势。
+      final Offset blankArea =
+          tester.getTopLeft(find.byType(CalendarWeekView)) + const Offset(2, 2);
       await tester.dragFrom(blankArea, const Offset(0, 220));
       await tester.pump();
       await tester.pump();

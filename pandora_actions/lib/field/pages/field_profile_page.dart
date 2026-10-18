@@ -24,9 +24,10 @@ import '../navigation/field_routes.dart';
 /// 业务数据端口未注入时使用**显式失败**实现——
 /// 不返回假数据、不把「没有接口」显示成「没有记录」，也不伪造写入或退出成功。
 ///
-/// 视觉与交互基线全部取自 `core/ui/paper_ui.dart`：`FieldPageFrame`（页眉 + 统一
-/// 下拉刷新）、`PageHeader`（子页返回 + 真实上下文，页眉不放刷新）、`PaperCard` /
-/// `PaperButton` / `PaperIcon` / `AsyncRegion` / `PaperTextField` / `ReadOnlyText`。
+/// 视觉与交互基线全部取自 `core/ui/paper_ui.dart`：`FieldPageFrame`（概览为
+/// 24px 紧凑顶部留白、子页为标准页眉 + 统一 `PullToRefresh`）、`PageHeader`
+/// （子页返回 + 真实上下文，页眉不放刷新）、`PaperCard` / `PaperButton` /
+/// `PaperIcon` / `AsyncRegion` / `PaperTextField` / `ReadOnlyText`。
 ///
 /// 主类可 `const` 构造；`repository` 可选注入，与前端导航 owner 公布的槽位签名一致。
 class FieldProfilePage extends StatefulWidget {
@@ -38,6 +39,14 @@ class FieldProfilePage extends StatefulWidget {
     this.section = ProfileSection.overview,
     this.onSignedOut,
   });
+
+  /// 概览顶部紧凑留白的稳定标识（高度与首页顶部留白一致）。
+  static const Key topWhitespaceKey = ValueKey<String>(
+    'field-profile-top-whitespace',
+  );
+
+  /// 概览顶部紧凑留白高度，与首页一致。
+  static const double topWhitespaceHeight = 24;
 
   /// 应用层数据端口；`null` → 未连接真实后端的显式失败实现。
   final ProfileRepository? repository;
@@ -155,8 +164,8 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
     GoRouter.maybeOf(context)?.go(FieldRoutes.login);
   }
 
-  /// 页眉：概览交给 `FieldPageFrame` 保留空页眉（无栏目名、无返回、无刷新），
-  /// 子页只保留返回与真实上下文（本人姓名）。
+  /// 页眉：概览不渲染完整空页眉，只保留与首页一致的 24px 紧凑顶部；
+  /// 子页保留返回与真实上下文（本人姓名）。
   PageHeader? _header() {
     switch (_section) {
       case ProfileSection.overview:
@@ -176,7 +185,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
     final bool confirmed = await showPaperConfirmDialog(
       context,
       title: '退出登录？',
-      message: '退出后需要重新登录；本机的登录信息与个人数据缓存会在退出成功后清除。',
+      message: '退出后需要重新登录。',
       confirmLabel: '确认退出',
       cancelLabel: '取消',
       danger: true,
@@ -200,6 +209,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
   Widget build(BuildContext context) {
     // 改密页没有可重新读取的服务端数据（密码不回显），故不接刷新手势。
     final bool refreshable = _section != ProfileSection.password;
+    final bool overview = _section == ProfileSection.overview;
 
     // 子页按返回键回到概览，而不是把整个页面弹出。
     //
@@ -215,26 +225,40 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
           if (_section != ProfileSection.overview) _closeSection();
         },
         child: FieldPageFrame(
+          // 概览是顶层入口：不渲染完整空页眉，只在安全区之后保留 24px
+          // 紧凑顶部；子页恢复标准 PageHeader（返回 + 本人姓名）。
+          showAppBar: !overview,
           header: _header(),
           // 概览是顶层入口，不需要返回导航。
           showBackWhenNoHeader: false,
           isVisible: _visible,
           onRefresh: refreshable ? _refresh : null,
           child: switch (_section) {
-            ProfileSection.overview => ProfileOverviewSection(
-              controller: _controller,
-              onOpenEdit: () => _openSection(ProfileSection.edit),
-              onOpenPassword: () => _openSection(ProfileSection.password),
-              onLogoutPressed: () {
-                _requestLogout();
-              },
-              onRetryLogout: () {
-                _confirmLogout();
-              },
-              onRetryData: () {
-                _refresh();
-              },
-              onSignIn: _goToLogin,
+            ProfileSection.overview => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const SizedBox(
+                  key: FieldProfilePage.topWhitespaceKey,
+                  height: FieldProfilePage.topWhitespaceHeight,
+                ),
+                Expanded(
+                  child: ProfileOverviewSection(
+                    controller: _controller,
+                    onOpenEdit: () => _openSection(ProfileSection.edit),
+                    onOpenPassword: () => _openSection(ProfileSection.password),
+                    onLogoutPressed: () {
+                      _requestLogout();
+                    },
+                    onRetryLogout: () {
+                      _confirmLogout();
+                    },
+                    onRetryData: () {
+                      _refresh();
+                    },
+                    onSignIn: _goToLogin,
+                  ),
+                ),
+              ],
             ),
             // 修改资料页同样可下拉刷新：读取结果不会覆盖未保存草稿。
             ProfileSection.edit => ProfileEditSection(

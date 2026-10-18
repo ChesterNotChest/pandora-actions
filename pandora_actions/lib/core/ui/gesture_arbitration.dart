@@ -102,6 +102,88 @@ bool hasLiveScrollableInPath(Iterable<HitTestEntry<HitTestTarget>> path) {
   return false;
 }
 
+/// 页面内**独立消费纵向拖动**的内容区边界。
+///
+/// 页面主内容仍然负责「起点继续下拉 → 刷新」；但落在本区域内的手势应完全
+/// 由区域自己的滚动视图处理，即使它当前就在起点也不让整页下移或触发刷新。
+/// 典型用法是日志引用 Tag 云、格内任务堆叠等**固定高度、可独立滑动**的区块。
+///
+/// 只标记「确实有滚动余量」的区域：区域内的内容不足一屏时，下拉仍按空白/短页
+/// 处理，可以由 [PullToRefresh] 接收。判断由
+/// [hasIndependentScrollWithExtentInPath] 根据真实命中路径与滚动位置完成，
+/// 不靠全局 [NeverScrollableScrollPhysics] 或抢先注册 pointer 识别器。
+class IndependentScrollRegion extends SingleChildRenderObjectWidget {
+  const IndependentScrollRegion({
+    super.key,
+    required super.child,
+    this.controller,
+  });
+
+  /// 非 sliver 滚动视图（如长文本与输入框）可直接提供滚动位置。
+  final ScrollController? controller;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderIndependentScrollRegion(controller);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    (renderObject as _RenderIndependentScrollRegion).controller = controller;
+  }
+}
+
+class _RenderIndependentScrollRegion extends RenderProxyBox {
+  _RenderIndependentScrollRegion(this.controller);
+
+  ScrollController? controller;
+  // 命中自己只是为了把边界写进 HitTestResult 供刷新仲裁读取；
+  // 不参与手势竞技场，不吞点击，也不改变子树的布局与滚动。
+  @override
+  bool hitTestSelf(Offset position) => true;
+}
+
+/// 命中路径上是否有「带可滚动余量的独立滚动区域」。
+///
+/// 命中路径由深到浅排列：区域内的滚动视图一定先于区域边界出现，外层页面
+/// 滚动视图则在其后。因此只累计区域边界**之前**的纵向滚动余量，避免把外层
+/// 页面的滚动范围误算成区域内可滚动，导致短内容区域永远无法下拉刷新。
+bool hasIndependentScrollWithExtentInPath(
+  Iterable<HitTestEntry<HitTestTarget>> path,
+) {
+  bool hasVerticalScrollExtent = false;
+  for (final HitTestEntry<HitTestTarget> entry in path) {
+    final Object target = entry.target;
+    if (target is _RenderIndependentScrollRegion) {
+      if (target.controller?.hasClients ?? false) {
+        for (final ScrollPosition position in target.controller!.positions) {
+          if (position.hasContentDimensions &&
+              position.axis == Axis.vertical &&
+              position.physics.shouldAcceptUserOffset(position) &&
+              position.maxScrollExtent > position.minScrollExtent + 0.5) {
+            return true;
+          }
+        }
+      }
+      return hasVerticalScrollExtent;
+    }
+    if (target is! RenderViewportBase) continue;
+    final ViewportOffset offset = target.offset;
+    if (offset is! ScrollPosition ||
+        !offset.hasPixels ||
+        !offset.hasContentDimensions ||
+        offset.axis != Axis.vertical) {
+      continue;
+    }
+    if (offset.maxScrollExtent > offset.minScrollExtent + 0.5) {
+      hasVerticalScrollExtent = true;
+    }
+  }
+  return false;
+}
+
 /// 命中路径上是否有滚动视图**仍能朝自己的纵向起点滚动**。
 ///
 /// 判据只有一条：该滚动视图自身还能向起点方向移动（`pixels > minScrollExtent`）。

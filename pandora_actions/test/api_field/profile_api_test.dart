@@ -168,7 +168,13 @@ void main() {
               (ProfileFailure f) => f.fieldErrors.keys,
               'fieldErrors keys',
               contains('age'),
-            ),
+            )
+            .having(
+              (ProfileFailure f) => f.fieldErrors['age'],
+              'age error',
+              '年龄不能留空，请填写或保留原值。',
+            )
+            .having((ProfileFailure f) => f.message, 'message', '请检查标出的字段。'),
       ),
     );
     expect(harness.requests.length, 1);

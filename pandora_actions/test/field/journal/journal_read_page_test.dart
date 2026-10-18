@@ -101,7 +101,7 @@ void main() {
         navigator: navigator,
       );
 
-      expect(find.textContaining('这是今天的日志'), findsOneWidget);
+      expect(find.textContaining('这是今天的日志'), findsNothing);
       expect(find.text('今天的原文'), findsOneWidget);
       expect(find.text('保存修改'), findsNothing);
       expect(find.text('整篇重写'), findsNothing);

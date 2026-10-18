@@ -6,7 +6,7 @@
 ///
 /// 首页局部例外：任务标题、目标原文与日志正文允许自然换行，不再依赖单行
 /// 横向自动滚动；任务标题最多两行、超出明确省略并可在详情查看全文，目标原文
-/// 完整换行，日志正文最多三行并可点开全文。任务着色仍统一使用
+/// 完整换行，今天的日志完整换行并由日志区独立滚动。任务着色仍统一使用
 /// [AppColors.taskTint] 与 [TaskColor]，不复制配色或另建状态表达。
 library;
 
@@ -122,7 +122,7 @@ class HomeTaskTile extends StatelessWidget {
 /// 右下：一条本人日志摘要（业务日期 + 原文摘要）。
 ///
 /// 摘要只读；点击进入日志页的只读全文（复用 `frontend--field-journal` 的视图），
-/// 主页**不提供编辑**，也不覆盖日志页已有草稿。正文最多三行，完整内容点开全文。
+/// 主页**不提供编辑**，也不覆盖日志页已有草稿。正文自然换行，超出时在本区滚动。
 class HomeJournalTile extends StatelessWidget {
   const HomeJournalTile({
     super.key,
@@ -165,12 +165,7 @@ class HomeJournalTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpace.xxs),
-                Text(
-                  journal.text,
-                  style: text.dense,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(journal.text, style: text.dense, softWrap: true),
               ],
             ),
           ),

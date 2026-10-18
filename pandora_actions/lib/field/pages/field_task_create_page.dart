@@ -164,7 +164,6 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
         padding: const EdgeInsets.all(AppSpace.fieldPage),
         children: <Widget>[
           const PaperSectionTitle('新建任务'),
-          Text('创建成功后是否进入待审核由服务端按审核起始层判定；创建成功不等于审核通过。', style: text.dense),
           const SizedBox(height: AppSpace.md),
           PaperCard(
             child: Column(
