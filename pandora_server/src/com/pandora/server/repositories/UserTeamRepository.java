@@ -9,6 +9,7 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -61,6 +62,14 @@ public interface UserTeamRepository extends Repository<UserTeam, Long> {
 
     /** 按用户读取有效团队归属，按行标识稳定排序。 */
     Page<UserTeam> findByUserIdAndDisabledFalseOrderByIdAsc(Long userId, Pageable pageable);
+
+    /**
+     * 按用户读取全部有效团队归属，供用户详情的只读投影使用。
+     *
+     * <p>与分页版本共用同一条活动关系条件；返回值仍按行标识稳定排序，调用方再按
+     * 团队标识组织输出，不改变归属事实。
+     */
+    List<UserTeam> findAllByUserIdAndDisabledFalseOrderByIdAsc(Long userId);
 
     /**
      * 该用户在给定团队集合中是否有一条有效成员关系。

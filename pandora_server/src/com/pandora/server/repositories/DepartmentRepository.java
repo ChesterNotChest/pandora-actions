@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -52,4 +54,20 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
 
     /** 部门数：只计未逻辑删除的记录。 */
     long countByStatus(RecordStatus status);
+
+    /**
+     * 按标识批量读取仍有效的部门。
+     *
+     * <p>供用户详情把多条成员关系一次映射为部门摘要，避免逐条查询；调用方只在
+     * 已确认关系有效后使用，本方法不改变关系状态。
+     */
+    List<Department> findByDeptIdInAndStatus(Collection<Integer> deptIds, RecordStatus status);
+
+    /**
+     * 按负责人读取仍有效的部门。
+     *
+     * <p>供职位变更前的组织上限判定使用：负责人关系与部门成员关系是两类事实，
+     * 不能从用户—部门关系反推。
+     */
+    List<Department> findByLeaderIdAndStatus(Long leaderId, RecordStatus status);
 }

@@ -1,0 +1,165 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.controller.GlobalExceptionHandler;
+import com.pandora.server.controller.UserController;
+import com.pandora.server.ports.CurrentActorPort;
+import com.pandora.server.requests.DepartmentSummary;
+import com.pandora.server.requests.TeamSummary;
+import com.pandora.server.schema.Position;
+import com.pandora.server.schema.User;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.List;
+import java.util.Locale;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 用户 HTTP 合同：MBTI 在后端拦截非法值、详情返回组织归属、职位变更受组织上限约束。
+ *
+ * <p>控制器、异常处理与服务层都是生产实现；只把用户存储、权限矩阵和组织归属事实
+ * 换成内存替身。它验证的是「绕过前端直接发 HTTP」也走同一条校验链。
+ */
+class UserControllerTest {
+
+    private final InMemoryUserRepository users = new InMemoryUserRepository();
+    private final FakeUserAffiliationFacts affiliationFacts = new FakeUserAffiliationFacts();
+
+    private User admin;
+    private User target;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        admin = users.saveWithPassword(new User("root", "管理员", Position.ADMIN), "initial-password");
+        target = users.saveWithPassword(new User("target", "目标", Position.STAFF), "initial-password");
+        CurrentActorPort actors = authorization -> admin.getId();
+        PermissionService permissions = new PermissionService(
+                new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
+        UserService userService = new UserService(users, permissions, ignored -> {
+        }, affiliationFacts);
+        mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    private String userJson(String username, String realName, String position, String mbti) {
+        return "{\"username\":\"" + username + "\",\"realName\":\"" + realName
+                + "\",\"age\":28,\"position\":\"" + position + "\",\"phone\":null,\"mbti\":\""
+                + mbti + "\"}";
+    }
+
+    @Test
+    @DisplayName("HTTP 绕过前端：ABCD 建立返回 400 且不写入")
+    void invalidMbtiOnCreateIsRejectedOverHttp() throws Exception {
+        mvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(userJson("newbie", "新同事", "员工", "ABCD")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.mbti").exists());
+
+        assertTrue(users.findByUsername("newbie").isEmpty());
+    }
+
+    @Test
+    @DisplayName("HTTP 绕过前端：EEEE 更新返回 400 且目标资料不变")
+    void invalidMbtiOnUpdateIsRejectedWithoutWriteOverHttp() throws Exception {
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"realName\":\"不应写入\",\"mbti\":\"EEEE\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.mbti").exists());
+
+        User stored = users.findById(target.getId()).orElseThrow();
+        assertEquals("目标", stored.getRealName());
+        assertNull(stored.getMbti());
+    }
+
+    @Test
+    @DisplayName("HTTP：十六型逐一大写规范化，空串清空但缺省保持原值")
+    void allSixteenMbtiTypesAreAcceptedOverHttpAndBlankClears() throws Exception {
+        List<String> types = List.of(
+                "istj", "isfj", "infj", "intj",
+                "istp", "isfp", "infp", "intp",
+                "estp", "esfp", "enfp", "entp",
+                "estj", "esfj", "enfj", "entj");
+
+        for (String type : types) {
+            mvc.perform(put("/api/users/" + target.getId())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"mbti\":\"" + type + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.mbti").value(type.toUpperCase(Locale.ROOT)));
+        }
+
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mbti\":\"\"}"))
+                .andExpect(status().isOk());
+        assertNull(users.findById(target.getId()).orElseThrow().getMbti());
+
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mbti\":\"ENFJ\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"realName\":\"目标\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mbti").value("ENFJ"));
+    }
+
+    @Test
+    @DisplayName("HTTP 详情：返回有效部门/团队归属与团队所属部门标识")
+    void detailReturnsAffiliationProjectionOverHttp() throws Exception {
+        affiliationFacts
+                .withDepartments(new DepartmentSummary(10, "研发部", 7L))
+                .withTeams(new TeamSummary(100, "平台组", 10, 7L));
+
+        mvc.perform(get("/api/users/" + target.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.departments[0].deptId").value(10))
+                .andExpect(jsonPath("$.data.departments[0].deptName").value("研发部"))
+                .andExpect(jsonPath("$.data.teams[0].teamId").value(100))
+                .andExpect(jsonPath("$.data.teams[0].teamName").value("平台组"))
+                .andExpect(jsonPath("$.data.teams[0].deptId").value(10));
+    }
+
+    @Test
+    @DisplayName("HTTP 职位变更：组织上限不满足返回 400 position，且资料与关系不变")
+    void positionChangeRejectedOverHttp() throws Exception {
+        affiliationFacts
+                .withTeams(new TeamSummary(100, "平台组", 10, 7L))
+                .withPositionFits(false);
+
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"realName\":\"不应写入\",\"position\":\"部门老总\",\"mbti\":\"ENFJ\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.position").exists());
+
+        User stored = users.findById(target.getId()).orElseThrow();
+        assertEquals(Position.STAFF, stored.getPosition());
+        assertEquals("目标", stored.getRealName());
+        assertNull(stored.getMbti());
+    }
+}

@@ -1,6 +1,8 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
+import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
@@ -15,11 +17,13 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,13 +40,14 @@ class UserServiceTest {
 
     private final InMemoryUserRepository repository = new InMemoryUserRepository();
     private final List<Long> revokedUserIds = new ArrayList<>();
+    private final FakeUserAffiliationFacts affiliationFacts = new FakeUserAffiliationFacts();
 
     private UserService userService;
 
     @BeforeEach
     void setUp() {
         userService = new UserService(repository, TestPermissions.forUsers(repository),
-                revokedUserIds::add);
+                revokedUserIds::add, affiliationFacts);
     }
 
     private User givenUser(String username, Position position) {
@@ -301,6 +306,191 @@ class UserServiceTest {
 
         assertEquals(peer.getId(), detail.userId());
         assertEquals("peer", detail.username());
+    }
+
+    @Test
+    @DisplayName("详情：返回真实用户的有效部门/团队归属只读投影")
+    void detailReturnsActiveAffiliationProjection() {
+        User staff = givenUser("staff", Position.STAFF);
+        affiliationFacts
+                .withDepartments(new DepartmentSummary(10, "研发部", 7L))
+                .withTeams(new TeamSummary(100, "平台组", 10, 7L));
+
+        UserDtos.Detail detail = userService.detail(actor(staff), staff.getId());
+
+        assertEquals(List.of(new DepartmentSummary(10, "研发部", 7L)), detail.departments());
+        assertEquals(List.of(new TeamSummary(100, "平台组", 10, 7L)), detail.teams());
+        assertEquals(staff.getId(), detail.userId());
+    }
+
+    @Test
+    @DisplayName("详情：无归属返回空数组而不是 null")
+    void detailWithoutAffiliationsReturnsEmptyArrays() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        UserDtos.Detail detail = userService.detail(actor(staff), staff.getId());
+
+        assertNotNull(detail.departments());
+        assertNotNull(detail.teams());
+        assertTrue(detail.departments().isEmpty());
+        assertTrue(detail.teams().isEmpty());
+    }
+
+    @Test
+    @DisplayName("详情：用户不存在时先 404，不读取归属")
+    void missingUserDoesNotReadAffiliations() {
+        User admin = givenUser("root", Position.ADMIN);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.detail(actor(admin), 99999L));
+
+        assertEquals("NOT_FOUND", ex.code());
+        assertEquals(0, affiliationFacts.findCalls());
+    }
+
+    @Test
+    @DisplayName("详情/资料更新：请求形状没有归属字段，更新不改变归属")
+    void profileUpdatesCarryNoAffiliationFields() {
+        affiliationFacts.withDepartments(new DepartmentSummary(10, "研发部", 7L));
+        User staff = givenUser("staff", Position.STAFF);
+
+        UserDtos.Detail updated = userService.updateSelf(actor(staff),
+                new UserDtos.SelfUpdateRequest("新姓名", null, null, "infp"));
+
+        assertEquals(List.of(new DepartmentSummary(10, "研发部", 7L)), updated.departments());
+        for (Class<?> shape : List.of(UserDtos.CreateRequest.class, UserDtos.UpdateRequest.class,
+                UserDtos.SelfUpdateRequest.class)) {
+            assertTrue(Arrays.stream(shape.getRecordComponents())
+                    .noneMatch(component -> component.getName().toLowerCase(Locale.ROOT).contains("depart")
+                            || component.getName().toLowerCase(Locale.ROOT).contains("team")));
+        }
+    }
+
+    @Test
+    @DisplayName("列表摘要不返回归属明细")
+    void summaryCarriesNoAffiliationFields() {
+        assertTrue(Arrays.stream(UserDtos.Summary.class.getRecordComponents())
+                .noneMatch(component -> component.getName().equals("departments")
+                        || component.getName().equals("teams")));
+    }
+
+    @Test
+    @DisplayName("职位变更：已有团队归属时晋升部门老总 400，资料与关系均不变")
+    void positionChangeRejectedWhenTeamAffiliationExceedsLimit() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+        affiliationFacts
+                .withTeams(new TeamSummary(100, "平台组", 10, 7L))
+                .withPositionFits(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.update(actor(admin), staff.getId(),
+                        new UserDtos.UpdateRequest("不应写入", 30, "部门老总", null, "ENFJ")));
+
+        assertEquals("VALIDATION_FAILED", ex.code());
+        assertEquals(400, ex.status());
+        assertTrue(ex.fields().containsKey("position"));
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertEquals(Position.STAFF, stored.getPosition());
+        assertEquals("staff姓名", stored.getRealName());
+        assertNull(stored.getMbti());
+        assertTrue(repository.passwordMatches(stored, "initial-password"));
+        assertEquals(1, affiliationFacts.fitCalls());
+        assertEquals(staff.getId(), affiliationFacts.lastFitUserId());
+        assertEquals(Position.DEPT_HEAD, affiliationFacts.lastFitPosition());
+    }
+
+    @Test
+    @DisplayName("职位变更：组织上限允许时完成变更")
+    void positionChangeAllowedWhenOrganizationFits() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+        affiliationFacts.withPositionFits(true);
+
+        UserDtos.Detail detail = userService.update(actor(admin), staff.getId(),
+                new UserDtos.UpdateRequest(null, null, "部门老总", null, null));
+
+        assertEquals("部门老总", detail.position());
+        assertEquals(Position.DEPT_HEAD, repository.findById(staff.getId()).orElseThrow().getPosition());
+        assertEquals(1, affiliationFacts.fitCalls());
+    }
+
+    @Test
+    @DisplayName("职位变更：职位未变化时不触发组织上限检查")
+    void samePositionSkipsOrganizationCheck() {
+        User admin = givenUser("root", Position.ADMIN);
+        User head = givenUser("head", Position.DEPT_HEAD);
+        affiliationFacts
+                .withTeams(new TeamSummary(100, "平台组", 10, 7L))
+                .withPositionFits(false);
+
+        UserDtos.Detail detail = userService.update(actor(admin), head.getId(),
+                new UserDtos.UpdateRequest("改名", null, "部门老总", null, null));
+
+        assertEquals("改名", detail.realName());
+        assertEquals(Position.DEPT_HEAD, repository.findById(head.getId()).orElseThrow().getPosition());
+        assertEquals(0, affiliationFacts.fitCalls());
+    }
+
+    @Test
+    @DisplayName("MBTI：ABCD/EEEE 等非十六型 400，且不写入")
+    void invalidMbtiIsRejectedWithoutWrite() {
+        User admin = givenUser("root", Position.ADMIN);
+
+        for (String invalid : List.of("ABCD", "EEEE")) {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> userService.create(actor(admin),
+                            new UserDtos.CreateRequest("newbie-" + invalid, "新同事", 28, "员工", null, invalid)));
+            assertEquals("VALIDATION_FAILED", ex.code());
+            assertEquals(400, ex.status());
+            assertTrue(ex.fields().containsKey("mbti"));
+            assertTrue(repository.findByUsername("newbie-" + invalid).isEmpty());
+        }
+    }
+
+    @Test
+    @DisplayName("MBTI：十六型全接受，大小写规范为全大写")
+    void allSixteenMbtiTypesAreAcceptedAndNormalized() {
+        User staff = givenUser("staff", Position.STAFF);
+        List<String> types = List.of(
+                "istj", "isfj", "infj", "intj",
+                "istp", "isfp", "infp", "intp",
+                "estp", "esfp", "enfp", "entp",
+                "estj", "esfj", "enfj", "entj");
+
+        for (String type : types) {
+            UserDtos.Detail detail = userService.updateSelf(actor(staff),
+                    new UserDtos.SelfUpdateRequest(null, null, null, type));
+            assertEquals(type.toUpperCase(Locale.ROOT), detail.mbti());
+        }
+        assertEquals("ENTJ", repository.findById(staff.getId()).orElseThrow().getMbti());
+    }
+
+    @Test
+    @DisplayName("MBTI：空串清除，null/缺省保持原值")
+    void blankMbtiClearsAndNullPreserves() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, "infp"));
+        assertEquals("INFP", repository.findById(staff.getId()).orElseThrow().getMbti());
+
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, ""));
+        assertNull(repository.findById(staff.getId()).orElseThrow().getMbti());
+
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, "ENFJ"));
+        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, null, null, null));
+        assertEquals("ENFJ", repository.findById(staff.getId()).orElseThrow().getMbti());
+    }
+
+    @Test
+    @DisplayName("MBTI：建立时空白按未填写保存")
+    void blankMbtiOnCreateIsNull() {
+        User admin = givenUser("root", Position.ADMIN);
+
+        UserDtos.InitialPasswordDelivered delivered = userService.create(actor(admin),
+                new UserDtos.CreateRequest("blank-mbti", "新同事", null, "员工", null, "   "));
+
+        assertNull(repository.findById(delivered.userId()).orElseThrow().getMbti());
     }
 
     @Test

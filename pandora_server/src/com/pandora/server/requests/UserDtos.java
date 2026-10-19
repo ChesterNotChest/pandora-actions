@@ -1,6 +1,7 @@
 package com.pandora.server.requests;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 用户模块的请求与响应形状。
@@ -29,7 +30,7 @@ public final class UserDtos {
      * @param age      年龄，可空
      * @param position 职位名（管理员 / 创始人 / 部门老总 / 团队长 / 员工）
      * @param phone    电话号码，按文本保存
-     * @param mbti     MBTI 类型，可空
+     * @param mbti     MBTI 类型，十六型之一，可空
      */
     public record CreateRequest(
             String username,
@@ -51,7 +52,7 @@ public final class UserDtos {
      * @param age      年龄
      * @param position 职位名
      * @param phone    电话号码
-     * @param mbti     MBTI
+     * @param mbti     MBTI 类型，十六型之一，可空
      */
     public record UpdateRequest(
             String realName,
@@ -71,7 +72,7 @@ public final class UserDtos {
      * @param realName 姓名
      * @param age      年龄
      * @param phone    电话号码
-     * @param mbti     MBTI
+     * @param mbti     MBTI 类型，十六型之一，可空
      */
     public record SelfUpdateRequest(
             String realName,
@@ -122,6 +123,8 @@ public final class UserDtos {
      * @param phone     电话号码
      * @param mbti      MBTI
      * @param status    在岗状态
+     * @param departments 有效部门归属；无归属时为空数组
+     * @param teams       有效团队归属；无归属时为空数组
      * @param createdAt 建立时间
      * @param updatedAt 最后变更时间
      */
@@ -134,6 +137,8 @@ public final class UserDtos {
             String phone,
             String mbti,
             String status,
+            List<DepartmentSummary> departments,
+            List<TeamSummary> teams,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {

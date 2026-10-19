@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.UserAffiliationFacts;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
@@ -17,8 +18,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * 人员生命周期：录入、变更、离职、在岗计数，以及资料的读取与口令维护。
@@ -41,6 +42,17 @@ import java.util.Locale;
  *
  * <p>资料修改接口对非管理员开放到「改自己」为止，但<b>职位不在可改字段
  * 内</b>：给自己升职不该由资料修改完成。这条在 {@link #update} 里显式拦。
+ *
+ * <h2>职位变更不得击穿组织上限</h2>
+ *
+ * <p>管理员可以改职位，但新职位若让该用户现有的有效部门/团队成员或负责人
+ * 关系超过组织层级上限，整个请求按 {@code VALIDATION_FAILED(position)} 拒绝，
+ * 资料与关系一个都不写。上限本身由组织模块的窄只读事实判定，本类不复制规则。
+ *
+ * <h2>MBTI 是十六型闭集</h2>
+ *
+ * <p>先规范化为大写，再要求属于十六型；不再使用「四个大写字母」这种会把
+ * {@code ABCD}、{@code EEEE} 放过去的弱校验。
  */
 @Service
 public class UserService {
@@ -50,15 +62,24 @@ public class UserService {
 
     private static final int MAX_AGE = 150;
 
+    /** 十六型 MBTI 的规范大写集合；未列入的四个字母组合一律拒绝。 */
+    private static final Set<String> MBTI_TYPES = Set.of(
+            "ISTJ", "ISFJ", "INFJ", "INTJ",
+            "ISTP", "ISFP", "INFP", "INTP",
+            "ESTP", "ESFP", "ENFP", "ENTP",
+            "ESTJ", "ESFJ", "ENFJ", "ENTJ");
+
     private final UserRepository userRepository;
     private final PermissionService permissions;
     private final SessionRevocation sessions;
+    private final UserAffiliationFacts affiliationFacts;
 
     public UserService(UserRepository userRepository, PermissionService permissions,
-                       SessionRevocation sessions) {
+                       SessionRevocation sessions, UserAffiliationFacts affiliationFacts) {
         this.userRepository = userRepository;
         this.permissions = permissions;
         this.sessions = sessions;
+        this.affiliationFacts = affiliationFacts;
     }
 
     /**
@@ -100,7 +121,8 @@ public class UserService {
         User target = requireExisting(userId);
         permissions.require(actor, PermissionOperation.view, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
-        return toDetail(target);
+        // 目标存在与查看权限都已通过，才读取组织归属，避免用 403/404 差异泄露关系。
+        return toDetail(target, affiliationFacts.find(target.getId()));
     }
 
     /**
@@ -157,24 +179,39 @@ public class UserService {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
 
-        if (request.position() != null) {
-            Position wanted = parsePosition(request.position());
+        // 先完成全部校验，再写实体：字段非法或组织上限不满足时，不能留下
+        // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
+        Position wanted = request.position() == null ? null : parsePosition(request.position());
+        if (wanted != null) {
             if (actor.role() != Role.ADMIN && wanted != target.getPosition()) {
                 throw BusinessException.forbidden();
             }
+            if (wanted != target.getPosition()
+                    && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
+                throw BusinessException.invalid("position",
+                        "该职位会使已有组织归属超过层级上限，请先移除不兼容的部门或团队归属");
+            }
+        }
+        String realName = request.realName() == null
+                ? null : requireText(request.realName(), "realName", "姓名不能为空");
+        Integer age = request.age() == null ? null : validateAge(request.age());
+        String phone = request.phone() == null ? null : validatePhone(request.phone());
+        String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
+        if (wanted != null) {
             target.setPosition(wanted);
         }
         if (request.realName() != null) {
-            target.setRealName(requireText(request.realName(), "realName", "姓名不能为空"));
+            target.setRealName(realName);
         }
         if (request.age() != null) {
-            target.setAge(validateAge(request.age()));
+            target.setAge(age);
         }
         if (request.phone() != null) {
-            target.setPhone(validatePhone(request.phone()));
+            target.setPhone(phone);
         }
         if (request.mbti() != null) {
-            target.setMbti(normalizeMbti(request.mbti()));
+            target.setMbti(mbti);
         }
         return toDetail(userRepository.save(target));
     }
@@ -195,17 +232,23 @@ public class UserService {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
 
+        String realName = request.realName() == null
+                ? null : requireText(request.realName(), "realName", "姓名不能为空");
+        Integer age = request.age() == null ? null : validateAge(request.age());
+        String phone = request.phone() == null ? null : validatePhone(request.phone());
+        String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
         if (request.realName() != null) {
-            target.setRealName(requireText(request.realName(), "realName", "姓名不能为空"));
+            target.setRealName(realName);
         }
         if (request.age() != null) {
-            target.setAge(validateAge(request.age()));
+            target.setAge(age);
         }
         if (request.phone() != null) {
-            target.setPhone(validatePhone(request.phone()));
+            target.setPhone(phone);
         }
         if (request.mbti() != null) {
-            target.setMbti(normalizeMbti(request.mbti()));
+            target.setMbti(mbti);
         }
         return toDetail(userRepository.save(target));
     }
@@ -364,16 +407,17 @@ public class UserService {
     /**
      * 归一化 MBTI。
      *
-     * <p>空串按「未填写」处理；非空时要求是四个字母，并统一成大写。
-     * 不校验它是否是十六型之一 —— 规格没有定这一条，实现不替它定。
+     * <p>空串按「未填写」处理；非空时先去除首尾空白并转成大写，再要求它属于
+     * 十六型集合。只检查「四个大写字母」会把 {@code ABCD}、{@code EEEE} 放过去，
+     * 因此这里以闭集判定，不依赖前端选择器。
      */
     private static String normalizeMbti(String mbti) {
         if (mbti == null || mbti.isBlank()) {
             return null;
         }
         String normalized = mbti.trim().toUpperCase(Locale.ROOT);
-        if (!normalized.matches("[A-Z]{4}")) {
-            throw BusinessException.invalid("mbti", "MBTI 需为四个字母");
+        if (!MBTI_TYPES.contains(normalized)) {
+            throw BusinessException.invalid("mbti", "MBTI 需为十六型之一");
         }
         return normalized;
     }
@@ -413,7 +457,11 @@ public class UserService {
                 user.getStatus().name());
     }
 
-    private static UserDtos.Detail toDetail(User user) {
+    private UserDtos.Detail toDetail(User user) {
+        return toDetail(user, affiliationFacts.find(user.getId()));
+    }
+
+    private static UserDtos.Detail toDetail(User user, UserAffiliationFacts.Affiliations affiliations) {
         return new UserDtos.Detail(
                 user.getId(),
                 user.getUsername(),
@@ -423,6 +471,8 @@ public class UserService {
                 user.getPhone(),
                 user.getMbti(),
                 user.getStatus().name(),
+                affiliations.departments(),
+                affiliations.teams(),
                 user.getCreatedAt(),
                 user.getUpdatedAt());
     }

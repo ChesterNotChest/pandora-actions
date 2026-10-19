@@ -85,11 +85,12 @@ final class FakeUserTeamRepository implements UserTeamRepository {
 
     @Override
     public Page<UserTeam> findByUserIdAndDisabledFalseOrderByIdAsc(Long userId, Pageable pageable) {
-        return toPage(store.values().stream()
-                .filter(relation -> relation.getUserId().equals(userId))
-                .filter(relation -> !relation.isDisabled())
-                .sorted(Comparator.comparing(UserTeam::getId))
-                .toList(), pageable);
+        return toPage(activeTeamsOfUser(userId), pageable);
+    }
+
+    @Override
+    public List<UserTeam> findAllByUserIdAndDisabledFalseOrderByIdAsc(Long userId) {
+        return activeTeamsOfUser(userId);
     }
 
     @Override
@@ -110,6 +111,14 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     // ── 内部 ─────────────────────────────────────────────────────
+
+    private List<UserTeam> activeTeamsOfUser(Long userId) {
+        return store.values().stream()
+                .filter(relation -> relation.getUserId().equals(userId))
+                .filter(relation -> !relation.isDisabled())
+                .sorted(Comparator.comparing(UserTeam::getId))
+                .toList();
+    }
 
     private static Page<UserTeam> toPage(List<UserTeam> sorted, Pageable pageable) {
         int from = (int) pageable.getOffset();
