@@ -682,19 +682,19 @@ void main() {
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'enfp');
     });
 
-    testWidgets('Q-97：未确认的长度/范围/格式不在前端阻断（保存请求照发）', (tester) async {
+    testWidgets('Q-97 边界：姓名 65、电话 33、年龄 151 给出字段错误且不发请求', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
 
       await tester.enterText(
         find.byKey(ProfileEditSection.nameFieldKey),
-        '张' * 80,
+        '张' * 65,
       );
-      await tester.enterText(find.byKey(ProfileEditSection.ageFieldKey), '999');
+      await tester.enterText(find.byKey(ProfileEditSection.ageFieldKey), '151');
       await tester.enterText(
         find.byKey(ProfileEditSection.phoneFieldKey),
-        '138 0013 8000 转 123',
+        '1' * 33,
       );
       await tester.enterText(
         find.byKey(ProfileEditSection.mbtiFieldKey),
@@ -703,11 +703,28 @@ void main() {
       await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
       await tester.pumpAndSettle();
 
-      expect(repo.updateCalls, 1);
-      expect(repo.lastDraft?.age, 999);
-      expect(repo.lastDraft?.phone, '138 0013 8000 转 123');
-      expect(find.byKey(ProfileEditSection.saveSuccessKey), findsOneWidget);
-      expect(find.byKey(ProfileEditSection.saveErrorKey), findsNothing);
+      expect(repo.updateCalls, 0);
+      expect(find.text('姓名最多 64 个字符'), findsOneWidget);
+      expect(find.text('年龄需在 0–150 之间'), findsOneWidget);
+      expect(find.text('电话号码最多 32 个字符'), findsOneWidget);
+      expect(find.byKey(ProfileEditSection.saveErrorKey), findsOneWidget);
+      expect(find.byKey(ProfileEditSection.saveSuccessKey), findsNothing);
+    });
+
+    testWidgets('Q-97 边界：电话控制字符给出字段错误且不发请求', (tester) async {
+      final FakeProfileRepository repo = FakeProfileRepository();
+      await pumpProfile(tester, repository: repo);
+      await openEdit(tester);
+
+      await tester.enterText(
+        find.byKey(ProfileEditSection.phoneFieldKey),
+        '010\u007f123',
+      );
+      await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(repo.updateCalls, 0);
+      expect(find.text('电话号码不能包含控制字符'), findsOneWidget);
     });
 
     testWidgets('MBTI 非 16 型：给出文字且不发请求', (tester) async {
@@ -922,6 +939,44 @@ void main() {
 
       expect(repo.passwordCalls, 0);
       expect(find.text('两次输入的新密码不一致'), findsOneWidget);
+    });
+
+    testWidgets('新密码不足 8 个字符或超过 72 字节时给出字段错误', (tester) async {
+      final FakeProfileRepository repo = FakeProfileRepository();
+      await pumpProfile(tester, repository: repo);
+      await openPassword(tester);
+
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.currentFieldKey),
+        'old-pass-1',
+      );
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.newFieldKey),
+        '1234567',
+      );
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.confirmFieldKey),
+        '1234567',
+      );
+      await tester.tap(find.byKey(ProfilePasswordSection.submitButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(repo.passwordCalls, 0);
+      expect(find.text('新密码至少 8 个字符'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.newFieldKey),
+        'a' * 73,
+      );
+      await tester.enterText(
+        find.byKey(ProfilePasswordSection.confirmFieldKey),
+        'a' * 73,
+      );
+      await tester.tap(find.byKey(ProfilePasswordSection.submitButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(repo.passwordCalls, 0);
+      expect(find.text('新密码不能超过 72 字节'), findsOneWidget);
     });
 
     testWidgets('成功后提示已修改、请求带当前密码核验、界面不回显并清空输入', (tester) async {

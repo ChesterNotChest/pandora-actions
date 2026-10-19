@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 // 「我的」页（frontend--field-profile）的应用层视图模型与失败类型。
@@ -203,23 +205,47 @@ class ProfileDraft {
     mbti: mbti ?? this.mbti,
   );
 
-  /// 前端结构性校验。
+  /// 姓名上限，按去除首尾空白后的 Unicode 代码点计（Q-97）。
+  static const int nameMaxCodePoints = 64;
+
+  /// 电话上限，按去除首尾空白后的 Unicode 代码点计（Q-97）。
+  static const int phoneMaxCodePoints = 32;
+
+  /// 年龄闭区间（Q-97）。
+  static const int minAge = 0;
+  static const int maxAge = 150;
+
+  /// 与后端 `Character.isISOControl` 对齐：C0、DEL 与 C1 控制字符。
+  static final RegExp _isoControls = RegExp(r'[\x00-\x1F\x7F-\x9F]');
+
+  /// 前端结构性校验：Q-97 已确认的字段边界。
   ///
-  /// 只保留**已确认**的必要输入结构检查（Q-97「本轮处理」）：
-  /// 明确必填（姓名）、整数类型（年龄）；MBTI 按已确认的 16 型取值集合校验。
-  /// 未规定的姓名/电话长度、年龄上下限与口令强度**不在前端自行阻断** ——
-  /// 这些口径待答复（Q-97），服务端拒绝时按稳定 code 如实呈现并保留草稿，
-  /// 不改写成前端通过，也不因为前端通过就宣称已保存。
+  /// 长度一律按 trim 后的 Unicode 代码点计；不追加未确认的姓名/电话格式限制。
   Map<ProfileField, String> validate() {
     final Map<ProfileField, String> errors = <ProfileField, String>{};
 
-    if (name.trim().isEmpty) {
+    final String nameValue = name.trim();
+    if (nameValue.isEmpty) {
       errors[ProfileField.name] = '请填写姓名';
+    } else if (nameValue.runes.length > nameMaxCodePoints) {
+      errors[ProfileField.name] = '姓名最多 $nameMaxCodePoints 个字符';
     }
 
     final String ageValue = ageText.trim();
-    if (ageValue.isNotEmpty && int.tryParse(ageValue) == null) {
-      errors[ProfileField.age] = '年龄请填写整数';
+    if (ageValue.isNotEmpty) {
+      final int? parsed = int.tryParse(ageValue);
+      if (parsed == null) {
+        errors[ProfileField.age] = '年龄请填写整数';
+      } else if (parsed < minAge || parsed > maxAge) {
+        errors[ProfileField.age] = '年龄需在 $minAge–$maxAge 之间';
+      }
+    }
+
+    final String phoneValue = phone.trim();
+    if (phoneValue.runes.length > phoneMaxCodePoints) {
+      errors[ProfileField.phone] = '电话号码最多 $phoneMaxCodePoints 个字符';
+    } else if (_isoControls.hasMatch(phoneValue)) {
+      errors[ProfileField.phone] = '电话号码不能包含控制字符';
     }
 
     final String mbtiValue = mbti.trim();
@@ -254,9 +280,8 @@ class ProfileDraft {
 
 /// MBTI 的已确认取值集合（16 型），大小写不敏感。
 ///
-/// 只接受真实的 16 型组合（如 `INTJ`），不再用「任意 4 个维度字母」的宽松规则 ——
-/// 那会误收 `IIII` 这类不存在的类型。字段是否必填仍按当前已确认的「可空」处理，
-/// 其余边界待 Q-97 答复。
+/// 只接受真实的 16 型组合（如 `INTJ`），不使用「任意 4 个维度字母」的宽松规则 ——
+/// 那会误收 `IIII` 这类不存在的类型。Q-97 已确认字段可空，非空时必须是 16 型之一。
 class ProfileMbti {
   const ProfileMbti._();
 
@@ -304,11 +329,18 @@ class ProfilePasswordDraft {
   final String newPassword;
   final String confirmPassword;
 
-  /// 前端结构性校验；当前密码核验与口令策略由服务端负责（backend--user）。
+  /// 新密码下限，沿用后端 `PasswordPolicy` 的 `String.length` 口径
+  /// （UTF-16 代码单元），不按 Unicode 代码点另行改算。
+  static const int minLength = 8;
+
+  /// 新密码上限，按 UTF-8 字节计（Q-97，与 BCrypt 输入上限一致）。
+  static const int maxUtf8Bytes = 72;
+
+  /// 前端结构性校验；当前密码核验由服务端负责（backend--user）。
   ///
-  /// 只保留已确认的必要结构检查：当前密码与新密码必填、两次输入的新密码一致。
-  /// 口令长度/强度、是否允许与当前密码相同等策略未确认（Q-97），**不在前端阻断**；
-  /// 服务端拒绝时如实反馈并保留用户输入。
+  /// Q-97 已确认：当前密码非空；新密码非空、至少 8 个字符（沿用后端
+  /// `String.length` 的 UTF-16 代码单元口径）、UTF-8 不超过 72 字节；两次
+  /// 新密码一致。不追加复杂度或「不得与当前相同」等未确认限制。
   Map<ProfilePasswordField, String> validate() {
     final Map<ProfilePasswordField, String> errors =
         <ProfilePasswordField, String>{};
@@ -317,8 +349,12 @@ class ProfilePasswordDraft {
       errors[ProfilePasswordField.currentPassword] = '请输入当前密码';
     }
 
-    if (newPassword.isEmpty) {
+    if (newPassword.trim().isEmpty) {
       errors[ProfilePasswordField.newPassword] = '请输入新密码';
+    } else if (newPassword.length < minLength) {
+      errors[ProfilePasswordField.newPassword] = '新密码至少 $minLength 个字符';
+    } else if (utf8.encode(newPassword).length > maxUtf8Bytes) {
+      errors[ProfilePasswordField.newPassword] = '新密码不能超过 $maxUtf8Bytes 字节';
     }
 
     if (confirmPassword.isEmpty) {

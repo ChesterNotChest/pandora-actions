@@ -104,9 +104,9 @@ void main() {
 
     final ProfileUser updated = await repository.updateOwnProfile(
       const ProfileDraft(
-        name: '李四',
+        name: ' 李四 ',
         ageText: '31',
-        phone: '13900000000',
+        phone: ' 13900000000 ',
         mbti: 'enfp',
       ),
     );

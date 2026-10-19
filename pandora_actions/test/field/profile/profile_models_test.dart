@@ -149,17 +149,24 @@ void main() {
     });
   });
 
-  group('ProfileDraft 表单校验（Q-97：只保留已确认的结构检查）', () {
-    test('姓名必填；长度未确认，不在前端阻断', () {
+  group('ProfileDraft 表单校验（Q-97 已确认边界）', () {
+    test('姓名必填，trim 后最多 64 个 Unicode 代码点', () {
       expect(const ProfileDraft().validate()[ProfileField.name], '请填写姓名');
       expect(const ProfileDraft(name: '   ').isValid, isFalse);
       expect(ProfileDraft(name: '张三').validate(), isEmpty);
-      // Q-97：姓名长度上限未规定 → 前端不得自行阻断合法输入。
-      expect(ProfileDraft(name: '张' * 51).isValid, isTrue);
-      expect(ProfileDraft(name: '张' * 200).isValid, isTrue);
+
+      expect(ProfileDraft(name: '张' * 64).isValid, isTrue);
+      expect(
+        ProfileDraft(name: '张' * 65).validate()[ProfileField.name],
+        '姓名最多 64 个字符',
+      );
+      expect(ProfileDraft(name: '  ${'张' * 64}  ').isValid, isTrue);
+      // 代码点计数：astral 字符只计 1，而不是 UTF-16 的两个码元。
+      expect(ProfileDraft(name: '😀' * 64).isValid, isTrue);
+      expect(ProfileDraft(name: '😀' * 65).isValid, isFalse);
     });
 
-    test('年龄只检查整数类型；上下限未确认，不在前端阻断', () {
+    test('年龄可留空；非空时为 0–150 的整数', () {
       expect(
         const ProfileDraft(
           name: '张三',
@@ -172,18 +179,39 @@ void main() {
           name: '张三',
           ageText: '3.5',
         ).validate()[ProfileField.age],
-        isNotNull,
+        '年龄请填写整数',
       );
-      // Q-97：年龄上下限未规定 → 0、151、999 都不在前端阻断。
+
+      expect(const ProfileDraft(name: '张三').isValid, isTrue);
       expect(const ProfileDraft(name: '张三', ageText: '0').isValid, isTrue);
-      expect(const ProfileDraft(name: '张三', ageText: '151').isValid, isTrue);
-      expect(const ProfileDraft(name: '张三', ageText: '999').isValid, isTrue);
+      expect(const ProfileDraft(name: '张三', ageText: '150').isValid, isTrue);
+      expect(const ProfileDraft(name: '张三', ageText: ' 150 ').isValid, isTrue);
+      expect(
+        const ProfileDraft(
+          name: '张三',
+          ageText: '-1',
+        ).validate()[ProfileField.age],
+        '年龄需在 0–150 之间',
+      );
+      expect(
+        const ProfileDraft(
+          name: '张三',
+          ageText: '151',
+        ).validate()[ProfileField.age],
+        '年龄需在 0–150 之间',
+      );
+      expect(
+        const ProfileDraft(
+          name: '张三',
+          ageText: '999',
+        ).validate()[ProfileField.age],
+        '年龄需在 0–150 之间',
+      );
       expect(const ProfileDraft(name: '张三', ageText: '30').age, 30);
       expect(const ProfileDraft(name: '张三').age, isNull);
     });
 
-    test('电话号码是可选文本；格式与长度未确认，不在前端阻断', () {
-      // Q-97：只按文本保存（保留前导零与国际区号），不校验字符集或长度。
+    test('电话可留空，trim 后最多 32 个代码点并拒绝控制字符', () {
       expect(
         const ProfileDraft(name: '张三', phone: '010-12345678').isValid,
         isTrue,
@@ -197,6 +225,32 @@ void main() {
         isTrue,
       );
       expect(const ProfileDraft(name: '张三', phone: '').isValid, isTrue);
+      expect(ProfileDraft(name: '张三', phone: '1' * 32).isValid, isTrue);
+      expect(ProfileDraft(name: '张三', phone: ' ${'1' * 32} ').isValid, isTrue);
+      expect(
+        ProfileDraft(
+          name: '张三',
+          phone: '1' * 33,
+        ).validate()[ProfileField.phone],
+        '电话号码最多 32 个字符',
+      );
+      expect(ProfileDraft(name: '张三', phone: '😀' * 32).isValid, isTrue);
+      expect(ProfileDraft(name: '张三', phone: '😀' * 33).isValid, isFalse);
+
+      for (final String control in <String>[
+        '010\u0000123',
+        '010\u007f123',
+        '010\u009f123',
+      ]) {
+        expect(
+          ProfileDraft(
+            name: '张三',
+            phone: control,
+          ).validate()[ProfileField.phone],
+          '电话号码不能包含控制字符',
+          reason: control,
+        );
+      }
     });
 
     test('MBTI 必须是真实 16 型之一（拒绝 IIII 这类不存在的组合）', () {
@@ -241,33 +295,61 @@ void main() {
         ).validate()[ProfileField.mbti],
         isNotNull,
       );
-      // 未确认边界：可空按当前已确认字段要求（backend--user 未要求必填）。
+      // Q-97 已确认：MBTI 可空，非空时才要求 16 型。
       expect(const ProfileDraft(name: '张三', mbti: '').isValid, isTrue);
     });
   });
 
-  group('ProfilePasswordDraft 表单校验（Q-97：不自行设置口令策略）', () {
-    test('只校验必填与两次一致；强度与「是否可与当前相同」不在前端阻断', () {
+  group('ProfilePasswordDraft 表单校验（Q-97 已确认口令边界）', () {
+    test('当前密码非空；新密码至少 8 个字符（后端 String.length 口径）', () {
       expect(
         const ProfilePasswordDraft()
             .validate()[ProfilePasswordField.currentPassword],
         '请输入当前密码',
       );
       expect(
-        const ProfilePasswordDraft(currentPassword: 'old-pass-1')
-            .validate()[ProfilePasswordField.newPassword],
+        const ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: '        ',
+          confirmPassword: '        ',
+        ).validate()[ProfilePasswordField.newPassword],
         '请输入新密码',
       );
-      // Q-97：口令长度/强度未规定 → 1 位也不在前端阻断。
       expect(
         const ProfilePasswordDraft(
           currentPassword: 'old-pass-1',
-          newPassword: 'x',
-          confirmPassword: 'x',
+          newPassword: '1234567',
+          confirmPassword: '1234567',
+        ).validate()[ProfilePasswordField.newPassword],
+        '新密码至少 8 个字符',
+      );
+      expect(
+        const ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: '12345678',
+          confirmPassword: '12345678',
         ).isValid,
         isTrue,
       );
-      // Q-97：是否允许与当前密码相同属口令策略，由服务端裁决。
+      // 后端按 Java String.length（UTF-16 单元）：4 个 emoji = 8 个单元，可接受；
+      // 3 个 emoji = 6 个单元，不足。7 个 ASCII 字符同样不足（上方用例）。
+      expect(
+        ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: '😀' * 4,
+          confirmPassword: '😀' * 4,
+        ).isValid,
+        isTrue,
+      );
+      expect(
+        ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: '😀' * 3,
+          confirmPassword: '😀' * 3,
+        ).isValid,
+        isFalse,
+      );
+      // 不追加「不得与当前相同」的未确认限制。
       expect(
         const ProfilePasswordDraft(
           currentPassword: 'same-pass-1',
@@ -284,13 +366,41 @@ void main() {
         ).validate()[ProfilePasswordField.confirmPassword],
         '两次输入的新密码不一致',
       );
+    });
+
+    test('新密码按 UTF-8 不超过 72 字节', () {
       expect(
-        const ProfilePasswordDraft(
+        ProfilePasswordDraft(
           currentPassword: 'old-pass-1',
-          newPassword: 'new-pass-1',
-          confirmPassword: 'new-pass-1',
+          newPassword: 'a' * 72,
+          confirmPassword: 'a' * 72,
         ).isValid,
         isTrue,
+      );
+      expect(
+        ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: 'a' * 73,
+          confirmPassword: 'a' * 73,
+        ).validate()[ProfilePasswordField.newPassword],
+        '新密码不能超过 72 字节',
+      );
+      // 中文 3 字节：24 字 = 72 字节，25 字 = 75 字节。
+      expect(
+        ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: '中' * 24,
+          confirmPassword: '中' * 24,
+        ).isValid,
+        isTrue,
+      );
+      expect(
+        ProfilePasswordDraft(
+          currentPassword: 'old-pass-1',
+          newPassword: '中' * 25,
+          confirmPassword: '中' * 25,
+        ).isValid,
+        isFalse,
       );
     });
 
