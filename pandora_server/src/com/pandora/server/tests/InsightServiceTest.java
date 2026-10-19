@@ -7,9 +7,12 @@ import com.pandora.server.requests.ReportContent;
 import com.pandora.server.requests.ReportView;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
+import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.CurrentJournalReader;
 import com.pandora.server.services.ExternalModelClient;
+import com.pandora.server.services.InsightRetryService;
 import com.pandora.server.services.InsightService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.ReportAttemptLog;
@@ -28,6 +31,8 @@ import java.time.LocalDate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 报告生成与读取：无原文不生成、不降级、人日唯一、过时结果不覆盖、缺席与失败可区分。
@@ -59,9 +68,12 @@ class InsightServiceTest {
     private static final class StubModelClient extends ExternalModelClient {
 
         private String answer;
+        private String revisionArguments;
         private BusinessException failure;
         private int calls;
+        private int revisionCalls;
         private String lastUserPrompt;
+        private String lastRevisionPrompt;
 
         StubModelClient(String answer) {
             super("", "", "", 1024, "json_object", 1, 1);
@@ -77,21 +89,38 @@ class InsightServiceTest {
             }
             return answer;
         }
+
+        @Override
+        public String revise(String systemPrompt, String userPrompt) {
+            revisionCalls++;
+            lastRevisionPrompt = userPrompt;
+            if (failure != null) {
+                throw failure;
+            }
+            // 未显式给修订补丁时，把完整回答当作「三个字段都需要改」的补丁，
+            // 让既有回归继续验证写入路径；专门测试再设置部分字段。
+            return revisionArguments == null ? answer : revisionArguments;
+        }
     }
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final InMemoryAIReportRepository reports = new InMemoryAIReportRepository();
     private final ReportAttemptLog attemptLog = new ReportAttemptLog();
+    private final CurrentJournalReader currentJournals = mock(CurrentJournalReader.class);
+    private final BusinessDate businessDate = new BusinessDate(
+            Clock.fixed(Instant.parse("2026-10-15T16:15:00Z"), ZoneOffset.UTC), "+08:00");
 
     private StubModelClient model;
     private InsightService insight;
+    private InsightRetryService retryService;
 
     @BeforeEach
     void setUp() {
         model = new StubModelClient(VALID_OUTPUT);
         insight = new InsightService(reports, users, new UserFactsAdapter(users),
-                TestPermissions.forUsers(users), model, attemptLog,
-                new BusinessDate(Clock.fixed(Instant.parse("2026-10-15T16:15:00Z"), ZoneOffset.UTC), "+08:00"));
+                TestPermissions.forUsers(users), model, attemptLog, businessDate, currentJournals);
+        retryService = new InsightRetryService(insight, attemptLog, currentJournals, businessDate);
+        when(currentJournals.current(anyLong(), any())).thenReturn(Optional.empty());
     }
 
     private User givenUser(String username, Position position) {
@@ -110,6 +139,17 @@ class InsightServiceTest {
     private ReportView generate(User holder, String content) {
         reports.journal(JOURNAL_ID, content);
         return insight.generate(new JournalView(JOURNAL_ID, content, holder.getId(), DAY));
+    }
+
+    private void givenCurrentJournal(User holder, String content) {
+        when(currentJournals.current(holder.getId(), DAY))
+                .thenReturn(Optional.of(new JournalView(JOURNAL_ID, content, holder.getId(), DAY)));
+    }
+
+    private void givenFailure(User holder) {
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+        assertThrows(BusinessException.class, () -> generate(holder, "原文"));
+        model.failure = null;
     }
 
     @Test
@@ -297,6 +337,115 @@ class InsightServiceTest {
     }
 
     @Test
+    @DisplayName("已有报告：只走单工具修订，省略字段保留")
+    void existingReportUsesRevisionToolAndKeepsOmittedFields() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "第一版原文");
+
+        model.revisionArguments = "{\"recentAdvice\":\"- 新的近期建议\"}";
+        generate(holder, "第一版原文");
+
+        assertEquals(1, model.calls, "首次生成只调用一次完整 JSON");
+        assertEquals(1, model.revisionCalls, "已有内容只调用一次修订工具");
+        assertTrue(model.lastRevisionPrompt.contains("已有报告"));
+        assertTrue(model.lastRevisionPrompt.contains("认真"));
+
+        var stored = reports.findByHolderIdAndReportDate(holder.getId(), DAY).orElseThrow();
+        ReportContent content = com.pandora.server.services.AiSchemas.fromJson(stored.getReportContent());
+        assertEquals("- 认真", content.portrait());
+        assertEquals("- 新的近期建议", content.recentAdvice());
+        assertEquals("- 学习", content.careerAdvice());
+    }
+
+    @Test
+    @DisplayName("修订含未知字段：整次失败，旧报告不变")
+    void revisionWithUnknownFieldIsRejected() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "原文");
+        String before = reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                .orElseThrow().getReportContent();
+
+        model.revisionArguments = "{\"portrait\":\"- 新\",\"extra\":\"- 未知\"}";
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> generate(holder, "原文"));
+
+        assertEquals("AI_UPSTREAM_FAILED", ex.code());
+        assertEquals(before, reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                .orElseThrow().getReportContent());
+        assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+    }
+
+    @Test
+    @DisplayName("修订字段为 null、空白或无效要点：整次失败，不部分写入")
+    void revisionWithInvalidPatchIsRejected() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "原文");
+        String before = reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                .orElseThrow().getReportContent();
+
+        for (String patch : List.of(
+                "{\"portrait\":null}",
+                "{\"portrait\":\"   \"}",
+                "{\"portrait\":\"不是要点\"}")) {
+            model.revisionArguments = patch;
+            assertThrows(BusinessException.class, () -> generate(holder, "原文"), patch);
+            assertEquals(before, reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                    .orElseThrow().getReportContent(), patch);
+        }
+    }
+
+    @Test
+    @DisplayName("空修订 {}：保留三字段，仍核验当前原文并更新 source_digest")
+    void emptyRevisionKeepsFieldsAndRefreshesSource() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "甲版原文");
+        String beforeContent = reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                .orElseThrow().getReportContent();
+        String beforeDigest = reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                .orElseThrow().getSourceDigest();
+
+        reports.journal(JOURNAL_ID, "乙版原文");
+        model.revisionArguments = "{}";
+        generate(holder, "乙版原文");
+
+        var stored = reports.findByHolderIdAndReportDate(holder.getId(), DAY).orElseThrow();
+        assertEquals(beforeContent, stored.getReportContent());
+        assertFalse(beforeDigest.equals(stored.getSourceDigest()));
+        assertEquals(1, model.revisionCalls);
+        assertEquals(1, model.calls);
+    }
+
+    @Test
+    @DisplayName("修订遇到已改写原文：STATE_CONFLICT，旧报告不被旧结果覆盖")
+    void staleRevisionDoesNotOverwrite() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "甲版原文");
+        String before = reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                .orElseThrow().getReportContent();
+
+        reports.journal(JOURNAL_ID, "乙版原文");
+        model.revisionArguments = "{\"recentAdvice\":\"- 针对甲版的新建议\"}";
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> insight.generate(new JournalView(JOURNAL_ID, "甲版原文", holder.getId(), DAY)));
+
+        assertEquals("STATE_CONFLICT", ex.code());
+        assertEquals(before, reports.findByHolderIdAndReportDate(holder.getId(), DAY)
+                .orElseThrow().getReportContent());
+    }
+
+    @Test
+    @DisplayName("首次生成不调用修订工具")
+    void firstGenerationDoesNotUseRevisionTool() {
+        User holder = givenUser("alice", Position.STAFF);
+
+        generate(holder, "原文");
+
+        assertEquals(1, model.calls);
+        assertEquals(0, model.revisionCalls);
+    }
+
+    @Test
     @DisplayName("同一天重复生成：仍只有一份报告")
     void oneReportPerHolderPerDay() {
         User holder = givenUser("alice", Position.STAFF);
@@ -393,7 +542,189 @@ class InsightServiceTest {
     }
 
     @Test
-    @DisplayName("报告只能由系统生成：写入只经端口，接口层没有增改入口")
+    @DisplayName("canRetry 只对本人今天、最近真实失败且当前仍有原文为真")
+    void canRetryOnlyForSelfTodayFailedWithCurrentJournal() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+        givenCurrentJournal(holder, "原文");
+
+        AIReportDtos.ReportReadResult own = insight.read(actor(holder), null, null);
+        assertTrue(own.canRetry());
+        assertEquals("FAILED", own.lastAttempt().outcome());
+
+        assertFalse(insight.read(actor(holder), null, DAY.minusDays(1)).canRetry());
+        User admin = givenUser("root", Position.ADMIN);
+        assertFalse(insight.read(actor(admin), holder.getId(), DAY).canRetry());
+    }
+
+    @Test
+    @DisplayName("当前没有已保存原文：canRetry 为 false")
+    void canRetryFalseWithoutCurrentJournal() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+
+        assertFalse(insight.read(actor(holder), null, null).canRetry());
+    }
+
+    @Test
+    @DisplayName("重启丢失最近失败：canRetry 为 false")
+    void canRetryFalseAfterRestart() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+        givenCurrentJournal(holder, "原文");
+
+        InsightService restarted = new InsightService(reports, users, new UserFactsAdapter(users),
+                TestPermissions.forUsers(users), model, new ReportAttemptLog(), businessDate, currentJournals);
+
+        assertFalse(restarted.read(actor(holder), null, null).canRetry());
+    }
+
+    @Test
+    @DisplayName("没有最近失败时重试：STATE_CONFLICT，不调用模型")
+    void retryWithoutFailureIsRejected() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenCurrentJournal(holder, "原文");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> retryService.retry(actor(holder)));
+
+        assertEquals("STATE_CONFLICT", ex.code());
+        assertEquals(0, model.calls);
+        assertEquals(0, model.revisionCalls);
+    }
+
+    @Test
+    @DisplayName("失败后重试：从当前原文重新生成，成功后 canRetry 为 false")
+    void retryFromCurrentJournalSucceeds() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+        givenCurrentJournal(holder, "原文");
+
+        AIReportDtos.ReportReadResult result = retryService.retry(actor(holder));
+
+        assertEquals("AVAILABLE", result.status());
+        assertNotNull(result.report());
+        assertFalse(result.canRetry());
+        assertEquals(2, model.calls, "首次失败一次，重试成功一次");
+        assertEquals(1, reports.count());
+    }
+
+    @Test
+    @DisplayName("重试再次失败：成为新的 FAILED，canRetry 恢复为 true")
+    void retryFailureBecomesNewFailed() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+        givenCurrentJournal(holder, "原文");
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> retryService.retry(actor(holder)));
+
+        assertEquals("AI_UPSTREAM_FAILED", ex.code());
+        assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertTrue(insight.read(actor(holder), null, null).canRetry());
+    }
+
+    @Test
+    @DisplayName("没有当前原文时重试：STATE_CONFLICT，不调用模型")
+    void retryWithoutCurrentJournalIsRejected() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> retryService.retry(actor(holder)));
+
+        assertEquals("STATE_CONFLICT", ex.code());
+        assertEquals("NO_CONTENT", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertFalse(insight.read(actor(holder), null, null).canRetry());
+        assertEquals(1, model.calls, "首次失败一次；重试没有原文，不再调用模型");
+    }
+
+    @Test
+    @DisplayName("重试进行中再次点击：STATE_CONFLICT，不启动第二个任务")
+    void retryInProgressIsRejected() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+        givenCurrentJournal(holder, "原文");
+        assertTrue(attemptLog.beginRetry(holder.getId(), DAY));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> retryService.retry(actor(holder)));
+
+        assertEquals("STATE_CONFLICT", ex.code());
+        assertEquals(1, model.calls, "首次失败一次；重复点击不调用模型");
+    }
+
+    @Test
+    @DisplayName("已有报告时重试：走单工具修订并保留省略字段")
+    void retryWithExistingReportUsesRevisionTool() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "甲版原文");
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+        assertThrows(BusinessException.class, () -> generate(holder, "甲版原文"));
+        model.failure = null;
+
+        givenCurrentJournal(holder, "甲版原文");
+        model.revisionArguments = "{\"recentAdvice\":\"- 重试后的近期建议\"}";
+
+        AIReportDtos.ReportReadResult result = retryService.retry(actor(holder));
+
+        assertEquals("AVAILABLE", result.status());
+        assertFalse(result.canRetry());
+        assertEquals(1, model.calls, "只有首次成功生成调用了完整 JSON");
+        assertEquals(2, model.revisionCalls, "失败的一次修订与重试的一次修订");
+        ReportContent content = result.report();
+        assertEquals("- 认真", content.portrait());
+        assertEquals("- 重试后的近期建议", content.recentAdvice());
+        assertEquals("- 学习", content.careerAdvice());
+    }
+
+    @Test
+    @DisplayName("逻辑停用报告：读取按缺席、修订不使用其内容，再次生成置回 ENABLED")
+    void disabledReportIsExcludedFromReadAndRevision() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "原文");
+        reports.disable(holder.getId(), DAY);
+
+        AIReportDtos.ReportReadResult absent = insight.read(actor(holder), null, null);
+        assertEquals("ABSENT", absent.status());
+        assertNull(absent.report());
+        assertNull(absent.generatedAt());
+        assertTrue(reports.findByHolderIdOrderByReportDateDesc(holder.getId()).isEmpty());
+        assertTrue(reports.findFirstByHolderIdOrderByReportDateDesc(holder.getId()).isEmpty());
+
+        model.answer = """
+                {"portrait":"- 重新生成","recentAdvice":"- 重新建议","careerAdvice":"- 重新规划"}""";
+        generate(holder, "原文");
+
+        assertEquals(2, model.calls, "停用报告不作为修订基础，重新走完整 JSON");
+        assertEquals(0, model.revisionCalls);
+        var stored = reports.findByHolderIdAndReportDate(holder.getId(), DAY).orElseThrow();
+        assertEquals(AccountStatus.ENABLED, stored.getStatus());
+        assertEquals("- 重新生成",
+                com.pandora.server.services.AiSchemas.fromJson(stored.getReportContent()).portrait());
+    }
+
+    @Test
+    @DisplayName("已有报告时重试失败：旧报告仍可读，canRetry 恢复为 true")
+    void retryFailureKeepsOldReportReadable() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "甲版原文");
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+        assertThrows(BusinessException.class, () -> generate(holder, "甲版原文"));
+        givenCurrentJournal(holder, "甲版原文");
+
+        assertThrows(BusinessException.class, () -> retryService.retry(actor(holder)));
+
+        AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, null);
+        assertEquals("AVAILABLE", result.status());
+        assertEquals("- 认真", result.report().portrait());
+        assertEquals("FAILED", result.lastAttempt().outcome());
+        assertTrue(result.canRetry());
+    }
+
+    @Test
+    @DisplayName("报告只能由系统生成：写入只经端口，接口层没有通用增改入口")
     void reportIsOnlyWrittenBySystem() {
         User holder = givenUser("alice", Position.STAFF);
         generate(holder, "原文");
