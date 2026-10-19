@@ -10,7 +10,7 @@ import 'task_detail_models.dart';
 /// 任务详情读写端口。
 ///
 /// 写动作返回**服务端给出的新视图**：任务新状态由服务端按状态机判定
-/// （审核资格、审核起始层、并发冲突），页面据实呈现，不本地猜测新状态。
+/// （审核资格、创建者当前职位、并发冲突），页面据实呈现，不本地猜测新状态。
 abstract interface class TaskDetailRepository {
   /// 读取任务详情。权限不足/不存在/失败都以 [TaskDetailFailure] 区分返回。
   Future<TaskDetailView> loadTask(String taskId);
@@ -30,7 +30,7 @@ abstract interface class TaskDetailRepository {
   /// 审核驳回：待审核 → 已驳回。**不记录完成时间**，也不等于任务完成。
   Future<TaskDetailView> rejectTask(String taskId);
 
-  /// 修改并重新提交：已驳回 → 按提交时职位与审核起始层进入待审核或进行中。
+  /// 修改并重新提交：仅管理员、创始人免审核，状态由服务端按创建者当前职位返回。
   ///
   /// 只有关键内容变化时才应调用；仅改关联人不得走这里。
   Future<TaskDetailView> resubmitTask(String taskId, TaskDetailDraft draft);

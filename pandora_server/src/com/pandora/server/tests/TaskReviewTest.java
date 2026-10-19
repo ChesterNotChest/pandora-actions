@@ -3,10 +3,10 @@ package com.pandora.server.tests;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.requests.TaskSubmissionResponse;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.ReviewStartLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 状态转换矩阵、审核资格、驳回重提与终止。
@@ -190,7 +189,25 @@ class TaskReviewTest {
 
         TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了名称", at(2), at(6)));
 
-        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "按提交时的职位与起始层重新判定");
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "按提交时创建者的当前职位重新判定");
+    }
+
+    @Test
+    @DisplayName("内容变更按提交时的当前职位判定：顶级职位降为员工后重新进入待审核")
+    void contentChangeUsesCurrentRoleWhenReviewBecomesRequired() {
+        long id = fixture.service.create(管理员, createRequest("管理任务", at(1), at(5))).task().id();
+        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(管理员, id).status());
+
+        fixture.actors.role(管理员, Role.EMPLOYEE);
+        fixture.actors.remove(创始人).remove(老总).remove(队长);
+        fixture.actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse after = fixture.service.edit(管理员, id,
+                editRequest("降职后改名", at(2), at(6)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(),
+                "关键内容变更按创建者变化后的当前职位判定");
+        assertNull(after.notice(), "不再按实际审核人数量生成提示");
     }
 
     @Test
@@ -205,17 +222,17 @@ class TaskReviewTest {
     }
 
     @Test
-    @DisplayName("编辑后重审且没有可用上级时，与创建/重提一样返回原因")
-    void reopenedReviewWithoutAvailableReviewerExplainsWhy() {
+    @DisplayName("编辑重判不查询实际上级账号：即使只剩创建者，仍按职位进入待审核")
+    void reopenedReviewDoesNotQueryActualReviewerAccounts() {
         long id = inProgressTaskOfEmployee();
         fixture.actors.remove(管理员).remove(创始人).remove(老总).remove(队长);
+        fixture.actors.failOnActualAccountCollectionQuery();
 
         TaskSubmissionResponse after = fixture.service.edit(员工, id,
                 editRequest("改了名称", at(2), at(6)));
 
         assertEquals(TaskStatus.PENDING_REVIEW, after.task().status());
-        assertNotNull(after.notice(), "无人可审时必须说明为什么停在待审核");
-        assertTrue(after.notice().contains("审核"), after.notice());
+        assertNull(after.notice(), "不再按实际审核人数量生成提示");
     }
 
     @Test
@@ -233,7 +250,7 @@ class TaskReviewTest {
     // ── 驳回后修改并重新提交 ─────────────────────────────────────
 
     @Test
-    @DisplayName("驳回后修改并重新提交：保留同一任务标识，按提交时配置重新判定")
+    @DisplayName("驳回后修改并重新提交：保留同一任务标识，按提交时创建者的当前职位重新判定")
     void resubmitKeepsIdentityAndReevaluates() {
         long id = pendingTaskOfEmployee();
         fixture.service.review(队长, id, ReviewDecision.REJECT);
@@ -247,13 +264,28 @@ class TaskReviewTest {
     }
 
     @Test
-    @DisplayName("重新提交按当时的起始层判定：已无需审核则直接进行中")
-    void resubmitEntersInProgressWhenReviewNoLongerRequired() {
+    @DisplayName("重新提交不查询实际上级账号：即使只剩创建者，仍按职位进入待审核")
+    void resubmitDoesNotQueryActualReviewerAccounts() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
+        fixture.actors.remove(管理员).remove(创始人).remove(老总).remove(队长);
+        fixture.actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse response = fixture.service.resubmit(员工, id,
+                editRequest("整改后仍待审核", at(2), at(7)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, response.task().status());
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("重新提交按提交时的当前职位判定：晋升为管理员后已无需审核，直接进行中")
+    void resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview() {
         long id = fixture.service.create(老总, createRequest("老总任务", at(1), at(5))).task().id();
         fixture.service.review(管理员, id, ReviewDecision.REJECT);
 
-        // 起始层下调到团队长后，部门老总创建的任务不再需要审核。
-        fixture.reviewPolicy.setReviewStartLevel(ReviewStartLevel.TEAM_LEAD);
+        // 创建者晋升为管理员后，重新提交按此时的当前职位判定。
+        fixture.actors.role(老总, Role.ADMIN);
 
         TaskSubmissionResponse response = fixture.service.resubmit(老总, id, editRequest("整改", at(2), at(7)));
 

@@ -133,10 +133,10 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
   /// 非空时所有操作都等待它完成 —— 用于过期响应/销毁后回包的测试。
   Completer<void>? gate;
 
-  /// 写操作的补充说明（例如「缺少审核人，任务保持待审核」）。
+  /// 写操作的补充说明。
   String? createNotice;
 
-  /// 重新提交后的状态（服务端按审核起始层判定）。
+  /// 重新提交后的状态（服务端按创建者当前职位判定，仅最高层免审核）。
   TaskStatus resubmitOutcome = TaskStatus.pendingReview;
 
   /// 模拟服务端违约：一般编辑也返回状态变化。
@@ -147,7 +147,7 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
   /// 违约时一般编辑返回的状态。
   TaskStatus updateStatusOverride = TaskStatus.ongoing;
 
-  /// 审核起始层判定所需的时间基准。
+  /// 测试中的任务时间基准。
   DateTime now = DateTime(2026, 9, 1, 9);
 
   int _seq = 0;

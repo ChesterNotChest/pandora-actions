@@ -27,7 +27,7 @@ abstract class AdminTaskRepository {
   /// 按标识读取单个任务（不存在 → `NOT_FOUND`）。
   Future<TaskView> readTask(String taskId);
 
-  /// 新建任务：状态由服务端按审核起始层配置判定（待审核或进行中）。
+  /// 新建任务：服务端仅对管理员、创始人免审核，其余职位进入待审核。
   Future<TaskMutationResult> createTask(TaskDraft draft);
 
   /// 一般编辑：保存内容与关联人，不改状态（改写状态须由服务端以

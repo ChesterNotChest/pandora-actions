@@ -22,7 +22,6 @@ TaskDetailView buildView({
   TaskPerson? creator,
   List<TaskPerson>? assignees,
   TaskViewerRole viewerRole = TaskViewerRole.creator,
-  bool reviewerAvailable = true,
 }) {
   return TaskDetailView(
     id: id,
@@ -40,7 +39,6 @@ TaskDetailView buildView({
           TaskPerson(id: 'u3', name: '王三'),
         ],
     viewerRole: viewerRole,
-    reviewerAvailable: reviewerAvailable,
   );
 }
 
@@ -63,7 +61,7 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
       <String, TaskDetailFailure>{};
 
   /// 重新提交时服务端给出的新状态：默认需要审核（待审核）；
-  /// 设为 [TaskStatus.ongoing] 可模拟「按审核起始层无需审核」。
+  /// 设为 [TaskStatus.ongoing] 可模拟创建者当前为管理员或创始人的免审核结果。
   TaskStatus resubmitStatus = TaskStatus.pendingReview;
 
   /// 终止时记录的完成时间。

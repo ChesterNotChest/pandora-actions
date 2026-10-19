@@ -290,17 +290,16 @@ void main() {
       expect(find.text('等待严格高于创建者的上级审核。'), findsNothing);
     });
 
-    testWidgets('没有可用上级时如实提示缺少审核人', (WidgetTester tester) async {
+    testWidgets('待审核不显示按账号数量推断的缺少审核人提示', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
           viewerRole: TaskViewerRole.creator,
-          reviewerAvailable: false,
         ),
       );
       await pumpPage(tester, repository: repository);
 
-      expect(find.text('暂无可用审核人，请联系管理员。'), findsOneWidget);
+      expect(find.text('暂无可用审核人，请联系管理员。'), findsNothing);
       expect(find.text('待审核'), findsWidgets);
     });
 
@@ -491,7 +490,7 @@ void main() {
       await drainSnackBar(tester);
     });
 
-    testWidgets('按审核起始层无需审核时可直接进行中（状态由服务端给出）', (WidgetTester tester) async {
+    testWidgets('创建者当前为最高层时呈现服务端给出的进行中状态', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       )..resubmitStatus = TaskStatus.ongoing;

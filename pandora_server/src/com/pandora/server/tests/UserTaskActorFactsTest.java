@@ -43,7 +43,7 @@ class UserTaskActorFactsTest {
     }
 
     @Test
-    @DisplayName("离职用户不再提供职位，也不可充当审核人")
+    @DisplayName("离职用户不再提供有效职位事实")
     void disabledUserIsNotAValidFact() {
         Facts users = new Facts()
                 .role(老总, Role.DEPARTMENT_HEAD)
@@ -52,8 +52,7 @@ class UserTaskActorFactsTest {
         UserTaskActorFacts facts = new UserTaskActorFacts(users);
 
         assertEquals(Role.EMPLOYEE, facts.roleOf(老总), "已离职用户不比员工更宽");
-        assertFalse(facts.existsAccountStrictlyHigherThan(队长),
-                "已离职的部门老总不能充当审核人");
+        assertTrue(facts.findUserFact(老总).isEmpty(), "已离职用户不提供有效职位事实");
     }
 
     @Test
@@ -87,17 +86,6 @@ class UserTaskActorFactsTest {
         assertTrue(facts.isStrictlyHigher(队长, 员工));
         assertTrue(facts.isStrictlyHigher(创始人, 老总));
         assertFalse(facts.isStrictlyHigher(员工, 队长));
-    }
-
-    @Test
-    @DisplayName("可用审核人看有效账号而非职位：只有员工一人时无人可审")
-    void reviewerAvailabilityCountsEnabledAccounts() {
-        Facts 只有员工 = new Facts().role(员工, Role.EMPLOYEE);
-        assertFalse(new UserTaskActorFacts(只有员工).existsAccountStrictlyHigherThan(员工));
-
-        UserTaskActorFacts 默认 = new UserTaskActorFacts(默认人员());
-        assertTrue(默认.existsAccountStrictlyHigherThan(员工));
-        assertFalse(默认.existsAccountStrictlyHigherThan(管理员), "管理员与创始人之上没有人");
     }
 
     @Test

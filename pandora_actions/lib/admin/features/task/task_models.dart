@@ -488,8 +488,7 @@ enum TaskReviewDecision {
   final TaskStatus outcome;
 }
 
-/// 写操作结果：以服务端返回的真实任务为准，[notice] 只作补充说明
-/// （例如「没有可用的审核人，任务保持待审核」）。
+/// 写操作结果：以服务端返回的真实任务为准，[notice] 只作补充说明。
 @immutable
 class TaskMutationResult {
   const TaskMutationResult({required this.task, this.notice});

@@ -134,7 +134,7 @@
     {"key":"common.feature.prototype-workflow","id":71163474,"tracker_id":6,"module":"common","parent_id":71163317,"name":"原型流程","sources":[]},
     {"key":"journal.story.save-before-report","id":71163475,"tracker_id":7,"module":"journal","parent_id":71163462,"name":"先保存原文再触发报告，报告失败不回滚","sources":[{"spec":"backend--journal","requirements":["日志原文保存独立于报告生成"]}]},
     {"key":"ai-report.story.system-triggered","id":71163476,"tracker_id":7,"module":"ai-report","parent_id":71163471,"name":"日志原文保存后由系统自动触发分析","sources":[{"spec":"backend--ai-report","requirements":["触发时机为日志变动之后"]}]},
-    {"key":"task.story.review-scope","id":71163477,"tracker_id":7,"module":"task","parent_id":71163468,"name":"审核起始层集中配置","sources":[{"spec":"backend--task","requirements":["审核范围按职位起始层配置"]}]},
+    {"key":"task.story.review-scope","id":71163477,"tracker_id":7,"module":"task","parent_id":71163468,"name":"审核起始层集中配置","sources":[{"spec":"backend--task","requirements":["审核范围按创建者当前职位判定"]}]},
     {"key":"journal.story.no-ai-split","id":71163478,"tracker_id":7,"module":"journal","parent_id":71163462,"name":"原文整体保存不做 AI 拆解","sources":[{"spec":"backend--journal","requirements":["日志不产生 AI 拆解的衍生记录"]}]},
     {"key":"common.story.proto-source-of-truth","id":71163479,"tracker_id":7,"module":"common","parent_id":71163474,"name":"规格与未决问题只留在 master","sources":[{"spec":"procedure--prototype-workflow","requirements":["未决问题只有一份","答复后条目从台账清除","规格与未决问题只存在于 master","每次需求修改后检查规格对齐并登记问题"]}]},
     {"key":"ai-report.story.saved-source-context","id":71163480,"tracker_id":7,"module":"ai-report","parent_id":71163471,"name":"只读已保存原文生成报告，失败不回滚原文","sources":[{"spec":"backend--ai-report","requirements":["报告生成读取已保存的日志原文"]}]},

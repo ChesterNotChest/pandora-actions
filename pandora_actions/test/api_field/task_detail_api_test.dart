@@ -100,7 +100,11 @@ void main() {
     expect(view.creator.name, '创建者');
     expect(view.assignees.single.name, '关联人');
     expect(view.viewerRole, TaskViewerRole.strictSuperior);
-    expect(view.reviewerAvailable, isTrue);
+    expect(
+      harness.requests.where((r) => r.url.path == '/api/users'),
+      isEmpty,
+      reason: '任务详情不扫描人员目录推断审核人是否存在',
+    );
     expect(view.availableActions, contains(TaskDetailAction.accept));
     expect(view.availableActions, contains(TaskDetailAction.reject));
     expect(view.viewerRole, isNot(TaskViewerRole.creator));
@@ -184,7 +188,7 @@ void main() {
               'userId': 42,
               'username': 'me',
               'realName': '本人',
-              'position': '部门老总',
+              'position': '创始人',
               'status': 'ENABLED',
             },
           ],
@@ -198,7 +202,7 @@ void main() {
         return jsonResponse(userJson(8, '关联人', '员工'));
       }
       if (request.url.path == '/api/users/42') {
-        return jsonResponse(userJson(42, '本人', '部门老总'));
+        return jsonResponse(userJson(42, '本人', '创始人'));
       }
       if (request.url.path == '/api/users/9') {
         return jsonResponse(userJson(9, '新关联人', '员工'));
@@ -226,7 +230,7 @@ void main() {
 
     final TaskDetailView loaded = await repository.loadTask('55');
     expect(loaded.viewerRole, TaskViewerRole.creator);
-    expect(loaded.reviewerAvailable, isFalse);
+    expect(harness.requests.where((r) => r.url.path == '/api/users'), isEmpty);
     expect(loaded.availableActions, contains(TaskDetailAction.edit));
     expect(loaded.availableActions, contains(TaskDetailAction.delete));
 

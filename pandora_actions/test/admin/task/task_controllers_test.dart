@@ -375,11 +375,11 @@ void main() {
       controller.dispose();
     });
 
-    test('创建成功：状态由服务端给出，缺少审核人的说明如实透传', () async {
+    test('创建成功：状态由服务端给出，操作说明如实透传', () async {
       final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
         actor: staffActor,
       );
-      repository.createNotice = '当前没有可用的严格上级账号，任务保持待审核。';
+      repository.createNotice = '任务保持待审核。';
       final AdminTaskFormController controller = AdminTaskFormController(
         repository: repository,
         actor: staffActor,

@@ -11,7 +11,6 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.ReviewStartLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +42,7 @@ class TaskServiceTest {
 
     private final TaskFixture fixture = new TaskFixture();
 
-    // ── 创建与审核起始层 ─────────────────────────────────────────
+    // ── 创建与审核范围 ───────────────────────────────────────────
 
     @Test
     @DisplayName("普通员工创建任务：接受并保存为待审核，不因职位低而被拒")
@@ -53,7 +52,7 @@ class TaskServiceTest {
         assertEquals(TaskStatus.PENDING_REVIEW, response.task().status());
         assertEquals(员工, response.task().creatorId());
         assertNotNull(response.task().createdTime(), "创建时间由服务端写入");
-        assertNull(response.notice(), "系统里有可用的审核人，不需要提示");
+        assertNull(response.notice(), "notice 为响应形状保留，当前恒为 null");
     }
 
     @Test
@@ -66,9 +65,33 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("默认起始层为部门老总：老总、队长、员工创建都待审核")
-    void defaultStartLevelRequiresReviewUpToDepartmentHead() {
-        for (long creator : new long[]{老总, 队长, 员工}) {
+    @DisplayName("部门老总创建任务也必须审核：不因职位较高而豁免")
+    void departmentHeadCreationEntersPendingReview() {
+        TaskSubmissionResponse response = fixture.service.create(
+                老总, createRequest("老总任务", at(1), at(5)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, response.task().status());
+        assertNull(response.notice(), "notice 为响应形状保留，当前恒为 null");
+    }
+
+    @Test
+    @DisplayName("顶级职位即使没有更高账号也免审：只按职位进入进行中")
+    void topLevelWithoutActualSuperiorStaysInProgress() {
+        FakeActorFacts actors = new FakeActorFacts().admin(管理员);
+        TaskFixture lonely = new TaskFixture(actors);
+        actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse response = lonely.service.create(
+                管理员, createRequest("没有更高账号的管理任务", at(1), at(5)));
+
+        assertEquals(TaskStatus.IN_PROGRESS, response.task().status(), "最高层没有更高职位，免审");
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("团队长与员工创建任务：固定进入待审核")
+    void teamLeadAndEmployeeCreationEntersPendingReview() {
+        for (long creator : new long[]{队长, 员工}) {
             assertEquals(TaskStatus.PENDING_REVIEW,
                     fixture.service.create(creator, createRequest("需要审核", at(1), at(5))).task().status(),
                     "创建者 " + creator);
@@ -76,38 +99,45 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("起始层调整为团队长：老总创建直接进行中，员工创建仍待审核")
-    void adjustedStartLevelChangesWhoNeedsReview() {
-        fixture.reviewPolicy.setReviewStartLevel(ReviewStartLevel.TEAM_LEAD);
-
-        assertEquals(TaskStatus.IN_PROGRESS,
-                fixture.service.create(老总, createRequest("老总任务", at(1), at(5))).task().status());
-        assertEquals(TaskStatus.PENDING_REVIEW,
-                fixture.service.create(员工, createRequest("员工任务", at(1), at(6))).task().status());
-    }
-
-    @Test
-    @DisplayName("改变起始层不改写已有任务的状态")
-    void changingStartLevelDoesNotRewriteExistingTasks() {
+    @DisplayName("职位变化不改写既有任务：只影响之后的提交判定")
+    void currentRoleAppliesOnlyToLaterSubmissions() {
         long existing = fixture.service.create(老总, createRequest("老总的历史任务", at(1), at(5))).task().id();
         assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(老总, existing).status());
 
-        fixture.reviewPolicy.setReviewStartLevel(ReviewStartLevel.TEAM_LEAD);
+        fixture.actors.role(老总, Role.ADMIN);
 
         assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(老总, existing).status(),
-                "配置变化只影响之后的创建，不追溯改写已有任务");
+                "职位变化不追溯改写既有任务");
+        assertEquals(TaskStatus.IN_PROGRESS,
+                fixture.service.create(老总, createRequest("晋升后的新任务", at(1), at(6))).task().status(),
+                "之后的提交按创建者当前职位判定");
     }
 
     @Test
-    @DisplayName("没有可用审核人：任务照旧创建并保持待审核，原因随成功结果返回")
-    void creationWithoutAvailableReviewerKeepsPendingAndExplainsWhy() {
-        TaskFixture lonely = new TaskFixture(new FakeActorFacts().employee(员工));
+    @DisplayName("无实际上级账号不改变员工审核：只按职位进入待审核，不查询账号集合")
+    void employeeWithoutActualSuperiorStillEntersPendingReview() {
+        FakeActorFacts actors = new FakeActorFacts().employee(员工);
+        TaskFixture lonely = new TaskFixture(actors);
+        actors.failOnActualAccountCollectionQuery();
 
-        TaskSubmissionResponse response = lonely.service.create(员工, createRequest("无人可审", at(1), at(5)));
+        TaskSubmissionResponse response = lonely.service.create(员工, createRequest("无实际账号", at(1), at(5)));
 
         assertEquals(TaskStatus.PENDING_REVIEW, response.task().status(), "不自动通过");
-        assertNotNull(response.notice(), "必须说明为什么停在待审核");
-        assertTrue(response.notice().contains("审核"), response.notice());
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("部门老总无实际上级账号也必须审核：不查询账号集合，不生成提示")
+    void departmentHeadWithoutActualSuperiorStillEntersPendingReview() {
+        FakeActorFacts actors = new FakeActorFacts().departmentHead(老总);
+        TaskFixture lonely = new TaskFixture(actors);
+        actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse response = lonely.service.create(
+                老总, createRequest("无实际账号的老总任务", at(1), at(5)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, response.task().status(), "不自动通过");
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
     }
 
     @Test

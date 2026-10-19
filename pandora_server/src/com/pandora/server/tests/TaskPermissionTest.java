@@ -203,20 +203,6 @@ class TaskPermissionTest {
     }
 
     @Test
-    @DisplayName("没有可用上级：只在确有更高职位账号时才有审核人")
-    void reviewerAvailabilityFollowsAccounts() {
-        FakeActorFacts lonely = new FakeActorFacts().employee(员工);
-        assertFalse(new TaskPermission(lonely, criteria, taskUsers).hasAvailableReviewer(员工));
-
-        FakeActorFacts withLead = new FakeActorFacts().employee(员工).teamLead(队长);
-        assertTrue(new TaskPermission(withLead, criteria, taskUsers).hasAvailableReviewer(员工));
-
-        FakeActorFacts topOnly = new FakeActorFacts().admin(管理员);
-        assertFalse(new TaskPermission(topOnly, criteria, taskUsers).hasAvailableReviewer(管理员),
-                "最高层之上没有人");
-    }
-
-    @Test
     @DisplayName("集合读取的范围与查看准则同源：创建者与关联人两侧都进入范围")
     void viewScopeFollowsCriterion() {
         TaskPermission permission = permission();

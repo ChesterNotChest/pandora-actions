@@ -391,12 +391,11 @@ void main() {
       controller.dispose();
     });
 
-    test('没有可用上级时如实提示缺少审核人，任务保持待审核', () async {
+    test('待审核状态不依赖审核人账号列表', () async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
           viewerRole: TaskViewerRole.creator,
-          reviewerAvailable: false,
         ),
       );
       final TaskDetailController controller = TaskDetailController(
@@ -406,7 +405,6 @@ void main() {
       await controller.ensureLoaded();
 
       expect(controller.view?.status, TaskStatus.pendingReview);
-      expect(controller.view?.reviewerAvailable, isFalse);
       expect(controller.availableActions, <TaskDetailAction>{
         TaskDetailAction.edit,
         TaskDetailAction.delete,
@@ -648,7 +646,7 @@ void main() {
       controller.dispose();
     });
 
-    test('按审核起始层无需审核时，服务端可直接返回进行中', () async {
+    test('创建者当前为最高层时，呈现服务端返回的免审核结果', () async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       )..resubmitStatus = TaskStatus.ongoing;

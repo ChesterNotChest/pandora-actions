@@ -315,10 +315,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         _detailCard(context, view),
         _assigneesCard(context, view),
         _timelineCard(context, view),
-        if (view.availableActions.isNotEmpty ||
-            (view.status == TaskStatus.pendingReview &&
-                view.reviewerAvailable == false))
-          _actionsCard(context, view),
+        if (view.availableActions.isNotEmpty) _actionsCard(context, view),
       ],
     ];
 
@@ -534,9 +531,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (buttons.isNotEmpty) const PaperSectionTitle('操作'),
-          if (view.status == TaskStatus.pendingReview &&
-              view.reviewerAvailable == false)
-            Text('暂无可用审核人，请联系管理员。', style: text.body),
           if (busy) ...<Widget>[
             const SizedBox(height: AppSpace.xxs),
             Semantics(

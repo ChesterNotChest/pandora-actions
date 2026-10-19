@@ -38,7 +38,7 @@ class AdminTaskDetailController extends ChangeNotifier {
   /// 最近一次失败的文字（读取失败时即区域失败原因）。
   String? get errorMessage => _errorMessage;
 
-  /// 服务端补充说明，例如「没有可用的审核人，任务保持待审核」。
+  /// 服务端返回的操作补充说明，不据此改写任务状态。
   String? get notice => _notice;
 
   bool get isBusy => _isBusy;

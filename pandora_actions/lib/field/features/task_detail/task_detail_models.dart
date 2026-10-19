@@ -90,7 +90,6 @@ class TaskDetailView {
     required this.assignees,
     required this.viewerRole,
     this.completedAt,
-    this.reviewerAvailable = true,
   });
 
   final String id;
@@ -116,13 +115,6 @@ class TaskDetailView {
   final List<TaskPerson> assignees;
 
   final TaskViewerRole viewerRole;
-
-  /// 任务需要审核时，系统内是否存在具备资格的严格上级。
-  ///
-  /// `false` 时页面如实提示「缺少审核人」，任务保持待审核 —— 不自动通过、
-  /// 不降级为无审核流程。`null` 表示当前响应/目录读取无法确认，UI 不作
-  /// 「没有审核人」的断言。
-  final bool? reviewerAvailable;
 
   bool get isCreator => viewerRole == TaskViewerRole.creator;
 
@@ -189,7 +181,6 @@ class TaskDetailView {
     TaskPerson? creator,
     List<TaskPerson>? assignees,
     TaskViewerRole? viewerRole,
-    bool? reviewerAvailable,
   }) {
     return TaskDetailView(
       id: id ?? this.id,
@@ -202,7 +193,6 @@ class TaskDetailView {
       creator: creator ?? this.creator,
       assignees: assignees ?? this.assignees,
       viewerRole: viewerRole ?? this.viewerRole,
-      reviewerAvailable: reviewerAvailable ?? this.reviewerAvailable,
     );
   }
 
@@ -219,8 +209,7 @@ class TaskDetailView {
           other.completedAt == completedAt &&
           other.creator == creator &&
           listEquals(other.assignees, assignees) &&
-          other.viewerRole == viewerRole &&
-          other.reviewerAvailable == reviewerAvailable;
+          other.viewerRole == viewerRole;
 
   @override
   int get hashCode => Object.hash(
@@ -234,7 +223,6 @@ class TaskDetailView {
     creator,
     Object.hashAll(assignees),
     viewerRole,
-    reviewerAvailable,
   );
 
   @override
@@ -247,7 +235,7 @@ enum TaskDraftField { name, detail, startAt, deadline, assignees }
 /// 任务编辑草稿（一般编辑与已驳回重提共用）。
 ///
 /// 刻意**没有状态字段**：一般编辑不能改写状态，重新提交是否再次进入待审核
-/// 由服务端按提交时的职位与审核起始层判定，客户端不能自行指定。仅关联人
+/// 由服务端按提交时创建者的当前职位判定，客户端不能自行指定。仅关联人
 /// 变化不重新提交，也不改变任务原状态。
 @immutable
 class TaskDetailDraft {

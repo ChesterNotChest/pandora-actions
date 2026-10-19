@@ -356,7 +356,6 @@ class TaskDetailApiRepository
             '任务 ${raw.id} 的状态 ${raw.status?.value ?? '<null>'} 未知。',
       );
     }
-    final bool? reviewerAvailable = await _reviewerAvailable(creator.position);
     return TaskDetailView(
       id: FieldApiMapping.idOf(raw.id, 'task.id'),
       name: raw.name ?? '',
@@ -379,23 +378,7 @@ class TaskDetailApiRepository
           ),
       ],
       viewerRole: role,
-      reviewerAvailable: reviewerAvailable,
     );
-  }
-
-  /// 服务端详情响应不直接给“是否存在可用审核人”。这里用同源人员目录中
-  /// 真实存在的在岗账号推导；读取失败时返回 null（未知），不伪造 false。
-  Future<bool?> _reviewerAvailable(String? creatorPosition) async {
-    final int creatorLevel = _level(creatorPosition);
-    if (creatorLevel < 0) return null;
-    try {
-      final List<gen.Summary> users = await _allUsers();
-      return users.any(
-        (gen.Summary user) => _level(user.position) > creatorLevel,
-      );
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<gen.Detail> _user(int id) async {
