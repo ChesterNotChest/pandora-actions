@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -5,9 +7,10 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../domain/journal_draft.dart';
 import '../state/journal_editor_controller.dart';
+import 'journal_compact_action_button.dart';
 import 'journal_status_banner.dart';
 
-/// 当天日志编辑卡：单一正文 + 右下角保存勾。
+/// 当天日志编辑卡：单一正文 + 取消变更 + 右下角保存勾。
 ///
 /// v3 已确认版式：
 /// - 卡片由页面给出高度（可用正文高度的约六成），引用 Tag 在卡片外，不会挤掉
@@ -17,6 +20,8 @@ import 'journal_status_banner.dart';
 ///   命中仍为 48dp；按钮位于正文下方预留的动作行，不覆盖文字、光标或键盘。
 /// - 保存只在 [JournalEditorController.isDirty] 时启用；提交中显示进度并禁止
 ///   重复提交。没有改动时按钮禁用。
+/// - 「取消变更」复用同一动作行左侧的紧凑次要胶囊，只把正文和引用恢复为当前
+///   编辑业务日最近读取/保存的基线；无改动或保存中禁用，不新增常驻说明。
 class JournalEditorCard extends StatefulWidget {
   const JournalEditorCard({
     super.key,
@@ -147,9 +152,16 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
             ],
             _buildFeedback(context),
             const SizedBox(height: AppSpace.xxs),
-            Align(
-              alignment: Alignment.centerRight,
-              child: _buildSaveControl(context, controller),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildCancelControl(context, controller),
+                  ),
+                ),
+                _buildSaveControl(context, controller),
+              ],
             ),
           ],
         ),
@@ -230,6 +242,46 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
         children: spaced,
       ),
     );
+  }
+
+  /// 取消变更：同一动作行左侧的次要动作，恢复最近读取/保存基线。
+  ///
+  /// 仅在 [JournalEditorController.canCancelChanges] 为真时可点；确认对话明说
+  /// 会放弃未保存的正文与引用修改，取消确认不改草稿。
+  Widget _buildCancelControl(
+    BuildContext context,
+    JournalEditorController controller,
+  ) {
+    final bool enabled = controller.canCancelChanges;
+    final String hint = controller.isSubmitting
+        ? '正在保存，暂时不能取消变更'
+        : controller.hasDayRolledOver
+        ? '放弃上一业务日尚未保存的编辑'
+        : '恢复为最近读取或保存的正文和引用';
+    return JournalCompactActionButton(
+      key: const Key('journal-cancel-changes-button'),
+      pillKey: const Key('journal-cancel-changes-pill'),
+      label: '取消变更',
+      semanticHint: hint,
+      tooltip: enabled ? hint : null,
+      onPressed: enabled
+          ? () {
+              unawaited(_confirmCancelChanges(context));
+            }
+          : null,
+    );
+  }
+
+  Future<void> _confirmCancelChanges(BuildContext context) async {
+    final bool confirmed = await showPaperConfirmDialog(
+      context,
+      title: '取消变更？',
+      message: '将放弃未保存的正文和引用修改，恢复为最近读取或保存的内容。',
+      confirmLabel: '放弃修改',
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+    widget.controller.cancelChanges();
   }
 
   Widget _buildSaveControl(

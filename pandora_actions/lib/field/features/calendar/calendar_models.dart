@@ -28,6 +28,8 @@ class CalendarTask {
     this.creatorId,
     this.creatorName,
     this.assigneeNames = const <String>[],
+    this.peopleLoaded = false,
+    this.peopleReadFailed = false,
   });
 
   /// 任务标识 —— 点击后按它打开完整详情。
@@ -51,14 +53,20 @@ class CalendarTask {
   /// 创建时刻，仅用于 `backend--task` 排序口径的第三项；缺失时按 id 兜底。
   final DateTime? createdAt;
 
-  /// 创建人标识（服务端 `creatorId`）。只用于真实呈现/缺失提示，不猜姓名。
+  /// 创建人标识（服务端 `creatorId`），不作为姓名显示。
   final String? creatorId;
 
-  /// 创建人姓名；读取契约未给出时为 `null`，页面如实显示「未提供」。
+  /// 创建人姓名，由任务详情的用户标识查询真实用户资料。
   final String? creatorName;
 
-  /// 接收/关联人姓名；读取契约未给出时为空，页面如实显示「未提供」。
+  /// 接收/关联人姓名，由详情 assigneeIds 查询真实用户资料。
   final List<String> assigneeNames;
+
+  /// 已读取任务详情中的人员关系；true 且名单为空才表示确实无接收人。
+  final bool peopleLoaded;
+
+  /// 人员信息有读取失败；保留任务与已获得的姓名，不把失败当作无人关联。
+  final bool peopleReadFailed;
 
   /// 开始日（日粒度）。
   DateTime get startDay => AppDate.dateOnly(start);
@@ -86,8 +94,7 @@ class CalendarTask {
   String get creatorLabel {
     final String name = (creatorName ?? '').trim();
     if (name.isNotEmpty) return name;
-    final String id = (creatorId ?? '').trim();
-    return id.isEmpty ? '未提供' : '姓名未提供（ID $id）';
+    return '未提供';
   }
 
   /// 接收/关联人显示：只列服务端实际给出的姓名；没有就如实显示未提供。
@@ -124,6 +131,8 @@ class CalendarTask {
       other.createdAt == createdAt &&
       other.creatorId == creatorId &&
       other.creatorName == creatorName &&
+      other.peopleLoaded == peopleLoaded &&
+      other.peopleReadFailed == peopleReadFailed &&
       listEquals(other.assigneeNames, assigneeNames);
 
   @override
@@ -137,6 +146,8 @@ class CalendarTask {
     createdAt,
     creatorId,
     creatorName,
+    peopleLoaded,
+    peopleReadFailed,
     Object.hashAll(assigneeNames),
   );
 

@@ -384,6 +384,187 @@ void main() {
     });
   });
 
+  group('取消变更恢复基线', () {
+    test('取消变更同时恢复正文与引用到最近读取的基线', () async {
+      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(
+          body: '已保存正文',
+          references: <JournalTaskRef>[sampleTask('t1'), sampleTask('t2')],
+        ),
+      );
+      final JournalEditorController controller = JournalEditorController(
+        repository: repository,
+        clock: TestJournalClock(journalTestInstant),
+        draftStore: store,
+        draftScopeKey: 'user-1',
+      );
+      await controller.load();
+
+      controller.updateBody('未保存正文');
+      controller.setReferences(<JournalTaskRef>[
+        sampleTask('t1'),
+        sampleTask('t3'),
+      ]);
+      expect(controller.isDirty, isTrue);
+      expect(controller.canCancelChanges, isTrue);
+      expect(
+        store.read('user-1', journalTestBusinessDate),
+        isNotNull,
+        reason: '修改后本机保存点里应有未保存草稿',
+      );
+
+      expect(controller.cancelChanges(), isTrue);
+
+      expect(controller.draft.body, '已保存正文');
+      expect(
+        controller.draft.references.map((r) => r.taskId).toList(),
+        <String>['t1', 't2'],
+      );
+      expect(controller.isDirty, isFalse);
+      expect(controller.canSubmit, isFalse);
+      expect(controller.canCancelChanges, isFalse);
+      expect(store.read('user-1', journalTestBusinessDate), isNull);
+      expect(repository.saveCount, 0, reason: '取消变更不得写入服务端');
+      controller.dispose();
+    });
+
+    test('无改动时取消变更禁用，草稿保持不变', () async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '已保存正文'),
+      );
+      final JournalEditorController controller = build(repository);
+      await controller.load();
+
+      expect(controller.canCancelChanges, isFalse);
+      expect(controller.cancelChanges(), isFalse);
+      expect(controller.draft.body, '已保存正文');
+      expect(controller.statusMessage, isNull);
+      controller.dispose();
+    });
+
+    test('保存中取消变更禁用，不打断保存，完成后基线前移', () async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        saveGate: Completer<void>(),
+      );
+      final JournalEditorController controller = build(repository);
+      await controller.load();
+      controller.updateBody('提交中的正文');
+
+      final Future<JournalSubmitOutcome> pending = controller.submit();
+      expect(controller.isSubmitting, isTrue);
+      expect(controller.canCancelChanges, isFalse);
+      expect(controller.cancelChanges(), isFalse);
+      expect(controller.draft.body, '提交中的正文');
+
+      repository.saveGate!.complete();
+      final JournalSubmitOutcome outcome = await pending;
+
+      expect(outcome.isSaved, isTrue);
+      expect(repository.saveCount, 1);
+      expect(controller.draft.body, '提交中的正文');
+      expect(controller.isDirty, isFalse);
+      expect(controller.canCancelChanges, isFalse);
+      controller.dispose();
+    });
+
+    test('保存等待期间继续编辑：取消变更回到已保存的新基线', () async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        saveGate: Completer<void>(),
+      );
+      final JournalEditorController controller = build(repository);
+      await controller.load();
+      controller.updateBody('提交中的正文');
+
+      final Future<JournalSubmitOutcome> pending = controller.submit();
+      controller.updateBody('保存期间的后输入');
+      repository.saveGate!.complete();
+      await pending;
+
+      expect(controller.isDirty, isTrue);
+      expect(controller.cancelChanges(), isTrue);
+      expect(controller.draft.body, '提交中的正文');
+      expect(controller.isDirty, isFalse);
+      expect(repository.saveCount, 1);
+      controller.dispose();
+    });
+
+    test('保存成功后以最近保存内容为基线，而不是最初读取内容', () async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '最初正文'),
+      );
+      final JournalEditorController controller = build(repository);
+      await controller.load();
+
+      controller.updateBody('第一次保存');
+      await controller.submit();
+      controller.updateBody('第二次草稿');
+      expect(controller.cancelChanges(), isTrue);
+
+      expect(controller.draft.body, '第一次保存');
+      expect(controller.isDirty, isFalse);
+      expect(repository.saveCount, 1);
+      controller.dispose();
+    });
+
+    test('同日刷新后取消变更：回到最近一次读取的基线', () async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '刷新前正文'),
+      );
+      final JournalEditorController controller = build(repository);
+      await controller.load();
+      controller.updateBody('未保存草稿');
+
+      repository.todayEntry = sampleEntry(body: '刷新后正文');
+      await controller.refresh();
+      expect(controller.draft.body, '未保存草稿');
+      expect(controller.isDirty, isTrue);
+
+      expect(controller.cancelChanges(), isTrue);
+      expect(controller.draft.body, '刷新后正文');
+      expect(controller.isDirty, isFalse);
+      expect(repository.saveCount, 0);
+      controller.dispose();
+    });
+
+    test('保存失败后取消变更：撤销失败草稿并清除本机草稿', () async {
+      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(
+          body: '已保存正文',
+          references: <JournalTaskRef>[sampleTask('t1'), sampleTask('t2')],
+        ),
+        saveFailure: journalBackendUnavailable,
+      );
+      final JournalEditorController controller = JournalEditorController(
+        repository: repository,
+        clock: TestJournalClock(journalTestInstant),
+        draftStore: store,
+        draftScopeKey: 'user-1',
+      );
+      await controller.load();
+      controller.updateBody('保存失败的草稿');
+      controller.removeReference('t1');
+
+      final JournalSubmitOutcome failed = await controller.submit();
+      expect(failed.status, JournalSubmitStatus.unavailable);
+      expect(controller.isDirty, isTrue);
+      expect(store.read('user-1', journalTestBusinessDate), isNotNull);
+
+      expect(controller.cancelChanges(), isTrue);
+
+      expect(controller.draft.body, '已保存正文');
+      expect(
+        controller.draft.references.map((r) => r.taskId).toList(),
+        <String>['t1', 't2'],
+      );
+      expect(controller.isDirty, isFalse);
+      expect(controller.statusMessage, isNull);
+      expect(store.read('user-1', journalTestBusinessDate), isNull);
+      controller.dispose();
+    });
+  });
+
   group('东八区跨日', () {
     test('跨日后保存控件禁用；直接 submit 被拒绝且不写入', () async {
       final FakeJournalRepository repository = FakeJournalRepository();
@@ -465,6 +646,176 @@ void main() {
       expect(controller.openBusinessDate, journalNextBusinessDate);
       expect(controller.draft.body, '今天的正文');
       expect(controller.canSubmit, isFalse);
+      controller.dispose();
+    });
+
+    test('跨日取消变更恢复当前编辑业务日基线，不误清另一业务日草稿', () async {
+      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
+      final TestJournalClock clock = TestJournalClock(journalTestInstant);
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '昨天已保存的正文'),
+      );
+      final JournalEditorController controller = JournalEditorController(
+        repository: repository,
+        clock: clock,
+        draftStore: store,
+        draftScopeKey: 'user-1',
+      );
+      await controller.load();
+      controller.updateBody('昨天未保存的补充');
+      // 模拟另一个页面/时间点留在今天的草稿：撤销昨天内容时不得清掉它。
+      store.write(
+        'user-1',
+        journalNextBusinessDate,
+        const JournalDraft(body: '今天的草稿'),
+      );
+
+      clock.instant = journalTestInstant.add(const Duration(hours: 16));
+      expect(controller.hasDayRolledOver, isTrue);
+      expect(controller.canSubmit, isFalse);
+      expect(controller.canCancelChanges, isTrue);
+
+      expect(controller.cancelChanges(), isTrue);
+
+      expect(controller.draft.body, '昨天已保存的正文');
+      expect(controller.openBusinessDate, journalTestBusinessDate);
+      expect(controller.isDirty, isFalse);
+      expect(store.read('user-1', journalTestBusinessDate), isNull);
+      expect(
+        store.read('user-1', journalNextBusinessDate)?.body,
+        '今天的草稿',
+        reason: '取消变更只清当前编辑业务日，不误清另一业务日草稿',
+      );
+      expect(repository.saveCount, 0);
+      controller.dispose();
+    });
+
+    test('跨日后刷新读到今天内容，取消变更仍恢复上一业务日基线', () async {
+      final TestJournalClock clock = TestJournalClock(journalTestInstant);
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '昨天已保存的正文'),
+      );
+      final JournalEditorController controller = JournalEditorController(
+        repository: repository,
+        clock: clock,
+      );
+      await controller.load();
+      controller.updateBody('昨天未保存的补充');
+
+      clock.instant = journalTestInstant.add(const Duration(hours: 16));
+      repository.todayEntry = sampleEntry(
+        id: 'jrn-today',
+        businessDate: journalNextBusinessDate,
+        body: '今天已保存的正文',
+      );
+      await controller.refresh();
+
+      // 刷新保留未保存草稿，也保留上一业务日的锚点与基线。
+      expect(controller.draft.body, '昨天未保存的补充');
+      expect(controller.openBusinessDate, journalTestBusinessDate);
+      expect(controller.cancelChanges(), isTrue);
+      expect(controller.draft.body, '昨天已保存的正文');
+      expect(controller.isDirty, isFalse);
+      controller.dispose();
+    });
+
+    test('跨日刷新：昨日 dirty 与今日本机草稿并存时不切日覆盖', () async {
+      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
+      final TestJournalClock clock = TestJournalClock(journalTestInstant);
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(
+          id: 'jrn-yesterday',
+          body: '昨天已保存的正文',
+          references: <JournalTaskRef>[sampleTask('t1')],
+        ),
+      );
+      final JournalEditorController controller = JournalEditorController(
+        repository: repository,
+        clock: clock,
+        draftStore: store,
+        draftScopeKey: 'user-1',
+      );
+      await controller.load();
+      controller.updateBody('昨天未保存的草稿');
+      controller.setReferences(<JournalTaskRef>[
+        sampleTask('t1'),
+        sampleTask('t2'),
+      ]);
+      // 今天另有一份本机草稿：跨日刷新既不能采纳它，也不能清掉它。
+      store.write(
+        'user-1',
+        journalNextBusinessDate,
+        const JournalDraft(body: '今天的本机草稿'),
+      );
+
+      clock.instant = journalTestInstant.add(const Duration(hours: 16));
+      repository.todayEntry = sampleEntry(
+        id: 'jrn-today',
+        businessDate: journalNextBusinessDate,
+        body: '今天服务端正文',
+      );
+      await controller.refresh();
+
+      expect(controller.draft.body, '昨天未保存的草稿');
+      expect(
+        controller.draft.references.map((r) => r.taskId).toList(),
+        <String>['t1', 't2'],
+      );
+      expect(controller.openBusinessDate, journalTestBusinessDate);
+      expect(controller.existingEntry?.businessDate, journalTestBusinessDate);
+      expect(store.read('user-1', journalNextBusinessDate)?.body, '今天的本机草稿');
+
+      // 取消昨日改动只清昨日草稿，恢复昨日基线，今日本机草稿保持。
+      expect(controller.cancelChanges(), isTrue);
+      expect(controller.draft.body, '昨天已保存的正文');
+      expect(
+        controller.draft.references.map((r) => r.taskId).toList(),
+        <String>['t1'],
+      );
+      expect(controller.isDirty, isFalse);
+      expect(store.read('user-1', journalTestBusinessDate), isNull);
+      expect(store.read('user-1', journalNextBusinessDate)?.body, '今天的本机草稿');
+      controller.dispose();
+    });
+
+    test('显式载入今天才读取今天的本机草稿', () async {
+      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
+      final TestJournalClock clock = TestJournalClock(journalTestInstant);
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '昨天已保存的正文'),
+      );
+      final JournalEditorController controller = JournalEditorController(
+        repository: repository,
+        clock: clock,
+        draftStore: store,
+        draftScopeKey: 'user-1',
+      );
+      await controller.load();
+      controller.updateBody('昨天未保存的草稿');
+      store.write(
+        'user-1',
+        journalNextBusinessDate,
+        const JournalDraft(body: '今天的本机草稿'),
+      );
+
+      clock.instant = journalTestInstant.add(const Duration(hours: 16));
+      repository.todayEntry = sampleEntry(
+        id: 'jrn-today',
+        businessDate: journalNextBusinessDate,
+        body: '今天服务端正文',
+      );
+      await controller.refresh();
+      expect(controller.openBusinessDate, journalTestBusinessDate);
+      expect(controller.draft.body, '昨天未保存的草稿');
+
+      await controller.startNewBusinessDay();
+
+      expect(controller.phase, JournalEditorPhase.ready);
+      expect(controller.openBusinessDate, journalNextBusinessDate);
+      expect(controller.draft.body, '今天的本机草稿');
+      expect(controller.existingEntry?.businessDate, journalNextBusinessDate);
+      expect(controller.isDirty, isTrue);
+      expect(store.read('user-1', journalNextBusinessDate)?.body, '今天的本机草稿');
       controller.dispose();
     });
   });

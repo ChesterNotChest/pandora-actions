@@ -9,6 +9,7 @@ import 'calendar_date_math.dart';
 import 'calendar_layout.dart';
 import 'calendar_metrics.dart';
 import 'calendar_models.dart';
+import 'calendar_period_transition.dart';
 import 'calendar_repository.dart';
 import 'calendar_status_strip.dart';
 
@@ -135,8 +136,8 @@ class CalendarMonthHeader extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         Flexible(
-                          child: Text(
-                            AppDate.month(month),
+                          child: CalendarPeriodHeaderText(
+                            text: AppDate.month(month),
                             style: text.pageTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

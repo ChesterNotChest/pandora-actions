@@ -10,6 +10,7 @@ import '../features/calendar/calendar_day_view.dart';
 import '../features/calendar/calendar_layout.dart';
 import '../features/calendar/calendar_month_picker.dart';
 import '../features/calendar/calendar_month_view.dart';
+import '../features/calendar/calendar_period_transition.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/calendar/calendar_week_view.dart';
 import '../navigation/field_page_actions.dart';
@@ -30,6 +31,10 @@ import '../navigation/field_page_visibility.dart';
 /// 视觉与交互全部引用 `frontend--design-language` 的公共实现（`core/ui/paper_ui.dart`
 /// 与 `core/theme/app_theme.dart`）：页眉不放刷新、刷新走下拉手势、任务名称用共用
 /// 溢出文本在条内自动滚动与手动拖动、任务着色沿用低饱和半透明约定。
+///
+/// 横向翻页：正文按整页轨道横移（[CalendarPeriodSlideDeck]），页眉固定在
+/// `Scaffold.appBar` 中，只有日期文字在页眉内部淡换。月/周/日各自保留当前层级，
+/// 左滑进入后一个月/周/日，右滑回到前一个；方向、页眉与正文在同一帧内一致。
 class FieldCalendarPage extends StatefulWidget {
   const FieldCalendarPage({super.key, this.repository, this.clock});
 
@@ -43,8 +48,20 @@ class FieldCalendarPage extends StatefulWidget {
   State<FieldCalendarPage> createState() => FieldCalendarPageState();
 }
 
-class FieldCalendarPageState extends State<FieldCalendarPage> {
+class FieldCalendarPageState extends State<FieldCalendarPage>
+    with TickerProviderStateMixin {
   late final CalendarController _controller;
+
+  /// 整页轨道动画。位置用 [CalendarPeriodMotion.duration] 从上一页滑到目标页。
+  late final AnimationController _deckAnimation;
+
+  /// 横拖未达到翻页阈值时的回弹动画（只作用于手指位移，不改变日期）。
+  late final AnimationController _dragReturnAnimation;
+
+  late final Listenable _deckListenable;
+
+  /// 当前仍在轨道上保留的页面。翻页落位后只保留目标页。
+  final Map<int, _CalendarPeriodFrame> _frames = <int, _CalendarPeriodFrame>{};
 
   /// 外壳可见性（`frontend--field-navigation`）：不可见时不读取、不呈现加载态。
   bool _scopeVisible = true;
@@ -52,19 +69,30 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
   /// 路由/应用可见性（页面被详情等路由遮挡、应用退到后台时为 false）。
   bool _frameVisible = true;
 
-  double _horizontalTravel = 0;
+  bool _deckInitialized = false;
+  bool _dragging = false;
+  bool _reduceMotion = false;
 
-  void _finishHorizontalDrag(DragEndDetails details) {
-    final double travel = _horizontalTravel;
-    _horizontalTravel = 0;
-    if (!(_scopeVisible && _frameVisible)) return;
-    // 短促横滑或足够距离的拖动才翻页，轻触和纵向滚动不改变日期。
-    final double velocity = details.primaryVelocity ?? 0;
-    if (travel.abs() < 48 && !(travel.abs() >= 24 && velocity.abs() >= 300)) {
-      return;
-    }
-    _controller.showAdjacentPeriod(forward: travel < 0);
-  }
+  CalendarLevel? _deckLevel;
+  String? _activeSignature;
+  DateTime? _activeAnchor;
+  int _activeSlot = 0;
+
+  /// 轨道位置：`slot` 的页面中心与视口中心的距离为
+  /// `(slot - position) * viewportWidth`。
+  double _positionFrom = 0;
+  double _positionTo = 0;
+
+  /// 横滑提交后、下一帧建立新页面前的冻结位置。
+  ///
+  /// 手势抬起时先冻结在当时的视觉位置，避免读取/重建期间旧动画继续前进，
+  /// 之后从该位置顺畅接到新页。
+  double? _pendingMotionStart;
+
+  double _viewportWidth = 0;
+  double _horizontalTravel = 0;
+  double _dragPixels = 0;
+  double _dragReturnFrom = 0;
 
   @override
   void initState() {
@@ -74,6 +102,18 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
       clock: widget.clock,
     );
     _controller.addListener(_onControllerChanged);
+    _deckAnimation = AnimationController(
+      vsync: this,
+      duration: CalendarPeriodMotion.duration,
+    )..addStatusListener(_onDeckStatus);
+    _dragReturnAnimation = AnimationController(
+      vsync: this,
+      duration: CalendarPeriodMotion.dragReturnDuration,
+    )..addStatusListener(_onDragReturnStatus);
+    _deckListenable = Listenable.merge(<Listenable>[
+      _deckAnimation,
+      _dragReturnAnimation,
+    ]);
   }
 
   @override
@@ -87,6 +127,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
   void dispose() {
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
+    _deckAnimation
+      ..removeStatusListener(_onDeckStatus)
+      ..dispose();
+    _dragReturnAnimation
+      ..removeStatusListener(_onDragReturnStatus)
+      ..dispose();
     super.dispose();
   }
 
@@ -96,20 +142,353 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
 
   void _syncVisibility() {
     final bool effective = _scopeVisible && _frameVisible;
+    if (!effective && _deckInitialized) {
+      // 切到底部其它栏目或被详情覆盖时收束到目标页；快速返回也不出现半程页。
+      _deckAnimation.stop();
+      _dragReturnAnimation.stop();
+      _dragging = false;
+      _horizontalTravel = 0;
+      _dragPixels = 0;
+      _dragReturnFrom = 0;
+      _pendingMotionStart = null;
+      _positionFrom = _activeSlot.toDouble();
+      _positionTo = _activeSlot.toDouble();
+      _pruneFrames();
+    }
     _controller.setVisible(effective);
     if (effective) unawaited(_controller.ensureLoaded());
   }
 
-  /// 日视图页眉上下文为所选日期；月、周在 [_header] 里用专用页眉控件。
-  String? _contextLabel(CalendarController controller) {
+  // ---- 整页轨道 ---------------------------------------------------------
+
+  double get _position {
+    if (_positionFrom == _positionTo) return _positionTo;
+    final double t = CalendarPeriodMotion.curve.transform(_deckAnimation.value);
+    return _positionFrom + (_positionTo - _positionFrom) * t;
+  }
+
+  double get _visualDragOffset {
+    if (_dragging) return _dragPixels;
+    if (!_dragReturnAnimation.isAnimating) return 0;
+    return _dragReturnFrom *
+        (1 - CalendarPeriodMotion.curve.transform(_dragReturnAnimation.value));
+  }
+
+  double get _visualPosition {
+    final double width = _viewportWidth > 0 ? _viewportWidth : 1;
+    return _position - _visualDragOffset / width;
+  }
+
+  bool get _motionBusy =>
+      _dragging ||
+      _deckAnimation.isAnimating ||
+      _dragReturnAnimation.isAnimating;
+
+  DateTime _periodAnchor(CalendarController controller) {
     switch (controller.level) {
       case CalendarLevel.month:
+        return DateTime(
+          controller.visibleMonth.year,
+          controller.visibleMonth.month,
+        );
       case CalendarLevel.week:
-        return null;
+        return controller.weekStart;
       case CalendarLevel.day:
-        return AppDate.day(controller.selectedDay);
+        return controller.selectedDay;
     }
   }
+
+  String _periodSignature(CalendarController controller) =>
+      '${controller.level.name}:'
+      '${AppDate.dayShort(_periodAnchor(controller))}';
+
+  int _calendarDaysBetween(DateTime from, DateTime to) => DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+  int _directionTo(CalendarLevel level, DateTime from, DateTime to) {
+    switch (level) {
+      case CalendarLevel.month:
+        final int fromIndex = from.year * 12 + from.month;
+        final int toIndex = to.year * 12 + to.month;
+        if (toIndex == fromIndex) return 0;
+        return toIndex > fromIndex ? 1 : -1;
+      case CalendarLevel.week:
+      case CalendarLevel.day:
+        final int days = _calendarDaysBetween(from, to);
+        if (days == 0) return 0;
+        return days > 0 ? 1 : -1;
+    }
+  }
+
+  _CalendarPeriodFrame? _frameForSignature(String signature) {
+    for (final _CalendarPeriodFrame frame in _frames.values) {
+      if (frame.signature == signature) return frame;
+    }
+    return null;
+  }
+
+  /// 在 build 前对齐轨道：首次建立、切换层级、横向翻页、或同页数据刷新。
+  ///
+  /// 页面内容用**上一帧的控件配置**冻结为整页，因此新日期读到一半时，
+  /// 滑出中的旧页不会突然换成新 header 或新任务；新页自身可继续从加载走到就绪。
+  void _syncDeck(Widget liveContent) {
+    final CalendarController controller = _controller;
+    final CalendarLevel level = controller.level;
+    final DateTime anchor = _periodAnchor(controller);
+    final String signature = _periodSignature(controller);
+    final bool reduceMotion =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+    if (reduceMotion != _reduceMotion) {
+      _reduceMotion = reduceMotion;
+      if (reduceMotion) {
+        // 系统关闭动画：立即落到当前目标，不保留半程位置、跟手位移或残留旧页。
+        _positionFrom = _positionTo;
+        _deckAnimation.stop();
+        _dragReturnAnimation.stop();
+        _dragging = false;
+        _dragPixels = 0;
+        _dragReturnFrom = 0;
+        _pendingMotionStart = null;
+        _pruneFrames();
+      }
+    }
+
+    if (!_deckInitialized) {
+      _deckInitialized = true;
+      _deckLevel = level;
+      _activeSlot = 0;
+      _activeSignature = signature;
+      _activeAnchor = anchor;
+      _positionFrom = 0;
+      _positionTo = 0;
+      _frames
+        ..clear()
+        ..[0] = _CalendarPeriodFrame(
+          slot: 0,
+          level: level,
+          anchor: anchor,
+          content: liveContent,
+        );
+      return;
+    }
+
+    if (level != _deckLevel) {
+      _resetDeck(
+        level: level,
+        anchor: anchor,
+        signature: signature,
+        content: liveContent,
+      );
+      return;
+    }
+
+    if (signature == _activeSignature) {
+      final _CalendarPeriodFrame? current = _frames[_activeSlot];
+      if (current != null) current.content = liveContent;
+      return;
+    }
+
+    final _CalendarPeriodFrame? existing = _frameForSignature(signature);
+    if (existing != null) {
+      // 快速来回翻时复用仍在轨道上的页，避免同一日期重复 Key 或凭空多滑一页。
+      existing.content = liveContent;
+      _activeSlot = existing.slot;
+      _activeSignature = signature;
+      _activeAnchor = anchor;
+      final double start = _pendingMotionStart ?? _position;
+      _pendingMotionStart = null;
+      _startMotion(from: start, to: _activeSlot.toDouble());
+      return;
+    }
+
+    final int direction = _directionTo(level, _activeAnchor ?? anchor, anchor);
+    final int targetSlot = _activeSlot + (direction < 0 ? -1 : 1);
+    if (direction == 0 || _frames.containsKey(targetSlot)) {
+      // 非相邻跳转/轨道冲突：重置为单页，避免复用错误日期的内容。
+      _resetDeck(
+        level: level,
+        anchor: anchor,
+        signature: signature,
+        content: liveContent,
+      );
+      return;
+    }
+
+    final double start = _pendingMotionStart ?? _position;
+    _pendingMotionStart = null;
+    _activeSlot = targetSlot;
+    _activeSignature = signature;
+    _activeAnchor = anchor;
+    _frames[targetSlot] = _CalendarPeriodFrame(
+      slot: targetSlot,
+      level: level,
+      anchor: anchor,
+      content: liveContent,
+    );
+    _startMotion(from: start, to: targetSlot.toDouble());
+  }
+
+  void _startMotion({required double from, required double to}) {
+    _positionFrom = from;
+    _positionTo = to;
+    _dragReturnAnimation.stop();
+    _dragReturnFrom = 0;
+    if (_reduceMotion) {
+      _deckAnimation.stop();
+      _positionFrom = to;
+      _positionTo = to;
+      _pruneFrames();
+      return;
+    }
+    _deckAnimation.forward(from: 0);
+  }
+
+  void _resetDeck({
+    required CalendarLevel level,
+    required DateTime anchor,
+    required String signature,
+    required Widget content,
+  }) {
+    _deckAnimation.stop();
+    _dragReturnAnimation.stop();
+    _pendingMotionStart = null;
+    _dragging = false;
+    _dragPixels = 0;
+    _dragReturnFrom = 0;
+    _frames.clear();
+    _deckLevel = level;
+    _activeSlot = 0;
+    _activeSignature = signature;
+    _activeAnchor = anchor;
+    _positionFrom = 0;
+    _positionTo = 0;
+    _frames[0] = _CalendarPeriodFrame(
+      slot: 0,
+      level: level,
+      anchor: anchor,
+      content: content,
+    );
+  }
+
+  void _pruneFrames() {
+    if (_dragging || _deckAnimation.isAnimating) return;
+    // 翻页落位后只保留目标页：旧页已滑出，不应继续留在树里被 finder/读屏命中。
+    // 继续向前/向后翻时再按需建立新的一页，数据仍由控制器缓存复用。
+    _frames.removeWhere(
+      (int slot, _CalendarPeriodFrame frame) => slot != _activeSlot,
+    );
+  }
+
+  void _onDeckStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    setState(_pruneFrames);
+  }
+
+  void _onDragReturnStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    setState(() => _dragReturnFrom = 0);
+  }
+
+  // ---- 横滑手势 ---------------------------------------------------------
+
+  void _startHorizontalDrag(DragStartDetails details) {
+    if (!(_scopeVisible && _frameVisible)) return;
+    _horizontalTravel = 0;
+    _dragReturnAnimation.stop();
+    _dragReturnFrom = 0;
+    setState(() {
+      _dragging = true;
+      _dragPixels = 0;
+    });
+  }
+
+  void _updateHorizontalDrag(DragUpdateDetails details) {
+    if (!(_scopeVisible && _frameVisible) || !_dragging) return;
+    final double delta = details.primaryDelta ?? 0;
+    _horizontalTravel += delta;
+    if (_reduceMotion) return;
+    final double width = _viewportWidth > 0 ? _viewportWidth : 1;
+    final double limit = width * CalendarPeriodMotion.maxDragFraction;
+    final double next = _horizontalTravel.clamp(-limit, limit);
+    if (next == _dragPixels) return;
+    setState(() => _dragPixels = next);
+  }
+
+  void _finishHorizontalDrag(DragEndDetails details) {
+    final double travel = _horizontalTravel;
+    _horizontalTravel = 0;
+    if (!mounted) return;
+    if (!(_scopeVisible && _frameVisible)) {
+      _dragging = false;
+      _settleDragBack();
+      return;
+    }
+
+    // 短促横滑或足够距离的拖动才翻页，轻触和纵向滚动不改变日期。
+    final double velocity = details.primaryVelocity ?? 0;
+    final bool commit =
+        travel.abs() >= CalendarPeriodMotion.swipeCommitDistance ||
+        (travel.abs() >= CalendarPeriodMotion.swipeInertiaDistance &&
+            velocity.abs() >= CalendarPeriodMotion.swipeCommitVelocity);
+    _dragging = false;
+    if (!commit) {
+      _settleDragBack();
+      return;
+    }
+
+    final String before = _periodSignature(_controller);
+    if (!_reduceMotion) {
+      // 直接由位置与手指位移算出抬起帧，不再依赖 _dragging 的瞬时值。
+      final double width = _viewportWidth > 0 ? _viewportWidth : 1;
+      final double releaseVisual = _position - _dragPixels / width;
+      _pendingMotionStart = releaseVisual;
+      // 先冻结在抬起时的视觉位置；新页在下一帧从同一位置接入。
+      _positionFrom = releaseVisual;
+      _positionTo = releaseVisual;
+      _deckAnimation.stop();
+      _dragPixels = 0;
+    } else {
+      _pendingMotionStart = null;
+      _dragPixels = 0;
+    }
+    _dragReturnAnimation.stop();
+    _dragReturnFrom = 0;
+    setState(() {});
+    _controller.showAdjacentPeriod(forward: travel < 0);
+
+    if (_periodSignature(_controller) == before) {
+      // 不可见/已销毁等原因没有真正翻页：回到当前页，不留冻结中间态。
+      _pendingMotionStart = null;
+      _startMotion(from: _position, to: _activeSlot.toDouble());
+    }
+  }
+
+  void _cancelHorizontalDrag() {
+    _horizontalTravel = 0;
+    if (!_dragging) return;
+    _dragging = false;
+    _settleDragBack();
+  }
+
+  void _settleDragBack() {
+    final double from = _reduceMotion ? 0 : _dragPixels;
+    _dragPixels = 0;
+    if (from.abs() < 0.5) {
+      _dragReturnAnimation.stop();
+      _dragReturnFrom = 0;
+      if (mounted) setState(() {});
+      return;
+    }
+    _dragReturnFrom = from;
+    _dragReturnAnimation.forward(from: 0);
+    if (mounted) setState(() {});
+  }
+
+  // ---- 业务动作 ---------------------------------------------------------
 
   /// 打开任务完整详情。
   ///
@@ -177,7 +556,23 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
       );
     }
     return PageHeader(
-      contextLabel: _contextLabel(controller),
+      contextWidget: Padding(
+        // 与 PageHeader 的文字上下文保持同一左对齐与右侧留白。
+        padding: const EdgeInsets.only(left: AppSpace.xxs, right: AppSpace.xs),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Semantics(
+            header: true,
+            child: CalendarPeriodHeaderText(
+              text: AppDate.day(controller.selectedDay),
+              style: AppTheme.text(context).body
+                  .copyWith(fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      ),
       showBack: true,
       onBack: () => controller.goBackOneLevel(),
       actions: actions,
@@ -187,6 +582,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
   @override
   Widget build(BuildContext context) {
     final CalendarController controller = _controller;
+    // 本帧的实时页面：新日期在读取过程中会继续从加载态更新为就绪态。
+    final Widget liveContent = _body(controller);
+    _syncDeck(liveContent);
+    final List<CalendarPeriodFrameView> pages = <CalendarPeriodFrameView>[
+      for (final _CalendarPeriodFrame frame in _frames.values) frame.view,
+    ];
 
     return PopScope<Object?>(
       // 只有在本页可见且不在月视图时才接管系统返回；被遮挡时不抢外壳的返回。
@@ -211,21 +612,39 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
           child: GestureDetector(
             key: const Key('calendar-period-swipe'),
             behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (_) => _horizontalTravel = 0,
-            onHorizontalDragUpdate: (details) =>
-                _horizontalTravel += details.primaryDelta ?? 0,
+            onHorizontalDragStart: _startHorizontalDrag,
+            onHorizontalDragUpdate: _updateHorizontalDrag,
             onHorizontalDragEnd: _finishHorizontalDrag,
-            onHorizontalDragCancel: () => _horizontalTravel = 0,
+            onHorizontalDragCancel: _cancelHorizontalDrag,
             child: ColoredBox(
               // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
               // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
               // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
               color: AppTheme.colors(context).paper,
-              child: _body(controller),
+              child: _periodDeck(pages),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _periodDeck(List<CalendarPeriodFrameView> pages) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        _viewportWidth = constraints.maxWidth;
+        return AnimatedBuilder(
+          animation: _deckListenable,
+          builder: (BuildContext context, Widget? child) {
+            return CalendarPeriodSlideDeck(
+              position: _visualPosition,
+              activeSlot: _activeSlot,
+              busy: _motionBusy,
+              pages: pages,
+            );
+          },
+        );
+      },
     );
   }
 
@@ -276,4 +695,30 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         );
     }
   }
+}
+
+/// 轨道上的一页（冻结的控件配置 + 稳定的日期身份）。
+class _CalendarPeriodFrame {
+  _CalendarPeriodFrame({
+    required this.slot,
+    required this.level,
+    required this.anchor,
+    required this.content,
+  });
+
+  final int slot;
+  final CalendarLevel level;
+  final DateTime anchor;
+
+  /// 同页数据刷新时更新；滑出后不再更新，因此旧页不会与新 header 错配。
+  Widget content;
+
+  String get signature => '${level.name}:${AppDate.dayShort(anchor)}';
+
+  CalendarPeriodFrameView get view => CalendarPeriodFrameView(
+    slot: slot,
+    level: level,
+    anchor: anchor,
+    child: content,
+  );
 }
