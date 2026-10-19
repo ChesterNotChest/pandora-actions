@@ -568,8 +568,8 @@ class AdminOrganizationController extends ChangeNotifier {
       return Future<OrgActionResult>.value(_validationFailure(errors));
     }
     final policy = _policy;
-    if (policy == null || !policy.canManageDepartmentRecords) {
-      return Future<OrgActionResult>.value(_forbidden('你没有维护部门记录的权限。'));
+    if (policy == null || !policy.canCreateDepartment) {
+      return Future<OrgActionResult>.value(_forbidden('你没有创建部门的权限。'));
     }
     return _mutate(
       request: () => repository.createDepartment(
@@ -617,8 +617,8 @@ class AdminOrganizationController extends ChangeNotifier {
       return Future<OrgActionResult>.value(_validationFailure(errors));
     }
     final policy = _policy;
-    if (policy == null || !policy.canManageDepartmentRecords) {
-      return Future<OrgActionResult>.value(_forbidden('你没有维护部门记录的权限。'));
+    if (policy == null || !policy.canEditDepartment(department)) {
+      return Future<OrgActionResult>.value(_forbidden('你没有修改该部门的权限。'));
     }
     return _mutate(
       request: () => repository.updateDepartment(
@@ -644,8 +644,8 @@ class AdminOrganizationController extends ChangeNotifier {
       );
     }
     final policy = _policy;
-    if (policy == null || !policy.canManageDepartmentRecords) {
-      return Future<OrgActionResult>.value(_forbidden('你没有维护部门记录的权限。'));
+    if (policy == null || !policy.canDeleteDepartment) {
+      return Future<OrgActionResult>.value(_forbidden('你没有删除该部门的权限。'));
     }
     return _mutate(
       request: () => repository.deleteDepartment(

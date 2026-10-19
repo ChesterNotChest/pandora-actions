@@ -197,7 +197,7 @@ class _DepartmentDetail extends StatelessWidget {
             ),
           ),
         ),
-      if (policy.canManageDepartmentRecords)
+      if (policy.canEditDepartment(department))
         PaperButton(
           key: OrganizationKeys.editDepartment,
           label: '修改部门',
@@ -207,7 +207,7 @@ class _DepartmentDetail extends StatelessWidget {
             showUpdateDepartmentDialog(context, controller, department),
           ),
         ),
-      if (policy.canManageDepartmentRecords)
+      if (policy.canDeleteDepartment)
         PaperButton(
           key: OrganizationKeys.deleteDepartment,
           label: '删除部门',

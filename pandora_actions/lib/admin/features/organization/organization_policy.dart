@@ -65,11 +65,19 @@ class OrganizationPolicy {
   /// 部门创建：仅管理员或创始人（`backend--department`）。
   bool get canCreateDepartment => viewer.position.isAdminLevel;
 
-  /// 部门记录维护（名称、部门负责人、逻辑删除）：仅管理员或创始人。
+  /// 部门名称与负责人修改：按部门修改矩阵与本人负责部门范围判定。
   ///
-  /// 部门老总在服务端可修改本人负责部门，本页按最小范围只开放下属团队与成员维护，
-  /// 部门记录本身交给管理员/创始人（前端更窄，不越权）。
-  bool get canManageDepartmentRecords => viewer.position.isAdminLevel;
+  /// 管理员/创始人任意部门；部门老总本人负责部门；团队长与员工不提供。
+  bool canEditDepartment(OrgDepartment department) {
+    if (viewer.position.isAdminLevel) return true;
+    if (viewer.position == OrgPosition.departmentHead) {
+      return ledDepartmentIds.contains(department.id);
+    }
+    return false;
+  }
+
+  /// 部门删除：仍仅管理员或创始人，不因部门修改资格而扩大。
+  bool get canDeleteDepartment => viewer.position.isAdminLevel;
 
   /// 横向维护范围：管理员/创始人任意部门；部门老总仅本人负责部门。
   ///

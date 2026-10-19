@@ -493,7 +493,7 @@ void main() {
       expect(fake.deletedTeams, isEmpty);
     });
 
-    test('部门老总不能通过控制器维护部门记录', () async {
+    test('部门老总可编辑本人负责部门，但不能创建、删除或编辑其他部门', () async {
       final fake = repositoryForViewer(departmentHeadViewer);
       final controller = controllerWith(fake);
       await controller.load();
@@ -504,23 +504,39 @@ void main() {
       expect(create.isOk, isFalse);
       expect(create.failure?.kind, FailureKind.forbidden);
 
-      final update = await controller.updateDepartment(
+      final deleteOwn = await controller.deleteDepartment(
+        const DepartmentDeletion(departmentId: 'd1'),
+      );
+      expect(deleteOwn.isOk, isFalse);
+      expect(deleteOwn.failure?.kind, FailureKind.forbidden);
+
+      final updateOther = await controller.updateDepartment(
+        const DepartmentUpdateDraft(
+          departmentId: 'd2',
+          name: '市场部改名',
+          leaderUserId: 'u-m2',
+        ),
+      );
+      expect(updateOther.isOk, isFalse);
+      expect(updateOther.failure?.kind, FailureKind.forbidden);
+
+      final updateOwn = await controller.updateDepartment(
         const DepartmentUpdateDraft(
           departmentId: 'd1',
           name: '研发部改名',
           leaderUserId: 'u-m1',
         ),
       );
-      expect(update.isOk, isFalse);
-      expect(update.failure?.kind, FailureKind.forbidden);
-
-      final delete = await controller.deleteDepartment(
-        const DepartmentDeletion(departmentId: 'd1'),
+      expect(updateOwn.isOk, isTrue);
+      expect(fake.updatedDepartments.single.departmentId, 'd1');
+      expect(fake.updatedDepartments.single.name, '研发部改名');
+      expect(fake.updatedDepartments.single.leaderUserId, 'u-m1');
+      expect(
+        controller.policy?.canEditDepartment(departmentD1),
+        isFalse,
+        reason: '负责人变更后按新事实重新判定维护范围',
       );
-      expect(delete.isOk, isFalse);
-      expect(delete.failure?.kind, FailureKind.forbidden);
       expect(fake.createdDepartments, isEmpty);
-      expect(fake.updatedDepartments, isEmpty);
       expect(fake.deletedDepartments, isEmpty);
     });
   });

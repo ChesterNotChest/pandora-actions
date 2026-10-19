@@ -30,7 +30,9 @@ void main() {
       for (final viewer in <OrganizationViewer>[adminViewer, founderViewer]) {
         final policy = policyFor(viewer);
         expect(policy.canCreateDepartment, isTrue);
-        expect(policy.canManageDepartmentRecords, isTrue);
+        expect(policy.canEditDepartment(departmentD1), isTrue);
+        expect(policy.canEditDepartment(departmentD2), isTrue);
+        expect(policy.canDeleteDepartment, isTrue);
         expect(policy.canCreateTeamIn(departmentD1), isTrue);
         expect(policy.canCreateTeamIn(departmentD2), isTrue);
         expect(policy.canAssignTeamLeader(teamA), isTrue);
@@ -80,10 +82,16 @@ void main() {
   });
 
   group('部门老总', () {
-    test('维护本人负责部门内的团队与成员', () {
+    test('维护本人负责部门内的部门记录、团队与成员', () {
       final policy = policyFor(departmentHeadViewer);
       expect(policy.canCreateDepartment, isFalse, reason: '部门创建仍限管理员或创始人');
-      expect(policy.canManageDepartmentRecords, isFalse);
+      expect(policy.canEditDepartment(departmentD1), isTrue);
+      expect(
+        policy.canEditDepartment(departmentD2),
+        isFalse,
+        reason: '非本人负责部门不提供修改入口',
+      );
+      expect(policy.canDeleteDepartment, isFalse, reason: '部门老总的修改资格不扩大为删除');
       expect(policy.canCreateTeamIn(departmentD1), isTrue);
       expect(policy.canAssignTeamLeader(teamA), isTrue);
       expect(policy.canAssignTeamLeader(teamB), isTrue);
@@ -134,6 +142,8 @@ void main() {
         ),
       );
       expect(policy.ledDepartmentIds, isEmpty);
+      expect(policy.canEditDepartment(departmentD1), isFalse);
+      expect(policy.canDeleteDepartment, isFalse);
       expect(policy.canCreateTeamIn(departmentD1), isFalse);
       expect(policy.canAssignTeamLeader(teamA), isFalse);
       expect(policy.canManageMembers(teamA), isFalse);
@@ -157,6 +167,8 @@ void main() {
     test('不能创建团队、任命负责人或改属部门', () {
       final policy = policyFor(teamLeaderViewer);
       expect(policy.canCreateDepartment, isFalse);
+      expect(policy.canEditDepartment(departmentD1), isFalse);
+      expect(policy.canDeleteDepartment, isFalse);
       expect(policy.canCreateTeamIn(departmentD1), isFalse);
       expect(policy.canAssignTeamLeader(teamA), isFalse);
       expect(policy.canChangeTeamDepartment, isFalse);
@@ -192,7 +204,8 @@ void main() {
       ]) {
         final policy = policyFor(viewer);
         expect(policy.canCreateDepartment, isFalse);
-        expect(policy.canManageDepartmentRecords, isFalse);
+        expect(policy.canEditDepartment(departmentD1), isFalse);
+        expect(policy.canDeleteDepartment, isFalse);
         expect(policy.canCreateTeamIn(departmentD1), isFalse);
         expect(policy.canAssignTeamLeader(teamA), isFalse);
         expect(policy.canManageMembers(teamA), isFalse);
