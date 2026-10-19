@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
@@ -26,6 +27,7 @@ import com.pandora.server.services.TeamService;
 import com.pandora.server.services.UserDepartmentService;
 import com.pandora.server.services.UserFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -135,6 +137,9 @@ class OrganizationInvariantConcurrencySqliteTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired
+    private EntityManager entityManager;
+
     private static Path temporaryDatabase() {
         try {
             Path path = Files.createTempFile("pandora-invariant-", ".db");
@@ -175,13 +180,18 @@ class OrganizationInvariantConcurrencySqliteTest {
                         return Set.of();
                     }
                 });
+        UserLifecycleLockPort userLocks = id -> {
+        };
         DepartmentService departments = new DepartmentService(
-                departmentRepository, teamRepository, users, permissions, users::actor);
+                departmentRepository, teamRepository, users, permissions, users::actor,
+                userLocks, entityManager);
         FakeTeamMemberFacts facts = new FakeTeamMemberFacts(teamRepository, userTeamRepository);
         UserDepartmentService userDepartments = new UserDepartmentService(
-                userDepartmentRepository, departments, facts, users, permissions, users::actor);
+                userDepartmentRepository, departments, facts, users, permissions, users::actor,
+                userLocks);
         TeamService teams = new TeamService(
-                teamRepository, departments, userDepartments, users, permissions, users::actor);
+                teamRepository, departments, userDepartments, users, permissions, users::actor,
+                userLocks);
         return new Harness(teams, userDepartments, facts, users);
     }
 

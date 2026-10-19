@@ -86,4 +86,26 @@ public interface TeamRepository extends Repository<Team, Integer> {
 
     /** 某用户负责的全部有效团队；同部门归属的一致性校验需要它。 */
     List<Team> findByLeaderIdAndStatus(Long leaderId, RecordStatus status);
+
+    /** 该用户负责的全部团队标识，不论团队是否已停用，按标识升序。 */
+    @Query("select t.teamId from Team t where t.leaderId = :leaderId order by t.teamId asc")
+    List<Integer> findTeamIdsByLeaderId(@Param("leaderId") Long leaderId);
+
+    /** 给定团队集合的所属部门标识；调用方保证集合非空。 */
+    @Query("select distinct t.deptId from Team t where t.teamId in :teamIds")
+    List<Integer> findDeptIdsByTeamIdIn(@Param("teamIds") Collection<Integer> teamIds);
+
+    /**
+     * 按标识对团队行取数据库写锁，不改变字段值。
+     *
+     * <p>离职级联在锁住相关用户与部门后，按团队标识升序调用。
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Team t set t.teamName = t.teamName where t.teamId = :teamId")
+    int lockByTeamId(@Param("teamId") Integer teamId);
+
+    /** 清空所有指向该用户的团队负责人引用，返回影响行数。 */
+    @Modifying(flushAutomatically = true)
+    @Query("update Team t set t.leaderId = null where t.leaderId = :leaderId")
+    int clearLeaderByLeaderId(@Param("leaderId") Long leaderId);
 }

@@ -25,22 +25,10 @@ import java.util.Optional;
  *
  * <p>见 openspec/specs/backend--user-team/spec.md。
  */
-public interface UserTeamRepository extends Repository<UserTeam, Long> {
+public interface UserTeamRepository
+        extends Repository<UserTeam, Long>, UserTeamUpsertRepository {
 
     UserTeam save(UserTeam relation);
-
-    /**
-     * 幂等新增或复活一条成员关系。
-     *
-     * <p>用一条 {@code INSERT ... ON DUPLICATE KEY UPDATE} 完成，而不是「先查再写」：
-     * 两个并发请求同时新增同一对标识时，先查后写会让后者撞唯一键并冒成 500，
-     * 而规格要求重复提交保持成功幂等。数据库这一层保证「至多一行、重复即成功」。
-     */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(value = "insert into user_team (user_id, team_id, disabled) "
-            + "values (:userId, :teamId, false) "
-            + "on duplicate key update disabled = false", nativeQuery = true)
-    int upsert(@Param("userId") Long userId, @Param("teamId") Integer teamId);
 
     /**
      * 按「用户 id、团队 id」物理删除一条有效成员关系，返回删除影响行数。
@@ -116,6 +104,26 @@ public interface UserTeamRepository extends Repository<UserTeam, Long> {
      * 团队标识组织输出，不改变归属事实。
      */
     List<UserTeam> findAllByUserIdAndDisabledFalseOrderByIdAsc(Long userId);
+
+    /**
+     * 该用户全部有效团队关系的团队标识，按标识升序。
+     *
+     * <p>离职清理在用户锁之后据此取得团队锁；只返回有效关系，历史
+     * {@code disabled=true} 行不进入本次删除范围。
+     */
+    @Query("select ut.teamId from UserTeam ut "
+            + "where ut.userId = :userId and ut.disabled = false order by ut.teamId asc")
+    List<Integer> findActiveTeamIdsByUserId(@Param("userId") Long userId);
+
+    /**
+     * 该用户全部有效团队关系所指向团队的所属部门标识，去重。
+     *
+     * <p>离职清理按部门标识升序先锁部门，再锁团队；本查询补齐仅由团队成员
+     * 关系反推到的部门（不依赖用户—部门关系仍然存在）。
+     */
+    @Query("select distinct t.deptId from UserTeam ut, Team t "
+            + "where ut.teamId = t.teamId and ut.userId = :userId and ut.disabled = false")
+    List<Integer> findActiveTeamDepartmentIdsByUserId(@Param("userId") Long userId);
 
     /**
      * 该用户在给定团队集合中是否有一条有效成员关系。

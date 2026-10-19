@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.requests.CreateUserDepartmentRequest;
 import com.pandora.server.requests.UserDepartmentEntry;
@@ -48,18 +49,22 @@ public class UserDepartmentService {
 
     private final CurrentOperatorProvider currentOperatorProvider;
 
+    private final UserLifecycleLockPort userLifecycleLock;
+
     public UserDepartmentService(UserDepartmentRepository userDepartmentRepository,
                                  DepartmentService departmentService,
                                  TeamMemberFacts teamMemberFacts,
                                  UserFacts userFacts,
                                  PermissionService permissions,
-                                 CurrentOperatorProvider currentOperatorProvider) {
+                                 CurrentOperatorProvider currentOperatorProvider,
+                                 UserLifecycleLockPort userLifecycleLock) {
         this.userDepartmentRepository = userDepartmentRepository;
         this.departmentService = departmentService;
         this.teamMemberFacts = teamMemberFacts;
         this.userFacts = userFacts;
         this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
+        this.userLifecycleLock = userLifecycleLock;
     }
 
     /**
@@ -102,9 +107,12 @@ public class UserDepartmentService {
         UserFact actor = currentOperatorProvider.currentOperator();
         requireBothEnds(request.userId(), request.deptId());
         boolean unconditional = requireDepartmentEditBase(actor);
+        // 字段与基准授权已完成；先锁目标用户，再锁部门，与离职/职位更新串行。
+        userLifecycleLock.lock(request.userId());
         Department department = lockDepartmentForWrite(request.deptId(), unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
+        // 用户锁之后才读取职位/状态，取得的是当前事实而非锁前快照。
         UserFact target = userFacts.findUserFact(request.userId())
                 .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的用户不存在"));
         if (!OrganizationPositionLimits.allowsDepartmentMember(target.role())) {

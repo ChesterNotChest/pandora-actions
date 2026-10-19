@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.requests.CreateUserDepartmentRequest;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -32,6 +34,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -79,6 +82,9 @@ class UserDepartmentServiceTest {
     @Mock
     private CurrentOperatorProvider currentOperatorProvider;
 
+    @Mock
+    private UserLifecycleLockPort userLifecycleLock;
+
     private UserDepartmentService userDepartmentService;
 
     @BeforeEach
@@ -86,7 +92,7 @@ class UserDepartmentServiceTest {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
         userDepartmentService = new UserDepartmentService(userDepartmentRepository, departmentService,
-                teamMemberFacts, userFacts, permissions, currentOperatorProvider);
+                teamMemberFacts, userFacts, permissions, currentOperatorProvider, userLifecycleLock);
     }
 
     private void givenOperator(Role role) {
@@ -326,6 +332,23 @@ class UserDepartmentServiceTest {
 
         assertThat(entry).isEqualTo(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID));
         verify(userDepartmentRepository).upsertEnabled(TARGET_USER_ID, DEPARTMENT_ID);
+    }
+
+    @Test
+    @DisplayName("新增：先锁目标用户，再锁部门并读取用户事实")
+    void addLocksTargetUserBeforeDepartment() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenUserFact(TARGET_USER_ID, Role.EMPLOYEE);
+        givenUserFact(OPERATOR_ID, Role.ADMIN);
+        givenDepartmentLedBy(OPERATOR_ID);
+
+        userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
+
+        InOrder order = inOrder(userLifecycleLock, departmentService, userFacts);
+        order.verify(userLifecycleLock).lock(TARGET_USER_ID);
+        order.verify(departmentService).lockEnabledDepartment(DEPARTMENT_ID);
+        order.verify(userFacts).findUserFact(TARGET_USER_ID);
     }
 
     @Test

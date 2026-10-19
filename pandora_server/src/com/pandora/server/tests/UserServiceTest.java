@@ -41,6 +41,7 @@ class UserServiceTest {
     private final InMemoryUserRepository repository = new InMemoryUserRepository();
     private final List<Long> revokedUserIds = new ArrayList<>();
     private final FakeUserAffiliationFacts affiliationFacts = new FakeUserAffiliationFacts();
+    private final FakeUserDepartureRelations departureRelations = new FakeUserDepartureRelations();
 
     private UserService userService;
 
@@ -48,7 +49,7 @@ class UserServiceTest {
     void setUp() {
         userService = new UserService(repository, TestPermissions.forUsers(repository),
                 revokedUserIds::add, affiliationFacts, ignored -> {
-                });
+                }, departureRelations);
     }
 
     private User givenUser(String username, Position position) {
@@ -362,8 +363,23 @@ class UserServiceTest {
         // 记录仍在表里。
         assertEquals(1, repository.findAll().stream()
                 .filter(user -> user.getUsername().equals("staff")).count());
-        // 停用同时撤销该用户的全部会话。
+        // 停用同时清理组织引用并撤销该用户的全部会话。
+        assertEquals(List.of(staff.getId()), departureRelations.cascaded());
         assertTrue(revokedUserIds.contains(staff.getId()));
+    }
+
+    @Test
+    @DisplayName("重复离职：每次都再次清理遗留组织引用，不因已 DISABLED 跳过")
+    void repeatedDisableCascadesAgain() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+
+        userService.disable(actor(admin), staff.getId());
+        userService.disable(actor(admin), staff.getId());
+
+        assertEquals(List.of(staff.getId(), staff.getId()), departureRelations.cascaded());
+        assertEquals(AccountStatus.DISABLED,
+                repository.findById(staff.getId()).orElseThrow().getStatus());
     }
 
     @Test
@@ -526,7 +542,7 @@ class UserServiceTest {
         UserService denied = new UserService(repository,
                 TestPermissions.denyingUsers(repository), revokedUserIds::add, affiliationFacts,
                 ignored -> {
-                });
+                }, departureRelations);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> denied.list(actor(admin), 0, 20, null, "root"));
@@ -689,7 +705,8 @@ class UserServiceTest {
         User staff = givenUser("staff", "Staff", "010");
         FakeUserLifecycleLock locks = new FakeUserLifecycleLock();
         UserService lockedService = new UserService(repository,
-                TestPermissions.forUsers(repository), revokedUserIds::add, affiliationFacts, locks);
+                TestPermissions.forUsers(repository), revokedUserIds::add, affiliationFacts, locks,
+                departureRelations);
 
         lockedService.update(actor(admin), staff.getId(),
                 new UserDtos.UpdateRequest(null, null, "团队长", null, null));

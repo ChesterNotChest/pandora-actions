@@ -97,6 +97,17 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
+    public List<Integer> findActiveTeamIdsByUserId(Long userId) {
+        return activeTeamsOfUser(userId).stream().map(UserTeam::getTeamId).toList();
+    }
+
+    /** 内存替身没有团队→部门映射；离职清理断言直接使用仓储状态。 */
+    @Override
+    public List<Integer> findActiveTeamDepartmentIdsByUserId(Long userId) {
+        return List.of();
+    }
+
+    @Override
     public boolean existsByUserIdAndTeamIdInAndDisabledFalse(Long userId, Collection<Integer> teamIds) {
         if (teamIds == null || teamIds.isEmpty()) {
             return false;

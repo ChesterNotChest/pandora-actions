@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.CountResult;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -34,6 +36,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -76,6 +79,9 @@ class TeamServiceTest {
     @Mock
     private CurrentOperatorProvider currentOperatorProvider;
 
+    @Mock
+    private UserLifecycleLockPort userLifecycleLock;
+
     private TeamService teamService;
 
     @BeforeEach
@@ -83,7 +89,7 @@ class TeamServiceTest {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
         teamService = new TeamService(teamRepository, departmentService, userDepartmentService,
-                userFacts, permissions, currentOperatorProvider);
+                userFacts, permissions, currentOperatorProvider, userLifecycleLock);
     }
 
     private void givenOperator(Role role) {
@@ -148,6 +154,44 @@ class TeamServiceTest {
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("NOT_FOUND");
         verify(teamRepository, never()).save(any(Team.class));
+    }
+
+    @Test
+    @DisplayName("创建团队任命负责人：先锁被任命用户，再锁所属部门")
+    void createTeamLocksLeaderBeforeDepartment() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        givenDepartmentLedBy(OPERATOR_ID);
+        givenUserFact(77L, Role.TEAM_LEAD);
+        when(userDepartmentService.lockActiveMembership(77L, DEPARTMENT_ID)).thenReturn(true);
+        when(teamRepository.save(any(Team.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L));
+
+        InOrder order = inOrder(userLifecycleLock, departmentService);
+        order.verify(userLifecycleLock).lock(77L);
+        order.verify(departmentService).lockEnabledDepartment(DEPARTMENT_ID);
+    }
+
+    @Test
+    @DisplayName("修改团队任命负责人：先锁被任命用户，再按团队锁部门")
+    void updateTeamLocksLeaderBeforeDepartment() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
+        Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 88L);
+        givenUpdateTeam(team);
+        givenDepartmentForUpdate(OPERATOR_ID);
+        givenUserFact(77L, Role.TEAM_LEAD);
+        givenUserFact(88L, Role.TEAM_LEAD);
+        when(userDepartmentService.lockActiveMembership(77L, DEPARTMENT_ID)).thenReturn(true);
+        when(teamRepository.save(team)).thenReturn(team);
+
+        teamService.updateTeam(21, new UpdateTeamRequest("研发二队", 77L, null));
+
+        InOrder order = inOrder(userLifecycleLock, departmentService);
+        order.verify(userLifecycleLock).lock(77L);
+        order.verify(departmentService).lockDepartmentOfTeam(21);
     }
 
     @Test

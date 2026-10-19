@@ -100,4 +100,30 @@ public interface DepartmentRepository extends Repository<Department, Integer> {
      * 不能从用户—部门关系反推。
      */
     List<Department> findByLeaderIdAndStatus(Long leaderId, RecordStatus status);
+
+    /**
+     * 该用户负责的全部部门标识，不论部门是否已停用，按标识升序。
+     *
+     * <p>离职清理要清空所有指向该用户的负责人引用，包括已停用部门上的遗留值；
+     * 排序结果直接作为锁顺序输入。
+     */
+    @Query("select d.deptId from Department d where d.leaderId = :leaderId order by d.deptId asc")
+    List<Integer> findDeptIdsByLeaderId(@Param("leaderId") Long leaderId);
+
+    /**
+     * 按标识对任意状态的部门行取数据库写锁，不改变字段值。
+     *
+     * <p>离职级联在用户锁之后按部门标识升序调用，避免与组织写路径形成
+     * 「先部门再用户」的反向锁序。
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Department d set d.deptName = d.deptName where d.deptId = :deptId")
+    int lockByDeptId(@Param("deptId") Integer deptId);
+
+    /**
+     * 清空所有指向该用户的部门负责人引用，返回影响行数。
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Department d set d.leaderId = null where d.leaderId = :leaderId")
+    int clearLeaderByLeaderId(@Param("leaderId") Long leaderId);
 }

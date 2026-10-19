@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamRelationResponse;
@@ -17,6 +18,7 @@ import com.pandora.server.services.UserTeamPermission;
 import com.pandora.server.services.UserTeamService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +51,7 @@ class UserTeamServiceTest {
     private final UserDepartmentService userDepartments = mock(UserDepartmentService.class);
     private final UserTeamPermission teamPermission;
     private final DepartmentService departments = mock(DepartmentService.class);
+    private final UserLifecycleLockPort userLifecycleLock = mock(UserLifecycleLockPort.class);
     private final UserTeamService service;
 
     UserTeamServiceTest() {
@@ -70,7 +74,7 @@ class UserTeamServiceTest {
 
     private UserTeamService serviceWithPermissions(PermissionService permissions) {
         return new UserTeamService(repository, fixture.organization, teamPermission,
-                departments, userDepartments, permissions);
+                departments, userDepartments, permissions, userLifecycleLock);
     }
 
     private static PermissionService teamViewPermission(PermissionCriterion criterion) {
@@ -117,6 +121,16 @@ class UserTeamServiceTest {
         assertEquals(TaskFixture.员工, added.userId());
         assertEquals(10, added.teamId());
         assertTrue(enabled(10, TaskFixture.员工));
+    }
+
+    @Test
+    @DisplayName("新增成员：先锁目标用户，再读取团队并锁部门")
+    void addMemberLocksTargetUserBeforeDepartment() {
+        service.addMember(TaskFixture.队长, 10, TaskFixture.员工);
+
+        InOrder order = inOrder(userLifecycleLock, departments);
+        order.verify(userLifecycleLock).lock(TaskFixture.员工);
+        order.verify(departments).lockEnabledDepartment(本部门);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserTeamRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamRelationResponse;
@@ -52,19 +53,22 @@ public class UserTeamService {
     private final DepartmentService departments;
     private final UserDepartmentService userDepartments;
     private final PermissionService permissions;
+    private final UserLifecycleLockPort userLifecycleLock;
 
     public UserTeamService(UserTeamRepository repository,
                            OrganizationFacts organizationFacts,
                            UserTeamPermission permission,
                            DepartmentService departments,
                            UserDepartmentService userDepartments,
-                           PermissionService permissions) {
+                           PermissionService permissions,
+                           UserLifecycleLockPort userLifecycleLock) {
         this.repository = repository;
         this.organizationFacts = organizationFacts;
         this.permission = permission;
         this.departments = departments;
         this.userDepartments = userDepartments;
         this.permissions = permissions;
+        this.userLifecycleLock = userLifecycleLock;
     }
 
     // ── 维护 ─────────────────────────────────────────────────────
@@ -79,6 +83,8 @@ public class UserTeamService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {
         BaseAccess access = requireBaseAccess(actorId);
+        // 基准授权不依赖目标；先锁目标用户，再读团队、锁部门，禁止先部门再用户。
+        userLifecycleLock.lock(userId);
         requireTeamForWrite(teamId, access);
         Integer departmentId = organizationFacts.departmentOfTeam(teamId);
         if (departmentId == null) {

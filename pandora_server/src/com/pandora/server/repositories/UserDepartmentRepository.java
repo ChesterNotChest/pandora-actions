@@ -64,6 +64,29 @@ public interface UserDepartmentRepository
     boolean existsByUserIdAndDeptIdAndStatus(Long userId, Integer deptId, RecordStatus status);
 
     /**
+     * 该用户指定状态的全部部门标识，按标识升序。
+     *
+     * <p>离职清理在用户锁之后先据此取得部门锁；已停用关系也仍可被再次清理，
+     * 但本查询只返回给定状态的关系。
+     */
+    @Query("select r.deptId from UserDepartment r "
+            + "where r.userId = :userId and r.status = :status order by r.deptId asc")
+    List<Integer> findDeptIdsByUserIdAndStatus(@Param("userId") Long userId,
+                                               @Param("status") RecordStatus status);
+
+    /**
+     * 把该用户全部有效部门关系置为停用，返回影响行数。
+     *
+     * <p>这是离职内部命令使用的窄批量写入：保留关系行，不新增或删除关系。
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update UserDepartment r set r.status = :disabled "
+            + "where r.userId = :userId and r.status = :enabled")
+    int disableActiveByUserId(@Param("userId") Long userId,
+                              @Param("enabled") RecordStatus enabled,
+                              @Param("disabled") RecordStatus disabled);
+
+    /**
      * 对有效归属行取得数据库写锁，并以影响行数回答「当前是否存在」。
      *
      * <p>无实际字段变化的 UPDATE 是当前读：即使事务先前的快照较旧，等待部门锁后

@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.ports.UserFactsPort;
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.repositories.TeamRepository;
@@ -22,6 +23,7 @@ import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserFacts;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,6 +84,12 @@ class DepartmentServiceTest {
     @Mock
     private CurrentOperatorProvider currentOperatorProvider;
 
+    @Mock
+    private UserLifecycleLockPort userLifecycleLock;
+
+    @Mock
+    private EntityManager entityManager;
+
     private DepartmentService departmentService;
 
     @BeforeEach
@@ -89,7 +97,8 @@ class DepartmentServiceTest {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
         departmentService = new DepartmentService(
-                departmentRepository, teamRepository, userFacts, permissions, currentOperatorProvider);
+                departmentRepository, teamRepository, userFacts, permissions, currentOperatorProvider,
+                userLifecycleLock, entityManager);
     }
 
     private void givenOperator(Role role) {
@@ -106,6 +115,14 @@ class DepartmentServiceTest {
     private void givenUserFact(long userId, Role role) {
         when(userFacts.findUserFact(userId))
                 .thenReturn(Optional.of(OrganizationFixtures.userFact(userId, role)));
+    }
+
+    /** 模拟部门行锁成功后，锁后读取到同一个部门。 */
+    private Department givenLockedDepartment(int deptId, Department department) {
+        when(departmentRepository.lockByDeptIdAndStatus(deptId, RecordStatus.ENABLED)).thenReturn(1);
+        when(departmentRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(department));
+        return department;
     }
 
     @Test
@@ -265,8 +282,8 @@ class DepartmentServiceTest {
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenUserFact(OPERATOR_ID, Role.ADMIN);
         givenUserFact(55L, Role.EMPLOYEE);
-        Department department = OrganizationFixtures.department(3, "研发部", OPERATOR_ID);
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
+        Department department = givenLockedDepartment(
+                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
 
         assertThatThrownBy(() -> departmentService.updateDepartment(
                 3, new UpdateDepartmentRequest("研发一部", 55L)))
@@ -299,8 +316,8 @@ class DepartmentServiceTest {
         givenOperator(Role.DEPARTMENT_HEAD);
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
         givenUserFact(OPERATOR_ID, Role.DEPARTMENT_HEAD);
-        Department department = OrganizationFixtures.department(3, "研发部", OPERATOR_ID);
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
+        Department department = givenLockedDepartment(
+                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
         when(departmentRepository.save(department)).thenReturn(department);
         when(userFacts.realNameOf(OPERATOR_ID)).thenReturn(Optional.of("李四"));
 
@@ -316,8 +333,8 @@ class DepartmentServiceTest {
         givenOperator(Role.DEPARTMENT_HEAD);
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
         givenUserFact(200, Role.DEPARTMENT_HEAD);
-        Department department = OrganizationFixtures.department(3, "研发部", 200L);
-        when(departmentRepository.findByDeptIdAndStatus(3, RecordStatus.ENABLED)).thenReturn(Optional.of(department));
+        Department department = givenLockedDepartment(
+                3, OrganizationFixtures.department(3, "研发部", 200L));
 
         assertThatThrownBy(() -> departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", null)))
                 .isInstanceOf(BusinessException.class)
@@ -449,6 +466,40 @@ class DepartmentServiceTest {
         assertThatThrownBy(() -> departmentService.deleteDepartment(3)).isInstanceOf(BusinessException.class);
 
         verifyNoInteractions(departmentRepository, teamRepository);
+    }
+
+    @Test
+    @DisplayName("任命负责人：先锁被任命用户，再锁部门并校验锁后职位")
+    void updateDepartmentLocksLeaderBeforeDepartment() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenUserFact(55L, Role.DEPARTMENT_HEAD);
+        givenUserFact(OPERATOR_ID, Role.ADMIN);
+        Department department = givenLockedDepartment(
+                3, OrganizationFixtures.department(3, "研发部", OPERATOR_ID));
+        when(departmentRepository.save(department)).thenReturn(department);
+
+        departmentService.updateDepartment(3, new UpdateDepartmentRequest("研发一部", 55L));
+
+        InOrder order = inOrder(userLifecycleLock, departmentRepository);
+        order.verify(userLifecycleLock).lock(55L);
+        order.verify(departmentRepository).lockByDeptIdAndStatus(3, RecordStatus.ENABLED);
+    }
+
+    @Test
+    @DisplayName("创建部门任命负责人：先锁被任命用户，再读取其职位")
+    void createDepartmentLocksLeaderBeforeReadingFacts() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenUserFact(55L, Role.DEPARTMENT_HEAD);
+        when(departmentRepository.save(any(Department.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55L));
+
+        InOrder order = inOrder(userLifecycleLock, userFacts);
+        order.verify(userLifecycleLock).lock(55L);
+        order.verify(userFacts).findUserFact(55L);
     }
 
     @Test

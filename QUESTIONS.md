@@ -7,9 +7,9 @@
 | 用户与AI | 1 |
 | 前端边界 | 0 |
 | 接口联调 | 0 |
-| 组织 | 2 |
+| 组织 | 0 |
 | 用户与AI分支审查 | 3 |
-| 合计 | 7 |
+| 合计 | 5 |
 
 ## Q-112 任务—用户、用户—团队关系的端点与请求／响应形状
 
@@ -23,18 +23,6 @@
 - **现状与影响**：`backend--user` 的「用户记录职位联系信息与个人信息」「用户读写采用用户资源权限」、`backend--role-permission` 的「权限矩阵决定放行结果」、`frontend--field-profile` 的「修改个人信息」、`frontend--admin-personnel` 的「完整的人员生命周期」之间，用户记录含姓名、年龄、职位名、电话号码与 MBTI，职位名又用于权限判定；用户增改对非管理员采用「自己」准则，但普通资料修改的可写字段没有明确区分职位名。若把本人记录的所有字段都开放编辑，会允许经普通本人资料路径改变权限来源；若把本人资料整体设为只读，又违背已有自己准则。影响 APP 本人资料表单、Web 本人行与人员变更表单、用户更新请求的字段级校验；已有资源权限矩阵不因此自动调整。
 - **当前处理**：图稿与本人资料页面继续提供普通资料编辑，用户 id 与职位名只读；管理员人员管理保留既有职位枚举。答复前不通过普通本人编辑路径开放权限来源字段，不将该边界写回为已确认业务要求；服务端字段授权及实际接口仍待确认，不表示接口已实施。相关图稿及索引只指向本问题，不重复维护问题正文。
 - **依据**：上述 `backend--user`、`backend--role-permission`、`frontend--field-profile`、`frontend--admin-personnel` 的对应条款。
-
-## Q-feat-dept-team-2 负责人只校验存在性，不校验职位，且允许被清空
-
-- **要决定什么**：负责人是否必须是团队长（团队）／部门老总（部门）职位；部门负责人是否允许清空。团队侧「null 表示清空」已在主规格明示，部门侧没有对应表述。结论前不改现状。
-- **现状与影响**：`TeamService`、`DepartmentService` 的 `requireExistingLeader` 与 `UserFactsAdapter`（停用用户不提供事实）只校验「用户存在且未离职」，不校验职位。员工可被任命为团队负责人，但员工的团队增改准则是拦截、组织边界也只放行管理员、创始人与部门老总，于是该团队此后除管理员与部门老总外无人能维护，负责人自己也改不了。部门侧同理：负责人换成非部门老总职位的用户后，该部门即脱离「本人负责」的维护范围。另外 `updateDepartment` 允许把负责人置空，部门老总清空自己的负责人身份后即失去该部门维护权，属自锁。`backend--team` 只写「负责人 SHALL 引用已存在用户」；`backend--department` 只写「部门负责人 id SHALL 对应一名用户」。
-- **依据**：`services/TeamService.java`、`services/DepartmentService.java` 的 `requireExistingLeader`；`adapters/UserFactsAdapter.java`（停用用户不提供事实）；`backend--team` 的「负责人 SHALL 引用已存在用户」；`backend--department` 的「部门负责人 id SHALL 对应一名用户」。
-
-## Q-feat-dept-team-5 离职用户的部门归属无法通过接口移除
-
-- **要决定什么**：离职用户的归属保留为历史事实（那就需要给出停用部门或团队时的清理口径），还是允许移除（那就不该在移除路径上要求用户为在用状态）。结论前不改现状，避免移除语义被实现自行改写。
-- **现状与影响**：`UserDepartmentService.remove` 中的 `userFacts.exists` 检查与 `UserFactsAdapter`（`DISABLED` 用户不提供事实）使移除路径也校验用户存在；用户事实对离职用户返回空，于是离职人员的部门归属无法通过接口移除，也没有其他接口可以清理。`backend--user-department` 错误表的 `NOT_FOUND` 只写「写入时任一端（用户或部门）记录不存在」，而「移除关系 SHALL 以逻辑唯一键定位；关系不存在时 SHALL 保持成功」表明移除的原意是维护动作，两者不一致。
-- **依据**：`services/UserDepartmentService.java`（`remove` 中的 `userFacts.exists` 检查）、`adapters/UserFactsAdapter.java`（`DISABLED` 用户不提供事实）；`backend--user-department` 错误表 `NOT_FOUND` 与「移除关系 SHALL 以逻辑唯一键定位；关系不存在时 SHALL 保持成功」。
 
 ## Q-feat-ai-user-06 登录名的大小写口径由库排序规则决定
 

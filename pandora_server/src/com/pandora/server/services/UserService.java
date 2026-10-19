@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.ports.UserAffiliationFacts;
+import com.pandora.server.ports.UserDepartureRelationsPort;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
@@ -17,6 +18,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
@@ -82,15 +84,18 @@ public class UserService {
     private final SessionRevocation sessions;
     private final UserAffiliationFacts affiliationFacts;
     private final UserLifecycleLockPort lifecycleLock;
+    private final UserDepartureRelationsPort departureRelations;
 
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
-                       UserLifecycleLockPort lifecycleLock) {
+                       UserLifecycleLockPort lifecycleLock,
+                       UserDepartureRelationsPort departureRelations) {
         this.userRepository = userRepository;
         this.permissions = permissions;
         this.sessions = sessions;
         this.affiliationFacts = affiliationFacts;
         this.lifecycleLock = lifecycleLock;
+        this.departureRelations = departureRelations;
     }
 
     /**
@@ -299,10 +304,15 @@ public class UserService {
      * <p>停用后即使还有旧凭据，认证模块也会在每次请求按当前状态拒绝；
      * 这里再显式撤销一次，避免旧凭据在状态生效前继续被重试。
      *
+     * <p>离职是一次事务内的完整清理：在用户行锁之后调用组织窄命令，停用该用户的
+     * 部门成员关系、物理删除有效团队成员关系、清空其负责的部门/团队负责人引用，
+     * 用户、部门、团队记录保留。任一步失败整体回滚，用户状态与全部组织引用回到
+     * 办理前。重复离职会再次清理遗留引用，但不会复活已停用关系。
+     *
      * @param actor  操作者
      * @param userId 目标用户
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void disable(UserFact actor, Long userId) {
         requireAdministrator(actor);
         lockUser(userId);
@@ -312,6 +322,8 @@ public class UserService {
             target.setStatus(AccountStatus.DISABLED);
             userRepository.save(target);
         }
+        // 仍在同一事务内，用户行锁由本用例持有到提交/回滚；组织侧只做清理事实。
+        departureRelations.cascadeDeparture(target.getId());
         sessions.revokeAllOf(target.getId());
     }
 

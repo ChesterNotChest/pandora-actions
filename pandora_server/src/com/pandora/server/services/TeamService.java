@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.CreateTeamRequest;
@@ -54,18 +55,22 @@ public class TeamService {
 
     private final CurrentOperatorProvider currentOperatorProvider;
 
+    private final UserLifecycleLockPort userLifecycleLock;
+
     public TeamService(TeamRepository teamRepository,
                        DepartmentService departmentService,
                        UserDepartmentService userDepartmentService,
                        UserFacts userFacts,
                        PermissionService permissions,
-                       CurrentOperatorProvider currentOperatorProvider) {
+                       CurrentOperatorProvider currentOperatorProvider,
+                       UserLifecycleLockPort userLifecycleLock) {
         this.teamRepository = teamRepository;
         this.departmentService = departmentService;
         this.userDepartmentService = userDepartmentService;
         this.userFacts = userFacts;
         this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
+        this.userLifecycleLock = userLifecycleLock;
     }
 
     /**
@@ -113,6 +118,8 @@ public class TeamService {
         // 基准资格不依赖目标：团队长/员工在读取部门之前就被拒绝。
         permissions.require(actor, PermissionOperation.edit, PermissionResource.team, noFacts());
         boolean unconditional = actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER;
+        // 任命负责人时先锁目标用户，再锁部门；无负责人时不产生用户锁。
+        lockLeaderBeforeAppointment(request.leaderId());
         Department department = lockDepartmentForWrite(request.deptId(), unconditional);
         if (!isWithinOrganizationBoundary(actor, department)) {
             throw BusinessException.forbidden();
@@ -143,6 +150,8 @@ public class TeamService {
             throw new BusinessException("NOT_FOUND", 404, "团队不存在");
         }
         boolean unconditional = requireTeamUpdateBase(actor);
+        // 先锁请求中出现的负责人用户，再进入部门锁；Team 实体仍在锁后首次载入。
+        lockLeaderBeforeAppointment(request.leaderId());
         // 锁语句本身按 teamId 子查询取当前部门，是事务内首次数据库写；Team 实体
         // 必须在锁之后首次载入，不能先查实体再靠“重读”碰一级缓存。
         if (departmentService.lockDepartmentOfTeam(teamId) == 0) {
@@ -322,6 +331,18 @@ public class TeamService {
             return department.getLeaderId() != null && department.getLeaderId() == actor.id();
         }
         return false;
+    }
+
+    /**
+     * 任命或改任负责人前先锁被任命用户。
+     *
+     * <p>该用户锁与离职、职位更新共用同一端口；必须先于部门锁与团队锁取得。
+     * 负责人未变化时仍会锁一次，避免“同一请求先读后判”产生新的锁序分支。
+     */
+    private void lockLeaderBeforeAppointment(Long leaderId) {
+        if (leaderId != null) {
+            userLifecycleLock.lock(leaderId);
+        }
     }
 
     /**
