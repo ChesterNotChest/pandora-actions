@@ -683,6 +683,100 @@ void main() {
       expect(find.textContaining('手动生成'), findsNothing);
     });
 
+    testWidgets('生成中且无报告：显示生成中，不显示「没有报告」或重试', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(generationState: AiGenerationState.inProgress),
+        ),
+      );
+
+      expect(find.byKey(AiKeys.generationInProgressBanner), findsOneWidget);
+      expect(find.text(AiCopy.generationInProgressTitle), findsOneWidget);
+      expect(
+        find.text(AiCopy.sectionGenerating),
+        findsNWidgets(AiSection.values.length),
+      );
+      expect(find.text(AiCopy.noReport), findsNothing);
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+      expect(find.byKey(AiKeys.reportDateLine), findsNothing);
+    });
+
+    testWidgets('生成中且已有旧报告：保留旧报告，明确不是本次结果', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(
+            report: reportWith(reportDate: kPreviousReportDay),
+            generationState: AiGenerationState.inProgress,
+          ),
+        ),
+      );
+
+      expect(find.byKey(AiKeys.generationInProgressBanner), findsOneWidget);
+      expect(find.textContaining('下方为 2026.08.31 周一 的报告'), findsOneWidget);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
+      expect(_summaryText(tester, AiSection.portrait), '画像要点一');
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+    });
+
+    testWidgets('NO_CONTENT：如实显示无内容，不显示没有报告或重试', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(generationState: AiGenerationState.noContent),
+        ),
+      );
+
+      expect(find.byKey(AiKeys.generationNoContentBanner), findsOneWidget);
+      expect(find.text(AiCopy.generationNoContentTitle), findsOneWidget);
+      expect(
+        find.text(AiCopy.sectionNoContent),
+        findsNWidgets(AiSection.values.length),
+      );
+      expect(find.text(AiCopy.noReport), findsNothing);
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+    });
+
+    testWidgets('重试受理 IN_PROGRESS：不显示生成成功，保留旧报告', (WidgetTester tester) async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      await _pumpPage(tester, repository: repository);
+      repository.complete(
+        0,
+        snapshotWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationFailure: const AiGenerationFailure(
+            message: '服务暂时不可用，本次报告未能生成。',
+          ),
+          canRetry: true,
+        ),
+      );
+      await _pumpFrames(tester);
+
+      await tester.tap(find.byKey(AiKeys.generationRetryButton));
+      await tester.pump();
+      repository.completeRetry(
+        0,
+        retryResultWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationState: AiGenerationState.inProgress,
+          canRetry: false,
+        ),
+      );
+      await _pumpFrames(tester, 10);
+
+      expect(find.byKey(AiKeys.generationInProgressBanner), findsOneWidget);
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
+      expect(find.textContaining('已生成'), findsNothing);
+      expect(repository.loadCount, 1, reason: '受理后不轮询');
+    });
+
     testWidgets('canRetry=true：重试只出现在失败区，进行中禁用，成功后更新报告', (
       WidgetTester tester,
     ) async {

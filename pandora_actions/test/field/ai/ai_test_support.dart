@@ -159,11 +159,23 @@ AiReport reportWith({
   );
 }
 
+AiGenerationState _inferGenerationState({
+  required AiReport? report,
+  required AiGenerationFailure? generationFailure,
+  AiGenerationState? generationState,
+}) {
+  if (generationState != null) return generationState;
+  if (generationFailure != null) return AiGenerationState.failed;
+  if (report != null) return AiGenerationState.succeeded;
+  return AiGenerationState.absent;
+}
+
 AiAnalysisSnapshot snapshotWith({
   List<AiTaskRecord> tasks = const <AiTaskRecord>[],
   List<AiJournalRecord> journals = const <AiJournalRecord>[],
   AiReport? report,
   AiGenerationFailure? generationFailure,
+  AiGenerationState? generationState,
   bool canRetry = false,
 }) {
   return AiAnalysisSnapshot(
@@ -171,6 +183,11 @@ AiAnalysisSnapshot snapshotWith({
     journals: journals,
     report: report,
     generationFailure: generationFailure,
+    generationState: _inferGenerationState(
+      report: report,
+      generationFailure: generationFailure,
+      generationState: generationState,
+    ),
     canRetry: canRetry,
   );
 }
@@ -178,11 +195,17 @@ AiAnalysisSnapshot snapshotWith({
 AiRetryResult retryResultWith({
   AiReport? report,
   AiGenerationFailure? generationFailure,
+  AiGenerationState? generationState,
   bool canRetry = false,
 }) {
   return AiRetryResult(
     report: report,
     generationFailure: generationFailure,
+    generationState: _inferGenerationState(
+      report: report,
+      generationFailure: generationFailure,
+      generationState: generationState,
+    ),
     canRetry: canRetry,
   );
 }

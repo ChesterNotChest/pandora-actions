@@ -29,8 +29,8 @@ enum AiSection {
 
 /// 一份 AI 分析报告 —— 页面自有的视图值类型，**不是** API DTO，不序列化。
 ///
-/// [reportDate] 是「最近一次成功生成所归属的业务日期」这一生成时事实，
-/// 用于让用户判断内容对应的生成时间；不是页面读取时间。
+/// [reportDate] 是报告归属的业务日期（服务端 `reportDate`），不是落库时间戳
+/// `generatedAt`，也不是页面读取时间；跨午夜落库不改变归属日期。
 @immutable
 class AiReport {
   const AiReport({
@@ -72,6 +72,12 @@ class AiReport {
     return text != null && text.trim().isNotEmpty;
   }
 }
+
+/// 读取结果中的最近一次生成尝试状态。
+///
+/// 与服务端 `lastAttempt.outcome` 一一对应；`absent` 表示没有尝试记录。
+/// [inProgress] 只表示后台任务已受理/执行中，**不等同于已生成**。
+enum AiGenerationState { absent, inProgress, succeeded, failed, noContent }
 
 /// 「本次生成失败」这一事实 —— 与「没有报告」是可区分的两种状态。
 ///
@@ -145,6 +151,7 @@ class AiAnalysisSnapshot {
     this.journals = const <AiJournalRecord>[],
     this.report,
     this.generationFailure,
+    this.generationState = AiGenerationState.absent,
     this.canRetry = false,
   });
 
@@ -153,10 +160,19 @@ class AiAnalysisSnapshot {
   final AiReport? report;
   final AiGenerationFailure? generationFailure;
 
+  /// 最近一次生成尝试的状态；`inProgress` 不得显示为已生成。
+  final AiGenerationState generationState;
+
   /// 服务端派生的生成重试资格；前端只消费，不自行计算。
   final bool canRetry;
 
   bool get hasReport => report != null;
+
+  bool get generationInProgress =>
+      generationState == AiGenerationState.inProgress;
+
+  bool get generationNoContent =>
+      generationState == AiGenerationState.noContent;
 
   /// 用一次重试返回的报告状态替换报告区，保留任务与日志原料。
   ///
@@ -167,6 +183,7 @@ class AiAnalysisSnapshot {
       journals: journals,
       report: result.report,
       generationFailure: result.generationFailure,
+      generationState: result.generationState,
       canRetry: result.canRetry,
     );
   }
@@ -181,10 +198,12 @@ class AiRetryResult {
   const AiRetryResult({
     this.report,
     this.generationFailure,
+    this.generationState = AiGenerationState.absent,
     this.canRetry = false,
   });
 
   final AiReport? report;
   final AiGenerationFailure? generationFailure;
+  final AiGenerationState generationState;
   final bool canRetry;
 }

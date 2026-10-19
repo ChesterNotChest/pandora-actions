@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/field/features/ai/ai_analysis_models.dart';
 import 'package:pandora_actions/field/features/ai/ai_month.dart';
 import 'package:pandora_actions/field/features/ai/ai_objective_stats.dart';
 import 'package:pandora_actions/field/features/ai/api/ai_analysis_api_repository.dart';
@@ -26,6 +27,7 @@ void main() {
             'careerAdvice': '- 职业建议',
           },
           'generatedAt': '2026-10-17T20:00:00',
+          'canRetry': true,
           'lastAttempt': <String, Object?>{
             'outcome': 'FAILED',
             'reason': '模型超时',
@@ -106,6 +108,8 @@ void main() {
     final snapshot = await repository.load(now: DateTime.utc(2026, 10, 18, 1));
     expect(snapshot.report?.reportDate, const AiDay(2026, 10, 17));
     expect(snapshot.report?.portrait, '- 画像要点');
+    expect(snapshot.generationState, AiGenerationState.failed);
+    expect(snapshot.canRetry, isTrue);
     expect(snapshot.generationFailure?.code, 'FAILED');
     expect(snapshot.generationFailure?.message, '模型超时');
     expect(snapshot.tasks.length, 3, reason: '重复关联条目按任务 id 去重');
@@ -150,10 +154,146 @@ void main() {
     );
   });
 
-  test('重试客户端未导出前显式失败，不猜测 raw HTTP', () async {
+  test('跨午夜落库仍按 reportDate 归属：19 日报告不因 20 日落库改期', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      if (request.url.path == '/api/ai/reports') {
+        return jsonResponse(<String, Object?>{
+          'holderId': 42,
+          'reportDate': '2026-10-19',
+          // 报告归属 19 日，但成功落库已过午夜到 20 日凌晨。
+          'generatedAt': '2026-10-20T00:30:00',
+          'status': 'AVAILABLE',
+          'report': <String, Object?>{
+            'portrait': '- 跨午夜画像',
+            'recentAdvice': '- 跨午夜建议',
+            'careerAdvice': '- 跨午夜规划',
+          },
+          'lastAttempt': <String, Object?>{
+            'outcome': 'IN_PROGRESS',
+            'reason': null,
+            'at': '2026-10-20T01:00:00',
+          },
+        });
+      }
+      if (request.url.path == '/api/tasks/assigned/candidates') {
+        return jsonResponse(<String, Object?>{
+          'items': <Object?>[],
+          'page': 0,
+          'size': 100,
+          'total': 0,
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/journals') {
+        return jsonResponse(<String, Object?>{
+          'items': <Object?>[],
+          'page': 0,
+          'size': 100,
+          'total': 0,
+          'last': true,
+        });
+      }
+      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final AiAnalysisApiRepository repository = AiAnalysisApiRepository(api);
+
+    final snapshot = await repository.load(now: DateTime.utc(2026, 10, 20, 1));
+
+    expect(snapshot.generationState, AiGenerationState.inProgress);
+    expect(snapshot.generationFailure, isNull);
+    expect(snapshot.report?.reportDate, const AiDay(2026, 10, 19));
+    expect(snapshot.report?.portrait, '- 跨午夜画像');
+  });
+
+  test('ABSENT 不构造报告，不把查询日期说成生成事实', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      if (request.url.path == '/api/ai/reports') {
+        return jsonResponse(<String, Object?>{
+          'holderId': 42,
+          'reportDate': '2026-10-20',
+          'generatedAt': null,
+          'canRetry': false,
+          'status': 'ABSENT',
+          'report': null,
+          'lastAttempt': null,
+        });
+      }
+      if (request.url.path == '/api/tasks/assigned/candidates' ||
+          request.url.path == '/api/journals') {
+        return jsonResponse(<String, Object?>{
+          'items': <Object?>[],
+          'page': 0,
+          'size': 100,
+          'total': 0,
+          'last': true,
+        });
+      }
+      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final AiAnalysisApiRepository repository = AiAnalysisApiRepository(api);
+
+    final snapshot = await repository.load(now: DateTime.utc(2026, 10, 20, 1));
+
+    expect(snapshot.report, isNull);
+    expect(snapshot.generationState, AiGenerationState.absent);
+    expect(snapshot.generationFailure, isNull);
+    expect(snapshot.canRetry, isFalse);
+  });
+
+  test('重试使用真实 POST：无 body/holder/date，IN_PROGRESS 不冒充成功', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/ai/reports/retry');
+      expect(request.url.queryParameters, isEmpty);
+      expect(request.body, isEmpty);
+      expect(request.headers['Authorization'], 'Bearer test-token');
+      return jsonResponse(<String, Object?>{
+        'holderId': 42,
+        'reportDate': '2026-10-18',
+        'generatedAt': '2026-10-17T20:00:00',
+        'canRetry': false,
+        'status': 'AVAILABLE',
+        'report': <String, Object?>{
+          'portrait': '- 旧画像',
+          'recentAdvice': '- 旧建议',
+          'careerAdvice': '- 旧规划',
+        },
+        'lastAttempt': <String, Object?>{
+          'outcome': 'IN_PROGRESS',
+          'reason': null,
+          'at': '2026-10-18T09:00:00',
+        },
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final AiAnalysisApiRepository repository = AiAnalysisApiRepository(api);
+
+    final AiRetryResult result = await repository.retry(
+      now: DateTime.utc(2026, 10, 18, 1),
+    );
+
+    expect(result.generationState, AiGenerationState.inProgress);
+    expect(result.generationFailure, isNull);
+    expect(result.canRetry, isFalse);
+    expect(result.report?.portrait, '- 旧画像');
+    expect(harness.requests, hasLength(1), reason: '不额外发起生成/轮询请求');
+  });
+
+  test('重试 409 保留 conflict 类别，供 controller 刷新资格', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness(
       (http.Request request) async =>
-          errorResponse(500, code: 'INTERNAL_ERROR', message: 'unexpected'),
+          errorResponse(409, code: 'STATE_CONFLICT', message: '当前没有可重试的失败生成'),
     );
     final api = await harness.build();
     addTearDown(harness.dispose);
@@ -165,10 +305,10 @@ void main() {
         isA<AppFailure>().having(
           (AppFailure failure) => failure.kind,
           'kind',
-          FailureKind.backendUnavailable,
+          FailureKind.conflict,
         ),
       ),
     );
-    expect(harness.requests, isEmpty, reason: '不猜测路径，也不发 raw HTTP');
+    expect(harness.requests, hasLength(1));
   });
 }

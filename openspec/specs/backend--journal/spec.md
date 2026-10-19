@@ -59,17 +59,25 @@
 - **THEN** 按日志增改的自己准则拒绝，不保存原文或触发报告
 
 ### Requirement: 日志原文保存独立于报告生成
-用户提交的日志原文 SHALL 在报告模型调用前保存。原文保存失败 SHALL NOT 触发报告；报告生成或报告写入失败 SHALL NOT 回滚原文保存。自动生成 SHALL 由系统按 `backend--ai-report` 执行，保存结果与生成失败 SHALL 分别可识别。
+用户提交的日志原文 SHALL 在报告模型调用前保存。原文保存失败 SHALL NOT 触发报告；报告生成或写入失败 SHALL NOT 回滚原文保存。原文独立事务提交成功后，日志模块 SHALL 只投递报告后台任务，HTTP SHALL NOT 等待模型；响应 SHALL 返回 `saved=true` 与 `generation.accepted/state`，`accepted` 或 `IN_PROGRESS` SHALL NOT 表述为已生成。队列拒绝或任务异常 SHALL 记录 `FAILED`，SHALL NOT 回滚原文；后台失败由报告读取的 `lastAttempt` 呈现。
 
-原文已提交而报告阶段失败时，响应 SHALL 使用对应失败 HTTP 状态、`success=false` 和 `error` 表示报告阶段失败，同时在 `data` 返回 `saved=true`、已保存的 `journal` 与独立的 `generation` 结果；SHALL NOT 用旧报告冒充本次生成成功。普通原文写入失败 SHALL NOT 返回保存成功载荷。
+原文已提交而报告生成未完成或失败时，保存响应 SHALL 保持 `success=true`、`saved=true`，并单独返回 `generation`；SHALL NOT 用旧报告冒充本次生成成功。普通原文写入失败 SHALL NOT 返回保存成功载荷。
 
 #### Scenario: 报告失败不丢失输入
-- **WHEN** 已保存日志后的报告生成失败
-- **THEN** 日志原文和日期归属仍可查询，报告失败单独如实反馈
+- **WHEN** 已保存日志后的后台报告生成失败
+- **THEN** 日志原文和日期归属仍可查询，保存响应仍为 `saved=true`，失败由报告读取的 `lastAttempt` 单独呈现
 
 #### Scenario: 原文保存失败
 - **WHEN** 日志写入因权限、日期或存储失败而未提交
-- **THEN** 不用未保存内容触发报告，不返回原文保存成功
+- **THEN** 不用未保存内容投递报告，不返回原文保存成功
+
+#### Scenario: 保存不等待模型
+- **WHEN** 原文已提交且后台任务投递成功
+- **THEN** HTTP 在模型调用完成前返回 `saved=true` 与 `generation.accepted=true/state=IN_PROGRESS`，不返回本次报告内容
+
+#### Scenario: 队列拒绝保留原文
+- **WHEN** 有界执行器拒绝后台任务
+- **THEN** `generation.accepted=false/state=FAILED`，日志原文仍可查询，不回滚保存结果
 
 ### Requirement: 日志不产生 AI 拆解的衍生记录
 日志模块 SHALL 将已保存的原文直接作为报告输入，SHALL NOT 调用 AI 对原文分条、拆解任务或生成衍生日志表记录。保留用户引用任务的能力 SHALL NOT 依赖 AI 拆解，也 SHALL NOT 使 AI 自动建立任务关联。
@@ -111,7 +119,7 @@
 - **THEN** 聚合值只反映该可见范围，不用公司口径的聚合绕过日志查看范围
 
 ### Requirement: 日志业务异常按统一错误族映射
-日志模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权日志。原文保存成功后的报告失败 SHALL 作为系统的独立结果标识，SHALL NOT 把已提交原文的保存结果改为失败。
+日志模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权日志。原文保存成功后的报告失败 SHALL 作为独立的后台结果标识，SHALL NOT 把已提交原文的保存结果改为失败。
 
 #### Scenario: 日志失败按操作条件映射
 - **WHEN** 日志操作出现下表所列失败
@@ -123,7 +131,6 @@
 | `NOT_FOUND` | 404 | 按标识读取不存在的日志；创建人或被查询用户不存在 | 不暴露内部细节；不生成孤立日志 |
 | `FORBIDDEN` | 403 | 非管理员请求创建或改写他人日志；查看被拦截 | 拒绝且不保存原文、不触发报告；与不存在相区分，文案不枚举无权日志 |
 | `STATE_CONFLICT` | 409 | 修改或重写非当前业务日期的历史日志（含管理员请求）；跨日校验失败 | 「当前状态不允许」，历史原文与归属不变；同日同人的当天改写是成功幂等更新，不返回重复冲突 |
-| `AI_UPSTREAM_FAILED` | 502 | 原文保存成功后的报告生成失败（外部模型不可用或输出不合格） | 报告失败作为系统的独立结果标识，不把已保存原文的保存结果改为失败，也不回滚原文 |
 | `INTERNAL_ERROR` | 500 | 原文保存或事务提交失败 | 不返回堆栈或异常类名；不用未保存内容触发报告，不返回保存成功 |
 
 #### Scenario: 历史改写被拒且与不存在区分
@@ -135,8 +142,8 @@
 - **THEN** 更新同一条记录并返回成功，不返回 `STATE_CONFLICT`，也不产生第二条日志
 
 #### Scenario: 报告失败不改变原文保存结果
-- **WHEN** 原文已保存成功而随后的报告生成失败
-- **THEN** 报告失败按 `AI_UPSTREAM_FAILED` 作为独立结果反馈，原文保存结果仍为成功且原文可查询
+- **WHEN** 原文已保存成功而随后的后台报告生成失败
+- **THEN** 保存响应仍为 `saved=true`，报告失败由报告读取的 `lastAttempt=FAILED` 呈现，原文保存结果仍为成功且原文可查询
 
 #### Scenario: 原文保存失败不触发报告
 - **WHEN** 日志写入因权限、日期或存储原因未提交

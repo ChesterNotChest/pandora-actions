@@ -322,6 +322,55 @@ void main() {
       expect(repository.storedEntryCount, 1);
       controller.dispose();
     });
+
+    test('报告生成中但 saved=true：原文已保存、正文保留，不当成失败或 dirty', () async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        reportStateAfterSave: JournalReportState.generating,
+      );
+      final JournalEditorController controller = build(repository);
+      await controller.load();
+      controller.updateBody('完成日志页');
+
+      final JournalSubmitOutcome outcome = await controller.submit();
+
+      expect(outcome.status, JournalSubmitStatus.reportGenerating);
+      expect(outcome.isSaved, isTrue);
+      expect(outcome.reportGenerating, isTrue);
+      expect(outcome.reportFailed, isFalse);
+      expect(controller.reportGenerating, isTrue);
+      expect(controller.reportMessage, contains('AI 报告正在生成'));
+      expect(controller.reportMessage, isNot(contains('失败')));
+      expect(controller.isDirty, isFalse);
+      expect(controller.canSubmit, isFalse);
+      expect(controller.draft.body, '完成日志页');
+      expect(repository.storedEntryCount, 1);
+      controller.dispose();
+    });
+
+    test('报告生成中且保存期间有后输入：保留后输入，不覆盖正文', () async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        saveGate: Completer<void>(),
+        reportStateAfterSave: JournalReportState.generating,
+      );
+      final JournalEditorController controller = build(repository);
+      await controller.load();
+      controller.updateBody('提交的原文');
+
+      final Future<JournalSubmitOutcome> pending = controller.submit();
+      controller.updateBody('响应前又改了');
+      repository.saveGate!.complete();
+      final JournalSubmitOutcome outcome = await pending;
+
+      expect(outcome.status, JournalSubmitStatus.reportGenerating);
+      expect(outcome.isSaved, isTrue);
+      expect(repository.todayEntry?.body, '提交的原文');
+      expect(controller.draft.body, '响应前又改了');
+      expect(controller.isDirty, isTrue);
+      expect(controller.canSubmit, isTrue);
+      expect(controller.reportMessage, contains('AI 报告正在生成'));
+      expect(controller.statusMessage, contains('仍有未保存修改'));
+      controller.dispose();
+    });
   });
 
   group('引用任务与改写兼容', () {

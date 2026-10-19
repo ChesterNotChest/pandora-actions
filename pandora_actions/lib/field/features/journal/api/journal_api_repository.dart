@@ -1,4 +1,3 @@
-import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
@@ -123,20 +122,7 @@ class JournalApiRepository implements JournalRepository {
           ),
         ),
       );
-      return _saveResult(raw, failure: null);
-    } on AppFailure catch (failure) {
-      // 共享层已把非空失败 data 放进 cause 的 BackendFailurePayload。
-      // 原文已保存 + 报告失败属于服务端明确声明的部分成功，必须按
-      // data.saved/journal/generation 识别，不能靠重读正文猜。
-      final Map<String, dynamic>? data = _failureData(failure);
-      if (data != null) {
-        final JournalSaveResult? partial = _partialSaveResult(
-          data,
-          failure: failure,
-        );
-        if (partial != null) return partial;
-      }
-      throw _failure(failure);
+      return _saveResult(raw);
     } catch (error) {
       throw _failure(error);
     }
@@ -262,7 +248,7 @@ class JournalApiRepository implements JournalRepository {
     );
   }
 
-  JournalSaveResult _saveResult(Object? raw, {required AppFailure? failure}) {
+  JournalSaveResult _saveResult(Object? raw) {
     final Map<String, dynamic> data = FieldApiMapping.mapOf(
       raw,
       'journals/daily.data',
@@ -278,53 +264,31 @@ class JournalApiRepository implements JournalRepository {
         developerDetail: '日志保存响应缺少 saved=true 或 journal。',
       );
     }
-    return _buildSaveResult(
-      parsed,
-      failureCode: failure?.code,
-      failureMessage: failure?.fieldUserMessage,
-    );
+    return _buildSaveResult(parsed);
   }
 
-  JournalSaveResult? _partialSaveResult(
-    Map<String, dynamic> data, {
-    required AppFailure failure,
-  }) {
-    try {
-      final gen.JournalSaveResult parsed =
-          FieldApiMapping.decode<gen.JournalSaveResult>(
-            data,
-            gen.JournalSaveResult.fromJson,
-            'journals/daily 部分成功',
-          );
-      if (parsed.saved != true || parsed.journal == null) return null;
-      return _buildSaveResult(
-        parsed,
-        failureCode: failure.code,
-        failureMessage: failure.fieldUserMessage,
-      );
-    } on Object {
-      // data 形状不可识别：保留原始失败，不把它误报成保存成功。
-      return null;
-    }
-  }
-
-  JournalSaveResult _buildSaveResult(
-    gen.JournalSaveResult parsed, {
-    required String? failureCode,
-    required String? failureMessage,
-  }) {
+  JournalSaveResult _buildSaveResult(gen.JournalSaveResult parsed) {
     final gen.JournalView journal = parsed.journal!;
     final gen.GenerationResult? generation = parsed.generation;
-    final bool reportSucceeded = generation?.success == true;
-    final JournalReportState state = reportSucceeded
-        ? JournalReportState.ready
-        : JournalReportState.failed;
-    final String? message = reportSucceeded
-        ? null
-        : _generationFailureMessage(
-            failureCode ?? generation?.code,
-            failureMessage,
-          );
+    final JournalReportState state;
+    final String? message;
+    if (generation == null || generation.accepted == null) {
+      state = JournalReportState.notRequested;
+      message = null;
+    } else if (generation.accepted == true &&
+        generation.state == 'IN_PROGRESS') {
+      // 投递成功不等于已生成；只提示报告生成中。
+      state = JournalReportState.generating;
+      message = '日志原文已保存，AI 报告正在生成，稍后可在 AI 页查看。';
+    } else if (generation.accepted == false || generation.state == 'FAILED') {
+      // 原文仍已保存；只报告生成任务未开始。
+      state = JournalReportState.failed;
+      message = _generationSubmitFailureMessage(generation.code);
+    } else {
+      // 保存入口不返回报告内容；未知/未完成状态不冒充已生成。
+      state = JournalReportState.notRequested;
+      message = null;
+    }
     return JournalSaveResult(
       entry: _entry(journal).copyWithReport(state: state, message: message),
       reportState: state,
@@ -332,23 +296,12 @@ class JournalApiRepository implements JournalRepository {
     );
   }
 
-  Map<String, dynamic>? _failureData(AppFailure failure) {
-    final Object? cause = failure.cause;
-    if (cause is BackendFailurePayload && cause.data is Map) {
-      return FieldApiMapping.mapOf(cause.data, 'journals/daily 失败 data');
-    }
-    return null;
-  }
-
-  String _generationFailureMessage(String? code, String? backendMessage) {
+  String _generationSubmitFailureMessage(String? code) {
     switch (code) {
-      case 'AI_UPSTREAM_FAILED':
-        return '日志原文已保存，但 AI 报告生成失败，请稍后在 AI 页查看。';
-      case 'STATE_CONFLICT':
-        return '日志原文已保存，但报告生成结果已过期，未覆盖新报告。';
+      case 'INTERNAL_ERROR':
+        return '日志原文已保存，但 AI 报告生成未开始；可稍后在 AI 页查看或重试。';
       default:
-        return FieldApiMapping.cleanText(backendMessage) ??
-            '日志原文已保存，但本次 AI 报告未能生成。';
+        return '日志原文已保存，但 AI 报告生成未开始。';
     }
   }
 

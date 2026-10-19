@@ -6,8 +6,15 @@ import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
 import '../ai_analysis_models.dart';
 import '../ai_analysis_repository.dart';
-import '../ai_copy.dart';
 import '../ai_month.dart';
+
+/// 报告读取/重试共用的映射结果。
+typedef _ReportRead = ({
+  AiReport? report,
+  AiGenerationFailure? failure,
+  AiGenerationState state,
+  bool canRetry,
+});
 
 /// AI 分析页的真实读取适配器。
 ///
@@ -16,9 +23,11 @@ import '../ai_month.dart';
 ///   且可查看的任务（`backend--task-user`），**不**读取当前用户可见的全部任务，
 ///   也不使用未按本人收窄的全公司完成率聚合；
 /// * 日志客观数据：`GET /api/journals` 读取本人当月记录
+/// * 受限重试：`POST /api/ai/reports/retry`（仅认证头，无 body/holder/date/target）
 ///
-/// 生成重试端点与 `canRetry` 的生成客户端尚未导出；本适配器先显式返回不可用，
-/// 不猜测 raw HTTP。客户端导出后再在此接线。
+/// 读取结果中的 `lastAttempt.outcome` 与 `canRetry` 按服务端值映射；报告归属日期
+/// 用服务端 `reportDate`，`generatedAt` 只是落库时间戳，不改写日期概念。
+/// 重试入队后的 `IN_PROGRESS` 不会被说成已生成。
 ///
 /// 任务接口没有月份参数：页面按所选自然月在前端归属，切换月份不重新读取。
 /// 缺席（ABSENT）是读取成功，不抛 404；生成失败来自 lastAttempt，不会被
@@ -32,8 +41,7 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
   @override
   Future<AiAnalysisSnapshot> load({required DateTime now}) async {
     final DateTime businessToday = FieldApiMapping.businessToday(now);
-    final Future<({AiReport? report, AiGenerationFailure? failure})>
-    reportFuture = _readReport(businessToday);
+    final Future<_ReportRead> reportFuture = _readReport(businessToday);
     final Future<List<AiTaskRecord>> tasksFuture = _readTasks();
     final Future<List<AiJournalRecord>> journalsFuture = _readJournals(
       businessToday,
@@ -43,8 +51,7 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
       tasksFuture,
       journalsFuture,
     ]);
-    final ({AiReport? report, AiGenerationFailure? failure}) report =
-        results[0]! as ({AiReport? report, AiGenerationFailure? failure});
+    final _ReportRead report = results[0]! as _ReportRead;
     final List<AiTaskRecord> tasks = results[1]! as List<AiTaskRecord>;
     final List<AiJournalRecord> journals = results[2]! as List<AiJournalRecord>;
     return AiAnalysisSnapshot(
@@ -52,25 +59,35 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
       journals: journals,
       report: report.report,
       generationFailure: report.failure,
-      // `canRetry` 属于报告读取结果的新派生字段；生成客户端导出前不猜测
-      // raw JSON 或手写请求，先按不可重试处理，避免显示未经服务端确认的入口。
-      canRetry: false,
+      generationState: report.state,
+      canRetry: report.canRetry,
     );
   }
 
   @override
   Future<AiRetryResult> retry({required DateTime now}) async {
-    // 重试端点与 `canRetry` 的生成客户端尚未导出。这里显式失败，不猜测路径、
-    // 不手写 HTTP、不修改生成器，也不返回伪造成功；客户端就绪后在此接线。
-    throw AppFailure.backendUnavailable(
-      message: AiCopy.serviceUnavailableMessage,
-      developerDetail: 'AI 报告重试客户端尚未生成，暂未接入。',
+    // 生成客户端已导出：POST 无 body、holder、date 或 target 参数，
+    // 目标由服务端按认证身份与东八区今天推导。
+    final Object? raw = await api.invoke(
+      (client, authorization) =>
+          client.apiAiReportsRetryPost(authorization: authorization),
+    );
+    final gen.ReportReadResult data =
+        FieldApiMapping.decode<gen.ReportReadResult>(
+          raw,
+          gen.ReportReadResult.fromJson,
+          'ai/reports/retry',
+        );
+    final _ReportRead mapped = _mapReport(data);
+    return AiRetryResult(
+      report: mapped.report,
+      generationFailure: mapped.failure,
+      generationState: mapped.state,
+      canRetry: mapped.canRetry,
     );
   }
 
-  Future<({AiReport? report, AiGenerationFailure? failure})> _readReport(
-    DateTime day,
-  ) async {
+  Future<_ReportRead> _readReport(DateTime day) async {
     final Object? raw = await api.invoke(
       (client, authorization) => client.apiAiReportsGet(
         authorization: authorization,
@@ -83,40 +100,70 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
           gen.ReportReadResult.fromJson,
           'ai/reports',
         );
+    return _mapReport(data);
+  }
+
+  _ReportRead _mapReport(gen.ReportReadResult data) {
     final String? status = data.status;
     if (status != 'ABSENT' && status != 'AVAILABLE') {
       throw AppFailure.malformedResponse(
         developerDetail: 'AI 报告状态未知：status=$status。',
       );
     }
-    final AiDay reportDay = data.reportDate == null
-        ? _dayOf(day)
-        : _dayOf(data.reportDate!);
+    // reportDate 是报告归属的业务日期（缺席时是查询日期）；
+    // generatedAt 只是最近成功落库时间戳，跨午夜时可能已是次日，不能拿来
+    // 改写报告归属日期。
     AiReport? report;
     if (status == 'AVAILABLE') {
-      if (data.report == null) {
+      if (data.report == null || data.reportDate == null) {
         throw AppFailure.malformedResponse(
-          developerDetail: 'AI 报告状态为 AVAILABLE 但缺少内容。',
+          developerDetail: 'AI 报告状态为 AVAILABLE 但缺少内容或 reportDate。',
         );
       }
       report = AiReport(
-        reportDate: reportDay,
+        reportDate: _dayOf(data.reportDate!),
         portrait: data.report!.portrait,
         recentAdvice: data.report!.recentAdvice,
         careerAdvice: data.report!.careerAdvice,
       );
     }
     final gen.GenerationAttempt? attempt = data.lastAttempt;
-    final AiGenerationFailure? failure = attempt?.outcome == 'FAILED'
+    final AiGenerationState state = _generationState(attempt?.outcome);
+    final AiGenerationFailure? failure = state == AiGenerationState.failed
         ? AiGenerationFailure(
             message:
                 FieldApiMapping.cleanText(attempt?.reason) ??
                 '本次报告生成失败，日志原文已保存。',
             code: attempt?.outcome,
-            failedAt: attempt?.at == null ? reportDay : _dayOf(attempt!.at!),
+            // failedAt 只采用尝试自身时间；没有就不猜查询日。
+            failedAt: attempt?.at == null ? null : _dayOf(attempt!.at!),
           )
         : null;
-    return (report: report, failure: failure);
+    return (
+      report: report,
+      failure: failure,
+      state: state,
+      canRetry: data.canRetry ?? false,
+    );
+  }
+
+  AiGenerationState _generationState(String? outcome) {
+    switch (outcome) {
+      case null:
+        return AiGenerationState.absent;
+      case 'IN_PROGRESS':
+        return AiGenerationState.inProgress;
+      case 'SUCCEEDED':
+        return AiGenerationState.succeeded;
+      case 'FAILED':
+        return AiGenerationState.failed;
+      case 'NO_CONTENT':
+        return AiGenerationState.noContent;
+      default:
+        throw AppFailure.malformedResponse(
+          developerDetail: 'AI 生成尝试状态未知：outcome=$outcome。',
+        );
+    }
   }
 
   Future<List<AiTaskRecord>> _readTasks() async {

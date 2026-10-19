@@ -8,6 +8,7 @@ import com.pandora.server.requests.ReportView;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.services.AsyncReportGenerationService;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.CurrentJournalReader;
@@ -31,8 +32,12 @@ import java.time.LocalDate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +54,8 @@ import static org.mockito.Mockito.when;
 /**
  * 报告生成与读取：无原文不生成、不降级、人日唯一、过时结果不覆盖、缺席与失败可区分。
  *
- * <p>生成入口是日志模块的端口（{@code JournalReportPort}），读取入口按权限
+ * <p>自动生成由 {@code AsyncReportGenerationService} 投递后台任务；本测试直接调用
+ * 生成函数校验内容与失败边界，重试用受控执行器验证不等待模型。读取入口按权限
  * 矩阵判定 —— 两处都用真实的 {@code PermissionService}，只把矩阵存储换成
  * 内存实现。
  */
@@ -107,11 +113,13 @@ class InsightServiceTest {
     private final InMemoryAIReportRepository reports = new InMemoryAIReportRepository();
     private final ReportAttemptLog attemptLog = new ReportAttemptLog();
     private final CurrentJournalReader currentJournals = mock(CurrentJournalReader.class);
+    private final ControlledExecutor executor = new ControlledExecutor();
     private final BusinessDate businessDate = new BusinessDate(
             Clock.fixed(Instant.parse("2026-10-15T16:15:00Z"), ZoneOffset.UTC), "+08:00");
 
     private StubModelClient model;
     private InsightService insight;
+    private AsyncReportGenerationService dispatcher;
     private InsightRetryService retryService;
 
     @BeforeEach
@@ -119,7 +127,8 @@ class InsightServiceTest {
         model = new StubModelClient(VALID_OUTPUT);
         insight = new InsightService(reports, users, new UserFactsAdapter(users),
                 TestPermissions.forUsers(users), model, attemptLog, businessDate, currentJournals);
-        retryService = new InsightRetryService(insight, attemptLog, currentJournals, businessDate);
+        dispatcher = new AsyncReportGenerationService(insight, attemptLog, executor);
+        retryService = new InsightRetryService(insight, dispatcher, attemptLog, currentJournals, businessDate);
         when(currentJournals.current(anyLong(), any())).thenReturn(Optional.empty());
     }
 
@@ -150,6 +159,10 @@ class InsightServiceTest {
         model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
         assertThrows(BusinessException.class, () -> generate(holder, "原文"));
         model.failure = null;
+    }
+
+    private void runQueued() {
+        executor.runAll();
     }
 
     @Test
@@ -542,6 +555,94 @@ class InsightServiceTest {
     }
 
     @Test
+    @DisplayName("自动投递：后台运行前不调用模型，运行后报告可读")
+    void autoSubmissionRunsInBackgroundAndBecomesReadable() {
+        User holder = givenUser("alice", Position.STAFF);
+        reports.journal(JOURNAL_ID, "原文");
+
+        var submission = dispatcher.submit(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY));
+
+        assertTrue(submission.accepted());
+        assertEquals("IN_PROGRESS", submission.state());
+        assertEquals(0, model.calls);
+        assertEquals("IN_PROGRESS", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+
+        runQueued();
+
+        assertEquals(1, model.calls);
+        AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, null);
+        assertEquals("AVAILABLE", result.status());
+        assertEquals("SUCCEEDED", result.lastAttempt().outcome());
+        assertFalse(result.canRetry());
+    }
+
+    @Test
+    @DisplayName("B 已排队时 A 失败不能把 B 的 IN_PROGRESS 改成可重试")
+    void olderFailureCannotOverwriteQueuedNewerAttempt() {
+        User holder = givenUser("alice", Position.STAFF);
+        reports.journal(JOURNAL_ID, "原文");
+
+        dispatcher.submit(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY));
+        dispatcher.submit(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY));
+        assertEquals(2, executor.size());
+
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+        executor.runNext();
+        assertEquals("IN_PROGRESS", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertFalse(insight.read(actor(holder), null, null).canRetry());
+
+        model.failure = null;
+        executor.runNext();
+        AIReportDtos.ReportReadResult done = insight.read(actor(holder), null, null);
+        assertEquals("AVAILABLE", done.status());
+        assertEquals("SUCCEEDED", done.lastAttempt().outcome());
+        assertFalse(done.canRetry());
+    }
+
+    @Test
+    @DisplayName("B 已排队时 A 成功也不能改变 B 的 IN_PROGRESS；B 失败后才可重试")
+    void olderSuccessCannotOverwriteQueuedNewerAttempt() {
+        User holder = givenUser("alice", Position.STAFF);
+        reports.journal(JOURNAL_ID, "原文");
+
+        dispatcher.submit(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY));
+        dispatcher.submit(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY));
+
+        executor.runNext();
+        assertEquals("IN_PROGRESS", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertFalse(insight.read(actor(holder), null, null).canRetry());
+
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+        executor.runNext();
+        givenCurrentJournal(holder, "原文");
+        AIReportDtos.ReportReadResult done = insight.read(actor(holder), null, null);
+        assertEquals("FAILED", done.lastAttempt().outcome());
+        assertTrue(done.canRetry());
+        assertEquals("AVAILABLE", done.status());
+    }
+
+    @Test
+    @DisplayName("A 的 CAS 拒绝不能覆盖已排队 B；B 成功后报告可读")
+    void staleOlderCasRejectionCannotOverwriteQueuedNewerAttempt() {
+        User holder = givenUser("alice", Position.STAFF);
+        reports.journal(JOURNAL_ID, "甲版原文");
+        dispatcher.submit(new JournalView(JOURNAL_ID, "甲版原文", holder.getId(), DAY));
+
+        reports.journal(JOURNAL_ID, "乙版原文");
+        dispatcher.submit(new JournalView(JOURNAL_ID, "乙版原文", holder.getId(), DAY));
+
+        executor.runNext();
+        assertEquals("IN_PROGRESS", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertFalse(insight.read(actor(holder), null, null).canRetry());
+
+        executor.runNext();
+        AIReportDtos.ReportReadResult done = insight.read(actor(holder), null, null);
+        assertEquals("AVAILABLE", done.status());
+        assertEquals("SUCCEEDED", done.lastAttempt().outcome());
+        assertNotNull(done.report());
+    }
+
+    @Test
     @DisplayName("canRetry 只对本人今天、最近真实失败且当前仍有原文为真")
     void canRetryOnlyForSelfTodayFailedWithCurrentJournal() {
         User holder = givenUser("alice", Position.STAFF);
@@ -594,35 +695,64 @@ class InsightServiceTest {
     }
 
     @Test
-    @DisplayName("失败后重试：从当前原文重新生成，成功后 canRetry 为 false")
+    @DisplayName("失败后重试：只入队并返回 IN_PROGRESS 快照，后台成功后可读")
     void retryFromCurrentJournalSucceeds() {
         User holder = givenUser("alice", Position.STAFF);
         givenFailure(holder);
         givenCurrentJournal(holder, "原文");
 
-        AIReportDtos.ReportReadResult result = retryService.retry(actor(holder));
+        AIReportDtos.ReportReadResult accepted = retryService.retry(actor(holder));
 
-        assertEquals("AVAILABLE", result.status());
-        assertNotNull(result.report());
-        assertFalse(result.canRetry());
-        assertEquals(2, model.calls, "首次失败一次，重试成功一次");
+        assertEquals("ABSENT", accepted.status());
+        assertEquals("IN_PROGRESS", accepted.lastAttempt().outcome());
+        assertFalse(accepted.canRetry());
+        assertEquals(1, model.calls, "HTTP 返回时后台模型尚未调用");
+        assertFalse(executor.isEmpty());
+
+        runQueued();
+
+        AIReportDtos.ReportReadResult done = insight.read(actor(holder), null, null);
+        assertEquals("AVAILABLE", done.status());
+        assertNotNull(done.report());
+        assertEquals("SUCCEEDED", done.lastAttempt().outcome());
+        assertFalse(done.canRetry());
+        assertEquals(2, model.calls, "首次失败一次，后台重试成功一次");
         assertEquals(1, reports.count());
     }
 
     @Test
-    @DisplayName("重试再次失败：成为新的 FAILED，canRetry 恢复为 true")
+    @DisplayName("重试再次失败：后台成为新的 FAILED，canRetry 恢复为 true")
     void retryFailureBecomesNewFailed() {
         User holder = givenUser("alice", Position.STAFF);
         givenFailure(holder);
         givenCurrentJournal(holder, "原文");
         model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
 
+        AIReportDtos.ReportReadResult accepted = retryService.retry(actor(holder));
+        assertEquals("IN_PROGRESS", accepted.lastAttempt().outcome());
+        assertFalse(accepted.canRetry());
+
+        runQueued();
+
+        assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        assertTrue(insight.read(actor(holder), null, null).canRetry());
+    }
+
+    @Test
+    @DisplayName("重试队列拒绝：记录 FAILED，原文不回滚，canRetry 恢复")
+    void retryQueueRejectionIsRecorded() {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+        givenCurrentJournal(holder, "原文");
+        executor.shutdown();
+
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> retryService.retry(actor(holder)));
 
-        assertEquals("AI_UPSTREAM_FAILED", ex.code());
+        assertEquals("INTERNAL_ERROR", ex.code());
         assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
         assertTrue(insight.read(actor(holder), null, null).canRetry());
+        assertEquals(1, model.calls, "队列拒绝没有调用模型");
     }
 
     @Test
@@ -646,7 +776,7 @@ class InsightServiceTest {
         User holder = givenUser("alice", Position.STAFF);
         givenFailure(holder);
         givenCurrentJournal(holder, "原文");
-        assertTrue(attemptLog.beginRetry(holder.getId(), DAY));
+        assertTrue(attemptLog.beginRetry(holder.getId(), DAY).isPresent());
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> retryService.retry(actor(holder)));
@@ -667,16 +797,45 @@ class InsightServiceTest {
         givenCurrentJournal(holder, "甲版原文");
         model.revisionArguments = "{\"recentAdvice\":\"- 重试后的近期建议\"}";
 
-        AIReportDtos.ReportReadResult result = retryService.retry(actor(holder));
+        AIReportDtos.ReportReadResult accepted = retryService.retry(actor(holder));
+        assertEquals("IN_PROGRESS", accepted.lastAttempt().outcome());
+        assertFalse(accepted.canRetry());
 
+        runQueued();
+
+        AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, null);
         assertEquals("AVAILABLE", result.status());
         assertFalse(result.canRetry());
         assertEquals(1, model.calls, "只有首次成功生成调用了完整 JSON");
-        assertEquals(2, model.revisionCalls, "失败的一次修订与重试的一次修订");
+        assertEquals(2, model.revisionCalls, "失败的一次修订与后台重试的一次修订");
         ReportContent content = result.report();
         assertEquals("- 认真", content.portrait());
         assertEquals("- 重试后的近期建议", content.recentAdvice());
         assertEquals("- 学习", content.careerAdvice());
+    }
+
+    @Test
+    @DisplayName("异步重试遇到原文改写：后台 STATE_CONFLICT，旧报告不被覆盖")
+    void retryStaleSourceDoesNotOverwrite() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "甲版原文");
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+        assertThrows(BusinessException.class, () -> generate(holder, "甲版原文"));
+        model.failure = null;
+        givenCurrentJournal(holder, "甲版原文");
+
+        AIReportDtos.ReportReadResult accepted = retryService.retry(actor(holder));
+        assertEquals("IN_PROGRESS", accepted.lastAttempt().outcome());
+
+        // 入队后原文被改写：后台写入必须因核验失败而不覆盖。
+        reports.journal(JOURNAL_ID, "乙版原文");
+        runQueued();
+
+        AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, null);
+        assertEquals("AVAILABLE", result.status());
+        assertEquals("- 认真", result.report().portrait());
+        assertEquals("FAILED", result.lastAttempt().outcome());
+        assertTrue(result.canRetry());
     }
 
     @Test
@@ -714,7 +873,11 @@ class InsightServiceTest {
         assertThrows(BusinessException.class, () -> generate(holder, "甲版原文"));
         givenCurrentJournal(holder, "甲版原文");
 
-        assertThrows(BusinessException.class, () -> retryService.retry(actor(holder)));
+        AIReportDtos.ReportReadResult accepted = retryService.retry(actor(holder));
+        assertEquals("IN_PROGRESS", accepted.lastAttempt().outcome());
+        assertFalse(accepted.canRetry());
+
+        runQueued();
 
         AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, null);
         assertEquals("AVAILABLE", result.status());
@@ -731,6 +894,69 @@ class InsightServiceTest {
         assertEquals(1, reports.count());
         // 生成过程对用户资料只读：职位不会被写回。
         assertEquals(Position.STAFF, holder.getPosition());
+    }
+
+    /** 受控执行器：任务先排队，由测试决定何时真正执行。 */
+    private static final class ControlledExecutor extends AbstractExecutorService {
+
+        private final List<Runnable> tasks = new ArrayList<>();
+        private boolean shutdown;
+
+        @Override
+        public void execute(Runnable command) {
+            if (shutdown) {
+                throw new RejectedExecutionException("测试执行器已关闭");
+            }
+            tasks.add(command);
+        }
+
+        void runAll() {
+            List<Runnable> queued = List.copyOf(tasks);
+            tasks.clear();
+            queued.forEach(Runnable::run);
+        }
+
+        void runNext() {
+            if (!tasks.isEmpty()) {
+                tasks.remove(0).run();
+            }
+        }
+
+        int size() {
+            return tasks.size();
+        }
+
+        boolean isEmpty() {
+            return tasks.isEmpty();
+        }
+
+        @Override
+        public void shutdown() {
+            shutdown = true;
+        }
+
+        @Override
+        public List<Runnable> shutdownNow() {
+            shutdown = true;
+            List<Runnable> queued = List.copyOf(tasks);
+            tasks.clear();
+            return queued;
+        }
+
+        @Override
+        public boolean isShutdown() {
+            return shutdown;
+        }
+
+        @Override
+        public boolean isTerminated() {
+            return shutdown && tasks.isEmpty();
+        }
+
+        @Override
+        public boolean awaitTermination(long timeout, TimeUnit unit) {
+            return isTerminated();
+        }
     }
 
     /**

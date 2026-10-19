@@ -68,7 +68,7 @@ public class AIReportController {
      * {@code STATE_CONFLICT}，不会启动第二个任务。
      *
      * @param token 认证模块签发的凭据
-     * @return 重试成功后的报告读取结果
+     * @return 入队后的读取快照；成功入队时 {@code lastAttempt=IN_PROGRESS}
      */
     @PostMapping("/retry")
     public ApiResponse<AIReportDtos.ReportReadResult> retry(

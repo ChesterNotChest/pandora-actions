@@ -211,6 +211,13 @@ class _FieldAiPageState extends State<FieldAiPage> {
     final AiReport? report = _controller.report;
     final AiGenerationFailure? generationFailure =
         _controller.generationFailure;
+    final bool inProgress = _controller.generationInProgress;
+    final bool noContent = _controller.generationNoContent;
+    final String? absentMessage = inProgress
+        ? AiCopy.sectionGenerating
+        : noContent
+        ? AiCopy.sectionNoContent
+        : null;
 
     return Column(
       key: AiKeys.reportArea,
@@ -218,6 +225,26 @@ class _FieldAiPageState extends State<FieldAiPage> {
       children: <Widget>[
         Text(AiCopy.reportTitle, style: styles.section),
         const SizedBox(height: AppSpace.sm),
+        if (inProgress) ...<Widget>[
+          AiInfoNotice(
+            key: AiKeys.generationInProgressBanner,
+            title: AiCopy.generationInProgressTitle,
+            message: report == null
+                ? AiCopy.generationInProgressNoReport
+                : AiCopy.generationInProgressOldReport(
+                    aiDayLabel(report.reportDate),
+                  ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        if (noContent) ...<Widget>[
+          AiInfoNotice(
+            key: AiKeys.generationNoContentBanner,
+            title: AiCopy.generationNoContentTitle,
+            message: AiCopy.generationNoContentMessage,
+          ),
+          const SizedBox(height: AppSpace.sm),
+        ],
         if (generationFailure != null) ...<Widget>[
           AiNotice(
             key: AiKeys.generationFailureBanner,
@@ -260,6 +287,7 @@ class _FieldAiPageState extends State<FieldAiPage> {
             report: report,
             expanded: _controller.isExpanded(section),
             onToggle: () => _controller.toggleSection(section),
+            absentMessage: absentMessage,
           ),
           const SizedBox(height: AppSpace.sm),
         ],

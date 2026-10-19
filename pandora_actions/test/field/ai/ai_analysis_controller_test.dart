@@ -562,6 +562,101 @@ void main() {
     });
   });
 
+  group('异步生成状态', () {
+    test('读取 IN_PROGRESS：只标记生成中，不出现失败或重试资格', () async {
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(generationState: AiGenerationState.inProgress),
+        ),
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+
+      expect(controller.generationInProgress, isTrue);
+      expect(controller.generationFailure, isNull);
+      expect(controller.canRetryGeneration, isFalse);
+      expect(controller.report, isNull);
+    });
+
+    test('读取 NO_CONTENT：如实标记无内容，不出现重试资格', () async {
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(generationState: AiGenerationState.noContent),
+        ),
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+
+      expect(controller.generationNoContent, isTrue);
+      expect(controller.generationFailure, isNull);
+      expect(controller.canRetryGeneration, isFalse);
+    });
+
+    test('重试受理 IN_PROGRESS：不把 accepted 当已生成，旧报告保留', () async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(
+            _retryableSnapshot(),
+            retryResult: retryResultWith(
+              report: reportWith(reportDate: kPreviousReportDay),
+              generationState: AiGenerationState.inProgress,
+              canRetry: false,
+            ),
+          );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      await controller.retryGeneration();
+
+      expect(repository.retryCount, 1);
+      expect(repository.loadCount, 1, reason: '受理后不轮询');
+      expect(controller.generationInProgress, isTrue);
+      expect(controller.generationFailure, isNull);
+      expect(controller.canRetryGeneration, isFalse);
+      expect(controller.report!.reportDate, kPreviousReportDay);
+      expect(controller.retryFailure, isNull);
+    });
+
+    test('受理后不轮询；之后刷新真实读取成功报告', () async {
+      int loads = 0;
+      final StubAiAnalysisRepository repository = StubAiAnalysisRepository(
+        (DateTime now) async {
+          loads++;
+          if (loads == 1) return _retryableSnapshot();
+          return snapshotWith(report: reportWith(reportDate: kReportDay));
+        },
+        onRetry: (DateTime now) async => retryResultWith(
+          generationState: AiGenerationState.inProgress,
+          canRetry: false,
+        ),
+      );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      await controller.retryGeneration();
+      expect(repository.loadCount, 1);
+
+      await controller.refresh();
+
+      expect(repository.loadCount, 2);
+      expect(controller.generationInProgress, isFalse);
+      expect(controller.generationFailure, isNull);
+      expect(controller.report!.reportDate, kReportDay);
+      expect(controller.canRetryGeneration, isFalse);
+    });
+  });
+
   group('生成重试', () {
     test('canRetry 为 false 时不发起重试，也不出现资格', () async {
       final StubAiAnalysisRepository repository =
@@ -587,7 +682,7 @@ void main() {
       expect(controller.generationFailure, isNotNull);
     });
 
-    test('允许时重试成功：更新报告、保留任务日志、资格关闭', () async {
+    test('重试若直接返回成功快照：按真实报告更新、保留任务日志、资格关闭', () async {
       final StubAiAnalysisRepository repository =
           StubAiAnalysisRepository.returning(
             _retryableSnapshot(),

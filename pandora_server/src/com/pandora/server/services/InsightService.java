@@ -1,6 +1,5 @@
 package com.pandora.server.services;
 
-import com.pandora.server.ports.JournalReportPort;
 import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.AIReportRepository;
 import com.pandora.server.repositories.UserRepository;
@@ -15,6 +14,7 @@ import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.ReportAttemptLog.Ticket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -36,9 +36,9 @@ import java.util.Optional;
  *
  * <h2>触发</h2>
  *
- * <p>由日志模块在原文事务提交后经 {@link JournalReportPort} 调用 ——
- * 原文没提交就不会调到；报告失败也不回滚原文，两者的事务边界是分开的。
- * 这条时序由日志模块的 {@code JournalWriter} 保证，本类不再另建事件通道。
+ * <p>由 {@link AsyncReportGenerationService} 在原文独立事务提交后投递为后台
+ * 任务 —— 原文没提交就不会投递；报告失败也不回滚原文，两者的事务边界是
+ * 分开的。HTTP 请求线程只负责投递，不等待本类的模型调用。
  *
  * <h2>首次生成与修订</h2>
  *
@@ -65,7 +65,7 @@ import java.util.Optional;
  * <p>核验只读日志表，生成过程对日志原文<b>不改、不回写、不删除</b>。
  */
 @Service
-public class InsightService implements JournalReportPort {
+public class InsightService {
 
     private static final Logger log = LoggerFactory.getLogger(InsightService.class);
 
@@ -110,25 +110,36 @@ public class InsightService implements JournalReportPort {
     }
 
     /**
-     * 日志原文提交成功后生成报告。
+     * 测试/直接调用包装：登记新 ticket 后生成。
      *
-     * <p>调用方是日志模块，生成主体是系统：这里<b>不判用户权限</b> ——
-     * 矩阵的 {@code stp:edit:airp} 拦的是用户直接增改报告，不是系统自动生成。
+     * <p>生产投递必须使用 {@link #generate(JournalView, Ticket)}，由投递入口
+     * 分配 ticket，后台开始不得再次 begin。
      *
      * @param committedJournal 已提交的日志原文
      * @return 本次生成的结果；无原文时不生成，返回「缺席」
      */
-    @Override
     @Transactional
     public ReportView generate(JournalView committedJournal) {
+        Ticket ticket = attemptLog.begin(committedJournal.creatorId(), committedJournal.date());
+        return generate(committedJournal, ticket);
+    }
+
+    /**
+     * 用投递 ticket 生成；所有 attempt 更新都只对仍为最新的 ticket 生效。
+     *
+     * @param committedJournal 已提交的日志原文
+     * @param ticket           本次投递的进程内身份
+     * @return 本次生成的结果；无原文时不生成，返回「缺席」
+     */
+    @Transactional
+    public ReportView generate(JournalView committedJournal, Ticket ticket) {
         long holderId = committedJournal.creatorId();
         LocalDate reportDate = committedJournal.date();
         String journalContent = committedJournal.content();
-        attemptLog.begin(holderId, reportDate);
 
         if (journalContent == null || journalContent.isBlank()) {
             // 没有原文就不调用模型：不让它凭空写一份画像出来。
-            attemptLog.record(holderId, reportDate, GenerationAttempt.noContent());
+            attemptLog.record(ticket, GenerationAttempt.noContent());
             log.info("报告未生成：用户 {} 在 {} 没有已保存的原文", holderId, reportDate);
             return new ReportView(false, null, holderId, reportDate, null, null);
         }
@@ -141,7 +152,7 @@ public class InsightService implements JournalReportPort {
                     .orElse(null);
             // 成功要等事务提交之后才记账：写库成功不等于报告真的落了库，
             // 提交阶段失败时把它记成成功，读取就会把「没生成」说成「已生成」。
-            recordAfterCommit(holderId, reportDate);
+            recordAfterCommit(ticket);
             return new ReportView(true,
                     stored == null ? null : stored.getId(),
                     holderId,
@@ -150,18 +161,18 @@ public class InsightService implements JournalReportPort {
                     null);
         } catch (BusinessException ex) {
             // 模型不可用、输出不合格或结果过时：存储里不留部分结果。
-            attemptLog.record(holderId, reportDate, GenerationAttempt.failed(ex.getMessage()));
+            attemptLog.record(ticket, GenerationAttempt.failed(ex.getMessage()));
             throw ex;
         } catch (DataAccessException | TransactionException ex) {
             // 写入或事务本身失败：同样要留下「失败」的一次尝试，
             // 否则读取会把上一次的成功当成这一次的结果。
             log.error("报告写入失败：用户 {} 在 {}", holderId, reportDate, ex);
-            attemptLog.record(holderId, reportDate, GenerationAttempt.failed("报告写入失败"));
+            attemptLog.record(ticket, GenerationAttempt.failed("报告写入失败"));
             throw ApiErrors.internalError("报告写入失败");
         } catch (RuntimeException ex) {
             // 未预期的运行期失败也要收口，避免最新状态停在 IN_PROGRESS 而永远不可重试。
             log.error("报告生成失败：用户 {} 在 {}", holderId, reportDate, ex);
-            attemptLog.record(holderId, reportDate, GenerationAttempt.failed("报告生成失败"));
+            attemptLog.record(ticket, GenerationAttempt.failed("报告生成失败"));
             throw ApiErrors.internalError("报告生成失败");
         }
     }
@@ -169,27 +180,23 @@ public class InsightService implements JournalReportPort {
     /**
      * 成功记账：当前有事务就挂到事务完成之后，没有就立即记。
      *
-     * <p>用同步回调而不是随手记一笔，是因为本方法参与调用方（日志模块）的事务：
-     * 此刻写下的「成功」可能在提交阶段被回滚掉。只有真的提交了才记
-     * {@code SUCCEEDED}；提交失败记 {@code FAILED}，避免把「没生成」说成
-     * 「已生成」，也让受限重试仍有机会看到最近一次真实失败。
+     * <p>只有当前仍为该 ticket 时才会写入；被更新 ticket 取代的旧任务
+     * 不能覆盖新任务的进行中/成功/失败状态。
      *
-     * @param holderId   被分析用户
-     * @param reportDate 报告日期
+     * @param ticket 本次投递的进程内身份
      */
-    private void recordAfterCommit(long holderId, LocalDate reportDate) {
+    private void recordAfterCommit(Ticket ticket) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
+            attemptLog.record(ticket, GenerationAttempt.succeeded());
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status == TransactionSynchronization.STATUS_COMMITTED) {
-                    attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
+                    attemptLog.record(ticket, GenerationAttempt.succeeded());
                 } else {
-                    attemptLog.record(holderId, reportDate,
-                            GenerationAttempt.failed("报告写入事务未提交"));
+                    attemptLog.record(ticket, GenerationAttempt.failed("报告写入事务未提交"));
                 }
             }
         });

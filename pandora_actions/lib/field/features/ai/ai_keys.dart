@@ -21,6 +21,14 @@ class AiKeys {
   static const Key reportArea = Key('ai-report-area');
   static const Key generationFailureBanner = Key('ai-generation-failure');
 
+  /// 最近一次生成仍在进行中的中性提示。
+  static const Key generationInProgressBanner = Key(
+    'ai-generation-in-progress',
+  );
+
+  /// 最近一次尝试没有可展示内容的中性提示。
+  static const Key generationNoContentBanner = Key('ai-generation-no-content');
+
   /// 「本次生成失败」提示内的重试入口（仅服务端资格允许时出现）。
   static const Key generationRetryButton = Key('ai-generation-retry');
 

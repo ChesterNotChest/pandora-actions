@@ -2,7 +2,7 @@
 
 ## Purpose
 
-员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；任务统计只使用本人有效关联且可查看的任务，并可在任务统计区域切换统计月份，日志与报告保持各自原日期；各板块默认以对应原文的完整首个要点作摘要，独立展开或收起，全文采用统一阅读层级且不截断用户文本，并注明报告日期、如实呈现生成失败，且仅在服务端判定可重试时对本人当日失败生成提供重试。三个板块与摘要直接取自后端固定的三个报告字段，页面不新增字段、不编造分析内容。分析内容、报告归属和权限仍由既有后端规格承载。
+员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；任务统计只使用本人有效关联且可查看的任务，并可在任务统计区域切换统计月份，日志与报告保持各自原日期；各板块默认以对应原文的完整首个要点作摘要，独立展开或收起，全文采用统一阅读层级且不截断用户文本，并按报告归属日期注明报告日期，如实区分生成中、无内容与生成失败；仅在服务端判定可重试时对本人当日失败生成提供重试。三个板块与摘要直接取自后端固定的三个报告字段，页面不新增字段、不编造分析内容。分析内容、报告归属和权限仍由既有后端规格承载。
 
 ## Scope
 
@@ -123,25 +123,39 @@ AI 分析页面 SHALL 使用“个人画像”“近期建议”“职业规划�
 - **WHEN** 读取到的报告缺少某个板块字段或该字段取值为空
 - **THEN** 如实呈现该板块内容缺失，不自行新增字段或编造内容，也不以其他板块内容顶替
 
-### Requirement: 报告日期与生成失败如实呈现
-AI 分析页面 SHALL 呈现所展示报告对应的报告日期，使该内容对应的生成时事实可见；报告日期 SHALL 按 `frontend--design-language` 的日粒度格式 `YYYY.MM.DD 周X` 呈现，星期 SHALL 与该日真实星期一致。报告生成失败时页面 SHALL 明确呈现失败，SHALL NOT 把旧报告标为本次生成的结果，SHALL NOT 以空内容替代失败提示。
+### Requirement: 报告日期与异步生成状态如实呈现
+AI 分析页面 SHALL 呈现所展示报告归属的业务日期，取服务端 `reportDate`；`generatedAt` 是最近成功落库时间戳，SHALL NOT 用于改写报告归属日期，也不作报告日期展示。报告日期 SHALL 按 `frontend--design-language` 的日粒度格式 `YYYY.MM.DD 周X` 呈现，星期 SHALL 与该日真实星期一致。`status=ABSENT` 时不构造报告，SHALL NOT 把查询日期说成已生成事实。
+
+页面 SHALL 按 `lastAttempt.outcome` 区分最近一次尝试：`IN_PROGRESS` 呈现报告生成中，SHALL NOT 呈现为已生成或「没有报告」；`NO_CONTENT` 如实呈现没有可展示内容；`SUCCEEDED` 按报告呈现；`FAILED` 明确呈现失败。生成中或失败时旧报告仍按其归属日期可读，SHALL NOT 被标为本次结果，SHALL NOT 以空内容替代状态提示。
 
 #### Scenario: 注明报告日期
 - **WHEN** 页面呈现一份 AI 报告
-- **THEN** 同时以 `YYYY.MM.DD 周X` 显示该报告的报告日期且星期真实，用户可据此判断内容对应的生成时间
+- **THEN** 以 `YYYY.MM.DD 周X` 显示服务端 `reportDate` 归属的业务日期且星期真实，不用落库时间或查询日期改写
+
+#### Scenario: 跨午夜落库不改归属日
+- **WHEN** 报告归属 2026-10-19，但 `generatedAt` 是 2026-10-20 凌晨
+- **THEN** 报告日期仍显示 2026-10-19，不因落库跨午夜改到 20 日
+
+#### Scenario: 生成中
+- **WHEN** 读取结果 `lastAttempt.outcome=IN_PROGRESS`
+- **THEN** 页面明确呈现报告生成中，三个板块不显示「没有报告」；有旧报告时仍按其归属日期可读并注明不是本次结果
+
+#### Scenario: 无内容
+- **WHEN** 读取结果 `lastAttempt.outcome=NO_CONTENT`
+- **THEN** 页面如实呈现本次分析没有可展示内容，不显示默认报告或编造内容
 
 #### Scenario: 生成失败如实呈现
 - **WHEN** 同一天已存在旧报告而本次生成失败
-- **THEN** 页面提示本次生成失败，旧报告按其报告日期继续可读，不被标为本次结果
+- **THEN** 页面提示本次生成失败，旧报告按其归属日期继续可读，不被标为本次结果
 
 #### Scenario: 当天没有报告
-- **WHEN** 目标用户当天还没有报告
+- **WHEN** 目标用户当天还没有报告且最近一次尝试为缺席
 - **THEN** 三个板块如实呈现「没有报告」，不显示默认画像或建议
 
 ### Requirement: 仅本人当日失败生成可按服务端资格重试
-AI 分析页面 SHALL 仅依据服务端读取结果中的派生布尔 `canRetry` 决定是否展示生成重试入口，SHALL NOT 由前端按日期、持有者、最近尝试、失败原因或报告内容自行推断资格。入口 SHALL 只出现在「本次生成失败」提示内，文案为「重试」；`canRetry` 为 false 时 SHALL NOT 展示。空结果、未尝试、成功、无内容、历史失败或他人报告 SHALL 均无入口。
+AI 分析页面 SHALL 仅依据服务端读取结果中的派生布尔 `canRetry` 决定是否展示生成重试入口，SHALL NOT 由前端按日期、持有者或内容自行推断资格。入口 SHALL 只出现在「本次生成失败」提示内，文案为「重试」；`canRetry` 为 false 时 SHALL NOT 展示。空结果、未尝试、成功、无内容、历史或他人报告均无入口。
 
-点击重试 SHALL 调用既有报告重试合同：由服务端按认证确定当前用户与今天，前端 SHALL NOT 指定 holder、date 或请求体，SHALL NOT 猜测端点、手写 HTTP 或修改生成客户端。重试进行中 SHALL 禁用入口并防止重复触发。重试失败 SHALL 保留旧报告与原失败提示，SHALL NOT 把失败呈现为成功；服务端拒绝 SHALL 重新读取报告资格。普通刷新仍只读，SHALL NOT 触发报告生成。
+点击重试 SHALL 调用既有报告重试合同：由服务端按认证确定当前用户与今天，前端 SHALL NOT 指定 holder、date、target 或请求体，SHALL NOT 猜测端点、手写 HTTP 或修改生成客户端。进行中 SHALL 禁用入口并防连点。入队成功返回 `IN_PROGRESS` 时 SHALL 只呈现报告生成中，不得把 accepted/IN_PROGRESS 说成已生成；最终结果由之后进入或刷新读取获得，SHALL NOT 轮询。重试失败 SHALL 保留旧报告与失败提示，不冒充成功；服务端拒绝 SHALL 重新读取报告资格。普通刷新仍只读，SHALL NOT 触发报告生成。
 
 #### Scenario: 失败且服务端允许时出现入口
 - **WHEN** 服务端返回本人当日最近一次生成失败且 `canRetry` 为 true
@@ -155,17 +169,25 @@ AI 分析页面 SHALL 仅依据服务端读取结果中的派生布尔 `canRetry
 - **WHEN** 用户点击重试且请求尚未返回
 - **THEN** 重试按钮禁用并忽略重复触发，旧报告与失败提示保持可读
 
-#### Scenario: 重试成功
-- **WHEN** 重试返回成功报告且 `canRetry` 为 false
-- **THEN** 报告日期与内容按新结果更新、失败提示消失，不把旧报告标为本次结果
+#### Scenario: 重试受理但不是已生成
+- **WHEN** 重试请求返回 `lastAttempt=IN_PROGRESS`、`canRetry=false`
+- **THEN** 失败提示与重试入口消失，页面改为报告生成中；旧报告若存在仍按其归属日期可读，不显示「已生成」
+
+#### Scenario: 后台完成后读取成功
+- **WHEN** 之后进入页面或刷新，读取到 `lastAttempt=SUCCEEDED` 与报告
+- **THEN** 报告日期与内容按新结果更新、生成中提示消失，不把旧报告标为本次结果
 
 #### Scenario: 重试失败
-- **WHEN** 重试返回失败结果或请求失败
-- **THEN** 保留旧报告与原失败提示，并明确本次重试未成功，不呈现成功结果
+- **WHEN** 重试请求失败或后续读取为 `FAILED`
+- **THEN** 保留旧报告与失败提示，并明确本次重试未成功，不呈现成功结果；`canRetry` 允许时入口保留
 
 #### Scenario: 服务端拒绝
 - **WHEN** 重试因服务端拒绝而未生效
 - **THEN** 重新读取报告资格，并按最新的 `canRetry` 决定入口去留
+
+#### Scenario: 不轮询
+- **WHEN** 重试受理后用户未刷新或未重新进入页面
+- **THEN** 页面不自动轮询，停留在报告生成中；下一次进入或刷新才读取最终结果
 
 #### Scenario: 普通刷新只读
 - **WHEN** 用户下拉刷新或进行数据区读取重试
@@ -184,10 +206,10 @@ AI 分析页面 SHALL 仅依据服务端读取结果中的派生布尔 `canRetry
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| AI分析报告 | Epic | [71163458 AI 分析报告](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | 呈现客观数据、分析结果分为三个独立板块、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与生成失败如实呈现、仅本人当日失败生成可按服务端资格重试 |
+| AI分析报告 | Epic | [71163458 AI 分析报告](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | 呈现客观数据、分析结果分为三个独立板块、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与异步生成状态如实呈现、仅本人当日失败生成可按服务端资格重试 |
 | AI分析报告 | Feature | [71163471 系统触发与输入上下文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163471) | 分析结果分为三个独立板块 |
 | AI分析报告 | Story | [71163482 生成并分板块呈现画像、近期建议与职业规划建议](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163482) | 分析结果分为三个独立板块 |
-| AI分析报告 | Feature | [71163507 AI 分析页面呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163507) | 呈现客观数据、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与生成失败如实呈现、仅本人当日失败生成可按服务端资格重试 |
+| AI分析报告 | Feature | [71163507 AI 分析页面呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163507) | 呈现客观数据、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与异步生成状态如实呈现、仅本人当日失败生成可按服务端资格重试 |
 | AI分析报告 | Story | [71163509 展示任务完成率与日志客观数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163509) | 呈现客观数据 |
-| AI分析报告 | Story | [71163511 三板块摘要预览、独立展开与统一阅读层级](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163511) | 默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、报告日期与生成失败如实呈现 |
+| AI分析报告 | Story | [71163511 三板块摘要预览、独立展开与统一阅读层级](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163511) | 默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、报告日期与异步生成状态如实呈现 |
 | AI分析报告 | Story | [71163513 预览与排版不编造分析内容](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163513) | 预览与排版不编造分析内容 |

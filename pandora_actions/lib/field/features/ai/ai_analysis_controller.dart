@@ -16,7 +16,8 @@ import 'ai_objective_stats.dart';
 /// 设计要点：
 ///
 /// * **受限生成动作**：普通刷新只重新读取；仅当服务端派生 `canRetry` 为 `true`
-///   时，才允许对本人当日最近一次失败生成发起一次重试；
+///   时，才允许对本人当日最近一次失败生成发起一次重试；重试只入队，不等待模型，
+///   `IN_PROGRESS` 按生成中呈现，后续由刷新/重新进入读取最终结果；
 /// * 任务客观数据只来自本人有效关联任务（由适配器读取 `backend--task-user`
 ///   的本人候选集合），页面不按「可见任务」自算全量；
 /// * 任务统计月份可在本地切换，不重新读取报告或日志；日志始终按当前自然月与
@@ -130,6 +131,15 @@ class AiAnalysisController extends ChangeNotifier {
 
   AiGenerationFailure? get generationFailure => _snapshot?.generationFailure;
 
+  AiGenerationState get generationState =>
+      _snapshot?.generationState ?? AiGenerationState.absent;
+
+  bool get generationInProgress =>
+      generationState == AiGenerationState.inProgress;
+
+  bool get generationNoContent =>
+      generationState == AiGenerationState.noContent;
+
   AiObjectiveData? get objective => _objective;
 
   /// 服务端是否允许对当前失败生成发起重试。
@@ -137,7 +147,9 @@ class AiAnalysisController extends ChangeNotifier {
   /// 只消费 [AiAnalysisSnapshot.canRetry]，并要求当前确实处于「本次生成失败」；
   /// 页面不按日期、持有者或报告内容自行推断。
   bool get canRetryGeneration =>
-      (_snapshot?.canRetry ?? false) && _snapshot?.generationFailure != null;
+      (_snapshot?.canRetry ?? false) &&
+      generationState == AiGenerationState.failed &&
+      _snapshot?.generationFailure != null;
 
   /// 现在是否允许点击重试：资格、未重试中、没有读取/刷新在途。
   bool get canStartRetryGeneration =>
@@ -178,6 +190,7 @@ class AiAnalysisController extends ChangeNotifier {
           ? AiRetryResult(
               report: base.report,
               generationFailure: result.generationFailure,
+              generationState: result.generationState,
               canRetry: result.canRetry,
             )
           : result;

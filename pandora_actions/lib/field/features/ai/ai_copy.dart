@@ -68,6 +68,22 @@ class AiCopy {
 
   static const String generationFailedTitle = '本次生成失败';
 
+  static const String generationInProgressTitle = '报告生成中';
+
+  /// 已有旧报告时，说明新报告仍在生成，下方不是本次结果。
+  static String generationInProgressOldReport(String formattedDate) =>
+      '新报告正在生成，下方为 $formattedDate 的报告。';
+
+  static const String generationInProgressNoReport = 'AI 报告正在生成，稍后刷新即可查看。';
+
+  /// 生成中时三个板块的占位说明（不能用「没有报告」顶替）。
+  static const String sectionGenerating = '报告生成中，稍后刷新查看。';
+
+  static const String generationNoContentTitle = '本次分析没有可展示内容';
+  static const String generationNoContentMessage =
+      '本次分析没有生成可展示的内容；稍后刷新可查看是否有新结果。';
+  static const String sectionNoContent = '本次分析没有可展示内容。';
+
   /// 生成失败时，说明下方内容属于哪一次成功生成。
   static String generationFailedOldReport(String formattedDate) =>
       '下方报告为 $formattedDate 生成，不是本次生成的结果。';

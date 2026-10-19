@@ -67,19 +67,31 @@
 - **THEN** 报告内容反映改写后的原文，而不是固定不变
 
 ### Requirement: 触发时机为日志变动之后
-日志原文成功保存后，系统 SHALL 自动触发报告生成，SHALL NOT 要求用户另行发起首次分析请求；用户仅可按「仅本人当日最近失败可重试」发起受限重试，SHALL NOT 获得通用手动生成入口。触发 SHALL 是软件流程：日志模块在原文保存成功后经 `JournalReportPort` 调用报告模块，生成 SHALL 在保存请求内同步完成，SHALL NOT 依赖异步队列、后台任务或人工发布步骤。生成调用主体 SHALL 为系统而非日志提交者；报告由 AI 生成，系统 SHALL NOT 引入发布者、审核人、发布按钮或持久化 publisher 字段，SHALL NOT 把自动生成表述为人为发布。用户直接增改报告仍受 `backend--role-permission` 的拦截配置约束。
+日志原文成功保存后，系统 SHALL 自动触发报告生成，SHALL NOT 要求用户另行发起首次分析请求；用户仅可按「仅本人当日最近失败可重试」发起受限重试，SHALL NOT 获得通用手动生成入口。触发 SHALL 是软件流程：日志模块在原文独立事务提交后经 `JournalReportPort` 只投递一个真实后台任务，HTTP SHALL NOT 等待模型调用。后台任务 SHALL 由进程内有界执行器执行；队列拒绝 SHALL 记录 `FAILED` 且 SHALL NOT 回滚已保存日志，任务异常 SHALL 收口为 `FAILED`。保存响应 SHALL 分别返回 `saved` 与 `generation.accepted/state`；`accepted` 或 `IN_PROGRESS` SHALL NOT 被表述为已生成。系统 SHALL NOT 引入发布者、审核人、发布按钮或 publisher 字段，SHALL NOT 把自动生成表述为人为发布。
 
 #### Scenario: 新增日志
 - **WHEN** 用户新建一条日志
-- **THEN** 系统自动开展后续流程，用户无需再单独触发
+- **THEN** 原文独立事务提交后只投递一个后台报告任务，用户无需再单独触发
 
 #### Scenario: 编辑日志
 - **WHEN** 用户按 `backend--journal` 改写当天已有日志
-- **THEN** 系统自动重新开展后续流程
+- **THEN** 原文提交后重新投递后台报告任务
+
+#### Scenario: HTTP 不等待模型
+- **WHEN** 日志保存请求投递后台任务成功
+- **THEN** HTTP 在模型调用完成前返回 `saved=true` 与 `generation.accepted=true/state=IN_PROGRESS`，不返回生成中的报告内容，也不把投递说成已生成
+
+#### Scenario: 队列拒绝不回滚原文
+- **WHEN** 有界执行器拒绝后台任务
+- **THEN** 最新尝试记录 `FAILED`，保存响应仍为 `saved=true` 且原文可查询，不回滚已保存日志
+
+#### Scenario: 后台异常收口
+- **WHEN** 后台任务发生未预期异常
+- **THEN** 最新尝试记录 `FAILED`，异常不抛回已完成的 HTTP 请求，原文与旧报告保持可读
 
 #### Scenario: 软件触发不是人为发布
 - **WHEN** 日志原文保存成功
-- **THEN** 报告生成由系统在同一保存请求内经报告端口同步调用，不需要用户点击发布或另行发起分析；请求、响应与存储中均不产生发布者、审核人或 publisher 字段
+- **THEN** 报告生成由系统自动投递，不需要用户点击发布或另行发起分析；请求、响应与存储中均不产生发布者、审核人或 publisher 字段
 
 ### Requirement: 报告生成读取已保存的日志原文
 报告模块 SHALL 接收被分析用户、报告日期与已保存的日志原文，结合用户模块提供的个人信息生成报告。保存时序、保存失败不触发、报告失败不回滚以及分别反馈的判据 SHALL 遵循 `backend--journal` 的「日志原文保存独立于报告生成」；报告模块只消费该合同提供的已保存输入。为满足提交前核验，报告模块 MAY 按日志 ID 窄读当前原文，但 SHALL NOT 扩展为通用日志查询、列表、搜索或跨用户读取。
@@ -241,7 +253,7 @@
 ### Requirement: 报告读取显式区分缺席与失败
 报告模块 SHALL 按持有者和日期查询报告，并依据 `backend--role-permission` 中 `airp` 资源的 `view` 配置判定访问。无记录、访问被拦截和报告生成失败 SHALL 保持可区分，SHALL NOT 以虚构报告代替这些结果。
 
-读取参数 `holderId` 缺省 SHALL 表示操作者本人，`date` 缺省 SHALL 表示东八区业务当天；缺省 SHALL NOT 判为参数缺失。`reportDate` SHALL 是本次查询的业务日期，报告缺席时仍返回该日期；`generatedAt` SHALL 是最近一次成功生成落库的时间，缺席时为 `null`，生成事实由它判定。最近一次尝试 SHALL 只保存在进程内，服务重启后 MAY 丢失，且不建立持久化审计记录。
+读取参数 `holderId` 缺省 SHALL 表示操作者本人，`date` 缺省 SHALL 表示东八区业务当天；缺省 SHALL NOT 判为参数缺失。`reportDate` SHALL 是本次查询的业务日期，报告缺席时仍返回该日期；`generatedAt` SHALL 是最近一次成功生成落库的时间，缺席时为 `null`，生成事实由它判定。最近一次尝试 SHALL 只保存在进程内，服务重启后 MAY 丢失，且不建立持久化审计记录。每次投递 SHALL 分配进程内尝试标识；完成、失败、CAS 拒绝与队列拒绝只更新仍为最新的尝试，旧任务回调 SHALL NOT 覆盖新任务的进行中、成功或失败状态。
 
 #### Scenario: 当天没有报告
 - **WHEN** 查询指定用户指定日期的报告且没有记录
@@ -276,30 +288,38 @@
 - **THEN** 报告内容按存储事实返回；最近一次尝试可以缺失，不因此判定生成失败，也不伪造持久化审计记录
 
 ### Requirement: 仅本人当日最近失败可重试
-系统 SHALL 提供受限重试入口 `POST /api/ai/reports/retry`，SHALL NOT 提供通用手动生成或首次生成入口。请求 SHALL 不接受持有者、日期或报告内容参数；目标 SHALL 由已认证本人与东八区业务当天推导。
+系统 SHALL 提供受限 `POST /api/ai/reports/retry`，SHALL NOT 提供通用手动生成；请求 SHALL 不接受持有者、日期或报告内容，目标由已认证本人与东八区今天推导。
 
-仅当最近一次尝试为真实 `FAILED`、操作者为本人、日期为今天且当前存在已保存且未停用的原文时 SHALL 允许；其余状态、历史、他人、重启丢失均不可。读取结果 SHALL 返回只读 `canRetry`，其值只由服务端派生。
+仅当最近尝试为真实 `FAILED`、操作者为本人、日期为今天且当前有已保存未停用原文时允许；其余状态、历史、他人、重启丢失均不可。读取返回只读 `canRetry`。
 
-重试 SHALL 使用当前原文走既有生成路径，不接受客户端报告字段，不扩大 `airp.edit`；失败不回滚原文、旧报告可读。同一人日最多一个运行任务，重复请求返回 `STATE_CONFLICT`；失败成为新的 `FAILED`，原文过时返回 `STATE_CONFLICT` 且不覆盖。
+重试 SHALL 原子 claim 后只投递一个后台任务并立即返回快照：`lastAttempt=IN_PROGRESS`、`canRetry=false`，HTTP SHALL NOT 等待模型。重试 SHALL 使用当前原文，不接受客户端报告字段，不扩大 `airp.edit`；失败不回滚原文、旧报告可读。同一人日最多一个任务，重复请求返回 `STATE_CONFLICT`；失败成为新 `FAILED`，原文过时返回 `STATE_CONFLICT` 且不覆盖；队列拒绝记 `FAILED`。
 
 #### Scenario: 本人当日失败可重试
 - **WHEN** 本人东八区今天最近一次尝试为 `FAILED`，当前仍有已保存且未停用的日志原文
-- **THEN** `POST /api/ai/reports/retry` 使用当前原文重新生成，返回 `ReportReadResult`，成功时 `canRetry` 为 `false`
+- **THEN** 入口原子 claim 后只投递后台任务，返回 `ReportReadResult` 快照（`lastAttempt=IN_PROGRESS`、`canRetry=false`），不等待模型
+
+#### Scenario: 后台重试成功后可读
+- **WHEN** 后台重试任务成功完成
+- **THEN** 后续读取返回最新报告与 `lastAttempt=SUCCEEDED`，`canRetry` 为 `false`
+
+#### Scenario: 重试队列拒绝
+- **WHEN** 有界执行器拒绝重试任务
+- **THEN** 最新尝试记录 `FAILED`，HTTP 不等待模型，原文与旧报告不回滚，`canRetry` 恢复为 `true`
 
 #### Scenario: 无失败或成功、无内容不可重试
 - **WHEN** 最近一次尝试不存在、为 `SUCCEEDED`、为 `NO_CONTENT` 或为 `IN_PROGRESS`
-- **THEN** 重试返回 `STATE_CONFLICT`，不调用模型，`canRetry` 为 `false`
+- **THEN** 重试返回 `STATE_CONFLICT`，不投递任务，`canRetry` 为 `false`
 
 #### Scenario: 历史、他人与重启后不可重试
 - **WHEN** 查询或尝试重试历史日期、他人报告，或服务重启后最近尝试已丢失
-- **THEN** `canRetry` 为 `false`，重试入口不改变目标、不调用模型
+- **THEN** `canRetry` 为 `false`，重试入口不改变目标、不投递任务
 
-#### Scenario: 并发点击只启动一个任务
+#### Scenario: 并发点击只投递一个任务
 - **WHEN** 同一本人同一天的重试正在进行，用户再次点击或并发发起请求
-- **THEN** 只有第一个请求启动生成，后续请求返回 `STATE_CONFLICT`，模型调用不重复
+- **THEN** 只有第一个请求投递后台任务，后续请求返回 `STATE_CONFLICT`，任务不重复
 
 #### Scenario: 重试失败保留旧报告与原文
-- **WHEN** 重试调用模型失败或输出不合格
+- **WHEN** 后台重试调用模型失败或输出不合格
 - **THEN** 日志原文不被回滚，旧报告仍按其自身日期可读，不被标成本次成功；最近一次尝试为新的 `FAILED`，`canRetry` 为 `true`
 
 #### Scenario: 重试不能写入客户端内容
@@ -307,8 +327,8 @@
 - **THEN** 这些内容不被采用，目标仍为已认证本人与东八区今天，权限矩阵不被扩大
 
 #### Scenario: 重试遇到过期原文
-- **WHEN** 生成期间当前日志原文被改写
-- **THEN** 提交返回 `STATE_CONFLICT`，旧结果不覆盖新原文对应的报告，旧报告与日志原文保持可读
+- **WHEN** 后台生成期间当前日志原文被改写
+- **THEN** 后台写入因核验失败记 `STATE_CONFLICT`，旧结果不覆盖新原文对应的报告，旧报告与日志原文保持可读
 
 ### Requirement: 报告更新只采用当前已保存原文
 同一人同一天多次改写日志时，报告生成 SHALL 对应已保存的输入版本；提交报告前 SHALL 核验该输入仍是当前日志原文。已过时的生成结果 SHALL NOT 覆盖新原文对应的报告或修改日志，SHALL 明确区分过时结果与成功更新。
