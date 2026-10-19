@@ -28,18 +28,117 @@ Future<void> _pumpPage(
   WidgetTester tester, {
   required AiAnalysisRepository repository,
   DateTime? now,
+  Size surface = _surface,
+  Brightness brightness = Brightness.light,
+  double textScale = 1.0,
 }) async {
-  await tester.binding.setSurfaceSize(_surface);
+  await tester.binding.setSurfaceSize(surface);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+      builder: (BuildContext context, Widget? child) {
+        final MediaQueryData media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: Scaffold(
         body: FieldAiPage(repository: repository, clock: () => now ?? kNow),
       ),
     ),
   );
   await _pumpFrames(tester);
+}
+
+AiAnalysisSnapshot _statusCountSnapshot(Map<TaskStatus, int> counts) {
+  final List<AiTaskRecord> tasks = <AiTaskRecord>[
+    for (final TaskStatus status in TaskStatus.values)
+      for (int i = 0; i < (counts[status] ?? 0); i++)
+        taskRecord(
+          id: '${status.name}-$i',
+          status: status,
+          dueAt: instantOn(AiDay(2026, 9, 1 + i % 28)),
+        ),
+  ];
+  return snapshotWith(tasks: tasks);
+}
+
+/// 四个状态计数必须等宽、按 [columns] 列栅格排列，且状态名与计数都完整
+/// 落在各自单元内（未截断，也未缩字号）。
+void _expectStatusGrid(
+  WidgetTester tester, {
+  required int columns,
+  required Map<TaskStatus, int> counts,
+}) {
+  final List<TaskStatus> statuses = TaskStatus.values;
+  final List<Rect> cells = <Rect>[
+    for (final TaskStatus status in statuses)
+      tester.getRect(find.byKey(AiKeys.statusCell(status))),
+  ];
+  final int rows = (statuses.length / columns).ceil();
+
+  expect(cells, hasLength(statuses.length));
+  for (final Rect cell in cells) {
+    expect(cell.width, closeTo(cells.first.width, 0.01));
+  }
+  expect(
+    cells.map((Rect cell) => cell.left.round()).toSet(),
+    hasLength(columns),
+  );
+  expect(cells.map((Rect cell) => cell.top.round()).toSet(), hasLength(rows));
+  for (int i = 0; i < statuses.length; i++) {
+    final Rect cell = cells[i];
+    expect(cell.left, closeTo(cells[i % columns].left, 0.01));
+    expect(cell.top, closeTo(cells[(i ~/ columns) * columns].top, 0.01));
+
+    final Finder cellFinder = find.byKey(AiKeys.statusCell(statuses[i]));
+    final Finder chipFinder = find.descendant(
+      of: cellFinder,
+      matching: find.byType(TaskStatusChip),
+    );
+    expect(chipFinder, findsOneWidget);
+    final Finder chipLabelFinder = find.descendant(
+      of: cellFinder,
+      matching: find.text(statuses[i].label),
+    );
+    expect(chipLabelFinder, findsOneWidget);
+
+    final Rect chip = tester.getRect(chipFinder);
+    final Rect count = tester.getRect(
+      find.byKey(AiKeys.statusCount(statuses[i])),
+    );
+    expect(chip.left, greaterThanOrEqualTo(cell.left - 0.01));
+    expect(chip.right, lessThanOrEqualTo(cell.right + 0.01));
+    expect(chip.top, greaterThanOrEqualTo(cell.top - 0.01));
+    expect(chip.bottom, lessThanOrEqualTo(cell.bottom + 0.01));
+    expect(count.left, greaterThanOrEqualTo(cell.left - 0.01));
+    expect(count.right, lessThanOrEqualTo(cell.right + 0.01));
+    expect(count.top, greaterThanOrEqualTo(cell.top - 0.01));
+    expect(count.bottom, lessThanOrEqualTo(cell.bottom + 0.01));
+
+    final AppTextStyles styles = AppTheme.text(
+      tester.element(find.byKey(AiKeys.statusCount(statuses[i]))),
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(AiKeys.statusCount(statuses[i])))
+          .style
+          ?.fontSize,
+      styles.body.fontSize,
+      reason: '计数保持既有字号档位，不因窄屏缩小',
+    );
+    expect(
+      tester.widget<Text>(chipLabelFinder).style?.fontSize,
+      styles.nav.fontSize,
+      reason: '状态标签保持既有字号档位，不因窄屏缩小',
+    );
+    expect(
+      _textAt(tester, AiKeys.statusCount(statuses[i])),
+      '${counts[statuses[i]] ?? 0}',
+    );
+  }
 }
 
 String _textAt(WidgetTester tester, Key key) =>
@@ -153,6 +252,80 @@ void main() {
       // 让在途超时结束，避免测试结束时留下未完成的读取。
       await tester.pump(const Duration(seconds: 11));
       expect(find.byKey(AiKeys.objectiveTaskCard), findsNothing);
+    });
+  });
+
+  group('本月截止任务状态计数排版', () {
+    const Map<TaskStatus, int> counts = <TaskStatus, int>{
+      TaskStatus.pendingReview: 2,
+      TaskStatus.rejected: 1,
+      TaskStatus.ongoing: 6,
+      TaskStatus.closed: 12,
+    };
+
+    for (final Size surface in const <Size>[Size(360, 800), Size(390, 844)]) {
+      for (final Brightness brightness in const <Brightness>[
+        Brightness.light,
+        Brightness.dark,
+      ]) {
+        for (final double textScale in const <double>[1.0, 1.3]) {
+          final String label =
+              '${surface.width.toInt()}x${surface.height.toInt()} '
+              '${brightness == Brightness.dark ? '暗' : '亮'} '
+              '${textScale.toStringAsFixed(1)}x';
+          testWidgets('$label：2×2 等宽排列，无 3+1 孤行、不截断', (
+            WidgetTester tester,
+          ) async {
+            await _pumpPage(
+              tester,
+              repository: StubAiAnalysisRepository.returning(
+                _statusCountSnapshot(counts),
+              ),
+              surface: surface,
+              brightness: brightness,
+              textScale: textScale,
+            );
+
+            _expectStatusGrid(tester, columns: 2, counts: counts);
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+
+    testWidgets('360 手机 1.3：大数量计数完整保留（含四位数）', (WidgetTester tester) async {
+      const Map<TaskStatus, int> largeCounts = <TaskStatus, int>{
+        TaskStatus.pendingReview: 128,
+        TaskStatus.rejected: 64,
+        TaskStatus.ongoing: 256,
+        TaskStatus.closed: 1024,
+      };
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          _statusCountSnapshot(largeCounts),
+        ),
+        surface: const Size(360, 800),
+        textScale: 1.3,
+      );
+
+      _expectStatusGrid(tester, columns: 2, counts: largeCounts);
+      expect(_textAt(tester, AiKeys.statusCount(TaskStatus.closed)), '1024');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('可用宽度足够时改为单行 4 列', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          _statusCountSnapshot(counts),
+        ),
+        surface: const Size(1000, 800),
+        textScale: 1.3,
+      );
+
+      _expectStatusGrid(tester, columns: 4, counts: counts);
+      expect(tester.takeException(), isNull);
     });
   });
 

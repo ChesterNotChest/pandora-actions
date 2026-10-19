@@ -196,3 +196,49 @@ openspec validate align-home-dashboard-content --strict
 - 页眉专项：`header-audit/` 16 张（首页有/无动作及「我的」标准页眉对照）。
 - 日志整页回归：`journal-final/` 5 张（含 1.3 字号与键盘视图）。
 - 人工已查看 360/390/420 的亮暗首页与日志图：圆形入口位于右侧留白、未压标题；日志日期在页眉左侧、切换在右侧，未溢出；暗色对比与正文无异常。旧 `implementation-v3/header` 与 `implementation-v3/journal` 图片保留，未被本轮覆盖。
+
+## 7. Follow-up 验证：月视图页眉与首页目标条目（2026-10-19）
+
+日期：2026-10-19。范围为月视图页眉、首页目标条目与日视图人员标签；后端、API、数据库、生成物与既有 SVG 未变。UI 改动先在 `fix/ui-layout-followup` 验收，再合入 dev；本段不将源码测试视为部署完成。
+
+### 7.1 实现结果
+
+- 月视图非本月：「回到本月」由常驻文字按钮改为 `PaperGlyph.calendar` 紧凑图标，保留 48dp 命中区、`semanticLabel: 回到本月` 与 `显示当前月份` tooltip。页眉按真实 `NotoSansSC` 字宽测量年月；360 宽 1.3 字号且同时有前后月箭头、回到本月和新建入口时收起下拉箭头装饰，年月用完整 `YYYY.MM` 呈现；390 宽仍显示下拉箭头。
+- 首页目标条目：每一条使用 `AppRadius.chipBorder` + `AppStroke.hair` + 主题 `colors.hairline` 的 `DecoratedBox` 描边，不设置填充色、不新增点击语义。框内保留完整换行；内容超过格高时仍由该格 `OverflowStack` 独立滚动。
+- 日视图人员行改用「创建人」「关联者」标签，保留真实姓名补全、空名单与读取失败的原有判定。
+- 同步 `openspec/specs/frontend--field-calendar/spec.md`、`openspec/specs/frontend--field-home/spec.md` 及本 change 对应 delta；验证截图使用真实生产 Widget、内嵌字体和真实导航外壳。
+
+### 7.2 命令与结果
+
+工作目录 `E:\AI\pandora-actions\pandora_actions`：
+
+| 命令 | 结果 |
+|---|---|
+| `flutter test --no-pub --concurrency=1 test/field/calendar` | **132 passed / 0 failed** |
+| `flutter test --no-pub --concurrency=1 test/field/home` | **112 passed / 0 failed**；主代理移除重复的边框属性镜像测试后复跑 |
+| `dart format --output=none --set-exit-if-changed`（本轮 7 个 Dart 文件） | **0 changed** |
+| `flutter analyze --no-pub` | **No issues found!** |
+| `openspec validate align-home-dashboard-content --strict` | **valid**；仅有本次修改前已存在的 2 条 ADDED 已存在于主规格 INFO |
+| `openspec validate --specs` | **49 passed / 0 failed** |
+
+关键回归断言：360/390×亮/暗、1.3 字号下非本月年月 `didExceedMaxLines == false` 且文本为完整 `2026.09`；「回到本月」在真实 `PageHeader` 内、48×48、tooltip 与读屏名称均可发现，点击回到当前月。首页沿用既有长文本和独立滚动回归；目标仅描边、无填充及统一圆角由源码和生产截图复核，不另用属性镜像测试固化实现。
+
+### 7.3 真实 Widget 截图
+
+目录 `.cache/ui-audit/followup-20261019/minor-ui/`：
+
+- 日历：`calendar-month-noncurrent-{360x800,390x844}-{light,dark}-1.3.png` 4 张；
+- 首页：`home-goals-{360x800,390x844}-{light,dark}-1.3.png` 4 张；
+- 测试日志：`calendar-tests.log`、`home-parent-final.log`、`analyze.log`。
+
+截图均来自生产 `FieldCalendarPage` / 生产首页控件，含真实页眉加号、底部导航与长目标；已人工查看 8 张：360 宽年月完整且下拉箭头按需收起，390 宽年月与下拉箭头同时完整；目标框仅轻线描边、明暗主题均可见，无新增底色，长目标按框宽换行并可滚动查看后续条目。
+
+## 8. 日期编辑统一选择器（2026-10-19）
+
+APP 新建、一般编辑与驳回重提不再使用日期字符串输入框；Web 原有日期选择入口统一复用中文 Material 选择器。共享 `PaperDateField` 与 `showPaperDatePicker` 使用 SDK 官方中文本地化，不改变应用根 locale；仅将已有 SDK 包 `flutter_localizations` 声明为直接依赖，锁文件无版本变化。
+
+确认后只替换日历日，保留已有时分秒与 UTC 属性；取消不改草稿。APP 字段与 Web 日期按钮提交中禁用，等待选择器返回后再次检查组件是否有效和提交状态。名称、起止顺序与服务端字段错误继续走现有校验，不修改后端合同或数据库。
+
+日期专项合并门禁 **193 passed / 0 failed**（员工任务 104、管理任务 85、共享组件 4）；覆盖取消、确认、起止逆序不发请求、提交中禁用及浮层打开后进入提交态不写回。格式检查 11 文件 0 changed，静态分析 No issues found，主规格 49 passed。主代理检查 APP 390×844 与 Web 1024×768 真实 Widget 截图，月份、星期与确认/取消均为中文，无字段拥挤。证据位于 `.cache/ui-audit/followup-20261019/date-editors/`。本段只记录源码验证，不代表已发布。
+
+主代理额外关闭日期弹窗切回文本输入的入口，APP/Web 共享 `calendarOnly` 模式，并补充入口不可见断言。收口前完整前端门禁 **2176 passed / 0 failed**、行覆盖率 **18904/21412 = 88.29%**，格式检查 470 文件 0 changed，静态分析无问题；关闭文本入口后最终专项复跑 **193 passed / 0 failed**、整工程静态分析无问题，主代理重新检查无文字切换按钮的生产截图，日志见 `date-editors/test-parent-final.log` 与 `analyze-parent-final.log`。全量 OpenSpec 严格校验 **56 passed / 0 failed**。本轮修改在 `fix/ui-layout-followup` 分批提交，后续仅发布 dev；不操作 master。

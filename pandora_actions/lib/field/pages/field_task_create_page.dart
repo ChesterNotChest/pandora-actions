@@ -38,8 +38,8 @@ class FieldTaskCreatePage extends StatefulWidget {
 class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   late final TextEditingController _name = TextEditingController();
   late final TextEditingController _detail = TextEditingController();
-  late final TextEditingController _startAt;
-  late final TextEditingController _deadline;
+  late DateTime _startAt;
+  late DateTime _deadline;
   final List<TaskPerson> _assignees = <TaskPerson>[];
   Map<TaskDraftField, String> _errors = const <TaskDraftField, String>{};
   String? _failureMessage;
@@ -60,17 +60,14 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   @override
   void initState() {
     super.initState();
-    final String today = TaskDetailDraft.formatDate(_today);
-    _startAt = TextEditingController(text: today);
-    _deadline = TextEditingController(text: today);
+    _startAt = _today;
+    _deadline = _today;
   }
 
   @override
   void dispose() {
     _name.dispose();
     _detail.dispose();
-    _startAt.dispose();
-    _deadline.dispose();
     super.dispose();
   }
 
@@ -101,16 +98,16 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final DateTime? startAt = TaskDetailDraft.parseDate(_startAt.text);
-    final DateTime? deadline = TaskDetailDraft.parseDate(_deadline.text);
-    final Map<TaskDraftField, String> errors = <TaskDraftField, String>{
-      if (_name.text.trim().isEmpty) TaskDraftField.name: '请填写任务名称',
-      if (startAt == null) TaskDraftField.startAt: '日期格式应为 YYYY.MM.DD',
-      if (deadline == null) TaskDraftField.deadline: '日期格式应为 YYYY.MM.DD',
-    };
-    if (startAt != null && deadline != null && deadline.isBefore(startAt)) {
-      errors[TaskDraftField.deadline] = '截止时间不能早于开始时间';
-    }
+    // 日期由选择器保证存在；仍走同一份领域校验（名称必填、截止不得早于开始），
+    // 不从选择器路径绕过业务约束。
+    final TaskDetailDraft draft = TaskDetailDraft(
+      name: _name.text,
+      detail: _detail.text,
+      startAt: _startAt,
+      deadline: _deadline,
+      assignees: List<TaskPerson>.unmodifiable(_assignees),
+    );
+    final Map<TaskDraftField, String> errors = draft.validate();
     if (errors.isNotEmpty) {
       setState(() {
         _errors = errors;
@@ -124,15 +121,7 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
       _submitting = true;
     });
     try {
-      final TaskDetailView view = await widget.repository.createTask(
-        TaskDetailDraft(
-          name: _name.text,
-          detail: _detail.text,
-          startAt: startAt!,
-          deadline: deadline!,
-          assignees: List<TaskPerson>.unmodifiable(_assignees),
-        ),
-      );
+      final TaskDetailView view = await widget.repository.createTask(draft);
       if (!mounted) return;
       final ValueChanged<TaskDetailView>? onCreated = widget.onCreated;
       if (onCreated != null) {
@@ -152,6 +141,19 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
         _submitting = false;
       });
     }
+  }
+
+  void _selectDate({required bool start, required DateTime date}) {
+    setState(() {
+      if (start) {
+        _startAt = date;
+      } else {
+        _deadline = date;
+      }
+      _errors = Map<TaskDraftField, String>.of(_errors)
+        ..remove(start ? TaskDraftField.startAt : TaskDraftField.deadline);
+      _failureMessage = null;
+    });
   }
 
   @override
@@ -192,22 +194,24 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                   errorText: _errors[TaskDraftField.detail],
                 ),
                 const SizedBox(height: AppSpace.formRow),
-                PaperTextField(
+                PaperDateField(
                   key: const Key('task-create-start'),
                   label: '开始时间',
-                  controller: _startAt,
+                  date: _startAt,
                   enabled: !_submitting,
-                  hintText: 'YYYY.MM.DD',
                   errorText: _errors[TaskDraftField.startAt],
+                  onChanged: (DateTime date) =>
+                      _selectDate(start: true, date: date),
                 ),
                 const SizedBox(height: AppSpace.formRow),
-                PaperTextField(
+                PaperDateField(
                   key: const Key('task-create-deadline'),
                   label: '截止时间',
-                  controller: _deadline,
+                  date: _deadline,
                   enabled: !_submitting,
-                  hintText: 'YYYY.MM.DD',
                   errorText: _errors[TaskDraftField.deadline],
+                  onChanged: (DateTime date) =>
+                      _selectDate(start: false, date: date),
                 ),
                 const SizedBox(height: AppSpace.md),
                 Text('关联人', style: text.nav),

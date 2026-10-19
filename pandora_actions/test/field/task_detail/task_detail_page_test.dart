@@ -22,6 +22,44 @@ Future<void> drainSnackBar(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _chooseDay(WidgetTester tester, int day) async {
+  final Finder dialog = find.byType(DatePickerDialog);
+  expect(dialog, findsOneWidget);
+  final Finder dayCell = find.descendant(
+    of: dialog,
+    matching: find.text('$day'),
+  );
+  expect(dayCell, findsOneWidget);
+  await tester.tap(dayCell);
+  await tester.pumpAndSettle();
+  await tester.tap(find.descendant(of: dialog, matching: find.text('确定')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openDateField(WidgetTester tester, Key key) async {
+  final Finder field = find.byKey(key);
+  await tester.ensureVisible(field);
+  await tester.pump();
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  final Finder dialog = find.byType(DatePickerDialog);
+  expect(dialog, findsOneWidget);
+  expect(
+    find.descendant(of: dialog, matching: find.text('2026年9月')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: dialog, matching: find.text('取消')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: dialog, matching: find.text('确定')),
+    findsOneWidget,
+  );
+  expect(find.text('Cancel'), findsNothing);
+  expect(find.text('September 2026'), findsNothing);
+}
+
 Future<void> pumpPage(
   WidgetTester tester, {
   required TaskDetailRepository repository,
@@ -309,7 +347,7 @@ void main() {
       expect(repository.calls, <String>['load'], reason: '本地校验不通过不得发请求');
     });
 
-    testWidgets('日期格式非法时给出明确格式文字，不发请求', (WidgetTester tester) async {
+    testWidgets('日期选择器不绕过起止顺序校验；改正后才发请求', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       );
@@ -318,15 +356,88 @@ void main() {
       await tester.tap(find.text('修改并重新提交'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(fieldWithLabel('截止时间'), '明天');
+      await _openDateField(tester, const Key('task-resubmit-start'));
+      await _chooseDay(tester, 20);
       await tester.tap(find.text('提交'));
       await tester.pumpAndSettle();
 
-      expect(find.text('日期格式应为 YYYY.MM.DD，例：2026.09.01'), findsOneWidget);
+      expect(find.text('截止时间不能早于开始时间'), findsOneWidget);
       expect(repository.calls, <String>['load']);
+
+      await _openDateField(tester, const Key('task-resubmit-deadline'));
+      await _chooseDay(tester, 21);
+      expect(find.text('截止时间不能早于开始时间'), findsNothing);
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'resubmit']);
+      expect(repository.lastDraft?.startAt, DateTime(2026, 9, 20));
+      expect(repository.lastDraft?.deadline, DateTime(2026, 9, 21));
+      await drainSnackBar(tester);
     });
 
-    testWidgets('合法修改提交后按服务端判定进入待审核（编辑没有绕过审核）', (WidgetTester tester) async {
+    testWidgets('拒绝重提的日期字段：只读点按、取消不改、确认回显并提交', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+
+      final Finder start = find.byKey(const Key('task-resubmit-start'));
+      final Finder deadline = find.byKey(const Key('task-resubmit-deadline'));
+      expect(
+        find.descendant(of: start, matching: find.text('2026.09.01 周二')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: deadline, matching: find.text('2026.09.15 周二')),
+        findsOneWidget,
+      );
+
+      await _openDateField(tester, const Key('task-resubmit-start'));
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(
+        tester
+            .widget<TextField>(
+              find.descendant(of: start, matching: find.byType(TextField)),
+            )
+            .readOnly,
+        isTrue,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text('取消'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: start, matching: find.text('2026.09.01 周二')),
+        findsOneWidget,
+      );
+
+      await _openDateField(tester, const Key('task-resubmit-start'));
+      await _chooseDay(tester, 2);
+      expect(
+        find.descendant(of: start, matching: find.text('2026.09.02 周三')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'resubmit']);
+      expect(repository.lastDraft?.startAt, DateTime(2026, 9, 2));
+      expect(repository.lastDraft?.deadline, DateTime(2026, 9, 15));
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('日期字段不会被自由文本替换，合法修改提交后仍按服务端判定进入待审核', (
+      WidgetTester tester,
+    ) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       )..resubmitStatus = TaskStatus.pendingReview;
@@ -337,7 +448,10 @@ void main() {
 
       await tester.enterText(fieldWithLabel('任务名称'), '修好之后的任务');
       await tester.enterText(fieldWithLabel('详情'), '补充了核对说明。');
-      await tester.enterText(fieldWithLabel('截止时间'), '2026.09.20');
+      await _openDateField(tester, const Key('task-resubmit-deadline'));
+      await _chooseDay(tester, 20);
+      expect(find.text('2026.09.20 周日'), findsWidgets);
+
       await tester.tap(find.text('提交'));
       await tester.pumpAndSettle();
 
@@ -348,6 +462,32 @@ void main() {
       expect(find.text('待审核'), findsWidgets);
       expect(find.text('修好之后的任务'), findsOneWidget);
       expect(find.text('提交'), findsNothing, reason: '提交成功后退出编辑');
+      await drainSnackBar(tester);
+    });
+
+    testWidgets('重提提交中日期字段禁用，点按不打开选择器', (WidgetTester tester) async {
+      final Completer<void> gate = Completer<void>();
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      )..actionGate = gate;
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('提交'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(repository.calls, <String>['load', 'resubmit']);
+      final Finder start = find.byKey(const Key('task-resubmit-start'));
+      await tester.ensureVisible(start);
+      await tester.pump();
+      await tester.tap(start);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(DatePickerDialog), findsNothing);
+
+      gate.complete();
+      await tester.pump(const Duration(milliseconds: 300));
       await drainSnackBar(tester);
     });
 
@@ -396,6 +536,7 @@ void main() {
               'VALIDATION_FAILED',
               fieldErrors: const <TaskDraftField, String>{
                 TaskDraftField.name: '名称不符合要求',
+                TaskDraftField.deadline: '截止日期不在允许范围内',
               },
             );
       await pumpPage(tester, repository: repository);
@@ -407,6 +548,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('名称不符合要求'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('task-resubmit-deadline')),
+          matching: find.text('截止日期不在允许范围内'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('提交'), findsOneWidget, reason: '失败后仍留在编辑态');
       expect(find.text('已驳回'), findsWidgets);
       expect(repository.lastDraft?.name, '仍然不合法');
@@ -472,6 +620,36 @@ void main() {
       expect(find.text('修改并重新提交'), findsNothing);
       expect(find.text('等待任务创建者修改后重新提交。'), findsNothing);
     });
+  });
+
+  testWidgets('一般编辑也以日期选择器修改起止日期，提交走一般编辑而非审核动作', (WidgetTester tester) async {
+    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+      view: buildView(status: TaskStatus.ongoing),
+    );
+    await pumpPage(tester, repository: repository);
+
+    await tester.tap(find.text('编辑任务'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PaperDateField), findsNWidgets(2));
+
+    await _openDateField(tester, const Key('task-resubmit-deadline'));
+    await _chooseDay(tester, 16);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('task-resubmit-deadline')),
+        matching: find.text('2026.09.16 周三'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('提交'));
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, <String>['load', 'edit']);
+    expect(repository.lastDraft?.startAt, DateTime(2026, 9, 1));
+    expect(repository.lastDraft?.deadline, DateTime(2026, 9, 16));
+    expect(find.text('进行中'), findsWidgets);
+    await drainSnackBar(tester);
   });
 
   group('终止（进行中 + 创建者）', () {

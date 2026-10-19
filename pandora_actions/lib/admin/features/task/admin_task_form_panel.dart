@@ -58,18 +58,30 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
 
   Future<void> _pickDate({required bool start}) async {
     final AdminTaskFormController controller = widget.controller;
+    if (controller.isSubmitting) return;
     final TaskDraft draft = controller.draft;
-    final DateTime? picked = await showDatePicker(
+    final DateTime current = start ? draft.startAt : draft.endAt;
+    final DateTime? picked = await showPaperDatePicker(
       context: context,
-      initialDate: start ? draft.startAt : draft.endAt,
+      initialDate: AppDate.dateOnly(current),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
+      helpText: start ? '开始时间' : '截止时间',
     );
-    if (picked == null) return;
+    // 等待期间可能已提交、切表单或失活；确认后才允许写 controller。
+    if (!mounted ||
+        controller.isSubmitting ||
+        controller != widget.controller ||
+        picked == null) {
+      return;
+    }
+    // 界面只选日期；既有记录的隐藏时刻不应因选择同一天或改日期而被清零。
+    final DateTime selected = applySelectedDate(current, picked);
+    if (AppDate.isSameDay(current, selected)) return;
     if (start) {
-      controller.setStartAt(picked);
+      controller.setStartAt(selected);
     } else {
-      controller.setEndAt(picked);
+      controller.setEndAt(selected);
     }
   }
 
@@ -165,9 +177,12 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
                     child: AdminActionButton(
                       label: '开始时间：${AppDate.day(draft.startAt)}',
                       icon: PaperGlyph.calendar,
-                      onPressed: () {
-                        unawaited(_pickDate(start: true));
-                      },
+                      onPressed: controller.isSubmitting
+                          ? null
+                          : () {
+                              unawaited(_pickDate(start: true));
+                            },
+                      disabledReason: controller.isSubmitting ? '正在提交…' : null,
                       semanticHint: '选择开始时间',
                     ),
                   ),
@@ -176,9 +191,12 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
                     child: AdminActionButton(
                       label: '截止时间：${AppDate.day(draft.endAt)}',
                       icon: PaperGlyph.calendar,
-                      onPressed: () {
-                        unawaited(_pickDate(start: false));
-                      },
+                      onPressed: controller.isSubmitting
+                          ? null
+                          : () {
+                              unawaited(_pickDate(start: false));
+                            },
+                      disabledReason: controller.isSubmitting ? '正在提交…' : null,
                       semanticHint: '选择截止时间',
                     ),
                   ),

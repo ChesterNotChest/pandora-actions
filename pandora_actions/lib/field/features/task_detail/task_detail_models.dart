@@ -298,10 +298,10 @@ class TaskDetailDraft {
     return errors;
   }
 
-  /// 解析日期输入。
+  /// 解析日期文本（兼容既有调用；任务表单现已由 `PaperDateField` 选择日期）。
   ///
-  /// 界面展示统一用 `YYYY.MM.DD 周X`（`frontend--design-language`）；输入同时接受
-  /// `YYYY.MM.DD` 与 `YYYY-MM-DD`（后者只是输入宽容，不作为展示格式）。
+  /// 界面展示统一用 `YYYY.MM.DD 周X`（`frontend--design-language`）；保留对
+  /// `YYYY.MM.DD` 与 `YYYY-MM-DD` 的严格解析，供兼容入口使用。
   static DateTime? parseDate(String text) {
     final String value = text.trim();
     final RegExpMatch? match = RegExp(
@@ -321,7 +321,7 @@ class TaskDetailDraft {
     return parsed;
   }
 
-  /// 统一的输入/展示日期写法（日粒度）。
+  /// 统一的兼容日期写法（日粒度；新表单展示由 `AppDate.day` 负责）。
   static String formatDate(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}.'
       '${date.month.toString().padLeft(2, '0')}.'

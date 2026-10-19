@@ -17,6 +17,15 @@
 .idea
 .vscode
 
+# Runtime credentials and local caches never belong in a build context.
+.env*
+*.env
+.db-password
+.runtime-*
+*.before-model-*
+certs
+.cache
+
 # ── 规格与文档（容器不需要）──
 openspec
 *.md
