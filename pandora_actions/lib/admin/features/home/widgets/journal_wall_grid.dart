@@ -84,25 +84,7 @@ class JournalWallGrid extends StatelessWidget {
               children: <Widget>[
                 SizedBox(
                   height: monthLabelHeight,
-                  child: Row(
-                    children: <Widget>[
-                      for (int index = 0; index < data.weeks.length; index++)
-                        SizedBox(
-                          width: columnWidth,
-                          child: _monthLabelAt(index) == null
-                              ? null
-                              : Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    _monthLabelAt(index)!,
-                                    style: labelStyle,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                  ),
-                                ),
-                        ),
-                    ],
-                  ),
+                  child: _MonthLabelBand(data: data, style: labelStyle),
                 ),
                 const SizedBox(height: AppSpace.xxs),
                 Row(
@@ -144,22 +126,79 @@ class JournalWallGrid extends StatelessWidget {
       ],
     );
   }
+}
 
-  /// 该列（周一）是否要写月份标签：首列，或跨月处。
-  String? _monthLabelAt(int index) {
-    if (index < 0 || index >= data.weeks.length) {
-      return null;
+/// 月份标签带：按周列的实际跨度分组，而不是把整段月份文字塞进 20 宽的单列。
+///
+/// - 每组宽度 = 该月包含的周列数 × 单列宽度；
+/// - 标签用短月份（如「6月」），完整年份与范围由卡片上的统计范围行给出；
+/// - 跨月分组不足一行标签宽度时省略该标签（稀疏显示），不缩小字号、不裁切。
+class _MonthLabelBand extends StatelessWidget {
+  const _MonthLabelBand({required this.data, required this.style});
+
+  final JournalWallData data;
+  final TextStyle style;
+
+  List<_MonthSpan> _spans() {
+    final List<_MonthSpan> spans = <_MonthSpan>[];
+    for (final JournalWallWeek week in data.weeks) {
+      final DateTime monday = week.monday;
+      if (spans.isEmpty ||
+          spans.last.year != monday.year ||
+          spans.last.month != monday.month) {
+        spans.add(_MonthSpan(year: monday.year, month: monday.month));
+      }
+      spans.last.weekCount += 1;
     }
-    if (index == 0) {
-      return AppDate.month(data.weeks[index].monday);
-    }
-    final DateTime previous = data.weeks[index - 1].monday;
-    final DateTime current = data.weeks[index].monday;
-    if (previous.month != current.month || previous.year != current.year) {
-      return AppDate.month(current);
-    }
-    return null;
+    return spans;
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    return Row(
+      children: <Widget>[
+        for (final _MonthSpan span in _spans())
+          SizedBox(
+            width: span.weekCount * JournalWallGrid.columnWidth,
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final String label = '${span.month}月';
+                final TextPainter painter = TextPainter(
+                  text: TextSpan(text: label, style: style),
+                  textDirection: Directionality.of(context),
+                  textScaler: scaler,
+                  maxLines: 1,
+                )..layout();
+                final bool fits = painter.width <= constraints.maxWidth;
+                painter.dispose();
+                if (!fits) return const SizedBox.shrink();
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    key: ValueKey<String>(
+                      'journal-month-${span.year}-${span.month}',
+                    ),
+                    style: style,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MonthSpan {
+  _MonthSpan({required this.year, required this.month});
+
+  final int year;
+  final int month;
+  int weekCount = 0;
 }
 
 /// 绿墙里的一格：一个业务日期与该日真实条数。

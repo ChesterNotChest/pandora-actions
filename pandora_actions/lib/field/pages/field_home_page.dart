@@ -1,4 +1,5 @@
-/// 员工端主页 —— 公司十大目标、公司十大任务、与自己有关联的任务、最近十天的日志。
+/// 员工端主页 —— 公司十大目标、公司十大任务（自动即将到期）、
+/// 个人十大任务（系统自动关联前十条）、今天的日志。
 ///
 /// 规格（`frontend--field-home`）在这个文件里体现为四件事：
 ///
@@ -23,8 +24,10 @@ import '../features/home/home_controller.dart';
 import '../features/home/home_grid.dart';
 import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
+import '../navigation/field_branch.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_visibility.dart';
+import '../navigation/journal_face.dart';
 
 /// 员工端主页。
 ///
@@ -32,6 +35,14 @@ import '../navigation/field_page_visibility.dart';
 /// 兼容：两个可选参数都可省略；省略 [repository] 时四格如实失败。
 class FieldHomePage extends StatefulWidget {
   const FieldHomePage({super.key, this.repository, this.clock});
+
+  /// 顶部空白操作区的稳定标识（有/无新建动作都保留同一高度）。
+  static const Key topActionKey = ValueKey<String>('field-home-top-action');
+
+  /// 圆形新建按钮可视圆（命中区在其外层，至少 48）。
+  static const Key createTaskVisualKey = ValueKey<String>(
+    'field-home-create-visual',
+  );
 
   /// 主页数据读取端口。`null` → 未连接真实后端，四格各自显示失败与重试。
   final FieldHomeRepository? repository;
@@ -183,6 +194,14 @@ class _FieldHomePageState extends State<FieldHomePage> {
     actions.openJournalDetail(journal.id);
   }
 
+  /// 通过外壳已有的日志入口进入今天日志的编辑面，不新增路由或假编辑控件。
+  void _writeJournal() {
+    final FieldPageActions? actions = _actions;
+    if (actions == null) return;
+    actions.setJournalFace(JournalFace.journal);
+    actions.goToBranch(FieldBranch.journal);
+  }
+
   /// 导航动作不可用时给一句普通用户能懂的话：不跳到别处，也不把本次点击当成已打开。
   ///
   /// 原因（当前上下文没有导航外壳、属于独立控件场景）只留在代码与日志里，
@@ -211,30 +230,132 @@ class _FieldHomePageState extends State<FieldHomePage> {
     // 该回调发生在构建期；若订阅者是框架的**祖先**，控制器一通知就会在构建期
     // 把祖先标脏，触发 “setState() or markNeedsBuild() called during build”。
     // 放在框架内部后，通知只落在正在构建的那棵子树上，是框架允许的。
+    final VoidCallback? createTask = _actions?.openTaskCreate;
     return FieldPageFrame(
-      header: PageHeader(
-        actions: <HeaderAction>[
-          if (_actions?.openTaskCreate != null)
-            HeaderAction(
-              glyph: PaperGlyph.plus,
-              semanticLabel: '新建任务',
-              tooltip: '新建任务',
-              onPressed: _actions!.openTaskCreate,
-            ),
-        ],
-      ),
+      // 首页明确例外：不再渲染完整 PageHeader，顶部 24px 空白操作区由
+      // 页面自己提供；安全区、下拉刷新、可见性与生命周期仍由框架承载。
+      showAppBar: false,
       isVisible: visible,
       // 刷新只用共用下拉手势（阈值与反馈由 PullToRefresh 唯一定义）。
       onRefresh: _controller.refreshAll,
       onVisibilityChanged: _controller.setVisible,
-      padding: const EdgeInsets.all(AppSpace.fieldPage),
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (BuildContext context, Widget? child) => HomeFourGrid(
-          controller: _controller,
-          onOpenTask: _openTask,
-          onOpenJournal: _openJournal,
-          cellScrollControllers: _cellScrollControllers,
+      // 顶部操作区已包含原 16px 顶部内边距与紧凑呼吸区，因此不再叠加
+      // 顶部 padding；左右与底部仍沿用页面边距。
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.fieldPage,
+        0,
+        AppSpace.fieldPage,
+        AppSpace.fieldPage,
+      ),
+      child: Stack(
+        children: <Widget>[
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const SizedBox(
+                key: FieldHomePage.topActionKey,
+                height: _homeTopActionHeight,
+              ),
+              Expanded(
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (BuildContext context, Widget? child) =>
+                      HomeFourGrid(
+                        controller: _controller,
+                        onOpenTask: _openTask,
+                        onOpenJournal: _openJournal,
+                        onWriteJournal: _actions == null ? null : _writeJournal,
+                        cellScrollControllers: _cellScrollControllers,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          if (createTask != null)
+            Positioned(
+              top: 0,
+              right: 0,
+              // 命中区必须在实际父布局内；OverflowBox 只能画出超界部分，
+              // 无法让越过 24px 父框的触点命中。透明下半部覆盖正文边角，
+              // 可视圆仍完整位于顶部留白内。
+              child: _HomeCreateButton(onPressed: createTask),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 首页顶部操作区高度：在当前 48px 紧凑顶部基础上再收一半。
+///
+/// 无动作时同样保留 24px 留白，避免四区位置随权限/外壳动作变化而跳动。
+/// 新建按钮的可视小圆收缩到 24px 以完整落在留白内；命中区仍保持 48px，
+/// 通过页内浮层保留完整命中范围，不让视觉圆覆盖四区内容。
+const double _homeTopActionHeight = 24;
+
+/// 首页新建入口的触控命中边长（不随顶部留白收缩）。
+const double _homeCreateHitSize = 48;
+
+/// 首页新建入口的可视小圆直径；完整落在 24px 留白内，不压四区内容。
+const double _homeCreateVisualSize = 24;
+
+/// 24px 可视圆内的加号视觉尺寸。
+const double _homeCreateGlyphSize = 16;
+
+/// 首页专属的小圆形新建入口：24px 可视圆 + 48px 命中区。
+///
+/// 纸面底色、细墨线轮廓、极轻浮起；无文字标题，语义与 tooltip 仍为
+/// 「新建任务」。它位于顶部留白右侧，可视圆不覆盖四区内容。
+class _HomeCreateButton extends StatelessWidget {
+  const _HomeCreateButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+
+    return Semantics(
+      button: true,
+      label: '新建任务',
+      hint: '打开新建任务页',
+      child: Tooltip(
+        message: '新建任务',
+        child: SizedBox(
+          width: _homeCreateHitSize,
+          height: _homeCreateHitSize,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onPressed,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Material(
+                  color: colors.paper,
+                  elevation: 1,
+                  shadowColor: colors.ink.withValues(alpha: 0.12),
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: colors.hairline,
+                      width: AppStroke.hair,
+                    ),
+                  ),
+                  child: const SizedBox(
+                    key: FieldHomePage.createTaskVisualKey,
+                    width: _homeCreateVisualSize,
+                    height: _homeCreateVisualSize,
+                    child: Center(
+                      child: PaperIcon(
+                        PaperGlyph.plus,
+                        size: _homeCreateGlyphSize,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

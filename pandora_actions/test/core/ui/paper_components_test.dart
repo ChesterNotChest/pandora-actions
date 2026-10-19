@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_feedback.dart'
+    show emptyRefreshSemanticsAction;
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'paper_test_host.dart';
@@ -271,7 +275,7 @@ void main() {
       expect(find.text('正在读取'), findsOneWidget);
     });
 
-    testWidgets('空态可触发刷新（短页也能刷新）', (tester) async {
+    testWidgets('空态不显示可见重试，读屏仍可触发同一刷新', (tester) async {
       int refreshes = 0;
       await pumpPaper(
         tester,
@@ -283,9 +287,106 @@ void main() {
       );
       expect(find.text('暂无数据'), findsOneWidget);
       expect(find.text('本月还没有日志'), findsOneWidget);
-      await tester.tap(find.text('重新读取'));
+      // 空不是失败：不出现「重新读取」或任何可见按钮。
+      expect(find.text('重新读取'), findsNothing);
+      expect(find.byType(PaperButton), findsNothing);
+
+      // 等价刷新以不可见自定义语义动作保留，且走同一个回调。
+      final Semantics node = tester.widget<Semantics>(
+        find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Semantics &&
+              widget.properties.customSemanticsActions?.containsKey(
+                    emptyRefreshSemanticsAction,
+                  ) ==
+                  true,
+        ),
+      );
+      final Map<CustomSemanticsAction, VoidCallback> actions =
+          node.properties.customSemanticsActions!;
+      actions[emptyRefreshSemanticsAction]!();
       await tester.pump();
       expect(refreshes, 1);
+    });
+
+    testWidgets('空态的自定义刷新动作在真实语义树中可发现并触发', (tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      try {
+        int refreshes = 0;
+        await pumpPaper(
+          tester,
+          AsyncRegion(
+            phase: AsyncPhase.empty,
+            emptyMessage: '本月还没有日志',
+            onRefreshSemanticsAction: () => refreshes += 1,
+          ),
+        );
+        final SemanticsNode node = tester.semantics.find(find.text('暂无数据'));
+        final int actionId = CustomSemanticsAction.getIdentifier(
+          emptyRefreshSemanticsAction,
+        );
+        expect(
+          node.getSemanticsData().customSemanticsActionIds,
+          contains(actionId),
+        );
+
+        tester.binding.performSemanticsAction(
+          ui.SemanticsActionEvent(
+            type: SemanticsAction.customAction,
+            viewId: tester.view.viewId,
+            nodeId: node.id,
+            arguments: actionId,
+          ),
+        );
+        await tester.pump();
+        expect(refreshes, 1);
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('空态的业务动作（新建 / 新增）仍然可见且真实生效', (tester) async {
+      int creates = 0;
+      int refreshes = 0;
+      await pumpPaper(
+        tester,
+        AsyncRegion(
+          phase: AsyncPhase.empty,
+          emptyMessage: '还没有成员',
+          emptyAction: PaperButton(
+            label: '新增成员',
+            onPressed: () => creates += 1,
+          ),
+          onRefreshSemanticsAction: () => refreshes += 1,
+        ),
+      );
+
+      expect(find.text('新增成员'), findsOneWidget);
+      expect(find.text('重新读取'), findsNothing);
+      await tester.tap(find.text('新增成员'));
+      await tester.pump();
+      expect(creates, 1);
+      // 刷新仍是辅助技术动作，不与业务动作混为同一个可见按钮。
+      expect(refreshes, 0);
+      expect(find.byType(PaperButton), findsOneWidget);
+    });
+
+    testWidgets('空态没有等价刷新回调时不伪造动作', (tester) async {
+      await pumpPaper(
+        tester,
+        const AsyncRegion(phase: AsyncPhase.empty, emptyMessage: '暂无记录'),
+      );
+      expect(find.text('暂无记录'), findsOneWidget);
+      expect(find.text('重新读取'), findsNothing);
+      expect(find.byType(PaperButton), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Semantics &&
+              (widget.properties.customSemanticsActions?.isNotEmpty ?? false),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('失败态：明确错误文字 + 数据区重试入口，且不与下拉刷新冲突', (tester) async {

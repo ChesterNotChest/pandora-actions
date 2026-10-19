@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -7,33 +5,29 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../domain/journal_draft.dart';
 import '../state/journal_editor_controller.dart';
-import 'journal_reference_section.dart';
 import 'journal_status_banner.dart';
 
-/// 当天日志编辑卡片：当天工作 + 后续计划 + 引用任务 + 保存 / 整篇重写。
+/// 当天日志编辑卡：单一正文 + 右下角保存勾。
 ///
-/// 需要**有界高度**的父容器（页面按首屏比例给它 70% 的可用内容高度）：
-/// 卡片内部把正文放在独立纵向滚动区里，软键盘、小屏与系统字号放大时靠它
-/// 收缩，两部分内容结构与保存、重写动作都不会丢失。
+/// v3 已确认版式：
+/// - 卡片由页面给出高度（可用正文高度的约六成），引用 Tag 在卡片外，不会挤掉
+///   正文和保存动作。
+/// - 正文获得卡片内全部剩余高度，可直接点按空白书写；长正文在输入框内滚动。
+/// - 保存动作不再占用底部大按钮：只在正文编辑区右下角放一个视觉小勾，触控
+///   命中仍为 48dp；按钮位于正文下方预留的动作行，不覆盖文字、光标或键盘。
+/// - 保存只在 [JournalEditorController.isDirty] 时启用；提交中显示进度并禁止
+///   重复提交。没有改动时按钮禁用。
 class JournalEditorCard extends StatefulWidget {
   const JournalEditorCard({
     super.key,
     required this.controller,
-    this.onPickReferences,
-    this.onOpenTaskDetail,
     this.onLoadToday,
   });
 
   /// 当天日志编辑控制器（草稿的唯一来源）。
   final JournalEditorController controller;
 
-  /// 打开引用任务选择流程。
-  final VoidCallback? onPickReferences;
-
-  /// 打开引用任务的完整详情页。
-  final ValueChanged<String>? onOpenTaskDetail;
-
-  /// 跨业务日界后「载入今天」（页面负责先确认）。
+  /// 跨业务日界后“载入今天”（页面负责先确认）。
   final VoidCallback? onLoadToday;
 
   @override
@@ -41,11 +35,9 @@ class JournalEditorCard extends StatefulWidget {
 }
 
 class _JournalEditorCardState extends State<JournalEditorCard> {
-  late final TextEditingController _worked = TextEditingController(
-    text: widget.controller.draft.workedText,
-  );
-  late final TextEditingController _plan = TextEditingController(
-    text: widget.controller.draft.planText,
+  final ScrollController _bodyScroll = ScrollController();
+  late final TextEditingController _body = TextEditingController(
+    text: widget.controller.draft.body,
   );
 
   @override
@@ -67,90 +59,100 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
   @override
   void dispose() {
     widget.controller.removeListener(_syncFromController);
-    _worked.dispose();
-    _plan.dispose();
+    _body.dispose();
+    _bodyScroll.dispose();
     super.dispose();
   }
 
-  /// 把控制器里的草稿同步到输入框。
-  ///
-  /// 只在「外部改动了草稿」（读取当天日志、整篇重写、跨日载入）时发生：
-  /// 用户输入会先写回控制器，与输入框内容一致，这里不会动光标。
+  /// 只在外部改动了草稿（读取当天日志、整篇重写、跨日载入）时同步输入框。
   void _syncFromController() {
     if (!mounted) return;
-    final JournalDraft draft = widget.controller.draft;
-    if (_worked.text != draft.workedText) {
-      _worked.value = TextEditingValue(
-        text: draft.workedText,
-        selection: TextSelection.collapsed(offset: draft.workedText.length),
-      );
-    }
-    if (_plan.text != draft.planText) {
-      _plan.value = TextEditingValue(
-        text: draft.planText,
-        selection: TextSelection.collapsed(offset: draft.planText.length),
-      );
-    }
+    final String draftBody = widget.controller.draft.body;
+    if (_body.text == draftBody) return;
+    _body.value = TextEditingValue(
+      text: draftBody,
+      selection: TextSelection.collapsed(offset: draftBody.length),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final JournalEditorController controller = widget.controller;
-    final Map<JournalField, String> errors = controller.fieldErrors;
+    final String? bodyError = controller.fieldErrors[JournalField.body];
 
     return PaperCard(
-      emphasized: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Expanded(
-            child: SingleChildScrollView(
-              // 编辑区自身滚动位置：页面被遮挡再回来时按同一 key 恢复
-              // （不改变正文内容，内容仍以控制器里的草稿为准）。
-              key: const PageStorageKey<String>('journal-editor-scroll'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  PaperTextField(
-                    label: JournalField.worked.label,
-                    hintText: '今天完成了哪些工作',
-                    controller: _worked,
-                    maxLines: 5,
-                    errorText: errors[JournalField.worked],
-                    onChanged: controller.updateWorkedText,
+      key: const Key('journal-editor-card'),
+      hairline: false,
+      padding: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.md,
+          AppSpace.md,
+          AppSpace.md,
+          AppSpace.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text('正文', style: text.dense),
+            const SizedBox(height: AppSpace.xs),
+            Expanded(
+              child: Theme(
+                // 正文是卡片本身的一部分：局部去掉输入框轮廓与填充，
+                // 不修改共享输入框主题；边框/描边由卡片提供。
+                data: Theme.of(context).copyWith(
+                  inputDecorationTheme: const InputDecorationTheme(
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
-                  const SizedBox(height: AppSpace.formRow),
-                  PaperTextField(
-                    label: JournalField.plan.label,
-                    hintText: '接下来计划做什么',
-                    controller: _plan,
-                    maxLines: 4,
-                    errorText: errors[JournalField.plan],
-                    onChanged: controller.updatePlanText,
+                ),
+                child: IndependentScrollRegion(
+                  controller: _bodyScroll,
+                  child: Semantics(
+                    textField: true,
+                    label: '正文',
+                    child: TextField(
+                      key: const Key('journal-body-field'),
+                      controller: _body,
+                      scrollController: _bodyScroll,
+                      expands: true,
+                      maxLines: null,
+                      minLines: null,
+                      textAlignVertical: TextAlignVertical.top,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      style: text.body,
+                      cursorColor: colors.ink,
+                      decoration: const InputDecoration.collapsed(
+                        hintText: '记录今天的工作、进展和计划',
+                      ),
+                      onChanged: controller.updateBody,
+                    ),
                   ),
-                  const SizedBox(height: AppSpace.md),
-                  JournalReferenceSection(
-                    references: controller.draft.references,
-                    onRemove: controller.removeReference,
-                    onOpenTask: widget.onOpenTaskDetail,
-                    onPick: widget.onPickReferences,
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            controller.hasExistingEntry
-                ? '今天已有日志：保存会更新当天同一条，不会新建第二条。'
-                : '今天还没有日志：保存后创建当天这一条。',
-            style: text.dense,
-          ),
-          _buildFeedback(context),
-          const SizedBox(height: AppSpace.xs),
-          _buildActions(context, controller),
-        ],
+            if (bodyError != null) ...<Widget>[
+              const SizedBox(height: AppSpace.xs),
+              Text(bodyError, style: text.dense.copyWith(color: colors.danger)),
+            ],
+            _buildFeedback(context),
+            const SizedBox(height: AppSpace.xxs),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _buildSaveControl(context, controller),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -164,7 +166,7 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
         JournalStatusBanner(
           tone: JournalBannerTone.danger,
           message:
-              '已跨过当天零点（东八区）：本页打开的是 '
+              '已跨过当天零点：当前编辑的仍是 '
               '${AppDate.day(controller.openBusinessDate)}，现在已是 '
               '${AppDate.day(controller.currentBusinessDate)}。'
               '这次保存会被拒绝，请载入今天后重新填写。',
@@ -178,8 +180,6 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
               label: '载入今天',
               variant: PaperButtonVariant.secondary,
               height: 40,
-              // 弹确认框不是「提交」：动作返回 void，按钮不进入提交中，
-              // 否则对话框开着时按钮会一直转圈（动画永不停，测试也永远等不到静止）。
               onPressed: () {
                 widget.onLoadToday!();
               },
@@ -208,7 +208,6 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
     }
     final String? report = controller.reportMessage;
     if (report != null) {
-      // 报告失败与保存结果是两件事：分开呈现，且不改变保存成功的结论。
       banners.add(
         JournalStatusBanner(
           message: report,
@@ -233,40 +232,75 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
     );
   }
 
-  Widget _buildActions(
+  Widget _buildSaveControl(
     BuildContext context,
     JournalEditorController controller,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        PaperButton(
-          key: const Key('journal-save-button'),
-          label: controller.submitLabel,
-          icon: PaperGlyph.save,
-          expand: true,
-          onPressed: controller.canSubmit
-              ? () async {
-                  await controller.submit();
-                }
-              : null,
-        ),
-        const SizedBox(height: AppSpace.xs),
-        PaperButton(
-          key: const Key('journal-rewrite-button'),
-          label: '整篇重写',
-          variant: PaperButtonVariant.secondary,
-          icon: PaperGlyph.edit,
-          expand: true,
-          // 确认框由用户决定是否继续，不是「提交中」：动作返回 void，
-          // 按钮不进入提交中（否则对话框开着时转圈动画永不停）。
-          onPressed: controller.canRewrite
-              ? () {
-                  unawaited(_confirmRewrite(context));
-                }
-              : null,
-        ),
-      ],
+    final AppColors colors = AppTheme.colors(context);
+    final bool enabled = controller.canSubmit;
+    final bool busy = controller.isSubmitting;
+    final String hint = busy
+        ? '正在保存日志'
+        : enabled
+        ? '保存日志'
+        : controller.hasDayRolledOver
+        ? '已跨日，当前不可保存'
+        : '没有需要保存的改动';
+
+    final Color circleFill = enabled || busy ? colors.ink : colors.surface;
+    final Color circleBorder = enabled || busy
+        ? colors.ink
+        : colors.inkMuted.withValues(alpha: 0.6);
+    final Color checkColor = enabled || busy ? colors.paper : colors.inkMuted;
+
+    return SizedBox(
+      key: const Key('journal-save-button'),
+      width: AppIconSize.headerHit,
+      height: AppIconSize.headerHit,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          // 可见的 36dp 圆圈；外层 48dp 仍是完整命中区。
+          AnimatedContainer(
+            key: const Key('journal-save-circle'),
+            duration: const Duration(milliseconds: 90),
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: circleFill,
+              shape: BoxShape.circle,
+              border: Border.all(color: circleBorder, width: AppStroke.hair),
+            ),
+          ),
+          if (busy)
+            Semantics(
+              liveRegion: true,
+              label: '正在保存日志',
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: AppStroke.strong,
+                  color: colors.paper,
+                ),
+              ),
+            )
+          else
+            PaperIconButton(
+              glyph: PaperGlyph.check,
+              semanticLabel: '保存日志',
+              tooltip: hint,
+              color: checkColor,
+              onPressed: enabled
+                  ? () {
+                      controller.submit();
+                    }
+                  : null,
+              size: 20,
+              hitSize: AppIconSize.headerHit,
+            ),
+        ],
+      ),
     );
   }
 
@@ -285,20 +319,5 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
       default:
         return JournalBannerTone.info;
     }
-  }
-
-  Future<void> _confirmRewrite(BuildContext context) async {
-    final bool confirmed = await showPaperConfirmDialog(
-      context,
-      title: '整篇重写当天日志',
-      message:
-          '将清空当天日志的两个部分（当天工作、后续计划），引用任务保留；'
-          '保存后会覆盖当天同一条日志，不会新建第二条。',
-      confirmLabel: '确认重写',
-      danger: true,
-    );
-    if (!confirmed) return;
-    if (!mounted) return;
-    widget.controller.beginRewrite();
   }
 }

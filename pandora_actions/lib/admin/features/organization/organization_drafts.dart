@@ -101,3 +101,27 @@ class MemberRemoval {
   final String teamId;
   final String userId;
 }
+
+/// 为用户新增一条部门归属（`backend--user-department`，多对多按对写入）。
+@immutable
+class DepartmentMemberAddition {
+  const DepartmentMemberAddition({
+    required this.departmentId,
+    required this.userId,
+  });
+
+  final String departmentId;
+  final String userId;
+}
+
+/// 按「用户 + 部门」对移除一条部门归属；不删除用户或部门记录。
+@immutable
+class DepartmentMemberRemoval {
+  const DepartmentMemberRemoval({
+    required this.departmentId,
+    required this.userId,
+  });
+
+  final String departmentId;
+  final String userId;
+}

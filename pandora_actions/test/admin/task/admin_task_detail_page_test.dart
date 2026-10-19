@@ -72,7 +72,6 @@ void main() {
 
     expect(find.text('完成季度复盘'), findsWidgets);
     expect(find.text('进行中'), findsOneWidget);
-    expect(find.textContaining('进度以状态表达'), findsOneWidget);
     expect(find.text('整理三季度数据并输出复盘文档。'), findsOneWidget);
     expect(find.textContaining('汤队长（团队长）'), findsOneWidget);
     expect(find.text('2026.09.10 周四'), findsOneWidget);
@@ -177,7 +176,7 @@ void main() {
           .onPressed,
       isNull,
     );
-    expect(find.textContaining('同级'), findsWidgets);
+    expect(find.textContaining('职位需要高于创建者'), findsWidgets);
   });
 
   testWidgets('创建者终止进行中任务：确认后转为已关闭并记录完成时间', (WidgetTester tester) async {
@@ -255,7 +254,6 @@ void main() {
     );
 
     expect(find.text('已关闭'), findsOneWidget);
-    expect(find.textContaining('不再提交'), findsWidgets);
     for (final String label in <String>['接受', '驳回', '终止（标记完成）', '编辑任务']) {
       expect(
         tester
@@ -296,13 +294,13 @@ void main() {
     );
     // 输入后先推一帧：动作名称随草稿重建，否则找到的还是旧标签。
     await tester.pump();
-    await tapVisible(tester, find.widgetWithText(PaperButton, '提交变更并重新判定审核'));
+    await tapVisible(tester, find.widgetWithText(PaperButton, '提交变更并重新审核'));
     await pumpFrames(tester, frames: 3);
     await tapVisible(
       tester,
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(PaperButton, '提交变更并重新判定审核'),
+        matching: find.widgetWithText(PaperButton, '提交变更并重新审核'),
       ),
     );
     await pumpFrames(tester, frames: 4);
@@ -314,7 +312,7 @@ void main() {
     expect(find.text('任务属性'), findsOneWidget);
   });
 
-  testWidgets('详情页删除：确认后标记为逻辑删除', (WidgetTester tester) async {
+  testWidgets('详情页删除：确认后任务被删除', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: adminActor,
       tasks: <TaskView>[sampleTask(id: 't1', name: '待删除任务')],
@@ -328,7 +326,9 @@ void main() {
 
     await tapVisible(tester, find.widgetWithText(PaperButton, '删除'));
     await pumpFrames(tester, frames: 3);
-    expect(find.textContaining('逻辑删除'), findsWidgets);
+    expect(find.textContaining('确认删除'), findsWidgets);
+    expect(find.textContaining('逻辑删除'), findsNothing);
+    expect(find.textContaining('存储中移除'), findsNothing);
     await tapVisible(
       tester,
       find.descendant(
@@ -339,7 +339,7 @@ void main() {
     await pumpFrames(tester, frames: 4);
 
     expect(repository.calls.contains('delete'), isTrue);
-    expect(find.textContaining('已被逻辑删除'), findsOneWidget);
+    expect(find.textContaining('该任务已删除'), findsOneWidget);
   });
 
   testWidgets('长详情放在独立纵向滚动区域，完整可读不截断', (WidgetTester tester) async {

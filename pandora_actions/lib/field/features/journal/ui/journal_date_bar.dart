@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/ui/paper_ui.dart';
 
-/// 当天日志的正文日期栏。
+/// 当天日志页眉中的业务日期。
 ///
-/// 规格「当天编辑与历史阅读分区」：日期栏按统一日粒度格式 `YYYY.MM.DD 周X`
+/// 规格「当天编辑与历史阅读分区」：日期按统一日粒度格式 `YYYY.MM.DD 周X`
 /// 显示当天日期，**右侧不保留修改按钮**（修改与重写是编辑区里的动作）。
-/// 日期格式一律取 [AppDate]，页面不自己拼第二套写法。
+/// v3 版式只在页面页眉显示一次日期，不在正文卡片或历史入口重复。
 class JournalDateBar extends StatelessWidget {
   const JournalDateBar({super.key, required this.businessDate});
 
@@ -16,26 +15,18 @@ class JournalDateBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
-    return Row(
-      children: <Widget>[
-        PaperIcon(
-          PaperGlyph.journal,
-          size: 20,
-          color: colors.inkMuted,
-          semanticLabel: '当天日志',
-        ),
-        const SizedBox(width: AppSpace.iconText),
-        Expanded(
-          child: Text(
-            AppDate.day(businessDate),
-            style: text.section,
-            semanticsLabel: '日志日期 ${AppDate.day(businessDate)}',
-          ),
-        ),
-        // 规格明确：日期栏右侧不保留修改按钮，这里刻意不放置任何动作。
-      ],
+    return Padding(
+      // 页眉外框只有 4：补 12 后与正文 16 的页面边距对齐。
+      padding: const EdgeInsets.only(left: AppSpace.sm),
+      child: Text(
+        AppDate.day(businessDate),
+        style: text.body.copyWith(fontWeight: FontWeight.w600),
+        semanticsLabel: '日志日期 ${AppDate.day(businessDate)}',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }

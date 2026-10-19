@@ -47,6 +47,12 @@ abstract class OrganizationRepository {
 
   /// 移除团队成员关系（不删除用户或团队记录）。
   Future<void> removeTeamMember(MemberRemoval removal);
+
+  /// 新增用户—部门关系（多对多按「用户 + 部门」对写入）。
+  Future<void> addDepartmentMember(DepartmentMemberAddition addition);
+
+  /// 按「用户 + 部门」对移除部门关系；不自动补建或转移其它关系。
+  Future<void> removeDepartmentMember(DepartmentMemberRemoval removal);
 }
 
 /// 未连接真实后端的默认端口实现：每个方法都真实失败。
@@ -92,4 +98,12 @@ class UnconnectedOrganizationRepository implements OrganizationRepository {
 
   @override
   Future<void> removeTeamMember(MemberRemoval removal) => _unavailable();
+
+  @override
+  Future<void> addDepartmentMember(DepartmentMemberAddition addition) =>
+      _unavailable();
+
+  @override
+  Future<void> removeDepartmentMember(DepartmentMemberRemoval removal) =>
+      _unavailable();
 }

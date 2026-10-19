@@ -8,6 +8,7 @@ import com.pandora.server.requests.ReportView;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.BusinessException;
+import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.ExternalModelClient;
 import com.pandora.server.services.InsightService;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
@@ -24,6 +25,9 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -86,7 +90,8 @@ class InsightServiceTest {
     void setUp() {
         model = new StubModelClient(VALID_OUTPUT);
         insight = new InsightService(reports, users, new UserFactsAdapter(users),
-                TestPermissions.forUsers(users), model, attemptLog);
+                TestPermissions.forUsers(users), model, attemptLog,
+                new BusinessDate(Clock.fixed(Instant.parse("2026-10-15T16:15:00Z"), ZoneOffset.UTC), "+08:00"));
     }
 
     private User givenUser(String username, Position position) {
@@ -139,6 +144,47 @@ class InsightServiceTest {
         assertEquals(new ReportContent("- 认真", "- 保持", "- 学习"), result.report());
         assertEquals("SUCCEEDED", result.lastAttempt().outcome());
         assertNotNull(result.generatedAt());
+    }
+
+    @Test
+    @DisplayName("省略日期按东八区业务当天读取，不随机器 UTC 日期偏移")
+    void defaultDateUsesBusinessToday() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "东八区零点后的日志");
+
+        AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, null);
+
+        assertEquals(DAY, result.reportDate());
+        assertEquals("AVAILABLE", result.status());
+        assertEquals("SUCCEEDED", result.lastAttempt().outcome());
+    }
+
+    @Test
+    @DisplayName("东八区零点后省略日期仍返回当天失败尝试")
+    void defaultDateKeepsBusinessDayFailure() {
+        User holder = givenUser("alice", Position.STAFF);
+        model.failure = new BusinessException("AI_UPSTREAM_FAILED", 502, "分析服务暂时不可用");
+        assertThrows(BusinessException.class, () -> generate(holder, "当日日志"));
+
+        AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, null);
+
+        assertEquals(DAY, result.reportDate());
+        assertEquals("ABSENT", result.status());
+        assertNotNull(result.lastAttempt());
+        assertEquals("FAILED", result.lastAttempt().outcome());
+    }
+
+    @Test
+    @DisplayName("显式报告日期不被业务当天覆盖")
+    void explicitDateIsPreserved() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "当日日志");
+
+        AIReportDtos.ReportReadResult result = insight.read(actor(holder), null, DAY.minusDays(1));
+
+        assertEquals(DAY.minusDays(1), result.reportDate());
+        assertEquals("ABSENT", result.status());
+        assertNull(result.lastAttempt());
     }
 
     @Test

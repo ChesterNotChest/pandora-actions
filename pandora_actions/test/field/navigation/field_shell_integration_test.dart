@@ -170,7 +170,7 @@ void main() {
         reason: '还没翻过去的那一面不应构建',
       );
 
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
 
       expect(
@@ -193,15 +193,15 @@ void main() {
         find.byType(FieldJournalPage, skipOffstage: false),
       );
 
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
       final topTasksState = tester.state(
         find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
       );
 
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
 
       expect(
@@ -232,7 +232,7 @@ void main() {
 
       expect(shell(tester).activeBranch, FieldBranch.profile);
       expect(
-        shell(tester).isAtBranchRoot,
+        FieldRoutes.shellRoots.contains(router(tester).state.uri.path),
         isFalse,
         reason: '子页不是栏根，详情类返回逻辑据此选择落点',
       );
@@ -243,7 +243,7 @@ void main() {
 
       await tester.tap(find.text('日志').hitTestable().first);
       await pumpFrames(tester);
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
       expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
 
@@ -254,7 +254,11 @@ void main() {
       expect(shellFinder(), findsOneWidget, reason: '详情只压在外壳之上，不得把外壳与各栏一起换掉');
       expect(shell(tester).activeBranch, FieldBranch.journal);
       expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
-      expect(shell(tester).showsJournalFlip, isFalse, reason: '当前位置是详情，不是日志面根');
+      expect(
+        find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
+        findsNothing,
+        reason: '当前位置是详情，不是日志面根',
+      );
 
       router(tester).pop();
       await pumpFrames(tester);
@@ -265,7 +269,7 @@ void main() {
         JournalFace.personalTopTasks,
         reason: '返回后应仍在离开前的那一面',
       );
-      expect(shell(tester).showsJournalFlip, isTrue);
+      expect(find.byTooltip('切换到日志'), findsOneWidget);
     });
 
     testWidgets('任务详情返回后，来源栏页面仍是同一个 State', (tester) async {
@@ -312,7 +316,7 @@ void main() {
         await tester.tap(find.text(entry.key).hitTestable().first);
         await pumpFrames(tester);
         expect(shell(tester).activeBranch, entry.value);
-        expect(shell(tester).isAtBranchRoot, isTrue);
+        expect(FieldRoutes.shellRoots, contains(router(tester).state.uri.path));
       }
     });
   });

@@ -17,7 +17,7 @@ void main() {
     testWidgets('未注入仓库时真实报未连接，不显示任何假数据', (tester) async {
       await pumpOrganizationPage(tester, repository: null);
 
-      expect(find.text('组织架构读取失败'), findsOneWidget);
+      expect(find.text('组织架构加载失败'), findsOneWidget);
       // 失败说明是普通说法：说清暂时不可用与下一步。
       expect(find.textContaining('组织数据暂时不可用'), findsWidgets);
       expect(find.textContaining('稍后重试'), findsWidgets);
@@ -40,7 +40,7 @@ void main() {
         overviewError: OrganizationFailures.backendUnavailable,
       );
       await pumpOrganizationPage(tester, repository: fake);
-      expect(find.text('组织架构读取失败'), findsOneWidget);
+      expect(find.text('组织架构加载失败'), findsOneWidget);
 
       final region = tester.widget<AsyncRegion>(find.byType(AsyncRegion));
       final VoidCallback? retry = region.onRetry;
@@ -50,7 +50,7 @@ void main() {
       retry!();
       await pumpUntilKey(tester, OrganizationKeys.tree);
 
-      expect(find.text('组织架构读取失败'), findsNothing);
+      expect(find.text('组织架构加载失败'), findsNothing);
       expect(find.byKey(OrganizationKeys.tree), findsOneWidget);
       expect(find.byKey(OrganizationKeys.departmentNode('d1')), findsOneWidget);
     });
@@ -60,7 +60,7 @@ void main() {
         overview: overviewFixture(departments: const <OrgDepartment>[]),
       );
       await pumpOrganizationPage(tester, repository: adminFake);
-      expect(find.text('当前查看范围内没有部门'), findsOneWidget);
+      expect(find.text('当前没有部门'), findsOneWidget);
       expect(
         find.byKey(OrganizationKeys.emptyCreateDepartment),
         findsOneWidget,
@@ -71,7 +71,7 @@ void main() {
         departments: const <OrgDepartment>[],
       );
       await pumpOrganizationPage(tester, repository: leaderFake);
-      expect(find.text('当前查看范围内没有部门'), findsOneWidget);
+      expect(find.text('当前没有部门'), findsOneWidget);
       expect(find.byKey(OrganizationKeys.emptyCreateDepartment), findsNothing);
     });
 
@@ -85,7 +85,7 @@ void main() {
       await pumpOrganizationPage(tester, repository: fake);
       expect(find.text('没有访问组织架构的权限'), findsOneWidget);
       expect(find.textContaining('服务端拒绝'), findsOneWidget);
-      expect(find.text('当前查看范围内没有部门'), findsNothing);
+      expect(find.text('当前没有部门'), findsNothing);
     });
 
     testWidgets('已有内容时刷新失败：保留内容并给出失败提示', (tester) async {
@@ -101,7 +101,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(OrganizationKeys.refreshFailure), findsOneWidget);
-      expect(find.textContaining('重新读取组织架构失败'), findsOneWidget);
+      expect(find.textContaining('刷新组织架构失败'), findsOneWidget);
       expect(find.byKey(OrganizationKeys.teamNode('t1')), findsOneWidget);
     });
 
@@ -149,7 +149,7 @@ void main() {
       expect(find.byKey(OrganizationKeys.detail), findsOneWidget);
       expect(find.text('团队 · 归属部门：研发部'), findsOneWidget);
       expect(find.textContaining('（不可变更）'), findsOneWidget);
-      expect(find.textContaining('任何角色都不能改属'), findsOneWidget);
+      expect(find.textContaining('任何角色都不能改属'), findsNothing);
       expect(find.widgetWithText(PaperButton, '改属部门'), findsNothing);
       expect(find.widgetWithText(PaperButton, '变更部门'), findsNothing);
     });
@@ -227,11 +227,11 @@ void main() {
         departments: const <OrgDepartment>[departmentD2],
       );
       await tester.tap(find.byKey(OrganizationKeys.refresh));
-      await pumpUntilText(tester, '原所选节点已不在当前可见范围内');
+      await pumpUntilText(tester, '原所选节点已不可用');
 
       expect(find.byKey(OrganizationKeys.departmentNode('d1')), findsNothing);
-      expect(find.textContaining('原所选节点已不在当前可见范围内'), findsWidgets);
-      expect(find.byKey(OrganizationKeys.scopeNote), findsOneWidget);
+      expect(find.textContaining('原所选节点已不可用'), findsWidgets);
+      expect(find.byKey(OrganizationKeys.selectionNotice), findsOneWidget);
     });
   });
 
@@ -271,7 +271,7 @@ void main() {
       expect(find.byKey(OrganizationKeys.editDepartment), findsNothing);
       expect(find.byKey(OrganizationKeys.deleteDepartment), findsNothing);
       expect(find.byKey(OrganizationKeys.createTeam), findsOneWidget);
-      expect(find.textContaining('不直接维护普通成员'), findsWidgets);
+      expect(find.byKey(OrganizationKeys.addDepartmentMember), findsOneWidget);
 
       await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
       await tester.pumpAndSettle();
@@ -295,7 +295,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(OrganizationKeys.assignLeader), findsNothing);
       expect(find.byKey(OrganizationKeys.addMember), findsNothing);
-      expect(find.textContaining('该团队不在您负责的部门下'), findsOneWidget);
     });
 
     testWidgets('团队长：只维护本人负责团队成员，不创建团队/不任命负责人', (tester) async {
@@ -304,7 +303,6 @@ void main() {
         repository: repositoryForViewer(teamLeaderViewer),
       );
       expect(find.byKey(OrganizationKeys.createTeam), findsNothing);
-      expect(find.textContaining('不能创建团队'), findsWidgets);
 
       await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
       await tester.pumpAndSettle();
@@ -322,7 +320,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(OrganizationKeys.addMember), findsNothing);
       expect(find.byKey(OrganizationKeys.removeMember('u-m1')), findsNothing);
-      expect(find.textContaining('该团队不由您负责'), findsOneWidget);
     });
 
     testWidgets('员工身份没有任何维护入口', (tester) async {
@@ -333,7 +330,6 @@ void main() {
       expect(find.byKey(OrganizationKeys.createDepartment), findsNothing);
       expect(find.byKey(OrganizationKeys.createTeam), findsNothing);
       expect(find.byKey(OrganizationKeys.editDepartment), findsNothing);
-      expect(find.textContaining('不具备管理端组织维护资格'), findsWidgets);
     });
   });
 
@@ -441,8 +437,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(OrganizationKeys.deleteTeam));
       await pumpUntilDialogSubmittable(tester);
-      expect(find.textContaining('逻辑删除'), findsWidgets);
-      expect(find.textContaining('成员关系记录保留'), findsWidgets);
+      expect(find.textContaining('确认删除该团队'), findsOneWidget);
+      expect(find.textContaining('成员、用户、任务与日志记录保留'), findsWidgets);
 
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilDialogClosed(tester);
@@ -471,10 +467,10 @@ void main() {
         '外部己（员工）',
       );
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
-      await pumpUntilText(tester, '尚无「研发部」的用户—部门关系');
+      await pumpUntilText(tester, '还未加入「研发部」');
 
-      expect(find.textContaining('尚无「研发部」的用户—部门关系'), findsOneWidget);
-      expect(find.textContaining('不自动补建部门关系'), findsWidgets);
+      expect(find.textContaining('还未加入「研发部」'), findsOneWidget);
+      expect(find.textContaining('请先将其加入部门'), findsOneWidget);
       expect(fake.leaderAssignments, isEmpty);
       expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
     });
@@ -512,8 +508,8 @@ void main() {
       await tester.tap(find.byKey(OrganizationKeys.removeMember('u-m1')));
       await pumpUntilDialogSubmittable(tester);
 
-      expect(find.textContaining('用户「成员丙（员工）」／团队「A 组」'), findsOneWidget);
-      expect(find.textContaining('不删除用户或团队记录'), findsOneWidget);
+      expect(find.textContaining('人员「成员丙（员工）」／团队「A 组」'), findsOneWidget);
+      expect(find.textContaining('不会删除人员或团队'), findsOneWidget);
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilDialogClosed(tester);
       await pumpUntil(
@@ -527,17 +523,17 @@ void main() {
       expect(find.byKey(OrganizationKeys.memberRow('u-m1')), findsNothing);
     });
 
-    testWidgets('删除部门：显示逻辑删除规则并确认后调用仓库', (tester) async {
+    testWidgets('删除部门：显示删除后果并确认后调用仓库', (tester) async {
       final fake = adminRepository();
       await pumpOrganizationPage(tester, repository: fake);
       await tester.tap(find.byKey(OrganizationKeys.deleteDepartment));
       await pumpUntilDialogSubmittable(tester);
 
       expect(find.textContaining('部门「研发部」'), findsWidgets);
-      expect(find.textContaining('逻辑删除'), findsWidgets);
+      expect(find.textContaining('删除后，该部门及其下团队将不再显示'), findsWidgets);
       expect(find.textContaining('下属 2 个团队'), findsWidgets);
-      expect(find.textContaining('不会改属其他部门'), findsWidgets);
-      expect(find.textContaining('不删除用户、任务或日志'), findsWidgets);
+      expect(find.textContaining('团队不会改属其他部门'), findsWidgets);
+      expect(find.textContaining('用户、任务与日志记录保留'), findsWidgets);
 
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilDialogClosed(tester);
@@ -578,7 +574,7 @@ void main() {
       expect(find.textContaining('服务端已拒绝'), findsWidgets);
       expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
       expect(
-        find.textContaining('服务端拒绝了该组织维护操作'),
+        find.textContaining('你没有该操作权限'),
         findsOneWidget,
         reason: '页面横幅必须是失败说明，而不是成功提示',
       );

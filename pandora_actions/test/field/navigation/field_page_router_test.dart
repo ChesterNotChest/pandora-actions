@@ -233,7 +233,7 @@ void main() {
 
       await tester.tap(find.text('日志').hitTestable().first);
       await pumpFrames(tester);
-      await tester.tap(find.byType(JournalFlipButton));
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
 
       expect(find.byType(FieldPersonalTopTasksPage), findsOneWidget);
@@ -313,12 +313,8 @@ void main() {
       // 回到来源栏：注入的页面重新可见（本用例注入了替身，故断言替身而非真实页）。
       expect(find.text('打开任务'), findsOneWidget);
       expect(
-        tester
-            .state<FieldShellState>(
-              find.byType(FieldShell, skipOffstage: false),
-            )
-            .isAtBranchRoot,
-        isTrue,
+        GoRouter.of(tester.element(find.text('打开任务'))).state.uri.path,
+        FieldRoutes.calendar,
       );
     });
 

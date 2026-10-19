@@ -249,7 +249,7 @@ void main() {
       expect(policy.canReviewTask(leadActor, relatedSameLevel), isFalse);
       expect(
         policy.reviewBlockReason(leadActor, relatedSameLevel),
-        contains('同级'),
+        contains('职位需要高于创建者'),
       );
 
       final TaskView ongoingStaff = sampleTask(
@@ -298,20 +298,11 @@ void main() {
       expect(policy.canResubmitTask(adminActor, rejectedMine), isFalse);
     });
 
-    test('公司十大任务配置只允许管理员与创始人修改', () {
-      expect(policy.canConfigureCompanyTopTasks(adminActor), isTrue);
-      expect(policy.canConfigureCompanyTopTasks(founderActor), isTrue);
-      expect(policy.canConfigureCompanyTopTasks(headActor), isFalse);
-      expect(policy.canConfigureCompanyTopTasks(leadActor), isFalse);
-      expect(policy.canConfigureCompanyTopTasks(staffActor), isFalse);
-      expect(policy.companyTopTasksBlockReason(headActor), contains('管理员与创始人'));
-    });
-
-    test('管理端准入：员工被拒绝，未接入身份时给出明确原因', () {
+    test('管理端登录资格：员工被拒绝，未接入身份时给出明确原因', () {
       expect(policy.canEnterAdminEnd(staffActor), isFalse);
       expect(policy.canEnterAdminEnd(leadActor), isTrue);
-      expect(policy.adminEndBlockReason(staffActor), contains('管理端准入'));
-      expect(policy.adminEndBlockReason(null), contains('尚未取得当前登录身份'));
+      expect(policy.adminEndBlockReason(staffActor), contains('不能使用管理端'));
+      expect(policy.adminEndBlockReason(null), contains('暂时无法确认你的登录身份'));
     });
   });
 
@@ -351,7 +342,6 @@ void main() {
       expect(assessment.plan!.intent, TaskEditIntent.reviseAfterPassed);
       expect(assessment.plan!.mayChangeStatus, isTrue);
       expect(assessment.plan!.requiresConfirmation, isTrue);
-      expect(assessment.plan!.notice, contains('重新判定'));
 
       // 仅改动关联人也属关键内容。
       final TaskEditAssessment relatedOnly = assessTaskEdit(
@@ -435,7 +425,7 @@ void main() {
         actor: null,
       );
       expect(noIdentity.isAllowed, isFalse);
-      expect(noIdentity.blockedReason, contains('尚未取得当前登录身份'));
+      expect(noIdentity.blockedReason, contains('暂时无法确认你的登录身份'));
     });
 
     test('新建：任一成员都可以创建，管理员与创始人预期直接进行中', () {
@@ -443,8 +433,6 @@ void main() {
       expect(assessTaskCreate(actor: leadActor).isAllowed, isTrue);
       expect(assessTaskCreate(actor: adminActor).isAllowed, isTrue);
       expect(assessTaskCreate(actor: null).isAllowed, isFalse);
-      expect(taskCreateExpectationNote(adminActor), contains('直接进入进行中'));
-      expect(taskCreateExpectationNote(staffActor), contains('待审核'));
     });
   });
 

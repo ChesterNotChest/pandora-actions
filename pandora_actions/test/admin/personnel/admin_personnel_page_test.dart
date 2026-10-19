@@ -259,7 +259,7 @@ void main() {
       );
       expect(fields.where((TextField field) => field.obscureText), isEmpty);
       expect(find.byKey(const Key('personnel-form-password')), findsNothing);
-      expect(find.textContaining('资料编辑不包含密码'), findsOneWidget);
+      expect(find.textContaining('密码由系统生成'), findsOneWidget);
     });
 
     testWidgets('提交成功后一次性交付初始密码，关闭后不再显示', (WidgetTester tester) async {
@@ -371,7 +371,7 @@ void main() {
 
       expect(readOnlyTexts(tester), isNot(contains('Reset#2026')));
       expect(find.text('Reset#2026'), findsNothing);
-      expect(find.textContaining('只在刚才的浮层中出现过一次'), findsOneWidget);
+      expect(find.textContaining('新密码只显示一次'), findsOneWidget);
     });
 
     testWidgets('取消确认不发起重置请求', (WidgetTester tester) async {
@@ -483,7 +483,7 @@ void main() {
         viewer: adminViewer,
       );
 
-      expect(find.text('人员列表读取失败'), findsOneWidget);
+      expect(find.text('人员列表加载失败'), findsOneWidget);
       expect(find.textContaining('暂时无法访问人员数据'), findsWidgets);
       expect(find.text('重新读取'), findsOneWidget);
       expect(find.byType(PersonnelStatusChip), findsNothing);

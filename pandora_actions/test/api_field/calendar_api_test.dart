@@ -22,6 +22,7 @@ void main() {
               'status': 'IN_PROGRESS',
               'startTime': '2026-10-02T09:00:00',
               'endTime': '2026-10-03T18:00:00',
+              'creatorId': 7,
             },
             <String, Object?>{
               'id': 2,
@@ -67,6 +68,12 @@ void main() {
     expect(first.hasMore, isTrue);
     expect(first.total, 2);
     expect(first.tasks.single.status?.label, '进行中');
+    // 列表契约只有 creatorId，没有姓名/关联人姓名；不得把 id 编造成姓名。
+    expect(first.tasks.single.creatorId, '7');
+    expect(first.tasks.single.creatorName, isNull);
+    expect(first.tasks.single.assigneeNames, isEmpty);
+    expect(first.tasks.single.creatorLabel, '姓名未提供（ID 7）');
+    expect(first.tasks.single.assigneeLabel, '未提供');
 
     final CalendarTaskPage second = await repository.readTasks(
       query.copyWith(offset: 1),

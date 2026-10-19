@@ -177,6 +177,10 @@ class CalendarController extends ChangeNotifier {
   Map<DateTime, MonthCellSummary> get monthSummaries =>
       CalendarTaskLayout.monthSummaries(monthGrid, rangeTasks);
 
+  /// 月视图连续跨天条布局：每天前 3 可见任务合并为连续 segment。
+  MonthBandLayout get monthBands =>
+      CalendarTaskLayout.monthBandLayout(grid: monthGrid, tasks: rangeTasks);
+
   /// 当前层级的读取阶段。
   CalendarPagePhase get phase {
     if (_level == CalendarLevel.day) return dayPhase;
@@ -262,6 +266,9 @@ class CalendarController extends ChangeNotifier {
   void openWeekFor(DateTime day) {
     final DateTime value = CalendarDateMath.dateOnly(day);
     _weekStart = CalendarDateMath.startOfWeek(value);
+    // 记住是从哪一天进入的：周视图据此给所选日期画轮廓（形状标记，不只靠颜色）；
+    // 从日返回周时也仍能标出同一日期。
+    _selectedDay = value;
     _level = CalendarLevel.week;
     _notify();
     unawaited(ensureLoaded());
@@ -298,6 +305,26 @@ class CalendarController extends ChangeNotifier {
   }
 
   // ---- 月份导航 ---------------------------------------------------------
+
+  /// 按当前粒度翻到相邻日期范围，保留视图层级及最初进入的月份。
+  void showAdjacentPeriod({required bool forward}) {
+    if (_disposed || !_visible) return;
+    final int step = forward ? 1 : -1;
+    switch (_level) {
+      case CalendarLevel.month:
+        showMonth(CalendarDateMath.addMonths(_visibleMonth, step));
+        return;
+      case CalendarLevel.week:
+        _weekStart = CalendarDateMath.addDays(_weekStart, step * 7);
+        _selectedDay = CalendarDateMath.addDays(_selectedDay, step * 7);
+      case CalendarLevel.day:
+        _selectedDay = CalendarDateMath.addDays(_selectedDay, step);
+        // 日视图跨周后，返回该日所在周；继续返回仍回到进入前的月份。
+        _weekStart = CalendarDateMath.startOfWeek(_selectedDay);
+    }
+    _notify();
+    unawaited(ensureLoaded());
+  }
 
   /// 显示某个月（`YYYY.MM` 面板确认后也走这里）。
   void showMonth(DateTime month) {
@@ -472,6 +499,12 @@ class CalendarController extends ChangeNotifier {
     final Object key = dayKey;
     final int epoch = _dayEpoch + 1;
     _dayEpoch = epoch;
+    if (_dayLoadedKey != key) {
+      // 翻日不能在新日期下沿用前一天的任务或分页游标。
+      _dayTasks.clear();
+      _dayHasMore = false;
+      _dayAttempted = false;
+    }
     _dayLoadedKey = key;
     _dayLoading = true;
     _dayLoadingMore = false;

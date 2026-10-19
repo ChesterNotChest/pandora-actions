@@ -103,8 +103,21 @@ void main() {
 
       // 绝不把「读不到」显示成 0 或占位数据；失败原因用业务语言说明。
       expect(find.text('0'), findsNothing);
-      expect(find.textContaining('后端数据接口尚未接入'), findsWidgets);
-      expect(find.textContaining('不会显示模拟数据'), findsWidgets);
+      expect(find.textContaining('数据暂不可用'), findsWidgets);
+      for (final String jargon in <String>[
+        '后端',
+        '接口',
+        '契约',
+        '模拟数据',
+        '适配器',
+        'OpenAPI',
+      ]) {
+        expect(
+          find.textContaining(jargon),
+          findsNothing,
+          reason: '产品文案不应出现实现术语「$jargon」',
+        );
+      }
 
       // 首页不展示任务统计，也不引入效率或完成率。
       expect(find.textContaining('任务'), findsNothing);
@@ -136,27 +149,22 @@ void main() {
       _expectNoStateInAnyRegion('没有查看权限');
       expect(find.textContaining('任务'), findsNothing);
 
-      // 用户可见口径是业务语言：写明谁计、谁不计，且不出现实现术语。
-      for (final String note in <String>[
-        '在岗员工人数；离职人员不计。',
-        '现有部门数；已删除部门不计。',
-        '现有团队数；按团队个数计，成员多少不影响；已删除团队不计。',
-        '现有目标数；已归档目标仍计入，已删除目标不计。',
-      ]) {
-        expect(find.text(note), findsOneWidget, reason: '卡面业务口径应写明「$note」');
-      }
-      for (final String jargon in <String>[
+      // 卡片只保留名称与数值，不常驻口径说明。
+      for (final String removed in <String>[
+        '离职人员不计',
+        '已删除部门不计',
+        '按团队个数计',
+        '已归档目标仍计入',
         'DISABLED',
         '逻辑删除',
         '聚合',
-        '记录数',
         '东八区',
         'OpenAPI',
       ]) {
         expect(
-          find.textContaining(jargon),
+          find.textContaining(removed),
           findsNothing,
-          reason: '产品文案不应出现实现术语「$jargon」',
+          reason: '卡面不应出现说明或实现术语「$removed」',
         );
       }
     });
@@ -241,12 +249,10 @@ void main() {
       await tester.pumpWidget(_page(fake));
       await _pumpFrames(tester);
 
-      // 业务口径：一格一天、同人同日只计一次、不含个人明细、只统计有权查看的范围。
+      // 绿墙卡只保留读图必要信息：一格一天、深浅含义与统计范围。
       for (final String note in <String>[
-        '一格代表一天',
-        '同一个人同一天只计一次',
-        '不含任何人的日志原文或作者信息',
-        '只统计你有权查看的范围',
+        '一格一天',
+        '颜色越深',
         '统计范围：2026.08.01',
         '2026.09.01（最近 12 周，含今天）',
       ]) {
@@ -318,13 +324,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: find.byType(JournalWallCard),
-          matching: find.textContaining('日志数都是 0'),
-        ),
-        findsOneWidget,
-      );
 
       final Iterable<JournalWallDayTile> tiles = tester
           .widgetList<JournalWallDayTile>(find.byType(JournalWallDayTile))
@@ -335,7 +334,7 @@ void main() {
       }
     });
 
-    testWidgets('服务端覆盖范围更窄时写明交集，未覆盖日期不显示为 0', (WidgetTester tester) async {
+    testWidgets('服务端覆盖范围更窄时只呈现交集，未覆盖日期不呈现', (WidgetTester tester) async {
       final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
         wallBuilder: (DateTime from, DateTime to) => JournalWallRead(
           from: DateTime.utc(2026, 8, 20),
@@ -346,10 +345,8 @@ void main() {
       await tester.pumpWidget(_page(fake));
       await _pumpFrames(tester);
 
-      // 覆盖缺口提示与统计范围都由绿墙卡写明（按卡定位，不做全文匹配）。
+      // 覆盖范围变化时只更新统计范围，不额外显示缺口说明。
       for (final String note in <String>[
-        '数据只覆盖了部分日期',
-        '未覆盖的日期不显示为 0',
         '统计范围：2026.08.20',
         '2026.09.01（最近 12 周，含今天）',
       ]) {
@@ -570,7 +567,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(JournalWallCard),
-          matching: find.textContaining('一格代表一天'),
+          matching: find.textContaining('一格一天'),
         ),
         findsOneWidget,
         reason: '放大字号后绿墙口径说明仍可读',

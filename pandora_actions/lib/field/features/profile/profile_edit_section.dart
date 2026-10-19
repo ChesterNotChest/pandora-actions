@@ -167,7 +167,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
 
   @override
   Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
     final FieldProfileController controller = widget.controller;
     final ProfileUser? user = controller.user;
     final bool saving = controller.isSaving;
@@ -180,7 +179,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
       padding: const EdgeInsets.all(AppSpace.fieldPage),
       children: <Widget>[
         const PaperSectionTitle('修改个人信息'),
-        Text('可以修改姓名、年龄、电话号码与 MBTI。', style: text.dense),
         const SizedBox(height: AppSpace.md),
         PaperCard(
           padding: const EdgeInsets.all(AppSpace.sm),
@@ -234,7 +232,7 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           focusNode: _phoneFocus,
           enabled: !saving,
           label: '电话号码',
-          helperText: '按文本保存，保留前导零与国际区号',
+          helperText: '可保留前导零与国际区号',
           errorText: errors[ProfileField.phone],
           keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.next,
@@ -291,8 +289,6 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           onPressed: saving ? null : _discard,
           semanticHint: '放弃未保存的修改并返回',
         ),
-        const SizedBox(height: AppSpace.xs),
-        Text('用户标识与职位由管理员维护。', style: text.dense),
       ],
     );
   }

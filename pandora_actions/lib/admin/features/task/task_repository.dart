@@ -1,6 +1,5 @@
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
-import 'company_top_task_config.dart';
 import 'task_failures.dart';
 import 'task_models.dart';
 
@@ -51,19 +50,6 @@ abstract class AdminTaskRepository {
 
   /// 可关联的公司成员（任务—用户关系为多对多）。
   Future<List<TaskAssignee>> listAssignableMembers();
-
-  /// 公司十大任务的候选：**全公司范围**任务，分页读取，不套个人十条上限。
-  Future<PageResult<TaskView>> listCompanyTaskCandidates(
-    TaskCandidateQuery query, {
-    required int offset,
-    required int limit,
-  });
-
-  /// 读取公司十大任务配置及其已解析任务。
-  Future<CompanyTopTasksView> readCompanyTopTasks();
-
-  /// 保存公司十大任务配置：只写任务标识、顺序与显示开关，不写回任务表。
-  Future<CompanyTopTasksView> saveCompanyTopTasks(CompanyTopTaskConfig config);
 }
 
 /// 未连接真实后端的默认实现：每个方法都显式失败。
@@ -117,20 +103,4 @@ class UnavailableAdminTaskRepository implements AdminTaskRepository {
   @override
   Future<List<TaskAssignee>> listAssignableMembers() =>
       _fail<List<TaskAssignee>>();
-
-  @override
-  Future<PageResult<TaskView>> listCompanyTaskCandidates(
-    TaskCandidateQuery query, {
-    required int offset,
-    required int limit,
-  }) => _fail<PageResult<TaskView>>();
-
-  @override
-  Future<CompanyTopTasksView> readCompanyTopTasks() =>
-      _fail<CompanyTopTasksView>();
-
-  @override
-  Future<CompanyTopTasksView> saveCompanyTopTasks(
-    CompanyTopTaskConfig config,
-  ) => _fail<CompanyTopTasksView>();
 }

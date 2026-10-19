@@ -215,9 +215,17 @@ class BackendAdminGoalRepository implements AdminGoalRepository {
     ]);
   }
 
+  /// 创建者显示名是可选信息。
+  ///
+  /// 目标列表或写入已经成功时，用户目录读取失败不得把整次操作改判为失败：
+  /// 界面对应显示真实的创建者 id，而不是谎称目标没有保存或没有读到。
   Future<Map<int, AdminUserRecord>> _userMap({bool refresh = false}) async {
-    final all = await _context.users.loadAll(refresh: refresh);
-    return <int, AdminUserRecord>{for (final user in all) user.id: user};
+    try {
+      final all = await _context.users.loadAll(refresh: refresh);
+      return <int, AdminUserRecord>{for (final user in all) user.id: user};
+    } on Object {
+      return const <int, AdminUserRecord>{};
+    }
   }
 
   AdminGoal _toGoal(GoalView view, Map<int, AdminUserRecord> users) {

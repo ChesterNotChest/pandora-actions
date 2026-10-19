@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
 import 'package:pandora_actions/admin/features/task/api/backend_task_repository.dart';
-import 'package:pandora_actions/admin/features/task/company_top_task_config.dart';
 import 'package:pandora_actions/admin/features/task/task_failures.dart';
 import 'package:pandora_actions/admin/features/task/task_models.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
@@ -618,32 +617,11 @@ void main() {
     expect(terminated.task.status, TaskStatus.closed);
   });
 
-  test('逻辑删除走生成客户端 DELETE；公司十大任务配置缺端点时显式失败', () async {
+  test('逻辑删除走生成客户端 DELETE', () async {
     backend.handler = (http.Request request) async => ok(null);
     await repository.deleteTask('5');
     expect(backend.requests.single.method, 'DELETE');
     expect(backend.requests.single.url.path, '/api/tasks/5');
-
-    await expectLater(
-      repository.readCompanyTopTasks(),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.code,
-          'code',
-          TaskFailureCode.unavailable,
-        ),
-      ),
-    );
-    await expectLater(
-      repository.saveCompanyTopTasks(const CompanyTopTaskConfig()),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.code,
-          'code',
-          TaskFailureCode.unavailable,
-        ),
-      ),
-    );
   });
 
   test('任务关键字搜索缺服务端参数时显式失败，不读全量冒充分页', () async {
@@ -660,14 +638,6 @@ void main() {
           TaskFailureCode.unavailable,
         ),
       ),
-    );
-    await expectLater(
-      repository.listCompanyTaskCandidates(
-        const TaskCandidateQuery(keyword: '目标拆解'),
-        offset: 0,
-        limit: 20,
-      ),
-      throwsA(isA<TaskFailure>()),
     );
     expect(backend.requests, isEmpty);
   });

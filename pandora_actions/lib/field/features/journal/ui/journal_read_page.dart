@@ -47,7 +47,7 @@ class JournalReadPage extends StatefulWidget {
   /// 导航出口；null 时使用 go_router 真实路由。
   final JournalNavigator? navigator;
 
-  /// 时钟（判断「是不是今天的日志」只影响提示文案）。
+  /// 业务时钟，传给阅读控制器。
   final JournalClock? clock;
 
   @override
@@ -173,18 +173,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
       key: const Key('journal-read-body'),
       padding: const EdgeInsets.all(AppSpace.fieldPage),
       children: <Widget>[
-        if (entry.isSameBusinessDate(
-          JournalBusinessDay.businessDateOf(_clock.now()),
-        )) ...<Widget>[
-          const JournalStatusBanner(
-            message: '这是今天的日志，本视图与历史一样只读；修改请回到日志页的当天编辑区。',
-            tone: JournalBannerTone.info,
-          ),
-          const SizedBox(height: AppSpace.md),
-        ],
-        _ReadTextSection(title: '当天工作', body: entry.workedText),
-        const SizedBox(height: AppSpace.md),
-        _ReadTextSection(title: '后续计划', body: entry.planText),
+        _ReadBodyCard(body: entry.body),
         if (entry.references.isNotEmpty) ...<Widget>[
           const SizedBox(height: AppSpace.md),
           const PaperSectionTitle('引用任务'),
@@ -204,7 +193,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
             message:
                 'AI 报告暂时无法生成：'
                 '${entry.reportMessage ?? '未提供失败说明'}。'
-                '日志原文已保存，本页可继续只读查看。',
+                '日志原文已保存。',
           ),
         ],
       ],
@@ -212,25 +201,29 @@ class _JournalReadPageState extends State<JournalReadPage> {
   }
 }
 
-class _ReadTextSection extends StatelessWidget {
-  const _ReadTextSection({required this.title, required this.body});
+class _ReadBodyCard extends StatelessWidget {
+  const _ReadBodyCard({required this.body});
 
-  final String title;
   final String body;
 
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        PaperSectionTitle(title),
-        ReadOnlyText(
-          // 原文不 trim：空白也是用户输入的一部分，只按「字符是否为空」决定是否提示。
-          body.isEmpty ? '（这部分原文为空）' : body,
-          style: text.body,
-        ),
-      ],
+    return PaperCard(
+      key: const Key('journal-read-body-card'),
+      hairline: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text('正文', style: text.dense),
+          const SizedBox(height: AppSpace.xs),
+          ReadOnlyText(
+            // 原文不 trim：空白也是用户输入的一部分；只在字符为空时如实提示。
+            body.isEmpty ? '（正文为空）' : body,
+            style: text.body,
+          ),
+        ],
+      ),
     );
   }
 }

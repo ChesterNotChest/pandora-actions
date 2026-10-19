@@ -205,7 +205,7 @@ void main() {
       );
       await controller.refresh();
       expect(controller.selection, const OrgSelection.department('d2'));
-      expect(controller.selectionNotice, contains('原所选节点已不在当前可见范围内'));
+      expect(controller.selectionNotice, contains('原所选节点已不可用'));
     });
 
     test('筛选只影响呈现并可清除', () async {
@@ -259,11 +259,11 @@ void main() {
         const NewDepartmentDraft(name: '新部门', leaderUserId: 'u-missing'),
       );
       expect(result.isOk, isFalse);
-      expect(result.fieldErrors[OrgFieldIds.leader], contains('不在本次可选'));
+      expect(result.fieldErrors[OrgFieldIds.leader], contains('已不在可选人员中'));
       expect(fake.createdDepartments, isEmpty);
     });
 
-    test('新建团队：负责人缺少团队所属部门关系时拒绝，且不自动补建', () async {
+    test('新建团队：负责人缺少团队所属部门关系时拒绝', () async {
       final fake = adminRepository();
       final controller = controllerWith(fake);
       await controller.load();
@@ -275,7 +275,7 @@ void main() {
         ),
       );
       expect(result.isOk, isFalse);
-      expect(result.fieldErrors[OrgFieldIds.leader], contains('不自动补建部门关系'));
+      expect(result.fieldErrors[OrgFieldIds.leader], contains('还未加入'));
       expect(fake.createdTeams, isEmpty);
     });
 
@@ -308,14 +308,14 @@ void main() {
       final duplicate = await controller.addTeamMember(
         const MemberAddition(teamId: 't1', userId: 'u-m1'),
       );
-      expect(duplicate.fieldErrors[OrgFieldIds.member], contains('已经是团队'));
+      expect(duplicate.fieldErrors[OrgFieldIds.member], contains('已在团队'));
 
       final inconsistent = await controller.addTeamMember(
         const MemberAddition(teamId: 't1', userId: 'u-nodep'),
       );
       expect(
         inconsistent.fieldErrors[OrgFieldIds.member],
-        contains('不自动补建部门关系'),
+        contains('还未加入「研发部」'),
       );
       expect(fake.memberAdditions, isEmpty);
     });
@@ -340,8 +340,8 @@ void main() {
         const DepartmentDeletion(departmentId: 'd-missing'),
       );
       expect(result.isOk, isFalse);
-      expect(result.failure?.userMessage, contains('已不在当前可见范围内'));
-      expect(result.failure?.userMessage, contains('请重新读取组织架构'));
+      expect(result.failure?.userMessage, contains('已不可用'));
+      expect(result.failure?.userMessage, contains('刷新'));
       // 普通用户说法：不回显内部标识；标识只留在诊断字段。
       expect(result.failure?.userMessage, isNot(contains('d-missing')));
       expect(result.failure?.developerDetail, 'departmentId=d-missing');
@@ -451,7 +451,7 @@ void main() {
       final secondResult = await second;
       expect(secondResult.isOk, isFalse);
       expect(secondResult.failure?.kind, FailureKind.busy);
-      expect(secondResult.failure?.userMessage, contains('仍在进行'));
+      expect(secondResult.failure?.userMessage, contains('还在进行'));
       expect(fake.calls.where((call) => call == 'createTeam').length, 1);
       fake.mutationGate!.complete();
       final firstResult = await first;
@@ -466,7 +466,7 @@ void main() {
       await controller.deleteDepartment(
         const DepartmentDeletion(departmentId: 'd1'),
       );
-      expect(controller.actionMessage, contains('逻辑删除'));
+      expect(controller.actionMessage, contains('已删除'));
       controller.clearActionFeedback();
       expect(controller.actionMessage, isNull);
       expect(controller.actionFailure, isNull);
@@ -482,7 +482,7 @@ void main() {
       expect(result.isOk, isTrue);
       expect(controller.snapshot?.departmentOf('d1'), isNull);
       expect(controller.selection, const OrgSelection.department('d2'));
-      expect(controller.selectionNotice, contains('原所选节点已不在当前可见范围内'));
+      expect(controller.selectionNotice, contains('原所选节点已不可用'));
     });
   });
 }

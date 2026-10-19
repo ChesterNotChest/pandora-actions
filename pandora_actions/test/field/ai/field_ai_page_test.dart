@@ -107,6 +107,10 @@ void main() {
       expect(find.text('2 天'), findsOneWidget);
       expect(find.text('2026.09.09 周三'), findsOneWidget);
       expect(find.text(AiCopy.journalTodayMissing), findsOneWidget);
+      // 常驻口径教程段已从 UI 删除；完成率数值与状态图例仍保留。
+      expect(find.textContaining('东八区'), findsNothing);
+      expect(find.textContaining('分子为已关闭'), findsNothing);
+      expect(find.textContaining('无需另行录入'), findsNothing);
     });
 
     testWidgets('分母为零显示「暂无可统计任务」，不显示 0%', (WidgetTester tester) async {

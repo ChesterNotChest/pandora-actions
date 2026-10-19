@@ -618,7 +618,7 @@ class PersonnelFailure implements Exception {
       case PersonnelFailureKind.notFound:
         return '该人员记录不存在或已被移除。';
       case PersonnelFailureKind.validationFailed:
-        return '提交的内容不符合要求，请检查标记的字段。';
+        return '请检查表单中标出的内容。';
       case PersonnelFailureKind.stateConflict:
         return '该记录刚被其他操作修改，请刷新后重试。';
       case PersonnelFailureKind.rateLimited:
@@ -626,9 +626,9 @@ class PersonnelFailure implements Exception {
       case PersonnelFailureKind.internalError:
         return '服务暂时不可用，请稍后重试。';
       case PersonnelFailureKind.timeout:
-        return '读取超时，请重试。';
+        return '操作超时，请重试。';
       case PersonnelFailureKind.cancelled:
-        return '本次读取已取消，请重试。';
+        return '操作已取消，请重试。';
     }
   }
 

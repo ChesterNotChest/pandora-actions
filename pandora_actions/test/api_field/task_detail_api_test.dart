@@ -531,4 +531,32 @@ void main() {
       ),
     );
   });
+
+  test('非法任务 ID 给出可行动文案，不暴露内部标识术语', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness(
+      (http.Request request) async => jsonResponse(<String, Object?>{}),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final TaskDetailApiRepository repository = TaskDetailApiRepository(api);
+
+    await expectLater(
+      repository.loadTask('bad'),
+      throwsA(
+        isA<TaskDetailFailure>()
+            .having(
+              (TaskDetailFailure f) => f.kind,
+              'kind',
+              TaskDetailFailureKind.notFound,
+            )
+            .having(
+              (TaskDetailFailure f) => f.userMessage,
+              'message',
+              '任务不存在，请返回后重试。',
+            ),
+      ),
+    );
+
+    expect(harness.requests, isEmpty);
+  });
 }

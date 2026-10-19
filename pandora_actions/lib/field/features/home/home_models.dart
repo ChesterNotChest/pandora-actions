@@ -19,35 +19,42 @@ enum HomeSectionId {
   /// 左上：管理端设置的公司目标。
   companyGoals('公司十大目标'),
 
-  /// 右上：管理端设置的公司任务。
+  /// 右上：与本人关联、今天或未来到期的最近任务（自动，非管理端手选）。
   companyTasks('公司十大任务'),
 
-  /// 左下：与当前用户有关联的任务前十条（系统自动产生，本人不维护）。
-  myRelatedTasks('与自己有关联的任务'),
+  /// 左下：标题为「个人十大任务」，但仍由系统自动取本人关联任务前十条，
+  /// 不是个人十大任务面保存的手选名单；名称变更不改变数据与排序。
+  myRelatedTasks('个人十大任务'),
 
-  /// 右下：本人近十个自然日的日志。
-  recentJournals('最近十天的日志');
+  /// 右下：本人今天的单条日志（不是历史范围）。
+  recentJournals('今天的日志');
 
   const HomeSectionId(this.title);
 
   /// 大标题。**固定**，不随状态、数据量或交互变化。
   final String title;
 
+  /// 空态标题；日志格用友好的当日提醒，不暗示读取失败或数据缺失。
+  String get emptyTitle => switch (this) {
+    HomeSectionId.recentJournals => '今天还没有写日志',
+    _ => '暂无内容',
+  };
+
   /// 真实空态文字。每格各写各的：空结果与读取失败必须能区分，
   /// 也不能用「暂无数据」这类同一句话互相替代。
   ///
-  /// 只写普通用户能懂的一句话：数据口径（配置顺序、前十条、近十个自然日、
-  /// 缺日不补足）留在本文件与规格里，不作为产品文案出现，也不提任何实现细节。
+  /// 只写普通用户能懂的一句话：数据口径（前十条、今天、日期）留在本文件与
+  /// 规格里，不作为产品文案出现，也不提任何实现细节。
   String get emptyMessage {
     switch (this) {
       case HomeSectionId.companyGoals:
         return '管理端还没有配置公司目标。';
       case HomeSectionId.companyTasks:
-        return '管理端还没有配置公司任务。';
+        return '今天和未来没有即将到期的任务。';
       case HomeSectionId.myRelatedTasks:
         return '目前没有与你有关联的任务。';
       case HomeSectionId.recentJournals:
-        return '最近十天（含今天）还没有你的日志。';
+        return '写几句今天做了什么，之后可以在这里回看。';
     }
   }
 
@@ -105,7 +112,7 @@ class HomeGoalSummary {
   String toString() => 'HomeGoalSummary($id, $text, ${state.label})';
 }
 
-/// 一条任务摘要（右上「公司十大任务」与左下「与自己有关联的任务」共用）。
+/// 一条任务摘要（右上「公司十大任务」与左下「个人十大任务」共用）。
 @immutable
 class HomeTaskSummary {
   const HomeTaskSummary({
@@ -142,34 +149,11 @@ class HomeTaskSummary {
   String toString() => 'HomeTaskSummary($id, $title, ${status.label})';
 }
 
-/// 管理端「公司十大任务」配置里的一条。
-///
-/// 显示开关属于管理端配置（`frontend--admin-task`）：关掉的条目在主页不出现，
-/// 且 **不自动选择新任务补足**，其余条目保持相对顺序整体前移。
-@immutable
-class HomeCompanyTaskEntry {
-  const HomeCompanyTaskEntry({required this.task, this.showInHome = true});
-
-  /// 任务摘要（含真实状态）。
-  final HomeTaskSummary task;
-
-  /// 该条的显示开关；`false` → 主页不展示。
-  final bool showInHome;
-
-  @override
-  bool operator ==(Object other) =>
-      other is HomeCompanyTaskEntry &&
-      other.task == task &&
-      other.showInHome == showInHome;
-
-  @override
-  int get hashCode => Object.hash(task, showInHome);
-}
-
 /// 一条日志摘要（右下格）。
 ///
-/// 数据来自本人**个人日志**（`backend--journal`），不是程序运行日志。
-/// 页面只做单行摘要；全文由日志页（`frontend--field-journal`）的只读全文承载。
+/// 数据来自本人**今天的个人日志**（`backend--journal`），不是程序运行日志，
+/// 也不拿历史日志补位。页面只做正文摘要；全文由日志页
+/// （`frontend--field-journal`）的只读全文承载。
 @immutable
 class HomeJournalSummary {
   const HomeJournalSummary({

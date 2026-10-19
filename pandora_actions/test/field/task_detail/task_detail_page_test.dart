@@ -235,7 +235,7 @@ void main() {
       await drainSnackBar(tester);
     });
 
-    testWidgets('创建者看不到审核入口，只看到等待审核的真实说明', (WidgetTester tester) async {
+    testWidgets('创建者看不到审核入口，状态之外不重复解释审核规则', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
@@ -247,7 +247,9 @@ void main() {
       expect(find.text('接受'), findsNothing);
       expect(find.text('驳回'), findsNothing);
       expect(find.text('修改并重新提交'), findsNothing, reason: '待审核不能靠编辑绕成进行中');
-      expect(find.text('等待严格高于你的上级审核；审核通过前不会进入进行中。'), findsOneWidget);
+      expect(find.text('待审核'), findsWidgets);
+      expect(find.text('等待上级审核。'), findsNothing);
+      expect(find.text('等待严格高于创建者的上级审核。'), findsNothing);
     });
 
     testWidgets('没有可用上级时如实提示缺少审核人', (WidgetTester tester) async {
@@ -260,7 +262,7 @@ void main() {
       );
       await pumpPage(tester, repository: repository);
 
-      expect(find.text('当前没有具备资格的上级可审核，任务保持待审核。'), findsOneWidget);
+      expect(find.text('暂无可用审核人，请联系管理员。'), findsOneWidget);
       expect(find.text('待审核'), findsWidgets);
     });
 
@@ -293,6 +295,10 @@ void main() {
       await tester.tap(find.text('修改并重新提交'));
       await tester.pumpAndSettle();
       expect(find.text('提交'), findsOneWidget);
+      // 重提表单不常驻解释服务端判定或审核起始层；必要后果由提交后的状态呈现。
+      for (final String term in <String>['服务端', '审核起始层', '再次进入待审核', '不会直接改写']) {
+        expect(find.textContaining(term), findsNothing, reason: term);
+      }
 
       await tester.enterText(fieldWithLabel('任务名称'), '');
       await tester.tap(find.text('提交'));
@@ -454,7 +460,7 @@ void main() {
       expect(find.text('重试'), findsOneWidget);
     });
 
-    testWidgets('非创建者看不到重提入口', (WidgetTester tester) async {
+    testWidgets('非创建者看不到重提入口，也不常驻重复说明', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.rejected,
@@ -464,7 +470,7 @@ void main() {
       await pumpPage(tester, repository: repository);
 
       expect(find.text('修改并重新提交'), findsNothing);
-      expect(find.text('等待任务创建者修改后重新提交。'), findsOneWidget);
+      expect(find.text('等待任务创建者修改后重新提交。'), findsNothing);
     });
   });
 
@@ -506,10 +512,12 @@ void main() {
       await pumpPage(tester, repository: repository);
 
       expect(find.text('终止（标记完成）'), findsNothing);
-      expect(find.text('任务正在执行中。'), findsOneWidget);
+      expect(find.text('进行中'), findsWidgets);
+      expect(find.text('任务正在执行中。'), findsNothing);
+      expect(find.text('说明'), findsNothing);
     });
 
-    testWidgets('已关闭任务没有任何动作，并明确说明不能重提或终止', (WidgetTester tester) async {
+    testWidgets('已关闭任务不提供审核重提或终止，不常驻重复规则说明', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.closed,
@@ -522,8 +530,34 @@ void main() {
       expect(find.text('修改并重新提交'), findsNothing);
       expect(find.text('接受'), findsNothing);
       expect(find.text('驳回'), findsNothing);
-      expect(find.text('任务已关闭：不能重新提交，也不能再次终止。'), findsOneWidget);
+      expect(find.text('已关闭'), findsWidgets);
+      expect(find.text('任务已关闭：不能重新提交，也不能再次终止。'), findsNothing);
       expect(find.text('完成时间'), findsOneWidget);
+    });
+
+    testWidgets('删除确认只说明用户后果，不解释逻辑删除或服务端记录', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.closed),
+      );
+      await pumpPage(tester, repository: repository);
+
+      final PaperButton deleteButton = tester.widget<PaperButton>(
+        find.widgetWithText(PaperButton, '删除任务'),
+      );
+      expect(deleteButton.semanticHint, isNot(contains('逻辑删除')));
+      expect(deleteButton.semanticHint, isNot(contains('服务端')));
+
+      await tester.tap(find.text('删除任务'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('删除后该任务将不再出现在任务列表中，请谨慎操作。'), findsOneWidget);
+      for (final String term in <String>['逻辑删除', '物理删除', '服务端', '任务读取']) {
+        expect(find.textContaining(term), findsNothing, reason: term);
+      }
+
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(repository.calls, <String>['load']);
     });
   });
 

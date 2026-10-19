@@ -118,7 +118,6 @@ class _GoalPickerDialogState extends State<GoalPickerDialog> {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
-    final bool atLimit = _selected.length >= widget.maxCount;
 
     return AlertDialog(
       backgroundColor: colors.surface,
@@ -130,7 +129,7 @@ class _GoalPickerDialogState extends State<GoalPickerDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              '已选 ${_selected.length}/${widget.maxCount}（只列出进行中的目标）',
+              '已选 ${_selected.length}/${widget.maxCount}',
               style: text.dense.copyWith(color: colors.inkMuted),
             ),
             if (_limitMessage != null)
@@ -139,14 +138,6 @@ class _GoalPickerDialogState extends State<GoalPickerDialog> {
                 child: Text(
                   _limitMessage!,
                   style: text.dense.copyWith(color: colors.danger),
-                ),
-              )
-            else if (atLimit)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.xxs),
-                child: Text(
-                  '已达 ${widget.maxCount} 条上限，需先取消一条才能再选。',
-                  style: text.dense.copyWith(color: colors.inkMuted),
                 ),
               ),
             const SizedBox(height: AppSpace.xs),
@@ -193,7 +184,11 @@ class _GoalPickerDialogState extends State<GoalPickerDialog> {
               ? null
               : () => Navigator.of(context).pop(false),
         ),
-        PaperButton(label: '确认选择', height: 40, onPressed: _submit),
+        PaperButton(
+          label: '确认选择',
+          height: 40,
+          onPressed: _submitting ? null : _submit,
+        ),
       ],
     );
   }

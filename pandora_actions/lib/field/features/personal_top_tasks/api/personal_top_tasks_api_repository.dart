@@ -101,7 +101,7 @@ class PersonalTopTasksApiRepository implements PersonalTopTasksRepository {
         if (taskId == null || taskId <= 0) {
           throw const PersonalTopTasksFailure(
             kind: PersonalTopTasksFailureKind.validation,
-            message: '任务标识无效，本次名单未提交。',
+            message: '名单中有任务无效，本次保存未生效。',
             code: 'VALIDATION_FAILED',
           );
         }

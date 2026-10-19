@@ -120,12 +120,16 @@ class FieldHomeUnavailable implements Exception {
 ///
 /// 排序与过滤责任划分（见 `.cache/frontend-implementation/contracts/frontend--field-home.md`）：
 ///
-/// * 公司目标：按管理端配置顺序返回**进行中**目标，最多十条；
-/// * 公司任务：按管理端配置顺序返回，含逐条显示开关；
-/// * 本人关联任务：由服务端按 `backend--task` 已确认口径排序后返回前十条，
-///   页面**不重复实现比较键**（不按优先级、不按紧急程度、不再排一次）；
-/// * 本人近期日志：本人最近十个自然日（今天及之前九天）的日志，
-///   没有日志的日期不伪造记录补齐。
+/// * 公司目标：按管理端配置顺序返回**进行中**目标，最多十条（不变）；
+/// * 右上（端口名沿用 `loadCompanyTopTasks`，含义已更新）：与本人关联、
+///   截止日为今天或未来、最近的十条任务；通过专用 upcoming-home 端点读取。
+///   排序由端点保证（截止时间升序、同一时间按任务 id 兜底），页面只过滤
+///   无效/过期日期并取十条上限，不扫描任务全量、不重排左下；
+/// * 左下「个人十大任务」：可见标题已更名，但数据仍是本人关联任务前十条；
+///   由服务端按 `backend--task` 已确认口径排序，页面**不重复实现比较键**
+///   （不按优先级、不按紧急程度、不再排一次）；
+/// * 右下（端口名沿用 `loadRecentJournals`，含义已更新）：本人**今天**的单条
+///   日志；不返回历史补位。查询日期按东八区业务日。
 ///
 /// 实现必须在未连接真实后端时**显式失败**（抛 [FieldHomeUnavailable]），
 /// 不得返回空列表冒充成功，也不得返回任何演示数据。
@@ -133,13 +137,15 @@ abstract interface class FieldHomeRepository {
   /// 左上：管理端设置的公司十大目标（配置顺序，最多十条）。
   Future<List<HomeGoalSummary>> loadCompanyGoals();
 
-  /// 右上：管理端设置的公司十大任务（配置顺序 + 逐条显示开关，最多十条）。
-  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks();
+  /// 右上：与本人关联、截止日今天或未来、最近的十条任务（自动，不再由
+  /// 管理端手选）。端口名保留历史名称，但不再有显示开关或配置顺序。
+  Future<List<HomeTaskSummary>> loadCompanyTopTasks();
 
-  /// 左下：本人关联任务前十条（服务端已排序；本页不重排、不补足）。
+  /// 左下「个人十大任务」：可见标题已更名，但数据仍为本人关联任务前十条
+  /// （服务端已排序；本页不重排、不补足）。与右上互不复用，取数与排序保持不变。
   Future<List<HomeTaskSummary>> loadMyRelatedTasks();
 
-  /// 右下：本人最近十个自然日的日志（日期倒序；缺失日期不补足）。
+  /// 右下：本人今天的单条日志（不拿历史补位）。端口名保留历史名称。
   Future<List<HomeJournalSummary>> loadRecentJournals();
 }
 
@@ -157,7 +163,7 @@ class UnconnectedFieldHomeRepository implements FieldHomeRepository {
   Future<List<HomeGoalSummary>> loadCompanyGoals() async => throw unavailable;
 
   @override
-  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks() async =>
+  Future<List<HomeTaskSummary>> loadCompanyTopTasks() async =>
       throw unavailable;
 
   @override

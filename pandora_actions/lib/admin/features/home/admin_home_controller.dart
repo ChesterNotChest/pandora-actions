@@ -142,7 +142,7 @@ class AdminHomeController extends ChangeNotifier {
     }
     if (!_isVisible) {
       if (!stateOf(id).isReady) {
-        _applyFailure(id, MetricFailure.cancelled(_labelOf(id)));
+        _applyFailure(id, MetricFailure.cancelled());
       }
       return;
     }
@@ -169,14 +169,12 @@ class AdminHomeController extends ChangeNotifier {
       _isRefreshing = false;
       for (final HomeMetricId id in HomeMetricId.countMetrics) {
         if (!_counts[id]!.isReady) {
-          _counts[id] = MetricState<int>.failed(
-            MetricFailure.cancelled(id.label),
-          );
+          _counts[id] = MetricState<int>.failed(MetricFailure.cancelled());
         }
       }
       if (!_journalWall.isReady) {
         _journalWall = MetricState<JournalWallData>.failed(
-          MetricFailure.cancelled(HomeMetricId.journalWall.label),
+          MetricFailure.cancelled(),
         );
       }
       _inFlight.clear();
@@ -241,11 +239,7 @@ class AdminHomeController extends ChangeNotifier {
       }
     } on Object catch (error) {
       // 兜底：未预期的错误只让该指标失败，不抛给调用方、不牵连其余指标。
-      _applyFailureIfCurrent(
-        id,
-        epoch,
-        MetricFailure.unexpected(error, label: id.label),
-      );
+      _applyFailureIfCurrent(id, epoch, MetricFailure.unexpected(error));
     } finally {
       if (_inFlight[id] == epoch) {
         _inFlight.remove(id);
@@ -260,20 +254,11 @@ class AdminHomeController extends ChangeNotifier {
         return;
       }
       _counts[id] = value < 0
-          ? MetricState<int>.failed(
-              MetricFailure.invalidRead(
-                '${id.label}的读数为负数（$value），无法确认真实计数',
-                cause: value,
-              ),
-            )
+          ? MetricState<int>.failed(MetricFailure.invalidRead(cause: value))
           : MetricState<int>.ready(value);
       _notify();
     } on TimeoutException {
-      _applyFailureIfCurrent(
-        id,
-        epoch,
-        MetricFailure.timeout(_timeout, label: id.label),
-      );
+      _applyFailureIfCurrent(id, epoch, MetricFailure.timeout());
     } on MetricDenied catch (error) {
       _applyFailureIfCurrent(id, epoch, MetricFailure.denied(error.message));
     } on BackendUnavailable catch (error) {
@@ -283,11 +268,7 @@ class AdminHomeController extends ChangeNotifier {
         MetricFailure.unavailable('${id.label}：${error.message}'),
       );
     } on Object catch (error) {
-      _applyFailureIfCurrent(
-        id,
-        epoch,
-        MetricFailure.unexpected(error, label: id.label),
-      );
+      _applyFailureIfCurrent(id, epoch, MetricFailure.unexpected(error));
     }
   }
 
@@ -315,13 +296,13 @@ class AdminHomeController extends ChangeNotifier {
       _applyFailureIfCurrent(
         HomeMetricId.journalWall,
         epoch,
-        MetricFailure.invalidRead(error.message, cause: error),
+        MetricFailure.invalidRead(cause: error),
       );
     } on TimeoutException {
       _applyFailureIfCurrent(
         HomeMetricId.journalWall,
         epoch,
-        MetricFailure.timeout(_timeout, label: HomeMetricId.journalWall.label),
+        MetricFailure.timeout(),
       );
     } on MetricDenied catch (error) {
       _applyFailureIfCurrent(
@@ -341,7 +322,7 @@ class AdminHomeController extends ChangeNotifier {
       _applyFailureIfCurrent(
         HomeMetricId.journalWall,
         epoch,
-        MetricFailure.unexpected(error, label: HomeMetricId.journalWall.label),
+        MetricFailure.unexpected(error),
       );
     }
   }
@@ -361,7 +342,6 @@ class AdminHomeController extends ChangeNotifier {
     }
   }
 
-  String _labelOf(HomeMetricId id) => id.label;
   void _setLoading(HomeMetricId id) {
     if (id == HomeMetricId.journalWall) {
       _journalWall = const MetricState<JournalWallData>.loading();

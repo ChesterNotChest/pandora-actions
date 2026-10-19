@@ -54,11 +54,6 @@ class _TaskCard extends StatelessWidget {
             key: AiKeys.completionRateValue,
             style: percent == null ? styles.section : styles.pageTitle,
           ),
-          const SizedBox(height: AppSpace.xxs),
-          Text(
-            AiCopy.completionRateCaption(aiMonthLabel(stats.month)),
-            style: styles.dense,
-          ),
           const SizedBox(height: AppSpace.sm),
           Text(AiCopy.monthlyDueTitle, style: styles.nav),
           const SizedBox(height: AppSpace.xs),
@@ -83,8 +78,6 @@ class _TaskCard extends StatelessWidget {
                 : aiDayLabel(AiDay.of(stats.nearestOngoingDue!)),
             style: styles.body,
           ),
-          const SizedBox(height: AppSpace.sm),
-          Text(AiCopy.objectiveSourceCaption, style: styles.dense),
         ],
       ),
     );

@@ -22,15 +22,14 @@ void main() {
   group('只读全文', () {
     test('读取成功：得到原文，且只发生读取（无任何写入）', () async {
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(id: 'jrn-1', worked: '当天原文', plan: '后续计划'),
+        todayEntry: sampleEntry(id: 'jrn-1', body: '当天原文\n\n后续计划'),
       );
       final JournalReadController controller = build(repository);
 
       await controller.load();
 
       expect(controller.phase, JournalReadPhase.ready);
-      expect(controller.entry?.workedText, '当天原文');
-      expect(controller.entry?.planText, '后续计划');
+      expect(controller.entry?.body, '当天原文\n\n后续计划');
       expect(repository.readCount, 1);
       expect(repository.saveCount, 0);
     });
@@ -106,7 +105,7 @@ void main() {
   group('只读全文：刷新与取消', () {
     test('刷新失败保留已读内容并提示失败', () async {
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(worked: '已读原文'),
+        todayEntry: sampleEntry(body: '已读原文'),
       );
       final JournalReadController controller = build(repository);
       await controller.load();
@@ -118,27 +117,27 @@ void main() {
       await controller.refresh();
 
       expect(controller.phase, JournalReadPhase.ready);
-      expect(controller.entry?.workedText, '已读原文');
+      expect(controller.entry?.body, '已读原文');
       expect(controller.failureMessage, contains('刷新失败'));
     });
 
     test('刷新可读到更新后的原文（只读，不写）', () async {
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(id: 'jrn-1', worked: '旧原文'),
+        todayEntry: sampleEntry(id: 'jrn-1', body: '旧原文'),
       );
       final JournalReadController controller = build(repository);
       await controller.load();
 
-      repository.todayEntry = sampleEntry(id: 'jrn-1', worked: '新原文');
+      repository.todayEntry = sampleEntry(id: 'jrn-1', body: '新原文');
       await controller.refresh();
 
-      expect(controller.entry?.workedText, '新原文');
+      expect(controller.entry?.body, '新原文');
       expect(repository.saveCount, 0);
     });
 
     test('离开可见范围后作废在途读取，迟到响应不回写', () async {
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(worked: '服务端原文'),
+        todayEntry: sampleEntry(body: '服务端原文'),
         readDelay: const Duration(milliseconds: 30),
       );
       final JournalReadController controller = build(repository);
@@ -156,7 +155,7 @@ void main() {
 
     test('作废后可重新读取（不留常驻加载态）', () async {
       final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(worked: '服务端原文'),
+        todayEntry: sampleEntry(body: '服务端原文'),
         readDelay: const Duration(milliseconds: 20),
       );
       final JournalReadController controller = build(repository);
@@ -167,7 +166,7 @@ void main() {
       repository.readDelay = Duration.zero;
       await controller.load();
       expect(controller.phase, JournalReadPhase.ready);
-      expect(controller.entry?.workedText, '服务端原文');
+      expect(controller.entry?.body, '服务端原文');
     });
   });
 }

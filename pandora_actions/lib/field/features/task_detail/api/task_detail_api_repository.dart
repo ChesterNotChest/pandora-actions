@@ -451,7 +451,7 @@ class TaskDetailApiRepository
     if (id == null || id <= 0) {
       throw const TaskDetailFailure(
         TaskDetailFailureKind.notFound,
-        message: '任务标识无效。',
+        message: '任务不存在，请返回后重试。',
       );
     }
     return id;
@@ -464,9 +464,9 @@ class TaskDetailApiRepository
       if (id == null || id <= 0) {
         throw const TaskDetailFailure(
           TaskDetailFailureKind.validation,
-          message: '关联人标识无效。',
+          message: '关联人信息无效，请重新选择。',
           fieldErrors: <TaskDraftField, String>{
-            TaskDraftField.assignees: '关联人标识无效，请重新选择。',
+            TaskDraftField.assignees: '关联人信息无效，请重新选择。',
           },
         );
       }

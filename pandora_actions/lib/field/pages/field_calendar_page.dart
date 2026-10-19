@@ -52,6 +52,20 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
   /// 路由/应用可见性（页面被详情等路由遮挡、应用退到后台时为 false）。
   bool _frameVisible = true;
 
+  double _horizontalTravel = 0;
+
+  void _finishHorizontalDrag(DragEndDetails details) {
+    final double travel = _horizontalTravel;
+    _horizontalTravel = 0;
+    if (!(_scopeVisible && _frameVisible)) return;
+    // 短促横滑或足够距离的拖动才翻页，轻触和纵向滚动不改变日期。
+    final double velocity = details.primaryVelocity ?? 0;
+    if (travel.abs() < 48 && !(travel.abs() >= 24 && velocity.abs() >= 300)) {
+      return;
+    }
+    _controller.showAdjacentPeriod(forward: travel < 0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -86,15 +100,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
     if (effective) unawaited(_controller.ensureLoaded());
   }
 
-  /// 页眉只承载具体业务上下文：周视图给周范围、日视图给所选日期；
-  /// 月视图的月份标题属于正文（可点击打开年月面板），不重复搬入页眉。
+  /// 日视图页眉上下文为所选日期；月、周在 [_header] 里用专用页眉控件。
   String? _contextLabel(CalendarController controller) {
     switch (controller.level) {
       case CalendarLevel.month:
-        return null;
       case CalendarLevel.week:
-        return '${AppDate.dayShort(controller.weekStart)} - '
-            '${AppDate.dayShort(controller.weekEnd)}';
+        return null;
       case CalendarLevel.day:
         return AppDate.day(controller.selectedDay);
     }
@@ -129,6 +140,50 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
     controller.applyMonthSelection(selected.year, selected.month);
   }
 
+  /// 页眉上下文：月级年月选择/翻月、周级完整起止日期都放在真实 PageHeader；
+  /// 日级以所选日期为上下文。正文不再另占一条日期栏。
+  PageHeader _header(CalendarController controller) {
+    final VoidCallback? createTask = FieldPageActions.maybeOf(context)
+        ?.openTaskCreate;
+    final List<HeaderAction> actions = <HeaderAction>[
+      if (createTask != null)
+        HeaderAction(
+          glyph: PaperGlyph.plus,
+          semanticLabel: '新建任务',
+          tooltip: '新建任务',
+          onPressed: createTask,
+        ),
+    ];
+    if (controller.level == CalendarLevel.month) {
+      return PageHeader(
+        contextWidget: CalendarMonthHeader(
+          month: controller.visibleMonth,
+          showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
+          onPickMonth: () => unawaited(_pickMonth()),
+          onPreviousMonth: controller.showPreviousMonth,
+          onNextMonth: controller.showNextMonth,
+          onBackToCurrentMonth: controller.backToCurrentMonth,
+        ),
+        automaticallyImplyLeading: false,
+        actions: actions,
+      );
+    }
+    if (controller.level == CalendarLevel.week) {
+      return PageHeader(
+        contextWidget: CalendarWeekRange(weekStart: controller.weekStart),
+        showBack: true,
+        onBack: () => controller.goBackOneLevel(),
+        actions: actions,
+      );
+    }
+    return PageHeader(
+      contextLabel: _contextLabel(controller),
+      showBack: true,
+      onBack: () => controller.goBackOneLevel(),
+      actions: actions,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final CalendarController controller = _controller;
@@ -142,13 +197,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         controller.goBackOneLevel();
       },
       child: FieldPageFrame(
-        header: PageHeader(
-          contextLabel: _contextLabel(controller),
-          showBack: controller.level != CalendarLevel.month,
-          onBack: () => controller.goBackOneLevel(),
-          // 页眉不放刷新入口，也没有未定义的页级动作。
-          actions: const <HeaderAction>[],
-        ),
+        header: _header(controller),
         isVisible: _scopeVisible,
         onRefresh: controller.refresh,
         onVisibilityChanged: (bool visible) {
@@ -156,12 +205,25 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
           _frameVisible = visible;
           _syncVisibility();
         },
-        child: ColoredBox(
-          // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
-          // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
-          // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
-          color: AppTheme.colors(context).paper,
-          child: _body(controller),
+        child: Semantics(
+          onScrollLeft: () => controller.showAdjacentPeriod(forward: true),
+          onScrollRight: () => controller.showAdjacentPeriod(forward: false),
+          child: GestureDetector(
+            key: const Key('calendar-period-swipe'),
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (_) => _horizontalTravel = 0,
+            onHorizontalDragUpdate: (details) =>
+                _horizontalTravel += details.primaryDelta ?? 0,
+            onHorizontalDragEnd: _finishHorizontalDrag,
+            onHorizontalDragCancel: () => _horizontalTravel = 0,
+            child: ColoredBox(
+              // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
+              // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
+              // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
+              color: AppTheme.colors(context).paper,
+              child: _body(controller),
+            ),
+          ),
         ),
       ),
     );
@@ -173,16 +235,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         return CalendarMonthView(
           month: controller.visibleMonth,
           today: controller.today,
+          selectedDay: controller.selectedDay,
           grid: controller.monthGrid,
-          summaries: controller.monthSummaries,
+          bands: controller.monthBands,
           phase: controller.phase,
           failure: controller.failure,
           truncated: controller.rangeTruncated,
-          showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
-          onPickMonth: () => unawaited(_pickMonth()),
-          onPreviousMonth: controller.showPreviousMonth,
-          onNextMonth: controller.showNextMonth,
-          onBackToCurrentMonth: controller.backToCurrentMonth,
           onOpenWeek: controller.openWeekFor,
           onRetry: () => unawaited(controller.retry()),
         );
@@ -191,6 +249,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
         return CalendarWeekView(
           weekStart: controller.weekStart,
           today: controller.today,
+          selectedDay: controller.selectedDay,
           layout: CalendarTaskLayout.weekLayout(
             weekStart: controller.weekStart,
             tasks: controller.rangeTasks,
@@ -205,7 +264,6 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
 
       case CalendarLevel.day:
         return CalendarDayView(
-          day: controller.selectedDay,
           tasks: controller.dayTasks,
           hasMore: controller.dayHasMore,
           isLoadingMore: controller.isLoadingMoreDay,
@@ -215,7 +273,6 @@ class FieldCalendarPageState extends State<FieldCalendarPage> {
           onOpenTask: _openTaskDetail,
           onRetry: () => unawaited(controller.retryDay()),
           onLoadMore: () => unawaited(controller.loadMoreDay()),
-          onRefresh: () => unawaited(controller.refresh()),
         );
     }
   }

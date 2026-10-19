@@ -1,11 +1,13 @@
-/// 主页四格内的条目呈现。
+/// 主页四区内的条目呈现。
 ///
 /// 全部条目都**只读**：任务项点击进入完整详情页，日志摘要点击进入只读全文，
 /// 目标只展示不提供编辑（本次不新增目标详情页）。页面内不就地展开、不弹窗、
 /// 不出现编辑控件。
 ///
-/// 单行文本一律用共用 [OverflowText]（自动滚动 + 按住拖动），任务着色一律用
-/// [AppColors.taskTint] 与 [TaskStatusChip]：不复制配色、字号、圆角或第二套溢出实现。
+/// 首页局部例外：任务标题、目标原文与日志正文允许自然换行，不再依赖单行
+/// 横向自动滚动；任务标题最多两行、超出明确省略并可在详情查看全文，目标原文
+/// 完整换行，今天的日志完整换行并由日志区独立滚动。任务着色仍统一使用
+/// [AppColors.taskTint] 与 [TaskColor]，不复制配色或另建状态表达。
 library;
 
 import 'package:flutter/material.dart';
@@ -15,6 +17,9 @@ import '../../../core/ui/paper_ui.dart';
 import 'home_models.dart';
 
 /// 左上：一条公司目标（管理端配置的进行中目标，按配置顺序）。
+///
+/// 目标没有详情页，因此这里不截断原文：文本可完整换行，放不下时由所在区
+/// 独立纵向滚动查看。
 class HomeGoalTile extends StatelessWidget {
   const HomeGoalTile({super.key, required this.goal});
 
@@ -25,38 +30,13 @@ class HomeGoalTile extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.xs,
-        vertical: AppSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        color: colors.paper,
-        borderRadius: AppRadius.chipBorder,
-        border: Border.all(color: colors.hairline, width: AppStroke.hair),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          // 纯装饰的项目符号：目标没有状态色，也不靠颜色表意。
-          Container(
-            width: AppSpace.xxs + 2,
-            height: AppSpace.xxs + 2,
-            decoration: BoxDecoration(
-              color: colors.inkMuted,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: AppSpace.iconText),
-          Expanded(
-            child: OverflowText(
-              goal.text,
-              style: text.dense.copyWith(color: colors.ink),
-              // 目标只展示，本次不新增目标详情页：没有点击行为。
-              autoScroll: true,
-            ),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+      child: Text(
+        goal.text,
+        style: text.dense.copyWith(color: colors.ink),
+        // 目标无详情：完整换行，不能用省略号丢失原文。
+        softWrap: true,
       ),
     );
   }
@@ -64,7 +44,11 @@ class HomeGoalTile extends StatelessWidget {
 
 /// 右上与左下：一条任务摘要（名称 + 真实状态；点击进入完整详情）。
 ///
-/// 两格共用同一呈现：右上按管理端配置，左下按系统排序的本人关联任务前十条。
+/// 两区共用同一呈现：右上为自动获取的今天/未来到期任务，左下标题为
+/// 「个人十大任务」但仍是系统自动排序的本人关联任务前十条；取数口径由各自
+/// repository 方法负责，本控件只呈现。
+/// 四种状态都不显示可见状态字；真实状态由任务行底色与完整无障碍语义承载。
+/// 任务名称最多两行，超出以省略号明确表示，完整名称在详情页可读。
 class HomeTaskTile extends StatelessWidget {
   const HomeTaskTile({super.key, required this.task, required this.onOpen});
 
@@ -77,13 +61,14 @@ class HomeTaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final DateTime? dueAt = task.dueAt;
 
     return Semantics(
       button: true,
       label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
       hint: '打开任务完整详情',
       child: Material(
-        // 任务行的底色：低饱和半透明状态色，与日历、详情共用同一算法。
+        // 状态底色保留；所有状态都不再显示可见标签。
         color: colors.taskTint(task.status),
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.chipBorder,
@@ -92,44 +77,40 @@ class HomeTaskTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.xs,
-              vertical: AppSpace.xs,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                OverflowText(
-                  task.title,
-                  style: text.dense.copyWith(
-                    color: colors.taskInk(task.status),
-                    fontWeight: FontWeight.w600,
-                  ),
-                  onTap: onOpen,
-                ),
-                const SizedBox(height: AppSpace.xxs),
-                Row(
-                  children: <Widget>[
-                    TaskStatusChip(
-                      status: task.status,
-                      compact: true,
-                      dense: true,
+          child: ConstrainedBox(
+            // 只保证触控与内容呼吸，不是原版卡片的固定高度；标题变长时自然增高。
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              // 横向用最紧凑档：360 宽、1.3 字号下完整日期仍需单行；
+              // 纵向保留 8，让两行标题与日期之间有清楚层级。
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.xxs,
+                vertical: AppSpace.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    task.title,
+                    style: text.dense.copyWith(
+                      color: colors.taskInk(task.status),
+                      fontWeight: FontWeight.w600,
                     ),
-                    if (task.dueAt != null) ...<Widget>[
-                      const SizedBox(width: AppSpace.xxs + 2),
-                      Expanded(
-                        child: OverflowText(
-                          // 日粒度统一格式（含星期），超宽时条内可拖动查看。
-                          AppDate.day(task.dueAt!),
-                          style: text.dense,
-                        ),
-                      ),
-                    ],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (dueAt != null) ...<Widget>[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(
+                      // 既有日粒度格式；次要色不抢名称层级，仍完整可读。
+                      AppDate.day(dueAt),
+                      style: text.dense.copyWith(color: colors.inkMuted),
+                    ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -138,10 +119,10 @@ class HomeTaskTile extends StatelessWidget {
   }
 }
 
-/// 右下：一条本人日志摘要（业务日期 + 原文单行摘要）。
+/// 右下：一条本人日志摘要（业务日期 + 原文摘要）。
 ///
 /// 摘要只读；点击进入日志页的只读全文（复用 `frontend--field-journal` 的视图），
-/// 主页**不提供编辑**，也不覆盖日志页已有草稿。
+/// 主页**不提供编辑**，也不覆盖日志页已有草稿。正文自然换行，超出时在本区滚动。
 class HomeJournalTile extends StatelessWidget {
   const HomeJournalTile({
     super.key,
@@ -164,41 +145,27 @@ class HomeJournalTile extends StatelessWidget {
       label: '${AppDate.day(journal.businessDate)}的日志摘要',
       hint: '打开日志全文（只读）',
       child: Material(
-        color: colors.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.chipBorder,
-          side: BorderSide(color: colors.hairline, width: AppStroke.hair),
-        ),
-        clipBehavior: Clip.antiAlias,
+        color: Colors.transparent,
         child: InkWell(
           onTap: onOpen,
+          borderRadius: AppRadius.chipBorder,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.xs,
-              vertical: AppSpace.xs,
-            ),
+            // 日志没有独立底色，横向直接沿用区 padding，把整行宽度留给
+            // 日期与正文；纵向保留 8 与任务条形成同一节奏。
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    PaperIcon(
-                      PaperGlyph.journal,
-                      size: AppIconSize.action,
-                      color: colors.ink,
-                    ),
-                    const SizedBox(width: AppSpace.xxs + 2),
-                    Expanded(
-                      child: OverflowText(
-                        AppDate.day(journal.businessDate),
-                        style: text.dense.copyWith(color: colors.ink),
-                      ),
-                    ),
-                  ],
+                Text(
+                  AppDate.day(journal.businessDate),
+                  style: text.dense.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: AppSpace.xxs),
-                OverflowText(journal.text, style: text.dense, onTap: onOpen),
+                Text(journal.text, style: text.dense, softWrap: true),
               ],
             ),
           ),

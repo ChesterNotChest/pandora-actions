@@ -272,6 +272,437 @@ void main() {
     });
   });
 
+  group('独立滚动区域：区内拖动不移动整页，空白仍可刷新', () {
+    testWidgets('顶部/中段/末尾从区内拖动：只滚区内容，不刷新也不拖动页面', (tester) async {
+      int calls = 0;
+      final RefreshController refresh = RefreshController();
+      final ScrollController inner = ScrollController();
+      final ScrollController outer = ScrollController();
+      addTearDown(refresh.dispose);
+      addTearDown(inner.dispose);
+      addTearDown(outer.dispose);
+
+      await pumpPaper(
+        tester,
+        _independentRegionPage(
+          onRefresh: () async => calls += 1,
+          controller: refresh,
+          inner: inner,
+          outer: outer,
+          itemCount: 20,
+        ),
+      );
+
+      final Finder innerList = find.byKey(const Key('test-independent-list'));
+      final Offset start = tester.getCenter(innerList);
+      final Rect topBefore = tester.getRect(find.text('页面顶部'));
+
+      // 顶部：区域内有滚动余量，整次手势归区域，页面位移与刷新都为 0。
+      await dragVertically(tester, start, 130);
+      await tester.pumpAndSettle();
+      expect(inner.offset, 0);
+      expect(outer.offset, 0);
+      expect(refresh.state?.dragOffset ?? 0, 0);
+      expect(tester.getRect(find.text('页面顶部')), topBefore);
+      expect(calls, 0);
+
+      // 区内向上滚：真正有内容可看，外层页面仍不动。
+      await dragVertically(tester, start, -120);
+      await tester.pumpAndSettle();
+      expect(inner.offset, greaterThan(0));
+      expect(outer.offset, 0);
+      expect(calls, 0);
+
+      // 中段继续下拉：只回滚内层。
+      final double middle = inner.offset;
+      await dragVertically(tester, start, 40);
+      await tester.pumpAndSettle();
+      expect(inner.offset, lessThan(middle));
+      expect(outer.offset, 0);
+      expect(calls, 0);
+
+      // 末尾继续下拉：同样只由内层消费。
+      inner.jumpTo(inner.position.maxScrollExtent);
+      await tester.pump();
+      final double atEnd = inner.offset;
+      await dragVertically(tester, start, 50);
+      await tester.pumpAndSettle();
+      expect(inner.offset, lessThan(atEnd));
+      expect(outer.offset, 0);
+      expect(calls, 0);
+
+      // 页面空白起点下拉仍刷新：没有一刀切禁用刷新。
+      await dragVertically(
+        tester,
+        tester.getCenter(find.text('页面顶部')),
+        kPullToRefreshThreshold + 40,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+
+    testWidgets('独立滚动区内容不足一屏时不抢手势：从区内起点仍可刷新', (tester) async {
+      int calls = 0;
+      final ScrollController inner = ScrollController();
+      final ScrollController outer = ScrollController();
+      addTearDown(inner.dispose);
+      addTearDown(outer.dispose);
+
+      await pumpPaper(
+        tester,
+        _independentRegionPage(
+          onRefresh: () async => calls += 1,
+          inner: inner,
+          outer: outer,
+          itemCount: 1,
+          innerHeight: 100,
+        ),
+      );
+
+      final ScrollableState innerState = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const Key('test-independent-list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(innerState.position.maxScrollExtent, 0);
+      expect(inner.offset, 0);
+
+      await dragVertically(
+        tester,
+        tester.getCenter(find.byKey(const Key('test-independent-list'))),
+        kPullToRefreshThreshold + 40,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1, reason: '没有滚动余量时不应被标记区拦成死角');
+      expect(outer.offset, 0);
+    });
+
+    testWidgets('独立滚动区只让出纵向拖动：按钮点击与横向拖动仍正常', (tester) async {
+      int calls = 0;
+      int taps = 0;
+      final ScrollController inner = ScrollController();
+      final ScrollController outer = ScrollController();
+      addTearDown(inner.dispose);
+      addTearDown(outer.dispose);
+
+      await pumpPaper(
+        tester,
+        _independentRegionPage(
+          onRefresh: () async => calls += 1,
+          inner: inner,
+          outer: outer,
+          itemCount: 12,
+          leading: PaperButton(label: '区内按钮', onPressed: () => taps += 1),
+        ),
+      );
+
+      await tester.tap(find.text('区内按钮'));
+      await tester.pumpAndSettle();
+      expect(taps, 1, reason: '仲裁层只观察指针，不能抢走区内点击');
+      expect(calls, 0);
+
+      await dragHorizontally(tester, tester.getCenter(find.text('区内 0')), -80);
+      await tester.pumpAndSettle();
+      expect(calls, 0, reason: '横向拖动不属于纵向刷新');
+      expect(outer.offset, 0);
+    });
+
+    testWidgets('未标记的嵌套列表有滚动余量时起点也让位；页面空白处仍可刷新', (tester) async {
+      int calls = 0;
+      final ScrollController inner = ScrollController();
+      final ScrollController outer = ScrollController();
+      addTearDown(inner.dispose);
+      addTearDown(outer.dispose);
+
+      await pumpPaper(
+        tester,
+        _independentRegionPage(
+          onRefresh: () async => calls += 1,
+          inner: inner,
+          outer: outer,
+          itemCount: 20,
+          marked: false,
+        ),
+      );
+
+      // 内层与页面都在起点，但内层有真实的滚动余量：手势归内层，
+      // 不通过显式 marker 也应该让位。
+      await dragVertically(
+        tester,
+        tester.getCenter(find.byKey(const Key('test-independent-list'))),
+        kPullToRefreshThreshold + 40,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(inner.offset, 0);
+      expect(outer.offset, 0);
+
+      // 页面空白起点仍可刷新，说明并非全局禁用了刷新。
+      await dragVertically(
+        tester,
+        tester.getCenter(find.text('页面顶部')),
+        kPullToRefreshThreshold + 40,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+
+    testWidgets('未标记的嵌套列表没有滚动余量时仍可从区内起点刷新', (tester) async {
+      int calls = 0;
+      final ScrollController inner = ScrollController();
+      final ScrollController outer = ScrollController();
+      addTearDown(inner.dispose);
+      addTearDown(outer.dispose);
+
+      await pumpPaper(
+        tester,
+        _independentRegionPage(
+          onRefresh: () async => calls += 1,
+          inner: inner,
+          outer: outer,
+          itemCount: 1,
+          innerHeight: 100,
+          marked: false,
+        ),
+      );
+
+      final ScrollableState innerState = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const Key('test-independent-list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(innerState.position.maxScrollExtent, 0);
+
+      await dragVertically(
+        tester,
+        tester.getCenter(find.byKey(const Key('test-independent-list'))),
+        kPullToRefreshThreshold + 40,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(outer.offset, 0);
+    });
+
+    testWidgets('嵌套 SingleChildScrollView 有内容时在起点也让位，不拖整页', (tester) async {
+      int calls = 0;
+      final RefreshController refresh = RefreshController();
+      final ScrollController inner = ScrollController();
+      final ScrollController outer = ScrollController();
+      addTearDown(refresh.dispose);
+      addTearDown(inner.dispose);
+      addTearDown(outer.dispose);
+
+      await pumpPaper(
+        tester,
+        PullToRefresh(
+          controller: refresh,
+          onRefresh: () async => calls += 1,
+          child: ListView(
+            controller: outer,
+            children: <Widget>[
+              const SizedBox(height: 100, child: Center(child: Text('页面顶部'))),
+              SizedBox(
+                height: 220,
+                child: SingleChildScrollView(
+                  key: const Key('test-nested-single-child'),
+                  controller: inner,
+                  child: Column(
+                    children: <Widget>[
+                      for (int i = 0; i < 20; i++)
+                        SizedBox(
+                          height: 48,
+                          child: Center(child: Text('内层 $i')),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 1200),
+            ],
+          ),
+        ),
+      );
+
+      final Offset start = tester.getCenter(
+        find.byKey(const Key('test-nested-single-child')),
+      );
+      await dragVertically(tester, start, 120);
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(inner.offset, 0);
+      expect(outer.offset, 0);
+      expect(refresh.state?.dragOffset ?? 0, 0);
+
+      await dragVertically(tester, start, -120);
+      await tester.pumpAndSettle();
+      expect(inner.offset, greaterThan(0));
+      expect(outer.offset, 0);
+      expect(calls, 0);
+    });
+
+    testWidgets('OverflowStack 有溢出时在顶部下拉也只滚本条，不移动整页', (tester) async {
+      int calls = 0;
+      final RefreshController refresh = RefreshController();
+      final ScrollController stackScroll = ScrollController();
+      final ScrollController outer = ScrollController();
+      addTearDown(refresh.dispose);
+      addTearDown(stackScroll.dispose);
+      addTearDown(outer.dispose);
+
+      await pumpPaper(
+        tester,
+        PullToRefresh(
+          controller: refresh,
+          onRefresh: () async => calls += 1,
+          child: ListView(
+            controller: outer,
+            children: <Widget>[
+              const SizedBox(height: 100, child: Center(child: Text('页面顶部'))),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.fieldPage),
+                child: OverflowStack(
+                  key: const Key('test-overflow-stack'),
+                  controller: stackScroll,
+                  maxHeight: 180,
+                  children: <Widget>[
+                    for (int i = 0; i < 10; i++)
+                      SizedBox(height: 48, child: Center(child: Text('格内 $i'))),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 1200),
+            ],
+          ),
+        ),
+      );
+
+      final ScrollableState stackState = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const Key('test-overflow-stack')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(stackState.position.maxScrollExtent, greaterThan(0));
+
+      final Offset start = tester.getCenter(
+        find.byKey(const Key('test-overflow-stack')),
+      );
+      await dragVertically(tester, start, 120);
+      await tester.pumpAndSettle();
+      expect(stackScroll.offset, 0);
+      expect(outer.offset, 0);
+      expect(refresh.state?.dragOffset ?? 0, 0);
+      expect(calls, 0);
+
+      await dragVertically(tester, start, -120);
+      await tester.pumpAndSettle();
+      expect(stackScroll.offset, greaterThan(0));
+      expect(outer.offset, 0);
+      expect(calls, 0);
+    });
+
+    testWidgets('单层独立长文本从顶部下拉不刷新，空白仍能刷新', (tester) async {
+      int calls = 0;
+      final RefreshController refresh = RefreshController();
+      addTearDown(refresh.dispose);
+      await pumpPaper(
+        tester,
+        PullToRefresh(
+          controller: refresh,
+          onRefresh: () async => calls++,
+          child: Column(
+            children: <Widget>[
+              ReadOnlyText(
+                List<String>.filled(50, '完整正文必须独立滚动阅读。').join('\n'),
+                maxHeight: 180,
+                selectable: false,
+              ),
+              const Expanded(child: SizedBox(key: Key('reader-page-blank'))),
+            ],
+          ),
+        ),
+      );
+      final Finder reader = find.byType(ReadOnlyText);
+      final ScrollableState scroll = tester.state<ScrollableState>(
+        find.descendant(of: reader, matching: find.byType(Scrollable)).first,
+      );
+      expect(scroll.position.maxScrollExtent, greaterThan(0));
+      await dragVertically(tester, tester.getCenter(reader), 120);
+      await tester.pumpAndSettle();
+      expect(calls, 0);
+      expect(refresh.state?.dragOffset ?? 0, 0);
+      await dragVertically(tester, tester.getCenter(reader), -120);
+      await tester.pumpAndSettle();
+      expect(scroll.position.pixels, greaterThan(0));
+      expect(calls, 0);
+      await dragVertically(
+        tester,
+        tester.getCenter(find.byKey(const Key('reader-page-blank'))),
+        120,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+
+    testWidgets('SingleChildScrollView 已离开起点：下拉只回滚，不刷新也不拖动页面', (tester) async {
+      int calls = 0;
+      final RefreshController refresh = RefreshController();
+      final ScrollController scroll = ScrollController();
+      addTearDown(refresh.dispose);
+      addTearDown(scroll.dispose);
+
+      await pumpPaper(
+        tester,
+        PullToRefresh(
+          controller: refresh,
+          onRefresh: () async => calls += 1,
+          child: SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: <Widget>[
+                const SizedBox(height: 200, child: Center(child: Text('顶部'))),
+                const SizedBox(height: 1800),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(scroll.offset, greaterThan(0));
+
+      // 非 sliver viewport 也按真实滚动位置判定：中段下拉只回滚。
+      await dragVertically(tester, const Offset(210, 300), 120);
+      await tester.pumpAndSettle();
+      expect(calls, 0, reason: '页面已离开起点，不得同时触发刷新');
+      expect(refresh.state?.dragOffset ?? 0, 0);
+      expect(scroll.offset, lessThan(400));
+
+      // 回到起点后一个新的下拉手势仍可刷新。
+      scroll.jumpTo(0);
+      await tester.pump();
+      await dragVertically(
+        tester,
+        const Offset(210, 300),
+        kPullToRefreshThreshold + 40,
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+    });
+  });
+
   group('排序把手独占手势', () {
     testWidgets('从把手开始的拖动只重排，不触发刷新', (tester) async {
       int calls = 0;
@@ -549,10 +980,61 @@ void main() {
       expect(find.text('2026.09.01 周二'), findsOneWidget);
     });
 
-    testWidgets('无上下文无动作时收紧空栏占位', (tester) async {
+    testWidgets('无上下文无动作时仍保留标准高度的真实页眉区域', (tester) async {
       await pumpPaper(tester, const PageHeader());
-      final Size size = tester.getSize(find.byType(PageHeader));
-      expect(size.height, lessThan(24));
+      final Finder header = find.byType(PageHeader);
+      expect(header, findsOneWidget);
+      // 52 内容区 + 8 顶部留白；不是 4 / 0。
+      expect(PageHeader.contentHeight, greaterThanOrEqualTo(48));
+      expect(PageHeader.standardHeight, 60);
+      expect(tester.getSize(header).height, PageHeader.standardHeight);
+      expect(
+        const PageHeader().preferredSize.height,
+        PageHeader.standardHeight,
+      );
+      // 兼容参数不能再把空页眉压扁。
+      expect(
+        const PageHeader(denseWhenEmpty: false).preferredSize.height,
+        PageHeader.standardHeight,
+      );
+
+      // 空页眉只有纸面留白：没有栏目名、占位图标、刷新/更多菜单。
+      expect(
+        find.descendant(of: header, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: header, matching: find.byType(PaperIconButton)),
+        findsNothing,
+      );
+      expect(find.text('主页'), findsNothing);
+      expect(find.text('视图'), findsNothing);
+      expect(find.text('日志'), findsNothing);
+      expect(find.text('AI 分析'), findsNothing);
+      expect(find.text('我的'), findsNothing);
+      expect(find.text('刷新'), findsNothing);
+      expect(find.text('更多'), findsNothing);
+    });
+
+    testWidgets('必要返回导航可点且命中范围不小于标准触点', (tester) async {
+      int backs = 0;
+      await pumpPaper(
+        tester,
+        PageHeader(showBack: true, onBack: () => backs += 1),
+      );
+      final Finder back = find.byTooltip('返回上一页');
+      expect(back, findsOneWidget);
+      final Size hit = tester.getSize(find.byType(PaperIconButton));
+      expect(hit.width, greaterThanOrEqualTo(AppIconSize.headerHit));
+      expect(hit.height, greaterThanOrEqualTo(AppIconSize.headerHit));
+
+      await tester.tap(back);
+      await tester.pump();
+      expect(backs, 1);
+      // 返回页眉不额外生成栏目名、刷新或更多菜单。
+      expect(find.text('任务详情'), findsNothing);
+      expect(find.text('刷新'), findsNothing);
+      expect(find.text('更多'), findsNothing);
     });
 
     testWidgets('仅承载必要返回导航、具体业务上下文与页面动作', (tester) async {
@@ -573,10 +1055,18 @@ void main() {
       );
       // 具体任务名保留。
       expect(find.text('整理九月复盘材料'), findsOneWidget);
-      // 不出现页面类型标题。
+      // 不出现页面类型标题或栏目名。
       expect(find.text('任务详情'), findsNothing);
       expect(find.text('主页'), findsNothing);
+      expect(find.text('视图'), findsNothing);
+      expect(find.text('日志'), findsNothing);
+      expect(find.text('AI 分析'), findsNothing);
       expect(find.text('我的'), findsNothing);
+      // 页面眉有动作时仍是标准高度，内容不被压扁。
+      expect(
+        tester.getSize(find.byType(PageHeader)).height,
+        PageHeader.standardHeight,
+      );
 
       await tester.tap(find.byType(PaperIconButton));
       await tester.pump();
@@ -632,6 +1122,48 @@ void main() {
       expect(semantics.properties.enabled, isFalse);
     });
   });
+}
+
+/// 页面级列表 + 固定高度独立滚动区，供刷新仲裁用例复用。
+Widget _independentRegionPage({
+  required Future<void> Function() onRefresh,
+  required ScrollController inner,
+  required ScrollController outer,
+  RefreshController? controller,
+  int itemCount = 20,
+  double innerHeight = 220,
+  bool marked = true,
+  Widget? leading,
+}) {
+  final Widget region = SizedBox(
+    height: innerHeight,
+    child: ListView(
+      key: const Key('test-independent-list'),
+      controller: inner,
+      children: <Widget>[
+        if (leading != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+            child: leading,
+          ),
+        for (int i = 0; i < itemCount; i++)
+          SizedBox(height: 48, child: Center(child: Text('区内 $i'))),
+      ],
+    ),
+  );
+
+  return PullToRefresh(
+    controller: controller,
+    onRefresh: onRefresh,
+    child: ListView(
+      controller: outer,
+      children: <Widget>[
+        const SizedBox(height: 100, child: Center(child: Text('页面顶部'))),
+        if (marked) IndependentScrollRegion(child: region) else region,
+        const SizedBox(height: 1200),
+      ],
+    ),
+  );
 }
 
 /// 测试用的显式失败类型（不是生产回退，只是构造失败分支）。

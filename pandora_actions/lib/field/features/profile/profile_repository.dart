@@ -124,7 +124,7 @@ class UnavailableProfileSession implements ProfileSessionPort {
 
   @override
   Future<void> clearLocalSession() async {
-    throw BackendUnavailable('清理本机登录信息', detail: detail);
+    throw BackendUnavailable('完成退出', detail: detail);
   }
 
   @override

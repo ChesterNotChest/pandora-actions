@@ -237,12 +237,18 @@ class _FieldLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
+    // 3 个中文字在 1.3 字号下已接近 56 宽；固定 56 会让「登录名」贴住值。
+    // 标签列随系统字号等比放宽，保持列对齐且留出稳定的图文间距。
+    final double labelWidth = 56 * MediaQuery.textScalerOf(context).scale(1);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xxs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SizedBox(width: 56, child: Text(label, style: text.nav)),
+          SizedBox(
+            width: labelWidth,
+            child: Text(label, style: text.nav),
+          ),
           Expanded(
             child: fullText
                 ? AdminOverflowText(

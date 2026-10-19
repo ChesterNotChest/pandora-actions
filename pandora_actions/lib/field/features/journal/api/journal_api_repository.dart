@@ -225,8 +225,7 @@ class JournalApiRepository implements JournalRepository {
     return JournalEntry(
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: FieldApiMapping.businessDateOf(date),
-      workedText: decoded.workedText,
-      planText: decoded.planText,
+      body: decoded.body,
       references: decoded.references,
     );
   }
@@ -239,9 +238,7 @@ class JournalApiRepository implements JournalRepository {
       );
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
-    final String preview = decoded.workedText.isNotEmpty
-        ? decoded.workedText
-        : decoded.planText;
+    final String preview = decoded.body;
     return JournalSummary(
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: FieldApiMapping.businessDateOf(date),
@@ -256,6 +253,12 @@ class JournalApiRepository implements JournalRepository {
       title: task.name ?? '',
       status: status,
       unknownStatusLabel: task.status?.value,
+      startDate: task.startTime == null
+          ? null
+          : FieldApiMapping.businessDateOf(task.startTime!),
+      endDate: task.endTime == null
+          ? null
+          : FieldApiMapping.businessDateOf(task.endTime!),
     );
   }
 
@@ -370,9 +373,8 @@ class JournalApiRepository implements JournalRepository {
     for (final MapEntry<String, String> entry in messages.entries) {
       switch (entry.key) {
         case 'content':
-          fieldMessages[JournalField.worked] = entry.value;
-        case 'plan':
-          fieldMessages[JournalField.plan] = entry.value;
+        case 'body':
+          fieldMessages[JournalField.body] = entry.value;
       }
     }
     return JournalFailure(
@@ -384,15 +386,14 @@ class JournalApiRepository implements JournalRepository {
 }
 
 extension on JournalEntry {
-  /// 保留原文、两段、引用与服务端 id，仅替换报告状态。
+  /// 保留正文、引用与服务端 id，仅替换报告状态。
   JournalEntry copyWithReport({
     required JournalReportState state,
     String? message,
   }) => JournalEntry(
     id: id,
     businessDate: businessDate,
-    workedText: workedText,
-    planText: planText,
+    body: body,
     references: references,
     reportState: state,
     reportMessage: message,

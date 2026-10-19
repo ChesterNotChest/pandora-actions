@@ -6,22 +6,16 @@ import 'package:flutter/foundation.dart';
 /// 团队数、目标数、绿墙。这里**刻意不定义任务统计与效率指标** —— 首页不展示
 /// 任务总数、进行中任务数、已关闭任务数，也不引入完成率、效率一类未确认的度量。
 enum HomeMetricId {
-  activeHeadcount(label: '在岗人数', sourceNote: '在岗员工人数；离职人员不计。'),
-  departmentCount(label: '部门数', sourceNote: '现有部门数；已删除部门不计。'),
-  teamCount(label: '团队数', sourceNote: '现有团队数；按团队个数计，成员多少不影响；已删除团队不计。'),
-  goalCount(label: '目标数', sourceNote: '现有目标数；已归档目标仍计入，已删除目标不计。'),
-  journalWall(label: '绿墙', sourceNote: '每天保存的日志数。');
+  activeHeadcount(label: '在岗人数'),
+  departmentCount(label: '部门数'),
+  teamCount(label: '团队数'),
+  goalCount(label: '目标数'),
+  journalWall(label: '绿墙');
 
-  const HomeMetricId({required this.label, required this.sourceNote});
+  const HomeMetricId({required this.label});
 
   /// 指标名称（页面标题文字）。
   final String label;
-
-  /// 该项计数的业务口径说明，直接显示在卡面上。
-  ///
-  /// 面向普通管理用户，只写业务含义（谁计、谁不计）：`DISABLED`、逻辑删除、
-  /// 聚合方式这类实现术语留在端口契约（`admin_home_repository.dart`）里，不进入产品文案。
-  final String sourceNote;
 
   /// 以计数卡呈现的四项；绿墙是按日聚合，单独呈现，不套用计数卡。
   static const List<HomeMetricId> countMetrics = <HomeMetricId>[
@@ -90,33 +84,32 @@ class MetricFailure {
       );
 
   /// 读取超时。
-  factory MetricFailure.timeout(Duration timeout, {required String label}) =>
-      MetricFailure(
-        kind: MetricFailureKind.timeout,
-        message: '$label读取超过 ${timeout.inSeconds} 秒仍未返回，该指标暂不可用。',
-      );
+  factory MetricFailure.timeout() => const MetricFailure(
+    kind: MetricFailureKind.timeout,
+    message: '读取时间过长，该指标暂不可用，请稍后重试。',
+  );
 
   /// 读数不可信（格式/口径问题），不把它当成 0。
-  factory MetricFailure.invalidRead(String message, {Object? cause}) =>
-      MetricFailure(
-        kind: MetricFailureKind.invalidRead,
-        message: '$message，该指标暂不可用。',
-        cause: cause,
-      );
+  ///
+  /// 原始读数或异常只进入 [cause]，不展示到界面。
+  factory MetricFailure.invalidRead({Object? cause}) => MetricFailure(
+    kind: MetricFailureKind.invalidRead,
+    message: '暂时无法确认该指标，请稍后重试。',
+    cause: cause,
+  );
 
   /// 页面不可见导致取消。
-  factory MetricFailure.cancelled(String label) => MetricFailure(
+  factory MetricFailure.cancelled() => const MetricFailure(
     kind: MetricFailureKind.cancelled,
-    message: '$label读取已取消：离开页面后停止读取，返回后可重新读取。',
+    message: '读取已中断，请重试。',
   );
 
   /// 未分类失败；不把内部异常文字直接当作结论展示。
-  factory MetricFailure.unexpected(Object error, {required String label}) =>
-      MetricFailure(
-        kind: MetricFailureKind.unexpected,
-        message: '$label读取失败，未取得真实数值，该指标暂不可用。',
-        cause: error,
-      );
+  factory MetricFailure.unexpected(Object error) => MetricFailure(
+    kind: MetricFailureKind.unexpected,
+    message: '读取失败，该指标暂不可用，请稍后重试。',
+    cause: error,
+  );
 
   final MetricFailureKind kind;
 

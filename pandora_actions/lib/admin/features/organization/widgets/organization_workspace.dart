@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:pandora_actions/admin/shell/admin_long_text.dart';
 import 'package:pandora_actions/core/auth/auth.dart' show AuthSessionController;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/runtime/runtime.dart';
@@ -11,7 +10,6 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_controller.dart';
 import '../organization_failure.dart';
-import '../organization_policy.dart';
 import 'organization_common.dart';
 import 'organization_detail_panel.dart';
 import 'organization_dialogs.dart';
@@ -27,9 +25,22 @@ import 'organization_tree_panel.dart';
 ///
 /// 工作区外边距由管理端外壳的 `AdminWorkArea`（24 逻辑像素）提供，本页不再叠加。
 class OrganizationWorkspace extends StatefulWidget {
-  const OrganizationWorkspace({super.key, required this.controller});
+  const OrganizationWorkspace({
+    super.key,
+    required this.controller,
+    this.onOpenPersonnel,
+    this.onReturn,
+    this.returnLabel = '返回人员详情',
+  });
 
   final AdminOrganizationController controller;
+
+  /// 从成员行进入人员详情；返回后页面负责刷新组织关系。
+  final Future<void> Function(String userId)? onOpenPersonnel;
+
+  /// 从人员详情进入时提供明确可点击的返回动作。
+  final VoidCallback? onReturn;
+  final String returnLabel;
 
   /// 并排布局所需的最小可用宽度（低于它改为上下堆叠）。
   static const double sideBySideMinWidth = 820;
@@ -105,13 +116,22 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
           key: OrganizationKeys.workspace,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ScopeBar(controller: widget.controller),
+            _ScopeBar(
+              controller: widget.controller,
+              onReturn: widget.onReturn,
+              returnLabel: widget.returnLabel,
+            ),
             if (hasBanners) ...[
               const SizedBox(height: AppSpace.sm),
               _FeedbackBanners(controller: widget.controller),
             ],
             const SizedBox(height: AppSpace.sm),
-            Expanded(child: _WorkspaceBody(controller: widget.controller)),
+            Expanded(
+              child: _WorkspaceBody(
+                controller: widget.controller,
+                onOpenPersonnel: widget.onOpenPersonnel,
+              ),
+            ),
           ],
         );
       },
@@ -125,9 +145,10 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
 /// 与本页“两栏各自区内滚动”的有界布局冲突。刷新中提示在这里按同一语义给出
 /// （轻量、不遮旧内容、不把旧数据标为已更新）。
 class _WorkspaceBody extends StatelessWidget {
-  const _WorkspaceBody({required this.controller});
+  const _WorkspaceBody({required this.controller, this.onOpenPersonnel});
 
   final AdminOrganizationController controller;
+  final Future<void> Function(String userId)? onOpenPersonnel;
 
   @override
   Widget build(BuildContext context) {
@@ -137,20 +158,25 @@ class _WorkspaceBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (controller.isRefreshing) const _RefreshingLine(),
-          Expanded(child: _MasterDetail(controller: controller)),
+          Expanded(
+            child: _MasterDetail(
+              controller: controller,
+              onOpenPersonnel: onOpenPersonnel,
+            ),
+          ),
         ],
       );
     }
     return AsyncRegion(
       phase: controller.phase,
-      loadingLabel: '正在读取组织架构',
-      errorTitle: '组织架构读取失败',
+      loadingLabel: '正在加载组织架构',
+      errorTitle: '组织架构加载失败',
       errorMessage: controller.loadFailure?.userMessage,
       onRetry: controller.retry,
       deniedTitle: '没有访问组织架构的权限',
       deniedMessage: controller.loadFailure?.userMessage,
-      emptyTitle: '当前查看范围内没有部门',
-      emptyMessage: '组织树按查看权限呈现：本次读取成功，但没有可见的部门节点。',
+      emptyTitle: '当前没有部门',
+      emptyMessage: null,
       emptyAction: canCreateDepartment
           ? PaperButton(
               key: OrganizationKeys.emptyCreateDepartment,
@@ -177,7 +203,7 @@ class _RefreshingLine extends StatelessWidget {
     final text = AppTheme.text(context);
     return Semantics(
       liveRegion: true,
-      label: '正在重新读取组织架构',
+      label: '正在刷新组织架构',
       child: Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.xs),
         child: Row(
@@ -189,7 +215,7 @@ class _RefreshingLine extends StatelessWidget {
             ),
             const SizedBox(width: AppSpace.iconText),
             Text(
-              '正在重新读取组织架构…',
+              '正在刷新组织架构…',
               style: text.dense.copyWith(color: colors.inkMuted),
             ),
           ],
@@ -201,9 +227,10 @@ class _RefreshingLine extends StatelessWidget {
 
 /// 主从布局：并排或上下堆叠，均由可用宽度与文字缩放决定。
 class _MasterDetail extends StatelessWidget {
-  const _MasterDetail({required this.controller});
+  const _MasterDetail({required this.controller, this.onOpenPersonnel});
 
   final AdminOrganizationController controller;
+  final Future<void> Function(String userId)? onOpenPersonnel;
 
   @override
   Widget build(BuildContext context) {
@@ -219,14 +246,18 @@ class _MasterDetail extends StatelessWidget {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // 组织树是浏览主体：堆叠时不再让它只占 2/5。1:1 给树列表留出
+                  // 可浏览的高度（1024×768、1.3 字号下从不足一行提升到两行以上），
+                  // 详情仍在自身区域内滚动、动作区固定在底部。
                   Expanded(
-                    flex: 2,
                     child: OrganizationTreePanel(controller: controller),
                   ),
                   const SizedBox(height: AppSpace.md),
                   Expanded(
-                    flex: 3,
-                    child: OrganizationDetailPanel(controller: controller),
+                    child: OrganizationDetailPanel(
+                      controller: controller,
+                      onOpenPersonnel: onOpenPersonnel,
+                    ),
                   ),
                 ],
               )
@@ -239,7 +270,10 @@ class _MasterDetail extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpace.lg),
                   Expanded(
-                    child: OrganizationDetailPanel(controller: controller),
+                    child: OrganizationDetailPanel(
+                      controller: controller,
+                      onOpenPersonnel: onOpenPersonnel,
+                    ),
                   ),
                 ],
               );
@@ -253,11 +287,17 @@ class _MasterDetail extends StatelessWidget {
   }
 }
 
-/// 当前登录身份与维护范围：查看范围与维护范围分开写明。
+/// 当前登录身份、组织数量及可执行入口。
 class _ScopeBar extends StatelessWidget {
-  const _ScopeBar({required this.controller});
+  const _ScopeBar({
+    required this.controller,
+    this.onReturn,
+    this.returnLabel = '返回人员详情',
+  });
 
   final AdminOrganizationController controller;
+  final VoidCallback? onReturn;
+  final String returnLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -266,10 +306,6 @@ class _ScopeBar extends StatelessWidget {
     final viewer = controller.viewer;
     final policy = controller.policy;
     final snapshot = controller.snapshot;
-    final lines = <String>[
-      if (policy != null) policy.scopeSummary else '正在读取会话身份与维护资格…',
-      if (policy != null) OrganizationPolicy.scopeSeparationNote,
-    ];
     return PaperCard(
       key: OrganizationKeys.scopeBar,
       padding: const EdgeInsets.all(AppSpace.sm),
@@ -287,32 +323,31 @@ class _ScopeBar extends StatelessWidget {
                     Expanded(
                       child: OrganizationEllipsisText(
                         viewer == null
-                            ? '会话身份读取中'
+                            ? '正在加载身份…'
                             : '${viewer.displayName} · ${viewer.position.label}',
                         style: text.nav,
                       ),
                     ),
                     if (snapshot != null)
                       Text(
-                        '可见 ${snapshot.departments.length} 个部门 / ${snapshot.teamCount} 个团队',
+                        '${snapshot.departments.length} 个部门 / ${snapshot.teamCount} 个团队',
                         style: text.dense.copyWith(color: colors.inkMuted),
                       ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.xxs),
-                for (final line in lines)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                    // 维护范围说明可能很长：用管理端只读阅读组件，超长时区内滚动到末尾。
-                    child: AdminScrollableText(
-                      text: line,
-                      style: text.dense.copyWith(color: colors.inkMuted),
-                      maxHeight: 120,
-                    ),
-                  ),
               ],
             ),
           ),
+          if (onReturn != null) ...[
+            const SizedBox(width: AppSpace.sm),
+            PaperButton(
+              key: OrganizationKeys.returnToOrigin,
+              label: returnLabel,
+              icon: PaperGlyph.back,
+              variant: PaperButtonVariant.secondary,
+              onPressed: onReturn,
+            ),
+          ],
           if (policy?.canCreateDepartment ?? false) ...[
             const SizedBox(width: AppSpace.sm),
             PaperButton(
@@ -349,16 +384,16 @@ class _FeedbackBanners extends StatelessWidget {
           OrganizationNoticeBlock(
             key: OrganizationKeys.refreshFailure,
             lines: <String>[
-              '重新读取组织架构失败：${refreshFailure.userMessage}',
-              '已保留原有内容；可再次重新读取。',
+              '刷新组织架构失败：${refreshFailure.userMessage}',
+              '已保留当前内容；可再次刷新。',
             ],
             icon: PaperGlyph.warning,
             tone: OrganizationNoticeTone.danger,
-            semanticLabel: '重新读取失败',
+            semanticLabel: '刷新失败',
             trailing: PaperIconButton(
               glyph: PaperGlyph.refreshHint,
-              semanticLabel: '再次重新读取组织架构',
-              tooltip: '重新读取',
+              semanticLabel: '再次刷新组织架构',
+              tooltip: '刷新',
               enabled: !controller.isBusy,
               onPressed: controller.isBusy ? null : controller.refresh,
             ),
@@ -370,8 +405,8 @@ class _FeedbackBanners extends StatelessWidget {
             key: OrganizationKeys.actionFeedback,
             lines: <String>[
               actionFailure.kind == FailureKind.forbidden
-                  ? '服务端拒绝了该组织维护操作：'
-                  : '组织维护操作失败：',
+                  ? '你没有该操作权限：'
+                  : '操作未完成：',
               actionFailure.userMessage,
             ],
             icon: PaperGlyph.warning,

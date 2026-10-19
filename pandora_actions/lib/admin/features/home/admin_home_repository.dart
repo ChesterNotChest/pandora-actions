@@ -9,7 +9,7 @@ import 'admin_home_models.dart';
 class BackendUnavailable implements Exception {
   const BackendUnavailable([this.message = defaultMessage]);
 
-  static const String defaultMessage = '后端数据接口尚未接入，该指标暂不可用；不会显示模拟数据。';
+  static const String defaultMessage = '数据暂不可用，请稍后重试。';
 
   final String message;
 

@@ -7,7 +7,7 @@ import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'support.dart';
 
 void main() {
-  test('home 三个已接板块用真实路径/头读取并映射，缺失公司任务能力如实失败', () async {
+  test('home 四格用真实路径/头读取：右上即将到期、左下关联、右下今天', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
@@ -25,6 +25,27 @@ void main() {
               },
             ],
           });
+        case '/api/tasks/assigned/upcoming-home':
+          return jsonResponse(<Object?>[
+            <String, Object?>{
+              'id': 51,
+              'name': '今天到期的关闭任务',
+              'status': 'CLOSED',
+              'source': 'COMPANY',
+              'creatorId': 7,
+              'startTime': '2026-10-01T00:00:00',
+              'endTime': '2026-10-17T18:00:00',
+            },
+            <String, Object?>{
+              'id': 52,
+              'name': '明天到期的进行中任务',
+              'status': 'IN_PROGRESS',
+              'source': 'COMPANY',
+              'creatorId': 7,
+              'startTime': '2026-10-01T00:00:00',
+              'endTime': '2026-10-18T18:00:00',
+            },
+          ]);
         case '/api/tasks/assigned/home':
           return jsonResponse(<Object?>[
             <String, Object?>{
@@ -37,7 +58,7 @@ void main() {
               'endTime': '2026-10-08T18:00:00',
             },
           ]);
-        case '/api/journals/recent':
+        case '/api/journals':
           return jsonResponse(<String, Object?>{
             'items': <Object?>[
               <String, Object?>{
@@ -48,7 +69,7 @@ void main() {
               },
             ],
             'page': 0,
-            'size': 10,
+            'size': 1,
             'total': 1,
             'last': true,
           });
@@ -57,17 +78,26 @@ void main() {
     });
     final api = await harness.build();
     addTearDown(harness.dispose);
-    final HomeApiRepository repository = HomeApiRepository(api);
+    final HomeApiRepository repository = HomeApiRepository(
+      api,
+      clock: _FixedClock(DateTime.utc(2026, 10, 17, 2)),
+    );
 
     final List<HomeGoalSummary> goals = await repository.loadCompanyGoals();
     expect(goals.single.id, '11');
     expect(goals.single.text, '成为更好的团队');
     expect(goals.single.state, HomeGoalState.ongoing);
 
-    final List<HomeTaskSummary> tasks = await repository.loadMyRelatedTasks();
-    expect(tasks.single.id, '21');
-    expect(tasks.single.status.label, '进行中');
-    expect(tasks.single.dueAt, DateTime(2026, 10, 8));
+    final List<HomeTaskSummary> upcoming = await repository
+        .loadCompanyTopTasks();
+    expect(upcoming.map((HomeTaskSummary t) => t.id), <String>['51', '52']);
+    expect(upcoming.first.status.label, '已关闭');
+    expect(upcoming.first.dueAt, DateTime(2026, 10, 17));
+
+    final List<HomeTaskSummary> related = await repository.loadMyRelatedTasks();
+    expect(related.single.id, '21');
+    expect(related.single.status.label, '进行中');
+    expect(related.single.dueAt, DateTime(2026, 10, 8));
 
     final List<HomeJournalSummary> journals = await repository
         .loadRecentJournals();
@@ -75,21 +105,22 @@ void main() {
     expect(journals.single.text, '今天的原文');
     expect(journals.single.businessDate, DateTime(2026, 10, 17));
 
-    await expectLater(
-      repository.loadCompanyTopTasks(),
-      throwsA(isA<FieldHomeUnavailable>()),
-    );
-
-    expect(harness.requests.length, 3);
+    expect(harness.requests.length, 4);
     for (final http.Request request in harness.requests) {
       expect(request.headers['Authorization'], 'Bearer test-token');
     }
-    final http.Request recent = harness.requests.firstWhere(
-      (http.Request r) => r.url.path == '/api/journals/recent',
+    final http.Request journal = harness.requests.firstWhere(
+      (http.Request r) => r.url.path == '/api/journals',
     );
-    expect(recent.url.queryParameters['creatorId'], '42');
-    expect(recent.url.queryParameters['page'], '0');
-    expect(recent.url.queryParameters['size'], '10');
+    expect(journal.url.queryParameters['creatorId'], '42');
+    expect(journal.url.queryParameters['start'], '2026-10-17');
+    expect(journal.url.queryParameters['end'], '2026-10-17');
+    expect(journal.url.queryParameters['page'], '0');
+    expect(journal.url.queryParameters['size'], '1');
+    final http.Request upcomingRequest = harness.requests.firstWhere(
+      (http.Request r) => r.url.path == '/api/tasks/assigned/upcoming-home',
+    );
+    expect(upcomingRequest.method, 'GET');
   });
 
   test('home 403 映射为权限失败且不返回空结果', () async {
@@ -112,4 +143,13 @@ void main() {
       ),
     );
   });
+}
+
+class _FixedClock extends FieldHomeClock {
+  const _FixedClock(this._now);
+
+  final DateTime _now;
+
+  @override
+  DateTime now() => _now;
 }

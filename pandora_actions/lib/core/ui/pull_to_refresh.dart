@@ -19,10 +19,13 @@ const double kPullToRefreshThreshold = 72;
 ///
 /// 手势边界（`frontend--design-language`）：
 /// - 只接收「页面主内容已在纵向起点之后的继续下拉」；
-/// - 手势起始时若命中内层内容且该内层仍能向纵向起点滚动，本次手势**只由内层消费**，
-///   滚到起点后也不在同一次手势中改为刷新；
-/// - 主内容与命中的内层均已在起点时，新的下拉手势由本组件接收
-///   （触点位于卡片内同样有效，不要求只能在空白处下拉）；
+/// - 手势起始时若命中内层纵向滚动内容，本次手势**只由内层消费**：
+///   内层已离开起点时只回滚；内层仍有滚动余量时即使停在起点也整次让给内层，
+///   不移动整页、不触发刷新（含 `SingleChildScrollView` 等非 sliver viewport）；
+/// - 手势起始处的滚动链上只有页面主内容、且它在纵向起点时，新的下拉手势
+///   由本组件接收（触点位于卡片内同样有效，不要求只能在空白处下拉）；
+/// - [IndependentScrollRegion] 可显式标记没有外层纵向滚动视图的独立区域
+///   （例如页内的引用 Tag 云），只要区内容有滚动余量同样整次让位；
 /// - 未达阈值释放 → 撤回提示且**不发请求**；
 /// - 内容不足一屏 / 空结果 / 首取失败同样可触发（空内容也能接收手势）；
 /// - 排序把手用 [DragHandleGate] 声明独占时，本组件让位。
@@ -88,6 +91,17 @@ class _PullToRefreshState extends State<PullToRefresh>
   bool _deferGesture = false;
   bool _pulling = false;
   int _generation = 0;
+
+  /// 子树中所有纵向滚动视图（含 SingleChildScrollView 等非 sliver viewport）。
+  ///
+  /// 这些 viewport 不一定继承 `RenderViewportBase`，只靠命中路径读不到它们的
+  /// 已滚动位置；用滚动通知记录状态，按下时再沿命中路径的祖先链确认触点
+  /// 落在哪一层滚动视图内。内外层都有可滚动余量时，内层独立消费整次拖动。
+  final Set<ScrollableState> _trackedScrollables = <ScrollableState>{};
+
+  /// 通知的 `context` 与滚动视图一一对应；缓存可避免每个滚动帧都向上找 State。
+  final Map<BuildContext, ScrollableState> _scrollableByContext =
+      <BuildContext, ScrollableState>{};
 
   bool get _active =>
       widget.onRefresh != null && widget.enabled && widget.isVisible;
@@ -201,6 +215,95 @@ class _PullToRefreshState extends State<PullToRefresh>
     }
   }
 
+  /// 记录子树内所有纵向滚动视图（含内层与 SingleChildScrollView）。
+  ///
+  /// 不按 `depth` 筛选：`depth` 也会被横向 PageView 等非纵向 viewport 增加，
+  /// 不能据此判断「内层纵向列表」。真正的内外层关系在按下时沿命中路径的
+  /// 祖先链读取，只有链上的滚动视图才参与本次手势归属。
+  bool _onScrollNotification(ScrollNotification notification) =>
+      _trackScrollable(notification.context);
+
+  /// 首次布局 / 尺寸变化也会报告滚动范围。
+  ///
+  /// 不能只等用户滚动后才登记：页面刚打开、内层还在起点时，也要能判断
+  /// 「这里是否还有可滚动余量」，否则第一次从内层下拉仍会误触整页刷新。
+  bool _onScrollMetricsNotification(ScrollMetricsNotification notification) =>
+      _trackScrollable(notification.context);
+
+  bool _trackScrollable(BuildContext? context) {
+    if (context == null) return false;
+    ScrollableState? scrollable = _scrollableByContext[context];
+    if (scrollable == null || !scrollable.mounted) {
+      scrollable = context.findAncestorStateOfType<ScrollableState>();
+      if (scrollable == null) return false;
+      _scrollableByContext[context] = scrollable;
+    }
+    final ScrollPosition position = scrollable.position;
+    if (!position.hasPixels ||
+        !position.hasContentDimensions ||
+        position.axis != Axis.vertical) {
+      return false;
+    }
+    _trackedScrollables.add(scrollable);
+    return false;
+  }
+
+  /// 触点是否应把本次纵向拖动整次让给滚动视图。
+  ///
+  /// 沿最深命中目标向上收集**命中链上的**滚动视图：
+  /// - 任一已离开起点的滚动视图 → 让位（本次只回滚，不刷新）；
+  /// - 链上多于一个仍有滚动余量的纵向视图 → 内层是独立滚动区，起点也让位；
+  /// - 只有一个纵向视图且有滚动余量且就在起点 → 页面主内容，可下拉刷新。
+  ///
+  /// 只看命中链，避免旁边 A 列表已滚动就导致 B 空白处不能刷新。
+  bool _pointerStartsInScrollOwner(Iterable<HitTestEntry<HitTestTarget>> path) {
+    _trackedScrollables.removeWhere((ScrollableState s) => !s.mounted);
+    _scrollableByContext.removeWhere(
+      (BuildContext _, ScrollableState s) => !s.mounted,
+    );
+    if (_trackedScrollables.isEmpty) return false;
+
+    final Map<RenderObject, ScrollableState> byRoot =
+        <RenderObject, ScrollableState>{};
+    for (final ScrollableState scrollable in _trackedScrollables) {
+      final RenderObject? root = scrollable.context.findRenderObject();
+      if (root != null) byRoot[root] = scrollable;
+    }
+    if (byRoot.isEmpty) return false;
+
+    RenderObject? deepest;
+    for (final HitTestEntry<HitTestTarget> entry in path) {
+      final Object target = entry.target;
+      if (target is RenderObject) {
+        deepest = target;
+        break;
+      }
+    }
+    if (deepest == null) return false;
+
+    int scrollablesWithExtent = 0;
+    RenderObject? node = deepest;
+    while (node != null) {
+      final ScrollableState? scrollable = byRoot[node];
+      if (scrollable != null) {
+        final ScrollPosition position = scrollable.position;
+        if (position.hasPixels &&
+            position.hasContentDimensions &&
+            position.axis == Axis.vertical &&
+            position.physics.shouldAcceptUserOffset(position) &&
+            position.maxScrollExtent > position.minScrollExtent + 0.5) {
+          scrollablesWithExtent += 1;
+          if (position.pixels > position.minScrollExtent + 0.5) {
+            return true;
+          }
+        }
+      }
+      node = node.parent;
+    }
+    // 全部停在起点：只有链上存在两层以上纵向可滚区域时，内层才是独立滚动区。
+    return scrollablesWithExtent > 1;
+  }
+
   /// 只观察原始指针，不加入内层滚动与点击的手势竞技场。
   /// 起点条件在按下时固定，同次手势从中途滚回顶部也不触发刷新。
   void _onPointerDown(PointerDownEvent event) {
@@ -222,8 +325,13 @@ class _PullToRefreshState extends State<PullToRefresh>
     _pointerOrigin = event.position;
     _triggeredThisGesture = false;
     _pulling = false;
+    // 独立的固定高度滚动区（引用 Tag 云、格内堆叠等）一旦有滚动余量，
+    // 从它内部开始的整次手势都归它，哪怕它此刻正在起点。否则在该区顶部
+    // 下拉会把整页连同卡片一起拖走；页面空白处仍不会被标记，刷新保留。
     _deferGesture =
         DragHandleClaim.instance.isClaimed ||
+        _pointerStartsInScrollOwner(result.path) ||
+        hasIndependentScrollWithExtentInPath(result.path) ||
         hasScrollableThatCanMoveTowardOrigin(result.path, event.position);
     _flight.stop();
   }
@@ -335,6 +443,16 @@ class _PullToRefreshState extends State<PullToRefresh>
       ],
     );
 
+    // 只记录滚动位置，不重建内容：页面已离开起点时，按下即可判定本次
+    // 手势应让给页面滚动，而不是继续把整页往下拉。
+    final Widget tracked = NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onScrollMetricsNotification,
+        child: stack,
+      ),
+    );
+
     // Listener observes raw pointers without entering the gesture arena.
     // Keep this tree stable across refresh and visibility changes so drafts,
     // scroll positions and child recognizers retain their State.
@@ -344,7 +462,7 @@ class _PullToRefreshState extends State<PullToRefresh>
       onPointerMove: _onPointerMove,
       onPointerUp: _onPointerUp,
       onPointerCancel: _onPointerCancel,
-      child: stack,
+      child: tracked,
     );
 
     // 等价于下拉刷新的可访问操作。框架未提供 refresh 语义动作，

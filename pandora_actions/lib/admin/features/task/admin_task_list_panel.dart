@@ -100,7 +100,8 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
 
   Widget _toolbar(BuildContext context) {
     final AdminTaskListController controller = widget.controller;
-    return Wrap(
+
+    final Widget actions = Wrap(
       spacing: AppSpace.xs,
       runSpacing: AppSpace.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -120,31 +121,91 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
           },
           semanticHint: '重新读取当前筛选条件的任务列表',
         ),
+      ],
+    );
+
+    final Widget filters = Wrap(
+      spacing: AppSpace.xs,
+      runSpacing: AppSpace.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
         for (final TaskStatusFilter filter in TaskStatusFilter.values)
           AdminFilterChip(
             label: filter.label,
             selected: controller.query.status == filter,
             onSelected: () => controller.setStatusFilter(filter),
           ),
-        SizedBox(
-          width: 260,
-          child: PaperTextField(
-            label: '关键字',
-            hintText: '任务名称 / 详情 / 创建者',
-            controller: _keyword,
-            textInputAction: TextInputAction.search,
-            onFieldSubmitted: controller.setKeyword,
-            helperText: '回车或点「查询」按关键字过滤',
-          ),
-        ),
-        AdminActionButton(
-          label: '查询',
-          icon: PaperGlyph.search,
-          onPressed: () => controller.setKeyword(_keyword.text),
-        ),
-        if (!controller.query.isEmptyQuery)
-          AdminActionButton(label: '清除筛选', onPressed: controller.clearFilters),
       ],
+    );
+
+    final Widget keywordField = PaperTextField(
+      key: const Key('task-keyword'),
+      label: '关键字',
+      hintText: '任务名称 / 详情 / 创建者',
+      controller: _keyword,
+      textInputAction: TextInputAction.search,
+      onFieldSubmitted: controller.setKeyword,
+    );
+
+    final Widget queryButton = AdminActionButton(
+      label: '查询',
+      icon: PaperGlyph.search,
+      onPressed: () => controller.setKeyword(_keyword.text),
+    );
+
+    final Widget? clearButton = controller.query.isEmptyQuery
+        ? null
+        : AdminActionButton(label: '清除筛选', onPressed: controller.clearFilters);
+
+    // 1366、1.0 字号下所有控件可保持一行；1024 或 1.3 字号下按
+    // 「动作 / 状态筛选 / 关键字查询」三行分组，避免 Wrap 把查询按钮和
+    // 关键字拆到互不相邻的角落。只调整排版，不改变任何动作或筛选语义。
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool compact = constraints.maxWidth < 960 * textScale;
+        if (!compact) {
+          return Wrap(
+            spacing: AppSpace.xs,
+            runSpacing: AppSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              actions,
+              filters,
+              SizedBox(width: 260, child: keywordField),
+              queryButton,
+              ?clearButton,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            actions,
+            const SizedBox(height: AppSpace.xs),
+            filters,
+            const SizedBox(height: AppSpace.xs),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(child: keywordField),
+                const SizedBox(width: AppSpace.xs),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.md),
+                  child: queryButton,
+                ),
+                if (clearButton != null) ...<Widget>[
+                  const SizedBox(width: AppSpace.xs),
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.md),
+                    child: clearButton,
+                  ),
+                ],
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -160,7 +221,6 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
           unawaited(controller.retry());
         },
         emptyTitle: '当前筛选没有任务',
-        emptyMessage: '可以调整状态筛选或关键字；管理端也可以直接新建任务。',
         emptyAction: AdminActionButton(
           label: '新建任务',
           icon: PaperGlyph.plus,
@@ -220,7 +280,7 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
                 widget.onDelete(task);
               },
               disabledReason: canDelete ? null : editReason,
-              semanticHint: '逻辑删除该任务',
+              semanticHint: '删除该任务',
             ),
           ],
         );

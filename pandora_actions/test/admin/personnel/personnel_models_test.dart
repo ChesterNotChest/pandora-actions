@@ -292,7 +292,7 @@ void main() {
       expect(
         const PersonnelFailure(PersonnelFailureKind.validationFailed)
             .userMessage,
-        contains('不符合要求'),
+        contains('请检查表单中标出的内容'),
       );
       expect(
         const PersonnelFailure(PersonnelFailureKind.notFound).userMessage,

@@ -208,7 +208,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     final bool confirmed = await showPaperConfirmDialog(
       context,
       title: '删除任务？',
-      message: '删除后任务不再出现在任务读取中；服务端记录仍保留，不会被物理删除。',
+      message: '删除后该任务将不再出现在任务列表中，请谨慎操作。',
       confirmLabel: '删除',
       danger: true,
     );
@@ -314,7 +314,10 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         _detailCard(context, view),
         _assigneesCard(context, view),
         _timelineCard(context, view),
-        _actionsCard(context, view),
+        if (view.availableActions.isNotEmpty ||
+            (view.status == TaskStatus.pendingReview &&
+                view.reviewerAvailable == false))
+          _actionsCard(context, view),
       ],
     ];
 
@@ -362,21 +365,12 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   }
 
   Widget _progressCard(BuildContext context, TaskDetailView view) {
-    final AppTextStyles text = AppTheme.text(context);
     return PaperCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const PaperSectionTitle('进度'),
-          Row(
-            children: <Widget>[
-              TaskStatusChip(status: view.status),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: Text(_statusMeaning(view.status), style: text.body),
-              ),
-            ],
-          ),
+          TaskStatusChip(status: view.status),
         ],
       ),
     );
@@ -497,7 +491,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           label: '编辑任务',
           icon: PaperGlyph.edit,
           onPressed: busy ? null : _controller.beginEdit,
-          semanticHint: '修改名称、详情、起止时间与关联人；不直接改写状态',
+          semanticHint: '修改任务名称、详情、时间与关联人',
         ),
       );
     }
@@ -507,7 +501,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           label: '修改并重新提交',
           icon: PaperGlyph.edit,
           onPressed: busy ? null : _controller.beginEdit,
-          semanticHint: '修改后重新提交，仍按审核起始层判定',
+          semanticHint: '修改后重新提交',
         ),
       );
     }
@@ -529,7 +523,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           variant: PaperButtonVariant.secondary,
           icon: PaperGlyph.close,
           onPressed: busy ? null : _confirmDelete,
-          semanticHint: '逻辑删除任务；服务端记录保留但任务不再出现在读取中',
+          semanticHint: '删除任务后不再出现在任务列表中',
         ),
       );
     }
@@ -538,8 +532,10 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          PaperSectionTitle(buttons.isEmpty ? '说明' : '可执行的操作'),
-          Text(_actionNote(view), style: text.body),
+          if (buttons.isNotEmpty) const PaperSectionTitle('操作'),
+          if (view.status == TaskStatus.pendingReview &&
+              view.reviewerAvailable == false)
+            Text('暂无可用审核人，请联系管理员。', style: text.body),
           if (busy) ...<Widget>[
             const SizedBox(height: AppSpace.xxs),
             Semantics(
@@ -558,46 +554,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         ],
       ),
     );
-  }
-
-  // ------------------------------------------------------------------ 文案
-
-  /// 进度区域直接说明真实状态的含义，不出现百分比。
-  String _statusMeaning(TaskStatus status) {
-    switch (status) {
-      case TaskStatus.pendingReview:
-        return '等待严格高于创建者的上级审核。';
-      case TaskStatus.rejected:
-        return '已被上级驳回，创建者可以修改后重新提交。';
-      case TaskStatus.ongoing:
-        return '正在执行中。';
-      case TaskStatus.closed:
-        return '已完成并关闭。';
-    }
-  }
-
-  String _actionNote(TaskDetailView view) {
-    switch (view.status) {
-      case TaskStatus.pendingReview:
-        if (view.isStrictSuperior) {
-          return '你严格高于任务创建者的职位，可以接受或驳回。审核是独立动作，一般编辑不能代替。';
-        }
-        if (view.reviewerAvailable == false) {
-          return '当前没有具备资格的上级可审核，任务保持待审核。';
-        }
-        if (view.isCreator) {
-          return '等待严格高于你的上级审核；审核通过前不会进入进行中。';
-        }
-        return '等待上级审核。';
-      case TaskStatus.rejected:
-        return view.isCreator
-            ? '任务已被驳回。修改并重新提交后，是否再次进入待审核由提交时的职位与审核起始层决定。'
-            : '等待任务创建者修改后重新提交。';
-      case TaskStatus.ongoing:
-        return view.isCreator ? '可编辑任务信息；终止后任务转为已关闭并记录完成时间，不能撤销。' : '任务正在执行中。';
-      case TaskStatus.closed:
-        return '任务已关闭：不能重新提交，也不能再次终止。';
-    }
   }
 }
 
