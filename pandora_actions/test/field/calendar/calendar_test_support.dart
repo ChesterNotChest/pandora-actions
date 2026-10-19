@@ -128,6 +128,7 @@ Future<void> pumpCalendarPage(
   FieldCalendarRepository? repository,
   RecordingPageActions? recorder,
   bool visible = true,
+  bool disableAnimations = false,
   Size size = const Size(500, 1400),
   DateTime? businessToday,
 }) async {
@@ -152,7 +153,18 @@ Future<void> pumpCalendarPage(
     child: page,
   );
 
-  await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: page));
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light(),
+      builder: disableAnimations
+          ? (BuildContext context, Widget? child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            )
+          : null,
+      home: page,
+    ),
+  );
   await tester.pump();
 }
 
