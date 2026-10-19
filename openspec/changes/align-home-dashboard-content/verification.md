@@ -242,3 +242,11 @@ APP 新建、一般编辑与驳回重提不再使用日期字符串输入框；W
 日期专项合并门禁 **193 passed / 0 failed**（员工任务 104、管理任务 85、共享组件 4）；覆盖取消、确认、起止逆序不发请求、提交中禁用及浮层打开后进入提交态不写回。格式检查 11 文件 0 changed，静态分析 No issues found，主规格 49 passed。主代理检查 APP 390×844 与 Web 1024×768 真实 Widget 截图，月份、星期与确认/取消均为中文，无字段拥挤。证据位于 `.cache/ui-audit/followup-20261019/date-editors/`。本段只记录源码验证，不代表已发布。
 
 主代理额外关闭日期弹窗切回文本输入的入口，APP/Web 共享 `calendarOnly` 模式，并补充入口不可见断言。收口前完整前端门禁 **2176 passed / 0 failed**、行覆盖率 **18904/21412 = 88.29%**，格式检查 470 文件 0 changed，静态分析无问题；关闭文本入口后最终专项复跑 **193 passed / 0 failed**、整工程静态分析无问题，主代理重新检查无文字切换按钮的生产截图，日志见 `date-editors/test-parent-final.log` 与 `analyze-parent-final.log`。全量 OpenSpec 严格校验 **56 passed / 0 failed**。本轮修改在 `fix/ui-layout-followup` 分批提交，后续仅发布 dev；不操作 master。
+
+## 9. Web 发布预算误计修正（2026-10-19）
+
+dev `edb3d1e` 的 Jenkins #14 完整前端检查 **2176 passed**，Web 构建成功后被静态预算门禁拦下，上界为 **16,860,713 B**，高于 **16,777,216 B**；后端与部署阶段未执行，上一健康版本保留。
+
+DSH 定位到检查器只排除了根目录 `NOTICES`，遗漏 Flutter Web 实际的 `assets/NOTICES`。该文件未列入 `AssetManifest`，Flutter `ServicesBinding` 在许可证流的 `onListen` 中才读取；主代理检查 SDK 实现与应用代码，首屏不主动打开或读取许可证内容。修正仅将 `assets/NOTICES`、`assets/NOTICES.txt` 纳入已知非首屏产物，不删除打包文件，不放宽预算、引擎选择或 `inconclusive` 的失败语义。
+
+工具回归 **21 passed**，预压缩测试 **9 passed**，覆盖 2 MiB 许可清单不应撑爆 1 MiB 测试预算。按 #14 原产物尺寸排除许可清单后上界为 **15,486,044 B**（此数为重算，非重跑流水线）；最终本地构建与后续 dev 发布结果另以实际日志为准。证据：`.cache/ui-audit/followup-20261019/web-budget/REPORT.md`。曾试验精简日期本地化集合，仅省约 10 KiB；最终未保留此改动，日期实现与 APK v8 保持一致。
