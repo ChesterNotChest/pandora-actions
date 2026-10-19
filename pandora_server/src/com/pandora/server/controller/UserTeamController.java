@@ -56,7 +56,7 @@ public class UserTeamController {
      * 移除成员。
      *
      * <p>以 200 + 统一响应体返回而不是 204：成功与失败同构，客户端只需一套解析逻辑。
-     * 目标关系本就不存在时同样成功 —— 重复移除不是错误。
+     * 目标有效关系不存在时返回 {@code NOT_FOUND}；重复移除不是幂等成功。
      */
     @DeleteMapping("/api/teams/{teamId}/members/{userId}")
     public ApiResponse<Void> removeMember(

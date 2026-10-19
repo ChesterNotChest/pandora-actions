@@ -402,16 +402,16 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("已通过任务的关联人变化重新执行提交判定")
-    void assigneeChangeRejudgesApprovedTask() {
-        long taskId = fixture.service.create(老总, createRequest("需重审", at(1), at(5))).task().id();
+    @DisplayName("已通过任务的关联人变化不重新提交，仍保持进行中")
+    void assigneeChangePreservesApprovedTaskStatus() {
+        long taskId = fixture.service.create(老总, createRequest("保持审核结果", at(1), at(5))).task().id();
         fixture.service.review(管理员, taskId,
                 com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
 
         var updated = fixture.service.replaceAssignees(老总, taskId, List.of(员工));
 
-        assertEquals(TaskStatus.PENDING_REVIEW, updated.status(),
-                "已通过任务的关键内容变更后回到待审核");
+        assertEquals(TaskStatus.IN_PROGRESS, updated.status(),
+                "关联人变化不改变已通过任务的审核结果");
         assertEquals(List.of(员工), updated.assigneeIds());
     }
 
@@ -426,6 +426,22 @@ class TaskServiceTest {
 
         assertEquals(TaskStatus.IN_PROGRESS, updated.status(),
                 "一次没有改变集合的写入不应把已通过的任务送回待审核");
+    }
+
+    @Test
+    @DisplayName("待审核与已驳回任务只改关联人均保持原状态")
+    void assigneeChangesDoNotResubmitPendingOrRejectedTasks() {
+        long taskId = fixture.service.create(员工, createRequest("关联调整", at(1), at(5))).task().id();
+
+        assertEquals(TaskStatus.PENDING_REVIEW,
+                fixture.service.replaceAssignees(员工, taskId, List.of(队长)).status());
+        fixture.service.review(管理员, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT);
+
+        var updated = fixture.service.replaceAssignees(员工, taskId, List.of(老总));
+
+        assertEquals(TaskStatus.REJECTED, updated.status());
+        assertEquals(List.of(老总), updated.assigneeIds());
     }
 
     @Test
@@ -447,7 +463,7 @@ class TaskServiceTest {
         fixture.repository.loseNextUpdateRace = true;
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> fixture.service.replaceAssignees(老总, taskId, List.of(员工)));
+                () -> fixture.service.edit(老总, taskId, editRequest("内容变化仍需重审", at(1), at(5))));
 
         assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
     }

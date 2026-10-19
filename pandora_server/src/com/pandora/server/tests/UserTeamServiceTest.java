@@ -14,11 +14,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 用户—团队关系的服务层行为：维护资格、部门一致性、双向读取与幂等。
+ * 用户—团队关系的服务层行为：维护资格、部门一致性、双向读取、新增幂等与移除物理删除。
  *
  * <p>组织事实（用户、团队、负责人、部门归属）由 {@link FakeOrganizationFacts} 提供；
  * 生产实现读取真实用户、团队与用户—部门模块。这里的判定证明的是<b>服务层规则</b>，
@@ -87,6 +88,18 @@ class UserTeamServiceTest {
                 service.addMember(TaskFixture.员工, 10, 6L));
 
         assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("部门老总不能移除普通成员，原关系保留")
+    void departmentHeadCannotRemoveMember() {
+        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.老总, 10, TaskFixture.员工));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+        assertTrue(enabled(10, TaskFixture.员工));
     }
 
     @Test
@@ -165,35 +178,84 @@ class UserTeamServiceTest {
     }
 
     @Test
-    @DisplayName("重复移除保持成功，其它团队归属不受影响")
-    void duplicateRemoveIsIdempotentAndLeavesOtherMemberships() {
+    @DisplayName("移除只物理删除目标关系，用户、团队与其它团队归属保留")
+    void removalPhysicallyDeletesOnlyTargetRelation() {
         service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
         service.addMember(TaskFixture.管理员, 20, TaskFixture.员工);
 
         service.removeMember(TaskFixture.队长, 10, TaskFixture.员工);
-        service.removeMember(TaskFixture.队长, 10, TaskFixture.员工);
 
-        assertFalse(enabled(10, TaskFixture.员工));
+        assertFalse(repository.findByUserIdAndTeamId(TaskFixture.员工, 10).isPresent());
+        assertEquals(1, repository.all().size());
         assertTrue(enabled(20, TaskFixture.员工));
+        assertTrue(fixture.organization.userExists(TaskFixture.员工));
+        assertTrue(fixture.organization.teamExists(10));
+        assertTrue(fixture.organization.teamExists(20));
     }
 
     @Test
-    @DisplayName("移除不存在的成员关系保持成功")
-    void removingAbsentRelationSucceeds() {
-        service.removeMember(TaskFixture.队长, 10, 6L);
+    @DisplayName("重复移除同一条已删除关系返回 NOT_FOUND，不幂等成功")
+    void duplicateRemoveReturnsNotFound() {
+        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+        service.removeMember(TaskFixture.队长, 10, TaskFixture.员工);
 
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.队长, 10, TaskFixture.员工));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+        assertFalse(repository.findByUserIdAndTeamId(TaskFixture.员工, 10).isPresent());
+    }
+
+    @Test
+    @DisplayName("移除不存在的成员关系返回 NOT_FOUND")
+    void removingAbsentRelationIsNotFound() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.队长, 10, 6L));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
         assertTrue(repository.all().isEmpty());
     }
 
     @Test
-    @DisplayName("被移除的成员重新加入时复活同一行")
-    void readdingMemberReEnablesTheSameRow() {
+    @DisplayName("移除后重新添加会新建关系行，而不是复用已删除行")
+    void readdingMemberCreatesNewRelationRow() {
         service.addMember(TaskFixture.队长, 10, TaskFixture.员工);
+        long firstId = repository.findByUserIdAndTeamId(TaskFixture.员工, 10)
+                .orElseThrow()
+                .getId();
+
         service.removeMember(TaskFixture.队长, 10, TaskFixture.员工);
         service.addMember(TaskFixture.队长, 10, TaskFixture.员工);
 
+        UserTeam recreated = repository.findByUserIdAndTeamId(TaskFixture.员工, 10)
+                .orElseThrow();
         assertEquals(1, repository.all().size());
+        assertNotEquals(firstId, recreated.getId());
         assertTrue(enabled(10, TaskFixture.员工));
+    }
+
+    @Test
+    @DisplayName("历史 disabled 行视为不存在，移除返回 NOT_FOUND，新增时兼容恢复")
+    void legacyDisabledRowIsTreatedAsAbsentAndRevivedByAdd() {
+        UserTeam legacy = UserTeam.create(TaskFixture.员工, 10);
+        legacy.disable();
+        repository.save(legacy);
+        long legacyId = legacy.getId();
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.队长, 10, TaskFixture.员工));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+        assertTrue(repository.findByUserIdAndTeamId(TaskFixture.员工, 10)
+                .orElseThrow()
+                .isDisabled());
+
+        service.addMember(TaskFixture.队长, 10, TaskFixture.员工);
+
+        UserTeam revived = repository.findByUserIdAndTeamId(TaskFixture.员工, 10)
+                .orElseThrow();
+        assertEquals(legacyId, revived.getId());
+        assertFalse(revived.isDisabled());
     }
 
     // ── 双向读取 ─────────────────────────────────────────────────

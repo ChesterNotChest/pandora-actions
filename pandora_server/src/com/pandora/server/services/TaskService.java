@@ -23,10 +23,8 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * 任务模块的门面：控制器进入任务领域的唯一入口，并持有事务边界。
@@ -168,26 +166,11 @@ public class TaskService {
 
     // ── 关联人 ───────────────────────────────────────────────────
 
-    /**
-     * 任务侧改变关联人：关联写入本身不碰状态，关联人变化后再执行一次提交判定。
-     *
-     * <p>两件事分开是规格口径的落点：{@code backend--task-user} 要求「写入关联
-     * SHALL NOT 自行改变任务状态」，而 {@code backend--task} 要求已通过任务的
-     * 关联人变更重新执行提交判定。前者的主体是关系写入，后者的主体是任务模块的
-     * 重新判定 —— 关系写入保持状态中立，判定由任务侧在同一个事务里完成。
-     *
-     * <p>只有关联集合<b>真的</b>变了才重判：一次原样重放不该把已通过的任务送回待审核。
-     */
+    /** 改变关联人只更新关联关系，不触发任务重新提交或改变任务状态。 */
     @Transactional
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
-        Task task = requireTask(taskId);
-        Set<Long> before = new LinkedHashSet<>(taskUserService.listAssigneeIds(taskId));
-        List<Long> after = taskUserService.replaceAssignees(actorId, taskId, userIds);
-        boolean changed = !before.equals(new LinkedHashSet<>(after));
-
-        if (changed && task.getStatus() == TaskStatus.IN_PROGRESS) {
-            rejudgeApprovedTask(taskId, task.getCreatorId());
-        }
+        requireTask(taskId);
+        taskUserService.replaceAssignees(actorId, taskId, userIds);
         // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
         // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
         // 合法的写入连同响应一起回滚成 403。

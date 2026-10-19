@@ -27,6 +27,10 @@ import java.util.List;
  *       也不因此扩大操作者的可见范围。</li>
  * </ol>
  *
+ * <p>移除成员关系只按「用户 id、团队 id」物理删除目标关系行；用户、团队与其它
+ * 团队归属保持不变。历史 {@code disabled} 行仅用于兼容旧数据：读取和移除均视为
+ * 不存在，新增时仍按既有 upsert 恢复。
+ *
  * <p>见 openspec/specs/backend--user-team/spec.md 与
  * openspec/specs/frontend--admin-organization/spec.md。
  */
@@ -51,7 +55,8 @@ public class UserTeamService {
      * 为团队新增一名成员。
      *
      * <p>重复提交同一对标识保持成功幂等：不新增第二条关系，也不返回状态冲突。
-     * 曾移除过的成员会复活同一行。
+     * 新移除会物理删除关系行，故移除后再次新增会新建一行；仅历史
+     * {@code disabled} 行仍由 upsert 兼容恢复。
      */
     @Transactional
     public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {
@@ -71,19 +76,19 @@ public class UserTeamService {
     /**
      * 移除一名团队成员。
      *
-     * <p>只置失效，不删除用户、团队或其它团队归属。目标关系本就不存在（或已失效）时
-     * 保持成功幂等 —— 重复移除不是错误，也不影响任何其它关系。
+     * <p>按「用户 id、团队 id」在单次原子删除中物理移除有效关系行，并以影响行数判定
+     * 该关系是否存在；不存在（含重复移除）返回 {@code NOT_FOUND}。只删除目标关系，
+     * 不删除用户、团队或该用户的其它团队归属。历史 {@code disabled} 行不视为有效关系，
+     * 不在本次删除范围内。
      */
     @Transactional
     public void removeMember(long actorId, int teamId, long userId) {
         requireTeam(teamId);
         requireMaintainer(actorId, teamId);
-        repository.findByUserIdAndTeamId(userId, teamId)
-                .filter(relation -> !relation.isDisabled())
-                .ifPresent(relation -> {
-                    relation.disable();
-                    repository.save(relation);
-                });
+        int removed = repository.deleteActiveByUserIdAndTeamId(userId, teamId);
+        if (removed == 0) {
+            throw ApiException.userTeamRelationNotFound();
+        }
     }
 
     // ── 读取 ─────────────────────────────────────────────────────

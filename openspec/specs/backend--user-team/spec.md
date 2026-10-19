@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义用户—团队关系的两端标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为。团队所属部门与负责人由团队表维护，成员关系不替代负责人字段。
+定义用户—团队关系的两端标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为。成员移除按「用户 id、团队 id」物理删除关系行；团队所属部门与负责人由团队表维护，成员关系不替代负责人字段。
 
 ## Requirements
 
@@ -65,17 +65,38 @@
 - **WHEN** 分别按用户 id和团队 id查询同一条关系
 - **THEN** 两个查询结果均包含该关系，不根据查询方向改变归属事实
 
+### Requirement: 移除成员关系按两端标识物理删除
+移除一条有效成员关系 SHALL 在单次原子操作中按「用户 id、团队 id」物理删除对应关系行，并以删除影响行数判定该有效关系是否存在。删除前 SHALL 保持团队存在性与成员维护资格校验；无维护资格 SHALL 返回 `FORBIDDEN` 且不删除关系。目标有效关系不存在（含重复移除）时 SHALL 返回 `NOT_FOUND`，SHALL NOT 以幂等成功代替。删除 SHALL 只移除目标关系行，SHALL NOT 删除用户、团队或该用户与其它团队的关系，也 SHALL NOT 改变其它关系。
+
+重复添加同一对标识 SHALL 继续保持幂等成功；成员被移除后重新添加 SHALL 新建一条关系，不复用已删除的关系行。历史 `disabled=true` 行 SHALL 仅作兼容数据处理：读取与移除均不视为有效关系，再次新增时可按既有兼容规则恢复；本变更 SHALL NOT 为新的移除写入 `disabled=true`。
+
+#### Scenario: 移除有效关系
+- **WHEN** 团队长移除本人负责团队中的一条有效成员关系
+- **THEN** 该关系行被物理删除，用户、团队及该用户与其它团队的关系保留
+
+#### Scenario: 重复移除
+- **WHEN** 对同一对用户 id与团队 id 的已移除关系再次执行移除
+- **THEN** 返回 `NOT_FOUND`，不幂等成功，也不影响任何其它关系
+
+#### Scenario: 移除后重新添加
+- **WHEN** 一条关系被移除后重新添加同一对用户 id与团队 id
+- **THEN** 新增成功并新建关系行，不复用已删除的关系行
+
+#### Scenario: 历史失效行
+- **WHEN** 存储中残留一条 `disabled=true` 的历史关系行
+- **THEN** 读取与移除均按不存在处理；再次新增时恢复为有效关系
+
 ### Requirement: 用户团队关系业务异常按统一错误族映射
-本表 SHALL 把可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；成员操作的权限不足 SHALL 被拒绝且不枚举无权团队。同一对「用户 id、团队 id」的重复提交 SHALL 保持本规格的幂等成功语义，SHALL NOT 被改成 `STATE_CONFLICT`。
+本表 SHALL 把可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；成员操作的权限不足 SHALL 被拒绝且不枚举无权团队。同一对「用户 id、团队 id」的重复新增 SHALL 保持本规格的幂等成功语义，SHALL NOT 被改成 `STATE_CONFLICT`；重复移除 SHALL 返回 `NOT_FOUND`。
 
 #### Scenario: 用户团队关系失败按操作条件映射
-- **WHEN** 关系写入出现下表所列失败
+- **WHEN** 关系写入或移除出现下表所列失败
 - **THEN** 返回对应稳定 code 和 HTTP 状态，并保持所列数据效果
 
 | code | HTTP | 触发条件 | 结果约束 |
 |---|---|---|---|
 | `VALIDATION_FAILED` | 400 | 缺少用户 id 或团队 id、标识格式非法，或成员缺少团队所在部门的用户—部门关系 | 指明失败字段，不写入关系 |
-| `NOT_FOUND` | 404 | 写入时任一端（用户或团队）记录不存在 | 拒绝写入，不新增关系、不改变已有关系，不暴露内部细节 |
+| `NOT_FOUND` | 404 | 写入时任一端（用户或团队）记录不存在；移除时目标有效关系不存在（含重复移除） | 拒绝写入或删除，不新增关系、不改变已有关系，不暴露内部细节 |
 | `FORBIDDEN` | 403 | 部门老总直接维护普通成员；团队长维护非本人负责团队；员工维护成员关系 | 拒绝且关系不变，不枚举无权团队 |
 | `INTERNAL_ERROR` | 500 | 写入或事务提交失败 | 不返回堆栈或异常类名；关系集合保持原值 |
 
@@ -93,7 +114,7 @@
 
 ## 边界与依赖
 
-维护资格引用 backend--role-permission 的组织操作边界与 backend--team 的负责人事实。用户—团队与用户—部门仍为独立多对多关系，但成员必须归属团队所在部门。成员关系维护不自动新增或移除用户—部门关系。移除成员关系不删除用户或团队实体，其生命周期见 backend--user、backend--team。
+维护资格引用 backend--role-permission 的组织操作边界与 backend--team 的负责人事实。用户—团队与用户—部门仍为独立多对多关系，但成员必须归属团队所在部门。成员关系维护不自动新增或移除用户—部门关系。移除成员关系只物理删除目标关系行，不删除用户或团队实体，其生命周期见 backend--user、backend--team。
 
 ## CodeArts 关联
 
@@ -103,11 +124,11 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户-团队关系 | Epic | [71163555 团队成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163555) | 用户团队关系独立持久化、用户与团队的归属为多对多、团队负责人维护本团队成员关系、用户团队关系键与查询（用户-团队关系 段） |
+| 用户-团队关系 | Epic | [71163555 团队成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163555) | 用户团队关系独立持久化、用户与团队的归属为多对多、团队负责人维护本团队成员关系、用户团队关系键与查询、移除成员关系按两端标识物理删除（用户-团队关系 段） |
 | 用户-团队关系 | Feature | [71163557 团队成员归属记录与多对多](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163557) | 用户团队关系独立持久化、用户与团队的归属为多对多 |
 | 用户-团队关系 | Story | [71163561 记录团队成员归属与多对多事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163561) | 用户团队关系独立持久化、用户与团队的归属为多对多 |
 | 用户-团队关系 | Feature | [71163563 团队负责人加入本团队人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163563) | 团队负责人维护本团队成员关系 |
-| 用户-团队关系 | Story | [71163565 团队负责人维护本团队成员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163565) | 团队负责人维护本团队成员关系 |
+| 用户-团队关系 | Story | [71163565 团队负责人维护本团队成员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163565) | 团队负责人维护本团队成员关系、移除成员关系按两端标识物理删除 |
 | 用户-团队关系 | Feature | [71163566 团队成员关系查询与组织架构展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163566) | 用户团队关系键与查询 |
 | 用户-团队关系 | Story | [71163568 双向查询团队成员关系并展示组织架构](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163568) | 用户团队关系键与查询 |
 | 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 用户团队关系业务异常按统一错误族映射（公共能力 段） |

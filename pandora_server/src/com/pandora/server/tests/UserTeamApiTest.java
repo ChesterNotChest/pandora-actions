@@ -23,6 +23,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -88,6 +89,18 @@ class UserTeamApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    @DisplayName("移除不存在的成员关系：404 且 code 为 NOT_FOUND")
+    void removeAbsentMemberReturnsNotFound() throws Exception {
+        doThrow(ApiException.userTeamRelationNotFound())
+                .when(userTeamService).removeMember(队长, 10, 5L);
+
+        mockMvc.perform(delete("/api/teams/10/members/5")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
     @Test

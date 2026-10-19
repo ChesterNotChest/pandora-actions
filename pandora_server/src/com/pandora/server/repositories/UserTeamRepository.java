@@ -14,8 +14,9 @@ import java.util.Optional;
 /**
  * 用户—团队关系表的数据访问。
  *
- * <p><b>刻意不继承 {@code JpaRepository}</b>：移除成员关系是置 {@code disabled}，
- * 数据访问层不提供物理删除能力（{@code standard--backend-data-model-common}）。
+ * <p><b>刻意不继承 {@code JpaRepository}</b>：成员关系的物理删除只保留一个按
+ * 「用户 id、团队 id」删除有效关系行的窄接口，不暴露按主键、批量或全表删除的通用能力
+ * （{@code standard--backend-data-model-common} 的窄例外）。
  *
  * <p>两个方向的集合读取都以关系行标识排序：同一批数据连续两次请求得到同一顺序，
  * 分页遍历不重不漏（{@code standard--api-read-pattern}）。
@@ -39,7 +40,20 @@ public interface UserTeamRepository extends Repository<UserTeam, Long> {
             + "on duplicate key update disabled = false", nativeQuery = true)
     int upsert(@Param("userId") Long userId, @Param("teamId") Integer teamId);
 
-    /** 同一对标识的任意一行（含已失效）。逻辑唯一键保证至多一行。 */
+    /**
+     * 按「用户 id、团队 id」物理删除一条有效成员关系，返回删除影响行数。
+     *
+     * <p>只删除目标关系行，不删除用户、团队，也不触碰该用户的其它团队归属。
+     * 历史 {@code disabled=true} 行不属于有效关系，不在此删除范围内；读取与新增
+     * 仍按既有兼容规则处理这些旧行。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from UserTeam ut "
+            + "where ut.userId = :userId and ut.teamId = :teamId and ut.disabled = false")
+    int deleteActiveByUserIdAndTeamId(@Param("userId") Long userId,
+                                      @Param("teamId") Integer teamId);
+
+    /** 同一对标识的任意一行（含历史失效行）。逻辑唯一键保证至多一行。 */
     Optional<UserTeam> findByUserIdAndTeamId(Long userId, Integer teamId);
 
     /** 按团队读取有效成员关系，按行标识稳定排序。 */

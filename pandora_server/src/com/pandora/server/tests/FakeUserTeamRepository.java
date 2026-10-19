@@ -57,6 +57,16 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
+    public int deleteActiveByUserIdAndTeamId(Long userId, Integer teamId) {
+        UserTeam relation = findByUserIdAndTeamId(userId, teamId).orElse(null);
+        if (relation == null || relation.isDisabled()) {
+            return 0;
+        }
+        store.remove(relation.getId());
+        return 1;
+    }
+
+    @Override
     public Optional<UserTeam> findByUserIdAndTeamId(Long userId, Integer teamId) {
         return store.values().stream()
                 .filter(relation -> relation.getUserId().equals(userId)
