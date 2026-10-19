@@ -61,6 +61,7 @@ void main() {
       'page': '0',
       'size': '20',
       'status': 'ENABLED',
+      'keyword': '',
     });
   });
 
@@ -110,22 +111,29 @@ void main() {
     );
   });
 
-  test('关键字搜索缺服务端参数时显式失败，不读全量冒充分页', () async {
-    await expectLater(
-      repository.listPersonnel(
-        query: const PersonnelQuery(keyword: '张'),
-        offset: 0,
-        limit: 20,
+  test('关键字搜索由服务端过滤并分页', () async {
+    backend.handler = (request) async {
+      expect(request.url.queryParameters['keyword'], '张');
+      expect(request.url.queryParameters['page'], '1');
+      expect(request.url.queryParameters['size'], '20');
+      return ok({
+        'items': [],
+        'page': 1,
+        'size': 20,
+        'total': 20,
+        'last': true,
+      });
+    };
+    final result = await repository.listPersonnel(
+      query: const PersonnelQuery(
+        keyword: '张',
+        status: PersonnelStatusFilter.active,
       ),
-      throwsA(
-        isA<PersonnelFailure>().having(
-          (failure) => failure.message,
-          'message',
-          contains('暂时不可用'),
-        ),
-      ),
+      offset: 20,
+      limit: 20,
     );
-    expect(backend.requests, isEmpty);
+    expect(result.items, isEmpty);
+    expect(backend.requests.length, 1);
   });
 
   test('录入提交登录名且只在本结果中交付一次性初始密码', () async {

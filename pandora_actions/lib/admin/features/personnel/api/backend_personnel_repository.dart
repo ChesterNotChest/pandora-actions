@@ -12,12 +12,11 @@ import '../personnel_repository.dart';
 /// - 离职是 `DISABLED` 状态，不物理删除；
 /// - 重置密码是独立端点，返回一次性新密码。
 ///
-/// 列表接口只支持 `status` 精确筛选且缺省只返回在职。
+/// 列表接口支持 `status` 与服务端 `keyword` 过滤，缺省只返回在职。
 ///
 /// - 「全部」用两组服务端分页的 `total` 拼出合并范围，再按请求的
 ///   offset/limit 读取对应页；这是真实服务端分页，不一次性拉全表；
-/// - 关键字搜索没有服务端参数（`keyword` 尚缺），这里显式失败并说明缺口，
-///   不把“只过滤当前页”或“读全量再切片”冒充成按需分页。
+/// - 关键字在所有分页和计数请求中保持一致，不在客户端扫描全量数据。
 class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
   BackendAdminPersonnelRepository(this._context);
 
@@ -32,12 +31,6 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     required int limit,
   }) async {
     try {
-      if (query.keyword.trim().isNotEmpty) {
-        throw const PersonnelFailure(
-          PersonnelFailureKind.backendUnavailable,
-          message: '人员搜索暂时不可用；当前可使用在职/离职状态筛选，或稍后重试。',
-        );
-      }
       if (offset < 0 || limit < 1) {
         throw const PersonnelFailure(
           PersonnelFailureKind.validationFailed,
@@ -45,7 +38,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
         );
       }
       if (query.status == PersonnelStatusFilter.all) {
-        return await _listAllStatuses(offset, limit);
+        return await _listAllStatuses(offset, limit, query.keyword.trim());
       }
       final window = PageWindow.fromOffset(offset, limit);
       final status = _statusParam(query.status)!;
@@ -55,6 +48,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           page: window.page,
           size: window.size,
           status: status,
+          keyword: query.keyword.trim(),
         ),
       );
       final page = PageResultSummary.fromJson(asJsonMap(data));
@@ -80,9 +74,13 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     }
   }
 
-  Future<PersonnelSlice> _listAllStatuses(int offset, int limit) async {
-    final enabledTotal = await _statusTotal('ENABLED');
-    final disabledTotal = await _statusTotal('DISABLED');
+  Future<PersonnelSlice> _listAllStatuses(
+    int offset,
+    int limit,
+    String keyword,
+  ) async {
+    final enabledTotal = await _statusTotal('ENABLED', keyword);
+    final disabledTotal = await _statusTotal('DISABLED', keyword);
     final total = enabledTotal + disabledTotal;
     final start = offset > total ? total : offset;
     final requestedEnd = offset + limit;
@@ -97,6 +95,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           'ENABLED',
           start,
           end < enabledTotal ? end : enabledTotal,
+          keyword,
         ),
       );
     }
@@ -104,7 +103,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     final disabledEnd = end > enabledTotal ? end - enabledTotal : 0;
     if (disabledEnd > disabledStart) {
       items.addAll(
-        await _readStatusRange('DISABLED', disabledStart, disabledEnd),
+        await _readStatusRange('DISABLED', disabledStart, disabledEnd, keyword),
       );
     }
     return PersonnelSlice(
@@ -114,13 +113,14 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     );
   }
 
-  Future<int> _statusTotal(String status) async {
+  Future<int> _statusTotal(String status, String keyword) async {
     final data = await _context.api.invoke(
       (client, authorization) => client.apiUsersGet(
         authorization: authorization,
         page: 0,
         size: 1,
         status: status,
+        keyword: keyword,
       ),
     );
     final page = PageResultSummary.fromJson(asJsonMap(data));
@@ -135,6 +135,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     String status,
     int start,
     int end,
+    String keyword,
   ) async {
     final result = <Personnel>[];
     var cursor = start;
@@ -146,6 +147,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           page: page,
           size: _maxPageSize,
           status: status,
+          keyword: keyword,
         ),
       );
       final dto = PageResultSummary.fromJson(asJsonMap(data));

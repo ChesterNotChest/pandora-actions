@@ -14,16 +14,12 @@ import '../task_repository.dart';
 /// 创建者/关联人姓名与职位由用户目录解析。任务增改、审核、重提与终止均走
 /// 生成客户端已有的端点。
 ///
-/// 已知契约缺口：
-/// - 服务端没有「公司十大任务」配置读写端点（Q107），对应方法显式抛
-///   `TaskFailureCode.unavailable`，不返回空配置或假保存；
-/// - 服务端没有按关键字搜索任务或候选人的端点，关键字查询显式报告缺口，
-///   不读取全量集合冒充按需分页；
-/// - 一般编辑与关联人替换是两个端点，不是一次原子提交。
+/// 公司任务配置使用独立配置接口和 revision；任务表单将内容与关联人一次提交。
 class BackendAdminTaskRepository implements AdminTaskRepository {
   BackendAdminTaskRepository(this._context);
 
   final AdminApiContext _context;
+  int? _companyRevision;
 
   @override
   Future<PageResult<TaskView>> listTasks(
@@ -32,17 +28,12 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     required int limit,
   }) async {
     try {
-      if (query.normalizedKeyword.isNotEmpty) {
-        throw const TaskFailure(
-          TaskFailureCode.unavailable,
-          '任务搜索暂时不可用；当前可按状态筛选任务，或稍后重试。',
-        );
-      }
       final window = PageWindow.fromOffset(offset, limit);
       final data = await _context.api.invoke(
         (client, authorization) => client.apiTasksGet(
           authorization: authorization,
           status: _statuses(query.status),
+          keyword: query.normalizedKeyword,
           page: window.page,
           size: window.size,
         ),
@@ -197,6 +188,9 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
       detail: draft.detail,
       startTime: draft.startAt,
       endTime: draft.endAt,
+      assigneeUserIds: [
+        for (final id in draft.relatedUserIds) _id(id, field: 'relatedUserIds'),
+      ],
     );
     final data = await _context.api.invoke(
       (client, authorization) => resubmit
@@ -211,8 +205,7 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
               body: body,
             ),
     );
-    // 2xx 已返回即确认第一阶段写入成功；解析失败也必须按「已保存但刷新失败」
-    // 处理，而不是首次写入失败。
+    // 2xx 已返回即确认内容与关联人一起写入；解析失败也必须按「已保存但刷新失败」处理。
     onWriteSucceeded();
     return TaskSubmissionResponse.fromJson(asJsonMap(data));
   }
@@ -222,34 +215,7 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     required TaskDetailResponse current,
     required TaskDraft draft,
   }) async {
-    TaskDetailResponse finalDetail =
-        submission.task ?? (throw _malformed('任务保存结果缺少任务详情。'));
-    final currentId = current.id;
-    if (currentId == null) {
-      throw _malformed('任务详情缺少任务标识。');
-    }
-    final before = <int>{...?current.assigneeIds};
-    final after = <int>{
-      for (final id in draft.relatedUserIds) _id(id, field: 'relatedUserIds'),
-    };
-    if (!_sameIds(before, after)) {
-      final dynamic data;
-      try {
-        data = await _context.api.invoke(
-          (client, authorization) => client.apiTasksTaskIdAssigneesPut(
-            authorization: authorization,
-            taskId: currentId,
-            body: TaskAssigneesRequest(userIds: after.toList(growable: false)),
-          ),
-        );
-      } on Object catch (error) {
-        // 内容阶段已经由 2xx 确认，第二阶段的失败是部分提交；保留原始类别/
-        // 字段，不重试、不回滚，也不把它说成「数据没有变更」。
-        throw _withPartial(_mapFailure(error));
-      }
-      // 第二阶段也已成功；以下解析/目录/展示失败由外层标记为 writeConfirmed。
-      finalDetail = TaskDetailResponse.fromJson(asJsonMap(data));
-    }
+    final finalDetail = submission.task ?? (throw _malformed('任务保存结果缺少任务详情。'));
     final users = await _userMap();
     return TaskMutationResult(
       task: _toTaskView(finalDetail, users),
@@ -350,32 +316,100 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     TaskCandidateQuery query, {
     required int offset,
     required int limit,
-  }) {
-    // 服务端没有「全公司任务候选」专用端点；使用同一任务集合读取，并在
-    // 适配器侧按关键字过滤。管理员可见全公司，创始人仍受服务端 hie 查看范围
-    // 限制（报告里明确记录，不把它说成完整全公司集合）。
-    return listTasks(
-      TaskListQuery(keyword: query.keyword),
-      offset: offset,
-      limit: limit,
-    );
+  }) async {
+    try {
+      final window = PageWindow.fromOffset(offset, limit);
+      final data = await _context.api.invoke(
+        (client, authorization) => client.apiTasksCompanyTopCandidatesGet(
+          authorization: authorization,
+          keyword: query.keyword,
+          page: window.page,
+          size: window.size,
+        ),
+      );
+      final page = PageResultTaskSummaryResponse.fromJson(asJsonMap(data));
+      if (page.last == null) throw _malformed('公司任务候选缺少末页标记。');
+      final users = await _userMap();
+      return PageResult<TaskView>(
+        items: [
+          for (final item in (page.items ?? <TaskSummaryResponse>[]).skip(
+            window.skip,
+          ))
+            _toTaskView(TaskDetailResponse.fromJson(item.toJson()), users),
+        ],
+        hasMore: !page.last!,
+        total: page.total,
+      );
+    } on Object catch (error) {
+      throw _mapFailure(error);
+    }
   }
 
   @override
   Future<CompanyTopTasksView> readCompanyTopTasks() async {
-    throw const TaskFailure(
-      TaskFailureCode.unavailable,
-      '公司十大任务配置暂时不可用，当前无法读取；未显示模拟配置。',
-    );
+    try {
+      final data = await _context.api.invoke(
+        (client, authorization) =>
+            client.apiTasksCompanyTopGet(authorization: authorization),
+      );
+      return await _companyView(asJsonMap(data));
+    } on Object catch (error) {
+      throw _mapFailure(error);
+    }
   }
 
   @override
   Future<CompanyTopTasksView> saveCompanyTopTasks(
     CompanyTopTaskConfig config,
   ) async {
-    throw const TaskFailure(
-      TaskFailureCode.unavailable,
-      '公司十大任务配置暂时无法保存，本次修改未生效，也未改动任务数据。',
+    try {
+      if (_companyRevision == null) await readCompanyTopTasks();
+      final data = await _context.api.invoke(
+        (client, authorization) => client.apiTasksCompanyTopPut(
+          authorization: authorization,
+          body: TaskHomeWrite.fromJson({
+            'revision': _companyRevision,
+            'entries': [
+              for (final entry in config.entries)
+                {
+                  'taskId': _id(entry.taskId, field: 'taskId'),
+                  'displayed': entry.visible,
+                },
+            ],
+          }),
+        ),
+      );
+      return await _companyView(asJsonMap(data));
+    } on Object catch (error) {
+      throw _mapFailure(error);
+    }
+  }
+
+  Future<CompanyTopTasksView> _companyView(Map<String, dynamic> data) async {
+    final revision = data['revision'];
+    final entries = data['entries'];
+    if (revision is! int || entries is! List) throw _malformed('公司任务配置不完整。');
+    final users = await _userMap();
+    final config = <CompanyTopTaskEntry>[];
+    final tasks = <TaskView>[];
+    for (final raw in entries) {
+      final entry = asJsonMap(raw);
+      final task = TaskDetailResponse.fromJson(asJsonMap(entry['task']));
+      if (entry['displayed'] is! bool || task.id == null) {
+        throw _malformed('公司任务配置缺少标识或显示开关。');
+      }
+      config.add(
+        CompanyTopTaskEntry(
+          taskId: '${task.id}',
+          visible: entry['displayed'] as bool,
+        ),
+      );
+      tasks.add(_toTaskView(task, users));
+    }
+    _companyRevision = revision;
+    return CompanyTopTasksView(
+      config: CompanyTopTaskConfig(entries: config),
+      tasks: tasks,
     );
   }
 
@@ -492,9 +526,6 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     return parsed;
   }
 
-  bool _sameIds(Set<int> a, Set<int> b) =>
-      a.length == b.length && a.containsAll(b);
-
   TaskFailure _malformed(String message) =>
       const TaskFailure(TaskFailureCode.unknown, '任务数据暂时无法读取，请稍后重试。');
 
@@ -528,16 +559,6 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
       fieldErrors: field == null
           ? const <String, String>{}
           : <String, String>{field: error.userMessage},
-    );
-  }
-
-  TaskFailure _withPartial(TaskFailure failure) {
-    if (failure.partialSaved) return failure;
-    return TaskFailure(
-      failure.code,
-      failure.message,
-      fieldErrors: failure.fieldErrors,
-      partialSaved: true,
     );
   }
 

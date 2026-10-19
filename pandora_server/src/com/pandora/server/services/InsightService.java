@@ -5,7 +5,6 @@ import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.repositories.AIReportRepository;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.AIReportDtos;
-import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.ReportStatus;
 import com.pandora.server.requests.JournalView;
 import com.pandora.server.requests.ReportContent;
@@ -104,10 +103,11 @@ public class InsightService implements JournalReportPort {
         long holderId = committedJournal.creatorId();
         LocalDate reportDate = committedJournal.date();
         String journalContent = committedJournal.content();
+        String attemptToken = attemptLog.begin(holderId, reportDate);
 
         if (journalContent == null || journalContent.isBlank()) {
             // 没有原文就不调用模型：不让它凭空写一份画像出来。
-            attemptLog.record(holderId, reportDate, GenerationAttempt.noContent());
+            attemptLog.noContent(holderId, reportDate, attemptToken);
             log.info("报告未生成：用户 {} 在 {} 没有已保存的原文", holderId, reportDate);
             return new ReportView(false, null, holderId, reportDate, null, null);
         }
@@ -120,7 +120,7 @@ public class InsightService implements JournalReportPort {
                     .orElse(null);
             // 成功要等事务提交之后才记账：写库成功不等于报告真的落了库，
             // 提交阶段失败时把它记成成功，读取就会把「没生成」说成「已生成」。
-            recordAfterCommit(holderId, reportDate);
+            recordAfterCompletion(holderId, reportDate, attemptToken);
             return new ReportView(true,
                     stored == null ? null : stored.getId(),
                     holderId,
@@ -129,36 +129,45 @@ public class InsightService implements JournalReportPort {
                     null);
         } catch (BusinessException ex) {
             // 模型不可用、输出不合格或结果过时：存储里不留部分结果。
-            attemptLog.record(holderId, reportDate, GenerationAttempt.failed(ex.getMessage()));
+            attemptLog.failed(holderId, reportDate, attemptToken, ex.getMessage());
             throw ex;
         } catch (DataAccessException | TransactionException ex) {
             // 写入或事务本身失败：同样要留下「失败」的一次尝试，
             // 否则读取会把上一次的成功当成这一次的结果。
             log.error("报告写入失败：用户 {} 在 {}", holderId, reportDate, ex);
-            attemptLog.record(holderId, reportDate, GenerationAttempt.failed("报告写入失败"));
+            attemptLog.failed(holderId, reportDate, attemptToken, "报告写入失败");
             throw ApiErrors.internalError("报告写入失败");
+        } catch (RuntimeException ex) {
+            // 请求构造、供应商配置等非预期失败也必须结束已持久化的尝试，
+            // 否则日志入口虽返回生成失败，后续读取却一直显示 IN_PROGRESS。
+            log.error("报告生成失败：用户 {} 在 {}", holderId, reportDate, ex);
+            attemptLog.failed(holderId, reportDate, attemptToken, "报告生成失败");
+            throw ApiErrors.internalError("报告生成失败");
         }
     }
 
     /**
-     * 成功记账：当前有事务就挂到提交之后，没有就立即记。
+     * 最终结局记账：当前有事务就等提交完成，没有就立即记成功。
      *
-     * <p>用同步回调而不是随手记一笔，是因为本方法参与调用方（日志模块）的事务：
-     * 此刻写下的「成功」可能在提交阶段被回滚掉。挂在 {@code afterCommit} 上，
-     * 只有真的提交了才会留下这条记录。
+     * <p>写库成功不等于事务提交成功。提交后才记 {@code SUCCEEDED}；回滚或提交失败
+     * 则把这次尝试记为 {@code FAILED}，避免旧报告被误标成本次成功结果。
      *
      * @param holderId   被分析用户
      * @param reportDate 报告日期
      */
-    private void recordAfterCommit(long holderId, LocalDate reportDate) {
+    private void recordAfterCompletion(long holderId, LocalDate reportDate, String attemptToken) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
+            attemptLog.succeeded(holderId, reportDate, attemptToken);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
-            public void afterCommit() {
-                attemptLog.record(holderId, reportDate, GenerationAttempt.succeeded());
+            public void afterCompletion(int status) {
+                if (status == TransactionSynchronization.STATUS_COMMITTED) {
+                    attemptLog.succeeded(holderId, reportDate, attemptToken);
+                } else {
+                    attemptLog.failed(holderId, reportDate, attemptToken, "报告写入事务未提交");
+                }
             }
         });
     }

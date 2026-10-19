@@ -60,6 +60,11 @@ final class FakeOrganizationFacts implements OrganizationFacts {
     }
 
     @Override
+    public boolean lockUserInDepartment(long userId, int departmentId) {
+        return userInDepartment(userId, departmentId);
+    }
+
+    @Override
     public boolean ownsTeam(int teamId, long userId) {
         TeamSpec team = teams.get(teamId);
         return team != null && team.ownerId == userId;

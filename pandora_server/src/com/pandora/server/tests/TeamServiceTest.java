@@ -113,10 +113,22 @@ class TeamServiceTest {
     void createTeamRequiresDepartment() {
         givenOperator(Role.ADMIN);
 
-        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", null, null)))
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", null, 77L)))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
                 .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("deptId"));
+    }
+
+    @Test
+    @DisplayName("创建团队：缺少负责人时拒绝，并指明字段")
+    void createTeamRequiresLeader() {
+        givenOperator(Role.ADMIN);
+
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("leaderId"));
+        verify(teamRepository, never()).save(any(Team.class));
     }
 
     @Test
@@ -126,7 +138,7 @@ class TeamServiceTest {
         when(departmentService.requireEnabledDepartment(DEPARTMENT_ID))
                 .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
 
-        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("NOT_FOUND");
@@ -154,7 +166,7 @@ class TeamServiceTest {
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         givenDepartmentLedBy(200L);
 
-        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, null)))
+        assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, OPERATOR_ID)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("FORBIDDEN");
@@ -167,7 +179,7 @@ class TeamServiceTest {
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(77L)).thenReturn(true);
-        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(false);
+        when(userDepartmentService.lockEnabledMembership(77L, DEPARTMENT_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L)))
                 .isInstanceOf(BusinessException.class)
@@ -197,7 +209,7 @@ class TeamServiceTest {
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         Department department = givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(77L)).thenReturn(true);
-        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(true);
+        when(userDepartmentService.lockEnabledMembership(77L, DEPARTMENT_ID)).thenReturn(true);
         Team persisted = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, 77L);
         when(teamRepository.save(any(Team.class))).thenReturn(persisted);
         when(userFacts.realNameOf(77L)).thenReturn(Optional.of("王五"));
@@ -251,7 +263,7 @@ class TeamServiceTest {
         when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
         Department department = givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(77L)).thenReturn(true);
-        when(userDepartmentService.userBelongsToDepartment(77L, DEPARTMENT_ID)).thenReturn(true);
+        when(userDepartmentService.lockEnabledMembership(77L, DEPARTMENT_ID)).thenReturn(true);
         when(teamRepository.save(team)).thenReturn(team);
         when(userFacts.realNameOf(77L)).thenReturn(Optional.of("王五"));
         when(departmentService.findEnabledDepartment(DEPARTMENT_ID)).thenReturn(Optional.of(department));

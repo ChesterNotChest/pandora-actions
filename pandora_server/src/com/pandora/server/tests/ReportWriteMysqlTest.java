@@ -1,6 +1,8 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.AIReportRepository;
+import com.pandora.server.repositories.AIReportAttemptRepository;
+import com.pandora.server.services.ReportAttemptLog;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -9,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 
@@ -35,7 +39,16 @@ class ReportWriteMysqlTest {
     private AIReportRepository reports;
 
     @Autowired
+    private AIReportAttemptRepository attempts;
+
+    @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ReportAttemptLog attemptLog;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     @Transactional
@@ -61,6 +74,9 @@ class ReportWriteMysqlTest {
         assertTrue(fresh > 0, "当前原文对应的结果应当写入");
         assertTrue(storedContent().contains("乙"), "新原文对应的报告成为当前报告");
         assertEquals(1, reports.count());
+        assertEquals("digest-b", jdbc.queryForObject(
+                "select source_digest from ai_report where holder_id = ? and report_date = ?",
+                String.class, HOLDER_ID, DAY));
     }
 
     @Test
@@ -99,6 +115,55 @@ class ReportWriteMysqlTest {
         assertEquals(2, b, "第二次命中唯一键，走更新路径");
         assertEquals(1, reports.count());
         assertTrue(storedContent().contains("第二次"));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("较早生成尝试晚到：不能覆盖后来开始并成功的尝试状态")
+    void staleAttemptCompletionCannotOverwriteNewerAttempt() {
+        attempts.begin(HOLDER_ID, DAY, "older");
+        attempts.begin(HOLDER_ID, DAY, "newer");
+
+        assertEquals(0, attempts.complete(HOLDER_ID, DAY, "older", "FAILED", "较早失败"));
+        assertEquals(1, attempts.complete(HOLDER_ID, DAY, "newer", "SUCCEEDED", null));
+
+        var stored = attempts.findByHolderIdAndReportDateAndDisabledFalse(HOLDER_ID, DAY)
+                .orElseThrow();
+        assertEquals("newer", stored.getAttemptToken());
+        assertEquals("SUCCEEDED", stored.getOutcome());
+    }
+
+    @Test
+    @DisplayName("真实独立事务：外层回滚后失败仍持久化，另一门面读取同一数据库状态")
+    void failedAttemptSurvivesCallerRollbackAndFacadeReplacement() {
+        long holder = 900003L;
+        try {
+            TransactionTemplate outer = new TransactionTemplate(transactionManager);
+            outer.executeWithoutResult(status -> {
+                String token = attemptLog.begin(holder, DAY);
+                attemptLog.failed(holder, DAY, token, "模型暂不可用");
+                status.setRollbackOnly();
+            });
+
+            // 新门面不共享任何进程内 Map；通过仓储重新读取已提交的数据。
+            ReportAttemptLog anotherInstance = new ReportAttemptLog(attempts);
+            var persisted = anotherInstance.last(holder, DAY).orElseThrow();
+            assertEquals("FAILED", persisted.outcome());
+            assertEquals("模型暂不可用", persisted.reason());
+            assertEquals("FAILED", jdbc.queryForObject(
+                    "select outcome from ai_report_attempt where holder_id = ? and report_date = ?",
+                    String.class, holder, DAY));
+
+            String newer = attemptLog.begin(holder, DAY);
+            assertEquals("IN_PROGRESS", anotherInstance.last(holder, DAY).orElseThrow().outcome());
+            attemptLog.noContent(holder, DAY, newer);
+            var noContent = anotherInstance.last(holder, DAY).orElseThrow();
+            assertEquals("NO_CONTENT", noContent.outcome());
+            assertEquals(null, noContent.reason());
+        } finally {
+            // 仅清理此测试独占键；REQUIRES_NEW 的提交不受测试外层回滚控制。
+            jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?", holder, DAY);
+        }
     }
 
     private long givenJournal(String content) {

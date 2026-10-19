@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -89,5 +90,15 @@ class OrganizationModuleFactsTest {
 
         assertTrue(facts.userInDepartment(5L, 100));
         assertFalse(facts.userInDepartment(9L, 100));
+    }
+
+
+    @Test
+    @DisplayName("组织写入所需的部门归属经关系服务加锁核验")
+    void lockedMembershipUsesUserDepartmentService() {
+        when(userDepartments.lockEnabledMembership(5L, 100)).thenReturn(true);
+
+        assertTrue(facts.lockUserInDepartment(5L, 100));
+        verify(userDepartments).lockEnabledMembership(5L, 100);
     }
 }

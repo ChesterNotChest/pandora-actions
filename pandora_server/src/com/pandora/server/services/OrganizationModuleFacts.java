@@ -65,6 +65,12 @@ public class OrganizationModuleFacts implements OrganizationFacts {
     }
 
     @Override
+    @Transactional
+    public boolean lockUserInDepartment(long userId, int departmentId) {
+        return userDepartments.lockEnabledMembership(userId, departmentId);
+    }
+
+    @Override
     public boolean ownsTeam(int teamId, long userId) {
         return teamFact(teamId)
                 .map(TeamFact::leaderId)

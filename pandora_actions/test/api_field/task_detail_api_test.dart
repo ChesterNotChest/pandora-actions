@@ -145,23 +145,16 @@ void main() {
         final Map<String, dynamic> body =
             jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['name'], '编辑后的任务');
+        expect(body['assigneeUserIds'], <int>[9]);
         expect(body.containsKey('status'), isFalse);
         return jsonResponse(<String, Object?>{
           'task': taskJson(
             creatorId: 42,
             status: 'IN_PROGRESS',
-            assignees: <int>[8],
+            assignees: <int>[9],
           ),
           'notice': null,
         });
-      }
-      if (request.url.path == '/api/tasks/55/assignees') {
-        final Map<String, dynamic> body =
-            jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['userIds'], <int>[9]);
-        return jsonResponse(
-          taskJson(creatorId: 42, status: 'IN_PROGRESS', assignees: <int>[9]),
-        );
       }
       if (request.url.path == '/api/users') {
         return jsonResponse(<String, Object?>{
@@ -249,7 +242,8 @@ void main() {
         .toList();
     expect(writes, contains('POST /api/tasks'));
     expect(writes, contains('PUT /api/tasks/55'));
-    expect(writes, contains('PUT /api/tasks/55/assignees'));
+    expect(writes, isNot(contains('PUT /api/tasks/55/assignees')));
+    expect(writes.length, 3);
     expect(writes, contains('DELETE /api/tasks/55'));
   });
 
@@ -290,65 +284,6 @@ void main() {
             ),
       ),
     );
-  });
-
-  test('编辑内容已保存、关联人更新失败时标记 partialSaved 并给出明确文字', () async {
-    final FieldApiTestHarness harness = FieldApiTestHarness((
-      http.Request request,
-    ) async {
-      if (request.url.path == '/api/tasks/55' && request.method == 'PUT') {
-        return jsonResponse(<String, Object?>{
-          'task': taskJson(
-            creatorId: 42,
-            status: 'IN_PROGRESS',
-            assignees: <int>[8],
-          ),
-          'notice': null,
-        });
-      }
-      if (request.url.path == '/api/tasks/55/assignees') {
-        return errorResponse(500, code: 'INTERNAL_ERROR', message: '关联人写入失败');
-      }
-      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
-    });
-    final api = await harness.build();
-    addTearDown(harness.dispose);
-    final TaskDetailApiRepository repository = TaskDetailApiRepository(api);
-
-    await expectLater(
-      repository.editTask(
-        '55',
-        TaskDetailDraft(
-          name: '新名称',
-          detail: '',
-          startAt: DateTime(2026, 10, 1),
-          deadline: DateTime(2026, 10, 2),
-          assignees: const <TaskPerson>[TaskPerson(id: '9', name: '新关联人')],
-        ),
-      ),
-      throwsA(
-        isA<TaskDetailFailure>()
-            .having(
-              (TaskDetailFailure f) => f.partialSaved,
-              'partialSaved',
-              isTrue,
-            )
-            .having(
-              (TaskDetailFailure f) => f.userMessage,
-              'message',
-              contains('任务内容已保存，关联人员更新未完成'),
-            )
-            .having(
-              (TaskDetailFailure f) => f.kind,
-              'kind',
-              TaskDetailFailureKind.serverError,
-            ),
-      ),
-    );
-    expect(harness.requests.map((r) => '${r.method} ${r.url.path}'), <String>[
-      'PUT /api/tasks/55',
-      'PUT /api/tasks/55/assignees',
-    ]);
   });
 
   test('内容保存后仅详情人员补全失败时仍标记 partialSaved', () async {
@@ -441,60 +376,6 @@ void main() {
     expect(harness.requests.length, 1);
   });
 
-  test('重提内容已提交、关联人更新失败时同样标记 partialSaved', () async {
-    final FieldApiTestHarness harness = FieldApiTestHarness((
-      http.Request request,
-    ) async {
-      if (request.url.path == '/api/tasks/55/resubmit') {
-        return jsonResponse(<String, Object?>{
-          'task': taskJson(
-            creatorId: 42,
-            status: 'PENDING_REVIEW',
-            assignees: <int>[8],
-          ),
-          'notice': null,
-        });
-      }
-      if (request.url.path == '/api/tasks/55/assignees') {
-        return errorResponse(500, code: 'INTERNAL_ERROR', message: '关联人写入失败');
-      }
-      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
-    });
-    final api = await harness.build();
-    addTearDown(harness.dispose);
-    final TaskDetailApiRepository repository = TaskDetailApiRepository(api);
-
-    await expectLater(
-      repository.resubmitTask(
-        '55',
-        TaskDetailDraft(
-          name: '重提内容',
-          detail: '',
-          startAt: DateTime(2026, 10, 1),
-          deadline: DateTime(2026, 10, 2),
-          assignees: const <TaskPerson>[TaskPerson(id: '9', name: '新关联人')],
-        ),
-      ),
-      throwsA(
-        isA<TaskDetailFailure>()
-            .having(
-              (TaskDetailFailure f) => f.partialSaved,
-              'partialSaved',
-              isTrue,
-            )
-            .having(
-              (TaskDetailFailure f) => f.userMessage,
-              'message',
-              contains('任务内容已保存，关联人员更新未完成'),
-            ),
-      ),
-    );
-    expect(harness.requests.map((r) => '${r.method} ${r.url.path}'), <String>[
-      'POST /api/tasks/55/resubmit',
-      'PUT /api/tasks/55/assignees',
-    ]);
-  });
-
   test('任务详情 404 与权限失败映射为不同领域失败', () async {
     var notFound = true;
     final FieldApiTestHarness harness = FieldApiTestHarness((
@@ -530,5 +411,44 @@ void main() {
         ),
       ),
     );
+  });
+  test('原子重提关联人被拒绝时没有部分保存，也不会补发关联请求', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/tasks/55/resubmit');
+      expect(
+        (jsonDecode(request.body) as Map<String, dynamic>)['assigneeUserIds'],
+        [9],
+      );
+      return errorResponse(
+        400,
+        code: 'VALIDATION_FAILED',
+        message: '关联人不合法',
+        fields: {'assigneeUserIds': '关联人不合法'},
+      );
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repository = TaskDetailApiRepository(api);
+    await expectLater(
+      repository.resubmitTask(
+        '55',
+        TaskDetailDraft(
+          name: '重提内容',
+          detail: '',
+          startAt: DateTime(2026, 10, 1),
+          deadline: DateTime(2026, 10, 2),
+          assignees: const [TaskPerson(id: '9', name: '新关联人')],
+        ),
+      ),
+      throwsA(
+        isA<TaskDetailFailure>().having(
+          (f) => f.partialSaved,
+          'partialSaved',
+          false,
+        ),
+      ),
+    );
+    expect(harness.requests.length, 1);
   });
 }

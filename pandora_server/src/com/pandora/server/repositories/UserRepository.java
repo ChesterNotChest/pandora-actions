@@ -6,6 +6,8 @@ import com.pandora.server.schema.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -67,6 +69,14 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      * @param pageable 分页与排序
      */
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
+
+    @Query("select u from User u where u.status = :status and ("
+            + "locate(lower(:keyword), lower(u.username)) > 0 or "
+            + "locate(lower(:keyword), lower(u.realName)) > 0 or "
+            + "locate(lower(:keyword), lower(coalesce(u.phone, ''))) > 0) ")
+    Page<User> searchByStatus(@Param("status") AccountStatus status,
+                              @Param("keyword") String keyword,
+                              Pageable pageable);
 
     /**
      * 按标识批量读取在职用户。用户姓名等跨模块只读事实由此取得，

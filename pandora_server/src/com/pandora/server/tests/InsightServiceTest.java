@@ -55,7 +55,7 @@ class InsightServiceTest {
     private static final class StubModelClient extends ExternalModelClient {
 
         private String answer;
-        private BusinessException failure;
+        private RuntimeException failure;
         private int calls;
         private String lastUserPrompt;
 
@@ -77,7 +77,8 @@ class InsightServiceTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final InMemoryAIReportRepository reports = new InMemoryAIReportRepository();
-    private final ReportAttemptLog attemptLog = new ReportAttemptLog();
+    private final InMemoryAIReportAttemptRepository attempts = new InMemoryAIReportAttemptRepository();
+    private final ReportAttemptLog attemptLog = new ReportAttemptLog(attempts);
 
     private StubModelClient model;
     private InsightService insight;
@@ -212,8 +213,9 @@ class InsightServiceTest {
                 insight.generate(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY))));
 
         AIReportDtos.GenerationAttempt last = attemptLog.last(holder.getId(), DAY).orElse(null);
-        assertTrue(last == null || !"SUCCEEDED".equals(last.outcome()),
-                "写库成功但提交失败时，读取不能显示「已生成」");
+        assertNotNull(last);
+        assertEquals("FAILED", last.outcome(),
+                "写库成功但提交失败时，最近尝试必须持久化为失败");
     }
 
     @Test
@@ -227,6 +229,26 @@ class InsightServiceTest {
         assertEquals("INTERNAL_ERROR", ex.code());
         assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
         assertEquals(0, reports.count());
+    }
+
+    @Test
+    @DisplayName("未预期的模型请求构造错误：最近尝试结束为失败而非永久生成中")
+    void unexpectedRuntimeFailureCompletesPersistedAttempt() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "甲版");
+        model.failure = new IllegalArgumentException("非法模型地址，含内部配置详情");
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> generate(holder, "乙版"));
+
+        assertEquals("INTERNAL_ERROR", failure.code());
+        assertEquals("报告生成失败", failure.getMessage());
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        var persisted = restarted.last(holder.getId(), DAY).orElseThrow();
+        assertEquals("FAILED", persisted.outcome());
+        assertEquals("报告生成失败", persisted.reason());
+        assertEquals(1, reports.count());
+        assertTrue(insight.read(actor(holder), holder.getId(), DAY).report().portrait().contains("认真"));
     }
 
     @Test
@@ -344,6 +366,26 @@ class InsightServiceTest {
         assertEquals(DAY, result.reportDate());
         assertTrue(result.report().portrait().contains("认真"));
         assertEquals("FAILED", result.lastAttempt().outcome());
+
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        assertEquals("FAILED", restarted.last(holder.getId(), DAY).orElseThrow().outcome(),
+                "最近失败在服务实例重建后仍可读取");
+    }
+
+    @Test
+    @DisplayName("持久化尝试可跨服务实例读取，较早尝试晚到不能覆盖较新成功")
+    void persistedAttemptSurvivesRestartAndRejectsStaleCompletion() {
+        User holder = givenUser("alice", Position.STAFF);
+        String older = attemptLog.begin(holder.getId(), DAY);
+        String newer = attemptLog.begin(holder.getId(), DAY);
+
+        attemptLog.failed(holder.getId(), DAY, older, "较早失败");
+        attemptLog.succeeded(holder.getId(), DAY, newer);
+
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        AIReportDtos.GenerationAttempt last = restarted.last(holder.getId(), DAY).orElseThrow();
+        assertEquals("SUCCEEDED", last.outcome());
+        assertNull(last.reason());
     }
 
     @Test

@@ -16,6 +16,7 @@ import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -52,20 +53,34 @@ public class TaskService {
     private final TaskActorFacts actorFacts;
     private final TaskReviewPolicy reviewPolicy;
     private final TaskUserService taskUserService;
+    private final TaskHomeService taskHomeService;
     private final Clock clock;
 
+    @Autowired
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
                        TaskActorFacts actorFacts,
                        TaskReviewPolicy reviewPolicy,
                        TaskUserService taskUserService,
+                       TaskHomeService taskHomeService,
                        Clock clock) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
         this.reviewPolicy = reviewPolicy;
         this.taskUserService = taskUserService;
+        this.taskHomeService = taskHomeService;
         this.clock = clock;
+    }
+
+    /** 测试与既有内部装配兼容；生产装配使用含主页配置服务的构造器。 */
+    public TaskService(TaskRepository repository,
+                       TaskPermission permission,
+                       TaskActorFacts actorFacts,
+                       TaskReviewPolicy reviewPolicy,
+                       TaskUserService taskUserService,
+                       Clock clock) {
+        this(repository, permission, actorFacts, reviewPolicy, taskUserService, null, clock);
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -123,7 +138,21 @@ public class TaskService {
                                                   Collection<TaskStatus> statuses,
                                                   int page,
                                                   int size) {
+        return list(actorId, statuses, null, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 LocalDateTime rangeStart,
+                                                 LocalDateTime rangeEnd,
+                                                 int page,
+                                                 int size) {
         Paging.requireValid(page, size);
+        if (rangeStart != null && rangeEnd != null && rangeEnd.isBefore(rangeStart)) {
+            throw ApiException.validation("rangeEnd", "查询结束时间不能早于开始时间");
+        }
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values())
                 : List.copyOf(statuses);
@@ -137,18 +166,13 @@ public class TaskService {
             return PageResult.of(List.of(), page, size, 0);
         }
 
-        Page<Task> found;
-        if (scope.unrestricted()) {
-            found = repository.findSummaries(boundary, pageable);
-        } else if (scope.associatedUserIds().isEmpty()) {
-            // crt：关联人不参与放行，只按创建者收窄。
-            found = repository.findSummariesForCreators(
-                    boundary, scope.creatorIds(), pageable);
-        } else {
-            // hie/slf：创建者与关联人并集在同一条 SQL 里过滤，分页与 total 同源。
-            found = repository.findSummariesForVisibility(
-                    boundary, scope.creatorIds(), scope.associatedUserIds(), pageable);
-        }
+        String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        List<Long> creatorIds = scope.creatorIds().isEmpty() ? List.of(-1L) : scope.creatorIds();
+        List<Long> associatedIds = scope.associatedUserIds().isEmpty()
+                ? List.of(-1L) : scope.associatedUserIds();
+        Page<Task> found = repository.findSummariesFiltered(
+                boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                scope.unrestricted(), creatorIds, associatedIds, pageable);
 
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> toSummary(task, actorId))
@@ -248,12 +272,16 @@ public class TaskService {
     /** 逻辑删除使用任务写权限，不改变审核状态与完成时间。 */
     @Transactional
     public void disable(long actorId, long taskId) {
+        if (taskHomeService != null) taskHomeService.lockForTaskDeletion();
         Task task = requireTaskForUpdate(taskId);
         if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
             throw ApiException.forbidden();
         }
         task.disable();
         repository.save(task);
+        if (taskHomeService != null) {
+            taskHomeService.remove(taskId);
+        }
     }
 
     // ── 修改 ─────────────────────────────────────────────────────
@@ -285,20 +313,31 @@ public class TaskService {
         requireValidRange(request.startTime(), request.endTime());
 
         boolean contentChanged = contentChanged(task, request);
+        Set<Long> assigneesBefore = request.assigneeUserIds() == null
+                ? Set.of()
+                : new LinkedHashSet<>(taskUserService.listAssigneeIds(taskId));
         task.edit(request.name().trim(),
                 normalizeDetail(request.detail()),
                 request.startTime(),
                 request.endTime());
         repository.save(task);
 
-        boolean rejudged = contentChanged
+        boolean assigneesChanged = false;
+        if (request.assigneeUserIds() != null) {
+            List<Long> after = taskUserService.replaceAssignees(
+                    actorId, taskId, request.assigneeUserIds());
+            assigneesChanged = !assigneesBefore.equals(new LinkedHashSet<>(after));
+        }
+
+        boolean rejudged = (contentChanged || assigneesChanged)
                 && task.getStatus() == TaskStatus.IN_PROGRESS
                 && rejudgeApprovedTask(taskId, task.getCreatorId());
 
         String notice = rejudged && !permission.hasAvailableReviewer(task.getCreatorId())
                 ? MISSING_REVIEWER_NOTICE
                 : null;
-        return new TaskSubmissionResponse(detail(actorId, taskId), notice);
+        // 授权以写入前的关联事实为准；移除本人关联后仍返回本次操作结果。
+        return new TaskSubmissionResponse(toDetail(requireTask(taskId), actorId), notice);
     }
 
     /**
@@ -309,7 +348,7 @@ public class TaskService {
      */
     @Transactional
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
-        Task task = requireTask(taskId);
+        Task task = requireTaskForUpdate(taskId);
         requireCreator(actorId, task);
         if (task.getStatus() != TaskStatus.REJECTED) {
             throw ApiException.stateConflict("只有已驳回的任务可以修改并重新提交");
@@ -321,6 +360,9 @@ public class TaskService {
                 request.startTime(),
                 request.endTime());
         repository.save(task);
+        if (request.assigneeUserIds() != null) {
+            taskUserService.replaceAssignees(actorId, taskId, request.assigneeUserIds());
+        }
 
         boolean needsReview = reviewPolicy.requiresReview(actorFacts, task.getCreatorId());
         TaskStatus target = needsReview ? TaskStatus.PENDING_REVIEW : TaskStatus.IN_PROGRESS;

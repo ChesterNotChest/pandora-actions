@@ -98,21 +98,15 @@ public class UserDepartmentService {
             throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
         }
         requireDirectManagementBoundary(actor, department, request.userId());
-        Optional<UserDepartment> existing =
-                userDepartmentRepository.findByUserIdAndDeptId(request.userId(), request.deptId());
-        if (existing.isPresent()) {
-            UserDepartment relation = existing.get();
-            if (relation.getStatus() == RecordStatus.ENABLED) {
-                return toEntry(relation);
-            }
-            relation.setStatus(RecordStatus.ENABLED);
-            return toEntry(userDepartmentRepository.save(relation));
-        }
-        return toEntry(userDepartmentRepository.save(new UserDepartment(request.userId(), request.deptId())));
+        userDepartmentRepository.upsert(request.userId(), request.deptId());
+        return new UserDepartmentEntry(request.userId(), request.deptId());
     }
 
-    /** 移除一条归属关系；两端存在时，重复移除与移除不存在的关系都保持成功。 */
-    @Transactional
+    /**
+     * 移除一条归属关系；两端存在时，重复移除与移除不存在的关系都保持成功。
+     * READ_COMMITTED 保证等待关系写锁后，团队事实读取不会复用校验部门时建立的旧快照。
+     */
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void remove(Long userId, Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
         requireBothEnds(userId, deptId);
@@ -123,13 +117,14 @@ public class UserDepartmentService {
             throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
         }
         requireDirectManagementBoundary(actor, department, userId);
+        Optional<UserDepartment> existing =
+                userDepartmentRepository.findByUserIdAndDeptIdForUpdate(userId, deptId);
+        if (existing.isEmpty() || existing.get().getStatus() == RecordStatus.DISABLED) {
+            return;
+        }
         if (teamMemberFacts.userInvolvedInDepartmentTeams(userId, deptId)) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("deptId", "移除该归属会破坏团队归属一致性"));
-        }
-        Optional<UserDepartment> existing = userDepartmentRepository.findByUserIdAndDeptId(userId, deptId);
-        if (existing.isEmpty() || existing.get().getStatus() == RecordStatus.DISABLED) {
-            return;
         }
         UserDepartment relation = existing.get();
         relation.setStatus(RecordStatus.DISABLED);
@@ -149,6 +144,22 @@ public class UserDepartmentService {
             return false;
         }
         return userDepartmentRepository.existsByUserIdAndDeptIdAndStatus(userId, deptId, RecordStatus.ENABLED);
+    }
+
+    /**
+     * 锁定并核验一条有效部门归属。
+     *
+     * <p>团队负责人任命、团队成员加入与部门归属移除都先锁同一关系行，保证移除方
+     * 必须在其它组织写入提交后重新检查一致性。
+     */
+    @Transactional
+    public boolean lockEnabledMembership(Long userId, Integer deptId) {
+        if (userId == null || deptId == null) {
+            return false;
+        }
+        return userDepartmentRepository.findByUserIdAndDeptIdForUpdate(userId, deptId)
+                .filter(relation -> relation.getStatus() == RecordStatus.ENABLED)
+                .isPresent();
     }
 
     private void requireBothEnds(Long userId, Integer deptId) {

@@ -320,7 +320,7 @@ public class TaskUserService {
                 throw ApiException.validation("entries", "同一任务不能在名单中重复");
             }
             if (!orders.add(order)) {
-                throw ApiException.validation("entries", "展示顺序不能重复");
+                throw ApiException.stateConflict("展示顺序槽冲突，名单未改变");
             }
         }
     }

@@ -72,6 +72,12 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size, String status) {
+        return list(actor, page, size, status, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size,
+                                              String status, String keyword) {
         AccountStatus wanted = parseStatus(status);
         // 集合读取用与详情同一个资源准则；矩阵里 user 的 view 是「完全放行」，
         // 但判定仍走矩阵，不在代码里写死「所有人都能看」。
@@ -83,7 +89,10 @@ public class UserService {
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 // 排序以主键兜底：同一职位的人很多，只按职位排会让跨页顺序漂移。
                 Sort.by(Sort.Direction.ASC, "id"));
-        Page<User> found = userRepository.findByStatus(wanted, request);
+        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+        Page<User> found = normalizedKeyword.isEmpty()
+                ? userRepository.findByStatus(wanted, request)
+                : userRepository.searchByStatus(wanted, normalizedKeyword, request);
         return PageResult.of(found.getContent().stream().map(UserService::toSummary).toList(),
                 request.getPageNumber(), request.getPageSize(), found.getTotalElements());
     }

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 修改任务内容：一般编辑与「驳回后修改并重新提交」共用同一份形状。
@@ -31,6 +32,13 @@ public record TaskEditRequest(
         LocalDateTime startTime,
 
         @NotNull(message = "结束时间不能为空")
-        LocalDateTime endTime
+        LocalDateTime endTime,
+
+        List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds
 ) {
+    /** 兼容既有只修改任务内容的调用；null 表示本次不修改关联人。 */
+    public TaskEditRequest(String name, String detail,
+                           LocalDateTime startTime, LocalDateTime endTime) {
+        this(name, detail, startTime, endTime, null);
+    }
 }

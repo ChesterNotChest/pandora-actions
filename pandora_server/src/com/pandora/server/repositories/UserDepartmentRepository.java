@@ -4,8 +4,12 @@ import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.UserDepartment;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +32,19 @@ public interface UserDepartmentRepository extends Repository<UserDepartment, Int
      * 因此这里刻意不带 status 条件。
      */
     Optional<UserDepartment> findByUserIdAndDeptId(Long userId, Integer deptId);
+
+    /** 并发安全地新增或复活关系；唯一键冲突仍按成功处理。 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "insert into user_department (user_id, dept_id, status) "
+            + "values (:userId, :deptId, 'ENABLED') "
+            + "on duplicate key update status = 'ENABLED'", nativeQuery = true)
+    int upsert(@Param("userId") Long userId, @Param("deptId") Integer deptId);
+
+    /** 锁定任意状态的关系行，供任命／加成员与移除归属共同串行化。 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from UserDepartment r where r.userId = :userId and r.deptId = :deptId")
+    Optional<UserDepartment> findByUserIdAndDeptIdForUpdate(@Param("userId") Long userId,
+                                                             @Param("deptId") Integer deptId);
 
     /** 按用户端读取仍有效的关系摘要，按部门标识排序以保证两次读取顺序一致。 */
     @Query("""

@@ -1,64 +1,77 @@
 package com.pandora.server.services;
 
+import com.pandora.server.repositories.AIReportAttemptRepository;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
+import com.pandora.server.schema.AIReportAttempt;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.UUID;
 
 /**
- * 每个「持有者 + 日期」最近一次生成尝试的结局。
+ * 每个「持有者 + 日期」最近一次生成尝试的持久化门面。
  *
- * <h2>为什么需要它</h2>
- *
- * <p>报告表只留成功的结果 —— 不合格的输出不落库。于是读取时会出现一个
- * 说不清的场景：<b>当天已有旧报告，而最近一次生成失败了</b>。只看报告表，
- * 这跟「今天生成成功、只是内容旧」长得一模一样。
- *
- * <p>规格要求两者可区分，且旧报告不能被标成本次结果。故这里单独记一份
- * 「最近一次尝试怎么了」，读取时随报告一起给出。
- *
- * <h2>进程内存储的代价</h2>
- *
- * <p>重启后「上一次失败」这条记录会丢，读取会退化成「有报告 + 无尝试记录」。
- * 这是一处已知限制，登记在仓库根 QUESTIONS.md 的 H-3：彻底解决要么给报告表
- * 加一列失败标记，要么把尝试单独建表，两者都要动设计文档定下的列集。
+ * <p>尝试与成功报告分开保存，因此旧成功内容可以继续读取，最近一次失败也不会因
+ * 服务重启或请求落到另一实例而消失。开始时先写 {@code IN_PROGRESS} 和随机令牌，
+ * 完成时只更新仍持有该令牌的行；较早尝试晚到时不能覆盖后来开始的尝试状态。
  */
 @Component
 public class ReportAttemptLog {
 
-    private final ConcurrentMap<String, GenerationAttempt> attempts = new ConcurrentHashMap<>();
+    private static final int MAX_REASON_LENGTH = 500;
 
-    /**
-     * 记一次尝试。
-     *
-     * @param holderId 被分析用户
-     * @param date     报告日期
-     * @param attempt  结局
-     */
-    public void record(Long holderId, LocalDate date, GenerationAttempt attempt) {
-        if (holderId == null || date == null || attempt == null) {
-            return;
-        }
-        attempts.put(key(holderId, date), attempt);
+    private final AIReportAttemptRepository repository;
+
+    public ReportAttemptLog(AIReportAttemptRepository repository) {
+        this.repository = repository;
     }
 
-    /**
-     * 取最近一次尝试。
-     *
-     * @param holderId 被分析用户
-     * @param date     报告日期
-     */
+    /** 先持久化 IN_PROGRESS；返回令牌供完成写入做条件更新。 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String begin(Long holderId, LocalDate date) {
+        String token = UUID.randomUUID().toString();
+        repository.begin(holderId, date, token);
+        return token;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void succeeded(Long holderId, LocalDate date, String token) {
+        repository.complete(holderId, date, token, "SUCCEEDED", null);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void failed(Long holderId, LocalDate date, String token, String reason) {
+        repository.complete(holderId, date, token, "FAILED", truncate(reason));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void noContent(Long holderId, LocalDate date, String token) {
+        repository.complete(holderId, date, token, "NO_CONTENT", null);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<GenerationAttempt> last(Long holderId, LocalDate date) {
         if (holderId == null || date == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(attempts.get(key(holderId, date)));
+        return repository.findByHolderIdAndReportDateAndDisabledFalse(holderId, date)
+                .map(ReportAttemptLog::view);
     }
 
-    private static String key(Long holderId, LocalDate date) {
-        return holderId + "@" + date;
+    private static GenerationAttempt view(AIReportAttempt attempt) {
+        return new GenerationAttempt(
+                attempt.getOutcome(),
+                attempt.getFailureReason(),
+                attempt.getCompletedAt() == null ? attempt.getAttemptedAt() : attempt.getCompletedAt());
+    }
+
+    private static String truncate(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "报告生成失败";
+        }
+        return reason.length() <= MAX_REASON_LENGTH ? reason : reason.substring(0, MAX_REASON_LENGTH);
     }
 }

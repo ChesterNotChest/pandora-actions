@@ -35,6 +35,9 @@ public interface OrganizationFacts {
     /** 用户是否具有指向该部门的有效用户—部门关系。 */
     boolean userInDepartment(long userId, int departmentId);
 
+    /** 锁定并核验有效用户—部门关系，供会新增团队组织事实的写事务使用。 */
+    boolean lockUserInDepartment(long userId, int departmentId);
+
     /** 该用户是否为该团队的负责人。成员关系不能替代负责人事实。 */
     boolean ownsTeam(int teamId, long userId);
 }

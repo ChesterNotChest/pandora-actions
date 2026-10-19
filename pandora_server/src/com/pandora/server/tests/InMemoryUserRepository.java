@@ -86,6 +86,21 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public Page<User> searchByStatus(AccountStatus status, String keyword, Pageable pageable) {
+        String wanted = keyword.toLowerCase();
+        List<User> matched = byId.values().stream()
+                .filter(user -> user.getStatus() == status)
+                .filter(user -> user.getUsername().toLowerCase().contains(wanted)
+                        || user.getRealName().toLowerCase().contains(wanted)
+                        || (user.getPhone() != null && user.getPhone().toLowerCase().contains(wanted)))
+                .sorted(Comparator.comparing(User::getId))
+                .toList();
+        int from = Math.min(pageable.getPageNumber() * pageable.getPageSize(), matched.size());
+        int to = Math.min(from + pageable.getPageSize(), matched.size());
+        return new PageImpl<>(matched.subList(from, to), pageable, matched.size());
+    }
+
+    @Override
     public List<User> findByIdInAndStatus(java.util.Collection<Long> ids, AccountStatus status) {
         return byId.values().stream()
                 .filter(user -> ids.contains(user.getId()))

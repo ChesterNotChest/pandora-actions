@@ -125,6 +125,7 @@ void main() {
       'status': 'PENDING_REVIEW',
       'page': '0',
       'size': '20',
+      'keyword': '',
     });
   });
 
@@ -165,52 +166,6 @@ void main() {
     expect(body['endTime'], '2026-10-02T18:00:00.000');
   });
 
-  test('一般编辑先生成内容更新，关联人变化再提交替换并返回最终详情', () async {
-    var assigneeCalls = 0;
-    backend.handler = (http.Request request) async {
-      if (request.url.path == '/api/users') return usersResponse(request);
-      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
-        return ok(detail(assignees: <int>[2]));
-      }
-      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
-        return ok(<String, dynamic>{
-          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
-          'notice': null,
-        });
-      }
-      if (request.url.path == '/api/tasks/5/assignees' &&
-          request.method == 'PUT') {
-        assigneeCalls++;
-        final body = requestJson(request);
-        expect(body['userIds'], <int>[2, 3]);
-        return ok(detail(status: 'PENDING_REVIEW', assignees: <int>[2, 3]));
-      }
-      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
-    };
-
-    final result = await repository.updateTask(
-      '5',
-      TaskDraft(
-        name: '目标拆解任务',
-        detail: '把目标拆成可执行步骤',
-        startAt: DateTime(2026, 10, 1, 9),
-        endAt: DateTime(2026, 10, 5, 18),
-        relatedUserIds: const <String>['2', '3'],
-      ),
-    );
-
-    expect(assigneeCalls, 1);
-    expect(result.task.relatedUsers.map((u) => u.userId), <String>['2', '3']);
-    expect(result.task.status, TaskStatus.pendingReview);
-    final editBody = requestJson(
-      backend.requests.firstWhere(
-        (request) =>
-            request.method == 'PUT' && request.url.path == '/api/tasks/5',
-      ),
-    );
-    expect(editBody.containsKey('status'), isFalse);
-  });
-
   TaskDraft editDraft({
     List<String> relatedUserIds = const <String>['2', '3'],
   }) => TaskDraft(
@@ -220,202 +175,6 @@ void main() {
     endAt: DateTime(2026, 10, 5, 18),
     relatedUserIds: relatedUserIds,
   );
-
-  test('内容更新成功后关联人 PUT 500：标记部分提交且不重发', () async {
-    var assigneeCalls = 0;
-    backend.handler = (http.Request request) async {
-      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
-        return ok(detail(assignees: <int>[2]));
-      }
-      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
-        return ok(<String, dynamic>{
-          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
-          'notice': null,
-        });
-      }
-      if (request.url.path == '/api/tasks/5/assignees' &&
-          request.method == 'PUT') {
-        assigneeCalls++;
-        return apiFail('INTERNAL_ERROR', '关联人保存失败', status: 500);
-      }
-      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
-    };
-
-    await expectLater(
-      repository.updateTask('5', editDraft()),
-      throwsA(
-        isA<TaskFailure>()
-            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
-            .having(
-              (failure) => failure.writeConfirmed,
-              'writeConfirmed',
-              isFalse,
-            )
-            .having(
-              (failure) => failure.code,
-              'code',
-              TaskFailureCode.internalError,
-            )
-            .having(
-              (failure) => failure.displayMessage,
-              'displayMessage',
-              TaskFailure.partialSavedMessage,
-            )
-            .having(
-              (failure) => failure.displayMessage,
-              'not unchanged',
-              isNot(contains('数据没有变更')),
-            ),
-      ),
-    );
-
-    expect(assigneeCalls, 1);
-    expect(
-      backend.requests.map(
-        (request) => '${request.method} ${request.url.path}',
-      ),
-      <String>[
-        'GET /api/tasks/5',
-        'PUT /api/tasks/5',
-        'PUT /api/tasks/5/assignees',
-      ],
-    );
-  });
-
-  test('驳回重提成功后关联人 PUT 403：保留 forbidden/fields 但仍标记部分提交', () async {
-    backend.handler = (http.Request request) async {
-      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
-        return ok(detail(status: 'REJECTED', assignees: <int>[2]));
-      }
-      if (request.url.path == '/api/tasks/5/resubmit') {
-        return ok(<String, dynamic>{
-          'task': detail(status: 'PENDING_REVIEW', assignees: <int>[2]),
-          'notice': '重新提交后保持待审核',
-        });
-      }
-      if (request.url.path == '/api/tasks/5/assignees') {
-        return apiFail('FORBIDDEN', '关联人更新被拒绝', status: 403);
-      }
-      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
-    };
-
-    await expectLater(
-      repository.resubmitTask('5', editDraft()),
-      throwsA(
-        isA<TaskFailure>()
-            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
-            .having(
-              (failure) => failure.code,
-              'code',
-              TaskFailureCode.forbidden,
-            )
-            .having(
-              (failure) => failure.displayMessage,
-              'displayMessage',
-              TaskFailure.partialSavedMessage,
-            ),
-      ),
-    );
-
-    expect(
-      backend.requests.map(
-        (request) => '${request.method} ${request.url.path}',
-      ),
-      <String>[
-        'GET /api/tasks/5',
-        'POST /api/tasks/5/resubmit',
-        'PUT /api/tasks/5/assignees',
-      ],
-    );
-  });
-
-  test('关联人 PUT 400：部分提交保留 validation 字段错误', () async {
-    backend.handler = (http.Request request) async {
-      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
-        return ok(detail(assignees: <int>[2]));
-      }
-      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
-        return ok(<String, dynamic>{
-          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
-          'notice': null,
-        });
-      }
-      if (request.url.path == '/api/tasks/5/assignees') {
-        return apiFail(
-          'VALIDATION_FAILED',
-          '关联人格式错误',
-          fields: <String, dynamic>{'userIds': '关联人格式错误'},
-        );
-      }
-      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
-    };
-
-    await expectLater(
-      repository.updateTask('5', editDraft()),
-      throwsA(
-        isA<TaskFailure>()
-            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
-            .having(
-              (failure) => failure.code,
-              'code',
-              TaskFailureCode.validation,
-            )
-            .having(
-              (failure) => failure.fieldErrors['relatedUsers'],
-              'field error',
-              contains('关联人格式错误'),
-            )
-            .having(
-              (failure) => failure.displayMessage,
-              'displayMessage',
-              TaskFailure.partialSavedMessage,
-            ),
-      ),
-    );
-  });
-
-  test('首段内容 PUT 失败：不标记部分提交，仍说明数据没有变更', () async {
-    var assigneeCalls = 0;
-    backend.handler = (http.Request request) async {
-      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
-        return ok(detail(assignees: <int>[2]));
-      }
-      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
-        return apiFail('INTERNAL_ERROR', '内容保存失败', status: 500);
-      }
-      if (request.url.path == '/api/tasks/5/assignees') {
-        assigneeCalls++;
-        return ok(detail(assignees: <int>[2, 3]));
-      }
-      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
-    };
-
-    await expectLater(
-      repository.updateTask('5', editDraft()),
-      throwsA(
-        isA<TaskFailure>()
-            .having((failure) => failure.partialSaved, 'partialSaved', isFalse)
-            .having(
-              (failure) => failure.writeConfirmed,
-              'writeConfirmed',
-              isFalse,
-            )
-            .having(
-              (failure) => failure.displayMessage,
-              'displayMessage',
-              contains('数据没有变更'),
-            ),
-      ),
-    );
-
-    expect(assigneeCalls, 0);
-    expect(
-      backend.requests.map(
-        (request) => '${request.method} ${request.url.path}',
-      ),
-      <String>['GET /api/tasks/5', 'PUT /api/tasks/5'],
-    );
-  });
 
   test('新建已成功但姓名目录读取失败：报告已保存/刷新失败，不说未变更', () async {
     backend.handler = (http.Request request) async {
@@ -509,92 +268,6 @@ void main() {
     );
   });
 
-  test('关联人 PUT 401：保留未认证类别并触发共享会话失效回调', () async {
-    var unauthorized = 0;
-    final localBackend = MockBackend(onUnauthorized: () => unauthorized += 1);
-    final localRepository = BackendAdminTaskRepository(
-      AdminApiContext(
-        api: localBackend.api,
-        actor: const AdminActor(userId: '1', positionName: '管理员'),
-      ),
-    );
-    localBackend.handler = (http.Request request) async {
-      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
-        return ok(detail(assignees: <int>[2]));
-      }
-      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
-        return ok(<String, dynamic>{
-          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
-          'notice': null,
-        });
-      }
-      if (request.url.path == '/api/tasks/5/assignees') {
-        return apiFail('UNAUTHENTICATED', '登录状态失效', status: 401);
-      }
-      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
-    };
-
-    await expectLater(
-      localRepository.updateTask('5', editDraft()),
-      throwsA(
-        isA<TaskFailure>()
-            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
-            .having(
-              (failure) => failure.code,
-              'code',
-              TaskFailureCode.unauthenticated,
-            )
-            .having(
-              (failure) => failure.displayMessage,
-              'displayMessage',
-              TaskFailure.partialSavedMessage,
-            ),
-      ),
-    );
-    expect(unauthorized, 1);
-  });
-
-  test('关联人 PUT 403 adminAdmission=DENIED：部分提交保留准入类别', () async {
-    backend.handler = (http.Request request) async {
-      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
-        return ok(detail(assignees: <int>[2]));
-      }
-      if (request.url.path == '/api/tasks/5' && request.method == 'PUT') {
-        return ok(<String, dynamic>{
-          'task': detail(status: 'IN_PROGRESS', assignees: <int>[2]),
-          'notice': null,
-        });
-      }
-      if (request.url.path == '/api/tasks/5/assignees') {
-        return apiFail(
-          'FORBIDDEN',
-          '管理端准入已失效，请重新登录',
-          status: 403,
-          fields: <String, dynamic>{'adminAdmission': 'DENIED'},
-        );
-      }
-      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
-    };
-
-    await expectLater(
-      repository.updateTask('5', editDraft()),
-      throwsA(
-        isA<TaskFailure>()
-            .having((failure) => failure.partialSaved, 'partialSaved', isTrue)
-            .having(
-              (failure) => failure.code,
-              'code',
-              TaskFailureCode.admissionDenied,
-            )
-            .having(
-              (failure) => failure.displayMessage,
-              'displayMessage',
-              TaskFailure.partialSavedMessage,
-            ),
-      ),
-    );
-  });
-
   test('审核、终止使用独立端点并返回服务端状态', () async {
     backend.handler = (http.Request request) async {
       if (request.url.path == '/api/users') return usersResponse(request);
@@ -618,57 +291,179 @@ void main() {
     expect(terminated.task.status, TaskStatus.closed);
   });
 
-  test('逻辑删除走生成客户端 DELETE；公司十大任务配置缺端点时显式失败', () async {
-    backend.handler = (http.Request request) async => ok(null);
-    await repository.deleteTask('5');
-    expect(backend.requests.single.method, 'DELETE');
-    expect(backend.requests.single.url.path, '/api/tasks/5');
+  test('编辑与关联人原子提交，成功只有一次写入', () async {
+    backend.handler = (request) async {
+      if (request.url.path == '/api/users') return usersResponse(request);
+      if (request.method == 'GET') return ok(detail());
+      expect(request.url.path, '/api/tasks/5');
+      expect(requestJson(request)['assigneeUserIds'], [2, 3]);
+      return ok({
+        'task': detail(assignees: [2, 3]),
+        'notice': null,
+      });
+    };
+    final result = await repository.updateTask('5', editDraft());
+    expect(result.task.relatedUsers.map((u) => u.userId), ['2', '3']);
+    expect(backend.requests.where((r) => r.method != 'GET').length, 1);
+  });
 
+  for (final code in ['FORBIDDEN', 'VALIDATION_FAILED', 'UNAUTHENTICATED']) {
+    test('原子编辑拒绝 $code 不标记部分保存，并保留错误分类', () async {
+      backend.handler = (request) async {
+        if (request.method == 'GET') return ok(detail());
+        return apiFail(
+          code,
+          '保存被拒绝',
+          status: code == 'FORBIDDEN'
+              ? 403
+              : code == 'UNAUTHENTICATED'
+              ? 401
+              : 400,
+          fields: {'assigneeUserIds': '关联人不合法'},
+        );
+      };
+      await expectLater(
+        repository.updateTask('5', editDraft()),
+        throwsA(
+          isA<TaskFailure>()
+              .having((f) => f.partialSaved, 'partialSaved', false)
+              .having((f) => f.writeConfirmed, 'writeConfirmed', false)
+              .having(
+                (f) => f.code,
+                'code',
+                code == 'FORBIDDEN'
+                    ? TaskFailureCode.forbidden
+                    : code == 'UNAUTHENTICATED'
+                    ? TaskFailureCode.unauthenticated
+                    : TaskFailureCode.validation,
+              ),
+        ),
+      );
+      expect(backend.requests.where((r) => r.method != 'GET').length, 1);
+    });
+  }
+
+  test('原子编辑401触发共享会话失效回调', () async {
+    var unauthorized = 0;
+    final localBackend = MockBackend(onUnauthorized: () => unauthorized++);
+    final localRepository = BackendAdminTaskRepository(
+      AdminApiContext(
+        api: localBackend.api,
+        actor: const AdminActor(userId: '1', positionName: '管理员'),
+      ),
+    );
+    localBackend.handler = (request) async => request.method == 'GET'
+        ? ok(detail())
+        : apiFail('UNAUTHENTICATED', '登录状态失效', status: 401);
     await expectLater(
-      repository.readCompanyTopTasks(),
+      localRepository.updateTask('5', editDraft()),
       throwsA(
         isA<TaskFailure>().having(
-          (failure) => failure.code,
+          (f) => f.code,
           'code',
-          TaskFailureCode.unavailable,
+          TaskFailureCode.unauthenticated,
         ),
       ),
     );
+    expect(unauthorized, 1);
+  });
+
+  test('原子编辑403保留管理端准入失败类别', () async {
+    backend.handler = (request) async => request.method == 'GET'
+        ? ok(detail())
+        : apiFail(
+            'FORBIDDEN',
+            '准入失效',
+            status: 403,
+            fields: {'adminAdmission': 'DENIED'},
+          );
     await expectLater(
-      repository.saveCompanyTopTasks(const CompanyTopTaskConfig()),
+      repository.updateTask('5', editDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((f) => f.code, 'code', TaskFailureCode.admissionDenied)
+            .having((f) => f.partialSaved, 'partialSaved', false),
+      ),
+    );
+  });
+
+  test('公司十大任务读取与保存使用revision和displayed，冲突保留409', () async {
+    var conflict = false;
+    backend.handler = (request) async {
+      if (request.url.path == '/api/users') return usersResponse(request);
+      expect(request.url.path, '/api/tasks/company-top');
+      if (request.method == 'PUT') {
+        expect(requestJson(request), {
+          'revision': conflict ? 4 : 3,
+          'entries': [
+            {'taskId': 5, 'displayed': false},
+          ],
+        });
+        if (conflict) return apiFail('STATE_CONFLICT', '配置已更新', status: 409);
+      }
+      return ok({
+        'revision': request.method == 'PUT' ? 4 : 3,
+        'entries': [
+          {'task': summary(), 'displayed': request.method != 'PUT'},
+        ],
+      });
+    };
+    final initial = await repository.readCompanyTopTasks();
+    expect(initial.config.entries.single.visible, true);
+    final saved = await repository.saveCompanyTopTasks(
+      const CompanyTopTaskConfig(
+        entries: [CompanyTopTaskEntry(taskId: '5', visible: false)],
+      ),
+    );
+    expect(saved.config.entries.single.visible, false);
+    conflict = true;
+    await expectLater(
+      repository.saveCompanyTopTasks(saved.config),
       throwsA(
         isA<TaskFailure>().having(
-          (failure) => failure.code,
+          (f) => f.code,
           'code',
-          TaskFailureCode.unavailable,
+          TaskFailureCode.stateConflict,
         ),
       ),
     );
   });
 
-  test('任务关键字搜索缺服务端参数时显式失败，不读全量冒充分页', () async {
-    await expectLater(
-      repository.listTasks(
-        const TaskListQuery(keyword: '目标拆解'),
-        offset: 0,
-        limit: 20,
-      ),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.code,
-          'code',
-          TaskFailureCode.unavailable,
-        ),
-      ),
+  test('服务端关键字筛选与候选分页，逻辑删除使用DELETE', () async {
+    backend.handler = (request) async {
+      if (request.url.path == '/api/users') return usersResponse(request);
+      if (request.method == 'DELETE') return ok(null);
+      if (request.url.path == '/api/tasks/5') return ok(detail());
+      expect(request.url.queryParameters['keyword'], '目标拆解');
+      expect(request.url.queryParameters['page'], '1');
+      expect(request.url.queryParameters['size'], '20');
+      return ok({
+        'items': [summary()],
+        'page': 1,
+        'size': 20,
+        'total': 21,
+        'last': true,
+      });
+    };
+    final page = await repository.listTasks(
+      const TaskListQuery(keyword: '目标拆解'),
+      offset: 20,
+      limit: 20,
     );
-    await expectLater(
-      repository.listCompanyTaskCandidates(
-        const TaskCandidateQuery(keyword: '目标拆解'),
-        offset: 0,
-        limit: 20,
-      ),
-      throwsA(isA<TaskFailure>()),
+    expect(page.items.single.id, '5');
+    expect(page.total, 21);
+    await repository.listCompanyTaskCandidates(
+      const TaskCandidateQuery(keyword: '目标拆解'),
+      offset: 20,
+      limit: 20,
     );
-    expect(backend.requests, isEmpty);
+    expect(
+      backend.requests.any(
+        (r) => r.url.path == '/api/tasks/company-top/candidates',
+      ),
+      true,
+    );
+    await repository.deleteTask('5');
+    expect(backend.requests.last.method, 'DELETE');
   });
 }

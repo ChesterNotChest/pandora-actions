@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -103,9 +104,16 @@ public class TeamService {
     @Transactional
     public TeamDetail createTeam(CreateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
+        Map<String, String> fields = new LinkedHashMap<>();
         if (request.deptId() == null) {
+            fields.put("deptId", "所属部门不能为空");
+        }
+        if (request.leaderId() == null) {
+            fields.put("leaderId", "团队负责人不能为空");
+        }
+        if (!fields.isEmpty()) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
-                    Map.of("deptId", "所属部门不能为空"));
+                    fields);
         }
         Department department = departmentService.requireEnabledDepartment(request.deptId());
         permissions.require(actor, PermissionOperation.edit, PermissionResource.team, noFacts());
@@ -113,7 +121,7 @@ public class TeamService {
             throw BusinessException.forbidden();
         }
         Long leaderId = requireExistingLeader(request.leaderId());
-        requireLeaderBelongsToDepartment(leaderId, department.getDeptId());
+        requireLeaderBelongsToDepartmentLocked(leaderId, department.getDeptId());
         Team created = teamRepository.save(new Team(request.teamName().trim(), department.getDeptId(), leaderId));
         return toDetail(created);
     }
@@ -134,7 +142,7 @@ public class TeamService {
         Department department = departmentService.requireEnabledDepartment(team.getDeptId());
         requireTeamMaintenance(actor, team, department);
         Long leaderId = requireExistingLeader(request.leaderId());
-        requireLeaderBelongsToDepartment(leaderId, team.getDeptId());
+        requireLeaderBelongsToDepartmentLocked(leaderId, team.getDeptId());
         team.setTeamName(request.teamName().trim());
         team.setLeaderId(leaderId);
         return toDetail(teamRepository.save(team));
@@ -243,11 +251,11 @@ public class TeamService {
      * <p>这里刻意不自动补建部门关系：自动补建会把「校验失败」变成一条悄悄写下的归属，
      * 而归属该由人来决定。
      */
-    private void requireLeaderBelongsToDepartment(Long leaderId, Integer deptId) {
+    private void requireLeaderBelongsToDepartmentLocked(Long leaderId, Integer deptId) {
         if (leaderId == null) {
             return;
         }
-        if (!userDepartmentService.userBelongsToDepartment(leaderId, deptId)) {
+        if (!userDepartmentService.lockEnabledMembership(leaderId, deptId)) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("leaderId", "负责人必须属于团队所属部门"));
         }

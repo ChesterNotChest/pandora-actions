@@ -122,6 +122,33 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public Page<Task> findSummariesFiltered(Collection<TaskStatus> statuses,
+                                            TaskStatus firstStatus,
+                                            String keyword,
+                                            LocalDateTime rangeStart,
+                                            LocalDateTime rangeEnd,
+                                            boolean unrestricted,
+                                            Collection<Long> creatorIds,
+                                            Collection<Long> associatedUserIds,
+                                            Pageable pageable) {
+        Collection<Long> taskIds = associatedTaskIds.apply(associatedUserIds);
+        String wanted = keyword == null ? null : keyword.toLowerCase();
+        List<Task> selected = store.values().stream()
+                .filter(task -> !task.isDisabled())
+                .filter(task -> statuses.contains(task.getStatus()))
+                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
+                .filter(task -> wanted == null
+                        || task.getName().toLowerCase().contains(wanted)
+                        || (task.getDetail() != null
+                        && task.getDetail().toLowerCase().contains(wanted)))
+                .filter(task -> rangeStart == null || !task.getEndTime().isBefore(rangeStart))
+                .filter(task -> rangeEnd == null || !task.getStartTime().isAfter(rangeEnd))
+                .sorted(orderWith(firstStatus))
+                .toList();
+        return toPage(selected, pageable);
+    }
+
+    @Override
     public long countByStatusInWindow(TaskStatus status, LocalDateTime from, LocalDateTime to) {
         return inWindow(from, to).stream().filter(task -> task.getStatus() == status).count();
     }

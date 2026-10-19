@@ -27,8 +27,13 @@ public record TaskSummaryResponse(
         TaskSource source,
         long creatorId,
         LocalDateTime startTime,
-        LocalDateTime endTime
+        LocalDateTime endTime,
+        LocalDateTime createdTime
 ) {
+    public TaskSummaryResponse(long id, String name, TaskStatus status, TaskSource source,
+                               long creatorId, LocalDateTime startTime, LocalDateTime endTime) {
+        this(id, name, status, source, creatorId, startTime, endTime, null);
+    }
 
     /**
      * 从任务实体装配摘要，来源相对<b>查看者</b>派生。
@@ -46,6 +51,7 @@ public record TaskSummaryResponse(
                         : TaskSource.COMPANY,
                 task.getCreatorId(),
                 task.getStartTime(),
-                task.getEndTime());
+                task.getEndTime(),
+                task.getCreatedTime());
     }
 }

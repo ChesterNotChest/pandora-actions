@@ -53,8 +53,10 @@ public class UserController {
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String status) {
-        return ApiResponse.ok(userService.list(permissions.currentActor(token), page, size, status));
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(userService.list(
+                permissions.currentActor(token), page, size, status, keyword));
     }
 
     /**

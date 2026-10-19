@@ -24,8 +24,10 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.YearMonth;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
@@ -82,9 +84,15 @@ public class TaskController {
     public ApiResponse<PageResult<TaskSummaryResponse>> list(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @RequestParam(required = false) List<TaskStatus> status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime rangeStart,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime rangeEnd,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(taskService.list(actorId(token), status, page, size));
+        return ApiResponse.ok(taskService.list(
+                actorId(token), status, keyword, rangeStart, rangeEnd, page, size));
     }
 
     /**

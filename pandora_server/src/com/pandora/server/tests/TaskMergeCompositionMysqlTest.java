@@ -120,6 +120,23 @@ class TaskMergeCompositionMysqlTest {
     }
 
     @Test
+    void personnelKeywordIsFilteredInMysqlBeforePagination() throws Exception {
+        JsonNode first = getJson("/api/users?keyword=" + suffix + "&page=0&size=1", admin, 200)
+                .path("data");
+        assertThat(first.path("total").asLong()).isEqualTo(4);
+        assertThat(first.path("items").size()).isEqualTo(1);
+        assertThat(first.path("last").asBoolean()).isFalse();
+        JsonNode last = getJson("/api/users?keyword=" + suffix + "&page=3&size=1", admin, 200)
+                .path("data");
+        assertThat(last.path("total").asLong()).isEqualTo(4);
+        assertThat(last.path("last").asBoolean()).isTrue();
+        assertThat(first.path("items").get(0).path("userId").asLong())
+                .isNotEqualTo(last.path("items").get(0).path("userId").asLong());
+        assertThat(getJson("/api/users?keyword=missing-" + suffix, admin, 200)
+                .path("data").path("total").asLong()).isZero();
+    }
+
+    @Test
     @DisplayName("真实模块组合：组织成员保护、负责人姓名、任务关联人 hie 与审核/编辑边界")
     void realModulesComposeAcrossOrganizationAndTasks() throws Exception {
         // ── 用户、部门归属与负责人团队 ──────────────────────────────

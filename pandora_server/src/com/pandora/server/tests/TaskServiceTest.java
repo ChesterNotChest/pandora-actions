@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.PageResult;
+import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
@@ -245,6 +246,21 @@ class TaskServiceTest {
 
         assertTrue(updated.assigneeIds().isEmpty(),
                 "增改权限在写入前已核验；返回操作结果不应因关联消失而回滚");
+    }
+
+    @Test
+    @DisplayName("原子编辑移除本人关联仍提交成功，后续查看按新关联拒绝")
+    void atomicEditMayRemoveTheEditorsOwnAssociation() {
+        long taskId = fixture.service.create(创始人,
+                createRequest("创始任务", at(1), at(5), List.of(老总))).task().id();
+        var response = fixture.service.edit(老总, taskId,
+                new TaskEditRequest("已修改", "正文", at(1), at(6), List.of()));
+        assertEquals("已修改", response.task().name());
+        assertTrue(response.task().assigneeIds().isEmpty());
+        assertNull(response.notice());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.detail(老总, taskId)).getCode());
+        assertEquals("已修改", fixture.service.detail(创始人, taskId).name());
     }
 
     @Test

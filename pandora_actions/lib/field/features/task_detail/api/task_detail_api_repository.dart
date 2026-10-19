@@ -95,6 +95,7 @@ class TaskDetailApiRepository
             detail: _detailOrNull(draft.detail),
             startTime: draft.startAt,
             endTime: draft.deadline,
+            assigneeUserIds: _idsOf(draft.assignees),
           ),
         ),
       );
@@ -112,10 +113,10 @@ class TaskDetailApiRepository
       }
       updated = task;
     } catch (error) {
-      // 第一步被服务端拒绝：没有任何内容已保存，不能标 partialSaved。
+      // 原子提交被服务端拒绝：内容与关联人都未保存，不能标 partialSaved。
       throw _failure(error);
     }
-    return _afterContentSaved(taskId, updated, draft);
+    return _afterContentSaved(updated);
   }
 
   @override
@@ -143,6 +144,7 @@ class TaskDetailApiRepository
             detail: _detailOrNull(draft.detail),
             startTime: draft.startAt,
             endTime: draft.deadline,
+            assigneeUserIds: _idsOf(draft.assignees),
           ),
         ),
       );
@@ -163,43 +165,26 @@ class TaskDetailApiRepository
       // 重提请求本身被拒绝：任务状态/内容未提交，不能标 partialSaved。
       throw _failure(error);
     }
-    return _afterContentSaved(taskId, updated, draft);
+    return _afterContentSaved(updated);
   }
 
-  /// 内容 PUT/POST 已成功返回后的第二段动作。
-  ///
-  /// 现有后端没有“内容 + 关联人”的原子请求，且详情补全需要再读用户姓名；
-  /// 这两步任一失败时，内容（以及重提时的状态迁移）已经落库，必须保留原始
-  /// 失败类别但显式标记 [TaskDetailFailure.partialSaved]。
+  /// 原子内容与关联人提交成功后补全显示资料；补全失败不能否认已保存事实。
   Future<TaskDetailView> _afterContentSaved(
-    String taskId,
     gen.TaskDetailResponse updated,
-    TaskDetailDraft draft,
   ) async {
-    bool assigneeStep = true;
     try {
-      final List<int> desiredAssigneeIds = _idsOf(draft.assignees);
-      assigneeStep = !_sameIds(updated.assigneeIds, desiredAssigneeIds);
-      if (assigneeStep) {
-        return await replaceAssignees(taskId, draft.assignees);
-      }
       return await _view(updated);
     } on TaskDetailFailure catch (failure) {
-      throw _partialFailure(failure, assigneeStep: assigneeStep);
+      throw _partialFailure(failure);
     } catch (error) {
-      throw _partialFailure(_failure(error), assigneeStep: assigneeStep);
+      throw _partialFailure(_failure(error));
     }
   }
 
-  TaskDetailFailure _partialFailure(
-    TaskDetailFailure failure, {
-    required bool assigneeStep,
-  }) {
+  TaskDetailFailure _partialFailure(TaskDetailFailure failure) {
     return TaskDetailFailure(
       failure.kind,
-      message: assigneeStep
-          ? '任务内容已保存，关联人员更新未完成，请核对后重试。'
-          : '任务内容已保存，但详情人员信息刷新未完成，请重新读取确认。',
+      message: '任务内容与关联人已保存，但详情人员信息刷新未完成，请重新读取确认。',
       fieldErrors: failure.fieldErrors,
       partialSaved: true,
     );
@@ -473,12 +458,6 @@ class TaskDetailApiRepository
       ids.add(id);
     }
     return ids;
-  }
-
-  bool _sameIds(List<int>? a, List<int> b) {
-    final Set<int> left = <int>{...?a};
-    final Set<int> right = b.toSet();
-    return left.length == right.length && left.containsAll(right);
   }
 
   String? _detailOrNull(String value) {

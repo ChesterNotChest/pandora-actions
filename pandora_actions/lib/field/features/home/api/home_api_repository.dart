@@ -16,8 +16,7 @@ import '../home_repository.dart';
 /// * 本人关联任务前十：`GET /api/tasks/assigned/home`
 /// * 本人近十个自然日日志：`GET /api/journals/recent`
 ///
-/// 后端没有“管理端配置的公司十大任务”读取路径；对应方法如实报告能力
-/// 缺失，绝不拿本人关联任务或任务列表冒充右上格。
+/// 公司十大任务读取独立配置的 displayed 视图，不复用本人关联任务。
 class HomeApiRepository implements FieldHomeRepository {
   const HomeApiRepository(this.api);
 
@@ -50,18 +49,37 @@ class HomeApiRepository implements FieldHomeRepository {
   }
 
   @override
-  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks() {
-    // 后端 OpenAPI 与 controller 均未提供该能力。不能复用
-    // `/api/tasks/assigned/home`：它的语义是“本人关联任务前十条”，不是
-    // 管理端选择的公司任务配置。保留显式失败让页面呈现真实缺口。
-    return Future<List<HomeCompanyTaskEntry>>.error(
-      const FieldHomeUnavailable(
-        code: 'BACKEND_CAPABILITY_MISSING',
-        detail:
-            '现有后端没有“管理端配置的公司十大任务”读取端点和显示开关字段；'
-            '员工首页不能把本人关联任务伪作公司任务。',
-      ),
-    );
+  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks() async {
+    try {
+      final raw = await api.invoke(
+        (client, authorization) =>
+            client.apiTasksCompanyTopDisplayedGet(authorization: authorization),
+      );
+      final data = FieldApiMapping.mapOf(raw, 'tasks/company-top/displayed');
+      final entries = data['entries'];
+      if (entries is! List) {
+        throw AppFailure.malformedResponse(
+          developerDetail: '公司任务配置缺少 entries。',
+        );
+      }
+      return [
+        for (final rawEntry in entries)
+          HomeCompanyTaskEntry(
+            task: _task(
+              gen.TaskSummaryResponse.fromJson(
+                FieldApiMapping.mapOf(
+                  FieldApiMapping.mapOf(rawEntry, 'entry')['task'],
+                  'entry.task',
+                ),
+              ),
+            ),
+            showInHome:
+                FieldApiMapping.mapOf(rawEntry, 'entry')['displayed'] == true,
+          ),
+      ];
+    } catch (error) {
+      throw _failure(error);
+    }
   }
 
   @override

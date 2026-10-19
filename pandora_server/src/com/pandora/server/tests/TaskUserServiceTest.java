@@ -441,7 +441,7 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("重复任务、重复顺序与越界顺序都是校验失败")
+    @DisplayName("重复任务与越界顺序是校验失败")
     void rejectsMalformedEntries() {
         long taskId = createTaskAs(TaskFixture.员工, 1);
         fixture.taskUserService.replaceAssignees(TaskFixture.员工, taskId, List.of(TaskFixture.员工));
@@ -456,6 +456,29 @@ class TaskUserServiceTest {
         assertValidation(() -> fixture.taskUserService.replacePersonalTop(
                 TaskFixture.员工, List.of(
                         new PersonalTopTasksRequest.Entry(taskId, 11))));
+    }
+
+    @Test
+    @DisplayName("同次提交重复展示顺序槽返回 STATE_CONFLICT，原名单保持不变")
+    void duplicateDisplayOrderReturnsStateConflict() {
+        long first = createTaskAs(TaskFixture.员工, 1);
+        long second = createTaskAs(TaskFixture.员工, 2);
+        for (long taskId : List.of(first, second)) {
+            fixture.taskUserService.replaceAssignees(
+                    TaskFixture.员工, taskId, List.of(TaskFixture.员工));
+        }
+        fixture.taskUserService.replacePersonalTop(TaskFixture.员工,
+                List.of(new PersonalTopTasksRequest.Entry(first, 1)));
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.replacePersonalTop(TaskFixture.员工, List.of(
+                        new PersonalTopTasksRequest.Entry(first, 1),
+                        new PersonalTopTasksRequest.Entry(second, 1))));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, failure.getCode());
+        assertEquals(List.of(first),
+                taskIds(fixture.taskUserService.personalTop(TaskFixture.员工)),
+                "原名单不变");
     }
 
     @Test

@@ -186,6 +186,16 @@ class UserTeamServiceTest {
     }
 
     @Test
+    @DisplayName("移除成员时用户端不存在或已失效返回 NOT_FOUND")
+    void removingRelationWithMissingUserIsNotFound() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.队长, 10, 99L));
+
+        assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
     @DisplayName("被移除的成员重新加入时复活同一行")
     void readdingMemberReEnablesTheSameRow() {
         service.addMember(TaskFixture.队长, 10, TaskFixture.员工);

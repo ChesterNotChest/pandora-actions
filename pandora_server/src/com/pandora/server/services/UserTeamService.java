@@ -78,6 +78,9 @@ public class UserTeamService {
     public void removeMember(long actorId, int teamId, long userId) {
         requireTeam(teamId);
         requireMaintainer(actorId, teamId);
+        if (!organizationFacts.userExists(userId)) {
+            throw ApiException.userNotFound();
+        }
         repository.findByUserIdAndTeamId(userId, teamId)
                 .filter(relation -> !relation.isDisabled())
                 .ifPresent(relation -> {
@@ -144,7 +147,7 @@ public class UserTeamService {
         if (departmentId == null) {
             throw ApiException.validation("teamId", "团队未归属部门，无法维护成员关系");
         }
-        if (!organizationFacts.userInDepartment(userId, departmentId)) {
+        if (!organizationFacts.lockUserInDepartment(userId, departmentId)) {
             throw ApiException.validation("userId", "用户不归属团队所属部门");
         }
     }

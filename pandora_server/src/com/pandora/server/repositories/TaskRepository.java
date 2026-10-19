@@ -146,6 +146,37 @@ public interface TaskRepository extends Repository<Task, Long> {
             Pageable pageable);
 
     /**
+     * 任务管理搜索与日历范围读取。日期采用闭区间相交判据：
+     * task.startTime <= rangeEnd && task.endTime >= rangeStart。
+     */
+    @Query(value = "SELECT t " + FILTER
+            + " AND (:keyword IS NULL OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0 "
+            + "OR LOCATE(LOWER(:keyword), LOWER(COALESCE(t.detail, ''))) > 0) "
+            + "AND (:rangeStart IS NULL OR t.endTime >= :rangeStart) "
+            + "AND (:rangeEnd IS NULL OR t.startTime <= :rangeEnd) "
+            + "AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) " + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER
+                    + " AND (:keyword IS NULL OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0 "
+                    + "OR LOCATE(LOWER(:keyword), LOWER(COALESCE(t.detail, ''))) > 0) "
+                    + "AND (:rangeStart IS NULL OR t.endTime >= :rangeStart) "
+                    + "AND (:rangeEnd IS NULL OR t.startTime <= :rangeEnd) "
+                    + "AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false))")
+    Page<Task> findSummariesFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("rangeStart") LocalDateTime rangeStart,
+            @Param("rangeEnd") LocalDateTime rangeEnd,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            Pageable pageable);
+
+    /**
      * 完成率的分子：结束时间落在 {@code [from, to)} 内、且状态为给定值的任务数。
      *
      * <p>用半开区间的两个比较而不是 {@code BETWEEN}：{@code BETWEEN} 的右端是含的，

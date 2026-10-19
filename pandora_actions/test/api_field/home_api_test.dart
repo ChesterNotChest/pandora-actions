@@ -7,7 +7,7 @@ import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'support.dart';
 
 void main() {
-  test('home 三个已接板块用真实路径/头读取并映射，缺失公司任务能力如实失败', () async {
+  test('home 四个板块用真实路径与鉴权读取，公司任务使用独立配置', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
@@ -22,6 +22,36 @@ void main() {
                 'creatorId': 7,
                 'editedAt': '2026-10-01T10:00:00',
                 'state': 'IN_PROGRESS',
+              },
+            ],
+          });
+        case '/api/tasks/company-top':
+          return jsonResponse({
+            'revision': 2,
+            'entries': [
+              {
+                'displayed': true,
+                'task': {
+                  'id': 70,
+                  'name': '公司重点任务',
+                  'status': 'IN_PROGRESS',
+                  'source': 'COMPANY',
+                  'creatorId': 7,
+                  'startTime': '2026-10-01T00:00:00',
+                  'endTime': '2026-10-08T18:00:00',
+                },
+              },
+              {
+                'displayed': false,
+                'task': {
+                  'id': 71,
+                  'name': '隐藏任务',
+                  'status': 'PENDING_REVIEW',
+                  'source': 'COMPANY',
+                  'creatorId': 7,
+                  'startTime': '2026-10-01T00:00:00',
+                  'endTime': '2026-10-08T18:00:00',
+                },
               },
             ],
           });
@@ -75,12 +105,11 @@ void main() {
     expect(journals.single.text, '今天的原文');
     expect(journals.single.businessDate, DateTime(2026, 10, 17));
 
-    await expectLater(
-      repository.loadCompanyTopTasks(),
-      throwsA(isA<FieldHomeUnavailable>()),
-    );
+    final companyTasks = await repository.loadCompanyTopTasks();
+    expect(companyTasks.map((entry) => entry.task.id), ['70', '71']);
+    expect(companyTasks.map((entry) => entry.showInHome), [true, false]);
 
-    expect(harness.requests.length, 3);
+    expect(harness.requests.length, 4);
     for (final http.Request request in harness.requests) {
       expect(request.headers['Authorization'], 'Bearer test-token');
     }

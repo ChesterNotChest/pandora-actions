@@ -146,7 +146,7 @@ class OrganizationBusinessIntegrationTest {
     }
     @Test void cascadeSoftDeletePreservesRelationsAndOtherDepartment() throws Exception {
         int first=department("First",3L),other=department("Other",null);
-        relation(first,4);int child=team(first,4L);int untouched=team(other,null);
+        relation(first,4);relation(other,5);int child=team(first,4L);int untouched=team(other,5L);
         mvc.perform(delete("/api/departments/"+first).header("Authorization","Bearer 1")).andExpect(status().isOk());
         assertThat(db.queryForObject("SELECT status FROM department WHERE dept_id=?",String.class,first)).isEqualTo("DISABLED");
         assertThat(db.queryForObject("SELECT status FROM team WHERE team_id=?",String.class,child)).isEqualTo("DISABLED");
@@ -176,7 +176,7 @@ class OrganizationBusinessIntegrationTest {
             .content("{\"deptName\":\"Renamed\",\"leaderId\":3}" )).andExpect(status().isOk());
         mvc.perform(post("/api/teams").header("Authorization","Bearer 1").contentType("application/json")
             .content("{\"teamName\":\"NoRelation\",\"deptId\":"+own+",\"leaderId\":4}" )).andExpect(status().isBadRequest());
-        int t=team(own,null);
+        relation(own,4);int t=team(own,4L);
         mvc.perform(put("/api/teams/"+t).header("Authorization","Bearer 1").contentType("application/json")
             .content("{\"teamName\":\"Moved\",\"deptId\":"+foreign+"}" )).andExpect(status().isForbidden());
         assertThat(db.queryForObject("SELECT dept_id FROM team WHERE team_id=?",Integer.class,t)).isEqualTo(own);
@@ -196,7 +196,7 @@ class OrganizationBusinessIntegrationTest {
         assertThat(db.queryForObject("SELECT status FROM user_department WHERE user_id=5",String.class)).isEqualTo("ENABLED");
     }
     @Test void cascadeDatabaseFailureRollsBackDepartmentAndTeam() throws Exception {
-        int dept=department("Atomic",null);int child=team(dept,null);
+        int dept=department("Atomic",null);relation(dept,4);int child=team(dept,4L);
         db.execute("CREATE TRIGGER dept_validation_failure BEFORE UPDATE ON team FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='injected validation failure'");
         try {
             mvc.perform(delete("/api/departments/"+dept).header("Authorization","Bearer 1"))
@@ -207,7 +207,7 @@ class OrganizationBusinessIntegrationTest {
         } finally {db.execute("DROP TRIGGER dept_validation_failure");}
     }
     @Test void specRequiresRejectingExplicitNullDepartmentField() throws Exception {
-        int dept=department("NullField",null);int child=team(dept,null);
+        int dept=department("NullField",null);relation(dept,4);int child=team(dept,4L);
         mvc.perform(put("/api/teams/"+child).header("Authorization","Bearer 1").contentType("application/json")
             .content("{\"teamName\":\"Changed\",\"deptId\":null}"))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
@@ -237,7 +237,8 @@ class OrganizationBusinessIntegrationTest {
         when(membership.memberOfDepartmentTeam(5L,first)).thenReturn(true);
         mvc.perform(delete("/api/user-departments").header("Authorization","Bearer 1").param("userId","5").param("deptId",""+first)).andExpect(status().isBadRequest());
         assertThat(db.queryForObject("SELECT COUNT(*) FROM user_department WHERE status='ENABLED'",Integer.class)).isEqualTo(3);
-        team(first,null);team(first,null);team(second,null);
+        relation(first,4);relation(second,4);
+        team(first,4L);team(first,4L);team(second,4L);
         for(int page=0;page<2;page++) mvc.perform(get("/api/teams").header("Authorization","Bearer 1").param("page",""+page).param("size","2"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(3)).andExpect(jsonPath("$.data.last").value(page==1))
             .andExpect(jsonPath("$.data.items.length()").value(page==0?2:1));

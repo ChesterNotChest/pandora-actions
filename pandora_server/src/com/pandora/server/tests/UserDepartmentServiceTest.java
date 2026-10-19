@@ -32,6 +32,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -167,7 +169,7 @@ class UserDepartmentServiceTest {
         assertThatThrownBy(() -> userDepartmentService.add(new CreateUserDepartmentRequest(null, DEPARTMENT_ID)))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("userId"));
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsert(anyLong(), anyInt());
     }
 
     @Test
@@ -182,7 +184,7 @@ class UserDepartmentServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("NOT_FOUND");
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsert(anyLong(), anyInt());
     }
 
     @Test
@@ -196,7 +198,7 @@ class UserDepartmentServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("FORBIDDEN");
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsert(anyLong(), anyInt());
     }
 
     @Test
@@ -224,14 +226,11 @@ class UserDepartmentServiceTest {
         givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
         when(teamMemberFacts.userLeadsTeamOfDepartment(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(true);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(Optional.empty());
-        when(userDepartmentRepository.save(any(UserDepartment.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
         UserDepartmentEntry entry =
                 userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
 
         assertThat(entry).isEqualTo(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID));
+        verify(userDepartmentRepository).upsert(TARGET_USER_ID, DEPARTMENT_ID);
     }
 
     @Test
@@ -241,16 +240,11 @@ class UserDepartmentServiceTest {
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
-        UserDepartment existing =
-                OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
-                .thenReturn(Optional.of(existing));
-
         UserDepartmentEntry entry =
                 userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
 
         assertThat(entry).isEqualTo(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID));
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository).upsert(TARGET_USER_ID, DEPARTMENT_ID);
     }
 
     @Test
@@ -260,16 +254,9 @@ class UserDepartmentServiceTest {
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
         when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
-        UserDepartment existing =
-                OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.DISABLED);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
-                .thenReturn(Optional.of(existing));
-        when(userDepartmentRepository.save(existing)).thenReturn(existing);
-
         userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
 
-        assertThat(existing.getStatus()).isEqualTo(RecordStatus.ENABLED);
-        verify(userDepartmentRepository).save(existing);
+        verify(userDepartmentRepository).upsert(TARGET_USER_ID, DEPARTMENT_ID);
     }
 
     @Test
@@ -279,6 +266,10 @@ class UserDepartmentServiceTest {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
+        UserDepartment existing =
+                OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
+        when(userDepartmentRepository.findByUserIdAndDeptIdForUpdate(TARGET_USER_ID, DEPARTMENT_ID))
+                .thenReturn(Optional.of(existing));
         when(teamMemberFacts.userInvolvedInDepartmentTeams(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(true);
 
         assertThatThrownBy(() -> userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID))
@@ -295,7 +286,7 @@ class UserDepartmentServiceTest {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(Optional.empty());
+        when(userDepartmentRepository.findByUserIdAndDeptIdForUpdate(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(Optional.empty());
 
         userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID);
 
@@ -309,7 +300,7 @@ class UserDepartmentServiceTest {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
+        when(userDepartmentRepository.findByUserIdAndDeptIdForUpdate(TARGET_USER_ID, DEPARTMENT_ID))
                 .thenReturn(Optional.of(OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.DISABLED)));
 
         userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID);
@@ -326,7 +317,7 @@ class UserDepartmentServiceTest {
         givenDepartmentLedBy(OPERATOR_ID);
         UserDepartment existing =
                 OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
+        when(userDepartmentRepository.findByUserIdAndDeptIdForUpdate(TARGET_USER_ID, DEPARTMENT_ID))
                 .thenReturn(Optional.of(existing));
 
         userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID);

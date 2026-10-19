@@ -34,6 +34,9 @@ public final class AIReportDtos {
     /** 最近一次生成尝试的结局。 */
     public enum GenerationOutcome {
 
+        /** 已开始生成，尚未得到最终结果。 */
+        IN_PROGRESS,
+
         /** 生成成功并落库。 */
         SUCCEEDED,
 

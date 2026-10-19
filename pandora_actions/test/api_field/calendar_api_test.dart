@@ -7,12 +7,20 @@ import 'package:pandora_actions/field/features/calendar/calendar_repository.dart
 import 'support.dart';
 
 void main() {
-  test('calendar 分页拉取全部可见任务，按日期范围过滤后再按 offset/limit 返回', () async {
+  test('calendar 日期过滤传给服务端，并只读取目标分页', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
       final int page = int.parse(request.url.queryParameters['page'] ?? '0');
-      expect(request.url.queryParameters['size'], '100');
+      expect(request.url.queryParameters['size'], '1');
+      expect(
+        DateTime.parse(request.url.queryParameters['rangeStart']!),
+        DateTime(2026, 10, 1),
+      );
+      expect(
+        DateTime.parse(request.url.queryParameters['rangeEnd']!),
+        DateTime(2026, 10, 10, 23, 59, 59, 999, 999),
+      );
       if (page == 0) {
         return jsonResponse(<String, Object?>{
           'items': <Object?>[
@@ -23,17 +31,10 @@ void main() {
               'startTime': '2026-10-02T09:00:00',
               'endTime': '2026-10-03T18:00:00',
             },
-            <String, Object?>{
-              'id': 2,
-              'name': '范围外',
-              'status': 'CLOSED',
-              'startTime': '2026-10-20T09:00:00',
-              'endTime': '2026-10-21T18:00:00',
-            },
           ],
           'page': 0,
-          'size': 100,
-          'total': 3,
+          'size': 1,
+          'total': 2,
           'last': false,
         });
       }
@@ -48,8 +49,8 @@ void main() {
           },
         ],
         'page': 1,
-        'size': 100,
-        'total': 3,
+        'size': 1,
+        'total': 2,
         'last': true,
       });
     });
@@ -75,7 +76,7 @@ void main() {
     expect(second.hasMore, isFalse);
     expect(second.tasks.single.status?.label, '待审核');
 
-    expect(harness.requests.length, 4);
+    expect(harness.requests.length, 2);
     expect(harness.requests.every((r) => r.url.path == '/api/tasks'), isTrue);
     expect(
       harness.requests.every(
