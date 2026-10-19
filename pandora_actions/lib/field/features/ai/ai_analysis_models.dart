@@ -75,8 +75,9 @@ class AiReport {
 
 /// 「本次生成失败」这一事实 —— 与「没有报告」是可区分的两种状态。
 ///
-/// 生成主体是系统（日志保存后自动触发），页面不提供手动生成或失败重生入口
-/// （Q-95 明确暂缓），因此本类型只承载「如实呈现失败」所需的信息。
+/// 生成主体仍是系统（日志保存后自动触发）；页面只在服务端派生资格
+/// [AiAnalysisSnapshot.canRetry] 为 `true` 时，为本人当日最近一次失败提供
+/// 一次主动重试，不提供任意手动生成。
 @immutable
 class AiGenerationFailure {
   const AiGenerationFailure({required this.message, this.code, this.failedAt});
@@ -135,6 +136,8 @@ class AiJournalRecord {
 ///
 /// [report] 为 `null` 表示「没有报告」这一**成功的缺席状态**，
 /// 与 [generationFailure]（本次生成失败）以及抛出的读取失败三者互相区分。
+/// [canRetry] 是服务端派生的重试资格，只有「本人当日最近一次生成失败」才为
+/// `true`；页面不得按日期、持有者或报告内容自行推断。
 @immutable
 class AiAnalysisSnapshot {
   const AiAnalysisSnapshot({
@@ -142,6 +145,7 @@ class AiAnalysisSnapshot {
     this.journals = const <AiJournalRecord>[],
     this.report,
     this.generationFailure,
+    this.canRetry = false,
   });
 
   final List<AiTaskRecord> tasks;
@@ -149,5 +153,38 @@ class AiAnalysisSnapshot {
   final AiReport? report;
   final AiGenerationFailure? generationFailure;
 
+  /// 服务端派生的生成重试资格；前端只消费，不自行计算。
+  final bool canRetry;
+
   bool get hasReport => report != null;
+
+  /// 用一次重试返回的报告状态替换报告区，保留任务与日志原料。
+  ///
+  /// 重试只更新报告状态；任务统计与日志记录不受本次动作影响。
+  AiAnalysisSnapshot applyRetryResult(AiRetryResult result) {
+    return AiAnalysisSnapshot(
+      tasks: tasks,
+      journals: journals,
+      report: result.report,
+      generationFailure: result.generationFailure,
+      canRetry: result.canRetry,
+    );
+  }
+}
+
+/// 一次主动重试的返回结果 —— 只承载报告状态，不携带任务/日志。
+///
+/// 对应报告重试合同返回的读取结果：服务端按认证确定本人与今天，前端不传
+/// holder、date 或请求体；[canRetry] 同样以服务端派生值为准。
+@immutable
+class AiRetryResult {
+  const AiRetryResult({
+    this.report,
+    this.generationFailure,
+    this.canRetry = false,
+  });
+
+  final AiReport? report;
+  final AiGenerationFailure? generationFailure;
+  final bool canRetry;
 }

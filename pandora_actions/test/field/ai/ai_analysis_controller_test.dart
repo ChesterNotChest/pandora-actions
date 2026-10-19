@@ -26,6 +26,42 @@ AiAnalysisSnapshot _typicalSnapshot() => snapshotWith(
   report: reportWith(),
 );
 
+/// 八月已关闭一条、九月进行中一条：切月前后任务统计有明显差异。
+AiAnalysisSnapshot _crossMonthSnapshot() => snapshotWith(
+  tasks: <AiTaskRecord>[
+    taskRecord(
+      id: 'august',
+      status: TaskStatus.closed,
+      dueAt: instantOn(const AiDay(2026, 8, 5)),
+    ),
+    taskRecord(
+      id: 'september',
+      status: TaskStatus.ongoing,
+      dueAt: instantOn(const AiDay(2026, 9, 20)),
+    ),
+  ],
+  journals: <AiJournalRecord>[journalRecord('j1', const AiDay(2026, 9, 9))],
+  report: reportWith(),
+);
+
+/// 本人当日最近一次生成失败、服务端允许重试的读取结果。
+AiAnalysisSnapshot _retryableSnapshot({bool canRetry = true}) => snapshotWith(
+  tasks: <AiTaskRecord>[
+    taskRecord(
+      id: '1',
+      status: TaskStatus.closed,
+      dueAt: instantOn(const AiDay(2026, 9, 3)),
+    ),
+  ],
+  journals: <AiJournalRecord>[journalRecord('j1', const AiDay(2026, 9, 9))],
+  report: reportWith(reportDate: kPreviousReportDay),
+  generationFailure: const AiGenerationFailure(
+    message: '服务暂时不可用，本次报告未能生成。',
+    code: 'AI_UPSTREAM_FAILED',
+  ),
+  canRetry: canRetry,
+);
+
 void main() {
   group('读取', () {
     test('首屏读取成功：客观数据由任务与日志算出，报告与报告日期可见', () async {
@@ -229,6 +265,116 @@ void main() {
     });
   });
 
+  group('任务统计月份', () {
+    test('默认当前月；切到历史月只重算任务统计，日志与报告保持原日期', () async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(_crossMonthSnapshot());
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      expect(controller.selectedMonth, const AiMonth(2026, 9));
+      expect(controller.objective!.task.month, const AiMonth(2026, 9));
+      expect(controller.objective!.task.completionPercent, 0);
+      expect(controller.objective!.journal.month, const AiMonth(2026, 9));
+
+      controller.selectTaskMonth(const AiMonth(2026, 8));
+
+      expect(controller.selectedMonth, const AiMonth(2026, 8));
+      expect(controller.objective!.task.month, const AiMonth(2026, 8));
+      expect(controller.objective!.task.closed, 1);
+      expect(controller.objective!.task.denominator, 1);
+      expect(controller.objective!.task.completionPercent, 100);
+      // 日志仍按当前月与真实今天，报告日期仍是报告自身日期。
+      expect(controller.objective!.journal.month, const AiMonth(2026, 9));
+      expect(controller.objective!.journal.today, kToday);
+      expect(controller.objective!.journal.recordedDaysInMonth, 1);
+      expect(controller.report!.reportDate, kReportDay);
+      // 切月只在本地重算，不重新读取报告/日志。
+      expect(repository.loadCount, 1);
+    });
+
+    test('切月不改写日志当前月与今天，也不改写报告日期', () async {
+      DateTime now = kNow;
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: StubAiAnalysisRepository.returning(_crossMonthSnapshot()),
+        clock: () => now,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      expect(controller.objective!.journal.today, kToday);
+
+      // 即使运行时钟已跨日/跨月，切月仍只重算任务统计；日志与报告以下一次
+      // 读取为准，不由切月动作顺带改写。
+      now = DateTime.utc(2026, 10, 1, 2);
+      controller.selectTaskMonth(const AiMonth(2026, 8));
+
+      expect(controller.objective!.task.month, const AiMonth(2026, 8));
+      expect(controller.objective!.journal.month, const AiMonth(2026, 9));
+      expect(controller.objective!.journal.today, kToday);
+      expect(controller.objective!.journal.recordedDaysInMonth, 1);
+      expect(controller.report!.reportDate, kReportDay);
+    });
+
+    test('读取回包前切月：迟到结果不把统计月份改回当前月', () async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      final Future<void> pending = controller.loadIfNeeded();
+      controller.selectTaskMonth(const AiMonth(2026, 8));
+      repository.complete(0, _crossMonthSnapshot());
+      await pending;
+
+      expect(controller.selectedMonth, const AiMonth(2026, 8));
+      expect(controller.objective!.task.month, const AiMonth(2026, 8));
+      expect(controller.objective!.task.completionPercent, 100);
+      expect(controller.objective!.journal.month, const AiMonth(2026, 9));
+      expect(controller.report!.reportDate, kReportDay);
+    });
+
+    test('跨月刷新：停留在当前月时跟随新月份，选择历史月后保持选择', () async {
+      DateTime now = kNow;
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(_crossMonthSnapshot());
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => now,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      expect(controller.selectedMonth, const AiMonth(2026, 9));
+
+      now = DateTime.utc(2026, 10, 1, 2); // 东八区 2026-10-01 10:00
+      await controller.refresh();
+      expect(controller.selectedMonth, const AiMonth(2026, 10));
+      expect(controller.objective!.task.month, const AiMonth(2026, 10));
+      expect(controller.objective!.journal.month, const AiMonth(2026, 10));
+
+      controller.selectTaskMonth(const AiMonth(2026, 8));
+      now = DateTime.utc(2026, 11, 1, 2);
+      await controller.refresh();
+      expect(controller.selectedMonth, const AiMonth(2026, 8));
+      expect(controller.objective!.task.month, const AiMonth(2026, 8));
+      expect(controller.objective!.journal.month, const AiMonth(2026, 11));
+
+      // 再选回当前月后恢复跟随。
+      controller.selectTaskMonth(const AiMonth(2026, 11));
+      now = DateTime.utc(2026, 12, 1, 2);
+      await controller.refresh();
+      expect(controller.selectedMonth, const AiMonth(2026, 12));
+    });
+  });
+
   group('可见性', () {
     test('离开可见范围：作废在途读取、结束进行中、迟到响应不回写', () async {
       final ScriptedAiAnalysisRepository repository =
@@ -413,6 +559,253 @@ void main() {
       expect(controller.report, isNull);
       expect(controller.generationFailure, isNull);
       expect(controller.objective, isNotNull);
+    });
+  });
+
+  group('生成重试', () {
+    test('canRetry 为 false 时不发起重试，也不出现资格', () async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(
+            _retryableSnapshot(canRetry: false),
+          );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      expect(controller.canRetryGeneration, isFalse);
+      expect(controller.canStartRetryGeneration, isFalse);
+
+      await controller.retryGeneration();
+
+      expect(repository.retryCount, 0);
+      expect(controller.isRetrying, isFalse);
+      expect(controller.retryFailure, isNull);
+      expect(controller.report!.reportDate, kPreviousReportDay);
+      expect(controller.generationFailure, isNotNull);
+    });
+
+    test('允许时重试成功：更新报告、保留任务日志、资格关闭', () async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(
+            _retryableSnapshot(),
+            retryResult: retryResultWith(
+              report: reportWith(reportDate: kReportDay),
+              canRetry: false,
+            ),
+          );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      expect(controller.canRetryGeneration, isTrue);
+
+      await controller.retryGeneration();
+
+      expect(repository.retryCalls.single, kNow);
+      expect(repository.loadCount, 1, reason: '重试不重新读取任务/日志');
+      expect(controller.report!.reportDate, kReportDay);
+      expect(controller.generationFailure, isNull);
+      expect(controller.canRetryGeneration, isFalse);
+      expect(controller.isRetrying, isFalse);
+      expect(controller.objective!.task.completionPercent, 100);
+      expect(controller.objective!.journal.recordedDaysInMonth, 1);
+    });
+
+    test('重试进行中禁用并防连点', () async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      final Future<void> loading = controller.loadIfNeeded();
+      repository.complete(0, _retryableSnapshot());
+      await loading;
+      expect(controller.canStartRetryGeneration, isTrue);
+
+      final Future<void> pending = controller.retryGeneration();
+      expect(controller.isRetrying, isTrue);
+      expect(controller.canStartRetryGeneration, isFalse);
+
+      await controller.retryGeneration();
+      expect(repository.retryCount, 1);
+
+      repository.completeRetry(
+        0,
+        retryResultWith(report: reportWith(reportDate: kReportDay)),
+      );
+      await pending;
+
+      expect(controller.isRetrying, isFalse);
+      expect(controller.canRetryGeneration, isFalse);
+      expect(controller.report!.reportDate, kReportDay);
+    });
+
+    test('重试返回失败结果时保留旧报告与原失败提示', () async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(
+            _retryableSnapshot(),
+            retryResult: retryResultWith(
+              report: reportWith(reportDate: kPreviousReportDay),
+              generationFailure: const AiGenerationFailure(
+                message: '本次重试仍未生成成功。',
+                code: 'AI_UPSTREAM_FAILED',
+              ),
+              canRetry: false,
+            ),
+          );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      await controller.retryGeneration();
+
+      expect(controller.report!.reportDate, kPreviousReportDay);
+      expect(controller.generationFailure!.message, '本次重试仍未生成成功。');
+      expect(controller.retryFailure, isNull, reason: '生成失败不等于重试动作失败');
+      expect(controller.canRetryGeneration, isFalse);
+    });
+
+    test('失败结果未带回旧报告时仍保留既有报告', () async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(
+            _retryableSnapshot(),
+            retryResult: retryResultWith(
+              generationFailure: const AiGenerationFailure(
+                message: '本次重试仍未生成成功。',
+              ),
+              canRetry: true,
+            ),
+          );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      await controller.retryGeneration();
+
+      expect(controller.report!.reportDate, kPreviousReportDay);
+      expect(controller.generationFailure, isNotNull);
+      expect(controller.canRetryGeneration, isTrue);
+    });
+
+    test('重试动作失败保留旧快照、可再次重试', () async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(
+            _retryableSnapshot(),
+            retryError: const AppFailure(
+              FailureKind.server,
+              code: 'INTERNAL_ERROR',
+              message: '服务暂时不可用，请稍后再试。',
+            ),
+          );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      await controller.retryGeneration();
+
+      expect(controller.retryFailure!.kind, FailureKind.server);
+      expect(controller.report!.reportDate, kPreviousReportDay);
+      expect(controller.generationFailure, isNotNull);
+      expect(controller.canRetryGeneration, isTrue);
+      expect(controller.isRetrying, isFalse);
+      expect(repository.loadCount, 1);
+    });
+
+    test('服务端拒绝后重新读取资格，入口按最新 canRetry 关闭', () async {
+      int loads = 0;
+      final StubAiAnalysisRepository repository = StubAiAnalysisRepository(
+        (DateTime now) async {
+          loads++;
+          if (loads == 1) return _retryableSnapshot();
+          return _retryableSnapshot(canRetry: false);
+        },
+        onRetry: (DateTime now) async => throw const AppFailure(
+          FailureKind.conflict,
+          code: 'STATE_CONFLICT',
+          message: '本次生成已不可重试，请刷新后查看。',
+        ),
+      );
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadIfNeeded();
+      await controller.retryGeneration();
+
+      expect(repository.loadCount, 2);
+      expect(controller.retryFailure!.kind, FailureKind.conflict);
+      expect(controller.canRetryGeneration, isFalse);
+      expect(controller.report!.reportDate, kPreviousReportDay);
+    });
+
+    test('重试超时按失败处理，旧报告仍在且可再次重试', () async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+        timeout: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+
+      final Future<void> loading = controller.loadIfNeeded();
+      repository.complete(0, _retryableSnapshot());
+      await loading;
+
+      final Future<void> pending = controller.retryGeneration();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await pending;
+
+      expect(controller.retryFailure!.kind, FailureKind.timeout);
+      expect(controller.report!.reportDate, kPreviousReportDay);
+      expect(controller.generationFailure, isNotNull);
+      expect(controller.canRetryGeneration, isTrue);
+      expect(controller.isRetrying, isFalse);
+    });
+
+    test('重试进行中普通刷新不叠加读取', () async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      final AiAnalysisController controller = AiAnalysisController(
+        repository: repository,
+        clock: () => kNow,
+      );
+      addTearDown(controller.dispose);
+
+      final Future<void> loading = controller.loadIfNeeded();
+      repository.complete(0, _retryableSnapshot());
+      await loading;
+
+      final Future<void> pending = controller.retryGeneration();
+      await controller.refresh();
+      expect(repository.loadCount, 1);
+
+      repository.completeRetry(
+        0,
+        retryResultWith(report: reportWith(reportDate: kReportDay)),
+      );
+      await pending;
+      expect(controller.report!.reportDate, kReportDay);
     });
   });
 }

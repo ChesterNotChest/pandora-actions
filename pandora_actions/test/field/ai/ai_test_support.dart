@@ -23,24 +23,49 @@ const AiDay kPreviousReportDay = AiDay(2026, 8, 31);
 /// 只用于测试：生产默认实现是 [UnavailableAiAnalysisRepository]，它如实失败，
 /// 不会退回到这里的任何行为。
 class StubAiAnalysisRepository implements AiAnalysisRepository {
-  StubAiAnalysisRepository(this._onLoad);
+  StubAiAnalysisRepository(this._onLoad, {this.onRetry});
 
-  StubAiAnalysisRepository.returning(AiAnalysisSnapshot snapshot)
-    : _onLoad = ((DateTime now) async => snapshot);
+  StubAiAnalysisRepository.returning(
+    AiAnalysisSnapshot snapshot, {
+    AiRetryResult? retryResult,
+    Object? retryError,
+  }) : _onLoad = ((DateTime now) async => snapshot),
+       onRetry = retryError != null
+           ? ((DateTime now) async => throw retryError)
+           : retryResult == null
+           ? null
+           : ((DateTime now) async => retryResult);
 
-  StubAiAnalysisRepository.failing(Object error)
-    : _onLoad = ((DateTime now) async => throw error);
+  StubAiAnalysisRepository.failing(Object error, {Object? retryError})
+    : _onLoad = ((DateTime now) async => throw error),
+      onRetry = retryError == null
+          ? null
+          : ((DateTime now) async => throw retryError);
 
   final Future<AiAnalysisSnapshot> Function(DateTime now) _onLoad;
+  final Future<AiRetryResult> Function(DateTime now)? onRetry;
 
   final List<DateTime> calls = <DateTime>[];
+  final List<DateTime> retryCalls = <DateTime>[];
 
   int get loadCount => calls.length;
+
+  int get retryCount => retryCalls.length;
 
   @override
   Future<AiAnalysisSnapshot> load({required DateTime now}) {
     calls.add(now);
     return _onLoad(now);
+  }
+
+  @override
+  Future<AiRetryResult> retry({required DateTime now}) {
+    retryCalls.add(now);
+    final Future<AiRetryResult> Function(DateTime)? handler = onRetry;
+    if (handler == null) {
+      throw StateError('测试未配置重试返回值');
+    }
+    return handler(now);
   }
 }
 
@@ -49,9 +74,15 @@ class ScriptedAiAnalysisRepository implements AiAnalysisRepository {
   final List<Completer<AiAnalysisSnapshot>> pending =
       <Completer<AiAnalysisSnapshot>>[];
 
+  final List<Completer<AiRetryResult>> pendingRetries =
+      <Completer<AiRetryResult>>[];
+
   final List<DateTime> calls = <DateTime>[];
+  final List<DateTime> retryCalls = <DateTime>[];
 
   int get loadCount => calls.length;
+
+  int get retryCount => retryCalls.length;
 
   @override
   Future<AiAnalysisSnapshot> load({required DateTime now}) {
@@ -62,12 +93,32 @@ class ScriptedAiAnalysisRepository implements AiAnalysisRepository {
     return completer.future;
   }
 
+  @override
+  Future<AiRetryResult> retry({required DateTime now}) {
+    retryCalls.add(now);
+    final Completer<AiRetryResult> completer = Completer<AiRetryResult>();
+    pendingRetries.add(completer);
+    return completer.future;
+  }
+
   void complete(int index, AiAnalysisSnapshot snapshot) {
     if (!pending[index].isCompleted) pending[index].complete(snapshot);
   }
 
   void fail(int index, Object error) {
     if (!pending[index].isCompleted) pending[index].completeError(error);
+  }
+
+  void completeRetry(int index, AiRetryResult result) {
+    if (!pendingRetries[index].isCompleted) {
+      pendingRetries[index].complete(result);
+    }
+  }
+
+  void failRetry(int index, Object error) {
+    if (!pendingRetries[index].isCompleted) {
+      pendingRetries[index].completeError(error);
+    }
   }
 }
 
@@ -113,12 +164,26 @@ AiAnalysisSnapshot snapshotWith({
   List<AiJournalRecord> journals = const <AiJournalRecord>[],
   AiReport? report,
   AiGenerationFailure? generationFailure,
+  bool canRetry = false,
 }) {
   return AiAnalysisSnapshot(
     tasks: tasks,
     journals: journals,
     report: report,
     generationFailure: generationFailure,
+    canRetry: canRetry,
+  );
+}
+
+AiRetryResult retryResultWith({
+  AiReport? report,
+  AiGenerationFailure? generationFailure,
+  bool canRetry = false,
+}) {
+  return AiRetryResult(
+    report: report,
+    generationFailure: generationFailure,
+    canRetry: canRetry,
   );
 }
 
