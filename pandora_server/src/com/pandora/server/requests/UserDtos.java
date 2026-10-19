@@ -1,6 +1,7 @@
 package com.pandora.server.requests;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,6 +40,7 @@ public final class UserDtos {
             @Schema(maxLength = 64, description = "姓名，必填；trim 后最多 64 个 Unicode 字符")
             String realName,
             @Schema(minimum = "0", maximum = "150", description = "年龄，可空；提供时须为 0–150 的整数")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
             Integer age,
             String position,
             @Schema(maxLength = 32, description = "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符")
@@ -65,6 +67,7 @@ public final class UserDtos {
             String realName,
             @Schema(minimum = "0", maximum = "150",
                     description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
             Integer age,
             String position,
             @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
@@ -90,6 +93,7 @@ public final class UserDtos {
             String realName,
             @Schema(minimum = "0", maximum = "150",
                     description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
             Integer age,
             @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
