@@ -117,6 +117,68 @@ void main() {
       expect(runTwice.map((TaskView t) => t.id), <String>['task-1', 'task-2']);
     });
 
+    test('关键字只匹配名称/详情，OR 且大小写不敏感，不含创建者姓名', () {
+      final TaskView byName = sampleTask(
+        id: 'name',
+        name: 'Alpha 季度复盘',
+        detail: '普通详情',
+        creatorName: '王五',
+        status: TaskStatus.ongoing,
+      );
+      final TaskView byDetail = sampleTask(
+        id: 'detail',
+        name: '整理客户名单',
+        detail: '补充 ALPHA 说明',
+        creatorName: '李四',
+        status: TaskStatus.ongoing,
+      );
+      final TaskView byCreatorOnly = sampleTask(
+        id: 'creator',
+        name: '无关任务',
+        detail: '普通详情',
+        creatorName: 'Alpha 负责人',
+        status: TaskStatus.ongoing,
+      );
+      const TaskListQuery query = TaskListQuery(keyword: '  alpha  ');
+
+      expect(query.normalizedKeyword, 'alpha');
+      expect(query.matches(byName), isTrue);
+      expect(query.matches(byDetail), isTrue);
+      expect(query.matches(byCreatorOnly), isFalse);
+    });
+
+    test('关键字与状态为 AND：状态不匹配时名称/详情命中也不返回', () {
+      final TaskView pendingMatch = sampleTask(
+        id: 'pending',
+        name: '季度复盘',
+        status: TaskStatus.pendingReview,
+      );
+      final TaskView ongoingMatch = sampleTask(
+        id: 'ongoing',
+        name: '季度复盘',
+        status: TaskStatus.ongoing,
+      );
+      const TaskListQuery query = TaskListQuery(
+        status: TaskStatusFilter.ongoing,
+        keyword: '复盘',
+      );
+
+      expect(query.matches(pendingMatch), isFalse);
+      expect(query.matches(ongoingMatch), isTrue);
+    });
+
+    test('空关键字不附加过滤；去除首尾空白后指纹一致', () {
+      final TaskView task = sampleTask(id: 't', name: '任务', detail: '详情');
+      const TaskListQuery empty = TaskListQuery(keyword: '   ');
+      const TaskListQuery spaced = TaskListQuery(keyword: '  复盘  ');
+      const TaskListQuery trimmed = TaskListQuery(keyword: '复盘');
+
+      expect(empty.normalizedKeyword, isEmpty);
+      expect(empty.matches(task), isTrue);
+      expect(spaced.fingerprint, trimmed.fingerprint);
+      expect(TaskListQuery(keyword: '复盘'), trimmed);
+    });
+
     test('排序不参与过滤：待审核与已驳回不被纳入集合', () {
       final List<TaskView> all = <TaskView>[
         ongoingLate,

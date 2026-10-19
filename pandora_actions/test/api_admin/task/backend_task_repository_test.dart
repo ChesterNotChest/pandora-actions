@@ -820,21 +820,48 @@ void main() {
     expect(backend.requests.single.url.path, '/api/tasks/5');
   });
 
-  test('任务关键字搜索缺服务端参数时显式失败，不读全量冒充分页', () async {
-    await expectLater(
-      repository.listTasks(
-        const TaskListQuery(keyword: '目标拆解'),
-        offset: 0,
-        limit: 20,
+  test('任务关键字按去空白后的服务端参数查询，不在客户端全量过滤', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks' && request.method == 'GET') {
+        return ok(<String, dynamic>{
+          'items': <Map<String, dynamic>>[],
+          'page': 0,
+          'size': 20,
+          'total': 0,
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/users') return usersResponse(request);
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await repository.listTasks(
+      const TaskListQuery(
+        status: TaskStatusFilter.pendingReview,
+        keyword: '  目标拆解  ',
       ),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.code,
-          'code',
-          TaskFailureCode.unavailable,
-        ),
-      ),
+      offset: 0,
+      limit: 20,
     );
-    expect(backend.requests, isEmpty);
+    await repository.listTasks(const TaskListQuery(), offset: 0, limit: 20);
+
+    final List<http.Request> listRequests = backend.requests
+        .where(
+          (http.Request request) =>
+              request.method == 'GET' && request.url.path == '/api/tasks',
+        )
+        .toList(growable: false);
+    expect(listRequests.length, 2, reason: '每次查询只读取一个服务端分页，不拉全量');
+    expect(listRequests.first.url.queryParameters, <String, String>{
+      'keyword': '目标拆解',
+      'status': 'PENDING_REVIEW',
+      'page': '0',
+      'size': '20',
+    });
+    expect(
+      listRequests.last.url.queryParameters.containsKey('keyword'),
+      isFalse,
+      reason: '空关键字不附加查询条件',
+    );
   });
 }

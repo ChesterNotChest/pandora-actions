@@ -141,7 +141,7 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
     final Widget keywordField = PaperTextField(
       key: const Key('task-keyword'),
       label: '关键字',
-      hintText: '任务名称 / 详情 / 创建者',
+      hintText: '任务名称 / 详情',
       controller: _keyword,
       textInputAction: TextInputAction.search,
       onFieldSubmitted: controller.setKeyword,

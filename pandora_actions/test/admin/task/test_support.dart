@@ -130,6 +130,9 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
   /// 列表读取请求过的偏移量（判断是否重复请求同一页）。
   final List<int> listOffsets = <int>[];
 
+  /// 最近一次列表查询条件（用于断言关键字按原查询下发，未被页内改写）。
+  TaskListQuery? lastQuery;
+
   /// 非空时所有操作都等待它完成 —— 用于过期响应/销毁后回包的测试。
   Completer<void>? gate;
 
@@ -219,6 +222,7 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
     required int limit,
   }) async {
     await _before('list');
+    lastQuery = query;
     listOffsets.add(offset);
     final List<TaskView> filtered = _sorted(
       tasks.where((TaskView t) => !t.logicallyDeleted && query.matches(t)),

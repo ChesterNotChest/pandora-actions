@@ -434,8 +434,10 @@ enum TaskStatusFilter {
 
 /// 任务列表查询条件（应用层查询定义，不是请求 DTO）。
 ///
-/// [matches] 是**过滤定义**本身：真实适配层把它翻译成服务端过滤条件，
-/// 测试替身直接复用它，因此两端不会出现两套过滤口径。
+/// [matches] 与后端 `keyword` 过滤同口径：状态为 AND；关键字去除首尾空白后
+/// 仅对任务名称、详情做字面且大小写不敏感的 OR 匹配，不含创建者姓名。
+/// 真实适配层把同一条件翻译成服务端查询参数，测试替身直接复用它，因此两端
+/// 不会出现两套过滤口径。
 @immutable
 class TaskListQuery {
   const TaskListQuery({this.status = TaskStatusFilter.all, this.keyword = ''});
@@ -453,11 +455,10 @@ class TaskListQuery {
 
   bool matches(TaskView task) {
     if (!status.matches(task)) return false;
-    final String keyword = normalizedKeyword;
+    final String keyword = normalizedKeyword.toLowerCase();
     if (keyword.isEmpty) return true;
-    return task.name.contains(keyword) ||
-        task.detail.contains(keyword) ||
-        task.creatorName.contains(keyword);
+    return task.name.toLowerCase().contains(keyword) ||
+        task.detail.toLowerCase().contains(keyword);
   }
 
   TaskListQuery copyWith({TaskStatusFilter? status, String? keyword}) =>

@@ -13,9 +13,9 @@ import '../task_repository.dart';
 /// 创建者/关联人姓名与职位由用户目录解析。任务增改、审核、重提与终止均走
 /// 生成客户端已有的端点。
 ///
-/// 已知契约缺口：
-/// - 服务端没有按关键字搜索任务或候选人的端点，关键字查询显式报告缺口，
-///   不读取全量集合冒充按需分页；
+/// 已知契约边界：
+/// - 关键字与状态由服务端在同一条查询内过滤后再分页；适配器只传参并映射
+///   返回页，不读取全量集合到客户端筛选；
 /// - 一般编辑与关联人替换是两个端点，不是一次原子提交。
 class BackendAdminTaskRepository implements AdminTaskRepository {
   BackendAdminTaskRepository(this._context);
@@ -29,16 +29,13 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     required int limit,
   }) async {
     try {
-      if (query.normalizedKeyword.isNotEmpty) {
-        throw const TaskFailure(
-          TaskFailureCode.unavailable,
-          '任务搜索暂时不可用；当前可按状态筛选任务，或稍后重试。',
-        );
-      }
       final window = PageWindow.fromOffset(offset, limit);
       final data = await _context.api.invoke(
         (client, authorization) => client.apiTasksGet(
           authorization: authorization,
+          keyword: query.normalizedKeyword.isEmpty
+              ? null
+              : query.normalizedKeyword,
           status: _statuses(query.status),
           page: window.page,
           size: window.size,
