@@ -56,6 +56,10 @@ const Set<String> kCompressibleExtensions = <String>{
 const List<String> kNonRuntimeArtifacts = <String>[
   'NOTICES',
   'NOTICES.txt',
+  // Flutter Web 把许可清单放在 assets/NOTICES。它不进入 AssetManifest，
+  // 只有用户主动打开许可证页时读取，不能当成首屏静态正文。
+  'assets/NOTICES',
+  'assets/NOTICES.txt',
   'version.json',
   '.last_build_id',
   'admin-web-assets.json',
