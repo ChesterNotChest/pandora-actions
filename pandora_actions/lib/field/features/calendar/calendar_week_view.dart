@@ -8,6 +8,7 @@ import 'calendar_date_math.dart';
 import 'calendar_layout.dart';
 import 'calendar_metrics.dart';
 import 'calendar_models.dart';
+import 'calendar_period_transition.dart';
 import 'calendar_repository.dart';
 import 'calendar_status_strip.dart';
 
@@ -143,9 +144,9 @@ class CalendarWeekRange extends StatelessWidget {
       child: Semantics(
         header: true,
         label: semantics,
-        child: Text(
-          '$start—$end',
-          key: CalendarKeys.weekRange,
+        child: CalendarPeriodHeaderText(
+          text: '$start—$end',
+          textKey: CalendarKeys.weekRange,
           style: text.body.copyWith(fontWeight: FontWeight.w600),
           maxLines: 1,
           softWrap: false,

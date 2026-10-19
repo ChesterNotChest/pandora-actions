@@ -56,6 +56,8 @@ void main() {
       expect(creates, 1);
       await tester.tap(find.byKey(CalendarKeys.nextMonth));
       await tester.pump();
+      // 翻月动效落位后再操作新月份正文，避免点在半程页面坐标上。
+      await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: '非本月的回到本月、年月、箭头和加号不能溢出');
       await tester.tap(
         find.byKey(CalendarKeys.dayCell(DateTime(2026, 10, 15))),

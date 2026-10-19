@@ -309,11 +309,24 @@ class _DayTaskCard extends StatelessWidget {
                 Text('开始 ${AppDate.day(task.startDay)}', style: text.dense),
                 const SizedBox(height: 2),
                 Text('截止 ${AppDate.day(task.endDay)}', style: text.dense),
-                const SizedBox(height: 2),
-                Text(
-                  '发起 ${task.creatorLabel} · 接收 ${task.assigneeLabel}',
-                  style: text.dense,
-                ),
+                if ((task.creatorName ?? '').trim().isNotEmpty ||
+                    task.assigneeNames.isNotEmpty ||
+                    task.peopleLoaded ||
+                    task.peopleReadFailed) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    <String>[
+                      if ((task.creatorName ?? '').trim().isNotEmpty)
+                        '发起 ${task.creatorLabel}',
+                      if (task.assigneeNames.isNotEmpty)
+                        '接收 ${task.assigneeLabel}'
+                      else if (task.peopleLoaded && !task.peopleReadFailed)
+                        '接收 暂无',
+                      if (task.peopleReadFailed) '人员信息暂不可用',
+                    ].join(' · '),
+                    style: text.dense,
+                  ),
+                ],
               ],
             ),
           ),

@@ -594,7 +594,9 @@ void main() {
       );
       await openDay(tester, selectedOctoberDay, size: size);
       expect(find.text('无人员信息任务'), findsOneWidget);
-      expect(find.text('发起 姓名未提供（ID 99） · 接收 未提供'), findsOneWidget);
+      expect(find.textContaining('姓名未提供'), findsNothing);
+      expect(find.textContaining('ID 99'), findsNothing);
+      expect(find.textContaining('接收 未提供'), findsNothing);
       await disposeCalendarPage(tester);
     });
   });
