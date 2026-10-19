@@ -48,7 +48,9 @@ enum OrgPosition {
       case 'department_head':
         return OrgPosition.departmentHead;
       case 'TEAM_LEADER':
+      case 'TEAM_LEAD':
       case 'team_leader':
+      case 'team_lead':
         return OrgPosition.teamLeader;
       case 'EMPLOYEE':
       case 'employee':
@@ -68,6 +70,16 @@ enum OrgPosition {
       this == OrgPosition.founder ||
       this == OrgPosition.departmentHead ||
       this == OrgPosition.teamLeader;
+
+  /// 可被纳入部门或担任部门负责人的职位上限：管理员与创始人不可。
+  bool get canBeDepartmentParticipant =>
+      this == OrgPosition.departmentHead ||
+      this == OrgPosition.teamLeader ||
+      this == OrgPosition.employee;
+
+  /// 可被纳入团队或担任团队负责人的职位上限：部门老总及以上不可。
+  bool get canBeTeamParticipant =>
+      this == OrgPosition.teamLeader || this == OrgPosition.employee;
 }
 
 /// 组织关系中的用户摘要（负责人、成员、候选人员）。

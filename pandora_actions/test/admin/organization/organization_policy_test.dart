@@ -4,8 +4,8 @@ import 'package:pandora_actions/admin/features/organization/organization_policy.
 
 import 'organization_test_support.dart';
 
-/// 维护资格矩阵：管理员/创始人全局，部门老总仅本人负责部门下的团队与负责人，
-/// 团队长仅本人负责团队的成员，任何角色都不能改属团队部门。
+/// 维护资格矩阵：管理员/创始人全局，部门老总本人负责部门，团队长本人负责团队；
+/// 被纳入组织或担任负责人另有职位上限；任何角色都不能改属团队部门。
 void main() {
   OrganizationPolicy policyFor(
     OrganizationViewer viewer, {
@@ -20,7 +20,6 @@ void main() {
     );
   }
 
-  // 身份夹具来自组织模块测试支持（与页面测试共用同一批真实职位/负责人事实）。
   const unknownViewer = OrganizationViewer(
     userId: 'u-unk',
     displayName: '关系未知辛',
@@ -40,58 +39,90 @@ void main() {
         expect(policy.canManageMembers(teamC), isTrue);
         expect(policy.canManageDepartmentMembers(departmentD1), isTrue);
         expect(policy.canManageDepartmentMembers(departmentD2), isTrue);
-        expect(
-          policy.canManageDepartmentMember(departmentD1, personMember1),
-          isTrue,
-        );
-        expect(
-          policy.canManageDepartmentMember(departmentD1, personLead1),
-          isTrue,
-        );
       }
+    });
+
+    test('候选与新增仍受职位上限约束', () {
+      final policy = policyFor(adminViewer);
+      expect(
+        policy.canAddDepartmentMember(departmentD1, personMember1),
+        isTrue,
+      );
+      expect(policy.canAddDepartmentMember(departmentD1, personLead1), isTrue);
+      expect(
+        policy.canAddDepartmentMember(departmentD1, personDeptHead),
+        isTrue,
+      );
+      expect(
+        policy.canAddDepartmentMember(departmentD1, personAdmin),
+        isFalse,
+        reason: '管理员不能被纳入部门，管理员操作也不例外',
+      );
+      expect(
+        policy.canAddDepartmentMember(departmentD1, personFounder),
+        isFalse,
+      );
+      expect(
+        policy.canAddDepartmentMember(departmentD1, personUnknownRole),
+        isFalse,
+      );
+
+      expect(policy.canAddTeamMember(teamA, personLead2), isTrue);
+      expect(policy.canAddTeamMember(teamA, personMember2), isTrue);
+      expect(
+        policy.canAddTeamMember(teamA, personDeptHead),
+        isFalse,
+        reason: '部门老总不能被纳入团队',
+      );
+      expect(policy.canAddTeamMember(teamA, personAdmin), isFalse);
+      expect(policy.canAddTeamMember(teamA, personUnknownRole), isFalse);
     });
   });
 
   group('部门老总', () {
-    test('只维护本人负责部门下的团队与负责人', () {
+    test('维护本人负责部门内的团队与成员', () {
       final policy = policyFor(departmentHeadViewer);
       expect(policy.canCreateDepartment, isFalse, reason: '部门创建仍限管理员或创始人');
       expect(policy.canManageDepartmentRecords, isFalse);
       expect(policy.canCreateTeamIn(departmentD1), isTrue);
       expect(policy.canAssignTeamLeader(teamA), isTrue);
       expect(policy.canAssignTeamLeader(teamB), isTrue);
+      expect(policy.canManageMembers(teamA), isTrue);
+      expect(policy.canManageMembers(teamB), isTrue);
     });
 
-    test('不维护其他部门的团队', () {
+    test('只维护本人负责部门，不维护其他部门', () {
       final policy = policyFor(departmentHeadViewer);
       expect(policy.canCreateTeamIn(departmentD2), isFalse);
       expect(policy.canAssignTeamLeader(teamC), isFalse);
+      expect(policy.canManageMembers(teamC), isFalse);
+      expect(policy.canManageDepartmentMembers(departmentD2), isFalse);
     });
 
-    test('不维护普通成员，即使团队在本人负责部门下', () {
-      final policy = policyFor(departmentHeadViewer);
-      expect(policy.canManageMembers(teamA), isFalse);
-      expect(policy.canManageMembers(teamB), isFalse);
-    });
-
-    test('部门关系只维护本人部门下团队负责人', () {
+    test('部门关系维护覆盖普通成员，不再限定团队负责人', () {
       final policy = policyFor(departmentHeadViewer);
       expect(policy.canManageDepartmentMembers(departmentD1), isTrue);
-      expect(policy.canManageDepartmentMembers(departmentD2), isFalse);
-      expect(
-        policy.canManageDepartmentMember(departmentD1, personLead1),
-        isTrue,
-      );
       expect(
         policy.canManageDepartmentMember(departmentD1, personMember1),
-        isFalse,
-        reason: '普通成员不在部门老总直接维护范围',
+        isTrue,
+        reason: '普通成员在本人负责部门的可维护范围内',
+      );
+      expect(
+        policy.canAddDepartmentMember(departmentD1, personOtherDept),
+        isTrue,
+        reason: '合法较低职位可加入本人负责部门',
       );
       expect(
         policy.canManageDepartmentMember(departmentD2, personOtherDept),
         isFalse,
         reason: '其它部门一律不放行',
       );
+    });
+
+    test('新增仍遵守职位上限', () {
+      final policy = policyFor(departmentHeadViewer);
+      expect(policy.canAddDepartmentMember(departmentD1, personAdmin), isFalse);
+      expect(policy.canAddTeamMember(teamA, personDeptHead), isFalse);
     });
 
     test('没有负责部门时不因职位名称放行', () {
@@ -171,6 +202,62 @@ void main() {
           isFalse,
         );
       }
+    });
+  });
+
+  group('负责人职位上限', () {
+    test('部门负责人可由部门老总、团队长或员工担任', () {
+      final policy = policyFor(adminViewer);
+      expect(policy.canUseDepartmentLeader(personDeptHead), isTrue);
+      expect(policy.canUseDepartmentLeader(personLead1), isTrue);
+      expect(policy.canUseDepartmentLeader(personMember1), isTrue);
+      expect(policy.canUseDepartmentLeader(personAdmin), isFalse);
+      expect(policy.canUseDepartmentLeader(personFounder), isFalse);
+      expect(policy.canUseDepartmentLeader(personUnknownRole), isFalse);
+    });
+
+    test('团队负责人可由团队长或员工担任', () {
+      final policy = policyFor(adminViewer);
+      expect(policy.canUseTeamLeader(personLead1), isTrue);
+      expect(policy.canUseTeamLeader(personMember1), isTrue);
+      expect(policy.canUseTeamLeader(personDeptHead), isFalse);
+      expect(policy.canUseTeamLeader(personAdmin), isFalse);
+      expect(policy.canUseTeamLeader(personFounder), isFalse);
+      expect(policy.canUseTeamLeader(personUnknownRole), isFalse);
+    });
+
+    test('合法较低职位仍保持原职位，不因候选人资格升权', () {
+      expect(personMember1.position, OrgPosition.employee);
+      expect(personMember1.position.canBeTeamParticipant, isTrue);
+      expect(personMember1.position.canBeDepartmentParticipant, isTrue);
+      expect(personMember1.position.isAdminLevel, isFalse);
+    });
+  });
+
+  group('非法遗留数据回归', () {
+    test('既有高位关系仍可展示，但新增与负责人候选不放行', () {
+      final policy = OrganizationPolicy.fromSnapshot(
+        adminViewer,
+        illegalSnapshotFixture(),
+      );
+      expect(
+        policy.canManageMembers(illegalTeam),
+        isTrue,
+        reason: '管理员可清理范围内关系',
+      );
+      expect(
+        policy.canAddTeamMember(illegalTeam, illegalDepartmentHeadInTeam),
+        isFalse,
+      );
+      expect(
+        policy.canAddDepartmentMember(
+          illegalDepartment,
+          illegalAdminInDepartment,
+        ),
+        isFalse,
+      );
+      expect(policy.canUseTeamLeader(illegalDepartmentHeadInTeam), isFalse);
+      expect(policy.canUseDepartmentLeader(illegalAdminInDepartment), isFalse);
     });
   });
 

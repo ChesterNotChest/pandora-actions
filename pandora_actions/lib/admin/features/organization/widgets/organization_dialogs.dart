@@ -796,7 +796,7 @@ Future<void> showCreateDepartmentDialog(
   BuildContext context,
   AdminOrganizationController controller,
 ) async {
-  final candidates = controller.leaderCandidates;
+  final candidates = controller.departmentLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -840,7 +840,7 @@ Future<void> showUpdateDepartmentDialog(
   AdminOrganizationController controller,
   OrgDepartment department,
 ) async {
-  final candidates = controller.leaderCandidates;
+  final candidates = controller.departmentLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -914,7 +914,7 @@ Future<void> showCreateTeamDialog(
   AdminOrganizationController controller,
   OrgDepartment department,
 ) async {
-  final candidates = controller.leaderCandidates;
+  final candidates = controller.teamLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -966,7 +966,7 @@ Future<void> showUpdateTeamDialog(
   OrgDepartment department,
   OrgTeam team,
 ) async {
-  final candidates = controller.leaderCandidates;
+  final candidates = controller.teamLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -1039,7 +1039,7 @@ Future<void> showAssignLeaderDialog(
   OrgDepartment department,
   OrgTeam team,
 ) async {
-  final candidates = controller.leaderCandidates;
+  final candidates = controller.teamLeaderCandidates;
   await showDialog<bool>(
     context: context,
     builder: (_) => OrganizationFormDialog(
@@ -1082,9 +1082,13 @@ Future<void> showAssignLeaderDialog(
 Future<void> showAddMemberDialog(
   BuildContext context,
   AdminOrganizationController controller,
-  OrgTeam team,
-) async {
+  OrgTeam team, {
+  String? preferredUserId,
+}) async {
   final candidates = controller.memberCandidatesFor(team);
+  final preferred = preferredUserId == null
+      ? null
+      : candidates.where((person) => person.id == preferredUserId).firstOrNull;
   final department = controller.snapshot?.departmentOfTeam(team.id);
   final departmentName = department?.name ?? team.departmentId;
   await showDialog<bool>(
@@ -1101,6 +1105,7 @@ Future<void> showAddMemberDialog(
           label: '团队成员',
           candidates: candidates,
           hint: '按姓名选择',
+          initialValue: preferred?.id ?? '',
           requiredMessage: OrgValidationMessages.memberRequired,
           emptyMessage: OrgValidationMessages.noTeamMemberCandidates,
           showIdentityFilter: true,
@@ -1117,7 +1122,7 @@ Future<void> showAddMemberDialog(
   );
 }
 
-/// 为部门新增成员关系（管理员/创始人任意部门；部门老总仅本人部门团队负责人）。
+/// 为部门新增成员关系（管理员/创始人任意部门；部门老总本人负责部门）。
 Future<void> showAddDepartmentMemberDialog(
   BuildContext context,
   AdminOrganizationController controller,

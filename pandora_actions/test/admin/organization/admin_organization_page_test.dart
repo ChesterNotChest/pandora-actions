@@ -262,7 +262,7 @@ void main() {
       expect(find.byKey(OrganizationKeys.addMember), findsOneWidget);
     });
 
-    testWidgets('部门老总：只维护本人部门下的团队与负责人，不维护普通成员', (tester) async {
+    testWidgets('部门老总：维护本人部门下的团队、负责人和成员', (tester) async {
       await pumpOrganizationPage(
         tester,
         repository: repositoryForViewer(departmentHeadViewer),
@@ -272,12 +272,17 @@ void main() {
       expect(find.byKey(OrganizationKeys.deleteDepartment), findsNothing);
       expect(find.byKey(OrganizationKeys.createTeam), findsOneWidget);
       expect(find.byKey(OrganizationKeys.addDepartmentMember), findsOneWidget);
+      expect(
+        find.byKey(OrganizationKeys.removeDepartmentMember('u-m1')),
+        findsOneWidget,
+        reason: '普通成员也在本人负责部门的维护范围内',
+      );
 
       await tester.tap(find.byKey(OrganizationKeys.teamNode('t1')));
       await tester.pumpAndSettle();
       expect(find.byKey(OrganizationKeys.assignLeader), findsOneWidget);
-      expect(find.byKey(OrganizationKeys.addMember), findsNothing);
-      expect(find.byKey(OrganizationKeys.removeMember('u-m1')), findsNothing);
+      expect(find.byKey(OrganizationKeys.addMember), findsOneWidget);
+      expect(find.byKey(OrganizationKeys.removeMember('u-m1')), findsOneWidget);
     });
 
     testWidgets('部门老总：其他部门节点仍可见但没有维护入口', (tester) async {

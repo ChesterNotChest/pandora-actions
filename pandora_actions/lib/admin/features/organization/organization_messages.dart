@@ -28,6 +28,10 @@ class OrgValidationMessages {
   static String personIdentityUnknown(String personName) =>
       '「$personName」的职位信息不完整，暂不能加入；请先在人员管理中补全职位后再试。';
 
+  /// 目标人员职位超过目标组织允许的职位上限。
+  static String positionNotAllowed(String personName, String action) =>
+      '「$personName」的职位不能$action。';
+
   /// 目标节点已不在当前页面里（例如刚被他人删除）：普通说法 + 下一步。
   static const String departmentNotVisible = '该部门已不可用，请刷新后重试。';
 
@@ -58,7 +62,7 @@ class OrgValidationMessages {
   static String departmentMemberOutsideDirectScope(
     String personName,
     String departmentName,
-  ) => '部门老总只能添加本人负责部门下团队的负责人；「$personName」请由管理员或创始人加入「$departmentName」。';
+  ) => '「$personName」不在本人负责部门的可维护范围内。';
 
   /// 移除部门关系会破坏团队归属时的可操作指引：列出用户仍涉及的团队及角色。
   static String departmentRemovalBlocked(

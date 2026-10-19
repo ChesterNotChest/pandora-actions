@@ -89,7 +89,7 @@ void main() {
             'teamId': 20,
             'teamName': '平台组',
             'deptId': 10,
-            'leaderId': 2,
+            'leaderId': 3,
           },
         ],
         'page': 0,
@@ -133,7 +133,8 @@ void main() {
     expect(department.leader?.id, '2');
     expect(department.leader?.position, OrgPosition.departmentHead);
     expect(department.teams.single.id, '20');
-    expect(department.teams.single.leader?.name, '部门负责人');
+    expect(department.teams.single.leader?.name, '团队成员');
+    expect(department.teams.single.leader?.position, OrgPosition.employee);
     expect(department.teams.single.members.single.id, '3');
     expect(department.teams.single.members.single.name, '团队成员');
     expect(department.members.map((person) => person.id), <String>['2', '3']);
@@ -147,6 +148,104 @@ void main() {
       '3',
     ]);
     expect(overview.snapshot.isPartial, isFalse);
+  });
+
+  test('非法遗留负责人仍如实读出职位，交由控制器层级过滤', () async {
+    backend.handler = (http.Request request) async {
+      final path = request.url.path;
+      if (path == '/api/users') {
+        return ok(<String, dynamic>{
+          'items': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'userId': 1,
+              'username': 'admin',
+              'realName': '管理员甲',
+              'position': '管理员',
+              'status': 'ENABLED',
+            },
+            <String, dynamic>{
+              'userId': 2,
+              'username': 'head',
+              'realName': '部门负责人',
+              'position': '部门老总',
+              'status': 'ENABLED',
+            },
+            <String, dynamic>{
+              'userId': 3,
+              'username': 'member',
+              'realName': '团队成员',
+              'position': '员工',
+              'status': 'ENABLED',
+            },
+          ],
+          'page': 0,
+          'size': 100,
+          'total': 3,
+          'last': true,
+        });
+      }
+      if (path == '/api/departments') {
+        return ok(<String, dynamic>{
+          'items': <Map<String, dynamic>>[
+            <String, dynamic>{'deptId': 10, 'deptName': '研发部', 'leaderId': 1},
+          ],
+          'page': 0,
+          'size': 100,
+          'total': 1,
+          'last': true,
+        });
+      }
+      if (path == '/api/teams') {
+        return ok(<String, dynamic>{
+          'items': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'teamId': 20,
+              'teamName': '平台组',
+              'deptId': 10,
+              'leaderId': 2,
+            },
+          ],
+          'page': 0,
+          'size': 100,
+          'total': 1,
+          'last': true,
+        });
+      }
+      if (path == '/api/teams/20/members') {
+        return ok(<String, dynamic>{
+          'items': <Map<String, dynamic>>[
+            <String, dynamic>{'userId': 3, 'teamId': 20},
+          ],
+          'page': 0,
+          'size': 100,
+          'total': 1,
+          'last': true,
+        });
+      }
+      if (path == '/api/user-departments' && request.method == 'GET') {
+        return ok(<Map<String, dynamic>>[
+          <String, dynamic>{'userId': 1, 'deptId': 10},
+          <String, dynamic>{'userId': 2, 'deptId': 10},
+          <String, dynamic>{'userId': 3, 'deptId': 10},
+        ]);
+      }
+      return apiFail('NOT_FOUND', 'unexpected $path');
+    };
+
+    final overview = await repository.loadOverview();
+    final department = overview.snapshot.departments.single;
+
+    expect(department.leader?.id, '1');
+    expect(department.leader?.position, OrgPosition.admin);
+    expect(department.teams.single.leader?.id, '2');
+    expect(
+      department.teams.single.leader?.position,
+      OrgPosition.departmentHead,
+    );
+    expect(
+      overview.snapshot.directory.map((person) => person.id),
+      containsAll(<String>['1', '2', '3']),
+    );
   });
 
   test('部门与团队的全部维护动作使用生成客户端真实请求', () async {
@@ -180,7 +279,7 @@ void main() {
           'teamId': 21,
           'teamName': '新团队',
           'deptId': 10,
-          'leaderId': 2,
+          'leaderId': 3,
         });
       }
       if (request.url.path == '/api/teams/20' && request.method == 'PUT') {
@@ -208,7 +307,7 @@ void main() {
       const DepartmentDeletion(departmentId: '10'),
     );
     await repository.createTeam(
-      const NewTeamDraft(departmentId: '10', name: '新团队', leaderUserId: '2'),
+      const NewTeamDraft(departmentId: '10', name: '新团队', leaderUserId: '3'),
     );
     await repository.assignTeamLeader(
       const LeaderAssignment(teamId: '20', leaderUserId: '3'),
@@ -249,7 +348,7 @@ void main() {
     expect(requestJson(createTeam), <String, dynamic>{
       'deptId': 10,
       'teamName': '新团队',
-      'leaderId': 2,
+      'leaderId': 3,
     });
 
     // 任命负责人先读取团队详情以取得当前团队名，再提交完整更新。

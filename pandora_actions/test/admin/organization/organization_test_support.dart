@@ -402,13 +402,13 @@ const OrgPerson personAdmin = OrgPerson(
   id: 'u-admin',
   name: '安管',
   position: OrgPosition.admin,
-  departmentIds: <String>{'d1', 'd2'},
+  departmentIds: <String>{},
 );
 const OrgPerson personFounder = OrgPerson(
   id: 'u-founder',
   name: '创始',
   position: OrgPosition.founder,
-  departmentIds: <String>{'d1', 'd2'},
+  departmentIds: <String>{},
 );
 const OrgPerson personDeptHead = OrgPerson(
   id: 'u-head1',
@@ -503,7 +503,7 @@ const OrgTeam teamC = OrgTeam(
   id: 't3',
   name: 'C 组',
   departmentId: 'd2',
-  leader: personDeptHead2,
+  leader: personOtherDept,
   members: <OrgPerson>[personOtherDept],
 );
 const OrgDepartment departmentD1 = OrgDepartment(
@@ -525,6 +525,53 @@ const OrgDepartment departmentD2 = OrgDepartment(
   leader: personDeptHead2,
   teams: <OrgTeam>[teamC],
   members: <OrgPerson>[personDeptHead2, personOtherDept],
+);
+
+/// 专门保留的非法遗留数据：管理员担任部门负责人、部门老总担任团队负责人。
+///
+/// 常规夹具使用合法职位；这些数据只进入专门的层级回归，证明页面仍如实展示
+/// 既有关系，但候选与新提交不会借此放行。
+const OrgPerson illegalAdminInDepartment = OrgPerson(
+  id: 'u-illegal-admin',
+  name: '遗留管理员',
+  position: OrgPosition.admin,
+  departmentIds: <String>{'d-illegal'},
+);
+const OrgPerson illegalDepartmentHeadInTeam = OrgPerson(
+  id: 'u-illegal-head',
+  name: '遗留老总',
+  position: OrgPosition.departmentHead,
+  departmentIds: <String>{'d-illegal'},
+);
+const OrgTeam illegalTeam = OrgTeam(
+  id: 't-illegal',
+  name: '遗留组',
+  departmentId: 'd-illegal',
+  leader: illegalDepartmentHeadInTeam,
+  members: <OrgPerson>[illegalAdminInDepartment],
+);
+const OrgDepartment illegalDepartment = OrgDepartment(
+  id: 'd-illegal',
+  name: '遗留部门',
+  leader: illegalAdminInDepartment,
+  teams: <OrgTeam>[illegalTeam],
+  members: <OrgPerson>[illegalAdminInDepartment, illegalDepartmentHeadInTeam],
+);
+
+OrganizationSnapshot illegalSnapshotFixture() => const OrganizationSnapshot(
+  departments: <OrgDepartment>[illegalDepartment],
+  directory: <OrgPerson>[illegalAdminInDepartment, illegalDepartmentHeadInTeam],
+);
+
+OrganizationOverview illegalOverviewFixture() => const OrganizationOverview(
+  viewer: adminViewer,
+  snapshot: OrganizationSnapshot(
+    departments: <OrgDepartment>[illegalDepartment],
+    directory: <OrgPerson>[
+      illegalAdminInDepartment,
+      illegalDepartmentHeadInTeam,
+    ],
+  ),
 );
 
 OrganizationSnapshot snapshotFixture({

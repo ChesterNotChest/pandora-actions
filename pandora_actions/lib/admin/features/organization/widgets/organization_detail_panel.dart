@@ -373,8 +373,14 @@ class _TeamDetail extends StatelessWidget {
           label: '添加成员',
           variant: PaperButtonVariant.secondary,
           icon: PaperGlyph.plus,
-          onPressed: () =>
-              unawaited(showAddMemberDialog(context, controller, team)),
+          onPressed: () => unawaited(
+            showAddMemberDialog(
+              context,
+              controller,
+              team,
+              preferredUserId: controller.focusUserId,
+            ),
+          ),
         ),
       if (policy.canManageDepartmentMembers(department))
         PaperButton(
