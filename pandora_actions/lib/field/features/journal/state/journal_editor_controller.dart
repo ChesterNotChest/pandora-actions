@@ -120,6 +120,12 @@ class JournalEditorController extends ChangeNotifier {
   JournalEditorPhase _phase = JournalEditorPhase.loading;
   JournalEntry? _existingEntry;
   JournalDraft _draft = JournalDraft.empty;
+
+  /// 当前编辑业务日最近一次成功读取或保存的正文与引用。
+  ///
+  /// 草稿可以继续修改，但基线只在读取成功、保存成功或切换到新的业务日时更新；
+  /// 保存失败与刷新失败都不改基线，因此「取消变更」始终回到最近的可信内容。
+  JournalDraft _baseline = JournalDraft.empty;
   Map<JournalField, String> _fieldErrors = const <JournalField, String>{};
   String? _failureMessage;
   String? _statusMessage;
@@ -146,13 +152,7 @@ class JournalEditorController extends ChangeNotifier {
   JournalDraft get draft => _draft;
 
   /// 是否存在未保存修改（由内容推导：改回原样即视为已保存状态）。
-  bool get isDirty {
-    final JournalEntry? entry = _existingEntry;
-    if (entry == null) {
-      return _draft.hasText || _draft.references.isNotEmpty;
-    }
-    return !_draft.hasSameContent(entry.toDraft());
-  }
+  bool get isDirty => !_draft.hasSameContent(_baseline);
 
   /// 字段级错误文字（保存校验失败时就地显示）。
   Map<JournalField, String> get fieldErrors => _fieldErrors;
@@ -189,6 +189,16 @@ class JournalEditorController extends ChangeNotifier {
       !_submitting &&
       isDirty &&
       !hasDayRolledOver;
+
+  /// 「取消变更」是否可用：有未保存内容且保存请求不在途。
+  ///
+  /// 撤销只是把草稿恢复为本页已加载/保存的基线，不是写入：跨日后仍可用来放弃
+  /// 上一业务日的未保存编辑，因此这里只排除未就绪、无改动与保存中。
+  bool get canCancelChanges =>
+      (_phase == JournalEditorPhase.ready ||
+          _phase == JournalEditorPhase.dayRolledOver) &&
+      !_submitting &&
+      isDirty;
 
   /// 兼容旧测试/调用方的整篇重写能力判断。
   ///
@@ -324,6 +334,25 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// 取消变更：正文与引用一起恢复为当前编辑业务日最近的基线。
+  ///
+  /// 基线来自最近一次成功读取或保存，不是历史日志查询结果；本方法不发写入，
+  /// 也不清任何历史。只清除**当前编辑业务日**的本机草稿，另一业务日的草稿
+  /// 保持不动，避免跨日时误清今天的内容。
+  ///
+  /// 返回 `false` 表示当前没有可安全撤销的改动（无改动、保存中或状态未就绪），
+  /// 草稿保持原样。
+  bool cancelChanges() {
+    if (!canCancelChanges) return false;
+    _draft = _baseline;
+    _fieldErrors = const <JournalField, String>{};
+    _statusMessage = null;
+    _lastSubmitStatus = null;
+    _clearStoredDraft(openBusinessDate);
+    _safeNotify();
+    return true;
+  }
+
   /// 保存当天日志（新建或更新同一条）。
   Future<JournalSubmitOutcome> submit() async {
     if (_submitting) {
@@ -387,6 +416,7 @@ class JournalEditorController extends ChangeNotifier {
       }
       final bool editedDuringSubmit = !_draft.hasSameContent(submittedDraft);
       _existingEntry = result.entry;
+      _baseline = _freezeDraft(result.entry.toDraft());
       _openBusinessDate = result.entry.businessDate;
       _phase = JournalEditorPhase.ready;
       _failureMessage = null;
@@ -450,6 +480,7 @@ class JournalEditorController extends ChangeNotifier {
   Future<void> startNewBusinessDay() async {
     final DateTime? previousDay = _openBusinessDate;
     _draft = JournalDraft.empty;
+    _baseline = JournalDraft.empty;
     _existingEntry = null;
     _fieldErrors = const <JournalField, String>{};
     _statusMessage = null;
@@ -486,28 +517,55 @@ class JournalEditorController extends ChangeNotifier {
 
   void _applyLoadedEntry(JournalEntry? entry) {
     final bool keepDraft = isDirty;
+    final DateTime today = currentBusinessDate;
+    final DateTime? openDay = _openBusinessDate;
+    final bool openDayRolledOver =
+        openDay != null && !JournalBusinessDay.isSameDay(openDay, today);
+
+    // 跨日刷新时页面上仍保留上一业务日的未保存草稿：读取结果只说明刷新成功，
+    // 不得把下一业务日的服务端内容、本机草稿或报告状态带进正在编辑的旧业务日。
+    // 否则会覆盖昨日 dirty 与基线，并把编辑锚点悄悄切到今天。要采用今天的内容，
+    // 必须走显式的 startNewBusinessDay（它会先清旧业务日草稿再按今天读取）。
+    if (openDayRolledOver && keepDraft) {
+      _phase = JournalEditorPhase.ready;
+      _failureMessage = null;
+      _statusMessage = null;
+      _lastSubmitStatus = null;
+      _safeNotify();
+      return;
+    }
+
     final JournalDraft serverDraft = entry?.toDraft() ?? JournalDraft.empty;
-    final JournalDraft? stored = _readStoredDraft();
+    // 已跨日但本页没有未保存草稿时，刷新可以锚定到今天的服务端内容；但今天的
+    // 本机草稿只能由显式 startNewBusinessDay 读取，不能借刷新隐式带回。
+    final JournalDraft? stored = openDayRolledOver ? null : _readStoredDraft();
     _existingEntry = entry;
     if (stored != null && !stored.hasSameContent(serverDraft)) {
       // 本机还有未保存草稿（页面可能刚被路由销毁重建）：恢复它而不是丢弃，
       // 让「从历史列表返回保留草稿」成立，并如实说明它尚未保存到服务端。
       _draft = stored;
       _fieldErrors = const <JournalField, String>{};
-      _openBusinessDate = currentBusinessDate;
+      _openBusinessDate = today;
+      _baseline = _freezeDraft(serverDraft);
       _statusMessage = '已恢复上次未保存的内容。';
       _lastSubmitStatus = null;
     } else if (!keepDraft) {
       _draft = serverDraft;
       _fieldErrors = const <JournalField, String>{};
       // 草稿已被今天读到的原文替代：本页锚定到当前业务日。
-      _openBusinessDate = currentBusinessDate;
+      _openBusinessDate = today;
+      _baseline = _freezeDraft(serverDraft);
       _statusMessage = null;
       _lastSubmitStatus = null;
     } else {
       // 保留未保存草稿时**不**改写业务日锚点：跨日后的写入仍会被拒绝并如实提示，
       // 不会把上一业务日的内容悄悄当成今天的日志保存。
-      _openBusinessDate ??= currentBusinessDate;
+      _openBusinessDate ??= today;
+      // 同一业务日的刷新把基线前移到最近读取结果；已跨日时保留原业务日基线，
+      // 不把今天读到的内容误当成上一业务日的“最近基线”。
+      if (JournalBusinessDay.isSameDay(_openBusinessDate!, today)) {
+        _baseline = _freezeDraft(serverDraft);
+      }
       _statusMessage = null;
       _lastSubmitStatus = null;
     }
@@ -517,6 +575,12 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// 复制一份草稿并固定引用列表，防止外部列表变化悄悄改写基线。
+  JournalDraft _freezeDraft(JournalDraft draft) => JournalDraft(
+    body: draft.body,
+    references: List<JournalTaskRef>.unmodifiable(draft.references),
+  );
+
   /// 把当前草稿写入本机保存点（按本页正在编辑的业务日）。
   void _persistDraft() {
     final JournalDraftStore? store = draftStore;
@@ -524,7 +588,10 @@ class JournalEditorController extends ChangeNotifier {
     store.write(draftScopeKey, openBusinessDate, _draft);
   }
 
-  /// 读取本机保存点里**当前业务日**的草稿（昨天的草稿不会带进今天）。
+  /// 读取本机保存点里**当前业务日**的草稿。
+  ///
+  /// 只在首次读取或页面已锚定当前业务日时调用；跨日刷新不读取，避免把下一
+  /// 业务日的本机草稿带进仍在编辑的旧业务日。昨天的草稿不会带进今天。
   JournalDraft? _readStoredDraft() =>
       draftStore?.read(draftScopeKey, currentBusinessDate);
 

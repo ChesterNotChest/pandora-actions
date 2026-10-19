@@ -295,12 +295,12 @@ Future<void> _settle(WidgetTester tester) async {
 Future<void> _capture(
   WidgetTester tester,
   GlobalKey captureKey,
-  String name,
-) async {
+  String name, {
+  String directory = '.cache/ui-audit/field-header-followup/journal-final',
+}) async {
   final GoldenFileComparator previous = goldenFileComparator;
-  final Directory output = Directory(
-    '${_repositoryRoot().path}/.cache/ui-audit/field-header-followup/journal-final',
-  )..createSync(recursive: true);
+  final Directory output = Directory('${_repositoryRoot().path}/$directory')
+    ..createSync(recursive: true);
   goldenFileComparator = _ImageComparator(output);
   addTearDown(() => goldenFileComparator = previous);
   await expectLater(find.byKey(captureKey), matchesGoldenFile(name));
@@ -523,5 +523,53 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _capture(tester, shot, 'journal_390x844_dark.png');
+  });
+
+  testWidgets('390×844 浅色：取消变更与 dirty 保存勾同处动作行', (tester) async {
+    final GlobalKey shot = await _pumpJournalShell(
+      tester,
+      size: const Size(390, 844),
+      brightness: Brightness.light,
+    );
+    await tester.enterText(
+      find.byKey(const Key('journal-body-field')),
+      '本次联调补充：取消变更应恢复最近保存的正文和引用。',
+    );
+    await tester.pump(const Duration(milliseconds: 40));
+    // 让保存勾的 90ms 启用过渡走完，截图才是用户实际看到的深色圆圈。
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final Finder cancel = find.byKey(
+      const Key('journal-cancel-changes-button'),
+    );
+    expect(cancel, findsOneWidget);
+    expect(find.text('取消变更'), findsOneWidget);
+    expect(
+      tester
+          .getSize(find.byKey(const Key('journal-cancel-changes-pill')))
+          .height,
+      closeTo(32, 2.5),
+    );
+    expect(tester.getSize(cancel).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.getRect(find.byKey(const Key('journal-body-field'))).bottom,
+      lessThanOrEqualTo(tester.getRect(cancel).top + 0.5),
+    );
+    final PaperIconButton save = tester.widget<PaperIconButton>(
+      find.descendant(
+        of: _saveControl(),
+        matching: find.byType(PaperIconButton),
+      ),
+    );
+    expect(save.onPressed, isNotNull, reason: '有未保存改动时圆形保存勾可点');
+    expect(find.textContaining('恢复为最近读取'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await _capture(
+      tester,
+      shot,
+      'journal_390x844_cancel_changes.png',
+      directory: '.cache/ui-audit/followup-20261019/journal',
+    );
   });
 }
