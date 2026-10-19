@@ -19,7 +19,9 @@ import 'home_models.dart';
 /// 左上：一条公司目标（管理端配置的进行中目标，按配置顺序）。
 ///
 /// 目标没有详情页，因此这里不截断原文：文本可完整换行，放不下时由所在区
-/// 独立纵向滚动查看。
+/// 独立纵向滚动查看。每条目标只用一个圆角描边框分隔：使用统一
+/// [AppRadius.chipBorder]、[AppStroke.hair] 与主题轻线，不新增底色，也不把
+/// 整条目标做成可点击卡片。
 class HomeGoalTile extends StatelessWidget {
   const HomeGoalTile({super.key, required this.goal});
 
@@ -32,11 +34,23 @@ class HomeGoalTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-      child: Text(
-        goal.text,
-        style: text.dense.copyWith(color: colors.ink),
-        // 目标无详情：完整换行，不能用省略号丢失原文。
-        softWrap: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.chipBorder,
+          border: Border.all(color: colors.hairline, width: AppStroke.hair),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.xs,
+            vertical: AppSpace.xxs,
+          ),
+          child: Text(
+            goal.text,
+            style: text.dense.copyWith(color: colors.ink),
+            // 目标无详情：完整换行，不能用省略号丢失原文。
+            softWrap: true,
+          ),
+        ),
       ),
     );
   }

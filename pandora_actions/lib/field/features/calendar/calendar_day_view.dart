@@ -14,7 +14,7 @@ import 'calendar_repository.dart';
 /// * 多于一屏时按 design-language 的分页合同继续加载，直到该日全部任务可达，
 ///   不以首屏或一句计数代替；末页由后端 `hasMore == false` 显式给出；
 /// * 没有任务时呈现空状态，不用其它日期任务或占位条目填充；
-/// * 任务项保留 D01 必要层级：名称、真实状态、开始/截止日期、发起/接收人；
+/// * 任务项保留 D01 必要层级：名称、真实状态、开始/截止日期、创建人/关联者；
 ///   人员姓名缺失时如实显示缺失，不编造姓名；
 /// * 点击任务项进入该任务完整详情页。
 class CalendarDayView extends StatelessWidget {
@@ -213,7 +213,7 @@ class _DayTaskListState extends State<_DayTaskList> {
   }
 }
 
-/// 一条该日任务：名称、状态、起止日期、发起/接收人 + 详情入口。
+/// 一条该日任务：名称、状态、起止日期、创建人/关联者 + 详情入口。
 ///
 /// 卡片随内容自然增高，标题保持单行自动滚动，不压扁；人员信息缺什么就显示
 /// 「未提供」，不用假姓名填充。
@@ -317,11 +317,11 @@ class _DayTaskCard extends StatelessWidget {
                   Text(
                     <String>[
                       if ((task.creatorName ?? '').trim().isNotEmpty)
-                        '发起 ${task.creatorLabel}',
+                        '创建人 ${task.creatorLabel}',
                       if (task.assigneeNames.isNotEmpty)
-                        '接收 ${task.assigneeLabel}'
+                        '关联者 ${task.assigneeLabel}'
                       else if (task.peopleLoaded && !task.peopleReadFailed)
-                        '接收 暂无',
+                        '关联者 暂无',
                       if (task.peopleReadFailed) '人员信息暂不可用',
                     ].join(' · '),
                     style: text.dense,

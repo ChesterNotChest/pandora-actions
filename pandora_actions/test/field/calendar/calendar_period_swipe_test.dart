@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -12,8 +13,12 @@ import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 
 import 'calendar_test_support.dart';
+import 'calendar_visual_support.dart';
 
 void main() {
+  // 年月是否省略取决于真实 NotoSansSC 字宽；默认测试字体更宽，不能代表生产。
+  setUpAll(loadNotoSansScForTests);
+
   const Key swipeKey = Key('calendar-period-swipe');
 
   for (final width in <double>[360, 390, 420]) {
@@ -59,6 +64,18 @@ void main() {
       // 翻月动效落位后再操作新月份正文，避免点在半程页面坐标上。
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: '非本月的回到本月、年月、箭头和加号不能溢出');
+      final Finder monthLabel = find.text(AppDate.month(DateTime(2026, 10)));
+      expect(monthLabel, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(monthLabel).didExceedMaxLines,
+        isFalse,
+        reason: '非本月页眉在 $width 宽、1.3 字号下必须完整显示年月',
+      );
+      expect(find.byTooltip('显示当前月份'), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(CalendarKeys.backToCurrentMonth)),
+        const Size.square(48),
+      );
       await tester.tap(
         find.byKey(CalendarKeys.dayCell(DateTime(2026, 10, 15))),
       );

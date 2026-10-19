@@ -91,6 +91,10 @@ class CalendarMonthView extends StatelessWidget {
 /// 由 `FieldCalendarPage` 作为 `PageHeader.contextWidget` 承载，**不另套
 /// PageHeader**、不带分割线。PageHeader 提供标准 60dp 高度与左右安全区；
 /// 本控件只在其中排内容，箭头仍使用 48dp 触点。
+///
+/// 非本月时「回到本月」使用带 tooltip/语义名称的紧凑图标，把宽度留给完整的
+/// `YYYY.MM` 年月；当年月加下拉箭头放不下时（如 360 宽、1.3 字号且页眉还有
+/// 新建入口），只收起下拉箭头这一装饰，年月本身不缩字号、不省略年份。
 class CalendarMonthHeader extends StatelessWidget {
   const CalendarMonthHeader({
     super.key,
@@ -113,6 +117,7 @@ class CalendarMonthHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final String monthLabel = AppDate.month(month);
 
     return Padding(
       // PageHeader 外层已有 4dp 边距；这里补到与正文一致的 16dp 左对齐。
@@ -120,55 +125,71 @@ class CalendarMonthHeader extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Semantics(
-                button: true,
-                label: '选择年月',
-                value: AppDate.month(month),
-                child: GestureDetector(
-                  key: CalendarKeys.monthTitle,
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onPickMonth,
-                  child: SizedBox(
-                    height: 48,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Flexible(
-                          child: CalendarPeriodHeaderText(
-                            text: AppDate.month(month),
-                            style: text.pageTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                // 只测定「年月」本身的完整宽度；不缩放字号。窄屏时收起
+                // 下拉箭头这一装饰，优先保证年份与月份完整可读。
+                final TextPainter measured = TextPainter(
+                  text: TextSpan(text: monthLabel, style: text.pageTitle),
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  maxLines: 1,
+                )..layout();
+                final double fullTitleWidth = measured.width;
+                measured.dispose();
+                final bool showChevron =
+                    constraints.maxWidth >=
+                    fullTitleWidth + AppSpace.xxs + AppSpace.lg + 0.5;
+
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    label: '选择年月',
+                    value: monthLabel,
+                    child: GestureDetector(
+                      key: CalendarKeys.monthTitle,
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onPickMonth,
+                      child: SizedBox(
+                        height: 48,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Flexible(
+                              child: CalendarPeriodHeaderText(
+                                text: monthLabel,
+                                style: text.pageTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (showChevron) ...<Widget>[
+                              const SizedBox(width: AppSpace.xxs),
+                              PaperIcon(
+                                PaperGlyph.chevronDown,
+                                size: AppSpace.lg,
+                                color: colors.ink,
+                              ),
+                            ],
+                          ],
                         ),
-                        const SizedBox(width: AppSpace.xxs),
-                        PaperIcon(
-                          PaperGlyph.chevronDown,
-                          size: AppSpace.lg,
-                          color: colors.ink,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
           // 仅显示月份不是当前月时出现；当前月不占位、不置灰。
+          // 用图标而不是常驻文字，避免在 360 宽、1.3 字号下挤掉年月。
           if (showsBackToCurrentMonth)
-            TextButton(
+            PaperIconButton(
               key: CalendarKeys.backToCurrentMonth,
+              glyph: PaperGlyph.calendar,
+              semanticLabel: '回到本月',
+              tooltip: '显示当前月份',
               onPressed: onBackToCurrentMonth,
-              style: TextButton.styleFrom(
-                foregroundColor: colors.ink,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                minimumSize: const Size(0, 48),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: text.dense,
-              ),
-              child: const Text('回到本月'),
             ),
           PaperIconButton(
             key: CalendarKeys.previousMonth,

@@ -112,6 +112,9 @@ Future<GlobalKey> pumpCalendarVisual(
 
   final GlobalKey captureKey = GlobalKey();
   final FieldPageActions actions = FieldPageActions(
+    // 视觉证据按生产页眉渲染：外壳可用时加号与「回到本月」同排出现，
+    // 窄屏宽度分配必须把新建入口计算在内。
+    openTaskCreate: () {},
     openTaskDetail: (_) {},
     openJournalDetail: (_) {},
     setJournalFace: (_) {},

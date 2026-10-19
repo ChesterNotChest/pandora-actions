@@ -53,8 +53,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('发起 李维 · 接收 暂无'), findsOneWidget);
-    expect(find.text('发起 苏文岚 · 人员信息暂不可用'), findsOneWidget);
+    expect(find.text('创建人 李维 · 关联者 暂无'), findsOneWidget);
+    expect(find.text('创建人 苏文岚 · 人员信息暂不可用'), findsOneWidget);
     expect(find.textContaining('接收 未提供'), findsNothing);
     await tester.tap(find.text('人员暂不可读的任务'));
     expect(opened, <String>['2']);
@@ -120,12 +120,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       for (
         int i = 0;
-        i < 25 && find.text('发起 李维 · 接收 苏文岚').evaluate().isEmpty;
+        i < 25 && find.text('创建人 李维 · 关联者 苏文岚').evaluate().isEmpty;
         i++
       ) {
         await tester.pump(const Duration(milliseconds: 20));
       }
-      expect(find.text('发起 李维 · 接收 苏文岚'), findsOneWidget);
+      expect(find.text('创建人 李维 · 关联者 苏文岚'), findsOneWidget);
       expect(find.textContaining('姓名未提供'), findsNothing);
       expect(find.textContaining('接收 未提供'), findsNothing);
       expect(find.textContaining('ID 7'), findsNothing);

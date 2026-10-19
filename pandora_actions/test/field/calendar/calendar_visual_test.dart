@@ -186,14 +186,25 @@ void main() {
 
       await tester.tap(find.byKey(CalendarKeys.previousMonth));
       await settleCalendarVisual(tester);
+      await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull);
-      expect(find.text('2026.09'), findsOneWidget);
+      final Finder monthLabel = find.text('2026.09');
+      expect(monthLabel, findsOneWidget);
+      final RenderParagraph monthParagraph = tester
+          .renderObject<RenderParagraph>(monthLabel);
+      expect(
+        monthParagraph.didExceedMaxLines,
+        isFalse,
+        reason: '360 宽 1.3 字号且页眉有新建入口时，年月不得被「回到本月」挤成省略号',
+      );
+      expect(monthParagraph.text.toPlainText(), '2026.09');
       final Finder back = find.byKey(CalendarKeys.backToCurrentMonth);
       expect(back, findsOneWidget);
       expect(
         find.descendant(of: find.byType(PageHeader), matching: back),
         findsOneWidget,
       );
+      expect(find.byTooltip('显示当前月份'), findsOneWidget);
 
       await tester.tap(back);
       await settleCalendarVisual(tester);
@@ -250,6 +261,86 @@ void main() {
       );
       await disposeCalendarPage(tester);
     });
+  });
+
+  group('月视图 · 非本月页眉窄屏回归', () {
+    for (final Size size in <Size>[
+      const Size(360, 800),
+      const Size(390, 844),
+    ]) {
+      for (final Brightness brightness in <Brightness>[
+        Brightness.light,
+        Brightness.dark,
+      ]) {
+        final String token =
+            '${size.width.toInt()}x${size.height.toInt()}-${brightness.name}';
+        testWidgets('$token 1.3：年月完整、回到本月为可用紧凑图标', (WidgetTester tester) async {
+          final GlobalKey shotKey = await pumpCalendarVisual(
+            tester,
+            config: CalendarVisualConfig(
+              size: size,
+              dark: brightness == Brightness.dark,
+              textScale: 1.3,
+              businessToday: octoberToday,
+            ),
+            repository: FakeCalendarRepository(monthV3Tasks()),
+          );
+          expect(find.byType(PageHeader), findsOneWidget);
+
+          await tester.tap(find.byKey(CalendarKeys.previousMonth));
+          await settleCalendarVisual(tester);
+          // 等页眉淡换与正文落位完成后再截图/取段落，证据必须是稳定终帧。
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(tester.takeException(), isNull);
+
+          final Finder title = find.text('2026.09');
+          expect(title, findsOneWidget);
+          final RenderParagraph month = tester.renderObject<RenderParagraph>(
+            title,
+          );
+          expect(
+            month.didExceedMaxLines,
+            isFalse,
+            reason: '$token：年月不得省略，年份必须完整可读',
+          );
+          expect(month.text.toPlainText(), '2026.09');
+
+          final Finder back = find.byKey(CalendarKeys.backToCurrentMonth);
+          expect(back, findsOneWidget);
+          expect(
+            find.descendant(of: find.byType(PageHeader), matching: back),
+            findsOneWidget,
+            reason: '回到本月必须仍在真实 PageHeader 内',
+          );
+          expect(
+            tester.getSize(back),
+            const Size.square(48),
+            reason: '紧凑图标仍保留标准 48dp 命中区',
+          );
+          expect(find.byTooltip('显示当前月份'), findsOneWidget);
+          expect(find.text('回到本月'), findsNothing, reason: '非本月动作不常驻文字');
+
+          final SemanticsHandle semantics = tester.ensureSemantics();
+          expect(find.bySemanticsLabel('回到本月'), findsOneWidget);
+          semantics.dispose();
+
+          await captureCalendarPngTo(
+            tester,
+            shotKey,
+            '.cache/ui-audit/followup-20261019/minor-ui',
+            'calendar-month-noncurrent-$token-1.3.png',
+          );
+
+          await tester.tap(back);
+          await settleCalendarVisual(tester);
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(tester.takeException(), isNull);
+          expect(find.text('2026.10'), findsOneWidget);
+          expect(find.byKey(CalendarKeys.backToCurrentMonth), findsNothing);
+          await disposeCalendarPage(tester);
+        });
+      }
+    }
   });
 
   group('周视图 · approved v3', () {
@@ -526,8 +617,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('发起 李维 · 接收 ChesterNotChest'), findsOneWidget);
-      expect(find.text('发起 苏文岚 · 接收 ChesterNotChest'), findsOneWidget);
+      expect(find.text('创建人 李维 · 关联者 ChesterNotChest'), findsOneWidget);
+      expect(find.text('创建人 苏文岚 · 关联者 ChesterNotChest'), findsOneWidget);
       for (final String id in <String>[
         'd-review',
         'd-dashboard',

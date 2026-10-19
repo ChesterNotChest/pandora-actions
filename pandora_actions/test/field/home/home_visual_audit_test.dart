@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
+import 'package:pandora_actions/field/features/home/home_tiles.dart';
 
 import 'home_audit_support.dart';
 
@@ -32,6 +33,56 @@ void main() {
     brightnesses: <Brightness>[Brightness.light, Brightness.dark],
   );
   _registerMixedAudit();
+  _registerMinorUiAudit();
+}
+
+/// 两处小 UI 修复的验收截图：360/390 亮暗、1.3 字号，含长目标与真实四格。
+void _registerMinorUiAudit() {
+  const List<String> goals = <String>[
+    '把跨境履约时效从平均 72 小时压缩到 48 小时以内，并完成华东、华南两个区域的仓配流程复盘、责任人确认和下一季度改进计划。',
+    '在第四季度前建立客户成功分级服务标准，覆盖重点客户的续约风险、服务响应与季度复盘节奏。',
+    '完成供应商准入材料复核与重点客户季度服务响应计划，明确责任人和复盘时间。',
+  ];
+  for (final Size viewport in <Size>[
+    const Size(360, 800),
+    const Size(390, 844),
+  ]) {
+    for (final Brightness brightness in <Brightness>[
+      Brightness.light,
+      Brightness.dark,
+    ]) {
+      final String name =
+          'home-goals-${viewportToken(viewport)}-'
+          '${brightnessToken(brightness)}-1.3';
+      testWidgets('${viewportToken(viewport)} / 1.3 / '
+          '${brightnessToken(brightness)}：目标圆角描边框截图', (
+        WidgetTester tester,
+      ) async {
+        final HomeTestRepository repository = readyHomeRepository()
+          ..goals = <HomeGoalSummary>[
+            for (int i = 0; i < goals.length; i++)
+              HomeGoalSummary(id: 'g$i', text: goals[i]),
+          ];
+        await pumpHomeAudit(
+          tester,
+          repository: repository,
+          viewport: viewport,
+          brightness: brightness,
+          textScale: 1.3,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(HomeGoalTile), findsNWidgets(goals.length));
+        final String path = await captureHomeAuditPng(
+          tester,
+          name,
+          outputDirectory: homeAuditCacheDirectory(
+            'followup-20261019/minor-ui',
+          ),
+        );
+        debugPrint('HOME_MINOR_UI_AUDIT $path');
+      });
+    }
+  }
 }
 
 /// 空、失败、有内容同时在场：验证三种状态不互相替代，且只有失败格有可见重试。
