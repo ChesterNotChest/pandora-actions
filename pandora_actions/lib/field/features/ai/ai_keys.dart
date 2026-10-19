@@ -24,6 +24,10 @@ class AiKeys {
   static Key statusCount(TaskStatus status) =>
       Key('ai-status-count-${status.name}');
 
+  /// 本月截止任务的状态计数单元（每种状态一个等宽单元）。
+  static Key statusCell(TaskStatus status) =>
+      Key('ai-status-cell-${status.name}');
+
   static Key section(AiSection section) => Key('ai-section-${section.name}');
 
   static Key sectionToggle(AiSection section) =>
