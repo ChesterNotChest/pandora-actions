@@ -72,7 +72,7 @@ void main() {
     expect(first.tasks.single.creatorId, '7');
     expect(first.tasks.single.creatorName, isNull);
     expect(first.tasks.single.assigneeNames, isEmpty);
-    expect(first.tasks.single.creatorLabel, '姓名未提供（ID 7）');
+    expect(first.tasks.single.creatorLabel, '未提供');
     expect(first.tasks.single.assigneeLabel, '未提供');
 
     final CalendarTaskPage second = await repository.readTasks(

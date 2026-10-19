@@ -34,9 +34,14 @@ class CalendarApiRepository implements FieldCalendarRepository {
           .where((CalendarTask task) => task.intersects(query.start, query.end))
           .toList(growable: false);
       final int end = (query.offset + query.limit).clamp(0, filtered.length);
-      final List<CalendarTask> page = query.offset >= filtered.length
+      List<CalendarTask> page = query.offset >= filtered.length
           ? const <CalendarTask>[]
           : filtered.sublist(query.offset, end);
+      // 月、周只消费任务摘要；日视图仅补全当前页，避免为整月逐条读取详情。
+      if (FieldApiMapping.isoDate(query.start) ==
+          FieldApiMapping.isoDate(query.end)) {
+        page = await _readPeople(page);
+      }
       return CalendarTaskPage(
         tasks: List<CalendarTask>.unmodifiable(page),
         hasMore: end < filtered.length,
@@ -45,6 +50,132 @@ class CalendarApiRepository implements FieldCalendarRepository {
     } catch (error) {
       throw _failure(error);
     }
+  }
+
+  Future<List<CalendarTask>> _readPeople(List<CalendarTask> tasks) async {
+    // 只在本次读取内合并相同用户请求；刷新能看到新姓名，且不跨会话保留资料。
+    final Map<int, Future<String?>> names = <int, Future<String?>>{};
+    Future<String?> nameOf(int id) => names.putIfAbsent(id, () async {
+      try {
+        final Object? raw = await api.invoke(
+          (client, authorization) => client.apiUsersUserIdGet(
+            authorization: authorization,
+            userId: id,
+          ),
+        );
+        final gen.Detail user = FieldApiMapping.decode<gen.Detail>(
+          raw,
+          gen.Detail.fromJson,
+          'users/{userId}',
+        );
+        if (user.userId != id) {
+          throw AppFailure.malformedResponse(
+            developerDetail: '人员详情返回了不同的 userId。',
+          );
+        }
+        return FieldApiMapping.cleanText(user.realName) ??
+            FieldApiMapping.cleanText(user.username);
+      } on AppFailure catch (error) {
+        if (error.kind == FailureKind.unauthorized) rethrow;
+        return null;
+      } catch (_) {
+        return null;
+      }
+    });
+
+    // 单个日期可能任务很多，限制同时读取的任务详情数量。
+    final List<CalendarTask> result = <CalendarTask>[];
+    for (int start = 0; start < tasks.length; start += 4) {
+      final int end = (start + 4).clamp(0, tasks.length);
+      result.addAll(
+        await Future.wait(
+          tasks.sublist(start, end).map((task) async {
+            String? creatorName;
+            final List<String> assigneeNames = <String>[];
+            bool loaded = false;
+            bool failed = false;
+            String? creatorId = task.creatorId;
+            try {
+              final int id = int.parse(task.id);
+              final Object? raw = await api.invoke(
+                (client, authorization) => client.apiTasksTaskIdGet(
+                  authorization: authorization,
+                  taskId: id,
+                ),
+              );
+              final Map<String, dynamic> data = FieldApiMapping.mapOf(
+                raw,
+                'tasks/{id}',
+              );
+              // 保留生成契约的名单语义；读取失败则不标记 peopleLoaded。
+              if (data['assigneeIds'] is! List) {
+                throw AppFailure.malformedResponse(
+                  developerDetail: '任务详情缺少明确的 assigneeIds 名单。',
+                );
+              }
+              final gen.TaskDetailResponse detail =
+                  FieldApiMapping.decode<gen.TaskDetailResponse>(
+                    raw,
+                    gen.TaskDetailResponse.fromJson,
+                    'tasks/{id}',
+                  );
+              if (detail.id != id ||
+                  detail.creatorId == null ||
+                  detail.assigneeIds == null) {
+                throw AppFailure.malformedResponse(
+                  developerDetail: '任务详情的标识或人员关系不完整。',
+                );
+              }
+              creatorId = '${detail.creatorId}';
+              final List<int> ids = detail.assigneeIds!.toSet().toList();
+              // 分批查询，不能让一个大关联人集合产生无界并发。
+              final Set<int> people = <int>{detail.creatorId!, ...ids};
+              final Map<int, String?> resolved = <int, String?>{};
+              final List<int> unique = people.toList();
+              for (int offset = 0; offset < unique.length; offset += 4) {
+                final List<int> batch = unique.sublist(
+                  offset,
+                  (offset + 4).clamp(0, unique.length),
+                );
+                final List<String?> values = await Future.wait(
+                  batch.map(nameOf),
+                );
+                for (int index = 0; index < batch.length; index++) {
+                  resolved[batch[index]] = values[index];
+                }
+              }
+              creatorName = resolved[detail.creatorId];
+              for (final int id in ids) {
+                final String? name = resolved[id];
+                if (name != null) assigneeNames.add(name);
+              }
+              loaded = true;
+              failed = resolved.values.any((name) => name == null);
+            } on AppFailure catch (error) {
+              if (error.kind == FailureKind.unauthorized) rethrow;
+              failed = true;
+            } catch (_) {
+              failed = true;
+            }
+            return CalendarTask(
+              id: task.id,
+              title: task.title,
+              start: task.start,
+              end: task.end,
+              status: task.status,
+              rawStatus: task.rawStatus,
+              createdAt: task.createdAt,
+              creatorId: creatorId,
+              creatorName: creatorName,
+              assigneeNames: assigneeNames,
+              peopleLoaded: loaded,
+              peopleReadFailed: failed,
+            );
+          }),
+        ),
+      );
+    }
+    return result;
   }
 
   Future<List<CalendarTask>> _readAllVisibleTasks() async {
@@ -94,8 +225,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
       end: FieldApiMapping.businessDateOf(end),
       status: parsed,
       rawStatus: rawStatus,
-      // 任务列表契约只返回 creatorId，不返回姓名/关联人姓名。
-      // 日视图需要的人员层级如实显示缺失，不从 id 编造姓名。
+      // 姓名与接收人由日视图当前页继续读取详情和用户资料，不改写 API 契约。
       creatorId: raw.creatorId?.toString(),
     );
   }
