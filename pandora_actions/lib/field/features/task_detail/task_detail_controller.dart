@@ -18,7 +18,8 @@ enum TaskDetailPhase { idle, loading, ready, failed, denied, notFound }
 /// `frontend--design-language`）：
 ///
 /// * 动作矩阵只来自 [TaskDetailView.availableActions]：待审核仅严格上级可审核、
-///   已驳回仅创建者可重提、进行中仅创建者可终止、已关闭没有任何动作；
+///   已驳回仅创建者可重提、进行中仅创建者可终止、已关闭不再编辑或重提，
+///   创建者仅保留逻辑删除；
 /// * 一般编辑不改写状态；已驳回任务仅改关联人时保存关系，不重新提交；
 ///   关键内容变化后的重判与重提后的状态都由服务端判定；
 /// * 读取失败、无权限、不存在分别呈现，绝不返回空任务；

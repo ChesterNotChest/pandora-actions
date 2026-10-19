@@ -203,6 +203,16 @@ class TaskApiTest {
     }
 
     @Test
+    @DisplayName("公司完成率仍需认证：缺少凭据 401 且不进入服务层")
+    void completionRateRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/tasks/completion-rate"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
     @DisplayName("未预期异常：500 且不泄露堆栈或异常类名")
     void unexpectedIsInternalErrorWithoutLeaks() throws Exception {
         when(taskService.detail(anyLong(), anyLong()))

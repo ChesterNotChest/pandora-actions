@@ -731,6 +731,7 @@ void main() {
       expect(find.text('修改并重新提交'), findsNothing);
       expect(find.text('接受'), findsNothing);
       expect(find.text('驳回'), findsNothing);
+      expect(find.text('编辑任务'), findsNothing);
       expect(find.text('已关闭'), findsWidgets);
       expect(find.text('任务已关闭：不能重新提交，也不能再次终止。'), findsNothing);
       expect(find.text('完成时间'), findsOneWidget);

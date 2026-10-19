@@ -156,6 +156,37 @@ void main() {
     );
   });
 
+  testWidgets('已关闭任务行不提供编辑入口，保留详情与逻辑删除', (WidgetTester tester) async {
+    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+      actor: adminActor,
+      tasks: <TaskView>[
+        sampleTask(
+          id: 'closed',
+          name: '已关闭任务',
+          creatorId: 'u-admin',
+          creatorName: '安管理',
+          creatorPosition: TaskPosition.admin,
+          status: TaskStatus.closed,
+          completedAt: DateTime(2026, 9, 3),
+        ),
+      ],
+    );
+    await pumpTaskPage(tester, repository: repository, actor: adminActor);
+
+    expect(
+      find.descendant(of: rowOf('closed'), matching: find.text('编辑')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: rowOf('closed'), matching: find.text('详情')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: rowOf('closed'), matching: find.text('删除')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('状态筛选先过滤再呈现，切回全部恢复', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: adminActor,

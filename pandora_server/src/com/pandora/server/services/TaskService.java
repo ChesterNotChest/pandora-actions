@@ -159,10 +159,14 @@ public class TaskService {
 
     // ── 关联人 ───────────────────────────────────────────────────
 
-    /** 改变关联人只更新关联关系，不触发任务重新提交或改变任务状态。 */
+    /**
+     * 改变关联人只更新关联关系，不触发任务重新提交或改变任务状态。
+     *
+     * <p>已关闭任务的关联写入由 {@link TaskUserService#replaceAssignees} 拒绝；
+     * 逻辑删除仍走独立的禁用入口，不经过这里。
+     */
     @Transactional
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
-        requireTask(taskId);
         taskUserService.replaceAssignees(actorId, taskId, userIds);
         // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
         // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
@@ -220,7 +224,12 @@ public class TaskService {
         return detail(actorId, taskId);
     }
 
-    /** 逻辑删除使用任务写权限，不改变审核状态与完成时间。 */
+    /**
+     * 逻辑删除使用任务写权限，不改变审核状态与完成时间。
+     *
+     * <p>已关闭任务是生命周期终点，但仍可逻辑删除；终态约束只禁止内容、关联与
+     * 状态被改写，不扩大成禁止删除。
+     */
     @Transactional
     public void disable(long actorId, long taskId) {
         Task task = requireTaskForUpdate(taskId);
@@ -252,8 +261,8 @@ public class TaskService {
             throw ApiException.forbidden();
         }
         if (task.getStatus() == TaskStatus.CLOSED) {
-            // 已关闭是终态。规格禁止其再次提交；改内容却不重审会留下「内容变了、
-            // 状态仍是已关闭」的中间态，故一并不放行。该解释登记在 QUESTIONS.md。
+            // 已关闭是生命周期终点：内容、关联与状态都不能再被改写。
+            // 逻辑删除走独立入口，不受这条编辑限制。
             throw ApiException.stateConflict("已关闭的任务不可再修改");
         }
         requireValidRange(request.startTime(), request.endTime());

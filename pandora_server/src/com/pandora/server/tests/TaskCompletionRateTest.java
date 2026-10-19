@@ -10,7 +10,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 
+import static com.pandora.server.tests.TaskFixture.创始人;
 import static com.pandora.server.tests.TaskFixture.员工;
+import static com.pandora.server.tests.TaskFixture.管理员;
 import static com.pandora.server.tests.TaskFixture.队长;
 import static com.pandora.server.tests.TaskFixture.at;
 import static com.pandora.server.tests.TaskFixture.createRequest;
@@ -132,5 +134,37 @@ class TaskCompletionRateTest {
         assertEquals(3, rate.executable());
         assertEquals(1, rate.completed());
         assertEquals(0, new BigDecimal("33.3").compareTo(rate.ratePercent()));
+    }
+
+    @Test
+    @DisplayName("公司完成率跨创建者聚合，历史月仍统计全公司")
+    void companyRateAggregatesAcrossCreatorsForHistoricalMonth() {
+        // 服务入口不接收调用者参数；用不同创建者验证公司聚合不按可见范围或本人收窄。
+        fixture.repository.seed(1, 员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 9, 1, 9, 0),
+                LocalDateTime.of(2026, 9, 10, 9, 0),
+                LocalDateTime.of(2026, 9, 1, 9, 0), null);
+        fixture.repository.seed(2, 队长, TaskStatus.CLOSED,
+                LocalDateTime.of(2026, 9, 1, 9, 0),
+                LocalDateTime.of(2026, 9, 11, 9, 0),
+                LocalDateTime.of(2026, 9, 1, 9, 0),
+                LocalDateTime.of(2026, 9, 11, 9, 0));
+        fixture.repository.seed(3, 管理员, TaskStatus.CLOSED,
+                LocalDateTime.of(2026, 9, 1, 9, 0),
+                LocalDateTime.of(2026, 9, 12, 9, 0),
+                LocalDateTime.of(2026, 9, 1, 9, 0),
+                LocalDateTime.of(2026, 9, 12, 9, 0));
+        fixture.repository.seed(4, 创始人, TaskStatus.IN_PROGRESS,
+                at(1), at(10), at(1), null);
+
+        CompletionRateResponse 九月 = fixture.service.completionRate(YearMonth.of(2026, 9));
+
+        assertEquals("2026-09", 九月.month());
+        assertEquals(3, 九月.executable(), "三名创建者的任务都进入公司分母");
+        assertEquals(2, 九月.completed(), "两名创建者的已关闭任务都进入公司分子");
+
+        CompletionRateResponse 默认当前月 = fixture.service.completionRate(null);
+        assertEquals("2026-10", 默认当前月.month());
+        assertEquals(1, 默认当前月.executable(), "默认取东八区当前月，范围仍是全公司");
     }
 }

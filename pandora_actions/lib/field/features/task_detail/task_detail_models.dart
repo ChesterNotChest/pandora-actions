@@ -131,7 +131,7 @@ class TaskDetailView {
   /// * 审核只作用于待审核，且只有严格上级有资格；
   /// * 修改并重新提交只属于已驳回任务的创建者；
   /// * 终止只属于进行中任务的创建者；
-  /// * 已关闭任务没有任何动作 —— 既不能重提，也不能终止。
+  /// * 已关闭任务不再编辑、重提、审核或终止，创建者仅保留逻辑删除。
   Set<TaskDetailAction> get availableActions {
     switch (status) {
       case TaskStatus.pendingReview:

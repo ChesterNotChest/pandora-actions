@@ -263,13 +263,14 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
               onPressed: () => widget.onOpenDetail(task.id),
               semanticHint: '查看任务完整详情',
             ),
-            AdminActionButton(
-              label: '编辑',
-              height: 36,
-              onPressed: () => widget.onEdit(task),
-              disabledReason: editReason,
-              semanticHint: '修改任务内容',
-            ),
+            if (task.status != TaskStatus.closed)
+              AdminActionButton(
+                label: '编辑',
+                height: 36,
+                onPressed: () => widget.onEdit(task),
+                disabledReason: editReason,
+                semanticHint: '修改任务内容',
+              ),
             AdminActionButton(
               label: '删除',
               height: 36,
