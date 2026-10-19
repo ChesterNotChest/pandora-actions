@@ -18,11 +18,13 @@ import java.util.List;
  * 用户与团队的存在性、团队负责人与所属部门由 {@link OrganizationFacts} 提供。
  * 后者的生产实现读取真实用户、团队与用户—部门模块，不再由部署配置驱动。
  *
- * <p>两条不变量：
+ * <p>三条不变量：
  * <ol>
  *   <li><b>成员必须归属团队所属部门。</b>不满足时 {@code VALIDATION_FAILED}，
  *       不自动补建用户—部门关系 —— 补建会把一次失败伪装成成功，并让部门归属
  *       在无人察觉时变化。</li>
+ *   <li><b>新增成员受职位上限约束。</b>目标不得为管理员、创始人或部门老总；
+ *       移除不套用该上限，历史高位关系仍可清理。</li>
  *   <li><b>维护成员不授予其它权限。</b>不改变用户资料、任务或审核的任何判定，
  *       也不因此扩大操作者的可见范围。</li>
  * </ol>
@@ -62,8 +64,10 @@ public class UserTeamService {
     public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {
         requireTeam(teamId);
         requireMaintainer(actorId, teamId);
-        if (!organizationFacts.userExists(userId)) {
-            throw ApiException.userNotFound();
+        PermissionEvaluator.UserFact target = organizationFacts.findUserFact(userId)
+                .orElseThrow(ApiException::userNotFound);
+        if (!OrganizationPositionLimits.allowsTeamMemberOrLeader(target.role())) {
+            throw ApiException.validation("userId", "目标用户职位高于团队层级");
         }
         requireMemberInTeamDepartment(teamId, userId);
 

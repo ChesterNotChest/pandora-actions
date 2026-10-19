@@ -1,6 +1,10 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.schema.Department;
+import com.pandora.server.schema.Role;
+import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.OrganizationModuleFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.TeamService.TeamFact;
 import com.pandora.server.services.UserDepartmentService;
@@ -38,11 +42,14 @@ class OrganizationModuleFactsTest {
     @Mock
     private UserDepartmentService userDepartments;
 
+    @Mock
+    private DepartmentService departments;
+
     private OrganizationModuleFacts facts;
 
     @BeforeEach
     void setUp() {
-        facts = new OrganizationModuleFacts(users, teams, userDepartments);
+        facts = new OrganizationModuleFacts(users, teams, userDepartments, departments);
     }
 
     @Test
@@ -53,6 +60,28 @@ class OrganizationModuleFactsTest {
 
         assertTrue(facts.userExists(5L));
         assertFalse(facts.userExists(9L));
+    }
+
+    @Test
+    @DisplayName("用户职位转发到共享用户事实")
+    void userRoleUsesSharedFacts() {
+        when(users.findUserFact(5L)).thenReturn(Optional.of(new UserFact(5L, Role.DEPARTMENT_HEAD)));
+
+        assertTrue(facts.findUserFact(5L).isPresent());
+        assertEquals(Role.DEPARTMENT_HEAD, facts.findUserFact(5L).orElseThrow().role());
+        assertTrue(facts.findUserFact(9L).isEmpty());
+    }
+
+    @Test
+    @DisplayName("部门负责人窄事实取自部门服务，缺部门或非本人为 false")
+    void departmentOwnerUsesDepartmentFact() {
+        when(departments.findEnabledDepartment(100))
+                .thenReturn(Optional.of(OrganizationFixtures.department(100, "研发部", 5L)));
+        when(departments.findEnabledDepartment(9)).thenReturn(Optional.empty());
+
+        assertTrue(facts.leadsDepartment(100, 5L));
+        assertFalse(facts.leadsDepartment(100, 6L));
+        assertFalse(facts.leadsDepartment(9, 5L));
     }
 
     @Test

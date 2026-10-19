@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +49,8 @@ class UserDepartmentServiceTest {
     private static final long OPERATOR_ID = 100;
 
     private static final int DEPARTMENT_ID = 3;
+
+    private static final int OTHER_DEPARTMENT_ID = 4;
 
     private static final long TARGET_USER_ID = 77;
 
@@ -104,6 +107,12 @@ class UserDepartmentServiceTest {
     private Department givenDepartmentLedBy(Long leaderId) {
         Department department = OrganizationFixtures.department(DEPARTMENT_ID, "研发部", leaderId);
         when(departmentService.requireEnabledDepartment(DEPARTMENT_ID)).thenReturn(department);
+        return department;
+    }
+
+    private Department givenOtherDepartmentLedBy(Long leaderId) {
+        Department department = OrganizationFixtures.department(OTHER_DEPARTMENT_ID, "市场部", leaderId);
+        when(departmentService.requireEnabledDepartment(OTHER_DEPARTMENT_ID)).thenReturn(department);
         return department;
     }
 
@@ -175,8 +184,9 @@ class UserDepartmentServiceTest {
     void addRejectsUnknownUser() {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenUserFact(OPERATOR_ID, Role.ADMIN);
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(TARGET_USER_ID)).thenReturn(false);
+        when(userFacts.findUserFact(TARGET_USER_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID)))
                 .isInstanceOf(BusinessException.class)
@@ -200,30 +210,13 @@ class UserDepartmentServiceTest {
     }
 
     @Test
-    @DisplayName("新增：部门老总不能直接维护普通团队成员的部门关系")
-    void departmentHeadCannotMaintainOrdinaryMember() {
+    @DisplayName("新增：部门老总能维护本人负责部门内的普通成员")
+    void departmentHeadMaintainsOrdinaryMemberInOwnDepartment() {
         givenOperator(Role.DEPARTMENT_HEAD);
         givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
         givenUserFact(OPERATOR_ID, Role.DEPARTMENT_HEAD);
+        givenUserFact(TARGET_USER_ID, Role.EMPLOYEE);
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
-        when(teamMemberFacts.userLeadsTeamOfDepartment(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(false);
-
-        assertThatThrownBy(() -> userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).code())
-                .isEqualTo("FORBIDDEN");
-    }
-
-    @Test
-    @DisplayName("新增：部门老总可维护本人负责部门下团队负责人的部门关系")
-    void departmentHeadMaintainsTeamLeaderOfOwnDepartment() {
-        givenOperator(Role.DEPARTMENT_HEAD);
-        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
-        givenUserFact(OPERATOR_ID, Role.DEPARTMENT_HEAD);
-        givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
-        when(teamMemberFacts.userLeadsTeamOfDepartment(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(true);
         when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(Optional.empty());
         when(userDepartmentRepository.save(any(UserDepartment.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -235,12 +228,68 @@ class UserDepartmentServiceTest {
     }
 
     @Test
+    @DisplayName("新增：部门老总不能维护其他部门的成员关系")
+    void departmentHeadCannotMaintainOtherDepartment() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
+        givenOtherDepartmentLedBy(200L);
+        givenUserFact(200L, Role.DEPARTMENT_HEAD);
+
+        assertThatThrownBy(() -> userDepartmentService.add(
+                new CreateUserDepartmentRequest(TARGET_USER_ID, OTHER_DEPARTMENT_ID)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+    }
+
+    @Test
+    @DisplayName("新增：部门成员职位上限为部门老总，高位目标400且零写，低职位允许")
+    void departmentMemberPositionCeiling() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenUserFact(OPERATOR_ID, Role.ADMIN);
+        givenDepartmentLedBy(OPERATOR_ID);
+
+        long[] targets = {11L, 12L, 13L, 14L, 15L};
+        Role[] roles = {Role.ADMIN, Role.FOUNDER, Role.DEPARTMENT_HEAD, Role.TEAM_LEAD, Role.EMPLOYEE};
+        for (int i = 0; i < targets.length; i++) {
+            givenUserFact(targets[i], roles[i]);
+        }
+        for (int i = 2; i < targets.length; i++) {
+            when(userDepartmentRepository.findByUserIdAndDeptId(targets[i], DEPARTMENT_ID))
+                    .thenReturn(Optional.empty());
+        }
+        when(userDepartmentRepository.save(any(UserDepartment.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        for (int i = 0; i < 2; i++) {
+            long targetId = targets[i];
+            assertThatThrownBy(() -> userDepartmentService.add(
+                    new CreateUserDepartmentRequest(targetId, DEPARTMENT_ID)))
+                    .isInstanceOf(BusinessException.class)
+                    .satisfies(ex -> assertThat(((BusinessException) ex).code())
+                            .isEqualTo("VALIDATION_FAILED"))
+                    .satisfies(ex -> assertThat(((BusinessException) ex).fields())
+                            .containsKey("userId"));
+        }
+        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+
+        for (int i = 2; i < targets.length; i++) {
+            long targetId = targets[i];
+            userDepartmentService.add(new CreateUserDepartmentRequest(targetId, DEPARTMENT_ID));
+        }
+        verify(userDepartmentRepository, times(3)).save(any(UserDepartment.class));
+    }
+
+    @Test
     @DisplayName("新增：重复提交保持成功且不产生第二条关系")
     void addIsIdempotent() {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenUserFact(OPERATOR_ID, Role.ADMIN);
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
+        givenUserFact(TARGET_USER_ID, Role.EMPLOYEE);
         UserDepartment existing =
                 OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
         when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
@@ -258,8 +307,9 @@ class UserDepartmentServiceTest {
     void addReusesDisabledRelation() {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenUserFact(OPERATOR_ID, Role.ADMIN);
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
+        givenUserFact(TARGET_USER_ID, Role.EMPLOYEE);
         UserDepartment existing =
                 OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.DISABLED);
         when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
@@ -328,6 +378,25 @@ class UserDepartmentServiceTest {
                 OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
         when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
                 .thenReturn(Optional.of(existing));
+
+        userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID);
+
+        assertThat(existing.getStatus()).isEqualTo(RecordStatus.DISABLED);
+        verify(userDepartmentRepository).save(existing);
+    }
+
+    @Test
+    @DisplayName("移除：历史高位关系不被新增资格检查堵住")
+    void removeHighLevelHistoricalRelationIsNotBlocked() {
+        when(userFacts.exists(TARGET_USER_ID)).thenReturn(true);
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        givenDepartmentLedBy(OPERATOR_ID);
+        UserDepartment existing =
+                OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
+        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
+                .thenReturn(Optional.of(existing));
+        when(userDepartmentRepository.save(existing)).thenReturn(existing);
 
         userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID);
 

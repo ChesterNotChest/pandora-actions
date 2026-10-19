@@ -68,7 +68,7 @@ class OrganizationBusinessIntegrationTest {
         });
         when(users.find(anyLong())).thenAnswer(i -> {
             long id=i.getArgument(0);
-            Role role=switch((int)id) {case 1 -> Role.ADMIN; case 2 -> Role.FOUNDER; case 3 -> Role.DEPARTMENT_HEAD; case 4 -> Role.TEAM_LEAD; default -> Role.EMPLOYEE;};
+            Role role=switch((int)id) {case 1 -> Role.ADMIN; case 2 -> Role.FOUNDER; case 3, 7 -> Role.DEPARTMENT_HEAD; case 4 -> Role.TEAM_LEAD; default -> Role.EMPLOYEE;};
             return id==999 ? Optional.empty() : Optional.of(new UserFact(id,role));
         });
         when(names.realNamesOf(anyCollection())).thenAnswer(i -> {
@@ -169,7 +169,7 @@ class OrganizationBusinessIntegrationTest {
             .andExpect(jsonPath("$.data.length()").value(1));
     }
     @Test void departmentHeadAndTeamAssignmentBoundaries() throws Exception {
-        int own=department("Own",3L),foreign=department("Foreign",1L);
+        int own=department("Own",3L),foreign=department("Foreign",7L);
         mvc.perform(put("/api/departments/"+foreign).header("Authorization","Bearer 3").contentType("application/json")
             .content("{\"deptName\":\"Forbidden\",\"leaderId\":1}" )).andExpect(status().isForbidden());
         mvc.perform(put("/api/departments/"+own).header("Authorization","Bearer 3").contentType("application/json")
@@ -222,6 +222,22 @@ class OrganizationBusinessIntegrationTest {
         int dept=department("MissingUser",null);
         mvc.perform(delete("/api/user-departments").header("Authorization","Bearer 1").param("userId","999").param("deptId",""+dept))
             .andExpect(status().isNotFound());
+    }
+
+    @Test void highLevelTargetsReturn400AndDepartmentHeadKeepsOwnScope() throws Exception {
+        mvc.perform(post("/api/departments").header("Authorization","Bearer 1").contentType("application/json")
+            .content("{\"deptName\":\"HighLeader\",\"leaderId\":1}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.error.fields.leaderId").exists());
+        int own=department("OwnScope",3L),other=department("OtherScope",7L);
+        mvc.perform(post("/api/teams").header("Authorization","Bearer 1").contentType("application/json")
+            .content("{\"teamName\":\"HighLeaderTeam\",\"deptId\":"+own+",\"leaderId\":3}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        mvc.perform(post("/api/user-departments").header("Authorization","Bearer 3").contentType("application/json")
+            .content("{\"userId\":5,\"deptId\":"+own+"}")).andExpect(status().isCreated());
+        mvc.perform(post("/api/user-departments").header("Authorization","Bearer 3").contentType("application/json")
+            .content("{\"userId\":5,\"deptId\":"+other+"}")).andExpect(status().isForbidden());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM user_department WHERE user_id=5",Integer.class)).isEqualTo(1);
     }
 
     @Test void defaultAuthenticationAdapterRejectsAllIdentities() throws Exception {

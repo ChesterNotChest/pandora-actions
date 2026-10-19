@@ -178,14 +178,17 @@ public class DepartmentService {
      *
      * <p>未指定（空）是允许的：创建部门时可暂不任命负责人。指定了但不是一个有效用户时
      * 返回 {@code NOT_FOUND} —— 不写入、不生成孤立部门，且文案不区分「不存在」与「已离职」，
-     * 免得成为枚举账号的通道。
+     * 免得成为枚举账号的通道。用户存在但职位高于部门层级时返回
+     * {@code VALIDATION_FAILED} 并定位 {@code leaderId}；只设上限，较低职位仍可任命。
      */
     private Long requireExistingLeader(Long leaderId) {
         if (leaderId == null) {
             return null;
         }
-        if (!userFacts.exists(leaderId)) {
-            throw new BusinessException("NOT_FOUND", 404, "指定的负责人不存在");
+        UserFact leader = userFacts.findUserFact(leaderId)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的负责人不存在"));
+        if (!OrganizationPositionLimits.allowsDepartmentMemberOrLeader(leader.role())) {
+            throw BusinessException.invalid("leaderId", "负责人职位高于部门层级");
         }
         return leaderId;
     }

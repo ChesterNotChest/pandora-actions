@@ -7,7 +7,6 @@ import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
-import com.pandora.server.schema.Role;
 import com.pandora.server.schema.UserDepartment;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
@@ -22,11 +21,12 @@ import java.util.Optional;
 /**
  * 用户—部门关系模块的门面。
  *
- * <p>两条容易写错、因此显式写出来的规则：
+ * <p>三条容易写错、因此显式写出来的规则：
  * <ul>
  *   <li>维护资格不沿用「用户资料编辑」权限 —— 那是另一个资源的权限，拿它来维护组织关系，
  *       等于把两件事的授权混成一件</li>
  *   <li>新增与移除都是幂等的：重复提交保持成功，而不是冲突</li>
+ *   <li>新增只校验目标职位不超过部门老总；移除不套用该上限，历史高位关系仍可清理</li>
  * </ul>
  */
 @Service
@@ -94,10 +94,11 @@ public class UserDepartmentService {
         Department department = departmentService.requireEnabledDepartment(request.deptId());
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
-        if (!userFacts.exists(request.userId())) {
-            throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
+        UserFact target = userFacts.findUserFact(request.userId())
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的用户不存在"));
+        if (!OrganizationPositionLimits.allowsDepartmentMemberOrLeader(target.role())) {
+            throw BusinessException.invalid("userId", "目标用户职位高于部门层级");
         }
-        requireDirectManagementBoundary(actor, department, request.userId());
         Optional<UserDepartment> existing =
                 userDepartmentRepository.findByUserIdAndDeptId(request.userId(), request.deptId());
         if (existing.isPresent()) {
@@ -122,7 +123,6 @@ public class UserDepartmentService {
         if (!userFacts.exists(userId)) {
             throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
         }
-        requireDirectManagementBoundary(actor, department, userId);
         if (teamMemberFacts.userInvolvedInDepartmentTeams(userId, deptId)) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("deptId", "移除该归属会破坏团队归属一致性"));
@@ -161,19 +161,6 @@ public class UserDepartmentService {
         }
         if (!fields.isEmpty()) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败", fields);
-        }
-    }
-
-    /**
-     * 直接管理对象边界：部门老总只能维护本人负责部门下团队负责人的部门关系。
-     *
-     * <p>矩阵上的 {@code crt:edit:dept} 已经要求操作者就是该部门负责人；这里再收紧到
-     * 「目标用户须是该部门下属团队的负责人」。管理员与创始人不受此边界限制。
-     */
-    private void requireDirectManagementBoundary(UserFact actor, Department department, Long targetUserId) {
-        if (actor.role() == Role.DEPARTMENT_HEAD
-                && !teamMemberFacts.userLeadsTeamOfDepartment(targetUserId, department.getDeptId())) {
-            throw BusinessException.forbidden();
         }
     }
 

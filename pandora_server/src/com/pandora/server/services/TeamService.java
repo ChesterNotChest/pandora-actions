@@ -227,12 +227,21 @@ public class TeamService {
         return false;
     }
 
+    /**
+     * 校验被指定的负责人：有效用户，且职位不高于团队层级。
+     *
+     * <p>未指定（空）沿用现有清空语义；指定了但用户不存在返回 {@code NOT_FOUND}，
+     * 用户存在但职位高于团队层级返回 {@code VALIDATION_FAILED} 并定位 {@code leaderId}。
+     * 只设上限，较低职位仍可任命，不因任命改变职位或矩阵。
+     */
     private Long requireExistingLeader(Long leaderId) {
         if (leaderId == null) {
             return null;
         }
-        if (!userFacts.exists(leaderId)) {
-            throw new BusinessException("NOT_FOUND", 404, "指定的负责人不存在");
+        UserFact leader = userFacts.findUserFact(leaderId)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的负责人不存在"));
+        if (!OrganizationPositionLimits.allowsTeamMemberOrLeader(leader.role())) {
+            throw BusinessException.invalid("leaderId", "负责人职位高于团队层级");
         }
         return leaderId;
     }

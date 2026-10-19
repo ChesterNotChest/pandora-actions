@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamRelationResponse;
+import com.pandora.server.schema.Role;
 import com.pandora.server.schema.UserTeam;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
@@ -36,6 +37,8 @@ class UserTeamServiceTest {
 
     UserTeamServiceTest() {
         fixture.organization
+                .department(本部门, TaskFixture.老总)
+                .department(其他部门, 7L)
                 .memberOfDepartment(TaskFixture.员工, 本部门)
                 .memberOfDepartment(6L, 本部门)
                 .memberOfDepartment(7L, 本部门)
@@ -72,10 +75,18 @@ class UserTeamServiceTest {
     }
 
     @Test
-    @DisplayName("部门老总不能越过团队长维护普通成员")
-    void departmentHeadCannotMaintainOrdinaryMembers() {
+    @DisplayName("部门老总能维护本人负责部门内的普通成员")
+    void departmentHeadMaintainsOrdinaryMembersInOwnDepartment() {
+        service.addMember(TaskFixture.老总, 10, TaskFixture.员工);
+
+        assertTrue(enabled(10, TaskFixture.员工));
+    }
+
+    @Test
+    @DisplayName("部门老总不能维护其他部门团队的成员")
+    void departmentHeadCannotMaintainOtherDepartment() {
         ApiException failure = assertThrows(ApiException.class, () ->
-                service.addMember(TaskFixture.老总, 10, TaskFixture.员工));
+                service.addMember(TaskFixture.老总, 30, TaskFixture.员工));
 
         assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
         assertTrue(repository.all().isEmpty());
@@ -91,15 +102,50 @@ class UserTeamServiceTest {
     }
 
     @Test
-    @DisplayName("部门老总不能移除普通成员，原关系保留")
-    void departmentHeadCannotRemoveMember() {
-        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+    @DisplayName("团队成员职位上限为团队长：高位目标400且零写，低职位允许")
+    void teamMemberPositionCeiling() {
+        long[] targets = {11L, 12L, 13L, 14L, 15L};
+        Role[] roles = {Role.ADMIN, Role.FOUNDER, Role.DEPARTMENT_HEAD, Role.TEAM_LEAD, Role.EMPLOYEE};
+        for (int i = 0; i < targets.length; i++) {
+            fixture.organization.memberOfDepartment(targets[i], 本部门)
+                    .role(targets[i], roles[i]);
+        }
+
+        for (int i = 0; i < 3; i++) {
+            long targetId = targets[i];
+            ApiException failure = assertThrows(ApiException.class, () ->
+                    service.addMember(TaskFixture.管理员, 10, targetId));
+            assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+            assertTrue(failure.getFields().containsKey("userId"));
+            assertTrue(repository.all().isEmpty(), "层级失败不得写入");
+        }
+
+        service.addMember(TaskFixture.管理员, 10, 14L);
+        service.addMember(TaskFixture.管理员, 10, 15L);
+        assertTrue(enabled(10, 14L));
+        assertTrue(enabled(10, 15L));
+    }
+
+    @Test
+    @DisplayName("员工即使负责团队也不因组织归属获得团队长权限")
+    void employeeTeamOwnerDoesNotGainTeamLeadPermission() {
+        fixture.organization.team(50, TaskFixture.员工, 本部门);
 
         ApiException failure = assertThrows(ApiException.class, () ->
-                service.removeMember(TaskFixture.老总, 10, TaskFixture.员工));
+                service.addMember(TaskFixture.员工, 50, 6L));
 
         assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
-        assertTrue(enabled(10, TaskFixture.员工));
+        assertTrue(repository.all().isEmpty());
+    }
+
+    @Test
+    @DisplayName("部门老总能移除本人负责部门内团队的普通成员")
+    void departmentHeadRemovesOrdinaryMemberInOwnDepartment() {
+        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+
+        service.removeMember(TaskFixture.老总, 10, TaskFixture.员工);
+
+        assertFalse(enabled(10, TaskFixture.员工));
     }
 
     @Test
@@ -166,6 +212,17 @@ class UserTeamServiceTest {
     }
 
     // ── 幂等 ─────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("移除历史高位成员不被新增资格检查堵住")
+    void removalOfHighLevelHistoricalMemberIsNotBlocked() {
+        repository.save(UserTeam.create(11L, 10));
+
+        service.removeMember(TaskFixture.队长, 10, 11L);
+
+        assertFalse(repository.findByUserIdAndTeamId(11L, 10).isPresent());
+        assertTrue(repository.all().isEmpty());
+    }
 
     @Test
     @DisplayName("重复新增保持成功，存储中仍只有一条关系")
