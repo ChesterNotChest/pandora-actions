@@ -8,6 +8,7 @@ import com.pandora.server.requests.TeamDetail;
 import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
@@ -19,10 +20,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -100,15 +103,17 @@ public class TeamService {
      * <p>字段先于授权校验：缺部门是「请求不成立」，与「你是谁」无关；而带着完整请求的
      * 员工一定拿到 {@code FORBIDDEN}，不会因为身份而被改成别的错误。
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TeamDetail createTeam(CreateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
         if (request.deptId() == null) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("deptId", "所属部门不能为空"));
         }
-        Department department = departmentService.requireEnabledDepartment(request.deptId());
+        // 基准资格不依赖目标：团队长/员工在读取部门之前就被拒绝。
         permissions.require(actor, PermissionOperation.edit, PermissionResource.team, noFacts());
+        boolean unconditional = actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER;
+        Department department = lockDepartmentForWrite(request.deptId(), unconditional);
         if (!isWithinOrganizationBoundary(actor, department)) {
             throw BusinessException.forbidden();
         }
@@ -123,20 +128,43 @@ public class TeamService {
      *
      * <p>请求中出现部门标识字段（包括 null）时按改属请求拒绝。此判断先于授权与更新的任何一步：
      * 改属不是「无权做某事」，而是「不存在这件事」——任何角色都不得放行，管理员也不例外。
+     *
+     * <p>名称与负责人共用此入口，但授权按「字段是否发生有效变化」判定：团队长只可修改本人负责团队
+     * 的名称；其回传与现值一致的负责人不构成本次任命，若改任或清空则拒绝。负责人未变化时也不重复
+     * 执行任命校验，避免历史负责人事实把一次改名误判为任命。
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TeamDetail updateTeam(Integer teamId, UpdateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        Team team = requireEnabledTeam(teamId);
         if (request.departmentSpecified()) {
             throw BusinessException.forbidden();
         }
-        Department department = departmentService.requireEnabledDepartment(team.getDeptId());
-        requireTeamMaintenance(actor, team, department);
-        Long leaderId = requireExistingLeader(request.leaderId());
-        requireLeaderBelongsToDepartment(leaderId, team.getDeptId());
+        if (teamId == null) {
+            throw new BusinessException("NOT_FOUND", 404, "团队不存在");
+        }
+        boolean unconditional = requireTeamUpdateBase(actor);
+        // 锁语句本身按 teamId 子查询取当前部门，是事务内首次数据库写；Team 实体
+        // 必须在锁之后首次载入，不能先查实体再靠“重读”碰一级缓存。
+        if (departmentService.lockDepartmentOfTeam(teamId) == 0) {
+            throw targetDependentNotFound(unconditional);
+        }
+        Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
+                .orElseThrow(() -> targetDependentNotFound(unconditional));
+        Team team = requireEnabledTeamForWrite(teamId, unconditional);
+        Department department = departmentService.findEnabledDepartment(deptId)
+                .orElseThrow(() -> targetDependentNotFound(unconditional));
+        requireTeamUpdatePermission(actor, team, department);
+
+        boolean leaderChanged = !Objects.equals(request.leaderId(), team.getLeaderId());
+        if (actor.role() == Role.TEAM_LEAD && leaderChanged) {
+            throw BusinessException.forbidden();
+        }
+        if (leaderChanged) {
+            Long leaderId = requireExistingLeader(request.leaderId());
+            requireLeaderBelongsToDepartment(leaderId, team.getDeptId());
+            team.setLeaderId(leaderId);
+        }
         team.setTeamName(request.teamName().trim());
-        team.setLeaderId(leaderId);
         return toDetail(teamRepository.save(team));
     }
 
@@ -202,11 +230,80 @@ public class TeamService {
     }
 
     /**
-     * 团队维护的完整判定：权限矩阵基础准则 + 组织边界。
+     * 团队修改的基准资格：不读取目标团队，先看矩阵/角色。
      *
-     * <p>团队长即便在矩阵上拿到自己团队的 {@code crt:edit:team}，也过不了组织边界 ——
-     * 那条准则支撑的是「本人负责团队的成员关系维护」（属团队成员模块），
-     * 不构成创建团队、任命负责人或改属的授权。
+     * @return 是否是无条件授权（管理员/创始人且矩阵 mng）；其余通过者均依赖目标事实
+     */
+    private boolean requireTeamUpdateBase(UserFact actor) {
+        PermissionCriterion criterion = permissions.criterion(
+                actor.role(), PermissionOperation.edit, PermissionResource.team);
+        if (actor.role() == Role.EMPLOYEE || criterion == PermissionCriterion.stp) {
+            throw BusinessException.forbidden();
+        }
+        if (criterion == PermissionCriterion.mng || criterion == PermissionCriterion.crt) {
+            return criterion == PermissionCriterion.mng
+                    && (actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER);
+        }
+        throw BusinessException.forbidden();
+    }
+
+    /**
+     * 目标依赖写入先锁部门；部门在锁时已不可用时，无权者不获得 404 存在性信息。
+     */
+    private Department lockDepartmentForWrite(Integer deptId, boolean unconditional) {
+        if (unconditional) {
+            return departmentService.lockEnabledDepartment(deptId);
+        }
+        try {
+            return departmentService.lockEnabledDepartment(deptId);
+        } catch (BusinessException ex) {
+            if ("NOT_FOUND".equals(ex.code())) {
+                throw BusinessException.forbidden();
+            }
+            throw ex;
+        }
+    }
+
+    private Team requireEnabledTeamForWrite(Integer teamId, boolean unconditional) {
+        Optional<Team> found = teamRepository.findByTeamIdAndStatus(teamId, RecordStatus.ENABLED);
+        if (found.isEmpty()) {
+            throw targetDependentNotFound(unconditional);
+        }
+        return found.get();
+    }
+
+    private static BusinessException targetDependentNotFound(boolean unconditional) {
+        return unconditional
+                ? new BusinessException("NOT_FOUND", 404, "团队不存在")
+                : BusinessException.forbidden();
+    }
+
+    /**
+     * 团队修改的字段级判定：权限矩阵基础准则 + 组织边界。
+     *
+     * <p>团队长的 {@code crt:edit:team} 来自权威矩阵，只覆盖本人负责团队；该准则在此仅支撑
+     * 名称修改，负责人变化由 {@link #updateTeam} 另行拒绝。部门老总仍限本人负责部门；员工由
+     * 矩阵拦截或组织边界拒绝。管理员与创始人保留全局范围，但仍不能改属或绕过负责人职位上限。
+     */
+    private void requireTeamUpdatePermission(UserFact actor, Team team, Department department) {
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.team,
+                ownedBy(team.getLeaderId()));
+        if (actor.role() == Role.TEAM_LEAD) {
+            if (!Objects.equals(team.getLeaderId(), actor.id())) {
+                throw BusinessException.forbidden();
+            }
+            return;
+        }
+        if (!isWithinOrganizationBoundary(actor, department)) {
+            throw BusinessException.forbidden();
+        }
+    }
+
+    /**
+     * 团队生命周期维护的判定（删除等）：权限矩阵基础准则 + 组织边界。
+     *
+     * <p>团队长即便在矩阵上拿到自己团队的 {@code crt:edit:team}，也不因此获得删除团队、
+     * 创建团队、任命负责人或改属的授权；该准则只支撑本人负责团队的名称修改与成员关系维护。
      */
     private void requireTeamMaintenance(UserFact actor, Team team, Department department) {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.team,
@@ -231,8 +328,8 @@ public class TeamService {
      * 校验被指定的负责人：有效用户，且职位不高于团队层级。
      *
      * <p>未指定（空）沿用现有清空语义；指定了但用户不存在返回 {@code NOT_FOUND}，
-     * 用户存在但职位高于团队层级返回 {@code VALIDATION_FAILED} 并定位 {@code leaderId}。
-     * 只设上限，较低职位仍可任命，不因任命改变职位或矩阵。
+     * 用户存在但职位不是团队长返回 {@code VALIDATION_FAILED} 并定位 {@code leaderId}。
+     * 管理员、创始人、部门老总与员工均不能担任团队负责人；任命不改变职位或矩阵。
      */
     private Long requireExistingLeader(Long leaderId) {
         if (leaderId == null) {
@@ -240,8 +337,8 @@ public class TeamService {
         }
         UserFact leader = userFacts.findUserFact(leaderId)
                 .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的负责人不存在"));
-        if (!OrganizationPositionLimits.allowsTeamMemberOrLeader(leader.role())) {
-            throw BusinessException.invalid("leaderId", "负责人职位高于团队层级");
+        if (!OrganizationPositionLimits.allowsTeamLeader(leader.role())) {
+            throw BusinessException.invalid("leaderId", "团队负责人职位必须为团队长");
         }
         return leaderId;
     }
@@ -256,7 +353,7 @@ public class TeamService {
         if (leaderId == null) {
             return;
         }
-        if (!userDepartmentService.userBelongsToDepartment(leaderId, deptId)) {
+        if (!userDepartmentService.lockActiveMembership(leaderId, deptId)) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("leaderId", "负责人必须属于团队所属部门"));
         }
@@ -284,7 +381,7 @@ public class TeamService {
     }
 
     private ResourceFacts ownedBy(Long ownerId) {
-        return new ResourceFacts(userFacts.findUserFact(ownerId).orElse(null), List.of());
+        return new ResourceFacts(ownerId == null ? null : userFacts.findUserFact(ownerId).orElse(null), List.of());
     }
 
     private static int toPageIndex(Integer page) {

@@ -9,6 +9,7 @@ import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UpdateDepartmentRequest;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -113,7 +115,8 @@ public class DepartmentService {
     @Transactional
     public DepartmentDetail updateDepartment(Integer deptId, UpdateDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        Department department = requireEnabledDepartment(deptId);
+        boolean unconditional = requireDepartmentUpdateBase(actor);
+        Department department = requireDepartmentForWrite(deptId, unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
         Long leaderId = requireExistingLeader(request.leaderId());
@@ -131,7 +134,8 @@ public class DepartmentService {
     @Transactional
     public void deleteDepartment(Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        Department department = requireEnabledDepartment(deptId);
+        boolean unconditional = requireDepartmentUpdateBase(actor);
+        Department department = requireDepartmentForWrite(deptId, unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
         department.setStatus(RecordStatus.DISABLED);
@@ -156,6 +160,41 @@ public class DepartmentService {
     }
 
     /**
+     * 在调用方事务内锁定仍有效的部门行，并返回锁后的部门。
+     *
+     * <p>这是组织一致性的数据库串行化点。团队创建/负责人变更、用户—部门关系
+     * 新增/移除、团队成员新增都先锁同一部门行，再读取、校验和写入关系；锁在调用方
+     * 事务提交或回滚时释放。仅应用内锁、仅 {@code @Transactional} 都不够。
+     *
+     * <p>调用方事务应使用 READ_COMMITTED（或等价地保证锁后读取已提交状态）；
+     * 关键归属校验仍以数据库当前读（无实际变化的 UPDATE）完成，避免 MySQL
+     * REPEATABLE_READ 的旧快照把等待锁前的旧关系当成现值。
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Department lockEnabledDepartment(Integer deptId) {
+        if (deptId == null) {
+            throw new BusinessException("NOT_FOUND", 404, "部门不存在");
+        }
+        departmentRepository.lockByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
+        return requireEnabledDepartment(deptId);
+    }
+
+    /**
+     * 按团队锁定其所属部门行，返回影响行数；不加载 Team 实体。
+     *
+     * <p>供团队修改使用：锁语句本身是事务内的首次数据库写，避免先读团队再锁
+     * 造成的旧一级缓存或 SQLite 读事务升级失败。调用方随后才能首次载入 Team。
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int lockDepartmentOfTeam(Integer teamId) {
+        if (teamId == null) {
+            return 0;
+        }
+        return departmentRepository.lockByTeamId(
+                teamId, RecordStatus.ENABLED, RecordStatus.ENABLED);
+    }
+
+    /**
      * 取一个仍有效的部门，不存在时给空。
      *
      * <p>写入路径用严格版（{@link #requireEnabledDepartment(Integer)}），展示路径用这一版：
@@ -174,12 +213,42 @@ public class DepartmentService {
     }
 
     /**
+     * 部门维护的基准资格：不读取目标部门，先按角色/矩阵拒绝。
+     *
+     * @return 是否无条件授权（管理员/创始人且矩阵 mng）；部门老总为 false，依赖目标
+     */
+    private boolean requireDepartmentUpdateBase(UserFact actor) {
+        PermissionCriterion criterion = permissions.criterion(
+                actor.role(), PermissionOperation.edit, PermissionResource.dept);
+        if (criterion == PermissionCriterion.stp) {
+            throw BusinessException.forbidden();
+        }
+        if (criterion == PermissionCriterion.mng) {
+            return actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER;
+        }
+        if (criterion == PermissionCriterion.crt) {
+            return false;
+        }
+        throw BusinessException.forbidden();
+    }
+
+    /** 目标依赖写入：目标不存在时不向无权者泄露 404。 */
+    private Department requireDepartmentForWrite(Integer deptId, boolean unconditional) {
+        if (unconditional) {
+            return requireEnabledDepartment(deptId);
+        }
+        return findEnabledDepartment(deptId)
+                .orElseThrow(BusinessException::forbidden);
+    }
+
+    /**
      * 校验被指定的负责人。
      *
      * <p>未指定（空）是允许的：创建部门时可暂不任命负责人。指定了但不是一个有效用户时
      * 返回 {@code NOT_FOUND} —— 不写入、不生成孤立部门，且文案不区分「不存在」与「已离职」，
-     * 免得成为枚举账号的通道。用户存在但职位高于部门层级时返回
-     * {@code VALIDATION_FAILED} 并定位 {@code leaderId}；只设上限，较低职位仍可任命。
+     * 免得成为枚举账号的通道。用户存在但职位不是部门老总时返回
+     * {@code VALIDATION_FAILED} 并定位 {@code leaderId}；管理员、创始人、团队长与员工
+     * 均不能担任部门负责人，管理员与创始人的全局能力也不豁免。
      */
     private Long requireExistingLeader(Long leaderId) {
         if (leaderId == null) {
@@ -187,8 +256,8 @@ public class DepartmentService {
         }
         UserFact leader = userFacts.findUserFact(leaderId)
                 .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的负责人不存在"));
-        if (!OrganizationPositionLimits.allowsDepartmentMemberOrLeader(leader.role())) {
-            throw BusinessException.invalid("leaderId", "负责人职位高于部门层级");
+        if (!OrganizationPositionLimits.allowsDepartmentLeader(leader.role())) {
+            throw BusinessException.invalid("leaderId", "部门负责人职位必须为部门老总");
         }
         return leaderId;
     }

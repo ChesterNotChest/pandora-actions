@@ -74,8 +74,8 @@ public class UserTeamController {
             @PathVariable int teamId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        permissions.currentActor(token);
-        return ApiResponse.ok(userTeamService.membersOfTeam(teamId, page, size));
+        return ApiResponse.ok(userTeamService.membersOfTeam(
+                permissions.currentActor(token), teamId, page, size));
     }
 
     /** 用户归属的有效团队，分页。 */
@@ -85,8 +85,8 @@ public class UserTeamController {
             @PathVariable long userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        permissions.currentActor(token);
-        return ApiResponse.ok(userTeamService.teamsOfUser(userId, page, size));
+        return ApiResponse.ok(userTeamService.teamsOfUser(
+                permissions.currentActor(token), userId, page, size));
     }
 
     private long actorId(String token) {

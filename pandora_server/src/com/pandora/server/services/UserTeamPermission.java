@@ -40,6 +40,34 @@ public class UserTeamPermission {
         this.organizationFacts = organizationFacts;
     }
 
+    /** 维护资格的基准类别：不读取目标团队即可判定。 */
+    public enum BaseAccess {
+        DENIED,
+        UNCONDITIONAL,
+        TARGET_DEPENDENT
+    }
+
+    /**
+     * 目标无关的基准门槛：员工、矩阵 stp 直接拒绝；管理员/创始人且 mng 无条件；
+     * 部门老总 mng 与团队长 crt 依赖团队/部门事实。
+     */
+    public BaseAccess baseAccess(long actorId) {
+        Role role = actorFacts.roleOf(actorId);
+        PermissionCriterion criterion = criteria.criterion(
+                role, PermissionOperation.edit, PermissionResource.team);
+        if (role == Role.EMPLOYEE || criterion == PermissionCriterion.stp) {
+            return BaseAccess.DENIED;
+        }
+        if (criterion == PermissionCriterion.mng
+                && (role == Role.ADMIN || role == Role.FOUNDER)) {
+            return BaseAccess.UNCONDITIONAL;
+        }
+        if (criterion == PermissionCriterion.mng || criterion == PermissionCriterion.crt) {
+            return BaseAccess.TARGET_DEPENDENT;
+        }
+        return BaseAccess.DENIED;
+    }
+
     /**
      * 操作者能否维护该团队的成员关系。
      *

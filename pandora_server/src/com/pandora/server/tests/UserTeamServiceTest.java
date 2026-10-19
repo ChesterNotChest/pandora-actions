@@ -1,23 +1,35 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamRelationResponse;
+import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.UserTeam;
 import com.pandora.server.services.ApiException;
+import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.UserDepartmentService;
 import com.pandora.server.services.UserTeamPermission;
 import com.pandora.server.services.UserTeamService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 用户—团队关系的服务层行为：维护资格、部门一致性、双向读取、新增幂等与移除物理删除。
@@ -33,6 +45,9 @@ class UserTeamServiceTest {
 
     private final TaskFixture fixture = new TaskFixture();
     private final FakeUserTeamRepository repository = new FakeUserTeamRepository();
+    private final UserDepartmentService userDepartments = mock(UserDepartmentService.class);
+    private final UserTeamPermission teamPermission;
+    private final DepartmentService departments = mock(DepartmentService.class);
     private final UserTeamService service;
 
     UserTeamServiceTest() {
@@ -47,8 +62,48 @@ class UserTeamServiceTest {
                 .team(20, 7L, 本部门)
                 .team(30, TaskFixture.队长, 其他部门)
                 .team(40, TaskFixture.队长, null);
-        service = new UserTeamService(repository, fixture.organization,
-                new UserTeamPermission(fixture.actors, fixture.criteria, fixture.organization));
+        when(userDepartments.lockActiveMembership(anyLong(), anyInt())).thenReturn(true);
+        teamPermission = new UserTeamPermission(
+                fixture.actors, fixture.criteria, fixture.organization);
+        service = serviceWithPermissions(teamViewPermission(PermissionCriterion.mng));
+    }
+
+    private UserTeamService serviceWithPermissions(PermissionService permissions) {
+        return new UserTeamService(repository, fixture.organization, teamPermission,
+                departments, userDepartments, permissions);
+    }
+
+    private static PermissionService teamViewPermission(PermissionCriterion criterion) {
+        RolePermissionRepository matrix = new RolePermissionRepository() {
+            @Override
+            public Optional<RolePermission> findActive(Role role, String operation, String resource) {
+                if ("view".equals(operation) && "team".equals(resource)) {
+                    return Optional.of(OrganizationFixtures.config(
+                            role, criterion.name() + ":view:team"));
+                }
+                return Optional.empty();
+            }
+
+            @Override
+            public int insertIfAbsent(String role, String entity, String operation, String resource) {
+                return 0;
+            }
+        };
+        return new PermissionService(matrix, id -> 0L, new com.pandora.server.ports.UserFactsPort() {
+            @Override
+            public Optional<UserFact> find(long id) {
+                return Optional.empty();
+            }
+
+            @Override
+            public java.util.Set<Long> idsWithRoles(java.util.Set<Role> roles) {
+                return java.util.Set.of();
+            }
+        });
+    }
+
+    private static UserFact actor(long id, Role role) {
+        return new UserFact(id, role);
     }
 
     // ── 维护资格 ─────────────────────────────────────────────────
@@ -161,12 +216,46 @@ class UserTeamServiceTest {
     // ── 存在性与部门一致性 ───────────────────────────────────────
 
     @Test
-    @DisplayName("团队不存在返回 NOT_FOUND")
-    void unknownTeamIsNotFound() {
+    @DisplayName("团队长遇不存在团队先 FORBIDDEN，不泄露 404")
+    void unknownTeamIsForbiddenForTargetDependent() {
         ApiException failure = assertThrows(ApiException.class, () ->
                 service.addMember(TaskFixture.队长, 99, TaskFixture.员工));
 
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("管理员遇不存在团队返回 NOT_FOUND")
+    void unknownTeamIsNotFoundForAdmin() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.管理员, 99, TaskFixture.员工));
+
         assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("员工基准无权时先 FORBIDDEN，不读团队")
+    void employeeUnknownTeamIsForbidden() {
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.员工, 99, 6L));
+
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("移除：团队长/员工遇不存在团队先 FORBIDDEN，管理员为 NOT_FOUND")
+    void removeUnknownTeamMapsByBaseAccess() {
+        ApiException teamLead = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.队长, 99, TaskFixture.员工));
+        assertEquals(ErrorCode.FORBIDDEN, teamLead.getCode());
+
+        ApiException employee = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.员工, 99, 6L));
+        assertEquals(ErrorCode.FORBIDDEN, employee.getCode());
+
+        ApiException admin = assertThrows(ApiException.class, () ->
+                service.removeMember(TaskFixture.管理员, 99, TaskFixture.员工));
+        assertEquals(ErrorCode.NOT_FOUND, admin.getCode());
     }
 
     @Test
@@ -182,6 +271,8 @@ class UserTeamServiceTest {
     @Test
     @DisplayName("成员不归属团队所属部门时拒绝写入，不自动补建部门关系")
     void memberOutsideTeamDepartmentIsRejected() {
+        when(userDepartments.lockActiveMembership(8L, 本部门)).thenReturn(false);
+
         ApiException failure = assertThrows(ApiException.class, () ->
                 service.addMember(TaskFixture.队长, 10, 8L));
 
@@ -205,6 +296,7 @@ class UserTeamServiceTest {
     @DisplayName("归属多个部门的成员只要包含团队部门即可加入")
     void memberWithAnyMatchingDepartmentIsAccepted() {
         fixture.organization.memberOfDepartment(8L, 本部门);
+        when(userDepartments.lockActiveMembership(8L, 本部门)).thenReturn(true);
 
         service.addMember(TaskFixture.队长, 10, 8L);
 
@@ -318,13 +410,62 @@ class UserTeamServiceTest {
     // ── 双向读取 ─────────────────────────────────────────────────
 
     @Test
+    @DisplayName("查看：五个职位都可双向读取有效团队关系")
+    void allFiveRolesCanReadBothDirections() {
+        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+        long[] actorIds = {
+                TaskFixture.管理员, TaskFixture.创始人, TaskFixture.老总,
+                TaskFixture.队长, TaskFixture.员工
+        };
+        Role[] roles = {
+                Role.ADMIN, Role.FOUNDER, Role.DEPARTMENT_HEAD,
+                Role.TEAM_LEAD, Role.EMPLOYEE
+        };
+
+        for (int i = 0; i < actorIds.length; i++) {
+            UserFact reader = actor(actorIds[i], roles[i]);
+            assertFalse(service.membersOfTeam(reader, 10, 0, 20).items().isEmpty(),
+                    roles[i] + " 应可读团队成员");
+            assertFalse(service.teamsOfUser(reader, TaskFixture.员工, 0, 20).items().isEmpty(),
+                    roles[i] + " 应可读用户团队");
+        }
+    }
+
+    @Test
+    @DisplayName("查看：矩阵 stp 时仍拒绝，不因已认证而跳过矩阵")
+    void readStillRejectsWhenMatrixSaysStop() {
+        UserTeamService denied = serviceWithPermissions(
+                teamViewPermission(PermissionCriterion.stp));
+
+        com.pandora.server.services.BusinessException failure =
+                assertThrows(com.pandora.server.services.BusinessException.class, () ->
+                        denied.membersOfTeam(actor(TaskFixture.管理员, Role.ADMIN), 10, 0, 20));
+
+        assertEquals("FORBIDDEN", failure.code());
+    }
+
+    @Test
+    @DisplayName("查看：读取不授予维护资格")
+    void readDoesNotGrantWrite() {
+        service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
+        UserFact employee = actor(TaskFixture.员工, Role.EMPLOYEE);
+
+        assertFalse(service.membersOfTeam(employee, 10, 0, 20).items().isEmpty());
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.addMember(TaskFixture.员工, 10, 6L));
+        assertEquals(ErrorCode.FORBIDDEN, failure.getCode());
+    }
+
+    @Test
     @DisplayName("按团队与按用户查询得到同一关系，方向不改变归属事实")
     void queriesFromBothEndsAgree() {
         service.addMember(TaskFixture.管理员, 10, TaskFixture.员工);
         service.addMember(TaskFixture.管理员, 20, TaskFixture.员工);
 
-        List<UserTeamRelationResponse> byTeam = service.membersOfTeam(10, 0, 20).items();
-        List<UserTeamRelationResponse> byUser = service.teamsOfUser(TaskFixture.员工, 0, 20).items();
+        UserFact reader = actor(TaskFixture.管理员, Role.ADMIN);
+        List<UserTeamRelationResponse> byTeam = service.membersOfTeam(reader, 10, 0, 20).items();
+        List<UserTeamRelationResponse> byUser = service.teamsOfUser(reader, TaskFixture.员工, 0, 20).items();
 
         assertTrue(byTeam.contains(new UserTeamRelationResponse(TaskFixture.员工, 10)));
         assertTrue(byUser.contains(new UserTeamRelationResponse(TaskFixture.员工, 10)));
@@ -337,15 +478,16 @@ class UserTeamServiceTest {
         service.addMember(TaskFixture.队长, 10, TaskFixture.员工);
         service.removeMember(TaskFixture.队长, 10, TaskFixture.员工);
 
-        assertTrue(service.membersOfTeam(10, 0, 20).items().isEmpty());
-        assertTrue(service.teamsOfUser(TaskFixture.员工, 0, 20).items().isEmpty());
+        UserFact reader = actor(TaskFixture.管理员, Role.ADMIN);
+        assertTrue(service.membersOfTeam(reader, 10, 0, 20).items().isEmpty());
+        assertTrue(service.teamsOfUser(reader, TaskFixture.员工, 0, 20).items().isEmpty());
     }
 
     @Test
     @DisplayName("按用户查询时用户不存在返回 NOT_FOUND")
     void teamsOfUnknownUserIsNotFound() {
         ApiException failure = assertThrows(ApiException.class, () ->
-                service.teamsOfUser(99L, 0, 20));
+                service.teamsOfUser(actor(TaskFixture.管理员, Role.ADMIN), 99L, 0, 20));
 
         assertEquals(ErrorCode.NOT_FOUND, failure.getCode());
     }
@@ -358,8 +500,9 @@ class UserTeamServiceTest {
             service.addMember(TaskFixture.管理员, 10, userId);
         }
 
-        PageResult<UserTeamRelationResponse> first = service.membersOfTeam(10, 0, 10);
-        PageResult<UserTeamRelationResponse> second = service.membersOfTeam(10, 1, 10);
+        UserFact reader = actor(TaskFixture.管理员, Role.ADMIN);
+        PageResult<UserTeamRelationResponse> first = service.membersOfTeam(reader, 10, 0, 10);
+        PageResult<UserTeamRelationResponse> second = service.membersOfTeam(reader, 10, 1, 10);
 
         assertEquals(12, first.total());
         assertEquals(10, first.items().size());

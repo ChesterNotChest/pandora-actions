@@ -30,6 +30,17 @@ public class TeamMemberFactsModule implements TeamMemberFacts {
     }
 
     @Override
+    public boolean lockInvolvementInDepartmentTeams(Long userId, Integer deptId) {
+        if (userId == null || deptId == null) {
+            return false;
+        }
+        if (teamRepository.lockByLeaderIdAndDeptIdAndStatus(userId, deptId, RecordStatus.ENABLED) > 0) {
+            return true;
+        }
+        return membership.lockMemberOfDepartmentTeam(userId, deptId) > 0;
+    }
+
+    @Override
     public boolean userLeadsTeamOfDepartment(Long userId, Integer deptId) {
         if (userId == null || deptId == null) {
             return false;

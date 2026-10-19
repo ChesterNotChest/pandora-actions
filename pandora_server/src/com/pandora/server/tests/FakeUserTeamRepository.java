@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.UserTeamRepository;
+import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.UserTeam;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -75,7 +76,8 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
-    public Page<UserTeam> findByTeamIdAndDisabledFalseOrderByIdAsc(Integer teamId, Pageable pageable) {
+    public Page<UserTeam> findReadableByTeamIdOrderByIdAsc(
+            Integer teamId, RecordStatus status, Pageable pageable) {
         return toPage(store.values().stream()
                 .filter(relation -> relation.getTeamId().equals(teamId))
                 .filter(relation -> !relation.isDisabled())
@@ -84,7 +86,8 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
-    public Page<UserTeam> findByUserIdAndDisabledFalseOrderByIdAsc(Long userId, Pageable pageable) {
+    public Page<UserTeam> findReadableByUserIdOrderByIdAsc(
+            Long userId, RecordStatus status, Pageable pageable) {
         return toPage(activeTeamsOfUser(userId), pageable);
     }
 
@@ -102,6 +105,14 @@ final class FakeUserTeamRepository implements UserTeamRepository {
                 .anyMatch(relation -> relation.getUserId().equals(userId)
                         && !relation.isDisabled()
                         && teamIds.contains(relation.getTeamId()));
+    }
+
+    /** 内存替身没有团队→部门映射；该锁读方法只用于真实 SQLite 并发测试。 */
+    @Override
+    public int lockActiveByUserIdAndDepartmentId(Long userId, Integer deptId) {
+        return (int) store.values().stream()
+                .filter(relation -> relation.getUserId().equals(userId) && !relation.isDisabled())
+                .count();
     }
 
     // ── 供测试构造与断言 ─────────────────────────────────────────

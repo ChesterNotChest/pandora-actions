@@ -46,7 +46,7 @@ class UserTeamRepositoryContractTest {
                 .map(Method::getName)
                 .toList();
 
-        assertTrue(names.contains("findByTeamIdAndDisabledFalseOrderByIdAsc"));
-        assertTrue(names.contains("findByUserIdAndDisabledFalseOrderByIdAsc"));
+        assertTrue(names.contains("findReadableByTeamIdOrderByIdAsc"));
+        assertTrue(names.contains("findReadableByUserIdOrderByIdAsc"));
     }
 }

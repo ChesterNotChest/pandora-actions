@@ -6,10 +6,10 @@
 | 任务 | 1 |
 | 用户与AI | 1 |
 | 前端边界 | 1 |
-| 接口联调 | 2 |
-| 组织 | 7 |
+| 接口联调 | 0 |
+| 组织 | 2 |
 | 用户与AI分支审查 | 3 |
-| 合计 | 15 |
+| 合计 | 8 |
 
 ## Q-112 任务—用户、用户—团队关系的端点与请求／响应形状
 
@@ -31,59 +31,11 @@
 - **当前处理**：仅保留明确必填、整数类型、确认密码一致等必要的输入结构检查；未规定的长度、年龄上限和密码强度不在前端自行阻断。保留两段日志编辑，不擅自要求每段均非空；服务端的字段拒绝如实反馈且保留草稿。已选的临时校验不得当成已确认需求写回主规格。
 - **依据**：`backend--user`、`frontend--field-profile`、`frontend--admin-personnel`、`backend--journal`、`frontend--field-journal`。
 
-## Q-90 团队长对本人负责团队的修改范围
-
-- **要决定什么**：团队长能否修改本人负责团队的名称；若可以，是拆端点还是在规格中把名称修改纳入成员维护资格。
-- **现状与影响**：`openspec/specs/backend--team/spec.md` 的「团队组织操作 SHALL 同时核验…」中，条款「团队长 SHALL NOT 凭成员维护资格创建团队、任命团队负责人或修改团队部门归属」禁止团队长创建团队、任命负责人与改属，但未说明他能否修改本人负责团队的名称。修改端点同时承载名称与负责人，本轮因此一律拒绝团队长的修改请求 —— 不放行未被确认的能力。若需求方希望团队长能改团队名，需要把名称与负责人拆成两个端点，或在规格中写明这一项属于其成员维护资格。
-- **依据**：`openspec/specs/backend--team/spec.md` 的「团队组织操作 SHALL 同时核验…」；条款「团队长 SHALL NOT 凭成员维护资格创建团队、任命团队负责人或修改团队部门归属」。
-
-## Q-91 移除用户—部门关系时部门本身不存在
-
-- **要决定什么**：部门本身不存在时，移除关系应保持成功还是返回 `NOT_FOUND`。
-- **现状与影响**：`openspec/specs/backend--user-department/spec.md` 的「移除关系 SHALL 以逻辑唯一键定位；关系不存在时 SHALL 保持成功」中，「关系不存在」是否包含「部门本身不存在」未说明。本轮按 `NOT_FOUND` 处理：维护资格必须针对一个真实部门判定，部门不存在时无从判断调用方是否有权维护它，报成功会掩盖这一点。若需求方认为对不存在的部门移除也应答成功，需要改这一处判定。
-- **依据**：`openspec/specs/backend--user-department/spec.md`；条款「移除关系 SHALL 以逻辑唯一键定位；关系不存在时 SHALL 保持成功」。
-
-## Q-99 创建团队时未强制提供负责人
-
-- **要决定什么**：无新业务决策；按现有规格补齐创建路径对负责人缺失、显式 null 的校验。
-- **现状与影响**：`openspec/specs/backend--team/spec.md` 的「团队接口面」要求创建请求携带所属部门标识与负责人标识；`CreateTeamRequest.java`、`TeamService.java` 中创建 DTO 允许 `leaderId` 为空，服务的 `requireExistingLeader` 与部门归属校验也直接跳过空值，因此可创建未任命负责人的团队。更新时清空负责人是另一条已明示的语义，不应据此放宽创建要求。创建行为不符合现有规格。
-- **待办**：补齐创建路径校验及缺失、显式 null 的回归验证；不将部门创建允许暂不任命的规则直接套用于团队创建。
-- **验证边界**：复查版本仍保留上述路径，新增业务集成测试也用空负责人创建团队，测试通过不能证明该行为符合规格。
-- **依据**：`openspec/specs/backend--team/spec.md` 的「团队接口面」；`pandora_server/src/com/pandora/server/requests/CreateTeamRequest.java`、`services/TeamService.java`（后者相对 `pandora_server/src/com/pandora/server/`）。
-
-## Q-100 并发重复新增部门归属未保证成功幂等
-
-- **要决定什么**：无新业务决策；按现有幂等规格实现跨事务有效的写入。
-- **现状与影响**：`openspec/specs/backend--user-department/spec.md` 的「关系维护在接口层的幂等语义」要求重复新增保持成功幂等；`UserDepartmentService.add`、`UserDepartmentRepository`、`V14__user_department.sql` 先按用户与部门查询、未命中再插入。两个请求可同时读到不存在，随后其中一个插入触发 `(user_id, dept_id)` 唯一键异常；当前没有原子写入或等效的并发幂等处理，可能返回 500，而非重复新增仍成功。顺序重复提交虽可成功，并发重复提交仍可能失败。
-- **待办**：实现跨事务有效的幂等写入，并在独立测试库验证两次并发请求均成功、存储仍只有一条有效关系。
-- **验证边界**：此前服务层受控交错探针观察到唯一键异常，最新版本相关流程未变；尚未做真实 MySQL 并发复验。新增 MySQL 集成测试覆盖的是顺序重复新增。
-- **依据**：`openspec/specs/backend--user-department/spec.md` 的「关系维护在接口层的幂等语义」；`pandora_server/src/com/pandora/server/services/UserDepartmentService.java` 的 `add`、`repositories/UserDepartmentRepository.java`（后者相对 `pandora_server/src/com/pandora/server/`）、`pandora_server/src/resources/db/migration/V14__user_department.sql`。
-
-## Q-101 团队负责人任命与部门归属移除存在并发一致性窗口
-
-- **要决定什么**：无新业务决策；按现有规格协调任命与移除路径的事务并发保护。
-- **现状与影响**：`openspec/specs/backend--team/spec.md` 的「团队归属一个部门」与 `openspec/specs/backend--user-department/spec.md` 的「部门关系维护不得破坏团队归属一致性」要求团队负责人属于团队所在部门；`TeamService` 的创建／更新路径先确认负责人有部门归属，`UserDepartmentService.remove` 先确认用户未担任该部门的团队负责人或成员，两边缺少共同的并发保护。若团队请求已通过归属检查，但团队写入前另一事务移除了归属，最终可能留下负责人不属于所在部门的有效团队。单请求校验正确仍不足以保持跨事务约束。
-- **待办**：协调任命与移除路径的事务并发保护，在独立测试库验证交错提交后不会留下不一致状态；管理员也不能绕过该约束。
-- **验证边界**：此前以真实服务加仓储替身构造交错，观察到有效团队与已停用部门归属并存；最新版本相关检查与写入流程未变。尚未做真实 MySQL 并发复验，当前集成测试未覆盖此交错。
-- **依据**：`openspec/specs/backend--team/spec.md` 的「团队归属一个部门」、`openspec/specs/backend--user-department/spec.md` 的「部门关系维护不得破坏团队归属一致性」；`pandora_server/src/com/pandora/server/services/TeamService.java` 的创建／更新路径及 `UserDepartmentService.java` 的 `remove`。
-
 ## Q-feat-dept-team-2 负责人只校验存在性，不校验职位，且允许被清空
 
 - **要决定什么**：负责人是否必须是团队长（团队）／部门老总（部门）职位；部门负责人是否允许清空。团队侧「null 表示清空」已在主规格明示，部门侧没有对应表述。结论前不改现状。
 - **现状与影响**：`TeamService`、`DepartmentService` 的 `requireExistingLeader` 与 `UserFactsAdapter`（停用用户不提供事实）只校验「用户存在且未离职」，不校验职位。员工可被任命为团队负责人，但员工的团队增改准则是拦截、组织边界也只放行管理员、创始人与部门老总，于是该团队此后除管理员与部门老总外无人能维护，负责人自己也改不了。部门侧同理：负责人换成非部门老总职位的用户后，该部门即脱离「本人负责」的维护范围。另外 `updateDepartment` 允许把负责人置空，部门老总清空自己的负责人身份后即失去该部门维护权，属自锁。`backend--team` 只写「负责人 SHALL 引用已存在用户」；`backend--department` 只写「部门负责人 id SHALL 对应一名用户」。
 - **依据**：`services/TeamService.java`、`services/DepartmentService.java` 的 `requireExistingLeader`；`adapters/UserFactsAdapter.java`（停用用户不提供事实）；`backend--team` 的「负责人 SHALL 引用已存在用户」；`backend--department` 的「部门负责人 id SHALL 对应一名用户」。
-
-## Q-feat-dept-team-3 用户—部门关系集合的读取范围未定义
-
-- **要决定什么**：若组织架构对全员公开属有意，规格需补一句读取准则；若不是，需要为这张表单独定义查看准则或按调用方裁剪返回。
-- **现状与影响**：`UserDepartmentService.readRelations` 复用 `view:dept`；`V2__role_permissions.sql` 中五职位「部门看」均为完全放行；`backend--user-department` 的「用户—部门关系接口面」只写「查询 SHALL 按任一端给出该端的完整关系集合」，未写读取准则。关系集合的读取沿用了「部门看」准则，而矩阵中五个职位对部门看都是完全放行，因此任何已认证用户都能按用户端或部门端读出全员的部门归属，含他人归属。权限矩阵的七类资源里不含这张关系表，规格也没有给出它的读取范围。`frontend--admin-organization` 的取数方式受此结论影响。
-- **依据**：`services/UserDepartmentService.java`（`readRelations` 复用 `view:dept`）；`pandora_server/src/resources/db/migration/V2__role_permissions.sql`（五职位「部门看」均为完全放行）；`backend--user-department` 的「用户—部门关系接口面」。
-
-## Q-feat-dept-team-4 字段校验、引用存在性与授权的判定顺序三个端点各不相同
-
-- **要决定什么**：统一顺序（字段格式 → 授权 → 引用存在性，或相反）并写进服务端基础规格。结论前不改现状。
-- **现状与影响**：`DepartmentService.createDepartment` 先判角色再看负责人；`TeamService.createTeam` 先字段、再部门存在、最后授权；`UserDepartmentService.add` 先两端非空、部门存在、授权，最后判用户存在。三份规格的业务异常表与 `standard--backend-server-foundation` 的错误族只列触发条件，没有规定优先级。同一种「请求既缺字段又无权」的场景，三个端点给出三种 code：部门老总带不存在的负责人创建部门得 `FORBIDDEN`；员工创建团队缺部门得 `VALIDATION_FAILED`；无权的调用方新增关系得 `FORBIDDEN` 而用户不存在则得 `NOT_FOUND`。客户端无法用一套规则处理错误，测试只能按各端点现状固化行为。
-- **依据**：`services/DepartmentService.java`（`createDepartment` 先判角色再看负责人）、`services/TeamService.java`（`createTeam` 先字段、再部门存在、最后授权）、`services/UserDepartmentService.java`（`add` 先两端非空、部门存在、授权，最后判用户存在）；三份规格的业务异常表与 `standard--backend-server-foundation` 的错误族。
 
 ## Q-feat-dept-team-5 离职用户的部门归属无法通过接口移除
 

@@ -5,6 +5,7 @@ import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.Team;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -25,6 +26,17 @@ public interface TeamRepository extends Repository<Team, Integer> {
 
     /** 按标识读取仍有效的团队。 */
     Optional<Team> findByTeamIdAndStatus(Integer teamId, RecordStatus status);
+
+    /**
+     * 只读取所属部门标识，不把团队实体载入持久化上下文。
+     *
+     * <p>团队修改需要先拿部门 id 去锁部门，再在锁后首次载入团队实体；若锁前先
+     * 载入实体，命中 JPA 一级缓存时锁后重读仍会拿到旧负责人。标量预读把这个
+     * 旧对象从路径里去掉。
+     */
+    @Query("select t.deptId from Team t where t.teamId = :teamId and t.status = :status")
+    Optional<Integer> findDeptIdByTeamIdAndStatus(@Param("teamId") Integer teamId,
+                                                  @Param("status") RecordStatus status);
 
     /**
      * 集合读取：直接按页取回摘要字段，并带稳定排序键。
@@ -58,6 +70,19 @@ public interface TeamRepository extends Repository<Team, Integer> {
 
     /** 某用户是否为某部门下属团队的有效负责人。 */
     boolean existsByLeaderIdAndDeptIdAndStatus(Long leaderId, Integer deptId, RecordStatus status);
+
+    /**
+     * 锁定并回答「某用户是否仍负责某部门下的有效团队」。
+     *
+     * <p>无实际字段变化的 UPDATE 是当前读；用户—部门关系移除在锁住部门后调用，
+     * 不会因 MySQL REPEATABLE_READ 的旧快照漏掉刚提交的团队负责人变更。
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Team t set t.teamName = t.teamName "
+            + "where t.leaderId = :leaderId and t.deptId = :deptId and t.status = :status")
+    int lockByLeaderIdAndDeptIdAndStatus(@Param("leaderId") Long leaderId,
+                                         @Param("deptId") Integer deptId,
+                                         @Param("status") RecordStatus status);
 
     /** 某用户负责的全部有效团队；同部门归属的一致性校验需要它。 */
     List<Team> findByLeaderIdAndStatus(Long leaderId, RecordStatus status);

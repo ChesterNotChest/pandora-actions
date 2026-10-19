@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -106,13 +107,13 @@ class UserDepartmentServiceTest {
 
     private Department givenDepartmentLedBy(Long leaderId) {
         Department department = OrganizationFixtures.department(DEPARTMENT_ID, "研发部", leaderId);
-        when(departmentService.requireEnabledDepartment(DEPARTMENT_ID)).thenReturn(department);
+        when(departmentService.lockEnabledDepartment(DEPARTMENT_ID)).thenReturn(department);
         return department;
     }
 
     private Department givenOtherDepartmentLedBy(Long leaderId) {
         Department department = OrganizationFixtures.department(OTHER_DEPARTMENT_ID, "市场部", leaderId);
-        when(departmentService.requireEnabledDepartment(OTHER_DEPARTMENT_ID)).thenReturn(department);
+        when(departmentService.lockEnabledDepartment(OTHER_DEPARTMENT_ID)).thenReturn(department);
         return department;
     }
 
@@ -120,7 +121,6 @@ class UserDepartmentServiceTest {
     @DisplayName("查询：两端都不给时不返回全量关系")
     void readRequiresOneEnd() {
         givenOperator(Role.EMPLOYEE);
-        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
 
         assertThatThrownBy(() -> userDepartmentService.readRelations(null, null))
                 .isInstanceOf(BusinessException.class)
@@ -133,7 +133,6 @@ class UserDepartmentServiceTest {
     @DisplayName("查询：两端都给时拒答，并指明冲突的两端")
     void readRejectsBothEnds() {
         givenOperator(Role.EMPLOYEE);
-        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
 
         assertThatThrownBy(() -> userDepartmentService.readRelations(TARGET_USER_ID, DEPARTMENT_ID))
                 .isInstanceOf(BusinessException.class)
@@ -169,6 +168,64 @@ class UserDepartmentServiceTest {
     }
 
     @Test
+    @DisplayName("查询：五个职位都可在 dept:view 放行后读取")
+    void readWorksForAllFiveRoles() {
+        Role[] roles = {Role.ADMIN, Role.FOUNDER, Role.DEPARTMENT_HEAD, Role.TEAM_LEAD, Role.EMPLOYEE};
+        for (Role role : roles) {
+            givenOperator(role);
+            givenCriterion(role, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+            when(userDepartmentRepository.findEntriesByUserId(TARGET_USER_ID, RecordStatus.ENABLED))
+                    .thenReturn(List.of(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID)));
+
+            assertThat(userDepartmentService.readRelations(TARGET_USER_ID, null))
+                    .containsExactly(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID));
+        }
+    }
+
+    @Test
+    @DisplayName("查询：矩阵 stp 时拒绝且不查关系")
+    void readRejectsWhenMatrixSaysStop() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "stp:view:dept");
+
+        assertThatThrownBy(() -> userDepartmentService.readRelations(TARGET_USER_ID, null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verify(userDepartmentRepository, never()).findEntriesByUserId(any(), any());
+    }
+
+    @Test
+    @DisplayName("查询：未认证/离职由共享认证边界拒绝")
+    void readRejectsUnauthenticatedActor() {
+        when(currentOperatorProvider.currentOperator())
+                .thenThrow(new BusinessException("UNAUTHENTICATED", 401, "未认证或凭据无效"));
+
+        assertThatThrownBy(() -> userDepartmentService.readRelations(TARGET_USER_ID, null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("UNAUTHENTICATED");
+        verify(userDepartmentRepository, never()).findEntriesByUserId(any(), any());
+    }
+
+    @Test
+    @DisplayName("查询：读取不授予维护资格")
+    void readDoesNotGrantWrite() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
+        when(userDepartmentRepository.findEntriesByUserId(TARGET_USER_ID, RecordStatus.ENABLED))
+                .thenReturn(List.of(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID)));
+
+        assertThat(userDepartmentService.readRelations(TARGET_USER_ID, null)).hasSize(1);
+        assertThatThrownBy(() -> userDepartmentService.add(
+                new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+    }
+
+    @Test
     @DisplayName("新增：缺少标识时指明字段，不写入")
     void addRequiresBothEnds() {
         givenOperator(Role.ADMIN);
@@ -176,7 +233,53 @@ class UserDepartmentServiceTest {
         assertThatThrownBy(() -> userDepartmentService.add(new CreateUserDepartmentRequest(null, DEPARTMENT_ID)))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("userId"));
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsertEnabled(any(), any());
+    }
+
+    @Test
+    @DisplayName("新增：员工基准无权时先 FORBIDDEN，不读部门")
+    void staffAddDeniedBeforeDepartmentRead() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
+
+        assertThatThrownBy(() -> userDepartmentService.add(
+                new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(departmentService, userDepartmentRepository);
+    }
+
+    @Test
+    @DisplayName("新增：部门老总遇不存在部门先 FORBIDDEN，不泄露 404")
+    void departmentHeadAddMissingDepartmentIsForbidden() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
+        when(departmentService.lockEnabledDepartment(DEPARTMENT_ID))
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
+
+        assertThatThrownBy(() -> userDepartmentService.add(
+                new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verify(userDepartmentRepository, never()).upsertEnabled(any(), any());
+    }
+
+    @Test
+    @DisplayName("新增：管理员遇不存在部门返回 404")
+    void adminAddMissingDepartmentIsNotFound() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        when(departmentService.lockEnabledDepartment(DEPARTMENT_ID))
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
+
+        assertThatThrownBy(() -> userDepartmentService.add(
+                new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("NOT_FOUND");
+        verify(userDepartmentRepository, never()).upsertEnabled(any(), any());
     }
 
     @Test
@@ -192,7 +295,7 @@ class UserDepartmentServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("NOT_FOUND");
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsertEnabled(any(), any());
     }
 
     @Test
@@ -200,13 +303,13 @@ class UserDepartmentServiceTest {
     void staffCannotMaintainRelation() {
         givenOperator(Role.EMPLOYEE);
         givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
-        givenDepartmentLedBy(OPERATOR_ID);
 
         assertThatThrownBy(() -> userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("FORBIDDEN");
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsertEnabled(any(), any());
+        verifyNoInteractions(departmentService);
     }
 
     @Test
@@ -217,14 +320,12 @@ class UserDepartmentServiceTest {
         givenUserFact(OPERATOR_ID, Role.DEPARTMENT_HEAD);
         givenUserFact(TARGET_USER_ID, Role.EMPLOYEE);
         givenDepartmentLedBy(OPERATOR_ID);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(Optional.empty());
-        when(userDepartmentRepository.save(any(UserDepartment.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
         UserDepartmentEntry entry =
                 userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
 
         assertThat(entry).isEqualTo(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID));
+        verify(userDepartmentRepository).upsertEnabled(TARGET_USER_ID, DEPARTMENT_ID);
     }
 
     @Test
@@ -240,7 +341,7 @@ class UserDepartmentServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).code())
                 .isEqualTo("FORBIDDEN");
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsertEnabled(any(), any());
     }
 
     @Test
@@ -256,13 +357,6 @@ class UserDepartmentServiceTest {
         for (int i = 0; i < targets.length; i++) {
             givenUserFact(targets[i], roles[i]);
         }
-        for (int i = 2; i < targets.length; i++) {
-            when(userDepartmentRepository.findByUserIdAndDeptId(targets[i], DEPARTMENT_ID))
-                    .thenReturn(Optional.empty());
-        }
-        when(userDepartmentRepository.save(any(UserDepartment.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
         for (int i = 0; i < 2; i++) {
             long targetId = targets[i];
             assertThatThrownBy(() -> userDepartmentService.add(
@@ -273,53 +367,33 @@ class UserDepartmentServiceTest {
                     .satisfies(ex -> assertThat(((BusinessException) ex).fields())
                             .containsKey("userId"));
         }
-        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, never()).upsertEnabled(any(), any());
 
         for (int i = 2; i < targets.length; i++) {
             long targetId = targets[i];
             userDepartmentService.add(new CreateUserDepartmentRequest(targetId, DEPARTMENT_ID));
         }
-        verify(userDepartmentRepository, times(3)).save(any(UserDepartment.class));
+        verify(userDepartmentRepository, times(3)).upsertEnabled(any(), any());
     }
 
     @Test
-    @DisplayName("新增：重复提交保持成功且不产生第二条关系")
+    @DisplayName("新增：重复提交仍走同一条原子 upsert，保持成功幂等")
     void addIsIdempotent() {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenUserFact(OPERATOR_ID, Role.ADMIN);
         givenDepartmentLedBy(OPERATOR_ID);
         givenUserFact(TARGET_USER_ID, Role.EMPLOYEE);
-        UserDepartment existing =
-                OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.ENABLED);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
-                .thenReturn(Optional.of(existing));
 
-        UserDepartmentEntry entry =
+        UserDepartmentEntry first =
+                userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
+        UserDepartmentEntry second =
                 userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
 
-        assertThat(entry).isEqualTo(new UserDepartmentEntry(TARGET_USER_ID, DEPARTMENT_ID));
+        assertThat(first).isEqualTo(second);
+        verify(userDepartmentRepository, times(2)).upsertEnabled(TARGET_USER_ID, DEPARTMENT_ID);
+        verify(userDepartmentRepository, never()).findByUserIdAndDeptId(any(), any());
         verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
-    }
-
-    @Test
-    @DisplayName("新增：解除过归属后重新加入，复用原记录而不是撞唯一键")
-    void addReusesDisabledRelation() {
-        givenOperator(Role.ADMIN);
-        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
-        givenUserFact(OPERATOR_ID, Role.ADMIN);
-        givenDepartmentLedBy(OPERATOR_ID);
-        givenUserFact(TARGET_USER_ID, Role.EMPLOYEE);
-        UserDepartment existing =
-                OrganizationFixtures.relation(1, TARGET_USER_ID, DEPARTMENT_ID, RecordStatus.DISABLED);
-        when(userDepartmentRepository.findByUserIdAndDeptId(TARGET_USER_ID, DEPARTMENT_ID))
-                .thenReturn(Optional.of(existing));
-        when(userDepartmentRepository.save(existing)).thenReturn(existing);
-
-        userDepartmentService.add(new CreateUserDepartmentRequest(TARGET_USER_ID, DEPARTMENT_ID));
-
-        assertThat(existing.getStatus()).isEqualTo(RecordStatus.ENABLED);
-        verify(userDepartmentRepository).save(existing);
     }
 
     @Test
@@ -329,13 +403,77 @@ class UserDepartmentServiceTest {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenDepartmentLedBy(OPERATOR_ID);
-        when(teamMemberFacts.userInvolvedInDepartmentTeams(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(true);
+        when(teamMemberFacts.lockInvolvementInDepartmentTeams(TARGET_USER_ID, DEPARTMENT_ID)).thenReturn(true);
 
         assertThatThrownBy(() -> userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("VALIDATION_FAILED"))
                 .satisfies(ex -> assertThat(((BusinessException) ex).fields()).containsKey("deptId"));
         verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+    }
+
+    @Test
+    @DisplayName("移除：员工基准无权时先 FORBIDDEN，不读部门")
+    void staffRemoveDeniedBeforeDepartmentRead() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.edit, PermissionResource.dept, "stp:edit:dept");
+
+        assertThatThrownBy(() -> userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verifyNoInteractions(departmentService, userDepartmentRepository);
+    }
+
+    @Test
+    @DisplayName("移除：部门老总遇不存在部门先 FORBIDDEN")
+    void departmentHeadRemoveMissingDepartmentIsForbidden() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
+        when(departmentService.lockEnabledDepartment(DEPARTMENT_ID))
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
+
+        assertThatThrownBy(() -> userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+    }
+
+    @Test
+    @DisplayName("移除：目标部门本身不存在时返回 NOT_FOUND，不按幂等成功处理")
+    void removeRejectsMissingDepartment() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
+        when(departmentService.lockEnabledDepartment(DEPARTMENT_ID))
+                .thenThrow(new BusinessException("NOT_FOUND", 404, "部门不存在"));
+
+        assertThatThrownBy(() -> userDepartmentService.remove(TARGET_USER_ID, DEPARTMENT_ID))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).code()).isEqualTo("NOT_FOUND"))
+                .satisfies(ex -> assertThat(((BusinessException) ex).fields()).isEmpty());
+        verify(userDepartmentRepository, never()).findByUserIdAndDeptId(any(), any());
+        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userFacts, never()).exists(TARGET_USER_ID);
+        verify(teamMemberFacts, never()).lockInvolvementInDepartmentTeams(any(), any());
+    }
+
+    @Test
+    @DisplayName("移除：部门老总不能维护其他部门，且不读取关系细节")
+    void departmentHeadCannotRemoveRelationInOtherDepartment() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.edit, PermissionResource.dept, "crt:edit:dept");
+        givenOtherDepartmentLedBy(200L);
+        givenUserFact(200L, Role.DEPARTMENT_HEAD);
+
+        assertThatThrownBy(() -> userDepartmentService.remove(TARGET_USER_ID, OTHER_DEPARTMENT_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).code())
+                .isEqualTo("FORBIDDEN");
+        verify(userDepartmentRepository, never()).findByUserIdAndDeptId(any(), any());
+        verify(userDepartmentRepository, never()).save(any(UserDepartment.class));
+        verify(userFacts, never()).exists(TARGET_USER_ID);
+        verify(teamMemberFacts, never()).lockInvolvementInDepartmentTeams(any(), any());
     }
 
     @Test
