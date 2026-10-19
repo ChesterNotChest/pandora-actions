@@ -7,9 +7,9 @@
 | 用户与AI | 7 |
 | 前端边界 | 3 |
 | 接口联调 | 3 |
-| 组织 | 8 |
+| 组织 | 7 |
 | 用户与AI分支审查 | 11 |
-| 合计 | 33 |
+| 合计 | 32 |
 
 ## Q-112 任务—用户、用户—团队关系的端点与请求／响应形状
 
@@ -126,12 +126,6 @@
 - **待办**：协调任命与移除路径的事务并发保护，在独立测试库验证交错提交后不会留下不一致状态；管理员也不能绕过该约束。
 - **验证边界**：此前以真实服务加仓储替身构造交错，观察到有效团队与已停用部门归属并存；最新版本相关检查与写入流程未变。尚未做真实 MySQL 并发复验，当前集成测试未覆盖此交错。
 - **依据**：`openspec/specs/backend--team/spec.md` 的「团队归属一个部门」、`openspec/specs/backend--user-department/spec.md` 的「部门关系维护不得破坏团队归属一致性」；`pandora_server/src/com/pandora/server/services/TeamService.java` 的创建／更新路径及 `UserDepartmentService.java` 的 `remove`。
-
-## Q-feat-dept-team-1 部门老总任命新负责人与部门归属校验互为前置
-
-- **要决定什么**：允许部门老总在创建团队或任命负责人时于同一事务内一并写入该部门关系，还是规格写明「先把人纳入部门」这一步归管理员。两种结论的接口形状不同；结论前维持现状并登记于此。
-- **现状与影响**：`TeamService.createTeam` 的 `requireLeaderBelongsToDepartment` 与 `UserDepartmentService.requireDirectManagementBoundary` 使两条约束互为前置。`backend--team` 的「部门负责人创建团队并任命负责人」「负责人及成员的用户—部门归属 SHALL 包含团队所属部门」要求创建团队时负责人已属于该部门；`backend--user-department` 的「部门老总 SHALL 只能维护本人负责部门下团队负责人的部门关系」又要求部门老总把用户加入本部门时，该用户已经是本部门下属团队的负责人。结果是部门老总无法把一个还没进本部门的人任命为团队负责人，只有管理员或创始人能完成「先把人纳入部门」这一步。规格写的是部门老总 SHALL 能在本人负责的部门下创建团队并任命负责人，任命权实际依赖管理员代办。
-- **依据**：`pandora_server/src/com/pandora/server/services/TeamService.java`（`createTeam` → `requireLeaderBelongsToDepartment`）、`services/UserDepartmentService.java`（`requireDirectManagementBoundary`）；`backend--team` 的「部门负责人创建团队并任命负责人」「负责人及成员的用户—部门归属 SHALL 包含团队所属部门」；`backend--user-department` 的「部门老总 SHALL 只能维护本人负责部门下团队负责人的部门关系」。
 
 ## Q-feat-dept-team-2 负责人只校验存在性，不校验职位，且允许被清空
 
