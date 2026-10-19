@@ -186,11 +186,11 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
 
   bool _matches(Personnel person, PersonnelQuery query) {
     if (!query.status.accepts(person.status)) return false;
-    final String keyword = query.keyword.trim().toLowerCase();
+    final String keyword = query.normalizedKeyword.toLowerCase();
     if (keyword.isEmpty) return true;
     return person.name.toLowerCase().contains(keyword) ||
-        person.phone.toLowerCase().contains(keyword) ||
-        person.id.toLowerCase().contains(keyword);
+        person.username.toLowerCase().contains(keyword) ||
+        person.phone.toLowerCase().contains(keyword);
   }
 }
 
@@ -214,6 +214,7 @@ const PersonnelOperator unknownViewer = PersonnelOperator.unknown();
 /// 构造测试人员记录。
 Personnel testPersonnel({
   String id = 'u-1',
+  String username = '',
   String name = '张三',
   int? age = 30,
   PositionName position = PositionName.staff,
@@ -223,6 +224,7 @@ Personnel testPersonnel({
 }) {
   return Personnel(
     id: id,
+    username: username,
     name: name,
     age: age,
     position: position,

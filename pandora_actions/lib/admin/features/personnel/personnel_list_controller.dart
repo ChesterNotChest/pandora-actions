@@ -18,7 +18,7 @@ class PersonnelListController extends ChangeNotifier {
     PersonnelQuery query = const PersonnelQuery(),
     this.pageSize = defaultPageSize,
   }) : _query = PersonnelQuery(
-         keyword: query.keyword.trim(),
+         keyword: query.normalizedKeyword,
          status: query.status,
        ) {
     if (!access.canView) {
@@ -150,7 +150,7 @@ class PersonnelListController extends ChangeNotifier {
   Future<void> applyQuery(PersonnelQuery query) async {
     if (!access.canView) return;
     final PersonnelQuery next = PersonnelQuery(
-      keyword: query.keyword.trim(),
+      keyword: query.normalizedKeyword,
       status: query.status,
     );
     if (next == _query) return;

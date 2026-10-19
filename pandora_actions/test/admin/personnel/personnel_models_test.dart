@@ -185,6 +185,12 @@ void main() {
       );
     });
 
+    test('只裁剪首尾空白，特殊字符原样保留', () {
+      const PersonnelQuery query = PersonnelQuery(keyword: '  A%_!  ');
+      expect(query.normalizedKeyword, 'A%_!');
+      expect(query, const PersonnelQuery(keyword: 'A%_!'));
+    });
+
     test('状态变化改变指纹', () {
       expect(
         const PersonnelQuery(status: PersonnelStatusFilter.active),

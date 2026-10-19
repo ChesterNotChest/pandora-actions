@@ -2,12 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_validation.dart';
 
-/// 校验口径依据 `QUESTIONS.md` Q-97：
-/// 只保留必要的输入结构检查（姓名必填、年龄非负整数、电话文本保真、真实 16 型 MBTI），
-/// 未确认的长度上限 / 数值上限 / 可空规则**不**在前端自行阻断。
+/// 校验口径依据 Q-97 已确认边界：
+/// 姓名必填、trim 后最多 64 个 Unicode 代码点；电话可空、trim 后最多 32 个代码点；
+/// 年龄可空、非空时为 0–150 的整数；MBTI 保持真实 16 型。
 void main() {
   group('姓名', () {
-    test('必填', () {
+    test('必填：trim 后为空被拒绝', () {
       expect(PersonnelValidation.validateName(''), isNotNull);
       expect(PersonnelValidation.validateName('   '), isNotNull);
       expect(PersonnelValidation.validateName('张三'), isNull);
@@ -18,35 +18,61 @@ void main() {
       expect(PersonnelValidation.validateName('张\u0000三'), isNotNull);
     });
 
-    test('不设长度上限（长度口径未确认，不阻断合法输入）', () {
-      final String veryLong = List<String>.filled(200, '张').join();
-      expect(PersonnelValidation.validateName(veryLong), isNull);
+    test('trim 后最多 64 个 Unicode 代码点', () {
+      final String exactly64 = List<String>.filled(64, '张').join();
+      final String tooLong65 = List<String>.filled(65, '张').join();
+
+      expect(PersonnelValidation.validateName('  $exactly64  '), isNull);
+      expect(PersonnelValidation.validateName(tooLong65), isNotNull);
+
+      // emoji 各占 1 个代码点、2 个 UTF-16 代码单元；长度必须按代码点统计。
+      final String emoji64 = List<String>.filled(64, '😀').join();
+      expect(emoji64.length, 128);
+      expect(PersonnelValidation.validateName(emoji64), isNull);
+      expect(
+        PersonnelValidation.validateName(List<String>.filled(65, '😀').join()),
+        isNotNull,
+      );
     });
   });
 
   group('年龄', () {
-    test('可留空（可空口径未确认，不自行要求必填）', () {
+    test('可留空', () {
       expect(PersonnelValidation.validateAge(''), isNull);
       expect(PersonnelValidation.validateAge('   '), isNull);
       expect(PersonnelValidation.parseAge(''), isNull);
     });
 
-    test('填写时必须是非负整数', () {
-      expect(PersonnelValidation.validateAge('三十'), isNotNull);
-      expect(PersonnelValidation.validateAge('12.5'), isNotNull);
-      expect(PersonnelValidation.validateAge('-3'), isNotNull);
-      expect(PersonnelValidation.validateAge('+3'), isNotNull);
-      expect(PersonnelValidation.validateAge('0'), isNull);
-      expect(PersonnelValidation.validateAge('30'), isNull);
+    test('填写时必须是 0–150 的整数', () {
+      for (final String invalid in <String>[
+        '三十',
+        '12.5',
+        '-1',
+        '+3',
+        '151',
+        '99999',
+      ]) {
+        expect(
+          PersonnelValidation.validateAge(invalid),
+          isNotNull,
+          reason: '$invalid 应被拒绝',
+        );
+      }
+      for (final String valid in <String>['0', '30', '150']) {
+        expect(
+          PersonnelValidation.validateAge(valid),
+          isNull,
+          reason: '$valid 应通过',
+        );
+      }
     });
 
-    test('不设上限（数值上限未确认，不阻断合法输入）', () {
-      expect(PersonnelValidation.validateAge('151'), isNull);
-      expect(PersonnelValidation.validateAge('99999'), isNull);
-      expect(PersonnelValidation.parseAge('99999'), 99999);
-    });
-
-    test('解析为整数', () {
+    test('解析边界并与 0 合法值保持一致', () {
+      expect(PersonnelValidation.parseAge('0'), 0);
+      expect(PersonnelValidation.parseAge('150'), 150);
+      expect(PersonnelValidation.parseAge('-1'), isNull);
+      expect(PersonnelValidation.parseAge('151'), isNull);
+      expect(PersonnelValidation.parseAge('99999'), isNull);
       expect(PersonnelValidation.parseAge(' 42 '), 42);
       expect(PersonnelValidation.parseAge('4a'), isNull);
     });
@@ -78,15 +104,25 @@ void main() {
       expect(withCountryCode, '+86 138 0013 8000');
     });
 
-    test('不限制字符集与长度（未确认口径不阻断合法输入）', () {
-      expect(PersonnelValidation.validatePhone('010-1234 ext. 5'), isNull);
-      expect(PersonnelValidation.validatePhone('010-ABCD'), isNull);
-      final String veryLong = List<String>.filled(64, '1').join();
-      expect(PersonnelValidation.validatePhone(veryLong), isNull);
+    test('trim 后最多 32 个 Unicode 代码点', () {
+      final String exactly32 = List<String>.filled(32, '1').join();
+      final String tooLong33 = List<String>.filled(33, '1').join();
+
+      expect(PersonnelValidation.validatePhone('  $exactly32  '), isNull);
+      expect(PersonnelValidation.validatePhone(tooLong33), isNotNull);
+
+      final String emoji32 = List<String>.filled(32, '😀').join();
+      expect(emoji32.length, 64);
+      expect(PersonnelValidation.validatePhone(emoji32), isNull);
+      expect(
+        PersonnelValidation.validatePhone(List<String>.filled(33, '😀').join()),
+        isNotNull,
+      );
     });
 
-    test('单行结构检查：不接受换行与控制字符', () {
+    test('非空时拒绝换行与控制字符', () {
       expect(PersonnelValidation.validatePhone('010\n1234'), isNotNull);
+      expect(PersonnelValidation.validatePhone('010\u00001234'), isNotNull);
     });
   });
 
@@ -110,7 +146,33 @@ void main() {
   });
 
   group('表单汇总校验', () {
-    test('逐字段汇总错误（仅结构检查）', () {
+    test('姓名、电话与年龄边界错误汇总到对应字段', () {
+      final Map<PersonnelField, String> errors =
+          PersonnelValidation.validateForm(
+            name: List<String>.filled(65, '张').join(),
+            age: '151',
+            position: PositionName.staff,
+            phone: List<String>.filled(33, '1').join(),
+          );
+
+      expect(errors.keys, contains(PersonnelField.name));
+      expect(errors.keys, contains(PersonnelField.age));
+      expect(errors.keys, contains(PersonnelField.phone));
+    });
+
+    test('字段留空与边界值可共同通过', () {
+      final Map<PersonnelField, String> errors =
+          PersonnelValidation.validateForm(
+            name: List<String>.filled(64, '张').join(),
+            age: '',
+            position: PositionName.staff,
+            phone: List<String>.filled(32, '1').join(),
+            mbti: MbtiType.intj,
+          );
+      expect(errors, isEmpty);
+    });
+
+    test('逐字段汇总错误', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: '',

@@ -379,7 +379,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             child: PaperTextField(
               key: const Key('personnel-search'),
               label: '搜索人员',
-              hintText: '姓名、电话或用户编号',
+              hintText: '姓名、登录名或电话',
               controller: _keywordController,
               textInputAction: TextInputAction.search,
               onFieldSubmitted: (String value) => _applyKeyword(),

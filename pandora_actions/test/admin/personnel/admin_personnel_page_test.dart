@@ -189,6 +189,9 @@ void main() {
       );
       await pumpPage(tester, repository: repository, viewer: adminViewer);
 
+      expect(find.text('姓名、登录名或电话'), findsOneWidget);
+      expect(find.text('姓名、电话或用户编号'), findsNothing);
+
       await tester.enterText(find.byKey(const Key('personnel-search')), '李');
       await tester.tap(find.text('搜索'));
       await pumpFrames(tester);

@@ -61,71 +61,94 @@ void main() {
       'page': '0',
       'size': '20',
       'status': 'ENABLED',
-    });
+    }, reason: '空关键词不施加内容限制，客户端不发送空 keyword 参数');
   });
 
-  test('“全部”合并在职与离职两组，并按 offset/limit 切片', () async {
-    backend.handler = (http.Request request) async {
-      final status = request.url.queryParameters['status'];
-      final items = status == 'ENABLED'
-          ? <Map<String, dynamic>>[
-              user(id: 1, username: 'a', name: '甲', status: 'ENABLED'),
-              user(id: 3, username: 'c', name: '丙', status: 'ENABLED'),
-            ]
-          : <Map<String, dynamic>>[
-              user(id: 2, username: 'b', name: '乙', status: 'DISABLED'),
-            ];
-      return ok(<String, dynamic>{
-        'items': items,
-        'page': 0,
-        'size': 100,
-        'total': items.length,
-        'last': true,
-      });
-    };
+  test('“全部”只发一次 status=ALL，不分组读取或拼接', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[
+        user(id: 1, username: 'a', name: '甲', status: 'ENABLED'),
+        user(id: 2, username: 'b', name: '乙', status: 'DISABLED'),
+      ],
+      'page': 1,
+      'size': 20,
+      'total': 25,
+      'last': false,
+    });
 
     final slice = await repository.listPersonnel(
       query: const PersonnelQuery(),
-      offset: 1,
-      limit: 1,
+      offset: 20,
+      limit: 20,
     );
 
-    // 「全部」按在职、离职两组服务端分页合并；offset=1 落在第一组第二条。
-    expect(slice.items.single.id, '3');
-    expect(slice.items.single.status, PersonnelStatus.active);
-    expect(slice.hasMore, isTrue);
-    expect(slice.total, 3);
-    expect(
-      backend.requests.map((r) => r.url.queryParameters['status']).toSet(),
-      <String>{'ENABLED', 'DISABLED'},
-    );
-    // 只读取合并范围所需的页，不一次性拉全表。
-    expect(
-      backend.requests.any(
-        (r) =>
-            r.url.queryParameters['size'] == '100' &&
-            r.url.queryParameters['page'] != '0',
-      ),
-      isFalse,
-    );
+    expect(backend.requests.length, 1, reason: 'ALL 必须是单次服务端统一查询');
+    expect(backend.requests.single.url.queryParameters, <String, String>{
+      'page': '1',
+      'size': '20',
+      'status': 'ALL',
+    }, reason: 'ALL 与空关键词同一次请求，空关键词不发送内容条件');
+    expect(slice.items.map((Personnel p) => p.id).toList(), <String>['1', '2']);
+    expect(slice.total, 25, reason: 'total 直接采用同一服务端查询的结果');
+    expect(slice.hasMore, isTrue, reason: '末页判据直接采用服务端 last');
   });
 
-  test('关键字搜索缺服务端参数时显式失败，不读全量冒充分页', () async {
-    await expectLater(
-      repository.listPersonnel(
-        query: const PersonnelQuery(keyword: '张'),
+  test('关键词只 trim 后一次透传，服务端返回页不再做客户端过滤', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[
+        user(id: 1, username: 'alpha', name: '甲', status: 'DISABLED'),
+        // 该行不包含关键词；适配器必须信任服务端结果，不自行剔除。
+        user(id: 2, username: 'beta', name: '乙', status: 'DISABLED'),
+      ],
+      'page': 0,
+      'size': 20,
+      'total': 2,
+      'last': true,
+    });
+
+    final slice = await repository.listPersonnel(
+      query: const PersonnelQuery(
+        keyword: '  ALPHA  ',
+        status: PersonnelStatusFilter.disabled,
+      ),
+      offset: 0,
+      limit: 20,
+    );
+
+    expect(backend.requests.length, 1);
+    expect(backend.requests.single.url.queryParameters, <String, String>{
+      'page': '0',
+      'size': '20',
+      'status': 'DISABLED',
+      'keyword': 'ALPHA',
+    });
+    expect(slice.items.map((Personnel p) => p.id).toList(), <String>['1', '2']);
+    expect(slice.total, 2);
+  });
+
+  test('状态筛选映射为 ALL / ENABLED / DISABLED', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[],
+      'page': 0,
+      'size': 20,
+      'total': 0,
+      'last': true,
+    });
+
+    for (final PersonnelStatusFilter filter in PersonnelStatusFilter.values) {
+      await repository.listPersonnel(
+        query: PersonnelQuery(status: filter),
         offset: 0,
         limit: 20,
-      ),
-      throwsA(
-        isA<PersonnelFailure>().having(
-          (failure) => failure.message,
-          'message',
-          contains('暂时不可用'),
-        ),
-      ),
+      );
+    }
+
+    expect(
+      backend.requests
+          .map((http.Request request) => request.url.queryParameters['status'])
+          .toList(),
+      <String>['ALL', 'ENABLED', 'DISABLED'],
     );
-    expect(backend.requests, isEmpty);
   });
 
   test('录入提交登录名且只在本结果中交付一次性初始密码', () async {

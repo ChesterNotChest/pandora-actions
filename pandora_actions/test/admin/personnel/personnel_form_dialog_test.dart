@@ -63,14 +63,17 @@ void main() {
 
     expect(find.text('新建人员'), findsWidgets);
     expect(find.textContaining('密码由系统生成'), findsOneWidget);
+    expect(find.textContaining('最多 64'), findsOneWidget);
+    expect(find.textContaining('最多 32'), findsOneWidget);
+    expect(find.textContaining('0–150'), findsOneWidget);
 
-    // 空表单：姓名必填、职位必选；年龄与电话可留空（QUESTIONS.md Q-97）。
+    // 空表单：姓名必填、职位必选；年龄与电话可留空（Q-97 已确认边界）。
     await tester.tap(find.text('创建人员'));
     await pumpFrames(tester);
 
     expect(find.text('请填写姓名。'), findsOneWidget);
     expect(find.text('请选择职位。'), findsOneWidget);
-    expect(find.textContaining('年龄必须是非负整数'), findsNothing);
+    expect(find.textContaining('年龄需为 0–150'), findsNothing);
     expect(find.textContaining('请填写电话号码'), findsNothing);
     expect(repository.createCallCount, 0);
 
@@ -79,7 +82,60 @@ void main() {
     await tester.tap(find.text('创建人员'));
     await pumpFrames(tester);
 
-    expect(find.text('年龄必须是非负整数。'), findsOneWidget);
+    expect(find.text('年龄需为 0–150 的整数。'), findsOneWidget);
+    expect(repository.createCallCount, 0);
+  });
+
+  testWidgets('姓名/电话/年龄边界错误就近显示且不提交', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1400, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final FakePersonnelRepository repository = FakePersonnelRepository();
+    final PersonnelFormController controller = await openForm(
+      tester,
+      repository,
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-username')),
+      'li-si',
+    );
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-name')),
+      List<String>.filled(65, '张').join(),
+    );
+    await tester.enterText(find.byKey(const Key('personnel-form-age')), '151');
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-phone')),
+      List<String>.filled(33, '1').join(),
+    );
+    await tester.tap(find.text('创建人员'));
+    await pumpFrames(tester);
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-name')),
+        matching: find.text('姓名最多 64 个字符。'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-phone')),
+        matching: find.text('电话号码最多 32 个字符。'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-age')),
+        matching: find.text('年龄需为 0–150 的整数。'),
+      ),
+      findsOneWidget,
+    );
+    expect(controller.values.name.runes.length, 65);
+    expect(controller.values.phone.runes.length, 33);
     expect(repository.createCallCount, 0);
   });
 
@@ -129,7 +185,10 @@ void main() {
         PersonnelFailureKind.validationFailed,
         fieldErrors: <PersonnelField, String>{PersonnelField.phone: '该号码已被占用。'},
       );
-    await openForm(tester, repository);
+    final PersonnelFormController controller = await openForm(
+      tester,
+      repository,
+    );
 
     await tester.enterText(
       find.byKey(const Key('personnel-form-username')),
@@ -152,5 +211,16 @@ void main() {
     expect(find.text('该号码已被占用。'), findsOneWidget);
     expect(find.textContaining('请检查表单中标出的内容'), findsOneWidget);
     expect(find.byKey(const Key('personnel-form-name')), findsOneWidget);
+    // 服务端拒绝只回填字段错误，草稿保持不变，错误显示在电话字段内。
+    expect(controller.values.name, '李四');
+    expect(controller.values.age, '28');
+    expect(controller.values.phone, '0000-1234');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-phone')),
+        matching: find.text('该号码已被占用。'),
+      ),
+      findsOneWidget,
+    );
   });
 }

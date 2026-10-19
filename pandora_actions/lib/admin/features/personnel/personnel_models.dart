@@ -402,15 +402,19 @@ class PersonnelQuery {
     this.status = PersonnelStatusFilter.all,
   });
 
-  /// 关键字（姓名 / 电话 / 用户 id）。
+  /// 关键字 —— 服务端在姓名、登录名与电话号码上做不区分大小写的字面 OR。
+  /// 页面只做首尾空白裁剪，不拆分关键词，也不搜索用户编号/职位。
   final String keyword;
+
+  /// 提交给服务端前的规范化关键词：只裁剪首尾空白，保留内部字符原样。
+  String get normalizedKeyword => keyword.trim();
 
   /// 状态筛选。
   final PersonnelStatusFilter status;
 
   /// 是否带任何筛选条件。
   bool get hasFilters =>
-      keyword.trim().isNotEmpty || status != PersonnelStatusFilter.all;
+      normalizedKeyword.isNotEmpty || status != PersonnelStatusFilter.all;
 
   PersonnelQuery copyWith({String? keyword, PersonnelStatusFilter? status}) {
     return PersonnelQuery(
@@ -423,15 +427,15 @@ class PersonnelQuery {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is PersonnelQuery &&
-        other.keyword.trim() == keyword.trim() &&
+        other.normalizedKeyword == normalizedKeyword &&
         other.status == status;
   }
 
   @override
-  int get hashCode => Object.hash(keyword.trim(), status);
+  int get hashCode => Object.hash(normalizedKeyword, status);
 
   @override
-  String toString() => 'PersonnelQuery(${keyword.trim()}, ${status.label})';
+  String toString() => 'PersonnelQuery($normalizedKeyword, ${status.label})';
 }
 
 /// 当前操作者 —— 来自会话的身份与职位事实，**不是** 客户端授权结论。
