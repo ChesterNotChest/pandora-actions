@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -75,16 +76,26 @@ public class TaskController {
     /**
      * 集合读取。
      *
-     * @param status 该调用场景已确认的状态边界；不传表示不限状态。
-     *               待审核与已驳回不会因为排序需要被自动纳入。
+     * @param status     该调用场景已确认的状态边界；不传表示不限状态。
+     *                   待审核与已驳回不会因为排序需要被自动纳入
+     * @param keyword    可选关键词；trim 后为空不搜索，只匹配任务名称/详情
+     * @param rangeStart 可选日期交集起点，ISO 本地日期时间；须与 rangeEnd 成对
+     * @param rangeEnd   可选日期交集终点，ISO 本地日期时间；须与 rangeStart 成对
      */
     @GetMapping
     public ApiResponse<PageResult<TaskSummaryResponse>> list(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @RequestParam(required = false) List<TaskStatus> status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String rangeStart,
+            @RequestParam(required = false) String rangeEnd,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(taskService.list(actorId(token), status, page, size));
+        long actorId = actorId(token);
+        LocalDateTime start = parseDateTime(rangeStart, "rangeStart");
+        LocalDateTime end = parseDateTime(rangeEnd, "rangeEnd");
+        return ApiResponse.ok(taskService.list(
+                actorId, status, keyword, start, end, page, size));
     }
 
     /**
@@ -165,6 +176,21 @@ public class TaskController {
             return YearMonth.parse(month);
         } catch (DateTimeParseException ex) {
             throw ApiException.validation("month", "月份格式应为 YYYY-MM");
+        }
+    }
+
+    /**
+     * 任务筛选的日期参数与任务 startTime/endTime 使用同一 ISO 本地日期时间形状。
+     * 空白按未提供处理；成对与先后顺序由服务层统一校验。
+     */
+    private static LocalDateTime parseDateTime(String value, String field) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(value);
+        } catch (DateTimeParseException ex) {
+            throw ApiException.validation(field, "时间格式应为 ISO 日期时间");
         }
     }
 }

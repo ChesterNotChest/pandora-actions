@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.controller.TaskController;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSubmissionResponse;
@@ -29,6 +30,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -262,6 +264,35 @@ class TaskApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.status").exists());
+    }
+
+    @Test
+    @DisplayName("集合读取：keyword 与 range 参数原样交给服务层")
+    void listPassesKeywordAndRangeToService() throws Exception {
+        LocalDateTime start = LocalDateTime.of(2026, 10, 1, 0, 0);
+        LocalDateTime end = LocalDateTime.of(2026, 10, 31, 23, 59, 59);
+        when(taskService.list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(0), eq(20)))
+                .thenReturn(PageResult.of(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("keyword", " alpha ")
+                        .param("rangeStart", "2026-10-01T00:00:00")
+                        .param("rangeEnd", "2026-10-31T23:59:59"))
+                .andExpect(status().isOk());
+
+        verify(taskService).list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(0), eq(20));
+    }
+
+    @Test
+    @DisplayName("集合读取：日期格式非法返回 400 并指明参数")
+    void malformedRangeStartIsValidationFailure() throws Exception {
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("rangeStart", "2026/10/01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.rangeStart").exists());
     }
 
     @Test

@@ -205,6 +205,58 @@
 - **WHEN** 检查任务查询的比较键
 - **THEN** 其中没有优先级，任务也不因任何优先级取值改变次序
 
+### Requirement: 任务集合读取支持关键词过滤
+
+`GET /api/tasks` SHALL 接受可选 `keyword`，并继续接受重复 `status`、`page`（默认 0）与 `size`（默认 20，1–100）。`keyword` SHALL 先 `trim`；空串 SHALL 等价于不搜索。非空时 SHALL 作为**一个**关键词，对任务 `name` 与 `detail` 做 OR 匹配；匹配 SHALL 大小写不敏感、按字面量子串处理，`%` 与 `_` SHALL NOT 作为通配符。关键词 SHALL NOT 搜索创建人姓名、关联人姓名或其它字段。
+
+#### Scenario: 关键词跨名称与详情 OR
+
+- **WHEN** 请求 `GET /api/tasks?keyword=alpha`
+- **THEN** 名称或详情包含 `alpha`（大小写不敏感）的任务都进入同一集合，同一任务命中两个字段只计一次
+
+#### Scenario: 空关键词不搜索
+
+- **WHEN** 请求 `GET /api/tasks?keyword=%20%20`
+- **THEN** 关键词按未提供处理，其它过滤条件照常生效
+
+#### Scenario: 百分号与下划线按字面量
+
+- **WHEN** 请求 `GET /api/tasks?keyword=%25` 或 `keyword=_`
+- **THEN** 只匹配名称或详情中真的含有 `%` 或 `_` 的任务，不把这两个字符当通配符
+
+#### Scenario: 不搜索创建人姓名
+
+- **WHEN** 请求 `GET /api/tasks?keyword=<创建人姓名>`
+- **THEN** 只有任务名称或详情本身包含该文本时才命中；创建人姓名不被搜索
+
+### Requirement: 任务集合读取支持日期交集
+
+`GET /api/tasks` SHALL 接受可选 `rangeStart`、`rangeEnd`，格式与任务起止时间的现有 ISO 本地日期时间序列化一致（同一业务时区，不带额外时区偏移）。两者 SHALL 成对提供；只给一端、格式无法解析或 `rangeStart` 晚于 `rangeEnd` SHALL 返回 `VALIDATION_FAILED`（HTTP 400）并定位 `rangeStart`/`rangeEnd`。两者都存在时 SHALL 按闭区间交集过滤：`task.startTime <= rangeEnd` 且 `task.endTime >= rangeStart`；边界相等 SHALL 视为相交。
+
+#### Scenario: 日期闭区间交集
+
+- **WHEN** 请求 `GET /api/tasks?rangeStart=2026-10-01T00:00:00&rangeEnd=2026-10-31T23:59:59`
+- **THEN** 任务开始时间不晚于 `rangeEnd` 且结束时间不早于 `rangeStart` 的任务进入集合，边界相等也视为相交
+
+#### Scenario: 日期参数成对且顺序合法
+
+- **WHEN** 只提供 `rangeStart`、只提供 `rangeEnd`、时间格式非法，或 `rangeStart` 晚于 `rangeEnd`
+- **THEN** 返回 `VALIDATION_FAILED`（HTTP 400）并定位 `rangeStart`/`rangeEnd`，不返回任务集合
+
+### Requirement: 任务筛选、total 与分页使用同一集合
+
+权限、逻辑删除、状态、keyword 与日期交集 SHALL 全部 AND；只有同时满足全部条件的任务进入集合。`count` 与取页 SHALL 使用同一谓词，`total` SHALL 是过滤后集合总数，SHALL NOT 是任一单条件计数。结果 SHALL 沿用本规格既有四键排序并以任务 id 兜底，SHALL NOT 按匹配字段数或相关度重排；分页 SHALL 在该集合上执行，SHALL NOT 对 `name`、`detail` 分别分页后拼凑。
+
+#### Scenario: 状态、关键词与日期同时 AND
+
+- **WHEN** 请求同时给出 `status`、`keyword` 和合法日期区间
+- **THEN** 只有同时满足查看范围、状态边界、关键词与日期交集的任务进入集合
+
+#### Scenario: total 与分页同一集合
+
+- **WHEN** 对带关键词或日期条件的请求翻页
+- **THEN** 各页来自同一过滤后集合，`total` 是该集合总数，跨页不重不漏
+
 ### Requirement: 公司成员均可创建任务
 任一公司成员 SHALL 能够创建任务，SHALL NOT 因职位高低而被排除。创建成功 SHALL NOT 等同于审核通过；除管理员与创始人外，部门老总、团队长与员工创建任务 SHALL 进入待审核。审核范围 SHALL 固定按创建者当前职位判定，SHALL NOT 使用可调整的起始层配置，也 SHALL NOT 依赖实际账号集合。审核资格 SHALL 引用 `backend--role-permission`。
 

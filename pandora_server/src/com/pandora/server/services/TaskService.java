@@ -24,6 +24,8 @@ import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -114,7 +116,29 @@ public class TaskService {
                                                   Collection<TaskStatus> statuses,
                                                   int page,
                                                   int size) {
+        return list(actorId, statuses, null, null, null, page, size);
+    }
+
+    /**
+     * 集合读取：状态、关键词与日期交集在同一查询内 AND，分页与 total 同源。
+     *
+     * <p>{@code keyword} 只匹配任务名称/详情；去除首尾空白后为空时不搜索。
+     * 日期区间为闭区间交集，两端必须成对出现。旧的三参数 {@link #list(long, Collection, int, int)}
+     * 仅把两个新条件留空，既有调用方不受影响。
+     */
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                  Collection<TaskStatus> statuses,
+                                                  String keyword,
+                                                  LocalDateTime rangeStart,
+                                                  LocalDateTime rangeEnd,
+                                                  int page,
+                                                  int size) {
         Paging.requireValid(page, size);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        requireValidQueryRange(rangeStart, rangeEnd);
+        boolean filtered = normalizedKeyword != null || rangeStart != null;
+
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values())
                 : List.copyOf(statuses);
@@ -130,15 +154,26 @@ public class TaskService {
 
         Page<Task> found;
         if (scope.unrestricted()) {
-            found = repository.findSummaries(boundary, pageable);
+            found = filtered
+                    ? repository.findSummariesFiltered(
+                            boundary, normalizedKeyword, rangeStart, rangeEnd, pageable)
+                    : repository.findSummaries(boundary, pageable);
         } else if (scope.associatedUserIds().isEmpty()) {
             // crt：关联人不参与放行，只按创建者收窄。
-            found = repository.findSummariesForCreators(
-                    boundary, scope.creatorIds(), pageable);
+            found = filtered
+                    ? repository.findSummariesForCreatorsFiltered(
+                            boundary, scope.creatorIds(), normalizedKeyword,
+                            rangeStart, rangeEnd, pageable)
+                    : repository.findSummariesForCreators(
+                            boundary, scope.creatorIds(), pageable);
         } else {
             // hie/slf：创建者与关联人并集在同一条 SQL 里过滤，分页与 total 同源。
-            found = repository.findSummariesForVisibility(
-                    boundary, scope.creatorIds(), scope.associatedUserIds(), pageable);
+            found = filtered
+                    ? repository.findSummariesForVisibilityFiltered(
+                            boundary, scope.creatorIds(), scope.associatedUserIds(),
+                            normalizedKeyword, rangeStart, rangeEnd, pageable)
+                    : repository.findSummariesForVisibility(
+                            boundary, scope.creatorIds(), scope.associatedUserIds(), pageable);
         }
 
         List<TaskSummaryResponse> items = found.getContent().stream()
@@ -426,6 +461,33 @@ public class TaskService {
         if (endTime.isBefore(startTime)) {
             throw ApiException.validation("endTime", "结束时间不能早于开始时间");
         }
+    }
+
+    /**
+     * 查询日期区间：两端成对，且起始不晚于结束。
+     *
+     * <p>查询区间与任务自身的起止时间约束分开：前者是请求参数，后者是写入校验。
+     */
+    private static void requireValidQueryRange(LocalDateTime rangeStart, LocalDateTime rangeEnd) {
+        if ((rangeStart == null) != (rangeEnd == null)) {
+            throw ApiException.validation("请求参数校验失败", Map.of(
+                    "rangeStart", "rangeStart 与 rangeEnd 必须成对提供",
+                    "rangeEnd", "rangeStart 与 rangeEnd 必须成对提供"));
+        }
+        if (rangeStart != null && rangeStart.isAfter(rangeEnd)) {
+            throw ApiException.validation("请求参数校验失败", Map.of(
+                    "rangeStart", "rangeStart 不得晚于 rangeEnd",
+                    "rangeEnd", "rangeStart 不得晚于 rangeEnd"));
+        }
+    }
+
+    /** 关键词只做 trim；空串等价于不搜索。大小写归一由 SQL 的 LOWER 与本地替身共同保证。 */
+    private static String normalizeKeyword(String keyword) {
+        if (keyword == null) {
+            return null;
+        }
+        String trimmed = keyword.trim();
+        return trimmed.isEmpty() ? null : trimmed.toLowerCase(Locale.ROOT);
     }
 
     private boolean contentChanged(Task task, TaskEditRequest request) {

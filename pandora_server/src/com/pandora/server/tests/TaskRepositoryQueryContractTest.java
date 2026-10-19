@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 
 import java.lang.reflect.Method;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -65,6 +66,30 @@ class TaskRepositoryQueryContractTest {
         assertTrue(query.value().contains("t.endTime ASC"), "排序仍复用任务口径");
         assertTrue(query.value().contains("t.createdTime DESC"), "排序仍复用任务口径");
         assertTrue(query.value().contains("t.id ASC"), "排序仍复用任务口径");
+    }
+
+    @Test
+    @DisplayName("带筛选的可见范围查询同时包含 keyword/range 与同一 countQuery")
+    void filteredVisibilityQueryCarriesKeywordAndRange() throws Exception {
+        Method method = TaskRepository.class.getMethod(
+                "findSummariesForVisibilityFilteredOrderedBy",
+                Collection.class, TaskStatus.class, Collection.class, Collection.class,
+                String.class, LocalDateTime.class, LocalDateTime.class, Pageable.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query, "筛选查询必须是显式 JPQL");
+        for (String text : List.of(query.value(), query.countQuery())) {
+            assertTrue(text.contains("t.disabled = false"), "逻辑删除：" + text);
+            assertTrue(text.contains("LOCATE(LOWER(:keyword), LOWER(t.name))"), "名称：" + text);
+            assertTrue(text.contains("LOCATE(LOWER(:keyword), LOWER(t.detail))"), "详情：" + text);
+            assertTrue(text.contains("t.startTime <= :rangeEnd"), "闭区间起点：" + text);
+            assertTrue(text.contains("t.endTime >= :rangeStart"), "闭区间终点：" + text);
+            assertFalse(text.contains("creatorName"), "不搜索创建人姓名：" + text);
+        }
+        assertTrue(query.value().contains("t.creatorId IN :creatorIds"), "保留创建者可见范围");
+        assertTrue(query.value().contains("tu.userId IN :associatedUserIds"), "保留关联人可见范围");
+        assertTrue(query.value().contains("t.endTime ASC"), "保留既有排序");
+        assertTrue(query.value().contains("t.id ASC"), "保留 id 兜底");
     }
 
     @Test
