@@ -55,6 +55,10 @@ class TaskDetailController extends ChangeNotifier {
   bool _visible = true;
   bool _disposed = false;
 
+  /// 上一次写入已返回 2xx、但读取真实基线失败；在下一次写之前必须先刷新，
+  /// 否则会拿旧基线重复提交内容或重新提交。
+  bool _needsBaselineRefresh = false;
+
   /// 代数：每次读取/刷新/可见性变化递增；旧代数的响应一律丢弃。
   int _generation = 0;
   Future<void>? _inFlight;
@@ -312,6 +316,12 @@ class TaskDetailController extends ChangeNotifier {
       _safeNotify();
       return false;
     }
+    // 上一次写入已确认但基线刷新失败：先取回真实状态；取不到就不写入，
+    // 避免用旧基线重复提交内容或重新提交。
+    if (_needsBaselineRefresh) {
+      final bool refreshed = await _refreshBaselineBeforeRetry();
+      if (!refreshed) return false;
+    }
     final TaskDetailView? view = _view;
     final bool assigneeOnly =
         view != null && draft.hasOnlyAssigneeChangesComparedTo(view);
@@ -406,6 +416,12 @@ class TaskDetailController extends ChangeNotifier {
       return false;
     } on TaskDetailFailure catch (failure) {
       if (!_disposed && generation == _generation) {
+        if (failure.partialSaved &&
+            await _recoverAfterPartialSave(generation)) {
+          // 真实状态已核实：所有目标改动都已在服务端，按成功收尾，
+          // 不把一次成功的写入永久显示成失败。
+          return true;
+        }
         _applyActionFailure(failure);
       }
       return false;
@@ -422,6 +438,65 @@ class TaskDetailController extends ChangeNotifier {
         _isSubmitting = false;
         _safeNotify();
       }
+    }
+  }
+
+  /// 写请求已确认后取回真实基线。
+  ///
+  /// 读取成功时比较草稿与真实任务：
+  /// - 无差异：目标状态已经全部落库，可按成功收尾；
+  /// - 有差异（通常只剩关联人）：更新基线并保留草稿，下一次提交只走剩余
+  ///   阶段，不会重复内容写入或重新提交。
+  /// 读取失败时标记待刷新，并阻止下一次写，直到能重新读取。
+  Future<bool> _recoverAfterPartialSave(int generation) async {
+    final TaskDetailDraft? draft = _draft;
+    if (draft == null) return false;
+    try {
+      final TaskDetailView refreshed = await _repository
+          .loadTask(taskId)
+          .timeout(timeout);
+      if (_disposed || generation != _generation) return false;
+      _view = refreshed;
+      _readFailure = null;
+      _phase = TaskDetailPhase.ready;
+      _needsBaselineRefresh = false;
+      if (!draft.hasAnyChangesComparedTo(refreshed)) {
+        _draft = null;
+        _draftErrors = const <TaskDraftField, String>{};
+        _actionFailure = null;
+        return true;
+      }
+      return false;
+    } on Object {
+      if (!_disposed && generation == _generation) {
+        _needsBaselineRefresh = true;
+      }
+      return false;
+    }
+  }
+
+  /// 下一次写之前先取回真实基线；失败就不允许再次写入。
+  Future<bool> _refreshBaselineBeforeRetry() async {
+    try {
+      final TaskDetailView refreshed = await _repository
+          .loadTask(taskId)
+          .timeout(timeout);
+      if (_disposed) return false;
+      _view = refreshed;
+      _readFailure = null;
+      _phase = TaskDetailPhase.ready;
+      _needsBaselineRefresh = false;
+      return true;
+    } on Object {
+      if (!_disposed) {
+        _needsBaselineRefresh = true;
+        _actionFailure = const TaskDetailFailure(
+          TaskDetailFailureKind.stateConflict,
+          message: '此前的修改已保存，但任务状态刷新失败；请下拉刷新后再试，避免重复提交。',
+        );
+        _safeNotify();
+      }
+      return false;
     }
   }
 

@@ -499,6 +499,150 @@ void main() {
     ]);
   });
 
+  test('编辑内容 2xx 但响应无法解析：标明写入已发生且不再发写请求', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      if (request.url.path == '/api/tasks/55' && request.method == 'PUT') {
+        // 网关已接受写入，但响应体缺少 task：解析失败不等于没有写入。
+        return jsonResponse(<String, Object?>{});
+      }
+      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final TaskDetailApiRepository repository = TaskDetailApiRepository(api);
+
+    await expectLater(
+      repository.editTask(
+        '55',
+        TaskDetailDraft(
+          name: '已写入但无法读取结果',
+          detail: '',
+          startAt: DateTime(2026, 10, 1),
+          deadline: DateTime(2026, 10, 2),
+          assignees: const <TaskPerson>[TaskPerson(id: '9', name: '新关联人')],
+        ),
+      ),
+      throwsA(
+        isA<TaskDetailFailure>()
+            .having(
+              (TaskDetailFailure f) => f.partialSaved,
+              'partialSaved',
+              isTrue,
+            )
+            .having(
+              (TaskDetailFailure f) => f.userMessage,
+              'message',
+              contains('任务内容已保存'),
+            )
+            .having(
+              (TaskDetailFailure f) => f.userMessage,
+              'not unchanged',
+              isNot(contains('没有变更')),
+            ),
+      ),
+    );
+    expect(harness.requests.map((r) => '${r.method} ${r.url.path}'), <String>[
+      'PUT /api/tasks/55',
+    ]);
+  });
+
+  test('重新提交 2xx 但响应无法解析：标明写入已发生且不再发关联人请求', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      if (request.url.path == '/api/tasks/55/resubmit') {
+        return jsonResponse(<String, Object?>{});
+      }
+      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final TaskDetailApiRepository repository = TaskDetailApiRepository(api);
+
+    await expectLater(
+      repository.resubmitTask(
+        '55',
+        TaskDetailDraft(
+          name: '重提但无法读取结果',
+          detail: '',
+          startAt: DateTime(2026, 10, 1),
+          deadline: DateTime(2026, 10, 2),
+          assignees: const <TaskPerson>[TaskPerson(id: '9', name: '新关联人')],
+        ),
+      ),
+      throwsA(
+        isA<TaskDetailFailure>()
+            .having(
+              (TaskDetailFailure f) => f.partialSaved,
+              'partialSaved',
+              isTrue,
+            )
+            .having(
+              (TaskDetailFailure f) => f.userMessage,
+              'message',
+              contains('已重新提交'),
+            ),
+      ),
+    );
+    expect(harness.requests.map((r) => '${r.method} ${r.url.path}'), <String>[
+      'POST /api/tasks/55/resubmit',
+    ]);
+  });
+
+  test('仅替换关联人 2xx 后详情刷新失败：标明关联人已保存', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      if (request.url.path == '/api/tasks/55/assignees') {
+        return jsonResponse(
+          taskJson(creatorId: 42, status: 'IN_PROGRESS', assignees: <int>[9]),
+        );
+      }
+      if (request.url.path == '/api/users/42') {
+        return jsonResponse(userJson(42, '本人', '部门老总'));
+      }
+      if (request.url.path == '/api/users/9') {
+        return errorResponse(500, code: 'INTERNAL_ERROR', message: '人员读取失败');
+      }
+      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final TaskDetailApiRepository repository = TaskDetailApiRepository(api);
+
+    await expectLater(
+      repository.replaceAssignees('55', const <TaskPerson>[
+        TaskPerson(id: '9', name: '新关联人'),
+      ]),
+      throwsA(
+        isA<TaskDetailFailure>()
+            .having(
+              (TaskDetailFailure f) => f.partialSaved,
+              'partialSaved',
+              isTrue,
+            )
+            .having(
+              (TaskDetailFailure f) => f.userMessage,
+              'message',
+              contains('关联人已保存'),
+            )
+            .having(
+              (TaskDetailFailure f) => f.userMessage,
+              'not unchanged',
+              isNot(contains('没有变更')),
+            ),
+      ),
+    );
+    expect(
+      harness.requests
+          .where((r) => r.method != 'GET')
+          .map((r) => '${r.method} ${r.url.path}'),
+      <String>['PUT /api/tasks/55/assignees'],
+    );
+  });
+
   test('任务详情 404 与权限失败映射为不同领域失败', () async {
     var notFound = true;
     final FieldApiTestHarness harness = FieldApiTestHarness((

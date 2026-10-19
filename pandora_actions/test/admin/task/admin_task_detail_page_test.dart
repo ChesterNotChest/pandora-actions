@@ -272,6 +272,8 @@ void main() {
       actor: adminActor,
       tasks: <TaskView>[sampleTask(id: 't1', name: '原名', creatorId: 'u-staff')],
     );
+    repository.updateReturnsStatusChange = true;
+    repository.updateStatusOverride = TaskStatus.pendingReview;
     await pumpDetail(
       tester,
       repository: repository,
@@ -300,7 +302,8 @@ void main() {
     );
     await pumpFrames(tester, frames: 4);
 
-    expect(repository.calls.contains('resubmit'), isTrue);
+    expect(repository.calls.contains('update'), isTrue);
+    expect(repository.calls.contains('resubmit'), isFalse);
     expect(find.text('改名后的任务'), findsWidgets);
     expect(find.textContaining('当前状态：待审核'), findsOneWidget);
     // 回到只读详情。

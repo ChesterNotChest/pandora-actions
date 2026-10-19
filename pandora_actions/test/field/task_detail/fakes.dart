@@ -60,6 +60,10 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
   final Map<String, TaskDetailFailure> failAction =
       <String, TaskDetailFailure>{};
 
+  /// 这些动作先写入服务端状态、再抛出对应失败，用于验证部分提交后的基线刷新
+  /// 与「只重试剩余阶段」。未列出的动作在写入前抛出。
+  final Set<String> partialAfterWrite = <String>{};
+
   /// 重新提交时服务端给出的新状态：默认需要审核（待审核）；
   /// 设为 [TaskStatus.ongoing] 可模拟创建者当前为管理员或创始人的免审核结果。
   TaskStatus resubmitStatus = TaskStatus.pendingReview;
@@ -119,16 +123,21 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     final Completer<void>? gate = actionGate;
     if (gate != null) await gate.future;
     final TaskDetailFailure? failure = failAction['resubmit'];
-    if (failure != null) throw failure;
+    final bool partial =
+        failure != null && partialAfterWrite.contains('resubmit');
+    if (failure != null && !partial) throw failure;
     view = view.copyWith(
       name: draft.name.trim(),
       detail: draft.detail,
       startAt: draft.startAt,
       deadline: draft.deadline,
-      assignees: draft.assignees,
+      // 内容端点不携带关联人；只有整体成功（适配器已走完第二段）才把
+      // 关联人也视为已保存。部分写入时保留旧关联人。
+      assignees: partial ? view.assignees : draft.assignees,
       status: resubmitStatus,
       clearCompletedAt: true,
     );
+    if (partial) throw failure;
     return view;
   }
 
@@ -157,14 +166,16 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     final Completer<void>? gate = actionGate;
     if (gate != null) await gate.future;
     final TaskDetailFailure? failure = failAction['edit'];
-    if (failure != null) throw failure;
+    final bool partial = failure != null && partialAfterWrite.contains('edit');
+    if (failure != null && !partial) throw failure;
     view = view.copyWith(
       name: draft.name.trim(),
       detail: draft.detail,
       startAt: draft.startAt,
       deadline: draft.deadline,
-      assignees: draft.assignees,
+      assignees: partial ? view.assignees : draft.assignees,
     );
+    if (partial) throw failure;
     return view;
   }
 
@@ -177,8 +188,11 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     final Completer<void>? gate = actionGate;
     if (gate != null) await gate.future;
     final TaskDetailFailure? failure = failAction['assignees'];
-    if (failure != null) throw failure;
+    final bool partial =
+        failure != null && partialAfterWrite.contains('assignees');
+    if (failure != null && !partial) throw failure;
     view = view.copyWith(assignees: assignees);
+    if (partial) throw failure;
     return view;
   }
 

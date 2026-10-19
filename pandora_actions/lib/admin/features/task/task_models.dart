@@ -354,6 +354,10 @@ class TaskDraft {
     return original.length != current.length || !original.containsAll(current);
   }
 
+  /// 是否只改了关联人：只替换关系，不重写内容、不触发重审。
+  bool hasOnlyAssigneeChangesComparedTo(TaskView task) =>
+      !hasKeyContentChangesComparedTo(task) && hasAnyChangesComparedTo(task);
+
   /// 未保存编辑指纹：刷新时据此判断「本地是否有改动」。
   String get fingerprint => <String>[
     trimmedName,

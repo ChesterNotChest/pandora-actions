@@ -190,7 +190,7 @@ void main() {
     final result = await repository.updateTask(
       '5',
       TaskDraft(
-        name: '目标拆解任务',
+        name: '修订后的任务',
         detail: '把目标拆成可执行步骤',
         startAt: DateTime(2026, 10, 1, 9),
         endAt: DateTime(2026, 10, 5, 18),
@@ -210,7 +210,8 @@ void main() {
     expect(editBody.containsKey('status'), isFalse);
   });
 
-  TaskDraft editDraft({
+  /// 内容与当前详情完全相同，只用于验证「仅关联人变化」不会重写内容。
+  TaskDraft assigneeOnlyDraft({
     List<String> relatedUserIds = const <String>['2', '3'],
   }) => TaskDraft(
     name: '目标拆解任务',
@@ -219,6 +220,201 @@ void main() {
     endAt: DateTime(2026, 10, 5, 18),
     relatedUserIds: relatedUserIds,
   );
+
+  test('仅修改关联人：只调用关联人端点，不重写任务内容', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/users') return usersResponse(request);
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5/assignees' &&
+          request.method == 'PUT') {
+        expect(requestJson(request)['userIds'], <int>[2, 3]);
+        return ok(detail(status: 'PENDING_REVIEW', assignees: <int>[2, 3]));
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    final result = await repository.updateTask('5', assigneeOnlyDraft());
+
+    expect(result.task.status, TaskStatus.pendingReview);
+    expect(result.task.relatedUsers.map((u) => u.userId), <String>['2', '3']);
+    expect(
+      backend.requests
+          .where((request) => request.method != 'GET')
+          .map((request) => '${request.method} ${request.url.path}'),
+      <String>['PUT /api/tasks/5/assignees'],
+    );
+    expect(
+      backend.requests.where(
+        (request) =>
+            request.method == 'PUT' && request.url.path == '/api/tasks/5',
+      ),
+      isEmpty,
+    );
+  });
+
+  test('仅修改关联人失败：不标记内容已保存', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5/assignees') {
+        return apiFail('INTERNAL_ERROR', '关联人保存失败', status: 500);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.updateTask('5', assigneeOnlyDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isFalse)
+            .having(
+              (failure) => failure.writeConfirmed,
+              'writeConfirmed',
+              isFalse,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              contains('数据没有变更'),
+            ),
+      ),
+    );
+
+    expect(
+      backend.requests.map(
+        (request) => '${request.method} ${request.url.path}',
+      ),
+      <String>['GET /api/tasks/5', 'PUT /api/tasks/5/assignees'],
+    );
+  });
+
+  test('仅修改关联人 2xx 后人员目录刷新失败：标明写入已发生', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5' && request.method == 'GET') {
+        return ok(detail(assignees: <int>[2]));
+      }
+      if (request.url.path == '/api/tasks/5/assignees') {
+        return ok(detail(assignees: <int>[2, 3]));
+      }
+      if (request.url.path == '/api/users') {
+        return apiFail('INTERNAL_ERROR', '人员目录读取失败', status: 500);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.updateTask('5', assigneeOnlyDraft()),
+      throwsA(
+        isA<TaskFailure>()
+            .having((failure) => failure.partialSaved, 'partialSaved', isFalse)
+            .having(
+              (failure) => failure.writeConfirmed,
+              'writeConfirmed',
+              isTrue,
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              contains('任务已保存'),
+            )
+            .having(
+              (failure) => failure.displayMessage,
+              'not unchanged',
+              isNot(contains('数据没有变更')),
+            ),
+      ),
+    );
+
+    expect(
+      backend.requests.map(
+        (request) => '${request.method} ${request.url.path}',
+      ),
+      <String>[
+        'GET /api/tasks/5',
+        'PUT /api/tasks/5/assignees',
+        'GET /api/users',
+      ],
+    );
+  });
+
+  TaskDraft editDraft({
+    List<String> relatedUserIds = const <String>['2', '3'],
+  }) => TaskDraft(
+    name: '修订后的任务',
+    detail: '把目标拆成可执行步骤',
+    startAt: DateTime(2026, 10, 1, 9),
+    endAt: DateTime(2026, 10, 5, 18),
+    relatedUserIds: relatedUserIds,
+  );
+
+  test('仅替换关联人端点：不发内容 PUT、不读取任务详情', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/users') return usersResponse(request);
+      if (request.url.path == '/api/tasks/5/assignees' &&
+          request.method == 'PUT') {
+        expect(requestJson(request)['userIds'], <int>[2, 3]);
+        return ok(detail(status: 'PENDING_REVIEW', assignees: <int>[2, 3]));
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    final result = await repository.replaceAssignees('5', <String>['2', '3']);
+
+    expect(result.task.status, TaskStatus.pendingReview);
+    expect(result.task.relatedUsers.map((u) => u.userId), <String>['2', '3']);
+    expect(
+      backend.requests
+          .where((request) => request.method != 'GET')
+          .map((request) => '${request.method} ${request.url.path}'),
+      <String>['PUT /api/tasks/5/assignees'],
+    );
+    expect(
+      backend.requests.where(
+        (request) =>
+            request.method == 'GET' && request.url.path == '/api/tasks/5',
+      ),
+      isEmpty,
+    );
+  });
+
+  test('仅替换关联人 2xx 后人员目录刷新失败：标明写入已发生', () async {
+    backend.handler = (http.Request request) async {
+      if (request.url.path == '/api/tasks/5/assignees') {
+        return ok(detail(assignees: <int>[2, 3]));
+      }
+      if (request.url.path == '/api/users') {
+        return apiFail('INTERNAL_ERROR', '人员目录读取失败', status: 500);
+      }
+      return apiFail('NOT_FOUND', 'unexpected ${request.url}');
+    };
+
+    await expectLater(
+      repository.replaceAssignees('5', <String>['2', '3']),
+      throwsA(
+        isA<TaskFailure>()
+            .having(
+              (failure) => failure.writeConfirmed,
+              'writeConfirmed',
+              isTrue,
+            )
+            .having((failure) => failure.partialSaved, 'partialSaved', isFalse)
+            .having(
+              (failure) => failure.displayMessage,
+              'displayMessage',
+              contains('任务已保存'),
+            ),
+      ),
+    );
+    expect(
+      backend.requests
+          .where((request) => request.method != 'GET')
+          .map((request) => '${request.method} ${request.url.path}'),
+      <String>['PUT /api/tasks/5/assignees'],
+    );
+  });
 
   test('内容更新成功后关联人 PUT 500：标记部分提交且不重发', () async {
     var assigneeCalls = 0;

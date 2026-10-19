@@ -254,6 +254,8 @@ void main() {
       actor: adminActor,
       tasks: <TaskView>[sampleTask(id: 'a', name: '原名', creatorId: 'u-staff')],
     );
+    repository.updateReturnsStatusChange = true;
+    repository.updateStatusOverride = TaskStatus.pendingReview;
     await pumpTaskPage(tester, repository: repository, actor: adminActor);
 
     await tapVisible(tester, buttonIn(rowOf('a'), '编辑'));
@@ -282,8 +284,8 @@ void main() {
     );
     await pumpFrames(tester);
 
-    expect(repository.calls.contains('resubmit'), isTrue);
-    expect(repository.calls.contains('update'), isFalse);
+    expect(repository.calls.contains('update'), isTrue);
+    expect(repository.calls.contains('resubmit'), isFalse);
     expect(find.textContaining('当前状态：待审核'), findsOneWidget);
     expect(
       find.descendant(of: rowOf('a'), matching: find.text('待审核')),

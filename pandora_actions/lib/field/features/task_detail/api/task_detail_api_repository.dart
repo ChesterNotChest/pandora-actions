@@ -88,6 +88,7 @@ class TaskDetailApiRepository
   @override
   Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft) async {
     final gen.TaskDetailResponse updated;
+    var contentWriteSucceeded = false;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -102,6 +103,9 @@ class TaskDetailApiRepository
           ),
         ),
       );
+      // invoke 返回即代表内容已由服务端接受；之后的解析失败也必须按
+      // 「已保存但无法确认/刷新」处理，不能再说内容没有写入。
+      contentWriteSucceeded = true;
       final gen.TaskSubmissionResponse result =
           FieldApiMapping.decode<gen.TaskSubmissionResponse>(
             raw,
@@ -116,8 +120,13 @@ class TaskDetailApiRepository
       }
       updated = task;
     } catch (error) {
-      // 第一步被服务端拒绝：没有任何内容已保存，不能标 partialSaved。
-      throw _failure(error);
+      // 第一步被服务端拒绝：没有任何内容已保存，不能标 partialSaved；
+      // 已返回 2xx 而解析失败则必须标明写入已经发生。
+      throw _writeFailure(
+        error,
+        writeSucceeded: contentWriteSucceeded,
+        message: '任务内容已保存，但保存结果无法读取；请重新读取确认后再继续。',
+      );
     }
     return _afterContentSaved(taskId, updated, draft);
   }
@@ -136,6 +145,7 @@ class TaskDetailApiRepository
     TaskDetailDraft draft,
   ) async {
     final gen.TaskDetailResponse updated;
+    var contentWriteSucceeded = false;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -150,6 +160,8 @@ class TaskDetailApiRepository
           ),
         ),
       );
+      // 重提 2xx 后状态迁移已经发生；后续解析失败同样必须标明写入已发生。
+      contentWriteSucceeded = true;
       final gen.TaskSubmissionResponse result =
           FieldApiMapping.decode<gen.TaskSubmissionResponse>(
             raw,
@@ -164,8 +176,13 @@ class TaskDetailApiRepository
       }
       updated = task;
     } catch (error) {
-      // 重提请求本身被拒绝：任务状态/内容未提交，不能标 partialSaved。
-      throw _failure(error);
+      // 重提请求本身被拒绝：任务状态/内容未提交；已返回 2xx 而解析失败则
+      // 必须按已写入处理，不能让调用方误以为可以安全重提。
+      throw _writeFailure(
+        error,
+        writeSucceeded: contentWriteSucceeded,
+        message: '任务已重新提交，但保存结果无法读取；请重新读取确认后再继续。',
+      );
     }
     return _afterContentSaved(taskId, updated, draft);
   }
@@ -189,6 +206,9 @@ class TaskDetailApiRepository
       }
       return await _view(updated);
     } on TaskDetailFailure catch (failure) {
+      // 第二阶段自己已经确认过写入（例如 2xx 后刷新失败）：不要再用
+      // 「关联人员更新未完成」覆盖它的真实结果。
+      if (failure.partialSaved) rethrow;
       throw _partialFailure(failure, assigneeStep: assigneeStep);
     } catch (error) {
       throw _partialFailure(_failure(error), assigneeStep: assigneeStep);
@@ -214,6 +234,7 @@ class TaskDetailApiRepository
     String taskId,
     List<TaskPerson> assignees,
   ) async {
+    var writeSucceeded = false;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -223,6 +244,9 @@ class TaskDetailApiRepository
           body: gen.TaskAssigneesRequest(userIds: _idsOf(assignees)),
         ),
       );
+      // 关联人端点 2xx 后关系已经写入；后续姓名读取/详情刷新失败只能报
+      // 「已保存但刷新未完成」，不能报成关联人没有更新。
+      writeSucceeded = true;
       return await _view(
         FieldApiMapping.decode<gen.TaskDetailResponse>(
           raw,
@@ -231,7 +255,11 @@ class TaskDetailApiRepository
         ),
       );
     } catch (error) {
-      throw _failure(error);
+      throw _writeFailure(
+        error,
+        writeSucceeded: writeSucceeded,
+        message: '关联人已保存，但任务详情刷新未完成；请重新读取确认。',
+      );
     }
   }
 
@@ -491,6 +519,21 @@ class TaskDetailApiRepository
     final int a = _level(actor);
     final int c = _level(creator);
     return a >= 0 && c >= 0 && a > c;
+  }
+
+  TaskDetailFailure _writeFailure(
+    Object error, {
+    required bool writeSucceeded,
+    required String message,
+  }) {
+    final TaskDetailFailure failure = _failure(error);
+    if (!writeSucceeded || failure.partialSaved) return failure;
+    return TaskDetailFailure(
+      failure.kind,
+      message: message,
+      fieldErrors: failure.fieldErrors,
+      partialSaved: true,
+    );
   }
 
   TaskDetailFailure _failure(Object error) {

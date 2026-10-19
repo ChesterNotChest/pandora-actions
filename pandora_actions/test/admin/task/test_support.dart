@@ -152,12 +152,24 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
 
   int _seq = 0;
 
-  Future<void> _before(String operation) async {
+  Future<Object?> _before(
+    String operation, {
+    bool deferConfirmedWrite = false,
+  }) async {
     calls.add(operation);
     final Completer<void>? pending = gate;
     if (pending != null) await pending.future;
     final Object? failure = failures[operation];
-    if (failure != null) throw failure;
+    if (failure != null) {
+      // 部分写入/写入已确认的失败发生在服务端接受第一阶段之后：先应用状态，
+      // 再抛出，才能让控制器用真实基线继续重试。
+      final bool deferred =
+          deferConfirmedWrite &&
+          failure is TaskFailure &&
+          (failure.partialSaved || failure.writeConfirmed);
+      if (!deferred) throw failure;
+    }
+    return failure;
   }
 
   int _indexOf(String taskId) {
@@ -258,17 +270,40 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
 
   @override
   Future<TaskMutationResult> updateTask(String taskId, TaskDraft draft) async {
-    await _before('update');
+    final Object? deferredFailure = await _before(
+      'update',
+      deferConfirmedWrite: true,
+    );
     final int index = _indexOf(taskId);
     final TaskView current = tasks[index];
-    // 一般编辑只改内容：状态保持不变（这与 backend--task 的合同一致）。
+    // partialSaved 表示内容阶段已保存、关联人阶段失败：基线只应用内容，
+    // 保留旧关联人，才能验证「下一步只重试关联人」。writeConfirmed 则表示
+    // 两个阶段都已发出，只是刷新失败。
+    final bool assigneesFailed =
+        deferredFailure is TaskFailure && deferredFailure.partialSaved;
     final TaskView next = current.copyWith(
       name: draft.name.trim(),
       detail: draft.detail,
       startAt: draft.startAt,
       endAt: draft.endAt,
-      relatedUsers: _relatedOf(draft),
+      relatedUsers: assigneesFailed ? current.relatedUsers : _relatedOf(draft),
       status: updateReturnsStatusChange ? updateStatusOverride : current.status,
+    );
+    tasks[index] = next;
+    if (deferredFailure != null) throw deferredFailure;
+    return TaskMutationResult(task: next);
+  }
+
+  @override
+  Future<TaskMutationResult> replaceAssignees(
+    String taskId,
+    List<String> relatedUserIds,
+  ) async {
+    await _before('assignees');
+    final int index = _indexOf(taskId);
+    final TaskView current = tasks[index];
+    final TaskView next = current.copyWith(
+      relatedUsers: relatedUserIds.map(_personOf).toList(growable: false),
     );
     tasks[index] = next;
     return TaskMutationResult(task: next);
@@ -279,18 +314,24 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
     String taskId,
     TaskDraft draft,
   ) async {
-    await _before('resubmit');
+    final Object? deferredFailure = await _before(
+      'resubmit',
+      deferConfirmedWrite: true,
+    );
     final int index = _indexOf(taskId);
     final TaskView current = tasks[index];
+    final bool assigneesFailed =
+        deferredFailure is TaskFailure && deferredFailure.partialSaved;
     final TaskView next = current.copyWith(
       name: draft.name.trim(),
       detail: draft.detail,
       startAt: draft.startAt,
       endAt: draft.endAt,
-      relatedUsers: _relatedOf(draft),
+      relatedUsers: assigneesFailed ? current.relatedUsers : _relatedOf(draft),
       status: resubmitOutcome,
     );
     tasks[index] = next;
+    if (deferredFailure != null) throw deferredFailure;
     return TaskMutationResult(task: next);
   }
 
