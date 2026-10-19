@@ -370,6 +370,40 @@ void main() {
       expect(controller.draftErrors, isEmpty);
     });
 
+    test('留空电话/MBTI 清除，年龄留空保留并回读服务端原值', () async {
+      final FakeProfileRepository repo = FakeProfileRepository(
+        user: userZhang(age: 30, phone: '+86 138-0000-0000', mbti: 'INTJ'),
+      );
+      final FieldProfileController controller = controllerWith(
+        repository: repo,
+      );
+
+      controller.setVisible(true);
+      await settleAsync();
+      controller.beginEdit();
+      controller.updateDraft(
+        const ProfileDraft(name: '张三', ageText: '', phone: '', mbti: ''),
+      );
+      expect(controller.draftDirty, isTrue);
+
+      final bool ok = await controller.saveProfile();
+
+      expect(ok, isTrue);
+      // 请求形状：电话/MBTI 空文本（清除），年龄 null（保留）。
+      expect(repo.lastDraft?.age, isNull);
+      expect(repo.lastDraft?.phone, '');
+      expect(repo.lastDraft?.mbti, '');
+      // 回读一致性：服务端保留 30，页面不把它说成已清空，也不显示 0。
+      expect(controller.user?.age, 30);
+      expect(controller.user?.phone, isNull);
+      expect(controller.user?.mbti, isNull);
+      expect(controller.draft.ageText, '30');
+      expect(controller.draft.phone, '');
+      expect(controller.draft.mbti, '');
+      expect(controller.draftDirty, isFalse);
+      expect(controller.savePhase, ProfileSubmitPhase.succeeded);
+    });
+
     test('校验失败不发请求，草稿保留并给出字段文字', () async {
       final FakeProfileRepository repo = FakeProfileRepository();
       final FieldProfileController controller = controllerWith(

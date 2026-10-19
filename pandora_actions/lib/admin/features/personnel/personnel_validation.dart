@@ -8,9 +8,9 @@ import 'personnel_models.dart';
 ///
 /// 保留的结构检查：
 /// - 姓名：必填（去首尾空白后非空）、单行；**不设长度上限**；
-/// - 年龄：可留空；填写时必须是**非负整数**；**不设上限**；
+/// - 年龄：可留空；填写时必须是**非负整数**；**不设上限**；变更时留空保留原值；
 /// - 电话号码：可留空；按文本原样保存，保留前导零与国际区号，**不做整数转换**，
-///   也**不限制字符集与长度**；
+///   也**不限制字符集与长度**；变更时留空清除；
 /// - 职位：必填（记录的身份事实，五个取值之一）；
 /// - MBTI：可留空；填写时必须是标准 **16 型之一**。
 class PersonnelValidation {
@@ -46,7 +46,10 @@ class PersonnelValidation {
     return null;
   }
 
-  /// 解析年龄；留空或非整数返回 `null`（留空表示未填写）。
+  /// 解析年龄；留空或非整数返回 `null`。
+  ///
+  /// 新增时 `null` 表示未填写；变更时 `null` 由服务端按 Q-117 保留原年龄，
+  /// 不能被解释为清空，也不能改写为 `0`。
   static int? parseAge(String raw) {
     final String value = raw.trim();
     if (!_digitsOnly.hasMatch(value)) return null;

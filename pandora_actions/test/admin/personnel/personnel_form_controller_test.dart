@@ -66,7 +66,7 @@ void main() {
       expect(
         form.fieldError(PersonnelField.age),
         isNull,
-        reason: '年龄留空属于允许输入（Q-97：可空口径未确认，不自行阻断）',
+        reason: '年龄留空属于允许输入（Q-117：留空表示保留原年龄，不自行阻断）',
       );
       expect(
         form.fieldError(PersonnelField.phone),
@@ -173,7 +173,7 @@ void main() {
       expect(repository.records.single.mbti, isNull);
     });
 
-    test('清空年龄会写回未填写（可空口径未确认，允许留空）', () async {
+    test('年龄留空保存：请求为 null，服务端保留原年龄并回读', () async {
       final Personnel person = testPersonnel(id: 'u-9', age: 33);
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[person],
@@ -187,10 +187,40 @@ void main() {
 
       expect(form.values.age, '33');
       form.updateAge('');
-      await form.submit();
+      final PersonnelFormResult? result = await form.submit();
 
       expect(repository.lastUpdateDraft!.age, isNull);
-      expect(repository.records.single.age, isNull);
+      expect(repository.records.single.age, 33, reason: 'null 表示保留，不是清空');
+      expect(result?.personnel.age, 33, reason: '保存结果回读保留的原年龄');
+      expect(form.values.age, '', reason: '表单只记录本次输入，不伪造已清空/已改值');
+    });
+
+    test('电话与 MBTI 留空保存：清除并回读未填写，不新增清空入口', () async {
+      final Personnel person = testPersonnel(
+        id: 'u-10',
+        phone: '010-1234',
+        mbti: MbtiType.intj,
+      );
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[person],
+      );
+      final PersonnelFormController form = PersonnelFormController(
+        repository: repository,
+        access: PersonnelAccess.forOperator(adminViewer),
+        editing: person,
+      );
+      addTearDown(form.dispose);
+
+      form.updatePhone('');
+      form.updateMbti(null);
+      final PersonnelFormResult? result = await form.submit();
+
+      expect(repository.lastUpdateDraft!.phone, isEmpty);
+      expect(repository.lastUpdateDraft!.mbti, isNull);
+      expect(result?.personnel.phone, isEmpty);
+      expect(result?.personnel.mbti, isNull);
+      expect(repository.records.single.phone, isEmpty);
+      expect(repository.records.single.mbti, isNull);
     });
   });
 

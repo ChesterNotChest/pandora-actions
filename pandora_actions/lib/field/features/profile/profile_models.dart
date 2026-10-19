@@ -174,8 +174,12 @@ class ProfileDraft {
   /// MBTI 原文；大写化的读法见 [normalizedMbti]。
   final String mbti;
 
+  /// 年龄的提交值。留空为 `null`：按 Q-117 已确认语义，保存时保留原年龄
+  /// （不能把 `null` 当作清空，也不能用 `0` 当哨兵）。
   int? get age => int.tryParse(ageText.trim());
 
+  /// MBTI 的规范读法；留空为 `null`。更新适配器必须把留空转换为空文本提交，
+  /// 因为后端把 `null` 视为「不修改」，空文本才表示清除。
   String? get normalizedMbti {
     final String value = mbti.trim().toUpperCase();
     return value.isEmpty ? null : value;

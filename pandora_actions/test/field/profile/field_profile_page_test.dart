@@ -599,6 +599,36 @@ void main() {
       expect(find.text('张三丰'), findsWidgets);
     });
 
+    testWidgets('留空电话/MBTI 清除，年龄留空回读保留的原年龄，不出现额外清空入口', (tester) async {
+      final FakeProfileRepository repo = FakeProfileRepository();
+      await pumpProfile(tester, repository: repo);
+      await openEdit(tester);
+
+      await tester.enterText(find.byKey(ProfileEditSection.ageFieldKey), '');
+      await tester.enterText(find.byKey(ProfileEditSection.phoneFieldKey), '');
+      await tester.enterText(find.byKey(ProfileEditSection.mbtiFieldKey), '');
+      await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(repo.updateCalls, 1);
+      expect(repo.lastDraft?.age, isNull, reason: '年龄留空提交 null 表示保留');
+      expect(repo.lastDraft?.phone, '', reason: '电话留空提交空文本表示清除');
+      expect(repo.lastDraft?.mbti, '', reason: 'MBTI 留空提交空文本表示清除');
+      expect(find.byKey(ProfileEditSection.saveSuccessKey), findsOneWidget);
+      expect(find.byKey(ProfileEditSection.saveErrorKey), findsNothing);
+
+      // 服务端保留了原年龄：输入框与概览都回读 30，而不是伪装成已清空或 0。
+      expect(fieldText(tester, ProfileEditSection.ageFieldKey), '30');
+      expect(fieldText(tester, ProfileEditSection.phoneFieldKey), '');
+      expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), '');
+      expect(find.text('清空'), findsNothing);
+      expect(find.byTooltip('清空'), findsNothing);
+
+      await tapHeaderBack(tester);
+      expect(find.text('30'), findsWidgets);
+      expect(find.text('未填写'), findsWidgets);
+    });
+
     testWidgets('校验失败不发请求，并聚焦枚举顺序里第一个出错字段', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);

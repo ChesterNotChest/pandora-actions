@@ -473,6 +473,52 @@ void main() {
       expect(find.text('资料已保存。'), findsOneWidget);
       expect(find.text('+86 010-0002'), findsWidgets);
     });
+
+    testWidgets('留空电话/MBTI 清除，年龄留空回读保留的原年龄', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(
+            id: 'u-1',
+            name: '张三',
+            age: 30,
+            position: PositionName.staff,
+            phone: '010-0001',
+            mbti: MbtiType.intj,
+          ),
+        ],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('查看'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('编辑资料'));
+      await pumpFrames(tester);
+
+      await tester.enterText(find.byKey(const Key('personnel-form-age')), '');
+      await tester.enterText(find.byKey(const Key('personnel-form-phone')), '');
+      await tester.tap(find.byKey(const Key('personnel-form-mbti')));
+      await pumpFrames(tester);
+      await tester.tap(find.text('未填写').hitTestable().last);
+      await pumpFrames(tester);
+      await tester.tap(find.text('保存'));
+      await pumpFrames(tester);
+
+      expect(repository.updateCallCount, 1);
+      expect(repository.lastUpdateDraft!.age, isNull);
+      expect(repository.lastUpdateDraft!.phone, isEmpty);
+      expect(repository.lastUpdateDraft!.mbti, isNull);
+      // 服务端保留原年龄，详情按保存响应回读 30；电话/MBTI 显示未填写。
+      expect(find.text('资料已保存。'), findsOneWidget);
+      expect(find.text('30'), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('未填写'),
+        ),
+        findsNWidgets(2),
+      );
+      expect(find.text('清空'), findsNothing);
+    });
   });
 
   group('读取失败与权限态', () {

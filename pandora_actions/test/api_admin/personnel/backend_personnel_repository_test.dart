@@ -161,7 +161,7 @@ void main() {
     expect(body.containsKey('password'), isFalse);
   });
 
-  test('变更资料不提交登录名与密码，清空电话/MBTI 用空串表达', () async {
+  test('变更资料：电话/MBTI 用空串清除，年龄 null 保留并回读原年龄', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'userId': 9,
       'username': 'new-user',
@@ -177,21 +177,22 @@ void main() {
       userId: '9',
       draft: const PersonnelDraft(
         name: '新名字',
-        age: 25,
         position: PositionName.staff,
         phone: '',
       ),
     );
 
     expect(updated.name, '新名字');
+    expect(updated.age, 25, reason: '请求 age=null，服务端保留原年龄，详情回读 25');
     expect(updated.phone, '');
     expect(updated.mbti, isNull);
     final body = requestJson(backend.requests.single);
     expect(body['realName'], '新名字');
     expect(body.containsKey('username'), isFalse);
     expect(body.containsKey('password'), isFalse);
-    expect(body['phone'], '');
-    expect(body['mbti'], '');
+    expect(body['phone'], '', reason: '清空电话必须发空串；null 会被后端当成保留');
+    expect(body['mbti'], '', reason: '清空 MBTI 必须发空串；null 会被后端当成保留');
+    expect(body['age'], isNull, reason: '年龄没有清除语义，也不能造 0 哨兵');
   });
 
   test('离职保留记录并返回 DISABLED；重置密码交付一次性凭据', () async {

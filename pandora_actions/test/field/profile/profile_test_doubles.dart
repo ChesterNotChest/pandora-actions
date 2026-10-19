@@ -82,12 +82,13 @@ class FakeProfileRepository implements ProfileRepository {
     if (gate != null) await gate.future;
     final Object? error = updateError;
     if (error != null) throw error;
+    // 按 Q-117 的真实后端语义模拟：电话/MBTI 留空清除；年龄留空保留原值。
     _user = ProfileUser(
       id: _user.id,
       name: draft.name.trim(),
-      age: draft.age,
+      age: draft.ageText.trim().isEmpty ? _user.age : draft.age,
       positionName: _user.positionName,
-      phone: draft.phone.trim(),
+      phone: draft.phone.trim().isEmpty ? null : draft.phone.trim(),
       mbti: draft.normalizedMbti,
     );
     return _user;

@@ -130,7 +130,7 @@ void main() {
       expect(cleared.position, person.position);
     });
 
-    test('年龄可未填写，也可清空（可空口径未确认，不自行要求必填）', () {
+    test('年龄可未填写；copyWith 的 null 保留原值，不把年龄解释为可清空', () {
       const Personnel withoutAge = Personnel(
         id: 'u-4',
         name: '钱七',
@@ -140,14 +140,14 @@ void main() {
       expect(withoutAge.age, isNull);
       expect(withoutAge.phone, isEmpty);
 
-      final Personnel cleared = const Personnel(
+      final Personnel retained = const Personnel(
         id: 'u-5',
         name: '孙八',
         age: 30,
         position: PositionName.staff,
         phone: '010-1',
-      ).copyWith(clearAge: true);
-      expect(cleared.age, isNull);
+      ).copyWith(age: null);
+      expect(retained.age, 30);
     });
 
     test('相等性覆盖全部字段', () {

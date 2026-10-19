@@ -258,10 +258,11 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           userId: _id(userId),
           body: UpdateRequest(
             realName: draft.name.trim(),
+            // 年龄 null 表示保留原值（Q-117）：年龄没有清除语义，也不造 0 哨兵。
             age: draft.age,
             position: draft.position.label,
             // 服务端以 null 表示「不修改」，因此清除电话/MBTI 必须发空串。
-            phone: draft.phone,
+            phone: draft.phone.trim(),
             mbti: draft.mbti?.label ?? '',
           ),
         ),

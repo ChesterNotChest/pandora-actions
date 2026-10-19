@@ -133,11 +133,11 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
     if (index < 0) {
       throw const PersonnelFailure(PersonnelFailureKind.notFound);
     }
-    // 留空表示未填写：年龄与 MBTI 都要能写回空值。
+    // 按 Q-117 的真实后端语义模拟：电话/MBTI 留空清除；年龄 null 保留原值。
+    // 不能把 draft.age == null 解释为清空，也不能回落成 0。
     final Personnel updated = records[index].copyWith(
       name: draft.name,
       age: draft.age,
-      clearAge: draft.age == null,
       position: draft.position,
       phone: draft.phone,
       mbti: draft.mbti,

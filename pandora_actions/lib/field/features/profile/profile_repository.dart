@@ -19,6 +19,7 @@ abstract interface class ProfileRepository {
   /// 写入本人可改字段（姓名、年龄、电话号码、MBTI）。
   ///
   /// 返回服务端确认后的资料；不做本地伪成功。用户 id 与职位名不在草稿内。
+  /// 电话号码与 MBTI 留空表示清除；年龄留空表示保留原年龄，不能清空。
   Future<ProfileUser> updateOwnProfile(ProfileDraft draft);
 
   /// 修改本人密码：必须携带当前密码核验。

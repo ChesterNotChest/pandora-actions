@@ -138,21 +138,58 @@ void main() {
     );
   });
 
-  test('profile 清空后端无法清空的可选字段时明确拒绝，不伪装已清空', () async {
-    final FieldApiTestHarness harness = FieldApiTestHarness((request) async {
-      expect(request.method, 'GET');
-      return jsonResponse(detailJson());
+  test('profile 留空电话/MBTI 提交空串清除，年龄留空提交 null 并回读保留值', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/profile');
+      final Map<String, dynamic> body =
+          jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['realName'], '张三');
+      expect(body.containsKey('age'), isTrue);
+      expect(body['age'], isNull, reason: '年龄留空以 null 表达保留，不能造 0 哨兵');
+      expect(body['phone'], '', reason: '电话清空必须发空串；null 会被后端当成保留');
+      expect(body['mbti'], '', reason: 'MBTI 清空必须发空串；null 会被后端当成保留');
+      return jsonResponse(detailJson(age: 30, phone: null, mbti: null));
     });
     final api = await harness.build();
     addTearDown(harness.dispose);
     final ProfileApiRepository repository = ProfileApiRepository(api);
 
-    await repository.readOwnProfile();
+    final ProfileUser updated = await repository.updateOwnProfile(
+      const ProfileDraft(name: '张三', ageText: '', phone: '', mbti: ''),
+    );
+
+    expect(updated.age, 30, reason: '服务端保留了原年龄，页面应回读 30');
+    expect(updated.phone, isNull);
+    expect(updated.mbti, isNull);
+    expect(harness.requests.length, 1, reason: '清空不应被旧防卫挡下，也不应额外读取一次资料');
+  });
+
+  test('profile 服务端字段错误映射到应用层字段，不丢掉年龄/电话/MBTI', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness(
+      (http.Request request) async => errorResponse(
+        400,
+        code: 'VALIDATION_FAILED',
+        message: '请求参数校验失败',
+        fields: <String, String>{
+          'realName': '姓名不能为空',
+          'age': '年龄取值非法',
+          'phone': '电话号码过长',
+          'mbti': 'MBTI 需为十六型之一',
+        },
+      ),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final ProfileApiRepository repository = ProfileApiRepository(api);
+
     await expectLater(
       repository.updateOwnProfile(
         const ProfileDraft(
           name: '张三',
-          ageText: '',
+          ageText: '999',
           phone: '13800000000',
           mbti: 'INTJ',
         ),
@@ -160,24 +197,17 @@ void main() {
       throwsA(
         isA<ProfileFailure>()
             .having(
-              (ProfileFailure f) => f.kind,
-              'kind',
-              ProfileFailureKind.validation,
-            )
-            .having(
               (ProfileFailure f) => f.fieldErrors.keys,
               'fieldErrors keys',
-              contains('age'),
+              containsAll(<String>['name', 'age', 'phone', 'mbti']),
             )
             .having(
-              (ProfileFailure f) => f.fieldErrors['age'],
-              'age error',
-              '年龄不能留空，请填写或保留原值。',
-            )
-            .having((ProfileFailure f) => f.message, 'message', '请检查标出的字段。'),
+              (ProfileFailure f) => f.fieldErrors['name'],
+              'name error',
+              '姓名不能为空',
+            ),
       ),
     );
-    expect(harness.requests.length, 1);
   });
 
   test('profile 重置密码错误映射为领域失败，不把 401 当成功', () async {
