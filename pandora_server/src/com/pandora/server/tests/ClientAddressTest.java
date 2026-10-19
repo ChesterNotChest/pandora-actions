@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -43,6 +44,19 @@ class ClientAddressTest {
         // 列表外的来源仍用对端地址。
         assertEquals("192.0.2.5",
                 cidr.of(request("192.0.2.5", "203.0.113.9")));
+    }
+
+    @Test
+    @DisplayName("可信代理的 XFF 仅逗号或首段为空时回退对端且不抛异常")
+    void emptyForwardedFirstSegmentFallsBackToRemote() {
+        ClientAddress exact = new ClientAddress("10.1.2.3");
+        String[] forwardedValues = {",", ",,,", ",   ", ", 198.51.100.7"};
+        for (String forwarded : forwardedValues) {
+            String source = assertDoesNotThrow(
+                    () -> exact.of(request("10.1.2.3", forwarded)),
+                    "仅逗号或空首段不应抛异常：" + forwarded);
+            assertEquals("10.1.2.3", source);
+        }
     }
 
     @Test

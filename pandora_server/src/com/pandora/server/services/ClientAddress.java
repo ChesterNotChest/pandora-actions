@@ -41,7 +41,7 @@ public class ClientAddress {
         if (isTrusted(remote)) {
             String forwarded = request.getHeader(FORWARDED_FOR);
             if (forwarded != null && !forwarded.isBlank()) {
-                String first = forwarded.split(",")[0].trim();
+                String first = forwarded.split(",", 2)[0].trim();
                 if (!first.isEmpty()) {
                     return first;
                 }
