@@ -18,7 +18,10 @@ abstract interface class TaskDetailRepository {
   /// 创建任务。创建者由服务端从凭据判定；状态由服务端审核策略判定。
   Future<TaskDetailView> createTask(TaskDetailDraft draft);
 
-  /// 一般编辑：只改名称、详情、起止时间与关联人，不直接改状态。
+  /// 一般编辑：保存名称、详情、起止时间与关联人，不直接指定状态。
+  ///
+  /// 已通过任务的关键内容（不含关联人）变化后是否重新判定由服务端执行；
+  /// 仅关联人变化只更新关系，不触发重判、不改变状态。
   Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft);
 
   /// 审核接受：待审核 → 进行中。仅严格高于创建者职位的上级有资格。
@@ -28,9 +31,13 @@ abstract interface class TaskDetailRepository {
   Future<TaskDetailView> rejectTask(String taskId);
 
   /// 修改并重新提交：已驳回 → 按提交时职位与审核起始层进入待审核或进行中。
+  ///
+  /// 只有关键内容变化时才应调用；仅改关联人不得走这里。
   Future<TaskDetailView> resubmitTask(String taskId, TaskDetailDraft draft);
 
-  /// 整组替换关联人，返回服务端重新判定后的任务详情。
+  /// 整组替换关联人，返回更新后的任务详情。
+  ///
+  /// 关系写入不触发重新提交判定，任务状态保持原值。
   Future<TaskDetailView> replaceAssignees(
     String taskId,
     List<TaskPerson> assignees,

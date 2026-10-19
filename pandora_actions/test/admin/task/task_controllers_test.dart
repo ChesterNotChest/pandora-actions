@@ -417,6 +417,81 @@ void main() {
       controller.dispose();
     });
 
+    test('进行中任务仅改关联人：走一般编辑，不重审且状态保持进行中', () async {
+      final TaskView task = sampleTask(
+        id: 't1',
+        creatorId: 'u-staff',
+        status: TaskStatus.ongoing,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
+      );
+      final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+        actor: staffActor,
+        tasks: <TaskView>[task],
+        members: <TaskAssignee>[
+          member('u-a', '甲', TaskPosition.staff),
+          member('u-b', '乙', TaskPosition.staff),
+        ],
+      );
+      final AdminTaskFormController controller = AdminTaskFormController(
+        repository: repository,
+        actor: staffActor,
+        task: task,
+      );
+      await controller.loadMembers();
+      controller.toggleRelatedUser('u-b');
+
+      expect(controller.plan!.intent, TaskEditIntent.generalEdit);
+      expect(controller.actionLabel, '保存修改');
+      expect(controller.requiresConfirmation, isFalse);
+      expect(await controller.submit(), isTrue);
+
+      expect(repository.calls.contains('update'), isTrue);
+      expect(repository.calls.contains('resubmit'), isFalse);
+      expect(controller.result!.task.status, TaskStatus.ongoing);
+      expect(
+        controller.result!.task.relatedUsers.map(
+          (TaskAssignee person) => person.userId,
+        ),
+        containsAll(<String>['u-a', 'u-b']),
+      );
+      controller.dispose();
+    });
+
+    test('已驳回任务仅改关联人：走一般编辑，不重新提交且仍是已驳回', () async {
+      final TaskView task = sampleTask(
+        id: 't1',
+        creatorId: 'u-staff',
+        status: TaskStatus.rejected,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
+      );
+      final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+        actor: staffActor,
+        tasks: <TaskView>[task],
+        members: <TaskAssignee>[
+          member('u-a', '甲', TaskPosition.staff),
+          member('u-b', '乙', TaskPosition.staff),
+        ],
+      );
+      final AdminTaskFormController controller = AdminTaskFormController(
+        repository: repository,
+        actor: staffActor,
+        task: task,
+      );
+      await controller.loadMembers();
+      controller.setRelatedUsers(<String>['u-b']);
+
+      expect(controller.plan!.intent, TaskEditIntent.generalEdit);
+      expect(controller.actionLabel, '保存修改');
+      expect(controller.requiresConfirmation, isFalse);
+      expect(await controller.submit(), isTrue);
+
+      expect(repository.calls.contains('update'), isTrue);
+      expect(repository.calls.contains('resubmit'), isFalse);
+      expect(controller.result!.task.status, TaskStatus.rejected);
+      expect(controller.result!.task.relatedUsers.single.userId, 'u-b');
+      controller.dispose();
+    });
+
     test('若一般编辑返回了状态变化 → 如实报冲突，不当作成功', () async {
       final TaskView task = sampleTask(
         id: 't1',

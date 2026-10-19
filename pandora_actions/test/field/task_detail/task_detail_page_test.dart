@@ -608,6 +608,30 @@ void main() {
       expect(find.text('重试'), findsOneWidget);
     });
 
+    testWidgets('仅改关联人：按一般编辑保存，不重提且状态保持已驳回', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('移除 李二'));
+      await tester.pumpAndSettle();
+
+      // 标题与提示随本次草稿是否为「仅关联人变化」如实切换。
+      expect(find.text('编辑任务'), findsOneWidget);
+      expect(find.text('仅修改关联人，不会重新提交，任务状态保持不变。'), findsNothing);
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(find.text('已驳回'), findsWidgets);
+      expect(find.text('已保存关联人。'), findsOneWidget);
+      await drainSnackBar(tester);
+    });
+
     testWidgets('非创建者看不到重提入口，也不常驻重复说明', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(

@@ -190,13 +190,17 @@ class AdminTaskPolicy {
 
 /// 一次保存会走哪条应用层动作。
 enum TaskEditIntent {
-  /// 一般编辑：内容变化不触发重新判定（待审核任务只改内容，不改状态）。
+  /// 一般编辑：保存任意改动，但不触发重新判定。
+  ///
+  /// 包括待审核任务的内容修改、已通过任务仅修改关联人，以及已驳回任务仅
+  /// 修改关联人；这些保存都保持原状态。
   generalEdit,
 
-  /// 已通过任务的关键内容变更：重新执行提交判定（可能回到待审核）。
+  /// 已通过任务的关键内容（不含关联人）变更：重新执行提交判定（可能回到
+  /// 待审核）。
   reviseAfterPassed,
 
-  /// 已驳回任务修改并重新提交。
+  /// 已驳回任务修改关键内容并重新提交（显式动作，不与仅改关联人的保存混用）。
   resubmitRejected,
 }
 
@@ -244,9 +248,11 @@ class TaskEditAssessment {
 
 /// 判定本次保存走哪条动作，或在不能保存时给出原因。
 ///
-/// 关键内容 = 名称、详情、关联人、起止时间（`backend--task`）。一般编辑
-/// **不能**改写状态：待审核任务保存后仍是待审核；已通过任务一旦改动关键内容，
-/// 必须走「提交变更并重新审核」而不是通用编辑。
+/// 关键内容 = 名称、详情、起止时间（`backend--task`）。关联人变化也是有效
+/// 编辑，但不属于关键内容：它只更新关系，不触发重判、不改变状态（Q-89）。
+/// 一般编辑**不能**改写状态：待审核任务保存后仍是待审核；已通过任务一旦改动
+/// 关键内容，必须走「提交变更并重新审核」而不是通用编辑；已驳回任务只有
+/// 关键内容变化才重新提交。
 TaskEditAssessment assessTaskEdit({
   required TaskView task,
   required TaskDraft draft,
@@ -267,11 +273,12 @@ TaskEditAssessment assessTaskEdit({
     return const TaskEditAssessment.blocked('任务已关闭，不能再修改。');
   }
 
-  final bool keyContentChanged = !draft.keyContent.sameAs(task.keyContent);
+  final bool anyChanged = draft.hasAnyChangesComparedTo(task);
+  final bool keyContentChanged = draft.hasKeyContentChangesComparedTo(task);
 
   switch (task.status) {
     case TaskStatus.pendingReview:
-      if (!keyContentChanged) {
+      if (!anyChanged) {
         return const TaskEditAssessment.blocked('没有需要保存的修改。');
       }
       return const TaskEditAssessment.allowed(
@@ -283,8 +290,18 @@ TaskEditAssessment assessTaskEdit({
       );
 
     case TaskStatus.ongoing:
-      if (!keyContentChanged) {
+      if (!anyChanged) {
         return const TaskEditAssessment.blocked('没有需要保存的修改。');
+      }
+      // 仅关联人变化：保存关系，任务保持进行中，不触发重审。
+      if (!keyContentChanged) {
+        return const TaskEditAssessment.allowed(
+          TaskEditPlan(
+            intent: TaskEditIntent.generalEdit,
+            actionLabel: '保存修改',
+            mayChangeStatus: false,
+          ),
+        );
       }
       return const TaskEditAssessment.allowed(
         TaskEditPlan(
@@ -295,8 +312,18 @@ TaskEditAssessment assessTaskEdit({
       );
 
     case TaskStatus.rejected:
-      if (!keyContentChanged) {
+      if (!anyChanged) {
         return const TaskEditAssessment.blocked('已驳回任务需要先修改内容再重新提交。');
+      }
+      // 仅改关联人不是「修改并重新提交」：保存关系后任务仍是已驳回。
+      if (!keyContentChanged) {
+        return const TaskEditAssessment.allowed(
+          TaskEditPlan(
+            intent: TaskEditIntent.generalEdit,
+            actionLabel: '保存修改',
+            mayChangeStatus: false,
+          ),
+        );
       }
       return const TaskEditAssessment.allowed(
         TaskEditPlan(

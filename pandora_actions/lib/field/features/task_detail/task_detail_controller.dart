@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 
 import 'task_detail_models.dart';
 import 'task_detail_repository.dart';
@@ -18,7 +19,8 @@ enum TaskDetailPhase { idle, loading, ready, failed, denied, notFound }
 ///
 /// * 动作矩阵只来自 [TaskDetailView.availableActions]：待审核仅严格上级可审核、
 ///   已驳回仅创建者可重提、进行中仅创建者可终止、已关闭没有任何动作；
-/// * 一般编辑不出现，也不改写状态 —— 重提后的状态由服务端判定；
+/// * 一般编辑不改写状态；已驳回任务仅改关联人时保存关系，不重新提交；
+///   关键内容变化后的重判与重提后的状态都由服务端判定；
 /// * 读取失败、无权限、不存在分别呈现，绝不返回空任务；
 /// * 刷新保留未保存草稿，有旧内容时失败只提示、不丢内容；
 /// * 超时按失败处理，作废响应不回写，页面不可见不留常驻加载态；
@@ -91,6 +93,28 @@ class TaskDetailController extends ChangeNotifier {
     if (view == null) return true;
     return draft != TaskDetailDraft.fromView(view);
   }
+
+  /// 草稿是否只修改了关联人（相对当前已加载任务）。
+  bool get hasOnlyAssigneeChanges {
+    final TaskDetailDraft? draft = _draft;
+    final TaskDetailView? view = _view;
+    if (draft == null || view == null) return false;
+    return draft.hasOnlyAssigneeChangesComparedTo(view);
+  }
+
+  /// 草稿是否修改了关键内容（名称、详情或起止时间）。
+  bool get hasKeyContentChanges {
+    final TaskDetailDraft? draft = _draft;
+    final TaskDetailView? view = _view;
+    if (draft == null || view == null) return false;
+    return draft.hasKeyContentChangesComparedTo(view);
+  }
+
+  /// 本次提交是否会执行「重新提交」。
+  ///
+  /// 已驳回任务只有关键内容变化才重提；仅改关联人只保存关系并保持已驳回。
+  bool get willResubmitOnSubmit =>
+      _view?.status == TaskStatus.rejected && !hasOnlyAssigneeChanges;
 
   // ------------------------------------------------------------------ 动作矩阵
 
@@ -270,7 +294,11 @@ class TaskDetailController extends ChangeNotifier {
     }
   }
 
-  /// 提交编辑。已驳回任务走「修改并重新提交」；其他未关闭任务走一般编辑。
+  /// 提交编辑。
+  ///
+  /// 已驳回任务只有在关键内容（名称、详情、起止时间）变化时才走「修改并
+  /// 重新提交」；其余可编辑状态走一般保存。仅关联人变化只替换关联人，
+  /// 不触发重判、不改变状态，因此不会把已驳回任务隐式重新提交。
   /// 本地校验不过或服务端拒绝时保留草稿与字段错误。
   Future<bool> submitEdit() async {
     if (_disposed) return false;
@@ -283,9 +311,15 @@ class TaskDetailController extends ChangeNotifier {
       _safeNotify();
       return false;
     }
-    final bool resubmit = canPerform(TaskDetailAction.editAndResubmit);
-    final bool general = canPerform(TaskDetailAction.edit);
-    if (!resubmit && !general) {
+    final TaskDetailView? view = _view;
+    final bool assigneeOnly =
+        view != null && draft.hasOnlyAssigneeChangesComparedTo(view);
+    final bool canResubmit = canPerform(TaskDetailAction.editAndResubmit);
+    final bool canGeneral = canPerform(TaskDetailAction.edit);
+    // 已驳回任务的入口是重提，但仅改关联人按一般编辑保存。
+    final bool general = canGeneral || (canResubmit && assigneeOnly);
+    final bool resubmit = canResubmit && !assigneeOnly;
+    if (!general && !resubmit) {
       _actionFailure = const TaskDetailFailure(
         TaskDetailFailureKind.stateConflict,
         message: '当前任务状态或身份不允许编辑。',
@@ -306,12 +340,19 @@ class TaskDetailController extends ChangeNotifier {
         : TaskDetailAction.edit;
     final bool ok = await _perform(
       action,
-      () => resubmit
-          ? _repository.resubmitTask(taskId, submitted)
-          : _repository.editTask(taskId, submitted),
+      () {
+        if (assigneeOnly) {
+          // 关系写入独立于任务内容：不重审，状态由服务端保持原值。
+          return _repository.replaceAssignees(taskId, submitted.assignees);
+        }
+        return resubmit
+            ? _repository.resubmitTask(taskId, submitted)
+            : _repository.editTask(taskId, submitted);
+      },
       notAllowedMessage: resubmit
           ? '只有已驳回任务的创建者可以修改并重新提交。'
           : '只有任务创建者可以编辑未关闭的任务。',
+      permitted: general || resubmit,
     );
     if (ok) {
       _draft = null;
@@ -328,9 +369,10 @@ class TaskDetailController extends ChangeNotifier {
     TaskDetailAction action,
     Future<TaskDetailView> Function() run, {
     required String notAllowedMessage,
+    bool? permitted,
   }) async {
     if (_disposed) return false;
-    if (!canPerform(action)) {
+    if (!(permitted ?? canPerform(action))) {
       _actionFailure = TaskDetailFailure(
         TaskDetailFailureKind.stateConflict,
         message: notAllowedMessage,
@@ -401,7 +443,8 @@ class TaskDetailController extends ChangeNotifier {
 
   // ------------------------------------------------------------------ 编辑草稿
 
-  /// 进入编辑。仅创建者、且任务未关闭时生效；已驳回走重新提交，其他走一般编辑。
+  /// 进入编辑。仅创建者、且任务未关闭时生效；已驳回走重提入口，其他走
+  /// 一般编辑。提交时再按草稿是否改了关键内容决定重提或只保存关联人。
   void beginEdit() {
     if (_disposed) return;
     final TaskDetailView? view = _view;

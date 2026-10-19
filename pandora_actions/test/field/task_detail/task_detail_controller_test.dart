@@ -578,6 +578,76 @@ void main() {
       controller.dispose();
     });
 
+    test('已驳回任务仅改关联人：只保存关系，不重新提交且状态保持已驳回', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.removeAssignee('u2');
+
+      expect(controller.hasOnlyAssigneeChanges, isTrue);
+      expect(controller.hasKeyContentChanges, isFalse);
+      expect(controller.willResubmitOnSubmit, isFalse);
+      final bool ok = await controller.submitResubmission();
+
+      expect(ok, isTrue);
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(repository.lastDraft, isNull, reason: '仅改关联人不得提交内容');
+      expect(controller.view?.status, TaskStatus.rejected);
+      expect(
+        controller.view?.assignees.map((TaskPerson person) => person.id),
+        <String>['u3'],
+      );
+      expect(controller.isEditing, isFalse);
+      controller.dispose();
+    });
+
+    test('待审核任务仅改关联人：只保存关系，不改变待审核状态', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.creator,
+        ),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.addAssignee(const TaskPerson(id: 'u4', name: '赵四'));
+
+      expect(controller.hasOnlyAssigneeChanges, isTrue);
+      expect(await controller.submitResubmission(), isTrue);
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(controller.view?.status, TaskStatus.pendingReview);
+      controller.dispose();
+    });
+
+    test('进行中任务仅改关联人：只保存关系，不触发内容编辑或重审', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.ongoing),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.removeAssignee('u3');
+
+      expect(controller.hasOnlyAssigneeChanges, isTrue);
+      expect(await controller.submitEdit(), isTrue);
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(controller.view?.status, TaskStatus.ongoing);
+      controller.dispose();
+    });
+
     test('按审核起始层无需审核时，服务端可直接返回进行中', () async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),

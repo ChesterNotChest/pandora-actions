@@ -18,7 +18,8 @@ import 'task_detail_return.dart';
 /// 进度区域直接显示真实四状态而**不换算百分比**，且不出现优先级、紧急程度或职称。
 /// 状态与业务动作严格按 `backend--task` 的状态机：
 /// 待审核只由严格上级审核、已驳回只由创建者修改重提、进行中只由创建者终止、
-/// 已关闭没有任何动作；一般编辑不出现，也不改写状态。
+/// 已关闭没有任何动作；一般编辑不改写状态，已驳回任务仅改关联人时保存关系
+/// 而不重新提交。
 class TaskDetailBody extends StatefulWidget {
   const TaskDetailBody({
     super.key,

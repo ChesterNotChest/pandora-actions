@@ -343,16 +343,7 @@ void main() {
       expect(assessment.plan!.mayChangeStatus, isTrue);
       expect(assessment.plan!.requiresConfirmation, isTrue);
 
-      // 仅改动关联人也属关键内容。
-      final TaskEditAssessment relatedOnly = assessTaskEdit(
-        task: task,
-        draft: TaskDraft.fromTask(task)
-            .copyWith(relatedUserIds: <String>['u-new']),
-        actor: staffActor,
-      );
-      expect(relatedOnly.plan!.intent, TaskEditIntent.reviseAfterPassed);
-
-      // 关联人顺序变化不算关键内容变更，但名称未变 → 视为没有修改。
+      // 关联人顺序变化不算编辑改动，名称未变 → 视为没有修改。
       final TaskView withTwo = sampleTask(
         id: 't2',
         creatorId: 'u-staff',
@@ -371,6 +362,45 @@ void main() {
       expect(reordered.blockedReason, contains('没有需要保存的修改'));
     });
 
+    test('进行中任务仅改关联人 → 一般编辑，不重审、不改变状态', () {
+      final TaskView task = sampleTask(
+        id: 't',
+        creatorId: 'u-staff',
+        status: TaskStatus.ongoing,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
+      );
+      final TaskEditAssessment assessment = assessTaskEdit(
+        task: task,
+        draft: TaskDraft.fromTask(task)
+            .copyWith(relatedUserIds: <String>['u-a', 'u-new']),
+        actor: staffActor,
+      );
+
+      expect(assessment.isAllowed, isTrue);
+      expect(assessment.plan!.intent, TaskEditIntent.generalEdit);
+      expect(assessment.plan!.actionLabel, '保存修改');
+      expect(assessment.plan!.mayChangeStatus, isFalse);
+      expect(assessment.plan!.requiresConfirmation, isFalse);
+    });
+
+    test('待审核任务仅改关联人 → 一般编辑，不重新提交', () {
+      final TaskView task = sampleTask(
+        id: 't',
+        creatorId: 'u-staff',
+        status: TaskStatus.pendingReview,
+      );
+      final TaskEditAssessment assessment = assessTaskEdit(
+        task: task,
+        draft: TaskDraft.fromTask(task)
+            .copyWith(relatedUserIds: <String>['u-new']),
+        actor: staffActor,
+      );
+
+      expect(assessment.isAllowed, isTrue);
+      expect(assessment.plan!.intent, TaskEditIntent.generalEdit);
+      expect(assessment.plan!.mayChangeStatus, isFalse);
+    });
+
     test('已驳回任务修改后重新提交；未修改则不允许提交', () {
       final TaskView task = sampleTask(
         id: 't',
@@ -384,6 +414,18 @@ void main() {
       );
       expect(changed.plan!.intent, TaskEditIntent.resubmitRejected);
       expect(changed.plan!.actionLabel, '修改并重新提交');
+
+      // 仅改关联人不是「修改并重新提交」：保存关系后仍是已驳回。
+      final TaskEditAssessment relatedOnly = assessTaskEdit(
+        task: task,
+        draft: TaskDraft.fromTask(task)
+            .copyWith(relatedUserIds: <String>['u-new']),
+        actor: staffActor,
+      );
+      expect(relatedOnly.isAllowed, isTrue);
+      expect(relatedOnly.plan!.intent, TaskEditIntent.generalEdit);
+      expect(relatedOnly.plan!.actionLabel, '保存修改');
+      expect(relatedOnly.plan!.mayChangeStatus, isFalse);
 
       final TaskEditAssessment unchanged = assessTaskEdit(
         task: task,

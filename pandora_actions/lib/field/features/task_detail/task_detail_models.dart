@@ -49,10 +49,12 @@ enum TaskViewerRole {
 
 /// 详情页可执行的任务动作。
 ///
-/// 一般编辑只改内容与关联人，不直接改写状态；已通过任务内容变化后的重审
-/// 仍由服务端判定。关闭后的任务不提供编辑。
+/// 一般编辑保存内容与关联人，不直接改写状态。已通过任务的关键内容（不含
+/// 关联人）变化后是否回到待审核仍由服务端判定；仅关联人变化只更新关系，
+/// 不重审、不改变状态（Q-89）。关闭后的任务不提供编辑。
 enum TaskDetailAction {
-  /// 一般编辑：仅创建者，且任务未关闭。
+  /// 一般编辑：待审核与进行中的创建者；已驳回任务仅改关联人时复用同一
+  /// 保存语义（入口仍是 [editAndResubmit]）。
   edit,
 
   /// 审核接受：待审核 → 进行中（严格上级）。
@@ -61,7 +63,10 @@ enum TaskDetailAction {
   /// 审核驳回：待审核 → 已驳回（严格上级）。
   reject,
 
-  /// 修改并重新提交：已驳回 → 待审核或进行中（创建者）。
+  /// 修改并重新提交（已驳回创建者的入口）。
+  ///
+  /// 只有关键内容（名称、详情、起止时间）变化才重新提交；仅关联人变化按
+  /// 一般编辑保存，任务保持已驳回。
   editAndResubmit,
 
   /// 终止（既有标记完成动作）：进行中 → 已关闭（创建者）。
@@ -239,10 +244,11 @@ class TaskDetailView {
 /// 编辑草稿里可校验的字段。
 enum TaskDraftField { name, detail, startAt, deadline, assignees }
 
-/// 驳回后「修改并重新提交」的本地草稿。
+/// 任务编辑草稿（一般编辑与已驳回重提共用）。
 ///
 /// 刻意**没有状态字段**：一般编辑不能改写状态，重新提交是否再次进入待审核
-/// 由服务端按提交时的职位与审核起始层判定，客户端不能自行指定。
+/// 由服务端按提交时的职位与审核起始层判定，客户端不能自行指定。仅关联人
+/// 变化不重新提交，也不改变任务原状态。
 @immutable
 class TaskDetailDraft {
   const TaskDetailDraft({
@@ -266,6 +272,34 @@ class TaskDetailDraft {
   final DateTime startAt;
   final DateTime deadline;
   final List<TaskPerson> assignees;
+
+  /// 名称、详情或起止时间是否变化 —— 只有这些字段触发已通过任务重审。
+  bool hasKeyContentChangesComparedTo(TaskDetailView view) =>
+      name.trim() != view.name.trim() ||
+      detail.trim() != view.detail.trim() ||
+      startAt != view.startAt ||
+      deadline != view.deadline;
+
+  /// 关联人是否变化（按人员集合比较，选择顺序不构成变化）。
+  bool hasAssigneeChangesComparedTo(TaskDetailView view) {
+    final Set<String> before = view.assignees
+        .map((TaskPerson person) => person.id)
+        .toSet();
+    final Set<String> after = assignees
+        .map((TaskPerson person) => person.id)
+        .toSet();
+    return before.length != after.length || !before.containsAll(after);
+  }
+
+  /// 是否有任何可保存字段变化（含关联人）。
+  bool hasAnyChangesComparedTo(TaskDetailView view) =>
+      hasKeyContentChangesComparedTo(view) ||
+      hasAssigneeChangesComparedTo(view);
+
+  /// 是否只改了关联人：应保存关系，不重新提交、不改变任务状态。
+  bool hasOnlyAssigneeChangesComparedTo(TaskDetailView view) =>
+      !hasKeyContentChangesComparedTo(view) &&
+      hasAssigneeChangesComparedTo(view);
 
   TaskDetailDraft copyWith({
     String? name,
