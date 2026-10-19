@@ -546,23 +546,23 @@ class AdminOrganizationController extends ChangeNotifier {
     if (name.isEmpty) {
       errors[OrgFieldIds.name] = OrgValidationMessages.departmentNameRequired;
     }
-    final leader = _personOf(draft.leaderUserId);
-    if (draft.leaderUserId.isEmpty) {
-      errors[OrgFieldIds.leader] =
-          OrgValidationMessages.departmentLeaderRequired;
-    } else if (leader == null) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.personNotInDirectory(
-        draft.leaderUserId,
-      );
-    } else if (!_hasKnownIdentity(leader)) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.personIdentityUnknown(
-        leader.name,
-      );
-    } else if (!leader.position.canBeDepartmentParticipant) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
-        leader.name,
-        '担任部门负责人',
-      );
+    final leader = draft.leaderUserId.isEmpty
+        ? null
+        : _personOf(draft.leaderUserId);
+    if (draft.leaderUserId.isNotEmpty) {
+      if (leader == null) {
+        errors[OrgFieldIds.leader] = OrgValidationMessages.personNotInDirectory(
+          draft.leaderUserId,
+        );
+      } else if (!_hasKnownIdentity(leader)) {
+        errors[OrgFieldIds.leader] =
+            OrgValidationMessages.personIdentityUnknown(leader.name);
+      } else if (leader.position != OrgPosition.departmentHead) {
+        errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
+          leader.name,
+          '担任部门负责人',
+        );
+      }
     }
     if (errors.isNotEmpty) {
       return Future<OrgActionResult>.value(_validationFailure(errors));
@@ -575,7 +575,7 @@ class AdminOrganizationController extends ChangeNotifier {
       request: () => repository.createDepartment(
         NewDepartmentDraft(name: name, leaderUserId: draft.leaderUserId),
       ),
-      successMessage: OrgSuccessMessages.departmentCreated(name, leader!.name),
+      successMessage: OrgSuccessMessages.departmentCreated(name, leader?.name),
     );
   }
 
@@ -595,23 +595,23 @@ class AdminOrganizationController extends ChangeNotifier {
     if (name.isEmpty) {
       errors[OrgFieldIds.name] = OrgValidationMessages.departmentNameRequired;
     }
-    final leader = _personOf(draft.leaderUserId);
-    if (draft.leaderUserId.isEmpty) {
-      errors[OrgFieldIds.leader] =
-          OrgValidationMessages.departmentLeaderRequired;
-    } else if (leader == null) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.personNotInDirectory(
-        draft.leaderUserId,
-      );
-    } else if (!_hasKnownIdentity(leader)) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.personIdentityUnknown(
-        leader.name,
-      );
-    } else if (!leader.position.canBeDepartmentParticipant) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
-        leader.name,
-        '担任部门负责人',
-      );
+    final leader = draft.leaderUserId.isEmpty
+        ? null
+        : _personOf(draft.leaderUserId);
+    if (draft.leaderUserId.isNotEmpty) {
+      if (leader == null) {
+        errors[OrgFieldIds.leader] = OrgValidationMessages.personNotInDirectory(
+          draft.leaderUserId,
+        );
+      } else if (!_hasKnownIdentity(leader)) {
+        errors[OrgFieldIds.leader] =
+            OrgValidationMessages.personIdentityUnknown(leader.name);
+      } else if (leader.position != OrgPosition.departmentHead) {
+        errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
+          leader.name,
+          '担任部门负责人',
+        );
+      }
     }
     if (errors.isNotEmpty) {
       return Future<OrgActionResult>.value(_validationFailure(errors));
@@ -628,7 +628,7 @@ class AdminOrganizationController extends ChangeNotifier {
           leaderUserId: draft.leaderUserId,
         ),
       ),
-      successMessage: OrgSuccessMessages.departmentUpdated(name, leader!.name),
+      successMessage: OrgSuccessMessages.departmentUpdated(name, leader?.name),
     );
   }
 
@@ -670,30 +670,32 @@ class AdminOrganizationController extends ChangeNotifier {
     if (name.isEmpty) {
       errors[OrgFieldIds.name] = OrgValidationMessages.teamNameRequired;
     }
-    final leader = _personOf(draft.leaderUserId);
-    if (draft.leaderUserId.isEmpty) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.teamLeaderRequired;
-    } else if (leader == null) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.personNotInDirectory(
-        draft.leaderUserId,
-      );
-    } else if (!_hasKnownIdentity(leader)) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.personIdentityUnknown(
-        leader.name,
-      );
-    } else if (!leader.position.canBeTeamParticipant) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
-        leader.name,
-        '担任团队负责人',
-      );
-    } else if (department != null &&
-        leader.membershipIn(department.id) == false) {
-      errors[OrgFieldIds.leader] = OrgValidationMessages.departmentConsistency(
-        leader.name,
-        department.name,
-      );
-      final join = _departmentJoinProposal(department, leader);
-      if (join != null) joins.add(join);
+    final leader = draft.leaderUserId.isEmpty
+        ? null
+        : _personOf(draft.leaderUserId);
+    if (draft.leaderUserId.isNotEmpty) {
+      if (leader == null) {
+        errors[OrgFieldIds.leader] = OrgValidationMessages.personNotInDirectory(
+          draft.leaderUserId,
+        );
+      } else if (!_hasKnownIdentity(leader)) {
+        errors[OrgFieldIds.leader] =
+            OrgValidationMessages.personIdentityUnknown(leader.name);
+      } else if (leader.position != OrgPosition.teamLeader) {
+        errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
+          leader.name,
+          '担任团队负责人',
+        );
+      } else if (department != null &&
+          leader.membershipIn(department.id) == false) {
+        errors[OrgFieldIds.leader] =
+            OrgValidationMessages.departmentConsistency(
+              leader.name,
+              department.name,
+            );
+        final join = _departmentJoinProposal(department, leader);
+        if (join != null) joins.add(join);
+      }
     }
     if (errors.isNotEmpty) {
       return Future<OrgActionResult>.value(
@@ -715,7 +717,7 @@ class AdminOrganizationController extends ChangeNotifier {
       successMessage: OrgSuccessMessages.teamCreated(
         name,
         department.name,
-        leader!.name,
+        leader?.name,
       ),
     );
   }
@@ -747,7 +749,7 @@ class AdminOrganizationController extends ChangeNotifier {
       errors[OrgFieldIds.leader] = OrgValidationMessages.personIdentityUnknown(
         leader.name,
       );
-    } else if (leader != null && !leader.position.canBeTeamParticipant) {
+    } else if (leader != null && leader.position != OrgPosition.teamLeader) {
       errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
         leader.name,
         '担任团队负责人',
@@ -783,6 +785,42 @@ class AdminOrganizationController extends ChangeNotifier {
         department.name,
         leader?.name ?? '尚未任命负责人',
       ),
+    );
+  }
+
+  Future<OrgActionResult> renameTeam(TeamRenameDraft draft) {
+    final team = _snapshot?.teamOf(draft.teamId);
+    if (team == null) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(
+          const <String, String>{},
+          message: OrgValidationMessages.teamNotVisible,
+          developerDetail: 'teamId=${draft.teamId}',
+        ),
+      );
+    }
+    final name = draft.name.trim();
+    if (name.isEmpty) {
+      return Future<OrgActionResult>.value(
+        _validationFailure(const <String, String>{
+          OrgFieldIds.name: OrgValidationMessages.teamNameRequired,
+        }),
+      );
+    }
+    final policy = _policy;
+    if (policy == null || !policy.canRenameTeam(team)) {
+      return Future<OrgActionResult>.value(_forbidden('你没有修改该团队名称的权限。'));
+    }
+    return _mutate(
+      request: () => repository.updateTeam(
+        TeamUpdateDraft(
+          teamId: team.id,
+          name: name,
+          // 只改名称：沿用当前负责人，不携带任命意图。
+          leaderUserId: team.leader?.id ?? '',
+        ),
+      ),
+      successMessage: OrgSuccessMessages.teamRenamed(name),
     );
   }
 
@@ -836,7 +874,7 @@ class AdminOrganizationController extends ChangeNotifier {
       errors[OrgFieldIds.leader] = OrgValidationMessages.personIdentityUnknown(
         leader.name,
       );
-    } else if (!leader.position.canBeTeamParticipant) {
+    } else if (leader.position != OrgPosition.teamLeader) {
       errors[OrgFieldIds.leader] = OrgValidationMessages.positionNotAllowed(
         leader.name,
         '担任团队负责人',

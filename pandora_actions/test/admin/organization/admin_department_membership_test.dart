@@ -471,7 +471,7 @@ void main() {
   });
 
   group('候选层级与深链预选', () {
-    testWidgets('部门负责人候选排除管理员/创始人，保留合法较低职位', (tester) async {
+    testWidgets('部门负责人候选仅部门老总', (tester) async {
       await pumpOrganizationPage(tester, repository: adminRepository());
       await tester.tap(find.byKey(OrganizationKeys.createDepartment));
       await pumpUntilDialogSubmittable(tester);
@@ -480,16 +480,17 @@ void main() {
       );
       await pumpUntil(
         tester,
-        () => find.text('队长乙（团队长）').hitTestable().evaluate().isNotEmpty,
+        () => find.text('老总乙（部门老总）').hitTestable().evaluate().isNotEmpty,
         describe: '部门负责人合法候选可见',
       );
       expect(find.text('老总甲（部门老总）').hitTestable(), findsOneWidget);
-      expect(find.text('成员丙（员工）').hitTestable(), findsOneWidget);
+      expect(find.text('队长乙（团队长）').hitTestable(), findsNothing);
+      expect(find.text('成员丙（员工）').hitTestable(), findsNothing);
       expect(find.text('安管（管理员）').hitTestable(), findsNothing);
       expect(find.text('创始（创始人）').hitTestable(), findsNothing);
     });
 
-    testWidgets('团队负责人候选排除管理员/创始人/部门老总', (tester) async {
+    testWidgets('团队负责人候选仅团队长', (tester) async {
       await pumpOrganizationPage(tester, repository: adminRepository());
       await tester.tap(find.byKey(OrganizationKeys.createTeam));
       await pumpUntilDialogSubmittable(tester);
@@ -501,7 +502,7 @@ void main() {
         () => find.text('队长乙（团队长）').hitTestable().evaluate().isNotEmpty,
         describe: '团队负责人合法候选可见',
       );
-      expect(find.text('成员丙（员工）').hitTestable(), findsOneWidget);
+      expect(find.text('成员丙（员工）').hitTestable(), findsNothing);
       expect(find.text('老总甲（部门老总）').hitTestable(), findsNothing);
       expect(find.text('安管（管理员）').hitTestable(), findsNothing);
       expect(find.text('创始（创始人）').hitTestable(), findsNothing);
@@ -554,7 +555,7 @@ void main() {
       await selectPersonOption(
         tester,
         OrganizationKeys.formField(OrgFieldIds.leader),
-        '外部己（员工）',
+        '队长己（团队长）',
       );
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilText(tester, '还未加入「研发部」');
@@ -572,7 +573,7 @@ void main() {
       await tester.tap(join);
       await pumpUntilKey(tester, OrganizationKeys.joinDepartmentDialog);
 
-      expect(find.textContaining('外部己'), findsWidgets);
+      expect(find.textContaining('队长己'), findsWidgets);
       expect(find.textContaining('研发部'), findsWidgets);
       expect(find.textContaining('请再次提交原操作'), findsWidgets);
       await tester.tap(find.byKey(OrganizationKeys.joinDepartmentConfirm));
@@ -585,7 +586,7 @@ void main() {
         describe: '加入部门确认窗口关闭',
       );
 
-      expect(fake.departmentMemberAdditions.single.userId, 'u-other');
+      expect(fake.departmentMemberAdditions.single.userId, 'u-lead3');
       expect(fake.departmentMemberAdditions.single.departmentId, 'd1');
       expect(fake.leaderAssignments, isEmpty, reason: '不自动重试原动作');
       expect(find.byKey(OrganizationKeys.dialogRecovery), findsOneWidget);
@@ -594,10 +595,10 @@ void main() {
       await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
       await pumpUntilDialogClosed(tester);
       await pumpUntilKey(tester, OrganizationKeys.actionFeedback);
-      expect(fake.leaderAssignments.single.leaderUserId, 'u-other');
+      expect(fake.leaderAssignments.single.leaderUserId, 'u-lead3');
     });
 
-    testWidgets('部门老总在本部门为合法员工显示恢复入口', (tester) async {
+    testWidgets('部门老总在本部门为合法团队长显示恢复入口', (tester) async {
       final fake = repositoryForViewer(departmentHeadViewer);
       await pumpOrganizationPage(tester, repository: fake);
       await openAssignLeaderAndSelectOther(tester);
@@ -632,7 +633,7 @@ void main() {
       expect(find.byKey(OrganizationKeys.joinDepartmentDialog), findsOneWidget);
       expect(find.byKey(OrganizationKeys.dialog), findsOneWidget);
       expect(find.byKey(OrganizationKeys.dialogError), findsOneWidget);
-      expect(find.text('外部己（员工）'), findsWidgets);
+      expect(find.text('队长己（团队长）'), findsWidgets);
       expect(fake.departmentMemberAdditions, isEmpty);
       expect(fake.leaderAssignments, isEmpty);
     });

@@ -452,6 +452,17 @@ const OrgPerson personOtherDept = OrgPerson(
   position: OrgPosition.employee,
   departmentIds: <String>{'d2'},
 );
+const OrgPerson personLeadOtherDept = OrgPerson(
+  id: 'u-lead3',
+  name: '队长己',
+  position: OrgPosition.teamLeader,
+  departmentIds: <String>{'d2'},
+);
+const OrgPerson personLeadUnknownDepartments = OrgPerson(
+  id: 'u-lead-unknown-dept',
+  name: '关系未知队长',
+  position: OrgPosition.teamLeader,
+);
 const OrgPerson personNoDepartment = OrgPerson(
   id: 'u-nodep',
   name: '无部门庚',
@@ -477,6 +488,8 @@ const List<OrgPerson> directoryFixture = <OrgPerson>[
   personDeptHead2,
   personLead1,
   personLead2,
+  personLeadOtherDept,
+  personLeadUnknownDepartments,
   personMember1,
   personMember2,
   personOtherDept,
@@ -503,7 +516,7 @@ const OrgTeam teamC = OrgTeam(
   id: 't3',
   name: 'C 组',
   departmentId: 'd2',
-  leader: personOtherDept,
+  leader: personLeadOtherDept,
   members: <OrgPerson>[personOtherDept],
 );
 const OrgDepartment departmentD1 = OrgDepartment(

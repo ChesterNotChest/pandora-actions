@@ -791,7 +791,7 @@ class _DialogHeader extends StatelessWidget {
 // 校验失败与后端拒绝一律留在对话框内显示，绝不转写为成功。
 // ---------------------------------------------------------------------------
 
-/// 新建部门并任命部门负责人（管理员/创始人）。
+/// 新建部门；负责人可暂不指定（管理员/创始人）。
 Future<void> showCreateDepartmentDialog(
   BuildContext context,
   AdminOrganizationController controller,
@@ -801,12 +801,8 @@ Future<void> showCreateDepartmentDialog(
     context: context,
     builder: (_) => OrganizationFormDialog(
       title: '新建部门',
-      target: '新建部门并指定负责人。',
-      noticeLines: <String>[
-        '部门名称和负责人必填。',
-        '负责人必须是现有人员。',
-        if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
-      ],
+      target: '新建部门。',
+      noticeLines: <String>['部门名称必填；负责人可暂不指定，指定时须为部门老总。'],
       fields: <OrgFormFieldSpec>[
         const OrgFormFieldSpec.text(
           id: OrgFieldIds.name,
@@ -817,10 +813,9 @@ Future<void> showCreateDepartmentDialog(
         ),
         OrgFormFieldSpec.person(
           id: OrgFieldIds.leader,
-          label: '部门负责人',
+          label: '部门负责人（可留空）',
           candidates: candidates,
-          hint: '按姓名选择',
-          requiredMessage: OrgValidationMessages.departmentLeaderRequired,
+          hint: '按姓名选择；可留空',
         ),
       ],
       submitLabel: '创建部门',
@@ -834,7 +829,7 @@ Future<void> showCreateDepartmentDialog(
   );
 }
 
-/// 修改部门名称与部门负责人。
+/// 修改部门名称与负责人；负责人可留空。
 Future<void> showUpdateDepartmentDialog(
   BuildContext context,
   AdminOrganizationController controller,
@@ -846,10 +841,7 @@ Future<void> showUpdateDepartmentDialog(
     builder: (_) => OrganizationFormDialog(
       title: '修改部门',
       target: '修改部门「${department.name}」的名称与负责人。',
-      noticeLines: <String>[
-        '只修改部门名称和负责人，不影响团队与成员。',
-        if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
-      ],
+      noticeLines: <String>['部门名称必填；负责人可留空，指定时须为部门老总。'],
       fields: <OrgFormFieldSpec>[
         OrgFormFieldSpec.text(
           id: OrgFieldIds.name,
@@ -860,11 +852,10 @@ Future<void> showUpdateDepartmentDialog(
         ),
         OrgFormFieldSpec.person(
           id: OrgFieldIds.leader,
-          label: '部门负责人',
+          label: '部门负责人（可留空）',
           candidates: candidates,
-          hint: '从用户目录中选择',
+          hint: '按姓名选择；可留空',
           initialValue: department.leader?.id ?? '',
-          requiredMessage: OrgValidationMessages.departmentLeaderRequired,
         ),
       ],
       submitLabel: '保存修改',
@@ -921,9 +912,8 @@ Future<void> showCreateTeamDialog(
       title: '新建团队',
       target: '在部门「${department.name}」下新建团队，并任命团队负责人。',
       noticeLines: <String>[
-        '新团队归属该部门，创建后不可更改。',
-        '负责人须先属于「${department.name}」；未加入时可先添加部门成员，再提交。',
-        if (candidates.isEmpty) OrgValidationMessages.noCandidateUsers,
+        '团队名称与所属部门必填。',
+        '负责人可暂不指定；指定时须先属于「${department.name}」。',
       ],
       fields: <OrgFormFieldSpec>[
         const OrgFormFieldSpec.text(
@@ -934,10 +924,9 @@ Future<void> showCreateTeamDialog(
         ),
         OrgFormFieldSpec.person(
           id: OrgFieldIds.leader,
-          label: '团队负责人',
+          label: '团队负责人（可留空）',
           candidates: candidates,
-          hint: '按姓名选择',
-          requiredMessage: OrgValidationMessages.teamLeaderRequired,
+          hint: '按姓名选择；可留空',
         ),
       ],
       submitLabel: '创建团队',
@@ -1007,6 +996,35 @@ Future<void> showUpdateTeamDialog(
           userId: proposal.personId,
         ),
         allowExisting: true,
+      ),
+    ),
+  );
+}
+
+/// 仅修改团队名称；不包含负责人与所属部门字段。
+Future<void> showRenameTeamDialog(
+  BuildContext context,
+  AdminOrganizationController controller,
+  OrgDepartment department,
+  OrgTeam team,
+) async {
+  await showDialog<bool>(
+    context: context,
+    builder: (_) => OrganizationFormDialog(
+      title: '修改名称',
+      target: '团队「${team.name}」（部门：${department.name}）',
+      fields: <OrgFormFieldSpec>[
+        OrgFormFieldSpec.text(
+          id: OrgFieldIds.name,
+          label: '团队名称',
+          hint: '例如：后端组',
+          initialValue: team.name,
+          requiredMessage: OrgValidationMessages.teamNameRequired,
+        ),
+      ],
+      submitLabel: '保存名称',
+      onSubmit: (values) => controller.renameTeam(
+        TeamRenameDraft(teamId: team.id, name: values[OrgFieldIds.name] ?? ''),
       ),
     ),
   );

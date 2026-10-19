@@ -336,9 +336,21 @@ class _TeamDetail extends StatelessWidget {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
     final canManageMembers = policy.canManageMembers(team);
+    final canAssignLeader = policy.canAssignTeamLeader(team);
     final actions = <Widget>[
+      // 团队长只有改名资格：独立入口，不把成员维护扩大成任命或团队编辑。
+      if (policy.canRenameTeam(team) && !canAssignLeader)
+        PaperButton(
+          key: OrganizationKeys.editTeamName,
+          label: '修改名称',
+          variant: PaperButtonVariant.secondary,
+          icon: PaperGlyph.edit,
+          onPressed: () => unawaited(
+            showRenameTeamDialog(context, controller, department, team),
+          ),
+        ),
       // 同上：打开对话框的动作不返回 Future，避免按钮停留在提交中（无限进度动画）。
-      if (policy.canAssignTeamLeader(team))
+      if (canAssignLeader)
         PaperButton(
           key: OrganizationKeys.editTeam,
           label: '修改团队',
@@ -348,7 +360,7 @@ class _TeamDetail extends StatelessWidget {
             showUpdateTeamDialog(context, controller, department, team),
           ),
         ),
-      if (policy.canAssignTeamLeader(team))
+      if (canAssignLeader)
         PaperButton(
           key: OrganizationKeys.deleteTeam,
           label: '删除团队',
@@ -358,7 +370,7 @@ class _TeamDetail extends StatelessWidget {
             showDeleteTeamDialog(context, controller, department, team),
           ),
         ),
-      if (policy.canAssignTeamLeader(team))
+      if (canAssignLeader)
         PaperButton(
           key: OrganizationKeys.assignLeader,
           label: '任命负责人',

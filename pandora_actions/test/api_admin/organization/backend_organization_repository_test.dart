@@ -384,6 +384,34 @@ void main() {
     expect(deleteTeam.url.path, '/api/teams/20');
   });
 
+  test('创建团队允许负责人留空并沿用现有请求', () async {
+    backend.handler = (http.Request request) async {
+      if (request.method == 'POST' && request.url.path == '/api/teams') {
+        return ok(<String, dynamic>{
+          'teamId': 21,
+          'teamName': '新团队',
+          'deptId': 10,
+        });
+      }
+      return apiFail(
+        'NOT_FOUND',
+        'unexpected ${request.method} ${request.url}',
+      );
+    };
+
+    await repository.createTeam(
+      const NewTeamDraft(departmentId: '10', name: '新团队', leaderUserId: ''),
+    );
+
+    final create = backend.requests.single;
+    expect(create.method, 'POST');
+    expect(create.url.path, '/api/teams');
+    final body = requestJson(create);
+    expect(body['deptId'], 10);
+    expect(body['teamName'], '新团队');
+    expect(body['leaderId'], isNull);
+  });
+
   test('服务端 403 原样成为 AppFailure.forbidden', () async {
     backend.handler = (http.Request request) async =>
         apiFail('FORBIDDEN', '没有该操作权限', status: 403);

@@ -130,11 +130,11 @@ void main() {
         const NewTeamDraft(
           departmentId: 'd1',
           name: 'D 组',
-          leaderUserId: 'u-other',
+          leaderUserId: 'u-lead3',
         ),
       );
       expect(create.isOk, isFalse);
-      expect(create.departmentJoins.single.personId, 'u-other');
+      expect(create.departmentJoins.single.personId, 'u-lead3');
       expect(create.departmentJoins.single.departmentId, 'd1');
       expect(adminFake.createdTeams, isEmpty);
 
@@ -142,28 +142,28 @@ void main() {
         const TeamUpdateDraft(
           teamId: 't1',
           name: 'A 组',
-          leaderUserId: 'u-other',
+          leaderUserId: 'u-lead3',
         ),
       );
       expect(update.departmentJoins.single.departmentName, '研发部');
 
       final assign = await admin.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-other'),
+        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-lead3'),
       );
-      expect(assign.departmentJoins.single.personName, '外部己');
+      expect(assign.departmentJoins.single.personName, '队长己');
       expect(adminFake.leaderAssignments, isEmpty);
     });
 
-    test('部门老总可为本人部门合法员工恢复，但不能为高位人员恢复', () async {
+    test('部门老总可为本人部门合法团队长恢复，但不能为高位人员恢复', () async {
       final fake = repositoryForViewer(departmentHeadViewer);
       final controller = controllerWith(fake);
       await controller.load();
 
       final legal = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-other'),
+        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-lead3'),
       );
       expect(legal.isOk, isFalse);
-      expect(legal.departmentJoins.single.personId, 'u-other');
+      expect(legal.departmentJoins.single.personId, 'u-lead3');
       expect(fake.leaderAssignments, isEmpty);
 
       final illegal = await controller.assignTeamLeader(
@@ -181,7 +181,7 @@ void main() {
       await controller.load();
 
       final missing = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 'missing', leaderUserId: 'u-other'),
+        const LeaderAssignment(teamId: 'missing', leaderUserId: 'u-lead3'),
       );
       expect(missing.isOk, isFalse);
       expect(missing.departmentJoins, isEmpty);
@@ -216,8 +216,13 @@ void main() {
       expect(controller.memberCandidatesFor(teamB), isNotEmpty);
 
       final departmentLeaders = controller.departmentLeaderCandidates;
-      expect(departmentLeaders.any((person) => person.id == 'u-lead1'), isTrue);
-      expect(departmentLeaders.any((person) => person.id == 'u-m1'), isTrue);
+      expect(departmentLeaders.any((person) => person.id == 'u-head1'), isTrue);
+      expect(departmentLeaders.any((person) => person.id == 'u-head2'), isTrue);
+      expect(
+        departmentLeaders.any((person) => person.id == 'u-lead1'),
+        isFalse,
+      );
+      expect(departmentLeaders.any((person) => person.id == 'u-m1'), isFalse);
       expect(
         departmentLeaders.any((person) => person.id == 'u-admin'),
         isFalse,
@@ -229,7 +234,8 @@ void main() {
 
       final teamLeaders = controller.teamLeaderCandidates;
       expect(teamLeaders.any((person) => person.id == 'u-lead1'), isTrue);
-      expect(teamLeaders.any((person) => person.id == 'u-m1'), isTrue);
+      expect(teamLeaders.any((person) => person.id == 'u-lead2'), isTrue);
+      expect(teamLeaders.any((person) => person.id == 'u-m1'), isFalse);
       expect(teamLeaders.any((person) => person.id == 'u-head1'), isFalse);
       expect(teamLeaders.any((person) => person.id == 'u-admin'), isFalse);
       expect(teamLeaders.any((person) => person.id == 'u-founder'), isFalse);

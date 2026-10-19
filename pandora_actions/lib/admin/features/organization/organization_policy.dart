@@ -118,6 +118,19 @@ class OrganizationPolicy {
     return false;
   }
 
+  /// 修改团队名称：管理员/创始人任意团队；部门老总本人负责部门；
+  /// 团队长本人负责团队；员工不提供。
+  bool canRenameTeam(OrgTeam team) {
+    if (viewer.position.isAdminLevel) return true;
+    if (viewer.position == OrgPosition.departmentHead) {
+      return ledDepartmentIds.contains(team.departmentId);
+    }
+    if (viewer.position == OrgPosition.teamLeader) {
+      return ledTeamIds.contains(team.id);
+    }
+    return false;
+  }
+
   /// 维护团队 [team] 的成员关系（横向范围）。
   ///
   /// 管理员/创始人任意团队；部门老总本人负责部门内团队；团队长本人负责团队。
@@ -137,13 +150,13 @@ class OrganizationPolicy {
   bool canAddTeamMember(OrgTeam team, OrgPerson person) =>
       canManageMembers(team) && person.position.canBeTeamParticipant;
 
-  /// 目标人员可否担任部门负责人（只设职位上限，不要求恰为部门老总）。
+  /// 目标人员可否担任部门负责人：仅部门老总。
   bool canUseDepartmentLeader(OrgPerson person) =>
-      person.position.canBeDepartmentParticipant;
+      person.position == OrgPosition.departmentHead;
 
-  /// 目标人员可否担任团队负责人（只设职位上限，不要求恰为团队长）。
+  /// 目标人员可否担任团队负责人：仅团队长。
   bool canUseTeamLeader(OrgPerson person) =>
-      person.position.canBeTeamParticipant;
+      person.position == OrgPosition.teamLeader;
 
   /// 改属团队部门：任何角色都不提供该入口（`backend--team` 返回 `FORBIDDEN`）。
   bool get canChangeTeamDepartment => false;

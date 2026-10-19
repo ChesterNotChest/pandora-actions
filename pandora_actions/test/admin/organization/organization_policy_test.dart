@@ -37,6 +37,8 @@ void main() {
         expect(policy.canCreateTeamIn(departmentD2), isTrue);
         expect(policy.canAssignTeamLeader(teamA), isTrue);
         expect(policy.canAssignTeamLeader(teamC), isTrue);
+        expect(policy.canRenameTeam(teamA), isTrue);
+        expect(policy.canRenameTeam(teamC), isTrue);
         expect(policy.canManageMembers(teamA), isTrue);
         expect(policy.canManageMembers(teamC), isTrue);
         expect(policy.canManageDepartmentMembers(departmentD1), isTrue);
@@ -95,6 +97,8 @@ void main() {
       expect(policy.canCreateTeamIn(departmentD1), isTrue);
       expect(policy.canAssignTeamLeader(teamA), isTrue);
       expect(policy.canAssignTeamLeader(teamB), isTrue);
+      expect(policy.canRenameTeam(teamA), isTrue);
+      expect(policy.canRenameTeam(teamB), isTrue);
       expect(policy.canManageMembers(teamA), isTrue);
       expect(policy.canManageMembers(teamB), isTrue);
     });
@@ -103,6 +107,7 @@ void main() {
       final policy = policyFor(departmentHeadViewer);
       expect(policy.canCreateTeamIn(departmentD2), isFalse);
       expect(policy.canAssignTeamLeader(teamC), isFalse);
+      expect(policy.canRenameTeam(teamC), isFalse);
       expect(policy.canManageMembers(teamC), isFalse);
       expect(policy.canManageDepartmentMembers(departmentD2), isFalse);
     });
@@ -154,14 +159,18 @@ void main() {
     test('只维护本人负责团队的成员关系', () {
       final policy = policyFor(teamLeaderViewer);
       expect(policy.canManageMembers(teamA), isTrue);
+      expect(policy.canRenameTeam(teamA), isTrue);
       expect(policy.canManageMembers(teamB), isFalse);
+      expect(policy.canRenameTeam(teamB), isFalse);
     });
 
     test('其他团队即使同部门也不能维护', () {
       final policy = policyFor(teamLeaderViewer);
       expect(teamB.departmentId, teamA.departmentId);
       expect(policy.canManageMembers(teamB), isFalse);
+      expect(policy.canRenameTeam(teamB), isFalse);
       expect(policy.canManageMembers(teamC), isFalse);
+      expect(policy.canRenameTeam(teamC), isFalse);
     });
 
     test('不能创建团队、任命负责人或改属部门', () {
@@ -172,6 +181,7 @@ void main() {
       expect(policy.canCreateTeamIn(departmentD1), isFalse);
       expect(policy.canAssignTeamLeader(teamA), isFalse);
       expect(policy.canChangeTeamDepartment, isFalse);
+      expect(policy.canRenameTeam(teamA), isTrue);
       expect(policy.canManageDepartmentMembers(departmentD1), isFalse);
       expect(
         policy.canManageDepartmentMember(departmentD1, personLead1),
@@ -207,6 +217,7 @@ void main() {
         expect(policy.canEditDepartment(departmentD1), isFalse);
         expect(policy.canDeleteDepartment, isFalse);
         expect(policy.canCreateTeamIn(departmentD1), isFalse);
+        expect(policy.canRenameTeam(teamA), isFalse);
         expect(policy.canAssignTeamLeader(teamA), isFalse);
         expect(policy.canManageMembers(teamA), isFalse);
         expect(policy.canManageDepartmentMembers(departmentD1), isFalse);
@@ -218,31 +229,37 @@ void main() {
     });
   });
 
-  group('负责人职位上限', () {
-    test('部门负责人可由部门老总、团队长或员工担任', () {
+  group('负责人职位严格', () {
+    test('部门负责人仅部门老总', () {
       final policy = policyFor(adminViewer);
       expect(policy.canUseDepartmentLeader(personDeptHead), isTrue);
-      expect(policy.canUseDepartmentLeader(personLead1), isTrue);
-      expect(policy.canUseDepartmentLeader(personMember1), isTrue);
+      expect(policy.canUseDepartmentLeader(personLead1), isFalse);
+      expect(policy.canUseDepartmentLeader(personMember1), isFalse);
       expect(policy.canUseDepartmentLeader(personAdmin), isFalse);
       expect(policy.canUseDepartmentLeader(personFounder), isFalse);
       expect(policy.canUseDepartmentLeader(personUnknownRole), isFalse);
     });
 
-    test('团队负责人可由团队长或员工担任', () {
+    test('团队负责人仅团队长', () {
       final policy = policyFor(adminViewer);
       expect(policy.canUseTeamLeader(personLead1), isTrue);
-      expect(policy.canUseTeamLeader(personMember1), isTrue);
+      expect(policy.canUseTeamLeader(personMember1), isFalse);
       expect(policy.canUseTeamLeader(personDeptHead), isFalse);
       expect(policy.canUseTeamLeader(personAdmin), isFalse);
       expect(policy.canUseTeamLeader(personFounder), isFalse);
       expect(policy.canUseTeamLeader(personUnknownRole), isFalse);
     });
 
-    test('合法较低职位仍保持原职位，不因候选人资格升权', () {
+    test('普通成员上限独立于负责人资格', () {
+      final policy = policyFor(adminViewer);
+      expect(
+        policy.canAddDepartmentMember(departmentD1, personMember1),
+        isTrue,
+      );
+      expect(policy.canUseDepartmentLeader(personMember1), isFalse);
+      expect(policy.canAddTeamMember(teamA, personMember1), isTrue);
+      expect(policy.canUseTeamLeader(personMember1), isFalse);
       expect(personMember1.position, OrgPosition.employee);
-      expect(personMember1.position.canBeTeamParticipant, isTrue);
-      expect(personMember1.position.canBeDepartmentParticipant, isTrue);
       expect(personMember1.position.isAdminLevel, isFalse);
     });
   });

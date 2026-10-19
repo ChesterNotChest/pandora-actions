@@ -78,11 +78,19 @@ class OrgValidationMessages {
 class OrgSuccessMessages {
   const OrgSuccessMessages._();
 
-  static String departmentCreated(String name, String leaderName) =>
-      '已创建部门「$name」，负责人：$leaderName。';
+  static String departmentCreated(String name, String? leaderName) {
+    final leader = leaderName?.trim() ?? '';
+    return leader.isEmpty
+        ? '已创建部门「$name」，暂未任命负责人。'
+        : '已创建部门「$name」，负责人：$leader。';
+  }
 
-  static String departmentUpdated(String name, String leaderName) =>
-      '已更新部门「$name」的名称与负责人（负责人：$leaderName）。';
+  static String departmentUpdated(String name, String? leaderName) {
+    final leader = leaderName?.trim() ?? '';
+    return leader.isEmpty
+        ? '已更新部门「$name」，暂未任命负责人。'
+        : '已更新部门「$name」的名称与负责人（负责人：$leader）。';
+  }
 
   static String departmentDeleted(String name, int teamCount) =>
       '已删除部门「$name」，其下 $teamCount 个团队不再显示；用户、任务与日志记录保留。';
@@ -90,14 +98,21 @@ class OrgSuccessMessages {
   static String teamCreated(
     String teamName,
     String departmentName,
-    String leaderName,
-  ) => '已在部门「$departmentName」下创建团队「$teamName」，负责人：$leaderName。';
+    String? leaderName,
+  ) {
+    final leader = leaderName?.trim() ?? '';
+    return leader.isEmpty
+        ? '已在部门「$departmentName」下创建团队「$teamName」，暂未任命负责人。'
+        : '已在部门「$departmentName」下创建团队「$teamName」，负责人：$leader。';
+  }
 
   static String teamUpdated(
     String teamName,
     String departmentName,
     String leaderName,
   ) => '已更新部门「$departmentName」下的团队「$teamName」，负责人：$leaderName。';
+
+  static String teamRenamed(String teamName) => '已保存团队名称「$teamName」。';
 
   static String teamDeleted(String teamName, String departmentName) =>
       '已删除部门「$departmentName」下的团队「$teamName」；成员、用户、任务与日志记录保留。';
