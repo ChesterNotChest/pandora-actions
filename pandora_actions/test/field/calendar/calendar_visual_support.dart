@@ -187,6 +187,19 @@ Future<void> captureCalendarPng(
   WidgetTester tester,
   GlobalKey key,
   String fileName,
+) => captureCalendarPngTo(
+  tester,
+  key,
+  '.cache/ui-audit/implementation-v3/calendar',
+  fileName,
+);
+
+/// 把当前帧写到仓库根目录下的指定相对目录（用于翻页动效的中间帧/终帧证据）。
+Future<void> captureCalendarPngTo(
+  WidgetTester tester,
+  GlobalKey key,
+  String relativeDirectory,
+  String fileName,
 ) async {
   final RenderObject? renderObject = key.currentContext?.findRenderObject();
   if (renderObject is! RenderRepaintBoundary) {
@@ -200,7 +213,7 @@ Future<void> captureCalendarPng(
       );
       if (data == null) throw StateError('截图编码失败：$fileName');
       final Directory output = Directory(
-        '${_repositoryRoot().path}/.cache/ui-audit/implementation-v3/calendar',
+        '${_repositoryRoot().path}/$relativeDirectory',
       )..createSync(recursive: true);
       File('${output.path}/$fileName')
           .writeAsBytesSync(data.buffer.asUint8List(), flush: true);
