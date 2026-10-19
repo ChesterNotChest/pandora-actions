@@ -232,3 +232,13 @@ openspec validate align-home-dashboard-content --strict
 - 测试日志：`calendar-tests.log`、`home-parent-final.log`、`analyze.log`。
 
 截图均来自生产 `FieldCalendarPage` / 生产首页控件，含真实页眉加号、底部导航与长目标；已人工查看 8 张：360 宽年月完整且下拉箭头按需收起，390 宽年月与下拉箭头同时完整；目标框仅轻线描边、明暗主题均可见，无新增底色，长目标按框宽换行并可滚动查看后续条目。
+
+## 8. 日期编辑统一选择器（2026-10-19）
+
+APP 新建、一般编辑与驳回重提不再使用日期字符串输入框；Web 原有日期选择入口统一复用中文 Material 选择器。共享 `PaperDateField` 与 `showPaperDatePicker` 使用 SDK 官方中文本地化，不改变应用根 locale；仅将已有 SDK 包 `flutter_localizations` 声明为直接依赖，锁文件无版本变化。
+
+确认后只替换日历日，保留已有时分秒与 UTC 属性；取消不改草稿。APP 字段与 Web 日期按钮提交中禁用，等待选择器返回后再次检查组件是否有效和提交状态。名称、起止顺序与服务端字段错误继续走现有校验，不修改后端合同或数据库。
+
+日期专项合并门禁 **193 passed / 0 failed**（员工任务 104、管理任务 85、共享组件 4）；覆盖取消、确认、起止逆序不发请求、提交中禁用及浮层打开后进入提交态不写回。格式检查 11 文件 0 changed，静态分析 No issues found，主规格 49 passed。主代理检查 APP 390×844 与 Web 1024×768 真实 Widget 截图，月份、星期与确认/取消均为中文，无字段拥挤。证据位于 `.cache/ui-audit/followup-20261019/date-editors/`。本段只记录源码验证，不代表已发布。
+
+主代理额外关闭日期弹窗切回文本输入的入口，APP/Web 共享 `calendarOnly` 模式，并补充入口不可见断言。收口前完整前端门禁 **2176 passed / 0 failed**、行覆盖率 **18904/21412 = 88.29%**，格式检查 470 文件 0 changed，静态分析无问题；关闭文本入口后最终专项复跑 **193 passed / 0 failed**、整工程静态分析无问题，主代理重新检查无文字切换按钮的生产截图，日志见 `date-editors/test-parent-final.log` 与 `analyze-parent-final.log`。全量 OpenSpec 严格校验 **56 passed / 0 failed**。本轮修改在 `fix/ui-layout-followup` 分批提交，后续仅发布 dev；不操作 master。
