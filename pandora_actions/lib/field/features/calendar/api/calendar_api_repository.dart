@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
@@ -9,16 +11,17 @@ import '../calendar_repository.dart';
 
 /// 视图页对 `GET /api/tasks` 的真实读取适配器。
 ///
-/// 后端任务集合读取只接受状态、页码与页大小，没有日期范围参数。因此本适配
-/// 器按契约分页读取当前用户可见任务，再在客户端按 `[startTime, endTime]` 与
-/// 查询范围求交。过滤后分页仍严格按 offset/limit 返回，`hasMore` 来自过滤后
-/// 的真实条数，不靠“本页是否满页”猜。
+/// 后端按 `rangeStart`/`rangeEnd` 的**闭区间交集**过滤任务，并在同一集合上
+/// 执行权限、逻辑删除、排序、`total` 与分页。本适配器只把上层日粒度的
+/// `offset/limit` 映射成后端 0 基 `page/size`，按需读取覆盖窗口的那几页；
+/// 不再全量读取可见任务后在客户端按日期过滤。
 class CalendarApiRepository implements FieldCalendarRepository {
   const CalendarApiRepository(this.api);
 
   final FieldApi api;
 
-  static const int maxBackendPages = 100;
+  /// 后端单页上限；超过时由本适配器拆成连续多页，绝不请求非法 size。
+  static const int maxServerPageSize = 100;
 
   @override
   Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
@@ -29,27 +32,127 @@ class CalendarApiRepository implements FieldCalendarRepository {
               '非法日历分页：offset=${query.offset}, limit=${query.limit}。',
         );
       }
-      final List<CalendarTask> all = await _readAllVisibleTasks();
-      final List<CalendarTask> filtered = all
-          .where((CalendarTask task) => task.intersects(query.start, query.end))
-          .toList(growable: false);
-      final int end = (query.offset + query.limit).clamp(0, filtered.length);
-      List<CalendarTask> page = query.offset >= filtered.length
-          ? const <CalendarTask>[]
-          : filtered.sublist(query.offset, end);
+
+      // 上层日期是日粒度：起始归到当日 00:00，结束覆盖最后一天完整微秒。
+      // 后端是闭区间：当日 00:00 会漏最后一天下午及末秒任务；次日 00:00
+      // 会额外包含下一天零点任务。
+      final DateTime startDay = _dayOf(query.start);
+      final DateTime endDay = _dayOf(query.end);
+      final String rangeStart = '${FieldApiMapping.isoDate(startDay)}T00:00:00';
+      final String rangeEnd =
+          '${FieldApiMapping.isoDate(endDay)}T23:59:59.999999';
+
+      final int pageSize = math.min(query.limit, maxServerPageSize);
+      final List<gen.TaskSummaryResponse> selected =
+          <gen.TaskSummaryResponse>[];
+      int? total;
+      int page = query.offset ~/ pageSize;
+      int skip = query.offset % pageSize;
+      int lastPageRemaining = 0;
+      bool last = false;
+
+      while (selected.length < query.limit && !last) {
+        final Map<String, dynamic> data = await _readTaskPage(
+          page: page,
+          size: pageSize,
+          rangeStart: rangeStart,
+          rangeEnd: rangeEnd,
+        );
+        final List<gen.TaskSummaryResponse> items =
+            FieldApiMapping.decodeItems<gen.TaskSummaryResponse>(
+              data,
+              gen.TaskSummaryResponse.fromJson,
+              'tasks',
+            );
+        final int? pageTotal = _totalOf(data);
+        if (pageTotal != null) total = pageTotal;
+        last = FieldApiMapping.lastOf(data['last'], 'tasks.last');
+
+        if (skip >= items.length) {
+          lastPageRemaining = 0;
+          // offset 落在当前页之外，但服务端又说后面还有页：无法继续对齐，
+          // 不靠猜条数把空页当成结果。
+          if (!last) {
+            throw AppFailure.malformedResponse(
+              developerDetail:
+                  '任务分页与 offset 不对齐：page=$page, size=$pageSize, '
+                  'skip=$skip, items=${items.length}, last=false。',
+            );
+          }
+        } else {
+          final int take = math.min(
+            items.length - skip,
+            query.limit - selected.length,
+          );
+          selected.addAll(items.sublist(skip, skip + take));
+          lastPageRemaining = items.length - skip - take;
+        }
+
+        if (selected.length >= query.limit || last) break;
+        page += 1;
+        skip = 0;
+      }
+
+      if (selected.length < query.limit && !last) {
+        throw AppFailure.malformedResponse(
+          developerDetail:
+              '任务分页在 offset=${query.offset}, '
+              'limit=${query.limit} 内未返回足够条目且未到末页。',
+        );
+      }
+
+      // total 是服务端过滤后的总数；窗口末尾仍可能有同页未取条目，
+      // 因此不能仅凭“本页是否满”或该页 last 推断窗口之后是否还有数据。
+      final bool hasMore = total != null
+          ? query.offset + selected.length < total
+          : lastPageRemaining > 0 || !last;
+      List<CalendarTask> tasks = selected.map(_task).toList(growable: false);
       // 月、周只消费任务摘要；日视图仅补全当前页，避免为整月逐条读取详情。
-      if (FieldApiMapping.isoDate(query.start) ==
-          FieldApiMapping.isoDate(query.end)) {
-        page = await _readPeople(page);
+      if (FieldApiMapping.isoDate(startDay) ==
+          FieldApiMapping.isoDate(endDay)) {
+        tasks = await _readPeople(tasks);
       }
       return CalendarTaskPage(
-        tasks: List<CalendarTask>.unmodifiable(page),
-        hasMore: end < filtered.length,
-        total: filtered.length,
+        tasks: List<CalendarTask>.unmodifiable(tasks),
+        hasMore: hasMore,
+        total: total,
       );
     } catch (error) {
       throw _failure(error);
     }
+  }
+
+  Future<Map<String, dynamic>> _readTaskPage({
+    required int page,
+    required int size,
+    required String rangeStart,
+    required String rangeEnd,
+  }) async {
+    final Object? raw = await api.invoke(
+      (client, authorization) => client.apiTasksGet(
+        authorization: authorization,
+        page: page,
+        size: size,
+        rangeStart: rangeStart,
+        rangeEnd: rangeEnd,
+      ),
+    );
+    return FieldApiMapping.mapOf(raw, 'tasks');
+  }
+
+  static DateTime _dayOf(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  /// `total` 是过滤后集合总数；缺失时保留 null，不拿本页条数推算。
+  static int? _totalOf(Map<String, dynamic> page) {
+    final Object? raw = page['total'];
+    if (raw == null) return null;
+    if (raw is! int || raw < 0) {
+      throw AppFailure.malformedResponse(
+        developerDetail: 'tasks.total 不是非负整数（实际 ${raw.runtimeType}）。',
+      );
+    }
+    return raw;
   }
 
   Future<List<CalendarTask>> _readPeople(List<CalendarTask> tasks) async {
@@ -176,36 +279,6 @@ class CalendarApiRepository implements FieldCalendarRepository {
       );
     }
     return result;
-  }
-
-  Future<List<CalendarTask>> _readAllVisibleTasks() async {
-    final List<CalendarTask> collected = <CalendarTask>[];
-    for (int page = 0; page < maxBackendPages; page++) {
-      final Object? raw = await api.invoke(
-        (client, authorization) => client.apiTasksGet(
-          authorization: authorization,
-          page: page,
-          size: 100,
-        ),
-      );
-      final Map<String, dynamic> data = FieldApiMapping.mapOf(raw, 'tasks');
-      final List<gen.TaskSummaryResponse> items =
-          FieldApiMapping.decodeItems<gen.TaskSummaryResponse>(
-            data,
-            gen.TaskSummaryResponse.fromJson,
-            'tasks',
-          );
-      for (final gen.TaskSummaryResponse item in items) {
-        collected.add(_task(item));
-      }
-      if (FieldApiMapping.lastOf(data['last'], 'tasks.last')) {
-        return collected;
-      }
-    }
-    throw AppFailure.backendUnavailable(
-      message: '任务较多，暂时无法完整读取视图。',
-      developerDetail: '任务集合超过 $maxBackendPages 页仍未到达 last=true。',
-    );
   }
 
   CalendarTask _task(gen.TaskSummaryResponse raw) {
