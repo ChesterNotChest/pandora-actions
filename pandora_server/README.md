@@ -142,10 +142,8 @@ GET /actuator/health
 
 ## 当前状态
 
-服务端目前**只有基础设施**：分层骨架、统一响应体、全局异常处理、健康检查、
-数据库接入、迁移链路。
+服务端已落地权限矩阵、用户与 AI 报告、目标与日志、部门/团队/用户—部门组织模块，以及任务、任务—用户与用户—团队模块。各模块的业务合同见 `../openspec/specs/backend--*/spec.md`，迁移脚本位于 `src/resources/db/migration/`。
 
-目前尚未实现业务实体或接口，业务要求见 `../openspec/specs/backend--*/spec.md`。
-第一个真实业务表应作为 `V2__` 迁移脚本加入。
+组织与任务模块都从共享 `CurrentActorPort` 取得身份、从 `UserFactsPort` 取得职位与用户事实，不再接受客户端自报用户标识。**认证模块本身仍未接线**：生产侧取不到身份时统一返回 `401 UNAUTHENTICATED`，联调前需要认证模块提供真实凭据。
 
-见 `../openspec/changes/archive/2026-09-19-bootstrap-scaffold/`。
+见 `../openspec/changes/archive/2026-09-19-bootstrap-scaffold/` 与 `../QUESTIONS.md`。

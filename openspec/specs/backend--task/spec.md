@@ -8,7 +8,7 @@
 
 - 规格类型：单表。
 - 对应对象：任务。
-- 实现状态：本次仅对齐规格，未实施业务代码或数据库。
+- 实现状态：后端已实现（迁移脚本、实体与枚举、仓储、服务层、接口与测试）；前端页面尚未实现。`backend--role-permission`、`backend--user` 与组织三模块已随合入 dev 落地：任务权限读 `role_permission` 表，操作者身份由共享 `CurrentActorPort` 与 `UserFactsPort` 解析，组织事实读取真实用户、团队与用户—部门模块；不再使用 `X-Actor-User-Id` 或 `pandora.organization`。认证模块本身仍未接线，生产环境取不到身份时统一返回 401。集合读取使用从 0 起的共享 `PageResult`（items/page/size/total/last）。`backend--task-user` 已接入任务的创建与详情，关联人变化后的重新判定口径见 `QUESTIONS.md` Q-89。
 
 ## Requirements
 
@@ -140,7 +140,9 @@
 
 排序 SHALL 依次比较：① 进行中先于已关闭；② 结束时间（截止时间）近者先；③ 创建时间新者先；④ 结束时间与创建时间均相同时按任务 id 兜底，使同一输入两次查询得到同一顺序。
 
-排序 SHALL NOT 使用优先级作为比较键 —— 任务优先级概念与字段已废除。任务 id 兜底 SHALL NOT 被解释为新增的业务优先级，它只用于使顺序稳定可复现。创建时刻是系统记录的生命周期元数据，本规格 SHALL 经 `standard--backend-data-model-common` 的生命周期元数据约定取得，SHALL NOT 为排序在任务上新增业务列。
+排序 SHALL NOT 使用已废除的优先级。任务 id 仅作稳定兜底，不产生业务优先级。创建时刻 SHALL 使用 `standard--backend-data-model-common` 的既有生命周期元数据，SHALL NOT 为排序新增业务列。
+
+首页「公司十大任务」专用读取的有效关联、东八区业务日边界与截止时间排序引用 `backend--task-user`；该场景不改变本条既有查询、集合与排序口径。
 
 #### Scenario: 过滤后再排序
 - **WHEN** 调用方先按场景过滤出进行中与已关闭的任务集合

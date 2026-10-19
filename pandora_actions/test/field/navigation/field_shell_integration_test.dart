@@ -1,0 +1,323 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/runtime/runtime_scope.dart';
+import 'package:pandora_actions/field/navigation/field_branch.dart';
+import 'package:pandora_actions/field/navigation/field_routes.dart';
+import 'package:pandora_actions/field/navigation/field_shell.dart';
+import 'package:pandora_actions/field/navigation/journal_face.dart';
+import 'package:pandora_actions/field/pages/field_ai_page.dart';
+import 'package:pandora_actions/field/pages/field_calendar_page.dart';
+import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/field/pages/field_journal_page.dart';
+import 'package:pandora_actions/field/pages/field_personal_top_tasks_page.dart';
+import 'package:pandora_actions/field/pages/field_profile_page.dart';
+
+import 'support/field_auth_harness.dart';
+
+/// 用**生产页面**（默认槽位）验证外壳对外承诺的集成行为。
+///
+/// 这里的断言都是别的 owner 已经依赖的：
+/// * 每栏独立 Navigator：页面只挂一份、切栏不重建、未访问不构建；
+/// * 日志入口两个面：翻转不换路由，两面各自保活；
+/// * 详情/只读全文压在外壳之上（根 Navigator），返回后来源栏原位；
+/// * 未登录一律停在登录页（没有「无会话即进工作区」的路径）。
+void main() {
+  Future<RuntimeHandle> pumpFieldApp(WidgetTester tester) async {
+    final runtime = await FieldAuthHarness.signedInRuntime();
+    addTearDown(runtime.dispose);
+    await tester.pumpWidget(FieldAuthHarness.app(runtime));
+    await pumpFrames(tester);
+    return runtime;
+  }
+
+  /// `skipOffstage: false`：详情压在外壳之上时外壳仍在树里（保活），
+  /// 断言外壳状态必须能看到它。
+  Finder shellFinder() => find.byType(FieldShell, skipOffstage: false);
+
+  FieldShellState shell(WidgetTester tester) =>
+      tester.state<FieldShellState>(shellFinder());
+
+  GoRouter router(WidgetTester tester) =>
+      GoRouter.of(tester.element(shellFinder()));
+
+  group('会话门（不得绕过）', () {
+    testWidgets('未登录启动停在登录页，不构建任何工作区页面', (tester) async {
+      final runtime = await FieldAuthHarness.signedOutRuntime();
+      addTearDown(runtime.dispose);
+
+      await tester.pumpWidget(FieldAuthHarness.app(runtime));
+      await pumpFrames(tester);
+
+      expect(find.byType(SharedLoginPage), findsOneWidget);
+      expect(shellFinder(), findsNothing);
+      expect(find.byType(FieldProfilePage, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('会话失效后守卫把受保护位置送回登录页，工作区不残留', (tester) async {
+      final runtime = await FieldAuthHarness.signedInRuntime();
+      addTearDown(runtime.dispose);
+
+      await tester.pumpWidget(FieldAuthHarness.app(runtime));
+      await pumpFrames(tester);
+
+      // 已登录时确实能到受保护位置（`/profile` 就是深链目标）。
+      router(tester).go(FieldRoutes.profile);
+      await pumpFrames(tester);
+      expect(
+        find.byType(FieldProfilePage, skipOffstage: false),
+        findsOneWidget,
+      );
+
+      // 凭据失效（服务端 401）：守卫必须重判，把受保护位置送回登录页。
+      await runtime.session.handleFailure(
+        AppFailure.unauthorized(message: '登录状态已失效，请重新登录。'),
+      );
+      await pumpFrames(tester);
+
+      expect(find.byType(SharedLoginPage), findsOneWidget);
+      expect(find.byType(FieldProfilePage, skipOffstage: false), findsNothing);
+      expect(shellFinder(), findsNothing);
+    });
+
+    testWidgets('登录成功后才进入工作区，退出后回到登录页', (tester) async {
+      final runtime = await FieldAuthHarness.signedInRuntime();
+      addTearDown(runtime.dispose);
+
+      await tester.pumpWidget(FieldAuthHarness.app(runtime));
+      await pumpFrames(tester);
+      expect(shellFinder(), findsOneWidget);
+
+      await runtime.session.logout();
+      await pumpFrames(tester);
+
+      expect(find.byType(SharedLoginPage), findsOneWidget);
+      expect(shellFinder(), findsNothing);
+    });
+  });
+
+  group('每栏独立 Navigator：不克隆、不重建', () {
+    testWidgets('切栏不会把当前页克隆到其它栏', (tester) async {
+      await pumpFieldApp(tester);
+
+      expect(find.byType(FieldHomePage, skipOffstage: false), findsOneWidget);
+
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+
+      expect(
+        find.byType(FieldHomePage, skipOffstage: false),
+        findsOneWidget,
+        reason: '保活的主页仍应恰好一份，绝不能被复制到每个栏',
+      );
+      expect(
+        find.byType(FieldCalendarPage, skipOffstage: false),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('切走再切回，栏内页面仍是同一个 State（真保活）', (tester) async {
+      await pumpFieldApp(tester);
+
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+      final calendarState = tester.state(find.byType(FieldCalendarPage));
+
+      await tester.tap(find.text('我的').hitTestable().first);
+      await pumpFrames(tester);
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+
+      expect(
+        tester.state(find.byType(FieldCalendarPage)),
+        same(calendarState),
+        reason: '每栏独立 Navigator 必须保留该栏页面的 State（日期、视图、列表位置）',
+      );
+    });
+
+    testWidgets('未访问过的栏不构建页面', (tester) async {
+      await pumpFieldApp(tester);
+
+      for (final Type page in <Type>[
+        FieldCalendarPage,
+        FieldJournalPage,
+        FieldAiPage,
+        FieldProfilePage,
+      ]) {
+        expect(
+          find.byType(page, skipOffstage: false),
+          findsNothing,
+          reason: '$page 从未被访问，不应构建，也就不可能发请求',
+        );
+      }
+    });
+  });
+
+  group('日志入口两个面：同一入口、各自保活', () {
+    testWidgets('翻转不换路由，另一面首次翻到才构建', (tester) async {
+      await pumpFieldApp(tester);
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
+
+      expect(
+        find.byType(FieldJournalPage, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
+        findsNothing,
+        reason: '还没翻过去的那一面不应构建',
+      );
+
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await pumpFrames(tester);
+
+      expect(
+        find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.byType(FieldJournalPage, skipOffstage: false),
+        findsOneWidget,
+        reason: '日志面必须留在原处，草稿与位置都不能丢',
+      );
+    });
+
+    testWidgets('反复翻转后两面的 State 都不重建', (tester) async {
+      await pumpFieldApp(tester);
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
+
+      final journalState = tester.state(
+        find.byType(FieldJournalPage, skipOffstage: false),
+      );
+
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await pumpFrames(tester);
+      final topTasksState = tester.state(
+        find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
+      );
+
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await pumpFrames(tester);
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await pumpFrames(tester);
+
+      expect(
+        tester.state(find.byType(FieldJournalPage, skipOffstage: false)),
+        same(journalState),
+        reason: '翻转只改可见面，不换路由，日志面 State 不得重建',
+      );
+      expect(
+        tester.state(
+          find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
+        ),
+        same(topTasksState),
+        reason: '个人十大任务面的未保存选择同样必须保留',
+      );
+    });
+  });
+
+  group('详情压在外壳之上（根 Navigator）', () {
+    testWidgets('从「我的」进入分区子页后，「我的」栏仍被选中', (tester) async {
+      await pumpFieldApp(tester);
+
+      await tester.tap(find.text('我的').hitTestable().first);
+      await pumpFrames(tester);
+      expect(shell(tester).activeBranch, FieldBranch.profile);
+
+      router(tester).go(FieldRoutes.profileEdit);
+      await pumpFrames(tester);
+
+      expect(shell(tester).activeBranch, FieldBranch.profile);
+      expect(
+        FieldRoutes.shellRoots.contains(router(tester).state.uri.path),
+        isFalse,
+        reason: '子页不是栏根，详情类返回逻辑据此选择落点',
+      );
+    });
+
+    testWidgets('任务详情压在外壳之上，返回后来源栏与日志面原样保留', (tester) async {
+      await pumpFieldApp(tester);
+
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
+      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await pumpFrames(tester);
+      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
+
+      // push（不是 go）：外壳与五个栏的 Navigator 都留在下面。
+      router(tester).push(FieldRoutes.taskDetailPath('t-1'));
+      await pumpFrames(tester);
+
+      expect(shellFinder(), findsOneWidget, reason: '详情只压在外壳之上，不得把外壳与各栏一起换掉');
+      expect(shell(tester).activeBranch, FieldBranch.journal);
+      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
+      expect(
+        find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
+        findsNothing,
+        reason: '当前位置是详情，不是日志面根',
+      );
+
+      router(tester).pop();
+      await pumpFrames(tester);
+
+      expect(shell(tester).activeBranch, FieldBranch.journal);
+      expect(
+        shell(tester).activeJournalFace,
+        JournalFace.personalTopTasks,
+        reason: '返回后应仍在离开前的那一面',
+      );
+      expect(find.byTooltip('切换到日志'), findsOneWidget);
+    });
+
+    testWidgets('任务详情返回后，来源栏页面仍是同一个 State', (tester) async {
+      await pumpFieldApp(tester);
+
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+      final calendarState = tester.state(find.byType(FieldCalendarPage));
+
+      router(tester).push(FieldRoutes.taskDetailPath('t-1'));
+      await pumpFrames(tester);
+      router(tester).pop();
+      await pumpFrames(tester);
+
+      expect(
+        tester.state(find.byType(FieldCalendarPage)),
+        same(calendarState),
+        reason: '详情是 overlay：返回后来源页不得重建，否则日期、视图与列表位置都会丢',
+      );
+      expect(shell(tester).activeBranch, FieldBranch.calendar);
+    });
+
+    testWidgets('未知位置不静默变白：落到 404 兜底而不是空页面', (tester) async {
+      await pumpFieldApp(tester);
+
+      router(tester).go('/does-not-exist');
+      await pumpFrames(tester);
+
+      expect(find.text('找不到该页面'), findsOneWidget);
+    });
+  });
+
+  group('顶层页面可达性（生产路由）', () {
+    testWidgets('五个栏根逐个可达，且都是真实页面', (tester) async {
+      await pumpFieldApp(tester);
+
+      for (final entry in <String, FieldBranch>{
+        '主页': FieldBranch.home,
+        '视图': FieldBranch.calendar,
+        '日志': FieldBranch.journal,
+        'AI 分析': FieldBranch.ai,
+        '我的': FieldBranch.profile,
+      }.entries) {
+        await tester.tap(find.text(entry.key).hitTestable().first);
+        await pumpFrames(tester);
+        expect(shell(tester).activeBranch, entry.value);
+        expect(FieldRoutes.shellRoots, contains(router(tester).state.uri.path));
+      }
+    });
+  });
+}

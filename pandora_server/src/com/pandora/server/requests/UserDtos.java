@@ -154,6 +154,17 @@ public final class UserDtos {
             String username,
             String initialPassword
     ) {
+
+        /**
+         * 一次性口令不得经默认 record {@code toString()} 进入 DEBUG 响应日志。
+         * JSON 交付仍使用 record 组件名，不受此覆写影响。
+         */
+        @Override
+        public String toString() {
+            return "InitialPasswordDelivered(userId=" + userId
+                    + ", username=" + username
+                    + ", initialPassword=<redacted>)";
+        }
     }
 
     /**

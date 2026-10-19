@@ -187,10 +187,10 @@ class OrganizationBusinessIntegrationTest {
             .content("{\"deptName\":\"Rollback\",\"leaderId\":3}" )).andExpect(status().isInternalServerError());
         assertThat(db.queryForObject("SELECT COUNT(*) FROM department",Integer.class)).isZero();
     }
-    @Test void unavailableMembershipNeverDeletesRelation() throws Exception {
+    @Test void membershipFailureNeverDeletesRelation() throws Exception {
         int dept=department("Dependency",null);relation(dept,5);
-        when(membership.memberOfDepartmentTeam(any(),any())).thenAnswer(i ->
-            new com.pandora.server.adapters.UnavailableTeamMembership().memberOfDepartmentTeam(i.getArgument(0),i.getArgument(1)));
+        when(membership.memberOfDepartmentTeam(any(),any())).thenThrow(
+            new BusinessException("INTERNAL_ERROR",500,"团队成员事实接口不可用"));
         mvc.perform(delete("/api/user-departments").header("Authorization","Bearer 1").param("userId","5").param("deptId",""+dept))
             .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"));
         assertThat(db.queryForObject("SELECT status FROM user_department WHERE user_id=5",String.class)).isEqualTo("ENABLED");

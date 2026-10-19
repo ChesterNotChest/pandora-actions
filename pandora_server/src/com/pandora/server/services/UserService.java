@@ -52,10 +52,13 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PermissionService permissions;
+    private final SessionRevocation sessions;
 
-    public UserService(UserRepository userRepository, PermissionService permissions) {
+    public UserService(UserRepository userRepository, PermissionService permissions,
+                       SessionRevocation sessions) {
         this.userRepository = userRepository;
         this.permissions = permissions;
+        this.sessions = sessions;
     }
 
     /**
@@ -208,9 +211,10 @@ public class UserService {
     }
 
     /**
-     * 办理离职：置 {@code DISABLED}，记录保留。
+     * 办理离职：置 {@code DISABLED}，记录保留，并撤销目标的全部会话。
      *
-     * <p>本人的凭据随之作废不在本模块 —— 会话属于认证模块，本分支不含它。
+     * <p>停用后即使还有旧凭据，认证模块也会在每次请求按当前状态拒绝；
+     * 这里再显式撤销一次，避免旧凭据在状态生效前继续被重试。
      *
      * @param actor  操作者
      * @param userId 目标用户
@@ -224,6 +228,7 @@ public class UserService {
             target.setStatus(AccountStatus.DISABLED);
             userRepository.save(target);
         }
+        sessions.revokeAllOf(target.getId());
     }
 
     /**
@@ -248,7 +253,8 @@ public class UserService {
      * <p>核验失败与「没有这个人」给同一个答案（401）—— 两句话不一样，就等于
      * 告诉对方这个登录名在不在。
      *
-     * <p>改完不撤销任何凭据：会话属于认证模块，本分支不含它。
+     * <p>改密成功后撤销该用户的全部会话：旧凭据不该在旧口令已失效后继续
+     * 通行。当前这次请求的响应仍会正常返回；客户端据此清除本机登录态。
      *
      * @param actor           操作者本人
      * @param currentPassword 当前口令
@@ -257,12 +263,13 @@ public class UserService {
     @Transactional
     public void changeOwnPassword(UserFact actor, String currentPassword, String newPassword) {
         User target = requireExisting(actor.id());
-        if (!userRepository.passwordMatches(target, currentPassword)) {
+        if (!passwordMatches(target, currentPassword)) {
             throw ApiErrors.unauthenticated();
         }
         PasswordPolicy.requireAcceptable(newPassword);
         // 不经手散列：明文只交给仓储的入口。
         userRepository.saveWithPassword(target, newPassword);
+        sessions.revokeAllOf(target.getId());
     }
 
     /**
@@ -279,6 +286,8 @@ public class UserService {
 
         String newPassword = PasswordPolicy.generateInitial();
         userRepository.saveWithPassword(target, newPassword);
+        // 管理员接管账号后，旧口令留下的会话没有理由继续通行。
+        sessions.revokeAllOf(target.getId());
         return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
     }
 
@@ -295,6 +304,14 @@ public class UserService {
 
     private static UserFact factOf(User user) {
         return new UserFact(user.getId(), user.getPosition().role());
+    }
+
+    private boolean passwordMatches(User user, String rawPassword) {
+        try {
+            return userRepository.passwordMatches(user, rawPassword);
+        } catch (RuntimeException rejected) {
+            return false;
+        }
     }
 
     private User requireExisting(Long userId) {
