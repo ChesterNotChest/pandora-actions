@@ -15,12 +15,13 @@ import java.util.List;
  * <p>本接口只回答两类问题：
  * <ul>
  *   <li>该用户当前有效的部门/团队<strong>成员归属</strong>，用于用户详情只读投影；</li>
- *   <li>若把该用户改为某个职位，其现有的成员或负责人关系是否仍在上限内。</li>
+ *   <li>若把该用户改为某个职位，普通成员是否仍在上限内，以及负责人是否精确匹配。</li>
  * </ul>
  *
  * <p>“有效”指关系本身启用，且关系指向的部门/团队仍启用。负责人关系不自动计为
  * 成员归属：{@link Affiliations#departments()} 与 {@link Affiliations#teams()} 只含
- * 成员关系，负责人标识单独用于职位兼容性判定。
+ * 成员关系；负责人标识单独用于职位兼容性判定。负责人可为空，且同一用户可负责多个
+ * 组织；负责人不能被普通成员上限替代。
  */
 public interface UserAffiliationFacts {
 
@@ -28,9 +29,11 @@ public interface UserAffiliationFacts {
     Affiliations find(long userId);
 
     /**
-     * 判断把该用户改为给定职位后，其现有有效成员/负责人关系是否仍不超过组织层级上限。
+     * 判断把该用户改为给定职位后，其普通成员是否仍在上限内，且所有现任负责人是否精确匹配。
      *
-     * <p>上限由组织模块解释，用户模块不重复实现。无任何有效关系时恒为 {@code true}。
+     * <p>普通成员按部门/团队各自上限；部门负责人必须恰好是部门老总，团队负责人必须
+     * 恰好是团队长。负责人为空不限制，负责人不能被成员上限替代。规则由组织模块解释，
+     * 用户模块不重复实现。无任何有效关系时恒为 {@code true}。
      */
     boolean fitsPosition(long userId, Position position);
 

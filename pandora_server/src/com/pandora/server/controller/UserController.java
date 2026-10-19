@@ -5,6 +5,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,18 +44,23 @@ public class UserController {
     /**
      * 人员列表。
      *
-     * @param token  认证模块签发的凭据；身份由服务端解析，不接收客户端自报
-     * @param page   页码，从 0 起
-     * @param size   页大小
-     * @param status 在职状态筛选，缺省为 ENABLED
+     * @param token   认证模块签发的凭据；身份由服务端解析，不接收客户端自报
+     * @param page    页码，从 0 起
+     * @param size    页大小
+     * @param status  在职状态筛选：ENABLED、DISABLED 或 ALL；缺省为 ENABLED
+     * @param keyword 内容关键词，匹配姓名/登录名/电话；缺省或空白不限制
      */
     @GetMapping
     public ApiResponse<PageResult<UserDtos.Summary>> list(
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String status) {
-        return ApiResponse.ok(userService.list(permissions.currentActor(token), page, size, status));
+            @Parameter(description = "在职状态：ENABLED、DISABLED 或 ALL；缺省 ENABLED")
+            @RequestParam(name = "status", required = false) String status,
+            @Parameter(description = "内容关键词：姓名/登录名/电话号码的不区分大小写字面子串；缺省或空白不限制")
+            @RequestParam(name = "keyword", required = false) String keyword) {
+        return ApiResponse.ok(userService.list(
+                permissions.currentActor(token), page, size, status, keyword));
     }
 
     /**

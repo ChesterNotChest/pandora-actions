@@ -57,6 +57,18 @@ class UserServiceTest {
         return user;
     }
 
+    private User givenUser(String username, String realName, String phone) {
+        User user = new User(username, realName, Position.STAFF);
+        user.setPhone(phone);
+        EntityIds.assign(user, "id", IDS.incrementAndGet());
+        repository.saveWithPassword(user, "initial-password");
+        return user;
+    }
+
+    private static List<Long> ids(PageResult<UserDtos.Summary> page) {
+        return page.items().stream().map(UserDtos.Summary::userId).toList();
+    }
+
     /** 权限判定用的身份事实：与控制器解析出来的形状一致。 */
     private static UserFact actor(User user) {
         return TestPermissions.fact(user);
@@ -286,6 +298,183 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("搜索：姓名/登录名/电话分别命中，多字段命中按 userId 去重")
+    void keywordMatchesEachFieldAndDeduplicates() {
+        User admin = givenUser("root", Position.ADMIN);
+        User byName = givenUser("name-user", "Alice Zhang", "100");
+        User byLogin = givenUser("alice.login", "登录员", "200");
+        User byPhone = givenUser("phone-user", "电话员", "+86 138-ALICE");
+        User byBoth = givenUser("alice-both", "Alice Both", "300");
+
+        PageResult<UserDtos.Summary> result =
+                userService.list(actor(admin), 0, 20, null, "  ALICE  ");
+
+        assertEquals(List.of(byName.getId(), byLogin.getId(), byPhone.getId(), byBoth.getId()),
+                ids(result));
+        assertEquals(4, result.total());
+        assertEquals(4, ids(result).stream().distinct().count());
+    }
+
+    @Test
+    @DisplayName("搜索：关键词与状态/逻辑删除 AND，离职默认不命中")
+    void keywordAndStatusAreCombined() {
+        User admin = givenUser("root", Position.ADMIN);
+        User active = givenUser("alice-active", "Alice Active", "100");
+        User left = givenUser("alice-left", "Alice Left", "200");
+        userService.disable(actor(admin), left.getId());
+
+        PageResult<UserDtos.Summary> enabled =
+                userService.list(actor(admin), 0, 20, null, "alice");
+        assertEquals(List.of(active.getId()), ids(enabled));
+
+        PageResult<UserDtos.Summary> disabled =
+                userService.list(actor(admin), 0, 20, "DISABLED", "alice");
+        assertEquals(List.of(left.getId()), ids(disabled));
+    }
+
+    @Test
+    @DisplayName("搜索：空白关键词不限制内容，状态仍生效")
+    void blankKeywordDoesNotRestrictContent() {
+        User admin = givenUser("root", Position.ADMIN);
+        User active = givenUser("active", "Active", "100");
+        User left = givenUser("left", "Left", "200");
+        userService.disable(actor(admin), left.getId());
+
+        List<Long> baseline = ids(userService.list(actor(admin), 0, 20, null, null));
+        assertEquals(List.of(admin.getId(), active.getId()), baseline);
+        assertEquals(baseline, ids(userService.list(actor(admin), 0, 20, null, "")));
+        assertEquals(baseline, ids(userService.list(actor(admin), 0, 20, null, "   ")));
+    }
+
+    @Test
+    @DisplayName("搜索：分页不重不漏，total 等于最终去重集合")
+    void keywordPaginationAndTotalUseSameFinalSet() {
+        User admin = givenUser("root", Position.ADMIN);
+        List<Long> expected = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            expected.add(givenUser("alice-" + i, "Alice " + i, "100" + i).getId());
+        }
+
+        PageResult<UserDtos.Summary> first =
+                userService.list(actor(admin), 0, 2, null, "ALICE");
+        PageResult<UserDtos.Summary> second =
+                userService.list(actor(admin), 1, 2, null, "ALICE");
+        PageResult<UserDtos.Summary> last =
+                userService.list(actor(admin), 2, 2, null, "ALICE");
+
+        List<Long> seen = new ArrayList<>();
+        seen.addAll(ids(first));
+        seen.addAll(ids(second));
+        seen.addAll(ids(last));
+        assertEquals(expected, seen);
+        assertEquals(5, first.total());
+        assertEquals(2, first.items().size());
+        assertFalse(first.last());
+        assertTrue(last.last());
+    }
+
+    @Test
+    @DisplayName("搜索：%/_/! 按字面匹配，不展开为通配符")
+    void searchSpecialCharactersAreLiteral() {
+        User admin = givenUser("root", Position.ADMIN);
+        User percent = givenUser("percent", "Percent", "100%ok");
+        User underscore = givenUser("under", "Under_score", "200");
+        User bang = givenUser("bang", "Bang!Name", "300");
+        givenUser("normal", "Normal", "400");
+
+        assertEquals(List.of(percent.getId()),
+                ids(userService.list(actor(admin), 0, 20, null, "%")));
+        assertEquals(List.of(underscore.getId()),
+                ids(userService.list(actor(admin), 0, 20, null, "_")));
+        assertEquals(List.of(bang.getId()),
+                ids(userService.list(actor(admin), 0, 20, null, "!")));
+    }
+
+    @Test
+    @DisplayName("搜索：密码散列与职位枚举不参与内容匹配")
+    void searchDoesNotUsePasswordHashOrPosition() {
+        User admin = givenUser("root", Position.ADMIN);
+        User leader = givenUser("leader", "Leader", "123");
+        leader.setPosition(Position.TEAM_LEAD);
+        repository.save(leader);
+
+        assertTrue(ids(userService.list(actor(admin), 0, 20, null, "团队长")).isEmpty());
+        assertTrue(ids(userService.list(actor(admin), 0, 20, null, "$2a$")).isEmpty());
+    }
+
+    @Test
+    @DisplayName("搜索：无查看权限时先拒绝，不执行内容查询")
+    void listRequiresViewPermissionBeforeSearch() {
+        User admin = givenUser("root", Position.ADMIN);
+        UserService denied = new UserService(repository,
+                TestPermissions.denyingUsers(repository), revokedUserIds::add, affiliationFacts);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> denied.list(actor(admin), 0, 20, null, "root"));
+
+        assertEquals("FORBIDDEN", ex.code());
+        assertEquals(0, repository.statusKeywordCalls());
+    }
+
+    @Test
+    @DisplayName("搜索：非法状态 400 且不执行内容查询")
+    void invalidStatusIsRejectedBeforeSearch() {
+        User admin = givenUser("root", Position.ADMIN);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.list(actor(admin), 0, 20, "ARCHIVED", "root"));
+
+        assertEquals("VALIDATION_FAILED", ex.code());
+        assertTrue(ex.fields().containsKey("status"));
+        assertEquals(0, repository.statusKeywordCalls());
+    }
+
+    @Test
+    @DisplayName("资料更新：电话/MBTI空串清空，年龄null保留，数值年龄可更新")
+    void blankTextClearsAndNullAgePreserves() {
+        User staff = givenUser("staff", "Staff", "010-1234");
+        staff.setAge(30);
+        staff.setMbti("INFP");
+        repository.save(staff);
+
+        UserDtos.Detail cleared = userService.updateSelf(actor(staff),
+                new UserDtos.SelfUpdateRequest(null, null, "", ""));
+        assertNull(cleared.phone());
+        assertNull(cleared.mbti());
+        assertEquals(30, cleared.age());
+
+        staff.setPhone("020-5678");
+        staff.setMbti("ENFJ");
+        repository.save(staff);
+        UserDtos.Detail preserved = userService.updateSelf(actor(staff),
+                new UserDtos.SelfUpdateRequest(null, null, null, null));
+        assertEquals("020-5678", preserved.phone());
+        assertEquals("ENFJ", preserved.mbti());
+        assertEquals(30, preserved.age());
+
+        UserDtos.Detail aged = userService.updateSelf(actor(staff),
+                new UserDtos.SelfUpdateRequest(null, 31, null, null));
+        assertEquals(31, aged.age());
+    }
+
+    @Test
+    @DisplayName("管理员资料更新：电话/MBTI空串清空，年龄null保留")
+    void adminBlankTextClearsAndNullAgePreserves() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", "Staff", "010-1234");
+        staff.setAge(30);
+        staff.setMbti("INFP");
+        repository.save(staff);
+
+        UserDtos.Detail updated = userService.update(actor(admin), staff.getId(),
+                new UserDtos.UpdateRequest(null, null, null, "", ""));
+
+        assertNull(updated.phone());
+        assertNull(updated.mbti());
+        assertEquals(30, updated.age());
+    }
+
+    @Test
     @DisplayName("详情：目标不存在返回 NOT_FOUND，不返回空对象")
     void missingUserIsNotFound() {
         User admin = givenUser("root", Position.ADMIN);
@@ -398,6 +587,30 @@ class UserServiceTest {
         assertEquals(1, affiliationFacts.fitCalls());
         assertEquals(staff.getId(), affiliationFacts.lastFitUserId());
         assertEquals(Position.DEPT_HEAD, affiliationFacts.lastFitPosition());
+    }
+
+    @Test
+    @DisplayName("职位变更：现任负责人精确职位不兼容时原子拒绝，不自动摘除")
+    void leaderExactPositionChangeRejectedAtomically() {
+        User admin = givenUser("root", Position.ADMIN);
+        User leader = givenUser("leader", "Leader", "123");
+        affiliationFacts
+                .withLedDepartments(10)
+                .withPositionFits(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.update(actor(admin), leader.getId(),
+                        new UserDtos.UpdateRequest("不应写入", 30, "团队长", null, "ENFJ")));
+
+        assertEquals("VALIDATION_FAILED", ex.code());
+        assertTrue(ex.fields().containsKey("position"));
+        User stored = repository.findById(leader.getId()).orElseThrow();
+        assertEquals(Position.STAFF, stored.getPosition());
+        assertEquals("Leader", stored.getRealName());
+        assertNull(stored.getMbti());
+        assertEquals(1, affiliationFacts.fitCalls());
+        assertEquals(Position.TEAM_LEAD, affiliationFacts.lastFitPosition());
+        assertEquals(List.of(10), affiliationFacts.find(leader.getId()).ledDepartmentIds());
     }
 
     @Test

@@ -30,8 +30,10 @@ import java.util.stream.Collectors;
  * 用户—团队关系按 {@code disabled = false} 取，部门/团队再按启用状态取。
  * 不写关系，不把负责人关系混入成员归属，也不在用户表复制归属。
  *
- * <p>职位上限判定复用 {@link OrganizationPositionLimits}，不在本类另写一套
- * “哪些职位能属于部门/团队”的规则；用户模块只拿到 {@code fitsPosition} 的结论。
+ * <p>普通成员与负责人分别判定：普通成员复用 {@link OrganizationPositionLimits}
+ * 的成员上限 helper；负责人独立调用 {@code allowsDepartmentLeader} /
+ * {@code allowsTeamLeader} 做精确职位核验，不能只靠成员上限。用户模块只拿到
+ * {@code fitsPosition} 的结论。
  *
  * <p>本类刻意不依赖 {@code OrganizationFacts}/{@code OrganizationModuleFacts}：
  * 后者由组织模块维护，本次只新增独立的窄事实实现，避免与并行修改冲突。
@@ -119,10 +121,17 @@ public class OrganizationAffiliationFacts implements UserAffiliationFacts {
     @Override
     public boolean fitsPosition(long userId, Position position) {
         Affiliations affiliations = find(userId);
-        boolean departmentFits = !affiliations.hasDepartmentRelation()
-                || OrganizationPositionLimits.allowsDepartmentMemberOrLeader(position.role());
-        boolean teamFits = !affiliations.hasTeamRelation()
-                || OrganizationPositionLimits.allowsTeamMemberOrLeader(position.role());
-        return departmentFits && teamFits;
+        boolean departmentMemberFits = affiliations.departments().isEmpty()
+                || OrganizationPositionLimits.allowsDepartmentMember(position.role());
+        boolean teamMemberFits = affiliations.teams().isEmpty()
+                || OrganizationPositionLimits.allowsTeamMember(position.role());
+        // 负责人不能复用成员上限：部门负责人只能恰好是部门老总，
+        // 团队负责人只能恰好是团队长。负责人为空时不施加该条件。
+        boolean departmentLeaderFits = affiliations.ledDepartmentIds().isEmpty()
+                || OrganizationPositionLimits.allowsDepartmentLeader(position.role());
+        boolean teamLeaderFits = affiliations.ledTeamIds().isEmpty()
+                || OrganizationPositionLimits.allowsTeamLeader(position.role());
+        return departmentMemberFits && teamMemberFits
+                && departmentLeaderFits && teamLeaderFits;
     }
 }

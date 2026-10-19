@@ -6,6 +6,7 @@ import com.pandora.server.controller.UserController;
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.TeamSummary;
+import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionService;
@@ -125,6 +126,60 @@ class UserControllerTest {
                         .content("{\"realName\":\"目标\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mbti").value("ENFJ"));
+    }
+
+    @Test
+    @DisplayName("HTTP 列表：keyword 在姓名/登录名/电话间 OR，total 为最终集合")
+    void listKeywordSearchOverHttp() throws Exception {
+        users.saveWithPassword(new User("login-name", "Alice Name", Position.STAFF), "initial-password");
+        users.saveWithPassword(new User("alice.login", "登录员", Position.STAFF), "initial-password");
+        User byPhone = users.saveWithPassword(new User("phone-user", "电话员", Position.STAFF), "initial-password");
+        byPhone.setPhone("+86 138-ALICE");
+        users.save(byPhone);
+
+        mvc.perform(get("/api/users")
+                        .param("keyword", "  ALICE  ")
+                        .param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.last").value(true));
+    }
+
+    @Test
+    @DisplayName("HTTP 列表：status=ALL 一次结果包含在岗与离职")
+    void listAllStatusOverHttp() throws Exception {
+        users.saveWithPassword(new User("alice-on", "Alice On", Position.STAFF), "initial-password");
+        User off = users.saveWithPassword(new User("alice-off", "Alice Off", Position.STAFF), "initial-password");
+        off.setStatus(AccountStatus.DISABLED);
+        users.save(off);
+
+        mvc.perform(get("/api/users")
+                        .param("status", "ALL")
+                        .param("keyword", "alice")
+                        .param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("HTTP 资料更新：电话/MBTI空串清空，年龄省略保留")
+    void blankTextClearsOverHttp() throws Exception {
+        target.setAge(30);
+        target.setPhone("010-1234");
+        target.setMbti("INFP");
+        users.save(target);
+
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"\",\"mbti\":\"\"}"))
+                .andExpect(status().isOk());
+
+        User stored = users.findById(target.getId()).orElseThrow();
+        assertNull(stored.getPhone());
+        assertNull(stored.getMbti());
+        assertEquals(30, stored.getAge());
     }
 
     @Test

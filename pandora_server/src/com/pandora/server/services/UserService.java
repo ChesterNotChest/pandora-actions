@@ -43,11 +43,12 @@ import java.util.Set;
  * <p>资料修改接口对非管理员开放到「改自己」为止，但<b>职位不在可改字段
  * 内</b>：给自己升职不该由资料修改完成。这条在 {@link #update} 里显式拦。
  *
- * <h2>职位变更不得击穿组织上限</h2>
+ * <h2>职位变更不得击穿组织上限或负责人精确职位</h2>
  *
- * <p>管理员可以改职位，但新职位若让该用户现有的有效部门/团队成员或负责人
- * 关系超过组织层级上限，整个请求按 {@code VALIDATION_FAILED(position)} 拒绝，
- * 资料与关系一个都不写。上限本身由组织模块的窄只读事实判定，本类不复制规则。
+ * <p>管理员可以改职位，但新职位若让该用户现有的普通成员关系超过上限，或
+ * 与现任部门/团队负责人的精确职位不符，整个请求按
+ * {@code VALIDATION_FAILED(position)} 拒绝，资料与关系一个都不写。判定由组织
+ * 模块的窄只读事实完成，本类不复制规则，也不自动摘除负责人关系。
  *
  * <h2>MBTI 是十六型闭集</h2>
  *
@@ -83,7 +84,9 @@ public class UserService {
     }
 
     /**
-     * 人员列表。
+     * 人员列表（无内容关键词）。
+     *
+     * <p>保留既有签名供既有调用；实际读取委托给带关键词的重载。
      *
      * @param actor  操作者
      * @param page   页码，从 0 起
@@ -93,18 +96,40 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size, String status) {
-        AccountStatus wanted = parseStatus(status);
+        return list(actor, page, size, status, null);
+    }
+
+    /**
+     * 人员列表：状态筛选与内容关键词搜索。
+     *
+     * <p>关键词在姓名、登录名、电话三个字段之间 OR；与状态、查看权限、逻辑删除
+     * 条件 AND。关键词先 trim，缺省/空白不限制内容；{@code %}/{@code _} 由
+     * {@link #escapeLike(String)} 转成字面量，不进入正则或通配符语义。
+     *
+     * @param actor   操作者
+     * @param page    页码，从 0 起
+     * @param size    页大小
+     * @param status  状态筛选：ENABLED、DISABLED 或 ALL；缺省 ENABLED
+     * @param keyword 内容关键词；缺省/空白不限制
+     * @return 分页摘要
+     */
+    @Transactional(readOnly = true)
+    public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size,
+                                             String status, String keyword) {
+        StatusFilter filter = parseStatusFilter(status);
         // 集合读取用与详情同一个资源准则；矩阵里 user 的 view 是「完全放行」，
         // 但判定仍走矩阵，不在代码里写死「所有人都能看」。
         permissions.require(actor, PermissionOperation.view, PermissionResource.user,
                 ResourceFacts.ownedBy(actor));
 
+        String content = keyword == null ? "" : keyword.trim();
         PageRequest request = PageRequest.of(
                 Math.max(page, 0),
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 // 排序以主键兜底：同一职位的人很多，只按职位排会让跨页顺序漂移。
                 Sort.by(Sort.Direction.ASC, "id"));
-        Page<User> found = userRepository.findByStatus(wanted, request);
+        Page<User> found = userRepository.findByStatusFilterAndKeyword(
+                filter.allStatuses(), filter.status(), escapeLike(content), request);
         return PageResult.of(found.getContent().stream().map(UserService::toSummary).toList(),
                 request.getPageNumber(), request.getPageSize(), found.getTotalElements());
     }
@@ -168,6 +193,10 @@ public class UserService {
      * 「自己」，因此非管理员只能改自己；<b>并且任何人都不能借这个接口给自己或
      * 他人改职位</b> —— 只有管理员可以改职位。
      *
+     * <p>留空语义保持既有可空合同：{@code phone}/{@code mbti} 空串清除，字段
+     * 缺省或 {@code null} 保持；{@code age} 是数值字段，缺省或 {@code null}
+     * 保持原年龄，不以空串或哨兵值清空。
+     *
      * @param actor   操作者
      * @param userId  目标用户
      * @param request 变更请求
@@ -179,7 +208,7 @@ public class UserService {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
 
-        // 先完成全部校验，再写实体：字段非法或组织上限不满足时，不能留下
+        // 先完成全部校验，再写实体：字段非法或组织兼容性不满足时，不能留下
         // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
         Position wanted = request.position() == null ? null : parsePosition(request.position());
         if (wanted != null) {
@@ -189,7 +218,8 @@ public class UserService {
             if (wanted != target.getPosition()
                     && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
                 throw BusinessException.invalid("position",
-                        "该职位会使已有组织归属超过层级上限，请先移除不兼容的部门或团队归属");
+                        "该职位与已有组织归属（成员上限或负责人精确职位）不兼容，"
+                                + "请先移除不兼容的部门或团队归属");
             }
         }
         String realName = request.realName() == null
@@ -365,15 +395,38 @@ public class UserService {
                 .orElseThrow(() -> ApiErrors.notFound("目标用户不存在"));
     }
 
-    private static AccountStatus parseStatus(String status) {
+    /**
+     * 把关键词中的 LIKE 元字符转成字面量。
+     *
+     * <p>查询固定使用 {@code escape '!'}。先转义转义符本身，再转义 {@code %} 与
+     * {@code _}，避免二次替换把刚加上的转义符再转一遍。关键词不含这些字符时原样返回。
+     */
+    private static String escapeLike(String keyword) {
+        return keyword.replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+    }
+
+    /**
+     * 解析状态筛选。缺省/空白保持既有语义为 ENABLED；ALL 表示两种状态同查。
+     */
+    private static StatusFilter parseStatusFilter(String status) {
         if (status == null || status.isBlank()) {
-            return AccountStatus.ENABLED;
+            return new StatusFilter(false, AccountStatus.ENABLED);
+        }
+        String normalized = status.trim().toUpperCase(Locale.ROOT);
+        if ("ALL".equals(normalized)) {
+            return new StatusFilter(true, AccountStatus.ENABLED);
         }
         try {
-            return AccountStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+            return new StatusFilter(false, AccountStatus.valueOf(normalized));
         } catch (IllegalArgumentException ex) {
-            throw BusinessException.invalid("status", "在岗状态取值非法");
+            throw BusinessException.invalid("status",
+                    "在岗状态取值非法，允许 ENABLED、DISABLED 或 ALL");
         }
+    }
+
+    private record StatusFilter(boolean allStatuses, AccountStatus status) {
     }
 
     private static Position parsePosition(String position) {

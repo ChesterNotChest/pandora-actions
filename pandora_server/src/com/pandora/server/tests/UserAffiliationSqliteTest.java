@@ -151,11 +151,14 @@ class UserAffiliationSqliteTest {
     }
 
     @Test
-    @DisplayName("真实关系：成员与负责人事实共同决定职位上限，停用组织不参与")
-    void positionLimitUsesMemberAndLeaderFacts() {
+    @DisplayName("真实关系：普通成员上限不变，负责人必须精确匹配且可空/可负责多个组织")
+    void positionLimitUsesMemberUpperBoundAndExactLeaderFacts() {
         Department engineering = departments.save(new Department("研发部", 5L));
+        Department secondEngineering = departments.save(new Department("研发二部", 5L));
         Department ledBySix = departments.save(new Department("六部", 6L));
+        Department emptyLeaderDepartment = departments.save(new Department("七部", null));
         Team platform = teams.save(new Team("平台组", engineering.getDeptId(), 6L));
+        Team teamSeven = teams.save(new Team("七队", emptyLeaderDepartment.getDeptId(), 7L));
 
         // 用户 1：部门成员 + 团队成员；用户 2：只有部门成员；用户 3：只有团队成员。
         userDepartments.save(new UserDepartment(1L, engineering.getDeptId()));
@@ -166,27 +169,43 @@ class UserAffiliationSqliteTest {
 
         OrganizationAffiliationFacts facts = facts();
 
+        // 普通成员 upper bound 不变：部门成员可到部门老总，团队成员可到团队长。
         assertFalse(facts.fitsPosition(1L, Position.ADMIN));
         assertFalse(facts.fitsPosition(1L, Position.DEPT_HEAD));
         assertTrue(facts.fitsPosition(1L, Position.TEAM_LEAD));
 
         assertFalse(facts.fitsPosition(2L, Position.ADMIN));
         assertTrue(facts.fitsPosition(2L, Position.DEPT_HEAD));
+        assertTrue(facts.fitsPosition(2L, Position.TEAM_LEAD));
 
         assertFalse(facts.fitsPosition(3L, Position.DEPT_HEAD));
         assertTrue(facts.fitsPosition(3L, Position.TEAM_LEAD));
+        assertTrue(facts.fitsPosition(3L, Position.STAFF));
 
-        // 用户 4：无任何关系；用户 5：只负责部门；用户 6：只负责团队。
+        // 用户 4：无任何关系；用户 5：负责两个部门；用户 6：同时负责部门和团队；
+        // 用户 7：只负责团队。
         assertTrue(facts.fitsPosition(4L, Position.ADMIN));
         assertFalse(facts.fitsPosition(5L, Position.ADMIN));
         assertTrue(facts.fitsPosition(5L, Position.DEPT_HEAD));
-        assertFalse(facts.fitsPosition(6L, Position.DEPT_HEAD));
-        assertTrue(facts.fitsPosition(6L, Position.TEAM_LEAD));
+        assertFalse(facts.fitsPosition(5L, Position.TEAM_LEAD));
+        assertFalse(facts.fitsPosition(5L, Position.STAFF));
 
-        // 负责人关系来自 department.leader_id / team.leader_id，不依赖成员关系。
-        assertEquals(List.of(engineering.getDeptId()), facts.find(5L).ledDepartmentIds());
+        assertFalse(facts.fitsPosition(6L, Position.DEPT_HEAD));
+        assertFalse(facts.fitsPosition(6L, Position.TEAM_LEAD));
+        assertFalse(facts.fitsPosition(6L, Position.STAFF));
+
+        assertFalse(facts.fitsPosition(7L, Position.DEPT_HEAD));
+        assertTrue(facts.fitsPosition(7L, Position.TEAM_LEAD));
+        assertFalse(facts.fitsPosition(7L, Position.STAFF));
+
+        // 负责人关系来自 department.leader_id / team.leader_id，不依赖成员关系；
+        // 负责人可空，且不限制一人负责多个组织。
+        assertEquals(List.of(engineering.getDeptId(), secondEngineering.getDeptId()),
+                facts.find(5L).ledDepartmentIds());
         assertEquals(List.of(ledBySix.getDeptId()), facts.find(6L).ledDepartmentIds());
         assertEquals(List.of(platform.getTeamId()), facts.find(6L).ledTeamIds());
+        assertTrue(facts.find(7L).ledDepartmentIds().isEmpty());
+        assertEquals(List.of(teamSeven.getTeamId()), facts.find(7L).ledTeamIds());
         assertTrue(facts.find(99L).ledDepartmentIds().isEmpty());
         assertTrue(facts.find(99L).ledTeamIds().isEmpty());
     }

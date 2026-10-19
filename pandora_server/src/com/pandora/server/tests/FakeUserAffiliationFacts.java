@@ -11,7 +11,8 @@ import java.util.List;
  * 组织归属窄事实的测试替身。
  *
  * <p>它只登记测试场景需要的归属快照和职位兼容性结论，不复制组织层级规则；
- * 真实规则由 {@code OrganizationPositionLimits} 与 SQLite 事实测试验证。
+ * 负责人精确职位与普通成员上限的真实规则由 {@code OrganizationPositionLimits}
+ * 和 SQLite 事实测试验证。
  */
 final class FakeUserAffiliationFacts implements UserAffiliationFacts {
 

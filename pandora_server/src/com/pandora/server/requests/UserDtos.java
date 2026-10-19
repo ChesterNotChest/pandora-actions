@@ -1,5 +1,7 @@
 package com.pandora.server.requests;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -49,16 +51,19 @@ public final class UserDtos {
      * 「管理员以独立授权重置他人密码」）、不含归属（归属由关系模块负责）。
      *
      * @param realName 姓名
-     * @param age      年龄
+     * @param age      年龄；缺省/null 保持原年龄
      * @param position 职位名
-     * @param phone    电话号码
-     * @param mbti     MBTI 类型，十六型之一，可空
+     * @param phone    电话号码；空串/空白清除，缺省/null 保持
+     * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record UpdateRequest(
             String realName,
+            @Schema(description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
             Integer age,
             String position,
+            @Schema(description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
+            @Schema(description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
     }
@@ -70,14 +75,17 @@ public final class UserDtos {
      * 不该由本人资料修改接口完成。
      *
      * @param realName 姓名
-     * @param age      年龄
-     * @param phone    电话号码
-     * @param mbti     MBTI 类型，十六型之一，可空
+     * @param age      年龄；缺省/null 保持原年龄
+     * @param phone    电话号码；空串/空白清除，缺省/null 保持
+     * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record SelfUpdateRequest(
             String realName,
+            @Schema(description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
             Integer age,
+            @Schema(description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
+            @Schema(description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
     }
