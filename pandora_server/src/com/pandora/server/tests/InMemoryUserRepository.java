@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.UserListRow;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
@@ -86,7 +87,7 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
-    public Page<User> searchByStatus(AccountStatus status, String keyword, Pageable pageable) {
+    public Page<UserListRow> searchByStatus(AccountStatus status, String keyword, Pageable pageable) {
         String wanted = keyword.toLowerCase();
         List<User> matched = byId.values().stream()
                 .filter(user -> user.getStatus() == status)
@@ -97,7 +98,7 @@ class InMemoryUserRepository implements UserRepository {
                 .toList();
         int from = Math.min(pageable.getPageNumber() * pageable.getPageSize(), matched.size());
         int to = Math.min(from + pageable.getPageSize(), matched.size());
-        return new PageImpl<>(matched.subList(from, to), pageable, matched.size());
+        return new PageImpl<>(matched.subList(from, to), pageable, matched.size()).map(UserListRow::of);
     }
 
     @Override

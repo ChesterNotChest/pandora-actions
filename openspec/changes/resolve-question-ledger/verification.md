@@ -34,3 +34,14 @@
 - 另下载独立 Dart `3.15.0-27.0.dev`，不替换用户 Flutter、不修改依赖锁。生成器运行到 swagger 输出后，在 json_serializable 阶段出现原生崩溃；父子进程禁优化的替代执行出现解析器内部 NoSuchMethodError/RangeError，未完成构建。
 - 缩小生成输入的实验亦失败；`build.yaml` 与 Windows pub-cache 中临时的进程参数调整已恢复原状，未保留绕过配置。生成目录与锁文件无版本化改动，未把中间缓存当作可交付客户端。
 - 当前需要另一可正常运行上述锁定依赖的环境完成生成、静态分析和前端回归；目标尚未达成，Q-107/Q-115/Q-116 不清退。
+
+
+## PR #21 审阅修订（2026-10-19）
+
+- 按审阅结论修复本 PR 新增的 `TaskRepository.findSummariesFiltered`（含公司候选调用）及 `UserRepository.searchByStatus`：使用构造器摘要 DTO 投影，数据库 SELECT 不再取任务详情、完成时间或用户口令散列等非摘要列。任务详情仍可参与关键字过滤；既有其他实体查询不在本轮改造范围。
+- 新增真实 SQL 断言验证选择列，并验证仅详情命中时仍可检索、日期区间过滤先于分页、总数为过滤后数量。`LiteralKeywordMysqlTest` 四项通过。
+- 完整 `mvn clean verify -Dspring.config.import=` 退出 0：473 项测试，0 失败、0 错误、0 跳过，启用真实 MySQL。测试使用任务专属容器 `pandora-questions-mysql`、新建独立库 `pandora_test_pr21_projection`，不访问部署数据库。
+- `openspec validate --all --strict`：57 项通过，0 失败。
+- 分页描述只表示零起始 page、1..100 大小范围及共享响应形状。用户入口继承的纠正行为未修改，任务和公司候选仍拒绝非法参数；本轮不宣称非法参数处理已统一。
+- 本轮未生成或验收共享 Dart 客户端，未解决最新 dev 撤回手选配置造成的需求与合并冲突；PR 继续草稿、不可合并。AI 持久化不包含生成途中崩溃后的 IN_PROGRESS 自动恢复。
+- 本次不修改请求、响应字段或路由，不更新 OpenAPI 快照；没有部署或真实外部模型调用。日志保存在本地忽略目录 `.ci-artifacts/pr21-projection-verify.log` 与 `.ci-artifacts/pr21-projection-openspec.log`。

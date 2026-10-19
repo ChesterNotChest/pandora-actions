@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.repositories.UserListRow;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
@@ -90,8 +91,8 @@ public class UserService {
                 // 排序以主键兜底：同一职位的人很多，只按职位排会让跨页顺序漂移。
                 Sort.by(Sort.Direction.ASC, "id"));
         String normalizedKeyword = keyword == null ? "" : keyword.trim();
-        Page<User> found = normalizedKeyword.isEmpty()
-                ? userRepository.findByStatus(wanted, request)
+        Page<UserListRow> found = normalizedKeyword.isEmpty()
+                ? userRepository.findByStatus(wanted, request).map(UserListRow::of)
                 : userRepository.searchByStatus(wanted, normalizedKeyword, request);
         return PageResult.of(found.getContent().stream().map(UserService::toSummary).toList(),
                 request.getPageNumber(), request.getPageSize(), found.getTotalElements());
@@ -410,16 +411,16 @@ public class UserService {
         return trimmed;
     }
 
-    private static UserDtos.Summary toSummary(User user) {
+    private static UserDtos.Summary toSummary(UserListRow user) {
         return new UserDtos.Summary(
-                user.getId(),
-                user.getUsername(),
-                user.getRealName(),
-                user.getAge(),
-                user.getPosition() == null ? null : user.getPosition().label(),
-                user.getPhone(),
-                user.getMbti(),
-                user.getStatus().name());
+                user.id(),
+                user.username(),
+                user.realName(),
+                user.age(),
+                user.position() == null ? null : user.position().label(),
+                user.phone(),
+                user.mbti(),
+                user.status().name());
     }
 
     private static UserDtos.Detail toDetail(User user) {

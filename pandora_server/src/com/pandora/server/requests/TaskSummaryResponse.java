@@ -1,5 +1,6 @@
 package com.pandora.server.requests;
 
+import com.pandora.server.repositories.TaskListRow;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 
@@ -41,17 +42,14 @@ public record TaskSummaryResponse(
      * <p>这条派生只写在这里：任务集合读取与「本人关联任务」读取都返回同一形状，
      * 两处各写一遍 `creatorId == viewerId` 后，来源的判定就有了两个版本。
      */
+    public static TaskSummaryResponse of(TaskListRow task, long viewerId) {
+        return new TaskSummaryResponse(task.id(), task.name(), task.status(),
+                task.creatorId() != null && task.creatorId() == viewerId
+                        ? TaskSource.PERSONAL : TaskSource.COMPANY,
+                task.creatorId(), task.startTime(), task.endTime(), task.createdTime());
+    }
+
     public static TaskSummaryResponse of(Task task, long viewerId) {
-        return new TaskSummaryResponse(
-                task.getId(),
-                task.getName(),
-                task.getStatus(),
-                task.getCreatorId() != null && task.getCreatorId() == viewerId
-                        ? TaskSource.PERSONAL
-                        : TaskSource.COMPANY,
-                task.getCreatorId(),
-                task.getStartTime(),
-                task.getEndTime(),
-                task.getCreatedTime());
+        return of(TaskListRow.of(task), viewerId);
     }
 }

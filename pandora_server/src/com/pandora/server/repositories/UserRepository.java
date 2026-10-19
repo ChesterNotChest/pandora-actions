@@ -70,11 +70,13 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
 
-    @Query("select u from User u where u.status = :status and ("
+    @Query("select new com.pandora.server.repositories.UserListRow("
+            + "u.id, u.username, u.realName, u.age, u.position, u.phone, u.mbti, u.status) "
+            + "from User u where u.status = :status and ("
             + "locate(lower(:keyword), lower(u.username)) > 0 or "
             + "locate(lower(:keyword), lower(u.realName)) > 0 or "
             + "locate(lower(:keyword), lower(coalesce(u.phone, ''))) > 0) ")
-    Page<User> searchByStatus(@Param("status") AccountStatus status,
+    Page<UserListRow> searchByStatus(@Param("status") AccountStatus status,
                               @Param("keyword") String keyword,
                               Pageable pageable);
 

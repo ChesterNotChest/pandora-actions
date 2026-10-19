@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.repositories.TaskListRow;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.CompletionRateResponse;
 import com.pandora.server.requests.PageResult;
@@ -170,12 +171,12 @@ public class TaskService {
         List<Long> creatorIds = scope.creatorIds().isEmpty() ? List.of(-1L) : scope.creatorIds();
         List<Long> associatedIds = scope.associatedUserIds().isEmpty()
                 ? List.of(-1L) : scope.associatedUserIds();
-        Page<Task> found = repository.findSummariesFiltered(
+        Page<TaskListRow> found = repository.findSummariesFiltered(
                 boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
                 scope.unrestricted(), creatorIds, associatedIds, pageable);
 
         List<TaskSummaryResponse> items = found.getContent().stream()
-                .map(task -> toSummary(task, actorId))
+                .map(task -> TaskSummaryResponse.of(task, actorId))
                 .toList();
         return PageResult.of(items, page, size, found.getTotalElements());
     }

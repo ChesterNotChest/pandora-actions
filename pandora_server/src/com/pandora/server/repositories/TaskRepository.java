@@ -149,7 +149,8 @@ public interface TaskRepository extends Repository<Task, Long> {
      * 任务管理搜索与日历范围读取。日期采用闭区间相交判据：
      * task.startTime <= rangeEnd && task.endTime >= rangeStart。
      */
-    @Query(value = "SELECT t " + FILTER
+    @Query(value = "SELECT new com.pandora.server.repositories.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
             + " AND (:keyword IS NULL OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0 "
             + "OR LOCATE(LOWER(:keyword), LOWER(COALESCE(t.detail, ''))) > 0) "
             + "AND (:rangeStart IS NULL OR t.endTime >= :rangeStart) "
@@ -165,7 +166,7 @@ public interface TaskRepository extends Repository<Task, Long> {
                     + "AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false))")
-    Page<Task> findSummariesFiltered(
+    Page<TaskListRow> findSummariesFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
             @Param("keyword") String keyword,

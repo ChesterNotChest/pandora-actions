@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.TaskListRow;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
@@ -122,7 +123,7 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
-    public Page<Task> findSummariesFiltered(Collection<TaskStatus> statuses,
+    public Page<TaskListRow> findSummariesFiltered(Collection<TaskStatus> statuses,
                                             TaskStatus firstStatus,
                                             String keyword,
                                             LocalDateTime rangeStart,
@@ -145,7 +146,7 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> rangeEnd == null || !task.getStartTime().isAfter(rangeEnd))
                 .sorted(orderWith(firstStatus))
                 .toList();
-        return toPage(selected, pageable);
+        return toPage(selected, pageable).map(TaskListRow::of);
     }
 
     @Override
