@@ -77,6 +77,12 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public int lockById(long id) {
+        // 内存替身没有数据库行锁；只按仓储语义回答影响行数。
+        return byId.containsKey(id) ? 1 : 0;
+    }
+
+    @Override
     public Page<User> findByStatus(AccountStatus status, Pageable pageable) {
         List<User> matched = byId.values().stream()
                 .filter(user -> user.getStatus() == status)

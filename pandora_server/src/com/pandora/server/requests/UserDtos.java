@@ -36,10 +36,14 @@ public final class UserDtos {
      */
     public record CreateRequest(
             String username,
+            @Schema(maxLength = 64, description = "姓名，必填；trim 后最多 64 个 Unicode 字符")
             String realName,
+            @Schema(minimum = "0", maximum = "150", description = "年龄，可空；提供时须为 0–150 的整数")
             Integer age,
             String position,
+            @Schema(maxLength = 32, description = "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符")
             String phone,
+            @Schema(maxLength = 4, description = "MBTI 十六型之一，可空")
             String mbti
     ) {
     }
@@ -57,13 +61,15 @@ public final class UserDtos {
      * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record UpdateRequest(
+            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
             String realName,
-            @Schema(description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @Schema(minimum = "0", maximum = "150",
+                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
             Integer age,
             String position,
-            @Schema(description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
+            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
-            @Schema(description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
+            @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
     }
@@ -80,12 +86,14 @@ public final class UserDtos {
      * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record SelfUpdateRequest(
+            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
             String realName,
-            @Schema(description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @Schema(minimum = "0", maximum = "150",
+                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
             Integer age,
-            @Schema(description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
+            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
-            @Schema(description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
+            @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
     }

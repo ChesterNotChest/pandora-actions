@@ -95,7 +95,8 @@ class UserSearchSqliteTest {
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
         service = new UserService(users, permissions, ignored -> {
-        }, new FakeUserAffiliationFacts());
+        }, new FakeUserAffiliationFacts(), ignored -> {
+        });
     }
 
     private User user(String username, String realName, String phone) {
@@ -145,7 +146,8 @@ class UserSearchSqliteTest {
 
         UserService denied = new UserService(users,
                 TestPermissions.denyingUsers(users), ignored -> {
-        }, new FakeUserAffiliationFacts());
+        }, new FakeUserAffiliationFacts(), ignored -> {
+        });
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> denied.list(admin, 0, 20, null, "alice"));
         assertEquals("FORBIDDEN", ex.code());

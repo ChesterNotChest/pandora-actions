@@ -5,6 +5,7 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -58,6 +59,20 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      * 对外能问出「这个账号存不存在」就等于泄露账号存在性。
      */
     boolean existsByUsername(String username);
+
+    /**
+     * 对仍存在的用户行取数据库写锁。
+     *
+     * <p>无实际字段变化的 UPDATE 在 MySQL/InnoDB 上锁住目标行，在 SQLite 上取得
+     * 数据库写锁；锁由调用方事务持有到提交或回滚。不存在时影响 0 行，不创建用户，
+     * 也不把存在性暴露给调用方。
+     *
+     * @param id 用户标识
+     * @return 影响行数；0 表示不存在
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update User u set u.status = u.status where u.id = :id")
+    int lockById(@Param("id") long id);
 
     /**
      * 按在职状态分页取人。

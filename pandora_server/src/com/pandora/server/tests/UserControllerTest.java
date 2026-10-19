@@ -53,7 +53,8 @@ class UserControllerTest {
         PermissionService permissions = new PermissionService(
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
         UserService userService = new UserService(users, permissions, ignored -> {
-        }, affiliationFacts);
+        }, affiliationFacts, ignored -> {
+        });
         mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

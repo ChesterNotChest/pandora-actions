@@ -1,6 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.ports.UserAffiliationFacts;
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
@@ -63,6 +64,12 @@ public class UserService {
 
     private static final int MAX_AGE = 150;
 
+    /** 姓名上限按 trim 后的 Unicode 代码点计，和 JSON Schema maxLength 对齐。 */
+    private static final int MAX_NAME_CODE_POINTS = 64;
+
+    /** 电话号码上限按 trim 后的 Unicode 代码点计。 */
+    private static final int MAX_PHONE_CODE_POINTS = 32;
+
     /** 十六型 MBTI 的规范大写集合；未列入的四个字母组合一律拒绝。 */
     private static final Set<String> MBTI_TYPES = Set.of(
             "ISTJ", "ISFJ", "INFJ", "INTJ",
@@ -74,13 +81,16 @@ public class UserService {
     private final PermissionService permissions;
     private final SessionRevocation sessions;
     private final UserAffiliationFacts affiliationFacts;
+    private final UserLifecycleLockPort lifecycleLock;
 
     public UserService(UserRepository userRepository, PermissionService permissions,
-                       SessionRevocation sessions, UserAffiliationFacts affiliationFacts) {
+                       SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
+                       UserLifecycleLockPort lifecycleLock) {
         this.userRepository = userRepository;
         this.permissions = permissions;
         this.sessions = sessions;
         this.affiliationFacts = affiliationFacts;
+        this.lifecycleLock = lifecycleLock;
     }
 
     /**
@@ -170,7 +180,7 @@ public class UserService {
         }
 
         Position position = parsePosition(request.position());
-        String realName = requireText(request.realName(), "realName", "姓名不能为空");
+        String realName = requireName(request.realName());
         Integer age = validateAge(request.age());
         String mbti = normalizeMbti(request.mbti());
         String phone = validatePhone(request.phone());
@@ -204,6 +214,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail update(UserFact actor, Long userId, UserDtos.UpdateRequest request) {
+        lockUser(userId);
         User target = requireExisting(userId);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
@@ -222,8 +233,7 @@ public class UserService {
                                 + "请先移除不兼容的部门或团队归属");
             }
         }
-        String realName = request.realName() == null
-                ? null : requireText(request.realName(), "realName", "姓名不能为空");
+        String realName = request.realName() == null ? null : requireName(request.realName());
         Integer age = request.age() == null ? null : validateAge(request.age());
         String phone = request.phone() == null ? null : validatePhone(request.phone());
         String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
@@ -258,12 +268,12 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail updateSelf(UserFact actor, UserDtos.SelfUpdateRequest request) {
+        lockUser(actor.id());
         User target = requireExisting(actor.id());
         permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
 
-        String realName = request.realName() == null
-                ? null : requireText(request.realName(), "realName", "姓名不能为空");
+        String realName = request.realName() == null ? null : requireName(request.realName());
         Integer age = request.age() == null ? null : validateAge(request.age());
         String phone = request.phone() == null ? null : validatePhone(request.phone());
         String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
@@ -295,6 +305,7 @@ public class UserService {
     @Transactional
     public void disable(UserFact actor, Long userId) {
         requireAdministrator(actor);
+        lockUser(userId);
         User target = requireExisting(userId);
 
         if (target.getStatus() != AccountStatus.DISABLED) {
@@ -335,6 +346,7 @@ public class UserService {
      */
     @Transactional
     public void changeOwnPassword(UserFact actor, String currentPassword, String newPassword) {
+        lockUser(actor.id());
         User target = requireExisting(actor.id());
         if (!passwordMatches(target, currentPassword)) {
             throw ApiErrors.unauthenticated();
@@ -355,6 +367,7 @@ public class UserService {
     @Transactional
     public UserDtos.InitialPasswordDelivered resetPassword(UserFact actor, Long targetUserId) {
         requireAdministrator(actor);
+        lockUser(targetUserId);
         User target = requireExisting(targetUserId);
 
         String newPassword = PasswordPolicy.generateInitial();
@@ -385,6 +398,17 @@ public class UserService {
         } catch (RuntimeException rejected) {
             return false;
         }
+    }
+
+    /**
+     * 在读取目标前先取用户行锁；不存在用户时 port 按空锁处理，仍由后面的
+     * {@link #requireExisting(Long)} 做 404 判断，不用锁结果推断存在性。
+     */
+    private void lockUser(Long userId) {
+        if (userId == null) {
+            throw BusinessException.invalid("userId", "用户标识不能为空");
+        }
+        lifecycleLock.lock(userId);
     }
 
     private User requireExisting(Long userId) {
@@ -447,6 +471,21 @@ public class UserService {
         return value.trim();
     }
 
+    /**
+     * 校验姓名：必填；trim 后按 Unicode 代码点不超过 64。
+     *
+     * <p>用 {@link String#codePointCount(int, int)} 而不是 {@link String#length()}，
+     * 与前端 runes、JSON Schema {@code maxLength} 的字符口径一致；emoji 不会因
+     * UTF-16 代理对多算一倍。
+     */
+    private static String requireName(String value) {
+        String trimmed = requireText(value, "realName", "姓名不能为空");
+        if (trimmed.codePointCount(0, trimmed.length()) > MAX_NAME_CODE_POINTS) {
+            throw BusinessException.invalid("realName", "姓名最多 64 个字符");
+        }
+        return trimmed;
+    }
+
     private static Integer validateAge(Integer age) {
         if (age == null) {
             return null;
@@ -486,9 +525,10 @@ public class UserService {
         if (phone == null || phone.isBlank()) {
             return null;
         }
-        String trimmed = phone.trim();
-        if (trimmed.length() > 32) {
-            throw BusinessException.invalid("phone", "电话号码过长");
+        // 只去掉空白，不在 trim 阶段悄悄吞掉控制字符；控制字符必须被显式拒绝。
+        String trimmed = phone.strip();
+        if (trimmed.codePointCount(0, trimmed.length()) > MAX_PHONE_CODE_POINTS) {
+            throw BusinessException.invalid("phone", "电话号码最多 32 个字符");
         }
         for (int i = 0; i < trimmed.length(); i++) {
             if (Character.isISOControl(trimmed.charAt(i))) {
