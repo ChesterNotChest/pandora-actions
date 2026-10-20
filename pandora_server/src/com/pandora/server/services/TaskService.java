@@ -322,10 +322,15 @@ public class TaskService {
      *
      * <p>保留同一任务标识与原文，按<b>提交时</b>创建者的当前职位重新判定去向。
      * 职位变化只影响之后的提交，不追溯改写已经通过、驳回或关闭的任务。
+     *
+     * <p><b>读取用行锁</b>：重提会改内容，随后以旧状态做条件转换。若只做普通读取，
+     * Hibernate 在条件更新前 flush 实体时会把读取到的 REJECTED 一并写回，两个并发
+     * 重提都可能通过条件更新并先后覆盖内容。先取行锁，锁后重新核对创建者与状态，
+     * 后到者读到的就是已提交的 PENDING_REVIEW，只能得到状态冲突。
      */
     @Transactional
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
-        Task task = requireTask(taskId);
+        Task task = requireTaskForUpdate(taskId);
         requireCreator(actorId, task);
         if (task.getStatus() != TaskStatus.REJECTED) {
             throw ApiException.stateConflict("只有已驳回的任务可以修改并重新提交");
