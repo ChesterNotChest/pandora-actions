@@ -23,6 +23,25 @@
 - **WHEN** 一项进行中的任务被创建者终止（标记完成）
 - **THEN** 其完成时间被记录为该任务从进行中转为「已关闭」的时刻，审核驳回只记录为已驳回，不记录完成时间
 
+### Requirement: 任务名称与详情按 UTF-16 单元限长
+任务名称 SHALL 按提交值的 Java `String.length()`（UTF-16 码元）不超过 200；详情 SHALL 同样不超过 20,000。创建、一般编辑与驳回重提 SHALL 使用同一上限；超限 SHALL 返回 `VALIDATION_FAILED` 并定位 `name`/`detail`，SHALL NOT 截断或部分写入。OpenAPI 元数据与前端计数 SHALL 使用同一单位，不按 Unicode 码点或字素另算。
+
+#### Scenario: 名称 200/201 边界
+- **WHEN** 创建、编辑或重提任务的名称按 UTF-16 单元为 200，或为 201
+- **THEN** 200 接受，201 返回 `VALIDATION_FAILED(name)` 且不写入任务
+
+#### Scenario: 详情 20,000/20,001 边界
+- **WHEN** 创建、编辑或重提任务的详情按 UTF-16 单元为 20,000，或为 20,001
+- **THEN** 20,000 接受，20,001 返回 `VALIDATION_FAILED(detail)` 且不写入任务
+
+#### Scenario: 按 UTF-16 单元而非码点计数
+- **WHEN** 名称包含 100 个代理对字符（共 200 个 UTF-16 单元），或包含 101 个（共 202 个）
+- **THEN** 前者按 200 接受，后者按 201 以上拒绝，不把代理对按单个码点少算
+
+#### Scenario: 三个写入入口一致
+- **WHEN** 创建、一般编辑与驳回重提分别收到超限名称或详情
+- **THEN** 三个入口都按同一 200/20,000 口径拒绝并指明字段，不出现某入口放宽
+
 ### Requirement: 任务的两组取值集合
 任务 SHALL 具有两组受限取值：来源 SHALL 为「公司」或「个人」；状态 SHALL 为「待审核」、「已驳回」、「进行中」或「已关闭」。状态转换 SHALL 引用 `backend--task`，审核驳回 SHALL 记录为已驳回，SHALL NOT 记录为已关闭。任务 SHALL NOT 具有优先级取值 —— 任务优先级概念与字段已废除。
 
@@ -135,7 +154,7 @@
 - **THEN** 拒绝转换，保持已关闭且完成时间不变
 
 ### Requirement: 完成率分子仅统计已关闭任务
-任务完成率 SHALL 按东八区自然月统计；未提供 `month` 时 SHALL 使用服务端东八区当前年月，并接受合法的 `YYYY-MM` 历史月份。统计以结束时间归属月份：分子为截止日在该月且已由进行中终止为已关闭的任务，分母为该月进行中与已关闭任务之和；待审核与已驳回 SHALL 同时排除，分母为零时不显示 0%。公司接口 `GET /api/tasks/completion-rate` SHALL 统计全公司未逻辑删除任务，不按调用者可见范围、创建者或关联人收窄，且仍需认证，认证失败不返回统计结果。个人 AI 页只统计本人有效关联且可查看任务，归属 `frontend--field-ai`；两口径相互独立，不新增个人接口。
+任务完成率 SHALL 按部署配置的业务时区（UTC offset，默认 `+08:00`）自然月统计；未提供 `month` 时 SHALL 使用该业务时区的当前年月，并接受合法的 `YYYY-MM` 历史月份。月份边界 SHALL 先按该时区确定，再换算为 UTC 瞬时查询。统计以结束时间归属月份：分子为截止日在该月且已由进行中终止为已关闭的任务，分母为该月进行中与已关闭任务之和；待审核与已驳回 SHALL 同时排除，分母为零时不显示 0%。公司接口 `GET /api/tasks/completion-rate` SHALL 统计全公司未逻辑删除任务，不按调用者可见范围、创建者或关联人收窄，且仍需认证，认证失败不返回统计结果。个人 AI 页只统计本人有效关联且可查看任务，归属 `frontend--field-ai`；两口径相互独立，不新增个人接口。
 
 #### Scenario: 审核驳回不增加完成任务数
 - **WHEN** 上级驳回一项待审核任务
@@ -149,9 +168,9 @@
 - **WHEN** 一项任务的截止日在本月而创建时间在上月
 - **THEN** 该任务计入本月分母，并按当前状态决定是否计入分子
 
-#### Scenario: 不传月份取东八区当前年月
+#### Scenario: 不传月份取配置业务时区当前年月
 - **WHEN** 调用方请求公司完成率但未提供 `month`
-- **THEN** 统计月为服务端东八区时钟的当前年月，统计范围仍是全公司
+- **THEN** 统计月为配置业务时区的当前年月，统计范围仍是全公司
 
 #### Scenario: 公司完成率跨创建者且不按可见范围收窄
 - **WHEN** 同一统计月内有多名创建者的任务，且调用者只能看到其中一部分
@@ -159,7 +178,7 @@
 
 #### Scenario: 历史月份仍是公司范围
 - **WHEN** 调用方传入合法的 `YYYY-MM` 历史月份
-- **THEN** 返回该东八区自然月的全公司聚合，不因月份或调用者改变范围
+- **THEN** 返回该配置业务时区自然月的全公司聚合，不因月份或调用者改变范围
 
 #### Scenario: 公司聚合与个人 AI 任务统计相互独立
 - **WHEN** 同一月份同时查看公司完成率与个人 AI 页任务统计
@@ -169,12 +188,20 @@
 - **WHEN** `month` 不是合法的 `YYYY-MM`
 - **THEN** 返回 `VALIDATION_FAILED` 并指明 `month`，不返回统计结果
 
-### Requirement: 任务具有起止时间
-任务 SHALL 具有开始时间与结束时间（截止时间）。
+### Requirement: 任务具有 UTC 起止时刻
+任务 SHALL 具有开始时间与结束时间（截止时间），二者均为绝对时刻；创建时间与完成时间同为绝对时刻。服务端 SHALL 以 UTC 存储并按 `standard--backend-api-contract` 以显式偏移输入、UTC `Z` 毫秒输出；SHALL NOT 依赖 JVM 或数据库会话默认时区。任务业务日/月判断 SHALL 使用配置业务时区，日期字段不因时区换算改变。
 
-#### Scenario: 起止时间
-- **WHEN** 查看任一任务
-- **THEN** 可见其开始时间与结束时间
+#### Scenario: 起止时刻保持同一瞬时
+- **WHEN** 客户端以 `2026-10-01T08:00:00.123+08:00` 提交开始时间并读回
+- **THEN** 服务端按 UTC `2026-10-01T00:00:00.123Z` 返回，读回值与提交值表示同一瞬时
+
+#### Scenario: 完成时间按 UTC 记录
+- **WHEN** 创建者终止一项进行中任务
+- **THEN** 完成时间以 UTC 毫秒时刻记录，不由数据库会话时区改写
+
+#### Scenario: 业务日与时区分离
+- **WHEN** 配置业务时区为 `+08:00`，任务时刻跨过 UTC 日界但未跨业务日界
+- **THEN** 任务业务日归属按配置时区判定，时刻本身仍按 UTC 返回
 
 ### Requirement: 任务查询先过滤后排序
 任务列表与关联任务查询 SHALL 先按场景已确认的状态及可见范围过滤，再排序、分页和统计总数；排序 SHALL NOT 改变集合或纳入场景外状态。
@@ -185,7 +212,7 @@
 
 排序 SHALL NOT 使用已废除的优先级。任务 id 仅作稳定兜底，不产生业务优先级。创建时刻 SHALL 使用 `standard--backend-data-model-common` 的既有生命周期元数据，SHALL NOT 为排序新增业务列。
 
-首页「公司十大任务」专用读取的有效关联、东八区业务日边界与截止时间排序引用 `backend--task-user`；该场景不改变本条既有查询、集合与排序口径。
+首页「公司十大任务」专用读取的有效关联、配置业务时区业务日边界与截止时间排序引用 `backend--task-user`；该场景不改变本条既有查询、集合与排序口径。
 
 #### Scenario: 过滤后再排序
 - **WHEN** 调用方先按场景过滤出进行中与已关闭的任务集合
@@ -239,18 +266,18 @@
 - **WHEN** 请求 `GET /api/tasks?keyword=<创建人姓名>`
 - **THEN** 只有任务名称或详情本身包含该文本时才命中；创建人姓名不被搜索
 
-### Requirement: 任务集合读取支持日期交集
+### Requirement: 任务集合读取支持时刻交集
 
-`GET /api/tasks` SHALL 接受可选 `rangeStart`、`rangeEnd`，格式与任务起止时间的现有 ISO 本地日期时间序列化一致（同一业务时区，不带额外时区偏移）。两者 SHALL 成对提供；只给一端、格式无法解析或 `rangeStart` 晚于 `rangeEnd` SHALL 返回 `VALIDATION_FAILED`（HTTP 400）并定位 `rangeStart`/`rangeEnd`。两者都存在时 SHALL 按闭区间交集过滤：`task.startTime <= rangeEnd` 且 `task.endTime >= rangeStart`；边界相等 SHALL 视为相交。
+`GET /api/tasks` SHALL 接受可选 `rangeStart`、`rangeEnd`，格式为带显式 UTC offset 的 ISO 8601 时刻（`Z` 或 `±HH:MM`），小数秒不超过 3 位；缺失 offset 或超过毫秒精度 SHALL 返回 `VALIDATION_FAILED`。两者 SHALL 成对提供；只给一端、格式无法解析或 `rangeStart` 晚于 `rangeEnd` SHALL 返回 `VALIDATION_FAILED`（HTTP 400）并定位 `rangeStart`/`rangeEnd`。两者都存在时 SHALL 按闭区间交集过滤：`task.startTime <= rangeEnd` 且 `task.endTime >= rangeStart`；边界相等 SHALL 视为相交。
 
-#### Scenario: 日期闭区间交集
+#### Scenario: 时刻闭区间交集
 
-- **WHEN** 请求 `GET /api/tasks?rangeStart=2026-10-01T00:00:00&rangeEnd=2026-10-31T23:59:59`
+- **WHEN** 请求 `GET /api/tasks?rangeStart=2026-10-01T00:00:00.000%2B08:00&rangeEnd=2026-10-31T23:59:59.999%2B08:00`
 - **THEN** 任务开始时间不晚于 `rangeEnd` 且结束时间不早于 `rangeStart` 的任务进入集合，边界相等也视为相交
 
 #### Scenario: 日期参数成对且顺序合法
 
-- **WHEN** 只提供 `rangeStart`、只提供 `rangeEnd`、时间格式非法，或 `rangeStart` 晚于 `rangeEnd`
+- **WHEN** 只提供 `rangeStart`、只提供 `rangeEnd`、时间格式非法、缺失 offset、超过毫秒精度，或 `rangeStart` 晚于 `rangeEnd`
 - **THEN** 返回 `VALIDATION_FAILED`（HTTP 400）并定位 `rangeStart`/`rangeEnd`，不返回任务集合
 
 ### Requirement: 任务筛选、total 与分页使用同一集合
@@ -396,9 +423,9 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有起止时间、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作、任务进度以状态表达（任务 段） |
-| 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、任务的来源是相对当前用户的判定、任务具有起止时间 |
-| 任务 | Story | [71163456 任务完整记录与起止时间](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163456) | 任务以总体为单位持久化、任务具有起止时间 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、进度不由任务承载、任务的来源是相对当前用户的判定、任务状态、创建者终止进行中的任务、完成率分子仅统计已关闭任务、任务具有 UTC 起止时刻、任务查询先过滤后排序、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作、任务进度以状态表达（任务 段） |
+| 任务 | Feature | [71163454 任务记录与受限取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163454) | 任务以总体为单位持久化、任务的两组取值集合、来源不是任务的存储列、任务的来源是相对当前用户的判定、任务具有 UTC 起止时刻 |
+| 任务 | Story | [71163456 任务完整记录与起止时间](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163456) | 任务以总体为单位持久化、任务具有 UTC 起止时刻 |
 | 任务 | Story | [71163460 限定任务来源与状态取值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163460) | 任务的两组取值集合 |
 | 任务 | Story | [71163464 来源由创建者与当前用户判定](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163464) | 来源不是任务的存储列、任务的来源是相对当前用户的判定 |
 | 任务 | Feature | [71163468 创建与审核状态机](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163468) | 任务状态、公司成员均可创建任务、上级可向下级无条件派发任务、审核范围按创建者当前职位判定、上级审核是有状态约束的独立动作 |

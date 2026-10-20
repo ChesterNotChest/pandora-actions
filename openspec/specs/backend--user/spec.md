@@ -158,7 +158,7 @@
 
 #### Scenario: 离职一次清理全部引用
 - **WHEN** 一名同时归属多个部门与团队、并负责多个部门与团队的人员离职
-- **THEN** 其用户状态为 `DISABLED`；全部有效部门成员关系为 `DISABLED`；全部有效团队关系行被物理删除；其负责的所有部门与团队负责人为空
+- **THEN** 其用户状态为 `DISABLED`；全部有效部门成员关系为 `DISABLED`；全部有效团队关系行置为 `DISABLED`；其负责的所有部门与团队负责人为空
 
 #### Scenario: 中途失败整体回滚
 - **WHEN** 离职事务在置状态后、清理关系或撤销会话阶段失败
@@ -166,11 +166,11 @@
 
 ### Requirement: 离职按关系类型清理部门与团队引用
 
-清理 SHALL 覆盖该用户全部有效部门成员关系与团队有效成员关系：有效 `user_department` 关系 SHALL 置为 `DISABLED`，SHALL NOT 物理删除关系行；有效 `user_team` 成员关系 SHALL 按成员关系既有删除语义物理删除，SHALL NOT 删除用户、部门或团队实体。历史 `disabled` 成员行 SHALL NOT 因本次清理被复活或改写。
+清理 SHALL 覆盖该用户全部有效部门成员关系与团队有效成员关系：有效 `user_department` 关系 SHALL 置为 `DISABLED`，SHALL NOT 物理删除关系行；有效 `user_team` 成员关系 SHALL 置为 `DISABLED`，SHALL NOT 物理删除关系行，也 SHALL NOT 删除用户、部门或团队实体。历史 `disabled` 成员行 SHALL NOT 因本次清理被复活或改写。
 
-#### Scenario: 只清有效团队关系
+#### Scenario: 只失效有效团队关系
 - **WHEN** 存储中同时存在该用户的有效与历史失效团队关系行
-- **THEN** 仅有效行按既有删除语义物理删除，历史失效行不被改写或复活
+- **THEN** 仅有效行置为 `DISABLED`，历史失效行不被改写或复活
 
 ### Requirement: 离职清空负责人并保留用户与组织记录
 
