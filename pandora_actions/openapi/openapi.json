@@ -1345,20 +1345,24 @@
             "type": "array"
           },
           "detail": {
+            "description": "任务详情；最多 20000 个 UTF-16 代码单元（Java String.length）",
             "maxLength": 20000,
             "minLength": 0,
             "type": "string"
           },
           "endTime": {
+            "description": "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒",
             "format": "date-time",
             "type": "string"
           },
           "name": {
+            "description": "任务名称；最多 200 个 UTF-16 代码单元（Java String.length）",
             "maxLength": 200,
             "minLength": 0,
             "type": "string"
           },
           "startTime": {
+            "description": "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒",
             "format": "date-time",
             "type": "string"
           }
@@ -1431,20 +1435,24 @@
       "TaskEditRequest": {
         "properties": {
           "detail": {
+            "description": "任务详情；最多 20000 个 UTF-16 代码单元（Java String.length）",
             "maxLength": 20000,
             "minLength": 0,
             "type": "string"
           },
           "endTime": {
+            "description": "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒",
             "format": "date-time",
             "type": "string"
           },
           "name": {
+            "description": "任务名称；最多 200 个 UTF-16 代码单元（Java String.length）",
             "maxLength": 200,
             "minLength": 0,
             "type": "string"
           },
           "startTime": {
+            "description": "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒",
             "format": "date-time",
             "type": "string"
           }
