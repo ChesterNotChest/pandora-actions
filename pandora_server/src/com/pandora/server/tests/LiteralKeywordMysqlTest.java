@@ -7,7 +7,6 @@ import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.ApiException;
-import com.pandora.server.services.TaskHomeService;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -32,7 +31,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 class LiteralKeywordMysqlTest {
     @Autowired TaskService tasks;
-    @Autowired TaskHomeService home;
     @Autowired UserRepository people;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
@@ -40,7 +38,7 @@ class LiteralKeywordMysqlTest {
 
     @Test
     @Transactional
-    void taskAndCompanyCandidateSearchTreatWildcardCharactersLiterally() {
+    void taskSearchTreatsWildcardCharactersLiterally() {
         var admin = users.create(Role.ADMIN);
         String prefix = UUID.randomUUID().toString();
         for (String symbol : List.of("%", "_", "\\")) {
@@ -52,10 +50,6 @@ class LiteralKeywordMysqlTest {
             SqlCaptureStatementInspector.clear();
             assertEquals(List.of(expected), tasks.list(admin.id(), null, literal,
                     null, null, 0, 20).items().stream().map(TaskSummaryResponse::id).toList());
-            assertSummarySelect("task", "detail", "completed_time", "disabled");
-            SqlCaptureStatementInspector.clear();
-            assertEquals(List.of(expected), home.candidates(admin, literal, 0, 20)
-                    .items().stream().map(TaskSummaryResponse::id).toList());
             assertSummarySelect("task", "detail", "completed_time", "disabled");
         }
     }

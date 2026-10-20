@@ -17,7 +17,6 @@ import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -54,34 +53,20 @@ public class TaskService {
     private final TaskActorFacts actorFacts;
     private final TaskReviewPolicy reviewPolicy;
     private final TaskUserService taskUserService;
-    private final TaskHomeService taskHomeService;
     private final Clock clock;
 
-    @Autowired
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
                        TaskActorFacts actorFacts,
                        TaskReviewPolicy reviewPolicy,
                        TaskUserService taskUserService,
-                       TaskHomeService taskHomeService,
                        Clock clock) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
         this.reviewPolicy = reviewPolicy;
         this.taskUserService = taskUserService;
-        this.taskHomeService = taskHomeService;
         this.clock = clock;
-    }
-
-    /** 测试与既有内部装配兼容；生产装配使用含主页配置服务的构造器。 */
-    public TaskService(TaskRepository repository,
-                       TaskPermission permission,
-                       TaskActorFacts actorFacts,
-                       TaskReviewPolicy reviewPolicy,
-                       TaskUserService taskUserService,
-                       Clock clock) {
-        this(repository, permission, actorFacts, reviewPolicy, taskUserService, null, clock);
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -273,16 +258,12 @@ public class TaskService {
     /** 逻辑删除使用任务写权限，不改变审核状态与完成时间。 */
     @Transactional
     public void disable(long actorId, long taskId) {
-        if (taskHomeService != null) taskHomeService.lockForTaskDeletion();
         Task task = requireTaskForUpdate(taskId);
         if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
             throw ApiException.forbidden();
         }
         task.disable();
         repository.save(task);
-        if (taskHomeService != null) {
-            taskHomeService.remove(taskId);
-        }
     }
 
     // ── 修改 ─────────────────────────────────────────────────────
@@ -517,10 +498,6 @@ public class TaskService {
      */
     private TaskSource sourceFor(Task task, long viewerId) {
         return isCreator(viewerId, task) ? TaskSource.PERSONAL : TaskSource.COMPANY;
-    }
-
-    private TaskSummaryResponse toSummary(Task task, long viewerId) {
-        return TaskSummaryResponse.of(task, viewerId);
     }
 
     private TaskDetailResponse toDetail(Task task, long viewerId) {

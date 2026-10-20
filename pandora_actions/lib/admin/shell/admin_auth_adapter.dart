@@ -116,7 +116,7 @@ AdminSessionSnapshot mapAdminSessionState(AuthSessionState state) {
     return AdminSessionSnapshot(
       status: AdminAdmissionStatus.unavailable,
       principal: principal,
-      message: '当前会话不是管理端会话，无法进入管理端工作区。',
+      message: '当前登录不能进入管理端，请使用管理端账号登录。',
     );
   }
 

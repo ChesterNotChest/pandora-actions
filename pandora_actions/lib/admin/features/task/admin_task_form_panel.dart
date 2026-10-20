@@ -58,18 +58,30 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
 
   Future<void> _pickDate({required bool start}) async {
     final AdminTaskFormController controller = widget.controller;
+    if (controller.isSubmitting) return;
     final TaskDraft draft = controller.draft;
-    final DateTime? picked = await showDatePicker(
+    final DateTime current = start ? draft.startAt : draft.endAt;
+    final DateTime? picked = await showPaperDatePicker(
       context: context,
-      initialDate: start ? draft.startAt : draft.endAt,
+      initialDate: AppDate.dateOnly(current),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
+      helpText: start ? '开始时间' : '截止时间',
     );
-    if (picked == null) return;
+    // 等待期间可能已提交、切表单或失活；确认后才允许写 controller。
+    if (!mounted ||
+        controller.isSubmitting ||
+        controller != widget.controller ||
+        picked == null) {
+      return;
+    }
+    // 界面只选日期；既有记录的隐藏时刻不应因选择同一天或改日期而被清零。
+    final DateTime selected = applySelectedDate(current, picked);
+    if (AppDate.isSameDay(current, selected)) return;
     if (start) {
-      controller.setStartAt(picked);
+      controller.setStartAt(selected);
     } else {
-      controller.setEndAt(picked);
+      controller.setEndAt(selected);
     }
   }
 
@@ -99,7 +111,7 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
         final bool confirmed = await showPaperConfirmDialog(
           context,
           title: controller.actionLabel,
-          message: '${controller.notice ?? ''}\n\n确认提交本次修改？',
+          message: '确认提交本次修改？',
           confirmLabel: controller.actionLabel,
         );
         if (!confirmed || !mounted) return;
@@ -130,11 +142,9 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
               PaperSectionTitle(
                 controller.isCreate ? '新建任务' : '编辑任务',
                 subtitle: controller.isCreate
-                    ? '任一公司成员都可以创建任务'
+                    ? null
                     : '创建者：${controller.task?.creatorName ?? ''}（${controller.task?.creatorPosition.label ?? ''}）',
               ),
-              if (controller.notice != null)
-                AdminNotice.info(controller.notice!),
               if (controller.blockedReason != null) ...<Widget>[
                 const SizedBox(height: AppSpace.xs),
                 AdminNotice.error(controller.blockedReason!),
@@ -167,9 +177,12 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
                     child: AdminActionButton(
                       label: '开始时间：${AppDate.day(draft.startAt)}',
                       icon: PaperGlyph.calendar,
-                      onPressed: () {
-                        unawaited(_pickDate(start: true));
-                      },
+                      onPressed: controller.isSubmitting
+                          ? null
+                          : () {
+                              unawaited(_pickDate(start: true));
+                            },
+                      disabledReason: controller.isSubmitting ? '正在提交…' : null,
                       semanticHint: '选择开始时间',
                     ),
                   ),
@@ -178,9 +191,12 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
                     child: AdminActionButton(
                       label: '截止时间：${AppDate.day(draft.endAt)}',
                       icon: PaperGlyph.calendar,
-                      onPressed: () {
-                        unawaited(_pickDate(start: false));
-                      },
+                      onPressed: controller.isSubmitting
+                          ? null
+                          : () {
+                              unawaited(_pickDate(start: false));
+                            },
+                      disabledReason: controller.isSubmitting ? '正在提交…' : null,
                       semanticHint: '选择截止时间',
                     ),
                   ),
@@ -196,25 +212,16 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
                     ),
                   ),
                 ),
-              if (controller.errorOfEndAt == null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xxs),
-                  child: Text(
-                    '起止时间属于关键内容：已通过任务的起止时间变更会重新判定审核。',
-                    style: text.dense,
-                  ),
-                ),
               const SizedBox(height: AppSpace.md),
               PaperSectionTitle(
                 '关联人',
-                subtitle: '多对多：上级可向下级派发任务，派发不需要下级确认',
                 trailing: Text(
                   '已选 ${draft.relatedUserIds.length} 人',
                   style: text.dense,
                 ),
               ),
               if (controller.membersError != null) ...<Widget>[
-                AdminNotice.error('关联人列表未加载：${controller.membersError}'),
+                AdminNotice.error('关联人暂时无法读取：${controller.membersError}'),
                 const SizedBox(height: AppSpace.xs),
                 AdminActionButton(
                   label: '重新读取可选成员',
@@ -295,9 +302,7 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
                         : PaperGlyph.save,
                     onPressed: _requestSubmit,
                     disabledReason: _submitBlockReason(controller),
-                    semanticHint: controller.isCreate
-                        ? '创建任务'
-                        : '提交本次修改（同一动作不重复提交）',
+                    semanticHint: controller.isCreate ? '创建任务' : '提交本次修改',
                   ),
                   AdminActionButton(
                     label: '取消',

@@ -34,7 +34,7 @@ class FieldRoutes {
 
   /// 日志入口的另一面 —— 个人十大任务，归 `frontend--field-personal-top-tasks`。
   ///
-  /// 与 [journal] 互为两面，由右下角翻转控件切换；**不是**第六个顶层入口。
+  /// 与 [journal] 互为两面，由面根页眉中的切换动作切换；**不是**第六个顶层入口。
   static const String journalPersonalTopTasks = '/journal/personal-top-tasks';
 
   /// 日志历史列表子视图（日期倒序、分页）。不预取：只有用户进入才读取。
@@ -89,9 +89,9 @@ class FieldRoutes {
     profile,
   ];
 
-  /// 该位置是否属于日志入口自身的一个面（用于决定是否呈现翻转控件）。
+  /// 该位置是否属于日志入口自身的一个面（面根页眉据此提供切换动作）。
   ///
-  /// 日志历史等子路由返回 `false`：子页里不该出现「翻转日志」。
+  /// 日志历史等子路由返回 `false`：子页里不该出现「切换日志入口两面」。
   static bool isJournalFaceRoot(String location) =>
       location == journal || location == journalPersonalTopTasks;
 

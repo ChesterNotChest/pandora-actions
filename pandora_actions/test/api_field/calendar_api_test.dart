@@ -15,11 +15,11 @@ void main() {
       expect(request.url.queryParameters['size'], '1');
       expect(
         DateTime.parse(request.url.queryParameters['rangeStart']!),
-        DateTime(2026, 10, 1),
+        DateTime.utc(2026, 10, 1),
       );
       expect(
         DateTime.parse(request.url.queryParameters['rangeEnd']!),
-        DateTime(2026, 10, 10, 23, 59, 59, 999, 999),
+        DateTime.utc(2026, 10, 10, 23, 59, 59, 999, 999),
       );
       if (page == 0) {
         return jsonResponse(<String, Object?>{
@@ -30,6 +30,7 @@ void main() {
               'status': 'IN_PROGRESS',
               'startTime': '2026-10-02T09:00:00',
               'endTime': '2026-10-03T18:00:00',
+              'creatorId': 7,
             },
           ],
           'page': 0,
@@ -68,6 +69,12 @@ void main() {
     expect(first.hasMore, isTrue);
     expect(first.total, 2);
     expect(first.tasks.single.status?.label, '进行中');
+    // 列表契约只有 creatorId，没有姓名/关联人姓名；不得把 id 编造成姓名。
+    expect(first.tasks.single.creatorId, '7');
+    expect(first.tasks.single.creatorName, isNull);
+    expect(first.tasks.single.assigneeNames, isEmpty);
+    expect(first.tasks.single.creatorLabel, '未提供');
+    expect(first.tasks.single.assigneeLabel, '未提供');
 
     final CalendarTaskPage second = await repository.readTasks(
       query.copyWith(offset: 1),

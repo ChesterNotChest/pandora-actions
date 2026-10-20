@@ -48,12 +48,7 @@ class PersonalTopTaskSummary {
   }
 
   /// 不依赖颜色的状态说明（无障碍与「不只靠颜色表意」共用）。
-  String get statusSemanticLabel {
-    if (status == null) {
-      return '状态：$displayStatusLabel（未识别，按原文显示）';
-    }
-    return '状态：$displayStatusLabel';
-  }
+  String get statusSemanticLabel => '状态：$displayStatusLabel';
 
   @override
   bool operator ==(Object other) {

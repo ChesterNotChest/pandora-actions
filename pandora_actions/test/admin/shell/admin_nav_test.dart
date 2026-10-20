@@ -146,7 +146,7 @@ void main() {
       );
     });
 
-    testWidgets('既有「公司十大任务」入口保留且未被改成目标', (tester) async {
+    testWidgets('任务管理入口不再承载公司十大任务配置', (tester) async {
       await pumpAdminApp(tester, session: admittedSession());
 
       final tasksTile = find.byKey(const ValueKey<String>('admin-nav-tasks'));
@@ -154,7 +154,11 @@ void main() {
       expect(tester.widget<AdminNavTile>(tasksTile).item.path, '/tasks');
       expect(
         tester.widget<AdminNavTile>(tasksTile).item.description,
-        contains('公司十大任务'),
+        contains('任务增删改查'),
+      );
+      expect(
+        tester.widget<AdminNavTile>(tasksTile).item.description,
+        isNot(contains('公司十大任务')),
       );
 
       await tester.tap(tasksTile);

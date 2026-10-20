@@ -40,7 +40,7 @@ void main() {
   });
 
   group('拒绝员工', () {
-    testWidgets('员工凭正确凭据不进入工作区并提示没有管理端登录资格', (tester) async {
+    testWidgets('员工凭正确凭据不进入工作区并提示职位不能登录', (tester) async {
       final session = FakeAdminSessionPort(
         initial: AdminSessionSnapshot.deniedBy(
           AdminDenialReason.notEligiblePosition,
@@ -56,7 +56,7 @@ void main() {
 
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.byType(AdminNavRail), findsNothing);
-      expect(find.textContaining('没有管理端登录资格'), findsOneWidget);
+      expect(find.textContaining('当前职位不能登录管理端'), findsOneWidget);
       // 不是“登录成功但没有权限”：没有工作区、没有导航、没有业务数据。
       expect(find.text('测试页面：首页'), findsNothing);
     });
@@ -80,7 +80,7 @@ void main() {
       );
 
       expect(find.text('测试页面：组织'), findsNothing);
-      expect(find.textContaining('没有管理端登录资格'), findsOneWidget);
+      expect(find.textContaining('当前职位不能登录管理端'), findsOneWidget);
     });
   });
 
@@ -124,7 +124,7 @@ void main() {
       expect(find.byType(AdminNavRail), findsNothing);
       expect(find.byType(AdminLoginGate), findsNothing);
       expect(find.text('测试页面：人员'), findsNothing);
-      expect(find.textContaining('正在确认管理端准入'), findsOneWidget);
+      expect(find.textContaining('正在确认管理端登录'), findsOneWidget);
     });
 
     testWidgets('结论到达后按结论进入工作区或返回登录页', (tester) async {
@@ -137,7 +137,7 @@ void main() {
         session: session,
         initialLocation: AdminRoutes.personnel,
       );
-      expect(find.textContaining('正在确认管理端准入'), findsOneWidget);
+      expect(find.textContaining('正在确认管理端登录'), findsOneWidget);
 
       session.emit(
         AdminSessionSnapshot(
@@ -153,7 +153,7 @@ void main() {
 
       expect(find.byType(AdminWorkArea), findsOneWidget);
       expect(find.text('测试页面：人员'), findsOneWidget);
-      expect(find.textContaining('正在确认管理端准入'), findsNothing);
+      expect(find.textContaining('正在确认管理端登录'), findsNothing);
     });
   });
 
@@ -181,7 +181,7 @@ void main() {
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.byType(AdminNavRail), findsNothing);
       expect(find.byType(AdminLoginGate), findsOneWidget);
-      expect(find.textContaining('管理端登录态已清除'), findsOneWidget);
+      expect(find.textContaining('当前职位已不能使用管理端'), findsOneWidget);
       // 管理端登录态被清除一次；员工端会话不受影响。
       expect(session.clearAdminSessionCalls, 1);
       expect(session.adminSessionActive, isFalse);
@@ -212,7 +212,7 @@ void main() {
 
       expect(find.byType(AdminWorkArea), findsOneWidget);
       expect(find.byType(AdminLoginGate), findsNothing);
-      expect(find.textContaining('管理端登录态已清除'), findsNothing);
+      expect(find.textContaining('当前职位已不能使用管理端'), findsNothing);
     });
 
     testWidgets('普通业务权限不足不触发退出管理端', (tester) async {
@@ -230,26 +230,26 @@ void main() {
   });
 
   group('管理端登录状态说明', () {
-    test('无资格时提示没有管理端登录资格', () {
+    test('无资格时提示当前职位不能登录', () {
       final snapshot = AdminSessionSnapshot.deniedBy(
         AdminDenialReason.notEligiblePosition,
       );
-      expect(adminLoginStatusMessage(snapshot, null), contains('没有管理端登录资格'));
+      expect(adminLoginStatusMessage(snapshot, null), contains('当前职位不能登录管理端'));
     });
 
-    test('降级时说明已清除管理端登录态且员工端不受影响', () {
+    test('降级时提示重新登录', () {
       final snapshot = AdminSessionSnapshot.deniedBy(
         AdminDenialReason.downgradedToEmployee,
       );
       final message = adminLoginStatusMessage(snapshot, null);
-      expect(message, contains('管理端登录态已清除'));
-      expect(message, contains('员工端登录不受影响'));
+      expect(message, contains('当前职位已不能使用管理端'));
+      expect(message, contains('请重新登录'));
     });
 
     test('后端未连接时报告不可用而不是成功', () {
       expect(
         adminLoginStatusMessage(AdminSessionSnapshot.backendUnavailable, null),
-        contains('未连接'),
+        contains('暂不可用'),
       );
     });
 

@@ -8,10 +8,8 @@ import 'journal_wall_grid.dart';
 
 /// 绿墙卡片：每天保存的日志数。
 ///
-/// 卡面**必须**写出按日日志量口径、可见范围与「不含个人明细」的边界，
-/// 深浅只表达当天日志数，不引入等级名或评价，也不提供任何进入
-/// 单条日志原文/作者的入口。文案面向普通管理用户，实现术语（聚合、
-/// 逻辑删除、东八区等）留在端口契约里。
+/// 卡面只保留读图所需的简短口径、统计范围与图例；不写权限、聚合方式或
+/// 个人明细说明，也不提供任何进入单条日志原文/作者的入口。
 class JournalWallCard extends StatelessWidget {
   const JournalWallCard({
     super.key,
@@ -29,18 +27,8 @@ class JournalWallCard extends StatelessWidget {
 
   final bool isRefreshing;
 
-  /// 口径说明：一格一天、同人同日只计一次。
-  static const String basisNote =
-      '每天保存的日志数：一格代表一天，颜色越深表示当天保存的日志越多。'
-      '同一个人同一天只计一次，当天重写不会重复计数。';
-
-  /// 边界说明：只有每天合计，深浅不代表等级或评价。
-  static const String boundaryNote =
-      '只显示每天的总数，不含任何人的日志原文或作者信息；'
-      '颜色深浅只表示当天日志数量，不代表考核或评价。';
-
-  /// 权限说明：只统计当前账号有权查看的范围。
-  static const String scopeNote = '只统计你有权查看的范围。';
+  /// 读图口径：一格一天，深浅表示当天日志量。
+  static const String basisNote = '一格一天，颜色越深表示当天日志越多。';
 
   @override
   Widget build(BuildContext context) {
@@ -54,10 +42,6 @@ class JournalWallCard extends StatelessWidget {
           Text(HomeMetricId.journalWall.label, style: text.section),
           const SizedBox(height: AppSpace.xs),
           Text(basisNote, style: text.dense),
-          const SizedBox(height: AppSpace.xxs),
-          Text(boundaryNote, style: text.dense),
-          const SizedBox(height: AppSpace.xxs),
-          Text(scopeNote, style: text.dense),
           const SizedBox(height: AppSpace.sm),
           AsyncRegion(
             phase: _phaseOf(state.phase),
@@ -113,15 +97,11 @@ class _WallBody extends StatelessWidget {
           '${AppDate.dayShort(data.displayEnd)}（最近 $weeks 周，含今天）。',
           style: text.dense,
         ),
-        if (data.hasCoverageGap) ...<Widget>[
-          const SizedBox(height: AppSpace.xxs),
-          Text('数据只覆盖了部分日期：未覆盖的日期不显示为 0，也不计入统计。', style: text.dense),
-        ],
         const SizedBox(height: AppSpace.sm),
         JournalWallGrid(data: data, scale: scale),
         const SizedBox(height: AppSpace.sm),
         if (scale.isEmptyWindow) ...<Widget>[
-          Text('这段时间没有保存日志：以上各天的日志数都是 0。', style: text.dense),
+          Text('这段时间没有保存日志。', style: text.dense),
           const SizedBox(height: AppSpace.xs),
         ],
         const JournalWallLegend(),

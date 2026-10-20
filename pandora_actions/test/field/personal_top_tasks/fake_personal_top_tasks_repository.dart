@@ -117,11 +117,51 @@ class FakePersonalTopTasksRepository implements PersonalTopTasksRepository {
   }
 }
 
+/// 接近真实业务的标题池。
+///
+/// 测试夹具也要用真实业务名，否则界面截图与无障碍断言会被「任务 t1」这类
+/// 占位文字污染；同时它**不是**生产代码的标题清洗规则 —— 真实标题一律原样展示。
+const List<String> _businessTitles = <String>[
+  '客户续约方案确认',
+  '华东区域巡检复盘',
+  '版本发布窗口对齐',
+  '供应商对账差异处理',
+  '移动端性能专项验收',
+  '季度培训计划排期',
+  '客户现场支持安排',
+  '数据看板指标校准',
+  '重点客户回访记录',
+  '跨团队协作事项跟进',
+  '年度预算复核',
+  '合同归档检查',
+  '新员工入职引导',
+  '交付材料版本整理',
+  '需求评审意见闭环',
+  '生产问题根因分析',
+  '渠道合作伙伴沟通',
+  '服务质量抽查复盘',
+  '项目里程碑确认',
+  '知识库内容更新',
+  '客户满意度调研',
+  '重点需求优先级评估',
+  '团队周报汇总',
+  '办公设备盘点',
+  '合规培训报名确认',
+  '区域市场活动筹备',
+];
+
+/// 按任务 id 选择一条真实业务名（只用于测试夹具，不改变标题本身）。
+String personalTopTaskTitle(String taskId) {
+  final String digits = taskId.replaceAll(RegExp(r'[^0-9]'), '');
+  final int index = digits.isEmpty ? taskId.hashCode : int.parse(digits);
+  return _businessTitles[index.abs() % _businessTitles.length];
+}
+
 /// 进行中的任务条目。
 PersonalTopTaskSummary ongoingTask(String taskId, {String? title}) {
   return PersonalTopTaskSummary(
     taskId: taskId,
-    title: title ?? '任务 $taskId',
+    title: title ?? personalTopTaskTitle(taskId),
     status: TaskStatus.ongoing,
   );
 }
@@ -130,7 +170,7 @@ PersonalTopTaskSummary ongoingTask(String taskId, {String? title}) {
 PersonalTopTaskSummary closedTask(String taskId, {String? title}) {
   return PersonalTopTaskSummary(
     taskId: taskId,
-    title: title ?? '任务 $taskId',
+    title: title ?? personalTopTaskTitle(taskId),
     status: TaskStatus.closed,
   );
 }
@@ -143,7 +183,7 @@ PersonalTopTaskSummary unknownStatusTask(
 }) {
   return PersonalTopTaskSummary(
     taskId: taskId,
-    title: title ?? '任务 $taskId',
+    title: title ?? personalTopTaskTitle(taskId),
     statusLabel: statusLabel,
   );
 }

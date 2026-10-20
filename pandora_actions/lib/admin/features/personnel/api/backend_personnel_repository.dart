@@ -223,7 +223,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
       if (password == null || password.trim().isEmpty) {
         throw const PersonnelFailure(
           PersonnelFailureKind.internalError,
-          message: '服务端未返回初始密码，本次录入无法完成一次性交付。',
+          message: '未能取得初始密码。请刷新人员列表确认；如已创建，请重置密码后交付。',
         );
       }
       final created = Personnel(
@@ -312,7 +312,7 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
       if (password == null || password.trim().isEmpty) {
         throw const PersonnelFailure(
           PersonnelFailureKind.internalError,
-          message: '服务端未返回重置后的密码，本次重置无法完成一次性交付。',
+          message: '未能取得新密码。请重试；旧密码可能已失效。',
         );
       }
       return OneTimeCredential(userId: '$id', password: password);

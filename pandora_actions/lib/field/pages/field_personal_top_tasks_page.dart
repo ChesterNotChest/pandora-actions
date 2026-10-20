@@ -14,11 +14,13 @@ import 'package:pandora_actions/field/features/personal_top_tasks/widgets/person
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
+import 'package:pandora_actions/field/navigation/journal_face_header.dart';
 
 /// 日志入口的另一面 —— 个人十大任务。
 ///
 /// 路由 `/journal/personal-top-tasks`（`FieldRoutes.journalPersonalTopTasks`），
-/// 与日志页由外壳的右下角翻转控件切换；本页不渲染翻转控件，也不注册路由。
+/// 与日志页由**正常页眉中**的切换动作互切（见 `journal_face_header.dart`）；
+/// 本页不渲染悬浮按钮，也不注册路由。
 ///
 /// 本页只做三件事：
 ///
@@ -166,6 +168,11 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
       case PersonalTopTasksPhase.loading:
         return AsyncPhase.loading;
       case PersonalTopTasksPhase.ready:
+        // 编辑空名单时不能落回空态面板：那样会把同一滚动区里的「添加任务」
+        // 虚线条目也一起换掉，用户就无法从空名单进入选择流程。
+        if (_controller.isEditing) {
+          return AsyncPhase.ready;
+        }
         return _controller.draft.isEmpty ? AsyncPhase.empty : AsyncPhase.ready;
       case PersonalTopTasksPhase.failed:
         return AsyncPhase.failed;
@@ -197,7 +204,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
       return error.message;
     }
     if (error != null) {
-      return '读取失败：$error';
+      return '读取失败，请重试。';
     }
     return null;
   }
@@ -218,7 +225,9 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
           },
           child: FieldPageFrame(
             key: _frameKey,
-            header: const PageHeader(),
+            // 页眉只保留正常高度的 PageHeader：不放栏目重复标题、分割线或刷新；
+            // 双面切换动作固定在这里，滚动正文不会把它带走。
+            header: PageHeader(actions: journalFaceHeaderActions(context)),
             isVisible: _controller.isVisible,
             padding: const EdgeInsets.all(AppSpace.fieldPage),
             onRefresh: _refreshCurrent,
@@ -258,7 +267,6 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
               onRetry: _retryRegion,
               loadingLabel: '正在读取可选任务',
               emptyTitle: '没有可选择的任务',
-              emptyMessage: '只有与本人有效关联且可查看的任务才能入选；当前没有可选条目。',
               errorTitle: '候选读取失败',
               errorMessage: _pickerErrorMessage ?? '读取失败，请重试。',
               deniedTitle: '没有访问权限',
@@ -307,6 +315,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
             child: PersonalTopTasksList(
               controller: _controller,
               onOpenDetail: _openTaskDetail,
+              onAddTask: _openPicker,
             ),
           ),
         ),
@@ -332,11 +341,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        PaperSectionTitle(
-          title,
-          trailing: Text(count, style: text.dense),
-          subtitle: pickerOpen ? '只显示与本人有效关联且可查看的任务；已入选条目同样在列，不会被排除。' : null,
-        ),
+        PaperSectionTitle(title, trailing: Text(count, style: text.dense)),
         if (unsavedHint != null)
           Text(
             unsavedHint,
@@ -405,40 +410,28 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
     final FutureOr<void> Function()? saveAction = _controller.canSave
         ? _controller.save
         : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // 「添加任务」属于已选名单滚动区的末尾条目，不再是页底固定按钮：
+    // 保存/取消仍固定可见、可操作，不随名单滚动消失。
+    return Row(
       children: <Widget>[
-        PaperButton(
-          key: const Key('personal-top-tasks-add'),
-          label: '添加任务',
-          icon: PaperGlyph.plus,
-          variant: PaperButtonVariant.secondary,
-          expand: true,
-          onPressed: _openPicker,
+        Expanded(
+          child: PaperButton(
+            key: const Key('personal-top-tasks-cancel-edit'),
+            label: '取消编辑',
+            variant: PaperButtonVariant.secondary,
+            expand: true,
+            onPressed: _controller.exitEdit,
+          ),
         ),
-        const SizedBox(height: AppSpace.xs),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: PaperButton(
-                key: const Key('personal-top-tasks-cancel-edit'),
-                label: '取消编辑',
-                variant: PaperButtonVariant.secondary,
-                expand: true,
-                onPressed: _controller.exitEdit,
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: PaperButton(
-                key: const Key('personal-top-tasks-save'),
-                label: '保存名单',
-                icon: PaperGlyph.save,
-                expand: true,
-                onPressed: saveAction,
-              ),
-            ),
-          ],
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: PaperButton(
+            key: const Key('personal-top-tasks-save'),
+            label: '保存名单',
+            icon: PaperGlyph.save,
+            expand: true,
+            onPressed: saveAction,
+          ),
         ),
       ],
     );

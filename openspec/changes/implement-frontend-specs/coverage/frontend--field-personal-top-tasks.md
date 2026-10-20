@@ -1,5 +1,16 @@
 # Coverage — frontend--field-personal-top-tasks
 
+## 2026-10-18：页眉切换与名单排版修正
+
+当前实现以主规格和第 23 组任务为准；下方 owner 快照中旧的添加入口位置与行内并排状态不再构成现行要求。
+
+- `journal_face_header.dart` 在正常页眉提供带目标面说明的切换动作，`FieldShell` 不再叠加右下角浮动控件。
+- `PersonalTopTaskRow` 把主要宽度留给真实任务名，状态另起次行；不额外生成无意义序号或内部 ID，保留详情跳转、三横线把手、圆形叉号及无障碍重排。
+- `PersonalTopTasksAddTile` 是已选名单同一滚动区的虚线加号 footer，不属于排序项、不计数；空名单可添加，十条满额时仍可进入原勾选确认流程进行替换。
+- 通过个人十大任务、选择、拖动及双面导航回归核对上述行为；实际生产组件截图和全量门禁见 [verification.md](../verification.md) 最新记录。
+
+## 旧 owner 覆盖快照（历史）
+
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
 Owner：`frontend--field-personal-top-tasks` DSH。规格：`openspec/specs/frontend--field-personal-top-tasks/spec.md`

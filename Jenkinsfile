@@ -98,6 +98,7 @@ pipeline {
                             ssh "$DEPLOY_USER@$DEPLOY_HOST" "
                                 set -e
                                 cd $DEPLOY_DIR
+                                test -s $DEPLOY_DIR/ai.env
                                 docker build -t $IMAGE_NAME:$BUILD_NUMBER .
                                 docker rm -f pandora 2>/dev/null || true
                                 docker run -d --name pandora \\
@@ -105,6 +106,7 @@ pipeline {
                                     --restart unless-stopped \\
                                     -m $APP_MEMORY \\
                                     -p $APP_PORT:8080 \\
+                                    --env-file $DEPLOY_DIR/ai.env \\
                                     -e DB_HOST=$DB_CONTAINER \\
                                     -e DB_USER=root \\
                                     -e DB_NAME=$DB_NAME \\

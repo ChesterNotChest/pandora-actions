@@ -107,7 +107,8 @@ void main() {
       expect(find.byType(GoalArchiveRow), findsOneWidget);
       expect(find.text('张三'), findsOneWidget);
       expect(find.text(AppDate.day(editedAt)), findsOneWidget);
-      expect(find.text(GoalArchiveTexts.readOnlyBadge), findsOneWidget);
+      // 只读仍由页面行为与文案承担，不再常驻显示「只读」彩块。
+      expect(find.text('只读'), findsNothing);
       expect(
         find.text(GoalArchiveTexts.countSummary(total: 1, loaded: 1)),
         findsOneWidget,
@@ -160,7 +161,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(GoalArchiveTexts.emptyTitle), findsOneWidget);
-      expect(find.text(GoalArchiveTexts.emptyMessage), findsOneWidget);
       expect(find.byType(GoalArchiveRow), findsNothing);
       expectNoWriteAffordance(tester);
     });
@@ -545,7 +545,6 @@ void main() {
       expect(find.text(GoalArchiveTexts.errorTitle), findsOneWidget);
       expect(find.textContaining('服务端返回失败'), findsOneWidget);
       expect(find.text(GoalArchiveTexts.emptyTitle), findsNothing);
-      expect(find.text(GoalArchiveTexts.emptyMessage), findsNothing);
 
       // 恢复读取入口仍在，并可真的重新读到数据。
       expect(find.text(GoalArchiveTexts.refreshLabel), findsOneWidget);

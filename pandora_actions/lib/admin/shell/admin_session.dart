@@ -127,7 +127,7 @@ class AdminSessionSnapshot {
 
   static const AdminSessionSnapshot backendUnavailable = AdminSessionSnapshot(
     status: AdminAdmissionStatus.unavailable,
-    message: '未连接管理端后端，无法校验职位准入。',
+    message: '管理端登录暂不可用，请稍后重试。',
   );
 
   final AdminAdmissionStatus status;
@@ -177,13 +177,13 @@ enum AdminDenialReason {
   /// 职位本身没有管理端准入资格（登录时被拒）。
   notEligiblePosition(
     status: AdminAdmissionStatus.deniedNotEligible,
-    message: '没有管理端登录资格：仅管理员、创始人、部门老总和团队长可进入管理端。',
+    message: '当前职位不能登录管理端。',
   ),
 
   /// 已登录用户被降为员工，下一次管理端请求被拒绝。
   downgradedToEmployee(
     status: AdminAdmissionStatus.deniedDowngraded,
-    message: '当前职位已不具备管理端准入资格，管理端登录态已清除，请重新登录；员工端登录不受影响。',
+    message: '当前职位已不能使用管理端，请重新登录。',
   );
 
   const AdminDenialReason({required this.status, required this.message});
@@ -228,7 +228,7 @@ class UnconnectedAdminSessionPort implements AdminSessionPort {
         ),
       );
 
-  static const String defaultMessage = '未连接管理端后端适配器，无法校验管理端准入；管理端登录当前不可用。';
+  static const String defaultMessage = '管理端登录暂不可用，请稍后重试。';
 
   final String message;
   final ValueNotifier<AdminSessionSnapshot> _snapshot;
@@ -352,7 +352,7 @@ class AdminAccessGuard extends ChangeNotifier {
     for (final reason in AdminDenialReason.values) {
       if (reason.status == status) return reason.message;
     }
-    return '管理端准入被拒绝。';
+    return '无法登录管理端，请稍后重试。';
   }
 
   @override

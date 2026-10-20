@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.lang.reflect.Field;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -151,6 +152,22 @@ final class FakeTaskUserRepository implements TaskUserRepository {
         return toPage(assignedTasks(userId, creatorIds), pageable);
     }
 
+    @Override
+    public List<Task> findUpcomingAssignedTasksOrderedByDeadline(Long userId,
+                                                                 LocalDateTime from,
+                                                                 Pageable pageable) {
+        return upcomingTasks(userId, null, from, pageable);
+    }
+
+    @Override
+    public List<Task> findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
+            Long userId,
+            Collection<Long> creatorIds,
+            LocalDateTime from,
+            Pageable pageable) {
+        return upcomingTasks(userId, creatorIds, from, pageable);
+    }
+
     // ── 供测试构造与断言 ─────────────────────────────────────────
 
     /** 有效关系关联给给定用户的任务标识，模拟可见范围子查询，不读取已失效关系。 */
@@ -202,6 +219,23 @@ final class FakeTaskUserRepository implements TaskUserRepository {
                 .filter(task -> creatorIds == null || creatorIds.contains(task.getCreatorId()))
                 .sorted(FakeTaskRepository.orderWith(TaskStatus.IN_PROGRESS))
                 .toList();
+    }
+
+    /**
+     * 与生产 JPQL 同口径：先按关联、任务未删除、创建者范围与日期边界过滤，
+     * 再按截止时间、id 排序，最后由 pageable 截断。不能复用 {@link #assignedTasks}
+     * 的四键排序作为最终顺序。
+     */
+    private List<Task> upcomingTasks(Long userId,
+                                     Collection<Long> creatorIds,
+                                     LocalDateTime from,
+                                     Pageable pageable) {
+        List<Task> sorted = assignedTasks(userId, creatorIds).stream()
+                .filter(task -> !task.getEndTime().isBefore(from))
+                .sorted(Comparator.comparing(Task::getEndTime)
+                        .thenComparing(Task::getId))
+                .toList();
+        return toPage(sorted, pageable).getContent();
     }
 
     private static Page<Task> toPage(List<Task> sorted, Pageable pageable) {

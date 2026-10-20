@@ -1007,6 +1007,9 @@ final class _$Openapi extends Openapi {
   Future<Response<ApiResponsePageResultTaskSummaryResponse>> _apiTasksGet({
     String? authorization,
     List<String>? status,
+    String? keyword,
+    DateTime? rangeStart,
+    DateTime? rangeEnd,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1023,6 +1026,9 @@ final class _$Openapi extends Openapi {
     final Uri $url = Uri.parse('/api/tasks');
     final Map<String, dynamic> $params = <String, dynamic>{
       'status': status,
+      'keyword': keyword,
+      'rangeStart': rangeStart,
+      'rangeEnd': rangeEnd,
       'page': page,
       'size': size,
     };
@@ -1212,6 +1218,38 @@ final class _$Openapi extends Openapi {
     return client.send<
       ApiResponseListPersonalTopTaskResponse,
       ApiResponseListPersonalTopTaskResponse
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseListTaskSummaryResponse>>
+  _apiTasksAssignedUpcomingHomeGet({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'upcomingHome',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-user-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tasks/assigned/upcoming-home');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseListTaskSummaryResponse,
+      ApiResponseListTaskSummaryResponse
     >($request);
   }
 
@@ -1923,6 +1961,7 @@ final class _$Openapi extends Openapi {
     int? page,
     int? size,
     String? status,
+    String? keyword,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -1939,6 +1978,7 @@ final class _$Openapi extends Openapi {
       'page': page,
       'size': size,
       'status': status,
+      'keyword': keyword,
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
@@ -2182,5 +2222,149 @@ final class _$Openapi extends Openapi {
       ApiResponsePageResultUserTeamRelationResponse,
       ApiResponsePageResultUserTeamRelationResponse
     >($request);
+  }
+
+  @override
+  Future<Response<int>> _testBodyPost({
+    required ProbeBody? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'body',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/test/body');
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      tag: swaggerMetaData,
+    );
+    return client.send<int, int>($request);
+  }
+
+  @override
+  Future<Response<String>> _testBoomGet({
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'boom',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/test/boom');
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      tag: swaggerMetaData,
+    );
+    return client.send<String, String>($request);
+  }
+
+  @override
+  Future<Response<dynamic>> _testConflictGet({
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'conflict',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/test/conflict');
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      tag: swaggerMetaData,
+    );
+    return client.send<dynamic, dynamic>($request);
+  }
+
+  @override
+  Future<Response<dynamic>> _testForbiddenGet({
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'forbidden',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/test/forbidden');
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      tag: swaggerMetaData,
+    );
+    return client.send<dynamic, dynamic>($request);
+  }
+
+  @override
+  Future<Response<String>> _testOkGet({
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'ok',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/test/ok');
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      tag: swaggerMetaData,
+    );
+    return client.send<String, String>($request);
+  }
+
+  @override
+  Future<Response<int>> _testParameterGet({
+    required int? count,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'parameter',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/test/parameter');
+    final Map<String, dynamic> $params = <String, dynamic>{'count': count};
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      tag: swaggerMetaData,
+    );
+    return client.send<int, int>($request);
   }
 }

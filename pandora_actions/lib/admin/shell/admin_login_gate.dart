@@ -5,11 +5,8 @@ import 'admin_session.dart';
 /// 管理端登录路由的默认视图。
 ///
 /// 它**不是**第二套登录实现：共用登录界面由 `frontend--client-entrypoints`
-/// 提供并通过 `AdminLoginPageBuilder` 注入（见契约）。未注入时本视图如实说明
-/// 现状，并且不提供任何假的登录表单、不自动进入工作区：
-/// - 后端未连接 → 报告「登录当前不可用」；
-/// - 职位无准入资格 → 提示「没有管理端登录资格」；
-/// - 被降为员工 → 说明已清除管理端登录态且员工端登录不受影响。
+/// 提供并通过 `AdminLoginPageBuilder` 注入（见契约）。未注入时本视图只展示
+/// 当前登录状态或失败原因，不提供假的登录表单，也不展示准入规则说明。
 class AdminLoginGate extends StatelessWidget {
   const AdminLoginGate({super.key});
 
@@ -39,10 +36,6 @@ class AdminLoginGate extends StatelessWidget {
                   const _Header(),
                   const SizedBox(height: 16),
                   _StatusBlock(snapshot: snapshot, notice: guard?.notice),
-                  const SizedBox(height: 16),
-                  const _AdmissionRule(),
-                  const SizedBox(height: 12),
-                  const _SharedLoginNote(),
                 ],
               ),
             ),
@@ -75,7 +68,7 @@ String adminLoginStatusMessage(
     return AdminDenialReason.downgradedToEmployee.message;
   }
   if (snapshot.status == AdminAdmissionStatus.checking) {
-    return '正在确认管理端准入…';
+    return '正在确认管理端登录…';
   }
   return '请使用管理端账号登录。';
 }
@@ -138,37 +131,6 @@ class _StatusBlock extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _AdmissionRule extends StatelessWidget {
-  const _AdmissionRule();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Text(
-      '仅管理员、创始人、部门老总和团队长可进入管理端；其他职位即使凭据正确，'
-      '也不会进入管理端工作区。管理端准入由服务端按当前职位判定，'
-      '且不扩大任何业务操作权限。',
-      style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: scheme.onSurfaceVariant),
-    );
-  }
-}
-
-class _SharedLoginNote extends StatelessWidget {
-  const _SharedLoginNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Text(
-      '登录表单由共用登录界面（frontend--client-entrypoints）提供；'
-      '未接入该界面时管理端不会自动进入工作区。',
-      style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: scheme.onSurfaceVariant),
     );
   }
 }

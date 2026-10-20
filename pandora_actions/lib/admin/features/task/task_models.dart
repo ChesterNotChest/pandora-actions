@@ -393,7 +393,7 @@ class TaskDraft {
       );
       if (unknown.isNotEmpty) {
         errors[TaskFormField.relatedUsers] =
-            '关联人不在可选范围内（${unknown.join('、')}），请重新选择。';
+            '以下关联人当前不可选（${unknown.join('、')}），请重新选择。';
       }
     }
     if (errors.isEmpty) return TaskDraftValidation.valid;
@@ -469,41 +469,6 @@ class TaskListQuery {
 
   @override
   String toString() => 'TaskListQuery($fingerprint)';
-}
-
-/// 公司十大任务候选查询条件（全公司范围，分页读取，不套个人十条上限）。
-@immutable
-class TaskCandidateQuery {
-  const TaskCandidateQuery({this.keyword = ''});
-
-  final String keyword;
-
-  String get normalizedKeyword => keyword.trim();
-
-  String get fingerprint => 'company-tasks|$normalizedKeyword';
-
-  bool matches(TaskView task) {
-    final String keyword = normalizedKeyword;
-    if (keyword.isEmpty) return true;
-    return task.name.contains(keyword) ||
-        task.detail.contains(keyword) ||
-        task.creatorName.contains(keyword);
-  }
-
-  TaskCandidateQuery copyWith({String? keyword}) =>
-      TaskCandidateQuery(keyword: keyword ?? this.keyword);
-
-  @override
-  bool operator ==(Object other) =>
-      other is TaskCandidateQuery &&
-      other.normalizedKeyword == normalizedKeyword;
-
-  @override
-  int get hashCode => normalizedKeyword.hashCode;
-
-  @override
-  String toString() =>
-      'TaskCandidateQuery(${normalizedKeyword.isEmpty ? '全部公司任务' : normalizedKeyword})';
 }
 
 /// 审核动作：接受或驳回（待审核任务上的原子状态转换）。

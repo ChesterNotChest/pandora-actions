@@ -16,7 +16,7 @@ void main() {
       final session = FakeAdminSessionPort(
         initial: const AdminSessionSnapshot(
           status: AdminAdmissionStatus.deniedNotEligible,
-          message: '没有管理端登录资格：仅管理员、创始人、部门老总和团队长可进入管理端。',
+          message: '当前职位不能登录管理端。',
         ),
       );
 
@@ -30,7 +30,7 @@ void main() {
       expect(find.byType(AdminNavRail), findsNothing);
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.text('测试页面：人员'), findsNothing);
-      expect(find.textContaining('没有管理端登录资格'), findsOneWidget);
+      expect(find.textContaining('当前职位不能登录管理端'), findsOneWidget);
     });
 
     testWidgets('已准入时访问 /login 回到首页', (tester) async {
@@ -109,7 +109,7 @@ void main() {
 
       expect(find.byType(AdminLoginGate), findsOneWidget);
       expect(find.byType(AdminNavRail), findsNothing);
-      expect(find.textContaining('无法校验管理端准入'), findsOneWidget);
+      expect(find.textContaining('管理端登录暂不可用'), findsOneWidget);
     });
 
     testWidgets('注入的共用登录界面替代默认登录视图', (tester) async {

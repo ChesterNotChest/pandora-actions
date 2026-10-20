@@ -413,8 +413,12 @@ void main() {
       );
     });
 
-    test('symbols/NOTICES/version.json 不参与预算与压缩要求', () {
-      final result = audit(webFixture(includeGzForCounted: false));
+    test('symbols/NOTICES（含 assets/NOTICES）/version.json 不参与预算与压缩要求', () {
+      final files = webFixture(includeGzForCounted: false);
+      // 真实 Flutter Web 产物把许可清单放在 assets/NOTICES，且不在
+      // AssetManifest 中；用 2 MiB 确认它不会把 1 MiB 预算撑爆。
+      files['assets/NOTICES'] = bytes(2 * 1024 * 1024);
+      final result = audit(files, budgetBytes: 1024 * 1024);
 
       final excluded = result.excludedFiles.map((f) => f.rel).toList();
       expect(
@@ -422,8 +426,14 @@ void main() {
         containsAll(<String>[
           'canvaskit/skwasm.js.symbols',
           'NOTICES',
+          'assets/NOTICES',
           'version.json',
         ]),
+      );
+      expect(
+        result.countedFiles.any((f) => f.rel.endsWith('NOTICES')),
+        isFalse,
+        reason: 'assets/NOTICES 只有许可证页才会读取，不是首屏资源',
       );
       expect(
         result.warnings.any(
@@ -431,6 +441,7 @@ void main() {
         ),
         isFalse,
       );
+      expect(result.verdict, 'pass');
     });
 
     test('小于 16 KiB 的可压缩文件不要求 gzip 变体', () {

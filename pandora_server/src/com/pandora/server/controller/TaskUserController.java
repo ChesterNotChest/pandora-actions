@@ -67,6 +67,19 @@ public class TaskUserController {
         return ApiResponse.ok(taskUserService.homeTopTen(actorId(token)));
     }
 
+    /**
+     * 首页「公司十大任务」：本人有效关联且可查看、截止时间为东八区业务日今天或未来，
+     * 按截止时间升序、任务 id 升序，最多十条。
+     *
+     * <p>不接收 {@code userId} 或分页参数：身份只取自共享认证边界，条数上限由场景固定。
+     * 与左上「公司目标」、左下「本人关联任务」相互独立，尤其不改左下的排序语义。
+     */
+    @GetMapping("/assigned/upcoming-home")
+    public ApiResponse<List<TaskSummaryResponse>> upcomingHome(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
+        return ApiResponse.ok(taskUserService.upcomingHome(actorId(token)));
+    }
+
     /** 个人十大任务的候选：本人全部有效关联且可查看的任务，分页。 */
     @GetMapping("/assigned/candidates")
     public ApiResponse<PageResult<TaskSummaryResponse>> candidates(

@@ -2,9 +2,9 @@ import 'package:flutter/widgets.dart';
 
 /// 日志入口的两个面。
 ///
-/// 同一个底部入口（[FieldBranch.journal]）承载两个面，由右下角翻转控件切换：
-/// 日志页归 `frontend--field-journal`，个人十大任务面归
-/// `frontend--field-personal-top-tasks`。本规格只约束**两面关系与翻转控件**。
+/// 同一个底部入口（[FieldBranch.journal]）承载两个面，由两面根页面正常页眉中的
+/// 切换动作互切：日志页归 `frontend--field-journal`，个人十大任务面归
+/// `frontend--field-personal-top-tasks`。本规格只约束**两面关系与切换控件**。
 enum JournalFace {
   /// 日志页：当天编辑 + 底部「历史日志 · 查看全部」入口。
   journal,
@@ -13,10 +13,10 @@ enum JournalFace {
   personalTopTasks,
 }
 
-/// 翻转控件的文案（Tooltip / 无障碍名称）。
+/// 双面切换动作的文案（Tooltip / 无障碍名称）。
 ///
-/// 单独成类是因为它同时被状态与控件使用：文案只在这里定义一次，
-/// 不会出现「控制器说一套、控件显示另一套」。
+/// 单独成类是因为它同时被页眉动作、控制器与测试使用：文案只在这里定义一次，
+/// 不会出现「控制器说一套、页眉显示另一套」。
 class JournalFaceTooltip {
   const JournalFaceTooltip._();
 
@@ -46,7 +46,7 @@ class JournalFaceController extends ChangeNotifier {
       ? JournalFace.personalTopTasks
       : JournalFace.journal;
 
-  /// 翻转控件的文字说明：指出**切换后将到达哪个面**。
+  /// 页眉切换动作的文字说明：指出**切换后将到达哪个面**。
   ///
   /// 两面文案互不相同且简短；不让用户只凭一个 ↔ 图标去猜作用。
   String get flipTooltip => JournalFaceTooltip.forFace(_face);

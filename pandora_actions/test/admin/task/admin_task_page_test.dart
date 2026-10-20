@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/task/admin_task_widgets.dart';
-import 'package:pandora_actions/admin/features/task/company_top_task_config.dart';
 import 'package:pandora_actions/admin/features/task/task_models.dart';
 import 'package:pandora_actions/admin/pages/admin_task_page.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -58,6 +57,33 @@ void main() {
       find.widgetWithText(PaperButton, '新建任务').first,
     );
     expect(createButton.onPressed, isNull);
+  });
+
+  testWidgets('任务页不再提供公司十大任务配置入口，任务管理仍可用', (WidgetTester tester) async {
+    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+      actor: adminActor,
+      tasks: <TaskView>[sampleTask(id: 'a', name: '甲任务')],
+    );
+    await pumpTaskPage(tester, repository: repository, actor: adminActor);
+
+    // 配置入口彻底退役：没有分区 chip、配置面板、保存或预览。
+    expect(find.text('公司十大任务'), findsNothing);
+    expect(find.text('已入选名单（顺序 = 主页展示顺序）'), findsNothing);
+    expect(find.text('主页展示预览'), findsNothing);
+    expect(find.widgetWithText(AdminFilterChip, '任务管理'), findsNothing);
+
+    // 任务管理本身不被缩减：列表、状态筛选与新建仍在。
+    expect(rowOf('a'), findsOneWidget);
+    expect(find.widgetWithText(AdminFilterChip, '全部'), findsOneWidget);
+    expect(find.widgetWithText(PaperButton, '新建任务'), findsOneWidget);
+    expect(repository.calls, contains('list'));
+    expect(
+      repository.calls.any(
+        (String call) =>
+            call == 'config' || call == 'saveConfig' || call == 'candidates',
+      ),
+      isFalse,
+    );
   });
 
   testWidgets('列表呈现真实状态、来源与统一日期格式', (WidgetTester tester) async {
@@ -171,7 +197,7 @@ void main() {
     await pumpFrames(tester);
     // 字段级错误定位 + 表单级摘要，两处都说明同一原因。
     expect(find.text('任务名称不能为空。'), findsOneWidget);
-    expect(find.textContaining('表单未通过校验'), findsOneWidget);
+    expect(find.textContaining('请先修正'), findsOneWidget);
     expect(repository.calls.contains('create'), isFalse);
 
     await tester.enterText(
@@ -202,7 +228,6 @@ void main() {
     await tapVisible(tester, buttonIn(rowOf('a'), '编辑'));
     await pumpFrames(tester);
     expect(find.text('编辑任务'), findsOneWidget);
-    expect(find.textContaining('关键内容'), findsWidgets);
 
     await tester.enterText(
       find.widgetWithText(PaperTextField, '任务名称（必填）'),
@@ -210,18 +235,18 @@ void main() {
     );
     // 输入后先推一帧：动作名称随草稿变化重建，否则找到的还是旧标签。
     await tester.pump();
-    expect(find.widgetWithText(PaperButton, '提交变更并重新判定审核'), findsOneWidget);
-    await tapVisible(tester, find.widgetWithText(PaperButton, '提交变更并重新判定审核'));
+    expect(find.widgetWithText(PaperButton, '提交变更并重新审核'), findsOneWidget);
+    await tapVisible(tester, find.widgetWithText(PaperButton, '提交变更并重新审核'));
     await pumpFrames(tester);
 
     // 状态可能变化 → 必须先确认。
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.textContaining('重新判定'), findsWidgets);
+    expect(find.textContaining('重新审核'), findsWidgets);
     await tapVisible(
       tester,
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(PaperButton, '提交变更并重新判定审核'),
+        matching: find.widgetWithText(PaperButton, '提交变更并重新审核'),
       ),
     );
     await pumpFrames(tester);
@@ -246,8 +271,6 @@ void main() {
 
     await tapVisible(tester, buttonIn(rowOf('a'), '编辑'));
     await pumpFrames(tester);
-    // 规则说明在动手之前就可见：一般编辑不改写审核状态。
-    expect(find.textContaining('不会改变审核状态'), findsWidgets);
 
     await tester.enterText(
       find.widgetWithText(PaperTextField, '任务名称（必填）'),
@@ -266,7 +289,7 @@ void main() {
     );
   });
 
-  testWidgets('删除是逻辑删除：确认后从列表移除', (WidgetTester tester) async {
+  testWidgets('删除任务：确认后从列表移除', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: adminActor,
       tasks: <TaskView>[sampleTask(id: 'a', name: '将被删除')],
@@ -275,7 +298,9 @@ void main() {
 
     await tapVisible(tester, buttonIn(rowOf('a'), '删除'));
     await pumpFrames(tester);
-    expect(find.textContaining('逻辑删除'), findsWidgets);
+    expect(find.textContaining('确认删除'), findsWidgets);
+    expect(find.textContaining('逻辑删除'), findsNothing);
+    expect(find.textContaining('存储中移除'), findsNothing);
 
     await tapVisible(
       tester,
@@ -288,7 +313,7 @@ void main() {
 
     expect(repository.calls.contains('delete'), isTrue);
     expect(rowOf('a'), findsNothing);
-    expect(find.textContaining('已逻辑删除'), findsWidgets);
+    expect(find.textContaining('已删除'), findsWidgets);
     // 取消确认时不删除。
     await tapVisible(tester, find.widgetWithText(PaperButton, '新建任务').first);
     await pumpFrames(tester);
@@ -297,15 +322,15 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('员工没有管理端准入：直接拒绝且不发起任何请求', (WidgetTester tester) async {
+  testWidgets('员工无法使用管理端：直接拒绝且不发起任何请求', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: staffActor,
       tasks: <TaskView>[sampleTask(id: 'a')],
     );
     await pumpTaskPage(tester, repository: repository, actor: staffActor);
 
-    expect(find.text('没有管理端准入资格'), findsOneWidget);
-    expect(find.textContaining('管理端只允许管理员、创始人、部门老总与团队长'), findsOneWidget);
+    expect(find.text('无法使用管理端'), findsOneWidget);
+    expect(find.textContaining('不能使用管理端，请联系管理员'), findsOneWidget);
     expect(repository.calls, isEmpty);
     expect(find.byType(AdminTaskRow), findsNothing);
   });
@@ -353,175 +378,13 @@ void main() {
 
     // 列表→详情的实际交互：详情页呈现同一份内容与真实状态。
     expect(find.text('任务属性'), findsOneWidget);
-    expect(find.textContaining('进度以状态表达'), findsOneWidget);
     expect(find.text('创始人创建的任务'), findsWidgets);
     // 管理员与创始人同级：审核入口不接受操作，并写明原因。
     final PaperButton accept = tester.widget<PaperButton>(
       find.widgetWithText(PaperButton, '接受'),
     );
     expect(accept.onPressed, isNull);
-    expect(find.textContaining('同级'), findsWidgets);
-  });
-
-  testWidgets('公司十大任务：管理员可编辑排序与显示开关，保存才持久化', (WidgetTester tester) async {
-    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
-      actor: adminActor,
-      tasks: <TaskView>[
-        sampleTask(id: 'a', name: '甲任务'),
-        sampleTask(id: 'b', name: '乙任务', status: TaskStatus.closed),
-        sampleTask(id: 'c', name: '丙任务'),
-      ],
-      topConfig: const CompanyTopTaskConfig().tryAdd('a').tryAdd('b'),
-    );
-    await pumpTaskPage(tester, repository: repository, actor: adminActor);
-
-    await tester.tap(find.widgetWithText(AdminFilterChip, '公司十大任务'));
-    await tester.pumpAndSettle();
-
-    final Finder entryA = find.byKey(const ValueKey<String>('top-entry-a'));
-    final Finder entryB = find.byKey(const ValueKey<String>('top-entry-b'));
-    expect(entryA, findsOneWidget);
-    expect(entryB, findsOneWidget);
-    // 已关闭任务保留在名单与展示预览中。
-    expect(find.textContaining('已关闭'), findsWidgets);
-
-    // 三横线把手 + 圆形叉号（不显示上移/下移按钮）。
-    expect(
-      find.descendant(of: entryA, matching: find.byType(ReorderHandle)),
-      findsOneWidget,
-    );
-    expect(find.text('上移'), findsNothing);
-    expect(find.text('下移'), findsNothing);
-
-    // 显示开关：关闭后仍留在名单。
-    await tapVisible(
-      tester,
-      find.descendant(of: entryA, matching: find.byType(Checkbox)).first,
-    );
-    await pumpFrames(tester, frames: 3);
-    expect(entryA, findsOneWidget);
-    expect(repository.calls.contains('saveConfig'), isFalse);
-
-    // 圆形叉号移出 b：后续条目前移、不补位。
-    await tapVisible(
-      tester,
-      find.descendant(of: entryB, matching: find.byTooltip('从公司十大任务移出')),
-    );
-    await pumpFrames(tester, frames: 3);
-    expect(entryB, findsNothing);
-
-    await tapVisible(tester, find.widgetWithText(PaperButton, '保存'));
-    await pumpFrames(tester, frames: 4);
-
-    expect(repository.calls.contains('saveConfig'), isTrue);
-    expect(repository.topConfig.taskIds, <String>['a']);
-    expect(repository.topConfig.entryOf('a')!.visible, isFalse);
-    expect(find.textContaining('已保存公司十大任务配置'), findsOneWidget);
-  });
-
-  testWidgets('公司十大任务：拖动把手重排顺序并保存', (WidgetTester tester) async {
-    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
-      actor: adminActor,
-      tasks: <TaskView>[
-        sampleTask(id: 'a', name: '甲任务'),
-        sampleTask(id: 'b', name: '乙任务'),
-        sampleTask(id: 'c', name: '丙任务'),
-      ],
-      topConfig: const CompanyTopTaskConfig()
-          .tryAdd('a')
-          .tryAdd('b')
-          .tryAdd('c'),
-    );
-    await pumpTaskPage(tester, repository: repository, actor: adminActor);
-    await tester.tap(find.widgetWithText(AdminFilterChip, '公司十大任务'));
-    await tester.pumpAndSettle();
-
-    final Finder entryA = find.byKey(const ValueKey<String>('top-entry-a'));
-    final Finder entryB = find.byKey(const ValueKey<String>('top-entry-b'));
-    final double beforeY = tester.getTopLeft(entryA).dy;
-    expect(beforeY, lessThan(tester.getTopLeft(entryB).dy));
-
-    // 从左侧三横线把手发起拖动：只有名单重排接收本次手势。
-    final Finder handle = find.descendant(
-      of: entryA,
-      matching: find.byType(ReorderHandle),
-    );
-    await tester.ensureVisible(handle);
-    await tester.pump();
-    final TestGesture drag = await tester.startGesture(
-      tester.getCenter(handle),
-    );
-    await tester.pump(kLongPressTimeout);
-    // 下移约两行：落点明确落在第一条之后（不依赖具体行高）。
-    await drag.moveBy(const Offset(0, 130));
-    await tester.pump();
-    await drag.up();
-    await tester.pumpAndSettle();
-
-    // 顺序已在本地草稿中改变：a 不再位于 b 之前。
-    expect(
-      tester.getTopLeft(entryA).dy,
-      greaterThan(tester.getTopLeft(entryB).dy),
-    );
-    // 拖动只改本地草稿，保存才持久化。
-    expect(repository.calls.contains('saveConfig'), isFalse);
-    await tapVisible(tester, find.widgetWithText(PaperButton, '保存'));
-    await pumpFrames(tester, frames: 4);
-    expect(repository.topConfig.taskIds.first, 'b');
-    expect(repository.topConfig.taskIds, contains('a'));
-    expect(repository.topConfig.length, 3);
-  });
-
-  testWidgets('公司十大任务：超过十条的勾选不被接受并给出文字', (WidgetTester tester) async {
-    final List<TaskView> tasks = <TaskView>[
-      // 最早截止 → 排在候选列表首位，确保在可视范围内可点击。
-      sampleTask(id: 'extra', name: '第十一条任务', endAt: DateTime(2026, 8, 30)),
-      for (int i = 1; i <= 10; i += 1) sampleTask(id: 't$i', name: '任务 $i'),
-    ];
-    CompanyTopTaskConfig config = const CompanyTopTaskConfig();
-    for (int i = 1; i <= 10; i += 1) {
-      config = config.tryAdd('t$i');
-    }
-    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
-      actor: adminActor,
-      tasks: tasks,
-      topConfig: config,
-    );
-    await pumpTaskPage(tester, repository: repository, actor: adminActor);
-    await tester.tap(find.widgetWithText(AdminFilterChip, '公司十大任务'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('已勾选 10/10'), findsOneWidget);
-    await tapVisible(
-      tester,
-      find.descendant(
-        of: find.byKey(const ValueKey<String>('candidate-extra')),
-        matching: find.byType(Checkbox),
-      ),
-    );
-    await pumpFrames(tester);
-
-    // 第 11 条被拒绝：给出文字，名单仍是十条、勾选数不变。
-    expect(find.textContaining('最多十条'), findsWidgets);
-    expect(find.textContaining('已勾选 10/10'), findsOneWidget);
-    expect(repository.topConfig.length, 10);
-  });
-
-  testWidgets('公司十大任务：部门老总只读并说明原因', (WidgetTester tester) async {
-    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
-      actor: headActor,
-      tasks: <TaskView>[sampleTask(id: 'a', name: '甲任务')],
-      topConfig: const CompanyTopTaskConfig().tryAdd('a'),
-    );
-    await pumpTaskPage(tester, repository: repository, actor: headActor);
-    await tester.tap(find.widgetWithText(AdminFilterChip, '公司十大任务'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('只允许管理员与创始人修改'), findsWidgets);
-    expect(find.widgetWithText(PaperButton, '保存'), findsNothing);
-    expect(find.byType(ReorderHandle), findsNothing);
-    // 只读仍如实呈现当前配置（展示预览）。
-    expect(find.text('甲任务'), findsWidgets);
+    expect(find.textContaining('职位需要高于创建者'), findsWidgets);
   });
 
   testWidgets('长任务名：悬停给出完整原文浮层，Escape 关闭', (WidgetTester tester) async {

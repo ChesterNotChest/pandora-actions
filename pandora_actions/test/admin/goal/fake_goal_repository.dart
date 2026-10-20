@@ -56,6 +56,16 @@ class FakeAdminGoalRepository implements AdminGoalRepository {
   /// 一次性闸门：只挡住**第一次**目标池读取，用于验证过期响应不回写。
   Completer<void>? firstOngoingGate;
 
+  /// 一次性闸门：挡住下一次目标池读取，用于验证刷新中发生写入时，
+  /// 失效刷新不会把「正在刷新」永久留在界面上。
+  Completer<void>? nextOngoingGate;
+
+  /// 一次性闸门：挡住下一次展示配置读取（刷新/恢复）。
+  Completer<void>? nextConfigReadGate;
+
+  /// 一次性闸门：挡住下一次展示配置保存，用于验证保存期间的草稿互斥。
+  Completer<void>? nextSaveGate;
+
   int accessCalls = 0;
   int ongoingCalls = 0;
   int archivedCalls = 0;
@@ -67,6 +77,7 @@ class FakeAdminGoalRepository implements AdminGoalRepository {
 
   int? lastOngoingOffset;
   int? lastOngoingLimit;
+  final List<int> ongoingOffsets = <int>[];
   String? lastCreatedText;
   String? lastUpdatedGoalId;
   String? lastUpdatedText;
@@ -98,10 +109,16 @@ class FakeAdminGoalRepository implements AdminGoalRepository {
     ongoingCalls++;
     lastOngoingOffset = offset;
     lastOngoingLimit = limit;
+    ongoingOffsets.add(offset);
     final Completer<void>? gate = firstOngoingGate;
     if (gate != null) {
       firstOngoingGate = null;
       await gate.future;
+    }
+    final Completer<void>? nextGate = nextOngoingGate;
+    if (nextGate != null) {
+      nextOngoingGate = null;
+      await nextGate.future;
     }
     final GoalFailure? failure = ongoingFailure;
     if (failure != null) {
@@ -139,6 +156,11 @@ class FakeAdminGoalRepository implements AdminGoalRepository {
   @override
   Future<List<AdminGoal>> loadDisplayConfig() async {
     configReadCalls++;
+    final Completer<void>? gate = nextConfigReadGate;
+    if (gate != null) {
+      nextConfigReadGate = null;
+      await gate.future;
+    }
     final GoalFailure? failure = configReadFailure;
     if (failure != null) {
       throw failure;
@@ -221,6 +243,11 @@ class FakeAdminGoalRepository implements AdminGoalRepository {
   Future<List<AdminGoal>> saveDisplayConfig(List<String> goalIds) async {
     saveConfigCalls++;
     lastSavedConfigIds = List<String>.of(goalIds);
+    final Completer<void>? gate = nextSaveGate;
+    if (gate != null) {
+      nextSaveGate = null;
+      await gate.future;
+    }
     final GoalFailure? failure = saveFailure;
     if (failure != null) {
       throw failure;

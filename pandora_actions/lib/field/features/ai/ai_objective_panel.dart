@@ -54,24 +54,11 @@ class _TaskCard extends StatelessWidget {
             key: AiKeys.completionRateValue,
             style: percent == null ? styles.section : styles.pageTitle,
           ),
-          const SizedBox(height: AppSpace.xxs),
-          Text(
-            AiCopy.completionRateCaption(aiMonthLabel(stats.month)),
-            style: styles.dense,
-          ),
           const SizedBox(height: AppSpace.sm),
           Text(AiCopy.monthlyDueTitle, style: styles.nav),
           const SizedBox(height: AppSpace.xs),
           if (stats.hasTasksDueInMonth)
-            Wrap(
-              spacing: AppSpace.md,
-              runSpacing: AppSpace.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                for (final TaskStatus status in TaskStatus.values)
-                  _StatusCount(status: status, count: stats.countOf(status)),
-              ],
-            )
+            _StatusGrid(stats: stats)
           else
             Text(AiCopy.monthlyDueEmpty, style: styles.dense),
           const SizedBox(height: AppSpace.sm),
@@ -83,16 +70,63 @@ class _TaskCard extends StatelessWidget {
                 : aiDayLabel(AiDay.of(stats.nearestOngoingDue!)),
             style: styles.body,
           ),
-          const SizedBox(height: AppSpace.sm),
-          Text(AiCopy.objectiveSourceCaption, style: styles.dense),
         ],
       ),
     );
   }
 }
 
+/// 本月截止任务的状态计数栅格。
+///
+/// 窄屏固定按 2×2 等宽单元排列，可用宽度足够时改为单行 4 列；不再让
+/// [Wrap] 依内容宽度自然折行，避免出现 3+1 的孤立行。
+class _StatusGrid extends StatelessWidget {
+  const _StatusGrid({required this.stats});
+
+  final AiTaskMonthStats stats;
+
+  /// 卡片内可用宽度达到此值时，四个状态改为一列排开。
+  static const double _fourColumnMinWidth = 600;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int columns = constraints.maxWidth >= _fourColumnMinWidth ? 4 : 2;
+        final int rowCount = (TaskStatus.values.length / columns).ceil();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int row = 0; row < rowCount; row++) ...<Widget>[
+              if (row > 0) const SizedBox(height: AppSpace.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (int column = 0; column < columns; column++) ...<Widget>[
+                    if (column > 0) const SizedBox(width: AppSpace.md),
+                    Expanded(child: _cell(row * columns + column)),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _cell(int index) {
+    final TaskStatus status = TaskStatus.values[index];
+    return _StatusCount(
+      key: AiKeys.statusCell(status),
+      status: status,
+      count: stats.countOf(status),
+    );
+  }
+}
+
 class _StatusCount extends StatelessWidget {
-  const _StatusCount({required this.status, required this.count});
+  const _StatusCount({super.key, required this.status, required this.count});
 
   final TaskStatus status;
   final int count;
@@ -100,12 +134,15 @@ class _StatusCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // 单元格等宽；标签与数字正常同处一行，极大计数在单元内整体换行，
+    // 仍保留完整状态名与完整数字，不省略、不缩字号。
+    return Wrap(
+      spacing: AppSpace.iconText,
+      runSpacing: AppSpace.xxs,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         // 状态标签始终带完整状态名称：颜色不单独表意。
         TaskStatusChip(status: status),
-        const SizedBox(width: AppSpace.iconText),
         Text('$count', key: AiKeys.statusCount(status), style: styles.body),
       ],
     );

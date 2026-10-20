@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
 import 'package:pandora_actions/admin/features/task/api/backend_task_repository.dart';
-import 'package:pandora_actions/admin/features/task/company_top_task_config.dart';
 import 'package:pandora_actions/admin/features/task/task_failures.dart';
 import 'package:pandora_actions/admin/features/task/task_models.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
@@ -125,7 +124,6 @@ void main() {
       'status': 'PENDING_REVIEW',
       'page': '0',
       'size': '20',
-      'keyword': '',
     });
   });
 
@@ -387,49 +385,14 @@ void main() {
     );
   });
 
-  test('公司十大任务读取与保存使用revision和displayed，冲突保留409', () async {
-    var conflict = false;
-    backend.handler = (request) async {
-      if (request.url.path == '/api/users') return usersResponse(request);
-      expect(request.url.path, '/api/tasks/company-top');
-      if (request.method == 'PUT') {
-        expect(requestJson(request), {
-          'revision': conflict ? 4 : 3,
-          'entries': [
-            {'taskId': 5, 'displayed': false},
-          ],
-        });
-        if (conflict) return apiFail('STATE_CONFLICT', '配置已更新', status: 409);
-      }
-      return ok({
-        'revision': request.method == 'PUT' ? 4 : 3,
-        'entries': [
-          {'task': summary(), 'displayed': request.method != 'PUT'},
-        ],
-      });
-    };
-    final initial = await repository.readCompanyTopTasks();
-    expect(initial.config.entries.single.visible, true);
-    final saved = await repository.saveCompanyTopTasks(
-      const CompanyTopTaskConfig(
-        entries: [CompanyTopTaskEntry(taskId: '5', visible: false)],
-      ),
-    );
-    expect(saved.config.entries.single.visible, false);
-    conflict = true;
-    await expectLater(
-      repository.saveCompanyTopTasks(saved.config),
-      throwsA(
-        isA<TaskFailure>().having(
-          (f) => f.code,
-          'code',
-          TaskFailureCode.stateConflict,
-        ),
-      ),
-    );
+  test('逻辑删除走生成客户端 DELETE', () async {
+    backend.handler = (http.Request request) async => ok(null);
+    await repository.deleteTask('5');
+    expect(backend.requests.single.method, 'DELETE');
+    expect(backend.requests.single.url.path, '/api/tasks/5');
   });
 
-  test('服务端关键字筛选与候选分页，逻辑删除使用DELETE', () async {
+  test('服务端关键字筛选与分页', () async {
     backend.handler = (request) async {
       if (request.url.path == '/api/users') return usersResponse(request);
       if (request.method == 'DELETE') return ok(null);
@@ -452,18 +415,5 @@ void main() {
     );
     expect(page.items.single.id, '5');
     expect(page.total, 21);
-    await repository.listCompanyTaskCandidates(
-      const TaskCandidateQuery(keyword: '目标拆解'),
-      offset: 20,
-      limit: 20,
-    );
-    expect(
-      backend.requests.any(
-        (r) => r.url.path == '/api/tasks/company-top/candidates',
-      ),
-      true,
-    );
-    await repository.deleteTask('5');
-    expect(backend.requests.last.method, 'DELETE');
   });
 }

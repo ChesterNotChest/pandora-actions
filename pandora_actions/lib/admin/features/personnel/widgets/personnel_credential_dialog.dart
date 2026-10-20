@@ -67,8 +67,7 @@ class _PersonnelCredentialDialog extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.sm),
             Text(
-              '该密码只显示这一次，关闭后无法再次查看，也不会出现在人员列表或详情中。'
-              '请立即交付给本人；本次交付不使用邮箱或短信。',
+              '密码只显示这一次，关闭后无法再次查看。请立即交付给本人。',
               style: text.dense.copyWith(color: colors.danger),
             ),
             const SizedBox(height: AppSpace.md),

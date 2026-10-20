@@ -16,6 +16,8 @@ Future<void> pumpPersonalTopTasksPage(
   required PersonalTopTasksRepository repository,
   ValueChanged<String>? openTaskDetail,
   Size size = kDefaultTestViewSize,
+  double textScale = 1.0,
+  bool dark = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -23,11 +25,18 @@ Future<void> pumpPersonalTopTasksPage(
 
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light(),
+      theme: dark ? AppTheme.dark() : AppTheme.light(),
       // 页面自带 Scaffold（`FieldPageFrame`），这里不再套一层。
-      home: FieldPersonalTopTasksPage(
-        repository: repository,
-        openTaskDetail: openTaskDetail,
+      home: MediaQuery(
+        data: MediaQueryData(
+          size: size,
+          devicePixelRatio: 1,
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: FieldPersonalTopTasksPage(
+          repository: repository,
+          openTaskDetail: openTaskDetail,
+        ),
       ),
     ),
   );
@@ -72,9 +81,28 @@ Future<void> enterEditMode(WidgetTester tester) async {
   await tester.pump(kAsyncSettle);
 }
 
-/// 从「添加任务」进入任务选择列表。
+/// 从已选名单末尾的「添加任务」虚线条目进入任务选择列表。
+///
+/// 添加入口现在位于名单同一滚动区末尾（不再固定页底），名单较长时先滚到
+/// footer 再点击；这不改变业务断言，只是让测试像用户一样先到达入口。
 Future<void> openPicker(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('personal-top-tasks-add')));
+  final Finder add = find.byKey(const Key('personal-top-tasks-add'));
+  if (add.evaluate().isEmpty) {
+    final Finder list = find.byKey(const Key('personal-top-tasks-list'));
+    final ScrollController controller = tester
+        .widget<ReorderableListView>(list)
+        .scrollController!;
+    // footer 是懒构建的：每次跳到底会撑大 maxScrollExtent，直到它进入视口。
+    for (int i = 0; i < 8 && add.evaluate().isEmpty; i++) {
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+  expect(add, findsOneWidget, reason: '编辑名单末尾必须有「添加任务」虚线条目');
+  await tester.ensureVisible(add);
+  await tester.pump();
+  await tester.tap(add);
   await tester.pump();
   await tester.pump(kAsyncSettle);
 }

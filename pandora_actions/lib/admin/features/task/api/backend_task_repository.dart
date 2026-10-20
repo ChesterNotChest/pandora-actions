@@ -3,7 +3,6 @@ import '../../../../core/errors/app_failure.dart';
 import '../../../../core/ui/paged_list.dart';
 import '../../../../core/ui/task_status.dart';
 import '../../api/admin_api_context.dart';
-import '../company_top_task_config.dart';
 import '../task_failures.dart';
 import '../task_models.dart';
 import '../task_repository.dart';
@@ -14,12 +13,12 @@ import '../task_repository.dart';
 /// 创建者/关联人姓名与职位由用户目录解析。任务增改、审核、重提与终止均走
 /// 生成客户端已有的端点。
 ///
-/// 公司任务配置使用独立配置接口和 revision；任务表单将内容与关联人一次提交。
+/// 列表读取消费服务端的 status/keyword/分页参数；任务表单把内容与关联人
+/// 一次提交，不再先改内容再补关联人。
 class BackendAdminTaskRepository implements AdminTaskRepository {
   BackendAdminTaskRepository(this._context);
 
   final AdminApiContext _context;
-  int? _companyRevision;
 
   @override
   Future<PageResult<TaskView>> listTasks(
@@ -309,108 +308,6 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     } on Object catch (error) {
       throw _mapFailure(error);
     }
-  }
-
-  @override
-  Future<PageResult<TaskView>> listCompanyTaskCandidates(
-    TaskCandidateQuery query, {
-    required int offset,
-    required int limit,
-  }) async {
-    try {
-      final window = PageWindow.fromOffset(offset, limit);
-      final data = await _context.api.invoke(
-        (client, authorization) => client.apiTasksCompanyTopCandidatesGet(
-          authorization: authorization,
-          keyword: query.keyword,
-          page: window.page,
-          size: window.size,
-        ),
-      );
-      final page = PageResultTaskSummaryResponse.fromJson(asJsonMap(data));
-      if (page.last == null) throw _malformed('公司任务候选缺少末页标记。');
-      final users = await _userMap();
-      return PageResult<TaskView>(
-        items: [
-          for (final item in (page.items ?? <TaskSummaryResponse>[]).skip(
-            window.skip,
-          ))
-            _toTaskView(TaskDetailResponse.fromJson(item.toJson()), users),
-        ],
-        hasMore: !page.last!,
-        total: page.total,
-      );
-    } on Object catch (error) {
-      throw _mapFailure(error);
-    }
-  }
-
-  @override
-  Future<CompanyTopTasksView> readCompanyTopTasks() async {
-    try {
-      final data = await _context.api.invoke(
-        (client, authorization) =>
-            client.apiTasksCompanyTopGet(authorization: authorization),
-      );
-      return await _companyView(asJsonMap(data));
-    } on Object catch (error) {
-      throw _mapFailure(error);
-    }
-  }
-
-  @override
-  Future<CompanyTopTasksView> saveCompanyTopTasks(
-    CompanyTopTaskConfig config,
-  ) async {
-    try {
-      if (_companyRevision == null) await readCompanyTopTasks();
-      final data = await _context.api.invoke(
-        (client, authorization) => client.apiTasksCompanyTopPut(
-          authorization: authorization,
-          body: TaskHomeWrite.fromJson({
-            'revision': _companyRevision,
-            'entries': [
-              for (final entry in config.entries)
-                {
-                  'taskId': _id(entry.taskId, field: 'taskId'),
-                  'displayed': entry.visible,
-                },
-            ],
-          }),
-        ),
-      );
-      return await _companyView(asJsonMap(data));
-    } on Object catch (error) {
-      throw _mapFailure(error);
-    }
-  }
-
-  Future<CompanyTopTasksView> _companyView(Map<String, dynamic> data) async {
-    final revision = data['revision'];
-    final entries = data['entries'];
-    if (revision is! int || entries is! List) throw _malformed('公司任务配置不完整。');
-    final users = await _userMap();
-    final config = <CompanyTopTaskEntry>[];
-    final tasks = <TaskView>[];
-    for (final raw in entries) {
-      final entry = asJsonMap(raw);
-      final task = TaskDetailResponse.fromJson(asJsonMap(entry['task']));
-      if (entry['displayed'] is! bool || task.id == null) {
-        throw _malformed('公司任务配置缺少标识或显示开关。');
-      }
-      config.add(
-        CompanyTopTaskEntry(
-          taskId: '${task.id}',
-          visible: entry['displayed'] as bool,
-        ),
-      );
-      tasks.add(_toTaskView(task, users));
-    }
-    _companyRevision = revision;
-    return CompanyTopTasksView(
-      config: CompanyTopTaskConfig(entries: config),
-      tasks: tasks,
-    );
   }
 
   Future<TaskDetailResponse> _detail(int taskId) async {

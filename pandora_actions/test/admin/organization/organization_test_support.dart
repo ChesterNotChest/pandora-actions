@@ -69,6 +69,10 @@ class FakeOrganizationRepository implements OrganizationRepository {
   final List<LeaderAssignment> leaderAssignments = <LeaderAssignment>[];
   final List<MemberAddition> memberAdditions = <MemberAddition>[];
   final List<MemberRemoval> memberRemovals = <MemberRemoval>[];
+  final List<DepartmentMemberAddition> departmentMemberAdditions =
+      <DepartmentMemberAddition>[];
+  final List<DepartmentMemberRemoval> departmentMemberRemovals =
+      <DepartmentMemberRemoval>[];
 
   @override
   Future<OrganizationOverview> loadOverview() async {
@@ -123,6 +127,7 @@ class FakeOrganizationRepository implements OrganizationRepository {
             name: draft.name,
             leader: leader,
             teams: department.teams,
+            members: department.members,
           )
         else
           department,
@@ -164,6 +169,7 @@ class FakeOrganizationRepository implements OrganizationRepository {
                 leader: leader,
               ),
             ],
+            members: department.members,
           )
         else
           department,
@@ -203,6 +209,7 @@ class FakeOrganizationRepository implements OrganizationRepository {
             for (final team in department.teams)
               if (team.id != deletion.teamId) team,
           ],
+          members: department.members,
         ),
     ]);
   }
@@ -261,6 +268,84 @@ class FakeOrganizationRepository implements OrganizationRepository {
     );
   }
 
+  @override
+  Future<void> addDepartmentMember(DepartmentMemberAddition addition) async {
+    await _write('addDepartmentMember');
+    departmentMemberAdditions.add(addition);
+    _setDepartmentMembership(
+      addition.departmentId,
+      addition.userId,
+      isMember: true,
+    );
+  }
+
+  @override
+  Future<void> removeDepartmentMember(DepartmentMemberRemoval removal) async {
+    await _write('removeDepartmentMember');
+    departmentMemberRemovals.add(removal);
+    _setDepartmentMembership(
+      removal.departmentId,
+      removal.userId,
+      isMember: false,
+    );
+  }
+
+  void _setDepartmentMembership(
+    String departmentId,
+    String userId, {
+    required bool isMember,
+  }) {
+    final snapshot = overview?.snapshot;
+    if (snapshot == null) return;
+    final person = snapshot.personOf(userId);
+    if (person == null) return;
+    final currentIds = person.departmentIds ?? const <String>{};
+    final nextIds = <String>{...currentIds};
+    if (isMember) {
+      nextIds.add(departmentId);
+    } else {
+      nextIds.remove(departmentId);
+    }
+    final updatedPerson = person.withDepartmentIds(nextIds);
+    final directory = <OrgPerson>[
+      for (final user in snapshot.directory)
+        user.id == userId ? updatedPerson : user,
+    ];
+    final departments = <OrgDepartment>[
+      for (final department in snapshot.departments)
+        OrgDepartment(
+          id: department.id,
+          name: department.name,
+          leader: department.leader?.id == userId
+              ? updatedPerson
+              : department.leader,
+          teams: <OrgTeam>[
+            for (final team in department.teams)
+              OrgTeam(
+                id: team.id,
+                name: team.name,
+                departmentId: team.departmentId,
+                leader: team.leader?.id == userId ? updatedPerson : team.leader,
+                members: <OrgPerson>[
+                  for (final member in team.members)
+                    member.id == userId ? updatedPerson : member,
+                ],
+              ),
+          ],
+          members: <OrgPerson>[
+            for (final member in department.members)
+              if (member.id != userId) member,
+            if (isMember && department.id == departmentId) updatedPerson,
+          ],
+        ),
+    ];
+    overview = _withSnapshot(
+      snapshot,
+      departments: departments,
+      directory: directory,
+    );
+  }
+
   OrgPerson? _personOf(String userId) {
     final snapshot = overview?.snapshot;
     if (snapshot == null) return null;
@@ -271,11 +356,19 @@ class FakeOrganizationRepository implements OrganizationRepository {
     OrganizationSnapshot snapshot,
     List<OrgDepartment> departments,
   ) {
+    return _withSnapshot(snapshot, departments: departments);
+  }
+
+  OrganizationOverview _withSnapshot(
+    OrganizationSnapshot snapshot, {
+    List<OrgDepartment>? departments,
+    List<OrgPerson>? directory,
+  }) {
     return OrganizationOverview(
       viewer: overview!.viewer,
       snapshot: OrganizationSnapshot(
-        departments: departments,
-        directory: snapshot.directory,
+        departments: departments ?? snapshot.departments,
+        directory: directory ?? snapshot.directory,
         isPartial: snapshot.isPartial,
         partialReason: snapshot.partialReason,
       ),
@@ -295,6 +388,7 @@ class FakeOrganizationRepository implements OrganizationRepository {
             for (final team in department.teams)
               if (team.id == teamId) update(team) else team,
           ],
+          members: department.members,
         ),
     ]);
   }
@@ -369,6 +463,12 @@ const OrgPerson personUnknownDepartments = OrgPerson(
   name: '关系未知辛',
   position: OrgPosition.employee,
 );
+const OrgPerson personUnknownRole = OrgPerson(
+  id: 'u-unknown-role',
+  name: '职位未知壬',
+  position: OrgPosition.unknown,
+  departmentIds: <String>{},
+);
 
 const List<OrgPerson> directoryFixture = <OrgPerson>[
   personAdmin,
@@ -382,6 +482,7 @@ const List<OrgPerson> directoryFixture = <OrgPerson>[
   personOtherDept,
   personNoDepartment,
   personUnknownDepartments,
+  personUnknownRole,
 ];
 
 const OrgTeam teamA = OrgTeam(
@@ -410,12 +511,20 @@ const OrgDepartment departmentD1 = OrgDepartment(
   name: '研发部',
   leader: personDeptHead,
   teams: <OrgTeam>[teamA, teamB],
+  members: <OrgPerson>[
+    personDeptHead,
+    personLead1,
+    personLead2,
+    personMember1,
+    personMember2,
+  ],
 );
 const OrgDepartment departmentD2 = OrgDepartment(
   id: 'd2',
   name: '市场部',
   leader: personDeptHead2,
   teams: <OrgTeam>[teamC],
+  members: <OrgPerson>[personDeptHead2, personOtherDept],
 );
 
 OrganizationSnapshot snapshotFixture({
@@ -560,6 +669,11 @@ Future<void> pumpOrganizationPage(
   required OrganizationRepository? repository,
   Size size = const Size(1440, 1000),
   double textScale = 1.0,
+  String? initialDepartmentId,
+  String? initialTeamId,
+  String? focusUserId,
+  String? sessionKey,
+  Future<void> Function(String userId)? onOpenPersonnel,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -574,7 +688,14 @@ Future<void> pumpOrganizationPage(
           child: child!,
         );
       },
-      home: AdminOrganizationPage(repository: repository),
+      home: AdminOrganizationPage(
+        repository: repository,
+        initialDepartmentId: initialDepartmentId,
+        initialTeamId: initialTeamId,
+        focusUserId: focusUserId,
+        sessionKey: sessionKey,
+        onOpenPersonnel: onOpenPersonnel,
+      ),
     ),
   );
   // 首屏没有任何焦点输入与自动滚动，正常静止；这里同时验证页面不会持续排帧。

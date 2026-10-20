@@ -95,6 +95,49 @@ void main() {
       }
     });
 
+    testWidgets('常驻解释文字已移除：标题、字段、状态与动作足够', (WidgetTester tester) async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1', text: '原文一')],
+        configIds: <String>['g1'],
+      );
+      await pumpGoalPage(tester, repository: repository);
+
+      for (final String removed in <String>[
+        '选取与顺序独立保存',
+        '当前职位仅可查看',
+        '创建者与最近编辑时间会自动记录',
+        '只列出进行中的目标',
+        '只移出配置，不删除、不归档',
+      ]) {
+        expect(find.textContaining(removed), findsNothing, reason: removed);
+      }
+      expect(find.text('已选 1/10'), findsOneWidget);
+      expect(find.text('共 1 条'), findsOneWidget);
+      expect(find.text('目标原文'), findsOneWidget);
+      expect(find.text('创建者'), findsOneWidget);
+    });
+
+    testWidgets('新建表单不再常驻说明，字段与错误足够', (WidgetTester tester) async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1')],
+      );
+      await pumpGoalPage(tester, repository: repository);
+
+      await tester.tap(find.text('新建目标'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GoalEditDialog), findsOneWidget);
+      expect(find.textContaining('会自动记录'), findsNothing);
+      expect(find.text('填写目标的完整原文'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(GoalEditDialog),
+          matching: find.text('目标原文'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('已归档目标不出现在目标池', (WidgetTester tester) async {
       final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
         ongoing: <AdminGoal>[
@@ -372,7 +415,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repository.lastSavedConfigIds, <String>['g2']);
-      expect(find.text('配置已保存'), findsOneWidget);
+      expect(find.text('有未保存的修改'), findsNothing);
+      expect(
+        tester
+            .widget<PaperButton>(find.widgetWithText(PaperButton, '保存配置'))
+            .onPressed,
+        isNull,
+      );
       expect(configRow('g1'), findsNothing);
     });
 
@@ -393,10 +442,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('保存失败'), findsOneWidget);
-      expect(find.textContaining('你的修改仍保留在页面上，尚未保存'), findsOneWidget);
+      expect(find.textContaining('你的修改仍未保存'), findsOneWidget);
       expect(configRow('g2'), findsOneWidget);
       expect(configRow('g1'), findsNothing);
       expect(find.text('有未保存的修改'), findsOneWidget);
+    });
+
+    testWidgets('版本冲突后重新读取配置，草稿保留并可再次保存', (WidgetTester tester) async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1'), fakeGoal('g2'), fakeGoal('g3')],
+        configIds: <String>['g1', 'g2'],
+      );
+      await pumpGoalPage(tester, repository: repository);
+
+      await tester.tap(removeOf('g1'));
+      await tester.pumpAndSettle();
+      repository.saveFailure = const GoalFailure(
+        GoalFailureKind.conflict,
+        '配置已在别处更新',
+      );
+
+      await tester.tap(find.text('保存配置'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('保存失败'), findsOneWidget);
+      expect(find.text('重新读取配置'), findsOneWidget);
+      expect(find.text('有未保存的修改'), findsOneWidget);
+      expect(configRow('g2'), findsOneWidget);
+
+      // 另一位管理员已更新服务端配置；刷新取得新版本，页面保留本地草稿。
+      repository.saveFailure = null;
+      repository.setServerConfig(<String>['g2', 'g3']);
+      await tester.tap(find.text('重新读取配置'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('重新读取配置'), findsNothing);
+      expect(find.text('有未保存的修改'), findsOneWidget);
+      expect(configRow('g2'), findsOneWidget);
+      expect(configRow('g3'), findsNothing);
+
+      await tester.tap(find.text('保存配置'));
+      await tester.pumpAndSettle();
+
+      expect(repository.lastSavedConfigIds, <String>['g2']);
+      expect(find.text('有未保存的修改'), findsNothing);
+      expect(find.textContaining('保存失败'), findsNothing);
     });
 
     testWidgets('撤销修改回到已保存顺序', (WidgetTester tester) async {
@@ -414,7 +504,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(configRow('g1'), findsOneWidget);
-      expect(find.text('配置已保存'), findsOneWidget);
+      expect(find.text('有未保存的修改'), findsNothing);
     });
   });
 
@@ -447,6 +537,59 @@ void main() {
       expect(configRow('g2'), findsOneWidget);
       expect(configRow('g3'), findsNothing);
       expect(repository.saveConfigCalls, 0);
+    });
+
+    testWidgets('候选超过一页时选择器读取余下分页，已选目标不被静默丢弃', (WidgetTester tester) async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: List<AdminGoal>.generate(
+          25,
+          (int i) => fakeGoal('g${i + 1}', text: '分页候选 ${i + 1}'),
+        ),
+        configIds: <String>['g25'],
+      );
+      await pumpGoalPage(tester, repository: repository);
+
+      // 首屏只加载 20 条，但第 25 条已经在展示配置中。
+      expect(repository.ongoingOffsets, <int>[0]);
+      expect(configRow('g25'), findsOneWidget);
+
+      await tester.tap(find.text('选择目标…'));
+      await tester.pumpAndSettle();
+
+      // 打开选择器前补齐余下分页；第 25 条仍是已选状态。
+      expect(repository.ongoingOffsets, <int>[0, 20]);
+
+      final Finder dialog = find.byType(GoalPickerDialog);
+      expect(
+        find.descendant(of: dialog, matching: find.textContaining('已选 1/10')),
+        findsOneWidget,
+      );
+      await tester.dragUntilVisible(
+        find.descendant(of: dialog, matching: find.text('分页候选 25')),
+        find.descendant(of: dialog, matching: find.byType(Scrollable)).first,
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
+
+      // 再加选相邻的一条，确保保存真正发生；后页已选的 g25 必须仍在名单里。
+      final Finder field24 = find.ancestor(
+        of: find.descendant(of: dialog, matching: find.text('分页候选 24')),
+        matching: find.byType(PaperCheckboxField),
+      );
+      await tester.ensureVisible(field24);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: field24, matching: find.byType(Checkbox)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认选择'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存配置'));
+      await tester.pumpAndSettle();
+
+      expect(repository.lastSavedConfigIds, <String>['g25', 'g24']);
+      expect(configRow('g25'), findsOneWidget);
+      expect(configRow('g24'), findsOneWidget);
     });
 
     testWidgets('尝试选择第十一条时不被接受并给出上限说明', (WidgetTester tester) async {
@@ -565,6 +708,28 @@ void main() {
       expect(poolRow('g1'), findsOneWidget);
     });
 
+    testWidgets('新建成功但列表重读失败：不谎称没保存，保留已确认目标', (WidgetTester tester) async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1', text: '原有目标')],
+      );
+      await pumpGoalPage(tester, repository: repository);
+      repository.ongoingFailure = const GoalFailure(
+        GoalFailureKind.network,
+        '列表暂时不可用',
+      );
+
+      await tester.tap(find.text('新建目标'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '已保存但重读失败');
+      await tester.tap(find.text('创建'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GoalEditDialog), findsNothing);
+      expect(find.text('已保存但重读失败'), findsOneWidget);
+      expect(find.textContaining('修改已保存，但列表暂时无法刷新'), findsOneWidget);
+      expect(find.textContaining('创建未能完成'), findsNothing);
+    });
+
     testWidgets('编辑目标原文使用既有原文预填，保存后行内更新', (WidgetTester tester) async {
       final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
         ongoing: <AdminGoal>[fakeGoal('g1', text: '修改前的原文')],
@@ -634,6 +799,46 @@ void main() {
       expect(poolRow('g2'), findsOneWidget);
       expect(configRow('g1'), findsNothing);
       expect(configRow('g2'), findsOneWidget);
+    });
+
+    testWidgets('归档时未保存草稿不被丢弃，只移除被归档目标', (WidgetTester tester) async {
+      final FakeAdminGoalRepository repository = FakeAdminGoalRepository(
+        ongoing: <AdminGoal>[
+          fakeGoal('g1', text: '待归档目标'),
+          fakeGoal('g2', text: '配置第二'),
+          fakeGoal('g3', text: '配置第三'),
+        ],
+        configIds: <String>['g1', 'g2', 'g3'],
+      );
+      await pumpGoalPage(tester, repository: repository);
+
+      // 未保存草稿：移出 g2，留下 g1、g3。
+      await tester.tap(removeOf('g2'));
+      await tester.pumpAndSettle();
+      expect(find.text('有未保存的修改'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('goal-pool-archive-g1')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(PaperButton, '归档'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(poolRow('g1'), findsNothing);
+      expect(configRow('g1'), findsNothing);
+      // 未被归档的草稿顺序仍在，且没有被服务端权威配置 g2、g3 覆盖。
+      expect(configRow('g3'), findsOneWidget);
+      expect(configRow('g2'), findsNothing);
+      expect(find.text('有未保存的修改'), findsOneWidget);
+
+      await tester.tap(find.text('保存配置'));
+      await tester.pumpAndSettle();
+      expect(repository.lastSavedConfigIds, <String>['g3']);
     });
 
     testWidgets('归档取消时不发起任何写入', (WidgetTester tester) async {
@@ -714,8 +919,9 @@ void main() {
       expect(find.byType(GoalDragHandle), findsNothing);
       expect(find.byType(GoalRemoveButton), findsNothing);
 
-      expect(find.text('当前职位仅可查看目标，不能新建、编辑或归档。'), findsOneWidget);
-      expect(find.text('当前职位仅可查看公司十大目标，不能修改配置。'), findsOneWidget);
+      // 只读不靠常驻解释文字：字段、列表与动作的有无即可说明权限。
+      expect(find.textContaining('仅可查看'), findsNothing);
+      expect(find.textContaining('暂时无法确认修改权限'), findsNothing);
 
       // 只读不减少可见数据。
       expect(poolRow('g1'), findsOneWidget);
@@ -771,7 +977,8 @@ void main() {
       expect(find.text('重新读取'), findsNWidgets(2));
       expect(find.text('新建目标'), findsNothing);
       expect(find.text('保存配置'), findsNothing);
-      expect(find.text('当前无法确认修改权限，已按只读呈现。'), findsNWidgets(2));
+      expect(find.textContaining('仅可查看'), findsNothing);
+      expect(find.textContaining('暂时无法确认修改权限'), findsNothing);
     });
 
     testWidgets('重试会真实重新读取目标池', (WidgetTester tester) async {

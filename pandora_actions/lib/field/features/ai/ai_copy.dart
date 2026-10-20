@@ -2,8 +2,8 @@
 ///
 /// 两条硬规则（集成审查）：
 ///
-/// 1. 只出现固定标签、口径说明与如实的状态文字，**不含**任何分析结论、
-///    建议、画像或评分 —— 那些只能来自报告原文；
+/// 1. 只出现固定标签与如实的状态文字，**不含**任何分析结论、建议、画像或评分
+///    —— 那些只能来自报告原文；
 /// 2. 只写普通用户能直接理解的话：**不出现**接口 / 适配器 / 契约 / OpenAPI /
 ///    Mock / 后端字段名一类实现状态。技术细节只写进代码注释、`AppFailure.cause` /
 ///    `developerDetail` 与 coverage。
@@ -22,11 +22,6 @@ class AiCopy {
 
   /// 分母为零时的显示文字（规格指定，不得显示 `0%`）。
   static const String noStatableTasks = '暂无可统计任务';
-
-  /// 完成率口径说明 —— 与 `backend--task` 一致，用户可据此核对数字。
-  static String completionRateCaption(String monthLabel) =>
-      '按当前自然月（$monthLabel）东八区截止日期归属；'
-      '分子为已关闭，分母为进行中 + 已关闭；待审核与已驳回不计入。';
 
   static const String monthlyDueTitle = '本月截止任务';
 
@@ -49,8 +44,6 @@ class AiCopy {
   static const String journalTodayRecorded = '今天已记录日志';
 
   static const String journalTodayMissing = '今天尚未记录日志';
-
-  static const String objectiveSourceCaption = '以上数据由系统中的任务与日志记录计算得出，无需另行录入。';
 
   // ---- 报告 ----
 

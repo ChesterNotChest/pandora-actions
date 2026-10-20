@@ -15,7 +15,7 @@ class PersonalTopTasksSelectionRules {
     final Set<String> seen = <String>{};
     for (final String taskId in orderedTaskIds) {
       if (taskId.trim().isEmpty) {
-        return '名单中存在缺少任务标识的条目，本次提交已整体拒绝。';
+        return '名单中有条目缺少任务信息，本次提交未生效。';
       }
       if (!seen.add(taskId)) {
         return '同一条任务只能入选一次：本次提交存在重复条目，已整体拒绝。';

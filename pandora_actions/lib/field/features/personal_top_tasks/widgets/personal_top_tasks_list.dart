@@ -3,12 +3,15 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_controller.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_models.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/widgets/personal_top_task_row.dart';
+import 'package:pandora_actions/field/features/personal_top_tasks/widgets/personal_top_tasks_add_tile.dart';
 
 /// 已选名单的**单一纵向滚动区**。
 ///
 /// * 只读：普通列表，不渲染编辑控件（规格：只读区域不显示编辑控件）；
 /// * 编辑：`ReorderableListView`，只有从左侧三横线把手发起的拖动才重排，
-///   行内容上的拖动仍按普通滚动处理。
+///   行内容上的拖动仍按普通滚动处理；
+/// * 编辑：列表 `footer` 是虚线加号的「添加任务」条目。footer 不属于可排序项、
+///   不计入名单数量，空名单（0 项）时仍在同一滚动区可达。
 ///
 /// 进入编辑模式后，本控件在首帧布局结束的 post-frame 回调里调用
 /// [PersonalTopTasksController.markEditLayoutSettled]，之后把手才接受拖动
@@ -18,12 +21,16 @@ class PersonalTopTasksList extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpenDetail,
+    required this.onAddTask,
   });
 
   final PersonalTopTasksController controller;
 
   /// 点击标题进入既有完整详情页。
   final ValueChanged<String> onOpenDetail;
+
+  /// 点末尾虚线条目进入既有任务选择流程（不是创建任务）。
+  final VoidCallback onAddTask;
 
   @override
   State<PersonalTopTasksList> createState() => _PersonalTopTasksListState();
@@ -91,6 +98,11 @@ class _PersonalTopTasksListState extends State<PersonalTopTasksList> {
       padding: EdgeInsets.zero,
       buildDefaultDragHandles: false,
       itemCount: items.length,
+      // footer 不参与排序、不占任务索引；空名单也渲染，编辑空名单仍能进入选择。
+      footer: Padding(
+        padding: const EdgeInsets.only(top: AppSpace.xs),
+        child: PersonalTopTasksAddTile(onPressed: widget.onAddTask),
+      ),
       onReorderItem: widget.controller.applyReorder,
       onReorderStart: (int index) => widget.controller.announce(
         '已抓起第 ${index + 1} 项：拖动到目标位置后松手，落点以插入缝隙标出。',

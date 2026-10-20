@@ -73,19 +73,22 @@ public class InsightService implements JournalReportPort {
     private final PermissionService permissions;
     private final ExternalModelClient modelClient;
     private final ReportAttemptLog attemptLog;
+    private final BusinessDate businessDate;
 
     public InsightService(AIReportRepository reportRepository,
                           UserRepository userRepository,
                           UserFactsPort userFacts,
                           PermissionService permissions,
                           ExternalModelClient modelClient,
-                          ReportAttemptLog attemptLog) {
+                          ReportAttemptLog attemptLog,
+                          BusinessDate businessDate) {
         this.reportRepository = reportRepository;
         this.userRepository = userRepository;
         this.userFacts = userFacts;
         this.permissions = permissions;
         this.modelClient = modelClient;
         this.attemptLog = attemptLog;
+        this.businessDate = businessDate;
     }
 
     /**
@@ -199,13 +202,13 @@ public class InsightService implements JournalReportPort {
      *
      * @param actor    操作者
      * @param holderId 被分析用户；为空时取操作者本人
-     * @param date     报告日期；为空时取服务端当天
+     * @param date     报告日期；为空时取东八区业务当天
      * @return 读取结果
      */
     @Transactional(readOnly = true)
     public AIReportDtos.ReportReadResult read(UserFact actor, Long holderId, LocalDate date) {
         long targetId = holderId == null ? actor.id() : holderId;
-        LocalDate reportDate = date == null ? LocalDate.now() : date;
+        LocalDate reportDate = date == null ? businessDate.today() : date;
 
         // airp 的查看准则由权限矩阵给出：管理员完全放行，创始人放行自己或下级，
         // 其余只放行自己 —— 老总看下级也拦，这一格在矩阵里就是「自己」。

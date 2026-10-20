@@ -189,7 +189,7 @@ void main() {
 
       expect(controller.items, isEmpty, reason: '首批重建后旧内容已作废');
       expect(controller.phase, AsyncPhase.failed);
-      expect(controller.errorMessage, contains('读取超时'));
+      expect(controller.errorMessage, contains('操作超时'));
 
       repository.listFailure = null;
       await controller.retry();

@@ -13,8 +13,10 @@
 /// - 下拉刷新 [PullToRefresh] / [RefreshController] / [RefreshState]；
 /// - 加载协调 [LoadCoordinator]（合并并发、超时、作废、草稿保留）；
 /// - 分页 [PagedListController] / [PagedListView]（按视口可见需求加载）；
-/// - 表单字段 [PaperTextField] / [PaperDropdownField] / [PaperCheckboxField] / [PaperForm]；
-/// - 手势仲裁 [resolveDragIntent] / [DragHandleGate] / [ReorderHandle]。
+/// - 表单字段 [PaperTextField] / [PaperDateField] / [PaperDropdownField] /
+///   [PaperCheckboxField] / [PaperForm]；
+/// - 手势仲裁 [resolveDragIntent] / [DragHandleGate] / [ReorderHandle]；
+/// - 页面内独立滚动边界 [IndependentScrollRegion]（下拉刷新据此整次让位）。
 library;
 
 export 'field_page_frame.dart'
@@ -30,8 +32,10 @@ export 'gesture_arbitration.dart'
         DragHandleClaim,
         DragHandleGate,
         DragIntent,
+        IndependentScrollRegion,
         ReorderHandle,
         ReorderHandleState,
+        hasIndependentScrollWithExtentInPath,
         hasLiveScrollableInPath,
         hasScrollableThatCanMoveTowardOrigin,
         kSwipeSlop,
@@ -56,6 +60,12 @@ export 'paper_button.dart'
 export 'paper_card.dart' show PaperCard;
 export 'paper_feedback.dart'
     show AsyncPhase, AsyncRegion, PaperListFooter, TaskStatusChip;
+export 'paper_date_field.dart'
+    show
+        PaperDateField,
+        applySelectedDate,
+        paperDatePickerLocale,
+        showPaperDatePicker;
 export 'paper_fields.dart'
     show
         PaperCheckboxField,

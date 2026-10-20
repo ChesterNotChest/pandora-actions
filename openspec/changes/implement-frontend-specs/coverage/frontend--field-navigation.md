@@ -1,5 +1,13 @@
 # coverage: frontend--field-navigation
 
+## 2026-10-18：切换动作移入真实页眉
+
+两面根页面通过 `journalFaceHeaderActions` 各自提供页眉切换动作。外壳保留同一个 `JournalFaceController`、`JournalFacesHost` 懒加载和 `IndexedStack`，切换不重建两面的草稿或滚动状态；`FieldShell` 删除旧右下浮动覆盖层。动作图标表示目标面，tooltip 与语义明确“切换到日志”或“切换到个人十大任务”。
+
+当前主规格、第 23 组任务和最新 [verification.md](../verification.md) 为准；下方关于右下角浮动翻转控件的内容仅是旧 owner 快照。
+
+## 旧 owner 覆盖快照（历史）
+
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
 规格：`openspec/specs/frontend--field-navigation/spec.md`（4 Requirement / 11 Scenario）

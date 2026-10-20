@@ -1,8 +1,10 @@
 # Coverage — frontend--admin-task（owner: frontend--admin-task DSH）
 
+> 2026-10-18 更正：**公司十大任务管理端手选配置需求已撤销**。员工端主页右上改为自动获取本人今天/未来到期的最近任务（`frontend--field-home`），管理端不再保留该无意义编辑区。该清退已在 `openspec/changes/align-home-dashboard-content` 完成并验证：`AdminTaskPage` 已无 `AdminTaskSection`/`initialSection`/配置区，`company_top_task_config.dart`、`company_top_tasks_controller.dart`、`admin_company_top_tasks_panel.dart` 与配置模型测试已删除，导航说明与相关文案已更正；证据见 `.cache/ui-audit/home-data-final/admin-cleanup-report.md`。下方 §0/§2 及 `company_top_task_*` 实现/测试仅为清理前历史快照，不再表示当前代码存在。
+>
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
-规格：`openspec/specs/frontend--admin-task/spec.md`（2 Requirement / 7 Scenario）
+规格：`openspec/specs/frontend--admin-task/spec.md`（1 Requirement / 2 Scenario；公司十大任务配置已撤销）
 合同：`.cache/frontend-implementation/contracts/frontend--admin-task.md`
 实现：`lib/admin/pages/admin_task_page.dart`、`lib/admin/features/task/**`
 测试：`test/admin/task/**`
@@ -11,22 +13,22 @@
 
 | 文件 | 内容 |
 |---|---|
-| `lib/admin/pages/admin_task_page.dart` | 主页面 `AdminTaskPage`（const 构造、repository/actor/initialSection/onOpenTaskDetail 可选注入）+ `AdminTaskSection` |
+| `lib/admin/pages/admin_task_page.dart` | 主页面 `AdminTaskPage`（const 构造、repository/actor/onOpenTaskDetail 可选注入）；`initialSection`/`AdminTaskSection` 已由 `align-home-dashboard-content` 移除（历史快照） |
 | `lib/admin/features/task/task_models.dart` | 来源派生、职位层级、`TaskPerson`(=`TaskActor`/`TaskAssignee`)、`TaskView`、`TaskKeyContent`、`TaskDraft`+校验、查询定义、审核决策、写结果 |
 | `lib/admin/features/task/task_failures.dart` | 失败族映射（含 `BackendUnavailable`）与用户文字 |
 | `lib/admin/features/task/task_rules.dart` | `TaskOrdering`（已确认排序口径）、`AdminTaskPolicy`（矩阵+状态约束+禁用原因）、`TaskEditNotice`（表单/动作说明唯一文案来源）、`TaskEditPlan`/`assessTaskEdit`/`assessTaskCreate` |
-| `lib/admin/features/task/company_top_task_config.dart` | 公司十大任务配置（标识+顺序+显示开关）与展示解析（紧凑前移、不补位） |
+| `lib/admin/features/task/company_top_task_config.dart` | 公司十大任务配置（标识+顺序+显示开关）与展示解析（紧凑前移、不补位）；**已删除，历史快照** |
 | `lib/admin/features/task/task_repository.dart` | 应用层端口 + 未连接默认实现（每个方法抛 `BackendUnavailable`） |
 | `lib/admin/features/task/task_list_controller.dart` | 列表：过滤先于排序、分页（共用 `PagedListController`）、失败重试、查询变更作废旧响应 |
 | `lib/admin/features/task/task_detail_controller.dart` | 详情：读取/审核/终止/逻辑删除、世代号作废迟到响应、提交互斥 |
 | `lib/admin/features/task/task_form_controller.dart` | 表单：校验→不触达 repository、创建/一般编辑/变更重审/驳回重提、重复提交互斥、一般编辑状态冲突自检 |
-| `lib/admin/features/task/company_top_tasks_controller.dart` | 十大配置：权限门、全公司候选分页、勾选确认只写草稿、保存失败保留修改、读取不覆盖未保存编辑 |
+| `lib/admin/features/task/company_top_tasks_controller.dart` | 十大配置：权限门、全公司候选分页、勾选确认只写草稿、保存失败保留修改、读取不覆盖未保存编辑；**已删除，历史快照** |
 | `lib/admin/features/task/admin_task_widgets.dart` | `AdminFullText`（管理端列表长文本完整阅读浮层）、`AdminNotice`、`AdminFilterChip`、`AdminTaskRow`、`AdminKeyValue`、`AdminActionButton` |
 | `lib/admin/features/task/admin_task_list_panel.dart` | 列表区（筛选/关键字/新建/重读/分页/行内动作与禁用原因） |
 | `lib/admin/features/task/admin_task_form_panel.dart` | 完整任务表单（名称/详情/起止/关联人、校验文字、关键内容变更确认） |
-| `lib/admin/features/task/admin_company_top_tasks_panel.dart` | 公司十大任务设置区（展示预览、把手拖动+X 移出、逐条显示开关、全公司候选勾选） |
+| `lib/admin/features/task/admin_company_top_tasks_panel.dart` | 公司十大任务设置区（展示预览、把手拖动+X 移出、逐条显示开关、全公司候选勾选）；**已删除，历史快照** |
 | `lib/admin/features/task/admin_task_detail_page.dart` | `AdminTaskDetailPage({required String taskId, ...})` 详情与审核/终止/编辑/删除动作 |
-| `test/admin/task/{test_support,task_rules_test,company_top_task_config_test,task_controllers_test,admin_task_page_test,admin_task_detail_page_test}.dart` | 领域规则、配置规则、控制器、页面与详情页交互测试 |
+| `test/admin/task/{test_support,task_rules_test,task_controllers_test,admin_task_page_test,admin_task_detail_page_test}.dart` | 领域规则、控制器、页面与详情页交互测试；`company_top_task_config_test.dart` 已随配置模型删除（历史快照） |
 
 ## 1. Requirement 1「管理端提供任务的完整增删改查」
 
@@ -42,11 +44,11 @@
 - 排序：`TaskOrdering` 四个已确认键（进行中先于已关闭→结束时间→创建时间→id 兜底），且比较不使用其它字段；证据 `task_rules_test.dart`（含「比较只用四个已确认键」，即无优先级比较键）。
 - 进度以状态表达、不换算百分比：详情「进度以状态表达」说明 + `TaskStatusChip`；证据：详情页测试断言无 `%`、无「优先级/紧急」。
 
-## 2. Requirement 2「管理端设置公司十大任务」
+## 2. Requirement 2「管理端设置公司十大任务」（已撤销，仅历史）
 
 | Scenario | 实现位置 | 验证证据 | 未完成/外部依赖 |
 |---|---|---|---|
-| 手动选择与排序（最多十条、顺序、显示开关） | `CompanyTopTaskConfig.tryAdd/remove/setVisible/move/replaceSelection`（`move` 的下标语义与 `ReorderableListView.onReorderItem` 一致：最终下标）；`CompanyTopTasksController.toggleCandidate/applySelection/moveEntry/toggleEntryVisibility/save`；UI `AdminCompanyTopTasksPanel`（候选勾选 + 左侧 `ReorderHandle` 把手拖动 + 右侧圆形叉号 + 逐条「主页显示」） | `company_top_task_config_test.dart`「手动选择与排序」（含 `move` 的最终下标与越界收敛）；`task_controllers_test.dart`「确认选择只写草稿…」「保存成功后写入配置」；`admin_task_page_test.dart`「管理员可编辑排序与显示开关，保存才持久化」「拖动把手重排顺序并保存」（保存前无 `saveConfig` 调用，保存后 `topConfig` 生效、显示开关随配置保存） | 真实保存仍未接入后端（端口默认显式失败）；配置的持久化形状（标识/顺序/开关）由 backend--task 后续派生的主页配置契约承载 |
+| 手动选择与排序（最多十条、顺序、显示开关） | `CompanyTopTaskConfig.tryAdd/remove/setVisible/move/replaceSelection`（`move` 的下标语义与 `ReorderableListView.onReorderItem` 一致：最终下标）；`CompanyTopTasksController.toggleCandidate/applySelection/moveEntry/toggleEntryVisibility/save`；UI `AdminCompanyTopTasksPanel`（候选勾选 + 左侧 `ReorderHandle` 把手拖动 + 右侧圆形叉号 + 逐条「主页显示」） | `company_top_task_config_test.dart`「手动选择与排序」（含 `move` 的最终下标与越界收敛）；`task_controllers_test.dart`「确认选择只写草稿…」「保存成功后写入配置」；`admin_task_page_test.dart`「管理员可编辑排序与显示开关，保存才持久化」「拖动把手重排顺序并保存」（保存前无 `saveConfig` 调用，保存后 `topConfig` 生效、显示开关随配置保存） | 真实保存仍未接入后端（配置端口默认显式失败）；配置的持久化形状（标识/顺序/开关）由 backend--task 后续派生的主页配置契约承载（历史；配置及该端口已随本 change 删除） |
 | 超过十条 | `CompanyTopTaskConfig.maxEntries=10`、`errorOfAdd→limitReached`、`replaceSelection` 超限返回 `null`；`toggleCandidate` 拒绝并给出文字；UI 显示「已勾选 N/10」 | `company_top_task_config_test.dart`「超过十条：设置不接受该名单，原十条保持不变」；`task_controllers_test.dart`「超过十条：勾选被拒绝，名单保持十条且文字说明」；`admin_task_page_test.dart`「超过十条的勾选不被接受并给出文字」 | — |
 | 关闭任务不自动退出名单 | `CompanyTopTasksView.displayedTasks` 不按状态过滤；`CompanyTopTaskEntry.visible` 独立于任务状态 | `company_top_task_config_test.dart`「已关闭任务只要显示开关开启就保留并如实展示状态」（保留 2 条、状态为已关闭、完成时间可见）；`task_controllers_test.dart`「读取配置并按顺序解析展示列表」；页面测试断言已关闭条目仍在名单 | 员工端主页最终展示由 `frontend--field-home` owner 读取同一配置呈现（本页只保证配置与解析口径） |
 | 删除任务不自动补位（逻辑删除后紧凑前移） | `CompanyTopTasksView.taskOf` 把逻辑删除视为不可用 → `displayedTasks` 跳过并保持后续相对顺序（列表语义天然无空位）；`unavailableTaskIds` 如实提示；不选择替代任务 | `company_top_task_config_test.dart`「任务被逻辑删除：从主页展示消失、后续前移、不自动补入其他任务」（a,c,d 且长度 3、序号连续）；`task_controllers_test.dart`「逻辑删除的任务从展示跳过，条目整体前移且不自动补位」 | — |
@@ -78,9 +80,8 @@
 
 1. **后端联调（阻塞级，Q-96）**：业务 OpenAPI 当前为空。本页只定义应用层端口（`AdminTaskRepository`，12 个业务意图方法）与视图数据；**没有**猜端点、**没有**请求 DTO/序列化、**没有**生产替身。默认页面真实报失败（标题「任务数据暂不可用」）。契约到位后需要：实现适配器（服务端过滤/排序/分页与状态机由服务端判定）、跑通登录+读取+写入+错误+分页+权限的真实联调，并复核 `TaskOrdering` 与服务端排序一致。
 2. **`core/auth`（entrypoints owner）未发布**：`actor` 目前只能由外壳注入 `TaskActor`；未注入时页面只读并写明原因。会话到位后由 admin-shell 传入真实身份，页面构造签名不变。
-3. **admin-shell 接线（已由该 owner 发布，本 owner 未改其文件）**：`lib/admin/shell/admin_page_bindings.dart` 已把 `/tasks` 绑到
-   `AdminTaskPage(actor: TaskPerson(...))`（职位经 `taskPositionOf`），`admin_routes.dart` 提供 `/tasks`，导航「任务管理」条目描述已含
-   「公司十大任务设置」。因此公司十大任务设置由页面内区块切换到达；任务详情由页面内 `Navigator.push` 打开（外壳未提供 `/tasks/:id`）。
+3. **admin-shell 接线（历史快照；配置相关部分已清退）**：`lib/admin/shell/admin_page_bindings.dart` 已把 `/tasks` 绑到
+   `AdminTaskPage(actor: TaskPerson(...))`（职位经 `taskPositionOf`），`admin_routes.dart` 提供 `/tasks`。原描述中的「任务管理」条目说明含「公司十大任务设置」与页面内区块切换，已由 `align-home-dashboard-content` 更正：导航说明改为任务增删改查/筛选/状态/权限，`AdminTaskSection`/`initialSection` 与配置区块已移除；当前状态见 `.cache/ui-audit/home-data-final/admin-cleanup-report.md`。任务详情仍由页面内 `Navigator.push` 打开（外壳未提供 `/tasks/:id`）。
    若外壳日后加入深链，只需传 `onOpenTaskDetail`，页面签名不变。
    注意：该绑定 `import '../features/task/task_models.dart' show TaskPerson, TaskPosition;` —— `TaskPerson`
    （= `TaskActor`）与 `TaskPosition` 是跨 owner 的公开名字，重命名会同时破坏外壳集成；`TaskPerson` 按值实现
@@ -116,7 +117,7 @@
 
 注：其他 owner 的页面（如 `admin/features/organization`、`admin/features/home`）仍有「OpenAPI / 契约 / 适配器」字样的**用户可见文案**；本 owner 不改他人文件，仅在此记录，供父统一口径。
 
-业务能力在修复后逐项核对保留：任务增删改查（创建/查看/一般编辑/变更重审/驳回重提/逻辑删除）、四状态审核与严格上级资格、创建者终止、公司十大任务配置（全公司候选勾选、最多十条、互不重复、顺序、逐条显示开关、移出后紧凑前移且不自动补位、已关闭保留）。相关测试断言未删减，仅按新下标语义更新期望值。
+业务能力在修复后逐项核对保留：任务增删改查（创建/查看/一般编辑/变更重审/驳回重提/逻辑删除）、四状态审核与严格上级资格、创建者终止、公司十大任务配置（全公司候选勾选、最多十条、互不重复、顺序、逐条显示开关、移出后紧凑前移且不自动补位、已关闭保留）。相关测试断言未删减，仅按新下标语义更新期望值。当前状态补充：其中“公司十大任务配置”已在 `align-home-dashboard-content` 清退，不再属于现行能力；任务增删改查、审核、终止等仍保留。
 
 ## 7. 本轮自验与行为修复（full-test-01 → 自验）
 

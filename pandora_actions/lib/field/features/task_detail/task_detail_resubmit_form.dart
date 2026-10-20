@@ -34,11 +34,6 @@ class TaskDetailResubmitForm extends StatefulWidget {
 class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
   late TextEditingController _name;
   late TextEditingController _detail;
-  late TextEditingController _startAt;
-  late TextEditingController _deadline;
-
-  /// 本地可判定的字段错误（例如日期格式），与服务端字段错误合并呈现。
-  Map<TaskDraftField, String> _localErrors = const <TaskDraftField, String>{};
 
   @override
   void initState() {
@@ -74,13 +69,6 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
         );
     _name = TextEditingController(text: draft.name);
     _detail = TextEditingController(text: draft.detail);
-    _startAt = TextEditingController(
-      text: TaskDetailDraft.formatDate(draft.startAt),
-    );
-    _deadline = TextEditingController(
-      text: TaskDetailDraft.formatDate(draft.deadline),
-    );
-    _localErrors = const <TaskDraftField, String>{};
   }
 
   static final DateTime _fallbackDate = DateTime(2000);
@@ -88,8 +76,6 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
   void _disposeControllers() {
     _name.dispose();
     _detail.dispose();
-    _startAt.dispose();
-    _deadline.dispose();
   }
 
   /// 打开关联人浮层。
@@ -114,58 +100,30 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
     controller.updateDraft(assignees: List<TaskPerson>.unmodifiable(picked));
   }
 
-  /// 输入即写回草稿：刷新、返回确认都以草稿内容为准（不静默丢弃）。
-  void _onDateChanged(TaskDraftField field, String value) {
-    final DateTime? parsed = TaskDetailDraft.parseDate(value);
-    if (parsed == null) return; // 非法输入保留到提交时给出格式错误文字
-    if (field == TaskDraftField.startAt) {
-      widget.controller.updateDraft(startAt: parsed);
+  /// 确认选择即写回草稿：刷新、返回确认都以草稿内容为准（不静默丢弃）。
+  /// 取消时选择器不会回调，草稿保持原值。
+  void _selectDate({required bool start, required DateTime date}) {
+    final TaskDetailController controller = widget.controller;
+    if (start) {
+      controller.updateDraft(startAt: date);
     } else {
-      widget.controller.updateDraft(deadline: parsed);
-    }
-    if (_localErrors.containsKey(field)) {
-      setState(() {
-        _localErrors = Map<TaskDraftField, String>.of(_localErrors)
-          ..remove(field);
-      });
+      controller.updateDraft(deadline: date);
     }
   }
 
   Future<void> _submit() async {
     final TaskDetailController controller = widget.controller;
+    controller.updateDraft(name: _name.text, detail: _detail.text);
 
-    final DateTime? startAt = TaskDetailDraft.parseDate(_startAt.text);
-    final DateTime? deadline = TaskDetailDraft.parseDate(_deadline.text);
-
-    if (startAt == null || deadline == null) {
-      setState(() {
-        _localErrors = <TaskDraftField, String>{
-          if (startAt == null)
-            TaskDraftField.startAt: '日期格式应为 YYYY.MM.DD，例：2026.09.01',
-          if (deadline == null)
-            TaskDraftField.deadline: '日期格式应为 YYYY.MM.DD，例：2026.09.01',
-        };
-      });
-      return; // 格式不合法：不发请求
-    }
-
-    setState(() => _localErrors = const <TaskDraftField, String>{});
-    controller.updateDraft(
-      name: _name.text,
-      detail: _detail.text,
-      startAt: startAt,
-      deadline: deadline,
-    );
-
+    // 日期已由选择器保证存在；名称与起止顺序仍由 controller 的领域校验判定，
+    // 不因换了输入控件而绕过原本的本地校验。
     final bool ok = await controller.submitResubmission();
     if (!mounted || !ok) return;
 
     final TaskDetailView? view = controller.view;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          view == null ? '已提交，任务状态以服务端判定为准。' : '已提交，当前状态：${view.status.label}。',
-        ),
+        content: Text(view == null ? '已提交。' : '已提交，当前状态：${view.status.label}。'),
       ),
     );
   }
@@ -178,10 +136,7 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
 
     final AppTextStyles text = AppTheme.text(context);
     final AppColors colors = AppTheme.colors(context);
-    final Map<TaskDraftField, String> errors = <TaskDraftField, String>{
-      ...controller.draftErrors,
-      ..._localErrors,
-    };
+    final Map<TaskDraftField, String> errors = controller.draftErrors;
     final bool busy = controller.isSubmitting;
     final bool resubmit = controller.view?.status == TaskStatus.rejected;
 
@@ -190,12 +145,6 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           PaperSectionTitle(resubmit ? '修改并重新提交' : '编辑任务'),
-          Text(
-            resubmit
-                ? '提交后是否再次进入待审核，由提交时的职位与审核起始层决定。'
-                : '编辑不会直接改写任务状态；已通过任务的内容变更由服务端重新判定是否送审。',
-            style: text.dense,
-          ),
           const SizedBox(height: AppSpace.sm),
           PaperTextField(
             label: '任务名称',
@@ -216,26 +165,22 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
             onChanged: (String value) => controller.updateDraft(detail: value),
           ),
           const SizedBox(height: AppSpace.formRow),
-          PaperTextField(
+          PaperDateField(
+            key: const Key('task-resubmit-start'),
             label: '开始时间',
-            controller: _startAt,
+            date: draft.startAt,
             enabled: !busy,
-            hintText: 'YYYY.MM.DD',
-            helperText: '例：2026.09.01',
             errorText: errors[TaskDraftField.startAt],
-            onChanged: (String value) =>
-                _onDateChanged(TaskDraftField.startAt, value),
+            onChanged: (DateTime date) => _selectDate(start: true, date: date),
           ),
           const SizedBox(height: AppSpace.formRow),
-          PaperTextField(
+          PaperDateField(
+            key: const Key('task-resubmit-deadline'),
             label: '截止时间',
-            controller: _deadline,
+            date: draft.deadline,
             enabled: !busy,
-            hintText: 'YYYY.MM.DD',
-            helperText: '例：2026.09.15',
             errorText: errors[TaskDraftField.deadline],
-            onChanged: (String value) =>
-                _onDateChanged(TaskDraftField.deadline, value),
+            onChanged: (DateTime date) => _selectDate(start: false, date: date),
           ),
           const SizedBox(height: AppSpace.md),
           Text('关联人', style: text.nav),

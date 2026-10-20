@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'gesture_arbitration.dart';
 import 'paper_hint.dart';
 
 /// 以段落/文本块呈现的多行内容：独立的纵向可滚动区域，完整可读。
@@ -100,9 +101,13 @@ class _ReadOnlyTextState extends State<ReadOnlyText> {
       ),
     );
 
+    final Widget independent = IndependentScrollRegion(
+      controller: _controller,
+      child: scroller,
+    );
     final Widget sized = widget.maxHeight == null
-        ? scroller
-        : SizedBox(height: widget.maxHeight, child: scroller);
+        ? independent
+        : SizedBox(height: widget.maxHeight, child: independent);
 
     // 溢出状态在 build 当帧同步算出：首帧就正确，不依赖帧回调。
     final ScrollOverflow overflow = scrollOverflowOf(_controller);

@@ -1194,12 +1194,18 @@ abstract class Openapi extends ChopperService {
   ///
   ///@param Authorization
   ///@param status
+  ///@param keyword
+  ///@param rangeStart
+  ///@param rangeEnd
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
   apiTasksGet({
     String? authorization,
     List<String>? status,
+    String? keyword,
+    DateTime? rangeStart,
+    DateTime? rangeEnd,
     int? page,
     int? size,
   }) {
@@ -1211,6 +1217,9 @@ abstract class Openapi extends ChopperService {
     return _apiTasksGet(
       authorization: authorization?.toString(),
       status: status,
+      keyword: keyword,
+      rangeStart: rangeStart,
+      rangeEnd: rangeEnd,
       page: page,
       size: size,
     );
@@ -1219,6 +1228,9 @@ abstract class Openapi extends ChopperService {
   ///
   ///@param Authorization
   ///@param status
+  ///@param keyword
+  ///@param rangeStart
+  ///@param rangeEnd
   ///@param page
   ///@param size
   @GET(path: '/api/tasks')
@@ -1226,6 +1238,9 @@ abstract class Openapi extends ChopperService {
   _apiTasksGet({
     @Header('Authorization') String? authorization,
     @Query('status') List<String>? status,
+    @Query('keyword') String? keyword,
+    @Query('rangeStart') DateTime? rangeStart,
+    @Query('rangeEnd') DateTime? rangeEnd,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -1409,6 +1424,39 @@ abstract class Openapi extends ChopperService {
       description: '',
       summary: '',
       operationId: 'replacePersonalTop',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["task-user-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseListTaskSummaryResponse>>
+  apiTasksAssignedUpcomingHomeGet({String? authorization}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListTaskSummaryResponse,
+      () => ApiResponseListTaskSummaryResponse.fromJsonFactory,
+    );
+
+    return _apiTasksAssignedUpcomingHomeGet(
+      authorization: authorization?.toString(),
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @GET(path: '/api/tasks/assigned/upcoming-home')
+  Future<chopper.Response<ApiResponseListTaskSummaryResponse>>
+  _apiTasksAssignedUpcomingHomeGet({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'upcomingHome',
       consumes: [],
       produces: [],
       security: [],
@@ -2269,11 +2317,13 @@ abstract class Openapi extends ChopperService {
   ///@param page
   ///@param size
   ///@param status
+  ///@param keyword
   Future<chopper.Response<ApiResponsePageResultSummary>> apiUsersGet({
     String? authorization,
     int? page,
     int? size,
     String? status,
+    String? keyword,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponsePageResultSummary,
@@ -2285,6 +2335,7 @@ abstract class Openapi extends ChopperService {
       page: page,
       size: size,
       status: status,
+      keyword: keyword,
     );
   }
 
@@ -2293,12 +2344,14 @@ abstract class Openapi extends ChopperService {
   ///@param page
   ///@param size
   ///@param status
+  ///@param keyword
   @GET(path: '/api/users')
   Future<chopper.Response<ApiResponsePageResultSummary>> _apiUsersGet({
     @Header('Authorization') String? authorization,
     @Query('page') int? page,
     @Query('size') int? size,
     @Query('status') String? status,
+    @Query('keyword') String? keyword,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -2579,6 +2632,136 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["user-team-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  Future<chopper.Response<int>> testBodyPost({required ProbeBody? body}) {
+    return _testBodyPost(body: body);
+  }
+
+  ///
+  @POST(path: '/test/body', optionalBody: true)
+  Future<chopper.Response<int>> _testBodyPost({
+    @Body() required ProbeBody? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'body',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  Future<chopper.Response<String>> testBoomGet() {
+    return _testBoomGet();
+  }
+
+  ///
+  @GET(path: '/test/boom')
+  Future<chopper.Response<String>> _testBoomGet({
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'boom',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  Future<chopper.Response> testConflictGet() {
+    return _testConflictGet();
+  }
+
+  ///
+  @GET(path: '/test/conflict')
+  Future<chopper.Response> _testConflictGet({
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'conflict',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  Future<chopper.Response> testForbiddenGet() {
+    return _testForbiddenGet();
+  }
+
+  ///
+  @GET(path: '/test/forbidden')
+  Future<chopper.Response> _testForbiddenGet({
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'forbidden',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  Future<chopper.Response<String>> testOkGet() {
+    return _testOkGet();
+  }
+
+  ///
+  @GET(path: '/test/ok')
+  Future<chopper.Response<String>> _testOkGet({
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'ok',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param count
+  Future<chopper.Response<int>> testParameterGet({required int? count}) {
+    return _testParameterGet(count: count);
+  }
+
+  ///
+  ///@param count
+  @GET(path: '/test/parameter')
+  Future<chopper.Response<int>> _testParameterGet({
+    @Query('count') required int? count,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'parameter',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["exception-probe-controller"],
       deprecated: false,
     ),
   });
@@ -5382,7 +5565,11 @@ extension $CreateRequestExtension on CreateRequest {
 
 @JsonSerializable(explicitToJson: true)
 class CreateTeamRequest {
-  const CreateTeamRequest({this.deptId, this.leaderId, required this.teamName});
+  const CreateTeamRequest({
+    required this.deptId,
+    required this.leaderId,
+    required this.teamName,
+  });
 
   factory CreateTeamRequest.fromJson(Map<String, dynamic> json) =>
       _$CreateTeamRequestFromJson(json);
@@ -5391,9 +5578,9 @@ class CreateTeamRequest {
   Map<String, dynamic> toJson() => _$CreateTeamRequestToJson(this);
 
   @JsonKey(name: 'deptId')
-  final int? deptId;
+  final int deptId;
   @JsonKey(name: 'leaderId')
-  final int? leaderId;
+  final int leaderId;
   @JsonKey(name: 'teamName')
   final String teamName;
   static const fromJsonFactory = _$CreateTeamRequestFromJson;
@@ -5437,8 +5624,8 @@ extension $CreateTeamRequestExtension on CreateTeamRequest {
   }
 
   CreateTeamRequest copyWithWrapped({
-    Wrapped<int?>? deptId,
-    Wrapped<int?>? leaderId,
+    Wrapped<int>? deptId,
+    Wrapped<int>? leaderId,
     Wrapped<String>? teamName,
   }) {
     return CreateTeamRequest(
@@ -7558,6 +7745,46 @@ extension $PersonalTopTasksRequestExtension on PersonalTopTasksRequest {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ProbeBody {
+  const ProbeBody({this.count});
+
+  factory ProbeBody.fromJson(Map<String, dynamic> json) =>
+      _$ProbeBodyFromJson(json);
+
+  static const toJsonFactory = _$ProbeBodyToJson;
+  Map<String, dynamic> toJson() => _$ProbeBodyToJson(this);
+
+  @JsonKey(name: 'count')
+  final int? count;
+  static const fromJsonFactory = _$ProbeBodyFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ProbeBody &&
+            (identical(other.count, count) ||
+                const DeepCollectionEquality().equals(other.count, count)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(count) ^ runtimeType.hashCode;
+}
+
+extension $ProbeBodyExtension on ProbeBody {
+  ProbeBody copyWith({int? count}) {
+    return ProbeBody(count: count ?? this.count);
+  }
+
+  ProbeBody copyWithWrapped({Wrapped<int?>? count}) {
+    return ProbeBody(count: (count != null ? count.value : this.count));
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ReportContent {
   const ReportContent({this.careerAdvice, this.portrait, this.recentAdvice});
 
@@ -8472,6 +8699,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
 @JsonSerializable(explicitToJson: true)
 class TaskEditRequest {
   const TaskEditRequest({
+    this.assigneeUserIds,
     this.detail,
     required this.endTime,
     required this.name,
@@ -8484,6 +8712,8 @@ class TaskEditRequest {
   static const toJsonFactory = _$TaskEditRequestToJson;
   Map<String, dynamic> toJson() => _$TaskEditRequestToJson(this);
 
+  @JsonKey(name: 'assigneeUserIds', defaultValue: <int>[])
+  final List<int>? assigneeUserIds;
   @JsonKey(name: 'detail')
   final String? detail;
   @JsonKey(name: 'endTime')
@@ -8498,6 +8728,11 @@ class TaskEditRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is TaskEditRequest &&
+            (identical(other.assigneeUserIds, assigneeUserIds) ||
+                const DeepCollectionEquality().equals(
+                  other.assigneeUserIds,
+                  assigneeUserIds,
+                )) &&
             (identical(other.detail, detail) ||
                 const DeepCollectionEquality().equals(other.detail, detail)) &&
             (identical(other.endTime, endTime) ||
@@ -8519,6 +8754,7 @@ class TaskEditRequest {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(assigneeUserIds) ^
       const DeepCollectionEquality().hash(detail) ^
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(name) ^
@@ -8528,12 +8764,14 @@ class TaskEditRequest {
 
 extension $TaskEditRequestExtension on TaskEditRequest {
   TaskEditRequest copyWith({
+    List<int>? assigneeUserIds,
     String? detail,
     DateTime? endTime,
     String? name,
     DateTime? startTime,
   }) {
     return TaskEditRequest(
+      assigneeUserIds: assigneeUserIds ?? this.assigneeUserIds,
       detail: detail ?? this.detail,
       endTime: endTime ?? this.endTime,
       name: name ?? this.name,
@@ -8542,12 +8780,16 @@ extension $TaskEditRequestExtension on TaskEditRequest {
   }
 
   TaskEditRequest copyWithWrapped({
+    Wrapped<List<int>?>? assigneeUserIds,
     Wrapped<String?>? detail,
     Wrapped<DateTime>? endTime,
     Wrapped<String>? name,
     Wrapped<DateTime>? startTime,
   }) {
     return TaskEditRequest(
+      assigneeUserIds: (assigneeUserIds != null
+          ? assigneeUserIds.value
+          : this.assigneeUserIds),
       detail: (detail != null ? detail.value : this.detail),
       endTime: (endTime != null ? endTime.value : this.endTime),
       name: (name != null ? name.value : this.name),
@@ -8665,6 +8907,7 @@ extension $TaskSubmissionResponseExtension on TaskSubmissionResponse {
 @JsonSerializable(explicitToJson: true)
 class TaskSummaryResponse {
   const TaskSummaryResponse({
+    this.createdTime,
     this.creatorId,
     this.endTime,
     this.id,
@@ -8680,6 +8923,8 @@ class TaskSummaryResponse {
   static const toJsonFactory = _$TaskSummaryResponseToJson;
   Map<String, dynamic> toJson() => _$TaskSummaryResponseToJson(this);
 
+  @JsonKey(name: 'createdTime')
+  final DateTime? createdTime;
   @JsonKey(name: 'creatorId')
   final int? creatorId;
   @JsonKey(name: 'endTime')
@@ -8708,6 +8953,11 @@ class TaskSummaryResponse {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is TaskSummaryResponse &&
+            (identical(other.createdTime, createdTime) ||
+                const DeepCollectionEquality().equals(
+                  other.createdTime,
+                  createdTime,
+                )) &&
             (identical(other.creatorId, creatorId) ||
                 const DeepCollectionEquality().equals(
                   other.creatorId,
@@ -8738,6 +8988,7 @@ class TaskSummaryResponse {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(createdTime) ^
       const DeepCollectionEquality().hash(creatorId) ^
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(id) ^
@@ -8750,6 +9001,7 @@ class TaskSummaryResponse {
 
 extension $TaskSummaryResponseExtension on TaskSummaryResponse {
   TaskSummaryResponse copyWith({
+    DateTime? createdTime,
     int? creatorId,
     DateTime? endTime,
     int? id,
@@ -8759,6 +9011,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     enums.TaskSummaryResponseStatus? status,
   }) {
     return TaskSummaryResponse(
+      createdTime: createdTime ?? this.createdTime,
       creatorId: creatorId ?? this.creatorId,
       endTime: endTime ?? this.endTime,
       id: id ?? this.id,
@@ -8770,6 +9023,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
   }
 
   TaskSummaryResponse copyWithWrapped({
+    Wrapped<DateTime?>? createdTime,
     Wrapped<int?>? creatorId,
     Wrapped<DateTime?>? endTime,
     Wrapped<int?>? id,
@@ -8779,6 +9033,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     Wrapped<enums.TaskSummaryResponseStatus?>? status,
   }) {
     return TaskSummaryResponse(
+      createdTime: (createdTime != null ? createdTime.value : this.createdTime),
       creatorId: (creatorId != null ? creatorId.value : this.creatorId),
       endTime: (endTime != null ? endTime.value : this.endTime),
       id: (id != null ? id.value : this.id),

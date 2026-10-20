@@ -231,7 +231,7 @@ class PersonalTopTasksController extends ChangeNotifier {
           : '${error.timeout.inMilliseconds} 毫秒';
       return '读取超时（$limit）：请下拉刷新或点击重试。';
     }
-    return '读取失败：$error';
+    return '读取失败，请重试。';
   }
 
   /// 进入编辑模式：主区先切换为已选名单编辑区，再接受拖动。
@@ -243,8 +243,8 @@ class PersonalTopTasksController extends ChangeNotifier {
     _isDragArmed = false;
     _actionErrorMessage = null;
     _announcement =
-        '已进入编辑模式：主区为已选名单，'
-        '按住每行左侧三横线把手可调整顺序，右侧圆形叉号只取消本人展示。';
+        '已进入编辑模式：按住每行左侧三横线可调整顺序，'
+        '右侧叉号只取消本人展示。';
     _notify();
   }
 
@@ -358,7 +358,7 @@ class PersonalTopTasksController extends ChangeNotifier {
     }
     _draft = List<PersonalTopTaskSummary>.unmodifiable(selected);
     _actionErrorMessage = null;
-    _announcement = '名单草稿已更新为 ${selected.length} 项，尚未保存。';
+    _announcement = '已更新为 ${selected.length} 项，尚未保存。';
     _notify();
     return true;
   }
@@ -401,14 +401,14 @@ class PersonalTopTasksController extends ChangeNotifier {
         return false;
       }
       _actionErrorMessage = failure.message;
-      _announcement = '保存失败：本地顺序仍未保存。';
+      _announcement = '保存失败，修改尚未保存。';
       return false;
     } catch (error) {
       if (_isDisposed) {
         return false;
       }
-      _actionErrorMessage = '保存失败：$error';
-      _announcement = '保存失败：本地顺序仍未保存。';
+      _actionErrorMessage = '保存失败，请重试。';
+      _announcement = '保存失败，修改尚未保存。';
       return false;
     } finally {
       if (!_isDisposed) {

@@ -130,7 +130,7 @@ class TaskDetailController extends ChangeNotifier {
       _phase = TaskDetailPhase.notFound;
       _readFailure = const TaskDetailFailure(
         TaskDetailFailureKind.notFound,
-        message: '任务标识缺失，无法读取任务。',
+        message: '无法确定要查看的任务，请返回后重试。',
       );
       _safeNotify();
       return;

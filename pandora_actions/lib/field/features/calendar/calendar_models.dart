@@ -25,6 +25,11 @@ class CalendarTask {
     this.status,
     this.rawStatus,
     this.createdAt,
+    this.creatorId,
+    this.creatorName,
+    this.assigneeNames = const <String>[],
+    this.peopleLoaded = false,
+    this.peopleReadFailed = false,
   });
 
   /// 任务标识 —— 点击后按它打开完整详情。
@@ -48,6 +53,21 @@ class CalendarTask {
   /// 创建时刻，仅用于 `backend--task` 排序口径的第三项；缺失时按 id 兜底。
   final DateTime? createdAt;
 
+  /// 创建人标识（服务端 `creatorId`），不作为姓名显示。
+  final String? creatorId;
+
+  /// 创建人姓名，由任务详情的用户标识查询真实用户资料。
+  final String? creatorName;
+
+  /// 接收/关联人姓名，由详情 assigneeIds 查询真实用户资料。
+  final List<String> assigneeNames;
+
+  /// 已读取任务详情中的人员关系；true 且名单为空才表示确实无接收人。
+  final bool peopleLoaded;
+
+  /// 人员信息有读取失败；保留任务与已获得的姓名，不把失败当作无人关联。
+  final bool peopleReadFailed;
+
   /// 开始日（日粒度）。
   DateTime get startDay => AppDate.dateOnly(start);
 
@@ -65,11 +85,26 @@ class CalendarTask {
     return raw.isEmpty ? '未知状态' : raw;
   }
 
-  /// 单行呈现：`任务名 · 状态名`。
+  /// 月/周任务条只显示任务名称；状态不进入条内文字。
   ///
-  /// 状态名随行显示，使状态区别不依赖色相（`frontend--design-language`）；
-  /// 名称超出时由共用 `OverflowText` 在条内自动滚动与手动拖动，不截断、不移动本条。
-  String get calendarLine => '$title · $statusLabel';
+  /// 状态仍通过颜色、语义名称与日视图状态标签表达；月/周条不为状态牺牲名称宽度。
+  String get calendarLine => title;
+
+  /// 创建人显示：真实姓名 > 真实缺失提示。不把 id 编成姓名。
+  String get creatorLabel {
+    final String name = (creatorName ?? '').trim();
+    if (name.isNotEmpty) return name;
+    return '未提供';
+  }
+
+  /// 接收/关联人显示：只列服务端实际给出的姓名；没有就如实显示未提供。
+  String get assigneeLabel {
+    final List<String> names = assigneeNames
+        .map((String value) => value.trim())
+        .where((String value) => value.isNotEmpty)
+        .toList(growable: false);
+    return names.isEmpty ? '未提供' : names.join('、');
+  }
 
   /// 该任务是否覆盖某一天（含首尾，日粒度）。
   bool covers(DateTime day) {
@@ -93,11 +128,28 @@ class CalendarTask {
       other.rawStatus == rawStatus &&
       other.start == start &&
       other.end == end &&
-      other.createdAt == createdAt;
+      other.createdAt == createdAt &&
+      other.creatorId == creatorId &&
+      other.creatorName == creatorName &&
+      other.peopleLoaded == peopleLoaded &&
+      other.peopleReadFailed == peopleReadFailed &&
+      listEquals(other.assigneeNames, assigneeNames);
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, status, rawStatus, start, end, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    title,
+    status,
+    rawStatus,
+    start,
+    end,
+    createdAt,
+    creatorId,
+    creatorName,
+    peopleLoaded,
+    peopleReadFailed,
+    Object.hashAll(assigneeNames),
+  );
 
   @override
   String toString() =>

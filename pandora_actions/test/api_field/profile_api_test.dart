@@ -33,8 +33,7 @@ void main() {
   test('profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用', () async {
     final String dayOne = JournalContentCodec.encode(
       const JournalDraft(
-        workedText: '一天',
-        planText: '计划',
+        body: '一天的日志正文',
         references: <JournalTaskRef>[JournalTaskRef(taskId: '7', title: '任务七')],
       ),
     );
@@ -169,7 +168,13 @@ void main() {
               (ProfileFailure f) => f.fieldErrors.keys,
               'fieldErrors keys',
               contains('age'),
-            ),
+            )
+            .having(
+              (ProfileFailure f) => f.fieldErrors['age'],
+              'age error',
+              '年龄不能留空，请填写或保留原值。',
+            )
+            .having((ProfileFailure f) => f.message, 'message', '请检查标出的字段。'),
       ),
     );
     expect(harness.requests.length, 1);

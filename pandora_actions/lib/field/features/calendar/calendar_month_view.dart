@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -7,31 +9,31 @@ import 'calendar_date_math.dart';
 import 'calendar_layout.dart';
 import 'calendar_metrics.dart';
 import 'calendar_models.dart';
+import 'calendar_period_transition.dart';
 import 'calendar_repository.dart';
 import 'calendar_status_strip.dart';
 
-/// 月视图 —— 整月七列网格：月份标题、星期表头、当月全部日期格。
+/// 月视图 —— 整月七列网格 + **连续跨天任务条**。
 ///
 /// 契约（`frontend--field-calendar`）：
-/// * 默认视图；点击**日期、格内省略号或任务行**都进入该日期所在**周**，不直接进任务详情；
-/// * 每格按既有顺序最多 **3 个任务行**，多出的以下方省略号提示（不写 `+n`），格内不纵向滚动；
-/// * 年月标题用 `YYYY.MM`，可点击打开**确认式**年月面板；保留前后月箭头与按需出现的「回到本月」；
-/// * 首取加载中与取数失败时**仍按整月平铺**，日期格行列位置与有数据时一致，数据到达不重排。
+/// * 默认视图；点击日期、省略号或任务条都进入该日期所在**周**，不直接进详情；
+/// * 每天按既有顺序最多 3 条可见任务；多于 3 条时格内显示省略号（不写 `+n`）；
+/// * 跨天任务在同一周内只有一根连续条，跨周才在周边界分段，分段处显示续接
+///   chevron；条内只显示任务名称，状态仍在语义与日视图中表达；
+/// * 年月标题与翻月动作在真实 [PageHeader] 中承载（[CalendarMonthHeader]），
+///   正文直接从星期行开始，不再重复绘制工具栏；
+/// * 加载中与失败时仍铺开整月七列网格，状态浮层不改变网格形状。
 class CalendarMonthView extends StatelessWidget {
   const CalendarMonthView({
     super.key,
     required this.month,
     required this.today,
+    required this.selectedDay,
     required this.grid,
-    required this.summaries,
+    required this.bands,
     required this.phase,
     required this.failure,
     required this.truncated,
-    required this.onPickMonth,
-    required this.onPreviousMonth,
-    required this.onNextMonth,
-    required this.onBackToCurrentMonth,
-    required this.showsBackToCurrentMonth,
     required this.onOpenWeek,
     required this.onRetry,
   });
@@ -42,23 +44,20 @@ class CalendarMonthView extends StatelessWidget {
   /// 业务今天。
   final DateTime today;
 
+  /// 所选日期（从周/日返回月时保留，用形状标记）。
+  final DateTime selectedDay;
+
   /// 整月网格。
   final CalendarMonthGrid grid;
 
-  /// 每个日期格的摘要（0～3 行 + 未显示条数）。
-  final Map<DateTime, MonthCellSummary> summaries;
+  /// 连续跨天条布局。
+  final MonthBandLayout bands;
 
   final CalendarPagePhase phase;
   final CalendarFailure? failure;
   final bool truncated;
 
-  final VoidCallback onPickMonth;
-  final VoidCallback onPreviousMonth;
-  final VoidCallback onNextMonth;
-  final VoidCallback onBackToCurrentMonth;
-  final bool showsBackToCurrentMonth;
-
-  /// 点击日期 / 省略号 / 任务行 —— 统一进入该日期所在周。
+  /// 点击日期 / 省略号 / 任务条 —— 统一进入对应周。
   final ValueChanged<DateTime> onOpenWeek;
 
   final VoidCallback onRetry;
@@ -68,35 +67,18 @@ class CalendarMonthView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _MonthTitleBar(
-          month: month,
-          showsBackToCurrentMonth: showsBackToCurrentMonth,
-          onPickMonth: onPickMonth,
-          onPreviousMonth: onPreviousMonth,
-          onNextMonth: onNextMonth,
-          onBackToCurrentMonth: onBackToCurrentMonth,
-        ),
-        CalendarStatusStrip(
-          phase: phase,
-          failure: failure,
-          truncated: truncated,
-          loadingLabel: '正在读取本月任务…',
-          refreshingLabel: '正在刷新本月任务…',
-          onRetry: onRetry,
-        ),
         const _WeekdayHeader(),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.fieldPage,
-              vertical: AppSpace.xs,
-            ),
-            child: _MonthGrid(
-              grid: grid,
-              today: today,
-              summaries: summaries,
-              onOpenWeek: onOpenWeek,
-            ),
+          child: _MonthBody(
+            grid: grid,
+            bands: bands,
+            today: today,
+            selectedDay: selectedDay,
+            phase: phase,
+            failure: failure,
+            truncated: truncated,
+            onOpenWeek: onOpenWeek,
+            onRetry: onRetry,
           ),
         ),
       ],
@@ -104,9 +86,18 @@ class CalendarMonthView extends StatelessWidget {
   }
 }
 
-/// 年月标题 + 前后月箭头 + 按需出现的「回到本月」。
-class _MonthTitleBar extends StatelessWidget {
-  const _MonthTitleBar({
+/// 月份页眉内容：年月选择 + 前后月箭头（+ 非本月时的紧凑「回到本月」）。
+///
+/// 由 `FieldCalendarPage` 作为 `PageHeader.contextWidget` 承载，**不另套
+/// PageHeader**、不带分割线。PageHeader 提供标准 60dp 高度与左右安全区；
+/// 本控件只在其中排内容，箭头仍使用 48dp 触点。
+///
+/// 非本月时「回到本月」使用带 tooltip/语义名称的紧凑图标，把宽度留给完整的
+/// `YYYY.MM` 年月；当年月加下拉箭头放不下时（如 360 宽、1.3 字号且页眉还有
+/// 新建入口），只收起下拉箭头这一装饰，年月本身不缩字号、不省略年份。
+class CalendarMonthHeader extends StatelessWidget {
+  const CalendarMonthHeader({
+    super.key,
     required this.month,
     required this.showsBackToCurrentMonth,
     required this.onPickMonth,
@@ -126,61 +117,86 @@ class _MonthTitleBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final String monthLabel = AppDate.month(month);
 
     return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpace.fieldPage,
-        right: AppSpace.fieldPage,
-        top: AppSpace.xs,
-      ),
+      // PageHeader 外层已有 4dp 边距；这里补到与正文一致的 16dp 左对齐。
+      padding: const EdgeInsets.only(left: 12),
       child: Row(
         children: <Widget>[
+          Expanded(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                // 只测定「年月」本身的完整宽度；不缩放字号。窄屏时收起
+                // 下拉箭头这一装饰，优先保证年份与月份完整可读。
+                final TextPainter measured = TextPainter(
+                  text: TextSpan(text: monthLabel, style: text.pageTitle),
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  maxLines: 1,
+                )..layout();
+                final double fullTitleWidth = measured.width;
+                measured.dispose();
+                final bool showChevron =
+                    constraints.maxWidth >=
+                    fullTitleWidth + AppSpace.xxs + AppSpace.lg + 0.5;
+
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    label: '选择年月',
+                    value: monthLabel,
+                    child: GestureDetector(
+                      key: CalendarKeys.monthTitle,
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onPickMonth,
+                      child: SizedBox(
+                        height: 48,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Flexible(
+                              child: CalendarPeriodHeaderText(
+                                text: monthLabel,
+                                style: text.pageTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (showChevron) ...<Widget>[
+                              const SizedBox(width: AppSpace.xxs),
+                              PaperIcon(
+                                PaperGlyph.chevronDown,
+                                size: AppSpace.lg,
+                                color: colors.ink,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          // 仅显示月份不是当前月时出现；当前月不占位、不置灰。
+          // 用图标而不是常驻文字，避免在 360 宽、1.3 字号下挤掉年月。
+          if (showsBackToCurrentMonth)
+            PaperIconButton(
+              key: CalendarKeys.backToCurrentMonth,
+              glyph: PaperGlyph.calendar,
+              semanticLabel: '回到本月',
+              tooltip: '显示当前月份',
+              onPressed: onBackToCurrentMonth,
+            ),
           PaperIconButton(
             key: CalendarKeys.previousMonth,
             glyph: PaperGlyph.chevronLeft,
             semanticLabel: '上一个月',
             tooltip: '显示上一个月',
             onPressed: onPreviousMonth,
-          ),
-          Expanded(
-            child: Center(
-              child: Semantics(
-                button: true,
-                label: '选择年月',
-                value: AppDate.month(month),
-                child: GestureDetector(
-                  key: CalendarKeys.monthTitle,
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onPickMonth,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.xs,
-                      vertical: AppSpace.xxs,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        // 可压缩：窄屏或大字号下不产生 RenderFlex 溢出（月份仍是同一格式）。
-                        Flexible(
-                          child: Text(
-                            AppDate.month(month),
-                            style: text.section,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.xxs),
-                        PaperIcon(
-                          PaperGlyph.chevronDown,
-                          size: AppSpace.md,
-                          color: colors.inkMuted,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ),
           PaperIconButton(
             key: CalendarKeys.nextMonth,
@@ -189,27 +205,25 @@ class _MonthTitleBar extends StatelessWidget {
             tooltip: '显示下一个月',
             onPressed: onNextMonth,
           ),
-          // 「回到本月」按需出现：显示当前月时**不占控件位置**，也不置灰常挂。
-          if (showsBackToCurrentMonth)
-            Padding(
-              padding: const EdgeInsets.only(left: AppSpace.xxs),
-              child: PaperButton(
-                key: CalendarKeys.backToCurrentMonth,
-                label: '回到本月',
-                variant: PaperButtonVariant.secondary,
-                height: 36,
-                onPressed: onBackToCurrentMonth,
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
-/// 星期表头 —— 周一起始，与列一一对应。
+/// 星期表头 —— 周一起始，使用单字标签与七列严格对齐。
 class _WeekdayHeader extends StatelessWidget {
   const _WeekdayHeader();
+
+  static const List<String> _shortLabels = <String>[
+    '一',
+    '二',
+    '三',
+    '四',
+    '五',
+    '六',
+    '日',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -218,283 +232,383 @@ class _WeekdayHeader extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.fieldPage,
+        horizontal: CalendarMetrics.monthPagePadding,
         vertical: AppSpace.xxs,
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: colors.hairline, width: AppStroke.hair),
-          ),
-        ),
-        child: Row(
-          children: <Widget>[
-            for (final String label in AppDate.weekdayLabels)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: text.dense,
-                    maxLines: 1,
-                  ),
-                ),
+      child: Row(
+        children: <Widget>[
+          for (final String label in _shortLabels)
+            Expanded(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: text.nav.copyWith(color: colors.inkMuted),
+                maxLines: 1,
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
-/// 整月七列网格 —— 行列位置只由网格决定，与数据、加载、失败状态无关。
-class _MonthGrid extends StatelessWidget {
-  const _MonthGrid({
+/// 月网格区域：整月固定周行高；只有 6 周月/大字号放不下时才滚动整张网格。
+class _MonthBody extends StatelessWidget {
+  const _MonthBody({
     required this.grid,
+    required this.bands,
     required this.today,
-    required this.summaries,
+    required this.selectedDay,
+    required this.phase,
+    required this.failure,
+    required this.truncated,
+    required this.onOpenWeek,
+    required this.onRetry,
+  });
+
+  final CalendarMonthGrid grid;
+  final MonthBandLayout bands;
+  final DateTime today;
+  final DateTime selectedDay;
+  final CalendarPagePhase phase;
+  final CalendarFailure? failure;
+  final bool truncated;
+  final ValueChanged<DateTime> onOpenWeek;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final EdgeInsets padding = const EdgeInsets.symmetric(
+      horizontal: CalendarMetrics.monthPagePadding,
+      vertical: AppSpace.xxs,
+    );
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double minWeekHeight = CalendarMetrics.monthWeekHeight(context);
+        final double available = math.max(
+          0,
+          constraints.maxHeight - AppSpace.xxs * 2,
+        );
+        // 五周月优先把正文高度自然分配；只有低于「日号 + 3 lane + 省略号」
+        // 的最小周高时，才让整张网格滚动。
+        final double weekHeight = math.max(
+          minWeekHeight,
+          available / grid.weekCount,
+        );
+        final bool overflows = weekHeight * grid.weekCount > available + 0.5;
+        final Widget weeks = _MonthWeeks(
+          grid: grid,
+          bands: bands,
+          today: today,
+          selectedDay: selectedDay,
+          weekHeight: weekHeight,
+          onOpenWeek: onOpenWeek,
+        );
+
+        return Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: overflows
+                  ? SingleChildScrollView(padding: padding, child: weeks)
+                  : Padding(padding: padding, child: weeks),
+            ),
+            Positioned(
+              top: AppSpace.xxs,
+              left: CalendarMetrics.monthPagePadding,
+              right: CalendarMetrics.monthPagePadding,
+              child: CalendarStatusStrip(
+                phase: phase,
+                failure: failure,
+                truncated: truncated,
+                loadingLabel: '正在读取本月任务…',
+                refreshingLabel: '正在刷新本月任务…',
+                onRetry: onRetry,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 整月七列周行；横向分隔线只在周边界，不画每格竖框。
+class _MonthWeeks extends StatelessWidget {
+  const _MonthWeeks({
+    required this.grid,
+    required this.bands,
+    required this.today,
+    required this.selectedDay,
+    required this.weekHeight,
     required this.onOpenWeek,
   });
 
   final CalendarMonthGrid grid;
+  final MonthBandLayout bands;
   final DateTime today;
-  final Map<DateTime, MonthCellSummary> summaries;
+  final DateTime selectedDay;
+  final double weekHeight;
+  final ValueChanged<DateTime> onOpenWeek;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: CalendarKeys.monthGrid,
+      children: <Widget>[
+        for (int week = 0; week < grid.weekCount; week++)
+          _MonthWeekRow(
+            week: week,
+            days: grid.days.sublist(
+              week * CalendarDateMath.daysPerWeek,
+              (week + 1) * CalendarDateMath.daysPerWeek,
+            ),
+            bands: bands.weeks.length > week
+                ? bands.weeks[week]
+                : MonthWeekBands(
+                    weekIndex: week,
+                    weekStart: grid.days[week * CalendarDateMath.daysPerWeek],
+                    segments: const <MonthBandSegment>[],
+                    hiddenHintDays: const <DateTime>{},
+                    laneCount: 0,
+                  ),
+            month: grid.month,
+            today: today,
+            selectedDay: selectedDay,
+            weekHeight: weekHeight,
+            onOpenWeek: onOpenWeek,
+          ),
+      ],
+    );
+  }
+}
+
+class _MonthWeekRow extends StatelessWidget {
+  const _MonthWeekRow({
+    required this.week,
+    required this.days,
+    required this.bands,
+    required this.month,
+    required this.today,
+    required this.selectedDay,
+    required this.weekHeight,
+    required this.onOpenWeek,
+  });
+
+  final int week;
+  final List<DateTime> days;
+  final MonthWeekBands bands;
+  final DateTime month;
+  final DateTime today;
+  final DateTime selectedDay;
+  final double weekHeight;
   final ValueChanged<DateTime> onOpenWeek;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
-    final double cellHeight = CalendarMetrics.monthCellHeight(context);
-    final int weeks = grid.weekCount;
+    final double dateRow = CalendarMetrics.monthDateRowHeight(context);
+    final double minLaneHeight = CalendarMetrics.monthLaneHeight(context);
+    final double barHeight = CalendarMetrics.monthBarHeight(context);
+    final double topPadding = CalendarMetrics.monthWeekTopPadding(context);
+    final double hintHeight = CalendarMetrics.monthHintRowHeight(context);
+    // 周行自然分配到的额外高度均分给 3 条 lane，日期/省略号仍贴周行顶部/底部；
+    // 不能低于最小 lane 高。滚动时 weekHeight 就是最小高，布局不变。
+    final double computedLaneHeight =
+        (weekHeight - topPadding - dateRow - hintHeight) /
+        MonthCellSummary.maxRows;
+    final double laneHeight = math.max(minLaneHeight, computedLaneHeight);
+    final double laneInset = math.max(0, (laneHeight - barHeight) / 2);
+    final double inset = CalendarMetrics.monthBarInset(context);
 
-    return DecoratedBox(
-      key: CalendarKeys.monthGrid,
-      // 网格轮廓画在前景：浅色轻线（普通网格线不加重），不被格内底色盖住。
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: colors.hairline, width: AppStroke.hair),
-          left: BorderSide(color: colors.hairline, width: AppStroke.hair),
+    return SizedBox(
+      height: weekHeight,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: colors.hairline, width: AppStroke.hair),
+          ),
         ),
-        borderRadius: AppRadius.chipBorder,
-      ),
-      child: ClipRRect(
-        borderRadius: AppRadius.chipBorder,
-        child: Column(
-          children: <Widget>[
-            for (int week = 0; week < weeks; week++)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  for (
-                    int column = 0;
-                    column < CalendarDateMath.daysPerWeek;
-                    column++
-                  )
-                    Expanded(
-                      child: SizedBox(
-                        height: cellHeight,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double columnWidth =
+                constraints.maxWidth / CalendarDateMath.daysPerWeek;
+            return Stack(
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    for (final DateTime day in days)
+                      Expanded(
                         child: _MonthDayCell(
-                          day:
-                              grid.days[week * CalendarDateMath.daysPerWeek +
-                                  column],
-                          inMonth: CalendarDateMath.isSameMonth(
-                            grid.days[week * CalendarDateMath.daysPerWeek +
-                                column],
-                            grid.month,
-                          ),
-                          isToday: AppDate.isSameDay(
-                            grid.days[week * CalendarDateMath.daysPerWeek +
-                                column],
-                            today,
-                          ),
-                          summary:
-                              summaries[grid.days[week *
-                                      CalendarDateMath.daysPerWeek +
-                                  column]] ??
-                              MonthCellSummary.empty(
-                                grid.days[week * CalendarDateMath.daysPerWeek +
-                                    column],
-                              ),
+                          day: day,
+                          inMonth: CalendarDateMath.isSameMonth(day, month),
+                          isToday: AppDate.isSameDay(day, today),
+                          isSelected: AppDate.isSameDay(day, selectedDay),
+                          hasHidden: bands.hiddenHintDays.contains(day),
                           onOpenWeek: onOpenWeek,
                         ),
                       ),
+                  ],
+                ),
+                // 连续条画在七列之上：一条任务在一周内只有这一块几何体。
+                for (final MonthBandSegment segment in bands.segments)
+                  Positioned(
+                    left: segment.startColumn * columnWidth + inset,
+                    top:
+                        topPadding +
+                        dateRow +
+                        segment.lane * laneHeight +
+                        laneInset,
+                    width: segment.spanColumns * columnWidth - 2 * inset,
+                    height: barHeight,
+                    child: _MonthTaskBar(
+                      segment: segment,
+                      onOpenWeek: onOpenWeek,
                     ),
-                ],
-              ),
-          ],
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// 一个日期格：日号 + 最多 3 个任务行 + 省略号提示行（固定高度）。
+/// 一个日期格：日号 + 今日/所选形状 +（有隐藏任务时）省略号。
 class _MonthDayCell extends StatelessWidget {
   const _MonthDayCell({
     required this.day,
     required this.inMonth,
     required this.isToday,
-    required this.summary,
+    required this.isSelected,
+    required this.hasHidden,
     required this.onOpenWeek,
   });
 
   final DateTime day;
   final bool inMonth;
   final bool isToday;
-  final MonthCellSummary summary;
+  final bool isSelected;
+  final bool hasHidden;
   final ValueChanged<DateTime> onOpenWeek;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
-    final List<CalendarTask> rows = summary.rows;
-    final double rowHeight = CalendarMetrics.monthTaskRowHeight(context);
-    final double hintHeight = CalendarMetrics.monthHintRowHeight(context);
+    final double dateRow = CalendarMetrics.monthDateRowHeight(context);
+    final double circle = dateRow;
 
     return Semantics(
       container: true,
       label: <String>[
         AppDate.day(day),
         if (isToday) '今天',
-        if (summary.hasHidden) '还有未显示的任务',
+        if (isSelected) '所选日期',
+        if (hasHidden) '还有未显示的任务',
         '点击进入所在周',
       ].join('，'),
       child: GestureDetector(
         key: CalendarKeys.dayCell(day),
         behavior: HitTestBehavior.opaque,
-        // 日期格本身与格内省略号、任务行一致：进入该日期所在周。
         onTap: () => onOpenWeek(day),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: inMonth ? colors.surface : colors.paper,
-            border: Border(
-              right: BorderSide(color: colors.hairline, width: AppStroke.hair),
-              bottom: BorderSide(color: colors.hairline, width: AppStroke.hair),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(CalendarMetrics.monthCellPadding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                SizedBox(
-                  height: CalendarMetrics.dayNumberHeight(context),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: CalendarMetrics.dayNumberHeight(context),
-                      height: CalendarMetrics.dayNumberHeight(context),
-                      alignment: Alignment.center,
-                      decoration: isToday
-                          ? BoxDecoration(
-                              color: colors.butter,
-                              shape: BoxShape.circle,
-                            )
-                          : null,
-                      child: Text(
-                        '${day.day}',
-                        style: text.nav.copyWith(
-                          color: inMonth ? colors.ink : colors.inkMuted,
-                          fontWeight: isToday
-                              ? FontWeight.w700
-                              : AppDims.navWeight,
-                        ),
-                        maxLines: 1,
-                      ),
-                    ),
-                  ),
-                ),
-                // 三个任务行槽位**固定存在**：任务少于 3 条也不收缩，格子不重排。
-                for (
-                  int index = 0;
-                  index < MonthCellSummary.maxRows;
-                  index++
-                ) ...<Widget>[
-                  SizedBox(
-                    height: rowHeight,
-                    child: index < rows.length
-                        ? _MonthTaskRow(
-                            day: day,
-                            task: rows[index],
-                            onTap: onOpenWeek,
-                          )
+        child: Column(
+          children: <Widget>[
+            SizedBox(
+              height: CalendarMetrics.monthWeekTopPadding(context) + dateRow,
+              child: Center(
+                child: Container(
+                  width: circle,
+                  height: circle,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isToday ? colors.butter : null,
+                    shape: BoxShape.circle,
+                    border: isSelected
+                        ? Border.all(color: colors.ink, width: AppStroke.hair)
                         : null,
                   ),
-                  const SizedBox(height: CalendarMetrics.monthRowGap),
-                ],
-                SizedBox(
-                  height: hintHeight,
-                  child: summary.hasHidden
-                      ? _MonthHiddenHint(day: day, onTap: onOpenWeek)
-                      : null,
+                  child: Text(
+                    '${day.day}',
+                    style: text.body.copyWith(
+                      color: inMonth ? colors.ink : colors.inkMuted,
+                      fontWeight: inMonth || isToday || isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                    ),
+                    maxLines: 1,
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: hasHidden
+                    ? _MonthHiddenHint(day: day, onTap: onOpenWeek)
+                    : const SizedBox(height: 0),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 月格中的一条任务行 —— 单行名称，自动滚动 + 按住左右拖动，完整可读；
-/// 点击进入该任务所在**日期**的周视图，而不是任务详情。
-class _MonthTaskRow extends StatelessWidget {
-  const _MonthTaskRow({
-    required this.day,
-    required this.task,
-    required this.onTap,
-  });
+/// 连续跨天任务条：周内一根，标题单行；跨周边界用 chevron 表达续接。
+class _MonthTaskBar extends StatelessWidget {
+  const _MonthTaskBar({required this.segment, required this.onOpenWeek});
 
-  final DateTime day;
-  final CalendarTask task;
-  final ValueChanged<DateTime> onTap;
+  final MonthBandSegment segment;
+  final ValueChanged<DateTime> onOpenWeek;
 
   @override
   Widget build(BuildContext context) {
+    final CalendarTask task = segment.task;
     final AppTextStyles text = AppTheme.text(context);
     final Color fill = CalendarTaskTint.fill(context, task);
-    final Color border = CalendarTaskTint.border(context, task);
-    final Color ink = CalendarTaskTint.ink(context, task);
+    final Color ink = AppTheme.colors(context).ink;
+
+    final String label =
+        '${task.title}，状态${task.statusLabel}，'
+        '${AppDate.day(segment.firstVisibleDay)} 至 '
+        '${AppDate.day(segment.lastVisibleDay)}';
 
     return Semantics(
+      container: true,
       button: true,
-      label: '${task.title}，状态${task.statusLabel}',
+      label: label,
       hint: '进入所在周',
+      excludeSemantics: true,
       child: GestureDetector(
-        key: CalendarKeys.monthTaskRow(task.id, day),
+        key: CalendarKeys.monthTaskBar(task.id, segment.firstVisibleDay),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onTap(day),
-        child: Container(
+        onTap: () => onOpenWeek(segment.weekStart),
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: fill,
             borderRadius: AppRadius.chipBorder,
-            border: Border.all(color: border, width: AppStroke.hair),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
-          alignment: Alignment.centerLeft,
-          child: Row(
-            children: <Widget>[
-              if (CalendarTaskTint.isUnknown(task)) ...<Widget>[
-                PaperIcon(
-                  PaperGlyph.warning,
-                  size: AppDims.denseSize,
-                  color: ink,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: <Widget>[
+                if (segment.continuesBefore)
+                  PaperIcon(PaperGlyph.chevronLeft, size: 12, color: ink),
+                Expanded(
+                  child: OverflowText(
+                    task.title,
+                    style: text.dense.copyWith(color: ink),
+                    onTap: () => onOpenWeek(segment.weekStart),
+                    showEdgeHint: true,
+                  ),
                 ),
-                const SizedBox(width: AppSpace.xxs),
+                if (segment.continuesAfter)
+                  PaperIcon(PaperGlyph.chevronRight, size: 12, color: ink),
               ],
-              Expanded(
-                child: OverflowText(
-                  task.calendarLine,
-                  style: text.dense.copyWith(color: ink, height: 1.2),
-                  onTap: () => onTap(day),
-                  showEdgeHint: true,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -502,9 +616,7 @@ class _MonthTaskRow extends StatelessWidget {
   }
 }
 
-/// 省略号提示：当天任务多于 3 条时出现，点击与日期格一致进入所在周。
-///
-/// 明确**不写 `+n`**，也不用计数文字代替可查看的完整任务。
+/// 省略号提示：当天任务多于 3 条时出现；点击与日期格一致进入所在周。
 class _MonthHiddenHint extends StatelessWidget {
   const _MonthHiddenHint({required this.day, required this.onTap});
 
@@ -523,12 +635,22 @@ class _MonthHiddenHint extends StatelessWidget {
         key: CalendarKeys.hiddenHint(day),
         behavior: HitTestBehavior.opaque,
         onTap: () => onTap(day),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: PaperIcon(
-            PaperGlyph.more,
-            size: AppSpace.md,
-            color: colors.inkMuted,
+        child: SizedBox(
+          height: CalendarMetrics.monthHintRowHeight(context),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              for (int index = 0; index < 3; index++)
+                Container(
+                  width: 3,
+                  height: 3,
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  decoration: BoxDecoration(
+                    color: colors.inkMuted,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+            ],
           ),
         ),
       ),

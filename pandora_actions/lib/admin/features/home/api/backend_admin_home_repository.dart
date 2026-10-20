@@ -73,7 +73,7 @@ class BackendAdminHomeRepository implements AdminHomeRepository {
     } on AppFailure catch (failure) {
       throw _map(failure);
     } on Object catch (error) {
-      throw BackendUnavailable(failureMessageOf(error, '指标读取失败，未取得真实数值。'));
+      throw BackendUnavailable(failureMessageOf(error, '指标读取失败，请稍后重试。'));
     }
   }
 
@@ -117,7 +117,7 @@ class BackendAdminHomeRepository implements AdminHomeRepository {
     } on AppFailure catch (failure) {
       throw _map(failure);
     } on Object catch (error) {
-      throw BackendUnavailable(failureMessageOf(error, '绿墙数据读取失败，未取得真实数值。'));
+      throw BackendUnavailable(failureMessageOf(error, '绿墙数据读取失败，请稍后重试。'));
     }
   }
 

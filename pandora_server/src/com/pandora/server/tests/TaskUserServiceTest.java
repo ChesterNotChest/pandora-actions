@@ -7,6 +7,7 @@ import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.ApiException;
@@ -14,6 +15,10 @@ import com.pandora.server.services.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TaskUserServiceTest {
 
     private final TaskFixture fixture = new TaskFixture();
+    private long nextSeedId = 1000;
 
     // ── 关联人写入 ───────────────────────────────────────────────
 
@@ -328,6 +334,139 @@ class TaskUserServiceTest {
         assertEquals(TaskStatus.PENDING_REVIEW, home.get(1).status());
     }
 
+    // ── 首页公司十大任务（按截止时间） ───────────────────────────
+
+    @Test
+    @DisplayName("公司十大任务以东八区业务日零点为界：今天早时刻保留，昨天排除")
+    void upcomingHomeUsesBusinessDayStartNotCurrentInstant() {
+        Task yesterday = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 15, 23, 59, 59));
+        Task midnight = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 16, 0, 0));
+        Task todayEarly = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 16, 8, 0));
+        Task tomorrow = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 17, 9, 0));
+        for (Task task : List.of(yesterday, midnight, todayEarly, tomorrow)) {
+            assign(fixture, task, TaskFixture.员工);
+        }
+
+        // 固定时钟为 2026-10-16 10:00 +08:00：今天 08:00 已过，仍属于今天。
+        List<Long> ids = ids(fixture.taskUserService.upcomingHome(TaskFixture.员工));
+
+        assertEquals(List.of(midnight.getId(), todayEarly.getId(), tomorrow.getId()), ids);
+    }
+
+    @Test
+    @DisplayName("东八区午夜整点属于新业务日，前一秒仍属昨天")
+    void upcomingHomeHonorsEastEightMidnightBoundary() {
+        Clock atMidnight = Clock.fixed(
+                Instant.parse("2026-10-15T16:00:00Z"), ZoneId.of("Asia/Shanghai"));
+        TaskFixture aroundMidnight = new TaskFixture(
+                new FakeActorFacts().employee(TaskFixture.员工), atMidnight);
+        Task previousSecond = seedTask(aroundMidnight, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 15, 23, 59, 59));
+        Task exactMidnight = seedTask(aroundMidnight, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 16, 0, 0));
+        assign(aroundMidnight, previousSecond, TaskFixture.员工);
+        assign(aroundMidnight, exactMidnight, TaskFixture.员工);
+
+        assertEquals(List.of(exactMidnight.getId()),
+                ids(aroundMidnight.taskUserService.upcomingHome(TaskFixture.员工)));
+    }
+
+    @Test
+    @DisplayName("任意状态均按截止时间升序、id 兜底；左下主页排序不被改变")
+    void upcomingHomeOrdersByDeadlineWhileOriginalHomeKeepsTaskOrder() {
+        Task lateInProgress = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 20, 9, 0));
+        Task earlyPending = seedTask(fixture, TaskFixture.员工, TaskStatus.PENDING_REVIEW,
+                LocalDateTime.of(2026, 10, 18, 9, 0));
+        Task earlyClosed = seedTask(fixture, TaskFixture.员工, TaskStatus.CLOSED,
+                LocalDateTime.of(2026, 10, 18, 9, 0));
+        for (Task task : List.of(lateInProgress, earlyPending, earlyClosed)) {
+            assign(fixture, task, TaskFixture.员工);
+        }
+
+        assertEquals(List.of(lateInProgress.getId(), earlyPending.getId(), earlyClosed.getId()),
+                ids(fixture.taskUserService.homeTopTen(TaskFixture.员工)),
+                "左下仍按进行中优先，再按截止时间、创建时间、id");
+        assertEquals(List.of(earlyPending.getId(), earlyClosed.getId(), lateInProgress.getId()),
+                ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)),
+                "右上只看截止时间，同截止时间按 id；状态不参与优先级");
+    }
+
+    @Test
+    @DisplayName("超过十条时先过滤排序再截断，返回截止时间最早的十条")
+    void upcomingHomeFiltersAndSortsBeforeLimit() {
+        List<Long> all = new ArrayList<>();
+        for (int day = 17; day <= 28; day++) {
+            Task task = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                    LocalDateTime.of(2026, 10, day, 9, 0));
+            assign(fixture, task, TaskFixture.员工);
+            all.add(task.getId());
+        }
+
+        assertEquals(all.subList(0, 10),
+                ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)));
+    }
+
+    @Test
+    @DisplayName("无关联、无查看权限、已删除、失效关联与昨日任务都不进入公司十大任务")
+    void upcomingHomeOnlyKeepsActiveAssignedAndViewableTasks() {
+        fixture.criteria.put(Role.EMPLOYEE, PermissionOperation.view,
+                PermissionResource.task, PermissionCriterion.crt);
+
+        Task valid = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 17, 9, 0));
+        Task noRelation = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 16, 9, 0));
+        Task noPermission = seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 16, 1, 0));
+        Task deleted = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 16, 2, 0));
+        Task invalidRelation = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 16, 3, 0));
+        Task yesterday = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 15, 23, 59));
+
+        assign(fixture, valid, TaskFixture.员工);
+        assign(fixture, noPermission, TaskFixture.员工);
+        assign(fixture, deleted, TaskFixture.员工);
+        assign(fixture, yesterday, TaskFixture.员工);
+        fixture.taskUsers.seedDisabled(invalidRelation.getId(), TaskFixture.员工);
+        deleted.disable();
+        fixture.repository.save(deleted);
+
+        assertEquals(List.of(valid.getId()),
+                ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)));
+        assertFalse(ids(fixture.taskUserService.upcomingHome(TaskFixture.员工))
+                .contains(noRelation.getId()));
+    }
+
+    @Test
+    @DisplayName("公司十大任务只含本人有效关联，完全放行的管理员也不会看到未关联任务")
+    void upcomingHomeNeverIncludesUnassociatedTasks() {
+        seedTask(fixture, TaskFixture.管理员, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 17, 9, 0));
+
+        assertTrue(fixture.taskUserService.upcomingHome(TaskFixture.管理员).isEmpty());
+    }
+
+    @Test
+    @DisplayName("不足十条返回实际条数，不补足、不重复")
+    void upcomingHomeReturnsActualCountBelowLimit() {
+        Task first = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 17, 9, 0));
+        Task second = seedTask(fixture, TaskFixture.员工, TaskStatus.CLOSED,
+                LocalDateTime.of(2026, 10, 18, 9, 0));
+        assign(fixture, first, TaskFixture.员工);
+        assign(fixture, second, TaskFixture.员工);
+
+        assertEquals(List.of(first.getId(), second.getId()),
+                ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)));
+    }
+
     // ── 候选 ─────────────────────────────────────────────────────
 
     @Test
@@ -564,6 +703,29 @@ class TaskUserServiceTest {
     private long createTaskAs(long actorId, int endDay) {
         return fixture.service.create(actorId, TaskFixture.createRequest(
                 "任务" + endDay, TaskFixture.at(1), TaskFixture.at(endDay))).task().id();
+    }
+
+    /** 直接播种一条历史任务，绕开创建入口的状态判定，用于构造明确的截止时间与状态。 */
+    private Task seedTask(TaskFixture target,
+                          long creatorId,
+                          TaskStatus status,
+                          LocalDateTime endTime) {
+        return target.repository.seed(
+                nextSeedId++,
+                creatorId,
+                status,
+                endTime.minusHours(2),
+                endTime,
+                endTime.minusDays(1),
+                status == TaskStatus.CLOSED ? endTime : null);
+    }
+
+    private static void assign(TaskFixture target, Task task, long userId) {
+        target.taskUsers.seed(task.getId(), userId, null);
+    }
+
+    private static List<Long> ids(List<TaskSummaryResponse> items) {
+        return items.stream().map(TaskSummaryResponse::id).toList();
     }
 
     private static List<Long> taskIds(List<PersonalTopTaskResponse> entries) {

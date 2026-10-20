@@ -62,7 +62,7 @@ void main() {
     await openForm(tester, repository);
 
     expect(find.text('新建人员'), findsWidgets);
-    expect(find.textContaining('资料编辑不包含密码'), findsOneWidget);
+    expect(find.textContaining('密码由系统生成'), findsOneWidget);
 
     // 空表单：姓名必填、职位必选；年龄与电话可留空（QUESTIONS.md Q-97）。
     await tester.tap(find.text('创建人员'));
@@ -100,7 +100,7 @@ void main() {
     expect(find.text('张三'), findsOneWidget);
     expect(find.text('+86 010-0001'), findsOneWidget);
     expect(find.text('30'), findsOneWidget);
-    expect(find.textContaining('资料编辑不包含密码'), findsOneWidget);
+    expect(find.textContaining('密码由系统生成'), findsOneWidget);
 
     final Iterable<TextField> fields = tester.widgetList<TextField>(
       find.byType(TextField),
@@ -150,7 +150,7 @@ void main() {
     await pumpFrames(tester);
 
     expect(find.text('该号码已被占用。'), findsOneWidget);
-    expect(find.textContaining('不符合要求'), findsOneWidget);
+    expect(find.textContaining('请检查表单中标出的内容'), findsOneWidget);
     expect(find.byKey(const Key('personnel-form-name')), findsOneWidget);
   });
 }

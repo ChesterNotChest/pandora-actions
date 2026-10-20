@@ -12,7 +12,7 @@ import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.d
 import 'support/journal_test_support.dart';
 
 void main() {
-  group('东八区业务日（backend--journal：客户端本地日期不作为写入判据）', () {
+  group('东八区业务日', () {
     test('UTC 15:59 仍属当日，UTC 16:00 进入次日', () {
       expect(
         JournalBusinessDay.businessDateOf(DateTime.utc(2026, 9, 1, 15, 59)),
@@ -40,47 +40,19 @@ void main() {
         isFalse,
       );
     });
-
-    test('固定时钟返回注入时刻', () {
-      final FixedJournalClock clock = FixedJournalClock(journalTestInstant);
-      expect(clock.now(), journalTestInstant);
-      expect(
-        JournalBusinessDay.businessDateOf(clock.now()),
-        journalTestBusinessDate,
-      );
-    });
   });
 
-  group('草稿内容口径（Q-97：不擅自要求每段非空，原文不 trim）', () {
-    test('两段为空且无引用时草稿是空的（只用于草稿保存点，不是保存阻断条件）', () {
+  group('单一正文草稿', () {
+    test('空正文且无引用时草稿为空；空白正文仍是用户输入', () {
       expect(JournalDraft.empty.isEmpty, isTrue);
       expect(JournalDraft.empty.hasText, isFalse);
+      const JournalDraft whitespace = JournalDraft(body: '   \n');
+      expect(whitespace.isEmpty, isFalse);
+      expect(whitespace.hasText, isTrue);
+      expect(whitespace.body, '   \n');
     });
 
-    test('只有空白字符仍是用户输入：不算空、也不被 trim', () {
-      const JournalDraft draft = JournalDraft(
-        workedText: '   ',
-        planText: '\n',
-      );
-      expect(draft.isEmpty, isFalse);
-      expect(draft.hasText, isTrue);
-      expect(draft.workedText, '   ');
-      expect(draft.planText, '\n');
-    });
-
-    test('只写当天工作即为有正文（不要求后续计划也填写）', () {
-      const JournalDraft draft = JournalDraft(workedText: '完成了接口联调');
-      expect(draft.hasText, isTrue);
-      expect(draft.isEmpty, isFalse);
-    });
-
-    test('只写后续计划即为有正文（不要求当天工作也填写）', () {
-      const JournalDraft draft = JournalDraft(planText: '明天补测试');
-      expect(draft.hasText, isTrue);
-      expect(draft.isEmpty, isFalse);
-    });
-
-    test('两段都空但引用了任务时草稿不为空', () {
+    test('只有引用没有正文时，草稿不为空但 hasText 为 false', () {
       final JournalDraft draft = JournalDraft.empty.copyWith(
         references: <JournalTaskRef>[sampleTask('t1')],
       );
@@ -88,34 +60,18 @@ void main() {
       expect(draft.hasText, isFalse);
     });
 
-    test('copyWith 只改指定部分，原文原样保留（含首尾空格）', () {
-      const JournalDraft draft = JournalDraft(
-        workedText: '  A  ',
-        planText: 'B',
-        references: <JournalTaskRef>[],
-      );
-      final JournalDraft next = draft.copyWith(workedText: 'C');
-      expect(next.workedText, 'C');
-      expect(next.planText, 'B');
+    test('copyWith 只改指定部分，正文原样保留（含首尾空格与换行）', () {
+      const JournalDraft draft = JournalDraft(body: '  A  \nB  ');
+      final JournalDraft next = draft.copyWith(body: 'C');
+      expect(next.body, 'C');
       expect(next.references, isEmpty);
-
-      final JournalDraft untouched = draft.copyWith(planText: ' B ');
-      expect(untouched.workedText, '  A  ');
-      expect(untouched.planText, ' B ');
+      expect(draft.body, '  A  \nB  ');
     });
 
-    test('hasSameContent 逐字比较：多一个空格也算未保存修改', () {
-      const JournalDraft a = JournalDraft(workedText: 'A', planText: 'B');
-      const JournalDraft spaced = JournalDraft(
-        workedText: ' A ',
-        planText: 'B',
-      );
-      const JournalDraft duplicate = JournalDraft(
-        workedText: 'A',
-        planText: 'B',
-      );
-      expect(a.hasSameContent(spaced), isFalse);
-      expect(a.hasSameContent(duplicate), isTrue);
+    test('hasSameContent 逐字比较正文，并比较引用内容/顺序', () {
+      const JournalDraft a = JournalDraft(body: 'A\nB');
+      expect(a.hasSameContent(const JournalDraft(body: 'A\nB')), isTrue);
+      expect(a.hasSameContent(const JournalDraft(body: ' A\nB ')), isFalse);
 
       final JournalDraft withRefs = a.copyWith(
         references: <JournalTaskRef>[sampleTask('t1'), sampleTask('t2')],
@@ -124,10 +80,27 @@ void main() {
         references: <JournalTaskRef>[sampleTask('t2'), sampleTask('t1')],
       );
       expect(withRefs.hasSameContent(reordered), isFalse);
+      final JournalDraft renamed = a.copyWith(
+        references: <JournalTaskRef>[
+          sampleTask('t1', title: '改过的标题'),
+          sampleTask('t2'),
+        ],
+      );
+      expect(withRefs.hasSameContent(renamed), isFalse);
+    });
+
+    test('entry 转草稿保留唯一正文与引用', () {
+      final JournalEntry entry = sampleEntry(
+        body: '唯一正文',
+        references: <JournalTaskRef>[sampleTask('t1')],
+      );
+      final JournalDraft draft = entry.toDraft();
+      expect(draft.body, '唯一正文');
+      expect(draft.references.single.taskId, 't1');
     });
   });
 
-  group('引用任务状态显示', () {
+  group('引用任务状态显示与日期', () {
     test('可识别状态使用统一状态名', () {
       final JournalTaskRef ref = sampleTask('t1', status: TaskStatus.ongoing);
       expect(ref.statusLabel, '进行中');
@@ -142,9 +115,19 @@ void main() {
     test('完全没有状态信息时如实说明', () {
       expect(sampleTask('t1').statusLabel, '状态未提供');
     });
+
+    test('开始/结束日期作为次级信息保留', () {
+      final JournalTaskRef ref = sampleTask(
+        't1',
+        startDate: DateTime(2026, 10, 9),
+        endDate: DateTime(2026, 10, 14),
+      );
+      expect(ref.startDate, DateTime(2026, 10, 9));
+      expect(ref.endDate, DateTime(2026, 10, 14));
+    });
   });
 
-  group('未连接默认实现（无真实数据源）', () {
+  group('未连接默认实现', () {
     test('每个方法都显式失败，不返回空结果或假成功', () async {
       const UnavailableJournalRepository repository =
           UnavailableJournalRepository();
@@ -161,9 +144,7 @@ void main() {
         throwsA(isA<JournalFailure>()),
       );
       await expectLater(
-        repository.saveTodayJournal(
-          const JournalDraft(workedText: 'A', planText: 'B'),
-        ),
+        repository.saveTodayJournal(const JournalDraft(body: 'A')),
         throwsA(isA<JournalFailure>()),
       );
       await expectLater(
@@ -214,7 +195,7 @@ void main() {
     });
   });
 
-  group('分页结果', () {
+  group('分页结果与日志视图', () {
     test('空页是成功的空结果而不是失败', () {
       final JournalPage<String> page = JournalPage<String>.empty();
       expect(page.items, isEmpty);
@@ -229,18 +210,6 @@ void main() {
       );
       expect(page.hasMore, isFalse);
       expect(page.total, 1);
-    });
-  });
-
-  group('日志视图模型', () {
-    test('entry 转草稿保留两部分与引用', () {
-      final JournalEntry entry = sampleEntry(
-        references: <JournalTaskRef>[sampleTask('t1')],
-      );
-      final JournalDraft draft = entry.toDraft();
-      expect(draft.workedText, entry.workedText);
-      expect(draft.planText, entry.planText);
-      expect(draft.references.single.taskId, 't1');
     });
 
     test('报告失败的日志仍带原文，并可判定业务日期', () {

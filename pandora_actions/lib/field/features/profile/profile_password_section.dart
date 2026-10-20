@@ -128,7 +128,6 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
 
   @override
   Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
     final FieldProfileController controller = widget.controller;
     final ProfileUser? user = controller.user;
     final bool submitting =
@@ -144,7 +143,6 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
       padding: const EdgeInsets.all(AppSpace.fieldPage),
       children: <Widget>[
         const PaperSectionTitle('修改密码'),
-        Text('需要输入当前密码核验；只能修改本人密码。', style: text.dense),
         const SizedBox(height: AppSpace.md),
         PaperCard(
           padding: const EdgeInsets.all(AppSpace.sm),
@@ -213,7 +211,7 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
             const ProfileNotice(
               key: ProfilePasswordSection.reauthRequiredKey,
               title: '密码已修改，请重新登录',
-              message: '密码已经修改成功，但本机会话未能自动退出。请使用新密码重新登录。',
+              message: '密码已经修改成功，请使用新密码重新登录。',
               glyph: PaperGlyph.warning,
               isError: true,
             )
@@ -247,8 +245,6 @@ class _ProfilePasswordSectionState extends State<ProfilePasswordSection> {
           onPressed: submitting ? null : widget.onClose,
           semanticHint: '返回我的页概览',
         ),
-        const SizedBox(height: AppSpace.xs),
-        Text('输入的密码不会显示在界面上。', style: text.dense),
       ],
     );
   }

@@ -56,14 +56,14 @@ class GoalArchiveFailure {
     final trimmed = message?.trim();
     if (trimmed != null && trimmed.isNotEmpty) return trimmed;
     return switch (kind) {
-      GoalArchiveFailureKind.goalViewDenied => '归档查询被拒绝。',
-      GoalArchiveFailureKind.adminAdmissionDenied => '管理端准入未通过。',
-      GoalArchiveFailureKind.unauthenticated => '登录状态已失效。',
+      GoalArchiveFailureKind.goalViewDenied => '没有查看归档目标的权限。',
+      GoalArchiveFailureKind.adminAdmissionDenied => '当前账号无法使用管理端。',
+      GoalArchiveFailureKind.unauthenticated => '登录状态已失效，请重新登录。',
       GoalArchiveFailureKind.backendUnavailable => '归档目标暂时无法读取，请稍后重试。',
-      GoalArchiveFailureKind.network => '网络请求失败。',
-      GoalArchiveFailureKind.timeout => '读取超时。',
-      GoalArchiveFailureKind.server => '服务端返回失败。',
-      GoalArchiveFailureKind.unknown => '读取归档目标失败。',
+      GoalArchiveFailureKind.network => '网络不可用，请稍后重试。',
+      GoalArchiveFailureKind.timeout => '读取时间过长，请稍后重试。',
+      GoalArchiveFailureKind.server => '服务暂时不可用，请稍后重试。',
+      GoalArchiveFailureKind.unknown => '读取归档目标失败，请稍后重试。',
     };
   }
 

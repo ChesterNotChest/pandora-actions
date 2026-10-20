@@ -285,6 +285,149 @@ void main() {
     });
   });
 
+  group('月视图连续跨天条布局', () {
+    final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
+      DateTime(2026, 10),
+    );
+
+    test('同一周跨天任务只生成一根连续条，不按天拆成多个 pill', () {
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: <CalendarTask>[
+          calendarTask(
+            'span',
+            '跨天',
+            DateTime(2026, 10, 5),
+            end: DateTime(2026, 10, 7),
+            status: TaskStatus.ongoing,
+          ),
+        ],
+      );
+      final List<MonthBandSegment> segments = layout.segments
+          .where((MonthBandSegment s) => s.task.id == 'span')
+          .toList();
+
+      expect(segments.length, 1);
+      expect(segments.single.weekIndex, 1);
+      expect(segments.single.startColumn, 0);
+      expect(segments.single.endColumn, 2);
+      expect(segments.single.firstVisibleDay, DateTime(2026, 10, 5));
+      expect(segments.single.lastVisibleDay, DateTime(2026, 10, 7));
+    });
+
+    test('跨周任务在周边界分成两根条，并标注续接方向', () {
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: <CalendarTask>[
+          calendarTask(
+            'cross-week',
+            '跨周',
+            DateTime(2026, 10, 9),
+            end: DateTime(2026, 10, 14),
+            status: TaskStatus.ongoing,
+          ),
+        ],
+      );
+      final List<MonthBandSegment> segments =
+          layout.segments
+              .where((MonthBandSegment s) => s.task.id == 'cross-week')
+              .toList()
+            ..sort((MonthBandSegment a, MonthBandSegment b) {
+              return a.weekIndex.compareTo(b.weekIndex);
+            });
+
+      expect(segments.length, 2);
+      expect(segments[0].weekIndex, 1);
+      expect(segments[0].startColumn, 4);
+      expect(segments[0].endColumn, 6);
+      expect(segments[0].continuesAfter, isTrue);
+      expect(segments[1].weekIndex, 2);
+      expect(segments[1].startColumn, 0);
+      expect(segments[1].endColumn, 2);
+      expect(segments[1].continuesBefore, isTrue);
+    });
+
+    test('每天只取前 3 条可见；第 4 条只形成省略号，不给它虚构日期', () {
+      final List<CalendarTask> tasks = <CalendarTask>[
+        for (int index = 1; index <= 4; index++)
+          calendarTask(
+            't$index',
+            '任务$index',
+            DateTime(2026, 10, 15),
+            status: index == 4 ? TaskStatus.closed : TaskStatus.ongoing,
+            createdAt: DateTime(2026, 9, index),
+          ),
+      ];
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: tasks,
+      );
+      final MonthWeekBands week = layout.weeks[2];
+      final Set<String> visible = <String>{
+        for (final MonthBandSegment segment in week.segments) segment.task.id,
+      };
+
+      expect(week.hiddenHintDays, contains(DateTime(2026, 10, 15)));
+      expect(visible, isNot(contains('t4')));
+      expect(
+        week.segments.where((MonthBandSegment s) => s.task.id == 't4').isEmpty,
+        isTrue,
+      );
+      expect(week.laneCount, lessThanOrEqualTo(MonthCellSummary.maxRows));
+    });
+
+    test('同周 segment 按起始列 first-fit 到最多 3 lane，lane 内不重叠', () {
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: <CalendarTask>[
+          calendarTask(
+            'a',
+            'A',
+            DateTime(2026, 10, 12),
+            end: DateTime(2026, 10, 16),
+            status: TaskStatus.ongoing,
+          ),
+          calendarTask(
+            'b',
+            'B',
+            DateTime(2026, 10, 13),
+            end: DateTime(2026, 10, 15),
+            status: TaskStatus.pendingReview,
+          ),
+          calendarTask(
+            'c',
+            'C',
+            DateTime(2026, 10, 14),
+            end: DateTime(2026, 10, 17),
+            status: TaskStatus.rejected,
+          ),
+        ],
+      );
+      final MonthWeekBands week = layout.weeks[2];
+
+      expect(week.laneCount, lessThanOrEqualTo(MonthCellSummary.maxRows));
+      final Map<int, List<MonthBandSegment>> lanes =
+          <int, List<MonthBandSegment>>{};
+      for (final MonthBandSegment segment in week.segments) {
+        lanes
+            .putIfAbsent(segment.lane, () => <MonthBandSegment>[])
+            .add(segment);
+      }
+      for (final List<MonthBandSegment> lane in lanes.values) {
+        for (int i = 0; i < lane.length; i++) {
+          for (int j = i + 1; j < lane.length; j++) {
+            expect(
+              lane[i].endColumn < lane[j].startColumn ||
+                  lane[j].endColumn < lane[i].startColumn,
+              isTrue,
+              reason: '同一 lane 的两个 segment 不得重叠',
+            );
+          }
+        }
+      }
+    });
+  });
+
   group('周视图任务条布局', () {
     test('日期范围互不重叠的条合并在同一行，按起始日期从左到右', () {
       final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
@@ -324,7 +467,72 @@ void main() {
       );
     });
 
-    test('确实重叠的条各占一行，行数由实际需要决定', () {
+    test('完全包含也分到不同行，绝不互相遮盖', () {
+      final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
+        weekStart: monday,
+        tasks: <CalendarTask>[
+          calendarTask(
+            'wide',
+            '大跨度',
+            DateTime(2026, 8, 31),
+            end: DateTime(2026, 9, 6),
+            status: TaskStatus.ongoing,
+            createdAt: DateTime(2026, 9, 1),
+          ),
+          calendarTask(
+            'inner',
+            '被包含',
+            DateTime(2026, 9, 2),
+            end: DateTime(2026, 9, 3),
+            status: TaskStatus.rejected,
+            createdAt: DateTime(2026, 9, 2),
+          ),
+        ],
+      );
+
+      expect(layout.rowCount, 2, reason: '重叠任务必须向下分到不同行');
+      final Map<String, WeekBar> bars = <String, WeekBar>{
+        for (final WeekBar bar in layout.bars) bar.task.id: bar,
+      };
+      expect(bars['wide']!.row, isNot(bars['inner']!.row));
+      final bool overlaps =
+          bars['wide']!.startColumn <= bars['inner']!.endColumn &&
+          bars['inner']!.startColumn <= bars['wide']!.endColumn;
+      expect(overlaps, isTrue, reason: '日期范围本身确实重叠');
+    });
+
+    test('相同跨度的重叠条也分到不同行', () {
+      final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
+        weekStart: monday,
+        tasks: <CalendarTask>[
+          calendarTask(
+            'earlier',
+            '先出现',
+            DateTime(2026, 9, 1),
+            end: DateTime(2026, 9, 3),
+            status: TaskStatus.ongoing,
+            createdAt: DateTime(2026, 9, 1),
+          ),
+          calendarTask(
+            'later',
+            '后出现',
+            DateTime(2026, 9, 2),
+            end: DateTime(2026, 9, 4),
+            status: TaskStatus.pendingReview,
+            createdAt: DateTime(2026, 9, 2),
+          ),
+        ],
+      );
+
+      expect(layout.rowCount, 2);
+      final Map<String, WeekBar> bars = <String, WeekBar>{
+        for (final WeekBar bar in layout.bars) bar.task.id: bar,
+      };
+      expect(bars['earlier']!.spanColumns, bars['later']!.spanColumns);
+      expect(bars['earlier']!.row, isNot(bars['later']!.row));
+    });
+
+    test('first-fit 搜索全部已有行：后面不冲突的条回填较早的行', () {
       final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
         weekStart: monday,
         tasks: <CalendarTask>[
@@ -334,86 +542,64 @@ void main() {
             DateTime(2026, 8, 31),
             end: DateTime(2026, 9, 1),
             status: TaskStatus.ongoing,
+            createdAt: DateTime(2026, 9, 1),
           ),
           calendarTask(
             'b',
             'B',
-            DateTime(2026, 9, 2),
+            DateTime(2026, 9, 1),
+            end: DateTime(2026, 9, 2),
             status: TaskStatus.ongoing,
+            createdAt: DateTime(2026, 9, 2),
           ),
           calendarTask(
             'c',
             'C',
-            DateTime(2026, 9, 3),
-            end: DateTime(2026, 9, 4),
+            DateTime(2026, 9, 5),
+            end: DateTime(2026, 9, 6),
+            status: TaskStatus.ongoing,
+            createdAt: DateTime(2026, 9, 3),
+          ),
+        ],
+      );
+
+      expect(layout.rowCount, 2);
+      final Map<String, WeekBar> bars = <String, WeekBar>{
+        for (final WeekBar bar in layout.bars) bar.task.id: bar,
+      };
+      expect(bars['a']!.row, 0);
+      expect(bars['b']!.row, 1, reason: 'B 与 A 重叠，另起一行');
+      expect(bars['c']!.row, 0, reason: 'C 与 A 不冲突，回填第一条可用行');
+    });
+
+    test('单日条不并入跨天条，避免完全遮住同区域任务', () {
+      final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
+        weekStart: monday,
+        tasks: <CalendarTask>[
+          calendarTask(
+            'wide',
+            '整周',
+            DateTime(2026, 8, 31),
+            end: DateTime(2026, 9, 6),
             status: TaskStatus.ongoing,
           ),
           calendarTask(
-            'd',
-            'D',
-            DateTime(2026, 9, 4),
-            end: DateTime(2026, 9, 6),
+            'single',
+            '单日',
+            DateTime(2026, 9, 3),
             status: TaskStatus.ongoing,
           ),
         ],
       );
 
       expect(layout.rowCount, 2);
-      expect(
-        layout.barsInRow(0).map((WeekBar bar) => bar.task.id).toList(),
-        <String>['a', 'b', 'c'],
+      final WeekBar single = layout.bars.firstWhere(
+        (WeekBar bar) => bar.task.id == 'single',
       );
-      expect(
-        layout.barsInRow(1).map((WeekBar bar) => bar.task.id).toList(),
-        <String>['d'],
+      final WeekBar wide = layout.bars.firstWhere(
+        (WeekBar bar) => bar.task.id == 'wide',
       );
-    });
-
-    test('绘制层级：跨度大的在下层，跨度相同按清单顺序（后出现者在上层）', () {
-      final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
-        weekStart: monday,
-        tasks: <CalendarTask>[
-          calendarTask(
-            'short',
-            '短',
-            DateTime(2026, 9, 3),
-            end: DateTime(2026, 9, 4),
-            status: TaskStatus.ongoing,
-          ),
-          calendarTask(
-            'long',
-            '长',
-            DateTime(2026, 8, 31),
-            end: DateTime(2026, 9, 6),
-            status: TaskStatus.ongoing,
-          ),
-          calendarTask(
-            'same1',
-            '同跨度1',
-            DateTime(2026, 9, 1),
-            end: DateTime(2026, 9, 2),
-            status: TaskStatus.ongoing,
-          ),
-          calendarTask(
-            'same2',
-            '同跨度2',
-            DateTime(2026, 9, 2),
-            end: DateTime(2026, 9, 3),
-            status: TaskStatus.ongoing,
-          ),
-        ],
-      );
-
-      final Map<String, int> paint = <String, int>{
-        for (final WeekBar bar in layout.bars) bar.task.id: bar.paintIndex,
-      };
-
-      // 跨度最大（7 列）在最下层。
-      expect(paint['long'], 0);
-      // 跨度小（2 列）的短任务画在长任务之上。
-      expect(paint['short']! > paint['long']!, isTrue);
-      // 跨度相同时，清单里先出现的先绘制（在下层）。
-      expect(paint['same1']! < paint['same2']!, isTrue);
+      expect(single.row, isNot(wide.row));
     });
 
     test('条被裁剪到本周列范围，长度只由覆盖日期决定', () {
@@ -455,11 +641,9 @@ void main() {
       expect(bars['whole']!.startColumn, 0);
       expect(bars['whole']!.endColumn, 6);
       expect(bars['whole']!.spanColumns, 7);
-      // 大跨度在下层。
-      expect(bars['whole']!.paintIndex, 0);
     });
 
-    test('同一行永远不出现重叠的条', () {
+    test('七个互不重叠的单日条合并在同一行', () {
       final WeekBarLayout layout = CalendarTaskLayout.weekLayout(
         weekStart: monday,
         tasks: <CalendarTask>[

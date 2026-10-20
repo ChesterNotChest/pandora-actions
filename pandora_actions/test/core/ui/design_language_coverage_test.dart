@@ -17,12 +17,16 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 /// `openspec/changes/implement-frontend-specs/coverage/frontend--design-language.md`。
 void main() {
   group('Requirement 1 页眉承载页面上下文且不设置刷新入口', () {
-    test('Scenario 页面无额外页级动作 → 空页眉收紧、无栏目名、无刷新', () {
+    test('Scenario 页面无额外页级动作 → 空页眉保留标准高度、无栏目名、无刷新', () {
       const PageHeader header = PageHeader();
       expect(header.denseWhenEmpty, isTrue);
       expect(header.contextLabel, isNull);
       expect(header.actions, isEmpty);
       expect(header.showBack, isFalse);
+      // 页眉是页面结构：空页眉也保留 48/52 级标准高度，不收成 4/0。
+      expect(PageHeader.contentHeight, greaterThanOrEqualTo(48));
+      expect(PageHeader.standardHeight, greaterThanOrEqualTo(48));
+      expect(header.preferredSize.height, PageHeader.standardHeight);
       // 页眉永不提供刷新动作：枚举里没有「刷新」这个动作类型，
       // 也不能把刷新塞进更多菜单（HeaderAction 只有图标/名称/说明/回调）。
       expect(PageHeader.exposesRefreshAction, isFalse);

@@ -17,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,9 +31,9 @@ import java.util.Set;
  *
  * <p>本类持有事务边界，控制器只做请求接入。三条不变量：
  * <ol>
- *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，写入它不触发审核，
- *       也不因任务已通过而重审（这一点与 {@code backend--task-user} 边界段的表述
- *       存在歧义，登记在 {@code QUESTIONS.md}）。</li>
+ *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，关系写入本身不触发
+ *       审核；已通过任务由任务模块在关联变化后按最终关联集合重新判定（见
+ *       {@link TaskService#edit}）。</li>
  *   <li><b>个人名单只改本人关系行的展示顺序。</b>不要求任务增改权限，不改变任务状态，
  *       不删除关联事实；取消展示只清空顺序。</li>
  *   <li><b>移除关联与清空展示顺序在同一个对象操作里完成</b>（{@link TaskUser#disable()}），
@@ -51,6 +52,9 @@ public class TaskUserService {
     /** 主页自动展示的条数，也是个人名单的上限。只作用于这两个场景。 */
     static final int PERSONAL_TOP_LIMIT = 10;
 
+    /** 首页「公司十大任务」的上限；与个人名单上限数值相同，但语义独立。 */
+    static final int UPCOMING_HOME_LIMIT = 10;
+
     /** 展示顺序的取值上限，与 {@code V17__task_user.sql} 的 CHECK 一致。 */
     private static final int MAX_DISPLAY_ORDER = 10;
 
@@ -58,15 +62,18 @@ public class TaskUserService {
     private final TaskRepository taskRepository;
     private final TaskPermission taskPermission;
     private final OrganizationFacts organizationFacts;
+    private final BusinessDate businessDate;
 
     public TaskUserService(TaskUserRepository repository,
                            TaskRepository taskRepository,
                            TaskPermission taskPermission,
-                           OrganizationFacts organizationFacts) {
+                           OrganizationFacts organizationFacts,
+                           BusinessDate businessDate) {
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.taskPermission = taskPermission;
         this.organizationFacts = organizationFacts;
+        this.businessDate = businessDate;
     }
 
     // ── 关联人 ───────────────────────────────────────────────────
@@ -165,6 +172,45 @@ public class TaskUserService {
     public List<TaskSummaryResponse> homeTopTen(long actorId) {
         Page<Task> found = assignedTasks(actorId, PageRequest.of(0, PERSONAL_TOP_LIMIT));
         return found.getContent().stream()
+                .map(task -> TaskSummaryResponse.of(task, actorId))
+                .toList();
+    }
+
+    /**
+     * 首页「公司十大任务」：本人有效关联且可查看、截止时间落在东八区业务日今天或未来的
+     * 任务，按截止时间升序、任务标识升序，最多十条。
+     *
+     * <p>「今天已过的时刻仍属于今天」：日期边界取业务日 {@code 00:00}，不是当前时刻。
+     * 因此今天上午 8 点的任务在上午 10 点查询时仍然入选；昨天 23:59 的任务不入选。
+     * 边界日来自 {@link BusinessDate}，与任务模块共用服务端东八区时钟。
+     *
+     * <p>任意状态都可见，只排除任务逻辑删除、关联失效或无查看权限。筛选与排序先于
+     * 上限在同一条 SQL 内完成；不足十条返回实际条数，不补假数据。
+     *
+     * <p>本方法<b>不改变</b> {@link #homeTopTen(long)}：左下「本人关联任务」仍按任务模块
+     * 的四键排序（进行中优先），本方法只服务右上「公司十大任务」的截止时间口径。
+     */
+    @Transactional(readOnly = true)
+    public List<TaskSummaryResponse> upcomingHome(long actorId) {
+        LocalDateTime from = businessDate.today().atStartOfDay();
+        TaskViewScope scope = taskPermission.viewScope(actorId);
+        if (!scope.allowed()) {
+            return List.of();
+        }
+
+        List<Task> found;
+        PageRequest limit = PageRequest.of(0, UPCOMING_HOME_LIMIT);
+        if (scope.unrestricted() || scope.associationOf(actorId)) {
+            // 本人关联本身已满足 hie/slf 的关联事实一侧；集合仍只含本人有效关联。
+            found = repository.findUpcomingAssignedTasksOrderedByDeadline(actorId, from, limit);
+        } else if (scope.creatorIds().isEmpty()) {
+            return List.of();
+        } else {
+            // crt 等只看创建者的准则：关联条件仍保留，权限范围在同一 SQL 内收窄。
+            found = repository.findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
+                    actorId, scope.creatorIds(), from, limit);
+        }
+        return found.stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
                 .toList();
     }

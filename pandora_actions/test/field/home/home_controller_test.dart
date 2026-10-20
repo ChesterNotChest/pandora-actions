@@ -7,15 +7,15 @@ import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 
 /// 主页四格的读取边界：独立状态、独立重试、刷新保留旧数据、过期响应丢弃、
-/// 十条上限与最近十天窗口。全部断言都对着**行为**，不镜像实现。
+/// 十条上限、右上当天/未来过滤与右下单条今天日志。全部断言都对着**行为**，不镜像实现。
 void main() {
   group('首屏读取', () {
     test('四格各自读取一次，各自呈现自己的数据', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..goals = <HomeGoalSummary>[_goal('g1'), _goal('g2')]
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(task: _task('t1')),
-          HomeCompanyTaskEntry(task: _task('t2', status: TaskStatus.closed)),
+        ..companyTasks = <HomeTaskSummary>[
+          _task('t1', dueAt: DateTime(2026, 9, 22)),
+          _task('t2', status: TaskStatus.closed, dueAt: DateTime(2026, 9, 22)),
         ]
         ..related = <HomeTaskSummary>[_task('r1')]
         ..journals = <HomeJournalSummary>[
@@ -45,8 +45,8 @@ void main() {
     test('已加载过的格复用时不再重复请求', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..goals = <HomeGoalSummary>[_goal('g1')]
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(task: _task('t1')),
+        ..companyTasks = <HomeTaskSummary>[
+          _task('t1', dueAt: DateTime(2026, 9, 22)),
         ]
         ..related = <HomeTaskSummary>[_task('r1')]
         ..journals = <HomeJournalSummary>[
@@ -189,9 +189,9 @@ void main() {
       expect(controller.companyTasks.status, HomeSectionStatus.failed);
 
       repo.companyTasksError = null;
-      repo.companyTasks = <HomeCompanyTaskEntry>[
-        HomeCompanyTaskEntry(task: _task('t1')),
-        HomeCompanyTaskEntry(task: _task('t2')),
+      repo.companyTasks = <HomeTaskSummary>[
+        _task('t1', dueAt: DateTime(2026, 9, 22)),
+        _task('t2', dueAt: DateTime(2026, 9, 23)),
       ];
       await controller.retry(HomeSectionId.companyTasks);
 
@@ -226,8 +226,8 @@ void main() {
     test('刷新失败时保留已有有效内容，并明确标识本次失败', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..goals = <HomeGoalSummary>[_goal('g1')]
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(task: _task('t1')),
+        ..companyTasks = <HomeTaskSummary>[
+          _task('t1', dueAt: DateTime(2026, 9, 22)),
         ]
         ..related = <HomeTaskSummary>[_task('r1')]
         ..journals = <HomeJournalSummary>[
@@ -401,8 +401,8 @@ void main() {
     test('不可见时不发起请求，切回时最多加载一次', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..goals = <HomeGoalSummary>[_goal('g1')]
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(task: _task('t1')),
+        ..companyTasks = <HomeTaskSummary>[
+          _task('t1', dueAt: DateTime(2026, 9, 22)),
         ]
         ..related = <HomeTaskSummary>[_task('r1')]
         ..journals = <HomeJournalSummary>[
@@ -430,6 +430,38 @@ void main() {
       await controller.settled;
       expect(repo.goalsCalls, 1);
       expect(repo.journalCalls, 1);
+    });
+
+    test('跨天后切回只强制重读右上/右下，左上/左下保持', () async {
+      final _MutableClock clock = _MutableClock(DateTime(2026, 9, 20));
+      final _FakeHomeRepository repo = _FakeHomeRepository()
+        ..goals = <HomeGoalSummary>[_goal('g1')]
+        ..companyTasks = <HomeTaskSummary>[
+          _task('t1', dueAt: DateTime(2026, 9, 21)),
+        ]
+        ..related = <HomeTaskSummary>[_task('r1')]
+        ..journals = <HomeJournalSummary>[
+          _journal('j1', DateTime(2026, 9, 20)),
+        ];
+      final FieldHomeController controller = FieldHomeController(
+        repository: repo,
+        clock: clock,
+      );
+      await controller.loadAllIfNeeded();
+      expect(controller.recentJournals.items.single.id, 'j1');
+
+      clock.value = DateTime(2026, 9, 21, 12);
+      controller.setVisible(false);
+      controller.setVisible(true);
+      await controller.settled;
+
+      expect(repo.goalsCalls, 1);
+      expect(repo.relatedCalls, 1);
+      expect(repo.companyTaskCalls, 2);
+      expect(repo.journalCalls, 2);
+      // 新的一天按今天重新过滤；昨天的日志不再展示。
+      expect(controller.recentJournals.status, HomeSectionStatus.empty);
+      expect(controller.companyTasks.items.single.id, 't1');
     });
   });
 
@@ -467,37 +499,49 @@ void main() {
       expect(controller.myRelatedTasks.status, HomeSectionStatus.ready);
     });
 
-    test('公司任务按管理端显示开关过滤、保留已关闭状态、不补位', () async {
+    test('右上只保留截止今天/未来的任务，保持服务端顺序，最多十条且保留关闭态', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
-        ..companyTasks = <HomeCompanyTaskEntry>[
-          HomeCompanyTaskEntry(task: _task('t1')),
-          HomeCompanyTaskEntry(task: _task('t2'), showInHome: false),
-          HomeCompanyTaskEntry(task: _task('t3', status: TaskStatus.closed)),
-          for (int i = 4; i <= 11; i++)
-            HomeCompanyTaskEntry(task: _task('t$i')),
+        ..companyTasks = <HomeTaskSummary>[
+          _task('past', dueAt: DateTime(2026, 9, 19)),
+          _task(
+            'today-closed',
+            status: TaskStatus.closed,
+            dueAt: DateTime(2026, 9, 20),
+          ),
+          _task('no-due'),
+          for (int i = 1; i <= 10; i++)
+            _task('future$i', dueAt: DateTime(2026, 9, 20 + i)),
         ];
       final FieldHomeController controller = _controller(repo);
 
       await controller.load(HomeSectionId.companyTasks);
 
-      expect(controller.companyTasks.items.length, 10);
+      // 服务端已按截止时间升序返回；页面只过滤与截断，不重排。
       expect(
         controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
-        <String>['t1', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11'],
+        <String>[
+          'today-closed',
+          'future1',
+          'future2',
+          'future3',
+          'future4',
+          'future5',
+          'future6',
+          'future7',
+          'future8',
+          'future9',
+        ],
       );
-      // 已关闭任务在显示开关开启时保留，并如实呈现状态。
+      expect(controller.companyTasks.items.length, 10);
+      expect(controller.companyTasks.items.first.status, TaskStatus.closed);
       expect(
-        controller.companyTasks.items
-            .firstWhere((HomeTaskSummary t) => t.id == 't3')
-            .status,
-        TaskStatus.closed,
+        controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
+        isNot(contains('past')),
       );
       expect(
         controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
-        isNot(contains('t2')),
+        isNot(contains('no-due')),
       );
-      // 没有中间空位：过滤后是紧凑的十条。
-      expect(controller.companyTasks.items.length, 10);
     });
 
     test('目标只展示进行中配置，归档项移除且不补位', () async {
@@ -518,15 +562,13 @@ void main() {
       );
     });
 
-    test('日志只保留今天及之前九天，日期倒序，缺失日期不补足', () async {
+    test('右下只展示今天的一条日志，历史与未来都不补位', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..journals = <HomeJournalSummary>[
-          _journal('十天前', DateTime(2026, 9, 10)),
-          _journal('三天前', DateTime(2026, 9, 17)),
+          _journal('昨天', DateTime(2026, 9, 19)),
           _journal('今天', DateTime(2026, 9, 20)),
-          _journal('九天前', DateTime(2026, 9, 11)),
-          _journal('更早', DateTime(2026, 8, 1)),
           _journal('明天', DateTime(2026, 9, 21)),
+          _journal('更早', DateTime(2026, 8, 30)),
         ];
       final FieldHomeController controller = _controller(repo);
 
@@ -536,29 +578,26 @@ void main() {
         controller.recentJournals.items
             .map((HomeJournalSummary j) => j.id)
             .toList(),
-        <String>['今天', '三天前', '九天前'],
+        <String>['今天'],
       );
+      expect(controller.recentJournals.items.length, 1);
     });
 
-    test('日志不足十条时按实际天数呈现，不向更早日期补足', () async {
+    test('今天没有日志时是友善空态，不拿历史补位', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..journals = <HomeJournalSummary>[
-          _journal('d1', DateTime(2026, 9, 20)),
-          _journal('d2', DateTime(2026, 9, 19)),
-          _journal('d3', DateTime(2026, 9, 18)),
-          _journal('d4', DateTime(2026, 9, 17)),
-          // 更早日期仍有日志，但已出窗口。
-          _journal('d5', DateTime(2026, 8, 30)),
+          _journal('d1', DateTime(2026, 9, 19)),
+          _journal('d2', DateTime(2026, 9, 18)),
+          _journal('d3', DateTime(2026, 8, 30)),
         ];
       final FieldHomeController controller = _controller(repo);
 
       await controller.load(HomeSectionId.recentJournals);
 
-      expect(controller.recentJournals.items.length, 4);
-      expect(
-        controller.recentJournals.items.map((HomeJournalSummary j) => j.id),
-        <String>['d1', 'd2', 'd3', 'd4'],
-      );
+      expect(controller.recentJournals.status, HomeSectionStatus.empty);
+      expect(controller.recentJournals.items, isEmpty);
+      expect(HomeSectionId.recentJournals.emptyTitle, '今天还没有写日志');
+      expect(HomeSectionId.recentJournals.emptyMessage, isNot(contains('缺失')));
     });
   });
 
@@ -566,7 +605,7 @@ void main() {
     test('标题与顺序固定为规格表格', () {
       expect(
         HomeSectionId.values.map((HomeSectionId id) => id.title).toList(),
-        <String>['公司十大目标', '公司十大任务', '与自己有关联的任务', '最近十天的日志'],
+        <String>['公司十大目标', '公司十大任务', '个人十大任务', '今天的日志'],
       );
     });
 
@@ -658,6 +697,15 @@ class _FixedClock extends FieldHomeClock {
   DateTime now() => _now;
 }
 
+class _MutableClock extends FieldHomeClock {
+  _MutableClock(this.value);
+
+  DateTime value;
+
+  @override
+  DateTime now() => value;
+}
+
 /// 测试替身：每格可分别给出结果、失败或挂起的 Future，并记录调用次数。
 class _FakeHomeRepository implements FieldHomeRepository {
   int goalsCalls = 0;
@@ -666,7 +714,7 @@ class _FakeHomeRepository implements FieldHomeRepository {
   int journalCalls = 0;
 
   List<HomeGoalSummary> goals = const <HomeGoalSummary>[];
-  List<HomeCompanyTaskEntry> companyTasks = const <HomeCompanyTaskEntry>[];
+  List<HomeTaskSummary> companyTasks = const <HomeTaskSummary>[];
   List<HomeTaskSummary> related = const <HomeTaskSummary>[];
   List<HomeJournalSummary> journals = const <HomeJournalSummary>[];
 
@@ -676,7 +724,7 @@ class _FakeHomeRepository implements FieldHomeRepository {
   Object? journalError;
 
   Future<List<HomeGoalSummary>> Function()? onGoals;
-  Future<List<HomeCompanyTaskEntry>> Function()? onCompanyTasks;
+  Future<List<HomeTaskSummary>> Function()? onCompanyTasks;
   Future<List<HomeTaskSummary>> Function()? onRelated;
   Future<List<HomeJournalSummary>> Function()? onJournals;
 
@@ -691,13 +739,13 @@ class _FakeHomeRepository implements FieldHomeRepository {
   }
 
   @override
-  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks() {
+  Future<List<HomeTaskSummary>> loadCompanyTopTasks() {
     companyTaskCalls++;
     if (onCompanyTasks != null) return onCompanyTasks!();
     if (companyTasksError != null) {
-      return Future<List<HomeCompanyTaskEntry>>.error(companyTasksError!);
+      return Future<List<HomeTaskSummary>>.error(companyTasksError!);
     }
-    return Future<List<HomeCompanyTaskEntry>>.value(companyTasks);
+    return Future<List<HomeTaskSummary>>.value(companyTasks);
   }
 
   @override

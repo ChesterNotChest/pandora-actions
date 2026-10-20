@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -36,24 +37,36 @@ class TestJournalClock implements JournalClock {
   DateTime now() => instant;
 }
 
+/// 测试夹具：正常用 [body]；[worked]/[plan] 仅用于构造旧 v1 两段内容，
+/// 由测试自动合并成单一正文，便于保留旧编码兼容用例。
 JournalEntry sampleEntry({
   String id = 'jrn-1',
   DateTime? businessDate,
-  String worked = '完成日志页联调',
-  String plan = '明天补测试',
+  String? body,
+  String? worked,
+  String? plan,
   List<JournalTaskRef> references = const <JournalTaskRef>[],
   JournalReportState reportState = JournalReportState.notRequested,
   String? reportMessage,
 }) {
+  final String resolvedBody = body ?? _legacyTestBody(worked, plan);
   return JournalEntry(
     id: id,
     businessDate: businessDate ?? journalTestBusinessDate,
-    workedText: worked,
-    planText: plan,
+    body: resolvedBody,
     references: references,
     reportState: reportState,
     reportMessage: reportMessage,
   );
+}
+
+String _legacyTestBody(String? worked, String? plan) {
+  if (worked == null && plan == null) return '完成日志页联调';
+  final String workedText = worked ?? '';
+  final String planText = plan ?? '';
+  if (workedText.isEmpty) return planText;
+  if (planText.isEmpty) return workedText;
+  return '$workedText\n\n$planText';
 }
 
 JournalTaskRef sampleTask(
@@ -61,12 +74,16 @@ JournalTaskRef sampleTask(
   String? title,
   TaskStatus? status,
   String? unknownStatusLabel,
+  DateTime? startDate,
+  DateTime? endDate,
 }) {
   return JournalTaskRef(
     taskId: id,
     title: title ?? '任务 $id',
     status: status,
     unknownStatusLabel: unknownStatusLabel,
+    startDate: startDate,
+    endDate: endDate,
   );
 }
 
@@ -117,6 +134,7 @@ class FakeJournalRepository implements JournalRepository {
     this.loadDelay = Duration.zero,
     this.readDelay = Duration.zero,
     this.historyDelay = Duration.zero,
+    this.saveGate,
   }) : _today = todayEntry,
        _history = history ?? <JournalSummary>[],
        _tasks = tasks ?? <JournalTaskRef>[] {
@@ -151,6 +169,9 @@ class FakeJournalRepository implements JournalRepository {
   Duration loadDelay;
   Duration readDelay;
   Duration historyDelay;
+
+  /// 非空时保存请求先等待该 Completer，用于测试“保存过程中继续编辑”。
+  Completer<void>? saveGate;
 
   int todayLoadCount = 0;
   int saveCount = 0;
@@ -231,6 +252,7 @@ class FakeJournalRepository implements JournalRepository {
   @override
   Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) async {
     saveCount++;
+    if (saveGate != null) await saveGate!.future;
     if (saveDelay > Duration.zero) {
       await Future<void>.delayed(saveDelay);
     }
@@ -242,8 +264,7 @@ class FakeJournalRepository implements JournalRepository {
       businessDate:
           existing?.businessDate ?? businessDate ?? journalTestBusinessDate,
       // 原文按提交原样落库：测试替身也不 trim、不改写，以免掩盖「原文不 trim」的要求。
-      workedText: draft.workedText,
-      planText: draft.planText,
+      body: draft.body,
       references: List<JournalTaskRef>.unmodifiable(draft.references),
       reportState: reportStateAfterSave,
       reportMessage: reportMessageAfterSave,

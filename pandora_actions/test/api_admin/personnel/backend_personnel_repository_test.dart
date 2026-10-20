@@ -61,7 +61,6 @@ void main() {
       'page': '0',
       'size': '20',
       'status': 'ENABLED',
-      'keyword': '',
     });
   });
 

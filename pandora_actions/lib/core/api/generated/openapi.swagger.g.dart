@@ -766,8 +766,8 @@ Map<String, dynamic> _$CreateRequestToJson(CreateRequest instance) =>
 
 CreateTeamRequest _$CreateTeamRequestFromJson(Map<String, dynamic> json) =>
     CreateTeamRequest(
-      deptId: (json['deptId'] as num?)?.toInt(),
-      leaderId: (json['leaderId'] as num?)?.toInt(),
+      deptId: (json['deptId'] as num).toInt(),
+      leaderId: (json['leaderId'] as num).toInt(),
       teamName: json['teamName'] as String,
     );
 
@@ -1259,6 +1259,13 @@ Map<String, dynamic> _$PersonalTopTasksRequestToJson(
   'entries': instance.entries.map((e) => e.toJson()).toList(),
 };
 
+ProbeBody _$ProbeBodyFromJson(Map<String, dynamic> json) =>
+    ProbeBody(count: (json['count'] as num?)?.toInt());
+
+Map<String, dynamic> _$ProbeBodyToJson(ProbeBody instance) => <String, dynamic>{
+  'count': instance.count,
+};
+
 ReportContent _$ReportContentFromJson(Map<String, dynamic> json) =>
     ReportContent(
       careerAdvice: json['careerAdvice'] as String?,
@@ -1459,6 +1466,11 @@ Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
 
 TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
     TaskEditRequest(
+      assigneeUserIds:
+          (json['assigneeUserIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
       detail: json['detail'] as String?,
       endTime: DateTime.parse(json['endTime'] as String),
       name: json['name'] as String,
@@ -1467,6 +1479,7 @@ TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$TaskEditRequestToJson(TaskEditRequest instance) =>
     <String, dynamic>{
+      'assigneeUserIds': instance.assigneeUserIds,
       'detail': instance.detail,
       'endTime': instance.endTime.toIso8601String(),
       'name': instance.name,
@@ -1501,6 +1514,9 @@ Map<String, dynamic> _$TaskSubmissionResponseToJson(
 
 TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
     TaskSummaryResponse(
+      createdTime: json['createdTime'] == null
+          ? null
+          : DateTime.parse(json['createdTime'] as String),
       creatorId: (json['creatorId'] as num?)?.toInt(),
       endTime: json['endTime'] == null
           ? null
@@ -1517,6 +1533,7 @@ TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$TaskSummaryResponseToJson(
   TaskSummaryResponse instance,
 ) => <String, dynamic>{
+  'createdTime': instance.createdTime?.toIso8601String(),
   'creatorId': instance.creatorId,
   'endTime': instance.endTime?.toIso8601String(),
   'id': instance.id,

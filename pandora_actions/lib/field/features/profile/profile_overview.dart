@@ -88,7 +88,7 @@ class ProfileOverviewSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               const PaperSectionTitle('已退出登录'),
-              Text('已退出登录，本页不再显示上一个账号的资料。请重新登录后继续使用。', style: text.body),
+              Text('已退出登录，请重新登录后继续使用。', style: text.body),
               const SizedBox(height: AppSpace.md),
               PaperButton(
                 key: signInKey,
@@ -227,8 +227,6 @@ class ProfileOverviewSection extends StatelessWidget {
               label: 'MBTI',
               value: mbtiText.isEmpty ? '未填写' : mbtiText.toUpperCase(),
             ),
-            const SizedBox(height: AppSpace.xs),
-            ReadOnlyText('用户标识与职位由管理员维护，本人不能修改。', style: text.dense),
           ],
         ),
       ),
@@ -242,7 +240,6 @@ class ProfileOverviewSection extends StatelessWidget {
           key: editEntryKey,
           glyph: PaperGlyph.edit,
           label: '修改个人信息',
-          description: '姓名、年龄、电话号码、MBTI',
           onTap: onOpenEdit,
         ),
         const SizedBox(height: AppSpace.xs),
@@ -250,7 +247,6 @@ class ProfileOverviewSection extends StatelessWidget {
           key: passwordEntryKey,
           glyph: PaperGlyph.lock,
           label: '修改密码',
-          description: '需要核验当前密码；只能改本人密码',
           onTap: onOpenPassword,
         ),
       ],
@@ -279,7 +275,7 @@ class ProfileOverviewSection extends StatelessWidget {
               const PaperSectionTitle('工作量'),
               if (!stats.workloadAvailable)
                 ReadOnlyText(
-                  '当前后端没有日志引用任务的存储契约，暂时无法统计本月工作量。',
+                  '本月工作量暂无法统计。',
                   key: workloadValueKey,
                   style: text.body,
                 )
@@ -297,10 +293,7 @@ class ProfileOverviewSection extends StatelessWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-                        child: Text(
-                          '个不同任务（本月日志中引用，同一任务只计一次）',
-                          style: text.dense,
-                        ),
+                        child: Text('个不同任务', style: text.dense),
                       ),
                     ),
                   ],
@@ -325,9 +318,6 @@ class ProfileOverviewSection extends StatelessWidget {
           PaperSectionTitle(
             '本月活跃度',
             trailing: Text(controller.month.label, style: text.dense),
-            subtitle:
-                '按公司时区（东八区）的自然月逐日显示：当天保存过日志即为已保存，'
-                '否则为未保存；同一天多次编辑不重复计。',
           ),
           const SizedBox(height: AppSpace.xs),
           _region(
@@ -393,7 +383,6 @@ class ProfileOverviewSection extends StatelessWidget {
   }
 
   Widget _logoutArea(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
     final bool busy = controller.isLoggingOut;
     final Object? error = controller.logoutError;
 
@@ -420,13 +409,7 @@ class ProfileOverviewSection extends StatelessWidget {
           variant: PaperButtonVariant.danger,
           expand: true,
           onPressed: busy ? null : onLogoutPressed,
-          semanticHint: '退出前会先确认；未成功退出时会提示并可重试',
-        ),
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          '退出后需要重新登录；未成功退出时会给出提示并可重试。',
-          style: text.dense,
-          textAlign: TextAlign.center,
+          semanticHint: '退出当前登录账号',
         ),
       ],
     );
@@ -437,7 +420,7 @@ class ProfileOverviewSection extends StatelessWidget {
   String _logoutFailureMessage(Object error) {
     final String reason = describeProfileError(error);
     if (controller.sessionRevoked) {
-      return '本次登录已失效，但本机登录信息未清理干净，退出还没有完成：$reason';
+      return '登录已失效，退出还没有完成：$reason';
     }
     return '退出没有完成，当前仍处于登录状态：$reason';
   }

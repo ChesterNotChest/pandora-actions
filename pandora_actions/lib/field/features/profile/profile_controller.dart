@@ -269,7 +269,7 @@ class FieldProfileController extends ChangeNotifier {
         _activity = null;
         _activityError = const ProfileFailure(
           ProfileFailureKind.unknown,
-          message: '读取结果不属于当前月份，已丢弃；请重试',
+          message: '本月统计读取失败，请重新读取。',
         );
         _activityPhase = ProfileRegionPhase.failed;
       } else {

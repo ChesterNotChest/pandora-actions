@@ -91,8 +91,8 @@ class JournalSubmitOutcome {
 ///
 /// 负责「每人每天一条」的当天编辑语义：
 /// * 进入时读取当天已有日志（**不**新建第二条）；
-/// * **不**自行规定「两段是否必填」这类未定校验口径：原文按输入原样提交，
-///   服务端的字段拒绝如实反馈并保留草稿（Q-97）；
+/// * **不**自行规定正文是否必填：原文按输入原样提交，服务端的字段拒绝
+///   如实反馈并保留草稿；
 /// * 提交前按**东八区业务日**复核，跨日直接拒绝且不调用写入；
 /// * 原文保存成功后报告失败：不回滚、分别反馈；
 /// * 下拉刷新保留草稿，不隐式保存、不触发 AI 生成；
@@ -120,6 +120,12 @@ class JournalEditorController extends ChangeNotifier {
   JournalEditorPhase _phase = JournalEditorPhase.loading;
   JournalEntry? _existingEntry;
   JournalDraft _draft = JournalDraft.empty;
+
+  /// 当前编辑业务日最近一次成功读取或保存的正文与引用。
+  ///
+  /// 草稿可以继续修改，但基线只在读取成功、保存成功或切换到新的业务日时更新；
+  /// 保存失败与刷新失败都不改基线，因此「取消变更」始终回到最近的可信内容。
+  JournalDraft _baseline = JournalDraft.empty;
   Map<JournalField, String> _fieldErrors = const <JournalField, String>{};
   String? _failureMessage;
   String? _statusMessage;
@@ -146,13 +152,7 @@ class JournalEditorController extends ChangeNotifier {
   JournalDraft get draft => _draft;
 
   /// 是否存在未保存修改（由内容推导：改回原样即视为已保存状态）。
-  bool get isDirty {
-    final JournalEntry? entry = _existingEntry;
-    if (entry == null) {
-      return _draft.hasText || _draft.references.isNotEmpty;
-    }
-    return !_draft.hasSameContent(entry.toDraft());
-  }
+  bool get isDirty => !_draft.hasSameContent(_baseline);
 
   /// 字段级错误文字（保存校验失败时就地显示）。
   Map<JournalField, String> get fieldErrors => _fieldErrors;
@@ -181,11 +181,30 @@ class JournalEditorController extends ChangeNotifier {
       _phase == JournalEditorPhase.dayRolledOver ||
       !JournalBusinessDay.isSameDay(openBusinessDate, currentBusinessDate);
 
-  /// 是否可以提交（跨日、加载中、提交中都不允许）。
-  bool get canSubmit => _phase == JournalEditorPhase.ready && !_submitting;
+  /// 是否可以提交：只有真实改动可保存；跨日、加载中、提交中都不允许。
+  ///
+  /// 只改变草稿再改回原文时 [isDirty] 会回到 false，保存按钮随之禁用。
+  bool get canSubmit =>
+      _phase == JournalEditorPhase.ready &&
+      !_submitting &&
+      isDirty &&
+      !hasDayRolledOver;
 
-  /// 是否可以整篇重写（只有今天已有日志时才有意义）。
-  bool get canRewrite => canSubmit && hasExistingEntry;
+  /// 「取消变更」是否可用：有未保存内容且保存请求不在途。
+  ///
+  /// 撤销只是把草稿恢复为本页已加载/保存的基线，不是写入：跨日后仍可用来放弃
+  /// 上一业务日的未保存编辑，因此这里只排除未就绪、无改动与保存中。
+  bool get canCancelChanges =>
+      (_phase == JournalEditorPhase.ready ||
+          _phase == JournalEditorPhase.dayRolledOver) &&
+      !_submitting &&
+      isDirty;
+
+  /// 兼容旧测试/调用方的整篇重写能力判断。
+  ///
+  /// 页面已不再暴露独立的“整篇重写”动作；正文改写通过编辑正文后保存完成。
+  bool get canRewrite =>
+      _phase == JournalEditorPhase.ready && !_submitting && hasExistingEntry;
 
   /// 主按钮文案：今天已有日志是「保存修改」，否则是「保存日志」。
   String get submitLabel => hasExistingEntry ? '保存修改' : '保存日志';
@@ -267,21 +286,11 @@ class JournalEditorController extends ChangeNotifier {
     }
   }
 
-  /// 修改「当天工作」。
-  void updateWorkedText(String text) {
-    if (_draft.workedText == text) return;
-    _draft = _draft.copyWith(workedText: text);
-    _clearFieldError(JournalField.worked);
-    _statusMessage = null;
-    _persistDraft();
-    _safeNotify();
-  }
-
-  /// 修改「后续计划」。
-  void updatePlanText(String text) {
-    if (_draft.planText == text) return;
-    _draft = _draft.copyWith(planText: text);
-    _clearFieldError(JournalField.plan);
+  /// 修改日志的唯一正文。
+  void updateBody(String text) {
+    if (_draft.body == text) return;
+    _draft = _draft.copyWith(body: text);
+    _clearFieldError(JournalField.body);
     _statusMessage = null;
     _persistDraft();
     _safeNotify();
@@ -314,15 +323,34 @@ class JournalEditorController extends ChangeNotifier {
     );
   }
 
-  /// 整篇重写当天日志：清空两个正文部分（引用保留），**不**自动保存。
+  /// 整篇重写当天日志：清空唯一正文（引用保留），**不**自动保存。
   ///
   /// 保存时更新当天同一条日志，不新建第二条。
   void beginRewrite() {
-    _draft = _draft.copyWith(workedText: '', planText: '');
+    _draft = _draft.copyWith(body: '');
     _fieldErrors = const <JournalField, String>{};
-    _statusMessage = '已清空当天原文；保存后会覆盖当天同一条日志（不新建第二条）。';
+    _statusMessage = '已清空当天正文；保存后会覆盖当天日志。';
     _persistDraft();
     _safeNotify();
+  }
+
+  /// 取消变更：正文与引用一起恢复为当前编辑业务日最近的基线。
+  ///
+  /// 基线来自最近一次成功读取或保存，不是历史日志查询结果；本方法不发写入，
+  /// 也不清任何历史。只清除**当前编辑业务日**的本机草稿，另一业务日的草稿
+  /// 保持不动，避免跨日时误清今天的内容。
+  ///
+  /// 返回 `false` 表示当前没有可安全撤销的改动（无改动、保存中或状态未就绪），
+  /// 草稿保持原样。
+  bool cancelChanges() {
+    if (!canCancelChanges) return false;
+    _draft = _baseline;
+    _fieldErrors = const <JournalField, String>{};
+    _statusMessage = null;
+    _lastSubmitStatus = null;
+    _clearStoredDraft(openBusinessDate);
+    _safeNotify();
+    return true;
   }
 
   /// 保存当天日志（新建或更新同一条）。
@@ -339,15 +367,21 @@ class JournalEditorController extends ChangeNotifier {
         message: '当前状态不可保存，请先读取当天日志。',
       );
     }
+    if (!isDirty) {
+      // 直接调用 controller 也不能在“没有实际改动”时重复发写。
+      return const JournalSubmitOutcome(
+        JournalSubmitStatus.ignored,
+        message: '没有需要保存的改动。',
+      );
+    }
 
-    // 前端**不**推断「两段是否必填」：主 SPEC 只规定一条日志具有「当天工作 /
-    // 后续计划」两部分结构，没有规定每段非空，也没有规定整条不能为空（Q-97）。
-    // 保存与否交给服务端判定，字段级拒绝由 _applySubmitFailure 如实反馈并保留草稿。
+    // 前端不替服务端规定正文是否必填；任何输入（含空白）都原样提交。
+    // 字段级拒绝由 _applySubmitFailure 如实反馈并保留草稿。
     final DateTime today = currentBusinessDate;
     if (!JournalBusinessDay.isSameDay(openBusinessDate, today)) {
       _phase = JournalEditorPhase.dayRolledOver;
       _statusMessage =
-          '已跨过当天零点（东八区）：本页打开的是上一天的内容，这次保存会被拒绝。'
+          '已跨过当天零点：当前编辑的仍是上一天的内容，这次保存会被拒绝。'
           '请载入今天后重新填写。';
       _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
       _safeNotify();
@@ -357,6 +391,13 @@ class JournalEditorController extends ChangeNotifier {
       );
     }
 
+    // 保存请求期间不锁输入：捕获提交瞬间的不可变快照，返回后只把它当作
+    // baseline。若用户在请求期间继续编辑，绝不能用旧响应覆盖当前 draft。
+    final JournalDraft submittedDraft = JournalDraft(
+      body: _draft.body,
+      references: List<JournalTaskRef>.unmodifiable(_draft.references),
+    );
+
     _submitting = true;
     _fieldErrors = const <JournalField, String>{};
     _statusMessage = null;
@@ -365,7 +406,7 @@ class JournalEditorController extends ChangeNotifier {
 
     try {
       final JournalSaveResult result = await repository.saveTodayJournal(
-        _draft,
+        submittedDraft,
       );
       if (_disposed) {
         return const JournalSubmitOutcome(
@@ -373,20 +414,28 @@ class JournalEditorController extends ChangeNotifier {
           message: '页面已销毁，本次保存结果未回写。',
         );
       }
+      final bool editedDuringSubmit = !_draft.hasSameContent(submittedDraft);
       _existingEntry = result.entry;
-      _draft = result.entry.toDraft();
-      _openBusinessDate = JournalBusinessDay.businessDateOf(clock.now());
-      _clearStoredDraft(_openBusinessDate!);
+      _baseline = _freezeDraft(result.entry.toDraft());
+      _openBusinessDate = result.entry.businessDate;
       _phase = JournalEditorPhase.ready;
       _failureMessage = null;
+      if (!editedDuringSubmit) {
+        _draft = result.entry.toDraft();
+        _clearStoredDraft(result.entry.businessDate);
+      } else {
+        // 后输入仍属于当前页面：保持 draft 与 dirty，并确保本机保存点继续
+        // 保存这份尚未提交的内容。
+        _persistDraft();
+      }
       _applyReportState(result.entry);
       if (result.reportFailed) {
         _lastSubmitStatus = JournalSubmitStatus.reportFailed;
-        _statusMessage = '日志已保存。';
+        _statusMessage = editedDuringSubmit ? '本次保存已生效，但仍有未保存修改。' : '日志已保存。';
         _reportMessage = result.reportMessage ?? 'AI 报告暂时无法生成；日志原文已保存，可在历史中查看。';
       } else {
         _lastSubmitStatus = JournalSubmitStatus.saved;
-        _statusMessage = '日志已保存。';
+        _statusMessage = editedDuringSubmit ? '本次保存已生效，但仍有未保存修改。' : '日志已保存。';
         _reportMessage = null;
       }
       _safeNotify();
@@ -431,6 +480,7 @@ class JournalEditorController extends ChangeNotifier {
   Future<void> startNewBusinessDay() async {
     final DateTime? previousDay = _openBusinessDate;
     _draft = JournalDraft.empty;
+    _baseline = JournalDraft.empty;
     _existingEntry = null;
     _fieldErrors = const <JournalField, String>{};
     _statusMessage = null;
@@ -467,28 +517,55 @@ class JournalEditorController extends ChangeNotifier {
 
   void _applyLoadedEntry(JournalEntry? entry) {
     final bool keepDraft = isDirty;
+    final DateTime today = currentBusinessDate;
+    final DateTime? openDay = _openBusinessDate;
+    final bool openDayRolledOver =
+        openDay != null && !JournalBusinessDay.isSameDay(openDay, today);
+
+    // 跨日刷新时页面上仍保留上一业务日的未保存草稿：读取结果只说明刷新成功，
+    // 不得把下一业务日的服务端内容、本机草稿或报告状态带进正在编辑的旧业务日。
+    // 否则会覆盖昨日 dirty 与基线，并把编辑锚点悄悄切到今天。要采用今天的内容，
+    // 必须走显式的 startNewBusinessDay（它会先清旧业务日草稿再按今天读取）。
+    if (openDayRolledOver && keepDraft) {
+      _phase = JournalEditorPhase.ready;
+      _failureMessage = null;
+      _statusMessage = null;
+      _lastSubmitStatus = null;
+      _safeNotify();
+      return;
+    }
+
     final JournalDraft serverDraft = entry?.toDraft() ?? JournalDraft.empty;
-    final JournalDraft? stored = _readStoredDraft();
+    // 已跨日但本页没有未保存草稿时，刷新可以锚定到今天的服务端内容；但今天的
+    // 本机草稿只能由显式 startNewBusinessDay 读取，不能借刷新隐式带回。
+    final JournalDraft? stored = openDayRolledOver ? null : _readStoredDraft();
     _existingEntry = entry;
     if (stored != null && !stored.hasSameContent(serverDraft)) {
       // 本机还有未保存草稿（页面可能刚被路由销毁重建）：恢复它而不是丢弃，
       // 让「从历史列表返回保留草稿」成立，并如实说明它尚未保存到服务端。
       _draft = stored;
       _fieldErrors = const <JournalField, String>{};
-      _openBusinessDate = currentBusinessDate;
-      _statusMessage = '已恢复本机未保存的草稿（尚未保存）。';
+      _openBusinessDate = today;
+      _baseline = _freezeDraft(serverDraft);
+      _statusMessage = '已恢复上次未保存的内容。';
       _lastSubmitStatus = null;
     } else if (!keepDraft) {
       _draft = serverDraft;
       _fieldErrors = const <JournalField, String>{};
       // 草稿已被今天读到的原文替代：本页锚定到当前业务日。
-      _openBusinessDate = currentBusinessDate;
+      _openBusinessDate = today;
+      _baseline = _freezeDraft(serverDraft);
       _statusMessage = null;
       _lastSubmitStatus = null;
     } else {
       // 保留未保存草稿时**不**改写业务日锚点：跨日后的写入仍会被拒绝并如实提示，
       // 不会把上一业务日的内容悄悄当成今天的日志保存。
-      _openBusinessDate ??= currentBusinessDate;
+      _openBusinessDate ??= today;
+      // 同一业务日的刷新把基线前移到最近读取结果；已跨日时保留原业务日基线，
+      // 不把今天读到的内容误当成上一业务日的“最近基线”。
+      if (JournalBusinessDay.isSameDay(_openBusinessDate!, today)) {
+        _baseline = _freezeDraft(serverDraft);
+      }
       _statusMessage = null;
       _lastSubmitStatus = null;
     }
@@ -498,6 +575,12 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// 复制一份草稿并固定引用列表，防止外部列表变化悄悄改写基线。
+  JournalDraft _freezeDraft(JournalDraft draft) => JournalDraft(
+    body: draft.body,
+    references: List<JournalTaskRef>.unmodifiable(draft.references),
+  );
+
   /// 把当前草稿写入本机保存点（按本页正在编辑的业务日）。
   void _persistDraft() {
     final JournalDraftStore? store = draftStore;
@@ -505,7 +588,10 @@ class JournalEditorController extends ChangeNotifier {
     store.write(draftScopeKey, openBusinessDate, _draft);
   }
 
-  /// 读取本机保存点里**当前业务日**的草稿（昨天的草稿不会带进今天）。
+  /// 读取本机保存点里**当前业务日**的草稿。
+  ///
+  /// 只在首次读取或页面已锚定当前业务日时调用；跨日刷新不读取，避免把下一
+  /// 业务日的本机草稿带进仍在编辑的旧业务日。昨天的草稿不会带进今天。
   JournalDraft? _readStoredDraft() =>
       draftStore?.read(draftScopeKey, currentBusinessDate);
 

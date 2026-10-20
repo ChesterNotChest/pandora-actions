@@ -106,6 +106,22 @@ class TaskUserApiTest {
     }
 
     @Test
+    @DisplayName("首页公司十大任务：路径、统一响应体与当前身份")
+    void upcomingHomeUsesCurrentActorAndUnifiedEnvelope() throws Exception {
+        when(taskUserService.upcomingHome(员工)).thenReturn(List.of(TASK));
+
+        mockMvc.perform(get("/api/tasks/assigned/upcoming-home")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value(1))
+                .andExpect(jsonPath("$.data[0].endTime").value("2026-10-05T09:00:00"));
+
+        verify(taskUserService).upcomingHome(员工);
+        verify(taskUserService, org.mockito.Mockito.never()).homeTopTen(员工);
+    }
+
+    @Test
     @DisplayName("候选：分页外壳含 last 与 total")
     void candidatesCarryPagingContract() throws Exception {
         when(taskUserService.candidateTasks(员工, 0, 10))

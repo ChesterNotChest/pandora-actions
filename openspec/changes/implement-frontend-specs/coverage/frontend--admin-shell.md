@@ -1,5 +1,7 @@
 # Coverage — frontend--admin-shell
 
+> 2026-10-18 更正：公司十大任务手选配置需求已撤销，管理端导航不再保留其专属业务入口；任务管理入口仍保留，但不再承载该配置。该清退已在 `openspec/changes/align-home-dashboard-content` 完成并验证：导航说明改为“任务增删改查、筛选、状态与权限”，任务页的 `AdminTaskSection`/`initialSection`/配置面板已移除，证据见 `.cache/ui-audit/home-data-final/admin-cleanup-report.md`。下方涉及「公司十大任务入口保留」的记录仅为历史快照，不再代表当前代码。
+>
 > 当前接入状态（2026-10-18）：用户已恢复真实 API 接入，Q-96 已清退。现有 dev 接口的生产装配、逐页映射、实际联调证据及服务端缺口统一见 [api-integration.md](../api-integration.md) 和 [verification.md](../verification.md)。下方 owner 阶段关于 API 后置、空契约或待父执行的描述仅对应原快照，不代表当前状态。
 
 Owner: `frontend--admin-shell` DSH（官方 provider=deepseek-official，model=deepseek-flash）。
@@ -68,7 +70,8 @@ python .cache/frontend-implementation/self_check.py frontend--admin-shell
 | Scenario | 实现 | 证据 | 状态 |
 |---|---|---|---|
 | 目标管理入口可达 | `AdminNav.goals`（`/goals`）→ `AdminGoalPage`（`AdminPageBindings.production`） | `admin_nav_test.dart`：点击 `admin-nav-goals` 后渲染目标页、选中态正确；`admin_page_bindings_test.dart`：production 覆盖全部 7 条路径 | 已通过（self_check 见 §0） |
-| 公司十大任务入口保留 | `AdminNav.tasks`（`/tasks`，说明含「公司十大任务设置」）→ `AdminTaskPage`（页内含 `AdminTaskSection.companyTopTasks`）；未新增/替换/删除导航项 | `admin_nav_test.dart`：任务条目存在、路径 `/tasks`、说明含「公司十大任务」、点击进入任务页；目标条目与任务条目是两个独立条目 | 已通过（self_check 见 §0） |
+| 公司十大任务入口已清退（当前） | `AdminNav.tasks` 仅承载任务增删改查；说明不再含公司十大任务配置；`AdminTaskPage` 已移除 `AdminTaskSection`/`initialSection` 与配置面板 | `admin_nav_test.dart` 断言任务入口说明含“任务增删改查”且不含“公司十大任务”；`admin_task_page_test.dart` 负向回归断言无配置入口且任务管理仍可用 | 已完成（`align-home-dashboard-content`，详见 admin-cleanup-report） |
+| 公司十大任务入口保留（历史快照） | `AdminNav.tasks`（`/tasks`，说明含「公司十大任务设置」）→ `AdminTaskPage`（页内含 `AdminTaskSection.companyTopTasks`）；未新增/替换/删除导航项 | `admin_nav_test.dart`：任务条目存在、路径 `/tasks`、说明含「公司十大任务」、点击进入任务页；目标条目与任务条目是两个独立条目 | 已被当前清退取代，仅历史证据 |
 | 不扩大操作权限 | 外壳不提供任何业务动作、不做客户端授权；导航可见性对四个已准入职位一致；页面动作仍按 `backend--role-permission` 由服务端判定；职位事实注入仅用于页面呈现入口（`personnelPositionOf` / `taskPositionOf`，注释明确不替代授权） | `admin_nav_test.dart`：四种职位下 6 项均可见；外壳内无「新建/编辑/删除/归档/重置密码/保存」文本；`admin_admission_test.dart`：获准入的老总/队长页面上无业务写动作文本；`admin_auth_adapter_test.dart`：准入只取服务端 `AdminAdmission`，职位名只做展示映射（别名/变体一律 null，不猜） | 已通过（self_check 见 §0） |
 
 ### Requirement: 管理端登录须具备职位准入资格
@@ -109,7 +112,7 @@ python .cache/frontend-implementation/self_check.py frontend--admin-shell
 ## 4. Pending decisions（实现决定，需父/需求方确认）
 
 1. **闭环分组取值**：规格把分组留给实现，当前取「概览（首页）/ 组织与人事（人员管理、组织架构）/ 目标与任务（目标管理、任务管理）/ 系统信息（系统信息）」。若需求方另有闭环划分，只需改 `AdminNav.groups`/`groupedItems`。
-2. **「公司十大任务」入口的承载方式**：保留为「任务管理」条目（`/tasks`，页内含公司十大任务设置区），未单列第二个导航项，也未改名为目标；归档目标**不是**导航项：只由目标管理页 `openGoalArchive`（`push`）进入，`returnFromGoalArchive` 返回（有栈回退以保留目标页状态，深链回 `/goals`）。
+2. **「公司十大任务」入口的承载方式（已解决，历史决策）**：原记录为保留为「任务管理」条目（`/tasks`，页内含公司十大任务设置区），未单列第二个导航项，也未改名为目标；归档目标**不是**导航项：只由目标管理页 `openGoalArchive`（`push`）进入，`returnFromGoalArchive` 返回（有栈回退以保留目标页状态，深链回 `/goals`）。`align-home-dashboard-content` 已清退该配置：任务管理入口只承载任务增删改查、筛选、状态与权限，不再有配置设置区；此条仅保留历史决策。
 3. **窄屏策略**：只把导航栏从 240 收窄到 200，保留文字标签；不改底部导航/抽屉（管理端保持左导航右工作区，不套用员工端触摸形态）。
 4. **长文本浮层交互**：无关闭按钮（Escape / 指针移出 / 失焦关闭）、不写剪贴板、不提供自动滚动；组件为管理端专用，未复用员工端 `core/ui` 的自动滚动/拖动控件（规格明确要求管理端 SHALL NOT 套用）。
 5. **职位事实与授权的边界（第二轮按父指示收紧）**：

@@ -12,15 +12,21 @@ import '../home_repository.dart';
 /// 员工端首页对现有后端的真实读取适配器。
 ///
 /// 已连接：
-/// * 公司十大目标：`GET /api/goals/home`
-/// * 本人关联任务前十：`GET /api/tasks/assigned/home`
-/// * 本人近十个自然日日志：`GET /api/journals/recent`
+/// * 公司十大目标：`GET /api/goals/home`（口径不变）
+/// * 右上即将到期任务：`GET /api/tasks/assigned/upcoming-home`（自动关联，
+///   今天或未来，服务端已按截止时间升序、id 兜底）
+/// * 本人关联任务前十：`GET /api/tasks/assigned/home`（左下，口径不变）
+/// * 今天的日志：`GET /api/journals?creatorId=self&start=today&end=today`
 ///
-/// 公司十大任务读取独立配置的 displayed 视图，不复用本人关联任务。
+/// 右上不再读取管理端手选配置；不扫描 `/api/tasks` 全量，也不拿左下关联任务
+/// 冒充右上。今天使用与服务端一致的东八区业务日；测试可注入 [clock]。
 class HomeApiRepository implements FieldHomeRepository {
-  const HomeApiRepository(this.api);
+  const HomeApiRepository(this.api, {this.clock = const FieldHomeClock()});
 
   final FieldApi api;
+
+  /// 业务时钟：只用于当日日志查询的 start/end；测试可注入固定日期。
+  final FieldHomeClock clock;
 
   @override
   Future<List<HomeGoalSummary>> loadCompanyGoals() async {
@@ -49,33 +55,21 @@ class HomeApiRepository implements FieldHomeRepository {
   }
 
   @override
-  Future<List<HomeCompanyTaskEntry>> loadCompanyTopTasks() async {
+  Future<List<HomeTaskSummary>> loadCompanyTopTasks() async {
     try {
-      final raw = await api.invoke(
-        (client, authorization) =>
-            client.apiTasksCompanyTopDisplayedGet(authorization: authorization),
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiTasksAssignedUpcomingHomeGet(
+          authorization: authorization,
+        ),
       );
-      final data = FieldApiMapping.mapOf(raw, 'tasks/company-top/displayed');
-      final entries = data['entries'];
-      if (entries is! List) {
-        throw AppFailure.malformedResponse(
-          developerDetail: '公司任务配置缺少 entries。',
-        );
-      }
-      return [
-        for (final rawEntry in entries)
-          HomeCompanyTaskEntry(
-            task: _task(
-              gen.TaskSummaryResponse.fromJson(
-                FieldApiMapping.mapOf(
-                  FieldApiMapping.mapOf(rawEntry, 'entry')['task'],
-                  'entry.task',
-                ),
-              ),
-            ),
-            showInHome:
-                FieldApiMapping.mapOf(rawEntry, 'entry')['displayed'] == true,
-          ),
+      final List<gen.TaskSummaryResponse> items =
+          FieldApiMapping.decodeList<gen.TaskSummaryResponse>(
+            raw,
+            gen.TaskSummaryResponse.fromJson,
+            'tasks/assigned/upcoming-home',
+          );
+      return <HomeTaskSummary>[
+        for (final gen.TaskSummaryResponse task in items) _task(task),
       ];
     } catch (error) {
       throw _failure(error);
@@ -107,23 +101,24 @@ class HomeApiRepository implements FieldHomeRepository {
   Future<List<HomeJournalSummary>> loadRecentJournals() async {
     try {
       final int creatorId = FieldApiMapping.requireUserId(api);
+      // 只查今天：start/end 同为业务今天，size 1；不取历史补位。
+      final String today = FieldApiMapping.isoDate(clock.businessToday());
       final Object? raw = await api.invoke(
-        (client, authorization) => client.apiJournalsRecentGet(
+        (client, authorization) => client.apiJournalsGet(
           authorization: authorization,
           creatorId: creatorId,
+          start: today,
+          end: today,
           page: 0,
-          size: 10,
+          size: 1,
         ),
       );
-      final Map<String, dynamic> data = FieldApiMapping.mapOf(
-        raw,
-        'journals/recent',
-      );
+      final Map<String, dynamic> data = FieldApiMapping.mapOf(raw, 'journals');
       final List<gen.JournalView> items =
           FieldApiMapping.decodeItems<gen.JournalView>(
             data,
             gen.JournalView.fromJson,
-            'journals/recent',
+            'journals',
           );
       return <HomeJournalSummary>[
         for (final gen.JournalView journal in items) _journal(journal),
@@ -159,13 +154,10 @@ class HomeApiRepository implements FieldHomeRepository {
       );
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
-    final String preview = decoded.workedText.isNotEmpty
-        ? decoded.workedText
-        : decoded.planText;
     return HomeJournalSummary(
       id: FieldApiMapping.idOf(raw.id, 'journals[].id'),
       businessDate: FieldApiMapping.businessDateOf(day),
-      text: preview,
+      text: decoded.body,
     );
   }
 
