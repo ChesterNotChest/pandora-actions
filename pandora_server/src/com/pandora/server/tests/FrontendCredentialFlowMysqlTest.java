@@ -3,6 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
+import com.pandora.server.services.BusinessDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,8 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.time.Clock;
-import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -52,7 +51,7 @@ class FrontendCredentialFlowMysqlTest {
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired PlatformTransactionManager transactions;
-    @Autowired Clock clock;
+    @Autowired BusinessDate businessDates;
     @Autowired JdbcTemplate jdbc;
     private String suffix;
 
@@ -150,7 +149,7 @@ class FrontendCredentialFlowMysqlTest {
         assertThat(ok(get("/api/goals/" + goalId).header("Authorization", staff), null).path("content").asText()).isEqualTo("接口验收目标");
 
         String journalContent = "当天工作\n已完成接口联调\n\n未来计划\n继续验证原文保存与分析失败。";
-        String today = LocalDate.now(clock).toString();
+        String today = businessDates.today().toString();
         JsonNode journalSaved = ok(put("/api/journals/daily").header("Authorization", staff),
                 Map.of("creatorId", staffId, "date", today, "content", journalContent));
         assertThat(journalSaved.path("saved").asBoolean()).isTrue();
