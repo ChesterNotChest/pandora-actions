@@ -10,6 +10,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,6 +48,9 @@ class TaskTextLimitHttpTest {
 
     @MockitoBean
     private PermissionService permissions;
+
+    @MockitoBean
+    private RelationReadGate relationReadGate;
 
     @BeforeEach
     void setUp() {

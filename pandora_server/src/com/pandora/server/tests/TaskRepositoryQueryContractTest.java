@@ -8,7 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 
 import java.lang.reflect.Method;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -74,7 +74,7 @@ class TaskRepositoryQueryContractTest {
         Method method = TaskRepository.class.getMethod(
                 "findSummariesForVisibilityFilteredOrderedBy",
                 Collection.class, TaskStatus.class, Collection.class, Collection.class,
-                String.class, LocalDateTime.class, LocalDateTime.class, Pageable.class);
+                String.class, Instant.class, Instant.class, Pageable.class);
         Query query = method.getAnnotation(Query.class);
 
         assertNotNull(query, "筛选查询必须是显式 JPQL");
