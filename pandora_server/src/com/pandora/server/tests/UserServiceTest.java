@@ -1,14 +1,19 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.adapters.UserFactsAdapter;
+import com.pandora.server.repositories.RolePermissionRepository;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.RolePermission;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
+import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -325,6 +331,37 @@ class UserServiceTest {
                 staff.getId(), new UserDtos.UpdateRequest("staff姓名", 30, "管理员", null, null)));
         assertEquals("FORBIDDEN", ex.code());
         assertEquals(Position.STAFF, repository.findById(staff.getId()).orElseThrow().getPosition());
+    }
+
+    @Test
+    @DisplayName("职位变更：矩阵显式 mng:edit:user，非管理员仍不能改职位；不变职位可保存普通资料")
+    void explicitMngEditDoesNotGrantPositionChange() {
+        User admin = givenUser("root", Position.ADMIN);
+        User staff = givenUser("staff", Position.STAFF);
+        UserService broadEditService = serviceWithUserEdit("mng:edit:user");
+
+        // 职位不变时，普通资料仍可按矩阵写入。
+        UserDtos.Detail renamed = broadEditService.update(actor(staff), staff.getId(),
+                new UserDtos.UpdateRequest("staff改名", 30, "员工", null, null));
+        assertEquals("staff改名", renamed.realName());
+        assertEquals(30, repository.findById(staff.getId()).orElseThrow().getAge());
+
+        // 矩阵 edit 已显式完全放行，但非管理员改职位仍被独立业务资格拦住。
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> broadEditService.update(actor(staff), staff.getId(),
+                        new UserDtos.UpdateRequest("不应写入", 31, "管理员", null, "ENFJ")));
+        assertEquals("FORBIDDEN", error.code());
+        User stored = repository.findById(staff.getId()).orElseThrow();
+        assertEquals(Position.STAFF, stored.getPosition());
+        assertEquals("staff改名", stored.getRealName());
+        assertEquals(30, stored.getAge());
+        assertNull(stored.getMbti());
+
+        // 同一矩阵下管理员仍可改职位。
+        broadEditService.update(actor(admin), staff.getId(),
+                new UserDtos.UpdateRequest(null, null, "团队长", null, null));
+        assertEquals(Position.TEAM_LEAD,
+                repository.findById(staff.getId()).orElseThrow().getPosition());
     }
 
     @Test
@@ -913,5 +950,51 @@ class UserServiceTest {
         assertTrue(repository.passwordMatches(stored, delivered.initialPassword()));
         assertFalse(repository.passwordMatches(stored, "initial-password"));
         assertEquals(List.of(staff.getId()), revokedUserIds);
+    }
+
+    private UserService serviceWithUserEdit(String editEntity) {
+        RolePermissionRepository matrix = new RolePermissionRepository() {
+            @Override
+            public Optional<RolePermission> findActive(Role role, String operation, String resource) {
+                if ("user".equals(resource) && "view".equals(operation)) {
+                    return Optional.of(permission("mng:view:user"));
+                }
+                if ("user".equals(resource) && "edit".equals(operation)) {
+                    return Optional.of(permission(editEntity));
+                }
+                return Optional.empty();
+            }
+
+            @Override
+            public int insertIfAbsent(String role, String entity, String operation, String resource) {
+                return 0;
+            }
+        };
+        PermissionService permissions = new PermissionService(matrix,
+                authorization -> {
+                    throw new BusinessException(
+                            "UNAUTHENTICATED", 401, "测试环境未接认证");
+                },
+                new UserFactsAdapter(repository));
+        return new UserService(repository, permissions, revokedUserIds::add,
+                affiliationFacts, ignored -> { }, departureRelations);
+    }
+
+    private static RolePermission permission(String entity) {
+        return new StubRolePermission(entity);
+    }
+
+    private static final class StubRolePermission extends RolePermission {
+
+        private final String entity;
+
+        private StubRolePermission(String entity) {
+            this.entity = entity;
+        }
+
+        @Override
+        public String getPermissionEntityName() {
+            return entity;
+        }
     }
 }
