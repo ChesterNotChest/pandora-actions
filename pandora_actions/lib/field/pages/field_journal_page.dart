@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_day.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
@@ -42,6 +43,7 @@ class FieldJournalPage extends StatefulWidget {
     this.repository,
     this.navigator,
     this.clock,
+    this.businessTime,
     this.draftStore,
   });
 
@@ -51,8 +53,11 @@ class FieldJournalPage extends StatefulWidget {
   /// 导航出口；省略时使用 go_router 真实路由。
   final JournalNavigator? navigator;
 
-  /// 业务日时钟（东八区）；省略时使用系统时钟。
+  /// 业务日时钟；省略时使用系统时钟。
   final JournalClock? clock;
+
+  /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
+  final BusinessTime? businessTime;
 
   /// 本机草稿保存点；省略时取 [JournalDraftScope]，都没有则用进程内实现，
   /// 使未保存草稿能在页面被路由销毁重建后恢复（SPEC：从历史列表返回保留草稿）。
@@ -66,6 +71,8 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
   late final JournalNavigator _navigator =
       widget.navigator ?? const RouteJournalNavigator();
   late final JournalClock _clock = widget.clock ?? const SystemJournalClock();
+  late final BusinessTime _businessTime =
+      widget.businessTime ?? BusinessTime.fromEnvironment();
 
   JournalRepository? _repository;
   JournalDraftStore? _draftStore;
@@ -103,6 +110,7 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
       _editor = JournalEditorController(
         repository: repository,
         clock: _clock,
+        businessTime: _businessTime,
         draftStore: draftStore,
         draftScopeKey: draftScopeKey,
       );

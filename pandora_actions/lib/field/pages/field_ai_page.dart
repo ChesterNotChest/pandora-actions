@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 // 页面只从 paper_ui.dart 取公共控件（含 FieldPageFrameState —— 数据区重试入口，
 // 该 owner 已把它加入 barrel 导出清单）。
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -45,13 +46,21 @@ import '../navigation/field_page_visibility.dart';
 /// [repository] 未注入时使用 [UnavailableAiAnalysisRepository]，它会**如实失败**，
 /// 不返回空结果或演示数据冒充成功。
 class FieldAiPage extends StatefulWidget {
-  const FieldAiPage({super.key, this.repository, this.clock});
+  const FieldAiPage({
+    super.key,
+    this.repository,
+    this.clock,
+    this.businessTime,
+  });
 
   /// 可选注入的应用层端口；为 `null` 时使用未连接实现（显式失败）。
   final AiAnalysisRepository? repository;
 
   /// 可选时钟，仅供测试注入确定性的「当前自然月 / 今天」。
   final DateTime Function()? clock;
+
+  /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
+  final BusinessTime? businessTime;
 
   @override
   State<FieldAiPage> createState() => _FieldAiPageState();
@@ -71,6 +80,7 @@ class _FieldAiPageState extends State<FieldAiPage> {
     _controller = AiAnalysisController(
       repository: widget.repository ?? const UnavailableAiAnalysisRepository(),
       clock: widget.clock,
+      businessTime: widget.businessTime,
     );
   }
 

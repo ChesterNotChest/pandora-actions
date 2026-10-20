@@ -21,7 +21,8 @@ import '../home_repository.dart';
 /// 右上不再读取管理端手选配置；不扫描 `/api/tasks` 全量，也不拿左下关联任务
 /// 冒充右上。今天使用与服务端一致的东八区业务日；测试可注入 [clock]。
 class HomeApiRepository implements FieldHomeRepository {
-  const HomeApiRepository(this.api, {this.clock = const FieldHomeClock()});
+  HomeApiRepository(this.api, {FieldHomeClock? clock})
+    : clock = clock ?? FieldHomeClock.configured();
 
   final FieldApi api;
 
@@ -102,7 +103,7 @@ class HomeApiRepository implements FieldHomeRepository {
     try {
       final int creatorId = FieldApiMapping.requireUserId(api);
       // 只查今天：start/end 同为业务今天，size 1；不取历史补位。
-      final String today = FieldApiMapping.isoDate(clock.businessToday());
+      final String today = clock.time.dateToApi(clock.businessToday());
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiJournalsGet(
           authorization: authorization,
@@ -142,7 +143,7 @@ class HomeApiRepository implements FieldHomeRepository {
       status: status,
       dueAt: raw.endTime == null
           ? null
-          : FieldApiMapping.businessDateOf(raw.endTime!),
+          : clock.time.dateOfApiInstant(raw.endTime!, field: 'tasks[].endTime'),
     );
   }
 
@@ -156,7 +157,7 @@ class HomeApiRepository implements FieldHomeRepository {
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     return HomeJournalSummary(
       id: FieldApiMapping.idOf(raw.id, 'journals[].id'),
-      businessDate: FieldApiMapping.businessDateOf(day),
+      businessDate: clock.time.parseDate(day, field: 'journals[].date'),
       text: decoded.body,
     );
   }

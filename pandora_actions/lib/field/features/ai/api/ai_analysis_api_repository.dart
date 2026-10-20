@@ -1,5 +1,6 @@
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
@@ -34,13 +35,17 @@ typedef _ReportRead = ({
 /// 说成本次结果，也不会覆盖旧报告日期。共享层返回普通 JSON，本适配器逐层
 /// 用生成 DTO 的 `fromJson` 转换并验证数组形状。
 class AiAnalysisApiRepository implements AiAnalysisRepository {
-  const AiAnalysisApiRepository(this.api);
+  AiAnalysisApiRepository(this.api, {BusinessTime? time})
+    : time = time ?? BusinessTime.fromEnvironment();
 
   final FieldApi api;
 
+  /// 统一业务时区编解码。
+  final BusinessTime time;
+
   @override
   Future<AiAnalysisSnapshot> load({required DateTime now}) async {
-    final DateTime businessToday = FieldApiMapping.businessToday(now);
+    final DateTime businessToday = time.dateOfInstant(now);
     final Future<_ReportRead> reportFuture = _readReport(businessToday);
     final Future<List<AiTaskRecord>> tasksFuture = _readTasks();
     final Future<List<AiJournalRecord>> journalsFuture = _readJournals(
@@ -91,7 +96,7 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
     final Object? raw = await api.invoke(
       (client, authorization) => client.apiAiReportsGet(
         authorization: authorization,
-        date: FieldApiMapping.isoDate(day),
+        date: time.dateToApi(day),
       ),
     );
     final gen.ReportReadResult data =
@@ -121,7 +126,7 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
         );
       }
       report = AiReport(
-        reportDate: _dayOf(data.reportDate!),
+        reportDate: _dayOfDate(data.reportDate!),
         portrait: data.report!.portrait,
         recentAdvice: data.report!.recentAdvice,
         careerAdvice: data.report!.careerAdvice,
@@ -136,7 +141,9 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
                 '本次报告生成失败，日志原文已保存。',
             code: attempt?.outcome,
             // failedAt 只采用尝试自身时间；没有就不猜查询日。
-            failedAt: attempt?.at == null ? null : _dayOf(attempt!.at!),
+            failedAt: attempt?.at == null
+                ? null
+                : _dayOfInstant(time.parseInstant(attempt!.at!)),
           )
         : null;
     return (
@@ -207,8 +214,8 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
             id: id,
             title: task.name ?? '',
             status: status,
-            startAt: _businessInstant(task.startTime),
-            dueAt: _businessInstant(task.endTime),
+            startAt: _wall(task.startTime),
+            dueAt: _wall(task.endTime),
           ),
         );
       }
@@ -224,15 +231,15 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
 
   Future<List<AiJournalRecord>> _readJournals(DateTime today) async {
     final int creatorId = FieldApiMapping.requireUserId(api);
-    final DateTime first = DateTime(today.year, today.month, 1);
+    final DateTime first = DateTime.utc(today.year, today.month, 1);
     final List<AiJournalRecord> records = <AiJournalRecord>[];
     for (int page = 0; page < 100; page++) {
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiJournalsGet(
           authorization: authorization,
           creatorId: creatorId,
-          start: FieldApiMapping.isoDate(first),
-          end: FieldApiMapping.isoDate(today),
+          start: time.dateToApi(first),
+          end: time.dateToApi(today),
           page: page,
           size: 100,
         ),
@@ -263,22 +270,16 @@ class AiAnalysisApiRepository implements AiAnalysisRepository {
     throw AppFailure.backendUnavailable(message: '本月日志较多，暂时无法完整读取 AI 客观数据。');
   }
 
-  AiDay _dayOf(DateTime value) => AiDay(value.year, value.month, value.day);
+  AiDay _dayOfDate(DateTime value) {
+    final DateTime date = time.parseDate(value, field: 'reportDate');
+    return AiDay(date.year, date.month, date.day);
+  }
 
-  /// 后端 `LocalDateTime` 是东八区墙上时间；客观数据的月份归属需要真实
-  /// 时刻，因此按固定 +08:00 还原为 UTC，供现有东八区月份判定使用。
-  DateTime? _businessInstant(DateTime? wall) {
-    if (wall == null) return null;
-    final DateTime asUtcWall = DateTime.utc(
-      wall.year,
-      wall.month,
-      wall.day,
-      wall.hour,
-      wall.minute,
-      wall.second,
-      wall.millisecond,
-      wall.microsecond,
-    );
-    return asUtcWall.subtract(const Duration(hours: 8));
+  AiDay _dayOfInstant(DateTime wall) => AiDay.fromWall(wall);
+
+  /// API 时刻 → 业务墙钟；客观数据的月份归属直接使用墙钟组件。
+  DateTime? _wall(DateTime? instant) {
+    if (instant == null) return null;
+    return time.parseInstant(instant);
   }
 }

@@ -57,13 +57,16 @@ public class TeamService {
 
     private final UserLifecycleLockPort userLifecycleLock;
 
+    private final RelationLifecycleService relationLifecycle;
+
     public TeamService(TeamRepository teamRepository,
                        DepartmentService departmentService,
                        UserDepartmentService userDepartmentService,
                        UserFacts userFacts,
                        PermissionService permissions,
                        CurrentOperatorProvider currentOperatorProvider,
-                       UserLifecycleLockPort userLifecycleLock) {
+                       UserLifecycleLockPort userLifecycleLock,
+                       RelationLifecycleService relationLifecycle) {
         this.teamRepository = teamRepository;
         this.departmentService = departmentService;
         this.userDepartmentService = userDepartmentService;
@@ -71,6 +74,7 @@ public class TeamService {
         this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
         this.userLifecycleLock = userLifecycleLock;
+        this.relationLifecycle = relationLifecycle;
     }
 
     /**
@@ -177,15 +181,27 @@ public class TeamService {
         return toDetail(teamRepository.save(team));
     }
 
-    /** 逻辑删除团队；不改属、不物理删除，也不牵连用户或团队成员关系记录。 */
+    /**
+     * 逻辑删除团队；不改属、不物理删除团队或用户，但同事务失效有效成员关系。
+     *
+     * <p>先锁团队所属部门再校验负责人：团队成员新增也以该部门行为串行化点。
+     * 不先锁部门就只停用团队，会在“新增已读到旧团队、停用已提交”的窗口里留下
+     * 指向已停用团队的有效关系。
+     */
     @Transactional
     public void deleteTeam(Integer teamId) {
         UserFact actor = currentOperatorProvider.currentOperator();
+        Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "团队不存在"));
+        Department department = departmentService.lockEnabledDepartment(deptId);
         Team team = requireEnabledTeam(teamId);
-        Department department = departmentService.requireEnabledDepartment(team.getDeptId());
+        if (!Objects.equals(team.getDeptId(), deptId)) {
+            throw new BusinessException("NOT_FOUND", 404, "团队不存在");
+        }
         requireTeamMaintenance(actor, team, department);
         team.setStatus(RecordStatus.DISABLED);
         teamRepository.save(team);
+        relationLifecycle.disableTeamRelationsForTeam(teamId);
     }
 
     /**

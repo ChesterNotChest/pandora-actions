@@ -339,6 +339,9 @@ TaskEditAssessment assessTaskEdit({
 }
 
 /// 新建任务的评估：任一公司成员都可以创建（不因职位高低被排除）。
+///
+/// 字段校验由提交入口统一执行：校验失败时给出字段错误并**不触达** repository，
+/// 因此这里不提前禁用按钮，避免用户看不到提交后的字段定位。
 TaskEditAssessment assessTaskCreate({required TaskActor? actor}) {
   if (actor == null) {
     return const TaskEditAssessment.blocked(AdminTaskPolicy.missingActorReason);

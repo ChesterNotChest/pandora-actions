@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 
@@ -27,6 +28,7 @@ class JournalReadPage extends StatefulWidget {
     this.repository,
     this.navigator,
     this.clock,
+    this.businessTime,
   });
 
   /// 与 `JournalDetailPage({required String id})` 等价的命名构造。
@@ -36,6 +38,7 @@ class JournalReadPage extends StatefulWidget {
     this.repository,
     this.navigator,
     this.clock,
+    this.businessTime,
   }) : journalId = id;
 
   /// 目标日志标识。
@@ -50,6 +53,9 @@ class JournalReadPage extends StatefulWidget {
   /// 业务时钟，传给阅读控制器。
   final JournalClock? clock;
 
+  /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
+  final BusinessTime? businessTime;
+
   @override
   State<JournalReadPage> createState() => _JournalReadPageState();
 }
@@ -58,6 +64,8 @@ class _JournalReadPageState extends State<JournalReadPage> {
   late final JournalNavigator _navigator =
       widget.navigator ?? const RouteJournalNavigator();
   late final JournalClock _clock = widget.clock ?? const SystemJournalClock();
+  late final BusinessTime _businessTime =
+      widget.businessTime ?? BusinessTime.fromEnvironment();
 
   JournalRepository? _repository;
   JournalReadController? _read;
@@ -83,6 +91,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
         repository: repository,
         journalId: widget.journalId,
         clock: _clock,
+        businessTime: _businessTime,
       );
       _started = false;
     }
@@ -274,6 +283,7 @@ class JournalDetailPage extends StatelessWidget {
     this.repository,
     this.navigator,
     this.clock,
+    this.businessTime,
   });
 
   /// 目标日志标识。
@@ -288,11 +298,15 @@ class JournalDetailPage extends StatelessWidget {
   /// 时钟。
   final JournalClock? clock;
 
+  /// 业务时区；省略时读取构建配置。
+  final BusinessTime? businessTime;
+
   @override
   Widget build(BuildContext context) => JournalReadPage(
     journalId: id,
     repository: repository,
     navigator: navigator,
     clock: clock,
+    businessTime: businessTime,
   );
 }

@@ -12,6 +12,7 @@ import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -72,11 +73,11 @@ class UserAgeHttpBoundaryTest {
         };
         UserService service = new UserService(users, permissions, ignored -> {
         }, affiliations, ignored -> {
-        }, ignored -> {
-        });
+        }, new FakeUserDepartureRelations());
+        RelationReadGate readGate = org.mockito.Mockito.mock(RelationReadGate.class);
         mvc = MockMvcBuilders.standaloneSetup(
-                        new UserController(permissions, service),
-                        new ProfileController(permissions, service))
+                        new UserController(permissions, service, readGate),
+                        new ProfileController(permissions, service, readGate))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

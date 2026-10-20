@@ -13,6 +13,7 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,9 +24,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -52,6 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 对外的样子」。
  */
 @WebMvcTest(controllers = TaskUserController.class)
+@Import(com.pandora.server.controller.ApiTimeJsonConfig.class)
 class TaskUserApiTest {
 
     private static final long 员工 = 5L;
@@ -64,8 +67,8 @@ class TaskUserApiTest {
             TaskStatus.IN_PROGRESS,
             TaskSource.PERSONAL,
             员工,
-            LocalDateTime.of(2026, 10, 1, 9, 0),
-            LocalDateTime.of(2026, 10, 5, 9, 0));
+            Instant.parse("2026-10-01T01:00:00Z"),
+            Instant.parse("2026-10-05T01:00:00Z"));
 
     @Autowired
     private MockMvc mockMvc;
@@ -78,6 +81,9 @@ class TaskUserApiTest {
 
     @MockitoBean
     private PermissionService permissions;
+
+    @MockitoBean
+    private RelationReadGate relationReadGate;
 
     @BeforeEach
     void authenticate() {
@@ -115,7 +121,7 @@ class TaskUserApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].id").value(1))
-                .andExpect(jsonPath("$.data[0].endTime").value("2026-10-05T09:00:00"));
+                .andExpect(jsonPath("$.data[0].endTime").value("2026-10-05T01:00:00.000Z"));
 
         verify(taskUserService).upcomingHome(员工);
         verify(taskUserService, org.mockito.Mockito.never()).homeTopTen(员工);
@@ -183,10 +189,10 @@ class TaskUserApiTest {
                 TaskStatus.PENDING_REVIEW,
                 TaskSource.PERSONAL,
                 员工,
-                LocalDateTime.of(2026, 10, 1, 9, 0),
-                LocalDateTime.of(2026, 10, 5, 9, 0),
+                Instant.parse("2026-10-01T01:00:00Z"),
+                Instant.parse("2026-10-05T01:00:00Z"),
                 null,
-                LocalDateTime.of(2026, 10, 1, 9, 0),
+                Instant.parse("2026-10-01T01:00:00Z"),
                 List.of(2L));
         when(taskService.replaceAssignees(anyLong(), anyLong(), anyList())).thenReturn(detail);
 

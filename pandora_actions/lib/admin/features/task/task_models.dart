@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/task/task_text_limits.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -388,6 +389,14 @@ class TaskDraft {
     final Map<TaskFormField, String> errors = <TaskFormField, String>{};
     if (trimmedName.isEmpty) {
       errors[TaskFormField.name] = '任务名称不能为空。';
+    }
+    final String? nameOverflow = TaskTextLimits.nameOverflowError(name);
+    if (nameOverflow != null) {
+      errors[TaskFormField.name] = nameOverflow;
+    }
+    final String? detailOverflow = TaskTextLimits.detailOverflowError(detail);
+    if (detailOverflow != null) {
+      errors[TaskFormField.detail] = detailOverflow;
     }
     if (endAt.isBefore(startAt)) {
       errors[TaskFormField.endAt] = '截止时间不能早于开始时间。';

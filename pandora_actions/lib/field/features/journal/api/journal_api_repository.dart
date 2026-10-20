@@ -1,5 +1,6 @@
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
@@ -24,17 +25,24 @@ import 'journal_content_codec.dart';
 /// 共享 `BackendApi.invoke` 返回普通 JSON；这里逐层调用生成 DTO 的
 /// `fromJson`，任何形状错误都让读取失败而不是过滤成空。
 class JournalApiRepository implements JournalRepository {
-  JournalApiRepository(this.api, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  JournalApiRepository(
+    this.api, {
+    DateTime Function()? clock,
+    BusinessTime? time,
+  }) : _clock = clock ?? DateTime.now,
+       time = time ?? BusinessTime.fromEnvironment();
 
   final FieldApi api;
   final DateTime Function() _clock;
+
+  /// 统一业务时区编解码。
+  final BusinessTime time;
 
   /// 历史查询下界。后端日期范围是必填项，没有“无起点”读取；使用 MySQL
   /// DATE 支持的最早日期，而不是把“全部历史”猜成最近一年。
   static const String historyStart = '1000-01-01';
 
-  DateTime get _today => FieldApiMapping.businessToday(_clock());
+  DateTime get _today => time.dateOfInstant(_clock());
 
   int get _creatorId => FieldApiMapping.requireUserId(api);
 
@@ -42,7 +50,7 @@ class JournalApiRepository implements JournalRepository {
   Future<JournalEntry?> loadTodayJournal() async {
     try {
       final DateTime today = _today;
-      final String date = FieldApiMapping.isoDate(today);
+      final String date = time.dateToApi(today);
       final gen.PageResultJournalView page = await _page(
         creatorId: _creatorId,
         start: date,
@@ -91,7 +99,7 @@ class JournalApiRepository implements JournalRepository {
       final gen.PageResultJournalView page = await _page(
         creatorId: _creatorId,
         start: historyStart,
-        end: FieldApiMapping.isoDate(_today),
+        end: time.dateToApi(_today),
         page: pageIndex,
         size: limit,
       );
@@ -210,7 +218,7 @@ class JournalApiRepository implements JournalRepository {
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     return JournalEntry(
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
-      businessDate: FieldApiMapping.businessDateOf(date),
+      businessDate: time.parseDate(date, field: 'journals[].date'),
       body: decoded.body,
       references: decoded.references,
     );
@@ -227,7 +235,7 @@ class JournalApiRepository implements JournalRepository {
     final String preview = decoded.body;
     return JournalSummary(
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
-      businessDate: FieldApiMapping.businessDateOf(date),
+      businessDate: time.parseDate(date, field: 'journals[].date'),
       preview: preview,
     );
   }
@@ -241,10 +249,10 @@ class JournalApiRepository implements JournalRepository {
       unknownStatusLabel: task.status?.value,
       startDate: task.startTime == null
           ? null
-          : FieldApiMapping.businessDateOf(task.startTime!),
+          : time.dateOfApiInstant(task.startTime!, field: 'tasks[].startTime'),
       endDate: task.endTime == null
           ? null
-          : FieldApiMapping.businessDateOf(task.endTime!),
+          : time.dateOfApiInstant(task.endTime!, field: 'tasks[].endTime'),
     );
   }
 

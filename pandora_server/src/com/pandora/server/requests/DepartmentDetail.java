@@ -1,6 +1,6 @@
 package com.pandora.server.requests;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 单部门读取的详细内容：在摘要之上补充该场景需要的说明性内容。
@@ -18,6 +18,6 @@ public record DepartmentDetail(
         Long leaderId,
         String leaderName,
         String status,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
 }

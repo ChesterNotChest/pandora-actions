@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +36,9 @@ import java.util.Optional;
 public interface TaskUserRepository extends Repository<TaskUser, Long> {
 
     TaskUser save(TaskUser relation);
+
+    /** 全量读取，仅供内部授权事实变化后的重算使用。 */
+    List<TaskUser> findAll();
 
     /**
      * 按任务读取全部关系行，<b>包含已失效的</b>。
@@ -67,6 +70,27 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
     @Query("UPDATE TaskUser tu SET tu.displayOrder = null "
             + "WHERE tu.userId = :userId AND tu.displayOrder IS NOT NULL")
     int clearDisplayOrders(@Param("userId") Long userId);
+
+    /**
+     * 任务生命周期终止时联动失效该任务的全部有效关系，并清空展示顺序。
+     *
+     * <p>删除任务不是“只让读取看不到”：关系行必须同事务停用，否则个人十大名单
+     * 会继续保留不可见条目的顺序槽。只更新有效行，历史失效行不重写。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE TaskUser tu SET tu.disabled = true, tu.displayOrder = null "
+            + "WHERE tu.taskId = :taskId AND tu.disabled = false")
+    int disableActiveByTaskId(@Param("taskId") Long taskId);
+
+    /**
+     * 用户失去有效身份时联动失效其全部有效任务关系，并清空展示顺序。
+     *
+     * <p>与离职清理共用；只处理有效行，重复调用幂等。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE TaskUser tu SET tu.disabled = true, tu.displayOrder = null "
+            + "WHERE tu.userId = :userId AND tu.disabled = false")
+    int disableActiveByUserId(@Param("userId") Long userId);
 
     /**
      * 写入一条关系的展示顺序，返回受影响行数。
@@ -151,7 +175,7 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
             + "ORDER BY t.endTime ASC, t.id ASC")
     List<Task> findUpcomingAssignedTasksOrderedByDeadline(
             @Param("userId") Long userId,
-            @Param("from") LocalDateTime from,
+            @Param("from") Instant from,
             Pageable pageable);
 
     /**
@@ -170,6 +194,6 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
     List<Task> findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
             @Param("userId") Long userId,
             @Param("creatorIds") Collection<Long> creatorIds,
-            @Param("from") LocalDateTime from,
+            @Param("from") Instant from,
             Pageable pageable);
 }

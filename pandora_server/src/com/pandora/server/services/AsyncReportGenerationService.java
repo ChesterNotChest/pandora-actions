@@ -17,7 +17,7 @@ import java.util.concurrent.RejectedExecutionException;
 /**
  * 把已提交日志投递为真实后台报告任务，HTTP 不等待模型。
  *
- * <p>原文事务已由日志模块提交；这里只做内存 attempt 标记与有界队列投递。
+ * <p>原文事务已由日志模块提交；这里只做持久化 attempt 标记与有界队列投递。
  * 成功投递返回 {@code accepted=true / IN_PROGRESS}，不代表生成完成。队列拒绝
  * 或投递异常记录 {@code FAILED} 并返回 {@code accepted=false}；已保存日志不会
  * 回滚。后台任务自身异常在任务内收口，不抛回请求线程。

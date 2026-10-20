@@ -1,7 +1,11 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.repositories.TeamRepository;
+import com.pandora.server.repositories.UserTeamRepository;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
@@ -9,10 +13,12 @@ import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.ApiException;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.OrganizationFacts;
 import com.pandora.server.services.PermissionCriteria;
+import com.pandora.server.services.RelationLifecycleService;
+import com.pandora.server.services.ServerClock;
 import com.pandora.server.services.TaskActorFacts;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewPolicy;
@@ -37,11 +43,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -91,7 +99,7 @@ class TaskClosedLifecycleSqliteTest {
     private static final long EMPLOYEE = 5L;
 
     private static final String DATABASE_URL = "jdbc:sqlite:file:task-q109-"
-            + UUID.randomUUID() + "?mode=memory&cache=shared";
+            + UUID.randomUUID() + "?mode=memory&cache=shared&busy_timeout=10000";
 
     @DynamicPropertySource
     static void sqliteDatabase(DynamicPropertyRegistry registry) {
@@ -141,8 +149,9 @@ class TaskClosedLifecycleSqliteTest {
         service.disable(EMPLOYEE, taskId);
 
         assertTrue(tasks.findByIdAndDisabledFalse(taskId).isEmpty(), "删除后任务不再可见");
-        assertEquals(List.of(TEAM_LEAD), relationUserIds(taskId),
-                "逻辑删除任务不物理删除关系行");
+        TaskUser relation = relations.findByTaskIdAndUserId(taskId, TEAM_LEAD).orElseThrow();
+        assertTrue(relation.isDisabled(), "逻辑删除任务不物理删除关系行，但必须置失效");
+        assertNull(relation.getDisplayOrder());
     }
 
     private long seedClosedTask() {
@@ -171,13 +180,31 @@ class TaskClosedLifecycleSqliteTest {
                 .toList();
     }
 
-    private static LocalDateTime at(int day) {
-        return LocalDateTime.of(2026, 10, day, 9, 0);
+    private static Instant at(int day) {
+        return LocalDateTime.of(2026, 10, day, 9, 0).toInstant(ZoneOffset.ofHours(8));
     }
 
     private static void assertCode(ErrorCode expected, Runnable action) {
         ApiException failure = assertThrows(ApiException.class, action::run);
         assertEquals(expected, failure.getCode());
+    }
+
+    @Test
+    @DisplayName("SQLite：任务删除同事务停用 task_user 并清空 displayOrder")
+    void taskDeletionInvalidatesRelationsAndClearsDisplayOrder() {
+        long taskId = seedClosedTask();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            TaskUser relation = relations.findByTaskIdAndUserId(taskId, TEAM_LEAD).orElseThrow();
+            relation.showAt(1);
+            relations.save(relation);
+        });
+
+        service.disable(EMPLOYEE, taskId);
+
+        TaskUser relation = relations.findByTaskIdAndUserId(taskId, TEAM_LEAD).orElseThrow();
+        assertTrue(relation.isDisabled(), "任务删除必须同事务停用关系，不能只靠读取过滤");
+        assertNull(relation.getDisplayOrder(), "失效同时释放个人名单顺序槽");
+        assertTrue(tasks.findByIdAndDisabledFalse(taskId).isEmpty());
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -190,8 +217,8 @@ class TaskClosedLifecycleSqliteTest {
         }
 
         @Bean
-        BusinessDate businessDate(Clock clock) {
-            return new BusinessDate(clock, "+08:00");
+        BusinessTime businessTime(Clock clock) {
+            return new BusinessTime(clock, ServerClock.parseBusinessOffset("+08:00"));
         }
 
         @Bean
@@ -232,12 +259,35 @@ class TaskClosedLifecycleSqliteTest {
         }
 
         @Bean
+        UserLifecycleLockPort userLifecycleLock() {
+            return ignored -> {
+            };
+        }
+
+        @Bean
+        RelationLifecycleService relationLifecycle(TaskUserRepository relations,
+                                                   TaskRepository tasks,
+                                                   TaskPermission permission,
+                                                   PermissionCriteria criteria,
+                                                   TaskActorFacts actors) {
+            return new RelationLifecycleService(
+                    relations,
+                    org.mockito.Mockito.mock(UserTeamRepository.class),
+                    tasks,
+                    org.mockito.Mockito.mock(TeamRepository.class),
+                    org.mockito.Mockito.mock(DepartmentRepository.class),
+                    permission, criteria, actors);
+        }
+
+        @Bean
         TaskUserService taskUserService(TaskUserRepository relations,
                                         TaskRepository tasks,
                                         TaskPermission permission,
                                         OrganizationFacts organization,
-                                        BusinessDate businessDate) {
-            return new TaskUserService(relations, tasks, permission, organization, businessDate);
+                                        BusinessTime businessTime,
+                                        UserLifecycleLockPort userLifecycleLock) {
+            return new TaskUserService(
+                    relations, tasks, permission, organization, businessTime, userLifecycleLock);
         }
 
         @Bean
@@ -246,8 +296,10 @@ class TaskClosedLifecycleSqliteTest {
                                 TaskActorFacts actors,
                                 TaskReviewPolicy reviewPolicy,
                                 TaskUserService taskUserService,
-                                Clock clock) {
-            return new TaskService(tasks, permission, actors, reviewPolicy, taskUserService, clock);
+                                RelationLifecycleService relationLifecycle,
+                                BusinessTime businessTime) {
+            return new TaskService(
+                    tasks, permission, actors, reviewPolicy, taskUserService, relationLifecycle, businessTime);
         }
     }
 }

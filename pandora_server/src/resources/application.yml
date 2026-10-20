@@ -39,7 +39,16 @@ spring:
       # 实体与表结构不一致时启动失败，而不是静默通过。
       # 见 design.md 决策 D5。
       ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          # 所有 JDBC 时刻按 UTC 绑定/读取，不依赖 JVM 或数据库会话默认时区。
+          time_zone: UTC
     open-in-view: false
+
+  jackson:
+    # 时刻统一输出带 Z 的 ISO-8601；具体格式由 ApiTimeJsonConfig 固定 3 位小数。
+    time-zone: UTC
 
   flyway:
     enabled: true

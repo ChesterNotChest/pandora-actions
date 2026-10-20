@@ -81,13 +81,13 @@ public interface AIReportRepository extends LogicalRepository<AIReport, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "insert into ai_report "
             + "(holder_id, report_date, report_content, source_digest, status, created_at, updated_at) "
-            + "select :holderId, :reportDate, :reportContent, :sourceDigest, 'ENABLED', now(6), now(6) "
+            + "select :holderId, :reportDate, :reportContent, :sourceDigest, 'ENABLED', now(3), now(3) "
             // 逐字节比较：库的排序规则是 utf8mb4_unicode_ci，直接用 `=` 会忽略大小写、
             // 重音与尾随空格 —— 那时「只改了大小写」的旧结果会被当成当前原文写回去。
             + "from journal j where j.id = :journalId and j.content = cast(:journalContent as binary) "
             + "on duplicate key update "
             + "report_content = values(report_content), source_digest = values(source_digest), "
-            + "status = 'ENABLED', updated_at = now(6)", nativeQuery = true)
+            + "status = 'ENABLED', updated_at = now(3)", nativeQuery = true)
     int writeIfSourceCurrent(@Param("holderId") Long holderId,
             @Param("reportDate") LocalDate reportDate,
             @Param("reportContent") String reportContent,

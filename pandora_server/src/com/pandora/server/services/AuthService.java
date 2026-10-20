@@ -189,7 +189,7 @@ public class AuthService {
     }
 
     private Instant expiresAt(AuthSession session) {
-        return session.getExpiresAt().atZone(clock.getZone()).toInstant();
+        return session.getExpiresAt();
     }
 
     private BusinessException fail(String source, String account) {

@@ -4,6 +4,7 @@ import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserService;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,10 +36,14 @@ public class UserController {
 
     private final PermissionService permissions;
     private final UserService userService;
+    private final RelationReadGate relationReadGate;
 
-    public UserController(PermissionService permissions, UserService userService) {
+    public UserController(PermissionService permissions,
+                          UserService userService,
+                          RelationReadGate relationReadGate) {
         this.permissions = permissions;
         this.userService = userService;
+        this.relationReadGate = relationReadGate;
     }
 
     /**
@@ -86,7 +91,10 @@ public class UserController {
     public ApiResponse<UserDtos.Detail> detail(
             @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable Long userId) {
-        return ApiResponse.ok(userService.detail(permissions.currentActor(token), userId));
+        var actor = permissions.currentActor(token);
+        // 先重算当前操作者自己的关系，避免在未授权查看目标前写目标的数据。
+        relationReadGate.reconcileBeforeRead(actor.id());
+        return ApiResponse.ok(userService.detail(actor, userId));
     }
 
     /**

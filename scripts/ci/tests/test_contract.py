@@ -16,6 +16,8 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(database_environment(source)['DB_PASSWORD'], '')
         source['SPRING_DATASOURCE_URL'] = 'jdbc:mysql://production/pandora'
         self.assertIn('/pandora_ci?', database_environment(source)['SPRING_DATASOURCE_URL'])
+        self.assertIn('connectionTimeZone=UTC', database_environment(source)['SPRING_DATASOURCE_URL'])
+        self.assertIn('forceConnectionTimeZoneToSession=true', database_environment(source)['SPRING_DATASOURCE_URL'])
         source['CI_DB_PASSWORD'] = 'test-only'
         self.assertEqual(database_environment(source)['DB_PASSWORD'], 'test-only')
         for name in ['pandora', 'pandora_test', 'pandora_ci/other', '']:

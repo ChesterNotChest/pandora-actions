@@ -7,7 +7,7 @@
 spring:
   datasource:
     # characterEncoding 取 Java 字符集名 UTF-8（非 MySQL 的 utf8mb4），详见 dev 配置中的说明。
-    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME}?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&sslMode=REQUIRED
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME}?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=REQUIRED
     username: ${DB_USER}
     password: ${DB_PASSWORD}
     hikari:

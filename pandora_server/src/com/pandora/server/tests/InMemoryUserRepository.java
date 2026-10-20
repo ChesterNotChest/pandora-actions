@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.UserListRow;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
@@ -8,7 +9,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,10 +38,10 @@ class InMemoryUserRepository implements UserRepository {
         if (EntityIds.read(entity, "id") == null) {
             EntityIds.assign(entity, "id", sequence.incrementAndGet());
             // 建库时由 DEFAULT CURRENT_TIMESTAMP 盖章，这里照着做。
-            EntityIds.assign(entity, "createdAt", LocalDateTime.now());
+            EntityIds.assign(entity, "createdAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         }
         // updated_at 随更新自动刷新的行为也照搬。
-        EntityIds.assign(entity, "updatedAt", LocalDateTime.now());
+        EntityIds.assign(entity, "updatedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         byId.put(EntityIds.read(entity, "id"), entity);
         return entity;
     }
@@ -92,8 +94,8 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
-    public Page<User> findByStatusFilterAndKeyword(boolean allStatuses, AccountStatus status,
-                                                   String keyword, Pageable pageable) {
+    public Page<UserListRow> findByStatusFilterAndKeyword(boolean allStatuses, AccountStatus status,
+                                                          String keyword, Pageable pageable) {
         statusKeywordCalls++;
         String needle = unescapeLike(keyword == null ? "" : keyword).toLowerCase(Locale.ROOT);
         List<User> matched = byId.values().stream()
@@ -104,11 +106,26 @@ class InMemoryUserRepository implements UserRepository {
                         || containsIgnoreCase(user.getPhone(), needle))
                 .sorted(Comparator.comparing(User::getId))
                 .toList();
-        return page(matched, pageable);
+        return page(matched, pageable).map(UserListRow::of);
     }
 
     int statusKeywordCalls() {
         return statusKeywordCalls;
+    }
+
+    @Override
+    public Page<UserListRow> searchByStatus(AccountStatus status, String keyword, Pageable pageable) {
+        String wanted = keyword.toLowerCase();
+        List<User> matched = byId.values().stream()
+                .filter(user -> user.getStatus() == status)
+                .filter(user -> user.getUsername().toLowerCase().contains(wanted)
+                        || user.getRealName().toLowerCase().contains(wanted)
+                        || (user.getPhone() != null && user.getPhone().toLowerCase().contains(wanted)))
+                .sorted(Comparator.comparing(User::getId))
+                .toList();
+        int from = Math.min(pageable.getPageNumber() * pageable.getPageSize(), matched.size());
+        int to = Math.min(from + pageable.getPageSize(), matched.size());
+        return new PageImpl<>(matched.subList(from, to), pageable, matched.size()).map(UserListRow::of);
     }
 
     @Override

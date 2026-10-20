@@ -6,6 +6,7 @@ import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
+import com.pandora.server.requests.UserListRow;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -121,6 +122,8 @@ public class UserService {
      * 条件 AND。关键词先 trim，缺省/空白不限制内容；{@code %}/{@code _} 由
      * {@link #escapeLike(String)} 转成字面量，不进入正则或通配符语义。
      *
+     * <p>列表只取摘要投影 {@link UserListRow}，不把完整用户实体载入持久化上下文。
+     *
      * @param actor   操作者
      * @param page    页码，从 0 起
      * @param size    页大小
@@ -143,7 +146,7 @@ public class UserService {
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 // 排序以主键兜底：同一职位的人很多，只按职位排会让跨页顺序漂移。
                 Sort.by(Sort.Direction.ASC, "id"));
-        Page<User> found = userRepository.findByStatusFilterAndKeyword(
+        Page<UserListRow> found = userRepository.findByStatusFilterAndKeyword(
                 filter.allStatuses(), filter.status(), escapeLike(content), request);
         return PageResult.of(found.getContent().stream().map(UserService::toSummary).toList(),
                 request.getPageNumber(), request.getPageSize(), found.getTotalElements());
@@ -227,11 +230,12 @@ public class UserService {
         // 先完成全部校验，再写实体：字段非法或组织兼容性不满足时，不能留下
         // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
         Position wanted = request.position() == null ? null : parsePosition(request.position());
+        boolean positionChanged = wanted != null && wanted != target.getPosition();
         if (wanted != null) {
-            if (actor.role() != Role.ADMIN && wanted != target.getPosition()) {
+            if (actor.role() != Role.ADMIN && positionChanged) {
                 throw BusinessException.forbidden();
             }
-            if (wanted != target.getPosition()
+            if (positionChanged
                     && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
                 throw BusinessException.invalid("position",
                         "该职位与已有组织归属（成员上限或负责人精确职位）不兼容，"
@@ -258,7 +262,13 @@ public class UserService {
         if (request.mbti() != null) {
             target.setMbti(mbti);
         }
-        return toDetail(userRepository.save(target));
+        UserDtos.Detail saved = toDetail(userRepository.save(target));
+        if (positionChanged) {
+            // 仍在用户行锁事务内：按当前权限矩阵重算该用户的关系可见性。
+            // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
+            departureRelations.reconcileViewRelationsAfterPositionChange(userId);
+        }
+        return saved;
     }
 
     /**
@@ -550,16 +560,16 @@ public class UserService {
         return trimmed;
     }
 
-    private static UserDtos.Summary toSummary(User user) {
+    private static UserDtos.Summary toSummary(UserListRow user) {
         return new UserDtos.Summary(
-                user.getId(),
-                user.getUsername(),
-                user.getRealName(),
-                user.getAge(),
-                user.getPosition() == null ? null : user.getPosition().label(),
-                user.getPhone(),
-                user.getMbti(),
-                user.getStatus().name());
+                user.id(),
+                user.username(),
+                user.realName(),
+                user.age(),
+                user.position() == null ? null : user.position().label(),
+                user.phone(),
+                user.mbti(),
+                user.status().name());
     }
 
     private UserDtos.Detail toDetail(User user) {

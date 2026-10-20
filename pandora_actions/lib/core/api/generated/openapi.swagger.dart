@@ -8788,6 +8788,7 @@ extension $TaskSubmissionResponseExtension on TaskSubmissionResponse {
 @JsonSerializable(explicitToJson: true)
 class TaskSummaryResponse {
   const TaskSummaryResponse({
+    this.createdTime,
     this.creatorId,
     this.endTime,
     this.id,
@@ -8803,6 +8804,8 @@ class TaskSummaryResponse {
   static const toJsonFactory = _$TaskSummaryResponseToJson;
   Map<String, dynamic> toJson() => _$TaskSummaryResponseToJson(this);
 
+  @JsonKey(name: 'createdTime')
+  final DateTime? createdTime;
   @JsonKey(name: 'creatorId')
   final int? creatorId;
   @JsonKey(name: 'endTime')
@@ -8831,6 +8834,11 @@ class TaskSummaryResponse {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is TaskSummaryResponse &&
+            (identical(other.createdTime, createdTime) ||
+                const DeepCollectionEquality().equals(
+                  other.createdTime,
+                  createdTime,
+                )) &&
             (identical(other.creatorId, creatorId) ||
                 const DeepCollectionEquality().equals(
                   other.creatorId,
@@ -8861,6 +8869,7 @@ class TaskSummaryResponse {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(createdTime) ^
       const DeepCollectionEquality().hash(creatorId) ^
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(id) ^
@@ -8873,6 +8882,7 @@ class TaskSummaryResponse {
 
 extension $TaskSummaryResponseExtension on TaskSummaryResponse {
   TaskSummaryResponse copyWith({
+    DateTime? createdTime,
     int? creatorId,
     DateTime? endTime,
     int? id,
@@ -8882,6 +8892,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     enums.TaskSummaryResponseStatus? status,
   }) {
     return TaskSummaryResponse(
+      createdTime: createdTime ?? this.createdTime,
       creatorId: creatorId ?? this.creatorId,
       endTime: endTime ?? this.endTime,
       id: id ?? this.id,
@@ -8893,6 +8904,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
   }
 
   TaskSummaryResponse copyWithWrapped({
+    Wrapped<DateTime?>? createdTime,
     Wrapped<int?>? creatorId,
     Wrapped<DateTime?>? endTime,
     Wrapped<int?>? id,
@@ -8902,6 +8914,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     Wrapped<enums.TaskSummaryResponseStatus?>? status,
   }) {
     return TaskSummaryResponse(
+      createdTime: (createdTime != null ? createdTime.value : this.createdTime),
       creatorId: (creatorId != null ? creatorId.value : this.creatorId),
       endTime: (endTime != null ? endTime.value : this.endTime),
       id: (id != null ? id.value : this.id),

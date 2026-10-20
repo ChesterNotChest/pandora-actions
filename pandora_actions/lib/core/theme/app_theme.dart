@@ -421,21 +421,28 @@ class AppDate {
   static List<String> get weekdayLabels =>
       List<String>.unmodifiable(_weekdayLabels);
 
-  /// 去掉时间部分。页面比较「同一天」统一用它，避免时区/时刻引起的相等判断错误。
+  /// 去掉时间部分，返回 UTC 标记的业务日历日。
+  ///
+  /// 日历日只比较年月日组件，不携带时刻，也不能被 `toLocal()` 重新解释。
+  /// 日期加减一律重新构造年月日，避免夏令时造成 23/25 小时误差。
   static DateTime dateOnly(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
+      DateTime.utc(value.year, value.month, value.day);
 
-  /// 两个时刻是否同一自然日。
+  /// 两个时刻是否同一自然日（只比较年月日组件）。
   static bool isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// 该日期所在周的周一（零时刻）。
+  /// 该日期所在周的周一（业务日历日）。
   static DateTime startOfWeek(DateTime value) {
     final DateTime date = dateOnly(value);
-    return date.subtract(Duration(days: date.weekday - DateTime.monday));
+    return DateTime.utc(
+      date.year,
+      date.month,
+      date.day - (date.weekday - DateTime.monday),
+    );
   }
 
-  /// 该日期所在月的 1 日（零时刻）。
+  /// 该日期所在月的 1 日（业务日历日）。
   static DateTime startOfMonth(DateTime value) =>
-      DateTime(value.year, value.month);
+      DateTime.utc(value.year, value.month);
 }

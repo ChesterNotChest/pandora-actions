@@ -180,6 +180,7 @@ class _FieldAppState extends State<FieldApp> {
         sessionController: session,
         authRepository: _authRepository,
         dataSources: _dataSources,
+        businessTime: _runtime?.businessTime,
       );
       content = FieldPageDependenciesScope(
         dependencies: _dependencies,
@@ -241,6 +242,7 @@ class _FieldAppState extends State<FieldApp> {
                 assigneeDirectory:
                     _dependencies.assigneeDirectory ??
                     const UnavailableTaskAssigneeDirectory(),
+                businessTime: _runtime?.businessTime,
                 onBack: () => context.pop(),
                 onCreated: (view) => context.pushReplacement(
                   FieldRoutes.taskDetailPath(view.id),

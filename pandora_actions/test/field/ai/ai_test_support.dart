@@ -138,8 +138,8 @@ AiTaskRecord taskRecord({
   );
 }
 
-/// 东八区某日的时刻（取当日 09:00 +08:00 作为业务时刻）。
-DateTime instantOn(AiDay day) => DateTime.utc(day.year, day.month, day.day, 1);
+/// 业务时区某日的业务墙钟（取当日 09:00，组件为业务墙钟）。
+DateTime instantOn(AiDay day) => DateTime.utc(day.year, day.month, day.day, 9);
 
 AiJournalRecord journalRecord(String id, AiDay day) =>
     AiJournalRecord(id: id, date: day);

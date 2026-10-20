@@ -26,6 +26,7 @@ class PaperTextField extends StatefulWidget {
     this.maxLines = 1,
     this.minLines,
     this.maxLength,
+    this.counterText,
     this.validator,
     this.autovalidateMode = AutovalidateMode.disabled,
     this.inputFormatters,
@@ -54,6 +55,12 @@ class PaperTextField extends StatefulWidget {
   final int? maxLines;
   final int? minLines;
   final int? maxLength;
+
+  /// 显式附带的计数文字（如 `12/200`）。
+  ///
+  /// 用于按 UTF-16 码元展示任务文本上限；调用方不得用 [maxLength] 代替，
+  /// 因为 Flutter 默认按可见字素计数，口径与 Java/Dart `String.length` 不同。
+  final String? counterText;
 
   /// 返回错误文字；返回 `null` 表示通过。
   final FormFieldValidator<String>? validator;
@@ -150,6 +157,7 @@ class PaperTextFieldState extends State<PaperTextField> {
             errorMaxLines: 3,
             prefixIcon: widget.prefixIcon,
             suffixIcon: widget.suffixIcon,
+            counterText: widget.maxLength == null ? widget.counterText : null,
             counterStyle: text.dense,
           ),
           onChanged: widget.onChanged,

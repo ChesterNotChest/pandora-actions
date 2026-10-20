@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/task/task_text_limits.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -156,19 +157,28 @@ class _AdminTaskFormPanelState extends State<AdminTaskFormPanel> {
               ],
               const SizedBox(height: AppSpace.sm),
               PaperTextField(
+                key: const Key('admin-task-name'),
                 label: '任务名称（必填）',
                 hintText: '例如：完成季度复盘',
                 controller: _name,
-                errorText: controller.errorOfName,
+                counterText: TaskTextLimits.nameCounter(draft.name),
+                errorText:
+                    controller.errorOfName ??
+                    TaskTextLimits.nameOverflowError(draft.name),
                 onChanged: controller.setName,
               ),
               const SizedBox(height: AppSpace.formRow),
               PaperTextField(
+                key: const Key('admin-task-detail'),
                 label: '任务详情',
                 hintText: '目标、范围、交付物等',
                 controller: _detail,
                 maxLines: 5,
                 minLines: 3,
+                counterText: TaskTextLimits.detailCounter(draft.detail),
+                errorText:
+                    controller.errors[TaskFormField.detail] ??
+                    TaskTextLimits.detailOverflowError(draft.detail),
                 onChanged: controller.setDetail,
               ),
               const SizedBox(height: AppSpace.formRow),

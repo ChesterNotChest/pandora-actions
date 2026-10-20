@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import '../domain/journal_day.dart';
 import '../domain/journal_draft.dart';
@@ -108,15 +109,19 @@ class JournalEditorController extends ChangeNotifier {
   JournalEditorController({
     required this.repository,
     this.clock = const SystemJournalClock(),
+    BusinessTime? businessTime,
     this.draftStore,
     this.draftScopeKey = 'anonymous',
-  });
+  }) : businessTime = businessTime ?? BusinessTime.fromEnvironment();
 
   /// 日志读写端口（页面注入；测试用替身，生产未连接时显式失败）。
   final JournalRepository repository;
 
-  /// 业务日时钟（东八区）。
+  /// 业务日时钟（UTC 瞬时来源）。
   final JournalClock clock;
+
+  /// 业务时区编解码（默认读取 `PANDORA_TIME_ZONE`）。
+  final BusinessTime businessTime;
 
   /// 本机草稿保存点：为 null 时草稿只活在当前实例里（测试与纯页面内场景）。
   final JournalDraftStore? draftStore;
@@ -188,7 +193,7 @@ class JournalEditorController extends ChangeNotifier {
 
   /// 此刻的东八区业务日。
   DateTime get currentBusinessDate =>
-      JournalBusinessDay.businessDateOf(clock.now());
+      JournalBusinessDay.businessDateOf(clock.now(), time: businessTime);
 
   /// 是否已跨业务日界。
   bool get hasDayRolledOver =>
@@ -504,7 +509,10 @@ class JournalEditorController extends ChangeNotifier {
     _statusMessage = null;
     _reportMessage = null;
     _lastSubmitStatus = null;
-    _openBusinessDate = JournalBusinessDay.businessDateOf(clock.now());
+    _openBusinessDate = JournalBusinessDay.businessDateOf(
+      clock.now(),
+      time: businessTime,
+    );
     if (previousDay != null) {
       _clearStoredDraft(previousDay);
     }

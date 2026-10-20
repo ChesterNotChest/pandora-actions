@@ -25,8 +25,8 @@ Map<String, Object?> detailJson({
   'phone': phone,
   'mbti': mbti,
   'status': 'ENABLED',
-  'createdAt': '2026-01-01T00:00:00',
-  'updatedAt': '2026-10-01T00:00:00',
+  'createdAt': '2026-01-01T00:00:00.000Z',
+  'updatedAt': '2026-10-01T00:00:00.000Z',
 };
 
 void main() {

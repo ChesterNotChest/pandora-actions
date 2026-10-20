@@ -247,7 +247,7 @@ class BackendAdminGoalRepository implements AdminGoalRepository {
       text: content ?? '',
       creatorId: '$creatorId',
       creatorName: creatorName,
-      lastEditedAt: editedAt,
+      lastEditedAt: _context.businessTime.parseInstant(editedAt),
       status: status,
     );
   }

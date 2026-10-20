@@ -67,10 +67,10 @@ void main() {
     'status': status,
     'source': 'COMPANY',
     'creatorId': 1,
-    'startTime': '2026-10-01T09:00:00',
-    'endTime': '2026-10-05T18:00:00',
+    'startTime': '2026-10-01T01:00:00.000Z',
+    'endTime': '2026-10-05T10:00:00.000Z',
     'completedTime': null,
-    'createdTime': '2026-09-30T08:00:00',
+    'createdTime': '2026-09-30T00:00:00.000Z',
     'assigneeIds': assignees,
   };
 
@@ -83,8 +83,8 @@ void main() {
     'status': status,
     'source': 'COMPANY',
     'creatorId': 1,
-    'startTime': '2026-10-01T09:00:00',
-    'endTime': '2026-10-05T18:00:00',
+    'startTime': '2026-10-01T01:00:00.000Z',
+    'endTime': '2026-10-05T10:00:00.000Z',
   };
 
   test('列表读取摘要后逐条读取详情，映射创建者/关联人/状态', () async {
@@ -115,7 +115,7 @@ void main() {
     expect(page.items.single.creatorName, '管理员甲');
     expect(page.items.single.creatorPosition, TaskPosition.admin);
     expect(page.items.single.relatedUsers.single.name, '成员乙');
-    expect(page.items.single.createdAt, DateTime.parse('2026-09-30T08:00:00'));
+    expect(page.items.single.createdAt, DateTime.utc(2026, 9, 30, 8));
     expect(page.hasMore, isFalse);
     final listRequest = backend.requests.firstWhere(
       (request) => request.url.path == '/api/tasks',
@@ -143,8 +143,8 @@ void main() {
       TaskDraft(
         name: '新任务',
         detail: '说明',
-        startAt: DateTime(2026, 10, 1, 9),
-        endAt: DateTime(2026, 10, 2, 18),
+        startAt: DateTime.utc(2026, 10, 1, 9),
+        endAt: DateTime.utc(2026, 10, 2, 18),
         relatedUserIds: const <String>['2'],
       ),
     );
@@ -160,8 +160,8 @@ void main() {
     expect(body['name'], '新任务');
     expect(body['detail'], '说明');
     expect(body['assigneeUserIds'], <int>[2]);
-    expect(body['startTime'], '2026-10-01T09:00:00.000');
-    expect(body['endTime'], '2026-10-02T18:00:00.000');
+    expect(body['startTime'], '2026-10-01T01:00:00.000Z');
+    expect(body['endTime'], '2026-10-02T10:00:00.000Z');
   });
 
   test('一般编辑先生成内容更新，关联人变化再提交替换并返回最终详情', () async {
@@ -192,8 +192,8 @@ void main() {
       TaskDraft(
         name: '修订后的任务',
         detail: '把目标拆成可执行步骤',
-        startAt: DateTime(2026, 10, 1, 9),
-        endAt: DateTime(2026, 10, 5, 18),
+        startAt: DateTime.utc(2026, 10, 1, 9),
+        endAt: DateTime.utc(2026, 10, 5, 18),
         relatedUserIds: const <String>['2', '3'],
       ),
     );
@@ -216,8 +216,8 @@ void main() {
   }) => TaskDraft(
     name: '目标拆解任务',
     detail: '把目标拆成可执行步骤',
-    startAt: DateTime(2026, 10, 1, 9),
-    endAt: DateTime(2026, 10, 5, 18),
+    startAt: DateTime.utc(2026, 10, 1, 9),
+    endAt: DateTime.utc(2026, 10, 5, 18),
     relatedUserIds: relatedUserIds,
   );
 
@@ -345,8 +345,8 @@ void main() {
   }) => TaskDraft(
     name: '修订后的任务',
     detail: '把目标拆成可执行步骤',
-    startAt: DateTime(2026, 10, 1, 9),
-    endAt: DateTime(2026, 10, 5, 18),
+    startAt: DateTime.utc(2026, 10, 1, 9),
+    endAt: DateTime.utc(2026, 10, 5, 18),
     relatedUserIds: relatedUserIds,
   );
 

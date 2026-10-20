@@ -87,6 +87,23 @@ class UserServiceTest {
     }
 
     @Test
+    void searchFiltersBeforePaginationAndRespectsAccountStatus() {
+        User admin = givenUser("root", Position.ADMIN);
+        User first = givenUser("search-first", Position.STAFF);
+        User second = givenUser("search-second", Position.STAFF);
+        User disabled = givenUser("search-disabled", Position.STAFF);
+        userService.disable(actor(admin), disabled.getId());
+        var page = userService.list(actor(admin), 0, 1, null, " search- ");
+        assertEquals(2, page.total());
+        assertEquals(first.getId(), page.items().get(0).userId());
+        assertFalse(page.last());
+        var last = userService.list(actor(admin), 1, 1, null, "search-");
+        assertEquals(second.getId(), last.items().get(0).userId());
+        assertTrue(last.last());
+        assertEquals(1, userService.list(actor(admin), 0, 20, "DISABLED", "search-").total());
+    }
+
+    @Test
     @DisplayName("管理员录入：初始口令由系统生成并一次性交付，存储里只有散列")
     void adminCreatesUserWithGeneratedPassword() {
         User admin = givenUser("root", Position.ADMIN);
@@ -326,6 +343,8 @@ class UserServiceTest {
         userService.update(actor(admin), peer.getId(),
                 new UserDtos.UpdateRequest("peer姓名", 30, "团队长", null, null));
         assertEquals(Position.TEAM_LEAD, repository.findById(peer.getId()).orElseThrow().getPosition());
+        assertTrue(departureRelations.reconciled().contains(peer.getId()),
+                "职位变化后必须在同一用户锁事务内重算关系可见性");
 
         BusinessException ex = assertThrows(BusinessException.class, () -> userService.update(actor(staff),
                 staff.getId(), new UserDtos.UpdateRequest("staff姓名", 30, "管理员", null, null)));

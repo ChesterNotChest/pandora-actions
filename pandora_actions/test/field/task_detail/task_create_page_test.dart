@@ -26,8 +26,11 @@ Future<void> _chooseDay(WidgetTester tester, int day) async {
 Future<void> _openDateField(WidgetTester tester, Key key) async {
   final Finder field = find.byKey(key);
   await tester.ensureVisible(field);
-  await tester.pump();
-  await tester.tap(field);
+  await tester.pumpAndSettle();
+  // 点内部只读输入框：外层字段在滚动后可能仍有一部分落在视口裁剪区。
+  await tester.tap(
+    find.descendant(of: field, matching: find.byType(TextField)),
+  );
   await tester.pumpAndSettle();
   final Finder dialog = find.byType(DatePickerDialog);
   expect(dialog, findsOneWidget);
@@ -142,7 +145,7 @@ void main() {
           assigneeDirectory: FakeAssigneeDirectory(),
           onBack: () {},
           onCreated: (_) {},
-          initialDate: DateTime(2026, 9, 10),
+          initialDate: DateTime.utc(2026, 9, 10),
         ),
       ),
     );
@@ -189,8 +192,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(repository.calls, contains('create'));
-    expect(repository.lastDraft?.startAt, DateTime(2026, 9, 20));
-    expect(repository.lastDraft?.deadline, DateTime(2026, 9, 21));
+    expect(repository.lastDraft?.startAt, DateTime.utc(2026, 9, 20));
+    expect(repository.lastDraft?.deadline, DateTime.utc(2026, 9, 21));
     expect(find.byKey(const Key('task-create-error')), findsNothing);
   });
 
@@ -206,7 +209,7 @@ void main() {
           assigneeDirectory: FakeAssigneeDirectory(),
           onBack: () {},
           onCreated: (_) {},
-          initialDate: DateTime(2026, 9, 10),
+          initialDate: DateTime.utc(2026, 9, 10),
         ),
       ),
     );
@@ -235,8 +238,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(repository.calls, contains('create'));
-    expect(repository.lastDraft?.startAt, DateTime(2026, 9, 20));
-    expect(repository.lastDraft?.deadline, DateTime(2026, 9, 21));
+    expect(repository.lastDraft?.startAt, DateTime.utc(2026, 9, 20));
+    expect(repository.lastDraft?.deadline, DateTime.utc(2026, 9, 21));
   });
 
   testWidgets('提交中日期字段禁用，点按不打开选择器', (tester) async {
@@ -253,7 +256,7 @@ void main() {
           assigneeDirectory: FakeAssigneeDirectory(),
           onBack: () {},
           onCreated: (_) {},
-          initialDate: DateTime(2026, 9, 10),
+          initialDate: DateTime.utc(2026, 9, 10),
         ),
       ),
     );

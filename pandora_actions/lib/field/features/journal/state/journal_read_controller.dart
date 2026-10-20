@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import '../domain/journal_day.dart';
 import '../domain/journal_entry.dart';
@@ -32,13 +33,17 @@ class JournalReadController extends ChangeNotifier {
     required this.repository,
     required this.journalId,
     this.clock = const SystemJournalClock(),
-  });
+    BusinessTime? businessTime,
+  }) : businessTime = businessTime ?? BusinessTime.fromEnvironment();
 
   /// 日志读写端口（与日志页、历史列表共享同一实例）。
   final JournalRepository repository;
 
-  /// 业务日时钟（东八区）。
+  /// 业务日时钟（UTC 瞬时来源）。
   final JournalClock clock;
+
+  /// 业务时区编解码（默认读取 `PANDORA_TIME_ZONE`）。
+  final BusinessTime businessTime;
 
   /// 目标日志标识。
   final String journalId;
@@ -61,7 +66,7 @@ class JournalReadController extends ChangeNotifier {
     final JournalEntry? entry = _entry;
     if (entry == null) return false;
     return entry.isSameBusinessDate(
-      JournalBusinessDay.businessDateOf(clock.now()),
+      JournalBusinessDay.businessDateOf(clock.now(), time: businessTime),
     );
   }
 

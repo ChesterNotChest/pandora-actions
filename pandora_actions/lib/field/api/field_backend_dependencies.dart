@@ -18,7 +18,10 @@ class FieldBackendDependencies {
     if (runtime.info.apiBaseUrl == null) return null;
     try {
       final BackendApiFieldApi api = BackendApiFieldApi(runtime);
-      return FieldBackendDependencies._(api, FieldDataSources.fromApi(api));
+      return FieldBackendDependencies._(
+        api,
+        FieldDataSources.fromApi(api, time: runtime.businessTime),
+      );
     } on Object {
       // 后端地址不完整等运行时不满足条件：失败关闭，页面走显式不可用。
       return null;

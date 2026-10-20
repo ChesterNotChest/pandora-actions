@@ -5,7 +5,8 @@ import com.pandora.server.schema.AIReport;
 import com.pandora.server.schema.AccountStatus;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -53,10 +54,10 @@ class InMemoryAIReportRepository implements AIReportRepository {
         if (EntityIds.read(entity, "id") == null) {
             EntityIds.assign(entity, "id", sequence.incrementAndGet());
             // 建库时由 DEFAULT CURRENT_TIMESTAMP 盖章，这里照着做。
-            EntityIds.assign(entity, "createdAt", LocalDateTime.now());
+            EntityIds.assign(entity, "createdAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         }
         // updated_at 随更新自动刷新的行为也照搬：读取时要用它作为生成时间。
-        EntityIds.assign(entity, "updatedAt", LocalDateTime.now());
+        EntityIds.assign(entity, "updatedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         byKey.put(key(entity.getHolderId(), entity.getReportDate()), entity);
         return entity;
     }

@@ -43,7 +43,7 @@ class FrontendCredentialFlowMysqlTest {
         String host = System.getenv().getOrDefault("DB_HOST", "127.0.0.1");
         String port = System.getenv().getOrDefault("DB_PORT", "3306");
         properties.add("spring.datasource.url", () -> "jdbc:mysql://" + host + ":" + port + "/" + name
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true");
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true");
         properties.add("spring.datasource.username", () -> System.getenv().getOrDefault("DB_USER", "root"));
         properties.add("spring.datasource.password", () -> System.getenv().getOrDefault("DB_PASSWORD", ""));
     }
@@ -169,7 +169,7 @@ class FrontendCredentialFlowMysqlTest {
         assertThat(report.path("canRetry").asBoolean()).isTrue();
 
         JsonNode submission = ok(post("/api/tasks").header("Authorization", staff), Map.of(
-                "name", "接口验收任务", "detail", "通过真实会话提交", "startTime", "2026-10-18T09:00:00", "endTime", "2026-10-19T09:00:00"));
+                "name", "接口验收任务", "detail", "通过真实会话提交", "startTime", "2026-10-18T09:00:00+08:00", "endTime", "2026-10-19T09:00:00+08:00"));
         long taskId = submission.path("task").path("id").asLong();
         assertThat(submission.path("task").path("status").asText()).isEqualTo("PENDING_REVIEW");
         ok(post("/api/tasks/" + taskId + "/review").header("Authorization", admin), Map.of("decision", "ACCEPT"));

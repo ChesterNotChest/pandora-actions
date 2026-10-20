@@ -17,15 +17,15 @@ public class UserDepartmentUpsertRepositoryImpl implements UserDepartmentUpsertR
 
     private static final String MYSQL_UPSERT = """
             insert into user_department (user_id, dept_id, status, updated_at)
-            values (?, ?, 'ENABLED', current_timestamp)
-            on duplicate key update status = 'ENABLED', updated_at = current_timestamp
+            values (?, ?, 'ENABLED', now(3))
+            on duplicate key update status = 'ENABLED', updated_at = now(3)
             """;
 
     private static final String SQLITE_UPSERT = """
             insert into user_department (user_id, dept_id, status, updated_at)
-            values (?, ?, 'ENABLED', current_timestamp)
+            values (?, ?, 'ENABLED', strftime('%Y-%m-%d %H:%M:%f', 'now'))
             on conflict(user_id, dept_id) do update
-            set status = 'ENABLED', updated_at = current_timestamp
+            set status = 'ENABLED', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
             """;
 
     @PersistenceContext

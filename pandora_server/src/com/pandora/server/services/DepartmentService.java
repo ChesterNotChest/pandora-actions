@@ -58,13 +58,16 @@ public class DepartmentService {
 
     private final EntityManager entityManager;
 
+    private final RelationLifecycleService relationLifecycle;
+
     public DepartmentService(DepartmentRepository departmentRepository,
                              TeamRepository teamRepository,
                              UserFacts userFacts,
                              PermissionService permissions,
                              CurrentOperatorProvider currentOperatorProvider,
                              UserLifecycleLockPort userLifecycleLock,
-                             EntityManager entityManager) {
+                             EntityManager entityManager,
+                             RelationLifecycleService relationLifecycle) {
         this.departmentRepository = departmentRepository;
         this.teamRepository = teamRepository;
         this.userFacts = userFacts;
@@ -72,6 +75,7 @@ public class DepartmentService {
         this.currentOperatorProvider = currentOperatorProvider;
         this.userLifecycleLock = userLifecycleLock;
         this.entityManager = entityManager;
+        this.relationLifecycle = relationLifecycle;
     }
 
     /**
@@ -145,16 +149,17 @@ public class DepartmentService {
     }
 
     /**
-     * 逻辑删除部门，并把显式归属该部门的下属团队一并逻辑删除。
+     * 逻辑删除部门，并把显式归属该部门的下属团队一并逻辑删除、成员关系置失效。
      *
-     * <p>团队不被改属、不被物理删除；用户、任务与日志不受影响。停止的是部门与团队的
-     * 有效性，而不是成员关系事实 —— 关系记录保持原样，只是不再指向一个有效部门。
+     * <p>团队不被改属、不被物理删除；用户、任务与日志不受影响。部门行锁是团队创建、
+     * 团队成员新增与成员关系写入的共同串行化点：先锁部门，再停用团队并失效其成员
+     * 关系，避免并发新增在“团队已停用”之后仍写入有效关系。
      */
     @Transactional
     public void deleteDepartment(Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
         boolean unconditional = requireDepartmentUpdateBase(actor);
-        Department department = requireDepartmentForWrite(deptId, unconditional);
+        Department department = lockDepartmentForWrite(deptId, unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
         department.setStatus(RecordStatus.DISABLED);
@@ -164,6 +169,7 @@ public class DepartmentService {
             team.setStatus(RecordStatus.DISABLED);
             teamRepository.save(team);
         }
+        relationLifecycle.disableTeamRelationsForDepartment(deptId);
     }
 
     /**
@@ -256,15 +262,6 @@ public class DepartmentService {
             return false;
         }
         throw BusinessException.forbidden();
-    }
-
-    /** 目标依赖写入：目标不存在时不向无权者泄露 404。 */
-    private Department requireDepartmentForWrite(Integer deptId, boolean unconditional) {
-        if (unconditional) {
-            return requireEnabledDepartment(deptId);
-        }
-        return findEnabledDepartment(deptId)
-                .orElseThrow(BusinessException::forbidden);
     }
 
     /**

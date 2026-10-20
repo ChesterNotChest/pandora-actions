@@ -1,5 +1,7 @@
 package com.pandora.server.repositories;
 
+import com.pandora.server.requests.TaskAccessSnapshot;
+import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import jakarta.persistence.LockModeType;
@@ -11,7 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Optional;
 
@@ -74,6 +76,28 @@ public interface TaskRepository extends Repository<Task, Long> {
 
     /** 按标识读取未逻辑删除的任务。已逻辑删除的记录不再可见。 */
     Optional<Task> findByIdAndDisabledFalse(Long id);
+
+    /**
+     * 无锁读取关联写入所需的最小任务事实，不把 {@link Task} 实体载入一级缓存。
+     *
+     * <p>关联替换在锁用户之前做权限/状态预检；若这里返回实体，等用户锁期间任务
+     * 被关闭后，锁后的 {@code findByIdAndDisabledFalseForUpdate} 会复用旧实体。
+     */
+    @Query("SELECT new com.pandora.server.requests.TaskAccessSnapshot("
+            + "t.id, t.creatorId, t.status) "
+            + "FROM Task t WHERE t.id = :id AND t.disabled = false")
+    Optional<TaskAccessSnapshot> findAccessSnapshotById(@Param("id") Long id);
+
+    /**
+     * 对任务行加悲观写锁并返回同一最小快照，保证用户锁之后读到的是当前状态。
+     *
+     * <p>投影不产生实体缓存，因此不会把锁前的旧任务对象带进锁后的判定。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT new com.pandora.server.requests.TaskAccessSnapshot("
+            + "t.id, t.creatorId, t.status) "
+            + "FROM Task t WHERE t.id = :id AND t.disabled = false")
+    Optional<TaskAccessSnapshot> findAccessSnapshotByIdForUpdate(@Param("id") Long id);
 
     /**
      * 以行锁读取任务：内容编辑在同一事务内「读取 → 校验 → 修改 → 提交」。
@@ -165,8 +189,8 @@ public interface TaskRepository extends Repository<Task, Long> {
     /** 带关键词/日期过滤的完全放行查询；关键词或日期为空时由同一 JPQL 跳过。 */
     default Page<Task> findSummariesFiltered(Collection<TaskStatus> statuses,
                                              String keyword,
-                                             LocalDateTime rangeStart,
-                                             LocalDateTime rangeEnd,
+                                             Instant rangeStart,
+                                             Instant rangeEnd,
                                              Pageable pageable) {
         return findSummariesFilteredOrderedBy(
                 statuses, TaskStatus.IN_PROGRESS, keyword, rangeStart, rangeEnd, pageable);
@@ -178,16 +202,16 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
             @Param("keyword") String keyword,
-            @Param("rangeStart") LocalDateTime rangeStart,
-            @Param("rangeEnd") LocalDateTime rangeEnd,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
             Pageable pageable);
 
     /** 带关键词/日期过滤、只按创建者收窄的查询。 */
     default Page<Task> findSummariesForCreatorsFiltered(Collection<TaskStatus> statuses,
                                                         Collection<Long> creatorIds,
                                                         String keyword,
-                                                        LocalDateTime rangeStart,
-                                                        LocalDateTime rangeEnd,
+                                                        Instant rangeStart,
+                                                        Instant rangeEnd,
                                                         Pageable pageable) {
         return findSummariesForCreatorsFilteredOrderedBy(
                 statuses, TaskStatus.IN_PROGRESS, creatorIds, keyword, rangeStart, rangeEnd, pageable);
@@ -202,8 +226,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("firstStatus") TaskStatus firstStatus,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("keyword") String keyword,
-            @Param("rangeStart") LocalDateTime rangeStart,
-            @Param("rangeEnd") LocalDateTime rangeEnd,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
             Pageable pageable);
 
     /** 带关键词/日期过滤、创建者与有效关联人取并集的查询。 */
@@ -211,8 +235,8 @@ public interface TaskRepository extends Repository<Task, Long> {
                                                           Collection<Long> creatorIds,
                                                           Collection<Long> associatedUserIds,
                                                           String keyword,
-                                                          LocalDateTime rangeStart,
-                                                          LocalDateTime rangeEnd,
+                                                          Instant rangeStart,
+                                                          Instant rangeEnd,
                                                           Pageable pageable) {
         return findSummariesForVisibilityFilteredOrderedBy(
                 statuses, TaskStatus.IN_PROGRESS, creatorIds, associatedUserIds,
@@ -234,8 +258,41 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
             @Param("keyword") String keyword,
-            @Param("rangeStart") LocalDateTime rangeStart,
-            @Param("rangeEnd") LocalDateTime rangeEnd,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            Pageable pageable);
+
+    /**
+     * 任务管理搜索与日历范围读取：摘要投影 + 状态/关键词/日期/可见范围同一条查询。
+     *
+     * <p>日期采用闭区间相交判据：{@code task.startTime <= rangeEnd && task.endTime >= rangeStart}。
+     * 关键词与日期条件复用 {@link #KEYWORD_RANGE_FILTER}，与按实体取数的查询保持同一份 SQL 判据。
+     *
+     * <p>方法名与按实体取数的 {@code findSummaries*} 区分：同名重载会让人以为两者只是返回类型
+     * 不同，而这里真正变化的是投影与「不加载详情」的取数方式。
+     *
+     * <p>{@code unrestricted} 为 true 时不按调用者收窄；受限分支的 {@code creatorIds} /
+     * {@code associatedUserIds} 由调用方补上不存在的标识，避免发出空集合的 {@code IN}。
+     */
+    @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
+            + KEYWORD_RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) " + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false))")
+    Page<TaskListRow> findSummaryRowsFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
             Pageable pageable);
 
     /**
@@ -248,15 +305,15 @@ public interface TaskRepository extends Repository<Task, Long> {
     @Query("SELECT COUNT(t) FROM Task t WHERE t.disabled = false AND t.status = :status "
             + "AND t.endTime >= :from AND t.endTime < :to")
     long countByStatusInWindow(@Param("status") TaskStatus status,
-                               @Param("from") LocalDateTime from,
-                               @Param("to") LocalDateTime to);
+                               @Param("from") Instant from,
+                               @Param("to") Instant to);
 
     /** 完成率的分母：结束时间落在 {@code [from, to)} 内、状态属于给定集合的任务数。 */
     @Query("SELECT COUNT(t) FROM Task t WHERE t.disabled = false AND t.status IN :statuses "
             + "AND t.endTime >= :from AND t.endTime < :to")
     long countByStatusesInWindow(@Param("statuses") Collection<TaskStatus> statuses,
-                                 @Param("from") LocalDateTime from,
-                                 @Param("to") LocalDateTime to);
+                                 @Param("from") Instant from,
+                                 @Param("to") Instant to);
 
     /**
      * 条件状态转换：<b>仅当任务仍处于 {@code expected} 时才改为 {@code target}</b>，
@@ -277,5 +334,5 @@ public interface TaskRepository extends Repository<Task, Long> {
     int updateStatusIfCurrent(@Param("id") Long id,
                               @Param("expected") TaskStatus expected,
                               @Param("target") TaskStatus target,
-                              @Param("completedTime") LocalDateTime completedTime);
+                              @Param("completedTime") Instant completedTime);
 }

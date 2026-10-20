@@ -42,6 +42,7 @@ class AdminBackendDependencies {
         api: _BackendAdminApi(backend),
         actorProvider: currentActor,
         cacheKey: currentUserId,
+        businessTime: runtime.businessTime,
       );
       return _RuntimeDependencies(
         backend: backend,

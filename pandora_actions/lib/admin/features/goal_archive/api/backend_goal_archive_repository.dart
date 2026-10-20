@@ -57,7 +57,7 @@ class BackendGoalArchiveRepository implements GoalArchiveRepository {
               id: '$creatorId',
               name: names == null ? null : names[creatorId],
             ),
-            lastEditedAt: editedAt,
+            lastEditedAt: _context.businessTime.parseInstant(editedAt),
             lifecycle: GoalLifecycle.archived,
           ),
         );

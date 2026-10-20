@@ -2,7 +2,7 @@ package com.pandora.server.requests;
 
 import com.pandora.server.schema.TaskStatus;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -30,10 +30,10 @@ public record TaskDetailResponse(
         TaskStatus status,
         TaskSource source,
         long creatorId,
-        LocalDateTime startTime,
-        LocalDateTime endTime,
-        LocalDateTime completedTime,
-        LocalDateTime createdTime,
+        Instant startTime,
+        Instant endTime,
+        Instant completedTime,
+        Instant createdTime,
         List<Long> assigneeIds
 ) {
 }

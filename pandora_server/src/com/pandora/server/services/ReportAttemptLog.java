@@ -1,69 +1,63 @@
 package com.pandora.server.services;
 
+import com.pandora.server.repositories.AIReportAttemptRepository;
 import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.GenerationOutcome;
+import com.pandora.server.schema.AIReportAttempt;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.UUID;
 
 /**
- * 每个「持有者 + 日期」最近一次生成尝试的结局。
+ * 每个「持有者 + 日期」最近一次生成尝试的持久化门面。
  *
- * <p>每次投递分配一个进程内 ticket；只有当前最新 ticket 的完成、失败、CAS
- * 拒绝或队列拒绝才能更新状态。旧任务晚到只能空操作，不能把新任务重新标成
- * 生成中/成功/失败。这样同一人日有两个排队任务时，仍有任务未完成就不会
- * 出现 {@code canRetry=true}，旧成功也不能抹掉新失败。
+ * <p>尝试与成功报告分开保存，因此旧成功内容可以继续读取，最近一次失败也不会因
+ * 服务重启或请求落到另一实例而消失。每次投递在 {@code ai_report_attempt} 里写入
+ * 一个随机令牌与 {@code IN_PROGRESS}；完成时只更新仍持有该令牌的行，较早尝试晚到
+ * 时影响 0 行，不能覆盖后来开始的尝试状态。
  *
- * <p>重启后记录丢失，允许退化为「有报告 + 无尝试记录」；不建立失败审计，
- * 不新增失败表或列。
+ * <p>{@link #beginRetry} 把「最新一次确为 FAILED」与「登记新的 IN_PROGRESS」压成
+ * 一条条件 UPDATE：并发点击只有一个请求能取得重试资格，不依赖进程内锁。
+ *
+ * <p>事务传播为 {@link Propagation#REQUIRES_NEW}：尝试记录要在调用方回滚后仍留下，
+ * 并且投递线程开始后台任务前令牌必须已提交。
  */
 @Component
 public class ReportAttemptLog {
 
-    private final ConcurrentMap<String, Entry> attempts = new ConcurrentHashMap<>();
-    private final AtomicLong ticketSequence = new AtomicLong();
+    private static final int MAX_REASON_LENGTH = 500;
 
-    /**
-     * 投递新任务时登记一次最新尝试。
-     *
-     * <p>只有投递入口调用；后台任务开始时不得再次调用，否则旧任务会重新
-     * 成为最新。
-     *
-     * @return 本次投递的进程内 ticket
-     */
+    private final AIReportAttemptRepository repository;
+
+    public ReportAttemptLog(AIReportAttemptRepository repository) {
+        this.repository = repository;
+    }
+
+    /** 先持久化 IN_PROGRESS；返回令牌供完成写入做条件更新。 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket begin(Long holderId, LocalDate date) {
-        long ticketId = ticketSequence.incrementAndGet();
-        attempts.put(key(holderId, date), new Entry(ticketId, GenerationAttempt.inProgress()));
-        return new Ticket(holderId, date, ticketId);
+        String token = UUID.randomUUID().toString();
+        repository.begin(holderId, date, token);
+        return new Ticket(holderId, date, token);
     }
 
     /**
-     * 仅当最近一次尝试是真实失败时，原子地登记新的重试 ticket。
+     * 仅当最近一次尝试是真实失败时，原子地登记新的重试尝试。
      *
      * @return 取得资格时返回新 ticket；成功、无原文、生成中、无记录均空
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<Ticket> beginRetry(Long holderId, LocalDate date) {
         if (holderId == null || date == null) {
             return Optional.empty();
         }
-        String key = key(holderId, date);
-        AtomicReference<Ticket> claimed = new AtomicReference<>();
-        attempts.compute(key, (ignored, current) -> {
-            if (current != null && GenerationOutcome.FAILED.value().equals(current.attempt.outcome())) {
-                long ticketId = ticketSequence.incrementAndGet();
-                Ticket ticket = new Ticket(holderId, date, ticketId);
-                claimed.set(ticket);
-                return new Entry(ticketId, GenerationAttempt.inProgress());
-            }
-            return current;
-        });
-        return Optional.ofNullable(claimed.get());
+        String token = UUID.randomUUID().toString();
+        int claimed = repository.claimRetry(holderId, date, token);
+        return claimed == 0 ? Optional.empty() : Optional.of(new Ticket(holderId, date, token));
     }
 
     /**
@@ -71,50 +65,57 @@ public class ReportAttemptLog {
      *
      * @return 是否真正写入；旧 ticket 或已被更新 ticket 取代时返回 false
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean record(Ticket ticket, GenerationAttempt attempt) {
         if (ticket == null || attempt == null) {
             return false;
         }
-        AtomicBoolean updated = new AtomicBoolean(false);
-        attempts.computeIfPresent(key(ticket.holderId, ticket.date), (ignored, current) -> {
-            if (current.ticketId != ticket.id) {
-                return current;
-            }
-            updated.set(true);
-            return new Entry(ticket.id, attempt);
-        });
-        return updated.get();
+        int updated = repository.complete(ticket.holderId(), ticket.date(), ticket.token(),
+                attempt.outcome(), reasonFor(attempt));
+        return updated > 0;
     }
 
-    /** 最近一次尝试是否为真实失败；重启后无记录时为 {@code false}。 */
+    /** 最近一次尝试是否为真实失败；无记录或尚未结束时为 {@code false}。 */
+    @Transactional(readOnly = true)
     public boolean canRetry(Long holderId, LocalDate date) {
         return last(holderId, date)
                 .map(attempt -> GenerationOutcome.FAILED.value().equals(attempt.outcome()))
                 .orElse(false);
     }
 
-    /**
-     * 取最近一次尝试。
-     *
-     * @param holderId 被分析用户
-     * @param date     报告日期
-     */
+    /** 最近一次尝试；没有记录时为 {@link Optional#empty()}。 */
+    @Transactional(readOnly = true)
     public Optional<GenerationAttempt> last(Long holderId, LocalDate date) {
         if (holderId == null || date == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(attempts.get(key(holderId, date)))
-                .map(Entry::attempt);
+        return repository.findByHolderIdAndReportDateAndDisabledFalse(holderId, date)
+                .map(ReportAttemptLog::view);
     }
 
-    private static String key(Long holderId, LocalDate date) {
-        return holderId + "@" + date;
+    private static GenerationAttempt view(AIReportAttempt attempt) {
+        return new GenerationAttempt(
+                attempt.getOutcome(),
+                attempt.getFailureReason(),
+                attempt.getCompletedAt() == null ? attempt.getAttemptedAt() : attempt.getCompletedAt());
     }
 
-    /** 一次投递的进程内身份；不进入持久化，也不进入 API。 */
-    public record Ticket(Long holderId, LocalDate date, long id) {
+    /** 失败原因才落库；成功与无原文不留下可能被误读的原因文本。 */
+    private static String reasonFor(GenerationAttempt attempt) {
+        if (!GenerationOutcome.FAILED.value().equals(attempt.outcome())) {
+            return null;
+        }
+        return truncate(attempt.reason());
     }
 
-    private record Entry(long ticketId, GenerationAttempt attempt) {
+    private static String truncate(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "报告生成失败";
+        }
+        return reason.length() <= MAX_REASON_LENGTH ? reason : reason.substring(0, MAX_REASON_LENGTH);
+    }
+
+    /** 一次持久化尝试的身份；令牌随行保存，用于条件完成。 */
+    public record Ticket(Long holderId, LocalDate date, String token) {
     }
 }

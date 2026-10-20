@@ -1515,6 +1515,9 @@ Map<String, dynamic> _$TaskSubmissionResponseToJson(
 
 TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
     TaskSummaryResponse(
+      createdTime: json['createdTime'] == null
+          ? null
+          : DateTime.parse(json['createdTime'] as String),
       creatorId: (json['creatorId'] as num?)?.toInt(),
       endTime: json['endTime'] == null
           ? null
@@ -1531,6 +1534,7 @@ TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$TaskSummaryResponseToJson(
   TaskSummaryResponse instance,
 ) => <String, dynamic>{
+  'createdTime': instance.createdTime?.toIso8601String(),
   'creatorId': instance.creatorId,
   'endTime': instance.endTime?.toIso8601String(),
   'id': instance.id,

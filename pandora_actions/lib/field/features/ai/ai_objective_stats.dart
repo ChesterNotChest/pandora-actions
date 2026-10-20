@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 import 'ai_analysis_models.dart';
+
+import 'package:pandora_actions/core/time/business_time.dart';
+
 import 'ai_month.dart';
 
 /// 所选自然月的任务统计 —— 完成率口径完全来自 `backend--task`：
@@ -134,10 +137,12 @@ AiObjectiveData computeAiObjectiveData({
   required Iterable<AiJournalRecord> journals,
   required DateTime now,
   AiMonth? taskMonth,
+  BusinessTime? businessTime,
 }) {
-  final AiMonth currentMonth = AiMonth.of(now);
+  final BusinessTime time = businessTime ?? BusinessTime.fromEnvironment();
+  final AiMonth currentMonth = AiMonth.of(now, offset: time.offset);
   final AiMonth selectedMonth = taskMonth ?? currentMonth;
-  final AiDay today = AiDay.of(now);
+  final AiDay today = AiDay.of(now, offset: time.offset);
 
   final Map<TaskStatus, int> counts = <TaskStatus, int>{
     for (final TaskStatus status in TaskStatus.values) status: 0,
@@ -152,7 +157,8 @@ AiObjectiveData computeAiObjectiveData({
     if (!countedTaskIds.add(task.id)) continue;
 
     final DateTime? due = task.dueAt;
-    if (due == null || !selectedMonth.containsInstant(due)) continue;
+    // API 适配器已把任务时刻换算为业务墙钟，因此这里按组件归属月份。
+    if (due == null || !selectedMonth.containsWall(due)) continue;
 
     dueInMonth++;
     counts[task.status] = (counts[task.status] ?? 0) + 1;

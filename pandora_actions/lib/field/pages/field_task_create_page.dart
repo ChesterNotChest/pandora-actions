@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/task/task_text_limits.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/time/business_time.dart';
 import '../../core/ui/paper_ui.dart';
 import '../features/task_detail/task_detail_assignee_picker.dart';
 import '../features/task_detail/task_detail_models.dart';
@@ -23,6 +25,7 @@ class FieldTaskCreatePage extends StatefulWidget {
     this.onCreated,
     this.onBack,
     this.initialDate,
+    this.businessTime,
   });
 
   final TaskDetailRepository repository;
@@ -30,6 +33,9 @@ class FieldTaskCreatePage extends StatefulWidget {
   final ValueChanged<TaskDetailView>? onCreated;
   final VoidCallback? onBack;
   final DateTime? initialDate;
+
+  /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
+  final BusinessTime? businessTime;
 
   @override
   State<FieldTaskCreatePage> createState() => _FieldTaskCreatePageState();
@@ -48,13 +54,12 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   DateTime get _today {
     final DateTime? injected = widget.initialDate;
     if (injected != null) {
-      return DateTime(injected.year, injected.month, injected.day);
+      return AppDate.dateOnly(injected);
     }
-    // 默认日期也按业务东八区取，不依赖设备时区。
-    final DateTime shifted = DateTime.now().toUtc().add(
-      const Duration(hours: 8),
-    );
-    return DateTime(shifted.year, shifted.month, shifted.day);
+    // 默认日期按构建配置的业务时区取，不依赖设备时区。
+    final BusinessTime time =
+        widget.businessTime ?? BusinessTime.fromEnvironment();
+    return time.today();
   }
 
   @override
@@ -176,7 +181,10 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                   label: '任务名称',
                   controller: _name,
                   enabled: !_submitting,
-                  errorText: _errors[TaskDraftField.name],
+                  counterText: TaskTextLimits.nameCounter(_name.text),
+                  errorText:
+                      _errors[TaskDraftField.name] ??
+                      TaskTextLimits.nameOverflowError(_name.text),
                   onChanged: (_) => setState(() {
                     _errors = Map<TaskDraftField, String>.of(_errors)
                       ..remove(TaskDraftField.name);
@@ -191,7 +199,15 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                   enabled: !_submitting,
                   minLines: 3,
                   maxLines: 8,
-                  errorText: _errors[TaskDraftField.detail],
+                  counterText: TaskTextLimits.detailCounter(_detail.text),
+                  errorText:
+                      _errors[TaskDraftField.detail] ??
+                      TaskTextLimits.detailOverflowError(_detail.text),
+                  onChanged: (_) => setState(() {
+                    _errors = Map<TaskDraftField, String>.of(_errors)
+                      ..remove(TaskDraftField.detail);
+                    _failureMessage = null;
+                  }),
                 ),
                 const SizedBox(height: AppSpace.formRow),
                 PaperDateField(

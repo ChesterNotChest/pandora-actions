@@ -47,11 +47,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
 #     ⚠️ 必须配合 `docker run -m` 使用 —— 不设上限时 JVM 会看到
 #        宿主机全部内存（部署目标仅 1.7GB），足以耗尽整机。
 #
-# -Duser.timezone=Asia/Shanghai
-#     容器默认 UTC。alpine 镜像不含 tzdata，而 JVM 自带时区数据库，
-#     因此用 JVM 参数解决时区，无需额外安装系统包。
+# -Duser.timezone=UTC
+#     服务端所有瞬时按 UTC 处理；业务日/月由 BUSINESS_ZONE 单独计算（默认 +08:00）。
+#     alpine 镜像不含 tzdata，而 JVM 自带时区数据库，因此用 JVM 参数固定 UTC，
+#     不依赖容器或宿主机默认时区；无需额外安装系统包。
 #
 ENTRYPOINT ["java", \
             "-XX:MaxRAMPercentage=70", \
-            "-Duser.timezone=Asia/Shanghai", \
+            "-Duser.timezone=UTC", \
             "-jar", "/app/app.jar"]

@@ -77,7 +77,7 @@ class TeamMaintainerConcurrencyMysqlTest {
         String host = env("DB_HOST", "127.0.0.1");
         String port = env("DB_PORT", "3306");
         String url = "jdbc:mysql://" + host + ":" + port + "/" + DATABASE_NAME
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai"
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                 + "&sslMode=DISABLED&allowPublicKeyRetrieval=true";
         registry.add("spring.datasource.url", () -> url);
         registry.add("spring.datasource.username", () -> env("DB_USER", "root"));

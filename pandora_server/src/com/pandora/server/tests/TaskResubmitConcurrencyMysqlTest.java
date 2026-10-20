@@ -34,6 +34,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +77,7 @@ class TaskResubmitConcurrencyMysqlTest {
 
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofSeconds(20);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
+    private static final DateTimeFormatter BODY_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss");
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -83,7 +85,7 @@ class TaskResubmitConcurrencyMysqlTest {
         String host = env("DB_HOST", "127.0.0.1");
         String dbPort = env("DB_PORT", "3306");
         String url = "jdbc:mysql://" + host + ":" + dbPort + "/" + databaseName
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai"
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                 + "&sslMode=DISABLED&allowPublicKeyRetrieval=true";
         registry.add("spring.datasource.url", () -> url);
         registry.add("spring.datasource.username", () -> env("DB_USER", "root"));
@@ -271,8 +273,8 @@ class TaskResubmitConcurrencyMysqlTest {
         return Map.of(
                 "name", submission.name(),
                 "detail", submission.detail(),
-                "startTime", submission.startTime().toString(),
-                "endTime", submission.endTime().toString());
+                "startTime", submission.startTime().format(BODY_TIME) + "+08:00",
+                "endTime", submission.endTime().format(BODY_TIME) + "+08:00");
     }
 
     private String login(String username, String password) throws Exception {

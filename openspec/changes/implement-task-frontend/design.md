@@ -1,13 +1,17 @@
 # Design
 
-## Context
+## 当前实施指针（2026-10-19）
+
+页面与真实 API 装配的当前证据见 `../implement-frontend-specs/api-integration.md` 和 `verification.md`。Q-115 服务端 keyword／日期交集过滤已实现；内容与关联人按 dev 已确认合同分阶段提交；Q-107 公司十大任务手选配置已按用户确认退役，右上改读 dev 的 `GET /api/tasks/assigned/upcoming-home`，不再提供管理员配置。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准。下列起草时的上下文和工具链故障作为历史背景保留，不再作为当前阻塞依据。
+
+## Context（起草背景）
 
 见 [proposal.md](proposal.md) 的 Why。落地前必须知道的现状：
 
 - 后端的任务模块已归档（`openspec/changes/archive/2026-10-16-implement-task-module/`）：六个端点，契约提交在 `pandora_server/openapi.json`。
 - 生成链路是既有的、不由本变更发明：`pandora_server/openapi.json` → `scripts/generate-clients.sh` → 复制到 `pandora_actions/openapi/openapi.json` → `dart run build_runner build`（swagger_dart_code_generator）→ `lib/core/api/generated/`。
 - Flutter 工程当前只有两个入口（`main_admin.dart`、`main_field.dart`）与三张页面（`admin_home_page`、`admin_system_page`、`field_home_page`），路由表分别在 `lib/admin/admin_app.dart` 与 `lib/field/field_app.dart`。
-- `backend--task-user`（关联表）与「公司十大任务」的独立有序配置**都没有后端**。
+- `backend--task-user`（关联表）已具备；「公司十大任务」的独立有序配置在起草时被误认为后端缺口，后按 Q-107 退役，当前右上自动读取同一模块的 upcoming-home，V24 历史迁移原样保留、不再作为当前实现。
 
 ## Goals / Non-Goals
 
@@ -18,7 +22,7 @@
 
 **Non-Goals**
 
-- 不改后端接口、不加后端能力。公司十大任务配置的后端另议（`QUESTIONS.md` Q-107）。
+- 页面变更不自行发明后端合同；公司十大任务手选配置已按 Q-107 退役，本变更不新增或恢复该配置入口。
 - 不改任何 capability 的 Requirement。
 
 ## Decisions
@@ -31,24 +35,19 @@
 
 按 `standard--code-style` 的前端按页面拆分：一个页面一个实现文件组，对应一份 `frontend--` 规格，不合并页面也不共用「通用任务列表」这类中间抽象去承载两页的行为。
 
-### D3 后端缺口以「明确暂缺」处理，不用假数据顶替
+### D3 按当前真实合同接入
 
-两处片段在答复前无法正确实现：
+公司十大任务不再使用 GET／PUT `/api/tasks/company-top` 或候选端点；右上只读 `GET /api/tasks/assigned/upcoming-home`，由 `backend--task-user` 定义本人有效关联、查看权限、东八区今天或未来截止、截止时间／任务 id 排序和最多十条。管理端不提供独立配置，V24 `task_home`／`task_home_slot` 为历史迁移原样保留。关联人由 `backend--task-user` 承载。
 
-- **公司十大任务配置**（Q-107）：后端没有承载这份有序配置的规格与表，前端无从保存。
-- **任务详情页的关联人**：已由 `backend--task-user` 实现（原 Q-86 已清退），前端按新契约接入即可。
+### D4 列表过滤与分阶段编辑
 
-这两处显示为暂不可用并写明原因。**不用空数组、示例数据或前端本地存储冒充已实现** —— 那会让「还没有」看起来像「已经有了」，而这类假象在联调时最难拆穿。
-
-### D4 其余页面不因缺口而停摆
-
-除上述两处片段外，页面其余部分照常实现：管理端任务页的增删改查、日历三级视图、主页公司任务区域、个人十大任务列表的呈现与详情页的状态展示，都不依赖缺失的模块。
+任务与人员 keyword 搜索、任务 rangeStart／rangeEnd 日期交集筛选均在服务端分页前执行。编辑与重提只提交内容；关联人通过独立端点整组替换。同时变更时先保存内容，再保存关联人，第二阶段失败明确反馈部分保存；写入后姓名补全或刷新失败仍告知已保存。可选字段清空继续受 Q-117 边界约束。
 
 ### D5 每个页面自带测试，验证随该页面一起落地
 
 `flutter analyze` 必须无错误；有可断言行为的页面（日历的月格行数上限与三级导航、主页的四宫格定高与点击进入详情、详情页「待审核不显示为进行中」）另外落 `flutter test`。测试与页面同批提交，不留到最后补。
 
-## Risks / Trade-offs
+## Risks / Trade-offs（起草时历史记录；当前不据此阻塞）
 
 - **[本机 Dart 工具链不可用：客户端无法生成，本变更在此环境无法开工]** —— 逐项实测（Dart 3.13.3 / Flutter 3.47.4；崩溃均为原生访问违例 `ExceptionCode=0xC0000005`）：
   - `dart run build_runner build`：AOT 路径在编译 `_fe_analyzer_shared/src/flow_analysis/flow_analysis.dart` 时崩溃，报 `Failed to compile build script`。
@@ -62,9 +61,9 @@
   → 结论：客户端生成只能在 Dart 工具链正常的机器上做。在此之前**不产出替代实现** —— 在页面里手写 API 层会违反 `standard--backend-api-contract`，且 CI 的契约检查会立刻发现（见下一条）。
 - **[本分支的契约检查会红，直到生成物刷新]** —— `scripts/ci/check_contract.py` 依次做三件事：比对**两份**契约快照、跑 `scripts/generate-clients.sh`、再断言 `git diff --exit-code -- pandora_actions/lib/core/api/generated` 为空且无未跟踪生成物。后端变更已把两份快照同步为逐字节相同（各含六个任务端点），但 `lib/core/api/generated/` 仍是旧契约的产物，故第三步必然失败。这是环境阻塞的直接后果，**不是可以绕过的检查**；本变更的 1.1 完成前，该检查保持红是如实的状态。
 - **[Windows 未启用开发者模式，插件软链不可用]** —— `flutter pub get` 报告 "Building with plugins requires symlink support"。→ 影响到需要插件的构建与运行；纯静态分析与组件级 `flutter test` 未必受影响，但需在可用机器上确认。
-- **[两处后端缺口]** —— 见 D3。它们不是本变更的缺陷，而是上游未定；本变更因此**不可能做到「五个页面全部完整可交互」**，完成度应按 D3 的口径判定。
+- **[起草时后端缺口，现按 dev 退役]** —— Q-107 公司任务手选配置已退役，不再作为待补接口；右上自动读取由 `backend--task-user` 的 upcoming-home 提供，关联人接口已具备。完整页面交互仍须单独验收，不能由接口存在推断通过。
 - **[共享页面片段的归属]** —— `frontend--field-home` 被拆到四个模块（公司目标、公司任务、个人关联任务、近期日志），本变更只负责「公司任务区域」；改这一页时会与其它模块的片段相邻，归属以规格中的分段为准。
 
 ## Migration Plan
 
-无数据迁移。页面为新增，不替换既有功能；作为管理端 Web 产物与员工端 APK 的一部分随既有构建流程发布。
+无前端数据迁移。管理端公司十大任务配置入口已退役；后端 V24 `task_home`／`task_home_slot` 历史迁移原样保留，不再被首页读取，也不回滚。页面为新增，不替换既有功能；作为管理端 Web 产物与员工端 APK 的一部分随既有构建流程发布。

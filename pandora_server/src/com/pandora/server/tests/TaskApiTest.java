@@ -11,6 +11,7 @@ import com.pandora.server.requests.TaskSource;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,9 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -48,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 覆盖；本测试验的是「服务层给出 code 之后，对外的样子」。
  */
 @WebMvcTest(controllers = TaskController.class)
+@Import(com.pandora.server.controller.ApiTimeJsonConfig.class)
 class TaskApiTest {
 
     private static final long 员工 = 5L;
@@ -61,15 +64,15 @@ class TaskApiTest {
             TaskStatus.PENDING_REVIEW,
             TaskSource.PERSONAL,
             员工,
-            LocalDateTime.of(2026, 10, 1, 9, 0),
-            LocalDateTime.of(2026, 10, 5, 9, 0),
+            Instant.parse("2026-10-01T01:00:00Z"),
+            Instant.parse("2026-10-05T01:00:00Z"),
             null,
-            LocalDateTime.of(2026, 10, 1, 9, 0),
+            Instant.parse("2026-10-01T01:00:00Z"),
             List.of(7L, 8L));
 
     private static final String VALID_BODY = """
             {"name":"写周报","detail":"本周详情",
-             "startTime":"2026-10-01T09:00:00","endTime":"2026-10-05T09:00:00"}
+             "startTime":"2026-10-01T09:00:00+08:00","endTime":"2026-10-05T09:00:00+08:00"}
             """;
 
     @Autowired
@@ -80,6 +83,9 @@ class TaskApiTest {
 
     @MockitoBean
     private PermissionService permissions;
+
+    @MockitoBean
+    private RelationReadGate relationReadGate;
 
     /**
      * Web 切片不启动真实认证；身份解析由共享 {@link PermissionService} 负责，
@@ -114,6 +120,7 @@ class TaskApiTest {
                 .andExpect(jsonPath("$.error").isEmpty())
                 .andExpect(jsonPath("$.data.task.id").value(1))
                 .andExpect(jsonPath("$.data.task.status").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data.task.startTime").value("2026-10-01T01:00:00.000Z"))
                 .andExpect(jsonPath("$.data.notice").isEmpty());
     }
 
@@ -235,8 +242,8 @@ class TaskApiTest {
         mockMvc.perform(post("/api/tasks")
                         .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"  \",\"startTime\":\"2026-10-01T09:00:00\","
-                                + "\"endTime\":\"2026-10-05T09:00:00\"}"))
+                        .content("{\"name\":\"  \",\"startTime\":\"2026-10-01T09:00:00+08:00\","
+                                + "\"endTime\":\"2026-10-05T09:00:00+08:00\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.name").exists());
@@ -269,16 +276,16 @@ class TaskApiTest {
     @Test
     @DisplayName("集合读取：keyword 与 range 参数原样交给服务层")
     void listPassesKeywordAndRangeToService() throws Exception {
-        LocalDateTime start = LocalDateTime.of(2026, 10, 1, 0, 0);
-        LocalDateTime end = LocalDateTime.of(2026, 10, 31, 23, 59, 59);
+        Instant start = Instant.parse("2026-09-30T16:00:00Z");
+        Instant end = Instant.parse("2026-10-31T15:59:59Z");
         when(taskService.list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
                         .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .param("keyword", " alpha ")
-                        .param("rangeStart", "2026-10-01T00:00:00")
-                        .param("rangeEnd", "2026-10-31T23:59:59"))
+                        .param("rangeStart", "2026-10-01T00:00:00+08:00")
+                        .param("rangeEnd", "2026-10-31T23:59:59+08:00"))
                 .andExpect(status().isOk());
 
         verify(taskService).list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(0), eq(20));
@@ -323,5 +330,53 @@ class TaskApiTest {
         mockMvc.perform(post("/api/tasks/1/terminate")
                         .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(jsonPath("$.error.message").value("任务状态已变化"));
+    }
+
+    @Test
+    @DisplayName("请求体时刻必须带偏移，无偏移被拒")
+    void offsetlessBodyTimeIsRejected() throws Exception {
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"任务\",\"startTime\":\"2026-10-01T09:00:00\","
+                                + "\"endTime\":\"2026-10-05T09:00:00\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("请求体时刻小数位超过 3 位（含 .123000）被拒")
+    void bodyNanosTextIsRejected() throws Exception {
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"任务\",\"startTime\":\"2026-10-01T09:00:00.123000+08:00\","
+                                + "\"endTime\":\"2026-10-05T09:00:00+08:00\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("查询时刻小数位超过 3 位被拒并定位字段")
+    void queryNanosTextIsRejected() throws Exception {
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("rangeStart", "2026-10-01T00:00:00.123000+08:00")
+                        .param("rangeEnd", "2026-10-31T23:59:59+08:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.rangeStart").exists());
+    }
+
+    @Test
+    @DisplayName("查询时刻偏移超出 -12:00..+14:00 被拒")
+    void queryOffsetOutOfRangeIsRejected() throws Exception {
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("rangeStart", "2026-10-01T00:00:00+14:01")
+                        .param("rangeEnd", "2026-10-31T23:59:59+14:01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.rangeStart").exists());
     }
 }

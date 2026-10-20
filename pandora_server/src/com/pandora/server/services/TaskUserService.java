@@ -1,10 +1,12 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
+import com.pandora.server.requests.TaskAccessSnapshot;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
@@ -18,7 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -33,7 +35,7 @@ import java.util.Set;
  * <p>本类持有事务边界，控制器只做请求接入。三条不变量：
  * <ol>
  *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，写入它不触发审核，
-     *       也不因任务已通过而重审；已关闭任务不允许写入关联人。</li>
+ *       也不因任务已通过而重审；已关闭任务不允许写入关联人。</li>
  *   <li><b>个人名单只改本人关系行的展示顺序。</b>不要求任务增改权限，不改变任务状态，
  *       不删除关联事实；取消展示只清空顺序。</li>
  *   <li><b>移除关联与清空展示顺序在同一个对象操作里完成</b>（{@link TaskUser#disable()}），
@@ -62,18 +64,21 @@ public class TaskUserService {
     private final TaskRepository taskRepository;
     private final TaskPermission taskPermission;
     private final OrganizationFacts organizationFacts;
-    private final BusinessDate businessDate;
+    private final BusinessTime time;
+    private final UserLifecycleLockPort userLifecycleLock;
 
     public TaskUserService(TaskUserRepository repository,
                            TaskRepository taskRepository,
                            TaskPermission taskPermission,
                            OrganizationFacts organizationFacts,
-                           BusinessDate businessDate) {
+                           BusinessTime time,
+                           UserLifecycleLockPort userLifecycleLock) {
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.taskPermission = taskPermission;
         this.organizationFacts = organizationFacts;
-        this.businessDate = businessDate;
+        this.time = time;
+        this.userLifecycleLock = userLifecycleLock;
     }
 
     // ── 关联人 ───────────────────────────────────────────────────
@@ -81,21 +86,35 @@ public class TaskUserService {
     /**
      * 整组替换任务的关联人。
      *
-     * <p>以行锁读取任务，先核验任务增改权限，再拒绝已关闭任务，最后校验用户存在并在
-     * 同一事务内启用/失效关系。行锁使终止这类状态写入与关联写入互斥，避免读到
-     * 未关闭状态后又把关系写到并发关闭的任务上。
+     * <p><b>锁序</b>：先按标识升序锁住本次涉及的输入用户与既有关联用户，再锁任务行，
+     * 最后写 {@code task_user}。这与离职/职位变更的「用户 → task_user」同向；不允许
+     * 先锁任务再锁用户，否则会与离职清理形成跨资源环。
+     *
+     * <p>锁用户前先用<b>投影快照</b>做权限与状态预检，不加载 {@link Task} 实体；任务行锁后
+     * 再用带行锁的同一投影复核，防止等锁期间任务被关闭或删除。既有关联用户一并锁定，
+     * 是为了让“本次要移除的旧关联”也参与同一锁序，而不是只锁请求里的新用户。
      *
      * <p>移除的关联<b>同时清空展示顺序</b>，个人名单不会残留已失效任务的顺序。
      * 重复提交同一用户按一条处理（幂等成功），不映射成唯一性冲突。
      */
     @Transactional
     public List<Long> replaceAssignees(long actorId, long taskId, List<Long> userIds) {
-        Task task = taskRepository.findByIdAndDisabledFalseForUpdate(taskId)
+        TaskAccessSnapshot snapshot = taskRepository.findAccessSnapshotById(taskId)
                 .orElseThrow(ApiException::taskNotFound);
-        if (!taskPermission.canEdit(actorId, task.getId(), task.getCreatorId())) {
+        if (!taskPermission.canEdit(actorId, snapshot.id(), snapshot.creatorId())) {
             throw ApiException.forbidden();
         }
-        if (task.getStatus() == TaskStatus.CLOSED) {
+        if (snapshot.status() == TaskStatus.CLOSED) {
+            throw ApiException.stateConflict("已关闭的任务不可修改关联人");
+        }
+        lockAssignees(affectedUserIds(taskId, userIds));
+
+        TaskAccessSnapshot locked = taskRepository.findAccessSnapshotByIdForUpdate(taskId)
+                .orElseThrow(ApiException::taskNotFound);
+        if (!taskPermission.canEdit(actorId, locked.id(), locked.creatorId())) {
+            throw ApiException.forbidden();
+        }
+        if (locked.status() == TaskStatus.CLOSED) {
             throw ApiException.stateConflict("已关闭的任务不可修改关联人");
         }
         writeAssignees(taskId, userIds);
@@ -103,11 +122,40 @@ public class TaskUserService {
     }
 
     /**
+     * 按标识升序锁定本次替换涉及的用户：请求目标 + 既有关联人。
+     *
+     * <p>调用方必须已开启写事务。只锁非空标识；空标识仍由
+     * {@link #requireUsersExist(List)} 报字段校验失败。
+     */
+    public void lockAssignees(List<Long> userIds) {
+        if (userIds == null) {
+            return;
+        }
+        userIds.stream()
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .sorted()
+                .forEach(userLifecycleLock::lock);
+    }
+
+    /** 本次替换可能触碰的用户集合：目标用户与任务当前关联用户。 */
+    private List<Long> affectedUserIds(long taskId, List<Long> userIds) {
+        LinkedHashSet<Long> affected = new LinkedHashSet<>();
+        if (userIds != null) {
+            userIds.stream().filter(java.util.Objects::nonNull).forEach(affected::add);
+        }
+        repository.findByTaskIdOrderByIdAsc(taskId)
+                .forEach(relation -> affected.add(relation.getUserId()));
+        return List.copyOf(affected);
+    }
+
+    /**
      * 供任务创建入口在<b>同一事务</b>内调用：权限已由创建入口核验。
      *
      * <p>拆成独立方法而不是让创建入口直接操作关系表，是为了让「关联端不存在则整体失败」
-     * 只有一处实现。调用方先调 {@link #requireUsersExist(List)} 再落库任务，
-     * 就能在内存替身也能观察到的位置失败，而不是只依赖事务回滚。
+     * 只有一处实现。创建入口必须先 {@link #lockAssignees(List) 锁目标用户}，再
+     * {@link #requireUsersExist(List) 校验存在性} 并落库任务，保证与离职/职位变更串行；
+     * 内存替身也能观察到的位置失败，而不是只依赖事务回滚。
      */
     @Transactional
     public void assignForNewTask(long taskId, List<Long> userIds) {
@@ -183,12 +231,12 @@ public class TaskUserService {
     }
 
     /**
-     * 首页「公司十大任务」：本人有效关联且可查看、截止时间落在东八区业务日今天或未来的
+     * 首页「公司十大任务」：本人有效关联且可查看、截止时间落在业务时区（默认 +08:00）业务日今天或未来的
      * 任务，按截止时间升序、任务标识升序，最多十条。
      *
      * <p>「今天已过的时刻仍属于今天」：日期边界取业务日 {@code 00:00}，不是当前时刻。
      * 因此今天上午 8 点的任务在上午 10 点查询时仍然入选；昨天 23:59 的任务不入选。
-     * 边界日来自 {@link BusinessDate}，与任务模块共用服务端东八区时钟。
+     * 边界日来自 {@link BusinessTime}，与任务模块共用业务时区（默认 +08:00）。
      *
      * <p>任意状态都可见，只排除任务逻辑删除、关联失效或无查看权限。筛选与排序先于
      * 上限在同一条 SQL 内完成；不足十条返回实际条数，不补假数据。
@@ -198,7 +246,7 @@ public class TaskUserService {
      */
     @Transactional(readOnly = true)
     public List<TaskSummaryResponse> upcomingHome(long actorId) {
-        LocalDateTime from = businessDate.today().atStartOfDay();
+        Instant from = time.startOfDay(time.dateOf(time.now()));
         TaskViewScope scope = taskPermission.viewScope(actorId);
         if (!scope.allowed()) {
             return List.of();

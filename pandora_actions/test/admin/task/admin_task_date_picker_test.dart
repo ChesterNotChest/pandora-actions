@@ -94,7 +94,7 @@ void main() {
     final AdminTaskFormController controller = AdminTaskFormController(
       repository: repository,
       actor: leadActor,
-      now: DateTime(2026, 9, 1),
+      now: DateTime.utc(2026, 9, 1),
     );
     addTearDown(controller.dispose);
     await _pumpPanel(tester, controller);
@@ -105,12 +105,12 @@ void main() {
     await _openDate(tester, '开始时间：');
     expect(tester.testTextInput.isVisible, isFalse);
     await _cancelPicker(tester);
-    expect(controller.draft.startAt, DateTime(2026, 9, 1));
+    expect(controller.draft.startAt, DateTime.utc(2026, 9, 1));
     expect(find.text('开始时间：2026.09.01 周二'), findsOneWidget);
 
     await _openDate(tester, '开始时间：');
     await _chooseDay(tester, 20);
-    expect(controller.draft.startAt, DateTime(2026, 9, 20));
+    expect(controller.draft.startAt, DateTime.utc(2026, 9, 20));
     expect(find.text('开始时间：2026.09.20 周日'), findsOneWidget);
   });
 
@@ -118,8 +118,8 @@ void main() {
     useDesktopWorkspace(tester);
     final TaskView task = sampleTask(
       id: 't1',
-      startAt: DateTime(2026, 9, 1, 9, 30),
-      endAt: DateTime(2026, 9, 15, 18),
+      startAt: DateTime.utc(2026, 9, 1, 9, 30),
+      endAt: DateTime.utc(2026, 9, 15, 18),
     );
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: leadActor,
@@ -135,13 +135,13 @@ void main() {
 
     await _openDate(tester, '开始时间：');
     await _cancelPicker(tester);
-    expect(controller.draft.startAt, DateTime(2026, 9, 1, 9, 30));
-    expect(controller.draft.endAt, DateTime(2026, 9, 15, 18));
+    expect(controller.draft.startAt, DateTime.utc(2026, 9, 1, 9, 30));
+    expect(controller.draft.endAt, DateTime.utc(2026, 9, 15, 18));
 
     await _openDate(tester, '开始时间：');
     await _chooseDay(tester, 20);
-    expect(controller.draft.startAt, DateTime(2026, 9, 20, 9, 30));
-    expect(controller.draft.endAt, DateTime(2026, 9, 15, 18));
+    expect(controller.draft.startAt, DateTime.utc(2026, 9, 20, 9, 30));
+    expect(controller.draft.endAt, DateTime.utc(2026, 9, 15, 18));
   });
 
   testWidgets('管理端起止逆序仍由原校验拦下，改正后才创建', (WidgetTester tester) async {
@@ -152,7 +152,7 @@ void main() {
     final AdminTaskFormController controller = AdminTaskFormController(
       repository: repository,
       actor: leadActor,
-      now: DateTime(2026, 9, 1),
+      now: DateTime.utc(2026, 9, 1),
     );
     addTearDown(controller.dispose);
     await _pumpPanel(tester, controller);
@@ -178,8 +178,8 @@ void main() {
     await pumpFrames(tester);
 
     expect(repository.calls.contains('create'), isTrue);
-    expect(repository.tasks.single.startAt, DateTime(2026, 9, 20));
-    expect(repository.tasks.single.endAt, DateTime(2026, 9, 21));
+    expect(repository.tasks.single.startAt, DateTime.utc(2026, 9, 20));
+    expect(repository.tasks.single.endAt, DateTime.utc(2026, 9, 21));
   });
 
   testWidgets('管理端提交中日期入口不可再打开', (WidgetTester tester) async {
@@ -190,7 +190,7 @@ void main() {
     final AdminTaskFormController controller = AdminTaskFormController(
       repository: repository,
       actor: leadActor,
-      now: DateTime(2026, 9, 1),
+      now: DateTime.utc(2026, 9, 1),
     );
     addTearDown(controller.dispose);
     await _pumpPanel(tester, controller);
@@ -226,7 +226,7 @@ void main() {
     final AdminTaskFormController controller = AdminTaskFormController(
       repository: repository,
       actor: leadActor,
-      now: DateTime(2026, 9, 1),
+      now: DateTime.utc(2026, 9, 1),
     );
     addTearDown(controller.dispose);
     await _pumpPanel(tester, controller);

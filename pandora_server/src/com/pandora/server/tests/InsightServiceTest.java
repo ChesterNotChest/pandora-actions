@@ -36,6 +36,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -75,7 +79,7 @@ class InsightServiceTest {
 
         private String answer;
         private String revisionArguments;
-        private BusinessException failure;
+        private RuntimeException failure;
         private int calls;
         private int revisionCalls;
         private String lastUserPrompt;
@@ -111,7 +115,8 @@ class InsightServiceTest {
 
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final InMemoryAIReportRepository reports = new InMemoryAIReportRepository();
-    private final ReportAttemptLog attemptLog = new ReportAttemptLog();
+    private final InMemoryAIReportAttemptRepository attempts = new InMemoryAIReportAttemptRepository();
+    private final ReportAttemptLog attemptLog = new ReportAttemptLog(attempts);
     private final CurrentJournalReader currentJournals = mock(CurrentJournalReader.class);
     private final ControlledExecutor executor = new ControlledExecutor();
     private final BusinessDate businessDate = new BusinessDate(
@@ -311,8 +316,9 @@ class InsightServiceTest {
                 insight.generate(new JournalView(JOURNAL_ID, "原文", holder.getId(), DAY))));
 
         AIReportDtos.GenerationAttempt last = attemptLog.last(holder.getId(), DAY).orElse(null);
-        assertTrue(last == null || !"SUCCEEDED".equals(last.outcome()),
-                "写库成功但提交失败时，读取不能显示「已生成」");
+        assertNotNull(last);
+        assertEquals("FAILED", last.outcome(),
+                "写库成功但提交失败时，最近尝试必须持久化为失败");
     }
 
     @Test
@@ -326,6 +332,26 @@ class InsightServiceTest {
         assertEquals("INTERNAL_ERROR", ex.code());
         assertEquals("FAILED", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
         assertEquals(0, reports.count());
+    }
+
+    @Test
+    @DisplayName("未预期的模型请求构造错误：最近尝试结束为失败而非永久生成中")
+    void unexpectedRuntimeFailureCompletesPersistedAttempt() {
+        User holder = givenUser("alice", Position.STAFF);
+        generate(holder, "甲版");
+        model.failure = new IllegalArgumentException("非法模型地址，含内部配置详情");
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> generate(holder, "乙版"));
+
+        assertEquals("INTERNAL_ERROR", failure.code());
+        assertEquals("报告生成失败", failure.getMessage());
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        var persisted = restarted.last(holder.getId(), DAY).orElseThrow();
+        assertEquals("FAILED", persisted.outcome());
+        assertEquals("报告生成失败", persisted.reason());
+        assertEquals(1, reports.count());
+        assertTrue(insight.read(actor(holder), holder.getId(), DAY).report().portrait().contains("认真"));
     }
 
     @Test
@@ -552,6 +578,26 @@ class InsightServiceTest {
         assertEquals(DAY, result.reportDate());
         assertTrue(result.report().portrait().contains("认真"));
         assertEquals("FAILED", result.lastAttempt().outcome());
+
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        assertEquals("FAILED", restarted.last(holder.getId(), DAY).orElseThrow().outcome(),
+                "最近失败在服务实例重建后仍可读取");
+    }
+
+    @Test
+    @DisplayName("持久化尝试可跨服务实例读取，较早尝试晚到不能覆盖较新成功")
+    void persistedAttemptSurvivesRestartAndRejectsStaleCompletion() {
+        User holder = givenUser("alice", Position.STAFF);
+        var older = attemptLog.begin(holder.getId(), DAY);
+        var newer = attemptLog.begin(holder.getId(), DAY);
+
+        assertFalse(attemptLog.record(older, AIReportDtos.GenerationAttempt.failed("较早失败")));
+        assertTrue(attemptLog.record(newer, AIReportDtos.GenerationAttempt.succeeded()));
+
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        AIReportDtos.GenerationAttempt last = restarted.last(holder.getId(), DAY).orElseThrow();
+        assertEquals("SUCCEEDED", last.outcome());
+        assertNull(last.reason());
     }
 
     @Test
@@ -668,16 +714,19 @@ class InsightServiceTest {
     }
 
     @Test
-    @DisplayName("重启丢失最近失败：canRetry 为 false")
-    void canRetryFalseAfterRestart() {
+    @DisplayName("尝试已持久化：服务实例重建后最近失败与重试资格仍在")
+    void retryEligibilitySurvivesRestart() {
         User holder = givenUser("alice", Position.STAFF);
         givenFailure(holder);
         givenCurrentJournal(holder, "原文");
 
         InsightService restarted = new InsightService(reports, users, new UserFactsAdapter(users),
-                TestPermissions.forUsers(users), model, new ReportAttemptLog(), businessDate, currentJournals);
+                TestPermissions.forUsers(users), model, new ReportAttemptLog(attempts),
+                businessDate, currentJournals);
 
-        assertFalse(restarted.read(actor(holder), null, null).canRetry());
+        AIReportDtos.ReportReadResult result = restarted.read(actor(holder), null, null);
+        assertEquals("FAILED", result.lastAttempt().outcome());
+        assertTrue(result.canRetry(), "失败记录在数据库中，不随进程内状态丢失");
     }
 
     @Test
@@ -768,6 +817,32 @@ class InsightServiceTest {
         assertEquals("NO_CONTENT", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
         assertFalse(insight.read(actor(holder), null, null).canRetry());
         assertEquals(1, model.calls, "首次失败一次；重试没有原文，不再调用模型");
+    }
+
+    @Test
+    @DisplayName("并发重试只有一个调用取得资格，数据库条件写入保证互斥")
+    void concurrentRetryHasSingleWinner() throws Exception {
+        User holder = givenUser("alice", Position.STAFF);
+        givenFailure(holder);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Future<Boolean> first = pool.submit(() -> {
+                start.await();
+                return attemptLog.beginRetry(holder.getId(), DAY).isPresent();
+            });
+            Future<Boolean> second = pool.submit(() -> {
+                start.await();
+                return attemptLog.beginRetry(holder.getId(), DAY).isPresent();
+            });
+            start.countDown();
+
+            assertTrue(first.get() ^ second.get(), "只能有一个调用取得重试资格");
+            assertEquals("IN_PROGRESS", attemptLog.last(holder.getId(), DAY).orElseThrow().outcome());
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

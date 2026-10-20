@@ -19,7 +19,7 @@ void main() {
   final DateTime previousMonth = CalendarDateMath.addMonths(monthStart, -1);
 
   DateTime dayIn(DateTime month, int day) =>
-      DateTime(month.year, month.month, day);
+      DateTime.utc(month.year, month.month, day);
 
   CalendarTask task(
     String id,
@@ -34,7 +34,7 @@ void main() {
     day,
     end: end,
     status: status,
-    createdAt: DateTime(2026, 1, 1).add(Duration(days: createdOffset)),
+    createdAt: DateTime.utc(2026, 1, 1).add(Duration(days: createdOffset)),
   );
 
   /// 推进到稳定状态：先处理读取回调，再让路由/容器过渡动画走完。
@@ -306,7 +306,7 @@ void main() {
       await tester.tap(find.byKey(CalendarKeys.monthPickerConfirm));
       await settle(tester);
 
-      final DateTime expected = DateTime(monthStart.year + 1, targetMonth);
+      final DateTime expected = DateTime.utc(monthStart.year + 1, targetMonth);
       expect(find.text(AppDate.month(expected)), findsOneWidget);
       expect(
         repository.queries.any(

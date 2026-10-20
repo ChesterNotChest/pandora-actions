@@ -5,6 +5,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamMemberRequest;
 import com.pandora.server.requests.UserTeamRelationResponse;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserTeamService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,10 +38,14 @@ public class UserTeamController {
 
     private final UserTeamService userTeamService;
     private final PermissionService permissions;
+    private final RelationReadGate relationReadGate;
 
-    public UserTeamController(UserTeamService userTeamService, PermissionService permissions) {
+    public UserTeamController(UserTeamService userTeamService,
+                              PermissionService permissions,
+                              RelationReadGate relationReadGate) {
         this.userTeamService = userTeamService;
         this.permissions = permissions;
+        this.relationReadGate = relationReadGate;
     }
 
     @PostMapping("/api/teams/{teamId}/members")
@@ -74,6 +79,8 @@ public class UserTeamController {
             @PathVariable int teamId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
         return ApiResponse.ok(userTeamService.membersOfTeam(
                 permissions.currentActor(token), teamId, page, size));
     }
@@ -85,6 +92,8 @@ public class UserTeamController {
             @PathVariable long userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
         return ApiResponse.ok(userTeamService.teamsOfUser(
                 permissions.currentActor(token), userId, page, size));
     }

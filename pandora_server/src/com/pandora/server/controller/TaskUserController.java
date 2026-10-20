@@ -8,6 +8,7 @@ import com.pandora.server.requests.TaskAssigneesRequest;
 import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import jakarta.validation.Valid;
@@ -46,13 +47,16 @@ public class TaskUserController {
     private final TaskUserService taskUserService;
     private final TaskService taskService;
     private final PermissionService permissions;
+    private final RelationReadGate relationReadGate;
 
     public TaskUserController(TaskUserService taskUserService,
                               TaskService taskService,
-                              PermissionService permissions) {
+                              PermissionService permissions,
+                              RelationReadGate relationReadGate) {
         this.taskUserService = taskUserService;
         this.taskService = taskService;
         this.permissions = permissions;
+        this.relationReadGate = relationReadGate;
     }
 
     /**
@@ -64,11 +68,13 @@ public class TaskUserController {
     @GetMapping("/assigned/home")
     public ApiResponse<List<TaskSummaryResponse>> home(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
-        return ApiResponse.ok(taskUserService.homeTopTen(actorId(token)));
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
+        return ApiResponse.ok(taskUserService.homeTopTen(actorId));
     }
 
     /**
-     * 首页「公司十大任务」：本人有效关联且可查看、截止时间为东八区业务日今天或未来，
+     * 首页「公司十大任务」：本人有效关联且可查看、截止时间为业务时区（默认 +08:00）业务日今天或未来，
      * 按截止时间升序、任务 id 升序，最多十条。
      *
      * <p>不接收 {@code userId} 或分页参数：身份只取自共享认证边界，条数上限由场景固定。
@@ -77,7 +83,9 @@ public class TaskUserController {
     @GetMapping("/assigned/upcoming-home")
     public ApiResponse<List<TaskSummaryResponse>> upcomingHome(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
-        return ApiResponse.ok(taskUserService.upcomingHome(actorId(token)));
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
+        return ApiResponse.ok(taskUserService.upcomingHome(actorId));
     }
 
     /** 个人十大任务的候选：本人全部有效关联且可查看的任务，分页。 */
@@ -86,15 +94,18 @@ public class TaskUserController {
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(
-                taskUserService.candidateTasks(actorId(token), page, size));
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
+        return ApiResponse.ok(taskUserService.candidateTasks(actorId, page, size));
     }
 
     /** 本人已保存的个人十大任务名单，按展示顺序。 */
     @GetMapping("/assigned/personal-top")
     public ApiResponse<List<PersonalTopTaskResponse>> personalTop(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token) {
-        return ApiResponse.ok(taskUserService.personalTop(actorId(token)));
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
+        return ApiResponse.ok(taskUserService.personalTop(actorId));
     }
 
     /** 整次替换本人名单。请求体是目标状态，未列出的条目被取消展示。 */
@@ -116,8 +127,9 @@ public class TaskUserController {
     public ApiResponse<List<Long>> assignees(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId) {
-        return ApiResponse.ok(
-                taskUserService.listAssigneeIds(actorId(token), taskId));
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
+        return ApiResponse.ok(taskUserService.listAssigneeIds(actorId, taskId));
     }
 
     /**

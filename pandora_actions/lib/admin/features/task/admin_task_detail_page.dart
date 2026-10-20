@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'admin_task_form_panel.dart';
@@ -26,6 +27,7 @@ class AdminTaskDetailPage extends StatefulWidget {
     required this.taskId,
     this.repository,
     this.actor,
+    this.businessTime,
     this.onBack,
   });
 
@@ -36,6 +38,9 @@ class AdminTaskDetailPage extends StatefulWidget {
   final AdminTaskRepository? repository;
 
   final TaskActor? actor;
+
+  /// 业务时区；省略时读取构建配置。
+  final BusinessTime? businessTime;
 
   /// 由外壳提供的返回动作；为空时使用 Navigator。
   final VoidCallback? onBack;
@@ -93,6 +98,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
       _form = AdminTaskFormController(
         repository: _repository,
         actor: widget.actor,
+        businessTime: widget.businessTime,
         task: task,
       );
     });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 
 import '../features/personnel/personnel_models.dart'
     show PersonnelOperator, PositionName;
@@ -176,6 +177,7 @@ class AdminUnavailablePage extends StatelessWidget {
 
 Widget _homePage(BuildContext context, GoRouterState state) => AdminHomePage(
   repository: AdminPageDependenciesScope.maybeOf(context)?.home,
+  businessTime: RuntimeScope.maybeOf(context)?.businessTime,
 );
 
 Widget _personnelPage(BuildContext context, GoRouterState state) {
@@ -346,7 +348,11 @@ Widget _tasksPage(BuildContext context, GoRouterState state) {
               name: principal.displayName,
               position: position,
             );
-      return AdminTaskPage(repository: dependencies?.tasks, actor: actor);
+      return AdminTaskPage(
+        repository: dependencies?.tasks,
+        actor: actor,
+        businessTime: RuntimeScope.maybeOf(context)?.businessTime,
+      );
     },
   );
 }

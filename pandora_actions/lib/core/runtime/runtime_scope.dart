@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../auth/auth_repository.dart';
 import '../auth/auth_session_controller.dart';
 import '../auth/session_store.dart';
+import '../time/business_time.dart';
 import 'runtime_info.dart';
 
 /// 一次启动的运行时依赖集合。
@@ -32,6 +33,11 @@ class RuntimeHandle {
   final AuthSessionController session;
 
   final SessionStore sessionStore;
+
+  /// 本次构建配置的业务时区（来自 `PANDORA_TIME_ZONE`）。
+  ///
+  /// 认证过期等绝对时刻仍使用 UTC；页面显示与业务日期换算使用本值。
+  BusinessTime get businessTime => info.businessTime;
 
   void dispose() {
     session.dispose();

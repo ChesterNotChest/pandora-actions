@@ -175,9 +175,9 @@ void main() {
     });
 
     test('日期解析接受统一写法，拒绝不存在或格式错误的日期', () {
-      expect(TaskDetailDraft.parseDate('2026.09.01'), DateTime(2026, 9, 1));
-      expect(TaskDetailDraft.parseDate('2026-09-01'), DateTime(2026, 9, 1));
-      expect(TaskDetailDraft.parseDate('2026.9.1'), DateTime(2026, 9, 1));
+      expect(TaskDetailDraft.parseDate('2026.09.01'), DateTime.utc(2026, 9, 1));
+      expect(TaskDetailDraft.parseDate('2026-09-01'), DateTime.utc(2026, 9, 1));
+      expect(TaskDetailDraft.parseDate('2026.9.1'), DateTime.utc(2026, 9, 1));
       expect(TaskDetailDraft.parseDate('2026.02.31'), isNull);
       expect(TaskDetailDraft.parseDate('2026.13.01'), isNull);
       expect(TaskDetailDraft.parseDate('明天'), isNull);

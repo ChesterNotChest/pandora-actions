@@ -18,15 +18,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 进程内最近尝试、ticket 顺序与受限重试资格。
+ * 持久化最近尝试、ticket 顺序与受限重试资格。
+ *
+ * <p>使用 {@link InMemoryAIReportAttemptRepository} 表达真实仓储的令牌条件写入；
+ * 重启语义通过「同一仓储、新门面实例」验证，记录不会随进程内对象消失。
  */
 class ReportAttemptLogTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 19);
     private static final long HOLDER = 7L;
 
+    private static ReportAttemptLog newLog() {
+        return new ReportAttemptLog(new InMemoryAIReportAttemptRepository());
+    }
+
     private static ReportAttemptLog failedLog() {
-        ReportAttemptLog log = new ReportAttemptLog();
+        ReportAttemptLog log = newLog();
         Ticket ticket = log.begin(HOLDER, DAY);
         assertTrue(log.record(ticket, GenerationAttempt.failed("上游失败")));
         return log;
@@ -35,18 +42,18 @@ class ReportAttemptLogTest {
     @Test
     @DisplayName("只有真实 FAILED 可进入重试，且只能进入一次")
     void onlyFailedCanStartRetry() {
-        ReportAttemptLog log = new ReportAttemptLog();
+        ReportAttemptLog log = newLog();
 
         assertTrue(log.beginRetry(HOLDER, DAY).isEmpty());
         Ticket succeeded = log.begin(HOLDER, DAY);
-        log.record(succeeded, GenerationAttempt.succeeded());
+        assertTrue(log.record(succeeded, GenerationAttempt.succeeded()));
         assertTrue(log.beginRetry(HOLDER, DAY).isEmpty());
         Ticket noContent = log.begin(HOLDER, DAY);
-        log.record(noContent, GenerationAttempt.noContent());
+        assertTrue(log.record(noContent, GenerationAttempt.noContent()));
         assertTrue(log.beginRetry(HOLDER, DAY).isEmpty());
         Ticket running = log.begin(HOLDER, DAY);
         assertTrue(log.beginRetry(HOLDER, DAY).isEmpty());
-        log.record(running, GenerationAttempt.failed("上游失败"));
+        assertTrue(log.record(running, GenerationAttempt.failed("上游失败")));
 
         Optional<Ticket> claimed = log.beginRetry(HOLDER, DAY);
         assertTrue(claimed.isPresent());
@@ -57,7 +64,7 @@ class ReportAttemptLogTest {
     @Test
     @DisplayName("旧 ticket 的失败/成功不能覆盖新 ticket 的 IN_PROGRESS")
     void staleAttemptCannotOverwriteNewerInProgress() {
-        ReportAttemptLog log = new ReportAttemptLog();
+        ReportAttemptLog log = newLog();
         Ticket older = log.begin(HOLDER, DAY);
         Ticket newer = log.begin(HOLDER, DAY);
 
@@ -74,7 +81,7 @@ class ReportAttemptLogTest {
     @Test
     @DisplayName("旧 ticket 的完成不能抹掉较新的失败；新 ticket 失败后才可重试")
     void staleCompletionCannotEraseNewerFailure() {
-        ReportAttemptLog log = new ReportAttemptLog();
+        ReportAttemptLog log = newLog();
         Ticket older = log.begin(HOLDER, DAY);
         Ticket newer = log.begin(HOLDER, DAY);
         assertTrue(log.record(newer, GenerationAttempt.failed("新失败")));
@@ -111,13 +118,36 @@ class ReportAttemptLogTest {
     }
 
     @Test
-    @DisplayName("重启后无记录：不可重试")
-    void restartLosesRetryEligibility() {
-        ReportAttemptLog original = failedLog();
+    @DisplayName("重启后最近 FAILED 仍可读取并取得重试资格")
+    void restartKeepsFailedAttemptAndRetryEligibility() {
+        InMemoryAIReportAttemptRepository attempts = new InMemoryAIReportAttemptRepository();
+        ReportAttemptLog original = new ReportAttemptLog(attempts);
+        Ticket ticket = original.begin(HOLDER, DAY);
+        assertTrue(original.record(ticket, GenerationAttempt.failed("上游失败")));
         assertTrue(original.canRetry(HOLDER, DAY));
 
-        ReportAttemptLog restarted = new ReportAttemptLog();
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        assertEquals("FAILED", restarted.last(HOLDER, DAY).orElseThrow().outcome());
+        assertTrue(restarted.canRetry(HOLDER, DAY), "最近失败在服务实例重建后仍可读取");
+        assertTrue(restarted.beginRetry(HOLDER, DAY).isPresent());
+        assertEquals("IN_PROGRESS", restarted.last(HOLDER, DAY).orElseThrow().outcome());
+        assertFalse(restarted.beginRetry(HOLDER, DAY).isPresent(),
+                "重试已在进行时不能再次取得资格");
+    }
+
+    @Test
+    @DisplayName("重启后旧 ticket 仍不能覆盖新 ticket 的完成状态")
+    void restartKeepsTicketConditionalWrites() {
+        InMemoryAIReportAttemptRepository attempts = new InMemoryAIReportAttemptRepository();
+        ReportAttemptLog original = new ReportAttemptLog(attempts);
+        Ticket older = original.begin(HOLDER, DAY);
+
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        Ticket newer = restarted.begin(HOLDER, DAY);
+
+        assertFalse(restarted.record(older, GenerationAttempt.failed("旧失败")));
+        assertTrue(restarted.record(newer, GenerationAttempt.succeeded()));
+        assertEquals("SUCCEEDED", restarted.last(HOLDER, DAY).orElseThrow().outcome());
         assertFalse(restarted.canRetry(HOLDER, DAY));
-        assertTrue(restarted.beginRetry(HOLDER, DAY).isEmpty());
     }
 }

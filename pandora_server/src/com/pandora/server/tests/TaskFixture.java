@@ -1,9 +1,13 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.repositories.DepartmentRepository;
+import com.pandora.server.repositories.TeamRepository;
+import com.pandora.server.repositories.UserTeamRepository;
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.RelationLifecycleService;
+import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewPolicy;
 import com.pandora.server.services.TaskService;
@@ -12,7 +16,9 @@ import com.pandora.server.services.TaskUserService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 
 /**
@@ -50,7 +56,9 @@ final class TaskFixture {
     final FakeTaskUserRepository taskUsers;
     final TaskReviewPolicy reviewPolicy = new TaskReviewPolicy();
     final TaskPermission taskPermission;
-    final BusinessDate businessDate;
+    final BusinessTime businessTime;
+    final FakeUserLifecycleLock lifecycleLock = new FakeUserLifecycleLock();
+    final RelationLifecycleService relationLifecycle;
     final TaskUserService taskUserService;
     final TaskService service;
 
@@ -73,11 +81,19 @@ final class TaskFixture {
         this.taskUsers = new FakeTaskUserRepository(repository);
         repository.bindAssociatedTasks(taskUsers::taskIdsAssociatedWith);
         this.taskPermission = new TaskPermission(actors, criteria, taskUsers);
-        this.businessDate = new BusinessDate(clock, "+08:00");
+        this.businessTime = new BusinessTime(clock, ZoneId.of("+08:00"));
+        this.relationLifecycle = new RelationLifecycleService(
+                taskUsers,
+                org.mockito.Mockito.mock(UserTeamRepository.class),
+                repository,
+                org.mockito.Mockito.mock(TeamRepository.class),
+                org.mockito.Mockito.mock(DepartmentRepository.class),
+                taskPermission, criteria, actors);
         this.taskUserService = new TaskUserService(
-                taskUsers, repository, taskPermission, organization, businessDate);
+                taskUsers, repository, taskPermission, organization, businessTime, lifecycleLock);
         this.service = new TaskService(
-                repository, taskPermission, actors, reviewPolicy, taskUserService, clock);
+                repository, taskPermission, actors, reviewPolicy, taskUserService,
+                relationLifecycle, businessTime);
 
         organization.role(管理员, Role.ADMIN)
                 .role(创始人, Role.FOUNDER)
@@ -86,23 +102,57 @@ final class TaskFixture {
                 .role(员工, Role.EMPLOYEE);
     }
 
+    private static final ZoneOffset BUSINESS_OFFSET = ZoneOffset.ofHours(8);
+
     static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end) {
         return createRequest(name, start, end, null);
+    }
+
+    static TaskCreateRequest createRequest(String name,
+                                           String detail,
+                                           LocalDateTime start,
+                                           LocalDateTime end,
+                                           List<Long> assigneeUserIds) {
+        return new TaskCreateRequest(name, detail,
+                OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                assigneeUserIds);
     }
 
     static TaskCreateRequest createRequest(String name,
                                            LocalDateTime start,
                                            LocalDateTime end,
                                            List<Long> assigneeUserIds) {
-        return new TaskCreateRequest(name, "详情", start, end, assigneeUserIds);
+        return createRequest(name, "详情", start, end, assigneeUserIds);
     }
 
     static TaskEditRequest editRequest(String name, LocalDateTime start, LocalDateTime end) {
-        return new TaskEditRequest(name, "详情", start, end);
+        return new TaskEditRequest(name, "详情",
+                OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET));
+    }
+
+    static TaskCreateRequest createRequest(String name,
+                                           String detail,
+                                           Instant start,
+                                           Instant end,
+                                           List<Long> assigneeUserIds) {
+        return new TaskCreateRequest(name, detail,
+                start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET), assigneeUserIds);
+    }
+
+    static TaskEditRequest editRequest(String name, Instant start, Instant end) {
+        return new TaskEditRequest(name, "详情",
+                start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET));
     }
 
     /** 固定时钟当月内的一天，用于构造确定的起止时间。 */
     static LocalDateTime at(int day) {
         return LocalDateTime.of(2026, 10, day, 9, 0);
+    }
+
+    /** 同一天的 UTC 瞬时（业务时区 +08:00 的 09:00）。 */
+    static Instant atInstant(int day) {
+        return at(day).toInstant(BUSINESS_OFFSET);
     }
 }

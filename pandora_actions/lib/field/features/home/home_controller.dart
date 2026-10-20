@@ -139,7 +139,7 @@ class FieldHomeController extends ChangeNotifier {
     FieldHomeClock? clock,
     this.timeout = const Duration(seconds: 10),
     this.maxItemsPerSection = 10,
-  }) : clock = clock ?? const FieldHomeClock() {
+  }) : clock = clock ?? FieldHomeClock.configured() {
     _lastVisibleBusinessDay = this.clock.businessToday();
     // 槽位的运行时依赖收敛成一个参数（仓库、超时、可见性、通知），
     // 槽位因此不必反向依赖控制器的公开成员，也不会出现「参数只赋给字段」的写法。

@@ -9,7 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 任务。
@@ -48,22 +48,22 @@ public class Task {
     @Column(name = "creator_id", nullable = false, updatable = false)
     private Long creatorId;
 
-    @Column(name = "start_time", nullable = false)
-    private LocalDateTime startTime;
+    @Column(name = "start_time", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant startTime;
 
-    @Column(name = "end_time", nullable = false)
-    private LocalDateTime endTime;
+    @Column(name = "end_time", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant endTime;
 
-    @Column(name = "completed_time")
-    private LocalDateTime completedTime;
+    @Column(name = "completed_time", columnDefinition = "DATETIME(3)")
+    private Instant completedTime;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     private TaskStatus status;
 
     /** 不可变生命周期元数据：首次持久化时由服务端时钟写入，此后不因编辑或改状态而变。 */
-    @Column(name = "created_time", nullable = false, updatable = false)
-    private LocalDateTime createdTime;
+    @Column(name = "created_time", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
+    private Instant createdTime;
 
     /** 逻辑删除标记。全系统只做逻辑删除，本表不提供物理删除。 */
     @Column(name = "disabled", nullable = false)
@@ -74,8 +74,8 @@ public class Task {
     }
 
     private Task(String name, String detail, Long creatorId,
-                 LocalDateTime startTime, LocalDateTime endTime,
-                 TaskStatus status, LocalDateTime createdTime) {
+                 Instant startTime, Instant endTime,
+                 TaskStatus status, Instant createdTime) {
         this.name = name;
         this.detail = detail;
         this.creatorId = creatorId;
@@ -94,13 +94,13 @@ public class Task {
      * 完成时间一律为 {@code null}：新建的任务不可能已经完成。
      */
     public static Task create(String name, String detail, Long creatorId,
-                              LocalDateTime startTime, LocalDateTime endTime,
-                              TaskStatus status, LocalDateTime createdTime) {
+                              Instant startTime, Instant endTime,
+                              TaskStatus status, Instant createdTime) {
         return new Task(name, detail, creatorId, startTime, endTime, status, createdTime);
     }
 
     /** 修改名称、详情与起止时间。状态变更不走这里。 */
-    public void edit(String name, String detail, LocalDateTime startTime, LocalDateTime endTime) {
+    public void edit(String name, String detail, Instant startTime, Instant endTime) {
         this.name = name;
         this.detail = detail;
         this.startTime = startTime;
@@ -128,15 +128,15 @@ public class Task {
         return creatorId;
     }
 
-    public LocalDateTime getStartTime() {
+    public Instant getStartTime() {
         return startTime;
     }
 
-    public LocalDateTime getEndTime() {
+    public Instant getEndTime() {
         return endTime;
     }
 
-    public LocalDateTime getCompletedTime() {
+    public Instant getCompletedTime() {
         return completedTime;
     }
 
@@ -144,7 +144,7 @@ public class Task {
         return status;
     }
 
-    public LocalDateTime getCreatedTime() {
+    public Instant getCreatedTime() {
         return createdTime;
     }
 

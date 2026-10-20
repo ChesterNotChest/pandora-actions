@@ -125,7 +125,7 @@ void main() {
         assigneeDirectory: FakeAssigneeDirectory(),
         onBack: () {},
         onCreated: (_) {},
-        initialDate: DateTime(2026, 9, 10),
+        initialDate: DateTime.utc(2026, 9, 10),
       ),
     );
     await tester.enterText(
@@ -233,7 +233,7 @@ void main() {
     final AdminTaskFormController controller = AdminTaskFormController(
       repository: repository,
       actor: leadActor,
-      now: DateTime(2026, 9, 10),
+      now: DateTime.utc(2026, 9, 10),
     );
     addTearDown(controller.dispose);
     await _pump(
@@ -276,6 +276,6 @@ void main() {
     expect(tester.testTextInput.isVisible, isFalse);
     await _capture(tester, 'admin-task-date-picker-1024x768-light');
     await _cancelPicker(tester);
-    expect(controller.draft.startAt, DateTime(2026, 9, 10));
+    expect(controller.draft.startAt, DateTime.utc(2026, 9, 10));
   });
 }

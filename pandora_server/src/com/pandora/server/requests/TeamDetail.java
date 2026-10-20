@@ -1,6 +1,6 @@
 package com.pandora.server.requests;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 单团队读取的详细内容。
@@ -22,6 +22,6 @@ public record TeamDetail(
         Long leaderId,
         String leaderName,
         String status,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
 }

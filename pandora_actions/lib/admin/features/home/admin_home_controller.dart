@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import 'admin_home_models.dart';
 import 'admin_home_repository.dart';
@@ -21,10 +22,12 @@ class AdminHomeController extends ChangeNotifier {
   AdminHomeController({
     AdminHomeRepository? repository,
     HomeClock? clock,
+    BusinessTime? businessTime,
     int greenWallWeeks = defaultGreenWallWeeks,
     Duration readTimeout = const Duration(seconds: 10),
   }) : _repository = repository ?? const UnconnectedAdminHomeRepository(),
        _clock = clock ?? DateTime.now,
+       _businessTime = businessTime ?? BusinessTime.fromEnvironment(),
        _greenWallWeeks = greenWallWeeks < minGreenWallWeeks
            ? minGreenWallWeeks
            : (greenWallWeeks > maxGreenWallWeeks
@@ -44,6 +47,7 @@ class AdminHomeController extends ChangeNotifier {
 
   final AdminHomeRepository _repository;
   final HomeClock _clock;
+  final BusinessTime _businessTime;
   final int _greenWallWeeks;
 
   /// 单项读取的超时时间（构造参数名为 `readTimeout`）。
@@ -193,13 +197,10 @@ class AdminHomeController extends ChangeNotifier {
     super.dispose();
   }
 
-  /// 服务端东八区业务日期（只取年月日）。
+  /// 服务端业务日期（配置时区，只取年月日）。
   ///
-  /// 只用于计算读取窗口；写入判据一律由服务端按东八区判定。
-  DateTime businessToday() {
-    final DateTime shifted = _clock().toUtc().add(const Duration(hours: 8));
-    return DateTime.utc(shifted.year, shifted.month, shifted.day);
-  }
+  /// 只用于计算读取窗口；写入判据一律由服务端按业务时区判定。
+  DateTime businessToday() => _businessTime.dateOfInstant(_clock());
 
   /// 绿墙请求窗口的起始业务日期（含）。
   DateTime greenWallWindowStart() =>

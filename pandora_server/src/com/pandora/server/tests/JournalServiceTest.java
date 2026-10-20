@@ -66,7 +66,7 @@ class JournalServiceTest {
     void saveReturnsBeforeModel() {
         JournalWriter writer = mock(JournalWriter.class);
         InsightService insight = mock(InsightService.class);
-        ReportAttemptLog attemptLog = new ReportAttemptLog();
+        ReportAttemptLog attemptLog = new ReportAttemptLog(new InMemoryAIReportAttemptRepository());
         ControlledExecutor executor = new ControlledExecutor();
         JournalService service = new JournalService(writer,
                 new AsyncReportGenerationService(insight, attemptLog, executor));
@@ -93,7 +93,7 @@ class JournalServiceTest {
     void queueRejectionKeepsSavedJournal() {
         JournalWriter writer = mock(JournalWriter.class);
         InsightService insight = mock(InsightService.class);
-        ReportAttemptLog attemptLog = new ReportAttemptLog();
+        ReportAttemptLog attemptLog = new ReportAttemptLog(new InMemoryAIReportAttemptRepository());
         ControlledExecutor executor = new ControlledExecutor();
         executor.shutdown();
         JournalService service = new JournalService(writer,
@@ -115,7 +115,7 @@ class JournalServiceTest {
     void backgroundFailureIsContained() {
         JournalWriter writer = mock(JournalWriter.class);
         InsightService insight = mock(InsightService.class);
-        ReportAttemptLog attemptLog = new ReportAttemptLog();
+        ReportAttemptLog attemptLog = new ReportAttemptLog(new InMemoryAIReportAttemptRepository());
         ControlledExecutor executor = new ControlledExecutor();
         JournalService service = new JournalService(writer,
                 new AsyncReportGenerationService(insight, attemptLog, executor));

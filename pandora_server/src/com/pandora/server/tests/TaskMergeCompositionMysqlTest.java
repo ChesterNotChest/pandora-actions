@@ -58,7 +58,7 @@ class TaskMergeCompositionMysqlTest {
         String host = env("DB_HOST", "127.0.0.1");
         String port = env("DB_PORT", "3306");
         String url = "jdbc:mysql://" + host + ":" + port + "/" + DATABASE_NAME
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai"
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                 + "&sslMode=DISABLED&allowPublicKeyRetrieval=true";
         registry.add("spring.datasource.url", () -> url);
         registry.add("spring.datasource.username", () -> env("DB_USER", "root"));
@@ -117,6 +117,23 @@ class TaskMergeCompositionMysqlTest {
         departmentHead = createUser("head", "合并部门老总", "部门老总");
         teamLead = createUser("lead", "合并团队长", "团队长");
         employee = createUser("staff", "合并员工", "员工");
+    }
+
+    @Test
+    void personnelKeywordIsFilteredInMysqlBeforePagination() throws Exception {
+        JsonNode first = getJson("/api/users?keyword=" + suffix + "&page=0&size=1", admin, 200)
+                .path("data");
+        assertThat(first.path("total").asLong()).isEqualTo(4);
+        assertThat(first.path("items").size()).isEqualTo(1);
+        assertThat(first.path("last").asBoolean()).isFalse();
+        JsonNode last = getJson("/api/users?keyword=" + suffix + "&page=3&size=1", admin, 200)
+                .path("data");
+        assertThat(last.path("total").asLong()).isEqualTo(4);
+        assertThat(last.path("last").asBoolean()).isTrue();
+        assertThat(first.path("items").get(0).path("userId").asLong())
+                .isNotEqualTo(last.path("items").get(0).path("userId").asLong());
+        assertThat(getJson("/api/users?keyword=missing-" + suffix, admin, 200)
+                .path("data").path("total").asLong()).isZero();
     }
 
     @Test
@@ -250,6 +267,74 @@ class TaskMergeCompositionMysqlTest {
         assertThat(after.path("data").path("total").asLong()).isEqualTo(remaining.size());
     }
 
+    @Test
+    @DisplayName("外部授权表失权：API 读前按当前用户重算，关系置失效并清顺序；恢复权限不自动复活")
+    void apiReadReconcilesCurrentUserAfterExternalMatrixChange() throws Exception {
+        long taskId = createTask(employee, "失权任务-" + suffix, employee,
+                "2026-12-03T18:00:00");
+        putJson("/api/tasks/assigned/personal-top", employee,
+                Map.of("entries", List.of(Map.of("taskId", taskId, "displayOrder", 1))), 200);
+        assertThat(assigneeDisabled(taskId, employee)).isZero();
+        assertThat(displayOrderOf(taskId, employee)).isEqualTo(1);
+
+        // 模拟部署方直接维护授权表：应用没有公开的矩阵写接口。
+        jdbc.update("update role_permission set permission_entity_name = 'stp:view:task' "
+                + "where role_name = 'EMPLOYEE' and operation_name = 'view' and resource_name = 'task'");
+        entityManager.clear();
+
+        JsonNode afterLoss = getJson("/api/tasks/assigned/personal-top", employee, 200);
+        assertThat(afterLoss.path("data").size()).isZero();
+        assertThat(assigneeDisabled(taskId, employee)).isEqualTo(1);
+        assertThat(displayOrderOf(taskId, employee)).isNull();
+
+        // 权限恢复不自动复活关系；显式重新关联才恢复，且不恢复旧展示顺序。
+        jdbc.update("update role_permission set permission_entity_name = 'hie:view:task' "
+                + "where role_name = 'EMPLOYEE' and operation_name = 'view' and resource_name = 'task'");
+        entityManager.clear();
+        JsonNode afterRestore = getJson("/api/tasks/assigned/personal-top", employee, 200);
+        assertThat(afterRestore.path("data").size()).isZero();
+        assertThat(assigneeDisabled(taskId, employee)).isEqualTo(1);
+
+        putJson("/api/tasks/" + taskId + "/assignees", employee,
+                Map.of("userIds", List.of(employee)), 200);
+        assertThat(assigneeDisabled(taskId, employee)).isZero();
+        assertThat(displayOrderOf(taskId, employee)).isNull();
+    }
+
+    @Test
+    @DisplayName("团队/部门删除：同一事务停用 user_team，手动移除仍走物理删除")
+    void teamAndDepartmentDeletionDisableUserTeamInSameTransaction() throws Exception {
+        int deptId = postJson("/api/departments", admin,
+                Map.of("deptName", "关系生命周期部-" + suffix), 201)
+                .path("data").path("deptId").asInt();
+        addDepartmentRelation(employee, deptId);
+        int teamId = postJson("/api/teams", admin,
+                Map.of("teamName", "关系生命周期队-" + suffix, "deptId", deptId), 201)
+                .path("data").path("teamId").asInt();
+        postJson("/api/teams/" + teamId + "/members", admin,
+                Map.of("userId", employee), 200);
+        assertThat(teamMemberDisabled(teamId, employee)).isZero();
+
+        deleteJson("/api/teams/" + teamId, admin, 200);
+        assertThat(teamMemberDisabled(teamId, employee)).isEqualTo(1);
+        assertThat(userTeamRows(teamId)).as("级联停用保留关系行").isEqualTo(1);
+
+        int secondDept = postJson("/api/departments", admin,
+                Map.of("deptName", "关系生命周期二部-" + suffix), 201)
+                .path("data").path("deptId").asInt();
+        addDepartmentRelation(employee, secondDept);
+        int secondTeam = postJson("/api/teams", admin,
+                Map.of("teamName", "关系生命周期二队-" + suffix, "deptId", secondDept), 201)
+                .path("data").path("teamId").asInt();
+        postJson("/api/teams/" + secondTeam + "/members", admin,
+                Map.of("userId", employee), 200);
+
+        deleteJson("/api/departments/" + secondDept, admin, 200);
+        assertThat(teamStatus(secondTeam)).isEqualTo("DISABLED");
+        assertThat(teamMemberDisabled(secondTeam, employee)).isEqualTo(1);
+        assertThat(userTeamRows(secondTeam)).as("部门级联同样保留关系行").isEqualTo(1);
+    }
+
     private long createUser(String usernamePart, String realName, String position) {
         return users.create(new UserFact(9_000_000L, Role.ADMIN),
                         new UserDtos.CreateRequest(
@@ -268,8 +353,8 @@ class TaskMergeCompositionMysqlTest {
         JsonNode response = postJson("/api/tasks", creator, Map.of(
                 "name", name,
                 "detail", "组合集成测试",
-                "startTime", "2026-12-01T09:00:00",
-                "endTime", endTime,
+                "startTime", "2026-12-01T09:00:00+08:00",
+                "endTime", endTime + "+08:00",
                 "assigneeUserIds", List.of(assignee)), 200);
         return response.path("data").path("task").path("id").asLong();
     }
@@ -278,8 +363,8 @@ class TaskMergeCompositionMysqlTest {
         return Map.of(
                 "name", name,
                 "detail", "组合集成测试",
-                "startTime", "2026-12-01T09:00:00",
-                "endTime", "2026-12-05T18:00:00");
+                "startTime", "2026-12-01T09:00:00+08:00",
+                "endTime", "2026-12-05T18:00:00+08:00");
     }
 
     private JsonNode postJson(String path, long actor, Object body, int expectedStatus)
@@ -332,12 +417,40 @@ class TaskMergeCompositionMysqlTest {
         return rows == null ? -1 : rows;
     }
 
+    private int teamMemberDisabled(int teamId, long userId) {
+        entityManager.flush();
+        Integer disabled = jdbc.queryForObject(
+                "select disabled from user_team where team_id = ? and user_id = ?",
+                Integer.class, teamId, userId);
+        return disabled == null ? -1 : disabled;
+    }
+
+    private int userTeamRows(int teamId) {
+        entityManager.flush();
+        Integer rows = jdbc.queryForObject(
+                "select count(*) from user_team where team_id = ?", Integer.class, teamId);
+        return rows == null ? -1 : rows;
+    }
+
+    private String teamStatus(int teamId) {
+        entityManager.flush();
+        return jdbc.queryForObject(
+                "select status from team where team_id = ?", String.class, teamId);
+    }
+
     private int assigneeDisabled(long taskId, long userId) {
         entityManager.flush();
         Integer disabled = jdbc.queryForObject(
                 "select disabled from task_user where task_id = ? and user_id = ?",
                 Integer.class, taskId, userId);
         return disabled == null ? -1 : disabled;
+    }
+
+    private Integer displayOrderOf(long taskId, long userId) {
+        entityManager.flush();
+        return jdbc.queryForObject(
+                "select display_order from task_user where task_id = ? and user_id = ?",
+                Integer.class, taskId, userId);
     }
 
     private String departmentRelationStatus(long userId, int deptId) {

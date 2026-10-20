@@ -8,8 +8,8 @@ import 'support.dart';
 
 Map<String, Object?> taskSummary(
   int id, {
-  String start = '2026-10-01T09:00:00',
-  String end = '2026-10-01T18:00:00',
+  String start = '2026-10-01T01:00:00.000Z',
+  String end = '2026-10-01T10:00:00.000Z',
 }) => <String, Object?>{
   'id': id,
   'name': '任务 $id',
@@ -47,10 +47,13 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
-      expect(request.url.queryParameters['rangeStart'], '2026-10-01T00:00:00');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-09-30T16:00:00.000Z',
+      );
       expect(
         request.url.queryParameters['rangeEnd'],
-        '2026-10-10T23:59:59.999999',
+        '2026-10-10T15:59:59.999Z',
       );
       final int page = queryInt(request, 'page');
       final int size = queryInt(request, 'size');
@@ -112,10 +115,13 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
-      expect(request.url.queryParameters['rangeStart'], '2026-10-01T00:00:00');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-09-30T16:00:00.000Z',
+      );
       expect(
         request.url.queryParameters['rangeEnd'],
-        '2026-10-31T23:59:59.999999',
+        '2026-10-31T15:59:59.999Z',
       );
       final int page = queryInt(request, 'page');
       final int size = queryInt(request, 'size');
@@ -204,11 +210,11 @@ void main() {
       if (request.url.path == '/api/tasks') {
         expect(
           request.url.queryParameters['rangeStart'],
-          '2026-10-19T00:00:00',
+          '2026-10-18T16:00:00.000Z',
         );
         expect(
           request.url.queryParameters['rangeEnd'],
-          '2026-10-19T23:59:59.999999',
+          '2026-10-19T15:59:59.999Z',
         );
         expect(queryInt(request, 'page'), 1);
         expect(queryInt(request, 'size'), 1);
@@ -216,8 +222,8 @@ void main() {
           'items': <Object?>[
             taskSummary(
               2,
-              start: '2026-10-19T15:00:00',
-              end: '2026-10-19T18:00:00',
+              start: '2026-10-19T07:00:00.000Z',
+              end: '2026-10-19T10:00:00.000Z',
             ),
           ],
           'page': 1,
@@ -230,8 +236,8 @@ void main() {
         return jsonResponse(<String, Object?>{
           ...taskSummary(
             2,
-            start: '2026-10-19T15:00:00',
-            end: '2026-10-19T18:00:00',
+            start: '2026-10-19T07:00:00.000Z',
+            end: '2026-10-19T10:00:00.000Z',
           ),
           'assigneeIds': <int>[],
         });
@@ -269,15 +275,18 @@ void main() {
     );
   });
 
-  test('末秒微秒任务进入范围：rangeEnd 精确到 23:59:59.999999', () async {
+  test('末毫秒任务进入范围：rangeEnd 精确到 23:59:59.999', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
-      expect(request.url.queryParameters['rangeStart'], '2026-10-18T00:00:00');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-10-17T16:00:00.000Z',
+      );
       expect(
         request.url.queryParameters['rangeEnd'],
-        '2026-10-19T23:59:59.999999',
+        '2026-10-19T15:59:59.999Z',
       );
       expect(queryInt(request, 'page'), 0);
       expect(queryInt(request, 'size'), 20);
@@ -285,8 +294,8 @@ void main() {
         'items': <Object?>[
           taskSummary(
             9,
-            start: '2026-10-19T23:59:59.500000',
-            end: '2026-10-20T00:00:05.000000',
+            start: '2026-10-19T15:59:59.500Z',
+            end: '2026-10-19T16:00:05.000Z',
           ),
         ],
         'page': 0,
@@ -308,7 +317,7 @@ void main() {
     );
 
     expect(page.tasks.single.id, '9');
-    expect(page.tasks.single.start, DateTime(2026, 10, 19));
+    expect(page.tasks.single.start, DateTime.utc(2026, 10, 19));
     expect(page.hasMore, isFalse);
     expect(
       harness.requests.where((http.Request r) => r.url.path == '/api/tasks/9'),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/time/business_time.dart';
 import '../features/home/admin_home_controller.dart';
 import '../features/home/admin_home_repository.dart';
 import '../features/home/admin_home_view.dart';
@@ -25,14 +26,18 @@ class AdminHomePage extends StatefulWidget {
     super.key,
     this.repository,
     this.clock,
+    this.businessTime,
     this.greenWallWeeks = AdminHomeController.defaultGreenWallWeeks,
   });
 
   /// 指标读取端口；`null` → 未连接默认实现（显式失败，不返回假数据）。
   final AdminHomeRepository? repository;
 
-  /// 业务日期时钟；`null` → 设备当前时刻。仅用于计算绿墙读取窗口。
+  /// 业务日期时钟；`null` → 系统当前时刻。仅用于计算绿墙读取窗口。
   final HomeClock? clock;
+
+  /// 业务时区；省略时读取构建配置。
+  final BusinessTime? businessTime;
 
   /// 绿墙读取窗口的周数（含当天所在周，默认最近 12 周）。
   final int greenWallWeeks;
@@ -57,6 +62,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.repository, widget.repository) &&
         identical(oldWidget.clock, widget.clock) &&
+        oldWidget.businessTime == widget.businessTime &&
         oldWidget.greenWallWeeks == widget.greenWallWeeks) {
       return;
     }
@@ -80,6 +86,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
   AdminHomeController _createController() => AdminHomeController(
     repository: widget.repository,
     clock: widget.clock,
+    businessTime: widget.businessTime,
     greenWallWeeks: widget.greenWallWeeks,
   );
 

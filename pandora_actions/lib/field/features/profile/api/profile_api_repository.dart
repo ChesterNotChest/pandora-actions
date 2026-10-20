@@ -1,5 +1,6 @@
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
@@ -83,8 +84,8 @@ class ProfileApiRepository implements ProfileRepository {
   Future<ProfileMonthlyStats> readMonthlyStats(ProfileMonth month) async {
     try {
       final int creatorId = FieldApiMapping.requireUserId(api);
-      final String start = FieldApiMapping.isoDate(month.firstDay);
-      final String end = FieldApiMapping.isoDate(month.lastDay);
+      final String start = BusinessTime.defaults.dateToApi(month.firstDay);
+      final String end = BusinessTime.defaults.dateToApi(month.lastDay);
       final Set<int> days = <int>{};
       final Set<String> referencedTaskIds = <String>{};
       for (int page = 0; page < 100; page++) {

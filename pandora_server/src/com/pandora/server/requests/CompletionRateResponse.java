@@ -12,7 +12,7 @@ import java.time.YearMonth;
  * 可统计的任务」在界面上必须能被区分，否则新月份开局就会显示一个刺眼的 0%。
  * 客户端据 {@code applicable} 显示「暂无可统计任务」。
  *
- * @param month       统计所属的自然月，格式 {@code YYYY-MM}，东八区
+ * @param month       统计所属的自然月，格式 {@code YYYY-MM}，业务时区（默认 +08:00）
  * @param completed   分子：截止日在该月且已关闭的任务数
  * @param executable  分母：截止日在该月且已进入执行阶段（进行中或已关闭）的任务数
  * @param applicable  分母是否大于零

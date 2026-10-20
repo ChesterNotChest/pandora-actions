@@ -46,6 +46,41 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
+    public List<UserTeam> findAll() {
+        return List.copyOf(store.values());
+    }
+
+    @Override
+    public int disableActiveByTeamId(Integer teamId) {
+        int changed = 0;
+        for (UserTeam relation : store.values()) {
+            if (!relation.isDisabled() && relation.getTeamId().equals(teamId)) {
+                relation.disable();
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    /** 内存替身没有团队→部门映射；真实 SQL 的部门级联由 SQLite/MySQL 测试覆盖。 */
+    @Override
+    public int disableActiveByDepartmentId(Integer deptId) {
+        return 0;
+    }
+
+    @Override
+    public int disableActiveByUserId(Long userId) {
+        int changed = 0;
+        for (UserTeam relation : store.values()) {
+            if (relation.getUserId().equals(userId) && !relation.isDisabled()) {
+                relation.disable();
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    @Override
     public int upsert(Long userId, Integer teamId) {
         UserTeam relation = findByUserIdAndTeamId(userId, teamId).orElse(null);
         if (relation == null) {

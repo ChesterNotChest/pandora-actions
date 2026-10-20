@@ -1,5 +1,6 @@
 package com.pandora.server.repositories;
 
+import com.pandora.server.requests.UserListRow;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
@@ -85,8 +86,18 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
 
+    @Query("select new com.pandora.server.requests.UserListRow("
+            + "u.id, u.username, u.realName, u.age, u.position, u.phone, u.mbti, u.status) "
+            + "from User u where u.status = :status and ("
+            + "locate(lower(:keyword), lower(u.username)) > 0 or "
+            + "locate(lower(:keyword), lower(u.realName)) > 0 or "
+            + "locate(lower(:keyword), lower(coalesce(u.phone, ''))) > 0) ")
+    Page<UserListRow> searchByStatus(@Param("status") AccountStatus status,
+                              @Param("keyword") String keyword,
+                              Pageable pageable);
+
     /**
-     * 按状态过滤与内容关键词分页取人。
+     * 按状态过滤与内容关键词分页取人，直接返回摘要投影。
      *
      * <p>{@code allStatuses=true} 表示 `ENABLED` 与 `DISABLED` 都纳入同一结果集；
      * 否则只取 {@code status}。两种状态共用同一条查询、同一个关键词谓词、同一个
@@ -94,10 +105,11 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      *
      * <p>关键词只匹配姓名、登录名与电话号码；三个字段之间是 OR，与状态是 AND。
      * 调用方传入的 {@code keyword} 必须已经按字面转义（{@code !} 为 LIKE 的转义符），
-     * 空串表示不限制内容。单表读取且以主键稳定排序，结果天然按 {@code userId} 唯一。
+     * 空串表示不限制内容。投影只取摘要字段，密码散列、认证信息等未声明字段不参与。
      *
      * <p>显式 count 查询与内容条件保持同一口径，保证分页 {@code total} 是最终集合的
-     * 数量，而不是某个字段的命中次数。密码散列、认证信息与职位等未声明字段不参与。
+     * 数量，而不是某个字段的命中次数。单表读取且以主键稳定排序，结果天然按
+     * {@code userId} 唯一。
      *
      * @param allStatuses 是否同时包含两种状态
      * @param status      具体状态；{@code allStatuses=true} 时不参与过滤
@@ -105,7 +117,9 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      * @param pageable    分页与排序
      */
     @Query(value = """
-            select distinct u from User u
+            select distinct new com.pandora.server.requests.UserListRow(
+                u.id, u.username, u.realName, u.age, u.position, u.phone, u.mbti, u.status)
+            from User u
             where (:allStatuses = true or u.status = :status)
               and (:keyword = '' or
                    lower(u.realName) like lower(concat('%', :keyword, '%')) escape '!'
@@ -120,10 +134,10 @@ public interface UserRepository extends LogicalRepository<User, Long> {
                    or lower(u.username) like lower(concat('%', :keyword, '%')) escape '!'
                    or lower(coalesce(u.phone, '')) like lower(concat('%', :keyword, '%')) escape '!')
             """)
-    Page<User> findByStatusFilterAndKeyword(@Param("allStatuses") boolean allStatuses,
-                                            @Param("status") AccountStatus status,
-                                            @Param("keyword") String keyword,
-                                            Pageable pageable);
+    Page<UserListRow> findByStatusFilterAndKeyword(@Param("allStatuses") boolean allStatuses,
+                                                   @Param("status") AccountStatus status,
+                                                   @Param("keyword") String keyword,
+                                                   Pageable pageable);
 
     /**
      * 按标识批量读取在职用户。用户姓名等跨模块只读事实由此取得，
