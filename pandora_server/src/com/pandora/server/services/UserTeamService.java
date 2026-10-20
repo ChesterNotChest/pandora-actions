@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 用户—团队关系模块的门面：团队成员关系的双向读取与维护。
@@ -83,14 +84,23 @@ public class UserTeamService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {
         BaseAccess access = requireBaseAccess(actorId);
-        // 基准授权不依赖目标；先锁目标用户，再读团队、锁部门，禁止先部门再用户。
+        // 基准授权不依赖目标；先锁目标用户，再以标量定位团队并锁部门，禁止先部门再用户。
+        // 锁前不能载入 Team 实体：一旦进入一级缓存，等锁期间提交的负责人变更会被旧对象遮住。
         userLifecycleLock.lock(userId);
-        requireTeamForWrite(teamId, access);
-        Integer departmentId = organizationFacts.departmentOfTeam(teamId);
+        OrganizationFacts.TeamLocation location = requireTeamForWrite(teamId, access);
+        Integer departmentId = location.departmentId();
         if (departmentId == null) {
             throw ApiException.validation("teamId", "团队未归属部门，无法维护成员关系");
         }
         departments.lockEnabledDepartment(departmentId);
+
+        // 锁后重新读取当前团队，确认它仍有效且仍在刚锁定的部门；这一步仍是标量查询，
+        // 不碰一级缓存。随后 requireMaintainer 才首次载入 Team 实体，按当前负责人授权。
+        OrganizationFacts.TeamLocation locked = organizationFacts.teamLocation(teamId)
+                .orElseThrow(() -> targetDependentNotFound(access));
+        if (!Objects.equals(locked.departmentId(), departmentId)) {
+            throw ApiException.forbidden();
+        }
         requireMaintainer(actorId, teamId);
         PermissionEvaluator.UserFact target = organizationFacts.findUserFact(userId)
                 .orElseThrow(ApiException::userNotFound);
@@ -178,15 +188,18 @@ public class UserTeamService {
 
     /**
      * 目标存在性按基准类别映射：无条件授权者 404，目标依赖授权者 403。
+     *
+     * <p>返回标量定位事实；调用方在锁部门前不得再读取 Team 实体。
      */
-    private void requireTeamForWrite(int teamId, BaseAccess access) {
-        if (organizationFacts.teamExists(teamId)) {
-            return;
-        }
-        if (access == BaseAccess.UNCONDITIONAL) {
-            throw ApiException.teamNotFound();
-        }
-        throw ApiException.forbidden();
+    private OrganizationFacts.TeamLocation requireTeamForWrite(int teamId, BaseAccess access) {
+        return organizationFacts.teamLocation(teamId)
+                .orElseThrow(() -> targetDependentNotFound(access));
+    }
+
+    private static ApiException targetDependentNotFound(BaseAccess access) {
+        return access == BaseAccess.UNCONDITIONAL
+                ? ApiException.teamNotFound()
+                : ApiException.forbidden();
     }
 
     private void requireTeam(int teamId) {

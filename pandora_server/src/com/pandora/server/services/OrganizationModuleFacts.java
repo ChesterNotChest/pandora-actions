@@ -73,6 +73,16 @@ public class OrganizationModuleFacts implements OrganizationFacts {
     }
 
     @Override
+    public Optional<TeamLocation> teamLocation(int teamId) {
+        if (teamId <= 0) {
+            return Optional.empty();
+        }
+        // 成员维护的锁前/锁后探测都走这条标量入口；不能让 Team 实体进入一级缓存。
+        return teams.findEnabledTeamLocation(teamId)
+                .map(fact -> new TeamLocation(fact.teamId(), fact.deptId(), fact.leaderId()));
+    }
+
+    @Override
     public boolean userInDepartment(long userId, int departmentId) {
         return userDepartments.userBelongsToDepartment(userId, departmentId);
     }

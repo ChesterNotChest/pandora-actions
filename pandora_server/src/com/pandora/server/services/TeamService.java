@@ -207,6 +207,23 @@ public class TeamService {
     }
 
     /**
+     * 跨模块只读事实：以标量查询读取仍有效团队的定位，不载入 {@link Team} 实体。
+     *
+     * <p>成员维护在锁部门之前用它定位团队，锁后再用它确认部门未变；随后授权重查
+     * 才首次载入 Team 实体，取得的是等待部门锁期间已提交的当前负责人，而不是锁前
+     * 一级缓存中的旧对象。普通只读展示仍走 {@link #findEnabledTeamFact(Integer)}。
+     */
+    @Transactional(readOnly = true)
+    public Optional<TeamFact> findEnabledTeamLocation(Integer teamId) {
+        if (teamId == null || teamId <= 0) {
+            return Optional.empty();
+        }
+        return teamRepository.findLocationByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
+                .map(location -> new TeamFact(
+                        location.getTeamId(), location.getDeptId(), location.getLeaderId()));
+    }
+
+    /**
      * 跨模块只读事实：该部门下仍有效团队的标识集合。
      *
      * <p>与 {@link #findEnabledTeamFact(Integer)} 一样，这是无鉴权的内部事实入口；

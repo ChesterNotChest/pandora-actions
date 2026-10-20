@@ -39,6 +39,32 @@ public interface TeamRepository extends Repository<Team, Integer> {
                                                   @Param("status") RecordStatus status);
 
     /**
+     * 标量定位有效团队：标识、所属部门与当前负责人，不把 {@link Team} 实体载入持久化上下文。
+     *
+     * <p>团队成员新增在取得部门锁之前只能这样探测团队。若锁前先载入实体，等锁期间
+     * 负责人被另一事务改任并提交后，锁后的授权重查仍会命中一级缓存里的旧负责人。
+     * 该方法与 {@link #findDeptIdByTeamIdAndStatus(Integer, RecordStatus)} 一样，
+     * 把“锁前读取”留在实体之外。
+     */
+    @Query("""
+            select t.teamId as teamId, t.deptId as deptId, t.leaderId as leaderId
+            from Team t
+            where t.teamId = :teamId and t.status = :status
+            """)
+    Optional<TeamLocation> findLocationByTeamIdAndStatus(@Param("teamId") Integer teamId,
+                                                         @Param("status") RecordStatus status);
+
+    /** 有效团队定位投影；字段名与上方查询别名一一对应。 */
+    interface TeamLocation {
+
+        Integer getTeamId();
+
+        Integer getDeptId();
+
+        Long getLeaderId();
+    }
+
+    /**
      * 集合读取：直接按页取回摘要字段，并带稳定排序键。
      *
      * <p>与部门集合读取同一条规矩：{@link TeamSummary} 由查询构造，不先取回完整实体再裁剪。

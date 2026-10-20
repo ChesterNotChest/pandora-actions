@@ -22,6 +22,16 @@ import java.util.Optional;
  */
 public interface OrganizationFacts {
 
+    /**
+     * 团队当前定位事实：仍有效、所属部门与当前负责人。
+     *
+     * <p>只为“先锁后读”的写入路径服务。生产实现必须用标量查询取得，不能把
+     * Team 实体带进持久化上下文；否则等待部门锁期间提交的负责人变更会被
+     * JPA 一级缓存挡住，锁后授权仍按旧负责人放行。
+     */
+    record TeamLocation(int teamId, Integer departmentId, Long leaderId) {
+    }
+
     /** 该用户在用户模块中是否存在（未逻辑删除 / 未离职）。 */
     boolean userExists(long userId);
 
@@ -38,6 +48,20 @@ public interface OrganizationFacts {
      * 团队不存在或未归属部门时返回 {@code null}。
      */
     Integer departmentOfTeam(int teamId);
+
+    /**
+     * 以当前定位事实读取仍有效的团队，不要求调用方已持有任何锁。
+     *
+     * <p>默认实现由已有的存在性与部门事实组合，供内存替身保持兼容；生产实现必须
+     * 覆盖为单条标量查询，避免在部门锁之前载入 Team 实体。锁后再次调用它可确认
+     * 团队仍有效且所属部门未变，并取得当前负责人。
+     */
+    default Optional<TeamLocation> teamLocation(int teamId) {
+        if (teamId <= 0 || !teamExists(teamId)) {
+            return Optional.empty();
+        }
+        return Optional.of(new TeamLocation(teamId, departmentOfTeam(teamId), null));
+    }
 
     /** 用户是否具有指向该部门的有效用户—部门关系。 */
     boolean userInDepartment(long userId, int departmentId);
