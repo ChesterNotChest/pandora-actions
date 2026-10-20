@@ -68,8 +68,24 @@ class OrganizationBusinessIntegrationTest {
         });
         when(users.find(anyLong())).thenAnswer(i -> {
             long id=i.getArgument(0);
-            Role role=switch((int)id) {case 1 -> Role.ADMIN; case 2 -> Role.FOUNDER; case 3, 7 -> Role.DEPARTMENT_HEAD; case 4 -> Role.TEAM_LEAD; default -> Role.EMPLOYEE;};
-            return id==999 ? Optional.empty() : Optional.of(new UserFact(id,role));
+            Role role;
+            if (id == 1L) {
+                role = Role.ADMIN;
+            } else if (id == 2L) {
+                role = Role.FOUNDER;
+            } else if (id == 3L || id == 7L) {
+                role = Role.DEPARTMENT_HEAD;
+            } else if (id == 4L) {
+                role = Role.TEAM_LEAD;
+            // 64 位标识也要按真实职位返回：部门负责人只能是部门老总，团队负责人只能是团队长。
+            } else if (id == 4_294_967_296L) {
+                role = Role.DEPARTMENT_HEAD;
+            } else if (id == 4_294_967_297L) {
+                role = Role.TEAM_LEAD;
+            } else {
+                role = Role.EMPLOYEE;
+            }
+            return id==999L ? Optional.empty() : Optional.of(new UserFact(id,role));
         });
         when(names.realNamesOf(anyCollection())).thenAnswer(i -> {
             Map<Long,String> result=new HashMap<>();
@@ -77,6 +93,7 @@ class OrganizationBusinessIntegrationTest {
             return result;
         });
         when(membership.memberOfDepartmentTeam(any(),any())).thenReturn(false);
+        when(membership.lockMemberOfDepartmentTeam(any(),any())).thenReturn(0);
     }
     @org.junit.jupiter.api.AfterEach void cleanTestRows() {
         db.update("DELETE FROM user_department");db.update("DELETE FROM team");db.update("DELETE FROM department");
@@ -98,19 +115,23 @@ class OrganizationBusinessIntegrationTest {
             .content("{\"userId\":"+user+",\"deptId\":"+dept+"}" )).andExpect(status().isCreated());
     }
     @Test void sharedLongUserIdentitySurvivesRequestsAndPersistence() throws Exception {
-        long user = 4_294_967_296L;
-        int dept = department("LongIdentity", user);
-        relation(dept, user);
-        int child = team(dept, user);
+        long departmentHead = 4_294_967_296L;
+        long teamLead = 4_294_967_297L;
+        int dept = department("LongIdentity", departmentHead);
+        relation(dept, departmentHead);
+        relation(dept, teamLead);
+        int child = team(dept, teamLead);
         mvc.perform(get("/api/departments/" + dept).header("Authorization", "Bearer 1"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data.leaderId").value(user));
-        mvc.perform(get("/api/user-departments").header("Authorization", "Bearer 1").param("userId", "" + user))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].userId").value(user));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.leaderId").value(departmentHead));
+        mvc.perform(get("/api/user-departments").header("Authorization", "Bearer 1").param("userId", "" + departmentHead))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].userId").value(departmentHead));
+        assertThat(db.queryForObject("SELECT leader_id FROM team WHERE team_id=?", Long.class, child)).isEqualTo(teamLead);
         mvc.perform(put("/api/teams/" + child).header("Authorization", "Bearer 1").contentType("application/json")
             .content("{\"teamName\":\"Cleared\",\"leaderId\":null}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.leaderId").isEmpty());
-        assertThat(db.queryForObject("SELECT leader_id FROM department WHERE dept_id=?", Long.class, dept)).isEqualTo(user);
-        assertThat(db.queryForObject("SELECT user_id FROM user_department WHERE dept_id=?", Long.class, dept)).isEqualTo(user);
+        assertThat(db.queryForObject("SELECT leader_id FROM department WHERE dept_id=?", Long.class, dept)).isEqualTo(departmentHead);
+        assertThat(db.queryForObject("SELECT leader_id FROM team WHERE team_id=?", Long.class, child)).isNull();
+        assertThat(db.queryForObject("SELECT user_id FROM user_department WHERE dept_id=? AND user_id=?", Long.class, dept, departmentHead)).isEqualTo(departmentHead);
     }
     @Test void paginationBoundariesAndStableTraversal() throws Exception {
         department("Same",null);department("Same",null);department("Zulu",null);
@@ -189,7 +210,7 @@ class OrganizationBusinessIntegrationTest {
     }
     @Test void membershipFailureNeverDeletesRelation() throws Exception {
         int dept=department("Dependency",null);relation(dept,5);
-        when(membership.memberOfDepartmentTeam(any(),any())).thenThrow(
+        when(membership.lockMemberOfDepartmentTeam(any(),any())).thenThrow(
             new BusinessException("INTERNAL_ERROR",500,"团队成员事实接口不可用"));
         mvc.perform(delete("/api/user-departments").header("Authorization","Bearer 1").param("userId","5").param("deptId",""+dept))
             .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"));
@@ -250,8 +271,9 @@ class OrganizationBusinessIntegrationTest {
         relation(first,5);relation(second,5);relation(first,6);
         mvc.perform(get("/api/user-departments").header("Authorization","Bearer 1").param("userId","5")).andExpect(jsonPath("$.data.length()").value(2));
         mvc.perform(get("/api/user-departments").header("Authorization","Bearer 1").param("deptId",""+first)).andExpect(jsonPath("$.data.length()").value(2));
-        when(membership.memberOfDepartmentTeam(5L,first)).thenReturn(true);
-        mvc.perform(delete("/api/user-departments").header("Authorization","Bearer 1").param("userId","5").param("deptId",""+first)).andExpect(status().isBadRequest());
+        when(membership.lockMemberOfDepartmentTeam(5L,first)).thenReturn(1);
+        mvc.perform(delete("/api/user-departments").header("Authorization","Bearer 1").param("userId","5").param("deptId",""+first))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM user_department WHERE status='ENABLED'",Integer.class)).isEqualTo(3);
         team(first,null);team(first,null);team(second,null);
         for(int page=0;page<2;page++) mvc.perform(get("/api/teams").header("Authorization","Bearer 1").param("page",""+page).param("size","2"))
