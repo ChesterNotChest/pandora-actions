@@ -7,7 +7,8 @@ import 'package:pandora_actions/field/features/ai/ai_objective_stats.dart';
 import 'ai_test_support.dart';
 
 /// 客观数据口径 —— `frontend--field-ai` Requirement「呈现客观数据」，
-/// 统计规则来自 `backend--task`「完成率分子仅统计已关闭任务」。
+/// 任务集合归属来自 `backend--task-user` 的本人有效关联，分子分母与月份
+/// 归属来自 `backend--task`「完成率分子仅统计已关闭任务」。
 void main() {
   group('东八区自然月归属', () {
     test('UTC 上月最后一天 17:00 属于东八区本月', () {
@@ -226,31 +227,129 @@ void main() {
       expect(data.task.completionPercent, 33);
     });
 
-    test('最近截止取进行中任务中最早的截止时间（不限月份）', () {
-      final DateTime early = instantOn(const AiDay(2026, 8, 1));
+    test('最近截止只取所选月份内进行中任务的最早截止时间', () {
+      final DateTime earlyAugust = instantOn(const AiDay(2026, 8, 1));
+      final DateTime lateSeptember = instantOn(const AiDay(2026, 9, 28));
+      final List<AiTaskRecord> tasks = <AiTaskRecord>[
+        taskRecord(
+          id: 'closed',
+          status: TaskStatus.closed,
+          dueAt: instantOn(const AiDay(2026, 9, 1)),
+        ),
+        taskRecord(
+          id: 'ongoing-september',
+          status: TaskStatus.ongoing,
+          dueAt: lateSeptember,
+        ),
+        taskRecord(
+          id: 'ongoing-august',
+          status: TaskStatus.ongoing,
+          dueAt: earlyAugust,
+        ),
+      ];
+
+      final AiObjectiveData september = computeAiObjectiveData(
+        now: kNow,
+        tasks: tasks,
+        journals: const <AiJournalRecord>[],
+      );
+      expect(september.task.nearestOngoingDue, lateSeptember);
+
+      final AiObjectiveData august = computeAiObjectiveData(
+        now: kNow,
+        tasks: tasks,
+        journals: const <AiJournalRecord>[],
+        taskMonth: const AiMonth(2026, 8),
+      );
+      expect(august.task.nearestOngoingDue, earlyAugust);
+
+      final AiObjectiveData july = computeAiObjectiveData(
+        now: kNow,
+        tasks: tasks,
+        journals: const <AiJournalRecord>[],
+        taskMonth: const AiMonth(2026, 7),
+      );
+      expect(july.task.nearestOngoingDue, isNull, reason: '不取其他月份的任务补足');
+    });
+
+    test('切换任务统计月份：任务按所选月，日志仍按当前月与真实今天', () {
+      final AiObjectiveData data = computeAiObjectiveData(
+        now: kNow,
+        taskMonth: const AiMonth(2026, 8),
+        tasks: <AiTaskRecord>[
+          taskRecord(
+            id: 'august-closed',
+            status: TaskStatus.closed,
+            dueAt: instantOn(const AiDay(2026, 8, 5)),
+          ),
+          taskRecord(
+            id: 'september-ongoing',
+            status: TaskStatus.ongoing,
+            dueAt: instantOn(const AiDay(2026, 9, 20)),
+          ),
+        ],
+        journals: <AiJournalRecord>[
+          journalRecord('j1', const AiDay(2026, 9, 9)),
+        ],
+      );
+
+      expect(data.task.month, const AiMonth(2026, 8));
+      expect(data.task.closed, 1);
+      expect(data.task.denominator, 1);
+      expect(data.task.completionPercent, 100);
+
+      expect(data.journal.month, const AiMonth(2026, 9));
+      expect(data.journal.today, kToday);
+      expect(data.journal.recordedDaysInMonth, 1);
+      expect(data.journal.latestDay, const AiDay(2026, 9, 9));
+    });
+
+    test('同一任务重复关联只计一次，不重复放大分子分母', () {
       final AiObjectiveData data = computeAiObjectiveData(
         now: kNow,
         tasks: <AiTaskRecord>[
           taskRecord(
-            id: 'closed',
+            id: 'duplicated',
             status: TaskStatus.closed,
-            dueAt: instantOn(const AiDay(2026, 9, 1)),
+            dueAt: instantOn(const AiDay(2026, 9, 3)),
           ),
           taskRecord(
-            id: 'ongoing-late',
-            status: TaskStatus.ongoing,
-            dueAt: instantOn(const AiDay(2026, 9, 28)),
-          ),
-          taskRecord(
-            id: 'ongoing-early',
-            status: TaskStatus.ongoing,
-            dueAt: early,
+            id: 'duplicated',
+            status: TaskStatus.closed,
+            dueAt: instantOn(const AiDay(2026, 9, 3)),
           ),
         ],
         journals: const <AiJournalRecord>[],
       );
 
-      expect(data.task.nearestOngoingDue, early);
+      expect(data.task.dueInMonth, 1);
+      expect(data.task.closed, 1);
+      expect(data.task.denominator, 1);
+      expect(data.task.completionPercent, 100);
+    });
+
+    test('空月份不取其他月份的截止任务补足', () {
+      final AiObjectiveData data = computeAiObjectiveData(
+        now: kNow,
+        taskMonth: const AiMonth(2026, 7),
+        tasks: <AiTaskRecord>[
+          taskRecord(
+            id: 'september',
+            status: TaskStatus.closed,
+            dueAt: instantOn(const AiDay(2026, 9, 3)),
+          ),
+        ],
+        journals: <AiJournalRecord>[
+          journalRecord('j1', const AiDay(2026, 9, 9)),
+        ],
+      );
+
+      expect(data.task.month, const AiMonth(2026, 7));
+      expect(data.task.dueInMonth, 0);
+      expect(data.task.hasTasksDueInMonth, isFalse);
+      expect(data.task.denominator, 0);
+      expect(data.task.completionPercent, isNull);
+      expect(data.journal.recordedDaysInMonth, 1);
     });
   });
 

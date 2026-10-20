@@ -28,6 +28,10 @@ class OrgValidationMessages {
   static String personIdentityUnknown(String personName) =>
       '「$personName」的职位信息不完整，暂不能加入；请先在人员管理中补全职位后再试。';
 
+  /// 目标人员职位超过目标组织允许的职位上限。
+  static String positionNotAllowed(String personName, String action) =>
+      '「$personName」的职位不能$action。';
+
   /// 目标节点已不在当前页面里（例如刚被他人删除）：普通说法 + 下一步。
   static const String departmentNotVisible = '该部门已不可用，请刷新后重试。';
 
@@ -58,7 +62,7 @@ class OrgValidationMessages {
   static String departmentMemberOutsideDirectScope(
     String personName,
     String departmentName,
-  ) => '部门老总只能添加本人负责部门下团队的负责人；「$personName」请由管理员或创始人加入「$departmentName」。';
+  ) => '「$personName」不在本人负责部门的可维护范围内。';
 
   /// 移除部门关系会破坏团队归属时的可操作指引：列出用户仍涉及的团队及角色。
   static String departmentRemovalBlocked(
@@ -74,11 +78,19 @@ class OrgValidationMessages {
 class OrgSuccessMessages {
   const OrgSuccessMessages._();
 
-  static String departmentCreated(String name, String leaderName) =>
-      '已创建部门「$name」，负责人：$leaderName。';
+  static String departmentCreated(String name, String? leaderName) {
+    final leader = leaderName?.trim() ?? '';
+    return leader.isEmpty
+        ? '已创建部门「$name」，暂未任命负责人。'
+        : '已创建部门「$name」，负责人：$leader。';
+  }
 
-  static String departmentUpdated(String name, String leaderName) =>
-      '已更新部门「$name」的名称与负责人（负责人：$leaderName）。';
+  static String departmentUpdated(String name, String? leaderName) {
+    final leader = leaderName?.trim() ?? '';
+    return leader.isEmpty
+        ? '已更新部门「$name」，暂未任命负责人。'
+        : '已更新部门「$name」的名称与负责人（负责人：$leader）。';
+  }
 
   static String departmentDeleted(String name, int teamCount) =>
       '已删除部门「$name」，其下 $teamCount 个团队不再显示；用户、任务与日志记录保留。';
@@ -86,14 +98,21 @@ class OrgSuccessMessages {
   static String teamCreated(
     String teamName,
     String departmentName,
-    String leaderName,
-  ) => '已在部门「$departmentName」下创建团队「$teamName」，负责人：$leaderName。';
+    String? leaderName,
+  ) {
+    final leader = leaderName?.trim() ?? '';
+    return leader.isEmpty
+        ? '已在部门「$departmentName」下创建团队「$teamName」，暂未任命负责人。'
+        : '已在部门「$departmentName」下创建团队「$teamName」，负责人：$leader。';
+  }
 
   static String teamUpdated(
     String teamName,
     String departmentName,
     String leaderName,
   ) => '已更新部门「$departmentName」下的团队「$teamName」，负责人：$leaderName。';
+
+  static String teamRenamed(String teamName) => '已保存团队名称「$teamName」。';
 
   static String teamDeleted(String teamName, String departmentName) =>
       '已删除部门「$departmentName」下的团队「$teamName」；成员、用户、任务与日志记录保留。';

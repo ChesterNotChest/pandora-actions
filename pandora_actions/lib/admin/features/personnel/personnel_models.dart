@@ -196,7 +196,8 @@ class Personnel {
   /// 登录名（新增人员时由管理员填写；服务端返回的稳定身份字段）。
   final String username;
 
-  /// 年龄；`null` 表示未填写（可空口径未确认，不自行要求必填）。
+  /// 年龄；`null` 表示记录本身未填写。资料更新中的 `null` 表示保留原值，
+  /// 不是清除（Q-117）。
   final int? age;
 
   /// 职位名。
@@ -220,7 +221,6 @@ class Personnel {
     String? name,
     String? username,
     int? age,
-    bool clearAge = false,
     PositionName? position,
     String? phone,
     MbtiType? mbti,
@@ -231,7 +231,9 @@ class Personnel {
       id: id ?? this.id,
       name: name ?? this.name,
       username: username ?? this.username,
-      age: clearAge ? null : (age ?? this.age),
+      // 年龄没有清除语义（Q-117）：copyWith 的 null 一律表示保留原值，
+      // 不用 0 等哨兵代替未填写。
+      age: age ?? this.age,
       position: position ?? this.position,
       phone: phone ?? this.phone,
       mbti: clearMbti ? null : (mbti ?? this.mbti),
@@ -269,8 +271,8 @@ class Personnel {
 /// **没有密码字段**：`backend--user` 要求资料编辑不得接受或改写他人密码，
 /// 初始密码由系统生成、重置是独立授权动作。这里用类型保证页面无法提交密码。
 ///
-/// 年龄可空、电话可为空串：可空口径未确认（`QUESTIONS.md` Q-97），
-/// 前端不自行把未定口径升级为必填限制。
+/// 年龄与电话都可空。Q-117 已确认：更新时电话空串表示清除，年龄留空/`null`
+/// 表示保留原年龄（不能清空，也不能用 `0` 当哨兵）；新增时二者为未填写。
 @immutable
 class PersonnelDraft {
   const PersonnelDraft({
@@ -400,15 +402,19 @@ class PersonnelQuery {
     this.status = PersonnelStatusFilter.all,
   });
 
-  /// 关键字（姓名 / 电话 / 用户 id）。
+  /// 关键字 —— 服务端在姓名、登录名与电话号码上做不区分大小写的字面 OR。
+  /// 页面只做首尾空白裁剪，不拆分关键词，也不搜索用户编号/职位。
   final String keyword;
+
+  /// 提交给服务端前的规范化关键词：只裁剪首尾空白，保留内部字符原样。
+  String get normalizedKeyword => keyword.trim();
 
   /// 状态筛选。
   final PersonnelStatusFilter status;
 
   /// 是否带任何筛选条件。
   bool get hasFilters =>
-      keyword.trim().isNotEmpty || status != PersonnelStatusFilter.all;
+      normalizedKeyword.isNotEmpty || status != PersonnelStatusFilter.all;
 
   PersonnelQuery copyWith({String? keyword, PersonnelStatusFilter? status}) {
     return PersonnelQuery(
@@ -421,15 +427,15 @@ class PersonnelQuery {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is PersonnelQuery &&
-        other.keyword.trim() == keyword.trim() &&
+        other.normalizedKeyword == normalizedKeyword &&
         other.status == status;
   }
 
   @override
-  int get hashCode => Object.hash(keyword.trim(), status);
+  int get hashCode => Object.hash(normalizedKeyword, status);
 
   @override
-  String toString() => 'PersonnelQuery(${keyword.trim()}, ${status.label})';
+  String toString() => 'PersonnelQuery($normalizedKeyword, ${status.label})';
 }
 
 /// 当前操作者 —— 来自会话的身份与职位事实，**不是** 客户端授权结论。

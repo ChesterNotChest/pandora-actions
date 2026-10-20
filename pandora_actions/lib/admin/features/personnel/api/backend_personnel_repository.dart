@@ -12,15 +12,14 @@ import '../personnel_repository.dart';
 /// - 离职是 `DISABLED` 状态，不物理删除；
 /// - 重置密码是独立端点，返回一次性新密码。
 ///
-/// 列表接口支持 `status` 与服务端 `keyword` 过滤，缺省只返回在职。
+/// 列表接口支持 `keyword`、`status`（`ENABLED`/`DISABLED`/`ALL`）与服务端分页。
 ///
-/// - 「全部」用两组服务端分页的 `total` 拼出合并范围，再按请求的
-///   offset/limit 读取对应页；这是真实服务端分页，不一次性拉全表；
-/// - 关键字在所有分页和计数请求中保持一致，不在客户端扫描全量数据。
+/// - 每个 offset/limit 只映射为**一次** `apiUsersGet`；关键词只做首尾空白
+///   裁剪后原样提交，状态直接提交 `ALL`/`ENABLED`/`DISABLED`；
+/// - 匹配、排序、`total` 与末页判据全部来自该次服务端响应的同源查询；
+///   客户端不按字段过滤，不按状态分组读取后拼接，也不逐页重排。
 class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
   BackendAdminPersonnelRepository(this._context);
-
-  static const int _maxPageSize = 100;
 
   final AdminApiContext _context;
 
@@ -37,18 +36,14 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           message: '分页参数不合法。',
         );
       }
-      if (query.status == PersonnelStatusFilter.all) {
-        return await _listAllStatuses(offset, limit, query.keyword.trim());
-      }
       final window = PageWindow.fromOffset(offset, limit);
-      final status = _statusParam(query.status)!;
       final data = await _context.api.invoke(
         (client, authorization) => client.apiUsersGet(
           authorization: authorization,
           page: window.page,
           size: window.size,
-          status: status,
-          keyword: query.keyword.trim(),
+          status: _statusParam(query.status),
+          keyword: query.normalizedKeyword,
         ),
       );
       final page = PageResultSummary.fromJson(asJsonMap(data));
@@ -72,107 +67,6 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     } on Object catch (error) {
       throw _mapFailure(error);
     }
-  }
-
-  Future<PersonnelSlice> _listAllStatuses(
-    int offset,
-    int limit,
-    String keyword,
-  ) async {
-    final enabledTotal = await _statusTotal('ENABLED', keyword);
-    final disabledTotal = await _statusTotal('DISABLED', keyword);
-    final total = enabledTotal + disabledTotal;
-    final start = offset > total ? total : offset;
-    final requestedEnd = offset + limit;
-    final end = requestedEnd > total
-        ? total
-        : (requestedEnd < start ? start : requestedEnd);
-
-    final items = <Personnel>[];
-    if (end > start && start < enabledTotal) {
-      items.addAll(
-        await _readStatusRange(
-          'ENABLED',
-          start,
-          end < enabledTotal ? end : enabledTotal,
-          keyword,
-        ),
-      );
-    }
-    final disabledStart = start > enabledTotal ? start - enabledTotal : 0;
-    final disabledEnd = end > enabledTotal ? end - enabledTotal : 0;
-    if (disabledEnd > disabledStart) {
-      items.addAll(
-        await _readStatusRange('DISABLED', disabledStart, disabledEnd, keyword),
-      );
-    }
-    return PersonnelSlice(
-      items: List<Personnel>.unmodifiable(items),
-      hasMore: end < total,
-      total: total,
-    );
-  }
-
-  Future<int> _statusTotal(String status, String keyword) async {
-    final data = await _context.api.invoke(
-      (client, authorization) => client.apiUsersGet(
-        authorization: authorization,
-        page: 0,
-        size: 1,
-        status: status,
-        keyword: keyword,
-      ),
-    );
-    final page = PageResultSummary.fromJson(asJsonMap(data));
-    final total = page.total;
-    if (total == null) {
-      throw _malformed('人员列表缺少总数，无法合并全部状态。');
-    }
-    return total;
-  }
-
-  Future<List<Personnel>> _readStatusRange(
-    String status,
-    int start,
-    int end,
-    String keyword,
-  ) async {
-    final result = <Personnel>[];
-    var cursor = start;
-    while (cursor < end) {
-      final page = cursor ~/ _maxPageSize;
-      final data = await _context.api.invoke(
-        (client, authorization) => client.apiUsersGet(
-          authorization: authorization,
-          page: page,
-          size: _maxPageSize,
-          status: status,
-          keyword: keyword,
-        ),
-      );
-      final dto = PageResultSummary.fromJson(asJsonMap(data));
-      final last = dto.last;
-      if (last == null) {
-        throw _malformed('人员列表缺少末页标记。');
-      }
-      final summaries = dto.items ?? const <Summary>[];
-      if (summaries.isEmpty) {
-        if (last) break;
-        throw _malformed('人员列表返回空页但声明还有下一页。');
-      }
-      final pageStart = page * _maxPageSize;
-      final from = cursor - pageStart;
-      if (from < 0 || from > summaries.length) {
-        throw _malformed('人员列表分页位置与返回页不一致。');
-      }
-      for (var index = from; index < summaries.length; index += 1) {
-        if (result.length >= end - start) break;
-        result.add(_personFromSummary(summaries[index]));
-      }
-      cursor = pageStart + summaries.length;
-      if (last) break;
-    }
-    return result;
   }
 
   @override
@@ -260,10 +154,11 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           userId: _id(userId),
           body: UpdateRequest(
             realName: draft.name.trim(),
+            // 年龄 null 表示保留原值（Q-117）：年龄没有清除语义，也不造 0 哨兵。
             age: draft.age,
             position: draft.position.label,
             // 服务端以 null 表示「不修改」，因此清除电话/MBTI 必须发空串。
-            phone: draft.phone,
+            phone: draft.phone.trim(),
             mbti: draft.mbti?.label ?? '',
           ),
         ),
@@ -374,10 +269,10 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
     return account.isNotEmpty ? account : '$id';
   }
 
-  static String? _statusParam(PersonnelStatusFilter filter) {
+  static String _statusParam(PersonnelStatusFilter filter) {
     switch (filter) {
       case PersonnelStatusFilter.all:
-        return null;
+        return 'ALL';
       case PersonnelStatusFilter.active:
         return 'ENABLED';
       case PersonnelStatusFilter.disabled:

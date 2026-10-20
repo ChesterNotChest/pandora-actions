@@ -2,11 +2,9 @@ package com.pandora.server.tests;
 
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.TaskCreateRequest;
-import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.ApiException;
 import com.pandora.server.services.TaskService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -71,23 +69,6 @@ class LiteralKeywordMysqlTest {
         }
     }
 
-    @Test
-    void atomicEditCanRemoveItsEditorsAssociationWithoutRollingBack() {
-        var founder = users.create(Role.FOUNDER);
-        var head = users.create(Role.DEPARTMENT_HEAD);
-        long id = tasks.create(founder.id(), new TaskCreateRequest("Self-removal-" + UUID.randomUUID(),
-                "before", START, START.plusDays(1), List.of(head.id()))).task().id();
-        var result = tasks.edit(head.id(), id, new TaskEditRequest("Committed edit", "after",
-                START, START.plusDays(2), List.of()));
-        assertEquals("Committed edit", result.task().name());
-        assertTrue(result.task().assigneeIds().isEmpty());
-        assertNull(result.notice());
-        assertThrows(ApiException.class, () -> tasks.detail(head.id(), id));
-        var persisted = tasks.detail(founder.id(), id);
-        assertEquals("Committed edit", persisted.name());
-        assertEquals("after", persisted.detail());
-        assertTrue(persisted.assigneeIds().isEmpty());
-    }
     @Test
     @Transactional
     void detailOnlyKeywordStillFiltersAndCountsBeforePagination() {

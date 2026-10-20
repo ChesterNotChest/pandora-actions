@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.requests.CountResult;
@@ -9,6 +10,7 @@ import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UpdateDepartmentRequest;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
@@ -18,8 +20,11 @@ import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -49,16 +54,24 @@ public class DepartmentService {
 
     private final CurrentOperatorProvider currentOperatorProvider;
 
+    private final UserLifecycleLockPort userLifecycleLock;
+
+    private final EntityManager entityManager;
+
     public DepartmentService(DepartmentRepository departmentRepository,
                              TeamRepository teamRepository,
                              UserFacts userFacts,
                              PermissionService permissions,
-                             CurrentOperatorProvider currentOperatorProvider) {
+                             CurrentOperatorProvider currentOperatorProvider,
+                             UserLifecycleLockPort userLifecycleLock,
+                             EntityManager entityManager) {
         this.departmentRepository = departmentRepository;
         this.teamRepository = teamRepository;
         this.userFacts = userFacts;
         this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
+        this.userLifecycleLock = userLifecycleLock;
+        this.entityManager = entityManager;
     }
 
     /**
@@ -97,23 +110,32 @@ public class DepartmentService {
      * 矩阵把「增」与「改」合并成一个 {@code edit}，老总的 {@code crt:edit:dept} 因此
      * 也覆盖了「增」。合并了操作类别，不等于合并了操作边界。
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentDetail createDepartment(CreateDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
         if (actor.role() != Role.ADMIN && actor.role() != Role.FOUNDER) {
             throw BusinessException.forbidden();
         }
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept, noFacts());
+        lockLeaderBeforeAppointment(request.leaderId());
         Long leaderId = requireExistingLeader(request.leaderId());
         Department created = departmentRepository.save(new Department(request.deptName().trim(), leaderId));
         return toDetail(created);
     }
 
-    /** 修改本部门名称与负责人；部门老总只放行自己负责的部门。 */
-    @Transactional
+    /**
+     * 修改本部门名称与负责人；部门老总只放行自己负责的部门。
+     *
+     * <p>新负责人的用户行锁先于部门行锁取得；部门锁后刷新实体再授权与校验，
+     * 避免等待锁期间负责人已变化却按旧对象放行或覆盖。
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentDetail updateDepartment(Integer deptId, UpdateDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        Department department = requireEnabledDepartment(deptId);
+        boolean unconditional = requireDepartmentUpdateBase(actor);
+        // 字段与基准授权已完成；先锁被任命用户，再锁部门，禁止反向锁序。
+        lockLeaderBeforeAppointment(request.leaderId());
+        Department department = lockDepartmentForWrite(deptId, unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
         Long leaderId = requireExistingLeader(request.leaderId());
@@ -131,7 +153,8 @@ public class DepartmentService {
     @Transactional
     public void deleteDepartment(Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        Department department = requireEnabledDepartment(deptId);
+        boolean unconditional = requireDepartmentUpdateBase(actor);
+        Department department = requireDepartmentForWrite(deptId, unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
         department.setStatus(RecordStatus.DISABLED);
@@ -156,6 +179,48 @@ public class DepartmentService {
     }
 
     /**
+     * 在调用方事务内锁定仍有效的部门行，并返回锁后的部门。
+     *
+     * <p>这是组织一致性的数据库串行化点。团队创建/负责人变更、用户—部门关系
+     * 新增/移除、团队成员新增都先锁同一部门行，再读取、校验和写入关系；锁在调用方
+     * 事务提交或回滚时释放。仅应用内锁、仅 {@code @Transactional} 都不够。
+     *
+     * <p>调用方事务应使用 READ_COMMITTED（或等价地保证锁后读取已提交状态）；
+     * 关键归属校验仍以数据库当前读（无实际变化的 UPDATE）完成，避免 MySQL
+     * REPEATABLE_READ 的旧快照把等待锁前的旧关系当成现值。
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Department lockEnabledDepartment(Integer deptId) {
+        if (deptId == null) {
+            throw new BusinessException("NOT_FOUND", 404, "部门不存在");
+        }
+        int locked = departmentRepository.lockByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
+        if (locked > 0) {
+            // 锁后刷新同一持久化上下文里的部门，避免锁前读取把旧负责人带进授权判定。
+            Department cached = entityManager.find(Department.class, deptId);
+            if (cached != null) {
+                entityManager.refresh(cached);
+            }
+        }
+        return requireEnabledDepartment(deptId);
+    }
+
+    /**
+     * 按团队锁定其所属部门行，返回影响行数；不加载 Team 实体。
+     *
+     * <p>供团队修改使用：锁语句本身是事务内的首次数据库写，避免先读团队再锁
+     * 造成的旧一级缓存或 SQLite 读事务升级失败。调用方随后才能首次载入 Team。
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int lockDepartmentOfTeam(Integer teamId) {
+        if (teamId == null) {
+            return 0;
+        }
+        return departmentRepository.lockByTeamId(
+                teamId, RecordStatus.ENABLED, RecordStatus.ENABLED);
+    }
+
+    /**
      * 取一个仍有效的部门，不存在时给空。
      *
      * <p>写入路径用严格版（{@link #requireEnabledDepartment(Integer)}），展示路径用这一版：
@@ -174,18 +239,79 @@ public class DepartmentService {
     }
 
     /**
+     * 部门维护的基准资格：不读取目标部门，先按角色/矩阵拒绝。
+     *
+     * @return 是否无条件授权（管理员/创始人且矩阵 mng）；部门老总为 false，依赖目标
+     */
+    private boolean requireDepartmentUpdateBase(UserFact actor) {
+        PermissionCriterion criterion = permissions.criterion(
+                actor.role(), PermissionOperation.edit, PermissionResource.dept);
+        if (criterion == PermissionCriterion.stp) {
+            throw BusinessException.forbidden();
+        }
+        if (criterion == PermissionCriterion.mng) {
+            return actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER;
+        }
+        if (criterion == PermissionCriterion.crt) {
+            return false;
+        }
+        throw BusinessException.forbidden();
+    }
+
+    /** 目标依赖写入：目标不存在时不向无权者泄露 404。 */
+    private Department requireDepartmentForWrite(Integer deptId, boolean unconditional) {
+        if (unconditional) {
+            return requireEnabledDepartment(deptId);
+        }
+        return findEnabledDepartment(deptId)
+                .orElseThrow(BusinessException::forbidden);
+    }
+
+    /**
+     * 任命或改任负责人前先锁被任命用户。
+     *
+     * <p>该用户锁与离职、职位更新共用同一端口；必须先于部门锁取得。
+     */
+    private void lockLeaderBeforeAppointment(Long leaderId) {
+        if (leaderId != null) {
+            userLifecycleLock.lock(leaderId);
+        }
+    }
+
+    /**
+     * 目标部门写入：先按标识锁仍有效的部门，再映射目标依赖的 403/404。
+     *
+     * <p>部门锁在用户锁之后取得，锁后由 {@link #lockEnabledDepartment(Integer)}
+     * 刷新实体并返回当前负责人。
+     */
+    private Department lockDepartmentForWrite(Integer deptId, boolean unconditional) {
+        try {
+            return lockEnabledDepartment(deptId);
+        } catch (BusinessException ex) {
+            if ("NOT_FOUND".equals(ex.code()) && !unconditional) {
+                throw BusinessException.forbidden();
+            }
+            throw ex;
+        }
+    }
+
+    /**
      * 校验被指定的负责人。
      *
      * <p>未指定（空）是允许的：创建部门时可暂不任命负责人。指定了但不是一个有效用户时
      * 返回 {@code NOT_FOUND} —— 不写入、不生成孤立部门，且文案不区分「不存在」与「已离职」，
-     * 免得成为枚举账号的通道。
+     * 免得成为枚举账号的通道。用户存在但职位不是部门老总时返回
+     * {@code VALIDATION_FAILED} 并定位 {@code leaderId}；管理员、创始人、团队长与员工
+     * 均不能担任部门负责人，管理员与创始人的全局能力也不豁免。
      */
     private Long requireExistingLeader(Long leaderId) {
         if (leaderId == null) {
             return null;
         }
-        if (!userFacts.exists(leaderId)) {
-            throw new BusinessException("NOT_FOUND", 404, "指定的负责人不存在");
+        UserFact leader = userFacts.findUserFact(leaderId)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的负责人不存在"));
+        if (!OrganizationPositionLimits.allowsDepartmentLeader(leader.role())) {
+            throw BusinessException.invalid("leaderId", "部门负责人职位必须为部门老总");
         }
         return leaderId;
     }

@@ -27,6 +27,23 @@ public interface AIReportAttemptRepository extends Repository<AIReportAttempt, L
               @Param("reportDate") LocalDate reportDate,
               @Param("token") String token);
 
+    /**
+     * 仅当最近一次尝试确为 {@code FAILED} 时，原子地登记一次新的
+     * {@code IN_PROGRESS} 并换发令牌。
+     *
+     * <p>资格判定与写入在同一条 UPDATE 里完成：并发重试只有一个请求能命中
+     * {@code outcome = 'FAILED'}，另一个影响 0 行。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "update ai_report_attempt set attempt_token = :token, "
+            + "outcome = 'IN_PROGRESS', failure_reason = null, attempted_at = now(6), "
+            + "completed_at = null "
+            + "where holder_id = :holderId and report_date = :reportDate "
+            + "and outcome = 'FAILED' and disabled = false", nativeQuery = true)
+    int claimRetry(@Param("holderId") Long holderId,
+                   @Param("reportDate") LocalDate reportDate,
+                   @Param("token") String token);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "update ai_report_attempt set outcome = :outcome, "
             + "failure_reason = :reason, completed_at = now(6) "

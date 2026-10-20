@@ -54,8 +54,8 @@ class AiDay implements Comparable<AiDay> {
 
 /// 一个东八自然月（只有年月）。
 ///
-/// 完成率、日志记录情况都按当前自然月归属；跨月后切换到新月份，
-/// **不是**滚动 30 天窗口。
+/// 任务统计按用户选择的自然月归属，默认当前自然月；日志记录情况始终按
+/// 当前自然月归属。跨月后切换到新月份，**不是**滚动 30 天窗口。
 @immutable
 class AiMonth implements Comparable<AiMonth> {
   const AiMonth(this.year, this.month);

@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Map;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -57,33 +58,23 @@ class TeamControllerTest {
         mockMvc.perform(post("/api/teams")
                         .contentType(MediaType.APPLICATION_JSON)
                         .characterEncoding("UTF-8")
-                        .content("{\"teamName\":\"\",\"deptId\":3,\"leaderId\":77}"))
+                        .content("{\"teamName\":\"\",\"deptId\":3}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.teamName").exists());
     }
 
     @Test
-    @DisplayName("创建：缺少负责人映射为 400，并指明字段")
-    void createWithoutLeaderIsValidationFailure() throws Exception {
+    @DisplayName("创建：未提供负责人时允许暂不任命")
+    void createWithoutLeaderSucceeds() throws Exception {
+        when(teamService.createTeam(any())).thenReturn(
+                new TeamDetail(21, "研发一队", 3, "研发部", null, null, "ENABLED", null));
+
         mockMvc.perform(post("/api/teams")
                         .contentType(MediaType.APPLICATION_JSON)
                         .characterEncoding("UTF-8")
                         .content("{\"teamName\":\"研发一队\",\"deptId\":3}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.error.fields.leaderId").exists());
-    }
-
-    @Test
-    @DisplayName("创建：负责人显式为 null 映射为 400，并指明字段")
-    void createWithNullLeaderIsValidationFailure() throws Exception {
-        mockMvc.perform(post("/api/teams")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .characterEncoding("UTF-8")
-                        .content("{\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":null}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.error.fields.leaderId").exists());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.leaderId").value(nullValue()));
     }
 
     @Test
@@ -95,7 +86,7 @@ class TeamControllerTest {
         mockMvc.perform(post("/api/teams")
                         .contentType(MediaType.APPLICATION_JSON)
                         .characterEncoding("UTF-8")
-                        .content("{\"teamName\":\"研发一队\",\"deptId\":3,\"leaderId\":77}"))
+                        .content("{\"teamName\":\"研发一队\",\"deptId\":3}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
     }

@@ -17,6 +17,7 @@ import java.util.Map;
 final class FakeActorFacts implements TaskActorFacts {
 
     private final Map<Long, Role> roles = new LinkedHashMap<>();
+    private boolean failOnActualAccountCollectionQuery;
 
     FakeActorFacts admin(long userId) {
         return role(userId, Role.ADMIN);
@@ -43,9 +44,20 @@ final class FakeActorFacts implements TaskActorFacts {
         return this;
     }
 
-    /** 移除一个已登记账号，用于模拟「原审核人已离开、无人可审」。 */
+    /** 移除一个已登记账号，用于模拟账号集合变化。 */
     FakeActorFacts remove(long userId) {
         roles.remove(userId);
+        return this;
+    }
+
+    /**
+     * 让所有实际账号集合查询失败。
+     *
+     * <p>审核判定只按职位层级，不应读取「实际有哪些账号」；创建、重提与关键内容重判
+     * 一旦走到集合查询，测试会在这里直接失败。
+     */
+    FakeActorFacts failOnActualAccountCollectionQuery() {
+        this.failOnActualAccountCollectionQuery = true;
         return this;
     }
 
@@ -70,13 +82,10 @@ final class FakeActorFacts implements TaskActorFacts {
     }
 
     @Override
-    public boolean existsAccountStrictlyHigherThan(long userId) {
-        int level = levelOf(userId);
-        return roles.keySet().stream().anyMatch(candidate -> levelOf(candidate) > level);
-    }
-
-    @Override
     public List<Long> userIdsStrictlyBelow(long userId) {
+        if (failOnActualAccountCollectionQuery) {
+            throw new AssertionError("审核判定不应查询实际账号集合");
+        }
         int level = levelOf(userId);
         return roles.keySet().stream()
                 .filter(candidate -> levelOf(candidate) < level)

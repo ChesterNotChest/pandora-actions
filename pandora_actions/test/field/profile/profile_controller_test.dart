@@ -370,6 +370,40 @@ void main() {
       expect(controller.draftErrors, isEmpty);
     });
 
+    test('留空电话/MBTI 清除，年龄留空保留并回读服务端原值', () async {
+      final FakeProfileRepository repo = FakeProfileRepository(
+        user: userZhang(age: 30, phone: '+86 138-0000-0000', mbti: 'INTJ'),
+      );
+      final FieldProfileController controller = controllerWith(
+        repository: repo,
+      );
+
+      controller.setVisible(true);
+      await settleAsync();
+      controller.beginEdit();
+      controller.updateDraft(
+        const ProfileDraft(name: '张三', ageText: '', phone: '', mbti: ''),
+      );
+      expect(controller.draftDirty, isTrue);
+
+      final bool ok = await controller.saveProfile();
+
+      expect(ok, isTrue);
+      // 请求形状：电话/MBTI 空文本（清除），年龄 null（保留）。
+      expect(repo.lastDraft?.age, isNull);
+      expect(repo.lastDraft?.phone, '');
+      expect(repo.lastDraft?.mbti, '');
+      // 回读一致性：服务端保留 30，页面不把它说成已清空，也不显示 0。
+      expect(controller.user?.age, 30);
+      expect(controller.user?.phone, isNull);
+      expect(controller.user?.mbti, isNull);
+      expect(controller.draft.ageText, '30');
+      expect(controller.draft.phone, '');
+      expect(controller.draft.mbti, '');
+      expect(controller.draftDirty, isFalse);
+      expect(controller.savePhase, ProfileSubmitPhase.succeeded);
+    });
+
     test('校验失败不发请求，草稿保留并给出字段文字', () async {
       final FakeProfileRepository repo = FakeProfileRepository();
       final FieldProfileController controller = controllerWith(
@@ -777,8 +811,8 @@ void main() {
     });
   });
 
-  group('Q-97：未确认的校验口径不在前端阻断', () {
-    test('姓名超长、年龄越界、电话非标准格式都照常提交', () async {
+  group('Q-97：字段边界', () {
+    test('姓名/电话/年龄超界不发请求，并给出字段文字', () async {
       final FakeProfileRepository repo = FakeProfileRepository();
       final FieldProfileController controller = controllerWith(
         repository: repo,
@@ -789,18 +823,44 @@ void main() {
       controller.beginEdit();
       controller.updateDraft(
         ProfileDraft(
-          name: '张' * 80,
-          ageText: '999',
-          phone: '138 0013 8000 转 123',
+          name: '张' * 65,
+          ageText: '151',
+          phone: '1' * 33,
+          mbti: 'intj',
+        ),
+      );
+
+      expect(await controller.saveProfile(), isFalse);
+      expect(repo.updateCalls, 0);
+      expect(controller.draftErrors[ProfileField.name], contains('64'));
+      expect(controller.draftErrors[ProfileField.age], contains('0–150'));
+      expect(controller.draftErrors[ProfileField.phone], contains('32'));
+      expect(controller.hasDraft, isTrue);
+    });
+
+    test('边界值本身允许保存：姓名 64、电话 32、年龄 150、MBTI 合法', () async {
+      final FakeProfileRepository repo = FakeProfileRepository();
+      final FieldProfileController controller = controllerWith(
+        repository: repo,
+      );
+
+      controller.setVisible(true);
+      await settleAsync();
+      controller.beginEdit();
+      controller.updateDraft(
+        ProfileDraft(
+          name: '张' * 64,
+          ageText: '150',
+          phone: '1' * 32,
           mbti: 'intj',
         ),
       );
 
       expect(await controller.saveProfile(), isTrue);
       expect(repo.updateCalls, 1);
-      expect(repo.lastDraft?.age, 999);
-      expect(repo.lastDraft?.phone, '138 0013 8000 转 123');
-      expect(repo.lastDraft?.name.length, 80);
+      expect(repo.lastDraft?.age, 150);
+      expect(repo.lastDraft?.name.runes.length, 64);
+      expect(repo.lastDraft?.phone.runes.length, 32);
     });
 
     test('MBTI 非 16 型（IIII）不发请求并给出文字', () async {
@@ -820,23 +880,62 @@ void main() {
       expect(controller.hasDraft, isTrue);
     });
 
-    test('口令强度不由前端阻断：1 位新密码照常提交', () async {
+    test('新密码不足 8 个字符不发请求；8 个字符可提交', () async {
+      final FakeProfileRepository repo = FakeProfileRepository();
+      final FieldProfileController controller = controllerWith(
+        repository: repo,
+      );
+
+      expect(
+        await controller.changeOwnPassword(
+          const ProfilePasswordDraft(
+            currentPassword: 'old-pass-1',
+            newPassword: '1234567',
+            confirmPassword: '1234567',
+          ),
+        ),
+        isFalse,
+      );
+      expect(repo.passwordCalls, 0);
+      expect(
+        controller.passwordErrors[ProfilePasswordField.newPassword],
+        '新密码至少 8 个字符',
+      );
+
+      expect(
+        await controller.changeOwnPassword(
+          const ProfilePasswordDraft(
+            currentPassword: 'old-pass-1',
+            newPassword: '12345678',
+            confirmPassword: '12345678',
+          ),
+        ),
+        isTrue,
+      );
+      expect(repo.passwordCalls, 1);
+      expect(repo.lastPasswordChange?.newPassword, '12345678');
+    });
+
+    test('新密码超过 72 UTF-8 字节不发请求', () async {
       final FakeProfileRepository repo = FakeProfileRepository();
       final FieldProfileController controller = controllerWith(
         repository: repo,
       );
 
       final bool ok = await controller.changeOwnPassword(
-        const ProfilePasswordDraft(
+        ProfilePasswordDraft(
           currentPassword: 'old-pass-1',
-          newPassword: 'x',
-          confirmPassword: 'x',
+          newPassword: 'a' * 73,
+          confirmPassword: 'a' * 73,
         ),
       );
 
-      expect(ok, isTrue);
-      expect(repo.passwordCalls, 1);
-      expect(repo.lastPasswordChange?.newPassword, 'x');
+      expect(ok, isFalse);
+      expect(repo.passwordCalls, 0);
+      expect(
+        controller.passwordErrors[ProfilePasswordField.newPassword],
+        '新密码不能超过 72 字节',
+      );
     });
 
     test('必填与两次一致仍然校验（必要结构检查）', () async {
@@ -847,11 +946,19 @@ void main() {
 
       expect(
         await controller.changeOwnPassword(
-          const ProfilePasswordDraft(newPassword: 'x', confirmPassword: 'y'),
+          const ProfilePasswordDraft(
+            currentPassword: 'old-pass-1',
+            newPassword: 'new-pass-1',
+            confirmPassword: 'new-pass-2',
+          ),
         ),
         isFalse,
       );
       expect(repo.passwordCalls, 0);
+      expect(
+        controller.passwordErrors[ProfilePasswordField.confirmPassword],
+        '两次输入的新密码不一致',
+      );
     });
   });
 

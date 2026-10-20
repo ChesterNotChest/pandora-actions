@@ -115,6 +115,37 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseReportReadResult>> _apiAiReportsRetryPost({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'retry',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["ai-report-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/ai/reports/retry');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseReportReadResult, ApiResponseReportReadResult>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseLoginResult>> _apiAuthLoginPost({
     required LoginRequest? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1008,8 +1039,8 @@ final class _$Openapi extends Openapi {
     String? authorization,
     List<String>? status,
     String? keyword,
-    DateTime? rangeStart,
-    DateTime? rangeEnd,
+    String? rangeStart,
+    String? rangeEnd,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(

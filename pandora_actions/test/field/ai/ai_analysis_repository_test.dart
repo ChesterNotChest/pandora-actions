@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -40,6 +42,16 @@ void main() {
 
       await expectLater(
         repository.load(now: kNow),
+        throwsA(isFailureOfKind(FailureKind.backendUnavailable)),
+      );
+    });
+
+    test('retry 同样如实失败，不返回伪造成功', () async {
+      const UnavailableAiAnalysisRepository repository =
+          UnavailableAiAnalysisRepository();
+
+      await expectLater(
+        repository.retry(now: kNow),
         throwsA(isFailureOfKind(FailureKind.backendUnavailable)),
       );
     });
@@ -132,6 +144,39 @@ void main() {
       expect(failure.userMessage, isNot(contains('boom')));
       expect(failure.userMessage, isNot(contains('StateError')));
       _expectPlainUserCopy(failure.userMessage, reason: '未预期异常文案');
+    });
+  });
+
+  group('重试失败归一化', () {
+    test('超时映射为 timeout，文案是重试自己的普通说明', () {
+      final AppFailure failure = mapAiRetryFailure(
+        TimeoutException('retry timeout', const Duration(seconds: 10)),
+      );
+
+      expect(failure.kind, FailureKind.timeout);
+      expect(failure.userMessage, AiCopy.retryTimeoutMessage);
+      _expectPlainUserCopy(failure.userMessage, reason: '重试超时文案');
+    });
+
+    test('未归类失败使用重试兜底文案，不暴露异常细节', () {
+      final AppFailure failure = mapAiRetryFailure(StateError('boom'));
+
+      expect(failure.kind, FailureKind.unknown);
+      expect(failure.userMessage, AiCopy.retryFailedFallbackMessage);
+      expect(failure.userMessage, isNot(contains('boom')));
+      _expectPlainUserCopy(failure.userMessage, reason: '重试未归类文案');
+    });
+
+    test('服务端拒绝保留既有失败类别，供控制器判断是否刷新资格', () {
+      const AppFailure rejected = AppFailure(
+        FailureKind.conflict,
+        code: 'STATE_CONFLICT',
+        message: '本次生成已不可重试，请刷新后查看。',
+      );
+
+      final AppFailure failure = mapAiRetryFailure(rejected);
+      expect(failure.kind, FailureKind.conflict);
+      expect(failure.code, 'STATE_CONFLICT');
     });
   });
 }

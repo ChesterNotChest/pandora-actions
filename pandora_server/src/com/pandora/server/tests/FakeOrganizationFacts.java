@@ -1,12 +1,15 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.schema.Role;
 import com.pandora.server.services.OrganizationFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -19,17 +22,30 @@ import java.util.Set;
 final class FakeOrganizationFacts implements OrganizationFacts {
 
     private final Set<Long> users = new LinkedHashSet<>();
+    private final Map<Long, Role> roles = new LinkedHashMap<>();
     private final Map<Long, List<Integer>> userDepartments = new LinkedHashMap<>();
     private final Map<Integer, TeamSpec> teams = new LinkedHashMap<>();
+    private final Map<Integer, Long> departmentLeaders = new LinkedHashMap<>();
 
     FakeOrganizationFacts user(long userId) {
+        return role(userId, Role.EMPLOYEE);
+    }
+
+    FakeOrganizationFacts role(long userId, Role role) {
         users.add(userId);
+        roles.put(userId, role);
         return this;
     }
 
     FakeOrganizationFacts memberOfDepartment(long userId, int departmentId) {
         users.add(userId);
+        roles.putIfAbsent(userId, Role.EMPLOYEE);
         userDepartments.computeIfAbsent(userId, key -> new ArrayList<>()).add(departmentId);
+        return this;
+    }
+
+    FakeOrganizationFacts department(int departmentId, long leaderId) {
+        departmentLeaders.put(departmentId, leaderId);
         return this;
     }
 
@@ -41,6 +57,12 @@ final class FakeOrganizationFacts implements OrganizationFacts {
     @Override
     public boolean userExists(long userId) {
         return users.contains(userId);
+    }
+
+    @Override
+    public Optional<UserFact> findUserFact(long userId) {
+        Role role = roles.get(userId);
+        return role == null ? Optional.empty() : Optional.of(new UserFact(userId, role));
     }
 
     @Override
@@ -60,8 +82,9 @@ final class FakeOrganizationFacts implements OrganizationFacts {
     }
 
     @Override
-    public boolean lockUserInDepartment(long userId, int departmentId) {
-        return userInDepartment(userId, departmentId);
+    public boolean leadsDepartment(int departmentId, long userId) {
+        Long leaderId = departmentLeaders.get(departmentId);
+        return leaderId != null && leaderId == userId;
     }
 
     @Override

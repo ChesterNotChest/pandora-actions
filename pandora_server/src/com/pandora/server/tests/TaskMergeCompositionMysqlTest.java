@@ -160,7 +160,7 @@ class TaskMergeCompositionMysqlTest {
         // ── 增删团队成员与移除部门归属保护 ──────────────────────────
         postJson("/api/teams/" + teamId + "/members", teamLead,
                 Map.of("userId", employee), 200);
-        assertThat(memberDisabled(teamId, employee)).isZero();
+        assertThat(teamMemberRows(teamId, employee)).isEqualTo(1);
 
         mvc.perform(delete("/api/user-departments")
                         .header("Authorization", token(admin))
@@ -170,7 +170,10 @@ class TaskMergeCompositionMysqlTest {
         assertThat(departmentRelationStatus(employee, deptId)).isEqualTo("ENABLED");
 
         deleteJson("/api/teams/" + teamId + "/members/" + employee, teamLead, 200);
-        assertThat(memberDisabled(teamId, employee)).isEqualTo(1);
+        assertThat(teamMemberRows(teamId, employee)).isZero();
+        // 移除成员关系按两端标识物理删除；目标有效关系不存在时返回 NOT_FOUND，不幂等成功。
+        deleteJson("/api/teams/" + teamId + "/members/" + employee, teamLead, 404);
+        assertThat(teamMemberRows(teamId, employee)).isZero();
 
         deleteJson("/api/user-departments?userId=" + employee + "&deptId=" + deptId,
                 admin, 200);
@@ -338,12 +341,12 @@ class TaskMergeCompositionMysqlTest {
         return "Bearer " + userId;
     }
 
-    private int memberDisabled(int teamId, long userId) {
+    private int teamMemberRows(int teamId, long userId) {
         entityManager.flush();
-        Integer disabled = jdbc.queryForObject(
-                "select disabled from user_team where team_id = ? and user_id = ?",
+        Integer rows = jdbc.queryForObject(
+                "select count(*) from user_team where team_id = ? and user_id = ?",
                 Integer.class, teamId, userId);
-        return disabled == null ? -1 : disabled;
+        return rows == null ? -1 : rows;
     }
 
     private int assigneeDisabled(long taskId, long userId) {

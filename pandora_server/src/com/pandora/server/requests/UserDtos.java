@@ -1,6 +1,10 @@
 package com.pandora.server.requests;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 用户模块的请求与响应形状。
@@ -29,14 +33,19 @@ public final class UserDtos {
      * @param age      年龄，可空
      * @param position 职位名（管理员 / 创始人 / 部门老总 / 团队长 / 员工）
      * @param phone    电话号码，按文本保存
-     * @param mbti     MBTI 类型，可空
+     * @param mbti     MBTI 类型，十六型之一，可空
      */
     public record CreateRequest(
             String username,
+            @Schema(maxLength = 64, description = "姓名，必填；trim 后最多 64 个 Unicode 字符")
             String realName,
+            @Schema(minimum = "0", maximum = "150", description = "年龄，可空；提供时须为 0–150 的整数")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
             Integer age,
             String position,
+            @Schema(maxLength = 32, description = "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符")
             String phone,
+            @Schema(maxLength = 4, description = "MBTI 十六型之一，可空")
             String mbti
     ) {
     }
@@ -48,16 +57,22 @@ public final class UserDtos {
      * 「管理员以独立授权重置他人密码」）、不含归属（归属由关系模块负责）。
      *
      * @param realName 姓名
-     * @param age      年龄
+     * @param age      年龄；缺省/null 保持原年龄
      * @param position 职位名
-     * @param phone    电话号码
-     * @param mbti     MBTI
+     * @param phone    电话号码；空串/空白清除，缺省/null 保持
+     * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record UpdateRequest(
+            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
             String realName,
+            @Schema(minimum = "0", maximum = "150",
+                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
             Integer age,
             String position,
+            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
+            @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
     }
@@ -69,14 +84,20 @@ public final class UserDtos {
      * 不该由本人资料修改接口完成。
      *
      * @param realName 姓名
-     * @param age      年龄
-     * @param phone    电话号码
-     * @param mbti     MBTI
+     * @param age      年龄；缺省/null 保持原年龄
+     * @param phone    电话号码；空串/空白清除，缺省/null 保持
+     * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record SelfUpdateRequest(
+            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
             String realName,
+            @Schema(minimum = "0", maximum = "150",
+                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
             Integer age,
+            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
+            @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
             String mbti
     ) {
     }
@@ -122,6 +143,8 @@ public final class UserDtos {
      * @param phone     电话号码
      * @param mbti      MBTI
      * @param status    在岗状态
+     * @param departments 有效部门归属；无归属时为空数组
+     * @param teams       有效团队归属；无归属时为空数组
      * @param createdAt 建立时间
      * @param updatedAt 最后变更时间
      */
@@ -134,6 +157,8 @@ public final class UserDtos {
             String phone,
             String mbti,
             String status,
+            List<DepartmentSummary> departments,
+            List<TeamSummary> teams,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {

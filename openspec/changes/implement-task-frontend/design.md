@@ -2,7 +2,7 @@
 
 ## 当前实施指针（2026-10-19）
 
-页面与真实 API 装配的当前证据见 `../implement-frontend-specs/api-integration.md` 和 `verification.md`。Q-115 服务端 keyword／日期交集过滤、Q-116 内容与关联人同事务提交均已实现；Q-107 公司十大任务手选配置已按用户确认退役，右上改读 dev 的 `GET /api/tasks/assigned/upcoming-home`，不再提供管理员配置。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准。下列起草时的上下文和工具链故障作为历史背景保留，不再作为当前阻塞依据。
+页面与真实 API 装配的当前证据见 `../implement-frontend-specs/api-integration.md` 和 `verification.md`。Q-115 服务端 keyword／日期交集过滤已实现；内容与关联人按 dev 已确认合同分阶段提交；Q-107 公司十大任务手选配置已按用户确认退役，右上改读 dev 的 `GET /api/tasks/assigned/upcoming-home`，不再提供管理员配置。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准。下列起草时的上下文和工具链故障作为历史背景保留，不再作为当前阻塞依据。
 
 ## Context（起草背景）
 
@@ -11,7 +11,7 @@
 - 后端的任务模块已归档（`openspec/changes/archive/2026-10-16-implement-task-module/`）：六个端点，契约提交在 `pandora_server/openapi.json`。
 - 生成链路是既有的、不由本变更发明：`pandora_server/openapi.json` → `scripts/generate-clients.sh` → 复制到 `pandora_actions/openapi/openapi.json` → `dart run build_runner build`（swagger_dart_code_generator）→ `lib/core/api/generated/`。
 - Flutter 工程当前只有两个入口（`main_admin.dart`、`main_field.dart`）与三张页面（`admin_home_page`、`admin_system_page`、`field_home_page`），路由表分别在 `lib/admin/admin_app.dart` 与 `lib/field/field_app.dart`。
-- `backend--task-user`（关联表）已具备；「公司十大任务」的独立有序配置在起草时被误认为后端缺口，后按 Q-107 退役，当前右上自动读取同一模块的 upcoming-home，V21 历史迁移原样保留、不再作为当前实现。
+- `backend--task-user`（关联表）已具备；「公司十大任务」的独立有序配置在起草时被误认为后端缺口，后按 Q-107 退役，当前右上自动读取同一模块的 upcoming-home，V24 历史迁移原样保留、不再作为当前实现。
 
 ## Goals / Non-Goals
 
@@ -37,11 +37,11 @@
 
 ### D3 按当前真实合同接入
 
-公司十大任务不再使用 GET／PUT `/api/tasks/company-top` 或候选端点；右上只读 `GET /api/tasks/assigned/upcoming-home`，由 `backend--task-user` 定义本人有效关联、查看权限、东八区今天或未来截止、截止时间／任务 id 排序和最多十条。管理端不提供独立配置，V21 `task_home`／`task_home_slot` 为历史迁移原样保留。关联人由 `backend--task-user` 承载。
+公司十大任务不再使用 GET／PUT `/api/tasks/company-top` 或候选端点；右上只读 `GET /api/tasks/assigned/upcoming-home`，由 `backend--task-user` 定义本人有效关联、查看权限、东八区今天或未来截止、截止时间／任务 id 排序和最多十条。管理端不提供独立配置，V24 `task_home`／`task_home_slot` 为历史迁移原样保留。关联人由 `backend--task-user` 承载。
 
-### D4 列表过滤与原子编辑
+### D4 列表过滤与分阶段编辑
 
-任务与人员 keyword 搜索、任务 rangeStart／rangeEnd 日期交集筛选均在服务端分页前执行。编辑与重提以 TaskEditRequest.assigneeUserIds 同内容原子保存；失败时不再报告两段写入产生的部分提交，保存后姓名补全读取失败仍明确告知已保存。可选字段清空继续受 Q-117 边界约束。
+任务与人员 keyword 搜索、任务 rangeStart／rangeEnd 日期交集筛选均在服务端分页前执行。编辑与重提只提交内容；关联人通过独立端点整组替换。同时变更时先保存内容，再保存关联人，第二阶段失败明确反馈部分保存；写入后姓名补全或刷新失败仍告知已保存。可选字段清空继续受 Q-117 边界约束。
 
 ### D5 每个页面自带测试，验证随该页面一起落地
 
@@ -66,4 +66,4 @@
 
 ## Migration Plan
 
-无前端数据迁移。管理端公司十大任务配置入口已退役；后端 V21 `task_home`／`task_home_slot` 历史迁移原样保留，不再被首页读取，也不回滚。页面为新增，不替换既有功能；作为管理端 Web 产物与员工端 APK 的一部分随既有构建流程发布。
+无前端数据迁移。管理端公司十大任务配置入口已退役；后端 V24 `task_home`／`task_home_slot` 历史迁移原样保留，不再被首页读取，也不回滚。页面为新增，不替换既有功能；作为管理端 Web 产物与员工端 APK 的一部分随既有构建流程发布。

@@ -54,6 +54,23 @@ public interface TaskRepository extends Repository<Task, Long> {
 
     String FILTER = "FROM Task t WHERE t.disabled = false AND t.status IN :statuses";
 
+    /**
+     * 关键词只匹配任务名称与详情，大小写不敏感、按字面子串处理。
+     *
+     * <p>用 {@code LOCATE(LOWER(...))} 而不是 LIKE：用户输入的 {@code %}/{@code _}
+     * 不应变成通配符，也不需要额外拼接转义串。该条件与权限/状态/日期条件在同一条
+     * JPQL 中，countQuery 复用同一段。
+     */
+    String KEYWORD_FILTER = " AND (:keyword IS NULL"
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0"
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0)";
+
+    /** 闭区间交集：任务区间与请求区间有重叠，边界相等算相交。 */
+    String RANGE_FILTER = " AND (:rangeStart IS NULL"
+            + " OR (t.startTime <= :rangeEnd AND t.endTime >= :rangeStart))";
+
+    String KEYWORD_RANGE_FILTER = KEYWORD_FILTER + RANGE_FILTER;
+
     Task save(Task task);
 
     /** 按标识读取未逻辑删除的任务。已逻辑删除的记录不再可见。 */
@@ -146,28 +163,105 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
             Pageable pageable);
 
+    /** 带关键词/日期过滤的完全放行查询；关键词或日期为空时由同一 JPQL 跳过。 */
+    default Page<Task> findSummariesFiltered(Collection<TaskStatus> statuses,
+                                             String keyword,
+                                             LocalDateTime rangeStart,
+                                             LocalDateTime rangeEnd,
+                                             Pageable pageable) {
+        return findSummariesFilteredOrderedBy(
+                statuses, TaskStatus.IN_PROGRESS, keyword, rangeStart, rangeEnd, pageable);
+    }
+
+    @Query(value = "SELECT t " + FILTER + KEYWORD_RANGE_FILTER + " " + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER)
+    Page<Task> findSummariesFilteredOrderedBy(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("rangeStart") LocalDateTime rangeStart,
+            @Param("rangeEnd") LocalDateTime rangeEnd,
+            Pageable pageable);
+
+    /** 带关键词/日期过滤、只按创建者收窄的查询。 */
+    default Page<Task> findSummariesForCreatorsFiltered(Collection<TaskStatus> statuses,
+                                                        Collection<Long> creatorIds,
+                                                        String keyword,
+                                                        LocalDateTime rangeStart,
+                                                        LocalDateTime rangeEnd,
+                                                        Pageable pageable) {
+        return findSummariesForCreatorsFilteredOrderedBy(
+                statuses, TaskStatus.IN_PROGRESS, creatorIds, keyword, rangeStart, rangeEnd, pageable);
+    }
+
+    @Query(value = "SELECT t " + FILTER + KEYWORD_RANGE_FILTER
+            + " AND t.creatorId IN :creatorIds " + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+                    + " AND t.creatorId IN :creatorIds")
+    Page<Task> findSummariesForCreatorsFilteredOrderedBy(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("keyword") String keyword,
+            @Param("rangeStart") LocalDateTime rangeStart,
+            @Param("rangeEnd") LocalDateTime rangeEnd,
+            Pageable pageable);
+
+    /** 带关键词/日期过滤、创建者与有效关联人取并集的查询。 */
+    default Page<Task> findSummariesForVisibilityFiltered(Collection<TaskStatus> statuses,
+                                                          Collection<Long> creatorIds,
+                                                          Collection<Long> associatedUserIds,
+                                                          String keyword,
+                                                          LocalDateTime rangeStart,
+                                                          LocalDateTime rangeEnd,
+                                                          Pageable pageable) {
+        return findSummariesForVisibilityFilteredOrderedBy(
+                statuses, TaskStatus.IN_PROGRESS, creatorIds, associatedUserIds,
+                keyword, rangeStart, rangeEnd, pageable);
+    }
+
+    @Query(value = "SELECT t " + FILTER + KEYWORD_RANGE_FILTER
+            + " AND (t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu "
+            + "WHERE tu.userId IN :associatedUserIds AND tu.disabled = false)) "
+            + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+                    + " AND (t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu "
+                    + "WHERE tu.userId IN :associatedUserIds AND tu.disabled = false))")
+    Page<Task> findSummariesForVisibilityFilteredOrderedBy(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("keyword") String keyword,
+            @Param("rangeStart") LocalDateTime rangeStart,
+            @Param("rangeEnd") LocalDateTime rangeEnd,
+            Pageable pageable);
+
     /**
-     * 任务管理搜索与日历范围读取。日期采用闭区间相交判据：
-     * task.startTime <= rangeEnd && task.endTime >= rangeStart。
+     * 任务管理搜索与日历范围读取：摘要投影 + 状态/关键词/日期/可见范围同一条查询。
+     *
+     * <p>日期采用闭区间相交判据：{@code task.startTime <= rangeEnd && task.endTime >= rangeStart}。
+     * 关键词与日期条件复用 {@link #KEYWORD_RANGE_FILTER}，与按实体取数的查询保持同一份 SQL 判据。
+     *
+     * <p>方法名与按实体取数的 {@code findSummaries*} 区分：同名重载会让人以为两者只是返回类型
+     * 不同，而这里真正变化的是投影与「不加载详情」的取数方式。
+     *
+     * <p>{@code unrestricted} 为 true 时不按调用者收窄；受限分支的 {@code creatorIds} /
+     * {@code associatedUserIds} 由调用方补上不存在的标识，避免发出空集合的 {@code IN}。
      */
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
             + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
-            + " AND (:keyword IS NULL OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0 "
-            + "OR LOCATE(LOWER(:keyword), LOWER(COALESCE(t.detail, ''))) > 0) "
-            + "AND (:rangeStart IS NULL OR t.endTime >= :rangeStart) "
-            + "AND (:rangeEnd IS NULL OR t.startTime <= :rangeEnd) "
-            + "AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + KEYWORD_RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) " + ORDER_BY,
-            countQuery = "SELECT COUNT(t) " + FILTER
-                    + " AND (:keyword IS NULL OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0 "
-                    + "OR LOCATE(LOWER(:keyword), LOWER(COALESCE(t.detail, ''))) > 0) "
-                    + "AND (:rangeStart IS NULL OR t.endTime >= :rangeStart) "
-                    + "AND (:rangeEnd IS NULL OR t.startTime <= :rangeEnd) "
-                    + "AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false))")
-    Page<TaskListRow> findSummariesFiltered(
+    Page<TaskListRow> findSummaryRowsFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
             @Param("keyword") String keyword,

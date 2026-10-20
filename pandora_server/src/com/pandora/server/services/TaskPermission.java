@@ -91,16 +91,6 @@ public class TaskPermission {
     }
 
     /**
-     * 是否存在可用的审核人。
-     *
-     * <p>用于「没有可用上级账号时任务保持待审核并提示原因」——
-     * 判据是账号，不是职位。
-     */
-    public boolean hasAvailableReviewer(long creatorId) {
-        return actorFacts.existsAccountStrictlyHigherThan(creatorId);
-    }
-
-    /**
      * 查看权限的集合查询范围。
      *
      * <p>与 {@link #canView} 同源：{@code creatorIds} 是资源本身关联人（创建者）一侧，

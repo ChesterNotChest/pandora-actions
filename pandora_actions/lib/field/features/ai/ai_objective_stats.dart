@@ -4,10 +4,11 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 import 'ai_analysis_models.dart';
 import 'ai_month.dart';
 
-/// 当前自然月的任务统计 —— 完成率口径完全来自 `backend--task`：
+/// 所选自然月的任务统计 —— 完成率口径完全来自 `backend--task`：
 ///
 /// * 按**东八区自然月**统计，任务以结束（截止）时间归属月份；跨月后切换新月份，
 ///   不是滚动 30 天窗口；
+/// * 只统计当前用户在 `backend--task-user` 中有效关联且可查看的任务；
 /// * 分子 = 截止日在该月且已关闭的任务；
 /// * 分母 = 截止日在该月且已进入执行阶段的任务，即**进行中 + 已关闭**；
 /// * 待审核与已驳回**同时**排除在分子与分母之外；
@@ -22,21 +23,21 @@ class AiTaskMonthStats {
     this.nearestOngoingDue,
   });
 
-  /// 归属月份（当前东八自然月）。
+  /// 归属月份（用户所选东八自然月，默认当前月）。
   final AiMonth month;
 
-  /// 本月截止的任务按状态计数（不重排业务顺序）。
+  /// 所选月份截止的任务按状态计数（不重排业务顺序）。
   final Map<TaskStatus, int> statusCounts;
 
-  /// 本月截止的任务总数（含四种状态）。
+  /// 所选月份截止的任务总数（含四种状态）。
   final int dueInMonth;
 
-  /// 进行中任务中最近的截止时间（不限月份），供「任务的时间」呈现。
+  /// 所选月份内进行中任务中最近的截止时间，供「任务的时间」呈现。
   final DateTime? nearestOngoingDue;
 
   int countOf(TaskStatus status) => statusCounts[status] ?? 0;
 
-  /// 分子：本月截止且已关闭的任务数。
+  /// 分子：所选月份截止且已关闭的任务数。
   int get closed => countOf(TaskStatus.closed);
 
   /// 分母的一部分。
@@ -63,12 +64,14 @@ class AiTaskMonthStats {
   /// 完成率比值；分母为 0 时为 `null`。
   double? get completionRatio => hasStatableTasks ? closed / denominator : null;
 
-  /// 本月是否有任何截止任务（用于区分「本月暂无截止任务」）。
+  /// 所选月份是否有任何截止任务（用于区分「该月暂无截止任务」）。
   bool get hasTasksDueInMonth => dueInMonth > 0;
 }
 
 /// 日志记录情况 —— 只统计「有没有记、记了几天、最近一条是哪天」，
 /// 不读日志原文内容，也不改写原文（报告输入归 `backend--ai-report`）。
+///
+/// 日志统计始终使用**当前**东八自然月与真实今天，不随任务统计月份切换。
 @immutable
 class AiJournalStats {
   const AiJournalStats({
@@ -79,7 +82,7 @@ class AiJournalStats {
     this.latestDay,
   });
 
-  /// 归属月份（当前东八自然月）。
+  /// 归属月份（当前东八自然月，独立于任务统计月份）。
   final AiMonth month;
 
   /// 今天（东八自然日）。
@@ -107,6 +110,7 @@ class AiJournalStats {
 /// 客观数据 —— 「任务的时间与状态」与「日志的记录情况」。
 ///
 /// 全部由系统中的任务与日志记录计算得出，页面没有任何录入入口。
+/// [task] 按所选任务统计月份归属，[journal] 始终按当前自然月与真实今天归属。
 @immutable
 class AiObjectiveData {
   const AiObjectiveData({required this.task, required this.journal});
@@ -120,14 +124,19 @@ class AiObjectiveData {
 
 /// 由任务与日志记录计算客观数据。
 ///
-/// [now] 决定「当前自然月」与「今天」（东八区）。这是客观数据的唯一计算入口，
-/// 页面不各算一套；统计口径的变化只改这里。
+/// [now] 决定日志的「当前自然月」与「今天」（东八区）；[taskMonth] 决定任务
+/// 统计归属月份，缺省时使用 [now] 所属自然月。任务集合由调用方保证是本人
+/// 有效关联且可查看的任务；本函数仍按任务 id 去重，避免重复关联重复计数。
+///
+/// 这是客观数据的唯一计算入口，页面不各算一套；统计口径的变化只改这里。
 AiObjectiveData computeAiObjectiveData({
   required Iterable<AiTaskRecord> tasks,
   required Iterable<AiJournalRecord> journals,
   required DateTime now,
+  AiMonth? taskMonth,
 }) {
-  final AiMonth month = AiMonth.of(now);
+  final AiMonth currentMonth = AiMonth.of(now);
+  final AiMonth selectedMonth = taskMonth ?? currentMonth;
   final AiDay today = AiDay.of(now);
 
   final Map<TaskStatus, int> counts = <TaskStatus, int>{
@@ -135,17 +144,21 @@ AiObjectiveData computeAiObjectiveData({
   };
   int dueInMonth = 0;
   DateTime? nearestOngoingDue;
+  final Set<String> countedTaskIds = <String>{};
 
   for (final AiTaskRecord task in tasks) {
+    // 同一任务对同一用户只应有一条有效关联；服务端已按关系去重，这里再兜底，
+    // 避免重复条目把状态计数或完成率分子分母重复放大。
+    if (!countedTaskIds.add(task.id)) continue;
+
     final DateTime? due = task.dueAt;
-    if (due != null && month.containsInstant(due)) {
-      dueInMonth++;
-      counts[task.status] = (counts[task.status] ?? 0) + 1;
-    }
-    if (task.status == TaskStatus.ongoing && due != null) {
-      if (nearestOngoingDue == null || due.isBefore(nearestOngoingDue)) {
-        nearestOngoingDue = due;
-      }
+    if (due == null || !selectedMonth.containsInstant(due)) continue;
+
+    dueInMonth++;
+    counts[task.status] = (counts[task.status] ?? 0) + 1;
+    if (task.status == TaskStatus.ongoing &&
+        (nearestOngoingDue == null || due.isBefore(nearestOngoingDue))) {
+      nearestOngoingDue = due;
     }
   }
 
@@ -156,19 +169,19 @@ AiObjectiveData computeAiObjectiveData({
   int recordedInMonth = 0;
   AiDay? latestDay;
   for (final AiDay day in recordedDays) {
-    if (month.containsDay(day)) recordedInMonth++;
+    if (currentMonth.containsDay(day)) recordedInMonth++;
     if (latestDay == null || day.compareTo(latestDay) > 0) latestDay = day;
   }
 
   return AiObjectiveData(
     task: AiTaskMonthStats(
-      month: month,
+      month: selectedMonth,
       statusCounts: Map<TaskStatus, int>.unmodifiable(counts),
       dueInMonth: dueInMonth,
       nearestOngoingDue: nearestOngoingDue,
     ),
     journal: AiJournalStats(
-      month: month,
+      month: currentMonth,
       today: today,
       recordedDaysInMonth: recordedInMonth,
       totalRecordedDays: recordedDays.length,

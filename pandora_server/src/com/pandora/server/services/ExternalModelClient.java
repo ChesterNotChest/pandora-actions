@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +13,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,10 +21,11 @@ import java.util.Map;
 /**
  * 外部大模型的调用封装。全项目<b>唯一</b>一处对外网络集成。
  *
- * <h2>OpenAI 兼容的一次性 JSON 调用</h2>
+ * <h2>首次完整 JSON 与单次修订工具</h2>
  *
- * <p>一次请求、一个完整 JSON 返回。不用长链多工具来回拼装 —— 后者要维护
- * 会话状态与中间结果，复杂度与收益不成比例。
+ * <p>尚无报告内容时，一次请求、一个完整三字段 JSON 返回；已有报告内容时，
+ * 只提供 {@code revise_report} 一个工具，模型只提交需要修改的字段。两种
+ * 模式都只发一次请求：不做长链多工具来回拼装，也不做自主工具循环。
  *
  * <h2>只取 content，不取思维链</h2>
  *
@@ -96,7 +99,45 @@ public class ExternalModelClient {
     }
 
     /**
-     * 发起一次对话补全。
+     * 启动自检：配置不完整只告警，不阻止服务启动。
+     *
+     * <p>报告生成会在调用点按 {@code AI_UPSTREAM_FAILED} 失败；这里提前把缺项
+     * 说清楚，避免新环境把「没配」误判成上游故障。凭据与端点值不进入日志。
+     */
+    @PostConstruct
+    void warnIfIncomplete() {
+        List<String> missing = missingConfiguration();
+        if (!missing.isEmpty()) {
+            log.warn("AI 分析服务配置不完整，报告生成将按 AI_UPSTREAM_FAILED 失败；缺少：{}", missing);
+        }
+    }
+
+    /**
+     * 当前缺失的配置项名称；只返回名称，不返回值。
+     *
+     * @return 缺项列表，按端点、凭据、模型名顺序
+     */
+    public List<String> missingConfiguration() {
+        List<String> missing = new ArrayList<>();
+        if (baseUrl.isEmpty()) {
+            missing.add("AI_BASE_URL");
+        }
+        if (apiKey.isEmpty()) {
+            missing.add("AI_API_KEY");
+        }
+        if (model.isEmpty()) {
+            missing.add("AI_MODEL");
+        }
+        return List.copyOf(missing);
+    }
+
+    /** 三项配置是否齐全。 */
+    public boolean configured() {
+        return missingConfiguration().isEmpty();
+    }
+
+    /**
+     * 发起一次首次生成的对话补全：要求完整三字段 JSON，不提供工具。
      *
      * @param systemPrompt 系统提示词，承载角色与输出合同
      * @param userPrompt   用户提示词，承载本次的输入上下文
@@ -104,11 +145,30 @@ public class ExternalModelClient {
      * @throws BusinessException {@code AI_UPSTREAM_FAILED}，未配置、超时、报错或返回为空
      */
     public String complete(String systemPrompt, String userPrompt) {
-        if (baseUrl.isEmpty() || apiKey.isEmpty() || model.isEmpty()) {
+        return send(systemPrompt, userPrompt, false);
+    }
+
+    /**
+     * 发起一次已有报告的修订：只提供 {@code revise_report} 一个工具。
+     *
+     * <p>只做一次 HTTP 请求；响应必须恰好包含一个对该工具的调用，服务端
+     * 不执行工具循环，也不接受多工具编排。
+     *
+     * @param systemPrompt 系统提示词，承载修订合同
+     * @param userPrompt   用户提示词，承载既有报告与最新原文
+     * @return 修订工具的参数 JSON
+     * @throws BusinessException {@code AI_UPSTREAM_FAILED}，未配置、超时、报错或工具调用不合格
+     */
+    public String revise(String systemPrompt, String userPrompt) {
+        return send(systemPrompt, userPrompt, true);
+    }
+
+    private String send(String systemPrompt, String userPrompt, boolean revision) {
+        if (!configured()) {
             throw ApiErrors.upstreamFailed("分析服务未配置，无法生成报告");
         }
 
-        String body = MAPPER.writeValueAsString(buildRequestBody(systemPrompt, userPrompt));
+        String body = MAPPER.writeValueAsString(buildRequestBody(systemPrompt, userPrompt, revision));
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(endpoint()))
                 .timeout(requestTimeout)
@@ -134,7 +194,7 @@ public class ExternalModelClient {
             log.warn("外部模型返回状态 {}，响应体前 200 字：{}", response.statusCode(), head(response.body()));
             throw ApiErrors.upstreamFailed("分析服务返回异常");
         }
-        return extractContent(response.body());
+        return revision ? extractRevisionArguments(response.body()) : extractContent(response.body());
     }
 
     /**
@@ -163,7 +223,54 @@ public class ExternalModelClient {
         return content;
     }
 
-    private Map<String, Object> buildRequestBody(String systemPrompt, String userPrompt) {
+    /**
+     * 取唯一修订工具的参数。
+     *
+     * <p>只接受恰好一个 {@code revise_report} 调用；多个调用、其它工具、
+     * 空参数都按上游失败处理。本方法不执行工具、不发起第二轮。
+     */
+    String extractRevisionArguments(String responseBody) {
+        JsonNode root;
+        try {
+            root = MAPPER.readTree(responseBody);
+        } catch (RuntimeException ex) {
+            throw ApiErrors.upstreamFailed("分析服务返回无法解析");
+        }
+        JsonNode choice = root.path("choices").path(0);
+        String finishReason = choice.path("finish_reason").asString("");
+        if ("length".equals(finishReason)) {
+            throw ApiErrors.upstreamFailed("分析服务输出被截断");
+        }
+
+        JsonNode toolCalls = choice.path("message").path("tool_calls");
+        if (!toolCalls.isArray() || toolCalls.size() != 1) {
+            throw ApiErrors.upstreamFailed("修订必须恰好返回一个工具调用");
+        }
+        JsonNode call = toolCalls.path(0);
+        if (!"function".equals(call.path("type").asString(""))) {
+            throw ApiErrors.upstreamFailed("修订返回的工具调用类型不正确");
+        }
+        JsonNode function = call.path("function");
+        if (!AiSchemas.REVISION_TOOL_NAME.equals(function.path("name").asString(""))) {
+            throw ApiErrors.upstreamFailed("修订返回了未开放的工具");
+        }
+
+        JsonNode arguments = function.path("arguments");
+        if (arguments.isString()) {
+            String raw = arguments.asString();
+            if (raw == null || raw.isBlank()) {
+                throw ApiErrors.upstreamFailed("修订工具的参数为空");
+            }
+            return raw;
+        }
+        if (arguments.isObject()) {
+            // 少数 OpenAI 兼容实现直接返回对象；统一转成 JSON 文本再交给合并校验。
+            return MAPPER.writeValueAsString(arguments);
+        }
+        throw ApiErrors.upstreamFailed("修订工具的参数不是 JSON 对象");
+    }
+
+    Map<String, Object> buildRequestBody(String systemPrompt, String userPrompt, boolean revision) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("messages", List.of(
@@ -171,6 +278,19 @@ public class ExternalModelClient {
                 Map.of("role", "user", "content", userPrompt)));
         body.put("max_tokens", maxTokens);
         body.put("stream", false);
+        if (revision) {
+            // 只开放一个工具，并要求模型必须调用它；工具循环与多工具编排由服务端拒绝。
+            body.put("tools", List.of(Map.of(
+                    "type", "function",
+                    "function", Map.of(
+                            "name", AiSchemas.REVISION_TOOL_NAME,
+                            "description", AiSchemas.REVISION_TOOL_DESCRIPTION,
+                            "parameters", MAPPER.readTree(AiSchemas.REVISION_TOOL_SCHEMA)))));
+            body.put("tool_choice", Map.of(
+                    "type", "function",
+                    "function", Map.of("name", AiSchemas.REVISION_TOOL_NAME)));
+            return body;
+        }
         switch (responseFormat) {
             case JSON_OBJECT -> body.put("response_format", Map.of("type", "json_object"));
             case JSON_SCHEMA -> body.put("response_format", Map.of(

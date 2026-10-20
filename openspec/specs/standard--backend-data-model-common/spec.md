@@ -2,24 +2,28 @@
 
 ## Purpose
 
-全体实体共同适用的逻辑删除、服务端创建时间生命周期元数据与多公司预留约束。单表字段、实体和关联关系已拆入对应表规格，本规格不代替任一表规格。
+全体实体共同适用的逻辑删除（`user_team` 关系行按窄接口物理删除为例外）、服务端创建时间生命周期元数据与多公司预留约束。单表字段、实体和关联关系已拆入对应表规格，本规格不代替任一表规格。
 
 ## Requirements
 
-### Requirement: 所有实体只做逻辑删除
-全系统所有实体表 SHALL 只允许**逻辑删除**（以 `DISABLED` 一类的标记表达），SHALL NOT 做物理删除。
+### Requirement: 实体只做逻辑删除，`user_team` 关系行按窄接口物理删除
+全系统实体表 SHALL 只允许**逻辑删除**（以 `DISABLED` 一类的标记表达），SHALL NOT 做物理删除；唯一例外是 `user_team` 成员关系行，该关系 SHALL 按「用户 id、团队 id」在单次原子操作中物理删除。
 
-数据访问层 SHALL NOT 提供针对实体表的物理删除能力。
+数据访问层 SHALL NOT 提供除上述 `user_team` 窄接口以外针对实体表的物理删除能力；SHALL NOT 提供按主键、批量或全表删除的通用方法。
 
-> 需求方原话是「repo 层面不提供实体表的物理删除能力」。这是一条实现层约束：不是「不要调用删除」，而是**把删除能力从数据访问层拿掉**，使误用无从发生。
+> 需求方原话是「repo 层面不提供实体表的物理删除能力」。这是一条实现层约束：不是「不要调用删除」，而是**把通用删除能力从数据访问层拿掉**，使误用无从发生。`user_team` 的窄接口只按两端标识删除一条关系，不扩大为通用删除。
 
 #### Scenario: 删除即标记
-- **WHEN** 删除任一实体
+- **WHEN** 删除除 `user_team` 关系行以外的任一实体
 - **THEN** 该实体被标记为已停用，记录仍在存储中
 
-#### Scenario: 数据访问层无物理删除
+#### Scenario: 数据访问层仅保留窄删除
 - **WHEN** 检查数据访问层暴露的接口
-- **THEN** 不存在针对实体表的物理删除方法
+- **THEN** 除 `user_team` 按用户 id与团队 id 删除有效关系行的单个方法外，不存在针对实体表的物理删除方法
+
+#### Scenario: 关系行物理移除
+- **WHEN** 移除一条有效的 `user_team` 成员关系
+- **THEN** 该关系行被物理删除，用户与团队实体保留
 
 ### Requirement: 服务端创建时间是共用的不可变生命周期元数据
 需要以创建时间排序或追溯记录创建起点的实体记录，首次持久化时服务端 SHALL 以服务端时钟记录该记录的创建时间，作为该记录的生命周期元数据。该时间 SHALL NOT 被后续编辑、状态变更或归档改写；需要按创建时间排序或追溯创建起点时，SHALL 以该时间为唯一来源。本规格已确认任务需要该时间元数据（任务查询按创建时间排序）。
@@ -57,7 +61,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 所有实体只做逻辑删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
-| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 所有实体只做逻辑删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
-| 公共能力 | Story | [71163332 统一实体逻辑删除与创建时间元数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163332) | 所有实体只做逻辑删除、服务端创建时间是共用的不可变生命周期元数据 |
+| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 实体只做逻辑删除，`user_team` 关系行按窄接口物理删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 实体只做逻辑删除，`user_team` 关系行按窄接口物理删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
+| 公共能力 | Story | [71163332 统一实体逻辑删除与创建时间元数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163332) | 实体只做逻辑删除，`user_team` 关系行按窄接口物理删除、服务端创建时间是共用的不可变生命周期元数据 |
 | 公共能力 | Story | [71163335 单公司前提与多公司预留](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163335) | 数据模型预留多公司的余地 |

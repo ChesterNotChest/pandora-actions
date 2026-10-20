@@ -23,6 +23,7 @@ class AiSectionCard extends StatelessWidget {
     required this.report,
     required this.expanded,
     required this.onToggle,
+    this.absentMessage,
   });
 
   final AiSection section;
@@ -33,6 +34,9 @@ class AiSectionCard extends StatelessWidget {
   final bool expanded;
 
   final VoidCallback onToggle;
+
+  /// 报告缺席时的说明；生成中/无内容时由页面替换，默认「没有报告」。
+  final String? absentMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +75,7 @@ class AiSectionCard extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           if (report == null)
             Text(
-              AiCopy.noReport,
+              absentMessage ?? AiCopy.noReport,
               key: AiKeys.sectionAbsent(section),
               style: styles.body,
             )

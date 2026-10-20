@@ -1,7 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.PageResult;
-import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
@@ -12,7 +12,6 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
-import com.pandora.server.services.ReviewStartLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +43,7 @@ class TaskServiceTest {
 
     private final TaskFixture fixture = new TaskFixture();
 
-    // ── 创建与审核起始层 ─────────────────────────────────────────
+    // ── 创建与审核范围 ───────────────────────────────────────────
 
     @Test
     @DisplayName("普通员工创建任务：接受并保存为待审核，不因职位低而被拒")
@@ -54,7 +53,7 @@ class TaskServiceTest {
         assertEquals(TaskStatus.PENDING_REVIEW, response.task().status());
         assertEquals(员工, response.task().creatorId());
         assertNotNull(response.task().createdTime(), "创建时间由服务端写入");
-        assertNull(response.notice(), "系统里有可用的审核人，不需要提示");
+        assertNull(response.notice(), "notice 为响应形状保留，当前恒为 null");
     }
 
     @Test
@@ -67,9 +66,33 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("默认起始层为部门老总：老总、队长、员工创建都待审核")
-    void defaultStartLevelRequiresReviewUpToDepartmentHead() {
-        for (long creator : new long[]{老总, 队长, 员工}) {
+    @DisplayName("部门老总创建任务也必须审核：不因职位较高而豁免")
+    void departmentHeadCreationEntersPendingReview() {
+        TaskSubmissionResponse response = fixture.service.create(
+                老总, createRequest("老总任务", at(1), at(5)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, response.task().status());
+        assertNull(response.notice(), "notice 为响应形状保留，当前恒为 null");
+    }
+
+    @Test
+    @DisplayName("顶级职位即使没有更高账号也免审：只按职位进入进行中")
+    void topLevelWithoutActualSuperiorStaysInProgress() {
+        FakeActorFacts actors = new FakeActorFacts().admin(管理员);
+        TaskFixture lonely = new TaskFixture(actors);
+        actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse response = lonely.service.create(
+                管理员, createRequest("没有更高账号的管理任务", at(1), at(5)));
+
+        assertEquals(TaskStatus.IN_PROGRESS, response.task().status(), "最高层没有更高职位，免审");
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("团队长与员工创建任务：固定进入待审核")
+    void teamLeadAndEmployeeCreationEntersPendingReview() {
+        for (long creator : new long[]{队长, 员工}) {
             assertEquals(TaskStatus.PENDING_REVIEW,
                     fixture.service.create(creator, createRequest("需要审核", at(1), at(5))).task().status(),
                     "创建者 " + creator);
@@ -77,38 +100,45 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("起始层调整为团队长：老总创建直接进行中，员工创建仍待审核")
-    void adjustedStartLevelChangesWhoNeedsReview() {
-        fixture.reviewPolicy.setReviewStartLevel(ReviewStartLevel.TEAM_LEAD);
-
-        assertEquals(TaskStatus.IN_PROGRESS,
-                fixture.service.create(老总, createRequest("老总任务", at(1), at(5))).task().status());
-        assertEquals(TaskStatus.PENDING_REVIEW,
-                fixture.service.create(员工, createRequest("员工任务", at(1), at(6))).task().status());
-    }
-
-    @Test
-    @DisplayName("改变起始层不改写已有任务的状态")
-    void changingStartLevelDoesNotRewriteExistingTasks() {
+    @DisplayName("职位变化不改写既有任务：只影响之后的提交判定")
+    void currentRoleAppliesOnlyToLaterSubmissions() {
         long existing = fixture.service.create(老总, createRequest("老总的历史任务", at(1), at(5))).task().id();
         assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(老总, existing).status());
 
-        fixture.reviewPolicy.setReviewStartLevel(ReviewStartLevel.TEAM_LEAD);
+        fixture.actors.role(老总, Role.ADMIN);
 
         assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(老总, existing).status(),
-                "配置变化只影响之后的创建，不追溯改写已有任务");
+                "职位变化不追溯改写既有任务");
+        assertEquals(TaskStatus.IN_PROGRESS,
+                fixture.service.create(老总, createRequest("晋升后的新任务", at(1), at(6))).task().status(),
+                "之后的提交按创建者当前职位判定");
     }
 
     @Test
-    @DisplayName("没有可用审核人：任务照旧创建并保持待审核，原因随成功结果返回")
-    void creationWithoutAvailableReviewerKeepsPendingAndExplainsWhy() {
-        TaskFixture lonely = new TaskFixture(new FakeActorFacts().employee(员工));
+    @DisplayName("无实际上级账号不改变员工审核：只按职位进入待审核，不查询账号集合")
+    void employeeWithoutActualSuperiorStillEntersPendingReview() {
+        FakeActorFacts actors = new FakeActorFacts().employee(员工);
+        TaskFixture lonely = new TaskFixture(actors);
+        actors.failOnActualAccountCollectionQuery();
 
-        TaskSubmissionResponse response = lonely.service.create(员工, createRequest("无人可审", at(1), at(5)));
+        TaskSubmissionResponse response = lonely.service.create(员工, createRequest("无实际账号", at(1), at(5)));
 
         assertEquals(TaskStatus.PENDING_REVIEW, response.task().status(), "不自动通过");
-        assertNotNull(response.notice(), "必须说明为什么停在待审核");
-        assertTrue(response.notice().contains("审核"), response.notice());
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("部门老总无实际上级账号也必须审核：不查询账号集合，不生成提示")
+    void departmentHeadWithoutActualSuperiorStillEntersPendingReview() {
+        FakeActorFacts actors = new FakeActorFacts().departmentHead(老总);
+        TaskFixture lonely = new TaskFixture(actors);
+        actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse response = lonely.service.create(
+                老总, createRequest("无实际账号的老总任务", at(1), at(5)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, response.task().status(), "不自动通过");
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
     }
 
     @Test
@@ -169,6 +199,130 @@ class TaskServiceTest {
 
         PageResult<TaskSummaryResponse> byDepartmentHead = fixture.service.list(老总, null, 0, 10);
         assertEquals(3, byDepartmentHead.total(), "老总看自己或下级：三名下级创建的任务都可见");
+    }
+
+    @Test
+    @DisplayName("集合读取：关键词对名称与详情 OR，大小写不敏感，trim 后生效")
+    void listKeywordMatchesNameOrDetailCaseInsensitively() {
+        long byName = fixture.service.create(管理员,
+                new TaskCreateRequest("Alpha 计划", "名称与详情都含 Alpha", at(1), at(5), null)).task().id();
+        long byDetail = fixture.service.create(管理员,
+                new TaskCreateRequest("普通任务", "包含 ALPHA 说明", at(1), at(6), null)).task().id();
+        fixture.service.create(管理员,
+                new TaskCreateRequest("无关任务", "无匹配", at(1), at(7), null));
+
+        PageResult<TaskSummaryResponse> found =
+                fixture.service.list(管理员, null, " alpha ", null, null, 0, 10);
+
+        assertEquals(2, found.total());
+        assertTrue(found.items().stream().map(TaskSummaryResponse::id)
+                .toList().containsAll(List.of(byName, byDetail)));
+    }
+
+    @Test
+    @DisplayName("集合读取：% 与 _ 是字面量，不充当通配符")
+    void listKeywordTreatsPercentAndUnderscoreLiterally() {
+        long percent = fixture.service.create(管理员,
+                new TaskCreateRequest("完成 100%", "普通", at(1), at(5), null)).task().id();
+        fixture.service.create(管理员,
+                new TaskCreateRequest("完成 100X", "普通", at(1), at(6), null));
+        long underscore = fixture.service.create(管理员,
+                new TaskCreateRequest("下划线_a", "普通", at(1), at(7), null)).task().id();
+
+        PageResult<TaskSummaryResponse> percentFound =
+                fixture.service.list(管理员, null, "%", null, null, 0, 10);
+        PageResult<TaskSummaryResponse> underscoreFound =
+                fixture.service.list(管理员, null, "_", null, null, 0, 10);
+
+        assertEquals(List.of(percent), percentFound.items().stream().map(TaskSummaryResponse::id).toList());
+        assertEquals(List.of(underscore), underscoreFound.items().stream().map(TaskSummaryResponse::id).toList());
+    }
+
+    @Test
+    @DisplayName("集合读取：不搜索创建人姓名")
+    void listKeywordDoesNotSearchCreatorName() {
+        fixture.service.create(队长, new TaskCreateRequest("普通任务", "普通详情", at(1), at(5), null));
+
+        PageResult<TaskSummaryResponse> found =
+                fixture.service.list(管理员, null, "队长", null, null, 0, 10);
+
+        assertEquals(0, found.total());
+    }
+
+    @Test
+    @DisplayName("集合读取：日期区间按闭区间交集过滤，边界相等算相交")
+    void listRangeUsesClosedIntersection() {
+        long first = fixture.service.create(管理员,
+                new TaskCreateRequest("一", "详情", at(1), at(2), null)).task().id();
+        long second = fixture.service.create(管理员,
+                new TaskCreateRequest("二", "详情", at(2), at(3), null)).task().id();
+        long third = fixture.service.create(管理员,
+                new TaskCreateRequest("三", "详情", at(3), at(4), null)).task().id();
+        fixture.service.create(管理员,
+                new TaskCreateRequest("四", "详情", at(4), at(5), null));
+
+        PageResult<TaskSummaryResponse> found =
+                fixture.service.list(管理员, null, null, at(2), at(3), 0, 10);
+
+        assertEquals(3, found.total());
+        assertEquals(List.of(first, second, third),
+                found.items().stream().map(TaskSummaryResponse::id).toList());
+    }
+
+    @Test
+    @DisplayName("集合读取：状态、关键词与日期同时 AND")
+    void listCombinesStatusKeywordAndRangeWithAnd() {
+        long target = fixture.service.create(管理员,
+                new TaskCreateRequest("Alpha 目标", "详情", at(2), at(2), null)).task().id();
+        fixture.service.create(管理员,
+                new TaskCreateRequest("Alpha 范围外", "详情", at(10), at(10), null));
+        fixture.service.create(管理员,
+                new TaskCreateRequest("Beta 范围内", "详情", at(2), at(2), null));
+
+        PageResult<TaskSummaryResponse> found = fixture.service.list(
+                管理员, List.of(TaskStatus.IN_PROGRESS), "alpha", at(1), at(3), 0, 10);
+
+        assertEquals(1, found.total());
+        assertEquals(target, found.items().get(0).id());
+    }
+
+    @Test
+    @DisplayName("集合读取：空白关键词等价于不搜索")
+    void listBlankKeywordDoesNotFilter() {
+        fixture.service.create(管理员, new TaskCreateRequest("一", "详情", at(1), at(5), null));
+        fixture.service.create(管理员, new TaskCreateRequest("二", "详情", at(1), at(6), null));
+
+        assertEquals(2, fixture.service.list(管理员, null, "   ", null, null, 0, 10).total());
+    }
+
+    @Test
+    @DisplayName("集合读取：日期参数必须成对且起始不晚于结束")
+    void listRejectsInvalidRangeParameters() {
+        ApiException unpaired = assertThrows(ApiException.class, () ->
+                fixture.service.list(管理员, null, null, at(1), null, 0, 10));
+        assertEquals(ErrorCode.VALIDATION_FAILED, unpaired.getCode());
+        assertTrue(unpaired.getFields().containsKey("rangeStart"));
+        assertTrue(unpaired.getFields().containsKey("rangeEnd"));
+
+        ApiException reversed = assertThrows(ApiException.class, () ->
+                fixture.service.list(管理员, null, null, at(2), at(1), 0, 10));
+        assertEquals(ErrorCode.VALIDATION_FAILED, reversed.getCode());
+        assertTrue(reversed.getFields().containsKey("rangeStart"));
+        assertTrue(reversed.getFields().containsKey("rangeEnd"));
+    }
+
+    @Test
+    @DisplayName("集合读取：关键词搜索仍受查看范围约束")
+    void listKeywordStillHonorsViewScope() {
+        fixture.service.create(队长, new TaskCreateRequest("队长 Alpha", "详情", at(1), at(5), null));
+        long own = fixture.service.create(员工,
+                new TaskCreateRequest("员工 Alpha", "详情", at(1), at(6), null)).task().id();
+
+        PageResult<TaskSummaryResponse> found =
+                fixture.service.list(员工, null, "alpha", null, null, 0, 10);
+
+        assertEquals(1, found.total());
+        assertEquals(own, found.items().get(0).id());
     }
 
     @Test
@@ -246,21 +400,6 @@ class TaskServiceTest {
 
         assertTrue(updated.assigneeIds().isEmpty(),
                 "增改权限在写入前已核验；返回操作结果不应因关联消失而回滚");
-    }
-
-    @Test
-    @DisplayName("原子编辑移除本人关联仍提交成功，后续查看按新关联拒绝")
-    void atomicEditMayRemoveTheEditorsOwnAssociation() {
-        long taskId = fixture.service.create(创始人,
-                createRequest("创始任务", at(1), at(5), List.of(老总))).task().id();
-        var response = fixture.service.edit(老总, taskId,
-                new TaskEditRequest("已修改", "正文", at(1), at(6), List.of()));
-        assertEquals("已修改", response.task().name());
-        assertTrue(response.task().assigneeIds().isEmpty());
-        assertNull(response.notice());
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
-                () -> fixture.service.detail(老总, taskId)).getCode());
-        assertEquals("已修改", fixture.service.detail(创始人, taskId).name());
     }
 
     @Test
@@ -418,16 +557,16 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("已通过任务的关联人变化重新执行提交判定")
-    void assigneeChangeRejudgesApprovedTask() {
-        long taskId = fixture.service.create(老总, createRequest("需重审", at(1), at(5))).task().id();
+    @DisplayName("已通过任务的关联人变化不重新提交，仍保持进行中")
+    void assigneeChangePreservesApprovedTaskStatus() {
+        long taskId = fixture.service.create(老总, createRequest("保持审核结果", at(1), at(5))).task().id();
         fixture.service.review(管理员, taskId,
                 com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
 
         var updated = fixture.service.replaceAssignees(老总, taskId, List.of(员工));
 
-        assertEquals(TaskStatus.PENDING_REVIEW, updated.status(),
-                "已通过任务的关键内容变更后回到待审核");
+        assertEquals(TaskStatus.IN_PROGRESS, updated.status(),
+                "关联人变化不改变已通过任务的审核结果");
         assertEquals(List.of(员工), updated.assigneeIds());
     }
 
@@ -442,6 +581,22 @@ class TaskServiceTest {
 
         assertEquals(TaskStatus.IN_PROGRESS, updated.status(),
                 "一次没有改变集合的写入不应把已通过的任务送回待审核");
+    }
+
+    @Test
+    @DisplayName("待审核与已驳回任务只改关联人均保持原状态")
+    void assigneeChangesDoNotResubmitPendingOrRejectedTasks() {
+        long taskId = fixture.service.create(员工, createRequest("关联调整", at(1), at(5))).task().id();
+
+        assertEquals(TaskStatus.PENDING_REVIEW,
+                fixture.service.replaceAssignees(员工, taskId, List.of(队长)).status());
+        fixture.service.review(管理员, taskId,
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT);
+
+        var updated = fixture.service.replaceAssignees(员工, taskId, List.of(老总));
+
+        assertEquals(TaskStatus.REJECTED, updated.status());
+        assertEquals(List.of(老总), updated.assigneeIds());
     }
 
     @Test
@@ -463,7 +618,7 @@ class TaskServiceTest {
         fixture.repository.loseNextUpdateRace = true;
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> fixture.service.replaceAssignees(老总, taskId, List.of(员工)));
+                () -> fixture.service.edit(老总, taskId, editRequest("内容变化仍需重审", at(1), at(5))));
 
         assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
     }

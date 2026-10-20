@@ -15,13 +15,22 @@ Map<String, Object?> task(int id) => <String, Object?>{
   'endTime': '2026-10-19T18:00:00',
 };
 
-http.Response page(List<int> ids) => jsonResponse(<String, Object?>{
-  'items': ids.map(task).toList(),
-  'page': 0,
-  'size': 100,
-  'total': ids.length,
-  'last': true,
-});
+/// 按请求中的 page/size 返回服务端分页切片，模拟后端在同一日期交集集合上分页。
+http.Response pageFor(http.Request request, List<int> ids) {
+  final int page = int.parse(request.url.queryParameters['page'] ?? '0');
+  final int size = int.parse(request.url.queryParameters['size'] ?? '20');
+  final int start = page * size;
+  final int end = start + size < ids.length ? start + size : ids.length;
+  return jsonResponse(<String, Object?>{
+    'items': (start >= ids.length ? const <int>[] : ids.sublist(start, end))
+        .map(task)
+        .toList(),
+    'page': page,
+    'size': size,
+    'total': ids.length,
+    'last': end >= ids.length,
+  });
+}
 
 http.Response detail(int id, {List<int>? assignees = const <int>[8, 9]}) =>
     jsonResponse(<String, Object?>{...task(id), 'assigneeIds': assignees});
@@ -38,7 +47,15 @@ void main() {
     final FieldApiTestHarness harness = FieldApiTestHarness((request) async {
       switch (request.url.path) {
         case '/api/tasks':
-          return page(<int>[1, 2, 3]);
+          expect(
+            request.url.queryParameters['rangeStart'],
+            '2026-10-19T00:00:00',
+          );
+          expect(
+            request.url.queryParameters['rangeEnd'],
+            '2026-10-19T23:59:59.999999',
+          );
+          return pageFor(request, <int>[1, 2, 3]);
         case '/api/tasks/1':
           return detail(1, assignees: <int>[8, 9, 8]);
         case '/api/tasks/2':
@@ -97,7 +114,7 @@ void main() {
   test('月周范围不读取人员，日视图刷新重新读姓名和关联关系', () async {
     String name = '原姓名';
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks') return page(<int>[1]);
+      if (request.url.path == '/api/tasks') return pageFor(request, <int>[1]);
       if (request.url.path == '/api/tasks/1') {
         return detail(1, assignees: <int>[]);
       }
@@ -126,7 +143,7 @@ void main() {
 
   test('单个人员被拒绝时保留任务和已解析姓名，不伪装成无人关联', () async {
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks') return page(<int>[1]);
+      if (request.url.path == '/api/tasks') return pageFor(request, <int>[1]);
       if (request.url.path == '/api/tasks/1') {
         return detail(1, assignees: <int>[8]);
       }
@@ -147,7 +164,7 @@ void main() {
   test('详情缺失创建者不伪造完整人员信息，后续刷新可以恢复', () async {
     bool broken = true;
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks') return page(<int>[1]);
+      if (request.url.path == '/api/tasks') return pageFor(request, <int>[1]);
       if (request.url.path == '/api/tasks/1') {
         return broken
             ? jsonResponse(<String, Object?>{
@@ -172,7 +189,7 @@ void main() {
 
   test('会话失效继续作为拒绝，不降级为任务已成功读取', () async {
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks') return page(<int>[1]);
+      if (request.url.path == '/api/tasks') return pageFor(request, <int>[1]);
       if (request.url.path == '/api/tasks/1') return detail(1);
       return errorResponse(401, code: 'UNAUTHORIZED', message: '登录失效');
     });
@@ -192,7 +209,7 @@ void main() {
 
   test('相同姓名不同人员保留两条，真实资料标识错误不显示错人', () async {
     final harness = FieldApiTestHarness((request) async {
-      if (request.url.path == '/api/tasks') return page(<int>[1]);
+      if (request.url.path == '/api/tasks') return pageFor(request, <int>[1]);
       if (request.url.path == '/api/tasks/1') return detail(1);
       if (request.url.path == '/api/users/7') {
         return jsonResponse(<String, Object?>{'userId': 999, 'realName': '错人'});
@@ -215,7 +232,7 @@ void main() {
     int peak = 0;
     final harness = FieldApiTestHarness((request) async {
       if (request.url.path == '/api/tasks') {
-        return page(List<int>.generate(12, (i) => i + 1));
+        return pageFor(request, List<int>.generate(12, (i) => i + 1));
       }
       if (request.url.path.startsWith('/api/tasks/')) {
         active++;
@@ -240,6 +257,10 @@ void main() {
       '9',
       '10',
     ]);
+    // 第 1 页最后还有 11、12 未进入本窗口，所以即使该页 last=true，
+    // 也不能把窗口判成已到末尾。
+    expect(result.hasMore, isTrue);
+    expect(result.total, 12);
     expect(peak, lessThanOrEqualTo(4));
     expect(
       harness.requests.where((r) => r.url.path.startsWith('/api/tasks/')),

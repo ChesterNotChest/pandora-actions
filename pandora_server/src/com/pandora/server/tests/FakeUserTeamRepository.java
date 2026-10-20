@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.UserTeamRepository;
+import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.UserTeam;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -57,6 +58,16 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
+    public int deleteActiveByUserIdAndTeamId(Long userId, Integer teamId) {
+        UserTeam relation = findByUserIdAndTeamId(userId, teamId).orElse(null);
+        if (relation == null || relation.isDisabled()) {
+            return 0;
+        }
+        store.remove(relation.getId());
+        return 1;
+    }
+
+    @Override
     public Optional<UserTeam> findByUserIdAndTeamId(Long userId, Integer teamId) {
         return store.values().stream()
                 .filter(relation -> relation.getUserId().equals(userId)
@@ -65,7 +76,8 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
-    public Page<UserTeam> findByTeamIdAndDisabledFalseOrderByIdAsc(Integer teamId, Pageable pageable) {
+    public Page<UserTeam> findReadableByTeamIdOrderByIdAsc(
+            Integer teamId, RecordStatus status, Pageable pageable) {
         return toPage(store.values().stream()
                 .filter(relation -> relation.getTeamId().equals(teamId))
                 .filter(relation -> !relation.isDisabled())
@@ -74,12 +86,25 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     @Override
-    public Page<UserTeam> findByUserIdAndDisabledFalseOrderByIdAsc(Long userId, Pageable pageable) {
-        return toPage(store.values().stream()
-                .filter(relation -> relation.getUserId().equals(userId))
-                .filter(relation -> !relation.isDisabled())
-                .sorted(Comparator.comparing(UserTeam::getId))
-                .toList(), pageable);
+    public Page<UserTeam> findReadableByUserIdOrderByIdAsc(
+            Long userId, RecordStatus status, Pageable pageable) {
+        return toPage(activeTeamsOfUser(userId), pageable);
+    }
+
+    @Override
+    public List<UserTeam> findAllByUserIdAndDisabledFalseOrderByIdAsc(Long userId) {
+        return activeTeamsOfUser(userId);
+    }
+
+    @Override
+    public List<Integer> findActiveTeamIdsByUserId(Long userId) {
+        return activeTeamsOfUser(userId).stream().map(UserTeam::getTeamId).toList();
+    }
+
+    /** 内存替身没有团队→部门映射；离职清理断言直接使用仓储状态。 */
+    @Override
+    public List<Integer> findActiveTeamDepartmentIdsByUserId(Long userId) {
+        return List.of();
     }
 
     @Override
@@ -93,6 +118,14 @@ final class FakeUserTeamRepository implements UserTeamRepository {
                         && teamIds.contains(relation.getTeamId()));
     }
 
+    /** 内存替身没有团队→部门映射；该锁读方法只用于真实 SQLite 并发测试。 */
+    @Override
+    public int lockActiveByUserIdAndDepartmentId(Long userId, Integer deptId) {
+        return (int) store.values().stream()
+                .filter(relation -> relation.getUserId().equals(userId) && !relation.isDisabled())
+                .count();
+    }
+
     // ── 供测试构造与断言 ─────────────────────────────────────────
 
     List<UserTeam> all() {
@@ -100,6 +133,14 @@ final class FakeUserTeamRepository implements UserTeamRepository {
     }
 
     // ── 内部 ─────────────────────────────────────────────────────
+
+    private List<UserTeam> activeTeamsOfUser(Long userId) {
+        return store.values().stream()
+                .filter(relation -> relation.getUserId().equals(userId))
+                .filter(relation -> !relation.isDisabled())
+                .sorted(Comparator.comparing(UserTeam::getId))
+                .toList();
+    }
 
     private static Page<UserTeam> toPage(List<UserTeam> sorted, Pageable pageable) {
         int from = (int) pageable.getOffset();

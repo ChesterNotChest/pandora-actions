@@ -1,7 +1,6 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskCreateRequest;
-import com.pandora.server.requests.TaskEditRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.TaskService;
@@ -20,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 真实事务、JPQL 与 InnoDB 锁；不以模拟仓储证明原子性。 */
 @SpringBootTest
@@ -35,21 +33,6 @@ class TaskContractMysqlTest {
     private long create(long actor, String name) {
         return tasks.create(actor, new TaskCreateRequest(name, "searchable detail",
                 START, START.plusDays(30), List.of())).task().id();
-    }
-
-    @Test
-    void failedAssigneeChangeRollsBackContentAlreadyFlushedByRelationLookup() {
-        var admin = users.create(Role.ADMIN);
-        String name = "atomic-" + UUID.randomUUID();
-        long id = create(admin.id(), name);
-        assertThrows(ApiException.class, () -> tasks.edit(admin.id(), id,
-                new TaskEditRequest("must roll back", "new detail", START, START.plusDays(2),
-                        List.of(Long.MAX_VALUE))));
-        var actual = tasks.detail(admin.id(), id);
-        assertEquals(name, actual.name());
-        assertEquals("searchable detail", actual.detail());
-        assertEquals(START.plusDays(30), actual.endTime());
-        assertTrue(actual.assigneeIds().isEmpty());
     }
 
     @Test

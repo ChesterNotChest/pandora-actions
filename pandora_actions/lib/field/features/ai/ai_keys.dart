@@ -15,8 +15,27 @@ class AiKeys {
   static const Key objectiveTaskCard = Key('ai-objective-task');
   static const Key objectiveJournalCard = Key('ai-objective-journal');
   static const Key completionRateValue = Key('ai-completion-rate-value');
+
+  /// 任务统计区域的月份切换入口（打开年月选择控件）。
+  static const Key monthSwitch = Key('ai-month-switch');
   static const Key reportArea = Key('ai-report-area');
   static const Key generationFailureBanner = Key('ai-generation-failure');
+
+  /// 最近一次生成仍在进行中的中性提示。
+  static const Key generationInProgressBanner = Key(
+    'ai-generation-in-progress',
+  );
+
+  /// 最近一次尝试没有可展示内容的中性提示。
+  static const Key generationNoContentBanner = Key('ai-generation-no-content');
+
+  /// 「本次生成失败」提示内的重试入口（仅服务端资格允许时出现）。
+  static const Key generationRetryButton = Key('ai-generation-retry');
+
+  /// 重试动作自身未成功的提示条。
+  static const Key generationRetryFailureBanner = Key(
+    'ai-generation-retry-failure',
+  );
   static const Key refreshFailureBanner = Key('ai-refresh-failure');
   static const Key reportDateLine = Key('ai-report-date');
 

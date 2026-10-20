@@ -17,14 +17,14 @@ class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
     private final AtomicLong sequence = new AtomicLong();
 
     @Override
-    public Optional<AIReportAttempt> findByHolderIdAndReportDateAndDisabledFalse(
+    public synchronized Optional<AIReportAttempt> findByHolderIdAndReportDateAndDisabledFalse(
             Long holderId, LocalDate reportDate) {
         AIReportAttempt attempt = byKey.get(key(holderId, reportDate));
         return attempt == null || attempt.isDisabled() ? Optional.empty() : Optional.of(attempt);
     }
 
     @Override
-    public int begin(Long holderId, LocalDate reportDate, String token) {
+    public synchronized int begin(Long holderId, LocalDate reportDate, String token) {
         AIReportAttempt attempt = byKey.computeIfAbsent(key(holderId, reportDate), ignored -> {
             AIReportAttempt created = new AIReportAttempt(holderId, reportDate, token);
             EntityIds.assign(created, "id", sequence.incrementAndGet());
@@ -42,8 +42,22 @@ class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
     }
 
     @Override
-    public int complete(Long holderId, LocalDate reportDate, String token,
-                        String outcome, String reason) {
+    public synchronized int claimRetry(Long holderId, LocalDate reportDate, String token) {
+        AIReportAttempt attempt = byKey.get(key(holderId, reportDate));
+        if (attempt == null || attempt.isDisabled() || !"FAILED".equals(attempt.getOutcome())) {
+            return 0;
+        }
+        EntityIds.assign(attempt, "attemptToken", token);
+        EntityIds.assign(attempt, "outcome", "IN_PROGRESS");
+        EntityIds.assign(attempt, "failureReason", null);
+        EntityIds.assign(attempt, "attemptedAt", LocalDateTime.now());
+        EntityIds.assign(attempt, "completedAt", null);
+        return 1;
+    }
+
+    @Override
+    public synchronized int complete(Long holderId, LocalDate reportDate, String token,
+                                     String outcome, String reason) {
         AIReportAttempt attempt = byKey.get(key(holderId, reportDate));
         if (attempt == null || !token.equals(attempt.getAttemptToken()) || attempt.isDisabled()) {
             return 0;

@@ -212,7 +212,7 @@ void main() {
       await controller.loadInitialIfNeeded();
       expect(controller.items.length, 2);
 
-      await controller.applyQuery(const PersonnelQuery(keyword: '李'));
+      await controller.applyQuery(const PersonnelQuery(keyword: ' 李 '));
 
       expect(repository.listQueries.last.keyword, '李');
       expect(controller.items.map((Personnel p) => p.name).toList(), <String>[

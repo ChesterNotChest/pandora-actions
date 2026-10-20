@@ -7,7 +7,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -83,6 +85,41 @@ public final class AiSchemas {
             """.formatted(MIN_BULLETS, MAX_BULLETS, BULLET_PREFIX,
             MAX_BULLET_CODE_POINTS, MAX_FIELD_CODE_POINTS);
 
+    /** 已有报告内容时唯一允许调用的修订工具名。 */
+    public static final String REVISION_TOOL_NAME = "revise_report";
+
+    /** 修订工具的说明，供模型理解「只提交要改的完整字段」。 */
+    public static final String REVISION_TOOL_DESCRIPTION =
+            "已有报告时，只提交本次需要修改的字段；省略字段保留原值。"
+                    + "没有需要修改时可提交空对象 {}，表示保留全部字段。每次只调用一次。";
+
+    /** 修订工具的参数 schema：三键任意子集，空对象允许，未知键由服务端再拒绝。 */
+    public static final String REVISION_TOOL_SCHEMA = """
+            {
+              "type": "object",
+              "minProperties": 0,
+              "additionalProperties": false,
+              "properties": {
+                "portrait": {"type": "string", "minLength": 1, "maxLength": %d},
+                "recentAdvice": {"type": "string", "minLength": 1, "maxLength": %d},
+                "careerAdvice": {"type": "string", "minLength": 1, "maxLength": %d}
+              }
+            }
+            """.formatted(MAX_FIELD_CODE_POINTS, MAX_FIELD_CODE_POINTS, MAX_FIELD_CODE_POINTS);
+
+    /** 修订模式的提示词合同；与首次生成的完整 JSON 合同分开。 */
+    public static final String REVISION_CONTRACT = """
+            报告已经存在。你只能调用一次 %s 工具提交本次需要修改的字段：
+            - 只提交 "portrait"、"recentAdvice"、"careerAdvice" 中需要修改的键；
+            - 省略的键保留既有报告原值；
+            - 没有需要修改时可提交空对象 {}，表示保留全部字段；
+            - 每个提交的键必须是完整的新文本，不是差异补丁；
+            - 字段格式与首次生成相同：由 %d 至 %d 条要点组成，每条独占一行并以 "%s" 开头，
+              单条要点不超过 %d 个字符，整个字段不超过 %d 个字符，不使用 Markdown 标题、代码块或表格；
+            - 不要输出普通 JSON 文本，不要调用其它工具，不要连续调用多个工具，不要发起第二轮。
+            """.formatted(REVISION_TOOL_NAME, MIN_BULLETS, MAX_BULLETS, BULLET_PREFIX,
+            MAX_BULLET_CODE_POINTS, MAX_FIELD_CODE_POINTS);
+
     /**
      * JSON Schema 模式使用的 schema 文本。
      *
@@ -137,6 +174,71 @@ public final class AiSchemas {
         String recentAdvice = requirePoints(root, "recentAdvice");
         String careerAdvice = requirePoints(root, "careerAdvice");
         return new ReportContent(portrait, recentAdvice, careerAdvice);
+    }
+
+    /**
+     * 把修订工具提交的字段合并进既有报告，再按完整三字段判据统一校验。
+     *
+     * <p>省略字段保留既有值；提交字段必须是完整的新文本，不是差异补丁。
+     * 空对象表示无需修改，保留既有三字段。未知键、`null`、空串、纯空白与
+     * 非字符串一律拒绝，不写入部分字段，也不以既有值掩盖无效提交。
+     *
+     * @param current         既有报告内容
+     * @param rawArguments    修订工具的参数 JSON
+     * @return 合并并校验通过的完整内容
+     * @throws BusinessException {@code AI_UPSTREAM_FAILED}，任何一条判据不过
+     */
+    public static ReportContent mergeRevision(ReportContent current, String rawArguments) {
+        if (current == null) {
+            throw fail("没有已有报告可供修订");
+        }
+        if (rawArguments == null || rawArguments.isBlank()) {
+            throw fail("修订参数为空");
+        }
+
+        JsonNode root;
+        try {
+            root = MAPPER.readTree(stripFence(rawArguments));
+        } catch (RuntimeException ex) {
+            throw fail("修订参数无法解析为 JSON");
+        }
+        if (root == null || !root.isObject()) {
+            throw fail("修订参数的顶层不是 JSON 对象");
+        }
+
+        List<String> submitted = new ArrayList<>();
+        Iterator<String> names = root.propertyNames().iterator();
+        while (names.hasNext()) {
+            submitted.add(names.next());
+        }
+
+        Map<String, String> merged = new LinkedHashMap<>();
+        merged.put("portrait", current.portrait());
+        merged.put("recentAdvice", current.recentAdvice());
+        merged.put("careerAdvice", current.careerAdvice());
+        for (String key : submitted) {
+            if (!KEYS.contains(key)) {
+                throw fail("修订包含固定集合之外的键：" + key);
+            }
+            JsonNode node = root.get(key);
+            if (node == null || node.isNull() || !node.isString()) {
+                throw fail("修订字段 " + key + " 缺失或不是字符串");
+            }
+            String value = node.asString();
+            if (value == null || value.isBlank()) {
+                throw fail("修订字段 " + key + " 的取值为空");
+            }
+            merged.put(key, value);
+        }
+
+        try {
+            return parseAndValidate(MAPPER.writeValueAsString(merged));
+        } catch (RuntimeException ex) {
+            if (ex instanceof BusinessException business) {
+                throw business;
+            }
+            throw fail("修订合并后的报告无法序列化");
+        }
     }
 
     /**

@@ -10,6 +10,35 @@ import 'fake_goal_repository.dart';
 List<String> _ids(List<AdminGoal> goals) =>
     goals.map((AdminGoal goal) => goal.id).toList(growable: false);
 
+/// 记录目标池重读的分页窗口，并可模拟空结果或第二批失败。
+class _GoalReconcileRepository extends FakeAdminGoalRepository {
+  _GoalReconcileRepository({super.ongoing});
+
+  final List<int> reconcileLimits = <int>[];
+  final List<int> reconcileOffsets = <int>[];
+  bool recordReconcileReads = false;
+  bool returnEmptyOnReconcile = false;
+  int? failReconcileReadAt;
+
+  int _reconcileReads = 0;
+
+  @override
+  Future<GoalPage> listOngoingGoals({int offset = 0, int limit = 20}) async {
+    if (recordReconcileReads) {
+      _reconcileReads += 1;
+      reconcileLimits.add(limit);
+      reconcileOffsets.add(offset);
+      if (failReconcileReadAt == _reconcileReads) {
+        throw const GoalFailure(GoalFailureKind.network, '第二批复读失败');
+      }
+      if (returnEmptyOnReconcile) {
+        return const GoalPage(items: <AdminGoal>[], hasMore: false, total: 0);
+      }
+    }
+    return super.listOngoingGoals(offset: offset, limit: limit);
+  }
+}
+
 void main() {
   group('两栏读取状态', () {
     test('未接入数据源：两栏各自报失败，且不呈现任何假数据', () async {
@@ -978,6 +1007,160 @@ void main() {
       gate.complete();
 
       await loading; // 不应抛出，也不应在 dispose 后写状态或通知监听者
+    });
+  });
+
+  group('目标池重读：超过100条与末页', () {
+    test('超过100条时按不超过100分批重读，保留已加载窗口并正确续页', () async {
+      final _GoalReconcileRepository repository = _GoalReconcileRepository(
+        ongoing: List<AdminGoal>.generate(
+          250,
+          (int i) => fakeGoal('g${i + 1}'),
+        ),
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+        pageSize: 20,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.load();
+      for (int i = 0; i < 5; i++) {
+        await controller.loadMorePool();
+      }
+      expect(controller.poolGoals, hasLength(120));
+      expect(controller.poolHasMore, isTrue);
+
+      repository.recordReconcileReads = true;
+      expect(await controller.createGoal('超过一百条后的新目标'), isTrue);
+      repository.recordReconcileReads = false;
+
+      expect(repository.reconcileLimits, <int>[100, 21]);
+      expect(repository.reconcileOffsets, <int>[0, 100]);
+      expect(
+        repository.reconcileLimits.every((int limit) => limit <= 100),
+        isTrue,
+      );
+      expect(controller.poolGoals, hasLength(121));
+      expect(controller.poolGoals.first.id, 'g900');
+      expect(
+        controller.poolGoals.map((AdminGoal goal) => goal.id).toSet(),
+        hasLength(121),
+      );
+      expect(controller.poolHasMore, isTrue);
+      expect(controller.poolReconcileFailure, isNull);
+
+      await controller.loadMorePool();
+      expect(repository.lastOngoingOffset, 121);
+      expect(controller.poolGoals, hasLength(141));
+      expect(
+        controller.poolGoals.map((AdminGoal goal) => goal.id).toSet(),
+        hasLength(141),
+      );
+    });
+
+    test('重读数据少于已加载长度且顺序变化时，按新顺序缩短并标记末页', () async {
+      final _GoalReconcileRepository repository = _GoalReconcileRepository(
+        ongoing: List<AdminGoal>.generate(
+          150,
+          (int i) => fakeGoal('g${i + 1}'),
+        ),
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+        pageSize: 20,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.load();
+      expect(await controller.ensurePoolComplete(), isTrue);
+      expect(controller.poolGoals, hasLength(150));
+
+      repository.ongoing
+        ..clear()
+        ..addAll(<AdminGoal>[for (int i = 60; i >= 1; i -= 1) fakeGoal('g$i')]);
+      repository.recordReconcileReads = true;
+      expect(await controller.createGoal('缩短后的新目标'), isTrue);
+      repository.recordReconcileReads = false;
+
+      expect(repository.reconcileLimits, <int>[100]);
+      expect(repository.reconcileOffsets, <int>[0]);
+      expect(controller.poolGoals, hasLength(61));
+      expect(controller.poolGoals.first.id, 'g900');
+      expect(
+        controller.poolGoals.skip(1).map((AdminGoal goal) => goal.id).toList(),
+        <String>[for (int i = 60; i >= 1; i -= 1) 'g$i'],
+      );
+      expect(controller.poolHasMore, isFalse);
+      expect(controller.poolTotal, 61);
+      expect(controller.poolReconcileFailure, isNull);
+    });
+
+    test('重读返回零条是成功空池，不保留旧内容也不报失败', () async {
+      final _GoalReconcileRepository repository = _GoalReconcileRepository(
+        ongoing: <AdminGoal>[fakeGoal('g1'), fakeGoal('g2')],
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+        pageSize: 20,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.load();
+      expect(controller.poolGoals, hasLength(2));
+
+      repository
+        ..recordReconcileReads = true
+        ..returnEmptyOnReconcile = true;
+      expect(await controller.createGoal('新目标'), isTrue);
+      repository.recordReconcileReads = false;
+
+      expect(repository.reconcileLimits, <int>[20]);
+      expect(controller.poolGoals, isEmpty);
+      expect(controller.poolHasMore, isFalse);
+      expect(controller.poolTotal, 0);
+      expect(controller.poolReconcileFailure, isNull);
+      expect(controller.poolPhase, GoalListPhase.ready);
+      expect(controller.poolIsEmpty, isTrue);
+    });
+
+    test('分批重读中途失败时不提交半批，保留原池与本地已确认结果', () async {
+      final _GoalReconcileRepository repository = _GoalReconcileRepository(
+        ongoing: List<AdminGoal>.generate(
+          250,
+          (int i) => fakeGoal('g${i + 1}'),
+        ),
+      );
+      final AdminGoalController controller = AdminGoalController(
+        repository: repository,
+        pageSize: 20,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.load();
+      for (int i = 0; i < 5; i++) {
+        await controller.loadMorePool();
+      }
+      expect(controller.poolGoals, hasLength(120));
+
+      repository
+        ..recordReconcileReads = true
+        ..failReconcileReadAt = 2;
+      expect(await controller.createGoal('第二批复读失败的新目标'), isTrue);
+      repository.recordReconcileReads = false;
+
+      expect(repository.reconcileLimits, <int>[100, 21]);
+      expect(controller.poolGoals, hasLength(121));
+      expect(
+        controller.poolGoals.map((AdminGoal goal) => goal.id),
+        contains('g900'),
+      );
+      expect(
+        controller.poolGoals.map((AdminGoal goal) => goal.id).toSet(),
+        hasLength(121),
+      );
+      expect(controller.poolHasMore, isTrue);
+      expect(controller.poolReconcileFailure?.message, '第二批复读失败');
     });
   });
 }

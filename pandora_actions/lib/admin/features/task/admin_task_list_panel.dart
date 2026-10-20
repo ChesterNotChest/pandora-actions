@@ -141,7 +141,7 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
     final Widget keywordField = PaperTextField(
       key: const Key('task-keyword'),
       label: '关键字',
-      hintText: '任务名称 / 详情 / 创建者',
+      hintText: '任务名称 / 详情',
       controller: _keyword,
       textInputAction: TextInputAction.search,
       onFieldSubmitted: controller.setKeyword,
@@ -263,13 +263,14 @@ class _AdminTaskListPanelState extends State<AdminTaskListPanel> {
               onPressed: () => widget.onOpenDetail(task.id),
               semanticHint: '查看任务完整详情',
             ),
-            AdminActionButton(
-              label: '编辑',
-              height: 36,
-              onPressed: () => widget.onEdit(task),
-              disabledReason: editReason,
-              semanticHint: '修改任务内容',
-            ),
+            if (task.status != TaskStatus.closed)
+              AdminActionButton(
+                label: '编辑',
+                height: 36,
+                onPressed: () => widget.onEdit(task),
+                disabledReason: editReason,
+                semanticHint: '修改任务内容',
+              ),
             AdminActionButton(
               label: '删除',
               height: 36,

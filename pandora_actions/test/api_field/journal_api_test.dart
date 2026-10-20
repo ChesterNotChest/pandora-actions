@@ -120,28 +120,31 @@ void main() {
     }
   });
 
-  test('journal 保存把单一正文与引用写入 content；报告失败按 data.saved 识别为部分成功', () async {
-    const JournalDraft draft = JournalDraft(
-      body: ' 完成接口  \n明天补测试\n',
-      references: <JournalTaskRef>[JournalTaskRef(taskId: '9', title: '候选任务')],
-    );
-    final FieldApiTestHarness harness = FieldApiTestHarness((
-      http.Request request,
-    ) async {
-      expect(request.method, 'PUT');
-      expect(request.url.path, '/api/journals/daily');
-      final Map<String, dynamic> body =
-          jsonDecode(request.body) as Map<String, dynamic>;
-      expect(body['creatorId'], 42);
-      expect(body['date'], '2026-10-18');
-      final JournalDraft sent = JournalContentCodec.decode(
-        body['content'] as String,
+  test(
+    'journal 保存 200/saved=true：accepted/IN_PROGRESS 映射为生成中，不冒充已生成',
+    () async {
+      const JournalDraft draft = JournalDraft(
+        body: ' 完成接口  \n明天补测试\n',
+        references: <JournalTaskRef>[
+          JournalTaskRef(taskId: '9', title: '候选任务'),
+        ],
       );
-      expect(sent.body, draft.body);
-      expect(sent.references.single.taskId, '9');
+      final FieldApiTestHarness harness = FieldApiTestHarness((
+        http.Request request,
+      ) async {
+        expect(request.method, 'PUT');
+        expect(request.url.path, '/api/journals/daily');
+        final Map<String, dynamic> body =
+            jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['creatorId'], 42);
+        expect(body['date'], '2026-10-18');
+        final JournalDraft sent = JournalContentCodec.decode(
+          body['content'] as String,
+        );
+        expect(sent.body, draft.body);
+        expect(sent.references.single.taskId, '9');
 
-      return jsonResponse(
-        <String, Object?>{
+        return jsonResponse(<String, Object?>{
           'saved': true,
           'journal': <String, Object?>{
             'id': 101,
@@ -150,36 +153,77 @@ void main() {
             'date': '2026-10-18',
           },
           'generation': <String, Object?>{
-            'success': false,
-            'status': 502,
-            'code': 'AI_UPSTREAM_FAILED',
+            'accepted': true,
+            'state': 'IN_PROGRESS',
+            'code': null,
             'report': null,
           },
-        },
-        status: 502,
-        success: false,
-        errorCode: 'AI_UPSTREAM_FAILED',
-        errorMessage: '报告生成失败',
+        });
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final JournalApiRepository repository = JournalApiRepository(
+        api,
+        clock: fixedClock,
       );
-    });
-    final api = await harness.build();
-    addTearDown(harness.dispose);
-    final JournalApiRepository repository = JournalApiRepository(
-      api,
-      clock: fixedClock,
-    );
 
-    final result = await repository.saveTodayJournal(draft);
-    expect(result.entry.id, '101');
-    expect(result.entry.body, draft.body);
-    expect(result.entry.references.single.taskId, '9');
-    expect(result.reportFailed, isTrue);
-    expect(result.reportMessage, contains('报告生成失败'));
-    expect(
-      harness.requests.single.headers['Authorization'],
-      'Bearer test-token',
-    );
-  });
+      final result = await repository.saveTodayJournal(draft);
+      expect(result.entry.id, '101');
+      expect(result.entry.body, draft.body);
+      expect(result.entry.references.single.taskId, '9');
+      expect(result.reportState, JournalReportState.generating);
+      expect(result.reportGenerating, isTrue);
+      expect(result.reportFailed, isFalse);
+      expect(result.reportMessage, contains('正在生成'));
+      expect(
+        harness.requests.single.headers['Authorization'],
+        'Bearer test-token',
+      );
+    },
+  );
+
+  test(
+    'journal 保存 200/saved=true：accepted=false/FAILED 只报生成未开始，不报原文保存失败',
+    () async {
+      final FieldApiTestHarness harness = FieldApiTestHarness((
+        http.Request request,
+      ) async {
+        final Map<String, dynamic> body =
+            jsonDecode(request.body) as Map<String, dynamic>;
+        return jsonResponse(<String, Object?>{
+          'saved': true,
+          'journal': <String, Object?>{
+            'id': 102,
+            'content': body['content'],
+            'creatorId': 42,
+            'date': '2026-10-18',
+          },
+          'generation': <String, Object?>{
+            'accepted': false,
+            'state': 'FAILED',
+            'code': 'INTERNAL_ERROR',
+            'report': null,
+          },
+        });
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final JournalApiRepository repository = JournalApiRepository(
+        api,
+        clock: fixedClock,
+      );
+
+      final result = await repository.saveTodayJournal(
+        const JournalDraft(body: '原文仍然保存'),
+      );
+
+      expect(result.entry.body, '原文仍然保存');
+      expect(result.reportState, JournalReportState.failed);
+      expect(result.reportFailed, isTrue);
+      expect(result.reportMessage, contains('日志原文已保存'));
+      expect(result.reportMessage, contains('生成未开始'));
+    },
+  );
 
   test('journal 保存原文未落库时按服务端失败码抛出，不凭相同正文猜成功', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness(

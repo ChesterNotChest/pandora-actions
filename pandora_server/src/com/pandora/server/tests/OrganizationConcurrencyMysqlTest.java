@@ -19,14 +19,18 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
@@ -57,58 +61,86 @@ class OrganizationConcurrencyMysqlTest {
     @MockitoBean CurrentOperatorProvider operator;
     @MockitoBean UserFacts users;
     @MockitoBean TaskActorFacts actors;
-    @MockitoSpyBean PermissionService permissions;
+    @MockitoSpyBean DepartmentService departmentService;
 
     @BeforeEach void facts() {
         when(operator.currentOperator()).thenReturn(new UserFact(1L, Role.ADMIN));
         when(users.exists(any())).thenReturn(true);
-        when(users.findUserFact(any())).thenReturn(Optional.of(new UserFact(OTHER, Role.EMPLOYEE)));
+        when(users.findUserFact(TARGET))
+                .thenReturn(Optional.of(new UserFact(TARGET, Role.TEAM_LEAD)));
+        when(users.findUserFact(OTHER))
+                .thenReturn(Optional.of(new UserFact(OTHER, Role.TEAM_LEAD)));
         when(users.realNameOf(any())).thenReturn(Optional.of("Test"));
         when(actors.roleOf(anyLong())).thenReturn(Role.ADMIN);
+    }
+
+    /** 清掉本次修复前失败运行遗留的同类 fixture；只按本测试的固定名称/deptId 清理。 */
+    @BeforeEach void removeLeakedFixtures() {
+        cleanupInNewTransaction(status -> {
+            jdbc.update("delete from user_team where team_id in "
+                    + "(select team_id from team where team_name in "
+                    + "('Concurrent team', 'Concurrent new team') "
+                    + "or dept_id in (select dept_id from department "
+                    + "where dept_name like 'Concurrency-%'))");
+            jdbc.update("delete from team where team_name in "
+                    + "('Concurrent team', 'Concurrent new team') "
+                    + "or dept_id in (select dept_id from department "
+                    + "where dept_name like 'Concurrency-%')");
+            jdbc.update("delete from user_department where dept_id in "
+                    + "(select dept_id from department where dept_name like 'Concurrency-%')");
+            jdbc.update("delete from department where dept_name like 'Concurrency-%'");
+        });
     }
 
     enum Dependency { CREATE_TEAM, ASSIGN_LEADER, ADD_MEMBER }
 
     @ParameterizedTest
     @EnumSource(Dependency.class)
-    void removalSeesDependencyCommittedAfterItsInitialReads(Dependency dependency) throws Exception {
+    void removalSeesDependencyCommittedWhileItWaitsForDepartment(Dependency dependency) throws Exception {
         int dept = createDepartment();
-        relationsIn(dept);
-        int team = dependency == Dependency.CREATE_TEAM ? 0 :
-                teams.createTeam(new CreateTeamRequest("Concurrent team", dept, OTHER)).teamId();
-        CountDownLatch locked = new CountDownLatch(1);
-        CountDownLatch removalRead = new CountDownLatch(1);
-        AtomicReference<Thread> removerThread = new AtomicReference<>();
-        doAnswer(call -> {
-            Object result = call.callRealMethod();
-            if (Thread.currentThread() == removerThread.get()) removalRead.countDown();
-            return result;
-        }).when(permissions).require(any(), any(), any(), any());
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
+            relationsIn(dept);
+            int team = dependency == Dependency.CREATE_TEAM ? 0 :
+                    teams.createTeam(new CreateTeamRequest("Concurrent team", dept, OTHER)).teamId();
+            CountDownLatch writerLocked = new CountDownLatch(1);
+            CountDownLatch removalAttempted = new CountDownLatch(1);
+            AtomicReference<Thread> removerThread = new AtomicReference<>();
+            // 部门锁方法带 MANDATORY 事务语义，spy 注册也必须在事务内完成；
+            // 与 TeamMaintainerConcurrencyMysqlTest 的 hook 写法一致。
+            new TransactionTemplate(manager).executeWithoutResult(status ->
+                    doAnswer(call -> {
+                        if (Thread.currentThread() == removerThread.get()) {
+                            removalAttempted.countDown();
+                        }
+                        return call.callRealMethod();
+                    }).when(departmentService).lockEnabledDepartment(anyInt()));
             Future<?> writer = pool.submit(() -> new TransactionTemplate(manager).executeWithoutResult(status -> {
-                assertTrue(relations.findByUserIdAndDeptIdForUpdate(TARGET, dept).isPresent());
-                locked.countDown();
-                await(removalRead);
+                // 创建团队、改任负责人与新增成员都使用这把部门锁；先持锁再提交依赖。
+                jdbc.queryForObject(
+                        "select dept_id from department where dept_id = ? for update",
+                        Integer.class, dept);
+                writerLocked.countDown();
+                await(removalAttempted);
                 switch (dependency) {
                     case CREATE_TEAM -> teams.createTeam(new CreateTeamRequest("Concurrent new team", dept, TARGET));
                     case ASSIGN_LEADER -> teams.updateTeam(team, new UpdateTeamRequest("Reassigned", TARGET, null));
                     case ADD_MEMBER -> members.addMember(1L, team, TARGET);
                 }
             }));
-            assertTrue(locked.await(15, TimeUnit.SECONDS));
+            assertTrue(writerLocked.await(15, TimeUnit.SECONDS));
             Future<?> remover = pool.submit(() -> {
                 removerThread.set(Thread.currentThread());
                 BusinessException error = assertThrows(BusinessException.class, () -> departments.remove(TARGET, dept));
                 assertEquals("VALIDATION_FAILED", error.code());
             });
+            assertTrue(removalAttempted.await(15, TimeUnit.SECONDS));
             writer.get(20, TimeUnit.SECONDS);
             remover.get(20, TimeUnit.SECONDS);
             assertEquals("ENABLED", jdbc.queryForObject(
                     "select status from user_department where user_id=? and dept_id=?", String.class, TARGET, dept));
         } finally {
-            pool.shutdownNow();
-            clean(dept);
+            shutdownAndClean(pool, dept);
         }
     }
 
@@ -122,7 +154,9 @@ class OrganizationConcurrencyMysqlTest {
             start.countDown();
             first.get(20, TimeUnit.SECONDS); second.get(20, TimeUnit.SECONDS);
             assertEquals(1, jdbc.queryForObject("select count(*) from user_department where user_id=? and dept_id=? and status='ENABLED'", Integer.class, TARGET, dept));
-        } finally { pool.shutdownNow(); clean(dept); }
+        } finally {
+            shutdownAndClean(pool, dept);
+        }
     }
 
     private int createDepartment() {
@@ -132,14 +166,37 @@ class OrganizationConcurrencyMysqlTest {
     }
     private void relationsIn(int dept) {
         new TransactionTemplate(manager).executeWithoutResult(status -> {
-            relations.upsert(TARGET, dept); relations.upsert(OTHER, dept);
+            relations.upsertEnabled(TARGET, dept);
+            relations.upsertEnabled(OTHER, dept);
         });
     }
-    private void clean(int dept) {
-        jdbc.update("delete from user_team where team_id in (select team_id from team where dept_id=?)", dept);
-        jdbc.update("delete from team where dept_id=?", dept);
-        jdbc.update("delete from user_department where dept_id=?", dept);
-        jdbc.update("delete from department where dept_id=?", dept);
+
+    /**
+     * 只清理本测试创建的部门及其团队、关系。先在独立短事务中等待并发线程退出，
+     * 再按 deptId 删除，避免失败路径把 fixture 留给后续 suite，也不做全表清除。
+     */
+    private void shutdownAndClean(ExecutorService pool, int dept) {
+        pool.shutdownNow();
+        try {
+            assertTrue(pool.awaitTermination(20, TimeUnit.SECONDS), "并发事务线程未退出");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("等待并发事务线程退出被中断", interrupted);
+        } finally {
+            cleanupInNewTransaction(status -> {
+                jdbc.update("delete from user_team where team_id in "
+                        + "(select team_id from team where dept_id = ?)", dept);
+                jdbc.update("delete from team where dept_id = ?", dept);
+                jdbc.update("delete from user_department where dept_id = ?", dept);
+                jdbc.update("delete from department where dept_id = ?", dept);
+            });
+        }
+    }
+
+    private void cleanupInNewTransaction(Consumer<TransactionStatus> work) {
+        TransactionTemplate cleanup = new TransactionTemplate(manager);
+        cleanup.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        cleanup.executeWithoutResult(work);
     }
     private static void await(CountDownLatch latch) {
         try { assertTrue(latch.await(15, TimeUnit.SECONDS)); }

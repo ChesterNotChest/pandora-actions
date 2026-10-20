@@ -52,5 +52,5 @@
 
 - **2026-10-18 合并 dev 后更新**：本次使用 Flutter 3.47.5 随附 Dart 3.13.4 直接执行 pub get --enforce-lockfile 与 dart run build_runner build 成功，生成器重复运行零漂移；历史 Windows 原生访问违例保留在 design 风险记录中，不再作为当前生成阻塞。页面实现任务仍按上方清单单独验收。
 - **契约已刷新**：合并后的真实服务在独立测试库导出 OpenAPI，服务端与客户端输入快照一致，客户端由真实生成器重新生成；不再保留旧生成物导致必然漂移的判断。
-- **2026-10-19 依赖解除**：Q-107 已按 dev 定案退役公司任务手选配置，右上改读 `backend--task-user` 的 upcoming-home；Q-115、Q-116 已补齐服务端过滤和原子编辑。关联人依赖早已由 `backend--task-user` 解除。本轮适配器回归待统一执行，完整页面及发布验收不由接口完成自动推定。
+- **2026-10-19 依赖解除**：Q-107 已按 dev 定案退役公司任务手选配置，右上改读 `backend--task-user` 的 upcoming-home；Q-115 已补齐服务端过滤；编辑与关联人遵循 dev 分阶段合同。关联人依赖早已由 `backend--task-user` 解除。本轮适配器回归待统一执行，完整页面及发布验收不由接口完成自动推定。
 - 已核实与阻塞无关的项：`run_checks.py specs` 49 项全过、`run_checks.py infrastructure` 48 项全过 —— 说明后端的规格与工件本身没有问题。

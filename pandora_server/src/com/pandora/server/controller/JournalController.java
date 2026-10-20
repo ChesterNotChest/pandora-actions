@@ -28,11 +28,8 @@ public class JournalController {
         return response(service.rewrite(permissions.currentActor(token),id,request.content()));
     }
     private ResponseEntity<ApiResponse<JournalSaveResult>> response(JournalSaveResult result) {
-        var generation=result.generation();
-        ApiResponse<JournalSaveResult> body=generation.success() ? ApiResponse.ok(result)
-                : new ApiResponse<>(false,result,new ApiResponse.ApiError(generation.code(),
-                    "日志已保存，报告生成未成功",Map.of()));
-        return ResponseEntity.status(generation.status()).body(body);
+        // 原文已提交即保存成功；报告只是后台任务，accepted/IN_PROGRESS 不表示已生成。
+        return ResponseEntity.ok(ApiResponse.ok(result));
     }
     @GetMapping("/{id}")
     public ApiResponse<JournalView> get(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) {

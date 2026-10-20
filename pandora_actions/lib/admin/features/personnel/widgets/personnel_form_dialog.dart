@@ -105,6 +105,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     key: const Key('personnel-form-name'),
                     label: '姓名',
                     controller: _name,
+                    helperText: '必填；去除首尾空白后最多 64 个字符',
                     errorText: controller.fieldError(PersonnelField.name),
                     onChanged: controller.updateName,
                     textInputAction: TextInputAction.next,
@@ -114,7 +115,9 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     key: const Key('personnel-form-age'),
                     label: '年龄',
                     controller: _age,
-                    helperText: '可留空；填写时按非负整数记录',
+                    helperText: editing == null
+                        ? '可留空；填写时需为 0–150 的整数'
+                        : '可留空，保存时保留原年龄；填写时需为 0–150 的整数',
                     errorText: controller.fieldError(PersonnelField.age),
                     onChanged: controller.updateAge,
                     keyboardType: TextInputType.number,
@@ -141,7 +144,9 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     key: const Key('personnel-form-phone'),
                     label: '电话号码',
                     controller: _phone,
-                    helperText: '可留空；按原样保存，保留前导零与国际区号',
+                    helperText: editing == null
+                        ? '可留空；最多 32 个字符，按原样保存，保留前导零与国际区号'
+                        : '可留空，保存后清除；最多 32 个字符，保留前导零与国际区号',
                     errorText: controller.fieldError(PersonnelField.phone),
                     onChanged: controller.updatePhone,
                     keyboardType: TextInputType.phone,
@@ -150,7 +155,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                   const SizedBox(height: AppSpace.formRow),
                   PaperDropdownField<String>(
                     key: const Key('personnel-form-mbti'),
-                    label: 'MBTI（可留空）',
+                    label: editing == null ? 'MBTI（可留空）' : 'MBTI（留空保存后清除）',
                     value: controller.values.mbti?.label ?? '',
                     items: <PaperDropdownItem<String>>[
                       const PaperDropdownItem<String>(value: '', label: '未填写'),

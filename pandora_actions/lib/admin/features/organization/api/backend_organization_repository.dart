@@ -327,7 +327,7 @@ class BackendOrganizationRepository implements OrganizationRepository {
         body: CreateTeamRequest(
           deptId: _id(draft.departmentId, field: 'departmentId'),
           teamName: draft.name.trim(),
-          leaderId: _id(draft.leaderUserId, field: 'leaderUserId'),
+          leaderId: _optionalId(draft.leaderUserId, field: 'leaderUserId'),
         ),
       ),
     );

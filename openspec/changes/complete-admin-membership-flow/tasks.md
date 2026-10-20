@@ -33,6 +33,15 @@
 - [x] 4.4 Update main specs `frontend--admin-organization` and `frontend--admin-personnel`; verify `openspec validate complete-admin-membership-flow --strict` passes (no archive).
 - [x] 4.5 Write `.cache/ui-audit/admin-membership-final/REPORT.md` with operation paths, source/test evidence and remaining limitations; verify paths and screenshots referenced exist.
 
+## 5. Q-114 规格修正后的待实施项
+
+以下为本轮新增规格的后续代码工作，前述历史完成项不代表新规则已实现。
+
+- [x] 5.1 服务端部门与团队负责人、用户—部门与用户—团队新增入口独立校验职位上限；权限完全放行不得绕过，层级非法返回 `VALIDATION_FAILED` 且不写入。
+- [x] 5.2 服务端组织关系维护按矩阵与负责范围共同判定，取消部门老总不得直接维护普通成员及仅能维护团队负责人关系的额外禁令；不改变任务等资源权限或团队长操作资格。
+- [x] 5.3 前端成员与负责人候选统一过滤组织职位上限，覆盖搜索、身份筛选、预选、人员详情、新增后继续分配及缺部门恢复入口；同步组织 policy。
+- [x] 5.4 增加合法与非法职位组合、跨范围拒绝、管理员不能绕过、前端候选与提交校验的定向回归；原有验证记录不作为本轮新规则的实现证据。
+
 ## Workflow follow-up
 
 - Do not archive this change; keep it active for review.

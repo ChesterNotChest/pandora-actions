@@ -7,6 +7,7 @@ import com.pandora.server.requests.PersonalTopTaskResponse;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
+import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -31,9 +32,8 @@ import java.util.Set;
  *
  * <p>本类持有事务边界，控制器只做请求接入。三条不变量：
  * <ol>
- *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，关系写入本身不触发
- *       审核；已通过任务由任务模块在关联变化后按最终关联集合重新判定（见
- *       {@link TaskService#edit}）。</li>
+ *   <li><b>关联写入不改变任务状态。</b>关联人不是任务的内容字段，写入它不触发审核，
+ *       也不因任务已通过而重审；已关闭任务不允许写入关联人。</li>
  *   <li><b>个人名单只改本人关系行的展示顺序。</b>不要求任务增改权限，不改变任务状态，
  *       不删除关联事实；取消展示只清空顺序。</li>
  *   <li><b>移除关联与清空展示顺序在同一个对象操作里完成</b>（{@link TaskUser#disable()}），
@@ -81,16 +81,22 @@ public class TaskUserService {
     /**
      * 整组替换任务的关联人。
      *
-     * <p>先核验任务增改权限，再校验用户存在，最后在同一事务内启用/失效关系。
-     * 移除的关联<b>同时清空展示顺序</b>，个人名单不会残留已失效任务的顺序。
+     * <p>以行锁读取任务，先核验任务增改权限，再拒绝已关闭任务，最后校验用户存在并在
+     * 同一事务内启用/失效关系。行锁使终止这类状态写入与关联写入互斥，避免读到
+     * 未关闭状态后又把关系写到并发关闭的任务上。
      *
-     * <p>重复提交同一用户按一条处理（幂等成功），不映射成唯一性冲突。
+     * <p>移除的关联<b>同时清空展示顺序</b>，个人名单不会残留已失效任务的顺序。
+     * 重复提交同一用户按一条处理（幂等成功），不映射成唯一性冲突。
      */
     @Transactional
     public List<Long> replaceAssignees(long actorId, long taskId, List<Long> userIds) {
-        Task task = requireTask(taskId);
+        Task task = taskRepository.findByIdAndDisabledFalseForUpdate(taskId)
+                .orElseThrow(ApiException::taskNotFound);
         if (!taskPermission.canEdit(actorId, task.getId(), task.getCreatorId())) {
             throw ApiException.forbidden();
+        }
+        if (task.getStatus() == TaskStatus.CLOSED) {
+            throw ApiException.stateConflict("已关闭的任务不可修改关联人");
         }
         writeAssignees(taskId, userIds);
         return listAssigneeIds(taskId);
@@ -366,7 +372,7 @@ public class TaskUserService {
                 throw ApiException.validation("entries", "同一任务不能在名单中重复");
             }
             if (!orders.add(order)) {
-                throw ApiException.stateConflict("展示顺序槽冲突，名单未改变");
+                throw ApiException.validation("entries", "展示顺序不能重复");
             }
         }
     }

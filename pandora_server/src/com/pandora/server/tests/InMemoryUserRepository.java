@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -29,6 +30,7 @@ class InMemoryUserRepository implements UserRepository {
 
     private final Map<Long, User> byId = new LinkedHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
+    private int statusKeywordCalls;
 
     @Override
     public <S extends User> S save(S entity) {
@@ -76,14 +78,38 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public int lockById(long id) {
+        // 内存替身没有数据库行锁；只按仓储语义回答影响行数。
+        return byId.containsKey(id) ? 1 : 0;
+    }
+
+    @Override
     public Page<User> findByStatus(AccountStatus status, Pageable pageable) {
         List<User> matched = byId.values().stream()
                 .filter(user -> user.getStatus() == status)
                 .sorted(Comparator.comparing(User::getId))
                 .toList();
-        int from = Math.min(pageable.getPageNumber() * pageable.getPageSize(), matched.size());
-        int to = Math.min(from + pageable.getPageSize(), matched.size());
-        return new PageImpl<>(matched.subList(from, to), pageable, matched.size());
+        return page(matched, pageable);
+    }
+
+    @Override
+    public Page<UserListRow> findByStatusFilterAndKeyword(boolean allStatuses, AccountStatus status,
+                                                          String keyword, Pageable pageable) {
+        statusKeywordCalls++;
+        String needle = unescapeLike(keyword == null ? "" : keyword).toLowerCase(Locale.ROOT);
+        List<User> matched = byId.values().stream()
+                .filter(user -> allStatuses || user.getStatus() == status)
+                .filter(user -> needle.isEmpty()
+                        || containsIgnoreCase(user.getRealName(), needle)
+                        || containsIgnoreCase(user.getUsername(), needle)
+                        || containsIgnoreCase(user.getPhone(), needle))
+                .sorted(Comparator.comparing(User::getId))
+                .toList();
+        return page(matched, pageable).map(UserListRow::of);
+    }
+
+    int statusKeywordCalls() {
+        return statusKeywordCalls;
     }
 
     @Override
@@ -117,5 +143,32 @@ class InMemoryUserRepository implements UserRepository {
     @Override
     public long countByStatus(AccountStatus status) {
         return byId.values().stream().filter(user -> user.getStatus() == status).count();
+    }
+
+    private static Page<User> page(List<User> matched, Pageable pageable) {
+        int from = Math.min(pageable.getPageNumber() * pageable.getPageSize(), matched.size());
+        int to = Math.min(from + pageable.getPageSize(), matched.size());
+        return new PageImpl<>(matched.subList(from, to), pageable, matched.size());
+    }
+
+    private static boolean containsIgnoreCase(String value, String needle) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(needle);
+    }
+
+    /** 还原服务层为 LIKE 添加的 {@code !} 转义，只用于内存替身的字面包含判断。 */
+    private static String unescapeLike(String keyword) {
+        if (keyword.indexOf('!') < 0) {
+            return keyword;
+        }
+        StringBuilder out = new StringBuilder(keyword.length());
+        for (int i = 0; i < keyword.length(); i++) {
+            char current = keyword.charAt(i);
+            if (current == '!' && i + 1 < keyword.length()) {
+                out.append(keyword.charAt(++i));
+            } else {
+                out.append(current);
+            }
+        }
+        return out.toString();
     }
 }

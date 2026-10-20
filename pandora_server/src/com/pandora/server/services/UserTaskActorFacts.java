@@ -18,9 +18,8 @@ import java.util.Set;
  * {@link UserFactsPort} 给出的 {@link UserFact} 翻译成任务模块需要的层级与账号事实。
  * 认不出来的用户按员工处理 —— 认不出来的人不应比员工更宽。
  *
- * <p>「是否存在可用审核人」按<b>未离职账号</b>计数：{@link UserFactsPort} 只返回
- * 有效用户，因此已停用或已离职的上级不会被算作可审核。该判据与规格
- * 「没有可用的严格上级账号」一致，具体口径见 {@code QUESTIONS.md}。
+ * <p>审核范围只看职位层级，不查询是否存在更高的实际账号。账号集合只用于查看范围
+ * 的「自己或下级」收窄，且 {@link UserFactsPort} 只返回有效用户。
  *
  * <p>层级与 {@link PermissionEvaluator#strictlyHigher(Role, Role)} 同源：
  * 管理员与创始人同级，二者之上没有更高层；员工之下没有更低层。
@@ -63,35 +62,12 @@ public class UserTaskActorFacts implements TaskActorFacts {
     }
 
     @Override
-    public boolean existsAccountStrictlyHigherThan(long userId) {
-        Set<Role> higherRoles = rolesStrictlyHigherThan(levelOf(userId));
-        if (higherRoles.isEmpty()) {
-            return false;
-        }
-        // 查询只返回有效（未离职）账号；禁用账号不能充当审核人。
-        return !users.idsWithRoles(higherRoles).isEmpty();
-    }
-
-    @Override
     public List<Long> userIdsStrictlyBelow(long userId) {
         Set<Role> lowerRoles = rolesStrictlyBelow(levelOf(userId));
         if (lowerRoles.isEmpty()) {
             return List.of();
         }
         return users.idsWithRoles(lowerRoles).stream().sorted().toList();
-    }
-
-    private static Set<Role> rolesStrictlyHigherThan(int level) {
-        return switch (level) {
-            case LEVEL_EMPLOYEE -> EnumSet.of(
-                    Role.TEAM_LEAD, Role.DEPARTMENT_HEAD, Role.ADMIN, Role.FOUNDER);
-            case LEVEL_TEAM_LEAD -> EnumSet.of(
-                    Role.DEPARTMENT_HEAD, Role.ADMIN, Role.FOUNDER);
-            case LEVEL_DEPARTMENT_HEAD -> EnumSet.of(Role.ADMIN, Role.FOUNDER);
-            // 管理员与创始人同级，之上没有更高级职位。
-            case LEVEL_ADMIN -> EnumSet.noneOf(Role.class);
-            default -> EnumSet.noneOf(Role.class);
-        };
     }
 
     private static Set<Role> rolesStrictlyBelow(int level) {

@@ -27,13 +27,22 @@ abstract class AdminTaskRepository {
   /// 按标识读取单个任务（不存在 → `NOT_FOUND`）。
   Future<TaskView> readTask(String taskId);
 
-  /// 新建任务：状态由服务端按审核起始层配置判定（待审核或进行中）。
+  /// 新建任务：服务端仅对管理员、创始人免审核，其余职位进入待审核。
   Future<TaskMutationResult> createTask(TaskDraft draft);
 
-  /// 一般编辑：只改内容，不改状态（改写状态须由服务端以 `STATE_CONFLICT` 拒绝）。
+  /// 一般编辑：保存内容与关联人，不改状态（改写状态须由服务端以
+  /// `STATE_CONFLICT` 拒绝）。内容与关联人同时变化时分两次提交，不宣称
+  /// 原子成功；仅关联人变化必须使用 [replaceAssignees]。
   Future<TaskMutationResult> updateTask(String taskId, TaskDraft draft);
 
-  /// 重新提交：已驳回任务修改重提，或已通过任务关键内容变更后重新判定审核。
+  /// 仅替换关联人：只调用关联人端点，不改任务内容、不触发重新判定或审核。
+  Future<TaskMutationResult> replaceAssignees(
+    String taskId,
+    List<String> relatedUserIds,
+  );
+
+  /// 重新提交：已驳回任务修改关键内容后重提。只改关联人不得走这里；
+  /// 已通过任务的关键内容变更走 [updateTask]，由服务端重新判定审核。
   Future<TaskMutationResult> resubmitTask(String taskId, TaskDraft draft);
 
   /// 创建者终止进行中的任务（沿用既有标记完成动作，记录完成时间）。
@@ -82,6 +91,12 @@ class UnavailableAdminTaskRepository implements AdminTaskRepository {
   @override
   Future<TaskMutationResult> updateTask(String taskId, TaskDraft draft) =>
       _fail<TaskMutationResult>();
+
+  @override
+  Future<TaskMutationResult> replaceAssignees(
+    String taskId,
+    List<String> relatedUserIds,
+  ) => _fail<TaskMutationResult>();
 
   @override
   Future<TaskMutationResult> resubmitTask(String taskId, TaskDraft draft) =>

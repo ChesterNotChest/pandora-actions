@@ -133,11 +133,11 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
     if (index < 0) {
       throw const PersonnelFailure(PersonnelFailureKind.notFound);
     }
-    // 留空表示未填写：年龄与 MBTI 都要能写回空值。
+    // 按 Q-117 的真实后端语义模拟：电话/MBTI 留空清除；年龄 null 保留原值。
+    // 不能把 draft.age == null 解释为清空，也不能回落成 0。
     final Personnel updated = records[index].copyWith(
       name: draft.name,
       age: draft.age,
-      clearAge: draft.age == null,
       position: draft.position,
       phone: draft.phone,
       mbti: draft.mbti,
@@ -186,11 +186,11 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
 
   bool _matches(Personnel person, PersonnelQuery query) {
     if (!query.status.accepts(person.status)) return false;
-    final String keyword = query.keyword.trim().toLowerCase();
+    final String keyword = query.normalizedKeyword.toLowerCase();
     if (keyword.isEmpty) return true;
     return person.name.toLowerCase().contains(keyword) ||
-        person.phone.toLowerCase().contains(keyword) ||
-        person.id.toLowerCase().contains(keyword);
+        person.username.toLowerCase().contains(keyword) ||
+        person.phone.toLowerCase().contains(keyword);
   }
 }
 
@@ -214,6 +214,7 @@ const PersonnelOperator unknownViewer = PersonnelOperator.unknown();
 /// 构造测试人员记录。
 Personnel testPersonnel({
   String id = 'u-1',
+  String username = '',
   String name = '张三',
   int? age = 30,
   PositionName position = PositionName.staff,
@@ -223,6 +224,7 @@ Personnel testPersonnel({
 }) {
   return Personnel(
     id: id,
+    username: username,
     name: name,
     age: age,
     position: position,

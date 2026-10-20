@@ -12,29 +12,35 @@ import '../features/ai/ai_analysis_repository.dart';
 import '../features/ai/ai_copy.dart';
 import '../features/ai/ai_format.dart';
 import '../features/ai/ai_keys.dart';
+import '../features/ai/ai_month.dart';
 import '../features/ai/ai_notice.dart';
 import '../features/ai/ai_objective_panel.dart';
 import '../features/ai/ai_objective_stats.dart';
 import '../features/ai/ai_section_card.dart';
+import '../features/calendar/calendar_month_picker.dart';
 import '../navigation/field_page_visibility.dart';
 
 /// 员工端 AI 分析页（底部入口 `/ai`）。
 ///
 /// 页面只做三件事：
 ///
-/// 1. 呈现**客观数据** —— 任务的时间与状态、日志的记录情况。完成率按
-///    `backend--task` 的东八区当前自然月口径（分子已关闭、分母进行中 + 已关闭，
-///    待审核与已驳回不计入；分母为零显示「暂无可统计任务」而非 `0%`）；
-///    数据由系统中的任务与日志计算得出，页面没有录入入口。
+/// 1. 呈现**客观数据** —— 任务的时间与状态、日志的记录情况。任务只统计
+///    本人有效关联且可查看的任务（`backend--task-user`），不把高层可见的他人
+///    任务算进本人；任务统计月份可在任务卡内切换，默认东八区当前自然月。
+///    完成率按 `backend--task` 的所选月份口径（分子已关闭、分母进行中 + 已关闭，
+///    待审核与已驳回不计入；分母为零显示「暂无可统计任务」而非 `0%`）。
+///    日志记录与「今天」始终按当前自然月，报告日期来自报告自身，二者都不随
+///    任务统计月份变化；页面没有录入入口。
 /// 2. 用「个人画像」「近期建议」「职业规划建议」三个独立板块呈现报告原文的
 ///    `portrait` / `recentAdvice` / `careerAdvice` 三个固定字段；各板块默认显示
 ///    对应原文**首个要点的完整文本**作摘要，可独立展开 / 收起，多个板块可同时展开。
 /// 3. 注明报告日期（`YYYY.MM.DD 周X`，星期真实）并如实呈现「没有报告」与
 ///    「本次生成失败」—— 生成失败时旧报告仍按其自身日期可读，不被标为本次结果。
+///    仅当服务端派生 `canRetry` 允许时，在失败提示内提供一次「重试」。
 ///
-/// 页面**没有**手动生成、失败重生入口：报告由系统在日志保存后自动触发（Q-95 暂缓），
-/// 下拉刷新只重新读取，不重新发起模型生成。页面也不提供查询他人的入口，
-/// 读取主体与可见范围由服务端按权限矩阵判定。
+/// 页面**没有**任意手动生成入口：报告由系统在日志保存后自动触发；下拉刷新只
+/// 重新读取，重试只针对服务端确认的本人当日最近一次失败生成。页面也不提供
+/// 查询他人的入口，读取主体与可见范围由服务端按权限矩阵判定。
 ///
 /// [repository] 未注入时使用 [UnavailableAiAnalysisRepository]，它会**如实失败**，
 /// 不返回空结果或演示数据冒充成功。
@@ -116,6 +122,24 @@ class _FieldAiPageState extends State<FieldAiPage> {
     await _frameKey.currentState?.retry();
   }
 
+  /// 任务统计月份选择：真实年月面板，确认后才生效。
+  ///
+  /// 只把结果交给控制器重算任务客观数据，不重新读取报告或日志，也不改变
+  /// 报告日期、日志所属当前月或「今天」。
+  Future<void> _pickTaskMonth() async {
+    final AiObjectiveData? objective = _controller.objective;
+    if (objective == null) return;
+
+    final DateTime? selected = await CalendarMonthPickerDialog.show(
+      context,
+      initialMonth: objective.task.month.startLocalDate,
+      today: _controller.today.asLocalDate,
+    );
+    if (!mounted || selected == null) return;
+
+    _controller.selectTaskMonth(AiMonth(selected.year, selected.month));
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool visible = FieldPageVisibilityScope.isPageVisible(context);
@@ -134,12 +158,9 @@ class _FieldAiPageState extends State<FieldAiPage> {
       isVisible: visible,
       // 下拉刷新只重新读取现有客观数据与报告，不借此重新发起模型生成。
       onRefresh: _controller.refresh,
-      header: PageHeader(
-        // 页眉只承载真实业务上下文（当前统计月份），不重复栏目名、不放刷新按钮。
-        contextLabel: objective == null
-            ? null
-            : aiMonthLabel(objective.task.month),
-      ),
+      // 任务统计月份入口放在任务卡内，入口语义只作用于任务统计与完成率；
+      // 页眉不再挂一个容易被理解为整页/报告日期的月份。
+      header: const PageHeader(),
       // 已有内容时的刷新进行中提示走共用 AsyncRegion.isRefreshing
       // （该 owner 已修好「可滚动 child 拿到无界高度」的缺陷：改成 LayoutBuilder +
       // Flexible(loose) 给出有界高度，见 core/ui/paper_feedback.dart）。
@@ -172,7 +193,11 @@ class _FieldAiPageState extends State<FieldAiPage> {
                   ),
                 ),
               ),
-            if (objective != null) AiObjectivePanel(objective: objective),
+            if (objective != null)
+              AiObjectivePanel(
+                objective: objective,
+                onPickMonth: () => unawaited(_pickTaskMonth()),
+              ),
             const SizedBox(height: AppSpace.md),
             _buildReportArea(context),
           ],
@@ -186,6 +211,13 @@ class _FieldAiPageState extends State<FieldAiPage> {
     final AiReport? report = _controller.report;
     final AiGenerationFailure? generationFailure =
         _controller.generationFailure;
+    final bool inProgress = _controller.generationInProgress;
+    final bool noContent = _controller.generationNoContent;
+    final String? absentMessage = inProgress
+        ? AiCopy.sectionGenerating
+        : noContent
+        ? AiCopy.sectionNoContent
+        : null;
 
     return Column(
       key: AiKeys.reportArea,
@@ -193,13 +225,52 @@ class _FieldAiPageState extends State<FieldAiPage> {
       children: <Widget>[
         Text(AiCopy.reportTitle, style: styles.section),
         const SizedBox(height: AppSpace.sm),
+        if (inProgress) ...<Widget>[
+          AiInfoNotice(
+            key: AiKeys.generationInProgressBanner,
+            title: AiCopy.generationInProgressTitle,
+            message: report == null
+                ? AiCopy.generationInProgressNoReport
+                : AiCopy.generationInProgressOldReport(
+                    aiDayLabel(report.reportDate),
+                  ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+        ],
+        if (noContent) ...<Widget>[
+          AiInfoNotice(
+            key: AiKeys.generationNoContentBanner,
+            title: AiCopy.generationNoContentTitle,
+            message: AiCopy.generationNoContentMessage,
+          ),
+          const SizedBox(height: AppSpace.sm),
+        ],
         if (generationFailure != null) ...<Widget>[
           AiNotice(
             key: AiKeys.generationFailureBanner,
             title: AiCopy.generationFailedTitle,
             message: _generationFailureMessage(report, generationFailure),
-            // 不提供重试 / 重新生成：Q-95 已暂缓手动生成与失败重生。
+            // 重试入口只出现在生成失败区，且只由服务端 canRetry 决定是否出现；
+            // 进行中/读取中禁用，防止连点。
+            action: _controller.canRetryGeneration
+                ? PaperButton(
+                    key: AiKeys.generationRetryButton,
+                    label: AiCopy.generationRetryLabel,
+                    variant: PaperButtonVariant.secondary,
+                    onPressed: _controller.canStartRetryGeneration
+                        ? () => unawaited(_controller.retryGeneration())
+                        : null,
+                  )
+                : null,
           ),
+          if (_controller.retryFailure != null) ...<Widget>[
+            const SizedBox(height: AppSpace.sm),
+            AiNotice(
+              key: AiKeys.generationRetryFailureBanner,
+              title: AiCopy.generationRetryFailedTitle,
+              message: _controller.retryFailure!.userMessage,
+            ),
+          ],
           const SizedBox(height: AppSpace.sm),
         ],
         if (report != null) ...<Widget>[
@@ -216,6 +287,7 @@ class _FieldAiPageState extends State<FieldAiPage> {
             report: report,
             expanded: _controller.isExpanded(section),
             onToggle: () => _controller.toggleSection(section),
+            absentMessage: absentMessage,
           ),
           const SizedBox(height: AppSpace.sm),
         ],
@@ -236,7 +308,6 @@ class _FieldAiPageState extends State<FieldAiPage> {
     } else {
       lines.add(AiCopy.generationFailedNoReport);
     }
-    lines.add(AiCopy.generationRetryNotOffered);
     return lines.join('\n');
   }
 }

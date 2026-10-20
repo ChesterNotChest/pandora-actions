@@ -159,6 +159,37 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseReportReadResult>> apiAiReportsRetryPost({
+    String? authorization,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseReportReadResult,
+      () => ApiResponseReportReadResult.fromJsonFactory,
+    );
+
+    return _apiAiReportsRetryPost(authorization: authorization?.toString());
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/ai/reports/retry', optionalBody: true)
+  Future<chopper.Response<ApiResponseReportReadResult>> _apiAiReportsRetryPost({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'retry',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["ai-report-controller"],
+      deprecated: false,
+    ),
+  });
+
   ///员工端登录
   Future<chopper.Response<ApiResponseLoginResult>> apiAuthLoginPost({
     required LoginRequest? body,
@@ -1204,8 +1235,8 @@ abstract class Openapi extends ChopperService {
     String? authorization,
     List<String>? status,
     String? keyword,
-    DateTime? rangeStart,
-    DateTime? rangeEnd,
+    String? rangeStart,
+    String? rangeEnd,
     int? page,
     int? size,
   }) {
@@ -1239,8 +1270,8 @@ abstract class Openapi extends ChopperService {
     @Header('Authorization') String? authorization,
     @Query('status') List<String>? status,
     @Query('keyword') String? keyword,
-    @Query('rangeStart') DateTime? rangeStart,
-    @Query('rangeEnd') DateTime? rangeEnd,
+    @Query('rangeStart') String? rangeStart,
+    @Query('rangeEnd') String? rangeEnd,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -2316,8 +2347,8 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param page
   ///@param size
-  ///@param status
-  ///@param keyword
+  ///@param status 在职状态：ENABLED、DISABLED 或 ALL；缺省 ENABLED
+  ///@param keyword 内容关键词：姓名/登录名/电话号码的不区分大小写字面子串；缺省或空白不限制
   Future<chopper.Response<ApiResponsePageResultSummary>> apiUsersGet({
     String? authorization,
     int? page,
@@ -2343,8 +2374,8 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param page
   ///@param size
-  ///@param status
-  ///@param keyword
+  ///@param status 在职状态：ENABLED、DISABLED 或 ALL；缺省 ENABLED
+  ///@param keyword 内容关键词：姓名/登录名/电话号码的不区分大小写字面子串；缺省或空白不限制
   @GET(path: '/api/users')
   Future<chopper.Response<ApiResponsePageResultSummary>> _apiUsersGet({
     @Header('Authorization') String? authorization,
@@ -5565,11 +5596,7 @@ extension $CreateRequestExtension on CreateRequest {
 
 @JsonSerializable(explicitToJson: true)
 class CreateTeamRequest {
-  const CreateTeamRequest({
-    required this.deptId,
-    required this.leaderId,
-    required this.teamName,
-  });
+  const CreateTeamRequest({this.deptId, this.leaderId, required this.teamName});
 
   factory CreateTeamRequest.fromJson(Map<String, dynamic> json) =>
       _$CreateTeamRequestFromJson(json);
@@ -5578,9 +5605,9 @@ class CreateTeamRequest {
   Map<String, dynamic> toJson() => _$CreateTeamRequestToJson(this);
 
   @JsonKey(name: 'deptId')
-  final int deptId;
+  final int? deptId;
   @JsonKey(name: 'leaderId')
-  final int leaderId;
+  final int? leaderId;
   @JsonKey(name: 'teamName')
   final String teamName;
   static const fromJsonFactory = _$CreateTeamRequestFromJson;
@@ -5624,8 +5651,8 @@ extension $CreateTeamRequestExtension on CreateTeamRequest {
   }
 
   CreateTeamRequest copyWithWrapped({
-    Wrapped<int>? deptId,
-    Wrapped<int>? leaderId,
+    Wrapped<int?>? deptId,
+    Wrapped<int?>? leaderId,
     Wrapped<String>? teamName,
   }) {
     return CreateTeamRequest(
@@ -5878,11 +5905,13 @@ class Detail {
   const Detail({
     this.age,
     this.createdAt,
+    this.departments,
     this.mbti,
     this.phone,
     this.position,
     this.realName,
     this.status,
+    this.teams,
     this.updatedAt,
     this.userId,
     this.username,
@@ -5897,6 +5926,8 @@ class Detail {
   final int? age;
   @JsonKey(name: 'createdAt')
   final DateTime? createdAt;
+  @JsonKey(name: 'departments', defaultValue: <DepartmentSummary>[])
+  final List<DepartmentSummary>? departments;
   @JsonKey(name: 'mbti')
   final String? mbti;
   @JsonKey(name: 'phone')
@@ -5907,6 +5938,8 @@ class Detail {
   final String? realName;
   @JsonKey(name: 'status')
   final String? status;
+  @JsonKey(name: 'teams', defaultValue: <TeamSummary>[])
+  final List<TeamSummary>? teams;
   @JsonKey(name: 'updatedAt')
   final DateTime? updatedAt;
   @JsonKey(name: 'userId')
@@ -5926,6 +5959,11 @@ class Detail {
                   other.createdAt,
                   createdAt,
                 )) &&
+            (identical(other.departments, departments) ||
+                const DeepCollectionEquality().equals(
+                  other.departments,
+                  departments,
+                )) &&
             (identical(other.mbti, mbti) ||
                 const DeepCollectionEquality().equals(other.mbti, mbti)) &&
             (identical(other.phone, phone) ||
@@ -5942,6 +5980,8 @@ class Detail {
                 )) &&
             (identical(other.status, status) ||
                 const DeepCollectionEquality().equals(other.status, status)) &&
+            (identical(other.teams, teams) ||
+                const DeepCollectionEquality().equals(other.teams, teams)) &&
             (identical(other.updatedAt, updatedAt) ||
                 const DeepCollectionEquality().equals(
                   other.updatedAt,
@@ -5963,11 +6003,13 @@ class Detail {
   int get hashCode =>
       const DeepCollectionEquality().hash(age) ^
       const DeepCollectionEquality().hash(createdAt) ^
+      const DeepCollectionEquality().hash(departments) ^
       const DeepCollectionEquality().hash(mbti) ^
       const DeepCollectionEquality().hash(phone) ^
       const DeepCollectionEquality().hash(position) ^
       const DeepCollectionEquality().hash(realName) ^
       const DeepCollectionEquality().hash(status) ^
+      const DeepCollectionEquality().hash(teams) ^
       const DeepCollectionEquality().hash(updatedAt) ^
       const DeepCollectionEquality().hash(userId) ^
       const DeepCollectionEquality().hash(username) ^
@@ -5978,11 +6020,13 @@ extension $DetailExtension on Detail {
   Detail copyWith({
     int? age,
     DateTime? createdAt,
+    List<DepartmentSummary>? departments,
     String? mbti,
     String? phone,
     String? position,
     String? realName,
     String? status,
+    List<TeamSummary>? teams,
     DateTime? updatedAt,
     int? userId,
     String? username,
@@ -5990,11 +6034,13 @@ extension $DetailExtension on Detail {
     return Detail(
       age: age ?? this.age,
       createdAt: createdAt ?? this.createdAt,
+      departments: departments ?? this.departments,
       mbti: mbti ?? this.mbti,
       phone: phone ?? this.phone,
       position: position ?? this.position,
       realName: realName ?? this.realName,
       status: status ?? this.status,
+      teams: teams ?? this.teams,
       updatedAt: updatedAt ?? this.updatedAt,
       userId: userId ?? this.userId,
       username: username ?? this.username,
@@ -6004,11 +6050,13 @@ extension $DetailExtension on Detail {
   Detail copyWithWrapped({
     Wrapped<int?>? age,
     Wrapped<DateTime?>? createdAt,
+    Wrapped<List<DepartmentSummary>?>? departments,
     Wrapped<String?>? mbti,
     Wrapped<String?>? phone,
     Wrapped<String?>? position,
     Wrapped<String?>? realName,
     Wrapped<String?>? status,
+    Wrapped<List<TeamSummary>?>? teams,
     Wrapped<DateTime?>? updatedAt,
     Wrapped<int?>? userId,
     Wrapped<String?>? username,
@@ -6016,11 +6064,13 @@ extension $DetailExtension on Detail {
     return Detail(
       age: (age != null ? age.value : this.age),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
+      departments: (departments != null ? departments.value : this.departments),
       mbti: (mbti != null ? mbti.value : this.mbti),
       phone: (phone != null ? phone.value : this.phone),
       position: (position != null ? position.value : this.position),
       realName: (realName != null ? realName.value : this.realName),
       status: (status != null ? status.value : this.status),
+      teams: (teams != null ? teams.value : this.teams),
       updatedAt: (updatedAt != null ? updatedAt.value : this.updatedAt),
       userId: (userId != null ? userId.value : this.userId),
       username: (username != null ? username.value : this.username),
@@ -6152,7 +6202,7 @@ extension $GenerationAttemptExtension on GenerationAttempt {
 
 @JsonSerializable(explicitToJson: true)
 class GenerationResult {
-  const GenerationResult({this.code, this.report, this.status, this.success});
+  const GenerationResult({this.accepted, this.code, this.report, this.state});
 
   factory GenerationResult.fromJson(Map<String, dynamic> json) =>
       _$GenerationResultFromJson(json);
@@ -6160,28 +6210,31 @@ class GenerationResult {
   static const toJsonFactory = _$GenerationResultToJson;
   Map<String, dynamic> toJson() => _$GenerationResultToJson(this);
 
+  @JsonKey(name: 'accepted')
+  final bool? accepted;
   @JsonKey(name: 'code')
   final String? code;
   @JsonKey(name: 'report')
   final ReportView? report;
-  @JsonKey(name: 'status')
-  final int? status;
-  @JsonKey(name: 'success')
-  final bool? success;
+  @JsonKey(name: 'state')
+  final String? state;
   static const fromJsonFactory = _$GenerationResultFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is GenerationResult &&
+            (identical(other.accepted, accepted) ||
+                const DeepCollectionEquality().equals(
+                  other.accepted,
+                  accepted,
+                )) &&
             (identical(other.code, code) ||
                 const DeepCollectionEquality().equals(other.code, code)) &&
             (identical(other.report, report) ||
                 const DeepCollectionEquality().equals(other.report, report)) &&
-            (identical(other.status, status) ||
-                const DeepCollectionEquality().equals(other.status, status)) &&
-            (identical(other.success, success) ||
-                const DeepCollectionEquality().equals(other.success, success)));
+            (identical(other.state, state) ||
+                const DeepCollectionEquality().equals(other.state, state)));
   }
 
   @override
@@ -6189,39 +6242,39 @@ class GenerationResult {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(accepted) ^
       const DeepCollectionEquality().hash(code) ^
       const DeepCollectionEquality().hash(report) ^
-      const DeepCollectionEquality().hash(status) ^
-      const DeepCollectionEquality().hash(success) ^
+      const DeepCollectionEquality().hash(state) ^
       runtimeType.hashCode;
 }
 
 extension $GenerationResultExtension on GenerationResult {
   GenerationResult copyWith({
+    bool? accepted,
     String? code,
     ReportView? report,
-    int? status,
-    bool? success,
+    String? state,
   }) {
     return GenerationResult(
+      accepted: accepted ?? this.accepted,
       code: code ?? this.code,
       report: report ?? this.report,
-      status: status ?? this.status,
-      success: success ?? this.success,
+      state: state ?? this.state,
     );
   }
 
   GenerationResult copyWithWrapped({
+    Wrapped<bool?>? accepted,
     Wrapped<String?>? code,
     Wrapped<ReportView?>? report,
-    Wrapped<int?>? status,
-    Wrapped<bool?>? success,
+    Wrapped<String?>? state,
   }) {
     return GenerationResult(
+      accepted: (accepted != null ? accepted.value : this.accepted),
       code: (code != null ? code.value : this.code),
       report: (report != null ? report.value : this.report),
-      status: (status != null ? status.value : this.status),
-      success: (success != null ? success.value : this.success),
+      state: (state != null ? state.value : this.state),
     );
   }
 }
@@ -7867,6 +7920,7 @@ extension $ReportContentExtension on ReportContent {
 @JsonSerializable(explicitToJson: true)
 class ReportReadResult {
   const ReportReadResult({
+    this.canRetry,
     this.generatedAt,
     this.holderId,
     this.lastAttempt,
@@ -7881,6 +7935,8 @@ class ReportReadResult {
   static const toJsonFactory = _$ReportReadResultToJson;
   Map<String, dynamic> toJson() => _$ReportReadResultToJson(this);
 
+  @JsonKey(name: 'canRetry')
+  final bool? canRetry;
   @JsonKey(name: 'generatedAt')
   final DateTime? generatedAt;
   @JsonKey(name: 'holderId')
@@ -7899,6 +7955,11 @@ class ReportReadResult {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is ReportReadResult &&
+            (identical(other.canRetry, canRetry) ||
+                const DeepCollectionEquality().equals(
+                  other.canRetry,
+                  canRetry,
+                )) &&
             (identical(other.generatedAt, generatedAt) ||
                 const DeepCollectionEquality().equals(
                   other.generatedAt,
@@ -7930,6 +7991,7 @@ class ReportReadResult {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(canRetry) ^
       const DeepCollectionEquality().hash(generatedAt) ^
       const DeepCollectionEquality().hash(holderId) ^
       const DeepCollectionEquality().hash(lastAttempt) ^
@@ -7941,6 +8003,7 @@ class ReportReadResult {
 
 extension $ReportReadResultExtension on ReportReadResult {
   ReportReadResult copyWith({
+    bool? canRetry,
     DateTime? generatedAt,
     int? holderId,
     GenerationAttempt? lastAttempt,
@@ -7949,6 +8012,7 @@ extension $ReportReadResultExtension on ReportReadResult {
     String? status,
   }) {
     return ReportReadResult(
+      canRetry: canRetry ?? this.canRetry,
       generatedAt: generatedAt ?? this.generatedAt,
       holderId: holderId ?? this.holderId,
       lastAttempt: lastAttempt ?? this.lastAttempt,
@@ -7959,6 +8023,7 @@ extension $ReportReadResultExtension on ReportReadResult {
   }
 
   ReportReadResult copyWithWrapped({
+    Wrapped<bool?>? canRetry,
     Wrapped<DateTime?>? generatedAt,
     Wrapped<int?>? holderId,
     Wrapped<GenerationAttempt?>? lastAttempt,
@@ -7967,6 +8032,7 @@ extension $ReportReadResultExtension on ReportReadResult {
     Wrapped<String?>? status,
   }) {
     return ReportReadResult(
+      canRetry: (canRetry != null ? canRetry.value : this.canRetry),
       generatedAt: (generatedAt != null ? generatedAt.value : this.generatedAt),
       holderId: (holderId != null ? holderId.value : this.holderId),
       lastAttempt: (lastAttempt != null ? lastAttempt.value : this.lastAttempt),
@@ -8699,7 +8765,6 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
 @JsonSerializable(explicitToJson: true)
 class TaskEditRequest {
   const TaskEditRequest({
-    this.assigneeUserIds,
     this.detail,
     required this.endTime,
     required this.name,
@@ -8712,8 +8777,6 @@ class TaskEditRequest {
   static const toJsonFactory = _$TaskEditRequestToJson;
   Map<String, dynamic> toJson() => _$TaskEditRequestToJson(this);
 
-  @JsonKey(name: 'assigneeUserIds', defaultValue: <int>[])
-  final List<int>? assigneeUserIds;
   @JsonKey(name: 'detail')
   final String? detail;
   @JsonKey(name: 'endTime')
@@ -8728,11 +8791,6 @@ class TaskEditRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is TaskEditRequest &&
-            (identical(other.assigneeUserIds, assigneeUserIds) ||
-                const DeepCollectionEquality().equals(
-                  other.assigneeUserIds,
-                  assigneeUserIds,
-                )) &&
             (identical(other.detail, detail) ||
                 const DeepCollectionEquality().equals(other.detail, detail)) &&
             (identical(other.endTime, endTime) ||
@@ -8754,7 +8812,6 @@ class TaskEditRequest {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(assigneeUserIds) ^
       const DeepCollectionEquality().hash(detail) ^
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(name) ^
@@ -8764,14 +8821,12 @@ class TaskEditRequest {
 
 extension $TaskEditRequestExtension on TaskEditRequest {
   TaskEditRequest copyWith({
-    List<int>? assigneeUserIds,
     String? detail,
     DateTime? endTime,
     String? name,
     DateTime? startTime,
   }) {
     return TaskEditRequest(
-      assigneeUserIds: assigneeUserIds ?? this.assigneeUserIds,
       detail: detail ?? this.detail,
       endTime: endTime ?? this.endTime,
       name: name ?? this.name,
@@ -8780,16 +8835,12 @@ extension $TaskEditRequestExtension on TaskEditRequest {
   }
 
   TaskEditRequest copyWithWrapped({
-    Wrapped<List<int>?>? assigneeUserIds,
     Wrapped<String?>? detail,
     Wrapped<DateTime>? endTime,
     Wrapped<String>? name,
     Wrapped<DateTime>? startTime,
   }) {
     return TaskEditRequest(
-      assigneeUserIds: (assigneeUserIds != null
-          ? assigneeUserIds.value
-          : this.assigneeUserIds),
       detail: (detail != null ? detail.value : this.detail),
       endTime: (endTime != null ? endTime.value : this.endTime),
       name: (name != null ? name.value : this.name),

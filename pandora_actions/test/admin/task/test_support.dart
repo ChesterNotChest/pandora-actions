@@ -130,13 +130,16 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
   /// 列表读取请求过的偏移量（判断是否重复请求同一页）。
   final List<int> listOffsets = <int>[];
 
+  /// 最近一次列表查询条件（用于断言关键字按原查询下发，未被页内改写）。
+  TaskListQuery? lastQuery;
+
   /// 非空时所有操作都等待它完成 —— 用于过期响应/销毁后回包的测试。
   Completer<void>? gate;
 
-  /// 写操作的补充说明（例如「缺少审核人，任务保持待审核」）。
+  /// 写操作的补充说明。
   String? createNotice;
 
-  /// 重新提交后的状态（服务端按审核起始层判定）。
+  /// 重新提交后的状态（服务端按创建者当前职位判定，仅最高层免审核）。
   TaskStatus resubmitOutcome = TaskStatus.pendingReview;
 
   /// 模拟服务端违约：一般编辑也返回状态变化。
@@ -147,17 +150,29 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
   /// 违约时一般编辑返回的状态。
   TaskStatus updateStatusOverride = TaskStatus.ongoing;
 
-  /// 审核起始层判定所需的时间基准。
+  /// 测试中的任务时间基准。
   DateTime now = DateTime(2026, 9, 1, 9);
 
   int _seq = 0;
 
-  Future<void> _before(String operation) async {
+  Future<Object?> _before(
+    String operation, {
+    bool deferConfirmedWrite = false,
+  }) async {
     calls.add(operation);
     final Completer<void>? pending = gate;
     if (pending != null) await pending.future;
     final Object? failure = failures[operation];
-    if (failure != null) throw failure;
+    if (failure != null) {
+      // 部分写入/写入已确认的失败发生在服务端接受第一阶段之后：先应用状态，
+      // 再抛出，才能让控制器用真实基线继续重试。
+      final bool deferred =
+          deferConfirmedWrite &&
+          failure is TaskFailure &&
+          (failure.partialSaved || failure.writeConfirmed);
+      if (!deferred) throw failure;
+    }
+    return failure;
   }
 
   int _indexOf(String taskId) {
@@ -207,6 +222,7 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
     required int limit,
   }) async {
     await _before('list');
+    lastQuery = query;
     listOffsets.add(offset);
     final List<TaskView> filtered = _sorted(
       tasks.where((TaskView t) => !t.logicallyDeleted && query.matches(t)),
@@ -258,17 +274,40 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
 
   @override
   Future<TaskMutationResult> updateTask(String taskId, TaskDraft draft) async {
-    await _before('update');
+    final Object? deferredFailure = await _before(
+      'update',
+      deferConfirmedWrite: true,
+    );
     final int index = _indexOf(taskId);
     final TaskView current = tasks[index];
-    // 一般编辑只改内容：状态保持不变（这与 backend--task 的合同一致）。
+    // partialSaved 表示内容阶段已保存、关联人阶段失败：基线只应用内容，
+    // 保留旧关联人，才能验证「下一步只重试关联人」。writeConfirmed 则表示
+    // 两个阶段都已发出，只是刷新失败。
+    final bool assigneesFailed =
+        deferredFailure is TaskFailure && deferredFailure.partialSaved;
     final TaskView next = current.copyWith(
       name: draft.name.trim(),
       detail: draft.detail,
       startAt: draft.startAt,
       endAt: draft.endAt,
-      relatedUsers: _relatedOf(draft),
+      relatedUsers: assigneesFailed ? current.relatedUsers : _relatedOf(draft),
       status: updateReturnsStatusChange ? updateStatusOverride : current.status,
+    );
+    tasks[index] = next;
+    if (deferredFailure != null) throw deferredFailure;
+    return TaskMutationResult(task: next);
+  }
+
+  @override
+  Future<TaskMutationResult> replaceAssignees(
+    String taskId,
+    List<String> relatedUserIds,
+  ) async {
+    await _before('assignees');
+    final int index = _indexOf(taskId);
+    final TaskView current = tasks[index];
+    final TaskView next = current.copyWith(
+      relatedUsers: relatedUserIds.map(_personOf).toList(growable: false),
     );
     tasks[index] = next;
     return TaskMutationResult(task: next);
@@ -279,18 +318,24 @@ class FakeAdminTaskRepository implements AdminTaskRepository {
     String taskId,
     TaskDraft draft,
   ) async {
-    await _before('resubmit');
+    final Object? deferredFailure = await _before(
+      'resubmit',
+      deferConfirmedWrite: true,
+    );
     final int index = _indexOf(taskId);
     final TaskView current = tasks[index];
+    final bool assigneesFailed =
+        deferredFailure is TaskFailure && deferredFailure.partialSaved;
     final TaskView next = current.copyWith(
       name: draft.name.trim(),
       detail: draft.detail,
       startAt: draft.startAt,
       endAt: draft.endAt,
-      relatedUsers: _relatedOf(draft),
+      relatedUsers: assigneesFailed ? current.relatedUsers : _relatedOf(draft),
       status: resubmitOutcome,
     );
     tasks[index] = next;
+    if (deferredFailure != null) throw deferredFailure;
     return TaskMutationResult(task: next);
   }
 

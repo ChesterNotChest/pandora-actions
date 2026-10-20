@@ -123,7 +123,7 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
-    public Page<TaskListRow> findSummariesFiltered(Collection<TaskStatus> statuses,
+    public Page<TaskListRow> findSummaryRowsFiltered(Collection<TaskStatus> statuses,
                                             TaskStatus firstStatus,
                                             String keyword,
                                             LocalDateTime rangeStart,
@@ -132,21 +132,54 @@ final class FakeTaskRepository implements TaskRepository {
                                             Collection<Long> creatorIds,
                                             Collection<Long> associatedUserIds,
                                             Pageable pageable) {
-        Collection<Long> taskIds = associatedTaskIds.apply(associatedUserIds);
-        String wanted = keyword == null ? null : keyword.toLowerCase();
+        Collection<Long> taskIds = associatedUserIds.isEmpty()
+                ? List.of()
+                : associatedTaskIds.apply(associatedUserIds);
         List<Task> selected = store.values().stream()
                 .filter(task -> !task.isDisabled())
                 .filter(task -> statuses.contains(task.getStatus()))
                 .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
-                .filter(task -> wanted == null
-                        || task.getName().toLowerCase().contains(wanted)
-                        || (task.getDetail() != null
-                        && task.getDetail().toLowerCase().contains(wanted)))
-                .filter(task -> rangeStart == null || !task.getEndTime().isBefore(rangeStart))
-                .filter(task -> rangeEnd == null || !task.getStartTime().isAfter(rangeEnd))
+                .filter(task -> matchesKeyword(task, keyword))
+                .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))
                 .toList();
         return toPage(selected, pageable).map(TaskListRow::of);
+    }
+
+    @Override
+    public Page<Task> findSummariesFilteredOrderedBy(Collection<TaskStatus> statuses,
+                                                     TaskStatus firstStatus,
+                                                     String keyword,
+                                                     LocalDateTime rangeStart,
+                                                     LocalDateTime rangeEnd,
+                                                     Pageable pageable) {
+        return toPage(select(statuses, null, null, firstStatus, keyword, rangeStart, rangeEnd), pageable);
+    }
+
+    @Override
+    public Page<Task> findSummariesForCreatorsFilteredOrderedBy(Collection<TaskStatus> statuses,
+                                                                TaskStatus firstStatus,
+                                                                Collection<Long> creatorIds,
+                                                                String keyword,
+                                                                LocalDateTime rangeStart,
+                                                                LocalDateTime rangeEnd,
+                                                                Pageable pageable) {
+        return toPage(select(statuses, creatorIds, null, firstStatus, keyword, rangeStart, rangeEnd), pageable);
+    }
+
+    @Override
+    public Page<Task> findSummariesForVisibilityFilteredOrderedBy(Collection<TaskStatus> statuses,
+                                                                  TaskStatus firstStatus,
+                                                                  Collection<Long> creatorIds,
+                                                                  Collection<Long> associatedUserIds,
+                                                                  String keyword,
+                                                                  LocalDateTime rangeStart,
+                                                                  LocalDateTime rangeEnd,
+                                                                  Pageable pageable) {
+        Collection<Long> taskIds = associatedUserIds.isEmpty()
+                ? List.of()
+                : associatedTaskIds.apply(associatedUserIds);
+        return toPage(select(statuses, creatorIds, taskIds, firstStatus, keyword, rangeStart, rangeEnd), pageable);
     }
 
     @Override
@@ -213,12 +246,41 @@ final class FakeTaskRepository implements TaskRepository {
                               Collection<Long> creatorIds,
                               Collection<Long> associatedTaskIds,
                               TaskStatus firstStatus) {
+        return select(statuses, creatorIds, associatedTaskIds, firstStatus, null, null, null);
+    }
+
+    private List<Task> select(Collection<TaskStatus> statuses,
+                              Collection<Long> creatorIds,
+                              Collection<Long> associatedTaskIds,
+                              TaskStatus firstStatus,
+                              String keyword,
+                              LocalDateTime rangeStart,
+                              LocalDateTime rangeEnd) {
         return store.values().stream()
                 .filter(task -> !task.isDisabled())
                 .filter(task -> statuses.contains(task.getStatus()))
                 .filter(task -> visibleByFacts(task, creatorIds, associatedTaskIds))
+                .filter(task -> matchesKeyword(task, keyword))
+                .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))
                 .toList();
+    }
+
+    private static boolean matchesKeyword(Task task, String keyword) {
+        if (keyword == null) {
+            return true;
+        }
+        String needle = keyword.toLowerCase(java.util.Locale.ROOT);
+        return task.getName().toLowerCase(java.util.Locale.ROOT).contains(needle)
+                || (task.getDetail() != null
+                && task.getDetail().toLowerCase(java.util.Locale.ROOT).contains(needle));
+    }
+
+    private static boolean intersectsRange(Task task, LocalDateTime rangeStart, LocalDateTime rangeEnd) {
+        if (rangeStart == null) {
+            return true;
+        }
+        return !task.getStartTime().isAfter(rangeEnd) && !task.getEndTime().isBefore(rangeStart);
     }
 
     /** 创建者一侧与关联人一侧取并集，与生产查询里的 OR 条件对应。 */

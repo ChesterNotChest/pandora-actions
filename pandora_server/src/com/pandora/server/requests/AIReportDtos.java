@@ -8,7 +8,9 @@ import java.time.LocalDateTime;
  *
  * <p>读取结果把三件事分开表达：<b>缺席</b>、<b>既有报告</b>、<b>最近一次
  * 生成的结果</b>。旧报告与「本次生成失败」因此不会混为一谈 —— 旧报告照它
- * 自己的报告日期可读，本次失败照实呈现。
+ * 自己的报告日期可读，本次失败照实呈现。{@code canRetry} 是服务端按
+ * 「本人 + 东八区今天 + 最近一次真实 FAILED + 当前仍有原文」派生的只读
+ * 资格，客户端不能提交或改写。
  */
 public final class AIReportDtos {
 
@@ -34,7 +36,7 @@ public final class AIReportDtos {
     /** 最近一次生成尝试的结局。 */
     public enum GenerationOutcome {
 
-        /** 已开始生成，尚未得到最终结果。 */
+        /** 生成正在进行，尚未产生成功或失败结果。 */
         IN_PROGRESS,
 
         /** 生成成功并落库。 */
@@ -61,6 +63,11 @@ public final class AIReportDtos {
      */
     public record GenerationAttempt(String outcome, String reason, LocalDateTime at) {
 
+        /** 生成中。 */
+        public static GenerationAttempt inProgress() {
+            return new GenerationAttempt(GenerationOutcome.IN_PROGRESS.value(), null, LocalDateTime.now());
+        }
+
         /** 成功。 */
         public static GenerationAttempt succeeded() {
             return new GenerationAttempt(GenerationOutcome.SUCCEEDED.value(), null, LocalDateTime.now());
@@ -86,6 +93,7 @@ public final class AIReportDtos {
      * @param report     报告内容；缺席时为 {@code null}
      * @param generatedAt 该份报告的生成时间（最近一次成功的落库时间）；缺席时为 {@code null}
      * @param lastAttempt 该持有者该日期最近一次生成尝试；没有尝试过时为 {@code null}
+     * @param canRetry   是否满足受限重试资格；只由服务端派生，不接受客户端写入
      */
     public record ReportReadResult(
             Long holderId,
@@ -93,7 +101,8 @@ public final class AIReportDtos {
             String status,
             ReportContent report,
             LocalDateTime generatedAt,
-            GenerationAttempt lastAttempt
+            GenerationAttempt lastAttempt,
+            boolean canRetry
     ) {
     }
 }

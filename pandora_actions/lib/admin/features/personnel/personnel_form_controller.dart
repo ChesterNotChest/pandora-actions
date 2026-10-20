@@ -157,7 +157,7 @@ class PersonnelFormController extends ChangeNotifier {
   void updateName(String value) =>
       _update(_values.copyWith(name: value), PersonnelField.name);
 
-  /// 变更年龄输入。
+  /// 变更年龄输入。留空在变更时保留原值，在新增时表示未填写。
   void updateAge(String value) =>
       _update(_values.copyWith(age: value), PersonnelField.age);
 
@@ -217,8 +217,8 @@ class PersonnelFormController extends ChangeNotifier {
     }
     if (!validate()) return null;
 
-    // 年龄可留空（可空口径未确认，不自行要求必填）；职位是记录的身份事实，
-    // 由 validate() 保证非空。
+    // 年龄可留空；变更时 null 由服务端保留原年龄（Q-117），新增时表示未填写。
+    // 职位是记录的身份事实，由 validate() 保证非空。
     final int? age = PersonnelValidation.parseAge(_values.age);
     final PositionName? position = _values.position;
     if (position == null) return null;

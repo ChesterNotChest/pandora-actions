@@ -61,6 +61,11 @@ public class ApiException extends RuntimeException {
         return new ApiException(ErrorCode.NOT_FOUND, "请求的团队不存在", Map.of());
     }
 
+    /** 请求的用户—团队关系不存在。文案固定，不回显标识。 */
+    public static ApiException userTeamRelationNotFound() {
+        return new ApiException(ErrorCode.NOT_FOUND, "请求的用户团队关系不存在", Map.of());
+    }
+
     /**
      * 选中的任务与本人已无有效关联。
      *

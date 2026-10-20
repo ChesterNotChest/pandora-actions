@@ -766,8 +766,8 @@ Map<String, dynamic> _$CreateRequestToJson(CreateRequest instance) =>
 
 CreateTeamRequest _$CreateTeamRequestFromJson(Map<String, dynamic> json) =>
     CreateTeamRequest(
-      deptId: (json['deptId'] as num).toInt(),
-      leaderId: (json['leaderId'] as num).toInt(),
+      deptId: (json['deptId'] as num?)?.toInt(),
+      leaderId: (json['leaderId'] as num?)?.toInt(),
       teamName: json['teamName'] as String,
     );
 
@@ -830,11 +830,21 @@ Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
   createdAt: json['createdAt'] == null
       ? null
       : DateTime.parse(json['createdAt'] as String),
+  departments:
+      (json['departments'] as List<dynamic>?)
+          ?.map((e) => DepartmentSummary.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
   mbti: json['mbti'] as String?,
   phone: json['phone'] as String?,
   position: json['position'] as String?,
   realName: json['realName'] as String?,
   status: json['status'] as String?,
+  teams:
+      (json['teams'] as List<dynamic>?)
+          ?.map((e) => TeamSummary.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
@@ -845,11 +855,13 @@ Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
 Map<String, dynamic> _$DetailToJson(Detail instance) => <String, dynamic>{
   'age': instance.age,
   'createdAt': instance.createdAt?.toIso8601String(),
+  'departments': instance.departments?.map((e) => e.toJson()).toList(),
   'mbti': instance.mbti,
   'phone': instance.phone,
   'position': instance.position,
   'realName': instance.realName,
   'status': instance.status,
+  'teams': instance.teams?.map((e) => e.toJson()).toList(),
   'updatedAt': instance.updatedAt?.toIso8601String(),
   'userId': instance.userId,
   'username': instance.username,
@@ -881,20 +893,20 @@ Map<String, dynamic> _$GenerationAttemptToJson(GenerationAttempt instance) =>
 
 GenerationResult _$GenerationResultFromJson(Map<String, dynamic> json) =>
     GenerationResult(
+      accepted: json['accepted'] as bool?,
       code: json['code'] as String?,
       report: json['report'] == null
           ? null
           : ReportView.fromJson(json['report'] as Map<String, dynamic>),
-      status: (json['status'] as num?)?.toInt(),
-      success: json['success'] as bool?,
+      state: json['state'] as String?,
     );
 
 Map<String, dynamic> _$GenerationResultToJson(GenerationResult instance) =>
     <String, dynamic>{
+      'accepted': instance.accepted,
       'code': instance.code,
       'report': instance.report?.toJson(),
-      'status': instance.status,
-      'success': instance.success,
+      'state': instance.state,
     };
 
 GoalHomeView _$GoalHomeViewFromJson(Map<String, dynamic> json) => GoalHomeView(
@@ -1282,6 +1294,7 @@ Map<String, dynamic> _$ReportContentToJson(ReportContent instance) =>
 
 ReportReadResult _$ReportReadResultFromJson(Map<String, dynamic> json) =>
     ReportReadResult(
+      canRetry: json['canRetry'] as bool?,
       generatedAt: json['generatedAt'] == null
           ? null
           : DateTime.parse(json['generatedAt'] as String),
@@ -1302,6 +1315,7 @@ ReportReadResult _$ReportReadResultFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$ReportReadResultToJson(ReportReadResult instance) =>
     <String, dynamic>{
+      'canRetry': instance.canRetry,
       'generatedAt': instance.generatedAt?.toIso8601String(),
       'holderId': instance.holderId,
       'lastAttempt': instance.lastAttempt?.toJson(),
@@ -1466,11 +1480,6 @@ Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
 
 TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
     TaskEditRequest(
-      assigneeUserIds:
-          (json['assigneeUserIds'] as List<dynamic>?)
-              ?.map((e) => (e as num).toInt())
-              .toList() ??
-          [],
       detail: json['detail'] as String?,
       endTime: DateTime.parse(json['endTime'] as String),
       name: json['name'] as String,
@@ -1479,7 +1488,6 @@ TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$TaskEditRequestToJson(TaskEditRequest instance) =>
     <String, dynamic>{
-      'assigneeUserIds': instance.assigneeUserIds,
       'detail': instance.detail,
       'endTime': instance.endTime.toIso8601String(),
       'name': instance.name,

@@ -90,7 +90,7 @@ public class Task {
     /**
      * 新建一条任务。
      *
-     * <p>状态由调用方按审核起始层判定后给出 —— 那是一次业务判定，不属于数据形状。
+     * <p>状态由调用方按创建者当前职位判定后给出 —— 那是一次业务判定，不属于数据形状。
      * 完成时间一律为 {@code null}：新建的任务不可能已经完成。
      */
     public static Task create(String name, String detail, Long creatorId,

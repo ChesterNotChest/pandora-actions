@@ -2,7 +2,9 @@ package com.pandora.server.tests;
 
 import com.pandora.server.repositories.AIReportRepository;
 import com.pandora.server.repositories.AIReportAttemptRepository;
+import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.services.ReportAttemptLog;
+import com.pandora.server.services.ReportAttemptLog.Ticket;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -15,8 +17,18 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -34,6 +46,11 @@ class ReportWriteMysqlTest {
     private static final LocalDate DAY = LocalDate.of(2026, 10, 17);
 
     private static final long HOLDER_ID = 900002L;
+
+    /** 并发 claimRetry 用例独占的持有者/日期，与其他用例的键不重叠。 */
+    private static final long CONCURRENT_CLAIM_HOLDER = 900004L;
+    private static final LocalDate CONCURRENT_CLAIM_DAY = DAY.plusDays(1);
+    private static final String OLD_FAILED_TOKEN = "old-failed-token";
 
     @Autowired
     private AIReportRepository reports;
@@ -134,14 +151,88 @@ class ReportWriteMysqlTest {
     }
 
     @Test
+    @DisplayName("真实双事务 claimRetry：恰好一个赢家，旧失败 token 与再次领取都失败")
+    void concurrentClaimRetryHasSingleWinnerAndOldTokenCannotOverwrite() throws Exception {
+        long holder = CONCURRENT_CLAIM_HOLDER;
+        LocalDate day = CONCURRENT_CLAIM_DAY;
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            // 只准备本用例独占的键；失败状态先落库，两个线程随后从同一 FAILED 起跑。
+            jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?",
+                    holder, day);
+            jdbc.update("insert into ai_report_attempt "
+                            + "(holder_id, report_date, attempt_token, outcome, failure_reason, "
+                            + "attempted_at, completed_at, disabled) "
+                            + "values (?, ?, ?, 'FAILED', '旧失败', now(6), now(6), false)",
+                    holder, day, OLD_FAILED_TOKEN);
+
+            Callable<Optional<Ticket>> claim = () -> {
+                ready.countDown();
+                if (!start.await(15, TimeUnit.SECONDS)) {
+                    throw new AssertionError("并发 claimRetry 未在 15 秒内起跑");
+                }
+                // Spring 托管的 ReportAttemptLog.beginRetry 为 REQUIRES_NEW，
+                // 两个线程各自进入独立的真实数据库事务。
+                return attemptLog.beginRetry(holder, day);
+            };
+            Future<Optional<Ticket>> first = pool.submit(claim);
+            Future<Optional<Ticket>> second = pool.submit(claim);
+            assertTrue(ready.await(15, TimeUnit.SECONDS), "两个 claimRetry 线程未就绪");
+            start.countDown();
+
+            List<Optional<Ticket>> results = List.of(
+                    first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+            List<Ticket> winners = results.stream().flatMap(Optional::stream).toList();
+            assertEquals(1, winners.size(), "同一 FAILED 只能被一个事务领取");
+            assertEquals(1L, results.stream().filter(Optional::isEmpty).count(),
+                    "另一个事务必须空手而归");
+            Ticket winner = winners.get(0);
+            assertEquals(holder, winner.holderId());
+            assertEquals(day, winner.date());
+
+            assertEquals(winner.token(), storedToken(holder, day), "数据库 token 必须是赢家");
+            assertEquals("IN_PROGRESS", storedOutcome(holder, day));
+            assertFalse(attemptLog.canRetry(holder, day));
+
+            // 领取前那次旧失败的 ticket 晚到，不能把赢家的 IN_PROGRESS 改回 FAILED。
+            assertFalse(attemptLog.record(new Ticket(holder, day, OLD_FAILED_TOKEN),
+                    GenerationAttempt.failed("旧失败晚到")));
+            assertEquals(winner.token(), storedToken(holder, day), "旧 token 不得覆盖新 token");
+            assertEquals("IN_PROGRESS", storedOutcome(holder, day), "旧失败不得覆盖新状态");
+
+            assertTrue(attemptLog.beginRetry(holder, day).isEmpty(),
+                    "IN_PROGRESS 期间不能再次领取");
+            assertEquals("IN_PROGRESS", storedOutcome(holder, day));
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS), "claimRetry executor 未退出");
+            jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?",
+                    holder, day);
+        }
+    }
+
+    private String storedToken(long holder, LocalDate day) {
+        return jdbc.queryForObject("select attempt_token from ai_report_attempt "
+                + "where holder_id = ? and report_date = ?", String.class, holder, day);
+    }
+
+    private String storedOutcome(long holder, LocalDate day) {
+        return jdbc.queryForObject("select outcome from ai_report_attempt "
+                + "where holder_id = ? and report_date = ?", String.class, holder, day);
+    }
+
+    @Test
     @DisplayName("真实独立事务：外层回滚后失败仍持久化，另一门面读取同一数据库状态")
     void failedAttemptSurvivesCallerRollbackAndFacadeReplacement() {
         long holder = 900003L;
         try {
             TransactionTemplate outer = new TransactionTemplate(transactionManager);
             outer.executeWithoutResult(status -> {
-                String token = attemptLog.begin(holder, DAY);
-                attemptLog.failed(holder, DAY, token, "模型暂不可用");
+                var token = attemptLog.begin(holder, DAY);
+                assertTrue(attemptLog.record(token, GenerationAttempt.failed("模型暂不可用")));
                 status.setRollbackOnly();
             });
 
@@ -154,12 +245,12 @@ class ReportWriteMysqlTest {
                     "select outcome from ai_report_attempt where holder_id = ? and report_date = ?",
                     String.class, holder, DAY));
 
-            String newer = attemptLog.begin(holder, DAY);
+            var newer = attemptLog.begin(holder, DAY);
             assertEquals("IN_PROGRESS", anotherInstance.last(holder, DAY).orElseThrow().outcome());
-            attemptLog.noContent(holder, DAY, newer);
+            assertTrue(attemptLog.record(newer, GenerationAttempt.noContent()));
             var noContent = anotherInstance.last(holder, DAY).orElseThrow();
             assertEquals("NO_CONTENT", noContent.outcome());
-            assertEquals(null, noContent.reason());
+            assertNull(noContent.reason());
         } finally {
             // 仅清理此测试独占键；REQUIRES_NEW 的提交不受测试外层回滚控制。
             jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?", holder, DAY);

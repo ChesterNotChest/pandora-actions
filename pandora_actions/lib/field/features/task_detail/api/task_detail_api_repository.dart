@@ -9,6 +9,10 @@ import '../task_detail_repository.dart';
 
 /// 任务详情、创建、编辑、审核、终止、逻辑删除与关联人的真实适配器。
 ///
+/// 一般编辑与关联人替换是两个端点：仅关联人变化时由控制器直接走关联人端
+/// 点，不调用内容更新，以避免无意义的内容写入；关系写入本身不触发重判或
+/// 改变任务状态（Q-89）。
+///
 /// 端点全部来自现有 controller：
 /// * `GET/POST /api/tasks`
 /// * `GET/PUT/DELETE /api/tasks/{id}`
@@ -84,6 +88,7 @@ class TaskDetailApiRepository
   @override
   Future<TaskDetailView> editTask(String taskId, TaskDetailDraft draft) async {
     final gen.TaskDetailResponse updated;
+    var contentWriteSucceeded = false;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -95,10 +100,12 @@ class TaskDetailApiRepository
             detail: _detailOrNull(draft.detail),
             startTime: draft.startAt,
             endTime: draft.deadline,
-            assigneeUserIds: _idsOf(draft.assignees),
           ),
         ),
       );
+      // invoke 返回即代表内容已由服务端接受；之后的解析失败也必须按
+      // 「已保存但无法确认/刷新」处理，不能再说内容没有写入。
+      contentWriteSucceeded = true;
       final gen.TaskSubmissionResponse result =
           FieldApiMapping.decode<gen.TaskSubmissionResponse>(
             raw,
@@ -113,10 +120,15 @@ class TaskDetailApiRepository
       }
       updated = task;
     } catch (error) {
-      // 原子提交被服务端拒绝：内容与关联人都未保存，不能标 partialSaved。
-      throw _failure(error);
+      // 第一步被服务端拒绝：没有任何内容已保存，不能标 partialSaved；
+      // 已返回 2xx 而解析失败则必须标明写入已经发生。
+      throw _writeFailure(
+        error,
+        writeSucceeded: contentWriteSucceeded,
+        message: '任务内容已保存，但保存结果无法读取；请重新读取确认后再继续。',
+      );
     }
-    return _afterContentSaved(updated);
+    return _afterContentSaved(taskId, updated, draft);
   }
 
   @override
@@ -133,6 +145,7 @@ class TaskDetailApiRepository
     TaskDetailDraft draft,
   ) async {
     final gen.TaskDetailResponse updated;
+    var contentWriteSucceeded = false;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -144,10 +157,11 @@ class TaskDetailApiRepository
             detail: _detailOrNull(draft.detail),
             startTime: draft.startAt,
             endTime: draft.deadline,
-            assigneeUserIds: _idsOf(draft.assignees),
           ),
         ),
       );
+      // 重提 2xx 后状态迁移已经发生；后续解析失败同样必须标明写入已发生。
+      contentWriteSucceeded = true;
       final gen.TaskSubmissionResponse result =
           FieldApiMapping.decode<gen.TaskSubmissionResponse>(
             raw,
@@ -162,29 +176,54 @@ class TaskDetailApiRepository
       }
       updated = task;
     } catch (error) {
-      // 重提请求本身被拒绝：任务状态/内容未提交，不能标 partialSaved。
-      throw _failure(error);
+      // 重提请求本身被拒绝：任务状态/内容未提交；已返回 2xx 而解析失败则
+      // 必须按已写入处理，不能让调用方误以为可以安全重提。
+      throw _writeFailure(
+        error,
+        writeSucceeded: contentWriteSucceeded,
+        message: '任务已重新提交，但保存结果无法读取；请重新读取确认后再继续。',
+      );
     }
-    return _afterContentSaved(updated);
+    return _afterContentSaved(taskId, updated, draft);
   }
 
-  /// 原子内容与关联人提交成功后补全显示资料；补全失败不能否认已保存事实。
+  /// 内容 PUT/POST 已成功返回后的第二段动作。
+  ///
+  /// 现有后端没有“内容 + 关联人”的原子请求，且详情补全需要再读用户姓名；
+  /// 这两步任一失败时，内容（以及重提时的状态迁移）已经落库，必须保留原始
+  /// 失败类别但显式标记 [TaskDetailFailure.partialSaved]。
   Future<TaskDetailView> _afterContentSaved(
+    String taskId,
     gen.TaskDetailResponse updated,
+    TaskDetailDraft draft,
   ) async {
+    bool assigneeStep = true;
     try {
+      final List<int> desiredAssigneeIds = _idsOf(draft.assignees);
+      assigneeStep = !_sameIds(updated.assigneeIds, desiredAssigneeIds);
+      if (assigneeStep) {
+        return await replaceAssignees(taskId, draft.assignees);
+      }
       return await _view(updated);
     } on TaskDetailFailure catch (failure) {
-      throw _partialFailure(failure);
+      // 第二阶段自己已经确认过写入（例如 2xx 后刷新失败）：不要再用
+      // 「关联人员更新未完成」覆盖它的真实结果。
+      if (failure.partialSaved) rethrow;
+      throw _partialFailure(failure, assigneeStep: assigneeStep);
     } catch (error) {
-      throw _partialFailure(_failure(error));
+      throw _partialFailure(_failure(error), assigneeStep: assigneeStep);
     }
   }
 
-  TaskDetailFailure _partialFailure(TaskDetailFailure failure) {
+  TaskDetailFailure _partialFailure(
+    TaskDetailFailure failure, {
+    required bool assigneeStep,
+  }) {
     return TaskDetailFailure(
       failure.kind,
-      message: '任务内容与关联人已保存，但详情人员信息刷新未完成，请重新读取确认。',
+      message: assigneeStep
+          ? '任务内容已保存，关联人员更新未完成，请核对后重试。'
+          : '任务内容已保存，但详情人员信息刷新未完成，请重新读取确认。',
       fieldErrors: failure.fieldErrors,
       partialSaved: true,
     );
@@ -195,6 +234,7 @@ class TaskDetailApiRepository
     String taskId,
     List<TaskPerson> assignees,
   ) async {
+    var writeSucceeded = false;
     try {
       final int id = _requireTaskId(taskId);
       final Object? raw = await api.invoke(
@@ -204,6 +244,9 @@ class TaskDetailApiRepository
           body: gen.TaskAssigneesRequest(userIds: _idsOf(assignees)),
         ),
       );
+      // 关联人端点 2xx 后关系已经写入；后续姓名读取/详情刷新失败只能报
+      // 「已保存但刷新未完成」，不能报成关联人没有更新。
+      writeSucceeded = true;
       return await _view(
         FieldApiMapping.decode<gen.TaskDetailResponse>(
           raw,
@@ -212,7 +255,11 @@ class TaskDetailApiRepository
         ),
       );
     } catch (error) {
-      throw _failure(error);
+      throw _writeFailure(
+        error,
+        writeSucceeded: writeSucceeded,
+        message: '关联人已保存，但任务详情刷新未完成；请重新读取确认。',
+      );
     }
   }
 
@@ -337,7 +384,6 @@ class TaskDetailApiRepository
             '任务 ${raw.id} 的状态 ${raw.status?.value ?? '<null>'} 未知。',
       );
     }
-    final bool? reviewerAvailable = await _reviewerAvailable(creator.position);
     return TaskDetailView(
       id: FieldApiMapping.idOf(raw.id, 'task.id'),
       name: raw.name ?? '',
@@ -360,23 +406,7 @@ class TaskDetailApiRepository
           ),
       ],
       viewerRole: role,
-      reviewerAvailable: reviewerAvailable,
     );
-  }
-
-  /// 服务端详情响应不直接给“是否存在可用审核人”。这里用同源人员目录中
-  /// 真实存在的在岗账号推导；读取失败时返回 null（未知），不伪造 false。
-  Future<bool?> _reviewerAvailable(String? creatorPosition) async {
-    final int creatorLevel = _level(creatorPosition);
-    if (creatorLevel < 0) return null;
-    try {
-      final List<gen.Summary> users = await _allUsers();
-      return users.any(
-        (gen.Summary user) => _level(user.position) > creatorLevel,
-      );
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<gen.Detail> _user(int id) async {
@@ -460,6 +490,12 @@ class TaskDetailApiRepository
     return ids;
   }
 
+  bool _sameIds(List<int>? a, List<int> b) {
+    final Set<int> left = <int>{...?a};
+    final Set<int> right = b.toSet();
+    return left.length == right.length && left.containsAll(right);
+  }
+
   String? _detailOrNull(String value) {
     final String trimmed = value.trim();
     return trimmed.isEmpty ? null : trimmed;
@@ -483,6 +519,21 @@ class TaskDetailApiRepository
     final int a = _level(actor);
     final int c = _level(creator);
     return a >= 0 && c >= 0 && a > c;
+  }
+
+  TaskDetailFailure _writeFailure(
+    Object error, {
+    required bool writeSucceeded,
+    required String message,
+  }) {
+    final TaskDetailFailure failure = _failure(error);
+    if (!writeSucceeded || failure.partialSaved) return failure;
+    return TaskDetailFailure(
+      failure.kind,
+      message: message,
+      fieldErrors: failure.fieldErrors,
+      partialSaved: true,
+    );
   }
 
   TaskDetailFailure _failure(Object error) {

@@ -21,7 +21,7 @@ public final class PasswordPolicy {
         // 规则集合，不实例化。
     }
 
-    /** 口令最短长度，按字符计。 */
+    /** 口令最短长度，沿用 String.length 的 UTF-16 代码单元口径。 */
     public static final int MIN_LENGTH = 8;
 
     /** 口令最长长度，按 UTF-8 字节计 —— BCrypt 的有效输入上限。 */
