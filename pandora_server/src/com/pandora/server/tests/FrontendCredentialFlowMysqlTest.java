@@ -20,6 +20,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.time.Clock;
@@ -62,21 +64,22 @@ class FrontendCredentialFlowMysqlTest {
         if (database == null || !database.startsWith("pandora_test")) {
             throw new IllegalStateException("Fixture cleanup requires an isolated test database");
         }
-        String ownedUsers = "select user_id from app_user where username in (?, ?)";
+        String ownedUsers = "select user_id from app_user where username in (?, ?, ?)";
         String admin = "api_admin_" + suffix;
         String staff = "api_staff_" + suffix;
+        String teamLead = "api_teamlead_" + suffix;
         new TransactionTemplate(transactions).executeWithoutResult(status -> {
-            jdbc.update("delete from task_user where user_id in (" + ownedUsers + ")", admin, staff);
-            jdbc.update("delete from task where creator_id in (" + ownedUsers + ")", admin, staff);
-            jdbc.update("delete from ai_report where holder_id in (" + ownedUsers + ")", admin, staff);
-            jdbc.update("delete from journal where creator_id in (" + ownedUsers + ")", admin, staff);
-            jdbc.update("delete from goal where creator_id in (" + ownedUsers + ")", admin, staff);
-            jdbc.update("delete from user_team where user_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from task_user where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
+            jdbc.update("delete from task where creator_id in (" + ownedUsers + ")", admin, staff, teamLead);
+            jdbc.update("delete from ai_report where holder_id in (" + ownedUsers + ")", admin, staff, teamLead);
+            jdbc.update("delete from journal where creator_id in (" + ownedUsers + ")", admin, staff, teamLead);
+            jdbc.update("delete from goal where creator_id in (" + ownedUsers + ")", admin, staff, teamLead);
+            jdbc.update("delete from user_team where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from team where team_name = ?", "接口验收团队" + suffix);
-            jdbc.update("delete from user_department where user_id in (" + ownedUsers + ")", admin, staff);
+            jdbc.update("delete from user_department where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from department where dept_name = ?", "接口验收部门" + suffix);
-            jdbc.update("delete from auth_session where user_id in (" + ownedUsers + ")", admin, staff);
-            jdbc.update("delete from app_user where username in (?, ?)", admin, staff);
+            jdbc.update("delete from auth_session where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
+            jdbc.update("delete from app_user where username in (?, ?, ?)", admin, staff, teamLead);
         });
     }
 
@@ -122,30 +125,48 @@ class FrontendCredentialFlowMysqlTest {
                 Map.of("deptName", "接口验收部门" + suffix)).path("deptId").asLong();
         ok(post("/api/user-departments").header("Authorization", admin),
                 Map.of("userId", staffId, "deptId", departmentId));
+
+        // 团队负责人按规定只能是团队长；员工 staff 只作为团队成员，不担任负责人。
+        JsonNode teamLeadCreated = ok(post("/api/users").header("Authorization", admin), Map.of(
+                "username", "api_teamlead_" + suffix, "realName", "接口验收团队长", "position", "团队长"));
+        long teamLeadId = teamLeadCreated.path("userId").asLong();
+        ok(post("/api/user-departments").header("Authorization", admin),
+                Map.of("userId", teamLeadId, "deptId", departmentId));
+
         long teamId = ok(post("/api/teams").header("Authorization", admin),
-                Map.of("teamName", "接口验收团队" + suffix, "deptId", departmentId, "leaderId", staffId)).path("teamId").asLong();
+                Map.of("teamName", "接口验收团队" + suffix, "deptId", departmentId, "leaderId", teamLeadId)).path("teamId").asLong();
         ok(post("/api/teams/" + teamId + "/members").header("Authorization", admin), Map.of("userId", staffId));
-        assertThat(ok(get("/api/teams/" + teamId).header("Authorization", admin), null).path("leaderName").asText())
-                .isEqualTo("接口验收员工");
-        assertThat(ok(get("/api/teams/" + teamId + "/members").header("Authorization", admin), null).path("total").asLong())
-                .isGreaterThanOrEqualTo(1);
+
+        JsonNode teamDetail = ok(get("/api/teams/" + teamId).header("Authorization", admin), null);
+        assertThat(teamDetail.path("leaderId").asLong()).isEqualTo(teamLeadId);
+        assertThat(teamDetail.path("leaderName").asText()).isEqualTo("接口验收团队长");
+        JsonNode teamMembers = ok(get("/api/teams/" + teamId + "/members").header("Authorization", admin), null);
+        assertThat(teamMembers.path("total").asLong()).isGreaterThanOrEqualTo(1);
+        List<Long> memberIds = new ArrayList<>();
+        teamMembers.path("items").forEach(item -> memberIds.add(item.path("userId").asLong()));
+        assertThat(memberIds).contains(staffId);
 
         long goalId = ok(post("/api/goals").header("Authorization", admin), Map.of("content", "接口验收目标")).path("id").asLong();
         assertThat(ok(get("/api/goals/" + goalId).header("Authorization", staff), null).path("content").asText()).isEqualTo("接口验收目标");
 
         String journalContent = "当天工作\n已完成接口联调\n\n未来计划\n继续验证原文保存与分析失败。";
         String today = LocalDate.now(clock).toString();
-        JsonNode journalFailure = exchange(put("/api/journals/daily").header("Authorization", staff),
-                Map.of("creatorId", staffId, "date", today, "content", journalContent), 502);
-        assertThat(journalFailure.path("success").asBoolean()).isFalse();
-        assertThat(journalFailure.path("data").path("saved").asBoolean()).isTrue();
-        assertThat(journalFailure.path("data").path("generation").path("success").asBoolean()).isFalse();
-        long journalId = journalFailure.path("data").path("journal").path("id").asLong();
+        JsonNode journalSaved = ok(put("/api/journals/daily").header("Authorization", staff),
+                Map.of("creatorId", staffId, "date", today, "content", journalContent));
+        assertThat(journalSaved.path("saved").asBoolean()).isTrue();
+        assertThat(journalSaved.path("generation").path("accepted").asBoolean()).isTrue();
+        assertThat(journalSaved.path("generation").path("state").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(journalSaved.path("generation").path("report").isNull()).isTrue();
+        long journalId = journalSaved.path("journal").path("id").asLong();
         assertThat(ok(get("/api/journals/" + journalId).header("Authorization", staff), null).path("content").asText())
                 .isEqualTo(journalContent);
-        JsonNode report = ok(get("/api/ai/reports").header("Authorization", staff), null);
+
+        // AI 配置为空时后台任务会失败；等待报告读取呈现 FAILED，而不是假设同步 502。
+        JsonNode report = awaitReportOutcome(staff, staffId, today, "FAILED", 10_000L);
         assertThat(report.path("status").asText()).isEqualTo("ABSENT");
-        assertThat(report.path("lastAttempt").isNull()).isFalse();
+        assertThat(report.path("lastAttempt").path("outcome").asText()).isEqualTo("FAILED");
+        assertThat(report.path("lastAttempt").path("reason").asText()).isNotBlank();
+        assertThat(report.path("canRetry").asBoolean()).isTrue();
 
         JsonNode submission = ok(post("/api/tasks").header("Authorization", staff), Map.of(
                 "name", "接口验收任务", "detail", "通过真实会话提交", "startTime", "2026-10-18T09:00:00", "endTime", "2026-10-19T09:00:00"));
@@ -160,5 +181,27 @@ class FrontendCredentialFlowMysqlTest {
         exchange(get("/api/profile").header("Authorization", staff), null, 401);
         ok(post("/api/auth/logout").header("Authorization", admin), null);
         exchange(get("/api/users/active-count").header("Authorization", admin), null, 401);
+    }
+
+    /**
+     * 有界等待报告后台任务的终态；每 50ms 读取一次，超时抛出带最后响应的失败。
+     * 不依赖固定长 sleep，也不把 IN_PROGRESS 当作已生成。
+     */
+    private JsonNode awaitReportOutcome(String token, long holderId, String date,
+                                        String expectedOutcome, long timeoutMillis) throws Exception {
+        long deadline = System.nanoTime() + timeoutMillis * 1_000_000L;
+        JsonNode latest = null;
+        while (System.nanoTime() < deadline) {
+            latest = ok(get("/api/ai/reports")
+                    .header("Authorization", token)
+                    .param("holderId", Long.toString(holderId))
+                    .param("date", date), null);
+            if (expectedOutcome.equals(latest.path("lastAttempt").path("outcome").asText())) {
+                return latest;
+            }
+            Thread.sleep(50L);
+        }
+        throw new AssertionError("报告未在 " + timeoutMillis + "ms 内达到 " + expectedOutcome
+                + "，最后响应=" + latest);
     }
 }

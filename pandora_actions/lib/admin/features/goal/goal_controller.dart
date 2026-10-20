@@ -1020,27 +1020,61 @@ class AdminGoalController extends ChangeNotifier {
   /// 重新读取失败时保留已确认的本地结果，并把「未能刷新」如实记录下来，
   /// 不把失败伪装成成功，也不丢弃已确认的变更。
   Future<void> _reconcilePool(int epoch) async {
-    final int limit = _pool.isEmpty
-        ? pageSize
-        : (_pool.length < pageSize ? pageSize : _pool.length);
+    // 刷新已加载窗口，而不是只取第一页：服务端已消费的位置和本地已确认的
+    // 条目都可能大于当前本地过滤后的长度（例如上游混入已归档记录、刚新建
+    // 目标）。每次最多取 100 条，避免把已加载窗口压成一个超限 size。
+    int desired = pageSize;
+    if (_poolNextOffset > desired) {
+      desired = _poolNextOffset;
+    }
+    if (_pool.length > desired) {
+      desired = _pool.length;
+    }
+    if (desired < 1) {
+      desired = 1;
+    }
+
+    final List<AdminGoal> refreshed = <AdminGoal>[];
+    final Set<String> seenIds = <String>{};
+    int consumed = 0;
+    bool hasMore = false;
+    int? total;
     try {
-      final GoalPage page = await repository.listOngoingGoals(
-        offset: 0,
-        limit: limit,
-      );
+      while (true) {
+        final int remaining = desired - consumed;
+        final int limit = remaining > 100
+            ? 100
+            : (remaining < 1 ? 1 : remaining);
+        final GoalPage page = await repository.listOngoingGoals(
+          offset: consumed,
+          limit: limit,
+        );
+        if (_poolStale(epoch)) {
+          return;
+        }
+        total = page.total ?? total;
+        hasMore = page.hasMore;
+        for (final AdminGoal goal in page.items) {
+          if (goal.isOngoing && seenIds.add(goal.id)) {
+            refreshed.add(goal);
+          }
+        }
+        // 以服务端实际返回的条数推进；本地过滤与去重不改变下一页位置。
+        consumed += page.items.length;
+        if (!page.hasMore || consumed >= desired || page.items.isEmpty) {
+          break;
+        }
+      }
       if (_poolStale(epoch)) {
         return;
       }
-      final List<AdminGoal> ongoing = page.items
-          .where((AdminGoal goal) => goal.isOngoing)
-          .toList(growable: false);
-      _cacheAll(ongoing);
+      _cacheAll(refreshed);
       _pool
         ..clear()
-        ..addAll(ongoing);
-      _poolNextOffset = page.items.length;
-      _poolHasMore = page.hasMore;
-      _poolTotal = page.total;
+        ..addAll(refreshed);
+      _poolNextOffset = consumed;
+      _poolHasMore = hasMore;
+      _poolTotal = total;
       _poolFailure = null;
       _poolMoreFailure = null;
       _poolReconcileFailure = null;

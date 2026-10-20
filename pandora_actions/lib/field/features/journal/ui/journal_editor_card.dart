@@ -223,7 +223,9 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
       banners.add(
         JournalStatusBanner(
           message: report,
-          tone: JournalBannerTone.warning,
+          tone: controller.reportGenerating
+              ? JournalBannerTone.info
+              : JournalBannerTone.warning,
           glyph: PaperGlyph.ai,
         ),
       );
@@ -360,6 +362,8 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
     switch (status) {
       case JournalSubmitStatus.saved:
         return JournalBannerTone.success;
+      case JournalSubmitStatus.reportGenerating:
+        return JournalBannerTone.info;
       case JournalSubmitStatus.reportFailed:
         return JournalBannerTone.warning;
       case JournalSubmitStatus.validationFailed:

@@ -5,6 +5,9 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.Collection;
@@ -58,6 +61,20 @@ public interface UserRepository extends LogicalRepository<User, Long> {
     boolean existsByUsername(String username);
 
     /**
+     * 对仍存在的用户行取数据库写锁。
+     *
+     * <p>无实际字段变化的 UPDATE 在 MySQL/InnoDB 上锁住目标行，在 SQLite 上取得
+     * 数据库写锁；锁由调用方事务持有到提交或回滚。不存在时影响 0 行，不创建用户，
+     * 也不把存在性暴露给调用方。
+     *
+     * @param id 用户标识
+     * @return 影响行数；0 表示不存在
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update User u set u.status = u.status where u.id = :id")
+    int lockById(@Param("id") long id);
+
+    /**
      * 按在职状态分页取人。
      *
      * <p>排序由调用方给定，且必须以唯一键（主键）兜底，见
@@ -67,6 +84,46 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      * @param pageable 分页与排序
      */
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
+
+    /**
+     * 按状态过滤与内容关键词分页取人。
+     *
+     * <p>{@code allStatuses=true} 表示 `ENABLED` 与 `DISABLED` 都纳入同一结果集；
+     * 否则只取 {@code status}。两种状态共用同一条查询、同一个关键词谓词、同一个
+     * ID 稳定排序与同一个 count 查询，不在客户端先分组再拼接。
+     *
+     * <p>关键词只匹配姓名、登录名与电话号码；三个字段之间是 OR，与状态是 AND。
+     * 调用方传入的 {@code keyword} 必须已经按字面转义（{@code !} 为 LIKE 的转义符），
+     * 空串表示不限制内容。单表读取且以主键稳定排序，结果天然按 {@code userId} 唯一。
+     *
+     * <p>显式 count 查询与内容条件保持同一口径，保证分页 {@code total} 是最终集合的
+     * 数量，而不是某个字段的命中次数。密码散列、认证信息与职位等未声明字段不参与。
+     *
+     * @param allStatuses 是否同时包含两种状态
+     * @param status      具体状态；{@code allStatuses=true} 时不参与过滤
+     * @param keyword     已转义的关键词；空串表示不限制
+     * @param pageable    分页与排序
+     */
+    @Query(value = """
+            select distinct u from User u
+            where (:allStatuses = true or u.status = :status)
+              and (:keyword = '' or
+                   lower(u.realName) like lower(concat('%', :keyword, '%')) escape '!'
+                   or lower(u.username) like lower(concat('%', :keyword, '%')) escape '!'
+                   or lower(coalesce(u.phone, '')) like lower(concat('%', :keyword, '%')) escape '!')
+            """,
+            countQuery = """
+            select count(u) from User u
+            where (:allStatuses = true or u.status = :status)
+              and (:keyword = '' or
+                   lower(u.realName) like lower(concat('%', :keyword, '%')) escape '!'
+                   or lower(u.username) like lower(concat('%', :keyword, '%')) escape '!'
+                   or lower(coalesce(u.phone, '')) like lower(concat('%', :keyword, '%')) escape '!')
+            """)
+    Page<User> findByStatusFilterAndKeyword(@Param("allStatuses") boolean allStatuses,
+                                            @Param("status") AccountStatus status,
+                                            @Param("keyword") String keyword,
+                                            Pageable pageable);
 
     /**
      * 按标识批量读取在职用户。用户姓名等跨模块只读事实由此取得，

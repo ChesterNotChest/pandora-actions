@@ -17,7 +17,6 @@ class ProfileApiRepository implements ProfileRepository {
   ProfileApiRepository(this.api);
 
   final FieldApi api;
-  ProfileUser? _cachedProfile;
 
   @override
   Future<ProfileUser> readOwnProfile() async {
@@ -26,11 +25,9 @@ class ProfileApiRepository implements ProfileRepository {
         (client, authorization) =>
             client.apiProfileGet(authorization: authorization),
       );
-      final ProfileUser user = _profile(
+      return _profile(
         FieldApiMapping.decode<gen.Detail>(raw, gen.Detail.fromJson, 'profile'),
       );
-      _cachedProfile = user;
-      return user;
     } catch (error) {
       throw _failure(error);
     }
@@ -39,42 +36,27 @@ class ProfileApiRepository implements ProfileRepository {
   @override
   Future<ProfileUser> updateOwnProfile(ProfileDraft draft) async {
     try {
-      final ProfileUser current = _cachedProfile ?? await readOwnProfile();
-      final Map<String, String> clearingErrors = <String, String>{
-        if (current.age != null && draft.ageText.trim().isEmpty)
-          'age': '年龄不能留空，请填写或保留原值。',
-        if ((current.phone ?? '').isNotEmpty && draft.phone.trim().isEmpty)
-          'phone': '电话号码不能留空，请填写或保留原值。',
-        if ((current.mbti ?? '').isNotEmpty && draft.mbti.trim().isEmpty)
-          'mbti': 'MBTI 不能留空，请填写或保留原值。',
-      };
-      if (clearingErrors.isNotEmpty) {
-        throw ProfileFailure(
-          ProfileFailureKind.validation,
-          message: '请检查标出的字段。',
-          fieldErrors: clearingErrors,
-        );
-      }
+      // Q-117 已确认：电话与 MBTI 以空串清除；年龄留空以 null 保留原值。
+      // 不能再用 cleanText/normalizedMbti 把留空转成 null —— 后端把 null 视为
+      // 「不修改」，那样会让清空动作静默变成保留。
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiProfilePut(
           authorization: authorization,
           body: gen.SelfUpdateRequest(
             realName: draft.name.trim(),
             age: draft.age,
-            phone: FieldApiMapping.cleanText(draft.phone),
-            mbti: draft.normalizedMbti,
+            phone: draft.phone.trim(),
+            mbti: draft.normalizedMbti ?? '',
           ),
         ),
       );
-      final ProfileUser updated = _profile(
+      return _profile(
         FieldApiMapping.decode<gen.Detail>(
           raw,
           gen.Detail.fromJson,
           'profile 更新结果',
         ),
       );
-      _cachedProfile = updated;
-      return updated;
     } catch (error) {
       throw _failure(error);
     }

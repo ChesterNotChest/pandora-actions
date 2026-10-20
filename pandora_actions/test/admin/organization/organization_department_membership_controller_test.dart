@@ -59,7 +59,7 @@ void main() {
       expect(fake.departmentMemberAdditions, isEmpty);
     });
 
-    test('部门老总不能维护普通成员，团队负责人可以', () async {
+    test('部门老总可维护本部门普通成员，管理员/创始人仍受职位上限拒绝', () async {
       final department = OrgDepartment(
         id: 'd1',
         name: '研发部',
@@ -84,15 +84,28 @@ void main() {
       final ordinary = await controller.addDepartmentMember(
         const DepartmentMemberAddition(departmentId: 'd1', userId: 'u-nodep'),
       );
-      expect(ordinary.isOk, isFalse);
-      expect(ordinary.fieldErrors[OrgFieldIds.member], contains('请由管理员或创始人'));
-      expect(fake.departmentMemberAdditions, isEmpty);
+      expect(ordinary.isOk, isTrue);
+      expect(fake.departmentMemberAdditions.single.userId, 'u-nodep');
 
-      final leader = await controller.addDepartmentMember(
-        const DepartmentMemberAddition(departmentId: 'd1', userId: 'u-lead2'),
+      final adminTarget = await controller.addDepartmentMember(
+        const DepartmentMemberAddition(departmentId: 'd1', userId: 'u-admin'),
       );
-      expect(leader.isOk, isTrue);
-      expect(fake.departmentMemberAdditions.single.userId, 'u-lead2');
+      expect(adminTarget.isOk, isFalse);
+      expect(adminTarget.fieldErrors[OrgFieldIds.member], contains('职位不能加入部门'));
+      expect(fake.departmentMemberAdditions, hasLength(1));
+    });
+
+    test('部门老总可维护本人负责部门下的团队成员', () async {
+      final fake = repositoryForViewer(departmentHeadViewer);
+      final controller = controllerWith(fake);
+      await controller.load();
+
+      final result = await controller.addTeamMember(
+        const MemberAddition(teamId: 't1', userId: 'u-lead2'),
+      );
+      expect(result.isOk, isTrue);
+      expect(fake.memberAdditions.single.userId, 'u-lead2');
+      expect(fake.memberAdditions.single.teamId, 't1');
     });
 
     test('团队长没有部门关系写资格', () async {
@@ -117,11 +130,11 @@ void main() {
         const NewTeamDraft(
           departmentId: 'd1',
           name: 'D 组',
-          leaderUserId: 'u-other',
+          leaderUserId: 'u-lead3',
         ),
       );
       expect(create.isOk, isFalse);
-      expect(create.departmentJoins.single.personId, 'u-other');
+      expect(create.departmentJoins.single.personId, 'u-lead3');
       expect(create.departmentJoins.single.departmentId, 'd1');
       expect(adminFake.createdTeams, isEmpty);
 
@@ -129,29 +142,37 @@ void main() {
         const TeamUpdateDraft(
           teamId: 't1',
           name: 'A 组',
-          leaderUserId: 'u-other',
+          leaderUserId: 'u-lead3',
         ),
       );
       expect(update.departmentJoins.single.departmentName, '研发部');
 
       final assign = await admin.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-other'),
+        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-lead3'),
       );
-      expect(assign.departmentJoins.single.personName, '外部己');
+      expect(assign.departmentJoins.single.personName, '队长己');
       expect(adminFake.leaderAssignments, isEmpty);
     });
 
-    test('部门老总不能为普通员工恢复部门关系', () async {
+    test('部门老总可为本人部门合法团队长恢复，但不能为高位人员恢复', () async {
       final fake = repositoryForViewer(departmentHeadViewer);
       final controller = controllerWith(fake);
       await controller.load();
 
-      final result = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-other'),
+      final legal = await controller.assignTeamLeader(
+        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-lead3'),
       );
-      expect(result.isOk, isFalse);
-      expect(result.departmentJoins, isEmpty);
+      expect(legal.isOk, isFalse);
+      expect(legal.departmentJoins.single.personId, 'u-lead3');
       expect(fake.leaderAssignments, isEmpty);
+
+      final illegal = await controller.assignTeamLeader(
+        const LeaderAssignment(teamId: 't1', leaderUserId: 'u-admin'),
+      );
+      expect(illegal.isOk, isFalse);
+      expect(illegal.fieldErrors[OrgFieldIds.leader], contains('职位不能担任团队负责人'));
+      expect(illegal.departmentJoins, isEmpty);
+      expect(fake.departmentMemberAdditions, isEmpty);
     });
 
     test('未指定/不存在团队不生成恢复项', () async {
@@ -160,7 +181,7 @@ void main() {
       await controller.load();
 
       final missing = await controller.assignTeamLeader(
-        const LeaderAssignment(teamId: 'missing', leaderUserId: 'u-other'),
+        const LeaderAssignment(teamId: 'missing', leaderUserId: 'u-lead3'),
       );
       expect(missing.isOk, isFalse);
       expect(missing.departmentJoins, isEmpty);
@@ -172,7 +193,7 @@ void main() {
       expect(emptyUser.departmentJoins, isEmpty);
     });
 
-    test('部门成员候选：排除已有成员与身份未知人员', () async {
+    test('候选先排除超出组织层级的人员，成员与负责人候选分开', () async {
       final fake = adminRepository();
       final controller = controllerWith(fake);
       await controller.load();
@@ -181,17 +202,43 @@ void main() {
 
       expect(candidates.any((person) => person.id == 'u-m1'), isFalse);
       expect(candidates.any((person) => person.id == 'u-nodep'), isTrue);
+      expect(candidates.any((person) => person.id == 'u-other'), isTrue);
+      expect(
+        candidates.any((person) => person.id == 'u-admin'),
+        isFalse,
+        reason: '管理员不能被纳入部门',
+      );
+      expect(candidates.any((person) => person.id == 'u-founder'), isFalse);
       expect(
         candidates.any((person) => person.id == 'u-unknown-role'),
         isFalse,
       );
+      expect(controller.memberCandidatesFor(teamB), isNotEmpty);
+
+      final departmentLeaders = controller.departmentLeaderCandidates;
+      expect(departmentLeaders.any((person) => person.id == 'u-head1'), isTrue);
+      expect(departmentLeaders.any((person) => person.id == 'u-head2'), isTrue);
       expect(
-        controller.leaderCandidates.any(
-          (person) => person.id == 'u-unknown-role',
-        ),
+        departmentLeaders.any((person) => person.id == 'u-lead1'),
         isFalse,
       );
-      expect(controller.memberCandidatesFor(teamB), isNotEmpty);
+      expect(departmentLeaders.any((person) => person.id == 'u-m1'), isFalse);
+      expect(
+        departmentLeaders.any((person) => person.id == 'u-admin'),
+        isFalse,
+      );
+      expect(
+        departmentLeaders.any((person) => person.id == 'u-founder'),
+        isFalse,
+      );
+
+      final teamLeaders = controller.teamLeaderCandidates;
+      expect(teamLeaders.any((person) => person.id == 'u-lead1'), isTrue);
+      expect(teamLeaders.any((person) => person.id == 'u-lead2'), isTrue);
+      expect(teamLeaders.any((person) => person.id == 'u-m1'), isFalse);
+      expect(teamLeaders.any((person) => person.id == 'u-head1'), isFalse);
+      expect(teamLeaders.any((person) => person.id == 'u-admin'), isFalse);
+      expect(teamLeaders.any((person) => person.id == 'u-founder'), isFalse);
     });
 
     test('提交时拒绝身份未知的目标人员', () async {

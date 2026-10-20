@@ -18,7 +18,8 @@ import 'task_detail_return.dart';
 /// 进度区域直接显示真实四状态而**不换算百分比**，且不出现优先级、紧急程度或职称。
 /// 状态与业务动作严格按 `backend--task` 的状态机：
 /// 待审核只由严格上级审核、已驳回只由创建者修改重提、进行中只由创建者终止、
-/// 已关闭没有任何动作；一般编辑不出现，也不改写状态。
+/// 已关闭不再编辑、重提、审核或终止，创建者仅保留逻辑删除；一般编辑不改写状态，
+/// 已驳回任务仅改关联人时保存关系而不重新提交。
 class TaskDetailBody extends StatefulWidget {
   const TaskDetailBody({
     super.key,
@@ -314,10 +315,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         _detailCard(context, view),
         _assigneesCard(context, view),
         _timelineCard(context, view),
-        if (view.availableActions.isNotEmpty ||
-            (view.status == TaskStatus.pendingReview &&
-                view.reviewerAvailable == false))
-          _actionsCard(context, view),
+        if (view.availableActions.isNotEmpty) _actionsCard(context, view),
       ],
     ];
 
@@ -533,9 +531,6 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (buttons.isNotEmpty) const PaperSectionTitle('操作'),
-          if (view.status == TaskStatus.pendingReview &&
-              view.reviewerAvailable == false)
-            Text('暂无可用审核人，请联系管理员。', style: text.body),
           if (busy) ...<Widget>[
             const SizedBox(height: AppSpace.xxs),
             Semantics(

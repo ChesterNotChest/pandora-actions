@@ -505,6 +505,31 @@ void main() {
       expect(repository.saveCount, 1);
     });
 
+    testWidgets('报告生成中但原文已保存：正文保留，保存勾灰显并提示生成中', (tester) async {
+      final FakeJournalRepository repository = FakeJournalRepository(
+        reportStateAfterSave: JournalReportState.generating,
+      );
+      await pumpJournalPage(tester, repository: repository);
+      await tester.enterText(bodyField(), '完成日志页\n等待报告');
+      await tester.pump();
+      await tapSave(tester);
+
+      expect(find.textContaining('日志已保存'), findsWidgets);
+      expect(find.textContaining('AI 报告正在生成'), findsOneWidget);
+      expect(find.text('完成日志页\n等待报告'), findsOneWidget);
+      expect(repository.storedEntryCount, 1);
+      final PaperIconButton savedButton = tester.widget<PaperIconButton>(
+        find.descendant(
+          of: saveButton(),
+          matching: find.byType(PaperIconButton),
+        ),
+      );
+      expect(savedButton.onPressed, isNull);
+      await tester.tap(saveButton(), warnIfMissed: false);
+      await pumpRouteFrames(tester);
+      expect(repository.saveCount, 1);
+    });
+
     testWidgets('未注入 repository 时如实报未连接，不显示空正文或假保存', (tester) async {
       tester.view.physicalSize = const Size(1200, 2700);
       tester.view.devicePixelRatio = 3.0;

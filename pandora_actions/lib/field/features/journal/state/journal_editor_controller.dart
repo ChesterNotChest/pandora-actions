@@ -31,7 +31,10 @@ enum JournalSubmitStatus {
   /// 原文保存成功，报告状态另行返回。
   saved,
 
-  /// 原文保存成功、AI 报告暂时无法生成（日志不回滚）。
+  /// 原文保存成功、AI 报告后台任务已受理并仍在生成。
+  reportGenerating,
+
+  /// 原文保存成功，但 AI 报告生成任务未开始/投递失败（日志不回滚）。
   reportFailed,
 
   /// 服务端拒绝本次原文（字段级文字如实反馈，草稿保留）。
@@ -75,12 +78,16 @@ class JournalSubmitOutcome {
   /// 报告失败的独立说明。
   final String? reportMessage;
 
-  /// 原文是否已保存（报告失败也算保存成功）。
+  /// 原文是否已保存（报告生成中或提交生成失败也算保存成功）。
   bool get isSaved =>
       status == JournalSubmitStatus.saved ||
+      status == JournalSubmitStatus.reportGenerating ||
       status == JournalSubmitStatus.reportFailed;
 
-  /// 报告是否失败。
+  /// 报告是否仍在后台生成。
+  bool get reportGenerating => status == JournalSubmitStatus.reportGenerating;
+
+  /// 报告是否失败（含提交生成失败）。
   bool get reportFailed => status == JournalSubmitStatus.reportFailed;
 
   @override
@@ -162,6 +169,13 @@ class JournalEditorController extends ChangeNotifier {
 
   /// 报告生成的独立说明（与保存结果分开反馈）。
   String? get reportMessage => _reportMessage;
+
+  /// 当前日志条目携带的报告状态；用于区分生成中与失败提示语气。
+  JournalReportState get reportState =>
+      _existingEntry?.reportState ?? JournalReportState.notRequested;
+
+  /// 当前是否处于「原文已保存、报告生成中」。
+  bool get reportGenerating => reportState == JournalReportState.generating;
 
   /// 最近一次提交的结果类别。
   JournalSubmitStatus? get lastSubmitStatus => _lastSubmitStatus;
@@ -429,13 +443,17 @@ class JournalEditorController extends ChangeNotifier {
         _persistDraft();
       }
       _applyReportState(result.entry);
-      if (result.reportFailed) {
+      _statusMessage = editedDuringSubmit ? '本次保存已生效，但仍有未保存修改。' : '日志已保存。';
+      if (result.reportGenerating) {
+        _lastSubmitStatus = JournalSubmitStatus.reportGenerating;
+        _reportMessage =
+            result.reportMessage ?? '日志原文已保存，AI 报告正在生成，稍后可在 AI 页查看。';
+      } else if (result.reportFailed) {
         _lastSubmitStatus = JournalSubmitStatus.reportFailed;
-        _statusMessage = editedDuringSubmit ? '本次保存已生效，但仍有未保存修改。' : '日志已保存。';
-        _reportMessage = result.reportMessage ?? 'AI 报告暂时无法生成；日志原文已保存，可在历史中查看。';
+        _reportMessage =
+            result.reportMessage ?? '日志原文已保存，但 AI 报告生成未开始；可在历史中查看原文。';
       } else {
         _lastSubmitStatus = JournalSubmitStatus.saved;
-        _statusMessage = editedDuringSubmit ? '本次保存已生效，但仍有未保存修改。' : '日志已保存。';
         _reportMessage = null;
       }
       _safeNotify();
@@ -601,10 +619,20 @@ class JournalEditorController extends ChangeNotifier {
   }
 
   void _applyReportState(JournalEntry? entry) {
-    if (entry != null && entry.hasReportFailure) {
-      _reportMessage = entry.reportMessage ?? 'AI 报告暂时无法生成；日志原文已保存，可在历史中查看。';
-    } else {
+    if (entry == null) {
       _reportMessage = null;
+      return;
+    }
+    switch (entry.reportState) {
+      case JournalReportState.generating:
+        _reportMessage =
+            entry.reportMessage ?? '日志原文已保存，AI 报告正在生成，稍后可在 AI 页查看。';
+      case JournalReportState.failed:
+        _reportMessage =
+            entry.reportMessage ?? '日志原文已保存，但 AI 报告生成未开始；可在历史中查看原文。';
+      case JournalReportState.ready:
+      case JournalReportState.notRequested:
+        _reportMessage = null;
     }
   }
 

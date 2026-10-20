@@ -4,7 +4,7 @@
 
 当前共 49 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端准入归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。两端共用的视觉标准统一归 [前端视觉标准](specs/standard--frontend-visual-style/spec.md)，员工端页眉与下拉刷新等交互归 [员工端统一交互](specs/frontend--design-language/spec.md)。
 
-本轮合并已统一权限至 backend--role-permission，报告至 backend--ai-report；旧裸名、重复权限及旧分析机制不再作为活动规格。原 frontend--field-task 已退役：全任务浏览归 frontend--field-calendar 的月周日视图，完整详情归 frontend--field-task-detail，日志入口另一面改为 frontend--field-personal-top-tasks。历史归档保持原样，具体确认和编号映射见根目录 [front_change_summary.md](../front_change_summary.md)。
+本轮合并已统一权限至 backend--role-permission，报告至 backend--ai-report；旧裸名、重复权限及旧分析机制不再作为活动规格。原 frontend--field-task 已退役：全任务浏览归 frontend--field-calendar 的月周日视图，完整详情归 frontend--field-task-detail，日志入口另一面改为 frontend--field-personal-top-tasks。历史归档保持原样，当前规则以对应主规格为准。
 
 | 规格 | 用途 |
 |---|---|

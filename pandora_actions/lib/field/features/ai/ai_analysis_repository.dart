@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/load_coordinator.dart';
 
@@ -21,14 +23,25 @@ import 'ai_copy.dart';
 /// 读取主体由服务端按 `backend--role-permission` 的 `airp.view` 判定：端口不接受
 /// 调用方指定的用户 id，页面也不提供「查询他人」入口。
 ///
-/// 端口**没有**生成动作：报告由系统在日志保存后自动触发（`backend--ai-report`），
-/// Q-95 已明确暂缓手动生成与失败重生，所以页面在结构上无法重新发起模型调用。
+/// 端口只有**一个受限生成动作**：重试服务端判定可重试的本人当日最近一次失败
+/// 生成。它不提供任意手动生成，也不接受 holder、date 或请求体；资格以读取结果
+/// 的 [AiAnalysisSnapshot.canRetry] 为准。
 abstract interface class AiAnalysisRepository {
   /// 读取 AI 分析页数据。
   ///
   /// [now] 由调用方给出，用于确定「当前自然月 / 今天」（东八区）；
   /// 实现方不得据此重新生成报告。
   Future<AiAnalysisSnapshot> load({required DateTime now});
+
+  /// 重试本人当日最近一次失败的生成。
+  ///
+  /// 只在 [AiAnalysisSnapshot.canRetry] 为 `true` 时调用。服务端按认证确定当前
+  /// 用户与今天，调用方**不**传 holder、date 或请求体；返回结果中的
+  /// [AiRetryResult.canRetry] 仍是服务端派生资格。
+  ///
+  /// 服务端拒绝重试时抛带稳定 [AppFailure.kind] 的异常（如 conflict / forbidden），
+  /// 供控制器重新读取资格；不得用空结果或旧报告冒充成功。
+  Future<AiRetryResult> retry({required DateTime now});
 }
 
 /// 未连接真实后端时的默认实现：显式失败。
@@ -46,6 +59,14 @@ class UnavailableAiAnalysisRepository implements AiAnalysisRepository {
 
   @override
   Future<AiAnalysisSnapshot> load({required DateTime now}) async {
+    throw AppFailure.backendUnavailable(
+      message: AiCopy.serviceUnavailableMessage,
+      developerDetail: detail,
+    );
+  }
+
+  @override
+  Future<AiRetryResult> retry({required DateTime now}) async {
     throw AppFailure.backendUnavailable(
       message: AiCopy.serviceUnavailableMessage,
       developerDetail: detail,
@@ -84,6 +105,29 @@ AppFailure mapAiReadFailure(Object error) {
     // 未归类失败也给出页面自己的普通文案，不把异常类名暴露给用户。
     return AppFailure.unknown(
       message: AiCopy.loadFailedFallbackMessage,
+      cause: error,
+    );
+  }
+  return failure;
+}
+
+/// 把重试动作的异常归一化为 [AppFailure]。
+///
+/// 与读取失败共用 [AppFailure] 与普通用户文案，但超时和未归类异常使用重试
+/// 自己的说明，避免把「数据加载失败」误报给一个主动重试动作。
+AppFailure mapAiRetryFailure(Object error) {
+  if (error is TimeoutException) {
+    return AppFailure.timeout(
+      code: 'TIMEOUT',
+      message: AiCopy.retryTimeoutMessage,
+      cause: error,
+      developerDetail: 'TimeoutException(${error.duration?.inSeconds ?? '?'}s)',
+    );
+  }
+  final AppFailure failure = mapAiReadFailure(error);
+  if (failure.kind == FailureKind.unknown) {
+    return AppFailure.unknown(
+      message: AiCopy.retryFailedFallbackMessage,
       cause: error,
     );
   }

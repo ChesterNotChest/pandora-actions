@@ -570,19 +570,28 @@
       "CreateRequest": {
         "properties": {
           "age": {
+            "description": "年龄，可空；提供时须为 0–150 的整数",
             "format": "int32",
+            "maximum": 150,
+            "minimum": 0,
             "type": "integer"
           },
           "mbti": {
+            "description": "MBTI 十六型之一，可空",
+            "maxLength": 4,
             "type": "string"
           },
           "phone": {
+            "description": "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符",
+            "maxLength": 32,
             "type": "string"
           },
           "position": {
             "type": "string"
           },
           "realName": {
+            "description": "姓名，必填；trim 后最多 64 个 Unicode 字符",
+            "maxLength": 64,
             "type": "string"
           },
           "username": {
@@ -677,6 +686,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
+          },
           "mbti": {
             "type": "string"
           },
@@ -691,6 +706,12 @@
           },
           "status": {
             "type": "string"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamSummary"
+            },
+            "type": "array"
           },
           "updatedAt": {
             "format": "date-time",
@@ -740,18 +761,17 @@
       },
       "GenerationResult": {
         "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
           "code": {
             "type": "string"
           },
           "report": {
             "$ref": "#/components/schemas/ReportView"
           },
-          "status": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "success": {
-            "type": "boolean"
+          "state": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -1174,6 +1194,9 @@
       },
       "ReportReadResult": {
         "properties": {
+          "canRetry": {
+            "type": "boolean"
+          },
           "generatedAt": {
             "format": "date-time",
             "type": "string"
@@ -1227,16 +1250,25 @@
       "SelfUpdateRequest": {
         "properties": {
           "age": {
+            "description": "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除",
             "format": "int32",
+            "maximum": 150,
+            "minimum": 0,
             "type": "integer"
           },
           "mbti": {
+            "description": "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 4,
             "type": "string"
           },
           "phone": {
+            "description": "电话号码；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 32,
             "type": "string"
           },
           "realName": {
+            "description": "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符",
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -1563,19 +1595,28 @@
       "UpdateRequest": {
         "properties": {
           "age": {
+            "description": "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除",
             "format": "int32",
+            "maximum": 150,
+            "minimum": 0,
             "type": "integer"
           },
           "mbti": {
+            "description": "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 4,
             "type": "string"
           },
           "phone": {
+            "description": "电话号码；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 32,
             "type": "string"
           },
           "position": {
             "type": "string"
           },
           "realName": {
+            "description": "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符",
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -1734,6 +1775,36 @@
             "required": false,
             "schema": {
               "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseReportReadResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ai-report-controller"
+        ]
+      }
+    },
+    "/api/ai/reports/retry": {
+      "post": {
+        "operationId": "retry",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           }
@@ -2931,6 +3002,30 @@
                 "type": "string"
               },
               "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rangeStart",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rangeEnd",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -4153,8 +4248,18 @@
             }
           },
           {
+            "description": "在职状态：ENABLED、DISABLED 或 ALL；缺省 ENABLED",
             "in": "query",
             "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "内容关键词：姓名/登录名/电话号码的不区分大小写字面子串；缺省或空白不限制",
+            "in": "query",
+            "name": "keyword",
             "required": false,
             "schema": {
               "type": "string"

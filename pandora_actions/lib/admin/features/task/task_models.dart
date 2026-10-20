@@ -128,40 +128,29 @@ const Object _unset = Object();
 
 /// 任务的关键内容 —— 变更后需要重新判定审核的字段集合。
 ///
-/// `backend--task`：名称、详情、关联人或起止时间发生变更时，已通过任务
-/// 重新执行一次提交判定。
+/// `backend--task`：名称、详情或起止时间变更时，已通过任务重新执行一次提交
+/// 判定；关联人变化只更新关系，不触发重判，也不改变任务状态（Q-89、
+/// `backend--task-user`）。因此关联人**不在**本类型内，另按「任何编辑改动」
+/// 比较。
 @immutable
 class TaskKeyContent {
   const TaskKeyContent({
     required this.name,
     required this.detail,
-    required this.relatedUserIds,
     required this.startAt,
     required this.endAt,
   });
 
   final String name;
   final String detail;
-  final List<String> relatedUserIds;
   final DateTime startAt;
   final DateTime endAt;
 
-  /// 关联人按集合比较：只改顺序不算关键内容变更。
   bool sameAs(TaskKeyContent other) =>
       name == other.name &&
       detail == other.detail &&
-      _sameIdSet(relatedUserIds, other.relatedUserIds) &&
       startAt == other.startAt &&
       endAt == other.endAt;
-
-  static bool _sameIdSet(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    final Set<String> left = a.toSet();
-    for (final String id in b) {
-      if (!left.contains(id)) return false;
-    }
-    return true;
-  }
 }
 
 /// 任务视图数据。
@@ -208,12 +197,10 @@ class TaskView {
   TaskSource sourceFor(String viewerId) =>
       TaskSource.derive(creatorId: creatorId, viewerId: viewerId);
 
+  /// 仅名称、详情与起止时间；关联人变化不是关键内容变更。
   TaskKeyContent get keyContent => TaskKeyContent(
     name: name,
     detail: detail,
-    relatedUserIds: relatedUsers
-        .map((TaskAssignee u) => u.userId)
-        .toList(growable: false),
     startAt: startAt,
     endAt: endAt,
   );
@@ -323,7 +310,7 @@ class TaskDraft {
     return TaskDraft(name: '', startAt: date, endAt: date);
   }
 
-  /// 由既有任务生成编辑初值：保留原始时刻，未改动时不会被判成「关键内容变更」。
+  /// 由既有任务生成编辑初值：保留原始时刻，未改动时不会被判成编辑改动。
   factory TaskDraft.fromTask(TaskView task) => TaskDraft(
     name: task.name,
     detail: task.detail,
@@ -342,13 +329,34 @@ class TaskDraft {
 
   String get trimmedName => name.trim();
 
+  /// 仅名称、详情与起止时间；关联人变化另由 [hasAnyChangesComparedTo] 覆盖。
   TaskKeyContent get keyContent => TaskKeyContent(
     name: trimmedName,
     detail: detail,
-    relatedUserIds: relatedUserIds,
     startAt: startAt,
     endAt: endAt,
   );
+
+  /// 名称、详情或起止时间是否变化 —— 只有这些字段触发已通过任务重审。
+  bool hasKeyContentChangesComparedTo(TaskView task) =>
+      !keyContent.sameAs(task.keyContent);
+
+  /// 本次编辑是否有任何已持久化字段变化（含关联人）。
+  ///
+  /// 「只改关联人」也是有效保存，但不能被当成「没有需要保存的修改」，也不能
+  /// 触发重新提交或改变任务状态（Q-89）。关联人按集合比较，只改顺序不算变化。
+  bool hasAnyChangesComparedTo(TaskView task) {
+    if (hasKeyContentChangesComparedTo(task)) return true;
+    final Set<String> original = task.relatedUsers
+        .map((TaskAssignee person) => person.userId)
+        .toSet();
+    final Set<String> current = relatedUserIds.toSet();
+    return original.length != current.length || !original.containsAll(current);
+  }
+
+  /// 是否只改了关联人：只替换关系，不重写内容、不触发重审。
+  bool hasOnlyAssigneeChangesComparedTo(TaskView task) =>
+      !hasKeyContentChangesComparedTo(task) && hasAnyChangesComparedTo(task);
 
   /// 未保存编辑指纹：刷新时据此判断「本地是否有改动」。
   String get fingerprint => <String>[
@@ -426,8 +434,10 @@ enum TaskStatusFilter {
 
 /// 任务列表查询条件（应用层查询定义，不是请求 DTO）。
 ///
-/// [matches] 是**过滤定义**本身：真实适配层把它翻译成服务端过滤条件，
-/// 测试替身直接复用它，因此两端不会出现两套过滤口径。
+/// [matches] 与后端 `keyword` 过滤同口径：状态为 AND；关键字去除首尾空白后
+/// 仅对任务名称、详情做字面且大小写不敏感的 OR 匹配，不含创建者姓名。
+/// 真实适配层把同一条件翻译成服务端查询参数，测试替身直接复用它，因此两端
+/// 不会出现两套过滤口径。
 @immutable
 class TaskListQuery {
   const TaskListQuery({this.status = TaskStatusFilter.all, this.keyword = ''});
@@ -445,11 +455,10 @@ class TaskListQuery {
 
   bool matches(TaskView task) {
     if (!status.matches(task)) return false;
-    final String keyword = normalizedKeyword;
+    final String keyword = normalizedKeyword.toLowerCase();
     if (keyword.isEmpty) return true;
-    return task.name.contains(keyword) ||
-        task.detail.contains(keyword) ||
-        task.creatorName.contains(keyword);
+    return task.name.toLowerCase().contains(keyword) ||
+        task.detail.toLowerCase().contains(keyword);
   }
 
   TaskListQuery copyWith({TaskStatusFilter? status, String? keyword}) =>
@@ -484,8 +493,7 @@ enum TaskReviewDecision {
   final TaskStatus outcome;
 }
 
-/// 写操作结果：以服务端返回的真实任务为准，[notice] 只作补充说明
-/// （例如「没有可用的审核人，任务保持待审核」）。
+/// 写操作结果：以服务端返回的真实任务为准，[notice] 只作补充说明。
 @immutable
 class TaskMutationResult {
   const TaskMutationResult({required this.task, this.notice});

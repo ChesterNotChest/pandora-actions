@@ -8,6 +8,7 @@ import 'task_rules.dart';
 /// 任务表单控制器（新建 / 一般编辑 / 重新提交共用）。
 ///
 /// - 表单模型 [TaskDraft] 没有状态字段：页面从不提交状态，一般编辑无法绕过审核；
+/// - 关联人变化是有效编辑但不是关键内容：不触发重审，也不会被当作「没有修改」；
 /// - 提交前做字段校验并给出文字与字段定位，校验不通过时**不触达** repository；
 /// - 同一动作不重复提交（提交中忽略新的触发）；
 /// - 一般编辑返回的状态若与提交前不同，按冲突如实报错（不以编辑权限绕过审核）；
@@ -27,7 +28,10 @@ class AdminTaskFormController extends ChangeNotifier {
 
   final AdminTaskRepository _repository;
   final TaskActor? _actor;
-  final TaskView? _task;
+
+  /// 当前任务基线。第一阶段写入成功后会被刷新到服务端已保存的状态，使保留
+  /// 下来的关联人草稿只重试关联人，而不会再次提交内容。
+  TaskView? _task;
 
   TaskDraft _draft;
   late final String _initialFingerprint;
@@ -41,6 +45,7 @@ class AdminTaskFormController extends ChangeNotifier {
   Map<String, String> _failureFieldErrors = const <String, String>{};
   bool _isSubmitting = false;
   bool _disposed = false;
+  bool _needsBaselineRefresh = false;
   String? _failureMessage;
   TaskMutationResult? _result;
 
@@ -72,9 +77,12 @@ class AdminTaskFormController extends ChangeNotifier {
   bool get succeeded => _result != null;
 
   /// 本次保存会走的动作（新建、一般编辑、变更重审、驳回重提）。
-  TaskEditAssessment get assessment => _task == null
-      ? assessTaskCreate(actor: _actor)
-      : assessTaskEdit(task: _task, draft: _draft, actor: _actor);
+  TaskEditAssessment get assessment {
+    final TaskView? task = _task;
+    return task == null
+        ? assessTaskCreate(actor: _actor)
+        : assessTaskEdit(task: task, draft: _draft, actor: _actor);
+  }
 
   TaskEditPlan? get plan => assessment.plan;
 
@@ -230,6 +238,18 @@ class AdminTaskFormController extends ChangeNotifier {
   Future<bool> submit() async {
     if (_disposed || _isSubmitting) return false; // 同一动作不重复提交
 
+    // 上一次写请求已确认但刷新失败：先取回真实基线，取不到就不再次写入，
+    // 避免重复提交内容或重新提交。
+    if (_needsBaselineRefresh) {
+      final bool refreshed = await _refreshSavedBaseline();
+      if (!refreshed) {
+        _failureMessage = '此前的内容已保存，但任务状态刷新失败；请重新读取任务后再试，避免重复提交内容。';
+        _failureFieldErrors = const <String, String>{};
+        notifyListeners();
+        return false;
+      }
+    }
+
     final TaskEditAssessment assessment = this.assessment;
     if (!assessment.isAllowed) {
       _failureMessage = assessment.blockedReason;
@@ -259,30 +279,51 @@ class AdminTaskFormController extends ChangeNotifier {
     try {
       final TaskMutationResult result;
       final TaskView? original = _task;
+      final bool assigneeOnly =
+          original != null && _draft.hasOnlyAssigneeChangesComparedTo(original);
       if (original == null) {
         result = await _repository.createTask(_draft);
-      } else if (assessment.plan!.intent == TaskEditIntent.generalEdit) {
+      } else if (assessment.plan!.intent == TaskEditIntent.generalEdit &&
+          assigneeOnly) {
+        // 仅关联人变化：只走关联人端点，内容 PUT/重提一次都不发。
+        result = await _repository.replaceAssignees(
+          original.id,
+          _draft.relatedUserIds,
+        );
+      } else if (assessment.plan!.intent == TaskEditIntent.generalEdit ||
+          assessment.plan!.intent == TaskEditIntent.reviseAfterPassed) {
+        // 已通过任务的关键内容变更由内容编辑端点承载：服务端在同一事务内
+        // 重新执行提交判定；/resubmit 只接受已驳回任务，不能拿来替代。
         result = await _repository.updateTask(original.id, _draft);
-        if (!_disposed &&
-            assessment.plan!.mayChangeStatus == false &&
-            result.task.status != original.status) {
-          // 一般编辑不得改写状态：若返回了状态变化，如实报冲突。
-          _failureMessage =
-              '本次修改未被接受：任务状态已在别处变化'
-              '（${original.status.label} → ${result.task.status.label}），请重新读取后再编辑。';
-          return false;
-        }
       } else {
         result = await _repository.resubmitTask(original.id, _draft);
+      }
+      if (!_disposed &&
+          original != null &&
+          assessment.plan!.mayChangeStatus == false &&
+          result.task.status != original.status) {
+        // 一般编辑不得改写状态：若返回了状态变化，如实报冲突。
+        _failureMessage =
+            '本次修改未被接受：任务状态已在别处变化'
+            '（${original.status.label} → ${result.task.status.label}），请重新读取后再编辑。';
+        return false;
       }
       if (_disposed) return false;
       _result = result;
       return true;
     } catch (error) {
       if (_disposed) return false;
+      final TaskFailure? failure = error is TaskFailure ? error : null;
+      if (failure != null && (failure.partialSaved || failure.writeConfirmed)) {
+        // 写入已确认：先取回真实基线。若草稿的所有改动都已在服务端，说明
+        // 只是展示/刷新阶段失败，可以如实按成功收尾；否则保留未提交的
+        // 关联人草稿，让下一次提交只走剩余阶段。
+        final bool fullySaved = await _recoverAfterConfirmedWrite();
+        if (fullySaved) return true;
+      }
       _failureMessage = describeTaskError(error);
-      if (error is TaskFailure) {
-        _failureFieldErrors = error.fieldErrors;
+      if (failure != null) {
+        _failureFieldErrors = failure.fieldErrors;
       }
       return false;
     } finally {
@@ -291,6 +332,50 @@ class AdminTaskFormController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// 取回已保存任务作为新基线。失败时保留草稿并标记为「写入已发生、状态未核实」，
+  /// 下一次提交会再次尝试刷新而不是直接写。
+  Future<bool> _refreshSavedBaseline() async {
+    final TaskView? current = _task;
+    if (current == null) return false;
+    try {
+      final TaskView refreshed = await _repository.readTask(current.id);
+      if (_disposed) return false;
+      _task = refreshed;
+      _needsBaselineRefresh = false;
+      return true;
+    } on Object {
+      if (!_disposed) _needsBaselineRefresh = true;
+      return false;
+    }
+  }
+
+  /// 写请求已经返回 2xx 后的收尾。
+  ///
+  /// 刷新成功时据真实任务判断草稿是否还有未保存改动：
+  /// - 没有：整次目标状态已经落库，按成功收尾（不是假报成功，而是写入已核实）；
+  /// - 有（通常只剩关联人）：把基线换成已保存状态，保留草稿；下一次提交
+  ///   只有关联人差异，仓储只会调用关联人端点。
+  /// 刷新失败时保留原始失败文字并阻止下一次写入，直到基线能重新读取。
+  Future<bool> _recoverAfterConfirmedWrite() async {
+    final TaskView? current = _task;
+    if (current == null) return false;
+    try {
+      final TaskView refreshed = await _repository.readTask(current.id);
+      if (_disposed) return false;
+      _task = refreshed;
+      _needsBaselineRefresh = false;
+      if (!_draft.hasAnyChangesComparedTo(refreshed)) {
+        _result = TaskMutationResult(task: refreshed);
+        _failureMessage = null;
+        _failureFieldErrors = const <String, String>{};
+        return true;
+      }
+    } on Object {
+      if (!_disposed) _needsBaselineRefresh = true;
+    }
+    return false;
   }
 
   @override

@@ -224,7 +224,7 @@ void main() {
     await selectPersonOption(
       tester,
       OrganizationKeys.formField(OrgFieldIds.leader),
-      '梁知行（员工）',
+      '梁知行（团队长）',
     );
     await tester.tap(find.byKey(OrganizationKeys.dialogSubmit));
     await pumpUntilKey(tester, OrganizationKeys.joinDepartment);
@@ -311,7 +311,7 @@ OrganizationOverview auditMembershipOverview() {
   const serviceMember = OrgPerson(
     id: 'u-service-1',
     name: '梁知行',
-    position: OrgPosition.employee,
+    position: OrgPosition.teamLeader,
     departmentIds: <String>{'d-service'},
   );
   const growthTeam = OrgTeam(
@@ -325,7 +325,7 @@ OrganizationOverview auditMembershipOverview() {
     id: 't-service',
     name: '企业服务设计组',
     departmentId: 'd-service',
-    leader: serviceHead,
+    leader: serviceMember,
     members: <OrgPerson>[serviceMember],
   );
   const productDepartment = OrgDepartment(

@@ -169,9 +169,12 @@ class OrganizationSummaryQueryTest {
     @Test
     @DisplayName("用户—部门关系读取只取两端标识，并按另一端排序")
     void relationEntriesSelectOnlyBothEnds() {
-        persist(new UserDepartment(77L, 3));
-        persist(new UserDepartment(77L, 4));
-        UserDepartment stopped = persist(new UserDepartment(77L, 5));
+        Department firstDepartment = persist(new Department("关系部门一", null));
+        Department secondDepartment = persist(new Department("关系部门二", null));
+        Department stoppedDepartment = persist(new Department("关系部门三", null));
+        persist(new UserDepartment(77L, firstDepartment.getDeptId()));
+        persist(new UserDepartment(77L, secondDepartment.getDeptId()));
+        UserDepartment stopped = persist(new UserDepartment(77L, stoppedDepartment.getDeptId()));
         stopped.setStatus(RecordStatus.DISABLED);
         flushAndClear();
         SqlCaptureStatementInspector.clear();
@@ -180,8 +183,8 @@ class OrganizationSummaryQueryTest {
                 userDepartmentRepository.findEntriesByUserId(77L, RecordStatus.ENABLED);
 
         assertThat(entries).containsExactly(
-                new UserDepartmentEntry(77L, 3),
-                new UserDepartmentEntry(77L, 4));
+                new UserDepartmentEntry(77L, firstDepartment.getDeptId()),
+                new UserDepartmentEntry(77L, secondDepartment.getDeptId()));
 
         String sql = selectOf("from user_department ");
         assertThat(selectListOf(sql))
@@ -191,9 +194,10 @@ class OrganizationSummaryQueryTest {
 
         SqlCaptureStatementInspector.clear();
         List<UserDepartmentEntry> byDepartment =
-                userDepartmentRepository.findEntriesByDeptId(3, RecordStatus.ENABLED);
+                userDepartmentRepository.findEntriesByDeptId(firstDepartment.getDeptId(), RecordStatus.ENABLED);
 
-        assertThat(byDepartment).containsExactly(new UserDepartmentEntry(77L, 3));
+        assertThat(byDepartment).containsExactly(
+                new UserDepartmentEntry(77L, firstDepartment.getDeptId()));
         String departmentSideSql = selectOf("from user_department ");
         assertThat(selectListOf(departmentSideSql))
                 .contains("user_id", "dept_id")

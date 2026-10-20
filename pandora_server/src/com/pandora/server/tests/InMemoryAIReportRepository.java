@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.repositories.AIReportRepository;
 import com.pandora.server.schema.AIReport;
+import com.pandora.server.schema.AccountStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +40,14 @@ class InMemoryAIReportRepository implements AIReportRepository {
         this.failure = failure;
     }
 
+    /** 测试用：把一份报告标记为逻辑停用，模拟全局逻辑删除后的存量。 */
+    void disable(Long holderId, LocalDate reportDate) {
+        AIReport report = byKey.get(key(holderId, reportDate));
+        if (report != null) {
+            EntityIds.assign(report, "status", AccountStatus.DISABLED);
+        }
+    }
+
     @Override
     public <S extends AIReport> S save(S entity) {
         if (EntityIds.read(entity, "id") == null) {
@@ -73,22 +82,26 @@ class InMemoryAIReportRepository implements AIReportRepository {
     }
 
     @Override
-    public Optional<AIReport> findByHolderIdAndReportDate(Long holderId, LocalDate reportDate) {
-        return Optional.ofNullable(byKey.get(key(holderId, reportDate)));
+    public Optional<AIReport> findByHolderIdAndReportDateAndStatus(
+            Long holderId, LocalDate reportDate, AccountStatus status) {
+        return Optional.ofNullable(byKey.get(key(holderId, reportDate)))
+                .filter(report -> report.getStatus() == status);
     }
 
     @Override
-    public List<AIReport> findByHolderIdOrderByReportDateDesc(Long holderId) {
+    public List<AIReport> findByHolderIdAndStatusOrderByReportDateDesc(Long holderId, AccountStatus status) {
         List<AIReport> found = new ArrayList<>(byKey.values().stream()
                 .filter(report -> report.getHolderId().equals(holderId))
+                .filter(report -> report.getStatus() == status)
                 .toList());
         found.sort(Comparator.comparing(AIReport::getReportDate).reversed());
         return found;
     }
 
     @Override
-    public Optional<AIReport> findFirstByHolderIdOrderByReportDateDesc(Long holderId) {
-        return findByHolderIdOrderByReportDateDesc(holderId).stream().findFirst();
+    public Optional<AIReport> findFirstByHolderIdAndStatusOrderByReportDateDesc(
+            Long holderId, AccountStatus status) {
+        return findByHolderIdAndStatusOrderByReportDateDesc(holderId, status).stream().findFirst();
     }
 
     @Override

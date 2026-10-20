@@ -23,10 +23,10 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * 任务模块的门面：控制器进入任务领域的唯一入口，并持有事务边界。
@@ -43,9 +43,6 @@ import java.util.Set;
  */
 @Service
 public class TaskService {
-
-    private static final String MISSING_REVIEWER_NOTICE =
-            "任务需要上级审核，但系统中没有可用的审核人，任务将保持待审核";
 
     private final TaskRepository repository;
     private final TaskPermission permission;
@@ -73,8 +70,8 @@ public class TaskService {
     /**
      * 创建任务。
      *
-     * <p>初值由审核起始层决定：需要审核的进入待审核，不需要的进入进行中。
-     * 「创建成功」不等于「审核通过」—— 默认所有有上级的职位创建任务都要审核。
+     * <p>初值由创建者当前职位决定：部门老总、团队长与员工进入待审核，
+     * 管理员与创始人没有更高职位，进入进行中。「创建成功」不等于「审核通过」。
      *
      * <p>可选关联人与任务创建同事务：先校验用户存在、再落任务、再写关联。
      * 校验放在落库之前，是为了让「关联端不存在则整体失败」不依赖事务回滚也能成立；
@@ -99,13 +96,9 @@ public class TaskService {
                 LocalDateTime.now(clock));
         Task saved = repository.save(created);
         taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
-
-        // 需要审核却没有人能审时，任务照旧创建并保持待审核，只把原因带回去。
-        // 不自动通过，也不降级成无审核流程 —— 那两种做法都会让审核在无人察觉时消失。
-        String notice = needsReview && !permission.hasAvailableReviewer(actorId)
-                ? MISSING_REVIEWER_NOTICE
-                : null;
-        return new TaskSubmissionResponse(toDetail(saved, actorId), notice);
+        // 审核范围只看创建者职位，不查询系统里是否存在更高的实际账号。
+        // notice 字段为响应形状保留，该路径不再生成缺审核人提示。
+        return new TaskSubmissionResponse(toDetail(saved, actorId), null);
     }
 
     // ── 读取 ─────────────────────────────────────────────────────
@@ -123,7 +116,29 @@ public class TaskService {
                                                   Collection<TaskStatus> statuses,
                                                   int page,
                                                   int size) {
+        return list(actorId, statuses, null, null, null, page, size);
+    }
+
+    /**
+     * 集合读取：状态、关键词与日期交集在同一查询内 AND，分页与 total 同源。
+     *
+     * <p>{@code keyword} 只匹配任务名称/详情；去除首尾空白后为空时不搜索。
+     * 日期区间为闭区间交集，两端必须成对出现。旧的三参数 {@link #list(long, Collection, int, int)}
+     * 仅把两个新条件留空，既有调用方不受影响。
+     */
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                  Collection<TaskStatus> statuses,
+                                                  String keyword,
+                                                  LocalDateTime rangeStart,
+                                                  LocalDateTime rangeEnd,
+                                                  int page,
+                                                  int size) {
         Paging.requireValid(page, size);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        requireValidQueryRange(rangeStart, rangeEnd);
+        boolean filtered = normalizedKeyword != null || rangeStart != null;
+
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values())
                 : List.copyOf(statuses);
@@ -139,15 +154,26 @@ public class TaskService {
 
         Page<Task> found;
         if (scope.unrestricted()) {
-            found = repository.findSummaries(boundary, pageable);
+            found = filtered
+                    ? repository.findSummariesFiltered(
+                            boundary, normalizedKeyword, rangeStart, rangeEnd, pageable)
+                    : repository.findSummaries(boundary, pageable);
         } else if (scope.associatedUserIds().isEmpty()) {
             // crt：关联人不参与放行，只按创建者收窄。
-            found = repository.findSummariesForCreators(
-                    boundary, scope.creatorIds(), pageable);
+            found = filtered
+                    ? repository.findSummariesForCreatorsFiltered(
+                            boundary, scope.creatorIds(), normalizedKeyword,
+                            rangeStart, rangeEnd, pageable)
+                    : repository.findSummariesForCreators(
+                            boundary, scope.creatorIds(), pageable);
         } else {
             // hie/slf：创建者与关联人并集在同一条 SQL 里过滤，分页与 total 同源。
-            found = repository.findSummariesForVisibility(
-                    boundary, scope.creatorIds(), scope.associatedUserIds(), pageable);
+            found = filtered
+                    ? repository.findSummariesForVisibilityFiltered(
+                            boundary, scope.creatorIds(), scope.associatedUserIds(),
+                            normalizedKeyword, rangeStart, rangeEnd, pageable)
+                    : repository.findSummariesForVisibility(
+                            boundary, scope.creatorIds(), scope.associatedUserIds(), pageable);
         }
 
         List<TaskSummaryResponse> items = found.getContent().stream()
@@ -169,25 +195,14 @@ public class TaskService {
     // ── 关联人 ───────────────────────────────────────────────────
 
     /**
-     * 任务侧改变关联人：关联写入本身不碰状态，关联人变化后再执行一次提交判定。
+     * 改变关联人只更新关联关系，不触发任务重新提交或改变任务状态。
      *
-     * <p>两件事分开是规格口径的落点：{@code backend--task-user} 要求「写入关联
-     * SHALL NOT 自行改变任务状态」，而 {@code backend--task} 要求已通过任务的
-     * 关联人变更重新执行提交判定。前者的主体是关系写入，后者的主体是任务模块的
-     * 重新判定 —— 关系写入保持状态中立，判定由任务侧在同一个事务里完成。
-     *
-     * <p>只有关联集合<b>真的</b>变了才重判：一次原样重放不该把已通过的任务送回待审核。
+     * <p>已关闭任务的关联写入由 {@link TaskUserService#replaceAssignees} 拒绝；
+     * 逻辑删除仍走独立的禁用入口，不经过这里。
      */
     @Transactional
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
-        Task task = requireTask(taskId);
-        Set<Long> before = new LinkedHashSet<>(taskUserService.listAssigneeIds(taskId));
-        List<Long> after = taskUserService.replaceAssignees(actorId, taskId, userIds);
-        boolean changed = !before.equals(new LinkedHashSet<>(after));
-
-        if (changed && task.getStatus() == TaskStatus.IN_PROGRESS) {
-            rejudgeApprovedTask(taskId, task.getCreatorId());
-        }
+        taskUserService.replaceAssignees(actorId, taskId, userIds);
         // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
         // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
         // 合法的写入连同响应一起回滚成 403。
@@ -200,11 +215,11 @@ public class TaskService {
      * <p>只有一个方向：进行中 → 待审核。不需要审核的创建者（管理员与创始人）
      * 不会再进入审核，已经待审核的也不在这里重复处理 —— 那两类路径各自已有入口。
      *
-     * @return 是否真的把任务送回了待审核；不需要审核时为 {@code false}
+     * <p>判定只看创建者当前职位，不查询是否存在更高的实际账号。
      */
-    private boolean rejudgeApprovedTask(long taskId, long creatorId) {
+    private void rejudgeApprovedTask(long taskId, long creatorId) {
         if (!reviewPolicy.requiresReview(actorFacts, creatorId)) {
-            return false;
+            return;
         }
         int updated = repository.updateStatusIfCurrent(
                 taskId, TaskStatus.IN_PROGRESS, TaskStatus.PENDING_REVIEW, null);
@@ -212,7 +227,6 @@ public class TaskService {
             // 读取与更新之间状态已变化：整次提交失败，关联写入随之回滚。
             throw ApiException.stateConflict("任务状态已变化，变更未生效");
         }
-        return true;
     }
 
     // ── 审核 ─────────────────────────────────────────────────────
@@ -245,7 +259,12 @@ public class TaskService {
         return detail(actorId, taskId);
     }
 
-    /** 逻辑删除使用任务写权限，不改变审核状态与完成时间。 */
+    /**
+     * 逻辑删除使用任务写权限，不改变审核状态与完成时间。
+     *
+     * <p>已关闭任务是生命周期终点，但仍可逻辑删除；终态约束只禁止内容、关联与
+     * 状态被改写，不扩大成禁止删除。
+     */
     @Transactional
     public void disable(long actorId, long taskId) {
         Task task = requireTaskForUpdate(taskId);
@@ -268,8 +287,7 @@ public class TaskService {
      * 普通读取后再 save 会用旧值覆盖并发提交的审核／终止结果。行锁让编辑事务与
      * 状态写入互斥；提交后的状态写入会基于新状态重新判定。
      *
-     * <p>重判为待审核时与 create/resubmit 一样返回 {@code notice}：没有可用上级账号时，
-     * 调用方需要知道任务为什么停在待审核，而不是只看到一个状态变化。
+     * <p>重判只看创建者当前职位，不查询实际上级账号，也不生成缺审核人提示。
      */
     @Transactional
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
@@ -278,8 +296,8 @@ public class TaskService {
             throw ApiException.forbidden();
         }
         if (task.getStatus() == TaskStatus.CLOSED) {
-            // 已关闭是终态。规格禁止其再次提交；改内容却不重审会留下「内容变了、
-            // 状态仍是已关闭」的中间态，故一并不放行。该解释登记在 QUESTIONS.md。
+            // 已关闭是生命周期终点：内容、关联与状态都不能再被改写。
+            // 逻辑删除走独立入口，不受这条编辑限制。
             throw ApiException.stateConflict("已关闭的任务不可再修改");
         }
         requireValidRange(request.startTime(), request.endTime());
@@ -291,25 +309,28 @@ public class TaskService {
                 request.endTime());
         repository.save(task);
 
-        boolean rejudged = contentChanged
-                && task.getStatus() == TaskStatus.IN_PROGRESS
-                && rejudgeApprovedTask(taskId, task.getCreatorId());
+        if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS) {
+            rejudgeApprovedTask(taskId, task.getCreatorId());
+        }
 
-        String notice = rejudged && !permission.hasAvailableReviewer(task.getCreatorId())
-                ? MISSING_REVIEWER_NOTICE
-                : null;
-        return new TaskSubmissionResponse(detail(actorId, taskId), notice);
+        // notice 字段为响应形状保留；关键内容变更的重判不再依赖实际上级账号。
+        return new TaskSubmissionResponse(detail(actorId, taskId), null);
     }
 
     /**
      * 驳回后修改并重新提交。
      *
-     * <p>保留同一任务标识与原文，按<b>提交时</b>创建者的职位与审核起始层重新判定去向。
+     * <p>保留同一任务标识与原文，按<b>提交时</b>创建者的当前职位重新判定去向。
      * 职位变化只影响之后的提交，不追溯改写已经通过、驳回或关闭的任务。
+     *
+     * <p><b>读取用行锁</b>：重提会改内容，随后以旧状态做条件转换。若只做普通读取，
+     * Hibernate 在条件更新前 flush 实体时会把读取到的 REJECTED 一并写回，两个并发
+     * 重提都可能通过条件更新并先后覆盖内容。先取行锁，锁后重新核对创建者与状态，
+     * 后到者读到的就是已提交的 PENDING_REVIEW，只能得到状态冲突。
      */
     @Transactional
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
-        Task task = requireTask(taskId);
+        Task task = requireTaskForUpdate(taskId);
         requireCreator(actorId, task);
         if (task.getStatus() != TaskStatus.REJECTED) {
             throw ApiException.stateConflict("只有已驳回的任务可以修改并重新提交");
@@ -330,10 +351,8 @@ public class TaskService {
             throw ApiException.stateConflict("任务状态已变化，重新提交未生效");
         }
 
-        String notice = needsReview && !permission.hasAvailableReviewer(task.getCreatorId())
-                ? MISSING_REVIEWER_NOTICE
-                : null;
-        return new TaskSubmissionResponse(detail(actorId, taskId), notice);
+        // notice 字段为响应形状保留；重新提交不再依赖实际上级账号。
+        return new TaskSubmissionResponse(detail(actorId, taskId), null);
     }
 
     // ── 终止 ─────────────────────────────────────────────────────
@@ -447,6 +466,33 @@ public class TaskService {
         if (endTime.isBefore(startTime)) {
             throw ApiException.validation("endTime", "结束时间不能早于开始时间");
         }
+    }
+
+    /**
+     * 查询日期区间：两端成对，且起始不晚于结束。
+     *
+     * <p>查询区间与任务自身的起止时间约束分开：前者是请求参数，后者是写入校验。
+     */
+    private static void requireValidQueryRange(LocalDateTime rangeStart, LocalDateTime rangeEnd) {
+        if ((rangeStart == null) != (rangeEnd == null)) {
+            throw ApiException.validation("请求参数校验失败", Map.of(
+                    "rangeStart", "rangeStart 与 rangeEnd 必须成对提供",
+                    "rangeEnd", "rangeStart 与 rangeEnd 必须成对提供"));
+        }
+        if (rangeStart != null && rangeStart.isAfter(rangeEnd)) {
+            throw ApiException.validation("请求参数校验失败", Map.of(
+                    "rangeStart", "rangeStart 不得晚于 rangeEnd",
+                    "rangeEnd", "rangeStart 不得晚于 rangeEnd"));
+        }
+    }
+
+    /** 关键词只做 trim；空串等价于不搜索。大小写归一由 SQL 的 LOWER 与本地替身共同保证。 */
+    private static String normalizeKeyword(String keyword) {
+        if (keyword == null) {
+            return null;
+        }
+        String trimmed = keyword.trim();
+        return trimmed.isEmpty() ? null : trimmed.toLowerCase(Locale.ROOT);
     }
 
     private boolean contentChanged(Task task, TaskEditRequest request) {

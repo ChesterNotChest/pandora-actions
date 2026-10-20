@@ -197,6 +197,31 @@ void main() {
         isNot(TaskDetailDraft.fromView(view)),
       );
     });
+
+    test('仅关联人变化不是关键内容变化，也不被当成没有修改', () {
+      final TaskDetailView view = buildView();
+      final TaskDetailDraft original = TaskDetailDraft.fromView(view);
+
+      expect(original.hasKeyContentChangesComparedTo(view), isFalse);
+      expect(original.hasAnyChangesComparedTo(view), isFalse);
+
+      final TaskDetailDraft assigneeOnly = original.copyWith(
+        assignees: const <TaskPerson>[TaskPerson(id: 'u2', name: '李二')],
+      );
+      expect(assigneeOnly.hasKeyContentChangesComparedTo(view), isFalse);
+      expect(assigneeOnly.hasAssigneeChangesComparedTo(view), isTrue);
+      expect(assigneeOnly.hasAnyChangesComparedTo(view), isTrue);
+      expect(assigneeOnly.hasOnlyAssigneeChangesComparedTo(view), isTrue);
+
+      final TaskDetailDraft reordered = original.copyWith(
+        assignees: original.assignees.reversed.toList(growable: false),
+      );
+      expect(reordered.hasAnyChangesComparedTo(view), isFalse);
+
+      final TaskDetailDraft contentOnly = original.copyWith(detail: '补充后的详情');
+      expect(contentOnly.hasKeyContentChangesComparedTo(view), isTrue);
+      expect(contentOnly.hasOnlyAssigneeChangesComparedTo(view), isFalse);
+    });
   });
 
   group('失败类型', () {

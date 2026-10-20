@@ -1,9 +1,11 @@
 package com.pandora.server.services;
 
+import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.requests.CreateUserDepartmentRequest;
 import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.RecordStatus;
@@ -12,6 +14,8 @@ import com.pandora.server.schema.UserDepartment;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
@@ -22,11 +26,12 @@ import java.util.Optional;
 /**
  * 用户—部门关系模块的门面。
  *
- * <p>两条容易写错、因此显式写出来的规则：
+ * <p>三条容易写错、因此显式写出来的规则：
  * <ul>
  *   <li>维护资格不沿用「用户资料编辑」权限 —— 那是另一个资源的权限，拿它来维护组织关系，
  *       等于把两件事的授权混成一件</li>
  *   <li>新增与移除都是幂等的：重复提交保持成功，而不是冲突</li>
+ *   <li>新增只校验目标职位不超过部门老总；移除不套用该上限，历史高位关系仍可清理</li>
  * </ul>
  */
 @Service
@@ -44,18 +49,22 @@ public class UserDepartmentService {
 
     private final CurrentOperatorProvider currentOperatorProvider;
 
+    private final UserLifecycleLockPort userLifecycleLock;
+
     public UserDepartmentService(UserDepartmentRepository userDepartmentRepository,
                                  DepartmentService departmentService,
                                  TeamMemberFacts teamMemberFacts,
                                  UserFacts userFacts,
                                  PermissionService permissions,
-                                 CurrentOperatorProvider currentOperatorProvider) {
+                                 CurrentOperatorProvider currentOperatorProvider,
+                                 UserLifecycleLockPort userLifecycleLock) {
         this.userDepartmentRepository = userDepartmentRepository;
         this.departmentService = departmentService;
         this.teamMemberFacts = teamMemberFacts;
         this.userFacts = userFacts;
         this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
+        this.userLifecycleLock = userLifecycleLock;
     }
 
     /**
@@ -67,7 +76,6 @@ public class UserDepartmentService {
     @Transactional(readOnly = true)
     public List<UserDepartmentEntry> readRelations(Long userId, Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        permissions.require(actor, PermissionOperation.view, PermissionResource.dept, noFacts());
         boolean hasUser = userId != null;
         boolean hasDept = deptId != null;
         if (hasUser == hasDept) {
@@ -81,49 +89,57 @@ public class UserDepartmentService {
             }
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败", fields);
         }
+        permissions.require(actor, PermissionOperation.view, PermissionResource.dept, noFacts());
         return hasUser
                 ? userDepartmentRepository.findEntriesByUserId(userId, RecordStatus.ENABLED)
                 : userDepartmentRepository.findEntriesByDeptId(deptId, RecordStatus.ENABLED);
     }
 
-    /** 新增一条归属关系；同一对标识重复提交保持成功，且存储中仍只有一条关系。 */
-    @Transactional
+    /**
+     * 新增一条归属关系；同一对标识重复或并发提交都保持成功，存储中仍只有一条关系。
+     *
+     * <p>先锁部门行，再以数据库 upsert 写入：部门锁把新增/移除与团队创建、负责人
+     * 变更、团队成员新增串行化；upsert 本身复用唯一键，跨事务并发也不会撞唯一键冒 500。
+     * 已停用的历史行由 upsert 原地恢复为 ENABLED，不新增第二行。
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserDepartmentEntry add(CreateUserDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
         requireBothEnds(request.userId(), request.deptId());
-        Department department = departmentService.requireEnabledDepartment(request.deptId());
+        boolean unconditional = requireDepartmentEditBase(actor);
+        // 字段与基准授权已完成；先锁目标用户，再锁部门，与离职/职位更新串行。
+        userLifecycleLock.lock(request.userId());
+        Department department = lockDepartmentForWrite(request.deptId(), unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
-        if (!userFacts.exists(request.userId())) {
-            throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
+        // 用户锁之后才读取职位/状态，取得的是当前事实而非锁前快照。
+        UserFact target = userFacts.findUserFact(request.userId())
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的用户不存在"));
+        if (!OrganizationPositionLimits.allowsDepartmentMember(target.role())) {
+            throw BusinessException.invalid("userId", "目标用户职位高于部门层级");
         }
-        requireDirectManagementBoundary(actor, department, request.userId());
-        Optional<UserDepartment> existing =
-                userDepartmentRepository.findByUserIdAndDeptId(request.userId(), request.deptId());
-        if (existing.isPresent()) {
-            UserDepartment relation = existing.get();
-            if (relation.getStatus() == RecordStatus.ENABLED) {
-                return toEntry(relation);
-            }
-            relation.setStatus(RecordStatus.ENABLED);
-            return toEntry(userDepartmentRepository.save(relation));
-        }
-        return toEntry(userDepartmentRepository.save(new UserDepartment(request.userId(), request.deptId())));
+        userDepartmentRepository.upsertEnabled(request.userId(), request.deptId());
+        return new UserDepartmentEntry(request.userId(), request.deptId());
     }
 
-    /** 移除一条归属关系；两端存在时，重复移除与移除不存在的关系都保持成功。 */
-    @Transactional
+    /**
+     * 移除一条归属关系；部门存在时，重复移除与移除不存在的关系都保持成功。
+     *
+     * <p>先锁部门行，再以数据库当前读确认该用户是否仍涉及该部门下的团队。团队创建、
+     * 负责人变更与团队成员新增使用同一把部门锁；等待锁期间的提交不会被旧快照漏掉。
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void remove(Long userId, Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
         requireBothEnds(userId, deptId);
-        Department department = departmentService.requireEnabledDepartment(deptId);
+        boolean unconditional = requireDepartmentEditBase(actor);
+        Department department = lockDepartmentForWrite(deptId, unconditional);
         permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
                 ownedBy(department.getLeaderId()));
         if (!userFacts.exists(userId)) {
             throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
         }
-        requireDirectManagementBoundary(actor, department, userId);
-        if (teamMemberFacts.userInvolvedInDepartmentTeams(userId, deptId)) {
+        if (teamMemberFacts.lockInvolvementInDepartmentTeams(userId, deptId)) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
                     Map.of("deptId", "移除该归属会破坏团队归属一致性"));
         }
@@ -151,6 +167,57 @@ public class UserDepartmentService {
         return userDepartmentRepository.existsByUserIdAndDeptIdAndStatus(userId, deptId, RecordStatus.ENABLED);
     }
 
+    /**
+     * 在调用方已锁定部门后，以数据库当前读确认有效归属并锁住该行。
+     *
+     * <p>团队创建/负责人变更、团队成员新增在锁住部门后调用；无实际字段变化的
+     * UPDATE 会看到等待部门锁期间已提交的插入/恢复/停用，避免旧快照把已移除的
+     * 归属当作仍有效。
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockActiveMembership(Long userId, Integer deptId) {
+        if (userId == null || deptId == null) {
+            return false;
+        }
+        return userDepartmentRepository.lockActiveByUserIdAndDeptId(
+                userId, deptId, RecordStatus.ENABLED) > 0;
+    }
+
+    /**
+     * 部门关系维护的基准资格：不读取目标部门，先按角色/矩阵拒绝。
+     *
+     * @return 是否无条件授权（管理员/创始人且矩阵 mng）；部门老总为 false，依赖目标
+     */
+    private boolean requireDepartmentEditBase(UserFact actor) {
+        PermissionCriterion criterion = permissions.criterion(
+                actor.role(), PermissionOperation.edit, PermissionResource.dept);
+        if (criterion == PermissionCriterion.stp) {
+            throw BusinessException.forbidden();
+        }
+        if (criterion == PermissionCriterion.mng) {
+            return actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER;
+        }
+        if (criterion == PermissionCriterion.crt) {
+            return false;
+        }
+        throw BusinessException.forbidden();
+    }
+
+    /** 目标依赖写入先锁部门；目标已不可用时无权者不获得 404 存在性信息。 */
+    private Department lockDepartmentForWrite(Integer deptId, boolean unconditional) {
+        if (unconditional) {
+            return departmentService.lockEnabledDepartment(deptId);
+        }
+        try {
+            return departmentService.lockEnabledDepartment(deptId);
+        } catch (BusinessException ex) {
+            if ("NOT_FOUND".equals(ex.code())) {
+                throw BusinessException.forbidden();
+            }
+            throw ex;
+        }
+    }
+
     private void requireBothEnds(Long userId, Integer deptId) {
         Map<String, String> fields = new LinkedHashMap<>();
         if (userId == null) {
@@ -161,19 +228,6 @@ public class UserDepartmentService {
         }
         if (!fields.isEmpty()) {
             throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败", fields);
-        }
-    }
-
-    /**
-     * 直接管理对象边界：部门老总只能维护本人负责部门下团队负责人的部门关系。
-     *
-     * <p>矩阵上的 {@code crt:edit:dept} 已经要求操作者就是该部门负责人；这里再收紧到
-     * 「目标用户须是该部门下属团队的负责人」。管理员与创始人不受此边界限制。
-     */
-    private void requireDirectManagementBoundary(UserFact actor, Department department, Long targetUserId) {
-        if (actor.role() == Role.DEPARTMENT_HEAD
-                && !teamMemberFacts.userLeadsTeamOfDepartment(targetUserId, department.getDeptId())) {
-            throw BusinessException.forbidden();
         }
     }
 

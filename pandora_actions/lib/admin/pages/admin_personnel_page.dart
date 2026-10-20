@@ -198,20 +198,34 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
   }
 
   /// 新增后继续分配归属：凭据已交付后再询问，取消不影响已创建的人员记录。
+  ///
+  /// 分配入口按新人员职位收敛：管理员/创始人不可纳入组织，不提供继续分配；
+  /// 部门老总只提供部门入口；团队长与员工可进入部门后再加入团队。
   Future<void> _offerContinueAssignment(Personnel created) async {
     final handler = widget.onOpenOrganization;
     if (handler == null) return;
+    final PositionName position = created.position;
+    if (position == PositionName.admin || position == PositionName.founder) {
+      return;
+    }
+    final bool departmentOnly = position == PositionName.departmentHead;
     final bool? continueAssignment = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         final text = AppTheme.text(context);
         return AlertDialog(
-          title: Text('继续分配部门与团队？', style: text.section),
+          title: Text(
+            departmentOnly ? '继续分配部门？' : '继续分配部门与团队？',
+            style: text.section,
+          ),
           content: SizedBox(
             width: 420,
             child: Text(
-              '「${created.name}」已创建。现在可以前往组织架构，把该人员加入部门；'
-              '加入部门后才能继续加入该部门下的团队。也可以稍后从人员详情进入。',
+              departmentOnly
+                  ? '「${created.name}」已创建。现在可以前往组织架构，把该人员加入部门；'
+                        '也可以稍后从人员详情进入。'
+                  : '「${created.name}」已创建。现在可以前往组织架构，把该人员加入部门；'
+                        '加入部门后才能继续加入该部门下的团队。也可以稍后从人员详情进入。',
               style: text.body,
             ),
           ),
@@ -365,7 +379,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage> {
             child: PaperTextField(
               key: const Key('personnel-search'),
               label: '搜索人员',
-              hintText: '姓名、电话或用户编号',
+              hintText: '姓名、登录名或电话',
               controller: _keywordController,
               textInputAction: TextInputAction.search,
               onFieldSubmitted: (String value) => _applyKeyword(),

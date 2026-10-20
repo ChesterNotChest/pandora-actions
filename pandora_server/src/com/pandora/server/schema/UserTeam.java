@@ -17,8 +17,9 @@ import jakarta.persistence.UniqueConstraint;
  *
  * <p>列类型与两端模块一致：用户标识是共享的 64 位整数，团队标识与团队表同为
  * 32 位无符号整数。没有创建时间列：本表不按创建时间排序或追溯起点，见
- * {@code standard--backend-data-model-common}。移除成员关系只置失效，
- * 重新加入时复活同一行；用户与团队实体本身不因移除而删除。
+ * {@code standard--backend-data-model-common}。移除成员关系按两端标识物理删除
+ * 关系行；{@code disabled} 仅用于兼容历史数据，重新加入时可由新增恢复旧行。
+ * 用户与团队实体本身不因移除成员关系而删除。
  *
  * <p>见 openspec/specs/backend--user-team/spec.md。
  */
@@ -38,7 +39,10 @@ public class UserTeam {
     @Column(name = "team_id", nullable = false, updatable = false)
     private Integer teamId;
 
-    /** 逻辑删除标记。移除成员关系即置 true，重新加入即置回 false。 */
+    /**
+     * 历史逻辑删除标记。新的成员移除不再置 true，仅保留用于兼容旧数据；
+     * 重新加入一个历史失效行时置回 false。
+     */
     @Column(name = "disabled", nullable = false)
     private boolean disabled;
 
@@ -56,12 +60,14 @@ public class UserTeam {
         return new UserTeam(userId, teamId);
     }
 
-    /** 重新加入一个曾移除的团队。 */
+    /** 重新加入一个历史失效行；新的移除路径不会留下这种行。 */
     public void enable() {
         this.disabled = false;
     }
 
-    /** 移除成员关系：只置失效，用户与团队实体保持原状。 */
+    /**
+     * 将历史行置为失效。仅用于兼容旧数据或测试，新的成员移除路径不调用此方法。
+     */
     public void disable() {
         this.disabled = true;
     }

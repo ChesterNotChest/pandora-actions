@@ -10,6 +10,7 @@ import '../organization/organization_repository.dart';
 class PersonnelAffiliation {
   const PersonnelAffiliation({
     required this.userId,
+    required this.person,
     required this.departments,
     required this.teamsLed,
     required this.teamsJoined,
@@ -31,6 +32,7 @@ class PersonnelAffiliation {
     ]..sort((a, b) => a.name.compareTo(b.name));
     return PersonnelAffiliation(
       userId: userId,
+      person: person ?? OrgPerson(id: userId, name: userId),
       departments: List<OrgDepartment>.unmodifiable(departments),
       teamsLed: snapshot.teamsLedBy(userId),
       teamsJoined: snapshot.teamsJoinedBy(userId),
@@ -39,6 +41,10 @@ class PersonnelAffiliation {
   }
 
   final String userId;
+
+  /// 目标人员在组织读取结果中的职位事实；缺失时按未知处理，不授予写入口。
+  final OrgPerson person;
+
   final List<OrgDepartment> departments;
   final List<OrgTeam> teamsLed;
   final List<OrgTeam> teamsJoined;
@@ -47,24 +53,23 @@ class PersonnelAffiliation {
   bool get isEmpty =>
       departments.isEmpty && teamsLed.isEmpty && teamsJoined.isEmpty;
 
-  /// 可进入部门成员维护：管理员/创始人任意部门；部门老总仅本人部门的团队负责人。
+  /// 可进入部门成员维护：组织范围允许，且目标人员职位不超过部门层级。
   bool canManageDepartment(OrgDepartment department) =>
-      policy.canManageDepartmentMember(department, _personFor(department));
+      policy.canAddDepartmentMember(department, person);
 
-  /// 可进入团队维护：管理员/创始人任意团队；团队长仅本人负责团队。
-  bool canManageTeam(OrgTeam team) => policy.canManageMembers(team);
+  /// 可进入团队维护：组织范围允许，且目标人员职位不超过团队层级。
+  bool canManageTeam(OrgTeam team) => policy.canAddTeamMember(team, person);
 
   /// 当前身份能否为该人员分配一个部门（用于“暂无归属”时的下一步）。
   ///
-  /// 部门老总只能维护本部门下团队负责人；人员没有部门归属但仍是这些团队的
-  /// 负责人时，才显示分配入口，避免把普通员工指向不可操作的页面。
+  /// 只按职位上限与横向组织范围判断：管理员/创始人任意部门；部门老总
+  /// 本人负责部门；团队长与员工没有部门关系写资格。管理员/创始人目标
+  /// 与未知职位不提供分配入口。
   bool get canAssignAnyDepartment {
+    if (!person.position.canBeDepartmentParticipant) return false;
     if (policy.viewer.position.isAdminLevel) return true;
     if (policy.viewer.position != OrgPosition.departmentHead) return false;
-    if (policy.ledDepartmentIds.isEmpty) return false;
-    return teamsLed.any(
-      (team) => policy.ledDepartmentIds.contains(team.departmentId),
-    );
+    return policy.ledDepartmentIds.isNotEmpty;
   }
 
   /// 该人员在部门下的角色文本。
@@ -104,13 +109,6 @@ class PersonnelAffiliation {
       if (department.id == team.departmentId) return department;
     }
     return null;
-  }
-
-  OrgPerson _personFor(OrgDepartment department) {
-    for (final member in department.members) {
-      if (member.id == userId) return member;
-    }
-    return OrgPerson(id: userId, name: userId);
   }
 
   static OrgDepartment? _departmentOfTeam(

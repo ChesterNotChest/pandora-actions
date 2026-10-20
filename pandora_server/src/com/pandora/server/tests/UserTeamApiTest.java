@@ -23,6 +23,8 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -91,9 +93,21 @@ class UserTeamApiTest {
     }
 
     @Test
+    @DisplayName("移除不存在的成员关系：404 且 code 为 NOT_FOUND")
+    void removeAbsentMemberReturnsNotFound() throws Exception {
+        doThrow(ApiException.userTeamRelationNotFound())
+                .when(userTeamService).removeMember(队长, 10, 5L);
+
+        mockMvc.perform(delete("/api/teams/10/members/5")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
     @DisplayName("按团队读取成员：分页外壳")
     void membersOfTeamArePaged() throws Exception {
-        when(userTeamService.membersOfTeam(10, 0, 20))
+        when(userTeamService.membersOfTeam(any(), eq(10), eq(0), eq(20)))
                 .thenReturn(PageResult.of(
                         List.of(new UserTeamRelationResponse(5L, 10)), 0, 20, 1));
 
@@ -108,7 +122,7 @@ class UserTeamApiTest {
     @Test
     @DisplayName("按用户读取团队：分页外壳")
     void teamsOfUserArePaged() throws Exception {
-        when(userTeamService.teamsOfUser(5L, 0, 20))
+        when(userTeamService.teamsOfUser(any(), eq(5L), eq(0), eq(20)))
                 .thenReturn(PageResult.of(
                         List.of(new UserTeamRelationResponse(5L, 10)), 0, 20, 1));
 
@@ -135,7 +149,7 @@ class UserTeamApiTest {
     @Test
     @DisplayName("团队或用户不存在：404 且 code 为 NOT_FOUND")
     void notFoundFamily() throws Exception {
-        when(userTeamService.teamsOfUser(anyLong(), anyInt(), anyInt()))
+        when(userTeamService.teamsOfUser(any(), anyLong(), anyInt(), anyInt()))
                 .thenThrow(ApiException.userNotFound());
 
         mockMvc.perform(get("/api/users/99/teams")
@@ -176,6 +190,20 @@ class UserTeamApiTest {
     @DisplayName("未认证：缺少共享凭据时 401，且不进入服务层")
     void missingActorIsUnauthenticated() throws Exception {
         mockMvc.perform(get("/api/teams/10/members"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(userTeamService);
+    }
+
+    @Test
+    @DisplayName("离职用户：认证边界拒绝，且不进入服务层")
+    void departedActorIsUnauthenticated() throws Exception {
+        when(permissions.currentActor("Bearer departed"))
+                .thenThrow(ApiException.unauthenticated());
+
+        mockMvc.perform(get("/api/users/5/teams")
+                        .header(TaskController.AUTHORIZATION_HEADER, "Bearer departed"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
 

@@ -13,9 +13,9 @@ import '../task_repository.dart';
 /// 创建者/关联人姓名与职位由用户目录解析。任务增改、审核、重提与终止均走
 /// 生成客户端已有的端点。
 ///
-/// 已知契约缺口：
-/// - 服务端没有按关键字搜索任务或候选人的端点，关键字查询显式报告缺口，
-///   不读取全量集合冒充按需分页；
+/// 已知契约边界：
+/// - 关键字与状态由服务端在同一条查询内过滤后再分页；适配器只传参并映射
+///   返回页，不读取全量集合到客户端筛选；
 /// - 一般编辑与关联人替换是两个端点，不是一次原子提交。
 class BackendAdminTaskRepository implements AdminTaskRepository {
   BackendAdminTaskRepository(this._context);
@@ -29,16 +29,13 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     required int limit,
   }) async {
     try {
-      if (query.normalizedKeyword.isNotEmpty) {
-        throw const TaskFailure(
-          TaskFailureCode.unavailable,
-          '任务搜索暂时不可用；当前可按状态筛选任务，或稍后重试。',
-        );
-      }
       final window = PageWindow.fromOffset(offset, limit);
       final data = await _context.api.invoke(
         (client, authorization) => client.apiTasksGet(
           authorization: authorization,
+          keyword: query.normalizedKeyword.isEmpty
+              ? null
+              : query.normalizedKeyword,
           status: _statuses(query.status),
           page: window.page,
           size: window.size,
@@ -140,13 +137,60 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     try {
       final id = _id(taskId, field: 'taskId');
       final current = await _detail(id);
-      final submission = await _editContent(
-        id,
-        draft,
-        resubmit: false,
+      // 关联人只走关联人端点：内容没有变化时不重写内容，既避免无意义写入，
+      // 也避免把「只改关联人」误当成可能触发重判的内容变更。
+      final bool contentChanged = _contentChanged(current, draft);
+      final TaskSubmissionResponse submission = contentChanged
+          ? await _editContent(
+              id,
+              draft,
+              resubmit: false,
+              onWriteSucceeded: () => writeSucceeded = true,
+            )
+          : TaskSubmissionResponse(task: current);
+      return await _finishMutation(
+        submission,
+        current: current,
+        draft: draft,
+        contentSaved: contentChanged,
         onWriteSucceeded: () => writeSucceeded = true,
       );
-      return await _finishMutation(submission, current: current, draft: draft);
+    } on TaskFailure catch (failure) {
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
+      rethrow;
+    } on Object catch (error) {
+      final failure = _mapFailure(error);
+      if (writeSucceeded) throw _withWriteConfirmed(failure);
+      throw failure;
+    }
+  }
+
+  @override
+  Future<TaskMutationResult> replaceAssignees(
+    String taskId,
+    List<String> relatedUserIds,
+  ) async {
+    var writeSucceeded = false;
+    try {
+      final id = _id(taskId, field: 'taskId');
+      final userIds = <int>[
+        for (final userId in relatedUserIds) _id(userId, field: 'relatedUsers'),
+      ];
+      final dynamic data = await _context.api.invoke(
+        (client, authorization) => client.apiTasksTaskIdAssigneesPut(
+          authorization: authorization,
+          taskId: id,
+          body: TaskAssigneesRequest(userIds: userIds),
+        ),
+      );
+      // 关联人端点 2xx 即代表关系已写入；后续解析/目录读取失败必须如实
+      // 报「已保存但刷新失败」，不能说数据没有变更，也不能自动重试内容。
+      writeSucceeded = true;
+      final TaskDetailResponse detail = TaskDetailResponse.fromJson(
+        asJsonMap(data),
+      );
+      final users = await _userMap();
+      return TaskMutationResult(task: _toTaskView(detail, users));
     } on TaskFailure catch (failure) {
       if (writeSucceeded) throw _withWriteConfirmed(failure);
       rethrow;
@@ -172,7 +216,13 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
         resubmit: true,
         onWriteSucceeded: () => writeSucceeded = true,
       );
-      return await _finishMutation(submission, current: current, draft: draft);
+      return await _finishMutation(
+        submission,
+        current: current,
+        draft: draft,
+        contentSaved: true,
+        onWriteSucceeded: () => writeSucceeded = true,
+      );
     } on TaskFailure catch (failure) {
       if (writeSucceeded) throw _withWriteConfirmed(failure);
       rethrow;
@@ -218,6 +268,8 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     TaskSubmissionResponse submission, {
     required TaskDetailResponse current,
     required TaskDraft draft,
+    required bool contentSaved,
+    required void Function() onWriteSucceeded,
   }) async {
     TaskDetailResponse finalDetail =
         submission.task ?? (throw _malformed('任务保存结果缺少任务详情。'));
@@ -239,10 +291,13 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
             body: TaskAssigneesRequest(userIds: after.toList(growable: false)),
           ),
         );
+        // 2xx 已确认关联人写入；解析失败也必须按「已保存但刷新失败」处理。
+        onWriteSucceeded();
       } on Object catch (error) {
-        // 内容阶段已经由 2xx 确认，第二阶段的失败是部分提交；保留原始类别/
-        // 字段，不重试、不回滚，也不把它说成「数据没有变更」。
-        throw _withPartial(_mapFailure(error));
+        // 只有内容阶段已经确认写入时才是部分提交；仅改关联人失败时数据没有
+        // 变更，不能借用 partialSaved 声称内容已保存。
+        final failure = _mapFailure(error);
+        throw contentSaved ? _withPartial(failure) : failure;
       }
       // 第二阶段也已成功；以下解析/目录/展示失败由外层标记为 writeConfirmed。
       finalDetail = TaskDetailResponse.fromJson(asJsonMap(data));
@@ -457,6 +512,15 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
 
   bool _sameIds(Set<int> a, Set<int> b) =>
       a.length == b.length && a.containsAll(b);
+
+  /// 名称、详情或起止时间是否变化。关联人变化不在此判定内：它只走关联人
+  /// 端点，不重写内容。
+  bool _contentChanged(TaskDetailResponse current, TaskDraft draft) {
+    return (current.name ?? '').trim() != draft.trimmedName ||
+        (current.detail ?? '').trim() != draft.detail.trim() ||
+        current.startTime != draft.startAt ||
+        current.endTime != draft.endAt;
+  }
 
   TaskFailure _malformed(String message) =>
       const TaskFailure(TaskFailureCode.unknown, '任务数据暂时无法读取，请稍后重试。');

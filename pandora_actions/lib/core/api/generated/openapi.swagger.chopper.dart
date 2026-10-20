@@ -115,6 +115,37 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseReportReadResult>> _apiAiReportsRetryPost({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'retry',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["ai-report-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/ai/reports/retry');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseReportReadResult, ApiResponseReportReadResult>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseLoginResult>> _apiAuthLoginPost({
     required LoginRequest? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1007,6 +1038,9 @@ final class _$Openapi extends Openapi {
   Future<Response<ApiResponsePageResultTaskSummaryResponse>> _apiTasksGet({
     String? authorization,
     List<String>? status,
+    String? keyword,
+    String? rangeStart,
+    String? rangeEnd,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1023,6 +1057,9 @@ final class _$Openapi extends Openapi {
     final Uri $url = Uri.parse('/api/tasks');
     final Map<String, dynamic> $params = <String, dynamic>{
       'status': status,
+      'keyword': keyword,
+      'rangeStart': rangeStart,
+      'rangeEnd': rangeEnd,
       'page': page,
       'size': size,
     };
@@ -1955,6 +1992,7 @@ final class _$Openapi extends Openapi {
     int? page,
     int? size,
     String? status,
+    String? keyword,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -1971,6 +2009,7 @@ final class _$Openapi extends Openapi {
       'page': page,
       'size': size,
       'status': status,
+      'keyword': keyword,
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,

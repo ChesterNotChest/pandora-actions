@@ -51,9 +51,9 @@ public interface TaskActorFacts {
      * 用户的职位层级值，越大越高：
      * 「管理员 = 创始人(3) &gt; 部门老总(2) &gt; 团队长(1) &gt; 员工(0)」。
      *
-     * <p>暴露层级值而不是只暴露比较结果，是因为「审核起始层」是一条集中配置：
-     * 它需要拿一个<em>配置里的层级</em>与<em>具体用户的层级</em>相比，
-     * 而配置里的那一端没有对应的用户可以用来调 {@link #isStrictlyHigher}。
+     * <p>暴露层级值而不是只暴露比较结果，是因为审核范围要按「创建者当前职位是否低于
+     * 最顶层」判定：需要拿具体用户的层级与最顶层比较，而最顶层没有对应的用户可以用来调
+     * {@link #isStrictlyHigher}。
      */
     int levelOf(long userId);
 
@@ -65,15 +65,6 @@ public interface TaskActorFacts {
      * 「管理员 = 创始人 &gt; 部门老总 &gt; 团队长 &gt; 员工」。
      */
     boolean isStrictlyHigher(long actorUserId, long otherUserId);
-
-    /**
-     * 系统中是否存在职位严格高于给定用户的可审核账号。
-     *
-     * <p>用于规格的「没有可用上级时任务保持待审核并明确提示原因，不自动通过」。
-     * 判据是<b>是否存在这样的账号</b>，不是「是否存在这样的职位」——
-     * 一个职位再高，没有人担任也审不了。
-     */
-    boolean existsAccountStrictlyHigherThan(long userId);
 
     /**
      * 职位严格低于给定用户的用户标识。

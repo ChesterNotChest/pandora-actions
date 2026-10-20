@@ -11,17 +11,25 @@ import 'ai_objective_stats.dart';
 /// 客观数据区 —— 任务的时间与状态、以及日志的记录情况。
 ///
 /// 只呈现读取结果与由它计算出的口径数字，页面没有任何录入、生成或写操作入口。
+/// 任务卡的月份入口只切换任务统计与完成率；日志卡继续按当前自然月与真实今天呈现。
 class AiObjectivePanel extends StatelessWidget {
-  const AiObjectivePanel({super.key, required this.objective});
+  const AiObjectivePanel({
+    super.key,
+    required this.objective,
+    required this.onPickMonth,
+  });
 
   final AiObjectiveData objective;
+
+  /// 打开任务统计月份选择控件；只影响任务卡，不触碰报告与日志。
+  final VoidCallback onPickMonth;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _TaskCard(stats: objective.task),
+        _TaskCard(stats: objective.task, onPickMonth: onPickMonth),
         const SizedBox(height: AppSpace.sm),
         _JournalCard(stats: objective.journal),
       ],
@@ -30,9 +38,10 @@ class AiObjectivePanel extends StatelessWidget {
 }
 
 class _TaskCard extends StatelessWidget {
-  const _TaskCard({required this.stats});
+  const _TaskCard({required this.stats, required this.onPickMonth});
 
   final AiTaskMonthStats stats;
+  final VoidCallback onPickMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +53,25 @@ class _TaskCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(AiCopy.taskCardTitle, style: styles.section),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(AiCopy.taskCardTitle, style: styles.section),
+              ),
+              Tooltip(
+                message: AiCopy.monthSwitchHint,
+                child: PaperButton(
+                  key: AiKeys.monthSwitch,
+                  label: aiMonthLabel(stats.month),
+                  icon: PaperGlyph.calendar,
+                  semanticHint: AiCopy.monthSwitchHint,
+                  variant: PaperButtonVariant.secondary,
+                  height: 40,
+                  onPressed: onPickMonth,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpace.sm),
           Text(AiCopy.completionRateLabel, style: styles.dense),
           const SizedBox(height: AppSpace.xxs),

@@ -42,6 +42,7 @@ class OrganizationKeys {
   static const Key deleteDepartment = Key('org.action.deleteDepartment');
   static const Key createTeam = Key('org.action.createTeam');
   static const Key editTeam = Key('org.action.editTeam');
+  static const Key editTeamName = Key('org.action.editTeamName');
   static const Key deleteTeam = Key('org.action.deleteTeam');
   static const Key assignLeader = Key('org.action.assignLeader');
   static const Key addMember = Key('org.action.addMember');

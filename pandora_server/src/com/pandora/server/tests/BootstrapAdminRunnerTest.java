@@ -28,6 +28,16 @@ class BootstrapAdminRunnerTest {
     }
 
     @Test
+    @DisplayName("首个管理员保留配置中的原字符大小写")
+    void preservesConfiguredUsernameCase() {
+        new BootstrapAdminRunner(users, "Admin", "initial-password", "系统管理员").run(null);
+
+        User admin = users.findByUsername("Admin").orElseThrow();
+        assertEquals("Admin", admin.getUsername());
+        assertTrue(users.findByUsername("admin").isEmpty());
+    }
+
+    @Test
     @DisplayName("已有任何用户时不再引导，避免重启覆盖既有账号")
     void doesNothingWhenDatabaseHasUsers() {
         users.saveWithPassword(new User("existing", "既有人", Position.STAFF), "existing-password");

@@ -10,11 +10,12 @@ import 'task_detail_controller.dart';
 import 'task_detail_models.dart';
 import 'task_detail_repository.dart';
 
-/// 「修改并重新提交」表单（已驳回任务的创建者）。
+/// 任务编辑表单（一般编辑与已驳回任务的「修改并重新提交」共用）。
 ///
 /// 只编辑名称、详情、起止时间与关联人：**没有状态字段**，也没有任何「设为进行中」
-/// 之类的入口 —— 提交后是否再次进入待审核由服务端按提交时的职位与审核起始层判定，
-/// 一般编辑不冒充审核。
+/// 之类的入口 —— 提交后是否再次进入待审核由服务端按提交时创建者的当前职位判定，
+/// 一般编辑不冒充审核。已驳回任务只有关键内容变化才重新提交；仅改关联人按
+/// 一般编辑保存，任务状态保持不变。
 class TaskDetailResubmitForm extends StatefulWidget {
   const TaskDetailResubmitForm({
     super.key,
@@ -114,6 +115,9 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
   Future<void> _submit() async {
     final TaskDetailController controller = widget.controller;
     controller.updateDraft(name: _name.text, detail: _detail.text);
+    // 在提交前记录本次动作：成功后草稿会被清空，届时无法再判定是重提还是
+    // 只保存了关联人。
+    final bool assigneeOnly = controller.hasOnlyAssigneeChanges;
 
     // 日期已由选择器保证存在；名称与起止顺序仍由 controller 的领域校验判定，
     // 不因换了输入控件而绕过原本的本地校验。
@@ -121,11 +125,14 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
     if (!mounted || !ok) return;
 
     final TaskDetailView? view = controller.view;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(view == null ? '已提交。' : '已提交，当前状态：${view.status.label}。'),
-      ),
-    );
+    final String message;
+    if (assigneeOnly) {
+      message = '已保存关联人。';
+    } else {
+      message = view == null ? '已提交。' : '已提交，当前状态：${view.status.label}。';
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -138,7 +145,8 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
     final AppColors colors = AppTheme.colors(context);
     final Map<TaskDraftField, String> errors = controller.draftErrors;
     final bool busy = controller.isSubmitting;
-    final bool resubmit = controller.view?.status == TaskStatus.rejected;
+    // 只有关键内容变化才重提；仅改关联人时标题如实呈现为一般编辑。
+    final bool resubmit = controller.willResubmitOnSubmit;
 
     return PaperCard(
       child: Column(

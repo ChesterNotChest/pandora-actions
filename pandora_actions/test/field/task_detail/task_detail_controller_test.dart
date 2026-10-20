@@ -391,12 +391,11 @@ void main() {
       controller.dispose();
     });
 
-    test('没有可用上级时如实提示缺少审核人，任务保持待审核', () async {
+    test('待审核状态不依赖审核人账号列表', () async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
           viewerRole: TaskViewerRole.creator,
-          reviewerAvailable: false,
         ),
       );
       final TaskDetailController controller = TaskDetailController(
@@ -406,7 +405,6 @@ void main() {
       await controller.ensureLoaded();
 
       expect(controller.view?.status, TaskStatus.pendingReview);
-      expect(controller.view?.reviewerAvailable, isFalse);
       expect(controller.availableActions, <TaskDetailAction>{
         TaskDetailAction.edit,
         TaskDetailAction.delete,
@@ -484,6 +482,23 @@ void main() {
       await controller.ensureLoaded();
 
       expect(await controller.terminate(), isFalse);
+      expect(repository.calls, <String>['load']);
+      controller.dispose();
+    });
+
+    test('已关闭任务不能进入编辑，也不能提交内容或关系变更', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.closed),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+
+      controller.beginEdit();
+      expect(controller.isEditing, isFalse);
+      expect(await controller.submitEdit(), isFalse);
       expect(repository.calls, <String>['load']);
       controller.dispose();
     });
@@ -578,7 +593,192 @@ void main() {
       controller.dispose();
     });
 
-    test('按审核起始层无需审核时，服务端可直接返回进行中', () async {
+    test('已驳回任务仅改关联人：只保存关系，不重新提交且状态保持已驳回', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.removeAssignee('u2');
+
+      expect(controller.hasOnlyAssigneeChanges, isTrue);
+      expect(controller.hasKeyContentChanges, isFalse);
+      expect(controller.willResubmitOnSubmit, isFalse);
+      final bool ok = await controller.submitResubmission();
+
+      expect(ok, isTrue);
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(repository.lastDraft, isNull, reason: '仅改关联人不得提交内容');
+      expect(controller.view?.status, TaskStatus.rejected);
+      expect(
+        controller.view?.assignees.map((TaskPerson person) => person.id),
+        <String>['u3'],
+      );
+      expect(controller.isEditing, isFalse);
+      controller.dispose();
+    });
+
+    test('部分提交后刷新基线：只重试关联人，不重复内容或重新提交', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.updateDraft(name: '已保存的内容');
+      controller.addAssignee(const TaskPerson(id: 'u4', name: '赵四'));
+      repository.partialAfterWrite.add('resubmit');
+      repository.failAction['resubmit'] = const TaskDetailFailure(
+        TaskDetailFailureKind.serverError,
+        message: '任务内容已保存，关联人员更新未完成，请核对后重试。',
+        partialSaved: true,
+      );
+
+      expect(await controller.submitResubmission(), isFalse);
+
+      // 基线已刷新为服务端已保存的内容/状态；草稿只剩关联人差异。
+      expect(controller.view?.status, TaskStatus.pendingReview);
+      expect(controller.view?.name, '已保存的内容');
+      expect(controller.draft?.name, '已保存的内容');
+      expect(
+        controller.draft?.assignees.map((TaskPerson person) => person.id),
+        <String>['u2', 'u3', 'u4'],
+      );
+      expect(controller.actionFailure?.partialSaved, isTrue);
+      expect(repository.calls, <String>['load', 'resubmit', 'load']);
+
+      // 只重试剩余阶段：不再 resubmit，也不会重复内容写入。
+      repository.failAction.clear();
+      repository.partialAfterWrite.clear();
+      expect(await controller.submitResubmission(), isTrue);
+
+      expect(repository.calls, <String>[
+        'load',
+        'resubmit',
+        'load',
+        'assignees',
+      ]);
+      expect(repository.calls.where((String c) => c == 'resubmit').length, 1);
+      expect(controller.isEditing, isFalse);
+      expect(
+        controller.view?.assignees.map((TaskPerson person) => person.id),
+        <String>['u2', 'u3', 'u4'],
+      );
+      controller.dispose();
+    });
+
+    test('内容已写入但刷新失败，重读后无差异：按已保存收尾', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.updateDraft(name: '已保存的内容');
+      repository.partialAfterWrite.add('resubmit');
+      repository.failAction['resubmit'] = const TaskDetailFailure(
+        TaskDetailFailureKind.serverError,
+        message: '任务内容已保存，但保存结果无法读取；请重新读取确认后再继续。',
+        partialSaved: true,
+      );
+
+      expect(await controller.submitResubmission(), isTrue);
+
+      expect(controller.view?.status, TaskStatus.pendingReview);
+      expect(controller.isEditing, isFalse);
+      expect(controller.actionFailure, isNull);
+      expect(repository.calls, <String>['load', 'resubmit', 'load']);
+      expect(repository.calls.contains('assignees'), isFalse);
+      controller.dispose();
+    });
+
+    test('部分提交后基线刷新失败：下一次提交不重复内容或重新提交', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      repository.failLoad = const TaskDetailFailure(
+        TaskDetailFailureKind.serverError,
+        message: '任务详情刷新失败',
+      );
+      controller.beginEdit();
+      controller.updateDraft(name: '已保存但要核对的内容');
+      controller.addAssignee(const TaskPerson(id: 'u4', name: '赵四'));
+      repository.partialAfterWrite.add('resubmit');
+      repository.failAction['resubmit'] = const TaskDetailFailure(
+        TaskDetailFailureKind.serverError,
+        message: '任务内容已保存，关联人员更新未完成，请核对后重试。',
+        partialSaved: true,
+      );
+
+      expect(await controller.submitResubmission(), isFalse);
+      expect(repository.calls.where((String c) => c == 'resubmit').length, 1);
+      expect(controller.draft?.name, '已保存但要核对的内容');
+
+      // 基线不可读时拒绝再次写入，草稿仍保留。
+      expect(await controller.submitResubmission(), isFalse);
+      expect(repository.calls.where((String c) => c == 'resubmit').length, 1);
+      expect(controller.draft?.name, '已保存但要核对的内容');
+      expect(controller.actionFailure?.userMessage, contains('避免重复提交'));
+      controller.dispose();
+    });
+
+    test('待审核任务仅改关联人：只保存关系，不改变待审核状态', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: TaskStatus.pendingReview,
+          viewerRole: TaskViewerRole.creator,
+        ),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.addAssignee(const TaskPerson(id: 'u4', name: '赵四'));
+
+      expect(controller.hasOnlyAssigneeChanges, isTrue);
+      expect(await controller.submitResubmission(), isTrue);
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(controller.view?.status, TaskStatus.pendingReview);
+      controller.dispose();
+    });
+
+    test('进行中任务仅改关联人：只保存关系，不触发内容编辑或重审', () async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.ongoing),
+      );
+      final TaskDetailController controller = TaskDetailController(
+        taskId: 't1',
+        repository: repository,
+      );
+      await controller.ensureLoaded();
+      controller.beginEdit();
+      controller.removeAssignee('u3');
+
+      expect(controller.hasOnlyAssigneeChanges, isTrue);
+      expect(await controller.submitEdit(), isTrue);
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(controller.view?.status, TaskStatus.ongoing);
+      controller.dispose();
+    });
+
+    test('创建者当前为最高层时，呈现服务端返回的免审核结果', () async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       )..resubmitStatus = TaskStatus.ongoing;

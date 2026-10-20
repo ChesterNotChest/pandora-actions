@@ -10,6 +10,7 @@ import 'package:pandora_actions/field/features/ai/ai_keys.dart';
 import 'package:pandora_actions/field/features/ai/ai_month.dart';
 import 'package:pandora_actions/field/features/ai/ai_report_text.dart';
 import 'package:pandora_actions/field/features/ai/ai_text_region.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/pages/field_ai_page.dart';
 
 import 'ai_test_support.dart';
@@ -156,6 +157,17 @@ Future<void> _toggle(WidgetTester tester, AiSection section) async {
   await _pumpFrames(tester);
 }
 
+/// 打开任务统计月份面板，选择同一年内的 [month] 并确认。
+Future<void> _selectTaskMonth(WidgetTester tester, int month) async {
+  await tester.tap(find.byKey(AiKeys.monthSwitch));
+  await tester.pumpAndSettle();
+  expect(find.byKey(CalendarKeys.monthPicker), findsOneWidget);
+  await tester.tap(find.byKey(CalendarKeys.monthPickerMonth(month)));
+  await tester.pump();
+  await tester.tap(find.byKey(CalendarKeys.monthPickerConfirm));
+  await tester.pumpAndSettle();
+}
+
 /// 覆盖「正常 / 空 / 失败 / 权限 / 提交中(加载) / 长文本」的页面级交互测试。
 void main() {
   group('客观数据', () {
@@ -255,7 +267,116 @@ void main() {
     });
   });
 
-  group('本月截止任务状态计数排版', () {
+  group('任务统计月份切换', () {
+    AiAnalysisSnapshot crossMonthSnapshot() => snapshotWith(
+      tasks: <AiTaskRecord>[
+        taskRecord(
+          id: 'august',
+          status: TaskStatus.closed,
+          dueAt: instantOn(const AiDay(2026, 8, 5)),
+        ),
+        taskRecord(
+          id: 'september-closed',
+          status: TaskStatus.closed,
+          dueAt: instantOn(const AiDay(2026, 9, 3)),
+        ),
+        taskRecord(
+          id: 'september-ongoing',
+          status: TaskStatus.ongoing,
+          dueAt: instantOn(const AiDay(2026, 9, 20)),
+        ),
+      ],
+      journals: <AiJournalRecord>[
+        journalRecord('j1', const AiDay(2026, 9, 2)),
+        journalRecord('j2', const AiDay(2026, 9, 9)),
+      ],
+      report: reportWith(reportDate: kReportDay),
+    );
+
+    testWidgets('切到历史月：任务统计跟着变，报告日期、日志与真实今天不变', (WidgetTester tester) async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(crossMonthSnapshot());
+      await _pumpPage(tester, repository: repository);
+
+      expect(_textAt(tester, AiKeys.completionRateValue), '50%');
+      expect(find.text('2026.09'), findsOneWidget);
+
+      await _selectTaskMonth(tester, 8);
+
+      // 八月只有一条已关闭任务：1/1 = 100%，入口显示所选月份。
+      expect(find.text('2026.08'), findsOneWidget);
+      expect(_textAt(tester, AiKeys.completionRateValue), '100%');
+      expect(_textAt(tester, AiKeys.statusCount(TaskStatus.closed)), '1');
+      expect(_textAt(tester, AiKeys.statusCount(TaskStatus.ongoing)), '0');
+      // 报告日期来自报告自身，日志与「今天」仍按当前月，不随任务月份切换。
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.09.01 周二');
+      expect(find.text('2 天'), findsOneWidget);
+      expect(find.text('2026.09.09 周三'), findsOneWidget);
+      expect(find.text(AiCopy.journalTodayMissing), findsOneWidget);
+      // 切月只在本地重算，不重新读取报告或日志。
+      expect(repository.loadCount, 1);
+    });
+
+    testWidgets('空月份显示「暂无可统计任务」而不显示 0%，保留报告与日志', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(crossMonthSnapshot()),
+      );
+
+      await _selectTaskMonth(tester, 7);
+
+      expect(find.text('2026.07'), findsOneWidget);
+      expect(
+        _textAt(tester, AiKeys.completionRateValue),
+        AiCopy.noStatableTasks,
+      );
+      expect(find.text('0%'), findsNothing);
+      expect(find.text(AiCopy.monthlyDueEmpty), findsOneWidget);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.09.01 周二');
+      expect(find.text('2 天'), findsOneWidget);
+      expect(find.text(AiCopy.journalTodayMissing), findsOneWidget);
+    });
+
+    testWidgets('取消月份面板不改变统计月份，也不重新读取', (WidgetTester tester) async {
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(crossMonthSnapshot());
+      await _pumpPage(tester, repository: repository);
+      expect(_textAt(tester, AiKeys.completionRateValue), '50%');
+
+      await tester.tap(find.byKey(AiKeys.monthSwitch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(CalendarKeys.monthPickerMonth(8)));
+      await tester.pump();
+      await tester.tap(find.byKey(CalendarKeys.monthPickerCancel));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2026.09'), findsOneWidget);
+      expect(find.text('2026.08'), findsNothing);
+      expect(_textAt(tester, AiKeys.completionRateValue), '50%');
+      expect(repository.loadCount, 1);
+    });
+
+    testWidgets('月份入口是年月选择面板，不使用自由文本录入', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(crossMonthSnapshot()),
+      );
+
+      await tester.tap(find.byKey(AiKeys.monthSwitch));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(CalendarKeys.monthPicker), findsOneWidget);
+      expect(find.text('选择年月'), findsOneWidget);
+      expect(find.byKey(CalendarKeys.monthPickerConfirm), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+
+      await tester.tap(find.byKey(CalendarKeys.monthPickerCancel));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('截止任务状态计数排版', () {
     const Map<TaskStatus, int> counts = <TaskStatus, int>{
       TaskStatus.pendingReview: 2,
       TaskStatus.rejected: 1,
@@ -530,9 +651,12 @@ void main() {
 
       // 2026-09-01 是周二（真实日历）
       expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.09.01 周二');
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
     });
 
-    testWidgets('生成失败如实呈现：旧报告按自身日期可读，且没有重生入口', (WidgetTester tester) async {
+    testWidgets('生成失败且 canRetry=false：如实呈现旧报告，不出现重试入口', (
+      WidgetTester tester,
+    ) async {
       await _pumpPage(
         tester,
         repository: StubAiAnalysisRepository.returning(
@@ -542,6 +666,7 @@ void main() {
               message: '服务暂时不可用，本次报告未能生成。',
               code: 'AI_UPSTREAM_FAILED',
             ),
+            canRetry: false,
           ),
         ),
       );
@@ -552,16 +677,241 @@ void main() {
       // 旧报告仍按其自身报告日期可读，不被标为本次结果
       expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
       expect(_summaryText(tester, AiSection.portrait), '画像要点一');
-      // 生成失败不提供任何重试 / 重新生成动作（Q-95 暂缓）
+      // 服务端布尔为 false：不出现重试、重新生成或手动生成入口。
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+      expect(find.textContaining('重新生成'), findsNothing);
+      expect(find.textContaining('手动生成'), findsNothing);
+    });
+
+    testWidgets('生成中且无报告：显示生成中，不显示「没有报告」或重试', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(generationState: AiGenerationState.inProgress),
+        ),
+      );
+
+      expect(find.byKey(AiKeys.generationInProgressBanner), findsOneWidget);
+      expect(find.text(AiCopy.generationInProgressTitle), findsOneWidget);
+      expect(
+        find.text(AiCopy.sectionGenerating),
+        findsNWidgets(AiSection.values.length),
+      );
+      expect(find.text(AiCopy.noReport), findsNothing);
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+      expect(find.byKey(AiKeys.reportDateLine), findsNothing);
+    });
+
+    testWidgets('生成中且已有旧报告：保留旧报告，明确不是本次结果', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(
+            report: reportWith(reportDate: kPreviousReportDay),
+            generationState: AiGenerationState.inProgress,
+          ),
+        ),
+      );
+
+      expect(find.byKey(AiKeys.generationInProgressBanner), findsOneWidget);
+      expect(find.textContaining('下方为 2026.08.31 周一 的报告'), findsOneWidget);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
+      expect(_summaryText(tester, AiSection.portrait), '画像要点一');
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+    });
+
+    testWidgets('NO_CONTENT：如实显示无内容，不显示没有报告或重试', (WidgetTester tester) async {
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(generationState: AiGenerationState.noContent),
+        ),
+      );
+
+      expect(find.byKey(AiKeys.generationNoContentBanner), findsOneWidget);
+      expect(find.text(AiCopy.generationNoContentTitle), findsOneWidget);
+      expect(
+        find.text(AiCopy.sectionNoContent),
+        findsNWidgets(AiSection.values.length),
+      );
+      expect(find.text(AiCopy.noReport), findsNothing);
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+    });
+
+    testWidgets('重试受理 IN_PROGRESS：不显示生成成功，保留旧报告', (WidgetTester tester) async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      await _pumpPage(tester, repository: repository);
+      repository.complete(
+        0,
+        snapshotWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationFailure: const AiGenerationFailure(
+            message: '服务暂时不可用，本次报告未能生成。',
+          ),
+          canRetry: true,
+        ),
+      );
+      await _pumpFrames(tester);
+
+      await tester.tap(find.byKey(AiKeys.generationRetryButton));
+      await tester.pump();
+      repository.completeRetry(
+        0,
+        retryResultWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationState: AiGenerationState.inProgress,
+          canRetry: false,
+        ),
+      );
+      await _pumpFrames(tester, 10);
+
+      expect(find.byKey(AiKeys.generationInProgressBanner), findsOneWidget);
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
+      expect(find.textContaining('已生成'), findsNothing);
+      expect(repository.loadCount, 1, reason: '受理后不轮询');
+    });
+
+    testWidgets('canRetry=true：重试只出现在失败区，进行中禁用，成功后更新报告', (
+      WidgetTester tester,
+    ) async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      await _pumpPage(tester, repository: repository);
+
+      repository.complete(
+        0,
+        snapshotWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationFailure: const AiGenerationFailure(
+            message: '服务暂时不可用，本次报告未能生成。',
+            code: 'AI_UPSTREAM_FAILED',
+          ),
+          canRetry: true,
+        ),
+      );
+      await _pumpFrames(tester);
+
+      final Finder retryButton = find.byKey(AiKeys.generationRetryButton);
+      expect(retryButton, findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(AiKeys.generationFailureBanner),
-          matching: find.byType(PaperButton),
+          matching: retryButton,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(AiCopy.generationRetryLabel), findsOneWidget);
+      expect(find.byKey(AiKeys.objectiveTaskCard), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(AiKeys.objectiveTaskCard),
+          matching: retryButton,
         ),
         findsNothing,
       );
-      expect(find.textContaining('重新生成'), findsNothing);
-      expect(find.textContaining('手动生成'), findsNothing);
+
+      await tester.tap(retryButton);
+      await tester.pump();
+      expect(repository.retryCount, 1);
+      expect(tester.widget<PaperButton>(retryButton).onPressed, isNull);
+
+      // 连点被禁用且不会发起第二次请求。
+      await tester.tap(retryButton);
+      await tester.pump();
+      expect(repository.retryCount, 1);
+
+      repository.completeRetry(
+        0,
+        retryResultWith(report: reportWith(reportDate: kReportDay)),
+      );
+      await _pumpFrames(tester, 10);
+
+      expect(find.byKey(AiKeys.generationFailureBanner), findsNothing);
+      expect(retryButton, findsNothing);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.09.01 周二');
+      expect(find.byKey(AiKeys.generationRetryFailureBanner), findsNothing);
+      // 重试只更新报告，任务卡仍在。
+      expect(find.byKey(AiKeys.objectiveTaskCard), findsOneWidget);
+    });
+
+    testWidgets('重试返回失败：旧报告保留，失败提示不冒充成功', (WidgetTester tester) async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      await _pumpPage(tester, repository: repository);
+
+      repository.complete(
+        0,
+        snapshotWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationFailure: const AiGenerationFailure(
+            message: '服务暂时不可用，本次报告未能生成。',
+          ),
+          canRetry: true,
+        ),
+      );
+      await _pumpFrames(tester);
+
+      await tester.tap(find.byKey(AiKeys.generationRetryButton));
+      await tester.pump();
+      repository.completeRetry(
+        0,
+        retryResultWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationFailure: const AiGenerationFailure(message: '本次重试仍未生成成功。'),
+          canRetry: false,
+        ),
+      );
+      await _pumpFrames(tester, 10);
+
+      expect(find.byKey(AiKeys.generationFailureBanner), findsOneWidget);
+      expect(find.textContaining('本次重试仍未生成成功'), findsOneWidget);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryFailureBanner), findsNothing);
+    });
+
+    testWidgets('重试动作失败：旧报告保留，显示重试未成功，资格允许可再试', (WidgetTester tester) async {
+      final ScriptedAiAnalysisRepository repository =
+          ScriptedAiAnalysisRepository();
+      await _pumpPage(tester, repository: repository);
+
+      repository.complete(
+        0,
+        snapshotWith(
+          report: reportWith(reportDate: kPreviousReportDay),
+          generationFailure: const AiGenerationFailure(
+            message: '服务暂时不可用，本次报告未能生成。',
+          ),
+          canRetry: true,
+        ),
+      );
+      await _pumpFrames(tester);
+
+      await tester.tap(find.byKey(AiKeys.generationRetryButton));
+      await tester.pump();
+      repository.failRetry(
+        0,
+        const AppFailure(
+          FailureKind.server,
+          code: 'INTERNAL_ERROR',
+          message: '服务暂时不可用，请稍后再试。',
+        ),
+      );
+      await _pumpFrames(tester, 10);
+
+      expect(find.byKey(AiKeys.generationFailureBanner), findsOneWidget);
+      expect(find.byKey(AiKeys.generationRetryFailureBanner), findsOneWidget);
+      expect(find.text(AiCopy.generationRetryFailedTitle), findsOneWidget);
+      expect(find.textContaining('本次报告未能生成'), findsOneWidget);
+      expect(find.textContaining('请稍后再试'), findsOneWidget);
+      expect(_textAt(tester, AiKeys.reportDateLine), '报告日期 2026.08.31 周一');
+      expect(find.byKey(AiKeys.generationRetryButton), findsOneWidget);
     });
 
     testWidgets('当天没有报告：三个板块如实显示「没有报告」', (WidgetTester tester) async {
@@ -589,6 +939,7 @@ void main() {
       // 没有报告不等于编造默认画像 / 建议
       expect(find.textContaining('画像要点'), findsNothing);
       expect(find.byKey(AiKeys.reportDateLine), findsNothing);
+      expect(find.byKey(AiKeys.generationRetryButton), findsNothing);
     });
 
     testWidgets('字段缺失不补内容：缺失板块说明缺失，其他板块照常呈现', (WidgetTester tester) async {
@@ -704,7 +1055,7 @@ void main() {
       expect(find.byType(TextFormField), findsNothing);
     });
 
-    testWidgets('页眉不重复栏目名，也不提供刷新入口', (WidgetTester tester) async {
+    testWidgets('页眉不重复栏目名，也不提供刷新入口；任务卡保留月份入口', (WidgetTester tester) async {
       await _pumpPage(
         tester,
         repository: StubAiAnalysisRepository.returning(
@@ -714,7 +1065,8 @@ void main() {
 
       expect(PageHeader.exposesRefreshAction, isFalse);
       expect(find.text('AI 分析'), findsNothing);
-      // 页眉承载真实业务上下文：当前统计月份
+      // 月份入口只挂在任务统计卡内，页面月份上下文不再由页眉暗示为整页日期。
+      expect(find.byKey(AiKeys.monthSwitch), findsOneWidget);
       expect(find.text('2026.09'), findsOneWidget);
     });
   });
@@ -780,8 +1132,9 @@ void main() {
       frame.onRefresh!();
       await _pumpFrames(tester);
 
-      // 只多了一次读取；端口没有生成动作，页面也没有生成入口
+      // 普通刷新只多了一次读取，不调用生成重试接口。
       expect(repository.loadCount, 2);
+      expect(repository.retryCount, 0);
       expect(find.textContaining('生成报告'), findsNothing);
       // 刷新保留展开状态
       expect(

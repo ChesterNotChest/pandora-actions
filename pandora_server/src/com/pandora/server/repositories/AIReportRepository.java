@@ -1,6 +1,7 @@
 package com.pandora.server.repositories;
 
 import com.pandora.server.schema.AIReport;
+import com.pandora.server.schema.AccountStatus;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,22 +26,42 @@ import java.util.Optional;
 public interface AIReportRepository extends LogicalRepository<AIReport, Long> {
 
     /**
-     * 按持有者与日期取报告。
+     * 按持有者与日期取仍启用的报告。
+     *
+     * <p>逻辑停用的报告不参与读取，也不作为已有内容参与修订；这与全局
+     * 逻辑删除约定一致。更新路径会把再次生成的报告重新置为 {@code ENABLED}。
      *
      * @param holderId   被分析用户
      * @param reportDate 报告日期
      */
-    Optional<AIReport> findByHolderIdAndReportDate(Long holderId, LocalDate reportDate);
+    default Optional<AIReport> findByHolderIdAndReportDate(Long holderId, LocalDate reportDate) {
+        return findByHolderIdAndReportDateAndStatus(holderId, reportDate, AccountStatus.ENABLED);
+    }
+
+    /** 按持有者、日期与状态取报告。 */
+    Optional<AIReport> findByHolderIdAndReportDateAndStatus(
+            Long holderId, LocalDate reportDate, AccountStatus status);
 
     /**
-     * 取某持有者的全部报告，按日期倒序。
+     * 取某持有者仍启用的全部报告，按日期倒序。
      *
      * @param holderId 被分析用户
      */
-    List<AIReport> findByHolderIdOrderByReportDateDesc(Long holderId);
+    default List<AIReport> findByHolderIdOrderByReportDateDesc(Long holderId) {
+        return findByHolderIdAndStatusOrderByReportDateDesc(holderId, AccountStatus.ENABLED);
+    }
 
-    /** 取某持有者最近一次成功生成的报告，用于给出「报告日期」。 */
-    Optional<AIReport> findFirstByHolderIdOrderByReportDateDesc(Long holderId);
+    /** 取某持有者指定状态的全部报告，按日期倒序。 */
+    List<AIReport> findByHolderIdAndStatusOrderByReportDateDesc(Long holderId, AccountStatus status);
+
+    /** 取某持有者最近一次仍启用的成功报告，用于给出「报告日期」。 */
+    default Optional<AIReport> findFirstByHolderIdOrderByReportDateDesc(Long holderId) {
+        return findFirstByHolderIdAndStatusOrderByReportDateDesc(holderId, AccountStatus.ENABLED);
+    }
+
+    /** 取某持有者指定状态最近一次成功报告。 */
+    Optional<AIReport> findFirstByHolderIdAndStatusOrderByReportDateDesc(
+            Long holderId, AccountStatus status);
 
     /**
      * 当前原文仍是已保存内容时，写入（或整体替换）该人该日的报告。

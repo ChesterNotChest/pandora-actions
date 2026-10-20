@@ -117,6 +117,68 @@ void main() {
       expect(runTwice.map((TaskView t) => t.id), <String>['task-1', 'task-2']);
     });
 
+    test('关键字只匹配名称/详情，OR 且大小写不敏感，不含创建者姓名', () {
+      final TaskView byName = sampleTask(
+        id: 'name',
+        name: 'Alpha 季度复盘',
+        detail: '普通详情',
+        creatorName: '王五',
+        status: TaskStatus.ongoing,
+      );
+      final TaskView byDetail = sampleTask(
+        id: 'detail',
+        name: '整理客户名单',
+        detail: '补充 ALPHA 说明',
+        creatorName: '李四',
+        status: TaskStatus.ongoing,
+      );
+      final TaskView byCreatorOnly = sampleTask(
+        id: 'creator',
+        name: '无关任务',
+        detail: '普通详情',
+        creatorName: 'Alpha 负责人',
+        status: TaskStatus.ongoing,
+      );
+      const TaskListQuery query = TaskListQuery(keyword: '  alpha  ');
+
+      expect(query.normalizedKeyword, 'alpha');
+      expect(query.matches(byName), isTrue);
+      expect(query.matches(byDetail), isTrue);
+      expect(query.matches(byCreatorOnly), isFalse);
+    });
+
+    test('关键字与状态为 AND：状态不匹配时名称/详情命中也不返回', () {
+      final TaskView pendingMatch = sampleTask(
+        id: 'pending',
+        name: '季度复盘',
+        status: TaskStatus.pendingReview,
+      );
+      final TaskView ongoingMatch = sampleTask(
+        id: 'ongoing',
+        name: '季度复盘',
+        status: TaskStatus.ongoing,
+      );
+      const TaskListQuery query = TaskListQuery(
+        status: TaskStatusFilter.ongoing,
+        keyword: '复盘',
+      );
+
+      expect(query.matches(pendingMatch), isFalse);
+      expect(query.matches(ongoingMatch), isTrue);
+    });
+
+    test('空关键字不附加过滤；去除首尾空白后指纹一致', () {
+      final TaskView task = sampleTask(id: 't', name: '任务', detail: '详情');
+      const TaskListQuery empty = TaskListQuery(keyword: '   ');
+      const TaskListQuery spaced = TaskListQuery(keyword: '  复盘  ');
+      const TaskListQuery trimmed = TaskListQuery(keyword: '复盘');
+
+      expect(empty.normalizedKeyword, isEmpty);
+      expect(empty.matches(task), isTrue);
+      expect(spaced.fingerprint, trimmed.fingerprint);
+      expect(TaskListQuery(keyword: '复盘'), trimmed);
+    });
+
     test('排序不参与过滤：待审核与已驳回不被纳入集合', () {
       final List<TaskView> all = <TaskView>[
         ongoingLate,
@@ -343,16 +405,7 @@ void main() {
       expect(assessment.plan!.mayChangeStatus, isTrue);
       expect(assessment.plan!.requiresConfirmation, isTrue);
 
-      // 仅改动关联人也属关键内容。
-      final TaskEditAssessment relatedOnly = assessTaskEdit(
-        task: task,
-        draft: TaskDraft.fromTask(task)
-            .copyWith(relatedUserIds: <String>['u-new']),
-        actor: staffActor,
-      );
-      expect(relatedOnly.plan!.intent, TaskEditIntent.reviseAfterPassed);
-
-      // 关联人顺序变化不算关键内容变更，但名称未变 → 视为没有修改。
+      // 关联人顺序变化不算编辑改动，名称未变 → 视为没有修改。
       final TaskView withTwo = sampleTask(
         id: 't2',
         creatorId: 'u-staff',
@@ -371,6 +424,45 @@ void main() {
       expect(reordered.blockedReason, contains('没有需要保存的修改'));
     });
 
+    test('进行中任务仅改关联人 → 一般编辑，不重审、不改变状态', () {
+      final TaskView task = sampleTask(
+        id: 't',
+        creatorId: 'u-staff',
+        status: TaskStatus.ongoing,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
+      );
+      final TaskEditAssessment assessment = assessTaskEdit(
+        task: task,
+        draft: TaskDraft.fromTask(task)
+            .copyWith(relatedUserIds: <String>['u-a', 'u-new']),
+        actor: staffActor,
+      );
+
+      expect(assessment.isAllowed, isTrue);
+      expect(assessment.plan!.intent, TaskEditIntent.generalEdit);
+      expect(assessment.plan!.actionLabel, '保存修改');
+      expect(assessment.plan!.mayChangeStatus, isFalse);
+      expect(assessment.plan!.requiresConfirmation, isFalse);
+    });
+
+    test('待审核任务仅改关联人 → 一般编辑，不重新提交', () {
+      final TaskView task = sampleTask(
+        id: 't',
+        creatorId: 'u-staff',
+        status: TaskStatus.pendingReview,
+      );
+      final TaskEditAssessment assessment = assessTaskEdit(
+        task: task,
+        draft: TaskDraft.fromTask(task)
+            .copyWith(relatedUserIds: <String>['u-new']),
+        actor: staffActor,
+      );
+
+      expect(assessment.isAllowed, isTrue);
+      expect(assessment.plan!.intent, TaskEditIntent.generalEdit);
+      expect(assessment.plan!.mayChangeStatus, isFalse);
+    });
+
     test('已驳回任务修改后重新提交；未修改则不允许提交', () {
       final TaskView task = sampleTask(
         id: 't',
@@ -384,6 +476,18 @@ void main() {
       );
       expect(changed.plan!.intent, TaskEditIntent.resubmitRejected);
       expect(changed.plan!.actionLabel, '修改并重新提交');
+
+      // 仅改关联人不是「修改并重新提交」：保存关系后仍是已驳回。
+      final TaskEditAssessment relatedOnly = assessTaskEdit(
+        task: task,
+        draft: TaskDraft.fromTask(task)
+            .copyWith(relatedUserIds: <String>['u-new']),
+        actor: staffActor,
+      );
+      expect(relatedOnly.isAllowed, isTrue);
+      expect(relatedOnly.plan!.intent, TaskEditIntent.generalEdit);
+      expect(relatedOnly.plan!.actionLabel, '保存修改');
+      expect(relatedOnly.plan!.mayChangeStatus, isFalse);
 
       final TaskEditAssessment unchanged = assessTaskEdit(
         task: task,

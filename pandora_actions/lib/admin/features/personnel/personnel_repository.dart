@@ -15,6 +15,9 @@ import 'personnel_models.dart';
 ///   不用空列表或默认值冒充成功。
 abstract interface class AdminPersonnelRepository {
   /// 分页读取人员列表。
+  ///
+  /// [PersonnelQuery] 的关键词与状态 SHALL 交给服务端统一过滤与分页；
+  /// 实现不得在客户端按字段过滤或按状态分组拼接。
   Future<PersonnelSlice> listPersonnel({
     required PersonnelQuery query,
     required int offset,

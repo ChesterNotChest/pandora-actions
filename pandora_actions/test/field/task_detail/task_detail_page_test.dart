@@ -290,17 +290,16 @@ void main() {
       expect(find.text('等待严格高于创建者的上级审核。'), findsNothing);
     });
 
-    testWidgets('没有可用上级时如实提示缺少审核人', (WidgetTester tester) async {
+    testWidgets('待审核不显示按账号数量推断的缺少审核人提示', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(
           status: TaskStatus.pendingReview,
           viewerRole: TaskViewerRole.creator,
-          reviewerAvailable: false,
         ),
       );
       await pumpPage(tester, repository: repository);
 
-      expect(find.text('暂无可用审核人，请联系管理员。'), findsOneWidget);
+      expect(find.text('暂无可用审核人，请联系管理员。'), findsNothing);
       expect(find.text('待审核'), findsWidgets);
     });
 
@@ -491,7 +490,7 @@ void main() {
       await drainSnackBar(tester);
     });
 
-    testWidgets('按审核起始层无需审核时可直接进行中（状态由服务端给出）', (WidgetTester tester) async {
+    testWidgets('创建者当前为最高层时呈现服务端给出的进行中状态', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       )..resubmitStatus = TaskStatus.ongoing;
@@ -510,6 +509,7 @@ void main() {
     testWidgets('部分成功如实说明内容已保存、关联人更新未完成', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository =
           FakeTaskDetailRepository(view: buildView(status: TaskStatus.rejected))
+            ..partialAfterWrite.add('resubmit')
             ..failAction['resubmit'] = const TaskDetailFailure(
               TaskDetailFailureKind.serverError,
               message: '任务内容已保存，关联人员更新未完成，请核对后重试。',
@@ -520,13 +520,15 @@ void main() {
       await tester.tap(find.text('修改并重新提交'));
       await tester.pumpAndSettle();
       await tester.enterText(fieldWithLabel('任务名称'), '已保存内容');
+      await tester.tap(find.byTooltip('移除 李二'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('提交'));
       await tester.pumpAndSettle();
 
       expect(find.text('任务内容已保存，关联人员更新未完成，请核对后重试。'), findsOneWidget);
       expect(find.text('部分操作已完成'), findsOneWidget);
       expect(find.text('提交'), findsOneWidget, reason: '失败后保留草稿供核对');
-      expect(repository.calls, <String>['load', 'resubmit']);
+      expect(repository.calls, <String>['load', 'resubmit', 'load']);
     });
 
     testWidgets('服务端校验失败：字段错误展示且草稿保留', (WidgetTester tester) async {
@@ -606,6 +608,30 @@ void main() {
       expect(find.text('当前服务暂不可用，请稍后再试。'), findsOneWidget);
       expect(find.text('没有可关联的人员'), findsNothing);
       expect(find.text('重试'), findsOneWidget);
+    });
+
+    testWidgets('仅改关联人：按一般编辑保存，不重提且状态保持已驳回', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('移除 李二'));
+      await tester.pumpAndSettle();
+
+      // 标题与提示随本次草稿是否为「仅关联人变化」如实切换。
+      expect(find.text('编辑任务'), findsOneWidget);
+      expect(find.text('仅修改关联人，不会重新提交，任务状态保持不变。'), findsNothing);
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'assignees']);
+      expect(find.text('已驳回'), findsWidgets);
+      expect(find.text('已保存关联人。'), findsOneWidget);
+      await drainSnackBar(tester);
     });
 
     testWidgets('非创建者看不到重提入口，也不常驻重复说明', (WidgetTester tester) async {
@@ -708,6 +734,7 @@ void main() {
       expect(find.text('修改并重新提交'), findsNothing);
       expect(find.text('接受'), findsNothing);
       expect(find.text('驳回'), findsNothing);
+      expect(find.text('编辑任务'), findsNothing);
       expect(find.text('已关闭'), findsWidgets);
       expect(find.text('任务已关闭：不能重新提交，也不能再次终止。'), findsNothing);
       expect(find.text('完成时间'), findsOneWidget);

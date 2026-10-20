@@ -67,6 +67,15 @@ class TeamUpdateDraft {
   final String leaderUserId;
 }
 
+/// 仅修改团队名称；不包含负责人或所属部门字段。
+@immutable
+class TeamRenameDraft {
+  const TeamRenameDraft({required this.teamId, required this.name});
+
+  final String teamId;
+  final String name;
+}
+
 /// 逻辑删除团队：成员关系与用户/任务记录保留。
 @immutable
 class TeamDeletion {

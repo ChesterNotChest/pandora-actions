@@ -375,11 +375,11 @@ void main() {
       controller.dispose();
     });
 
-    test('创建成功：状态由服务端给出，缺少审核人的说明如实透传', () async {
+    test('创建成功：状态由服务端给出，操作说明如实透传', () async {
       final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
         actor: staffActor,
       );
-      repository.createNotice = '当前没有可用的严格上级账号，任务保持待审核。';
+      repository.createNotice = '任务保持待审核。';
       final AdminTaskFormController controller = AdminTaskFormController(
         repository: repository,
         actor: staffActor,
@@ -417,6 +417,119 @@ void main() {
       controller.dispose();
     });
 
+    test('进行中任务仅改关联人：只替换关联人，不重审且状态保持进行中', () async {
+      final TaskView task = sampleTask(
+        id: 't1',
+        creatorId: 'u-staff',
+        status: TaskStatus.ongoing,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
+      );
+      final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+        actor: staffActor,
+        tasks: <TaskView>[task],
+        members: <TaskAssignee>[
+          member('u-a', '甲', TaskPosition.staff),
+          member('u-b', '乙', TaskPosition.staff),
+        ],
+      );
+      final AdminTaskFormController controller = AdminTaskFormController(
+        repository: repository,
+        actor: staffActor,
+        task: task,
+      );
+      await controller.loadMembers();
+      controller.toggleRelatedUser('u-b');
+
+      expect(controller.plan!.intent, TaskEditIntent.generalEdit);
+      expect(controller.actionLabel, '保存修改');
+      expect(controller.requiresConfirmation, isFalse);
+      expect(await controller.submit(), isTrue);
+
+      expect(repository.calls.contains('assignees'), isTrue);
+      expect(repository.calls.contains('update'), isFalse);
+      expect(repository.calls.contains('resubmit'), isFalse);
+      expect(controller.result!.task.status, TaskStatus.ongoing);
+      expect(
+        controller.result!.task.relatedUsers.map(
+          (TaskAssignee person) => person.userId,
+        ),
+        containsAll(<String>['u-a', 'u-b']),
+      );
+      controller.dispose();
+    });
+
+    test('已驳回任务仅改关联人：只替换关联人，不重新提交且仍是已驳回', () async {
+      final TaskView task = sampleTask(
+        id: 't1',
+        creatorId: 'u-staff',
+        status: TaskStatus.rejected,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
+      );
+      final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+        actor: staffActor,
+        tasks: <TaskView>[task],
+        members: <TaskAssignee>[
+          member('u-a', '甲', TaskPosition.staff),
+          member('u-b', '乙', TaskPosition.staff),
+        ],
+      );
+      final AdminTaskFormController controller = AdminTaskFormController(
+        repository: repository,
+        actor: staffActor,
+        task: task,
+      );
+      await controller.loadMembers();
+      controller.setRelatedUsers(<String>['u-b']);
+
+      expect(controller.plan!.intent, TaskEditIntent.generalEdit);
+      expect(controller.actionLabel, '保存修改');
+      expect(controller.requiresConfirmation, isFalse);
+      expect(await controller.submit(), isTrue);
+
+      expect(repository.calls.contains('assignees'), isTrue);
+      expect(repository.calls.contains('update'), isFalse);
+      expect(repository.calls.contains('resubmit'), isFalse);
+      expect(controller.result!.task.status, TaskStatus.rejected);
+      expect(controller.result!.task.relatedUsers.single.userId, 'u-b');
+      controller.dispose();
+    });
+
+    test('已关闭任务不能提交内容或关联人修改', () async {
+      final TaskView task = sampleTask(
+        id: 't1',
+        creatorId: 'u-staff',
+        status: TaskStatus.closed,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
+      );
+      final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+        actor: staffActor,
+        tasks: <TaskView>[task],
+        members: <TaskAssignee>[
+          member('u-a', '甲', TaskPosition.staff),
+          member('u-b', '乙', TaskPosition.staff),
+        ],
+      );
+      final AdminTaskFormController controller = AdminTaskFormController(
+        repository: repository,
+        actor: staffActor,
+        task: task,
+      );
+      await controller.loadMembers();
+      controller.setName('不应保存的名称');
+      controller.toggleRelatedUser('u-b');
+
+      expect(await controller.submit(), isFalse);
+      expect(controller.failureMessage, contains('已关闭'));
+      expect(
+        repository.calls.where(
+          (String call) =>
+              call == 'update' || call == 'assignees' || call == 'resubmit',
+        ),
+        isEmpty,
+      );
+      controller.dispose();
+    });
+
     test('若一般编辑返回了状态变化 → 如实报冲突，不当作成功', () async {
       final TaskView task = sampleTask(
         id: 't1',
@@ -443,9 +556,17 @@ void main() {
         id: 't1',
         creatorId: 'u-staff',
         status: TaskStatus.pendingReview,
+        relatedUsers: <TaskAssignee>[member('u-a', '甲', TaskPosition.staff)],
       );
       final FakeAdminTaskRepository repository =
-          FakeAdminTaskRepository(actor: staffActor, tasks: <TaskView>[task])
+          FakeAdminTaskRepository(
+              actor: staffActor,
+              tasks: <TaskView>[task],
+              members: <TaskAssignee>[
+                member('u-a', '甲', TaskPosition.staff),
+                member('u-b', '乙', TaskPosition.staff),
+              ],
+            )
             ..failures['update'] = const TaskFailure(
               TaskFailureCode.internalError,
               '关联人保存失败',
@@ -456,27 +577,53 @@ void main() {
         actor: staffActor,
         task: task,
       );
+      await controller.loadMembers();
       controller.setName('修改后的名称');
       controller.setDetail('修改后的说明');
+      controller.toggleRelatedUser('u-b');
 
       expect(await controller.submit(), isFalse);
       expect(controller.failureMessage, TaskFailure.partialSavedMessage);
       expect(controller.failureMessage, isNot(contains('数据没有变更')));
       expect(controller.draft.name, '修改后的名称');
       expect(controller.draft.detail, '修改后的说明');
+      expect(
+        controller.draft.relatedUserIds,
+        containsAll(<String>['u-a', 'u-b']),
+      );
+      // 基线已刷新为服务端已保存的内容；差异只剩尚未写入的关联人。
+      expect(controller.task?.name, '修改后的名称');
+      expect(
+        controller.task?.relatedUsers.map((TaskAssignee u) => u.userId),
+        <String>['u-a'],
+      );
       expect(controller.isDirty, isTrue);
       expect(controller.succeeded, isFalse);
       expect(repository.calls.where((call) => call == 'update').length, 1);
+      expect(repository.calls.where((call) => call == 'read'), isNotEmpty);
+
+      // 只重试剩余阶段：不再走 update/resubmit，也不会重复提交内容。
+      repository.failures.remove('update');
+      expect(await controller.submit(), isTrue);
+      expect(controller.result?.task.status, TaskStatus.pendingReview);
+      expect(
+        controller.result?.task.relatedUsers.map((TaskAssignee u) => u.userId),
+        containsAll(<String>['u-a', 'u-b']),
+      );
+      expect(repository.calls.where((call) => call == 'assignees').length, 1);
+      expect(repository.calls.where((call) => call == 'update').length, 1);
+      expect(repository.calls.where((call) => call == 'resubmit'), isEmpty);
       controller.dispose();
     });
 
-    test('已通过任务的关键内容变更走 resubmit（不是通用编辑）', () async {
+    test('已通过任务的关键内容变更走一般编辑端点，由服务端重新判定审核', () async {
       final TaskView task = sampleTask(id: 't1', creatorId: 'u-staff');
       final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
         actor: staffActor,
         tasks: <TaskView>[task],
       );
-      repository.resubmitOutcome = TaskStatus.pendingReview;
+      repository.updateReturnsStatusChange = true;
+      repository.updateStatusOverride = TaskStatus.pendingReview;
       final AdminTaskFormController controller = AdminTaskFormController(
         repository: repository,
         actor: staffActor,
@@ -486,8 +633,8 @@ void main() {
       expect(controller.plan!.intent, TaskEditIntent.reviseAfterPassed);
       expect(controller.requiresConfirmation, isTrue);
       expect(await controller.submit(), isTrue);
-      expect(repository.calls.contains('resubmit'), isTrue);
-      expect(repository.calls.contains('update'), isFalse);
+      expect(repository.calls.contains('update'), isTrue);
+      expect(repository.calls.contains('resubmit'), isFalse);
       expect(controller.result!.task.status, TaskStatus.pendingReview);
       controller.dispose();
     });

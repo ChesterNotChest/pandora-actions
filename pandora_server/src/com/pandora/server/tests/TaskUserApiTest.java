@@ -247,6 +247,20 @@ class TaskUserApiTest {
     }
 
     @Test
+    @DisplayName("已关闭任务关联人 PUT：409 且 code 为 STATE_CONFLICT")
+    void closedTaskAssigneePutIsStateConflict() throws Exception {
+        when(taskService.replaceAssignees(anyLong(), anyLong(), anyList()))
+                .thenThrow(ApiException.stateConflict("已关闭的任务不可修改关联人"));
+
+        mockMvc.perform(put("/api/tasks/1/assignees")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userIds\":[2]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("STATE_CONFLICT"));
+    }
+
+    @Test
     @DisplayName("校验失败：400 并指明字段")
     void validationFamily() throws Exception {
         when(taskUserService.candidateTasks(anyLong(), anyInt(), anyInt()))

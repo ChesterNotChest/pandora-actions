@@ -86,6 +86,8 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
   }
 
   void _startEdit(TaskView task) {
+    // 已关闭任务是生命周期终点；入口处再挡一次，避免旧状态或外部调用打开编辑表单。
+    if (task.status == TaskStatus.closed) return;
     setState(() {
       _pageNotice = null;
       _form = AdminTaskFormController(
@@ -199,7 +201,9 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
                   showBack: true,
                   onBack: _back,
                   actions: <HeaderAction>[
-                    if (task != null && form == null)
+                    if (task != null &&
+                        form == null &&
+                        task.status != TaskStatus.closed)
                       HeaderAction(
                         glyph: PaperGlyph.edit,
                         semanticLabel: '编辑任务：${task.name}',
@@ -306,6 +310,7 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
     final String? deleteReason = _policy.canDeleteTask(widget.actor, task)
         ? null
         : _policy.editBlockReason(widget.actor, task);
+    final bool terminal = task.status == TaskStatus.closed;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpace.adminWork),
@@ -414,51 +419,55 @@ class _AdminTaskDetailPageState extends State<AdminTaskDetailPage> {
                   spacing: AppSpace.xs,
                   runSpacing: AppSpace.xs,
                   children: <Widget>[
-                    AdminActionButton(
-                      label: '接受',
-                      icon: PaperGlyph.check,
-                      onPressed: () {
-                        _openConfirm(
-                          () => _confirmReview(TaskReviewDecision.accept),
-                        );
-                      },
-                      disabledReason:
-                          _busyReason ??
-                          (_policy.canReviewTask(widget.actor, task)
-                              ? null
-                              : reviewReason),
-                    ),
-                    AdminActionButton(
-                      label: '驳回',
-                      danger: true,
-                      onPressed: () {
-                        _openConfirm(
-                          () => _confirmReview(TaskReviewDecision.reject),
-                        );
-                      },
-                      disabledReason:
-                          _busyReason ??
-                          (_policy.canReviewTask(widget.actor, task)
-                              ? null
-                              : reviewReason),
-                    ),
-                    AdminActionButton(
-                      label: '终止（标记完成）',
-                      onPressed: () {
-                        _openConfirm(_confirmTerminate);
-                      },
-                      disabledReason:
-                          _busyReason ??
-                          (_policy.canTerminateTask(widget.actor, task)
-                              ? null
-                              : terminateReason),
-                    ),
-                    AdminActionButton(
-                      label: '编辑任务',
-                      icon: PaperGlyph.edit,
-                      onPressed: () => _startEdit(task),
-                      disabledReason: editReason,
-                    ),
+                    if (!terminal)
+                      AdminActionButton(
+                        label: '接受',
+                        icon: PaperGlyph.check,
+                        onPressed: () {
+                          _openConfirm(
+                            () => _confirmReview(TaskReviewDecision.accept),
+                          );
+                        },
+                        disabledReason:
+                            _busyReason ??
+                            (_policy.canReviewTask(widget.actor, task)
+                                ? null
+                                : reviewReason),
+                      ),
+                    if (!terminal)
+                      AdminActionButton(
+                        label: '驳回',
+                        danger: true,
+                        onPressed: () {
+                          _openConfirm(
+                            () => _confirmReview(TaskReviewDecision.reject),
+                          );
+                        },
+                        disabledReason:
+                            _busyReason ??
+                            (_policy.canReviewTask(widget.actor, task)
+                                ? null
+                                : reviewReason),
+                      ),
+                    if (!terminal)
+                      AdminActionButton(
+                        label: '终止（标记完成）',
+                        onPressed: () {
+                          _openConfirm(_confirmTerminate);
+                        },
+                        disabledReason:
+                            _busyReason ??
+                            (_policy.canTerminateTask(widget.actor, task)
+                                ? null
+                                : terminateReason),
+                      ),
+                    if (!terminal)
+                      AdminActionButton(
+                        label: '编辑任务',
+                        icon: PaperGlyph.edit,
+                        onPressed: () => _startEdit(task),
+                        disabledReason: editReason,
+                      ),
                     AdminActionButton(
                       label: '删除',
                       danger: true,

@@ -235,7 +235,7 @@ void main() {
     expect(find.textContaining('只有任务创建者可以终止'), findsWidgets);
   });
 
-  testWidgets('已关闭任务不再提交：编辑、终止与审核入口都停用', (WidgetTester tester) async {
+  testWidgets('已关闭任务不提供编辑、终止与审核入口，逻辑删除仍可用', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: adminActor,
       tasks: <TaskView>[
@@ -254,14 +254,9 @@ void main() {
     );
 
     expect(find.text('已关闭'), findsOneWidget);
+    expect(find.textContaining('生命周期结束'), findsNothing);
     for (final String label in <String>['接受', '驳回', '终止（标记完成）', '编辑任务']) {
-      expect(
-        tester
-            .widget<PaperButton>(find.widgetWithText(PaperButton, label))
-            .onPressed,
-        isNull,
-        reason: label,
-      );
+      expect(find.text(label), findsNothing, reason: label);
     }
     // 逻辑删除仍然可用（删除属编辑准则，不是重新提交）。
     expect(
@@ -277,6 +272,8 @@ void main() {
       actor: adminActor,
       tasks: <TaskView>[sampleTask(id: 't1', name: '原名', creatorId: 'u-staff')],
     );
+    repository.updateReturnsStatusChange = true;
+    repository.updateStatusOverride = TaskStatus.pendingReview;
     await pumpDetail(
       tester,
       repository: repository,
@@ -305,7 +302,8 @@ void main() {
     );
     await pumpFrames(tester, frames: 4);
 
-    expect(repository.calls.contains('resubmit'), isTrue);
+    expect(repository.calls.contains('update'), isTrue);
+    expect(repository.calls.contains('resubmit'), isFalse);
     expect(find.text('改名后的任务'), findsWidgets);
     expect(find.textContaining('当前状态：待审核'), findsOneWidget);
     // 回到只读详情。

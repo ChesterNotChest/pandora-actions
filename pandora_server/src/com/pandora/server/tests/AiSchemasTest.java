@@ -161,6 +161,62 @@ class AiSchemasTest {
     }
 
     @Test
+    @DisplayName("修订只提交变更字段：省略字段逐字保留")
+    void revisionKeepsOmittedFields() {
+        ReportContent current = AiSchemas.parseAndValidate(VALID);
+
+        ReportContent merged = AiSchemas.mergeRevision(current,
+                "{\"recentAdvice\":\"- 调整后的建议\"}");
+
+        assertEquals(current.portrait(), merged.portrait());
+        assertEquals("- 调整后的建议", merged.recentAdvice());
+        assertEquals(current.careerAdvice(), merged.careerAdvice());
+    }
+
+    @Test
+    @DisplayName("修订包含未知字段：整次拒绝")
+    void revisionRejectsUnknownKey() {
+        ReportContent current = AiSchemas.parseAndValidate(VALID);
+
+        expectRejectedRevision(current,
+                "{\"portrait\":\"- 新画像\",\"extra\":\"- 未知\"}");
+    }
+
+    @Test
+    @DisplayName("修订字段为 null、空串、纯空白或非字符串：整次拒绝")
+    void revisionRejectsInvalidSubmittedValues() {
+        ReportContent current = AiSchemas.parseAndValidate(VALID);
+
+        expectRejectedRevision(current, "{\"portrait\":null}");
+        expectRejectedRevision(current, "{\"portrait\":\"\"}");
+        expectRejectedRevision(current, "{\"portrait\":\"   \"}");
+        expectRejectedRevision(current, "{\"portrait\":123}");
+    }
+
+    @Test
+    @DisplayName("空修订表示无需修改：保留三字段，仍通过全量校验")
+    void revisionKeepsAllFieldsForEmptyPatch() {
+        ReportContent current = AiSchemas.parseAndValidate(VALID);
+
+        ReportContent merged = AiSchemas.mergeRevision(current, "{}");
+
+        assertEquals(current, merged);
+    }
+
+    @Test
+    @DisplayName("修订合并后的字段不合格：整次拒绝，不部分写入")
+    void revisionRejectsInvalidMergedField() {
+        ReportContent current = AiSchemas.parseAndValidate(VALID);
+
+        expectRejectedRevision(current, "{\"portrait\":\"这不是要点\"}");
+    }
+
+    private static BusinessException expectRejectedRevision(ReportContent current, String patch) {
+        return assertThrows(BusinessException.class,
+                () -> AiSchemas.mergeRevision(current, patch));
+    }
+
+    @Test
     @DisplayName("写入的 JSON 恰好三个键，取值逐字保留")
     void serializationKeepsExactlyThreeKeys() {
         ReportContent content = new ReportContent("- 认真", "- 保持", "- 学习");
@@ -188,5 +244,10 @@ class AiSchemasTest {
         assertTrue(AiSchemas.OUTPUT_CONTRACT.contains("careerAdvice"));
         assertTrue(AiSchemas.OUTPUT_CONTRACT.contains("- "));
         assertTrue(AiSchemas.JSON_SCHEMA.contains("additionalProperties"));
+        assertEquals("revise_report", AiSchemas.REVISION_TOOL_NAME);
+        assertTrue(AiSchemas.REVISION_CONTRACT.contains(AiSchemas.REVISION_TOOL_NAME));
+        assertTrue(AiSchemas.REVISION_TOOL_SCHEMA.contains("additionalProperties"));
+        assertTrue(AiSchemas.REVISION_TOOL_SCHEMA.contains("\"minProperties\": 0"));
+        assertTrue(AiSchemas.REVISION_TOOL_SCHEMA.contains("portrait"));
     }
 }

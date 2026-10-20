@@ -156,6 +156,79 @@ void main() {
     );
   });
 
+  testWidgets('搜索提示只写名称与详情，查询按服务端条件过滤且不搜创建者', (WidgetTester tester) async {
+    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+      actor: adminActor,
+      tasks: <TaskView>[
+        sampleTask(
+          id: 'name',
+          name: '季度复盘',
+          creatorName: '张三',
+          status: TaskStatus.ongoing,
+        ),
+        sampleTask(
+          id: 'detail',
+          name: '整理客户名单',
+          detail: '补充复盘要点',
+          creatorName: '李四',
+          status: TaskStatus.ongoing,
+        ),
+        sampleTask(
+          id: 'creator',
+          name: '无关任务',
+          detail: '普通详情',
+          creatorName: '复盘负责人',
+          status: TaskStatus.ongoing,
+        ),
+      ],
+    );
+    await pumpTaskPage(tester, repository: repository, actor: adminActor);
+
+    expect(find.text('任务名称 / 详情'), findsOneWidget);
+    expect(find.text('任务名称 / 详情 / 创建者'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('task-keyword')), '复盘');
+    await tapVisible(tester, find.widgetWithText(PaperButton, '查询'));
+    await pumpFrames(tester);
+
+    expect(rowOf('name'), findsOneWidget);
+    expect(rowOf('detail'), findsOneWidget);
+    expect(rowOf('creator'), findsNothing);
+    expect(repository.lastQuery?.normalizedKeyword, '复盘');
+    expect(repository.lastQuery?.status, TaskStatusFilter.all);
+  });
+
+  testWidgets('已关闭任务行不提供编辑入口，保留详情与逻辑删除', (WidgetTester tester) async {
+    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
+      actor: adminActor,
+      tasks: <TaskView>[
+        sampleTask(
+          id: 'closed',
+          name: '已关闭任务',
+          creatorId: 'u-admin',
+          creatorName: '安管理',
+          creatorPosition: TaskPosition.admin,
+          status: TaskStatus.closed,
+          completedAt: DateTime(2026, 9, 3),
+        ),
+      ],
+    );
+    await pumpTaskPage(tester, repository: repository, actor: adminActor);
+
+    expect(
+      find.descendant(of: rowOf('closed'), matching: find.text('编辑')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: rowOf('closed'), matching: find.text('详情')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: rowOf('closed'), matching: find.text('删除')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('状态筛选先过滤再呈现，切回全部恢复', (WidgetTester tester) async {
     final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
       actor: adminActor,
@@ -223,6 +296,8 @@ void main() {
       actor: adminActor,
       tasks: <TaskView>[sampleTask(id: 'a', name: '原名', creatorId: 'u-staff')],
     );
+    repository.updateReturnsStatusChange = true;
+    repository.updateStatusOverride = TaskStatus.pendingReview;
     await pumpTaskPage(tester, repository: repository, actor: adminActor);
 
     await tapVisible(tester, buttonIn(rowOf('a'), '编辑'));
@@ -251,8 +326,8 @@ void main() {
     );
     await pumpFrames(tester);
 
-    expect(repository.calls.contains('resubmit'), isTrue);
-    expect(repository.calls.contains('update'), isFalse);
+    expect(repository.calls.contains('update'), isTrue);
+    expect(repository.calls.contains('resubmit'), isFalse);
     expect(find.textContaining('当前状态：待审核'), findsOneWidget);
     expect(
       find.descendant(of: rowOf('a'), matching: find.text('待审核')),

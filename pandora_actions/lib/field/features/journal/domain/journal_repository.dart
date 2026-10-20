@@ -76,6 +76,9 @@ class JournalSaveResult {
 
   /// 原文已保存但报告生成失败。
   bool get reportFailed => reportState == JournalReportState.failed;
+
+  /// 原文已保存，报告后台任务已受理、仍在生成。
+  bool get reportGenerating => reportState == JournalReportState.generating;
 }
 
 /// 未连接真实数据适配器时的默认实现：**每个方法都显式失败**。

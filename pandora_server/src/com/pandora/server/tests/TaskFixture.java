@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.TaskCreateRequest;
 import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessDate;
 import com.pandora.server.services.TaskPermission;
 import com.pandora.server.services.TaskReviewPolicy;
@@ -20,8 +21,9 @@ import java.util.List;
  * <p>时钟固定，使「创建时间」与默认统计月份都是确定值 —— 否则完成率的用例会在
  * 月初与月末的临界时刻偶发失败，而那种失败极难复现。
  *
- * <p>默认把五个职位都登记上，因此「有可用审核人」是常态；需要「无人可审」的场景
- * 用 {@link #TaskFixture(FakeActorFacts)} 只登记创建者本人。
+ * <p>默认登记五个职位，但审核判定只看职位层级，不依赖这些账号是否存在。需要模拟
+ * 职位变化时用 {@code actors.role(...)}；需要证明审核路径不查询实际账号集合时用
+ * {@link FakeActorFacts#failOnActualAccountCollectionQuery()}。
  *
  * <p>权限矩阵使用 {@link FakePermissionCriteria#authoritativeMatrix()}，与
  * {@code role_permission} 的种子值同源；职位事实来自 {@link FakeActorFacts}。
@@ -77,7 +79,11 @@ final class TaskFixture {
         this.service = new TaskService(
                 repository, taskPermission, actors, reviewPolicy, taskUserService, clock);
 
-        organization.user(管理员).user(创始人).user(老总).user(队长).user(员工);
+        organization.role(管理员, Role.ADMIN)
+                .role(创始人, Role.FOUNDER)
+                .role(老总, Role.DEPARTMENT_HEAD)
+                .role(队长, Role.TEAM_LEAD)
+                .role(员工, Role.EMPLOYEE);
     }
 
     static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end) {

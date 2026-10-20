@@ -47,4 +47,12 @@ public class UserTeamMembershipAdapter implements TeamMembershipPort {
         }
         return memberships.existsByUserIdAndTeamIdInAndDisabledFalse(userId, teamIds);
     }
+
+    @Override
+    public int lockMemberOfDepartmentTeam(Long userId, Integer deptId) {
+        if (userId == null || deptId == null) {
+            return 0;
+        }
+        return memberships.lockActiveByUserIdAndDepartmentId(userId, deptId);
+    }
 }

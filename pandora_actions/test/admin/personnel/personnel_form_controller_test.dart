@@ -66,7 +66,7 @@ void main() {
       expect(
         form.fieldError(PersonnelField.age),
         isNull,
-        reason: '年龄留空属于允许输入（Q-97：可空口径未确认，不自行阻断）',
+        reason: '年龄留空属于允许输入（Q-117：留空表示保留原年龄，不自行阻断）',
       );
       expect(
         form.fieldError(PersonnelField.phone),
@@ -90,7 +90,7 @@ void main() {
       expect(repository.lastCreateDraft!.mbti, isNull);
     });
 
-    test('年龄填写时必须是非负整数', () async {
+    test('年龄填写时必须为 0–150 的整数', () async {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
@@ -100,6 +100,57 @@ void main() {
       expect(await form.submit(), isNull);
       expect(form.fieldError(PersonnelField.age), isNotNull);
       expect(repository.createCallCount, 0);
+    });
+
+    test('姓名/电话/年龄超出边界时本地拦截，不调用 repository', () async {
+      final FakePersonnelRepository repository = FakePersonnelRepository();
+      final PersonnelFormController form = buildCreate(repository);
+      addTearDown(form.dispose);
+      fillValid(form);
+      form.updateName(List<String>.filled(65, '张').join());
+      form.updatePhone(List<String>.filled(33, '1').join());
+      form.updateAge('151');
+
+      expect(await form.submit(), isNull);
+      expect(form.fieldError(PersonnelField.name), isNotNull);
+      expect(form.fieldError(PersonnelField.phone), isNotNull);
+      expect(form.fieldError(PersonnelField.age), isNotNull);
+      expect(repository.createCallCount, 0);
+    });
+
+    test('边界值 64/32/150 在 trim 后提交', () async {
+      final FakePersonnelRepository repository = FakePersonnelRepository();
+      final PersonnelFormController form = buildCreate(repository);
+      addTearDown(form.dispose);
+      final String name64 = List<String>.filled(64, '张').join();
+      final String phone32 = List<String>.filled(32, '1').join();
+      form.updateName('  $name64  ');
+      form.updateAge('150');
+      form.updatePosition(PositionName.staff);
+      form.updatePhone('  $phone32  ');
+
+      final PersonnelFormResult? result = await form.submit();
+
+      expect(result, isNotNull);
+      expect(repository.lastCreateDraft!.name, name64);
+      expect(repository.lastCreateDraft!.name.runes.length, 64);
+      expect(repository.lastCreateDraft!.phone, phone32);
+      expect(repository.lastCreateDraft!.phone.runes.length, 32);
+      expect(repository.lastCreateDraft!.age, 150);
+    });
+
+    test('年龄 0 是合法值并提交 0，不当作未填写', () async {
+      final FakePersonnelRepository repository = FakePersonnelRepository();
+      final PersonnelFormController form = buildCreate(repository);
+      addTearDown(form.dispose);
+      fillValid(form);
+      form.updateAge('0');
+
+      final PersonnelFormResult? result = await form.submit();
+
+      expect(result, isNotNull);
+      expect(repository.lastCreateDraft!.age, 0);
+      expect(repository.lastCreateDraft!.age, isNotNull);
     });
 
     test('MBTI 可留空（未填写不是错误）', () async {
@@ -173,7 +224,7 @@ void main() {
       expect(repository.records.single.mbti, isNull);
     });
 
-    test('清空年龄会写回未填写（可空口径未确认，允许留空）', () async {
+    test('年龄留空保存：请求为 null，服务端保留原年龄并回读', () async {
       final Personnel person = testPersonnel(id: 'u-9', age: 33);
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[person],
@@ -187,10 +238,40 @@ void main() {
 
       expect(form.values.age, '33');
       form.updateAge('');
-      await form.submit();
+      final PersonnelFormResult? result = await form.submit();
 
       expect(repository.lastUpdateDraft!.age, isNull);
-      expect(repository.records.single.age, isNull);
+      expect(repository.records.single.age, 33, reason: 'null 表示保留，不是清空');
+      expect(result?.personnel.age, 33, reason: '保存结果回读保留的原年龄');
+      expect(form.values.age, '', reason: '表单只记录本次输入，不伪造已清空/已改值');
+    });
+
+    test('电话与 MBTI 留空保存：清除并回读未填写，不新增清空入口', () async {
+      final Personnel person = testPersonnel(
+        id: 'u-10',
+        phone: '010-1234',
+        mbti: MbtiType.intj,
+      );
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[person],
+      );
+      final PersonnelFormController form = PersonnelFormController(
+        repository: repository,
+        access: PersonnelAccess.forOperator(adminViewer),
+        editing: person,
+      );
+      addTearDown(form.dispose);
+
+      form.updatePhone('');
+      form.updateMbti(null);
+      final PersonnelFormResult? result = await form.submit();
+
+      expect(repository.lastUpdateDraft!.phone, isEmpty);
+      expect(repository.lastUpdateDraft!.mbti, isNull);
+      expect(result?.personnel.phone, isEmpty);
+      expect(result?.personnel.mbti, isNull);
+      expect(repository.records.single.phone, isEmpty);
+      expect(repository.records.single.mbti, isNull);
     });
   });
 
@@ -250,6 +331,12 @@ void main() {
       expect(await form.submit(), isNull);
       expect(form.fieldError(PersonnelField.phone), '该号码已被占用。');
       expect(form.submitError, contains('请检查表单中标出的内容'));
+      // 服务端拒绝只回填字段错误，不清空操作者草稿。
+      expect(form.values.name, '李四');
+      expect(form.values.age, '28');
+      expect(form.values.phone, '0000-1234 5678');
+      expect(form.values.position, PositionName.teamLead);
+      expect(form.values.mbti, MbtiType.intj);
 
       form.updatePhone('0000-9999');
       expect(form.fieldError(PersonnelField.phone), isNull);
