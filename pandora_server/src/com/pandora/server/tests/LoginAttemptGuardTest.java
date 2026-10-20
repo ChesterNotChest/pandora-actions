@@ -57,4 +57,42 @@ class LoginAttemptGuardTest {
         clock.advance(Duration.ofSeconds(8));
         assertTrue(guard.guardFor("alice", "source").isEmpty());
     }
+
+    @Test
+    @DisplayName("账号维度区分大小写：Admin 的失败不锁 admin")
+    void accountBucketsAreCaseSensitive() {
+        LoginAttemptGuard guard = new LoginAttemptGuard(clock, 2, 50, 60, 10, 30);
+
+        guard.recordFailure("Admin", "198.51.100.20");
+        guard.recordFailure("Admin", "198.51.100.20");
+
+        assertTrue(guard.guardFor("Admin", "198.51.100.20").isPresent());
+        assertFalse(guard.guardFor("admin", "198.51.100.20").isPresent());
+    }
+
+    @Test
+    @DisplayName("成功只清原字符账号桶，不清另一个大小写账号")
+    void successClearsOnlyExactCaseAccountBucket() {
+        LoginAttemptGuard guard = new LoginAttemptGuard(clock, 2, 50, 60, 10, 30);
+
+        guard.recordFailure("Admin", "198.51.100.21");
+        guard.recordFailure("admin", "198.51.100.21");
+        guard.recordSuccess("Admin");
+        guard.recordFailure("admin", "198.51.100.21");
+
+        assertTrue(guard.guardFor("admin", "198.51.100.21").isPresent());
+        assertFalse(guard.guardFor("Admin", "198.51.100.21").isPresent());
+    }
+
+    @Test
+    @DisplayName("来源维度仍共享：Admin/admin 的失败按同一来源累计")
+    void sourceBucketIsStillSharedAcrossCaseVariants() {
+        LoginAttemptGuard guard = new LoginAttemptGuard(clock, 50, 2, 60, 10, 30);
+
+        guard.recordFailure("Admin", "203.0.113.77");
+        guard.recordFailure("admin", "203.0.113.77");
+
+        assertTrue(guard.guardFor("Admin", "203.0.113.77").isPresent());
+        assertTrue(guard.guardFor("admin", "203.0.113.77").isPresent());
+    }
 }

@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -166,10 +165,17 @@ public class LoginAttemptGuard {
         });
     }
 
+    /**
+     * 账号维度按登录名原字符区分大小写；只去掉两端空白。
+     *
+     * <p>数据库的 {@code app_user.username} 使用大小写敏感 collation，
+     * 频控 key 必须与登录查询同口径，否则 {@code Admin} 的失败会错误地
+     * 锁住另一个合法账号 {@code admin}。
+     */
     private static String accountKey(String username) {
         return username == null || username.isBlank()
                 ? null
-                : "acct:" + username.trim().toLowerCase(Locale.ROOT);
+                : "acct:" + username.trim();
     }
 
     private static String sourceKey(String source) {
