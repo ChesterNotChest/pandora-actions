@@ -38,9 +38,9 @@ import java.util.Objects;
  *       也不因此扩大操作者的可见范围。</li>
  * </ol>
  *
- * <p>移除成员关系只按「用户 id、团队 id」物理删除目标关系行；用户、团队与其它
- * 团队归属保持不变。历史 {@code disabled} 行仅用于兼容旧数据：读取和移除均视为
- * 不存在，新增时仍按既有 upsert 恢复。
+ * <p><b>手动</b>移除成员关系只按「用户 id、团队 id」物理删除目标关系行；团队停用、
+ * 部门不可见或用户失权的自动级联则复用 {@code disabled} 置失效并保留行。读取与
+ * 手动移除均把 {@code disabled} 行视为不存在，新增时仍按既有 upsert 恢复。
  *
  * <p>见 openspec/specs/backend--user-team/spec.md 与
  * openspec/specs/frontend--admin-organization/spec.md。
@@ -78,8 +78,8 @@ public class UserTeamService {
      * 为团队新增一名成员。
      *
      * <p>重复提交同一对标识保持成功幂等：不新增第二条关系，也不返回状态冲突。
-     * 新移除会物理删除关系行，故移除后再次新增会新建一行；仅历史
-     * {@code disabled} 行仍由 upsert 兼容恢复。
+     * 手动移除会物理删除关系行，故移除后再次新增会新建一行；端点停用或失权级联留下的
+     * {@code disabled} 行由 upsert 原地恢复，不新增第二行。
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {

@@ -162,10 +162,12 @@ class JournalMysqlTest {
         jdbc.update("update journal set disabled=true where creator_id=?",employee.id());
         assertTrue(reader.greenWall(employee,today.minusDays(1),today).isEmpty());
     }
-    @Test void businessDateIsUtcPlusEightAndRejectsOtherConfiguration() {
+    @Test void businessDateUsesConfiguredFixedOffsetAndRejectsInvalidZone() {
         Clock utc=Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"),ZoneOffset.UTC);
         assertEquals(LocalDate.of(2026,10,17),new BusinessDate(utc,"+08:00").today());
-        assertThrows(IllegalArgumentException.class,()->new BusinessDate(utc,"+00:00"));
+        assertEquals(LocalDate.of(2026,10,16),new BusinessDate(utc,"+00:00").today());
+        assertThrows(IllegalArgumentException.class,()->new BusinessDate(utc,"Asia/Shanghai"));
+        assertThrows(IllegalArgumentException.class,()->new BusinessDate(utc,"+15:00"));
     }
     @Test void queryScopeUsesCurrentRoleFactsBeforeCountingPagingAndAggregation() {
         PermissionEvaluator.UserFact head=user(Role.DEPARTMENT_HEAD), owner=user(Role.EMPLOYEE);

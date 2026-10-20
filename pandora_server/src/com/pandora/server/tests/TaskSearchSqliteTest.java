@@ -14,7 +14,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -100,17 +102,17 @@ class TaskSearchSqliteTest {
                 .allMatch(task -> task.getStatus() == TaskStatus.IN_PROGRESS));
     }
 
-    private Page<Task> query(String keyword, LocalDateTime start, LocalDateTime end, int page, int size) {
+    private Page<Task> query(String keyword, Instant start, Instant end, int page, int size) {
         return repository.findSummariesFiltered(
                 List.of(TaskStatus.values()), keyword, start, end, PageRequest.of(page, size));
     }
 
     private void save(String name, String detail, TaskStatus status,
-                      LocalDateTime start, LocalDateTime end) {
+                      Instant start, Instant end) {
         repository.save(Task.create(name, detail, 1L, start, end, status, at(1)));
     }
 
-    private static LocalDateTime at(int day) {
-        return LocalDateTime.of(2026, 10, day, 9, 0);
+    private static Instant at(int day) {
+        return LocalDateTime.of(2026, 10, day, 9, 0).toInstant(ZoneOffset.ofHours(8));
     }
 }

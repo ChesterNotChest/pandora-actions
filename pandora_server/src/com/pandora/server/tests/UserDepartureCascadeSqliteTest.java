@@ -8,6 +8,7 @@ import com.pandora.server.ports.UserFactsPort;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.repositories.DepartmentRepository;
 import com.pandora.server.repositories.RolePermissionRepository;
+import com.pandora.server.repositories.TaskUserRepository;
 import com.pandora.server.repositories.TeamRepository;
 import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.repositories.UserRepository;
@@ -35,6 +36,7 @@ import com.pandora.server.services.OrganizationAffiliationFacts;
 import com.pandora.server.services.OrganizationFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.SessionRevocation;
 import com.pandora.server.services.TaskActorFacts;
 import com.pandora.server.services.TeamMemberFacts;
@@ -220,9 +222,10 @@ class UserDepartureCascadeSqliteTest {
         assertRelationStatus(LEAVER_ID, deptTwoId, RecordStatus.DISABLED);
         assertRelationStatus(OTHER_TEAM_LEAD_ID, deptOneId, RecordStatus.ENABLED);
 
-        assertTrue(activeTeamIdsOf(LEAVER_ID).isEmpty(), "有效团队关系应被物理删除");
-        assertEquals(List.of(teamHistoricalId), historicalTeamIdsOf(LEAVER_ID),
-                "历史 disabled 行保留，不被复活或改写");
+        assertTrue(activeTeamIdsOf(LEAVER_ID).isEmpty(), "离职后不得留下有效团队关系");
+        assertEquals(List.of(teamPlatformId, teamDataId, teamHistoricalId),
+                historicalTeamIdsOf(LEAVER_ID),
+                "自动级联置 disabled 并保留关系行，历史 disabled 行不被改写");
         assertEquals(List.of(teamOpsId), activeTeamIdsOf(OTHER_TEAM_LEAD_ID),
                 "他人的有效团队关系不受影响");
     }
@@ -239,7 +242,10 @@ class UserDepartureCascadeSqliteTest {
                     .findByUserIdAndDeptId(LEAVER_ID, deptOneId).orElseThrow();
             leftover.setStatus(RecordStatus.ENABLED);
             userDepartments.save(leftover);
-            userTeams.save(UserTeam.create(LEAVER_ID, teamPlatformId));
+            UserTeam membership = userTeams
+                    .findByUserIdAndTeamId(LEAVER_ID, teamPlatformId).orElseThrow();
+            membership.enable();
+            userTeams.save(membership);
             Department department = departments
                     .findByDeptIdAndStatus(deptOneId, RecordStatus.ENABLED).orElseThrow();
             department.setLeaderId(LEAVER_ID);
@@ -256,7 +262,8 @@ class UserDepartureCascadeSqliteTest {
         assertTrue(activeTeamIdsOf(LEAVER_ID).isEmpty());
         assertDepartmentExistsAndLeader(deptOneId, null);
         assertTeamExistsAndLeader(teamPlatformId, null);
-        assertEquals(List.of(teamHistoricalId), historicalTeamIdsOf(LEAVER_ID));
+        assertEquals(List.of(teamPlatformId, teamDataId, teamHistoricalId),
+                historicalTeamIdsOf(LEAVER_ID));
     }
 
     @Test
@@ -698,10 +705,13 @@ class UserDepartureCascadeSqliteTest {
 
             UserFacts organizationUsers = new com.pandora.server.adapters.OrganizationUserFacts(
                     factsPort, new UserNamesAdapter(users));
+            RelationLifecycleService relationLifecycle =
+                    org.mockito.Mockito.mock(RelationLifecycleService.class);
             this.departments = new DepartmentService(
                     UserDepartureCascadeSqliteTest.this.departments,
                     UserDepartureCascadeSqliteTest.this.teams,
-                    organizationUsers, permissions, operator, lock, entityManager);
+                    organizationUsers, permissions, operator, lock, entityManager,
+                    relationLifecycle);
             TeamMemberFacts teamMemberFacts = new SqliteTeamMemberFacts();
             this.userDepartments = new UserDepartmentService(
                     UserDepartureCascadeSqliteTest.this.userDepartments,
@@ -709,7 +719,7 @@ class UserDepartureCascadeSqliteTest {
             this.teams = new TeamService(
                     UserDepartureCascadeSqliteTest.this.teams,
                     this.departments, this.userDepartments, organizationUsers,
-                    permissions, operator, lock);
+                    permissions, operator, lock, relationLifecycle);
             OrganizationFacts organizationFacts = new SqliteOrganizationFacts(factsPort);
             // 基准授权不读数据库：避免 SQLite 在取得用户写锁前先建立读事务，
             // 造成「读事务升级写锁」失败；角色仍是真实管理员，矩阵仍为 mng。
@@ -733,7 +743,9 @@ class UserDepartureCascadeSqliteTest {
                             UserDepartureCascadeSqliteTest.this.departments,
                             UserDepartureCascadeSqliteTest.this.teams,
                             UserDepartureCascadeSqliteTest.this.userDepartments,
-                            UserDepartureCascadeSqliteTest.this.userTeams));
+                            UserDepartureCascadeSqliteTest.this.userTeams,
+                            org.mockito.Mockito.mock(TaskUserRepository.class),
+                            relationLifecycle));
         }
     }
 

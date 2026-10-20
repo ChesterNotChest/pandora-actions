@@ -33,7 +33,7 @@ public class GoalService {
         if (content == null || content.isBlank()) throw BusinessException.invalid("content", "原文不能为空");
     }
     private java.time.Instant now() {
-        return clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        return clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
     }
     @Transactional(readOnly = true)
     public GoalView get(PermissionEvaluator.UserFact actor, long id) {

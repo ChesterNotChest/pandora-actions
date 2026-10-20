@@ -75,7 +75,7 @@ class UsernameCaseSensitivityMysqlTest {
         }
 
         String url = "jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai"
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                 + "&sslMode=DISABLED&allowPublicKeyRetrieval=true";
         properties.add("spring.datasource.url", () -> url);
         properties.add("spring.datasource.username", () -> user);

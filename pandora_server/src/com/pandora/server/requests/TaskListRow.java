@@ -2,7 +2,7 @@ package com.pandora.server.requests;
 
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /** 集合查询专用投影；不加载摘要之外的实体列。 */
 public record TaskListRow(
@@ -10,9 +10,9 @@ public record TaskListRow(
         String name,
         TaskStatus status,
         Long creatorId,
-        LocalDateTime startTime,
-        LocalDateTime endTime,
-        LocalDateTime createdTime
+        Instant startTime,
+        Instant endTime,
+        Instant createdTime
 ) {
     public static TaskListRow of(Task value) {
         return new TaskListRow(

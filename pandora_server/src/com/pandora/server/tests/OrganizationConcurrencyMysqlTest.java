@@ -48,7 +48,7 @@ class OrganizationConcurrencyMysqlTest {
         registry.add("spring.datasource.url", () -> "jdbc:mysql://"
                 + System.getenv().getOrDefault("DB_HOST", "127.0.0.1") + ":"
                 + System.getenv().getOrDefault("DB_PORT", "3306") + "/" + name
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true");
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true");
     }
     private static final long TARGET = 920001L;
     private static final long OTHER = 920002L;

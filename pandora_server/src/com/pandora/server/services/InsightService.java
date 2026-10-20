@@ -245,7 +245,7 @@ public class InsightService {
      *
      * @param actor    操作者
      * @param holderId 被分析用户；为空时取操作者本人
-     * @param date     报告日期；为空时取东八区业务当天
+     * @param date     报告日期；为空时取业务时区（默认 +08:00）业务当天
      * @return 读取结果
      */
     @Transactional(readOnly = true)
@@ -263,7 +263,7 @@ public class InsightService {
 
         Optional<AIReport> found = reportRepository.findByHolderIdAndReportDate(targetId, reportDate);
         ReportContent content = found.map(report -> AiSchemas.fromJson(report.getReportContent())).orElse(null);
-        // 重试资格只由服务端派生：本人 + 东八区今天 + 最近一次真实失败 + 当前仍有已保存原文。
+        // 重试资格只由服务端派生：本人 + 业务时区（默认 +08:00）今天 + 最近一次真实失败 + 当前仍有已保存原文。
         boolean canRetry = targetId == actor.id()
                 && reportDate.equals(today)
                 && attemptLog.canRetry(targetId, reportDate)

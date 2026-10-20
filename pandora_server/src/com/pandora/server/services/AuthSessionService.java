@@ -13,7 +13,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
@@ -70,7 +70,7 @@ public class AuthSessionService implements SessionRevocation {
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 
-        LocalDateTime now = LocalDateTime.now(clock);
+        Instant now = Instant.now(clock);
         AuthSession session = new AuthSession(
                 digest(token), userId, channel, now, now.plus(absoluteTtl));
         sessions.save(session);
@@ -90,7 +90,7 @@ public class AuthSessionService implements SessionRevocation {
         return rawToken(authorization)
                 .map(AuthSessionService::digest)
                 .flatMap(sessions::findById)
-                .filter(session -> session.usableAt(LocalDateTime.now(clock)));
+                .filter(session -> session.usableAt(Instant.now(clock)));
     }
 
     /**

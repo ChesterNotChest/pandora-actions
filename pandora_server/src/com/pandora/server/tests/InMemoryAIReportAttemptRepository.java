@@ -4,7 +4,8 @@ import com.pandora.server.repositories.AIReportAttemptRepository;
 import com.pandora.server.schema.AIReportAttempt;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +36,7 @@ class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
         EntityIds.assign(attempt, "attemptToken", token);
         EntityIds.assign(attempt, "outcome", "IN_PROGRESS");
         EntityIds.assign(attempt, "failureReason", null);
-        EntityIds.assign(attempt, "attemptedAt", LocalDateTime.now());
+        EntityIds.assign(attempt, "attemptedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         EntityIds.assign(attempt, "completedAt", null);
         EntityIds.assign(attempt, "disabled", false);
         return 1;
@@ -50,7 +51,7 @@ class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
         EntityIds.assign(attempt, "attemptToken", token);
         EntityIds.assign(attempt, "outcome", "IN_PROGRESS");
         EntityIds.assign(attempt, "failureReason", null);
-        EntityIds.assign(attempt, "attemptedAt", LocalDateTime.now());
+        EntityIds.assign(attempt, "attemptedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         EntityIds.assign(attempt, "completedAt", null);
         return 1;
     }
@@ -64,7 +65,7 @@ class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
         }
         EntityIds.assign(attempt, "outcome", outcome);
         EntityIds.assign(attempt, "failureReason", reason);
-        EntityIds.assign(attempt, "completedAt", LocalDateTime.now());
+        EntityIds.assign(attempt, "completedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         return 1;
     }
 

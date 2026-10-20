@@ -19,8 +19,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.Collection;
@@ -50,20 +50,23 @@ public class TaskService {
     private final TaskActorFacts actorFacts;
     private final TaskReviewPolicy reviewPolicy;
     private final TaskUserService taskUserService;
-    private final Clock clock;
+    private final RelationLifecycleService relationLifecycle;
+    private final BusinessTime time;
 
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
                        TaskActorFacts actorFacts,
                        TaskReviewPolicy reviewPolicy,
                        TaskUserService taskUserService,
-                       Clock clock) {
+                       RelationLifecycleService relationLifecycle,
+                       BusinessTime time) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
         this.reviewPolicy = reviewPolicy;
         this.taskUserService = taskUserService;
-        this.clock = clock;
+        this.relationLifecycle = relationLifecycle;
+        this.time = time;
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -81,7 +84,12 @@ public class TaskService {
     @Transactional
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
         requireCreatableBy(actorId);
-        requireValidRange(request.startTime(), request.endTime());
+        Instant startTime = apiInstant(request.startTime(), "startTime");
+        Instant endTime = apiInstant(request.endTime(), "endTime");
+        requireValidRange(startTime, endTime);
+        // 先锁目标用户再落任务：与离职/职位更新串行，避免创建事务在用户刚离职后
+        // 仍写入一条指向已停用用户的有效关联。
+        taskUserService.lockAssignees(request.assigneeUserIds());
         taskUserService.requireUsersExist(request.assigneeUserIds());
 
         boolean needsReview = reviewPolicy.requiresReview(actorFacts, actorId);
@@ -91,10 +99,10 @@ public class TaskService {
                 request.name().trim(),
                 normalizeDetail(request.detail()),
                 actorId,
-                request.startTime(),
-                request.endTime(),
+                startTime,
+                endTime,
                 initialStatus,
-                LocalDateTime.now(clock));
+                time.now());
         Task saved = repository.save(created);
         taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
         // 审核范围只看创建者职位，不查询系统里是否存在更高的实际账号。
@@ -134,8 +142,8 @@ public class TaskService {
     public PageResult<TaskSummaryResponse> list(long actorId,
                                                   Collection<TaskStatus> statuses,
                                                   String keyword,
-                                                  LocalDateTime rangeStart,
-                                                  LocalDateTime rangeEnd,
+                                                  Instant rangeStart,
+                                                  Instant rangeEnd,
                                                   int page,
                                                   int size) {
         Paging.requireValid(page, size);
@@ -261,6 +269,8 @@ public class TaskService {
         }
         task.disable();
         repository.save(task);
+        // 删除不是“读时过滤”：同一事务内停用关系并释放个人名单顺序槽。
+        relationLifecycle.disableTaskRelationsForTask(taskId);
     }
 
     // ── 修改 ─────────────────────────────────────────────────────
@@ -288,13 +298,15 @@ public class TaskService {
             // 逻辑删除走独立入口，不受这条编辑限制。
             throw ApiException.stateConflict("已关闭的任务不可再修改");
         }
-        requireValidRange(request.startTime(), request.endTime());
+        Instant startTime = apiInstant(request.startTime(), "startTime");
+        Instant endTime = apiInstant(request.endTime(), "endTime");
+        requireValidRange(startTime, endTime);
 
         boolean contentChanged = contentChanged(task, request);
         task.edit(request.name().trim(),
                 normalizeDetail(request.detail()),
-                request.startTime(),
-                request.endTime());
+                startTime,
+                endTime);
         repository.save(task);
 
         if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS) {
@@ -323,12 +335,14 @@ public class TaskService {
         if (task.getStatus() != TaskStatus.REJECTED) {
             throw ApiException.stateConflict("只有已驳回的任务可以修改并重新提交");
         }
-        requireValidRange(request.startTime(), request.endTime());
+        Instant startTime = apiInstant(request.startTime(), "startTime");
+        Instant endTime = apiInstant(request.endTime(), "endTime");
+        requireValidRange(startTime, endTime);
 
         task.edit(request.name().trim(),
                 normalizeDetail(request.detail()),
-                request.startTime(),
-                request.endTime());
+                startTime,
+                endTime);
         repository.save(task);
 
         boolean needsReview = reviewPolicy.requiresReview(actorFacts, task.getCreatorId());
@@ -360,7 +374,7 @@ public class TaskService {
         }
 
         int updated = repository.updateStatusIfCurrent(
-                taskId, TaskStatus.IN_PROGRESS, TaskStatus.CLOSED, LocalDateTime.now(clock));
+                taskId, TaskStatus.IN_PROGRESS, TaskStatus.CLOSED, time.now());
         if (updated == 0) {
             throw ApiException.stateConflict("任务状态已变化，终止未生效");
         }
@@ -370,7 +384,7 @@ public class TaskService {
     // ── 完成率 ───────────────────────────────────────────────────
 
     /**
-     * 任务完成率，按东八区自然月统计。
+     * 任务完成率，按业务时区（默认 +08:00）自然月统计。
      *
      * <p>任务以<b>结束时间</b>归属月份，不按创建时间：一项上月创建、本月截止的任务
      * 计入本月，因为它本月才该完成。跨月后自然切到新月份，不使用滚动 30 天窗口。
@@ -382,11 +396,11 @@ public class TaskService {
      */
     @Transactional(readOnly = true)
     public CompletionRateResponse completionRate(YearMonth month) {
-        YearMonth target = month != null ? month : YearMonth.now(clock);
-        LocalDateTime from = target.atDay(1).atStartOfDay();
+        YearMonth target = month != null ? month : YearMonth.from(time.dateOf(time.now()));
+        Instant from = time.startOfMonth(target);
         // 半开区间的右端取次月首日零点：不必构造「当月最后一刻」，
         // 月末边界也就不会因为列类型的时间精度而漏掉记录。
-        LocalDateTime to = target.plusMonths(1).atDay(1).atStartOfDay();
+        Instant to = time.startOfNextMonth(target);
 
         long completed = repository.countByStatusInWindow(TaskStatus.CLOSED, from, to);
         long executable = repository.countByStatusesInWindow(enteredExecution(), from, to);
@@ -450,7 +464,7 @@ public class TaskService {
         return task.getCreatorId() != null && task.getCreatorId() == actorId;
     }
 
-    private void requireValidRange(LocalDateTime startTime, LocalDateTime endTime) {
+    private void requireValidRange(Instant startTime, Instant endTime) {
         if (endTime.isBefore(startTime)) {
             throw ApiException.validation("endTime", "结束时间不能早于开始时间");
         }
@@ -461,7 +475,7 @@ public class TaskService {
      *
      * <p>查询区间与任务自身的起止时间约束分开：前者是请求参数，后者是写入校验。
      */
-    private static void requireValidQueryRange(LocalDateTime rangeStart, LocalDateTime rangeEnd) {
+    private static void requireValidQueryRange(Instant rangeStart, Instant rangeEnd) {
         if ((rangeStart == null) != (rangeEnd == null)) {
             throw ApiException.validation("请求参数校验失败", Map.of(
                     "rangeStart", "rangeStart 与 rangeEnd 必须成对提供",
@@ -486,8 +500,16 @@ public class TaskService {
     private boolean contentChanged(Task task, TaskEditRequest request) {
         return !Objects.equals(task.getName(), request.name().trim())
                 || !Objects.equals(task.getDetail(), normalizeDetail(request.detail()))
-                || !Objects.equals(task.getStartTime(), request.startTime())
-                || !Objects.equals(task.getEndTime(), request.endTime());
+                || !Objects.equals(task.getStartTime(), apiInstant(request.startTime(), "startTime"))
+                || !Objects.equals(task.getEndTime(), apiInstant(request.endTime(), "endTime"));
+    }
+
+    /** API 时刻必须是带偏移的 ISO-8601，归一为 UTC 毫秒。 */
+    private static Instant apiInstant(OffsetDateTime value, String field) {
+        if (value == null) {
+            throw ApiException.validation(field, "时间不能为空");
+        }
+        return BusinessTime.requireMillisecondPrecision(value.toInstant(), field);
     }
 
     /** 空白详情归一为 {@code null}，使「没填」与「填了空白」在库中不是两种状态。 */

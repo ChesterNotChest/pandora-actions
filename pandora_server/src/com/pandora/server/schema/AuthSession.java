@@ -7,7 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 服务端会话记录。
@@ -36,11 +36,11 @@ public class AuthSession {
     @Column(name = "channel", nullable = false, length = 16)
     private AuthChannel channel;
 
-    @Column(name = "issued_at", nullable = false)
-    private LocalDateTime issuedAt;
+    @Column(name = "issued_at", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant issuedAt;
 
-    @Column(name = "expires_at", nullable = false)
-    private LocalDateTime expiresAt;
+    @Column(name = "expires_at", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant expiresAt;
 
     @Column(name = "revoked", nullable = false)
     private boolean revoked;
@@ -50,7 +50,7 @@ public class AuthSession {
     }
 
     public AuthSession(String tokenDigest, Long userId, AuthChannel channel,
-                       LocalDateTime issuedAt, LocalDateTime expiresAt) {
+                       Instant issuedAt, Instant expiresAt) {
         this.tokenDigest = tokenDigest;
         this.userId = userId;
         this.channel = channel;
@@ -71,11 +71,11 @@ public class AuthSession {
         return channel;
     }
 
-    public LocalDateTime getIssuedAt() {
+    public Instant getIssuedAt() {
         return issuedAt;
     }
 
-    public LocalDateTime getExpiresAt() {
+    public Instant getExpiresAt() {
         return expiresAt;
     }
 
@@ -84,7 +84,7 @@ public class AuthSession {
     }
 
     /** 当前是否可用：未撤销且未到期。 */
-    public boolean usableAt(LocalDateTime now) {
+    public boolean usableAt(Instant now) {
         return !revoked && now.isBefore(expiresAt);
     }
 

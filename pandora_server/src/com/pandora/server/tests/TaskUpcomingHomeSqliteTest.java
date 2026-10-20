@@ -10,7 +10,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
-import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.OrganizationFacts;
 import com.pandora.server.services.PermissionCriteria;
 import com.pandora.server.services.TaskActorFacts;
@@ -33,6 +33,7 @@ import org.springframework.test.context.jdbc.Sql;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -198,14 +199,15 @@ class TaskUpcomingHomeSqliteTest {
     }
 
     private Task task(long creatorId, LocalDateTime endTime) {
+        ZoneOffset zone = ZoneOffset.ofHours(8);
         return tasks.save(Task.create(
                 "任务-" + endTime,
                 "详情",
                 creatorId,
-                endTime.minusHours(2),
-                endTime,
+                endTime.minusHours(2).toInstant(zone),
+                endTime.toInstant(zone),
                 TaskStatus.IN_PROGRESS,
-                endTime.minusDays(1)));
+                endTime.minusDays(1).toInstant(zone)));
     }
 
     private void assign(Task task, long userId) {
@@ -257,10 +259,10 @@ class TaskUpcomingHomeSqliteTest {
         }
 
         @Bean
-        BusinessDate businessDate() {
-            return new BusinessDate(Clock.fixed(
+        BusinessTime businessTime() {
+            return new BusinessTime(Clock.fixed(
                     Instant.parse("2026-10-16T02:00:00Z"),
-                    ZoneId.of("Asia/Shanghai")), "+08:00");
+                    ZoneId.of("UTC")), ZoneOffset.ofHours(8));
         }
 
         @Bean
@@ -275,8 +277,10 @@ class TaskUpcomingHomeSqliteTest {
                                         TaskRepository tasks,
                                         TaskPermission permission,
                                         OrganizationFacts organization,
-                                        BusinessDate businessDate) {
-            return new TaskUserService(relations, tasks, permission, organization, businessDate);
+                                        BusinessTime businessTime) {
+            return new TaskUserService(
+                    relations, tasks, permission, organization, businessTime, ignored -> {
+                    });
         }
     }
 }

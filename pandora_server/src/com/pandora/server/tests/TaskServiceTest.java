@@ -23,6 +23,7 @@ import static com.pandora.server.tests.TaskFixture.管理员;
 import static com.pandora.server.tests.TaskFixture.老总;
 import static com.pandora.server.tests.TaskFixture.队长;
 import static com.pandora.server.tests.TaskFixture.at;
+import static com.pandora.server.tests.TaskFixture.atInstant;
 import static com.pandora.server.tests.TaskFixture.createRequest;
 import static com.pandora.server.tests.TaskFixture.editRequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -205,11 +206,11 @@ class TaskServiceTest {
     @DisplayName("集合读取：关键词对名称与详情 OR，大小写不敏感，trim 后生效")
     void listKeywordMatchesNameOrDetailCaseInsensitively() {
         long byName = fixture.service.create(管理员,
-                new TaskCreateRequest("Alpha 计划", "名称与详情都含 Alpha", at(1), at(5), null)).task().id();
+                createRequest("Alpha 计划", "名称与详情都含 Alpha", at(1), at(5), null)).task().id();
         long byDetail = fixture.service.create(管理员,
-                new TaskCreateRequest("普通任务", "包含 ALPHA 说明", at(1), at(6), null)).task().id();
+                createRequest("普通任务", "包含 ALPHA 说明", at(1), at(6), null)).task().id();
         fixture.service.create(管理员,
-                new TaskCreateRequest("无关任务", "无匹配", at(1), at(7), null));
+                createRequest("无关任务", "无匹配", at(1), at(7), null));
 
         PageResult<TaskSummaryResponse> found =
                 fixture.service.list(管理员, null, " alpha ", null, null, 0, 10);
@@ -223,11 +224,11 @@ class TaskServiceTest {
     @DisplayName("集合读取：% 与 _ 是字面量，不充当通配符")
     void listKeywordTreatsPercentAndUnderscoreLiterally() {
         long percent = fixture.service.create(管理员,
-                new TaskCreateRequest("完成 100%", "普通", at(1), at(5), null)).task().id();
+                createRequest("完成 100%", "普通", at(1), at(5), null)).task().id();
         fixture.service.create(管理员,
-                new TaskCreateRequest("完成 100X", "普通", at(1), at(6), null));
+                createRequest("完成 100X", "普通", at(1), at(6), null));
         long underscore = fixture.service.create(管理员,
-                new TaskCreateRequest("下划线_a", "普通", at(1), at(7), null)).task().id();
+                createRequest("下划线_a", "普通", at(1), at(7), null)).task().id();
 
         PageResult<TaskSummaryResponse> percentFound =
                 fixture.service.list(管理员, null, "%", null, null, 0, 10);
@@ -241,7 +242,7 @@ class TaskServiceTest {
     @Test
     @DisplayName("集合读取：不搜索创建人姓名")
     void listKeywordDoesNotSearchCreatorName() {
-        fixture.service.create(队长, new TaskCreateRequest("普通任务", "普通详情", at(1), at(5), null));
+        fixture.service.create(队长, createRequest("普通任务", "普通详情", at(1), at(5), null));
 
         PageResult<TaskSummaryResponse> found =
                 fixture.service.list(管理员, null, "队长", null, null, 0, 10);
@@ -253,16 +254,16 @@ class TaskServiceTest {
     @DisplayName("集合读取：日期区间按闭区间交集过滤，边界相等算相交")
     void listRangeUsesClosedIntersection() {
         long first = fixture.service.create(管理员,
-                new TaskCreateRequest("一", "详情", at(1), at(2), null)).task().id();
+                createRequest("一", "详情", at(1), at(2), null)).task().id();
         long second = fixture.service.create(管理员,
-                new TaskCreateRequest("二", "详情", at(2), at(3), null)).task().id();
+                createRequest("二", "详情", at(2), at(3), null)).task().id();
         long third = fixture.service.create(管理员,
-                new TaskCreateRequest("三", "详情", at(3), at(4), null)).task().id();
+                createRequest("三", "详情", at(3), at(4), null)).task().id();
         fixture.service.create(管理员,
-                new TaskCreateRequest("四", "详情", at(4), at(5), null));
+                createRequest("四", "详情", at(4), at(5), null));
 
         PageResult<TaskSummaryResponse> found =
-                fixture.service.list(管理员, null, null, at(2), at(3), 0, 10);
+                fixture.service.list(管理员, null, null, atInstant(2), atInstant(3), 0, 10);
 
         assertEquals(3, found.total());
         assertEquals(List.of(first, second, third),
@@ -273,14 +274,14 @@ class TaskServiceTest {
     @DisplayName("集合读取：状态、关键词与日期同时 AND")
     void listCombinesStatusKeywordAndRangeWithAnd() {
         long target = fixture.service.create(管理员,
-                new TaskCreateRequest("Alpha 目标", "详情", at(2), at(2), null)).task().id();
+                createRequest("Alpha 目标", "详情", at(2), at(2), null)).task().id();
         fixture.service.create(管理员,
-                new TaskCreateRequest("Alpha 范围外", "详情", at(10), at(10), null));
+                createRequest("Alpha 范围外", "详情", at(10), at(10), null));
         fixture.service.create(管理员,
-                new TaskCreateRequest("Beta 范围内", "详情", at(2), at(2), null));
+                createRequest("Beta 范围内", "详情", at(2), at(2), null));
 
         PageResult<TaskSummaryResponse> found = fixture.service.list(
-                管理员, List.of(TaskStatus.IN_PROGRESS), "alpha", at(1), at(3), 0, 10);
+                管理员, List.of(TaskStatus.IN_PROGRESS), "alpha", atInstant(1), atInstant(3), 0, 10);
 
         assertEquals(1, found.total());
         assertEquals(target, found.items().get(0).id());
@@ -289,8 +290,8 @@ class TaskServiceTest {
     @Test
     @DisplayName("集合读取：空白关键词等价于不搜索")
     void listBlankKeywordDoesNotFilter() {
-        fixture.service.create(管理员, new TaskCreateRequest("一", "详情", at(1), at(5), null));
-        fixture.service.create(管理员, new TaskCreateRequest("二", "详情", at(1), at(6), null));
+        fixture.service.create(管理员, createRequest("一", "详情", at(1), at(5), null));
+        fixture.service.create(管理员, createRequest("二", "详情", at(1), at(6), null));
 
         assertEquals(2, fixture.service.list(管理员, null, "   ", null, null, 0, 10).total());
     }
@@ -299,13 +300,13 @@ class TaskServiceTest {
     @DisplayName("集合读取：日期参数必须成对且起始不晚于结束")
     void listRejectsInvalidRangeParameters() {
         ApiException unpaired = assertThrows(ApiException.class, () ->
-                fixture.service.list(管理员, null, null, at(1), null, 0, 10));
+                fixture.service.list(管理员, null, null, atInstant(1), null, 0, 10));
         assertEquals(ErrorCode.VALIDATION_FAILED, unpaired.getCode());
         assertTrue(unpaired.getFields().containsKey("rangeStart"));
         assertTrue(unpaired.getFields().containsKey("rangeEnd"));
 
         ApiException reversed = assertThrows(ApiException.class, () ->
-                fixture.service.list(管理员, null, null, at(2), at(1), 0, 10));
+                fixture.service.list(管理员, null, null, atInstant(2), atInstant(1), 0, 10));
         assertEquals(ErrorCode.VALIDATION_FAILED, reversed.getCode());
         assertTrue(reversed.getFields().containsKey("rangeStart"));
         assertTrue(reversed.getFields().containsKey("rangeEnd"));
@@ -314,9 +315,9 @@ class TaskServiceTest {
     @Test
     @DisplayName("集合读取：关键词搜索仍受查看范围约束")
     void listKeywordStillHonorsViewScope() {
-        fixture.service.create(队长, new TaskCreateRequest("队长 Alpha", "详情", at(1), at(5), null));
+        fixture.service.create(队长, createRequest("队长 Alpha", "详情", at(1), at(5), null));
         long own = fixture.service.create(员工,
-                new TaskCreateRequest("员工 Alpha", "详情", at(1), at(6), null)).task().id();
+                createRequest("员工 Alpha", "详情", at(1), at(6), null)).task().id();
 
         PageResult<TaskSummaryResponse> found =
                 fixture.service.list(员工, null, "alpha", null, null, 0, 10);

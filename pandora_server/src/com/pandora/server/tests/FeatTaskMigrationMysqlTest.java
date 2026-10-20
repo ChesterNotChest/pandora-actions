@@ -377,14 +377,14 @@ class FeatTaskMigrationMysqlTest {
         String database = schema == null ? "" : schema;
         return DriverManager.getConnection(
                 "jdbc:mysql://" + config.host + ":" + config.port + "/" + database
-                        + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai"
+                        + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                         + "&sslMode=DISABLED&allowPublicKeyRetrieval=true",
                 config.user, config.password);
     }
 
     private static String schemaUrl(Config config) {
         return "jdbc:mysql://" + config.host + ":" + config.port + "/" + SCHEMA
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai"
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                 + "&sslMode=DISABLED&allowPublicKeyRetrieval=true";
     }
 

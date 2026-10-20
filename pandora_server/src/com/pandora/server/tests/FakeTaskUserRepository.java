@@ -10,7 +10,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.lang.reflect.Field;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -56,6 +56,35 @@ final class FakeTaskUserRepository implements TaskUserRepository {
         }
         store.put((Long) read(relation, "id"), relation);
         return relation;
+    }
+
+    @Override
+    public List<TaskUser> findAll() {
+        return List.copyOf(store.values());
+    }
+
+    @Override
+    public int disableActiveByTaskId(Long taskId) {
+        int changed = 0;
+        for (TaskUser relation : store.values()) {
+            if (relation.getTaskId().equals(taskId) && !relation.isDisabled()) {
+                relation.disable();
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    @Override
+    public int disableActiveByUserId(Long userId) {
+        int changed = 0;
+        for (TaskUser relation : store.values()) {
+            if (relation.getUserId().equals(userId) && !relation.isDisabled()) {
+                relation.disable();
+                changed++;
+            }
+        }
+        return changed;
     }
 
     @Override
@@ -154,7 +183,7 @@ final class FakeTaskUserRepository implements TaskUserRepository {
 
     @Override
     public List<Task> findUpcomingAssignedTasksOrderedByDeadline(Long userId,
-                                                                 LocalDateTime from,
+                                                                 Instant from,
                                                                  Pageable pageable) {
         return upcomingTasks(userId, null, from, pageable);
     }
@@ -163,7 +192,7 @@ final class FakeTaskUserRepository implements TaskUserRepository {
     public List<Task> findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
             Long userId,
             Collection<Long> creatorIds,
-            LocalDateTime from,
+            Instant from,
             Pageable pageable) {
         return upcomingTasks(userId, creatorIds, from, pageable);
     }
@@ -228,7 +257,7 @@ final class FakeTaskUserRepository implements TaskUserRepository {
      */
     private List<Task> upcomingTasks(Long userId,
                                      Collection<Long> creatorIds,
-                                     LocalDateTime from,
+                                     Instant from,
                                      Pageable pageable) {
         List<Task> sorted = assignedTasks(userId, creatorIds).stream()
                 .filter(task -> !task.getEndTime().isBefore(from))

@@ -30,6 +30,9 @@ public interface UserTeamRepository
 
     UserTeam save(UserTeam relation);
 
+    /** 全量读取，仅供内部授权事实变化后的重算使用。 */
+    List<UserTeam> findAll();
+
     /**
      * 按「用户 id、团队 id」物理删除一条有效成员关系，返回删除影响行数。
      *
@@ -42,6 +45,34 @@ public interface UserTeamRepository
             + "where ut.userId = :userId and ut.teamId = :teamId and ut.disabled = false")
     int deleteActiveByUserIdAndTeamId(@Param("userId") Long userId,
                                       @Param("teamId") Integer teamId);
+
+    /**
+     * 端点停用或用户失去查看资格时，把该团队的全部有效成员关系置为失效。
+     *
+     * <p>这是级联失效，不是手动移除：关系行保留，重新关联时由既有 upsert 恢复。
+     * 只更新有效行，历史失效行不重写。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserTeam ut set ut.disabled = true "
+            + "where ut.teamId = :teamId and ut.disabled = false")
+    int disableActiveByTeamId(@Param("teamId") Integer teamId);
+
+    /**
+     * 部门停用导致其下团队不可见时，按团队所属部门一次性失效成员关系。
+     *
+     * <p>子查询直接取团队归属，避免调用方先把团队集合读进内存再逐条写。
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserTeam ut set ut.disabled = true "
+            + "where ut.disabled = false and ut.teamId in "
+            + "(select t.teamId from Team t where t.deptId = :deptId)")
+    int disableActiveByDepartmentId(@Param("deptId") Integer deptId);
+
+    /** 用户失去查看资格时，将其全部有效团队关系置为失效。 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserTeam ut set ut.disabled = true "
+            + "where ut.userId = :userId and ut.disabled = false")
+    int disableActiveByUserId(@Param("userId") Long userId);
 
     /** 同一对标识的任意一行（含历史失效行）。逻辑唯一键保证至多一行。 */
     Optional<UserTeam> findByUserIdAndTeamId(Long userId, Integer teamId);

@@ -11,7 +11,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,9 +32,10 @@ class TaskContractMysqlTest {
     @Autowired TaskService tasks;
     @Autowired ModuleTestConfiguration.TestUsers users;
     private static final LocalDateTime START = LocalDateTime.of(2026, 10, 1, 0, 0);
+    private static final Instant START_INSTANT = START.toInstant(ZoneOffset.ofHours(8));
 
     private long create(long actor, String name) {
-        return tasks.create(actor, new TaskCreateRequest(name, "searchable detail",
+        return tasks.create(actor, TaskFixture.createRequest(name, "searchable detail",
                 START, START.plusDays(30), List.of())).task().id();
     }
 
@@ -42,17 +46,17 @@ class TaskContractMysqlTest {
         create(admin.id(), keyword + " first");
         create(admin.id(), keyword + " second");
         create(admin.id(), "unrelated-" + UUID.randomUUID());
-        var page = tasks.list(admin.id(), null, keyword, START.plusDays(10),
-                START.plusDays(11), 0, 1);
+        var page = tasks.list(admin.id(), null, keyword, START_INSTANT.plus(10, ChronoUnit.DAYS),
+                START_INSTANT.plus(11, ChronoUnit.DAYS), 0, 1);
         assertEquals(2, page.total());
         assertEquals(1, page.items().size());
         assertFalse(page.last());
         assertNotNull(page.items().get(0).createdTime());
-        assertEquals(0, tasks.list(admin.id(), null, keyword, START.plusDays(31),
-                START.plusDays(32), 0, 20).total());
-        assertEquals(2, tasks.list(admin.id(), null, keyword, START.plusDays(30),
-                START.plusDays(30), 0, 20).total());
+        assertEquals(0, tasks.list(admin.id(), null, keyword, START_INSTANT.plus(31, ChronoUnit.DAYS),
+                START_INSTANT.plus(32, ChronoUnit.DAYS), 0, 20).total());
+        assertEquals(2, tasks.list(admin.id(), null, keyword, START_INSTANT.plus(30, ChronoUnit.DAYS),
+                START_INSTANT.plus(30, ChronoUnit.DAYS), 0, 20).total());
         assertThrows(ApiException.class, () -> tasks.list(admin.id(), null, keyword,
-                START.plusDays(2), START, 0, 20));
+                START_INSTANT.plus(2, ChronoUnit.DAYS), START_INSTANT, 0, 20));
     }
 }

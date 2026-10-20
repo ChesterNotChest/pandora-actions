@@ -3,7 +3,7 @@ package com.pandora.server.requests;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * 任务摘要：集合读取的条目形状。
@@ -26,12 +26,12 @@ public record TaskSummaryResponse(
         TaskStatus status,
         TaskSource source,
         long creatorId,
-        LocalDateTime startTime,
-        LocalDateTime endTime,
-        LocalDateTime createdTime
+        Instant startTime,
+        Instant endTime,
+        Instant createdTime
 ) {
     public TaskSummaryResponse(long id, String name, TaskStatus status, TaskSource source,
-                               long creatorId, LocalDateTime startTime, LocalDateTime endTime) {
+                               long creatorId, Instant startTime, Instant endTime) {
         this(id, name, status, source, creatorId, startTime, endTime, null);
     }
 

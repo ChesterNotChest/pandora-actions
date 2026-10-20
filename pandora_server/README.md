@@ -102,7 +102,14 @@ spring.jpa.hibernate.ddl-auto: validate   # 只校验，绝不改动
 | `DB_NAME` | 库名 | `pandora` |
 | `DB_USER` | 用户名 | `root` |
 | `DB_PASSWORD` | 口令 | 空 |
+| `BUSINESS_ZONE` | 业务日/自然月固定偏移，`±HH:MM`，范围 `-12:00..+14:00` | `+08:00` |
 | `SERVER_PORT` | 服务端口 | `8080` |
+
+> 所有表示瞬时的持久化值与 API 传输均使用 UTC；`BUSINESS_ZONE` 只决定
+> “哪一天/哪个月”，不改变存储。API 时刻必须带 `Z` 或 `±HH:MM`，小数位最多
+> 3 位；响应固定 `yyyy-MM-dd'T'HH:mm:ss.SSSZ`。`journal.business_date`、
+> `ai_report.report_date` 等 DATE 字段保持日期语义。名称/详情上限按 Java
+> `String.length`（UTF-16 代码单元）计，分别为 200/20,000。
 
 启动生产环境：
 

@@ -230,11 +230,12 @@ public class UserService {
         // 先完成全部校验，再写实体：字段非法或组织兼容性不满足时，不能留下
         // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
         Position wanted = request.position() == null ? null : parsePosition(request.position());
+        boolean positionChanged = wanted != null && wanted != target.getPosition();
         if (wanted != null) {
-            if (actor.role() != Role.ADMIN && wanted != target.getPosition()) {
+            if (actor.role() != Role.ADMIN && positionChanged) {
                 throw BusinessException.forbidden();
             }
-            if (wanted != target.getPosition()
+            if (positionChanged
                     && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
                 throw BusinessException.invalid("position",
                         "该职位与已有组织归属（成员上限或负责人精确职位）不兼容，"
@@ -261,7 +262,13 @@ public class UserService {
         if (request.mbti() != null) {
             target.setMbti(mbti);
         }
-        return toDetail(userRepository.save(target));
+        UserDtos.Detail saved = toDetail(userRepository.save(target));
+        if (positionChanged) {
+            // 仍在用户行锁事务内：按当前权限矩阵重算该用户的关系可见性。
+            // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
+            departureRelations.reconcileViewRelationsAfterPositionChange(userId);
+        }
+        return saved;
     }
 
     /**

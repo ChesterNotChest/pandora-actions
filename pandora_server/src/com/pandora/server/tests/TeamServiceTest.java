@@ -19,6 +19,7 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.UserDepartmentService;
 import com.pandora.server.services.UserFacts;
@@ -82,6 +83,9 @@ class TeamServiceTest {
     @Mock
     private UserLifecycleLockPort userLifecycleLock;
 
+    @Mock
+    private RelationLifecycleService relationLifecycle;
+
     private TeamService teamService;
 
     @BeforeEach
@@ -89,7 +93,7 @@ class TeamServiceTest {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
         teamService = new TeamService(teamRepository, departmentService, userDepartmentService,
-                userFacts, permissions, currentOperatorProvider, userLifecycleLock);
+                userFacts, permissions, currentOperatorProvider, userLifecycleLock, relationLifecycle);
     }
 
     private void givenOperator(Role role) {
@@ -661,14 +665,17 @@ class TeamServiceTest {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         Team team = OrganizationFixtures.team(21, "研发一队", DEPARTMENT_ID, OPERATOR_ID);
-        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
-        when(departmentService.requireEnabledDepartment(DEPARTMENT_ID))
+        when(teamRepository.findDeptIdByTeamIdAndStatus(21, RecordStatus.ENABLED))
+                .thenReturn(Optional.of(DEPARTMENT_ID));
+        when(departmentService.lockEnabledDepartment(DEPARTMENT_ID))
                 .thenReturn(OrganizationFixtures.department(DEPARTMENT_ID, "研发部", OPERATOR_ID));
+        when(teamRepository.findByTeamIdAndStatus(21, RecordStatus.ENABLED)).thenReturn(Optional.of(team));
 
         teamService.deleteTeam(21);
 
         assertThat(team.getStatus()).isEqualTo(RecordStatus.DISABLED);
         verify(teamRepository).save(team);
+        verify(relationLifecycle).disableTeamRelationsForTeam(21);
     }
 
     @Test

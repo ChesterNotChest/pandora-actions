@@ -1,10 +1,11 @@
 package com.pandora.server.requests;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
@@ -17,8 +18,9 @@ import java.util.List;
  * 任一用户不存在则整次创建失败，不留下「任务建了、关联没写」的半截结果；
  * 缺省或空数组表示创建时没有关联人。它不是创建者，也不参与审核资格判定。
  *
- * <p>跨字段校验（结束时间不早于开始时间）不在注解里做，那条规则需要同时看两个字段，
- * 由服务层判定并归入 {@code VALIDATION_FAILED}。
+ * <p>起止时间必须带 {@code Z} 或偏移，服务端归一为 UTC；不带偏移的本地时间
+ * 不再被接受。名称与详情按 Java {@code String.length()}（UTF-16 代码单元）
+ * 计量，上限分别为 200 与 20,000。
  *
  * <p>见 openspec/specs/backend--task/spec.md 的「任务具有起止时间」与
  * openspec/specs/backend--task-user/spec.md 的「关系写入不能绕过任务审核」。
@@ -26,17 +28,25 @@ import java.util.List;
 public record TaskCreateRequest(
 
         @NotBlank(message = "任务名称不能为空")
-        @Size(max = 200, message = "任务名称不超过 200 字")
+        @Size(max = 200, message = "任务名称不超过 200 个 UTF-16 代码单元")
+        @Schema(maxLength = 200,
+                description = "任务名称；最多 200 个 UTF-16 代码单元（Java String.length）")
         String name,
 
-        @Size(max = 20000, message = "任务详情过长")
+        @Size(max = 20000, message = "任务详情不超过 20000 个 UTF-16 代码单元")
+        @Schema(maxLength = 20000,
+                description = "任务详情；最多 20000 个 UTF-16 代码单元（Java String.length）")
         String detail,
 
         @NotNull(message = "开始时间不能为空")
-        LocalDateTime startTime,
+        @Schema(type = "string", format = "date-time",
+                description = "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒")
+        OffsetDateTime startTime,
 
         @NotNull(message = "结束时间不能为空")
-        LocalDateTime endTime,
+        @Schema(type = "string", format = "date-time",
+                description = "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒")
+        OffsetDateTime endTime,
 
         List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds
 ) {

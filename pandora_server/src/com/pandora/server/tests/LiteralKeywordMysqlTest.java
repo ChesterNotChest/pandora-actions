@@ -33,6 +33,7 @@ class LiteralKeywordMysqlTest {
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     private static final LocalDateTime START = LocalDateTime.of(2026, 10, 1, 0, 0);
+    private static final java.time.Instant START_INSTANT = START.toInstant(java.time.ZoneOffset.ofHours(8));
 
     @Test
     @Transactional
@@ -41,9 +42,9 @@ class LiteralKeywordMysqlTest {
         String prefix = UUID.randomUUID().toString();
         for (String symbol : List.of("%", "_", "\\")) {
             String literal = prefix + symbol;
-            long expected = tasks.create(admin.id(), new TaskCreateRequest(literal,
+            long expected = tasks.create(admin.id(), TaskFixture.createRequest(literal,
                     "literal keyword", START, START.plusDays(1), List.of())).task().id();
-            tasks.create(admin.id(), new TaskCreateRequest(prefix + "other",
+            tasks.create(admin.id(), TaskFixture.createRequest(prefix + "other",
                     "literal keyword", START, START.plusDays(1), List.of()));
             SqlCaptureStatementInspector.clear();
             assertEquals(List.of(expected), tasks.list(admin.id(), null, literal,
@@ -74,14 +75,15 @@ class LiteralKeywordMysqlTest {
     void detailOnlyKeywordStillFiltersAndCountsBeforePagination() {
         var admin = users.create(Role.ADMIN);
         String keyword = UUID.randomUUID().toString();
-        long first = tasks.create(admin.id(), new TaskCreateRequest("First", keyword,
+        long first = tasks.create(admin.id(), TaskFixture.createRequest("First", keyword,
                 START, START.plusDays(1), List.of())).task().id();
-        tasks.create(admin.id(), new TaskCreateRequest("Second", keyword,
+        tasks.create(admin.id(), TaskFixture.createRequest("Second", keyword,
                 START, START.plusDays(2), List.of()));
-        tasks.create(admin.id(), new TaskCreateRequest("Outside", keyword,
+        tasks.create(admin.id(), TaskFixture.createRequest("Outside", keyword,
                 START.plusDays(5), START.plusDays(6), List.of()));
         SqlCaptureStatementInspector.clear();
-        var page = tasks.list(admin.id(), null, keyword, START, START.plusDays(3), 0, 1);
+        var page = tasks.list(admin.id(), null, keyword, START_INSTANT,
+                START_INSTANT.plus(3, java.time.temporal.ChronoUnit.DAYS), 0, 1);
         assertEquals(2, page.total());
         assertEquals(first, page.items().get(0).id());
         assertSummarySelect("task", "detail", "completed_time", "disabled");

@@ -343,6 +343,8 @@ class UserServiceTest {
         userService.update(actor(admin), peer.getId(),
                 new UserDtos.UpdateRequest("peer姓名", 30, "团队长", null, null));
         assertEquals(Position.TEAM_LEAD, repository.findById(peer.getId()).orElseThrow().getPosition());
+        assertTrue(departureRelations.reconciled().contains(peer.getId()),
+                "职位变化后必须在同一用户锁事务内重算关系可见性");
 
         BusinessException ex = assertThrows(BusinessException.class, () -> userService.update(actor(staff),
                 staff.getId(), new UserDtos.UpdateRequest("staff姓名", 30, "管理员", null, null)));

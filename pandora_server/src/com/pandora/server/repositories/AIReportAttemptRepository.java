@@ -19,9 +19,9 @@ public interface AIReportAttemptRepository extends Repository<AIReportAttempt, L
     @Query(value = "insert into ai_report_attempt "
             + "(holder_id, report_date, attempt_token, outcome, failure_reason, "
             + "attempted_at, completed_at, disabled) "
-            + "values (:holderId, :reportDate, :token, 'IN_PROGRESS', null, now(6), null, false) "
+            + "values (:holderId, :reportDate, :token, 'IN_PROGRESS', null, now(3), null, false) "
             + "on duplicate key update attempt_token = values(attempt_token), "
-            + "outcome = 'IN_PROGRESS', failure_reason = null, attempted_at = now(6), "
+            + "outcome = 'IN_PROGRESS', failure_reason = null, attempted_at = now(3), "
             + "completed_at = null, disabled = false", nativeQuery = true)
     int begin(@Param("holderId") Long holderId,
               @Param("reportDate") LocalDate reportDate,
@@ -36,7 +36,7 @@ public interface AIReportAttemptRepository extends Repository<AIReportAttempt, L
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "update ai_report_attempt set attempt_token = :token, "
-            + "outcome = 'IN_PROGRESS', failure_reason = null, attempted_at = now(6), "
+            + "outcome = 'IN_PROGRESS', failure_reason = null, attempted_at = now(3), "
             + "completed_at = null "
             + "where holder_id = :holderId and report_date = :reportDate "
             + "and outcome = 'FAILED' and disabled = false", nativeQuery = true)
@@ -46,7 +46,7 @@ public interface AIReportAttemptRepository extends Repository<AIReportAttempt, L
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "update ai_report_attempt set outcome = :outcome, "
-            + "failure_reason = :reason, completed_at = now(6) "
+            + "failure_reason = :reason, completed_at = now(3) "
             + "where holder_id = :holderId and report_date = :reportDate "
             + "and attempt_token = :token and disabled = false", nativeQuery = true)
     int complete(@Param("holderId") Long holderId,

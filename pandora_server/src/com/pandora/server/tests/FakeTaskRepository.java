@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.TaskAccessSnapshot;
 import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Task;
@@ -9,7 +10,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.lang.reflect.Field;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -84,13 +87,26 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public Optional<TaskAccessSnapshot> findAccessSnapshotById(Long id) {
+        return findByIdAndDisabledFalse(id)
+                .map(task -> new TaskAccessSnapshot(
+                        task.getId(), task.getCreatorId(), task.getStatus()));
+    }
+
+    @Override
+    public Optional<TaskAccessSnapshot> findAccessSnapshotByIdForUpdate(Long id) {
+        lockedReads++;
+        return findAccessSnapshotById(id);
+    }
+
+    @Override
     public Optional<Task> findByIdAndDisabledFalseForUpdate(Long id) {
         lockedReads++;
         Task found = findByIdAndDisabledFalse(id).orElse(null);
         if (found != null && terminateOnNextLockedRead) {
             terminateOnNextLockedRead = false;
             write(found, "status", TaskStatus.CLOSED);
-            write(found, "completedTime", LocalDateTime.of(2026, 10, 16, 9, 0));
+            write(found, "completedTime", Instant.parse("2026-10-16T01:00:00Z"));
         }
         return Optional.ofNullable(found);
     }
@@ -126,8 +142,8 @@ final class FakeTaskRepository implements TaskRepository {
     public Page<TaskListRow> findSummaryRowsFiltered(Collection<TaskStatus> statuses,
                                             TaskStatus firstStatus,
                                             String keyword,
-                                            LocalDateTime rangeStart,
-                                            LocalDateTime rangeEnd,
+                                            Instant rangeStart,
+                                            Instant rangeEnd,
                                             boolean unrestricted,
                                             Collection<Long> creatorIds,
                                             Collection<Long> associatedUserIds,
@@ -150,8 +166,8 @@ final class FakeTaskRepository implements TaskRepository {
     public Page<Task> findSummariesFilteredOrderedBy(Collection<TaskStatus> statuses,
                                                      TaskStatus firstStatus,
                                                      String keyword,
-                                                     LocalDateTime rangeStart,
-                                                     LocalDateTime rangeEnd,
+                                                     Instant rangeStart,
+                                                     Instant rangeEnd,
                                                      Pageable pageable) {
         return toPage(select(statuses, null, null, firstStatus, keyword, rangeStart, rangeEnd), pageable);
     }
@@ -161,8 +177,8 @@ final class FakeTaskRepository implements TaskRepository {
                                                                 TaskStatus firstStatus,
                                                                 Collection<Long> creatorIds,
                                                                 String keyword,
-                                                                LocalDateTime rangeStart,
-                                                                LocalDateTime rangeEnd,
+                                                                Instant rangeStart,
+                                                                Instant rangeEnd,
                                                                 Pageable pageable) {
         return toPage(select(statuses, creatorIds, null, firstStatus, keyword, rangeStart, rangeEnd), pageable);
     }
@@ -173,8 +189,8 @@ final class FakeTaskRepository implements TaskRepository {
                                                                   Collection<Long> creatorIds,
                                                                   Collection<Long> associatedUserIds,
                                                                   String keyword,
-                                                                  LocalDateTime rangeStart,
-                                                                  LocalDateTime rangeEnd,
+                                                                  Instant rangeStart,
+                                                                  Instant rangeEnd,
                                                                   Pageable pageable) {
         Collection<Long> taskIds = associatedUserIds.isEmpty()
                 ? List.of()
@@ -183,14 +199,14 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
-    public long countByStatusInWindow(TaskStatus status, LocalDateTime from, LocalDateTime to) {
+    public long countByStatusInWindow(TaskStatus status, Instant from, Instant to) {
         return inWindow(from, to).stream().filter(task -> task.getStatus() == status).count();
     }
 
     @Override
     public long countByStatusesInWindow(Collection<TaskStatus> statuses,
-                                        LocalDateTime from,
-                                        LocalDateTime to) {
+                                        Instant from,
+                                        Instant to) {
         return inWindow(from, to).stream().filter(task -> statuses.contains(task.getStatus())).count();
     }
 
@@ -198,7 +214,7 @@ final class FakeTaskRepository implements TaskRepository {
     public int updateStatusIfCurrent(Long id,
                                      TaskStatus expected,
                                      TaskStatus target,
-                                     LocalDateTime completedTime) {
+                                     Instant completedTime) {
         Task task = store.get(id);
         if (task == null || task.isDisabled() || task.getStatus() != expected) {
             return 0;
@@ -222,6 +238,21 @@ final class FakeTaskRepository implements TaskRepository {
               LocalDateTime endTime,
               LocalDateTime createdTime,
               LocalDateTime completedTime) {
+        ZoneOffset zone = ZoneOffset.ofHours(8);
+        return seed(id, creatorId, status,
+                startTime.toInstant(zone),
+                endTime.toInstant(zone),
+                createdTime.toInstant(zone),
+                completedTime == null ? null : completedTime.toInstant(zone));
+    }
+
+    Task seed(long id,
+              long creatorId,
+              TaskStatus status,
+              Instant startTime,
+              Instant endTime,
+              Instant createdTime,
+              Instant completedTime) {
         Task task = Task.create("任务" + id, "详情" + id, creatorId, startTime, endTime, status, createdTime);
         write(task, "id", id);
         write(task, "completedTime", completedTime);
@@ -254,8 +285,8 @@ final class FakeTaskRepository implements TaskRepository {
                               Collection<Long> associatedTaskIds,
                               TaskStatus firstStatus,
                               String keyword,
-                              LocalDateTime rangeStart,
-                              LocalDateTime rangeEnd) {
+                              Instant rangeStart,
+                              Instant rangeEnd) {
         return store.values().stream()
                 .filter(task -> !task.isDisabled())
                 .filter(task -> statuses.contains(task.getStatus()))
@@ -276,7 +307,7 @@ final class FakeTaskRepository implements TaskRepository {
                 && task.getDetail().toLowerCase(java.util.Locale.ROOT).contains(needle));
     }
 
-    private static boolean intersectsRange(Task task, LocalDateTime rangeStart, LocalDateTime rangeEnd) {
+    private static boolean intersectsRange(Task task, Instant rangeStart, Instant rangeEnd) {
         if (rangeStart == null) {
             return true;
         }
@@ -296,7 +327,7 @@ final class FakeTaskRepository implements TaskRepository {
         return byCreator || byAssociation;
     }
 
-    private List<Task> inWindow(LocalDateTime from, LocalDateTime to) {
+    private List<Task> inWindow(Instant from, Instant to) {
         return store.values().stream()
                 .filter(task -> !task.isDisabled())
                 .filter(task -> !task.getEndTime().isBefore(from) && task.getEndTime().isBefore(to))

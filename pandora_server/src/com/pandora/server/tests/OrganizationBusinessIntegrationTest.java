@@ -31,7 +31,7 @@ class OrganizationBusinessIntegrationTest {
         String host = System.getenv().getOrDefault("DB_HOST", "127.0.0.1");
         String port = System.getenv().getOrDefault("DB_PORT", "3306");
         registry.add("spring.datasource.url", () -> "jdbc:mysql://" + host + ":" + port + "/" + DATABASE_NAME
-                + "?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai"
+                + "?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
                 + "&sslMode=DISABLED&allowPublicKeyRetrieval=true");
     }
 

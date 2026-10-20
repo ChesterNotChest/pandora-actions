@@ -8,7 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /** 持有者与业务日期维度的最近一次报告生成尝试。 */
 @Entity
@@ -35,11 +35,11 @@ public class AIReportAttempt {
     @Column(name = "failure_reason", length = 500)
     private String failureReason;
 
-    @Column(name = "attempted_at", nullable = false)
-    private LocalDateTime attemptedAt;
+    @Column(name = "attempted_at", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant attemptedAt;
 
-    @Column(name = "completed_at")
-    private LocalDateTime completedAt;
+    @Column(name = "completed_at", columnDefinition = "DATETIME(3)")
+    private Instant completedAt;
 
     @Column(name = "disabled", nullable = false)
     private boolean disabled;
@@ -54,7 +54,7 @@ public class AIReportAttempt {
         this.reportDate = reportDate;
         this.attemptToken = attemptToken;
         this.outcome = "IN_PROGRESS";
-        this.attemptedAt = LocalDateTime.now();
+        this.attemptedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         this.disabled = false;
     }
 
@@ -82,11 +82,11 @@ public class AIReportAttempt {
         return failureReason;
     }
 
-    public LocalDateTime getAttemptedAt() {
+    public Instant getAttemptedAt() {
         return attemptedAt;
     }
 
-    public LocalDateTime getCompletedAt() {
+    public Instant getCompletedAt() {
         return completedAt;
     }
 

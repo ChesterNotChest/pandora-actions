@@ -22,6 +22,7 @@ import com.pandora.server.schema.UserDepartment;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.TeamMemberFacts;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.UserDepartmentService;
@@ -182,16 +183,18 @@ class OrganizationInvariantConcurrencySqliteTest {
                 });
         UserLifecycleLockPort userLocks = id -> {
         };
+        RelationLifecycleService relationLifecycle =
+                org.mockito.Mockito.mock(RelationLifecycleService.class);
         DepartmentService departments = new DepartmentService(
                 departmentRepository, teamRepository, users, permissions, users::actor,
-                userLocks, entityManager);
+                userLocks, entityManager, relationLifecycle);
         FakeTeamMemberFacts facts = new FakeTeamMemberFacts(teamRepository, userTeamRepository);
         UserDepartmentService userDepartments = new UserDepartmentService(
                 userDepartmentRepository, departments, facts, users, permissions, users::actor,
                 userLocks);
         TeamService teams = new TeamService(
                 teamRepository, departments, userDepartments, users, permissions, users::actor,
-                userLocks);
+                userLocks, relationLifecycle);
         return new Harness(teams, userDepartments, facts, users);
     }
 

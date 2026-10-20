@@ -11,7 +11,9 @@ import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
+import com.pandora.server.services.BusinessTime;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +27,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -60,10 +63,14 @@ public class TaskController {
 
     private final TaskService taskService;
     private final PermissionService permissions;
+    private final RelationReadGate relationReadGate;
 
-    public TaskController(TaskService taskService, PermissionService permissions) {
+    public TaskController(TaskService taskService,
+                          PermissionService permissions,
+                          RelationReadGate relationReadGate) {
         this.taskService = taskService;
         this.permissions = permissions;
+        this.relationReadGate = relationReadGate;
     }
 
     @PostMapping
@@ -92,8 +99,9 @@ public class TaskController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         long actorId = actorId(token);
-        LocalDateTime start = parseDateTime(rangeStart, "rangeStart");
-        LocalDateTime end = parseDateTime(rangeEnd, "rangeEnd");
+        relationReadGate.reconcileBeforeRead(actorId);
+        Instant start = parseDateTime(rangeStart, "rangeStart");
+        Instant end = parseDateTime(rangeEnd, "rangeEnd");
         return ApiResponse.ok(taskService.list(
                 actorId, status, keyword, start, end, page, size));
     }
@@ -116,7 +124,9 @@ public class TaskController {
     public ApiResponse<TaskDetailResponse> detail(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long taskId) {
-        return ApiResponse.ok(taskService.detail(actorId(token), taskId));
+        long actorId = actorId(token);
+        relationReadGate.reconcileBeforeRead(actorId);
+        return ApiResponse.ok(taskService.detail(actorId, taskId));
     }
 
     @DeleteMapping("/{taskId}")
@@ -180,17 +190,13 @@ public class TaskController {
     }
 
     /**
-     * 任务筛选的日期参数与任务 startTime/endTime 使用同一 ISO 本地日期时间形状。
+     * 任务筛选的日期参数与任务 startTime/endTime 使用同一带偏移 ISO 时刻形状。
      * 空白按未提供处理；成对与先后顺序由服务层统一校验。
      */
-    private static LocalDateTime parseDateTime(String value, String field) {
+    private static Instant parseDateTime(String value, String field) {
         if (value == null || value.isBlank()) {
             return null;
         }
-        try {
-            return LocalDateTime.parse(value);
-        } catch (DateTimeParseException ex) {
-            throw ApiException.validation(field, "时间格式应为 ISO 日期时间");
-        }
+        return BusinessTime.parseApiInstant(value, field);
     }
 }

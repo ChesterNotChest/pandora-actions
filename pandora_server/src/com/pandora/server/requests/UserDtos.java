@@ -3,7 +3,7 @@ package com.pandora.server.requests;
 import io.swagger.v3.oas.annotations.media.Schema;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -159,8 +159,8 @@ public final class UserDtos {
             String status,
             List<DepartmentSummary> departments,
             List<TeamSummary> teams,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            Instant createdAt,
+            Instant updatedAt
     ) {
     }
 

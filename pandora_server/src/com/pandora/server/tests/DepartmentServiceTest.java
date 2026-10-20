@@ -22,6 +22,7 @@ import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
 import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.RelationLifecycleService;
 import com.pandora.server.services.UserFacts;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,6 +91,9 @@ class DepartmentServiceTest {
     @Mock
     private EntityManager entityManager;
 
+    @Mock
+    private RelationLifecycleService relationLifecycle;
+
     private DepartmentService departmentService;
 
     @BeforeEach
@@ -98,7 +102,7 @@ class DepartmentServiceTest {
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
         departmentService = new DepartmentService(
                 departmentRepository, teamRepository, userFacts, permissions, currentOperatorProvider,
-                userLifecycleLock, entityManager);
+                userLifecycleLock, entityManager, relationLifecycle);
     }
 
     private void givenOperator(Role role) {
@@ -455,6 +459,7 @@ class DepartmentServiceTest {
         assertThat(first.getStatus()).isEqualTo(RecordStatus.DISABLED);
         assertThat(second.getStatus()).isEqualTo(RecordStatus.DISABLED);
         verify(teamRepository, times(2)).save(any(Team.class));
+        verify(relationLifecycle).disableTeamRelationsForDepartment(3);
     }
 
     @Test

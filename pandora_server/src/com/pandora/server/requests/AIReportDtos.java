@@ -1,7 +1,7 @@
 package com.pandora.server.requests;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * AI 分析报告模块的请求与响应形状。
@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
  * <p>读取结果把三件事分开表达：<b>缺席</b>、<b>既有报告</b>、<b>最近一次
  * 生成的结果</b>。旧报告与「本次生成失败」因此不会混为一谈 —— 旧报告照它
  * 自己的报告日期可读，本次失败照实呈现。{@code canRetry} 是服务端按
- * 「本人 + 东八区今天 + 最近一次真实 FAILED + 当前仍有原文」派生的只读
+ * 「本人 + 业务时区（默认 +08:00）今天 + 最近一次真实 FAILED + 当前仍有原文」派生的只读
  * 资格，客户端不能提交或改写。
  */
 public final class AIReportDtos {
@@ -61,26 +61,30 @@ public final class AIReportDtos {
      * @param reason  失败原因摘要；成功或无原文时为 {@code null}
      * @param at      发生时刻
      */
-    public record GenerationAttempt(String outcome, String reason, LocalDateTime at) {
+    public record GenerationAttempt(String outcome, String reason, Instant at) {
 
         /** 生成中。 */
         public static GenerationAttempt inProgress() {
-            return new GenerationAttempt(GenerationOutcome.IN_PROGRESS.value(), null, LocalDateTime.now());
+            return new GenerationAttempt(GenerationOutcome.IN_PROGRESS.value(), null, now());
         }
 
         /** 成功。 */
         public static GenerationAttempt succeeded() {
-            return new GenerationAttempt(GenerationOutcome.SUCCEEDED.value(), null, LocalDateTime.now());
+            return new GenerationAttempt(GenerationOutcome.SUCCEEDED.value(), null, now());
         }
 
         /** 失败。 */
         public static GenerationAttempt failed(String reason) {
-            return new GenerationAttempt(GenerationOutcome.FAILED.value(), reason, LocalDateTime.now());
+            return new GenerationAttempt(GenerationOutcome.FAILED.value(), reason, now());
         }
 
         /** 该日期无原文，未调用模型。 */
         public static GenerationAttempt noContent() {
-            return new GenerationAttempt(GenerationOutcome.NO_CONTENT.value(), null, LocalDateTime.now());
+            return new GenerationAttempt(GenerationOutcome.NO_CONTENT.value(), null, now());
+        }
+
+        private static Instant now() {
+            return Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         }
     }
 
@@ -100,7 +104,7 @@ public final class AIReportDtos {
             LocalDate reportDate,
             String status,
             ReportContent report,
-            LocalDateTime generatedAt,
+            Instant generatedAt,
             GenerationAttempt lastAttempt,
             boolean canRetry
     ) {

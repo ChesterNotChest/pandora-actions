@@ -9,7 +9,7 @@ public class Goal {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(nullable = false, columnDefinition = "longtext") private String content;
     @Column(name = "creator_id", nullable = false, updatable = false) private Long creatorId;
-    @Column(name = "edited_at", nullable = false) private Instant editedAt;
+    @Column(name = "edited_at", nullable = false, columnDefinition = "DATETIME(3)") private Instant editedAt;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 16) private GoalState state;
     @Column(nullable = false) private boolean disabled;
 

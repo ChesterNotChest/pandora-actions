@@ -9,7 +9,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -37,10 +38,10 @@ class InMemoryUserRepository implements UserRepository {
         if (EntityIds.read(entity, "id") == null) {
             EntityIds.assign(entity, "id", sequence.incrementAndGet());
             // 建库时由 DEFAULT CURRENT_TIMESTAMP 盖章，这里照着做。
-            EntityIds.assign(entity, "createdAt", LocalDateTime.now());
+            EntityIds.assign(entity, "createdAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         }
         // updated_at 随更新自动刷新的行为也照搬。
-        EntityIds.assign(entity, "updatedAt", LocalDateTime.now());
+        EntityIds.assign(entity, "updatedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
         byId.put(EntityIds.read(entity, "id"), entity);
         return entity;
     }
