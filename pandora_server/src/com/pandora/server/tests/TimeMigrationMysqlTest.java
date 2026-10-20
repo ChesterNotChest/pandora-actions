@@ -9,14 +9,14 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * V24 → V25 真实 MySQL 升级：只偏移已确认的旧东八区列，已是 UTC 的列和 DATE 列不变。
  *
- * <p>使用独立随机 schema，避免与同一容器里的其它测试并行污染；结束时删除。
+ * <p>沿用其它迁移测试的独立 schema {@code pandora_test_case_migration}，
+ * 兼容 CI 账号已有的最小权限；Maven 测试不得并行执行，结束时删除。
  */
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 class TimeMigrationMysqlTest {
@@ -27,7 +27,7 @@ class TimeMigrationMysqlTest {
         String port = required("DB_PORT");
         String user = required("DB_USER");
         String password = System.getenv().getOrDefault("DB_PASSWORD", "");
-        String schema = "pandora_test_time_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        String schema = "pandora_test_case_migration";
         String params = "?characterEncoding=UTF-8&connectionTimeZone=UTC"
                 + "&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true";
         String serverUrl = "jdbc:mysql://" + host + ":" + port + "/" + params;
@@ -35,6 +35,7 @@ class TimeMigrationMysqlTest {
 
         try (Connection root = DriverManager.getConnection(serverUrl, user, password);
              Statement statement = root.createStatement()) {
+            statement.execute("DROP DATABASE IF EXISTS `" + schema + "`");
             statement.execute("CREATE DATABASE `" + schema + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
         }
         try {
