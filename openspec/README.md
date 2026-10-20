@@ -26,7 +26,7 @@
 | [frontend--admin-personnel](specs/frontend--admin-personnel/spec.md) | 管理端人员管理页面保留列表与人员生命周期入口，用户资料与服务端权限来自 backend--user；不再展示、录入或编辑职称，不建立职业序列或晋升通道结构 |
 | [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，导航按业务闭环组织并含目标管理入口；登录时允许管理员、创始人、部门老总及团队长通过后端职位准入，员工不能进入 |
 | [frontend--admin-system](specs/frontend--admin-system/spec.md) | 管理端现有 /system 系统信息页：列出运行平台、构建模式与渲染器信息，并可返回首页 |
-| [frontend--admin-task](specs/frontend--admin-task/spec.md) | 管理端任务页面提供原有完整增删改查及两端一致的来源判定，并为员工端主页设置公司十大任务的选取、展示顺序与显示方式 |
+| [frontend--admin-task](specs/frontend--admin-task/spec.md) | 管理端任务页面提供完整增删改查及两端一致的来源判定；公司十大任务手选配置已退役，员工首页右上自动读取本人即将到期任务 |
 | [frontend--client-entrypoints](specs/frontend--client-entrypoints/spec.md) | Flutter 双入口与共享目录边界，以及管理端 release 构建、首屏传输预算和冷暖浏览器加载验收 |
 | [frontend--design-language](specs/frontend--design-language/spec.md) | 员工端跨页面共用的呈现与交互约定 |
 | [frontend--field-ai](specs/frontend--field-ai/spec.md) | 员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；各板块默认原文摘要，独立展开或收起，全文采用统一阅读层级 |
@@ -36,7 +36,7 @@
 | [frontend--field-navigation](specs/frontend--field-navigation/spec.md) | 员工端跨页面共用导航与日志入口的双面切换：日志面呈现当天编辑和历史阅读，另一面为个人十大任务且翻转控件带文字说明；未选中的顶层页不产生常驻加载态与无效请求 |
 | [frontend--field-personal-top-tasks](specs/frontend--field-personal-top-tasks/spec.md) | 日志入口翻转的另一面：本人从有效关联任务中自选最多十条并持久保存展示顺序，标题进入既有完整详情页；不承接全任务浏览、过滤或创建 |
 | [frontend--field-profile](specs/frontend--field-profile/spec.md) | 我的页面保留个人信息与修改入口、确认退出登录，活跃度与工作量按当前自然月真实数据统计；取消职称和晋升通道 |
-| [frontend--field-task-detail](specs/frontend--field-task-detail/spec.md) | 独立任务详情页面呈现名称、详情、关联人、截止时间及真实四状态，进度保留位置但计算口径未确定时展示待定说明；不恢复日志条、职称或已废除的任务优先级与紧急程度，任务审核与终止遵循后端合同 |
+| [frontend--field-task-detail](specs/frontend--field-task-detail/spec.md) | 独立任务详情页面呈现名称、详情、关联人、截止时间及真实四状态，进度直接显示真实状态，不换算百分比；不恢复日志条、职称或已废除的任务优先级与紧急程度，任务审核与终止遵循后端合同 |
 | [procedure--ci-pipeline](specs/procedure--ci-pipeline/spec.md) | 流水线怎么跑：编译在流水线完成而部署目标不承担编译、客户端产物先于服务端打包、镜像在部署目标构建、凭据不落版本库，以及任一阶段失败即阻断后续 |
 | [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 每次需求修改后检查规格对齐并将未决问题登记到 QUESTIONS.md；原型这一整套做法：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |
 | [procedure--spec-naming](specs/procedure--spec-naming/spec.md) | 规格库自身的命名、分类与迁移规则：四类门类前缀、后端一表一规格、前端一页一规格、公共能力独立、只依已确认内容划分，以及迁移记录与历史归档的要求 |
@@ -57,3 +57,10 @@
 | [standard--scope-boundaries](specs/standard--scope-boundaries/spec.md) | 系统做什么、不做什么：以汇总展示既有信息为主、只服务内部人员、提供任务上级审核、不做通用流程执行与地图，排期只呈现；并定下单公司前提下预留多公司余地、权限按职位角色判定这两条边界 |
 | [standard--self-contained-build](specs/standard--self-contained-build/spec.md) | 无外网可用的架构约束：引擎与中文字形随产物分发，字体优化保留覆盖，Web 大资源构建期预压缩；仅服务端 AI 报告可按部署期配置调用外部模型，持续集成守住资源与入包要求 |
 | [standard--test-coverage](specs/standard--test-coverage/spec.md) | 定义 Java 与 Flutter 回归测试执行后的代码覆盖率记录、有效范围及基线使用方式，帮助团队发现缺少测试的代码；指标独立于测试断言和业务场景正确性，避免把报告数字当成验收完成 |
+
+## 任务进度与归档入口（2026-10-20）
+
+当前需求以 `specs/` 主规格为准；change 中的 proposal、delta、任务清单及验证文件记录当时过程，不能覆盖后续主规格。归档表示记录收口，不表示新一轮运行验收、独立质量审查或市场准入已通过。
+
+- [活动任务与归档索引](changes/README.md)：当前未完成清单、保留理由及本次 8 项归档入口。
+- [全部历史归档](changes/archive/)：历史正文与证据不删除、不追改；本次归档各带 `archive-review.md` 记录同步与替代依据。

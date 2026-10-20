@@ -14,7 +14,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 /// 于是覆盖表不会悄悄与实现脱节。
 ///
 /// 界面行为本身由同目录其余测试逐条验证，映射见
-/// `openspec/changes/implement-frontend-specs/coverage/frontend--design-language.md`。
+/// `openspec/changes/archive/2026-10-20-implement-frontend-specs/coverage/frontend--design-language.md`。
 void main() {
   group('Requirement 1 页眉承载页面上下文且不设置刷新入口', () {
     test('Scenario 页面无额外页级动作 → 空页眉保留标准高度、无栏目名、无刷新', () {

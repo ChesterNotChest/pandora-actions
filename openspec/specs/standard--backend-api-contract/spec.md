@@ -116,6 +116,18 @@
 - **WHEN** 服务端接口已变更但提交的契约文件未同步更新
 - **THEN** 持续集成任务失败，指出契约与实现不一致
 
+### Requirement: 生成工具链保持 SDK 一致
+
+客户端生成 SHALL 使用所选 Flutter SDK 自带的 Dart，并报告所用工具路径与版本。所需 Dart 不存在时 SHALL 明确失败，SHALL NOT 静默借用 PATH 中其他 SDK；指定路径包含空格或经符号链接进入 SDK 时，仍 SHALL 保持同一 SDK。
+
+#### Scenario: PATH 中有另一份 Dart
+- **WHEN** 开发者指定 Flutter SDK，而 PATH 中的 Dart 属于另一个安装
+- **THEN** 生成器使用指定 Flutter SDK 自带的 Dart，依赖解析继续遵守锁文件
+
+#### Scenario: 缺少配对 Dart
+- **WHEN** 所选 Flutter SDK 中找不到可运行的 Dart
+- **THEN** 生成在修改客户端契约前失败，并给出所缺工具的定位信息
+
 ## 边界
 
 本规格不规定非法或越界 `page` / `size`（例如负数、0、超过 100）是拒绝还是裁剪；该行为沿用各端点既有实现，已有更具体规格者从其规定，本约定不据此统一或扩大决定。具体端点、方法、请求/响应字段与 OpenAPI 中的参数约束以同源导出的契约文档为准，本规格不重复列举。

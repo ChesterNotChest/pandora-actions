@@ -224,7 +224,7 @@ node tool/browser_sdk_resource_bridge.mjs <调试端口> <Flutter-SDK目录>
 ```
 
 辅助工具只向本机 Flutter 测试宿主提供该 SDK 已有的真实引擎文件，不处理业务接口。
-本轮实际结果及限制见 OpenSpec 变更的 `verification.md`。
+本轮实际结果及限制见 [前端实施验收记录](../openspec/changes/archive/2026-10-20-implement-frontend-specs/verification.md)。
 
 ### 开发环境前置：Windows 开发者模式
 
@@ -236,8 +236,8 @@ node tool/browser_sdk_resource_bridge.mjs <调试端口> <Flutter-SDK目录>
 
 ## 相关文档
 
-- 变更提案与设计：`../openspec/changes/implement-frontend-specs/`
-- 逐条覆盖记录：`../openspec/changes/implement-frontend-specs/coverage/`
+- 变更提案与设计：`../openspec/changes/archive/2026-10-20-implement-frontend-specs/`
+- 逐条覆盖记录：`../openspec/changes/archive/2026-10-20-implement-frontend-specs/coverage/`
 - 入口／会话接收端口：`lib/core/auth/auth_repository.dart`、`lib/core/runtime/runtime_scope.dart`
 - 能力规范：`../openspec/specs/`
 - 服务端工程：`../pandora_server/`
