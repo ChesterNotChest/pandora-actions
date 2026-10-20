@@ -21,7 +21,7 @@ import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 
 /// 测试默认的业务「今天」：2026-09-15（周二）。
-final DateTime defaultBusinessToday = DateTime(2026, 9, 15);
+final DateTime defaultBusinessToday = DateTime.utc(2026, 9, 15);
 
 /// 业务时钟替身：把「今天」固定到给定日期（东八区口径）。
 CalendarClock fixedClock(DateTime businessDay) => CalendarClock(

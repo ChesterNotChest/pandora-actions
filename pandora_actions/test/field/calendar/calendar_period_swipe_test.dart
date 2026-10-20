@@ -64,7 +64,9 @@ void main() {
       // 翻月动效落位后再操作新月份正文，避免点在半程页面坐标上。
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull, reason: '非本月的回到本月、年月、箭头和加号不能溢出');
-      final Finder monthLabel = find.text(AppDate.month(DateTime(2026, 10)));
+      final Finder monthLabel = find.text(
+        AppDate.month(DateTime.utc(2026, 10)),
+      );
       expect(monthLabel, findsOneWidget);
       expect(
         tester.renderObject<RenderParagraph>(monthLabel).didExceedMaxLines,
@@ -77,13 +79,13 @@ void main() {
         const Size.square(48),
       );
       await tester.tap(
-        find.byKey(CalendarKeys.dayCell(DateTime(2026, 10, 15))),
+        find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 10, 15))),
       );
       await tester.pump();
       await tester.tap(create);
       expect(creates, 2);
       await tester.tap(
-        find.byKey(CalendarKeys.weekDayHeader(DateTime(2026, 10, 15))),
+        find.byKey(CalendarKeys.weekDayHeader(DateTime.utc(2026, 10, 15))),
       );
       await tester.pump();
       await tester.tap(create);
@@ -103,34 +105,36 @@ void main() {
     final repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);
     await swipe(tester, -160);
-    expect(find.text(AppDate.month(DateTime(2026, 10))), findsOneWidget);
+    expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsOneWidget);
     await swipe(tester, 160);
-    expect(find.text(AppDate.month(DateTime(2026, 9))), findsOneWidget);
+    expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
 
-    await tester.tap(find.byKey(CalendarKeys.dayCell(DateTime(2026, 9, 15))));
+    await tester.tap(
+      find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 9, 15))),
+    );
     await tester.pump();
     await swipe(tester, -160);
     expect(find.byType(CalendarWeekView), findsOneWidget);
-    expect(repository.lastQuery.start, DateTime(2026, 9, 21));
-    expect(repository.lastQuery.end, DateTime(2026, 9, 27));
+    expect(repository.lastQuery.start, DateTime.utc(2026, 9, 21));
+    expect(repository.lastQuery.end, DateTime.utc(2026, 9, 27));
     await swipe(tester, 160);
-    expect(repository.lastQuery.start, DateTime(2026, 9, 14));
+    expect(repository.lastQuery.start, DateTime.utc(2026, 9, 14));
 
     await tester.tap(
-      find.byKey(CalendarKeys.weekDayHeader(DateTime(2026, 9, 20))),
+      find.byKey(CalendarKeys.weekDayHeader(DateTime.utc(2026, 9, 20))),
     );
     await tester.pump();
     await swipe(tester, -160);
     expect(find.byType(CalendarDayView), findsOneWidget);
-    expect(repository.lastQuery.start, DateTime(2026, 9, 21));
-    expect(repository.lastQuery.end, DateTime(2026, 9, 21));
+    expect(repository.lastQuery.start, DateTime.utc(2026, 9, 21));
+    expect(repository.lastQuery.end, DateTime.utc(2026, 9, 21));
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pump();
     expect(find.byType(CalendarWeekView), findsOneWidget);
-    expect(repository.lastQuery.start, DateTime(2026, 9, 21));
+    expect(repository.lastQuery.start, DateTime.utc(2026, 9, 21));
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pump();
-    expect(find.text(AppDate.month(DateTime(2026, 9))), findsOneWidget);
+    expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
     expect(tester.takeException(), isNull);
     await disposeCalendarPage(tester);
   });
@@ -147,10 +151,10 @@ void main() {
     );
     await gesture.up(timeStamp: const Duration(milliseconds: 800));
     await tester.pump();
-    expect(find.text(AppDate.month(DateTime(2026, 9))), findsOneWidget);
+    expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
     await tester.drag(find.byKey(swipeKey), const Offset(0, 180));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text(AppDate.month(DateTime(2026, 9))), findsOneWidget);
+    expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
     expect(repository.calls, greaterThan(1));
     expect(tester.takeException(), isNull);
     await disposeCalendarPage(tester);
@@ -159,29 +163,29 @@ void main() {
   test('跨年翻周、闰年翻日以及返回上下文', () async {
     final controller = CalendarController(
       repository: FakeCalendarRepository(),
-      clock: fixedClock(DateTime(2024, 2, 28)),
+      clock: fixedClock(DateTime.utc(2024, 2, 28)),
     );
     addTearDown(controller.dispose);
-    controller.openDay(DateTime(2024, 2, 28));
+    controller.openDay(DateTime.utc(2024, 2, 28));
     controller.showAdjacentPeriod(forward: true);
-    expect(controller.selectedDay, DateTime(2024, 2, 29));
+    expect(controller.selectedDay, DateTime.utc(2024, 2, 29));
     controller.showAdjacentPeriod(forward: true);
-    expect(controller.selectedDay, DateTime(2024, 3, 1));
+    expect(controller.selectedDay, DateTime.utc(2024, 3, 1));
     controller.goBackOneLevel();
-    expect(controller.weekStart, DateTime(2024, 2, 26));
-    controller.openWeekFor(DateTime(2026, 12, 31));
+    expect(controller.weekStart, DateTime.utc(2024, 2, 26));
+    controller.openWeekFor(DateTime.utc(2026, 12, 31));
     controller.showAdjacentPeriod(forward: true);
-    expect(controller.weekStart, DateTime(2027, 1, 4));
-    expect(controller.selectedDay, DateTime(2027, 1, 7));
+    expect(controller.weekStart, DateTime.utc(2027, 1, 4));
+    expect(controller.selectedDay, DateTime.utc(2027, 1, 7));
     controller.goBackOneLevel();
-    expect(controller.visibleMonth, DateTime(2024, 2));
+    expect(controller.visibleMonth, DateTime.utc(2024, 2));
     await controller.ensureLoaded();
   });
 
   test('快速翻日清除旧日任务与分页，迟到响应不能覆盖当前日期', () async {
     final repository = FakeCalendarRepository([
-      calendarTask('old', '旧日任务', DateTime(2026, 9, 15)),
-      calendarTask('new', '新日任务', DateTime(2026, 9, 17)),
+      calendarTask('old', '旧日任务', DateTime.utc(2026, 9, 15)),
+      calendarTask('new', '新日任务', DateTime.utc(2026, 9, 17)),
     ]);
     final controller = CalendarController(
       repository: repository,
@@ -197,7 +201,7 @@ void main() {
     controller.showAdjacentPeriod(forward: true);
     repository.gate!.complete();
     await controller.ensureLoaded();
-    expect(controller.selectedDay, DateTime(2026, 9, 17));
+    expect(controller.selectedDay, DateTime.utc(2026, 9, 17));
     expect(controller.dayTasks.single.id, 'new');
     expect(controller.dayHasMore, isFalse);
   });

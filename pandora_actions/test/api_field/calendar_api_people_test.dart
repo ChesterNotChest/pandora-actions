@@ -11,8 +11,8 @@ Map<String, Object?> task(int id) => <String, Object?>{
   'name': '业务任务 $id',
   'status': 'IN_PROGRESS',
   'creatorId': 7,
-  'startTime': '2026-10-19T09:00:00',
-  'endTime': '2026-10-19T18:00:00',
+  'startTime': '2026-10-19T01:00:00.000Z',
+  'endTime': '2026-10-19T10:00:00.000Z',
 };
 
 /// 按请求中的 page/size 返回服务端分页切片，模拟后端在同一日期交集集合上分页。
@@ -49,11 +49,11 @@ void main() {
         case '/api/tasks':
           expect(
             request.url.queryParameters['rangeStart'],
-            '2026-10-19T00:00:00',
+            '2026-10-18T16:00:00.000Z',
           );
           expect(
             request.url.queryParameters['rangeEnd'],
-            '2026-10-19T23:59:59.999999',
+            '2026-10-19T15:59:59.999Z',
           );
           return pageFor(request, <int>[1, 2, 3]);
         case '/api/tasks/1':

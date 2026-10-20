@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../time/business_time.dart';
 import 'client_endpoint.dart';
 
 /// 编译期注入的运行参数（`--dart-define=KEY=VALUE`）。
@@ -32,12 +33,21 @@ class RuntimeDefines {
   /// 渲染器标识；Web 默认 `canvaskit`。
   static const String renderer = String.fromEnvironment('PANDORA_RENDERER');
 
+  /// 业务时区固定偏移（`±HH:MM`）；默认与后端 `BUSINESS_ZONE` 对齐为 `+08:00`。
+  ///
+  /// 这是构建配置，不向终端用户解释时区机制；非法值在启动时明确失败。
+  static const String timeZone = String.fromEnvironment(
+    'PANDORA_TIME_ZONE',
+    defaultValue: BusinessTime.defaultConfig,
+  );
+
   static const Map<String, String> all = <String, String>{
     'PANDORA_API_BASE_URL': apiBaseUrl,
     'PANDORA_APP_VERSION': appVersion,
     'PANDORA_BUILD_LABEL': buildLabel,
     'PANDORA_BASE_HREF': baseHref,
     'PANDORA_RENDERER': renderer,
+    'PANDORA_TIME_ZONE': timeZone,
   };
 }
 
@@ -67,6 +77,7 @@ class RuntimeInfo {
     this.baseHref,
     this.buildLabel,
     this.apiBaseUrl,
+    this.businessTimeZone = BusinessTime.defaultConfig,
     this.defines = const <String, String>{},
   });
 
@@ -93,7 +104,13 @@ class RuntimeInfo {
   /// 业务后端基地址；null 表示未配置。
   final Uri? apiBaseUrl;
 
+  /// 已规范化的业务时区偏移；默认 `+08:00`。
+  final String businessTimeZone;
+
   final Map<String, String> defines;
+
+  /// 业务时区统一编解码器。
+  BusinessTime get businessTime => BusinessTime.parseOffset(businessTimeZone);
 
   bool get isReleaseBuild => buildMode == 'release';
 
@@ -148,6 +165,8 @@ class RuntimeInfo {
     final labelRaw = (defines['PANDORA_BUILD_LABEL'] ?? '').trim();
     final hrefRaw = (defines['PANDORA_BASE_HREF'] ?? '').trim();
     final rendererRaw = (defines['PANDORA_RENDERER'] ?? '').trim();
+    // 业务时区错误必须在启动时失败，不能静默退回默认值。
+    final BusinessTime businessTime = BusinessTime.fromDefines(defines);
     // Web 与服务端一同发布时直接使用当前页面的源，避免默认构建永远无法
     // 登录。原生端仍由部署配置提供地址；显式配置始终优先，错误配置不回退。
     final browserUri = isWeb ? (pageUri ?? Uri.base) : null;
@@ -179,6 +198,7 @@ class RuntimeInfo {
       baseHref: resolvedHref,
       buildLabel: labelRaw.isNotEmpty ? labelRaw : null,
       apiBaseUrl: apiRaw.isEmpty ? sameOrigin : Uri.tryParse(apiRaw),
+      businessTimeZone: businessTime.configLabel,
       defines: Map<String, String>.unmodifiable(defines),
     );
   }

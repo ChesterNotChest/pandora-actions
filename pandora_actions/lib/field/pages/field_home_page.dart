@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/time/business_time.dart';
 import '../../core/ui/paper_ui.dart';
 import '../features/home/home_controller.dart';
 import '../features/home/home_grid.dart';
@@ -34,7 +35,12 @@ import '../navigation/journal_face.dart';
 /// 与 `frontend--field-navigation` 锁定的构造 `const FieldHomePage({Key? key})`
 /// 兼容：两个可选参数都可省略；省略 [repository] 时四格如实失败。
 class FieldHomePage extends StatefulWidget {
-  const FieldHomePage({super.key, this.repository, this.clock});
+  const FieldHomePage({
+    super.key,
+    this.repository,
+    this.clock,
+    this.businessTime,
+  });
 
   /// 顶部空白操作区的稳定标识（有/无新建动作都保留同一高度）。
   static const Key topActionKey = ValueKey<String>('field-home-top-action');
@@ -47,8 +53,11 @@ class FieldHomePage extends StatefulWidget {
   /// 主页数据读取端口。`null` → 未连接真实后端，四格各自显示失败与重试。
   final FieldHomeRepository? repository;
 
-  /// 业务时钟（默认东八区系统时间）；测试可注入固定「今天」。
+  /// 业务时钟（默认读取构建配置）；测试可注入固定「今天」。
   final FieldHomeClock? clock;
+
+  /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
+  final BusinessTime? businessTime;
 
   @override
   State<FieldHomePage> createState() => _FieldHomePageState();
@@ -151,7 +160,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
 
   FieldHomeController _buildController() => FieldHomeController(
     repository: widget.repository ?? const UnconnectedFieldHomeRepository(),
-    clock: widget.clock,
+    clock: widget.clock ?? FieldHomeClock.configured(time: widget.businessTime),
   );
 
   @override

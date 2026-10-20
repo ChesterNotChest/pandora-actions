@@ -53,6 +53,22 @@ flutter build web -t lib/main_admin.dart \
   --release --base-href=/admins/ --no-web-resources-cdn
 ```
 
+### 业务时区与 API 时刻
+
+前端所有业务日期/墙钟使用构建参数 `PANDORA_TIME_ZONE`（默认 `+08:00`，
+格式严格为 `±HH:MM`，例如 `+00:00`、`-05:00`、`+05:30`）。它必须与后端
+`BUSINESS_ZONE` 一致；非法值会让启动明确失败，不会静默回退到设备时区或
+`+08:00`。界面不解释该机制，用户只看到按业务时区呈现的日期与时间。
+
+API 绝对时刻统一使用 UTC ISO 8601 `Z`、固定 3 位毫秒；日期字段
+（如日志/报告日期）保持 `YYYY-MM-DD`，不做时区偏移。构建示例：
+
+```bash
+flutter build apk -t lib/main_field.dart \
+  --dart-define=PANDORA_API_BASE_URL=https://<host>:<port> \
+  --dart-define=PANDORA_TIME_ZONE=+08:00
+```
+
 ### 本地开发
 
 员工端 APK 通过 `--dart-define=PANDORA_API_BASE_URL=https://<host>:<port>`

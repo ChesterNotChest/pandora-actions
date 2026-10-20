@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/ai/ai_analysis_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
@@ -23,6 +24,7 @@ class FieldPageDependencies {
     this.session,
     this.profileSession,
     this.dataSources,
+    this.businessTime,
   });
 
   /// 本入口的会话控制器（登录、退出、失效处理的唯一入口）。
@@ -39,6 +41,10 @@ class FieldPageDependencies {
 
   /// 当前会话的真实后端适配器；独立 widget 测试没有运行时，保持 null。
   final FieldDataSources? dataSources;
+
+  /// 本次构建的业务时区；独立 widget 测试没有运行时为 null（页面回退到
+  /// 编译期 `PANDORA_TIME_ZONE`）。
+  final BusinessTime? businessTime;
 
   FieldHomeRepository? get homeRepository => dataSources?.homeRepository;
 
@@ -68,12 +74,14 @@ class FieldPageDependencies {
     required AuthSessionController sessionController,
     AuthRepository? authRepository,
     FieldDataSources? dataSources,
+    BusinessTime? businessTime,
   }) => FieldPageDependencies(
     sessionController: sessionController,
     authRepository: authRepository ?? sessionController.repository,
     session: sessionController.state.session,
     profileSession: AuthSessionProfilePort(sessionController),
     dataSources: dataSources,
+    businessTime: businessTime,
   );
 
   /// 什么都没有的默认值：仅用于独立 widget 测试。

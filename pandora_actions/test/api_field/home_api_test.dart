@@ -20,7 +20,7 @@ void main() {
                 'id': 11,
                 'content': '成为更好的团队',
                 'creatorId': 7,
-                'editedAt': '2026-10-01T10:00:00',
+                'editedAt': '2026-10-01T02:00:00.000Z',
                 'state': 'IN_PROGRESS',
               },
             ],
@@ -33,8 +33,8 @@ void main() {
               'status': 'CLOSED',
               'source': 'COMPANY',
               'creatorId': 7,
-              'startTime': '2026-10-01T00:00:00',
-              'endTime': '2026-10-17T18:00:00',
+              'startTime': '2026-09-30T16:00:00.000Z',
+              'endTime': '2026-10-17T10:00:00.000Z',
             },
             <String, Object?>{
               'id': 52,
@@ -42,8 +42,8 @@ void main() {
               'status': 'IN_PROGRESS',
               'source': 'COMPANY',
               'creatorId': 7,
-              'startTime': '2026-10-01T00:00:00',
-              'endTime': '2026-10-18T18:00:00',
+              'startTime': '2026-09-30T16:00:00.000Z',
+              'endTime': '2026-10-18T10:00:00.000Z',
             },
           ]);
         case '/api/tasks/assigned/home':
@@ -54,8 +54,8 @@ void main() {
               'status': 'IN_PROGRESS',
               'source': 'COMPANY',
               'creatorId': 7,
-              'startTime': '2026-10-01T00:00:00',
-              'endTime': '2026-10-08T18:00:00',
+              'startTime': '2026-09-30T16:00:00.000Z',
+              'endTime': '2026-10-08T10:00:00.000Z',
             },
           ]);
         case '/api/journals':
@@ -92,18 +92,18 @@ void main() {
         .loadCompanyTopTasks();
     expect(upcoming.map((HomeTaskSummary t) => t.id), <String>['51', '52']);
     expect(upcoming.first.status.label, '已关闭');
-    expect(upcoming.first.dueAt, DateTime(2026, 10, 17));
+    expect(upcoming.first.dueAt, DateTime.utc(2026, 10, 17));
 
     final List<HomeTaskSummary> related = await repository.loadMyRelatedTasks();
     expect(related.single.id, '21');
     expect(related.single.status.label, '进行中');
-    expect(related.single.dueAt, DateTime(2026, 10, 8));
+    expect(related.single.dueAt, DateTime.utc(2026, 10, 8));
 
     final List<HomeJournalSummary> journals = await repository
         .loadRecentJournals();
     expect(journals.single.id, '31');
     expect(journals.single.text, '今天的原文');
-    expect(journals.single.businessDate, DateTime(2026, 10, 17));
+    expect(journals.single.businessDate, DateTime.utc(2026, 10, 17));
 
     expect(harness.requests.length, 4);
     for (final http.Request request in harness.requests) {

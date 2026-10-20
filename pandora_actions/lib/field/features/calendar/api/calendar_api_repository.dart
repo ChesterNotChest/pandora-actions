@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
@@ -16,9 +17,13 @@ import '../calendar_repository.dart';
 /// `offset/limit` 映射成后端 0 基 `page/size`，按需读取覆盖窗口的那几页；
 /// 不再全量读取可见任务后在客户端按日期过滤。
 class CalendarApiRepository implements FieldCalendarRepository {
-  const CalendarApiRepository(this.api);
+  CalendarApiRepository(this.api, {BusinessTime? time})
+    : time = time ?? BusinessTime.fromEnvironment();
 
   final FieldApi api;
+
+  /// API 时刻与业务日期的统一编解码。
+  final BusinessTime time;
 
   /// 后端单页上限；超过时由本适配器拆成连续多页，绝不请求非法 size。
   static const int maxServerPageSize = 100;
@@ -33,14 +38,12 @@ class CalendarApiRepository implements FieldCalendarRepository {
         );
       }
 
-      // 上层日期是日粒度：起始归到当日 00:00，结束覆盖最后一天完整微秒。
-      // 后端是闭区间：当日 00:00 会漏最后一天下午及末秒任务；次日 00:00
-      // 会额外包含下一天零点任务。
+      // 上层日期是业务日历日：起始换算为业务 00:00 对应的 UTC 瞬时，
+      // 结束覆盖最后一天完整微秒。后端按显式 UTC 瞬时过滤，闭区间不漏末刻。
       final DateTime startDay = _dayOf(query.start);
       final DateTime endDay = _dayOf(query.end);
-      final String rangeStart = '${FieldApiMapping.isoDate(startDay)}T00:00:00';
-      final String rangeEnd =
-          '${FieldApiMapping.isoDate(endDay)}T23:59:59.999999';
+      final String rangeStart = time.businessDayStartToApi(startDay);
+      final String rangeEnd = time.businessDayEndToApi(endDay);
 
       final int pageSize = math.min(query.limit, maxServerPageSize);
       final List<gen.TaskSummaryResponse> selected =
@@ -108,8 +111,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
           : lastPageRemaining > 0 || !last;
       List<CalendarTask> tasks = selected.map(_task).toList(growable: false);
       // 月、周只消费任务摘要；日视图仅补全当前页，避免为整月逐条读取详情。
-      if (FieldApiMapping.isoDate(startDay) ==
-          FieldApiMapping.isoDate(endDay)) {
+      if (time.dateToApi(startDay) == time.dateToApi(endDay)) {
         tasks = await _readPeople(tasks);
       }
       return CalendarTaskPage(
@@ -140,8 +142,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
     return FieldApiMapping.mapOf(raw, 'tasks');
   }
 
-  static DateTime _dayOf(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
+  DateTime _dayOf(DateTime value) => BusinessTime.dateOnly(value);
 
   /// `total` 是过滤后集合总数；缺失时保留 null，不拿本页条数推算。
   static int? _totalOf(Map<String, dynamic> page) {
@@ -294,8 +295,8 @@ class CalendarApiRepository implements FieldCalendarRepository {
     return CalendarTask(
       id: FieldApiMapping.idOf(raw.id, 'tasks[].id'),
       title: raw.name ?? '',
-      start: FieldApiMapping.businessDateOf(start),
-      end: FieldApiMapping.businessDateOf(end),
+      start: time.dateOfApiInstant(start, field: 'tasks[].startTime'),
+      end: time.dateOfApiInstant(end, field: 'tasks[].endTime'),
       status: parsed,
       rawStatus: rawStatus,
       // 姓名与接收人由日视图当前页继续读取详情和用户资料，不改写 API 契约。

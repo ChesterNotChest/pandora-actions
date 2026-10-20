@@ -94,7 +94,7 @@ class _TaskCard extends StatelessWidget {
           Text(
             stats.nearestOngoingDue == null
                 ? AiCopy.noOngoingDue
-                : aiDayLabel(AiDay.of(stats.nearestOngoingDue!)),
+                : aiDayLabel(AiDay.fromWall(stats.nearestOngoingDue!)),
             style: styles.body,
           ),
         ],

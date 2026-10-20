@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import '../../../core/ui/task_status.dart';
 
@@ -186,28 +187,46 @@ class HomeJournalSummary {
       'HomeJournalSummary($id, ${businessDate.toIso8601String()})';
 }
 
-/// 业务时钟：把「今天」固定到后端使用的业务时区（东八区）。
+/// 业务时钟：把「今天」固定到 `PANDORA_TIME_ZONE` 配置的业务时区。
 ///
 /// 主页右下格的日期范围是「今天及之前九天」，判据必须是业务日期而不是客户端
 /// 本地日期 —— `backend--journal` 明确客户端本地日期不作为写入判据，
 /// 读取口径同样按业务时区，否则跨时区或跨零点时范围会错一天。
 class FieldHomeClock {
-  const FieldHomeClock({this.timeZoneOffset = const Duration(hours: 8)});
+  /// 常量上下文使用默认业务时区；生产装配通过 [FieldHomeClock.configured]
+  /// 或显式 [time] 读取编译期配置。
+  const FieldHomeClock({Duration timeZoneOffset = BusinessTime.defaultOffset})
+    : _offset = timeZoneOffset,
+      _time = null;
 
-  /// 业务时区相对 UTC 的偏移。
-  final Duration timeZoneOffset;
+  /// 从已有统一编解码器构造。
+  const FieldHomeClock.withTime(this._time) : _offset = null;
 
-  /// 此刻。测试覆写它以固定「今天」。
+  /// 从构建配置构造（默认 `PANDORA_TIME_ZONE`）。
+  factory FieldHomeClock.configured({BusinessTime? time}) =>
+      FieldHomeClock.withTime(time ?? BusinessTime.fromEnvironment());
+
+  /// 兼容按偏移构造的测试与嵌入方。
+  factory FieldHomeClock.offset(Duration offset) =>
+      FieldHomeClock.withTime(BusinessTime(offset));
+
+  final Duration? _offset;
+  final BusinessTime? _time;
+
+  /// 统一业务时区编解码。
+  BusinessTime get time => _time ?? BusinessTime(_offset!);
+
+  /// 业务时区相对 UTC 的偏移（兼容既有调用）。
+  Duration get timeZoneOffset => time.offset;
+
+  /// 此刻（UTC 瞬时）。测试覆写它以固定「今天」。
   DateTime now() => DateTime.now();
 
-  /// 业务日期（去时间的当天零点），供范围判定与展示分组使用。
+  /// 业务日期（UTC 标记、只含年月日）。
   DateTime businessToday() => businessDateOf(now());
 
-  /// 把任意时刻折算为业务时区下的日期（去时间）。
-  DateTime businessDateOf(DateTime moment) {
-    final DateTime shifted = moment.toUtc().add(timeZoneOffset);
-    return DateTime(shifted.year, shifted.month, shifted.day);
-  }
+  /// 把任意 UTC 瞬时折算为业务日历日。
+  DateTime businessDateOf(DateTime moment) => time.dateOfInstant(moment);
 
   /// 日期序号：用 UTC 零点做整数除法，避免夏令时造成的 23/25 小时误差。
   static int dayIndex(DateTime date) =>

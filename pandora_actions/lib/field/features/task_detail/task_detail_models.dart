@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:pandora_actions/core/task/task_text_limits.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 // 任务详情页的**应用层视图模型**。
@@ -314,6 +315,14 @@ class TaskDetailDraft {
     if (name.trim().isEmpty) {
       errors[TaskDraftField.name] = '请填写任务名称';
     }
+    final String? nameOverflow = TaskTextLimits.nameOverflowError(name);
+    if (nameOverflow != null) {
+      errors[TaskDraftField.name] = nameOverflow;
+    }
+    final String? detailOverflow = TaskTextLimits.detailOverflowError(detail);
+    if (detailOverflow != null) {
+      errors[TaskDraftField.detail] = detailOverflow;
+    }
     if (deadline.isBefore(startAt)) {
       errors[TaskDraftField.deadline] = '截止时间不能早于开始时间';
     }
@@ -335,7 +344,7 @@ class TaskDetailDraft {
     final int? day = int.tryParse(match.group(3)!);
     if (year == null || month == null || day == null) return null;
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-    final DateTime parsed = DateTime(year, month, day);
+    final DateTime parsed = DateTime.utc(year, month, day);
     // 拒绝 2026.02.31 这类「格式对但日期不存在」的输入。
     if (parsed.year != year || parsed.month != month || parsed.day != day) {
       return null;

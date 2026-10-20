@@ -154,14 +154,14 @@ void main() {
       expect(data.task.dueInMonth, 1);
     });
 
-    test('东八区边界上的截止时刻按东八区归属：8/31T17:00Z 属于 9 月', () {
+    test('业务墙钟边界上的截止时刻按业务时区归属：9/1 00:00 属于 9 月', () {
       final AiObjectiveData data = computeAiObjectiveData(
         now: kNow,
         tasks: <AiTaskRecord>[
           taskRecord(
             id: 'edge',
             status: TaskStatus.closed,
-            dueAt: DateTime.utc(2026, 8, 31, 17),
+            dueAt: DateTime.utc(2026, 9, 1),
           ),
         ],
         journals: const <AiJournalRecord>[],

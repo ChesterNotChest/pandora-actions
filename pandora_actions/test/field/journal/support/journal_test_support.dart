@@ -19,13 +19,13 @@ import 'package:pandora_actions/field/features/journal/journal_navigator.dart';
 final DateTime journalTestInstant = DateTime.utc(2026, 9, 1, 1);
 
 /// 与 [journalTestInstant] 对应的东八区业务日。
-final DateTime journalTestBusinessDate = DateTime(2026, 9, 1);
+final DateTime journalTestBusinessDate = DateTime.utc(2026, 9, 1);
 
 /// 与 [journalTestBusinessDate] 对应的统一日粒度文案（`AppDate.day`）。
 const String journalTestBusinessDateLabel = '2026.09.01 周二';
 
 /// 东八区业务日的次日（跨日用例）。
-final DateTime journalNextBusinessDate = DateTime(2026, 9, 2);
+final DateTime journalNextBusinessDate = DateTime.utc(2026, 9, 2);
 
 /// 测试时钟：固定时刻，跨日用例可改。
 class TestJournalClock implements JournalClock {

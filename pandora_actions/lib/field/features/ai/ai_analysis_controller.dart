@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/load_coordinator.dart';
 
 import 'ai_analysis_models.dart';
@@ -33,11 +34,13 @@ class AiAnalysisController extends ChangeNotifier {
   factory AiAnalysisController({
     required AiAnalysisRepository repository,
     DateTime Function()? clock,
+    BusinessTime? businessTime,
     Duration timeout = defaultTimeout,
   }) {
     return AiAnalysisController._(
       repository,
       clock ?? DateTime.now,
+      businessTime ?? BusinessTime.fromEnvironment(),
       timeout,
       LoadCoordinator(defaultTimeout: timeout),
     );
@@ -46,10 +49,11 @@ class AiAnalysisController extends ChangeNotifier {
   AiAnalysisController._(
     this._repository,
     this._clock,
+    this._businessTime,
     this._timeout,
     this._coordinator,
   ) {
-    final AiMonth current = AiMonth.of(_clock());
+    final AiMonth current = AiMonth.of(_clock(), offset: _businessTime.offset);
     _currentMonth = current;
     _selectedMonth = current;
     _coordinator.addListener(_onCoordinatorChanged);
@@ -63,6 +67,7 @@ class AiAnalysisController extends ChangeNotifier {
 
   final AiAnalysisRepository _repository;
   final DateTime Function() _clock;
+  final BusinessTime _businessTime;
   final Duration _timeout;
   final LoadCoordinator _coordinator;
 
@@ -223,7 +228,7 @@ class AiAnalysisController extends ChangeNotifier {
   bool get followsCurrentMonth => _followsCurrentMonth;
 
   /// 当前东八自然日（用于月份选择面板的「今天」提示）。
-  AiDay get today => AiDay.of(_clock());
+  AiDay get today => AiDay.of(_clock(), offset: _businessTime.offset);
 
   /// 切换任务统计月份。
   ///
@@ -233,7 +238,7 @@ class AiAnalysisController extends ChangeNotifier {
     if (_disposed) return;
 
     final AiMonth normalized = AiMonth(month.year, month.month);
-    final AiMonth current = AiMonth.of(_clock());
+    final AiMonth current = AiMonth.of(_clock(), offset: _businessTime.offset);
     final bool followsCurrent = normalized == current;
     _currentMonth = current;
 
@@ -296,7 +301,7 @@ class AiAnalysisController extends ChangeNotifier {
     if (_retrying && !allowDuringRetry) return;
 
     final DateTime now = _clock();
-    final AiMonth current = AiMonth.of(now);
+    final AiMonth current = AiMonth.of(now, offset: _businessTime.offset);
     _currentMonth = current;
     // 只读浏览停留在当前月时，刷新/跨月读取跟随到新的当前月；用户已选历史月
     // 时保留选择，避免迟到的刷新把统计月份改回当前月。
@@ -353,6 +358,7 @@ class AiAnalysisController extends ChangeNotifier {
       journals: snapshot.journals,
       now: now ?? _snapshotNow ?? _clock(),
       taskMonth: _selectedMonth,
+      businessTime: _businessTime,
     );
   }
 

@@ -22,11 +22,15 @@ Future<DateTime?> showPaperDatePicker({
   required DateTime lastDate,
   String? helpText,
 }) {
+  // Material 只认识主机本地 DateTime；业务日期/墙钟只传入年月日组件，
+  // 绝不把它当 UTC 瞬时参与比较。
+  DateTime localDate(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
   return showDatePicker(
     context: context,
-    initialDate: initialDate,
-    firstDate: firstDate,
-    lastDate: lastDate,
+    initialDate: localDate(initialDate),
+    firstDate: localDate(firstDate),
+    lastDate: localDate(lastDate),
     initialEntryMode: DatePickerEntryMode.calendarOnly,
     helpText: helpText,
     builder: (BuildContext context, Widget? child) {
@@ -131,9 +135,11 @@ class _PaperDateFieldState extends State<PaperDateField> {
 
   Future<void> _openPicker() async {
     if (!widget.enabled) return;
-    final DateTime initial = AppDate.dateOnly(widget.date);
-    DateTime firstDate = AppDate.dateOnly(widget.firstDate ?? DateTime(2000));
-    DateTime lastDate = AppDate.dateOnly(widget.lastDate ?? DateTime(2100));
+    // Material 日期选择器按主机本地日期比较；业务值只借它的年月日组件，
+    // 返回后由 applySelectedDate 还原业务墙钟/日历日语义。
+    final DateTime initial = _pickerDate(widget.date);
+    DateTime firstDate = _pickerDate(widget.firstDate ?? DateTime(2000));
+    DateTime lastDate = _pickerDate(widget.lastDate ?? DateTime(2100));
     // 既有数据的日期若在默认浏览范围之外，仍应能显示并选择一个合法日期，
     // 而不是让 showDatePicker 在断言处失败。
     if (initial.isBefore(firstDate)) firstDate = initial;
@@ -153,6 +159,9 @@ class _PaperDateFieldState extends State<PaperDateField> {
     if (AppDate.isSameDay(widget.date, selected)) return;
     widget.onChanged(selected);
   }
+
+  static DateTime _pickerDate(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
 
   @override
   Widget build(BuildContext context) {

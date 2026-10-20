@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 // 「我的」页（frontend--field-profile）的应用层视图模型与失败类型。
 //
@@ -24,13 +25,13 @@ class ProfileMonth implements Comparable<ProfileMonth> {
   factory ProfileMonth.of(DateTime date) => ProfileMonth(date.year, date.month);
 
   /// 当月天数（按真实日历，含闰年 2 月）。
-  int get daysInMonth => DateTime(year, month + 1, 0).day;
+  int get daysInMonth => DateTime.utc(year, month + 1, 0).day;
 
-  /// 当月 1 日（零时刻，只用于网格与比较，不用它取「今天」）。
-  DateTime get firstDay => DateTime(year, month, 1);
+  /// 当月 1 日（业务日历日，只用于网格与比较，不用它取「今天」）。
+  DateTime get firstDay => DateTime.utc(year, month, 1);
 
-  /// 当月末日（零时刻）。
-  DateTime get lastDay => DateTime(year, month, daysInMonth);
+  /// 当月末日（业务日历日）。
+  DateTime get lastDay => DateTime.utc(year, month, daysInMonth);
 
   /// 指定日是否落在本月（1..当月天数）。越界数据一律不算本月。
   bool containsDay(int day) => day >= 1 && day <= daysInMonth;
@@ -66,13 +67,20 @@ class ProfileMonth implements Comparable<ProfileMonth> {
 @immutable
 class ProfileClock {
   const ProfileClock({
-    this.offset = businessOffset,
+    this.offset = BusinessTime.defaultOffset,
     this.fixedNow,
     this.nowProvider,
   });
 
-  /// 东八区固定偏移。
-  static const Duration businessOffset = Duration(hours: 8);
+  /// 从构建配置构造（默认 `+08:00`）。
+  factory ProfileClock.fromEnvironment({BusinessTime? time}) {
+    return ProfileClock(
+      offset: (time ?? BusinessTime.fromEnvironment()).offset,
+    );
+  }
+
+  /// 向后兼容的默认业务偏移。
+  static const Duration businessOffset = BusinessTime.defaultOffset;
 
   /// 业务时区相对 UTC 的偏移；服务端配置若调整，只改注入值。
   final Duration offset;
@@ -83,17 +91,17 @@ class ProfileClock {
   /// 动态时刻来源（测试用：验证跨日/跨月切换）。
   final DateTime Function()? nowProvider;
 
-  /// 东八区墙钟时刻。
+  /// 业务时区编解码。
+  BusinessTime get time => BusinessTime(offset);
+
+  /// 业务墙钟时刻（UTC 标记、组件为业务时区墙钟）。
   DateTime now() {
     final DateTime source = nowProvider?.call() ?? fixedNow ?? DateTime.now();
-    return source.toUtc().add(offset);
+    return time.toWall(source);
   }
 
-  /// 把一个时刻换算成东八区业务日期（本地零时刻构造，便于与 `AppDate` 一起格式化）。
-  DateTime businessDateOf(DateTime instant) {
-    final DateTime wall = instant.toUtc().add(offset);
-    return DateTime(wall.year, wall.month, wall.day);
-  }
+  /// 把一个 UTC 瞬时换算成业务日历日（UTC 标记、只含年月日）。
+  DateTime businessDateOf(DateTime instant) => time.dateOfInstant(instant);
 
   /// 当前业务自然月。
   ProfileMonth currentMonth() => ProfileMonth.of(now());

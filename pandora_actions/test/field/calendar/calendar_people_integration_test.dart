@@ -70,8 +70,8 @@ void main() {
         'name': '客户现场需求复盘',
         'creatorId': 7,
         'status': 'IN_PROGRESS',
-        'startTime': '2026-10-19T09:00:00',
-        'endTime': '2026-10-19T18:00:00',
+        'startTime': '2026-10-19T01:00:00.000Z',
+        'endTime': '2026-10-19T10:00:00.000Z',
       };
       final harness = FieldApiTestHarness((request) async {
         if (request.url.path == '/api/tasks') {
@@ -108,7 +108,7 @@ void main() {
           size: const Size(360, 800),
           dark: dark,
           textScale: 1.3,
-          businessToday: DateTime(2026, 10, 19),
+          businessToday: DateTime.utc(2026, 10, 19),
         ),
         repository: repository,
       );

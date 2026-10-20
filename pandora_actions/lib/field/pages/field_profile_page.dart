@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/ui/paper_ui.dart';
@@ -35,7 +36,8 @@ class FieldProfilePage extends StatefulWidget {
     super.key,
     this.repository,
     this.session,
-    this.clock = const ProfileClock(),
+    this.clock,
+    this.businessTime,
     this.section = ProfileSection.overview,
     this.onSignedOut,
   });
@@ -56,8 +58,11 @@ class FieldProfilePage extends StatefulWidget {
   /// 都没有时才是显式失败实现。
   final ProfileSessionPort? session;
 
-  /// 业务时钟（东八区自然月窗口）；测试可注入固定时刻。
-  final ProfileClock clock;
+  /// 业务时钟（业务自然月窗口）；测试可注入固定时刻。
+  final ProfileClock? clock;
+
+  /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
+  final BusinessTime? businessTime;
 
   /// 初始分区：概览 / 修改个人信息 / 修改密码。
   ///
@@ -97,7 +102,9 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
       // 延迟解析：首帧之前 didChangeDependencies 已把运行时会话填好，
       // 之后外壳更换会话控制器也能被读到（不缓存旧会话）。
       sessionResolver: () => widget.session ?? _runtimeSession,
-      clock: widget.clock,
+      clock:
+          widget.clock ??
+          ProfileClock.fromEnvironment(time: widget.businessTime),
     );
     if (_section == ProfileSection.edit) _controller.beginEdit();
   }

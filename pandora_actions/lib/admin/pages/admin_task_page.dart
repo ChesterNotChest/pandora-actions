@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -31,6 +32,7 @@ class AdminTaskPage extends StatefulWidget {
     super.key,
     this.repository,
     this.actor,
+    this.businessTime,
     this.onOpenTaskDetail,
   });
 
@@ -39,6 +41,9 @@ class AdminTaskPage extends StatefulWidget {
 
   /// 当前登录身份；`null` → 只读（写操作全部禁用并说明原因，`core/auth` 未发布）。
   final TaskActor? actor;
+
+  /// 业务时区；省略时读取构建配置。
+  final BusinessTime? businessTime;
 
   /// 打开任务详情。为空时页面内部用 `Navigator.push` 打开（路由归 admin-shell owner）。
   final void Function(String taskId)? onOpenTaskDetail;
@@ -107,6 +112,7 @@ class _AdminTaskPageState extends State<AdminTaskPage> {
       _notice = null;
       _failure = null;
       _form = AdminTaskFormController(
+        businessTime: widget.businessTime,
         repository: _repository,
         actor: widget.actor,
         task: task,
@@ -205,6 +211,7 @@ class _AdminTaskPageState extends State<AdminTaskPage> {
               taskId: taskId,
               repository: _repository,
               actor: widget.actor,
+              businessTime: widget.businessTime,
             ),
           ),
         )

@@ -1,5 +1,6 @@
 import 'package:pandora_actions/core/api/generated/openapi.enums.swagger.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 import 'field_api.dart';
@@ -27,30 +28,19 @@ class FieldApiMapping {
     return parsed;
   }
 
-  /// 后端 `LocalDate` / `LocalDateTime` 都是业务东八区墙上时间。
+  /// 业务当日（`PANDORA_TIME_ZONE`，默认 `+08:00`，日期值）。
   ///
-  /// 这里只取墙上时间的年月日，不再按运行设备时区二次换算。
-  static DateTime businessDateOf(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
+  /// 新代码应使用注入的 [BusinessTime]；这里保留静态入口供兼容调用，语义与
+  /// 编译期配置一致，绝不读取主机时区。
+  static DateTime businessToday([DateTime? now]) =>
+      BusinessTime.fromEnvironment().dateOfInstant(now ?? DateTime.now());
 
-  /// 业务当日（东八区，日期值）。
-  static DateTime businessToday([DateTime? now]) {
-    final DateTime shifted = (now ?? DateTime.now()).toUtc().add(
-      const Duration(hours: 8),
-    );
-    return DateTime(shifted.year, shifted.month, shifted.day);
-  }
-
-  /// 后端 `LocalDate` 查询参数：`YYYY-MM-DD`。
-  static String isoDate(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
+  /// 后端 `LocalDate` 查询参数：`YYYY-MM-DD`（只取组件，不做 UTC 偏移）。
+  static String isoDate(DateTime date) => BusinessTime.defaults.dateToApi(date);
 
   /// 后端 `YearMonth` 查询参数：`YYYY-MM`。
   static String yearMonth(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}';
+      BusinessTime.defaults.yearMonthToApi(date);
 
   /// 把生成的枚举/字符串状态映射到页面四状态；未知值返回 null。
   static TaskStatus? taskStatus(Object? raw) {
@@ -88,10 +78,10 @@ class FieldApiMapping {
     return raw is String ? raw : '$raw';
   }
 
-  static DateTime? dateTimeOrNull(Object? raw) {
-    if (raw is DateTime) return raw;
-    if (raw is String && raw.isNotEmpty) return DateTime.tryParse(raw);
-    return null;
+  /// 后端时刻字段 → 业务墙钟；缺失返回 null，形状错误明确失败。
+  static DateTime? dateTimeOrNull(Object? raw, BusinessTime time) {
+    if (raw == null) return null;
+    return time.parseInstant(raw);
   }
 
   /// 后端 0 基分页：领域 offset 必须正好落在页边界上。

@@ -76,8 +76,8 @@ void main() {
               'id': 9,
               'name': '候选任务',
               'status': 'CLOSED',
-              'startTime': '2026-10-01T00:00:00',
-              'endTime': '2026-10-02T00:00:00',
+              'startTime': '2026-09-30T16:00:00.000Z',
+              'endTime': '2026-10-01T16:00:00.000Z',
             },
           ],
           'page': 0,
@@ -112,8 +112,8 @@ void main() {
     );
     expect(candidates.items.single.taskId, '9');
     expect(candidates.items.single.status, TaskStatus.closed);
-    expect(candidates.items.single.startDate, DateTime(2026, 10, 1));
-    expect(candidates.items.single.endDate, DateTime(2026, 10, 2));
+    expect(candidates.items.single.startDate, DateTime.utc(2026, 10, 1));
+    expect(candidates.items.single.endDate, DateTime.utc(2026, 10, 2));
 
     for (final http.Request request in harness.requests) {
       expect(request.headers['Authorization'], 'Bearer test-token');

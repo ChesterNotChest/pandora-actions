@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/time/business_time.dart';
 import '../../core/ui/paper_ui.dart';
 import '../features/calendar/calendar_clock.dart';
 import '../features/calendar/calendar_controller.dart';
@@ -36,13 +37,21 @@ import '../navigation/field_page_visibility.dart';
 /// `Scaffold.appBar` 中，只有日期文字在页眉内部淡换。月/周/日各自保留当前层级，
 /// 左滑进入后一个月/周/日，右滑回到前一个；方向、页眉与正文在同一帧内一致。
 class FieldCalendarPage extends StatefulWidget {
-  const FieldCalendarPage({super.key, this.repository, this.clock});
+  const FieldCalendarPage({
+    super.key,
+    this.repository,
+    this.clock,
+    this.businessTime,
+  });
 
   /// 视图数据读取端口；未注入时使用未连接的真实失败实现。
   final FieldCalendarRepository? repository;
 
-  /// 业务时钟（东八区）；测试可注入固定「今天」，默认取真实时间。
+  /// 业务时钟；测试可注入固定「今天」，默认取真实时间与构建配置。
   final CalendarClock? clock;
+
+  /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
+  final BusinessTime? businessTime;
 
   @override
   State<FieldCalendarPage> createState() => FieldCalendarPageState();
@@ -99,7 +108,11 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     super.initState();
     _controller = CalendarController(
       repository: widget.repository,
-      clock: widget.clock,
+      clock:
+          widget.clock ??
+          CalendarClock(
+            time: widget.businessTime ?? BusinessTime.fromEnvironment(),
+          ),
     );
     _controller.addListener(_onControllerChanged);
     _deckAnimation = AnimationController(

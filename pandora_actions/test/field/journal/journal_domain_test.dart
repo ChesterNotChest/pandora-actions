@@ -16,26 +16,26 @@ void main() {
     test('UTC 15:59 仍属当日，UTC 16:00 进入次日', () {
       expect(
         JournalBusinessDay.businessDateOf(DateTime.utc(2026, 9, 1, 15, 59)),
-        DateTime(2026, 9, 1),
+        DateTime.utc(2026, 9, 1),
       );
       expect(
         JournalBusinessDay.businessDateOf(DateTime.utc(2026, 9, 1, 16, 0)),
-        DateTime(2026, 9, 2),
+        DateTime.utc(2026, 9, 2),
       );
     });
 
     test('同一业务日的任意时刻都算同一天', () {
       expect(
         JournalBusinessDay.isSameDay(
-          DateTime(2026, 9, 1, 0, 1),
-          DateTime(2026, 9, 1, 23, 59),
+          DateTime.utc(2026, 9, 1, 0, 1),
+          DateTime.utc(2026, 9, 1, 23, 59),
         ),
         isTrue,
       );
       expect(
         JournalBusinessDay.isSameDay(
-          DateTime(2026, 9, 1, 23, 59),
-          DateTime(2026, 9, 2, 0, 1),
+          DateTime.utc(2026, 9, 1, 23, 59),
+          DateTime.utc(2026, 9, 2, 0, 1),
         ),
         isFalse,
       );
@@ -119,11 +119,11 @@ void main() {
     test('开始/结束日期作为次级信息保留', () {
       final JournalTaskRef ref = sampleTask(
         't1',
-        startDate: DateTime(2026, 10, 9),
-        endDate: DateTime(2026, 10, 14),
+        startDate: DateTime.utc(2026, 10, 9),
+        endDate: DateTime.utc(2026, 10, 14),
       );
-      expect(ref.startDate, DateTime(2026, 10, 9));
-      expect(ref.endDate, DateTime(2026, 10, 14));
+      expect(ref.startDate, DateTime.utc(2026, 10, 9));
+      expect(ref.endDate, DateTime.utc(2026, 10, 14));
     });
   });
 

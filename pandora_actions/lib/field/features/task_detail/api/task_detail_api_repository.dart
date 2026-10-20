@@ -1,5 +1,6 @@
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
@@ -25,9 +26,13 @@ import '../task_detail_repository.dart';
 /// 按服务端公开的职位层级做 UI 预判，最终仍由服务端 `review` 权限判定。
 class TaskDetailApiRepository
     implements TaskDetailRepository, TaskAssigneeDirectory {
-  TaskDetailApiRepository(this.api);
+  TaskDetailApiRepository(this.api, {BusinessTime? time})
+    : time = time ?? BusinessTime.fromEnvironment();
 
   final FieldApi api;
+
+  /// 统一业务时区编解码。
+  final BusinessTime time;
 
   final Map<int, gen.Detail> _userCache = <int, gen.Detail>{};
   List<gen.Summary>? _allUsersCache;
@@ -61,8 +66,8 @@ class TaskDetailApiRepository
           body: gen.TaskCreateRequest(
             name: draft.name.trim(),
             detail: _detailOrNull(draft.detail),
-            startTime: draft.startAt,
-            endTime: draft.deadline,
+            startTime: time.toInstant(draft.startAt),
+            endTime: time.toInstant(draft.deadline),
             assigneeUserIds: _idsOf(draft.assignees),
           ),
         ),
@@ -98,8 +103,8 @@ class TaskDetailApiRepository
           body: gen.TaskEditRequest(
             name: draft.name.trim(),
             detail: _detailOrNull(draft.detail),
-            startTime: draft.startAt,
-            endTime: draft.deadline,
+            startTime: time.toInstant(draft.startAt),
+            endTime: time.toInstant(draft.deadline),
           ),
         ),
       );
@@ -155,8 +160,8 @@ class TaskDetailApiRepository
           body: gen.TaskEditRequest(
             name: draft.name.trim(),
             detail: _detailOrNull(draft.detail),
-            startTime: draft.startAt,
-            endTime: draft.deadline,
+            startTime: time.toInstant(draft.startAt),
+            endTime: time.toInstant(draft.deadline),
           ),
         ),
       );
@@ -389,11 +394,14 @@ class TaskDetailApiRepository
       name: raw.name ?? '',
       status: status,
       detail: raw.detail ?? '',
-      startAt: FieldApiMapping.businessDateOf(start),
-      deadline: FieldApiMapping.businessDateOf(end),
+      startAt: time.dateOfApiInstant(start, field: 'task.startTime'),
+      deadline: time.dateOfApiInstant(end, field: 'task.endTime'),
       completedAt: raw.completedTime == null
           ? null
-          : FieldApiMapping.businessDateOf(raw.completedTime!),
+          : time.dateOfApiInstant(
+              raw.completedTime!,
+              field: 'task.completedTime',
+            ),
       creator: TaskPerson(
         id: '$creatorId',
         name: _displayName(creator.realName, creator.username),
@@ -496,10 +504,7 @@ class TaskDetailApiRepository
     return left.length == right.length && left.containsAll(right);
   }
 
-  String? _detailOrNull(String value) {
-    final String trimmed = value.trim();
-    return trimmed.isEmpty ? null : trimmed;
-  }
+  String? _detailOrNull(String value) => value.trim().isEmpty ? null : value;
 
   String _displayName(String? name, String? username) {
     final String? cleanName = FieldApiMapping.cleanText(name);

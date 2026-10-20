@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:pandora_actions/core/task/task_text_limits.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -155,21 +156,29 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
           PaperSectionTitle(resubmit ? '修改并重新提交' : '编辑任务'),
           const SizedBox(height: AppSpace.sm),
           PaperTextField(
+            key: const Key('task-resubmit-name'),
             label: '任务名称',
             controller: _name,
             enabled: !busy,
-            errorText: errors[TaskDraftField.name],
+            counterText: TaskTextLimits.nameCounter(_name.text),
+            errorText:
+                errors[TaskDraftField.name] ??
+                TaskTextLimits.nameOverflowError(_name.text),
             textInputAction: TextInputAction.next,
             onChanged: (String value) => controller.updateDraft(name: value),
           ),
           const SizedBox(height: AppSpace.formRow),
           PaperTextField(
+            key: const Key('task-resubmit-detail'),
             label: '详情',
             controller: _detail,
             enabled: !busy,
             maxLines: 6,
             minLines: 3,
-            errorText: errors[TaskDraftField.detail],
+            counterText: TaskTextLimits.detailCounter(_detail.text),
+            errorText:
+                errors[TaskDraftField.detail] ??
+                TaskTextLimits.detailOverflowError(_detail.text),
             onChanged: (String value) => controller.updateDraft(detail: value),
           ),
           const SizedBox(height: AppSpace.formRow),

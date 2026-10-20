@@ -1,8 +1,11 @@
+import 'package:pandora_actions/core/time/business_time.dart';
+
 import '../features/ai/ai_analysis_repository.dart';
 import '../features/ai/api/ai_analysis_api_repository.dart';
 import '../features/calendar/api/calendar_api_repository.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/home/api/home_api_repository.dart';
+import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
 import '../features/journal/api/journal_api_repository.dart';
 import '../features/journal/domain/journal_repository.dart';
@@ -42,17 +45,33 @@ class FieldDataSources {
 
   /// 从共享后端边界构造全部员工端适配器。
   ///
-  /// [now] 只供测试固定“业务今天”，不改变服务端排序与判定。
-  factory FieldDataSources.fromApi(FieldApi api, {DateTime Function()? now}) {
-    final TaskDetailApiRepository taskDetail = TaskDetailApiRepository(api);
+  /// [now] 只供测试固定“业务今天”，不改变服务端排序与判定；[time] 是本次
+  /// 构建的业务时区，省略时读取 `PANDORA_TIME_ZONE`。
+  factory FieldDataSources.fromApi(
+    FieldApi api, {
+    DateTime Function()? now,
+    BusinessTime? time,
+  }) {
+    final BusinessTime businessTime = time ?? BusinessTime.fromEnvironment();
+    final TaskDetailApiRepository taskDetail = TaskDetailApiRepository(
+      api,
+      time: businessTime,
+    );
     return FieldDataSources(
-      homeRepository: HomeApiRepository(api),
-      calendarRepository: CalendarApiRepository(api),
-      journalRepository: JournalApiRepository(api, clock: now),
+      homeRepository: HomeApiRepository(
+        api,
+        clock: FieldHomeClock.withTime(businessTime),
+      ),
+      calendarRepository: CalendarApiRepository(api, time: businessTime),
+      journalRepository: JournalApiRepository(
+        api,
+        clock: now,
+        time: businessTime,
+      ),
       personalTopTasksRepository: PersonalTopTasksApiRepository(api),
       taskDetailRepository: taskDetail,
       assigneeDirectory: taskDetail,
-      aiRepository: AiAnalysisApiRepository(api),
+      aiRepository: AiAnalysisApiRepository(api, time: businessTime),
       profileRepository: ProfileApiRepository(api),
     );
   }

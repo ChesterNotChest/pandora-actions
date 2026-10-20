@@ -261,15 +261,27 @@ void main() {
       expect(() => AppDate.weekdayLabel(0), throwsArgumentError);
       expect(() => AppDate.weekdayLabel(8), throwsArgumentError);
       // 周视图按周一开始。
-      expect(AppDate.startOfWeek(DateTime(2026, 9, 3)), DateTime(2026, 8, 31));
-      expect(AppDate.startOfWeek(DateTime(2026, 9, 6)), DateTime(2026, 8, 31));
-      expect(AppDate.startOfWeek(DateTime(2026, 9, 7)), DateTime(2026, 9, 7));
-      expect(AppDate.startOfMonth(DateTime(2026, 9, 17)), DateTime(2026, 9, 1));
+      expect(
+        AppDate.startOfWeek(DateTime(2026, 9, 3)),
+        DateTime.utc(2026, 8, 31),
+      );
+      expect(
+        AppDate.startOfWeek(DateTime(2026, 9, 6)),
+        DateTime.utc(2026, 8, 31),
+      );
+      expect(
+        AppDate.startOfWeek(DateTime(2026, 9, 7)),
+        DateTime.utc(2026, 9, 7),
+      );
+      expect(
+        AppDate.startOfMonth(DateTime(2026, 9, 17)),
+        DateTime.utc(2026, 9, 1),
+      );
     });
 
     test('dateOnly / isSameDay 忽略时刻', () {
       final DateTime withTime = DateTime(2026, 9, 1, 23, 59, 59);
-      expect(AppDate.dateOnly(withTime), DateTime(2026, 9, 1));
+      expect(AppDate.dateOnly(withTime), DateTime.utc(2026, 9, 1));
       expect(
         AppDate.isSameDay(withTime, DateTime(2026, 9, 1, 0, 0, 1)),
         isTrue,

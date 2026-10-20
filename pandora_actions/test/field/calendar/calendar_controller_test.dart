@@ -12,7 +12,7 @@ import 'calendar_test_support.dart';
 
 void main() {
   // 2026-09-15 是周二；业务时钟固定在东八区当天中午。
-  final DateTime today = DateTime(2026, 9, 15);
+  final DateTime today = DateTime.utc(2026, 9, 15);
 
   CalendarController build(
     FakeCalendarRepository repository, {
@@ -32,9 +32,9 @@ void main() {
       final CalendarController controller = build(FakeCalendarRepository());
 
       expect(controller.level, CalendarLevel.month);
-      expect(controller.today, DateTime(2026, 9, 15));
-      expect(controller.visibleMonth, DateTime(2026, 9));
-      expect(controller.selectedDay, DateTime(2026, 9, 15));
+      expect(controller.today, DateTime.utc(2026, 9, 15));
+      expect(controller.visibleMonth, DateTime.utc(2026, 9));
+      expect(controller.selectedDay, DateTime.utc(2026, 9, 15));
       expect(controller.isCurrentMonth, isTrue);
       expect(controller.showsBackToCurrentMonth, isFalse);
 
@@ -45,19 +45,19 @@ void main() {
       final CalendarController controller = build(FakeCalendarRepository());
 
       controller.showNextMonth();
-      expect(controller.visibleMonth, DateTime(2026, 10));
+      expect(controller.visibleMonth, DateTime.utc(2026, 10));
       expect(controller.showsBackToCurrentMonth, isTrue);
 
       controller.showPreviousMonth();
-      expect(controller.visibleMonth, DateTime(2026, 9));
+      expect(controller.visibleMonth, DateTime.utc(2026, 9));
       expect(controller.showsBackToCurrentMonth, isFalse);
 
-      controller.showMonth(DateTime(2027, 3));
-      expect(controller.visibleMonth, DateTime(2027, 3));
+      controller.showMonth(DateTime.utc(2027, 3));
+      expect(controller.visibleMonth, DateTime.utc(2027, 3));
       expect(controller.showsBackToCurrentMonth, isTrue);
 
       controller.backToCurrentMonth();
-      expect(controller.visibleMonth, DateTime(2026, 9));
+      expect(controller.visibleMonth, DateTime.utc(2026, 9));
       expect(controller.showsBackToCurrentMonth, isFalse);
 
       controller.dispose();
@@ -67,7 +67,7 @@ void main() {
       final CalendarController controller = build(FakeCalendarRepository());
 
       controller.applyMonthSelection(2026, 12);
-      expect(controller.visibleMonth, DateTime(2026, 12));
+      expect(controller.visibleMonth, DateTime.utc(2026, 12));
 
       controller.dispose();
     });
@@ -77,24 +77,24 @@ void main() {
     test('月点日期进入所在周，周点日期进入该日，返回逐级回退', () {
       final CalendarController controller = build(FakeCalendarRepository());
 
-      controller.openWeekFor(DateTime(2026, 9, 10));
+      controller.openWeekFor(DateTime.utc(2026, 9, 10));
       expect(controller.level, CalendarLevel.week);
-      expect(controller.weekStart, DateTime(2026, 9, 7));
-      expect(controller.weekEnd, DateTime(2026, 9, 13));
+      expect(controller.weekStart, DateTime.utc(2026, 9, 7));
+      expect(controller.weekEnd, DateTime.utc(2026, 9, 13));
 
-      controller.openDay(DateTime(2026, 9, 9));
+      controller.openDay(DateTime.utc(2026, 9, 9));
       expect(controller.level, CalendarLevel.day);
-      expect(controller.selectedDay, DateTime(2026, 9, 9));
+      expect(controller.selectedDay, DateTime.utc(2026, 9, 9));
       // 进入日视图不改变所在周，返回时回到同一周。
-      expect(controller.weekStart, DateTime(2026, 9, 7));
+      expect(controller.weekStart, DateTime.utc(2026, 9, 7));
 
       expect(controller.goBackOneLevel(), isTrue);
       expect(controller.level, CalendarLevel.week);
-      expect(controller.weekStart, DateTime(2026, 9, 7));
+      expect(controller.weekStart, DateTime.utc(2026, 9, 7));
 
       expect(controller.goBackOneLevel(), isTrue);
       expect(controller.level, CalendarLevel.month);
-      expect(controller.visibleMonth, DateTime(2026, 9));
+      expect(controller.visibleMonth, DateTime.utc(2026, 9));
 
       // 月视图不再往上返回（交给系统返回退出页面）。
       expect(controller.goBackOneLevel(), isFalse);
@@ -106,24 +106,24 @@ void main() {
     test('跨月的一周：日返回同一周，周返回最初进入的月份', () {
       final CalendarController controller = build(FakeCalendarRepository());
 
-      controller.showMonth(DateTime(2026, 9));
+      controller.showMonth(DateTime.utc(2026, 9));
       // 2026-09-30 是周三，它所在周跨到 10 月。
-      controller.openWeekFor(DateTime(2026, 9, 30));
-      expect(controller.weekStart, DateTime(2026, 9, 28));
-      expect(controller.weekEnd, DateTime(2026, 10, 4));
+      controller.openWeekFor(DateTime.utc(2026, 9, 30));
+      expect(controller.weekStart, DateTime.utc(2026, 9, 28));
+      expect(controller.weekEnd, DateTime.utc(2026, 10, 4));
 
       // 查看该周里 10 月的日期。
-      controller.openDay(DateTime(2026, 10, 1));
-      expect(controller.selectedDay, DateTime(2026, 10, 1));
+      controller.openDay(DateTime.utc(2026, 10, 1));
+      expect(controller.selectedDay, DateTime.utc(2026, 10, 1));
 
       expect(controller.goBackOneLevel(), isTrue);
       expect(controller.level, CalendarLevel.week);
-      expect(controller.weekStart, DateTime(2026, 9, 28));
+      expect(controller.weekStart, DateTime.utc(2026, 9, 28));
 
       expect(controller.goBackOneLevel(), isTrue);
       expect(controller.level, CalendarLevel.month);
       // 回到最初进入的 9 月，而不是所选日期所在的 10 月。
-      expect(controller.visibleMonth, DateTime(2026, 9));
+      expect(controller.visibleMonth, DateTime.utc(2026, 9));
 
       controller.dispose();
     });
@@ -137,8 +137,8 @@ void main() {
       await controller.ensureLoaded();
 
       expect(repository.calls, 1);
-      expect(repository.lastQuery.start, DateTime(2026, 8, 31));
-      expect(repository.lastQuery.end, DateTime(2026, 10, 4));
+      expect(repository.lastQuery.start, DateTime.utc(2026, 8, 31));
+      expect(repository.lastQuery.end, DateTime.utc(2026, 10, 4));
       expect(controller.phase, CalendarPagePhase.ready);
       expect(controller.rangeTasks, isEmpty);
 
@@ -149,11 +149,11 @@ void main() {
       final FakeCalendarRepository repository = FakeCalendarRepository();
       final CalendarController controller = build(repository);
 
-      controller.openWeekFor(DateTime(2026, 9, 9));
+      controller.openWeekFor(DateTime.utc(2026, 9, 9));
       await controller.ensureLoaded();
 
-      expect(repository.lastQuery.start, DateTime(2026, 9, 7));
-      expect(repository.lastQuery.end, DateTime(2026, 9, 13));
+      expect(repository.lastQuery.start, DateTime.utc(2026, 9, 7));
+      expect(repository.lastQuery.end, DateTime.utc(2026, 9, 13));
 
       controller.dispose();
     });
@@ -178,9 +178,9 @@ void main() {
             calendarTask(
               't$index',
               '任务$index',
-              DateTime(2026, 9, 10),
+              DateTime.utc(2026, 9, 10),
               status: TaskStatus.ongoing,
-              createdAt: DateTime(2026, 9, index),
+              createdAt: DateTime.utc(2026, 9, index),
             ),
         ],
       );
@@ -210,7 +210,7 @@ void main() {
             calendarTask(
               't$index',
               '任务$index',
-              DateTime(2026, 9, 10),
+              DateTime.utc(2026, 9, 10),
               status: TaskStatus.ongoing,
             ),
         ],
@@ -236,17 +236,17 @@ void main() {
           calendarTask(
             'span',
             '跨天任务',
-            DateTime(2026, 9, 10),
-            end: DateTime(2026, 9, 12),
+            DateTime.utc(2026, 9, 10),
+            end: DateTime.utc(2026, 9, 12),
             status: TaskStatus.ongoing,
-            createdAt: DateTime(2026, 9, 1),
+            createdAt: DateTime.utc(2026, 9, 1),
           ),
           calendarTask(
             'closed',
             '已关闭任务',
-            DateTime(2026, 9, 11),
+            DateTime.utc(2026, 9, 11),
             status: TaskStatus.closed,
-            createdAt: DateTime(2026, 9, 2),
+            createdAt: DateTime.utc(2026, 9, 2),
           ),
         ],
       );
@@ -257,15 +257,19 @@ void main() {
           controller.monthSummaries;
 
       expect(
-        summaries[DateTime(2026, 9, 10)]!.rows.map((CalendarTask t) => t.id),
+        summaries[DateTime.utc(2026, 9, 10)]!.rows.map(
+          (CalendarTask t) => t.id,
+        ),
         <String>['span'],
       );
       // 进行中先于已关闭。
       expect(
-        summaries[DateTime(2026, 9, 11)]!.rows.map((CalendarTask t) => t.id),
+        summaries[DateTime.utc(2026, 9, 11)]!.rows.map(
+          (CalendarTask t) => t.id,
+        ),
         <String>['span', 'closed'],
       );
-      expect(summaries[DateTime(2026, 9, 13)]!.rows, isEmpty);
+      expect(summaries[DateTime.utc(2026, 9, 13)]!.rows, isEmpty);
 
       controller.dispose();
     });
@@ -276,14 +280,14 @@ void main() {
           calendarTask(
             'old',
             '旧任务',
-            DateTime(2026, 9, 9),
+            DateTime.utc(2026, 9, 9),
             status: TaskStatus.ongoing,
           ),
         ],
       );
       final CalendarController controller = build(repository);
 
-      controller.openWeekFor(DateTime(2026, 9, 9));
+      controller.openWeekFor(DateTime.utc(2026, 9, 9));
       await controller.ensureLoaded();
       final Object keyBefore = controller.rangeKey;
       expect(controller.rangeTasks.single.id, 'old');
@@ -292,14 +296,14 @@ void main() {
         calendarTask(
           'new',
           '新任务',
-          DateTime(2026, 9, 9),
+          DateTime.utc(2026, 9, 9),
           status: TaskStatus.ongoing,
         ),
       ];
       await controller.refresh();
 
       expect(controller.level, CalendarLevel.week);
-      expect(controller.weekStart, DateTime(2026, 9, 7));
+      expect(controller.weekStart, DateTime.utc(2026, 9, 7));
       expect(controller.rangeKey, keyBefore);
       expect(controller.phase, CalendarPagePhase.ready);
       expect(
@@ -361,7 +365,7 @@ void main() {
           calendarTask(
             't',
             '任务',
-            DateTime(2026, 9, 9),
+            DateTime.utc(2026, 9, 9),
             status: TaskStatus.ongoing,
           ),
         ];
@@ -388,14 +392,14 @@ void main() {
           calendarTask(
             'oct',
             '十月任务',
-            DateTime(2026, 10, 5),
+            DateTime.utc(2026, 10, 5),
             status: TaskStatus.ongoing,
           ),
         ];
       controller.showNextMonth();
       await controller.ensureLoaded();
 
-      expect(controller.visibleMonth, DateTime(2026, 10));
+      expect(controller.visibleMonth, DateTime.utc(2026, 10));
       expect(controller.phase, CalendarPagePhase.ready);
       expect(
         controller.rangeTasks.map((CalendarTask task) => task.id).toList(),
@@ -406,7 +410,7 @@ void main() {
       gate.complete();
       await september;
 
-      expect(controller.visibleMonth, DateTime(2026, 10));
+      expect(controller.visibleMonth, DateTime.utc(2026, 10));
       expect(
         controller.rangeTasks.map((CalendarTask task) => task.id).toList(),
         <String>['oct'],
@@ -466,16 +470,16 @@ void main() {
         calendarTask(
           't$index',
           '任务$index',
-          DateTime(2026, 9, 9),
+          DateTime.utc(2026, 9, 9),
           status: TaskStatus.ongoing,
-          createdAt: DateTime(2026, 9, index),
+          createdAt: DateTime.utc(2026, 9, index),
         ),
       calendarTask(
         'other-day',
         '别的日期',
-        DateTime(2026, 9, 12),
+        DateTime.utc(2026, 9, 12),
         status: TaskStatus.ongoing,
-        createdAt: DateTime(2026, 9, 9),
+        createdAt: DateTime.utc(2026, 9, 9),
       ),
     ]);
 
@@ -483,11 +487,11 @@ void main() {
       final FakeCalendarRepository repository = fiveTasks();
       final CalendarController controller = build(repository, dayPageSize: 2);
 
-      controller.openDay(DateTime(2026, 9, 9));
+      controller.openDay(DateTime.utc(2026, 9, 9));
       await controller.ensureLoaded();
 
-      expect(repository.lastQuery.start, DateTime(2026, 9, 9));
-      expect(repository.lastQuery.end, DateTime(2026, 9, 9));
+      expect(repository.lastQuery.start, DateTime.utc(2026, 9, 9));
+      expect(repository.lastQuery.end, DateTime.utc(2026, 9, 9));
       expect(controller.dayTasks.length, 2);
       expect(controller.dayHasMore, isTrue);
       expect(
@@ -522,7 +526,7 @@ void main() {
       final FakeCalendarRepository repository = fiveTasks();
       final CalendarController controller = build(repository, dayPageSize: 2);
 
-      controller.openDay(DateTime(2026, 9, 9));
+      controller.openDay(DateTime.utc(2026, 9, 9));
       await controller.ensureLoaded();
       expect(controller.dayTasks.length, 2);
 
@@ -547,7 +551,7 @@ void main() {
       final FakeCalendarRepository repository = FakeCalendarRepository();
       final CalendarController controller = build(repository);
 
-      controller.openDay(DateTime(2026, 9, 9));
+      controller.openDay(DateTime.utc(2026, 9, 9));
       await controller.ensureLoaded();
 
       expect(controller.dayIsEmpty, isTrue);
@@ -563,7 +567,7 @@ void main() {
         ..failure = const CalendarUnavailable();
       final CalendarController controller = build(repository);
 
-      controller.openDay(DateTime(2026, 9, 9));
+      controller.openDay(DateTime.utc(2026, 9, 9));
       await controller.ensureLoaded();
 
       expect(controller.dayPhase, CalendarPagePhase.failed);
@@ -575,7 +579,7 @@ void main() {
           calendarTask(
             't',
             '任务',
-            DateTime(2026, 9, 9),
+            DateTime.utc(2026, 9, 9),
             status: TaskStatus.ongoing,
           ),
         ];
@@ -593,11 +597,11 @@ void main() {
       repository.gate = gate;
       final CalendarController controller = build(repository, dayPageSize: 20);
 
-      controller.openDay(DateTime(2026, 9, 9));
+      controller.openDay(DateTime.utc(2026, 9, 9));
       final Future<void> first = controller.ensureLoaded();
 
       repository.gate = null;
-      controller.openDay(DateTime(2026, 9, 12));
+      controller.openDay(DateTime.utc(2026, 9, 12));
       await controller.ensureLoaded();
 
       expect(
@@ -626,8 +630,8 @@ void main() {
         clock: CalendarClock(now: () => DateTime.utc(2026, 9, 14, 20)),
       );
 
-      expect(controller.today, DateTime(2026, 9, 15));
-      expect(controller.visibleMonth, DateTime(2026, 9));
+      expect(controller.today, DateTime.utc(2026, 9, 15));
+      expect(controller.visibleMonth, DateTime.utc(2026, 9));
 
       controller.dispose();
     });

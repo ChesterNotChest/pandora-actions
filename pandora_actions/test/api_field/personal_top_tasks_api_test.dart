@@ -23,8 +23,8 @@ void main() {
                 'id': 2,
                 'name': '第二项',
                 'status': 'CLOSED',
-                'startTime': '2026-10-01T00:00:00',
-                'endTime': '2026-10-02T00:00:00',
+                'startTime': '2026-09-30T16:00:00.000Z',
+                'endTime': '2026-10-01T16:00:00.000Z',
               },
             },
             <String, Object?>{
@@ -33,8 +33,8 @@ void main() {
                 'id': 1,
                 'name': '第一项',
                 'status': 'IN_PROGRESS',
-                'startTime': '2026-10-01T00:00:00',
-                'endTime': '2026-10-03T00:00:00',
+                'startTime': '2026-09-30T16:00:00.000Z',
+                'endTime': '2026-10-02T16:00:00.000Z',
               },
             },
           ]);

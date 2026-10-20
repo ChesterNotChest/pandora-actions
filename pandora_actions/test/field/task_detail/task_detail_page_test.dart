@@ -1005,4 +1005,62 @@ void main() {
       expect(repository.calls, <String>['load']);
     });
   });
+
+  group('任务文本 UTF-16 上限', () {
+    testWidgets('名称超 200 码元：显示计数与字段错误，且不提交', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(tester, repository: repository);
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('8/200'), findsOneWidget);
+
+      // emoji 在 Dart/Java 都是 2 个 UTF-16 码元，不能被按字素算成 1。
+      await tester.enterText(
+        find.byKey(const Key('task-resubmit-name')),
+        '😀' * 101,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('202/200'), findsOneWidget);
+      expect(find.textContaining('任务名称最多 200'), findsOneWidget);
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+      expect(
+        repository.calls.where(
+          (String call) => call == 'edit' || call == 'resubmit',
+        ),
+        isEmpty,
+        reason: '超限不能触发任何任务写入',
+      );
+    });
+
+    testWidgets('详情超 20,000 码元：显示计数与字段错误，且不提交', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.rejected),
+      );
+      await pumpPage(tester, repository: repository);
+      await tester.tap(find.text('修改并重新提交'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('task-resubmit-detail')),
+        'a' * 20001,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('20,001/20,000'), findsOneWidget);
+      expect(find.textContaining('任务详情最多'), findsOneWidget);
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+      expect(
+        repository.calls.where(
+          (String call) => call == 'edit' || call == 'resubmit',
+        ),
+        isEmpty,
+      );
+    });
+  });
 }

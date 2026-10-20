@@ -7,25 +7,25 @@ import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'calendar_test_support.dart';
 
 void main() {
-  final DateTime monday = DateTime(2026, 8, 31); // 2026-09-01 所在周的周一
+  final DateTime monday = DateTime.utc(2026, 8, 31); // 2026-09-01 所在周的周一
 
   group('排序沿用 backend--task 的查询口径', () {
     test('进行中先于已关闭，即使已关闭任务截止时间更近', () {
       final CalendarTask ongoing = calendarTask(
         'ongoing',
         '进行中任务',
-        DateTime(2026, 9, 10),
-        end: DateTime(2026, 9, 30),
+        DateTime.utc(2026, 9, 10),
+        end: DateTime.utc(2026, 9, 30),
         status: TaskStatus.ongoing,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
       final CalendarTask closed = calendarTask(
         'closed',
         '已关闭任务',
-        DateTime(2026, 9, 10),
-        end: DateTime(2026, 9, 11),
+        DateTime.utc(2026, 9, 10),
+        end: DateTime.utc(2026, 9, 11),
         status: TaskStatus.closed,
-        createdAt: DateTime(2026, 9, 2),
+        createdAt: DateTime.utc(2026, 9, 2),
       );
 
       expect(
@@ -40,26 +40,26 @@ void main() {
       final CalendarTask later = calendarTask(
         'c',
         '截止较晚',
-        DateTime(2026, 9, 1),
-        end: DateTime(2026, 9, 20),
+        DateTime.utc(2026, 9, 1),
+        end: DateTime.utc(2026, 9, 20),
         status: TaskStatus.ongoing,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
       final CalendarTask earlier = calendarTask(
         'b',
         '截止较早',
-        DateTime(2026, 9, 1),
-        end: DateTime(2026, 9, 5),
+        DateTime.utc(2026, 9, 1),
+        end: DateTime.utc(2026, 9, 5),
         status: TaskStatus.ongoing,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
       final CalendarTask sameEndNewer = calendarTask(
         'a',
         '同截止但更新',
-        DateTime(2026, 9, 1),
-        end: DateTime(2026, 9, 5),
+        DateTime.utc(2026, 9, 1),
+        end: DateTime.utc(2026, 9, 5),
         status: TaskStatus.ongoing,
-        createdAt: DateTime(2026, 9, 8),
+        createdAt: DateTime.utc(2026, 9, 8),
       );
 
       expect(
@@ -76,18 +76,18 @@ void main() {
       final CalendarTask first = calendarTask(
         'b-task',
         'B',
-        DateTime(2026, 9, 1),
-        end: DateTime(2026, 9, 5),
+        DateTime.utc(2026, 9, 1),
+        end: DateTime.utc(2026, 9, 5),
         status: TaskStatus.ongoing,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
       final CalendarTask second = calendarTask(
         'a-task',
         'A',
-        DateTime(2026, 9, 1),
-        end: DateTime(2026, 9, 5),
+        DateTime.utc(2026, 9, 1),
+        end: DateTime.utc(2026, 9, 5),
         status: TaskStatus.ongoing,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
 
       final List<String> once = CalendarTaskLayout.sortTasks(<CalendarTask>[
@@ -107,23 +107,23 @@ void main() {
       final CalendarTask pending = calendarTask(
         'pending',
         '待审核',
-        DateTime(2026, 9, 10),
+        DateTime.utc(2026, 9, 10),
         status: TaskStatus.pendingReview,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
       final CalendarTask rejected = calendarTask(
         'rejected',
         '已驳回',
-        DateTime(2026, 9, 10),
+        DateTime.utc(2026, 9, 10),
         status: TaskStatus.rejected,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
       final CalendarTask closed = calendarTask(
         'closed',
         '已关闭',
-        DateTime(2026, 9, 10),
+        DateTime.utc(2026, 9, 10),
         status: TaskStatus.closed,
-        createdAt: DateTime(2026, 9, 1),
+        createdAt: DateTime.utc(2026, 9, 1),
       );
 
       final List<String> order = CalendarTaskLayout.sortTasks(<CalendarTask>[
@@ -142,16 +142,16 @@ void main() {
       final CalendarTask spanning = calendarTask(
         'span',
         '跨天任务',
-        DateTime(2026, 9, 1),
-        end: DateTime(2026, 9, 3),
+        DateTime.utc(2026, 9, 1),
+        end: DateTime.utc(2026, 9, 3),
         status: TaskStatus.ongoing,
       );
 
-      expect(spanning.covers(DateTime(2026, 9, 1)), isTrue);
-      expect(spanning.covers(DateTime(2026, 9, 2)), isTrue);
-      expect(spanning.covers(DateTime(2026, 9, 3)), isTrue);
-      expect(spanning.covers(DateTime(2026, 8, 31)), isFalse);
-      expect(spanning.covers(DateTime(2026, 9, 4)), isFalse);
+      expect(spanning.covers(DateTime.utc(2026, 9, 1)), isTrue);
+      expect(spanning.covers(DateTime.utc(2026, 9, 2)), isTrue);
+      expect(spanning.covers(DateTime.utc(2026, 9, 3)), isTrue);
+      expect(spanning.covers(DateTime.utc(2026, 8, 31)), isFalse);
+      expect(spanning.covers(DateTime.utc(2026, 9, 4)), isFalse);
       expect(spanning.spanDays, 3);
     });
 
@@ -160,24 +160,24 @@ void main() {
         calendarTask(
           'before',
           '之前',
-          DateTime(2026, 8, 20),
-          end: DateTime(2026, 8, 25),
+          DateTime.utc(2026, 8, 20),
+          end: DateTime.utc(2026, 8, 25),
         ),
-        calendarTask('inside', '范围内', DateTime(2026, 9, 2)),
+        calendarTask('inside', '范围内', DateTime.utc(2026, 9, 2)),
         calendarTask(
           'cross',
           '跨界',
-          DateTime(2026, 8, 30),
-          end: DateTime(2026, 9, 2),
+          DateTime.utc(2026, 8, 30),
+          end: DateTime.utc(2026, 9, 2),
         ),
-        calendarTask('after', '之后', DateTime(2026, 9, 20)),
+        calendarTask('after', '之后', DateTime.utc(2026, 9, 20)),
       ];
 
       expect(
         CalendarTaskLayout.tasksInRange(
           tasks,
           monday,
-          DateTime(2026, 9, 6),
+          DateTime.utc(2026, 9, 6),
         ).map((CalendarTask task) => task.id).toList(),
         <String>['cross', 'inside'],
       );
@@ -185,7 +185,7 @@ void main() {
   });
 
   group('月格摘要：最多三个任务行', () {
-    final DateTime day = DateTime(2026, 9, 10);
+    final DateTime day = DateTime.utc(2026, 9, 10);
 
     List<CalendarTask> tasks(int count) => <CalendarTask>[
       for (int index = 1; index <= count; index++)
@@ -194,7 +194,7 @@ void main() {
           '任务$index',
           day,
           status: TaskStatus.ongoing,
-          createdAt: DateTime(2026, 9, index),
+          createdAt: DateTime.utc(2026, 9, index),
         ),
     ];
 
@@ -233,14 +233,14 @@ void main() {
           List<String>.filled(6, '这是一条非常长的任务名称').join(),
           day,
           status: TaskStatus.ongoing,
-          createdAt: DateTime(2026, 9, 2),
+          createdAt: DateTime.utc(2026, 9, 2),
         ),
         calendarTask(
           'short',
           '短',
           day,
           status: TaskStatus.ongoing,
-          createdAt: DateTime(2026, 9, 1),
+          createdAt: DateTime.utc(2026, 9, 1),
         ),
       ];
 
@@ -252,20 +252,20 @@ void main() {
 
     test('整月网格的每格摘要只含覆盖该日的任务', () {
       final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
-        DateTime(2026, 9),
+        DateTime.utc(2026, 9),
       );
       final List<CalendarTask> data = <CalendarTask>[
         calendarTask(
           'a',
           'A',
-          DateTime(2026, 9, 1),
-          end: DateTime(2026, 9, 2),
+          DateTime.utc(2026, 9, 1),
+          end: DateTime.utc(2026, 9, 2),
           status: TaskStatus.ongoing,
         ),
         calendarTask(
           'b',
           'B',
-          DateTime(2026, 9, 2),
+          DateTime.utc(2026, 9, 2),
           status: TaskStatus.ongoing,
         ),
       ];
@@ -274,20 +274,20 @@ void main() {
           CalendarTaskLayout.monthSummaries(grid, data);
 
       expect(
-        summaries[DateTime(2026, 9, 1)]!.rows.map((CalendarTask t) => t.id),
+        summaries[DateTime.utc(2026, 9, 1)]!.rows.map((CalendarTask t) => t.id),
         <String>['a'],
       );
       expect(
-        summaries[DateTime(2026, 9, 2)]!.rows.map((CalendarTask t) => t.id),
+        summaries[DateTime.utc(2026, 9, 2)]!.rows.map((CalendarTask t) => t.id),
         <String>['a', 'b'],
       );
-      expect(summaries[DateTime(2026, 9, 3)]!.rows, isEmpty);
+      expect(summaries[DateTime.utc(2026, 9, 3)]!.rows, isEmpty);
     });
   });
 
   group('月视图连续跨天条布局', () {
     final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
-      DateTime(2026, 10),
+      DateTime.utc(2026, 10),
     );
 
     test('同一周跨天任务只生成一根连续条，不按天拆成多个 pill', () {
@@ -297,8 +297,8 @@ void main() {
           calendarTask(
             'span',
             '跨天',
-            DateTime(2026, 10, 5),
-            end: DateTime(2026, 10, 7),
+            DateTime.utc(2026, 10, 5),
+            end: DateTime.utc(2026, 10, 7),
             status: TaskStatus.ongoing,
           ),
         ],
@@ -311,8 +311,8 @@ void main() {
       expect(segments.single.weekIndex, 1);
       expect(segments.single.startColumn, 0);
       expect(segments.single.endColumn, 2);
-      expect(segments.single.firstVisibleDay, DateTime(2026, 10, 5));
-      expect(segments.single.lastVisibleDay, DateTime(2026, 10, 7));
+      expect(segments.single.firstVisibleDay, DateTime.utc(2026, 10, 5));
+      expect(segments.single.lastVisibleDay, DateTime.utc(2026, 10, 7));
     });
 
     test('跨周任务在周边界分成两根条，并标注续接方向', () {
@@ -322,8 +322,8 @@ void main() {
           calendarTask(
             'cross-week',
             '跨周',
-            DateTime(2026, 10, 9),
-            end: DateTime(2026, 10, 14),
+            DateTime.utc(2026, 10, 9),
+            end: DateTime.utc(2026, 10, 14),
             status: TaskStatus.ongoing,
           ),
         ],
@@ -353,9 +353,9 @@ void main() {
           calendarTask(
             't$index',
             '任务$index',
-            DateTime(2026, 10, 15),
+            DateTime.utc(2026, 10, 15),
             status: index == 4 ? TaskStatus.closed : TaskStatus.ongoing,
-            createdAt: DateTime(2026, 9, index),
+            createdAt: DateTime.utc(2026, 9, index),
           ),
       ];
       final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
@@ -367,7 +367,7 @@ void main() {
         for (final MonthBandSegment segment in week.segments) segment.task.id,
       };
 
-      expect(week.hiddenHintDays, contains(DateTime(2026, 10, 15)));
+      expect(week.hiddenHintDays, contains(DateTime.utc(2026, 10, 15)));
       expect(visible, isNot(contains('t4')));
       expect(
         week.segments.where((MonthBandSegment s) => s.task.id == 't4').isEmpty,
@@ -383,22 +383,22 @@ void main() {
           calendarTask(
             'a',
             'A',
-            DateTime(2026, 10, 12),
-            end: DateTime(2026, 10, 16),
+            DateTime.utc(2026, 10, 12),
+            end: DateTime.utc(2026, 10, 16),
             status: TaskStatus.ongoing,
           ),
           calendarTask(
             'b',
             'B',
-            DateTime(2026, 10, 13),
-            end: DateTime(2026, 10, 15),
+            DateTime.utc(2026, 10, 13),
+            end: DateTime.utc(2026, 10, 15),
             status: TaskStatus.pendingReview,
           ),
           calendarTask(
             'c',
             'C',
-            DateTime(2026, 10, 14),
-            end: DateTime(2026, 10, 17),
+            DateTime.utc(2026, 10, 14),
+            end: DateTime.utc(2026, 10, 17),
             status: TaskStatus.rejected,
           ),
         ],
@@ -436,21 +436,21 @@ void main() {
           calendarTask(
             'a',
             'A',
-            DateTime(2026, 8, 31),
-            end: DateTime(2026, 9, 1),
+            DateTime.utc(2026, 8, 31),
+            end: DateTime.utc(2026, 9, 1),
             status: TaskStatus.ongoing,
           ),
           calendarTask(
             'b',
             'B',
-            DateTime(2026, 9, 2),
+            DateTime.utc(2026, 9, 2),
             status: TaskStatus.ongoing,
           ),
           calendarTask(
             'c',
             'C',
-            DateTime(2026, 9, 3),
-            end: DateTime(2026, 9, 4),
+            DateTime.utc(2026, 9, 3),
+            end: DateTime.utc(2026, 9, 4),
             status: TaskStatus.ongoing,
           ),
         ],
@@ -474,18 +474,18 @@ void main() {
           calendarTask(
             'wide',
             '大跨度',
-            DateTime(2026, 8, 31),
-            end: DateTime(2026, 9, 6),
+            DateTime.utc(2026, 8, 31),
+            end: DateTime.utc(2026, 9, 6),
             status: TaskStatus.ongoing,
-            createdAt: DateTime(2026, 9, 1),
+            createdAt: DateTime.utc(2026, 9, 1),
           ),
           calendarTask(
             'inner',
             '被包含',
-            DateTime(2026, 9, 2),
-            end: DateTime(2026, 9, 3),
+            DateTime.utc(2026, 9, 2),
+            end: DateTime.utc(2026, 9, 3),
             status: TaskStatus.rejected,
-            createdAt: DateTime(2026, 9, 2),
+            createdAt: DateTime.utc(2026, 9, 2),
           ),
         ],
       );
@@ -508,18 +508,18 @@ void main() {
           calendarTask(
             'earlier',
             '先出现',
-            DateTime(2026, 9, 1),
-            end: DateTime(2026, 9, 3),
+            DateTime.utc(2026, 9, 1),
+            end: DateTime.utc(2026, 9, 3),
             status: TaskStatus.ongoing,
-            createdAt: DateTime(2026, 9, 1),
+            createdAt: DateTime.utc(2026, 9, 1),
           ),
           calendarTask(
             'later',
             '后出现',
-            DateTime(2026, 9, 2),
-            end: DateTime(2026, 9, 4),
+            DateTime.utc(2026, 9, 2),
+            end: DateTime.utc(2026, 9, 4),
             status: TaskStatus.pendingReview,
-            createdAt: DateTime(2026, 9, 2),
+            createdAt: DateTime.utc(2026, 9, 2),
           ),
         ],
       );
@@ -539,26 +539,26 @@ void main() {
           calendarTask(
             'a',
             'A',
-            DateTime(2026, 8, 31),
-            end: DateTime(2026, 9, 1),
+            DateTime.utc(2026, 8, 31),
+            end: DateTime.utc(2026, 9, 1),
             status: TaskStatus.ongoing,
-            createdAt: DateTime(2026, 9, 1),
+            createdAt: DateTime.utc(2026, 9, 1),
           ),
           calendarTask(
             'b',
             'B',
-            DateTime(2026, 9, 1),
-            end: DateTime(2026, 9, 2),
+            DateTime.utc(2026, 9, 1),
+            end: DateTime.utc(2026, 9, 2),
             status: TaskStatus.ongoing,
-            createdAt: DateTime(2026, 9, 2),
+            createdAt: DateTime.utc(2026, 9, 2),
           ),
           calendarTask(
             'c',
             'C',
-            DateTime(2026, 9, 5),
-            end: DateTime(2026, 9, 6),
+            DateTime.utc(2026, 9, 5),
+            end: DateTime.utc(2026, 9, 6),
             status: TaskStatus.ongoing,
-            createdAt: DateTime(2026, 9, 3),
+            createdAt: DateTime.utc(2026, 9, 3),
           ),
         ],
       );
@@ -579,14 +579,14 @@ void main() {
           calendarTask(
             'wide',
             '整周',
-            DateTime(2026, 8, 31),
-            end: DateTime(2026, 9, 6),
+            DateTime.utc(2026, 8, 31),
+            end: DateTime.utc(2026, 9, 6),
             status: TaskStatus.ongoing,
           ),
           calendarTask(
             'single',
             '单日',
-            DateTime(2026, 9, 3),
+            DateTime.utc(2026, 9, 3),
             status: TaskStatus.ongoing,
           ),
         ],
@@ -609,22 +609,22 @@ void main() {
           calendarTask(
             'before',
             '周前开始',
-            DateTime(2026, 8, 20),
-            end: DateTime(2026, 9, 2),
+            DateTime.utc(2026, 8, 20),
+            end: DateTime.utc(2026, 9, 2),
             status: TaskStatus.ongoing,
           ),
           calendarTask(
             'after',
             '周后结束',
-            DateTime(2026, 9, 5),
-            end: DateTime(2026, 9, 20),
+            DateTime.utc(2026, 9, 5),
+            end: DateTime.utc(2026, 9, 20),
             status: TaskStatus.ongoing,
           ),
           calendarTask(
             'whole',
             '整周',
-            DateTime(2026, 8, 1),
-            end: DateTime(2026, 10, 1),
+            DateTime.utc(2026, 8, 1),
+            end: DateTime.utc(2026, 10, 1),
             status: TaskStatus.ongoing,
           ),
         ],
@@ -651,7 +651,7 @@ void main() {
             calendarTask(
               'd$index',
               '第$index天',
-              DateTime(2026, 8, 31 + index),
+              DateTime.utc(2026, 8, 31 + index),
               status: TaskStatus.ongoing,
             ),
         ],
@@ -671,7 +671,7 @@ void main() {
           calendarTask(
             'outside',
             '范围外',
-            DateTime(2026, 10, 1),
+            DateTime.utc(2026, 10, 1),
             status: TaskStatus.ongoing,
           ),
         ],

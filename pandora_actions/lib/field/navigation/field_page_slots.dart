@@ -99,15 +99,25 @@ class FieldPageSlots {
   bool get isFullyWired => true;
 
   Widget buildHome(FieldPageContext context) =>
-      home?.call(context) ?? FieldHomePage(repository: context.homeRepository);
+      home?.call(context) ??
+      FieldHomePage(
+        repository: context.homeRepository,
+        businessTime: context.businessTime,
+      );
 
   Widget buildCalendar(FieldPageContext context) =>
       calendar?.call(context) ??
-      FieldCalendarPage(repository: context.calendarRepository);
+      FieldCalendarPage(
+        repository: context.calendarRepository,
+        businessTime: context.businessTime,
+      );
 
   Widget buildJournal(FieldPageContext context) =>
       journal?.call(context) ??
-      FieldJournalPage(repository: context.journalRepository);
+      FieldJournalPage(
+        repository: context.journalRepository,
+        businessTime: context.businessTime,
+      );
 
   Widget buildPersonalTopTasks(FieldPageContext context) =>
       personalTopTasks?.call(context) ??
@@ -119,16 +129,25 @@ class FieldPageSlots {
 
   Widget buildJournalHistoryDetail(FieldPageContext context, String id) =>
       journalHistoryDetail?.call(context, id) ??
-      JournalDetailPage(id: id, repository: context.journalRepository);
+      JournalDetailPage(
+        id: id,
+        repository: context.journalRepository,
+        businessTime: context.businessTime,
+      );
 
   Widget buildAi(FieldPageContext context) =>
-      ai?.call(context) ?? FieldAiPage(repository: context.aiRepository);
+      ai?.call(context) ??
+      FieldAiPage(
+        repository: context.aiRepository,
+        businessTime: context.businessTime,
+      );
 
   Widget buildProfile(FieldPageContext context) =>
       profile?.call(context) ??
       FieldProfilePage(
         repository: context.profileRepository,
         session: context.profileSession,
+        businessTime: context.businessTime,
       );
 
   Widget buildProfileSection(
@@ -139,6 +158,7 @@ class FieldPageSlots {
       FieldProfilePage(
         repository: context.profileRepository,
         session: context.profileSession,
+        businessTime: context.businessTime,
         section: section,
       );
 

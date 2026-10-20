@@ -19,10 +19,10 @@ Map<String, Object?> taskJson({
   'status': status,
   'source': creatorId == 42 ? 'PERSONAL' : 'COMPANY',
   'creatorId': creatorId,
-  'startTime': '2026-10-01T09:00:00',
-  'endTime': '2026-10-08T18:00:00',
-  'completedTime': status == 'CLOSED' ? '2026-10-09T10:00:00' : null,
-  'createdTime': '2026-09-30T10:00:00',
+  'startTime': '2026-10-01T01:00:00.000Z',
+  'endTime': '2026-10-08T10:00:00.000Z',
+  'completedTime': status == 'CLOSED' ? '2026-10-09T02:00:00.000Z' : null,
+  'createdTime': '2026-09-30T02:00:00.000Z',
   'assigneeIds': assignees,
 };
 
@@ -36,8 +36,8 @@ Map<String, Object?> userJson(int id, String name, String position) =>
       'phone': null,
       'mbti': null,
       'status': 'ENABLED',
-      'createdAt': '2026-01-01T00:00:00',
-      'updatedAt': '2026-01-01T00:00:00',
+      'createdAt': '2026-01-01T00:00:00.000Z',
+      'updatedAt': '2026-01-01T00:00:00.000Z',
     };
 
 void main() {

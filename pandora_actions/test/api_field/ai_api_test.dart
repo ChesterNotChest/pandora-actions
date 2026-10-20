@@ -26,12 +26,12 @@ void main() {
             'recentAdvice': '- 近期建议',
             'careerAdvice': '- 职业建议',
           },
-          'generatedAt': '2026-10-17T20:00:00',
+          'generatedAt': '2026-10-17T12:00:00.000Z',
           'canRetry': true,
           'lastAttempt': <String, Object?>{
             'outcome': 'FAILED',
             'reason': '模型超时',
-            'at': '2026-10-18T09:00:00',
+            'at': '2026-10-18T01:00:00.000Z',
           },
         });
       }
@@ -48,30 +48,30 @@ void main() {
               'id': 1,
               'name': '九月关闭任务',
               'status': 'CLOSED',
-              'startTime': '2026-09-01T00:00:00',
-              'endTime': '2026-09-03T00:00:00',
+              'startTime': '2026-08-31T16:00:00.000Z',
+              'endTime': '2026-09-02T16:00:00.000Z',
             },
             // 同一任务与本人的重复关联条目：客户端按任务 id 去重。
             <String, Object?>{
               'id': 1,
               'name': '九月关闭任务',
               'status': 'CLOSED',
-              'startTime': '2026-09-01T00:00:00',
-              'endTime': '2026-09-03T00:00:00',
+              'startTime': '2026-08-31T16:00:00.000Z',
+              'endTime': '2026-09-02T16:00:00.000Z',
             },
             <String, Object?>{
               'id': 2,
               'name': '九月进行中任务',
               'status': 'IN_PROGRESS',
-              'startTime': '2026-09-01T00:00:00',
-              'endTime': '2026-09-20T00:00:00',
+              'startTime': '2026-08-31T16:00:00.000Z',
+              'endTime': '2026-09-19T16:00:00.000Z',
             },
             <String, Object?>{
               'id': 3,
               'name': '九月待审核任务',
               'status': 'PENDING_REVIEW',
-              'startTime': '2026-09-01T00:00:00',
-              'endTime': '2026-09-21T00:00:00',
+              'startTime': '2026-08-31T16:00:00.000Z',
+              'endTime': '2026-09-20T16:00:00.000Z',
             },
           ],
           'page': 0,
@@ -163,7 +163,7 @@ void main() {
           'holderId': 42,
           'reportDate': '2026-10-19',
           // 报告归属 19 日，但成功落库已过午夜到 20 日凌晨。
-          'generatedAt': '2026-10-20T00:30:00',
+          'generatedAt': '2026-10-19T16:30:00.000Z',
           'status': 'AVAILABLE',
           'report': <String, Object?>{
             'portrait': '- 跨午夜画像',
@@ -173,7 +173,7 @@ void main() {
           'lastAttempt': <String, Object?>{
             'outcome': 'IN_PROGRESS',
             'reason': null,
-            'at': '2026-10-20T01:00:00',
+            'at': '2026-10-19T17:00:00.000Z',
           },
         });
       }
@@ -260,7 +260,7 @@ void main() {
       return jsonResponse(<String, Object?>{
         'holderId': 42,
         'reportDate': '2026-10-18',
-        'generatedAt': '2026-10-17T20:00:00',
+        'generatedAt': '2026-10-17T12:00:00.000Z',
         'canRetry': false,
         'status': 'AVAILABLE',
         'report': <String, Object?>{
@@ -271,7 +271,7 @@ void main() {
         'lastAttempt': <String, Object?>{
           'outcome': 'IN_PROGRESS',
           'reason': null,
-          'at': '2026-10-18T09:00:00',
+          'at': '2026-10-18T01:00:00.000Z',
         },
       });
     });

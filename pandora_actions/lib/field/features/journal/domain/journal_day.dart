@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
-/// 东八区业务日期（UTC+08:00）。
+/// 业务日期（`PANDORA_TIME_ZONE`，默认 `+08:00`）。
 ///
-/// `backend--journal` 明确：日志以**服务端配置的东八区业务日期**确定归属，
+/// `backend--journal` 明确：日志以**服务端配置的业务日期**确定归属，
 /// 「客户端本地日期不作为写入判据」。因此页面判定「今天」时也不能直接用设备
 /// 本地日期：设备时区被改过（或运行在其它时区）时，本地日期可能比业务日期早/晚
 /// 一天，会把「跨日拒绝」判错。
@@ -12,18 +13,17 @@ import 'package:flutter/foundation.dart';
 class JournalBusinessDay {
   const JournalBusinessDay._();
 
-  /// 业务时区相对 UTC 的偏移。
-  static const Duration utcOffset = Duration(hours: 8);
+  /// 向后兼容的默认偏移（与构建配置默认一致）。
+  static const Duration utcOffset = BusinessTime.defaultOffset;
 
-  /// 取日粒度（去掉时间部分）。
-  static DateTime dateOnly(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
+  /// 取业务日历日（UTC 标记，只含年月日）。
+  static DateTime dateOnly(DateTime value) => BusinessTime.dateOnly(value);
 
-  /// 某个瞬时时刻归属的东八区业务日期。
-  static DateTime businessDateOf(DateTime instant) {
-    final DateTime shifted = instant.toUtc().add(utcOffset);
-    return DateTime(shifted.year, shifted.month, shifted.day);
-  }
+  /// 某个 UTC 瞬时归属的业务日历日。
+  ///
+  /// 可注入 [time] 使用构建配置之外的业务时区（测试）。
+  static DateTime businessDateOf(DateTime instant, {BusinessTime? time}) =>
+      (time ?? BusinessTime.fromEnvironment()).dateOfInstant(instant);
 
   /// 是否同一业务日（只比年月日，不比时刻与时间戳）。
   static bool isSameDay(DateTime a, DateTime b) =>
@@ -32,10 +32,10 @@ class JournalBusinessDay {
 
 /// 当前时刻的来源。
 ///
-/// 抽成 port 是为了让「东八跨日拒绝」可以被真实测试：固定时钟注入后，
+/// 抽成 port 是为了让「跨业务日拒绝」可以被真实测试：固定时钟注入后，
 /// 页面在业务日界前后的行为可复现，不依赖跑测试的机器时间。
 abstract interface class JournalClock {
-  /// 当前瞬时时刻（可带时区，内部会转 UTC 再按东八区取日）。
+  /// 当前 UTC 瞬时时刻（内部会按业务时区取日）。
   DateTime now();
 }
 

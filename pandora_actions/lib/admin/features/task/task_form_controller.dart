@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import 'task_failures.dart';
 import 'task_models.dart';
@@ -19,9 +20,14 @@ class AdminTaskFormController extends ChangeNotifier {
     required this._actor,
     TaskView? task,
     DateTime? now,
+    BusinessTime? businessTime,
   }) : _task = task,
        _draft = task == null
-           ? TaskDraft.createDefault(now ?? DateTime.now())
+           ? TaskDraft.createDefault(
+               (businessTime ?? BusinessTime.fromEnvironment()).dateOfInstant(
+                 now ?? DateTime.now(),
+               ),
+             )
            : TaskDraft.fromTask(task) {
     _initialFingerprint = _draft.fingerprint;
   }
@@ -250,21 +256,23 @@ class AdminTaskFormController extends ChangeNotifier {
       }
     }
 
-    final TaskEditAssessment assessment = this.assessment;
-    if (!assessment.isAllowed) {
-      _failureMessage = assessment.blockedReason;
-      _errors = const <TaskFormField, String>{};
-      _failureFieldErrors = const <String, String>{};
-      notifyListeners();
-      return false;
-    }
-
+    // 先做字段校验：即使评估阶段会因校验失败而阻止提交，也要把具体字段
+    // 错误交给表单，而不是只显示一条汇总原因。
     final TaskDraftValidation validation = _draft.validate(
       knownMembers: validationScope,
     );
     if (!validation.isValid) {
       _errors = validation.errors;
       _failureMessage = '请先修正以下内容：${validation.errors.values.join(' ')}';
+      _failureFieldErrors = const <String, String>{};
+      notifyListeners();
+      return false;
+    }
+
+    final TaskEditAssessment assessment = this.assessment;
+    if (!assessment.isAllowed) {
+      _failureMessage = assessment.blockedReason;
+      _errors = const <TaskFormField, String>{};
       _failureFieldErrors = const <String, String>{};
       notifyListeners();
       return false;

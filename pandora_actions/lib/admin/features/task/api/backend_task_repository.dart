@@ -1,5 +1,6 @@
 import '../../../../core/api/generated/openapi.swagger.dart';
 import '../../../../core/errors/app_failure.dart';
+import '../../../../core/time/business_time.dart';
 import '../../../../core/ui/paged_list.dart';
 import '../../../../core/ui/task_status.dart';
 import '../../api/admin_api_context.dart';
@@ -99,8 +100,8 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
           body: TaskCreateRequest(
             name: draft.trimmedName,
             detail: draft.detail,
-            startTime: draft.startAt,
-            endTime: draft.endAt,
+            startTime: _context.businessTime.toInstant(draft.startAt),
+            endTime: _context.businessTime.toInstant(draft.endAt),
             assigneeUserIds: <int>[
               for (final id in draft.relatedUserIds)
                 _id(id, field: 'relatedUserIds'),
@@ -242,8 +243,8 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
     final body = TaskEditRequest(
       name: draft.trimmedName,
       detail: draft.detail,
-      startTime: draft.startAt,
-      endTime: draft.endAt,
+      startTime: _context.businessTime.toInstant(draft.startAt),
+      endTime: _context.businessTime.toInstant(draft.endAt),
     );
     final data = await _context.api.invoke(
       (client, authorization) => resubmit
@@ -439,6 +440,7 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
       for (final userId in detail.assigneeIds ?? const <int>[])
         _taskPersonByUserId(userId, users),
     ];
+    final BusinessTime time = _context.businessTime;
     return TaskView(
       id: '$id',
       name: detail.name ?? '',
@@ -446,10 +448,12 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
       creatorId: '$creatorId',
       creatorName: creator?.name ?? '$creatorId',
       creatorPosition: creatorPosition,
-      startAt: startAt,
-      endAt: endAt,
-      completedAt: detail.completedTime,
-      createdAt: createdAt,
+      startAt: time.parseInstant(startAt),
+      endAt: time.parseInstant(endAt),
+      completedAt: detail.completedTime == null
+          ? null
+          : time.parseInstant(detail.completedTime!),
+      createdAt: time.parseInstant(createdAt),
       status: status,
       relatedUsers: List<TaskAssignee>.unmodifiable(related),
     );
@@ -516,10 +520,17 @@ class BackendAdminTaskRepository implements AdminTaskRepository {
   /// 名称、详情或起止时间是否变化。关联人变化不在此判定内：它只走关联人
   /// 端点，不重写内容。
   bool _contentChanged(TaskDetailResponse current, TaskDraft draft) {
+    final BusinessTime time = _context.businessTime;
+    final DateTime? currentStart = current.startTime == null
+        ? null
+        : time.parseInstant(current.startTime!);
+    final DateTime? currentEnd = current.endTime == null
+        ? null
+        : time.parseInstant(current.endTime!);
     return (current.name ?? '').trim() != draft.trimmedName ||
         (current.detail ?? '').trim() != draft.detail.trim() ||
-        current.startTime != draft.startAt ||
-        current.endTime != draft.endAt;
+        currentStart != draft.startAt ||
+        currentEnd != draft.endAt;
   }
 
   TaskFailure _malformed(String message) =>

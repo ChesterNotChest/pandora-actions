@@ -101,23 +101,26 @@ class CalendarDateMath {
 
   /// 日期加法：按「年月日」构造，跨夏令时不会少/多一小时。
   static DateTime addDays(DateTime date, int days) =>
-      DateTime(date.year, date.month, date.day + days);
+      DateTime.utc(date.year, date.month, date.day + days);
 
   /// 月份加法（`delta` 可为负）。
   static DateTime addMonths(DateTime month, int delta) {
     final int zeroBased = month.year * 12 + (month.month - 1) + delta;
     final int year = (zeroBased / 12).floor();
     final int monthIndex = zeroBased - year * 12; // 0..11
-    return DateTime(year, monthIndex + 1);
+    return DateTime.utc(year, monthIndex + 1);
   }
 
   /// 该月天数。
   static int daysInMonth(int year, int month) =>
-      DateTime(year, month + 1, 0).day;
+      DateTime.utc(year, month + 1, 0).day;
 
-  /// 该月最后一天（零时刻）。
-  static DateTime lastDayOfMonth(DateTime month) =>
-      DateTime(month.year, month.month, daysInMonth(month.year, month.month));
+  /// 该月最后一天（业务日历日）。
+  static DateTime lastDayOfMonth(DateTime month) => DateTime.utc(
+    month.year,
+    month.month,
+    daysInMonth(month.year, month.month),
+  );
 
   /// 该日期所在周（周一至周日，连续七天）。
   static List<DateTime> weekDays(DateTime anyDayInWeek) {

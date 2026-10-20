@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show immutable;
 
 import '../../../core/api/generated/openapi.swagger.dart';
 import '../../../core/errors/app_failure.dart';
+import '../../../core/time/business_time.dart';
 import 'admin_api.dart';
 
 /// 当前管理端操作者的会话事实。
@@ -36,7 +37,9 @@ class AdminApiContext {
     AdminActor? actor,
     AdminActor Function()? actorProvider,
     String? Function()? cacheKey,
-  }) : _actorProvider =
+    BusinessTime? businessTime,
+  }) : businessTime = businessTime ?? BusinessTime.fromEnvironment(),
+       _actorProvider =
            actorProvider ?? (() => actor ?? const AdminActor.unknown()),
        users = AdminUserDirectory(
          api,
@@ -44,6 +47,10 @@ class AdminApiContext {
        );
 
   final AdminApi api;
+
+  /// 本次构建的业务时区；所有管理端时刻收发都经它换算。
+  final BusinessTime businessTime;
+
   final AdminActor Function() _actorProvider;
   final AdminUserDirectory users;
 
