@@ -163,3 +163,7 @@ pandora:
     response-format: ${AI_RESPONSE_FORMAT:json_object}
     connect-timeout-seconds: ${AI_CONNECT_TIMEOUT_SECONDS:15}
     read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:180}
+    # 空值按 (队列容量32 + 1) × (连接超时 + 读取超时 + 30秒) 自动计算。
+    # 默认7425秒；只有超过整个排队预算才回收中断任务，读取时原子置失败。
+    # 显式值必须为正整数且不低于上述预算，避免误回收其他健康实例的任务。
+    attempt-timeout-seconds: ${AI_ATTEMPT_TIMEOUT_SECONDS:}

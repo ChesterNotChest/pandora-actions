@@ -2,7 +2,7 @@
 
 ## 当前实施指针（2026-10-19）
 
-页面与真实 API 装配的当前证据见 `../implement-frontend-specs/api-integration.md` 和 `verification.md`。Q-115 服务端 keyword／日期交集过滤已实现；内容与关联人按 dev 已确认合同分阶段提交；Q-107 公司十大任务手选配置已按用户确认退役，右上改读 dev 的 `GET /api/tasks/assigned/upcoming-home`，不再提供管理员配置。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准。下列起草时的上下文和工具链故障作为历史背景保留，不再作为当前阻塞依据。
+页面与真实 API 装配的当前证据见 `../archive/2026-10-20-implement-frontend-specs/api-integration.md` 和 `../archive/2026-10-20-implement-frontend-specs/verification.md`。Q-115 服务端 keyword／日期交集过滤已实现；内容与关联人按 dev 已确认合同分阶段提交；Q-107 公司十大任务手选配置已按用户确认退役，右上改读 dev 的 `GET /api/tasks/assigned/upcoming-home`，不再提供管理员配置。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准。下列起草时的上下文和工具链故障作为历史背景保留，不再作为当前阻塞依据。
 
 ## Context（起草背景）
 

@@ -101,7 +101,7 @@ pipeline {
                                 test -s $DEPLOY_DIR/ai.env
                                 docker build -t $IMAGE_NAME:$BUILD_NUMBER .
                                 docker rm -f pandora 2>/dev/null || true
-                                docker run -d --name pandora \\
+                                docker run -d --init --name pandora \\
                                     --network $DOCKER_NET \\
                                     --restart unless-stopped \\
                                     -m $APP_MEMORY \\

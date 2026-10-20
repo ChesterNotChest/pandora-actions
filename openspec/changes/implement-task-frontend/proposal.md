@@ -2,7 +2,7 @@
 
 ## 当前状态（2026-10-19）
 
-本提案起草时的页面缺失与工具链阻塞属于历史背景；实际页面及真实 API 接入已由 `implement-frontend-specs` 实施。Q-115 搜索／日期过滤及 Q-116 内容与关联人原子更新已补齐；Q-107 公司十大任务手选配置已按用户确认退役，右上改读 dev 的 `GET /api/tasks/assigned/upcoming-home`，不再建设独立配置。接入矩阵与追加验证见该变更的 `api-integration.md`／`verification.md`。本变更仍未按完整页面清单逐项验收或归档，不能仅凭接口补齐勾选全部任务。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准，不在本变更扩展。
+本提案起草时的页面缺失与工具链阻塞属于历史背景；实际页面及真实 API 接入已由 `implement-frontend-specs` 实施。Q-115 搜索／日期过滤及 Q-116 内容与关联人原子更新已补齐；Q-107 公司十大任务手选配置已按用户确认退役，右上改读 dev 的 `GET /api/tasks/assigned/upcoming-home`，不再建设独立配置。接入矩阵与追加验证见已归档变更的 [api-integration.md](../archive/2026-10-20-implement-frontend-specs/api-integration.md)／[verification.md](../archive/2026-10-20-implement-frontend-specs/verification.md)。本变更仍未按完整页面清单逐项验收或归档，不能仅凭接口补齐勾选全部任务。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准，不在本变更扩展。
 
 ## Why（起草背景）
 

@@ -46,6 +46,8 @@ PowerShell 用 `$env:CI_DB_HOST='127.0.0.1'` 等形式设置；Windows 不保留
 
 接口变更后，使用同样的测试数据库执行 `python scripts/ci/check_contract.py --refresh`，评审并提交两个契约快照、生成文件及依赖锁文件。`--refresh` 是主动更新操作，自动回归门禁永远不使用；手动运行时，独立的生成作业可以使用它提供待提交产物，但不能使原门禁跳过漂移。生成的 Dart 代码不得手工修改。目录内的 `analysis_options.yaml` 是入库的分析配置：仅对生成物忽略生成器在空契约下留下的未使用 import，URI 与类型错误仍会失败。空契约也必须完成生成和分析，不跳过链路。
 
+契约生成工具的实施历史见 [improve-contract-generation 归档](../../openspec/changes/archive/2026-10-20-improve-contract-generation/tasks.md)；当前合同见 [API 契约规范](../../openspec/specs/standard--backend-api-contract/spec.md)。
+
 ### 本机生成器故障时取回 CI 产物
 
 先将最新 `dev` 合入自己的业务分支，解决源码冲突并推送。刷新从该分支的服务端实现重新导出完整契约；多个模块整合后不能拿其中一个分支的 JSON 覆盖完整契约。

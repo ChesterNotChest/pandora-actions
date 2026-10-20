@@ -248,7 +248,7 @@ public class InsightService {
      * @param date     报告日期；为空时取业务时区（默认 +08:00）业务当天
      * @return 读取结果
      */
-    @Transactional(readOnly = true)
+    // 回收尝试需要独立写事务；读取不持有外层连接，避免小连接池并发饥饿。
     public AIReportDtos.ReportReadResult read(UserFact actor, Long holderId, LocalDate date) {
         long targetId = holderId == null ? actor.id() : holderId;
         LocalDate today = businessDate.today();
@@ -261,12 +261,14 @@ public class InsightService {
         permissions.require(actor, PermissionOperation.view, PermissionResource.airp,
                 PermissionEvaluator.ResourceFacts.ownedBy(holder));
 
+        Optional<GenerationAttempt> lastAttempt = attemptLog.last(targetId, reportDate);
         Optional<AIReport> found = reportRepository.findByHolderIdAndReportDate(targetId, reportDate);
         ReportContent content = found.map(report -> AiSchemas.fromJson(report.getReportContent())).orElse(null);
         // 重试资格只由服务端派生：本人 + 业务时区（默认 +08:00）今天 + 最近一次真实失败 + 当前仍有已保存原文。
         boolean canRetry = targetId == actor.id()
                 && reportDate.equals(today)
-                && attemptLog.canRetry(targetId, reportDate)
+                && lastAttempt.filter(attempt -> AIReportDtos.GenerationOutcome.FAILED.value()
+                        .equals(attempt.outcome())).isPresent()
                 && currentJournals.current(targetId, reportDate).isPresent();
         return new AIReportDtos.ReportReadResult(
                 targetId,
@@ -274,7 +276,7 @@ public class InsightService {
                 (found.isPresent() ? ReportStatus.AVAILABLE : ReportStatus.ABSENT).value(),
                 content,
                 found.map(AIReport::getUpdatedAt).orElse(null),
-                attemptLog.last(targetId, reportDate).orElse(null),
+                lastAttempt.orElse(null),
                 canRetry);
     }
 

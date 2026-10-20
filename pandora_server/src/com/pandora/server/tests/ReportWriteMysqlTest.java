@@ -238,7 +238,7 @@ class ReportWriteMysqlTest {
 
             // 新门面不共享任何进程内 Map；通过仓储重新读取已提交的数据。
             ReportAttemptLog anotherInstance = new ReportAttemptLog(attempts);
-            var persisted = anotherInstance.last(holder, DAY).orElseThrow();
+            var persisted = readFrom(anotherInstance, holder, DAY);
             assertEquals("FAILED", persisted.outcome());
             assertEquals("模型暂不可用", persisted.reason());
             assertEquals("FAILED", jdbc.queryForObject(
@@ -246,13 +246,108 @@ class ReportWriteMysqlTest {
                     String.class, holder, DAY));
 
             var newer = attemptLog.begin(holder, DAY);
-            assertEquals("IN_PROGRESS", anotherInstance.last(holder, DAY).orElseThrow().outcome());
+            assertEquals("IN_PROGRESS", readFrom(anotherInstance, holder, DAY).outcome());
             assertTrue(attemptLog.record(newer, GenerationAttempt.noContent()));
-            var noContent = anotherInstance.last(holder, DAY).orElseThrow();
+            var noContent = readFrom(anotherInstance, holder, DAY);
             assertEquals("NO_CONTENT", noContent.outcome());
             assertNull(noContent.reason());
         } finally {
             // 仅清理此测试独占键；REQUIRES_NEW 的提交不受测试外层回滚控制。
+            jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?", holder, DAY);
+        }
+    }
+
+    private GenerationAttempt readFrom(ReportAttemptLog facade, long holder, LocalDate day) {
+        // 手动重建的门面没有 Spring 代理，显式提供与生产 REQUIRES_NEW 相同的事务边界。
+        return new TransactionTemplate(transactionManager).execute(
+                status -> facade.last(holder, day).orElseThrow());
+    }
+
+    @Test
+    @DisplayName("生成中实例重建：数据库时钟过期恢复，健康任务保留，旧令牌永久失效")
+    void interruptedAttemptRecoversAfterFacadeReplacement() throws Exception {
+        long holder = 900005L;
+        try {
+            String lostToken = "process-interrupted-token";
+            String jdbcUrl;
+            try (var connection = jdbc.getDataSource().getConnection()) {
+                jdbcUrl = connection.getMetaData().getURL();
+            }
+            Process crashed = new ProcessBuilder(
+                    java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
+                    InterruptedAttemptProcess.class.getName(), jdbcUrl, Long.toString(holder), DAY.toString(), lostToken)
+                    .redirectErrorStream(true).start();
+            try {
+                assertTrue(crashed.waitFor(20, TimeUnit.SECONDS), "登记尝试的子进程未退出");
+                assertEquals(0, crashed.exitValue(), "登记尝试的子进程失败");
+            } finally {
+                if (crashed.isAlive()) crashed.destroyForcibly();
+            }
+            Ticket lost = new Ticket(holder, DAY, lostToken);
+            ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+            assertEquals("IN_PROGRESS", readFrom(restarted, holder, DAY).outcome());
+            assertTrue(attemptLog.beginRetry(holder, DAY).isEmpty());
+            jdbc.update("update ai_report_attempt set attempted_at = timestampadd(SECOND, -7426, now(3)) "
+                    + "where holder_id = ? and report_date = ?", holder, DAY);
+            var recovered = readFrom(restarted, holder, DAY);
+            assertEquals("FAILED", recovered.outcome());
+            assertEquals("报告生成中断或超时，请重试", recovered.reason());
+            assertFalse(lost.token().equals(storedToken(holder, DAY)));
+            assertFalse(attemptLog.record(lost, GenerationAttempt.succeeded()));
+            Ticket retry = attemptLog.beginRetry(holder, DAY).orElseThrow();
+            assertTrue(attemptLog.record(retry, GenerationAttempt.succeeded()));
+            assertEquals("SUCCEEDED", readFrom(restarted, holder, DAY).outcome());
+        } finally {
+            jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?", holder, DAY);
+        }
+    }
+
+    /** 独立 JVM 提交生成中状态后硬退出，不运行任务或完成回调，模拟真实进程中断。 */
+    public static final class InterruptedAttemptProcess {
+        public static void main(String[] args) throws Exception {
+            String user = System.getenv().getOrDefault("DB_USER", "root");
+            String password = System.getenv().getOrDefault("DB_PASSWORD", "");
+            try (var connection = java.sql.DriverManager.getConnection(args[0], user, password);
+                 var statement = connection.prepareStatement("insert into ai_report_attempt "
+                         + "(holder_id, report_date, attempt_token, outcome, attempted_at, disabled) "
+                         + "values (?, ?, ?, 'IN_PROGRESS', now(3), false)")) {
+                statement.setLong(1, Long.parseLong(args[1]));
+                statement.setDate(2, java.sql.Date.valueOf(args[2]));
+                statement.setString(3, args[3]);
+                statement.executeUpdate();
+                Runtime.getRuntime().halt(0);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("真实并发过期回收与重试：只有一个赢家，健康新租约不被另一个实例回收")
+    void concurrentExpiryAndRetryHasSingleWinner() throws Exception {
+        long holder = 900006L;
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Ticket lost = attemptLog.begin(holder, DAY);
+            jdbc.update("update ai_report_attempt set attempted_at = timestampadd(SECOND, -7426, now(3)) "
+                    + "where holder_id = ? and report_date = ?", holder, DAY);
+            Callable<Optional<Ticket>> recoverAndClaim = () -> {
+                assertTrue(start.await(15, TimeUnit.SECONDS));
+                return attemptLog.beginRetry(holder, DAY);
+            };
+            Future<Optional<Ticket>> a = pool.submit(recoverAndClaim);
+            Future<Optional<Ticket>> b = pool.submit(recoverAndClaim);
+            start.countDown();
+            List<Ticket> winners = List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS))
+                    .stream().flatMap(Optional::stream).toList();
+            assertEquals(1, winners.size());
+            assertEquals(winners.get(0).token(), storedToken(holder, DAY));
+            assertEquals("IN_PROGRESS", attemptLog.last(holder, DAY).orElseThrow().outcome());
+            assertFalse(attemptLog.record(lost, GenerationAttempt.failed("中断的旧实例晚到")));
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
             jdbc.update("delete from ai_report_attempt where holder_id = ? and report_date = ?", holder, DAY);
         }
     }

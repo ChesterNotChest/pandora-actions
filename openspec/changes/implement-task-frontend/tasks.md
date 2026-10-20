@@ -1,6 +1,6 @@
 # Tasks
 
-**当前执行状态（2026-10-19）**：工具链与生成链路已恢复；页面实现和真实 API 装配见 `../implement-frontend-specs/verification.md`。Q-115、Q-116 已补齐；Q-107 公司十大任务手选配置已按 dev 定案退役，右上改读 `backend--task-user` 的 upcoming-home，本清单不保留配置实施项。不据此批量勾选本清单的整套页面验收。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准，不在本变更扩展。
+**当前执行状态（2026-10-19）**：工具链与生成链路已恢复；页面实现和真实 API 装配见 `../archive/2026-10-20-implement-frontend-specs/verification.md`。Q-115、Q-116 已补齐；Q-107 公司十大任务手选配置已按 dev 定案退役，右上改读 `backend--task-user` 的 upcoming-home，本清单不保留配置实施项。不据此批量勾选本清单的整套页面验收。Q-117 清空语义以根 `QUESTIONS.md` 当前记录为准，不在本变更扩展。
 
 验证命令说明：`flutter analyze` 须无错误；`flutter test` 须全绿。这两个命令会写入工作区外的 pub 缓存与 SDK 目录，在受限沙箱下需要更宽的权限。
 
