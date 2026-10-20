@@ -12,10 +12,11 @@
 
 ## 本次归档
 
-8 个全部任务已勾选的 change 已移至 `archive/2026-10-20-*`。原任务、设计、delta、覆盖矩阵和验证记录均随目录保留；各目录的 `archive-review.md` 说明归档前同步检查及后续规则替代关系。
+9 个全部任务已勾选的 change 已移至 `archive/2026-10-20-*`。原任务、设计、delta、覆盖矩阵和验证记录均随目录保留；各目录的 `archive-review.md` 说明归档前同步检查及后续规则替代关系。
 
 | 归档 | 范围 |
 |---|---|
+| [recover-interrupted-report-attempts](archive/2026-10-20-recover-interrupted-report-attempts/verification.md) | 中断报告恢复、完整回归、Jenkins现状与独立产品验收证据 |
 | [align-home-dashboard-content](archive/2026-10-20-align-home-dashboard-content/archive-review.md) | 首页内容、数据与后续交互修正 |
 | [complete-admin-membership-flow](archive/2026-10-20-complete-admin-membership-flow/archive-review.md) | 组织与人员成员维护闭环 |
 | [implement-frontend-specs](archive/2026-10-20-implement-frontend-specs/archive-review.md) | 前端分阶段实施与验证历史 |
@@ -33,7 +34,7 @@
 
 ## 历史归档清单的既有缺口
 
-本次额外运行 `openspec validate --archived --strict --no-interactive`：38 份中 25 份通过（含本次 8 份），13 份旧归档因历史未勾任务失败。依据 `procedure--spec-naming` 的历史不追改要求，未伪造补勾或重写旧文件；归档位置不能证明这些历史任务已验收。
+本次额外运行 `openspec validate --archived --strict --no-interactive`：38 份中 25 份通过（含首批 8 份；随后新增中断恢复归档单独验证），13 份旧归档因历史未勾任务失败。依据 `procedure--spec-naming` 的历史不追改要求，未伪造补勾或重写旧文件；归档位置不能证明这些历史任务已验收。
 
 | 历史归档 | 未勾选数 |
 |---|---|

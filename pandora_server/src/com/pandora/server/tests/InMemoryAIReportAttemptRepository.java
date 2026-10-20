@@ -25,6 +25,20 @@ class InMemoryAIReportAttemptRepository implements AIReportAttemptRepository {
     }
 
     @Override
+    public synchronized int expireInterrupted(Long holderId, LocalDate reportDate, long leaseSeconds) {
+        AIReportAttempt attempt = byKey.get(key(holderId, reportDate));
+        if (attempt == null || attempt.isDisabled() || !"IN_PROGRESS".equals(attempt.getOutcome())
+                || attempt.getAttemptedAt().isAfter(Instant.now().minusSeconds(leaseSeconds))) {
+            return 0;
+        }
+        EntityIds.assign(attempt, "attemptToken", java.util.UUID.randomUUID().toString());
+        EntityIds.assign(attempt, "outcome", "FAILED");
+        EntityIds.assign(attempt, "failureReason", "报告生成中断或超时，请重试");
+        EntityIds.assign(attempt, "completedAt", Instant.now().truncatedTo(ChronoUnit.MILLIS));
+        return 1;
+    }
+
+    @Override
     public synchronized int begin(Long holderId, LocalDate reportDate, String token) {
         AIReportAttempt attempt = byKey.computeIfAbsent(key(holderId, reportDate), ignored -> {
             AIReportAttempt created = new AIReportAttempt(holderId, reportDate, token);

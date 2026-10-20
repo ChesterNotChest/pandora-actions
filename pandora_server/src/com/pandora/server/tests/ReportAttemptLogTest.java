@@ -16,6 +16,7 @@ import java.util.concurrent.Future;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * 持久化最近尝试、ticket 顺序与受限重试资格。
@@ -37,6 +38,40 @@ class ReportAttemptLogTest {
         Ticket ticket = log.begin(HOLDER, DAY);
         assertTrue(log.record(ticket, GenerationAttempt.failed("上游失败")));
         return log;
+    }
+
+    @Test
+    @DisplayName("中途实例重建：未过期任务保留，过期任务可重试且旧令牌失效")
+    void interruptedAttemptExpiresAfterFacadeReplacement() {
+        InMemoryAIReportAttemptRepository attempts = new InMemoryAIReportAttemptRepository();
+        Ticket lost = new ReportAttemptLog(attempts).begin(HOLDER, DAY);
+        ReportAttemptLog restarted = new ReportAttemptLog(attempts);
+        assertEquals("IN_PROGRESS", restarted.last(HOLDER, DAY).orElseThrow().outcome());
+        assertTrue(restarted.beginRetry(HOLDER, DAY).isEmpty());
+        var row = attempts.findByHolderIdAndReportDateAndDisabledFalse(HOLDER, DAY).orElseThrow();
+        EntityIds.assign(row, "attemptedAt", java.time.Instant.now().minusSeconds(7426));
+        assertTrue(restarted.canRetry(HOLDER, DAY));
+        assertEquals("FAILED", restarted.last(HOLDER, DAY).orElseThrow().outcome());
+        assertFalse(restarted.record(lost, GenerationAttempt.succeeded()));
+        Ticket retry = restarted.beginRetry(HOLDER, DAY).orElseThrow();
+        assertTrue(restarted.record(retry, GenerationAttempt.succeeded()));
+    }
+
+    @Test
+    @DisplayName("租约随队列超时预算增长，非法或过短配置必须启动失败")
+    void leaseConfigurationMustCoverQueueBudget() {
+        var attempts = new InMemoryAIReportAttemptRepository();
+        for (String invalid : java.util.List.of("0", "-1", "abc", "7424", "9223372036854775807")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new ReportAttemptLog(attempts, invalid, 15, 180));
+        }
+        assertThrows(IllegalArgumentException.class, () -> new ReportAttemptLog(attempts, "7425", 15, 181));
+        assertThrows(IllegalArgumentException.class, () -> new ReportAttemptLog(attempts, "", 0, 180));
+        Ticket lost = new ReportAttemptLog(attempts, "", 15, 181).begin(HOLDER, DAY);
+        EntityIds.assign(attempts.findByHolderIdAndReportDateAndDisabledFalse(HOLDER, DAY).orElseThrow(),
+                "attemptedAt", java.time.Instant.now().minusSeconds(7426));
+        assertFalse(new ReportAttemptLog(attempts, "", 15, 181).canRetry(HOLDER, DAY));
+        assertTrue(new ReportAttemptLog(attempts).record(lost, GenerationAttempt.succeeded()));
     }
 
     @Test

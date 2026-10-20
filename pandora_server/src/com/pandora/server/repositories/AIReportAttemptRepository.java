@@ -15,6 +15,18 @@ public interface AIReportAttemptRepository extends Repository<AIReportAttempt, L
     Optional<AIReportAttempt> findByHolderIdAndReportDateAndDisabledFalse(
             Long holderId, LocalDate reportDate);
 
+    /** 数据库时钟裁定租约过期；撤换令牌，使失联实例晚到的回调不能复活旧尝试。 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "update ai_report_attempt set outcome = 'FAILED', "
+            + "failure_reason = '报告生成中断或超时，请重试', completed_at = now(3), "
+            + "attempt_token = UUID() "
+            + "where holder_id = :holderId and report_date = :reportDate "
+            + "and outcome = 'IN_PROGRESS' and disabled = false "
+            + "and attempted_at <= timestampadd(SECOND, (0 - :leaseSeconds), now(3))", nativeQuery = true)
+    int expireInterrupted(@Param("holderId") Long holderId,
+                          @Param("reportDate") LocalDate reportDate,
+                          @Param("leaseSeconds") long leaseSeconds);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "insert into ai_report_attempt "
             + "(holder_id, report_date, attempt_token, outcome, failure_reason, "

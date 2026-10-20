@@ -5,6 +5,8 @@ import com.pandora.server.requests.AIReportDtos.GenerationAttempt;
 import com.pandora.server.requests.AIReportDtos.GenerationOutcome;
 import com.pandora.server.schema.AIReportAttempt;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,9 +34,30 @@ public class ReportAttemptLog {
     private static final int MAX_REASON_LENGTH = 500;
 
     private final AIReportAttemptRepository repository;
+    private final long leaseSeconds;
 
     public ReportAttemptLog(AIReportAttemptRepository repository) {
+        this(repository, "", 15, 180);
+    }
+
+    @Autowired
+    public ReportAttemptLog(AIReportAttemptRepository repository,
+                            @Value("${pandora.ai.attempt-timeout-seconds:}") String configuredLease,
+                            @Value("${pandora.ai.connect-timeout-seconds:15}") long connectSeconds,
+                            @Value("${pandora.ai.read-timeout-seconds:180}") long readSeconds) {
         this.repository = repository;
+        if (connectSeconds <= 0 || readSeconds <= 0) {
+            throw new IllegalArgumentException("AI 连接与读取超时必须大于 0");
+        }
+        // 最后一个任务最多等待整个有界队列：为每项数据库处理留 30 秒余量。
+        long budget = Math.multiplyExact(ReportGenerationExecutorConfig.QUEUE_CAPACITY + 1L,
+                Math.addExact(Math.addExact(connectSeconds, readSeconds), 30L));
+        leaseSeconds = configuredLease == null || configuredLease.isBlank()
+                ? budget : Long.parseLong(configuredLease.trim());
+        if (leaseSeconds <= 0 || leaseSeconds < budget || leaseSeconds > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("报告尝试租约必须在队列超时预算 " + budget
+                    + " 秒与 " + Integer.MAX_VALUE + " 秒之间");
+        }
     }
 
     /** 先持久化 IN_PROGRESS；返回令牌供完成写入做条件更新。 */
@@ -55,6 +78,7 @@ public class ReportAttemptLog {
         if (holderId == null || date == null) {
             return Optional.empty();
         }
+        repository.expireInterrupted(holderId, date, leaseSeconds);
         String token = UUID.randomUUID().toString();
         int claimed = repository.claimRetry(holderId, date, token);
         return claimed == 0 ? Optional.empty() : Optional.of(new Ticket(holderId, date, token));
@@ -76,19 +100,20 @@ public class ReportAttemptLog {
     }
 
     /** 最近一次尝试是否为真实失败；无记录或尚未结束时为 {@code false}。 */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean canRetry(Long holderId, LocalDate date) {
         return last(holderId, date)
                 .map(attempt -> GenerationOutcome.FAILED.value().equals(attempt.outcome()))
                 .orElse(false);
     }
 
-    /** 最近一次尝试；没有记录时为 {@link Optional#empty()}。 */
-    @Transactional(readOnly = true)
+    /** 最近一次尝试；以数据库时钟原子回收过期任务，不回收其他实例未过期的租约。 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<GenerationAttempt> last(Long holderId, LocalDate date) {
         if (holderId == null || date == null) {
             return Optional.empty();
         }
+        repository.expireInterrupted(holderId, date, leaseSeconds);
         return repository.findByHolderIdAndReportDateAndDisabledFalse(holderId, date)
                 .map(ReportAttemptLog::view);
     }
