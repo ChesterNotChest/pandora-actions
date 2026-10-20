@@ -229,7 +229,7 @@
 - **THEN** 仍按 `backend--team` 返回 `FORBIDDEN`，共享用户锁不扩大其权限
 
 ### Requirement: 用户读写采用用户资源权限
-用户模块 SHALL 按 `backend--role-permission` 中 `user` 资源的 `view`、`edit` 配置判定查看与修改；人员新增和离职 SHALL 同时满足本规格的管理员限制。修改个人信息 SHALL NOT 改写部门或团队关系，归属变更由对应关系模块负责。
+用户模块 SHALL 按 `backend--role-permission` 中 `user` 资源的 `view`、`edit` 配置判定查看与普通资料修改；人员新增和离职 SHALL 同时满足本规格的管理员限制。修改个人信息 SHALL NOT 改写部门或团队关系，归属变更由对应关系模块负责。职位变更 SHALL 另按本规格「职位变更仅管理员且独立于 user.edit」判定，不从 `user.edit` 的 `mng`、`slf`、`hie` 或 `crt` 推导资格。
 
 #### Scenario: 非管理员修改他人资料
 - **WHEN** 非管理员用户请求修改另一名用户的个人信息
@@ -314,6 +314,28 @@
 #### Scenario: 不新增清空通道
 - **WHEN** 检查更新接口与响应形状
 - **THEN** 不存在为电话、MBTI 或年龄新增的专用清空端点、DTO 标记或 schema 字段
+
+### Requirement: 职位变更仅管理员且独立于 user.edit
+
+职位变更 SHALL 仅由管理员执行，作为独立业务资格要求。`backend--role-permission` 中 `user.edit` 的 `mng`、`slf`、`hie`、`crt` 均 SHALL NOT 单独赋予非管理员改职位的资格，管理员资格也 SHALL NOT 从这些取值推导。本条 SHALL NOT 新增或修改权限矩阵实体，SHALL NOT 新增端点；姓名、年龄、电话号码与 MBTI 的普通资料编辑仍按 `user.edit` 判定。
+
+职位未变化的普通资料保存 SHALL NOT 视为职位变更，不要求管理员资格。实际职位变更 SHALL 仍通过本规格既有的普通成员上限与负责人精确职位校验，并在既有用户行锁事务内原子完成，SHALL NOT 留下半写。管理员资格 SHALL NOT 被解释为绕过本规格既有的普通资料授权、目标校验或组织校验。
+
+#### Scenario: 非管理员持有普通编辑权也不能改职位
+- **WHEN** 非管理员在 `user.edit` 为 `mng`、`slf`、`hie` 或 `crt` 时提交职位变更
+- **THEN** 该职位变更被拒绝，职位保持原值，不因普通资料编辑权限而放行
+
+#### Scenario: 职位不变的普通资料保存不受影响
+- **WHEN** 非管理员保存姓名、年龄、电话号码或 MBTI，且请求未改变职位
+- **THEN** 仍按普通资料编辑权限处理，不按职位变更要求管理员资格
+
+#### Scenario: 管理员改职位仍受既有校验
+- **WHEN** 管理员提交的职位变更会使有效组织关系超过成员上限或不符合负责人精确职位
+- **THEN** 按本规格既有校验拒绝，职位、资料与组织关系均保持原值
+
+#### Scenario: 职位变更失败不留下半写
+- **WHEN** 职位变更在写入或既有组织校验阶段失败
+- **THEN** 本次事务整体回滚，职位、其它资料与组织关系保持提交前事实
 
 ### Requirement: 负责人职位精确匹配且可空
 
@@ -450,6 +472,36 @@
 #### Scenario: 列表与详情不返回密码
 - **WHEN** 读取人员列表或任一人员详情
 - **THEN** 响应中不含初始密码、当前密码或密码散列
+
+### Requirement: 登录名按原字符区分大小写
+
+登录名 SHALL 在去除首尾空白后按原字符保存、比较和登录，SHALL NOT 改变大小写或做其它归一化。`Admin` 与 `admin` SHALL 是两个不同账号；登录查询、创建查重与数据库唯一约束 SHALL 使用同一大小写敏感口径，以 `Admin` 的凭据 SHALL NOT 登录 `admin`。
+
+登录名的存储与比较 SHALL 使用大小写敏感的二进制排序规则（`utf8mb4_bin`）。该口径 SHALL 通过新增迁移仅调整 `app_user.username` 列，SHALL NOT 修改已部署迁移、自动改写既有登录名或改变全库默认排序规则；迁移版本号不属于本规格固定内容。
+
+账号维度的登录失败频控 SHALL 按去除首尾空白后的登录名原字符区分大小写；针对 `Admin` 的失败 SHALL NOT 计入 `admin`。来源维度 SHALL 保持既有来源地址口径，不因本条改变。
+
+人员内容搜索 SHALL 保持既有不区分大小写口径，不因登录名大小写敏感而改变。
+
+#### Scenario: Admin 与 admin 是两个账号
+- **WHEN** 管理员分别创建登录名 `Admin` 与 `admin`
+- **THEN** 两条账号分别建立，各自以原字符登录；以 `Admin` 的凭据不命中 `admin`
+
+#### Scenario: 查重与唯一约束区分大小写
+- **WHEN** 已存在 `Admin` 时再次创建 `Admin`，或创建 `admin`
+- **THEN** 再次创建同字符 `Admin` 被判为重复，创建 `admin` 成功
+
+#### Scenario: 迁移不改写既有登录名
+- **WHEN** 既有记录包含大小写混合的登录名，应用仅调整用户名列的迁移
+- **THEN** 既有登录名保持原字符，登录使用其原有大小写，迁移不改写其值
+
+#### Scenario: 账号维度频控区分大小写
+- **WHEN** 针对 `Admin` 的连续失败达到账号维度阈值
+- **THEN** 该防护不使 `admin` 的账号维度计数达到阈值；来源维度仍按既有来源累计
+
+#### Scenario: 搜索仍不区分大小写
+- **WHEN** 人员内容搜索提交关键词 `admin`
+- **THEN** 登录名为 `Admin` 与 `admin` 的人员均按既有不区分大小写口径命中
 
 ### Requirement: 新口令准入采用最小规则
 
@@ -713,7 +765,11 @@
 - **THEN** 不存在通过登录界面创建首个管理员或自助注册的接口
 
 ### Requirement: 在岗人员计数排除已离职用户
-用户模块 SHALL 为管理端首页提供当前可查看范围内的在岗人员记录数，计数 SHALL 排除标记为 `DISABLED` 的用户。计数读取 SHALL 遵循用户资源查看权限，SHALL NOT 返回密码、个人明细或推测数值；无记录 SHALL 返回零，查询失败 SHALL 返回可识别的失败而不是零。
+用户模块 SHALL 为管理端首页提供在岗人员记录数。计数 SHALL 先按 `backend--role-permission` 的 `user.view` 判定查看授权；在该授权下，当前查看范围 SHALL 为全公司，SHALL NOT 新增逐人、部门或团队过滤。当前矩阵对所有职位完全放行，因此当前计数 SHALL 为全公司状态为 `ENABLED` 的用户记录数，并 SHALL 排除 `DISABLED`。该全公司范围 SHALL NOT 以绕过 `user.view` 的固定分支实现，也不得改变 `user.view` 的现有取值。计数响应 SHALL NOT 返回密码、个人明细或推测数值。无记录 SHALL 返回零，查询失败 SHALL 返回可识别的失败而不是零。本条仅适用于用户模块的在岗人员计数，SHALL NOT 扩展到其他统计。
+
+#### Scenario: 全公司范围计数不按组织过滤
+- **WHEN** 有查看权限的操作者读取在岗人数，且多名 `ENABLED` 用户分属不同部门或团队
+- **THEN** 这些用户都计入，不以操作者的部门、团队或逐人可见性另行过滤
 
 #### Scenario: 离职后不计入在岗人数
 - **WHEN** 有查看权限的操作者读取在岗人数，且一名人员已标记 `DISABLED`
