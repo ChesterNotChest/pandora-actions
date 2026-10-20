@@ -45,3 +45,13 @@
 - 分页描述只表示零起始 page、1..100 大小范围及共享响应形状。用户入口继承的纠正行为未修改，任务和公司候选仍拒绝非法参数；本轮不宣称非法参数处理已统一。
 - 本轮未生成或验收共享 Dart 客户端，未解决最新 dev 撤回手选配置造成的需求与合并冲突；PR 继续草稿、不可合并。AI 持久化不包含生成途中崩溃后的 IN_PROGRESS 自动恢复。
 - 本次不修改请求、响应字段或路由，不更新 OpenAPI 快照；没有部署或真实外部模型调用。日志保存在本地忽略目录 `.ci-artifacts/pr21-projection-verify.log` 与 `.ci-artifacts/pr21-projection-openspec.log`。
+
+
+## PR #21 第二轮复审修订（2026-10-20）
+
+- 将 `TaskListRow`、`UserListRow` 移至 `requests/`，按 `standard--backend-data-access` 的目录职责要求保留 `repositories/` 单表访问文件约定；同步 JPQL 构造器全限定名、服务及测试导入，移除同包冗余导入。没有新建目录或放宽规范。
+- 保留原摘要投影与字段映射；API 字段、路由、迁移和 OpenAPI 快照没有改变。全源码检索确认无旧 `repositories.TaskListRow` / `repositories.UserListRow` 引用。
+- `mvn clean verify -Dspring.config.import=` 退出 0：473 项测试，0 失败、0 错误、0 跳过，启用真实 MySQL。使用任务容器 `pandora-questions-mysql` 新建独立库 `pandora_test_pr21_rereview`，未访问部署数据库。
+- `LiteralKeywordMysqlTest` 四项通过，包括实际 SQL 的选择列断言与详情关键字、范围、过滤后分页总数检查。
+- `openspec validate --all --strict`：57 项通过，0 失败；另人工核对目录规则，不以规格格式验证替代实现合规检查。`git diff --check` 通过。
+- 日志：本地忽略目录 `.ci-artifacts/pr21-rereview-verify.log`、`.ci-artifacts/pr21-rereview-openspec.log`。本次未重复前端测试、未导出契约、未合并 dev、未部署；原客户端及需求对齐阻塞不变，PR 继续草稿。

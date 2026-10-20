@@ -1,6 +1,6 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.TaskListRow;
+import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.CompletionRateResponse;
 import com.pandora.server.requests.PageResult;

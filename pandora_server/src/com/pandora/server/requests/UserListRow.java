@@ -1,4 +1,4 @@
-package com.pandora.server.repositories;
+package com.pandora.server.requests;
 
 import com.pandora.server.schema.User;
 import com.pandora.server.schema.Position;

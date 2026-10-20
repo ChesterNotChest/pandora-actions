@@ -1,6 +1,6 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.repositories.TaskListRow;
+import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;

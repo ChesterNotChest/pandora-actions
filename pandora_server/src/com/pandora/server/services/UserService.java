@@ -1,6 +1,6 @@
 package com.pandora.server.services;
 
-import com.pandora.server.repositories.UserListRow;
+import com.pandora.server.requests.UserListRow;
 import com.pandora.server.repositories.UserRepository;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;

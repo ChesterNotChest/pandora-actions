@@ -1,5 +1,6 @@
 package com.pandora.server.repositories;
 
+import com.pandora.server.requests.UserListRow;
 import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
@@ -70,7 +71,7 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
 
-    @Query("select new com.pandora.server.repositories.UserListRow("
+    @Query("select new com.pandora.server.requests.UserListRow("
             + "u.id, u.username, u.realName, u.age, u.position, u.phone, u.mbti, u.status) "
             + "from User u where u.status = :status and ("
             + "locate(lower(:keyword), lower(u.username)) > 0 or "
