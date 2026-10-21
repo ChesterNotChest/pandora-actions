@@ -51,7 +51,7 @@ public class AsyncReportGenerationService implements JournalReportPort {
             attemptLog.record(ticket, GenerationAttempt.failed("报告生成队列已满"));
             return new GenerationResult(false, GenerationResult.FAILED, "INTERNAL_ERROR", null);
         } catch (RuntimeException ex) {
-            log.error("报告生成任务投递失败：用户 {} 在 {}", holderId, date, ex);
+            log.error("report_dispatch_failed attempt={} holder={} date={} code=INTERNAL_ERROR", ticket.token(), holderId, date);
             attemptLog.record(ticket, GenerationAttempt.failed("报告生成任务投递失败"));
             return new GenerationResult(false, GenerationResult.FAILED, "INTERNAL_ERROR", null);
         }
@@ -65,7 +65,7 @@ public class AsyncReportGenerationService implements JournalReportPort {
             // 后台开始不重新 begin；只允许本次 ticket 仍是当前最新时更新结局。
             insightService.generate(journal, ticket);
         } catch (Throwable ex) {
-            log.error("后台报告生成失败：用户 {} 在 {}", holderId, date, ex);
+            log.error("report_worker_failed attempt={} holder={} date={} code=INTERNAL_ERROR", ticket.token(), holderId, date);
             // generate 已记录具体失败时不覆盖；仅在仍为 IN_PROGRESS 时兜底 FAILED。
             attemptLog.last(holderId, date)
                     .filter(attempt -> GenerationOutcome.IN_PROGRESS.value().equals(attempt.outcome()))
