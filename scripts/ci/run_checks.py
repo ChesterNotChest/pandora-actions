@@ -63,8 +63,9 @@ def main():
         elif args.check == 'infrastructure':
             run([sys.executable, '-m', 'unittest', 'discover', '-s', 'scripts/ci/tests'])
         elif args.check == 'backend':
-            maven('verify')
-            run([sys.executable, 'scripts/ci/report_coverage.py', '--jacoco', 'pandora_server/target/site/jacoco/jacoco.xml', '--output', '.ci-artifacts/backend-coverage.json'])
+            # The dedicated checker runs maven clean verify before packaging,
+            # preventing old server-*.jar files from surviving a version bump.
+            run([sys.executable, 'scripts/ci/check_backend.py'])
         elif args.check == 'frontend':
             flutter = executable('flutter')
             directory = ROOT / 'pandora_actions'
