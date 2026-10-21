@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 class TaskUserForeignKeyMigrationMysqlTest {
 
-    private static final String SCHEMA = "pandora_test_case_migration";
+    private static final String SCHEMA = TestDatabaseFixtures.migrationDatabaseName();
     private static final String TASK_FK = "fk_task_user_task";
     private static final String USER_FK = "fk_task_user_user";
     private static final String TASK_ORPHAN_CHECK = "ck_task_user_orphan_task";
