@@ -21,6 +21,10 @@ pipeline {
     agent any
 
     environment {
+        // 与提交的锁文件及 dev 流水线保持同一依赖源。
+        PUB_HOSTED_URL = 'https://pub.dev'
+        FLUTTER_STORAGE_BASE_URL = 'https://storage.googleapis.com'
+
         // ── 环境相关的值：集中在此，流程中只引用变量 ──
         DEPLOY_HOST  = '8.153.105.132'
         DEPLOY_USER  = 'root'
@@ -82,15 +86,35 @@ pipeline {
                             set -eu
 
                             # ── 传输产物 ──
-                            # 保留目录结构，使 Dockerfile 中的 COPY 路径成立
+                            # 只允许一个当前版本 jar；远端先放入本构建专属 staging，
+                            # 完整上传后再替换 target，避免旧 jar 与新 jar 并存导致
+                            # Dockerfile 的 COPY server-*.jar 冲突。
+                            set -- pandora_server/target/server-*.jar
+                            if [ "$#" -ne 1 ] || [ ! -s "$1" ]; then
+                                echo "Expected exactly one packaged server jar; found $#: $*"
+                                exit 1
+                            fi
+                            server_jar="$1"
+                            server_name=$(basename "$server_jar")
+                            stage_dir="$DEPLOY_DIR/.deploy-staging-$BUILD_NUMBER"
+
                             ssh -o StrictHostKeyChecking=accept-new \
                                 "$DEPLOY_USER@$DEPLOY_HOST" \
-                                "mkdir -p $DEPLOY_DIR/pandora_server/target"
+                                "rm -rf '$stage_dir' && mkdir -p '$stage_dir'"
 
-                            scp pandora_server/target/server-*.jar \
-                                "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/pandora_server/target/"
+                            scp "$server_jar" \
+                                "$DEPLOY_USER@$DEPLOY_HOST:$stage_dir/$server_name"
                             scp Dockerfile .dockerignore \
                                 "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/"
+
+                            ssh "$DEPLOY_USER@$DEPLOY_HOST" "
+                                set -e
+                                test -s '$stage_dir/$server_name'
+                                mkdir -p '$DEPLOY_DIR/pandora_server/target'
+                                rm -f '$DEPLOY_DIR/pandora_server/target'/server-*.jar
+                                mv '$stage_dir/$server_name' '$DEPLOY_DIR/pandora_server/target/'
+                                rmdir '$stage_dir'
+                            "
 
                             # ── 在部署目标构建镜像并重启容器 ──
                             # 流水线环境无嵌套容器能力，故镜像在部署目标构建。

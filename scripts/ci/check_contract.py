@@ -10,6 +10,7 @@ import time
 import urllib.error
 import urllib.request
 
+from check_backend import select_server_jar
 from run_checks import ROOT, ARTIFACTS, bash_script, executable, maven, run
 
 
@@ -62,9 +63,7 @@ def stop(process):
 
 
 def export(env):
-    jars = list((ROOT / 'pandora_server/target').glob('server-*.jar'))
-    if len(jars) != 1:
-        raise ValueError('Expected one packaged server jar')
+    jar = select_server_jar(ROOT / 'pandora_server/target')
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -73,7 +72,7 @@ def export(env):
     # CLI disables local .env imports and overrides inherited production settings.
     with log_path.open('w', encoding='utf-8') as log:
         process = subprocess.Popen([
-            executable('java'), '-jar', str(jars[0]),
+            executable('java'), '-jar', str(jar),
             '--spring.profiles.active=test', '--spring.config.import=',
             '--server.address=127.0.0.1', f'--server.port={port}', '--server.ssl.enabled=false',
         ], cwd=ROOT / 'pandora_server', env=env, stdout=log, stderr=subprocess.STDOUT)
