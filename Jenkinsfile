@@ -30,7 +30,8 @@ pipeline {
         IMAGE_NAME   = 'pandora-server'
         DOCKER_NET   = 'pandora-net'
         DB_CONTAINER = 'pandora-mysql' // 应用经容器名访问数据库，不走宿主机端口
-        DB_NAME      = 'pandora'
+        // 1.0.0 使用独立新库；prototype 的 pandora 库及备份保留。
+        DB_NAME      = 'pandora_1_0_0'
     }
 
     options {
