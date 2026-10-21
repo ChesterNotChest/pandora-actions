@@ -66,7 +66,16 @@ pipeline {
 
         stage('测试并打包服务端') {
             steps {
-                sh 'python3 scripts/ci/run_checks.py backend'
+                // Reuse the verified dev-only MySQL test environment, but on a
+                // separate local port and isolated formal schema.  The helper
+                // owns the tunnel lifecycle and exits through a trap.
+                sshagent(credentials: ['pandora-dev-deploy-key']) {
+                    withCredentials([string(
+                        credentialsId: 'pandora-dev-ci-environment',
+                        variable: 'PANDORA_CI_ENV')]) {
+                        sh 'bash scripts/ci/run_backend_with_mysql_tunnel.sh'
+                    }
+                }
             }
         }
 
