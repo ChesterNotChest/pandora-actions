@@ -27,7 +27,7 @@ class TimeMigrationMysqlTest {
         String port = required("DB_PORT");
         String user = required("DB_USER");
         String password = System.getenv().getOrDefault("DB_PASSWORD", "");
-        String schema = "pandora_test_case_migration";
+        String schema = TestDatabaseFixtures.migrationDatabaseName();
         String params = "?characterEncoding=UTF-8&connectionTimeZone=UTC"
                 + "&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true";
         String serverUrl = "jdbc:mysql://" + host + ":" + port + "/" + params;

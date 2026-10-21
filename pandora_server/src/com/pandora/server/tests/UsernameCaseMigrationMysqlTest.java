@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
 class UsernameCaseMigrationMysqlTest {
 
-    private static final String SCHEMA = "pandora_test_case_migration";
+    private static final String SCHEMA = TestDatabaseFixtures.migrationDatabaseName();
     private static final long MIXED_ID = 700000001L;
     private static final long LOWER_ID = 700000002L;
     private static final long DUPLICATE_ID = 700000003L;
