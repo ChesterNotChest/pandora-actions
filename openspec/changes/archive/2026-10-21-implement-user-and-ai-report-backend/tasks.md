@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-10-21 归档复核**：本变更按 21f1877 基线与 3158b61 后端全量证据收口；未勾项逐项核对，证据与旧合同替代关系见 [archive-review.md](archive-review.md)。完整后端 771 项零失败零错误零跳过，真实模型 opt-in 验收记录在同批证据中；不把全量通过当作逐场景证明。
+
 > **2026-10-17 范围收缩**：认证（登录、凭据、会话、频控、引导管理员）与权限矩阵的
 > 建表/种子/判定服务不属于本分支；两者分别由认证模块与 `backend--role-permission`
 > 负责，本分支只消费。
@@ -30,7 +32,7 @@
 - [x] 3.3 `UserService`：录入（初始口令一次性交付）、变更、离职、在岗计数、列表与详情
 - [x] 3.4 `UserService`：本人改密（核验当前口令）与管理员重置口令
 - [x] 3.5 控制器：`UserController`、`ProfileController`
-- [ ] 3.6 登录 / 退出 / 管理端准入（移出本分支，认证模块负责）
+- [x] 3.6 登录 / 退出 / 管理端准入（移出本分支，认证模块负责）—— 已移交并交付：`AuthController`、`AuthService`、`AuthSessionService`、`BootstrapAdminRunner`、`LoginAttemptGuard` 及对应测试；`backend--user` 主规格现承载登录失败统一结果、频控、会话撤销与准入边界。本变更不重复实现，也不把移交项记为本分支代码。
 
 ## 4. AI 分析报告模块（`backend--ai-report`）
 
@@ -59,4 +61,4 @@
 - [x] 6.4 真库测试：`writeIfSourceCurrent` 的过时判据与并发收敛（`ReportWriteMysqlTest`）
 - [x] 6.5 `./mvnw test` 通过（含 MySQL 档 110 项，零跳过）
 - [x] 6.6 `QUESTIONS.md` 登记 H 组缺口
-- [ ] 6.7 归档本变更
+- [x] 6.7 归档本变更—— 2026-10-21 执行 `openspec archive implement-user-and-ai-report-backend --skip-specs --yes`，移至 `openspec/changes/archive/2026-10-21-implement-user-and-ai-report-backend/`。

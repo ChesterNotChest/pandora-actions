@@ -89,9 +89,9 @@
 
 ## 最近验证
 
-- 时间：2026-10-21；详细运行证据见本次 [verify.md](../../changes/improve-report-revision-context/verify.md)。
+- 时间：2026-10-21；详细运行证据见本次 [verify.md](../../changes/archive/2026-10-21-improve-report-revision-context/verify.md)。
 - 版本：`3158b61`；本台账仅同步后端主规格，未改变该提交的测试或实现。
 - 主 spec SHA256：`cf2ebfb1cc969ac177aa5164083e020ce755168797487bd0da42a8467bb70c1b`。
 - 命令与环境：`python .cache/report-revision-evidence/run-isolated-full-suite.py --with-real-model`（主工作区），实际执行 `mvnw.cmd -q test`；独立本机 MySQL 8.4，显式启用真实模型人工验收。
-- 结果：771 项，0 失败、0 错误、0 跳过；真实模型验证同一报告 id 与归因修订 rubric。六个新增场景的具名测试映射见上表及 [change 台账](../../changes/improve-report-revision-context/test-plan.md)。
+- 结果：771 项，0 失败、0 错误、0 跳过；真实模型验证同一报告 id 与归因修订 rubric。六个新增场景的具名测试映射见上表及 [change 台账](../../changes/archive/2026-10-21-improve-report-revision-context/test-plan.md)。
 - 限制：真实模型结果存在供应商波动；既有场景逐条覆盖映射待复核，未宣称全规格覆盖或远端生产 MySQL 验收。

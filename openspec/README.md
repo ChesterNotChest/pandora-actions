@@ -58,9 +58,9 @@
 | [standard--self-contained-build](specs/standard--self-contained-build/spec.md) | 无外网可用的架构约束：引擎与中文字形随产物分发，字体优化保留覆盖，Web 大资源构建期预压缩；仅服务端 AI 报告可按部署期配置调用外部模型，持续集成守住资源与入包要求 |
 | [standard--test-coverage](specs/standard--test-coverage/spec.md) | 定义 Java 与 Flutter 回归测试执行后的代码覆盖率记录、有效范围及基线使用方式，帮助团队发现缺少测试的代码；指标独立于测试断言和业务场景正确性，避免把报告数字当成验收完成 |
 
-## 任务进度与归档入口（2026-10-20）
+## 任务进度与归档入口（2026-10-21）
 
 当前需求以 `specs/` 主规格为准；change 中的 proposal、delta、任务清单及验证文件记录当时过程，不能覆盖后续主规格。归档表示记录收口，不表示新一轮运行验收、独立质量审查或市场准入已通过。
 
-- [活动任务与归档索引](changes/README.md)：当前未完成清单、保留理由及本次 8 项归档入口。
+- [活动任务与归档索引](changes/README.md)：当前活动记录、历史验收限制及分批归档入口。
 - [全部历史归档](changes/archive/)：历史正文与证据不删除、不追改；本次归档各带 `archive-review.md` 记录同步与替代依据。
