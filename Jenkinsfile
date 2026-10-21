@@ -21,6 +21,10 @@ pipeline {
     agent any
 
     environment {
+        // 与提交的锁文件及 dev 流水线保持同一依赖源。
+        PUB_HOSTED_URL = 'https://pub.dev'
+        FLUTTER_STORAGE_BASE_URL = 'https://storage.googleapis.com'
+
         // ── 环境相关的值：集中在此，流程中只引用变量 ──
         DEPLOY_HOST  = '8.153.105.132'
         DEPLOY_USER  = 'root'
