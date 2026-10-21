@@ -25,6 +25,7 @@
 | 默认摘要并独立展开全文 | 纯段落摘要不伪造条目 | 已覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::纯段落摘要不提供条目交互，单行和多行保持原呈现 | 单行/多行纯段落均无按钮、expanded、条目切换 |
 | 默认摘要并独立展开全文 | 同时展开 | 已覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::两个板块可同时展开，职业规划建议不被自动改变<br>../../../pandora_actions/test/field/ai/ai_analysis_controller_test.dart::展开个人画像后再展开近期建议：两个板块同时保持展开 | 页面与控制器均证明板块状态独立 |
 | 默认摘要并独立展开全文 | 独立收起 | 已覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::收起其中一个板块：仅该板块回到摘要，其他板块保持展开<br>../../../pandora_actions/test/field/ai/ai_analysis_controller_test.dart::收起其中一个：仅该板块回到摘要，其他板块状态不变 | 只影响本板块 |
+| 折叠条目与段落摘要的滚动、换行及溢出 | 单行、段落与溢出沿用既有呈现规则 | 部分覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::折叠单行保留横向拖动，轻点仍切换展开状态<br>../../../pandora_actions/test/field/ai/field_ai_page_test.dart::摘要首条点击换行展开，再次点击恢复单行<br>../../../pandora_actions/test/field/ai/field_ai_page_test.dart::条目展开后换行完整可读且无水平溢出<br>../../../pandora_actions/test/field/ai/field_ai_page_test.dart::纯段落摘要不提供条目交互，单行和多行保持原呈现<br>../../../pandora_actions/test/field/ai/field_ai_page_test.dart::单行内容走单行自动滚动区，多行段落走独立纵向滚动区<br>../../../pandora_actions/test/field/ai/field_ai_page_test.dart::长段落展开后保留完整原文并位于独立纵向滚动区 | 折叠拖动、摘要/全文换行、纯段落无按钮与 expanded、全文独立纵向区及原文完整均有具名页面测试；尚无单独断言摘要预览纵向溢出时“隐藏滚动条外观”的测试，且这些维度由多个测试分别覆盖，故为部分覆盖 |
 | 全文采用统一且可完整阅读的层级 | 已有条目内容 | 已覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::展开全文按原文顺序呈现全部条目，摘要替换为全文 | 编号、顺序、原文与摘要替换 |
 | 全文采用统一且可完整阅读的层级 | 纯文本与长内容 | 已覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::纯段落字段展开后保留原文段落，不伪造条目小节<br>../../../pandora_actions/test/field/ai/field_ai_page_test.dart::长段落展开后保留完整原文并位于独立纵向滚动区 | 纯段落不伪造条目；长段落完整、独立纵向区 |
 | 全文采用统一且可完整阅读的层级 | 条目换行后完整可读 | 已覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::条目展开后换行完整可读且无水平溢出 | 展开后高度增加、全文保留、无水平溢出 |
@@ -60,7 +61,18 @@
 | 仅本人当日失败生成可按服务端资格重试 | 不轮询 | 已覆盖 | ../../../pandora_actions/test/field/ai/ai_analysis_controller_test.dart::受理后不轮询；之后刷新真实读取成功报告 | 不自动轮询，刷新才读取 |
 | 仅本人当日失败生成可按服务端资格重试 | 普通刷新只读 | 已覆盖 | ../../../pandora_actions/test/field/ai/field_ai_page_test.dart::下拉刷新只重新读取现有数据，不发起任何生成 | 刷新只读，不触发重试/生成 |
 
-## 最近验证
+## 本次规格结构拆分验证
+
+- 时间：2026-10-21T16:01:59+08:00
+- 变更：`默认摘要并独立展开全文` 中 401 字符段落逐字移入新 Requirement `折叠条目与段落摘要的滚动、换行及溢出`；原 Requirement 仅增加指向新 Requirement 的交叉引用，原有 7 个场景未改；新 Requirement 增加 1 个场景。
+- 原段逐字保留：新位置文本 401 字符，当前出现 1 次，SHA-256 `4b66b744a91fadba800c4a8bff296d669e2550ea8b4097cb3f03a60aefd8e141`，与拆分前记录一致。
+- Requirement 正文长度（不含标题与场景）：原 Requirement 316 字符，新 Requirement 401 字符，均不超过 500 字符。
+- 主 spec SHA256：`8804764e4c1bfa04f434447da40a2f93659824c94a7c1f40892e3948b894188a`
+- 命令与结果：`openspec validate frontend--field-ai --type spec --strict` → valid；`openspec validate --specs --strict` → 49 passed, 0 failed, exit 0；`openspec validate --all --strict` → 49 passed, 0 failed, exit 0（并发归档完成后全部条目均为 spec）。
+- 覆盖：新增场景映射到既有 `field_ai_page_test.dart` 具名页面测试；因无单独断言摘要预览纵向溢出时“隐藏滚动条外观”的测试，按部分覆盖记录。
+- 限制：本轮未运行 Flutter 全量；下列历史全量结果早于本次结构拆分。
+
+## 最近 Flutter 全量验证（历史）
 
 - 时间：2026-10-21T15:01:45+08:00
 - 版本：`9e02c2e`（存在未提交的展示层实现、测试与主规格同步改动）
