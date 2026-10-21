@@ -58,6 +58,12 @@ class AiKeys {
   static Key sectionFull(AiSection section) =>
       Key('ai-section-full-${section.name}');
 
+  /// 全文列表中的一个条目区域（序号从 1 起）。
+  ///
+  /// 摘要与全文不会同时出现；摘要仍有 [sectionSummary] 这个稳定 key。
+  static Key reportItem(AiSection section, int ordinal) =>
+      Key('ai-report-item-${section.name}-$ordinal');
+
   static Key sectionMissing(AiSection section) =>
       Key('ai-section-missing-${section.name}');
 

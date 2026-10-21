@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import 'ai_analysis_models.dart';
+import 'ai_keys.dart';
 import 'ai_report_text.dart';
 
 /// 摘要预览区域的可用高度上限。
@@ -31,18 +33,56 @@ class AiTextRegion extends StatelessWidget {
     required this.text,
     this.expanded = false,
     this.semanticsLabel,
+    this.itemExpanded,
+    this.onToggleItem,
+    this.itemFocusNode,
   });
 
   final String text;
 
-  /// 展开状态只决定可滚动区域的高度，不改变内容本身。
+  /// 展开状态只决定多行可滚动区域的高度，不改变内容本身。
+  ///
+  /// 条目级的展开状态使用 [itemExpanded]，两者互不替代。
   final bool expanded;
 
   final String? semanticsLabel;
 
+  /// 条目是否展开；`null` 表示该区域不是可切换条目（如纯段落摘要/正文）。
+  final bool? itemExpanded;
+
+  /// 条目激活回调；与 [itemExpanded] 同时非空时才进入条目交互模式。
+  final VoidCallback? onToggleItem;
+
+  /// 由板块状态持有的稳定焦点节点，保证键盘激活后焦点不丢失。
+  final FocusNode? itemFocusNode;
+
+  bool get _isInteractiveItem =>
+      itemExpanded != null && onToggleItem != null && !text.contains('\n');
+
   @override
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
+    if (_isInteractiveItem) {
+      final bool expandedItem = itemExpanded!;
+      final String label = semanticsLabel == null
+          ? text
+          : '$semanticsLabel：$text';
+      return _AiExpandableText(
+        expanded: expandedItem,
+        semanticsLabel: label,
+        onToggle: onToggleItem!,
+        focusNode: itemFocusNode,
+        child: expandedItem
+            ? Text(text, style: styles.body, softWrap: true)
+            : OverflowText(
+                text,
+                style: styles.body,
+                maxLines: 1,
+                semanticsLabel: semanticsLabel,
+                onTap: onToggleItem,
+              ),
+      );
+    }
     if (!text.contains('\n')) {
       return OverflowText(
         text,
@@ -60,15 +100,106 @@ class AiTextRegion extends StatelessWidget {
   }
 }
 
+/// 条目交互外壳：唯一语义节点、键盘激活与焦点环。
+///
+/// 折叠态的触摸点击由内部 [OverflowText.onTap] 处理（保留其拖动/点击阈值），
+/// 展开态由外层 [GestureDetector] 处理；两者最终都只调用同一个 [onToggle]。
+class _AiExpandableText extends StatefulWidget {
+  const _AiExpandableText({
+    required this.expanded,
+    required this.semanticsLabel,
+    required this.onToggle,
+    required this.focusNode,
+    required this.child,
+  });
+
+  final bool expanded;
+  final String semanticsLabel;
+  final VoidCallback onToggle;
+  final FocusNode? focusNode;
+  final Widget child;
+
+  @override
+  State<_AiExpandableText> createState() => _AiExpandableTextState();
+}
+
+class _AiExpandableTextState extends State<_AiExpandableText> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    Widget content = widget.child;
+    if (widget.expanded) {
+      content = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onToggle,
+        child: content,
+      );
+    }
+    if (_focused) {
+      content = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.focus, width: AppStroke.strong),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+        ),
+        child: content,
+      );
+    }
+    return Semantics(
+      container: true,
+      button: true,
+      expanded: widget.expanded,
+      label: widget.semanticsLabel,
+      onTap: widget.onToggle,
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        focusNode: widget.focusNode,
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (bool value) {
+          if (_focused != value) setState(() => _focused = value);
+        },
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (ActivateIntent intent) {
+              widget.onToggle();
+              return null;
+            },
+          ),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (ButtonActivateIntent intent) {
+              widget.onToggle();
+              return null;
+            },
+          ),
+        },
+        child: content,
+      ),
+    );
+  }
+}
+
 /// 展开全文时的条目 / 段落容器。
 ///
 /// 全文以「板块标题 + 条目 / 段落」组织：`- ` 行逐个呈现为条目（序号与原顺序一致），
 /// 其余行按原文保留为段落，不生成新的语义小节。超出可用高度时用 [OverflowStack]
 /// 提供独立纵向拖动；滚动条外观与发现性提示按公共组件规则按需出现。
 class AiReportBody extends StatelessWidget {
-  const AiReportBody({super.key, required this.blocks});
+  const AiReportBody({
+    super.key,
+    required this.section,
+    required this.blocks,
+    required this.expandedItems,
+    required this.onToggleItem,
+    required this.focusNodeFor,
+  });
 
+  final AiSection section;
   final AiReportBlocks blocks;
+  final Set<int> expandedItems;
+  final ValueChanged<int> onToggleItem;
+  final FocusNode Function(int ordinal) focusNodeFor;
 
   @override
   Widget build(BuildContext context) {
@@ -102,9 +233,12 @@ class AiReportBody extends StatelessWidget {
                 ),
                 Expanded(
                   child: AiTextRegion(
-                    key: ValueKey<String>('ai-item-${block.ordinal}'),
+                    key: AiKeys.reportItem(section, block.ordinal),
                     text: block.text,
                     semanticsLabel: '第 ${block.ordinal} 条',
+                    itemExpanded: expandedItems.contains(block.ordinal),
+                    onToggleItem: () => onToggleItem(block.ordinal),
+                    itemFocusNode: focusNodeFor(block.ordinal),
                   ),
                 ),
               ],

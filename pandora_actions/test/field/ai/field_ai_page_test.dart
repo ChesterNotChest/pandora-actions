@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -154,6 +155,56 @@ AiReportBlocks _fullBody(WidgetTester tester, AiSection section) =>
 
 Future<void> _toggle(WidgetTester tester, AiSection section) async {
   await tester.tap(find.byKey(AiKeys.sectionToggle(section)));
+  await _pumpFrames(tester);
+}
+
+String _repeatText(String unit, int times) =>
+    List<String>.filled(times, unit).join();
+
+/// 页面上承载该原文的条目区域；摘要与全文列表不会同时出现同一条。
+Finder _regionWithText(String text) => find.byWidgetPredicate(
+  (Widget widget) => widget is AiTextRegion && widget.text == text,
+);
+
+/// 当前条目是否仍以折叠单行（OverflowText）呈现。
+bool _isCollapsedItem(WidgetTester tester, String text) {
+  final Finder region = _regionWithText(text);
+  expect(region, findsOneWidget, reason: '条目区域应当存在：$text');
+  return find
+      .descendant(of: region, matching: find.byType(OverflowText))
+      .evaluate()
+      .isNotEmpty;
+}
+
+/// 条目外层可访问性节点：只有条目展开模式才带 expanded 语义。
+Finder _itemSemantics(Finder region) => find.descendant(
+  of: region,
+  matching: find.byWidgetPredicate(
+    (Widget widget) =>
+        widget is Semantics && widget.properties.expanded != null,
+  ),
+);
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await _pumpFrames(tester);
+  await tester.tap(finder);
+  await _pumpFrames(tester);
+}
+
+Future<void> _tapItem(WidgetTester tester, String text) async {
+  final Finder region = _regionWithText(text);
+  await tester.ensureVisible(region);
+  await _pumpFrames(tester);
+  await tester.tap(region);
+  await _pumpFrames(tester);
+}
+
+Future<void> _refreshPage(WidgetTester tester) async {
+  final FieldPageFrame frame = tester.widget<FieldPageFrame>(
+    find.byType(FieldPageFrame),
+  );
+  frame.onRefresh!();
   await _pumpFrames(tester);
 }
 
@@ -637,6 +688,587 @@ void main() {
         const AiParagraph('第一段内容\n第二行'),
         const AiParagraph('第二段内容'),
       ]);
+    });
+  });
+
+  group('条目级展开', () {
+    testWidgets('摘要首条点击换行展开，再次点击恢复单行', (WidgetTester tester) async {
+      final String longItem = _repeatText('很长摘要要点', 28);
+      await _pumpPage(
+        tester,
+        surface: const Size(360, 1800),
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+        ),
+      );
+
+      final Finder summary = find.byKey(
+        AiKeys.sectionSummary(AiSection.portrait),
+      );
+      await tester.ensureVisible(summary);
+      expect(_isCollapsedItem(tester, longItem), isTrue);
+
+      await _tapVisible(tester, summary);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(find.byKey(AiKeys.sectionFull(AiSection.portrait)), findsNothing);
+
+      await _tapVisible(tester, summary);
+      expect(_isCollapsedItem(tester, longItem), isTrue);
+    });
+
+    testWidgets('折叠单行保留横向拖动，轻点仍切换展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('拖动查看完整要点', 30);
+      await _pumpPage(
+        tester,
+        surface: const Size(360, 1800),
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+        ),
+      );
+
+      await _toggle(tester, AiSection.portrait);
+      final Finder region = _regionWithText(longItem);
+      await tester.ensureVisible(region);
+      await _pumpFrames(tester);
+      final Finder overflowFinder = find.descendant(
+        of: region,
+        matching: find.byType(OverflowText),
+      );
+      expect(overflowFinder, findsOneWidget);
+      final OverflowTextState state = tester.state<OverflowTextState>(
+        overflowFinder,
+      );
+
+      expect(state.hasOverflow, isTrue);
+      final double before = state.scrollController.offset;
+      await tester.drag(overflowFinder, const Offset(-150, 0));
+      await tester.pump();
+      expect(state.scrollController.offset, greaterThan(before));
+
+      expect(_isCollapsedItem(tester, longItem), isTrue);
+      await tester.tap(overflowFinder);
+      await _pumpFrames(tester);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+    });
+
+    testWidgets('纯段落摘要不提供条目交互，单行和多行保持原呈现', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      try {
+        const String singleLine = '只有一段完整的普通文本，没有任何以短横线开头的要点，因此没有条目结构。';
+        const String multiLine = '第一段普通文本，没有条目结构。\n第二段继续说明，也不应该被当成要点。';
+
+        await _pumpPage(
+          tester,
+          repository: StubAiAnalysisRepository.returning(
+            snapshotWith(
+              report: reportWith(portrait: singleLine, recentAdvice: multiLine),
+            ),
+          ),
+        );
+
+        final Finder singleSummary = find.byKey(
+          AiKeys.sectionSummary(AiSection.portrait),
+        );
+        final Finder multiSummary = find.byKey(
+          AiKeys.sectionSummary(AiSection.recentAdvice),
+        );
+        expect(
+          find.descendant(
+            of: singleSummary,
+            matching: find.byType(OverflowText),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: multiSummary,
+            matching: find.byType(ReadOnlyText),
+          ),
+          findsOneWidget,
+        );
+        for (final Finder summary in <Finder>[singleSummary, multiSummary]) {
+          expect(_itemSemantics(summary), findsNothing);
+          expect(
+            find.descendant(
+              of: summary,
+              matching: find.byWidgetPredicate(
+                (Widget widget) =>
+                    widget is Semantics && widget.properties.button == true,
+              ),
+            ),
+            findsNothing,
+          );
+        }
+
+        await tester.tap(singleSummary);
+        await tester.tap(multiSummary);
+        await _pumpFrames(tester);
+
+        expect(
+          find.descendant(
+            of: singleSummary,
+            matching: find.byType(OverflowText),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: multiSummary,
+            matching: find.byType(ReadOnlyText),
+          ),
+          findsOneWidget,
+        );
+        expect(_itemSemantics(singleSummary), findsNothing);
+        expect(_itemSemantics(multiSummary), findsNothing);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('长段落展开后保留完整原文并位于独立纵向滚动区', (WidgetTester tester) async {
+      final String paragraphs =
+          '${_repeatText('第一段普通内容。', 30)}\n'
+          '${_repeatText('第二段普通内容。', 30)}\n\n'
+          '${_repeatText('第三段普通内容。', 30)}';
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(careerAdvice: paragraphs)),
+        ),
+      );
+
+      await _toggle(tester, AiSection.careerAdvice);
+      final Finder full = find.byKey(
+        AiKeys.sectionFull(AiSection.careerAdvice),
+      );
+      final Finder readOnly = find.descendant(
+        of: full,
+        matching: find.byType(ReadOnlyText),
+      );
+      expect(readOnly, findsOneWidget);
+      expect(tester.widget<ReadOnlyText>(readOnly).text, paragraphs);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('条目展开后换行完整可读且无水平溢出', (WidgetTester tester) async {
+      final String longItem = _repeatText('需要换行阅读的条目', 30);
+      await _pumpPage(
+        tester,
+        surface: const Size(360, 1800),
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+        ),
+      );
+
+      await _toggle(tester, AiSection.portrait);
+      final Finder region = _regionWithText(longItem);
+      await tester.ensureVisible(region);
+      await _pumpFrames(tester);
+      final double collapsedHeight = tester.getSize(region).height;
+      await tester.tap(region);
+      await _pumpFrames(tester);
+
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      final Finder expandedRegion = _regionWithText(longItem);
+      expect(
+        tester.getSize(expandedRegion).height,
+        greaterThan(collapsedHeight),
+      );
+      expect(tester.takeException(), isNull);
+      final Rect regionRect = tester.getRect(expandedRegion);
+      final Rect textRect = tester.getRect(find.text(longItem));
+      expect(textRect.left, greaterThanOrEqualTo(regionRect.left - 0.01));
+      expect(textRect.right, lessThanOrEqualTo(regionRect.right + 0.01));
+    });
+
+    testWidgets('窄宽大字号下展开条目不水平溢出', (WidgetTester tester) async {
+      final String longItem = _repeatText('大字号窄屏条目内容', 32);
+      await _pumpPage(
+        tester,
+        surface: const Size(360, 2200),
+        textScale: 1.3,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+        ),
+      );
+
+      await _toggle(tester, AiSection.portrait);
+      final Finder region = _regionWithText(longItem);
+      await tester.ensureVisible(region);
+      await _pumpFrames(tester);
+      await tester.tap(region);
+      await _pumpFrames(tester);
+
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(tester.takeException(), isNull);
+      final Rect regionRect = tester.getRect(_regionWithText(longItem));
+      final Rect textRect = tester.getRect(find.text(longItem));
+      expect(textRect.left, greaterThanOrEqualTo(regionRect.left - 0.01));
+      expect(textRect.right, lessThanOrEqualTo(regionRect.right + 0.01));
+    });
+  });
+
+  group('条目共享与板块边界', () {
+    testWidgets('摘要与全文序号 1 条目共享展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('共享状态的第一个要点', 26);
+      await _pumpPage(
+        tester,
+        surface: const Size(360, 1800),
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+        ),
+      );
+
+      final Finder summary = find.byKey(
+        AiKeys.sectionSummary(AiSection.portrait),
+      );
+      await _tapVisible(tester, summary);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+
+      await _toggle(tester, AiSection.portrait);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(_isCollapsedItem(tester, '第二条要点'), isTrue);
+    });
+
+    testWidgets('段落先于条目时仍共享序号 1 条目的展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('混合内容里的首个要点', 28);
+      const String paragraph = '前置说明段落';
+      await _pumpPage(
+        tester,
+        surface: const Size(360, 1800),
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(
+            report: reportWith(portrait: '$paragraph\n- $longItem\n- 第二条要点'),
+          ),
+        ),
+      );
+
+      final Finder summary = find.byKey(
+        AiKeys.sectionSummary(AiSection.portrait),
+      );
+      await _tapVisible(tester, summary);
+      await _toggle(tester, AiSection.portrait);
+
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(find.text(paragraph), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text(paragraph),
+          matching: find.byType(AiTextRegion),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(
+          of: find.text(paragraph),
+          matching: find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is Semantics && widget.properties.expanded != null,
+          ),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('全文多个条目可同时独立展开', (WidgetTester tester) async {
+      final String first = _repeatText('第一条独立内容', 12);
+      final String second = _repeatText('第二条独立内容', 12);
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $first\n- $second')),
+        ),
+      );
+
+      await _toggle(tester, AiSection.portrait);
+      await tester.tap(find.text(first));
+      await _pumpFrames(tester);
+      await tester.tap(find.text(second));
+      await _pumpFrames(tester);
+
+      expect(_isCollapsedItem(tester, first), isFalse);
+      expect(_isCollapsedItem(tester, second), isFalse);
+
+      await tester.tap(find.text(first));
+      await _pumpFrames(tester);
+      expect(_isCollapsedItem(tester, first), isTrue);
+      expect(_isCollapsedItem(tester, second), isFalse);
+    });
+
+    testWidgets('条目操作不改变板块级展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('不改变板块的条目', 24);
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+        ),
+      );
+
+      await _toggle(tester, AiSection.portrait);
+      await _toggle(tester, AiSection.recentAdvice);
+      final Finder region = _regionWithText(longItem);
+      await tester.ensureVisible(region);
+      await _pumpFrames(tester);
+      await tester.tap(region);
+      await _pumpFrames(tester);
+
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(
+        find.byKey(AiKeys.sectionFull(AiSection.portrait)),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(AiKeys.sectionFull(AiSection.recentAdvice)),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(AiKeys.sectionSummary(AiSection.careerAdvice)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('板块收起再展开保留条目展开状态', (WidgetTester tester) async {
+      final String first = _repeatText('收起后保留的第一条', 16);
+      final String second = _repeatText('收起后保留的第二条', 16);
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $first\n- $second')),
+        ),
+      );
+
+      await _toggle(tester, AiSection.portrait);
+      await _toggle(tester, AiSection.recentAdvice);
+      await tester.tap(find.text(first));
+      await _pumpFrames(tester);
+      await tester.tap(find.text(second));
+      await _pumpFrames(tester);
+      expect(_isCollapsedItem(tester, first), isFalse);
+      expect(_isCollapsedItem(tester, second), isFalse);
+
+      await _toggle(tester, AiSection.portrait);
+      expect(
+        find.byKey(AiKeys.sectionSummary(AiSection.portrait)),
+        findsOneWidget,
+      );
+      expect(_isCollapsedItem(tester, first), isFalse);
+      expect(find.text(second), findsNothing);
+
+      await _toggle(tester, AiSection.portrait);
+      expect(_isCollapsedItem(tester, first), isFalse);
+      expect(_isCollapsedItem(tester, second), isFalse);
+      expect(
+        find.byKey(AiKeys.sectionFull(AiSection.recentAdvice)),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('条目状态重载', () {
+    testWidgets('报告原文变化时清空该板块条目展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('旧报告条目', 24);
+      AiAnalysisSnapshot current = snapshotWith(
+        report: reportWith(portrait: '- $longItem\n- 旧报告第二条'),
+      );
+      final StubAiAnalysisRepository repository = StubAiAnalysisRepository(
+        (DateTime now) async => current,
+      );
+      await _pumpPage(tester, repository: repository);
+
+      await _toggle(tester, AiSection.portrait);
+      await _tapItem(tester, longItem);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+
+      current = snapshotWith(
+        report: reportWith(portrait: '- 新报告第一条\n- 新报告第二条'),
+      );
+      await _refreshPage(tester);
+
+      expect(repository.loadCount, 2);
+      expect(
+        find.byKey(AiKeys.sectionFull(AiSection.portrait)),
+        findsOneWidget,
+      );
+      expect(_isCollapsedItem(tester, '新报告第一条'), isTrue);
+    });
+
+    testWidgets('仅报告日期变化时清空条目展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('日期变化前条目', 22);
+      final String portrait = '- $longItem\n- 第二条要点';
+      AiAnalysisSnapshot current = snapshotWith(
+        report: reportWith(reportDate: kReportDay, portrait: portrait),
+      );
+      final StubAiAnalysisRepository repository = StubAiAnalysisRepository(
+        (DateTime now) async => current,
+      );
+      await _pumpPage(tester, repository: repository);
+
+      await _toggle(tester, AiSection.portrait);
+      await _tapItem(tester, longItem);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+
+      current = snapshotWith(
+        report: reportWith(reportDate: kPreviousReportDay, portrait: portrait),
+      );
+      await _refreshPage(tester);
+
+      expect(repository.loadCount, 2);
+      expect(
+        find.byKey(AiKeys.sectionFull(AiSection.portrait)),
+        findsOneWidget,
+      );
+      expect(_isCollapsedItem(tester, longItem), isTrue);
+    });
+
+    testWidgets('报告缺席后重现不继承旧条目展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('缺席前的条目', 22);
+      final String portrait = '- $longItem\n- 第二条要点';
+      AiAnalysisSnapshot current = snapshotWith(
+        report: reportWith(portrait: portrait),
+      );
+      final StubAiAnalysisRepository repository = StubAiAnalysisRepository(
+        (DateTime now) async => current,
+      );
+      await _pumpPage(tester, repository: repository);
+
+      await _toggle(tester, AiSection.portrait);
+      await _tapItem(tester, longItem);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+
+      current = snapshotWith();
+      await _refreshPage(tester);
+      expect(
+        find.byKey(AiKeys.sectionAbsent(AiSection.portrait)),
+        findsOneWidget,
+      );
+
+      current = snapshotWith(report: reportWith(portrait: portrait));
+      await _refreshPage(tester);
+      expect(
+        find.byKey(AiKeys.sectionFull(AiSection.portrait)),
+        findsOneWidget,
+      );
+      expect(_isCollapsedItem(tester, longItem), isTrue);
+    });
+
+    testWidgets('内容未变刷新保留条目展开状态', (WidgetTester tester) async {
+      final String longItem = _repeatText('内容未变条目', 22);
+      final String portrait = '- $longItem\n- 第二条要点';
+      AiAnalysisSnapshot current = snapshotWith(
+        report: reportWith(portrait: portrait),
+      );
+      final StubAiAnalysisRepository repository = StubAiAnalysisRepository(
+        (DateTime now) async => current,
+      );
+      await _pumpPage(tester, repository: repository);
+
+      await _toggle(tester, AiSection.portrait);
+      await _tapItem(tester, longItem);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+
+      current = snapshotWith(report: reportWith(portrait: portrait));
+      await _refreshPage(tester);
+
+      expect(repository.loadCount, 2);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+    });
+  });
+
+  group('条目无障碍与键盘', () {
+    testWidgets('条目语义提供唯一按钮节点、完整标签与 expanded 状态', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      try {
+        final String longItem = _repeatText('读屏完整条目原文', 20);
+        await _pumpPage(
+          tester,
+          repository: StubAiAnalysisRepository.returning(
+            snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+          ),
+        );
+
+        await _toggle(tester, AiSection.portrait);
+        Finder semanticsFinder = _itemSemantics(_regionWithText(longItem));
+        expect(semanticsFinder, findsOneWidget);
+        var data = tester.getSemantics(semanticsFinder).getSemanticsData();
+        expect(data.flagsCollection.isButton, isTrue);
+        expect(data.flagsCollection.isExpanded.toBoolOrNull(), isFalse);
+        expect(data.label, contains(longItem));
+
+        await _tapItem(tester, longItem);
+        semanticsFinder = _itemSemantics(_regionWithText(longItem));
+        expect(semanticsFinder, findsOneWidget);
+        data = tester.getSemantics(semanticsFinder).getSemanticsData();
+        expect(data.flagsCollection.isButton, isTrue);
+        expect(data.flagsCollection.isExpanded.toBoolOrNull(), isTrue);
+        expect(data.label, contains(longItem));
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('条目可由 Enter、Space 与 ButtonActivateIntent 激活且焦点保持', (
+      WidgetTester tester,
+    ) async {
+      final String longItem = _repeatText('键盘激活条目原文', 20);
+      await _pumpPage(
+        tester,
+        repository: StubAiAnalysisRepository.returning(
+          snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+        ),
+      );
+
+      await _toggle(tester, AiSection.portrait);
+      final Finder region = _regionWithText(longItem);
+      final Finder detectorFinder = find.descendant(
+        of: region,
+        matching: find.byType(FocusableActionDetector),
+      );
+      expect(detectorFinder, findsOneWidget);
+      final FocusableActionDetector detector = tester.widget(detectorFinder);
+      final FocusNode? node = detector.focusNode;
+      expect(node, isNotNull);
+      node!.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(node.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(_isCollapsedItem(tester, longItem), isTrue);
+      expect(node.hasFocus, isTrue);
+
+      final Object? result = Actions.invoke(
+        tester.element(find.text(longItem)),
+        const ButtonActivateIntent(),
+      );
+      expect(result, isNull);
+      await tester.pump();
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(node.hasFocus, isTrue);
+    });
+
+    testWidgets('条目点击和键盘激活不触发读取或生成请求', (WidgetTester tester) async {
+      final String longItem = _repeatText('不触发请求的条目', 20);
+      final StubAiAnalysisRepository repository =
+          StubAiAnalysisRepository.returning(
+            snapshotWith(report: reportWith(portrait: '- $longItem\n- 第二条要点')),
+          );
+      await _pumpPage(tester, repository: repository);
+
+      await _toggle(tester, AiSection.portrait);
+      await _tapItem(tester, longItem);
+      expect(_isCollapsedItem(tester, longItem), isFalse);
+      expect(repository.loadCount, 1);
+      expect(repository.retryCount, 0);
+
+      await _tapItem(tester, longItem);
+      expect(_isCollapsedItem(tester, longItem), isTrue);
+      expect(repository.loadCount, 1);
+      expect(repository.retryCount, 0);
     });
   });
 
