@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.pandora</groupId>
 	<artifactId>server</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>pandora-server</name>
 	<description>Pandora Actions 服务端</description>
 	<properties>
