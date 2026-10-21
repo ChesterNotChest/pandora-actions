@@ -90,8 +90,10 @@ public final class AiSchemas {
 
     /** 修订工具的说明，供模型理解「只提交要改的完整字段」。 */
     public static final String REVISION_TOOL_DESCRIPTION =
-            "已有报告时，只提交本次需要修改的字段；省略字段保留原值。"
-                    + "没有需要修改时可提交空对象 {}，表示保留全部字段。每次只调用一次。";
+            "重新核验已有报告全部三个字段，以最新正文而非旧报告为事实依据。"
+                    + "撤回失效或无依据的归因，尤其区分团队成果与本人动作；相关职业建议也必须同步纠正。"
+                    + "只提交需修改字段的完整文本，省略表示已核验且仍有依据。"
+                    + "仅全部核验后均无需修改时可提交空对象 {}。每次只调用一次。";
 
     /** 修订工具的参数 schema：三键任意子集，空对象允许，未知键由服务端再拒绝。 */
     public static final String REVISION_TOOL_SCHEMA = """
@@ -100,9 +102,9 @@ public final class AiSchemas {
               "minProperties": 0,
               "additionalProperties": false,
               "properties": {
-                "portrait": {"type": "string", "minLength": 1, "maxLength": %d},
-                "recentAdvice": {"type": "string", "minLength": 1, "maxLength": %d},
-                "careerAdvice": {"type": "string", "minLength": 1, "maxLength": %d}
+                "portrait": {"type": "string", "description": "重新核验画像，删除不再成立的个人归因；材料不足时明确不足", "minLength": 1, "maxLength": %d},
+                "recentAdvice": {"type": "string", "description": "依据最新正文给出建议，区分事实与建议，不无依据判断比例高低", "minLength": 1, "maxLength": %d},
+                "careerAdvice": {"type": "string", "description": "复核职业建议的事实前提，旧个人贡献被更正时同步改写", "minLength": 1, "maxLength": %d}
               }
             }
             """.formatted(MAX_FIELD_CODE_POINTS, MAX_FIELD_CODE_POINTS, MAX_FIELD_CODE_POINTS);
@@ -110,6 +112,10 @@ public final class AiSchemas {
     /** 修订模式的提示词合同；与首次生成的完整 JSON 合同分开。 */
     public static final String REVISION_CONTRACT = """
             报告已经存在。你只能调用一次 %s 工具提交本次需要修改的字段：
+            - 必须复核全部三个字段的事实前提，而不是只追加新信息；旧报告不是事实来源；
+            - 最新正文更正或删去旧事实时，撤回所有相关归因和建议，不能因省略字段而保留错误；
+            - 团队/他人的成果不等于本人完成；日志短或只有引用时，不凭空推断稳定人格或个人业绩；
+            - 区分明确事实、未知内容与建议；没有目标、样本量、截止时间时，不评价回收比例高低；
             - 只提交 "portrait"、"recentAdvice"、"careerAdvice" 中需要修改的键；
             - 省略的键保留既有报告原值；
             - 没有需要修改时可提交空对象 {}，表示保留全部字段；
@@ -167,7 +173,7 @@ public final class AiSchemas {
             present.add(names.next());
         }
         if (present.size() != KEYS.size() || !present.containsAll(KEYS)) {
-            throw fail("模型返回的键不是固定集合：" + present);
+            throw fail("模型返回的键不是固定集合");
         }
 
         String portrait = requirePoints(root, "portrait");
@@ -218,7 +224,7 @@ public final class AiSchemas {
         merged.put("careerAdvice", current.careerAdvice());
         for (String key : submitted) {
             if (!KEYS.contains(key)) {
-                throw fail("修订包含固定集合之外的键：" + key);
+                throw fail("修订包含固定集合之外的键");
             }
             JsonNode node = root.get(key);
             if (node == null || node.isNull() || !node.isString()) {
@@ -248,6 +254,12 @@ public final class AiSchemas {
      */
     public static String toJson(ReportContent content) {
         return MAPPER.writeValueAsString(content);
+    }
+
+    /** 仅在 mergeRevision 验证通过后调用，与验证复用同一围栏解码规则。 */
+    static List<String> submittedRevisionFields(String arguments) {
+        JsonNode root = MAPPER.readTree(stripFence(arguments));
+        return KEYS.stream().filter(root::has).toList();
     }
 
     /** 把存储里的 JSON 还原成三板块内容。 */

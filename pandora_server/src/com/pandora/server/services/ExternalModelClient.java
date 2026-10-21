@@ -3,6 +3,7 @@ package com.pandora.server.services;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -164,7 +165,9 @@ public class ExternalModelClient {
     }
 
     private String send(String systemPrompt, String userPrompt, boolean revision) {
+        long started = System.nanoTime();
         if (!configured()) {
+            trace(revision, started, -1, "FAILED", "NOT_CONFIGURED", null);
             throw ApiErrors.upstreamFailed("分析服务未配置，无法生成报告");
         }
 
@@ -183,18 +186,50 @@ public class ExternalModelClient {
                     java.nio.charset.StandardCharsets.UTF_8));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+            trace(revision, started, -1, "FAILED", "INTERRUPTED", null);
             throw ApiErrors.upstreamFailed("分析服务调用被中断");
         } catch (Exception ex) {
             // 超时、连不上、DNS 失败都归到这里。文案不带内部细节，原因进日志。
-            log.warn("外部模型调用失败：{}", ex.toString());
+            trace(revision, started, -1, "FAILED", "IO_ERROR", null);
             throw ApiErrors.upstreamFailed("分析服务暂时不可用");
         }
 
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            log.warn("外部模型返回状态 {}，响应体前 200 字：{}", response.statusCode(), head(response.body()));
+            trace(revision, started, response.statusCode(), "FAILED", "HTTP_ERROR", null);
             throw ApiErrors.upstreamFailed("分析服务返回异常");
         }
-        return revision ? extractRevisionArguments(response.body()) : extractContent(response.body());
+        try {
+            String result = revision ? extractRevisionArguments(response.body()) : extractContent(response.body());
+            trace(revision, started, response.statusCode(), "SUCCEEDED", "ACCEPTED", response.body());
+            return result;
+        } catch (BusinessException ex) {
+            trace(revision, started, response.statusCode(), "FAILED", "INVALID_RESPONSE", response.body());
+            throw ex;
+        }
+    }
+
+    /** 元信息白名单；不将上游返回、字段名或异常字符串写入日志。 */
+    private void trace(boolean revision, long started, int status, String outcome, String reason, String body) {
+        long promptTokens = -1, completionTokens = -1;
+        int toolCalls = 0;
+        if (body != null) {
+            try {
+                JsonNode root = MAPPER.readTree(body);
+                JsonNode usage = root.path("usage");
+                promptTokens = safeCount(usage.path("prompt_tokens"));
+                completionTokens = safeCount(usage.path("completion_tokens"));
+                JsonNode tools = root.path("choices").path(0).path("message").path("tool_calls");
+                if (tools.isArray()) toolCalls = tools.size();
+            } catch (RuntimeException ignored) { /* 无效响应没有可用的元信息 */ }
+        }
+        log.info("ai_model_result attempt={} mode={} model={} stage=model outcome={} reason={} durationMs={} httpStatus={} tool={} toolCalls={} promptTokens={} completionTokens={}",
+                MDC.get("reportAttempt"), revision ? "revision" : "generate", model, outcome, reason,
+                (System.nanoTime() - started) / 1_000_000, status,
+                revision ? AiSchemas.REVISION_TOOL_NAME : "none", toolCalls, promptTokens, completionTokens);
+    }
+
+    private static long safeCount(JsonNode node) {
+        return node.isIntegralNumber() && node.asLong(-1) >= 0 ? node.asLong(-1) : -1;
     }
 
     /**
@@ -311,10 +346,4 @@ public class ExternalModelClient {
         return trimmed.endsWith("/chat/completions") ? trimmed : trimmed + "/chat/completions";
     }
 
-    private static String head(String text) {
-        if (text == null) {
-            return "";
-        }
-        return text.length() <= 200 ? text : text.substring(0, 200);
-    }
 }

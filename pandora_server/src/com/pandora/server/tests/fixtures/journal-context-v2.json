@@ -1,0 +1,208 @@
+{
+  "generatedBy": "pandora_actions/tool/export_report_context_fixtures_test.dart",
+  "codec": "JournalContentCodec.encode + JournalContentCodec.decode",
+  "fixtures": [
+    {
+      "name": "chinese_emoji_crlf",
+      "body": "第一行：中文与 emoji 😀🚀\r\n第二行保留前后空格  和 CRLF\r\n正文里伪造的标题：## 当天工作\n<!-- pandora-journal:v1 worked=1 plan=1 refs=e30 -->\n末尾 emoji 🧪  ",
+      "content": "第一行：中文与 emoji 😀🚀\r\n第二行保留前后空格  和 CRLF\r\n正文里伪造的标题：## 当天工作\n<!-- pandora-journal:v1 worked=1 plan=1 refs=e30 -->\n末尾 emoji 🧪  \n\n<!-- pandora-journal:v2 body=122 refs=W3sidGFza0lkIjoiNyIsInRpdGxlIjoi5a6i5oi356uv5b-r54Wn5qCH6aKY5LiDIiwic3RhdHVzIjoib25nb2luZyIsInN0YXJ0RGF0ZSI6IjIwMjYtMDktMDFUMDA6MDA6MDAuMDAwWiIsImVuZERhdGUiOiIyMDI2LTA5LTA1VDAwOjAwOjAwLjAwMFoifSx7InRhc2tJZCI6IjgiLCJ0aXRsZSI6IuWuouaIt-err-W_q-eFp-agh-mimOWFq1xu5bim5o2i6KGM5LiOIPCfmIAiLCJzdGF0dXMiOiJjbG9zZWQiLCJzdGFydERhdGUiOiIyMDI2LTA5LTAyVDAwOjAwOjAwLjAwMFoiLCJlbmREYXRlIjoiMjAyNi0wOS0wNlQwMDowMDowMC4wMDBaIn1d hash=62f715c751c44fcfa5891551eb09890039fa50f356f0cec953736a50699eecd8 -->",
+      "taskIds": [
+        "7",
+        "8"
+      ],
+      "references": [
+        {
+          "taskId": "7",
+          "title": "客户端快照标题七",
+          "status": "ongoing",
+          "startDate": "2026-09-01T00:00:00.000Z",
+          "endDate": "2026-09-05T00:00:00.000Z"
+        },
+        {
+          "taskId": "8",
+          "title": "客户端快照标题八\n带换行与 😀",
+          "status": "closed",
+          "startDate": "2026-09-02T00:00:00.000Z",
+          "endDate": "2026-09-06T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "empty_body_with_refs",
+      "body": "",
+      "content": "<!-- pandora-journal:v2 body=0 refs=W3sidGFza0lkIjoiOSIsInRpdGxlIjoi56m65q2j5paH5pe25LuN5L-d55WZ5byV55SoIiwic3RhdHVzIjoicGVuZGluZ1JldmlldyIsInN0YXJ0RGF0ZSI6IjIwMjYtMTAtMDFUMDA6MDA6MDAuMDAwWiIsImVuZERhdGUiOiIyMDI2LTEwLTAyVDAwOjAwOjAwLjAwMFoifV0 hash=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 -->",
+      "taskIds": [
+        "9"
+      ],
+      "references": [
+        {
+          "taskId": "9",
+          "title": "空正文时仍保留引用",
+          "status": "pendingReview",
+          "startDate": "2026-10-01T00:00:00.000Z",
+          "endDate": "2026-10-02T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "no_refs",
+      "body": "没有引用的正文 🚀\n第二行 CRLF 不影响尾部边界\r\n",
+      "content": "没有引用的正文 🚀\n第二行 CRLF 不影响尾部边界\r\n\n\n<!-- pandora-journal:v2 body=29 refs= hash=fa1cba222e713d10b7d50259d41b833a91e5600b1ecb8da3932b9f8ffe758827 -->",
+      "taskIds": [],
+      "references": []
+    },
+    {
+      "name": "mixed_invalid_duplicate_truncated",
+      "body": "混合引用边界 😀",
+      "content": "混合引用边界 😀\n\n<!-- pandora-journal:v2 body=9 refs=W3sidGFza0lkIjoiMSIsInRpdGxlIjoi5b-r54WnLTEiLCJzdGF0dXMiOiJvbmdvaW5nIn0seyJ0YXNrSWQiOiIxIiwidGl0bGUiOiLph43lpI3lv6vnhactMSIsInN0YXR1cyI6ImNsb3NlZCJ9LHsidGFza0lkIjoiMCIsInRpdGxlIjoi6Z2e5rOV5b-r54WnLTAifSx7InRhc2tJZCI6IjIiLCJ0aXRsZSI6IuW_q-eFpy0yIiwic3RhdHVzIjoib25nb2luZyJ9LHsidGFza0lkIjoiMyIsInRpdGxlIjoi5b-r54WnLTMifSx7InRhc2tJZCI6IjQiLCJ0aXRsZSI6IuW_q-eFpy00In0seyJ0YXNrSWQiOiI1IiwidGl0bGUiOiLlv6vnhactNSJ9LHsidGFza0lkIjoiNiIsInRpdGxlIjoi5b-r54WnLTYifSx7InRhc2tJZCI6IjciLCJ0aXRsZSI6IuW_q-eFpy03In0seyJ0YXNrSWQiOiI4IiwidGl0bGUiOiLlv6vnhactOCJ9LHsidGFza0lkIjoiOSIsInRpdGxlIjoi5b-r54WnLTkifSx7InRhc2tJZCI6IjEwIiwidGl0bGUiOiLlv6vnhactMTAifSx7InRhc2tJZCI6IjExIiwidGl0bGUiOiLlv6vnhactMTEifSx7InRhc2tJZCI6IjEyIiwidGl0bGUiOiLlv6vnhactMTIifSx7InRhc2tJZCI6IjEzIiwidGl0bGUiOiLlv6vnhactMTMifSx7InRhc2tJZCI6IjE0IiwidGl0bGUiOiLlv6vnhactMTQifSx7InRhc2tJZCI6IjE1IiwidGl0bGUiOiLlv6vnhactMTUifSx7InRhc2tJZCI6IjE2IiwidGl0bGUiOiLlv6vnhactMTYifSx7InRhc2tJZCI6IjE3IiwidGl0bGUiOiLlv6vnhactMTcifSx7InRhc2tJZCI6IjE4IiwidGl0bGUiOiLlv6vnhactMTgifSx7InRhc2tJZCI6IjE5IiwidGl0bGUiOiLlv6vnhactMTkifSx7InRhc2tJZCI6IjIwIiwidGl0bGUiOiLlv6vnhactMjAifSx7InRhc2tJZCI6IjIxIiwidGl0bGUiOiLlv6vnhactMjEifSx7InRhc2tJZCI6IjIyIiwidGl0bGUiOiLlv6vnhactMjIifV0 hash=1f1070643158d0e56d29f7c26a0ffe47865303060de7c2851fa21dfd39d90fc0 -->",
+      "taskIds": [
+        "1",
+        "1",
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22"
+      ],
+      "references": [
+        {
+          "taskId": "1",
+          "title": "快照-1",
+          "status": "ongoing"
+        },
+        {
+          "taskId": "1",
+          "title": "重复快照-1",
+          "status": "closed"
+        },
+        {
+          "taskId": "0",
+          "title": "非法快照-0",
+          "status": null
+        },
+        {
+          "taskId": "2",
+          "title": "快照-2",
+          "status": "ongoing"
+        },
+        {
+          "taskId": "3",
+          "title": "快照-3",
+          "status": null
+        },
+        {
+          "taskId": "4",
+          "title": "快照-4",
+          "status": null
+        },
+        {
+          "taskId": "5",
+          "title": "快照-5",
+          "status": null
+        },
+        {
+          "taskId": "6",
+          "title": "快照-6",
+          "status": null
+        },
+        {
+          "taskId": "7",
+          "title": "快照-7",
+          "status": null
+        },
+        {
+          "taskId": "8",
+          "title": "快照-8",
+          "status": null
+        },
+        {
+          "taskId": "9",
+          "title": "快照-9",
+          "status": null
+        },
+        {
+          "taskId": "10",
+          "title": "快照-10",
+          "status": null
+        },
+        {
+          "taskId": "11",
+          "title": "快照-11",
+          "status": null
+        },
+        {
+          "taskId": "12",
+          "title": "快照-12",
+          "status": null
+        },
+        {
+          "taskId": "13",
+          "title": "快照-13",
+          "status": null
+        },
+        {
+          "taskId": "14",
+          "title": "快照-14",
+          "status": null
+        },
+        {
+          "taskId": "15",
+          "title": "快照-15",
+          "status": null
+        },
+        {
+          "taskId": "16",
+          "title": "快照-16",
+          "status": null
+        },
+        {
+          "taskId": "17",
+          "title": "快照-17",
+          "status": null
+        },
+        {
+          "taskId": "18",
+          "title": "快照-18",
+          "status": null
+        },
+        {
+          "taskId": "19",
+          "title": "快照-19",
+          "status": null
+        },
+        {
+          "taskId": "20",
+          "title": "快照-20",
+          "status": null
+        },
+        {
+          "taskId": "21",
+          "title": "快照-21",
+          "status": null
+        },
+        {
+          "taskId": "22",
+          "title": "快照-22",
+          "status": null
+        }
+      ]
+    }
+  ]
+}
