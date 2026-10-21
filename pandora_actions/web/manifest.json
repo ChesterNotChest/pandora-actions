@@ -1,12 +1,12 @@
 {
-    "name": "pandora_actions",
-    "short_name": "pandora_actions",
+    "name": "Pandora Actions 管理端",
+    "short_name": "Pandora 管理端",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FFFCF2",
+    "theme_color": "#FFFCF2",
+    "description": "Pandora Actions 管理后台（纸面色板，见 standard--frontend-visual-style）",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -68,6 +68,10 @@ Module，跨领域调用对方的实现。每张业务实体表或关联表分�
 
 不需要本机安装 Maven —— Wrapper 会自行下载。
 
+仓储查询测试（`OrganizationSummaryQueryTest`）会连 `test` profile 的数据库执行真实 SQL，
+默认库名为 `pandora_test`（可用 `TEST_DB_NAME` 覆盖），需先在本机 MySQL 建好该库；
+CI 的 backend 作业以 MySQL 服务提供同名库，不使用开发库或契约库。
+
 ---
 
 ## 数据库
@@ -98,7 +102,14 @@ spring.jpa.hibernate.ddl-auto: validate   # 只校验，绝不改动
 | `DB_NAME` | 库名 | `pandora` |
 | `DB_USER` | 用户名 | `root` |
 | `DB_PASSWORD` | 口令 | 空 |
+| `BUSINESS_ZONE` | 业务日/自然月固定偏移，`±HH:MM`，范围 `-12:00..+14:00` | `+08:00` |
 | `SERVER_PORT` | 服务端口 | `8080` |
+
+> 所有表示瞬时的持久化值与 API 传输均使用 UTC；`BUSINESS_ZONE` 只决定
+> “哪一天/哪个月”，不改变存储。API 时刻必须带 `Z` 或 `±HH:MM`，小数位最多
+> 3 位；响应固定 `yyyy-MM-dd'T'HH:mm:ss.SSSZ`。`journal.business_date`、
+> `ai_report.report_date` 等 DATE 字段保持日期语义。名称/详情上限按 Java
+> `String.length`（UTF-16 代码单元）计，分别为 200/20,000。
 
 启动生产环境：
 
@@ -138,10 +149,8 @@ GET /actuator/health
 
 ## 当前状态
 
-服务端目前**只有基础设施**：分层骨架、统一响应体、全局异常处理、健康检查、
-数据库接入、迁移链路。
+服务端已落地权限矩阵、用户与 AI 报告、目标与日志、部门/团队/用户—部门组织模块，以及任务、任务—用户与用户—团队模块。各模块的业务合同见 `../openspec/specs/backend--*/spec.md`，迁移脚本位于 `src/resources/db/migration/`。
 
-目前尚未实现业务实体或接口，业务要求见 `../openspec/specs/backend--*/spec.md`。
-第一个真实业务表应作为 `V2__` 迁移脚本加入。
+组织与任务模块都从共享 `CurrentActorPort` 取得身份、从 `UserFactsPort` 取得职位与用户事实，不再接受客户端自报用户标识。**认证模块本身仍未接线**：生产侧取不到身份时统一返回 `401 UNAUTHENTICATED`，联调前需要认证模块提供真实凭据。
 
-见 `../openspec/changes/archive/2026-09-19-bootstrap-scaffold/`。
+见 `../openspec/changes/archive/2026-09-19-bootstrap-scaffold/` 与 `../QUESTIONS.md`。

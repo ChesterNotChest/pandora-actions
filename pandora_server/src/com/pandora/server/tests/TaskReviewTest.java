@@ -1,0 +1,318 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.requests.TaskDetailResponse;
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.requests.TaskSubmissionResponse;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static com.pandora.server.tests.TaskFixture.创始人;
+import static com.pandora.server.tests.TaskFixture.员工;
+import static com.pandora.server.tests.TaskFixture.管理员;
+import static com.pandora.server.tests.TaskFixture.老总;
+import static com.pandora.server.tests.TaskFixture.队长;
+import static com.pandora.server.tests.TaskFixture.at;
+import static com.pandora.server.tests.TaskFixture.createRequest;
+import static com.pandora.server.tests.TaskFixture.editRequest;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * 状态转换矩阵、审核资格、驳回重提与终止。
+ *
+ * <p>逐格对照 {@code backend--task} 的状态转换表：创建、接受、驳回、修改并重新提交、
+ * 终止五种动作，以及它们各自的操作者约束与目标状态。
+ */
+class TaskReviewTest {
+
+    private final TaskFixture fixture = new TaskFixture();
+
+    // ── 审核 ─────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("上级接受待审核任务：原子转为进行中，不写完成时间")
+    void acceptMovesPendingToInProgress() {
+        long id = pendingTaskOfEmployee();
+
+        TaskDetailResponse after = fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+
+        assertEquals(TaskStatus.IN_PROGRESS, after.status());
+        assertNull(after.completedTime(), "接受不是完成");
+    }
+
+    @Test
+    @DisplayName("上级驳回待审核任务：转为已驳回，且不把驳回记为完成")
+    void rejectMovesPendingToRejectedWithoutCompletionTime() {
+        long id = pendingTaskOfEmployee();
+
+        TaskDetailResponse after = fixture.service.review(队长, id, ReviewDecision.REJECT);
+
+        assertEquals(TaskStatus.REJECTED, after.status());
+        assertNotEquals(TaskStatus.CLOSED, after.status(), "已驳回不是已关闭");
+        assertNull(after.completedTime(), "驳回不填写表示实际完成的完成时间");
+    }
+
+    @Test
+    @DisplayName("同级不可审核：管理员审不了创始人创建的任务，完全放行不由审核资格绕过")
+    void peersCannotReviewEachOther() {
+        fixture.repository.seed(7, 创始人, TaskStatus.PENDING_REVIEW, at(1), at(5), at(1), null);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.review(管理员, 7, ReviewDecision.ACCEPT));
+
+        assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
+        assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(管理员, 7).status());
+    }
+
+    @Test
+    @DisplayName("下级不可审核上级：严格更高是审核资格的唯一判据")
+    void subordinatesCannotReviewSuperiors() {
+        fixture.repository.seed(8, 老总, TaskStatus.PENDING_REVIEW, at(1), at(5), at(1), null);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.review(队长, 8, ReviewDecision.ACCEPT));
+
+        assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
+    }
+
+    @Test
+    @DisplayName("并发审核：输掉的那一次得到状态冲突，且不改写数据")
+    void losingConcurrentReviewGetsStateConflict() {
+        long id = pendingTaskOfEmployee();
+        fixture.repository.loseNextUpdateRace = true;
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.review(队长, id, ReviewDecision.ACCEPT));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
+        assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(员工, id).status(),
+                "0 行的条件更新不改写任何数据");
+    }
+
+    @Test
+    @DisplayName("已离开待审核后不再被审核改变：已完成的决定不被覆盖")
+    void reviewedTaskCannotBeReviewedAgain() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.review(老总, id, ReviewDecision.REJECT));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
+        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(员工, id).status());
+    }
+
+    // ── 终止 ─────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("待审核任务不能直接完成：创建者终止被拒，审核仍须由有资格的上级执行")
+    void pendingTaskCannotBeTerminated() {
+        long id = pendingTaskOfEmployee();
+
+        ApiException ex = assertThrows(ApiException.class, () -> fixture.service.terminate(员工, id));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
+        assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(员工, id).status());
+    }
+
+    @Test
+    @DisplayName("创建者终止进行中的任务：转为已关闭并记录完成时间")
+    void creatorTerminatesInProgressTask() {
+        long id = inProgressTaskOfEmployee();
+
+        TaskDetailResponse after = fixture.service.terminate(员工, id);
+
+        assertEquals(TaskStatus.CLOSED, after.status());
+        assertNotNull(after.completedTime(), "完成时间记录为转为已关闭的时刻");
+    }
+
+    @Test
+    @DisplayName("非创建者不能终止：管理员也不能替他人终止")
+    void onlyCreatorCanTerminate() {
+        long id = inProgressTaskOfEmployee();
+
+        ApiException ex = assertThrows(ApiException.class, () -> fixture.service.terminate(管理员, id));
+
+        assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
+        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(员工, id).status());
+    }
+
+    @Test
+    @DisplayName("已驳回任务不能被终止为已关闭，也不记录完成时间")
+    void rejectedTaskCannotBeTerminated() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
+
+        ApiException ex = assertThrows(ApiException.class, () -> fixture.service.terminate(员工, id));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
+        TaskDetailResponse after = fixture.service.detail(员工, id);
+        assertEquals(TaskStatus.REJECTED, after.status());
+        assertNull(after.completedTime());
+    }
+
+    // ── 一般编辑与重新判定 ───────────────────────────────────────
+
+    @Test
+    @DisplayName("一般编辑不改写状态：待审核仍是待审核，不能借编辑绕过审核")
+    void editingCannotBypassReview() {
+        long id = pendingTaskOfEmployee();
+
+        TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了名字", at(2), at(6)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "状态不由编辑改写");
+        assertEquals("改了名字", after.task().name(), "内容确实改了");
+    }
+
+    @Test
+    @DisplayName("一般编辑不改写已驳回状态：驳回后须走重新提交入口")
+    void editingRejectedTaskKeepsRejected() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
+
+        TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了但没重提", at(2), at(7)));
+
+        assertEquals(TaskStatus.REJECTED, after.task().status());
+    }
+
+    @Test
+    @DisplayName("已通过任务的关键内容变更后重新判定：需要审核则回到待审核")
+    void contentChangeOnApprovedTaskReopensReview() {
+        long id = inProgressTaskOfEmployee();
+
+        TaskSubmissionResponse after = fixture.service.edit(员工, id, editRequest("改了名称", at(2), at(6)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(), "按提交时创建者的当前职位重新判定");
+    }
+
+    @Test
+    @DisplayName("内容变更按提交时的当前职位判定：顶级职位降为员工后重新进入待审核")
+    void contentChangeUsesCurrentRoleWhenReviewBecomesRequired() {
+        long id = fixture.service.create(管理员, createRequest("管理任务", at(1), at(5))).task().id();
+        assertEquals(TaskStatus.IN_PROGRESS, fixture.service.detail(管理员, id).status());
+
+        fixture.actors.role(管理员, Role.EMPLOYEE);
+        fixture.actors.remove(创始人).remove(老总).remove(队长);
+        fixture.actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse after = fixture.service.edit(管理员, id,
+                editRequest("降职后改名", at(2), at(6)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status(),
+                "关键内容变更按创建者变化后的当前职位判定");
+        assertNull(after.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("关键内容未变的编辑不触发重新审核")
+    void unchangedContentDoesNotReopenReview() {
+        long id = inProgressTaskOfEmployee();
+
+        TaskSubmissionResponse after = fixture.service.edit(员工, id,
+                editRequest("员工任务", at(1), at(5)));
+
+        assertEquals(TaskStatus.IN_PROGRESS, after.task().status(), "只是重新保存了一遍");
+    }
+
+    @Test
+    @DisplayName("编辑重判不查询实际上级账号：即使只剩创建者，仍按职位进入待审核")
+    void reopenedReviewDoesNotQueryActualReviewerAccounts() {
+        long id = inProgressTaskOfEmployee();
+        fixture.actors.remove(管理员).remove(创始人).remove(老总).remove(队长);
+        fixture.actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse after = fixture.service.edit(员工, id,
+                editRequest("改了名称", at(2), at(6)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status());
+        assertNull(after.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("已关闭的任务不可再修改")
+    void closedTaskIsFinal() {
+        long id = inProgressTaskOfEmployee();
+        fixture.service.terminate(员工, id);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.edit(员工, id, editRequest("改已关闭的", at(1), at(5))));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, ex.getCode());
+    }
+
+    // ── 驳回后修改并重新提交 ─────────────────────────────────────
+
+    @Test
+    @DisplayName("驳回后修改并重新提交：保留同一任务标识，按提交时创建者的当前职位重新判定")
+    void resubmitKeepsIdentityAndReevaluates() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
+
+        TaskSubmissionResponse response = fixture.service.resubmit(员工, id,
+                editRequest("整改后的任务", at(2), at(7)));
+
+        assertEquals(id, response.task().id(), "保留同一任务标识");
+        assertEquals("整改后的任务", response.task().name());
+        assertEquals(TaskStatus.PENDING_REVIEW, response.task().status());
+    }
+
+    @Test
+    @DisplayName("重新提交不查询实际上级账号：即使只剩创建者，仍按职位进入待审核")
+    void resubmitDoesNotQueryActualReviewerAccounts() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
+        fixture.actors.remove(管理员).remove(创始人).remove(老总).remove(队长);
+        fixture.actors.failOnActualAccountCollectionQuery();
+
+        TaskSubmissionResponse response = fixture.service.resubmit(员工, id,
+                editRequest("整改后仍待审核", at(2), at(7)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, response.task().status());
+        assertNull(response.notice(), "不再按实际审核人数量生成提示");
+    }
+
+    @Test
+    @DisplayName("重新提交按提交时的当前职位判定：晋升为管理员后已无需审核，直接进行中")
+    void resubmitEntersInProgressWhenCurrentRoleNoLongerNeedsReview() {
+        long id = fixture.service.create(老总, createRequest("老总任务", at(1), at(5))).task().id();
+        fixture.service.review(管理员, id, ReviewDecision.REJECT);
+
+        // 创建者晋升为管理员后，重新提交按此时的当前职位判定。
+        fixture.actors.role(老总, Role.ADMIN);
+
+        TaskSubmissionResponse response = fixture.service.resubmit(老总, id, editRequest("整改", at(2), at(7)));
+
+        assertEquals(TaskStatus.IN_PROGRESS, response.task().status());
+    }
+
+    @Test
+    @DisplayName("非创建者不能重新提交他人被驳回的任务")
+    void onlyCreatorCanResubmit() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> fixture.service.resubmit(队长, id, editRequest("越权整改", at(2), at(7))));
+
+        assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
+    }
+
+    // ── 构造 ─────────────────────────────────────────────────────
+
+    private long pendingTaskOfEmployee() {
+        return fixture.service.create(员工, createRequest("员工任务", at(1), at(5))).task().id();
+    }
+
+    private long inProgressTaskOfEmployee() {
+        long id = pendingTaskOfEmployee();
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+        return id;
+    }
+}

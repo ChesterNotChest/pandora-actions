@@ -9,6 +9,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,12 +24,44 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code org.springframework.boot.test.autoconfigure.web.servlet} 迁至
  * {@code org.springframework.boot.webmvc.test.autoconfigure}，
  * 而 {@code MockMvc} 本身仍在 {@code org.springframework.test.web.servlet}。
+ *
+ * <p>身份不经过拦截器：控制器各自从 {@code Authorization} 取凭据并交给
+ * {@code PermissionService}，因此这个切片里没有需要排除的 Web 组件。
  */
 @WebMvcTest(controllers = ExceptionProbeController.class)
 class GlobalExceptionHandlerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Test
+    void malformedBodyDoesNotExposeParserDetails() throws Exception {
+        mockMvc.perform(post("/test/body").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"count\":\"private-input\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.body").exists())
+                .andExpect(content().string(not(containsString("private-input"))));
+    }
+
+    @Test
+    void missingAndMalformedQueryParametersIdentifyTheirField() throws Exception {
+        for (String url : new String[]{"/test/parameter", "/test/parameter?count=private-input"}) {
+            mockMvc.perform(get(url)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields.count").exists())
+                    .andExpect(content().string(not(containsString("private-input"))));
+        }
+    }
+
+    @Test
+    void persistenceConflictIsSafeAndDistinctFromPermissionDenial() throws Exception {
+        mockMvc.perform(get("/test/conflict")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("STATE_CONFLICT"))
+                .andExpect(content().string(not(containsString(ExceptionProbeController.INTERNAL_SECRET))));
+        mockMvc.perform(get("/test/forbidden")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+    }
 
     @Test
     @DisplayName("未预期异常：返回统一结构，且不泄露内部信息")

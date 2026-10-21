@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.pandora</groupId>
 	<artifactId>server</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>pandora-server</name>
 	<description>Pandora Actions 服务端</description>
 	<properties>
@@ -32,6 +32,17 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+		<!--
+			口令的带盐散列。只取 spring-security-crypto 这一个构件，
+			不引整套 starter-security —— 本项目用不到过滤器链，
+			鉴权由服务层的权限矩阵与身份拦截器承担。
+			口令契约见 openspec/specs/backend-user/spec.md 的
+			密码只以带盐不可逆散列持久化一条。
+		-->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-crypto</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -80,6 +91,23 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!--
+			本机没有 MySQL 测试库时，用文件内/内存 SQLite 执行真实 JPQL 与 SQL。
+			Hibernate 的 SQLite 方言不在 core 里，故只在测试作用域引入；
+			生产运行仍只使用 MySQL + Flyway，不新增运行时依赖或迁移。
+		-->
+		<dependency>
+			<groupId>org.xerial</groupId>
+			<artifactId>sqlite-jdbc</artifactId>
+			<version>3.42.0.0</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.hibernate.orm</groupId>
+			<artifactId>hibernate-community-dialects</artifactId>
+			<version>${hibernate.version}</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

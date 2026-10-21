@@ -30,7 +30,8 @@ pipeline {
         IMAGE_NAME   = 'pandora-server'
         DOCKER_NET   = 'pandora-net'
         DB_CONTAINER = 'pandora-mysql' // 应用经容器名访问数据库，不走宿主机端口
-        DB_NAME      = 'pandora'
+        // 1.0.0 使用独立新库；prototype 的 pandora 库及备份保留。
+        DB_NAME      = 'pandora_1_0_0'
     }
 
     options {
@@ -98,13 +99,15 @@ pipeline {
                             ssh "$DEPLOY_USER@$DEPLOY_HOST" "
                                 set -e
                                 cd $DEPLOY_DIR
+                                test -s $DEPLOY_DIR/ai.env
                                 docker build -t $IMAGE_NAME:$BUILD_NUMBER .
                                 docker rm -f pandora 2>/dev/null || true
-                                docker run -d --name pandora \\
+                                docker run -d --init --name pandora \\
                                     --network $DOCKER_NET \\
                                     --restart unless-stopped \\
                                     -m $APP_MEMORY \\
                                     -p $APP_PORT:8080 \\
+                                    --env-file $DEPLOY_DIR/ai.env \\
                                     -e DB_HOST=$DB_CONTAINER \\
                                     -e DB_USER=root \\
                                     -e DB_NAME=$DB_NAME \\

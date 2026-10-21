@@ -30,7 +30,7 @@ def database_environment(source):
     result['DB_PASSWORD'] = source.get('CI_DB_PASSWORD', '')
     result['SPRING_DATASOURCE_URL'] = (
         f"jdbc:mysql://{result['DB_HOST']}:{port}/{result['DB_NAME']}"
-        '?characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true'
+        '?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true'
     )
     result['SPRING_DATASOURCE_USERNAME'] = result['DB_USER']
     result['SPRING_DATASOURCE_PASSWORD'] = result['DB_PASSWORD']

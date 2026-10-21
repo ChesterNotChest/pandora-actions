@@ -1,0 +1,385 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+
+import 'support.dart';
+
+Map<String, Object?> taskSummary(
+  int id, {
+  String start = '2026-10-01T01:00:00.000Z',
+  String end = '2026-10-01T10:00:00.000Z',
+}) => <String, Object?>{
+  'id': id,
+  'name': '任务 $id',
+  'status': 'IN_PROGRESS',
+  'startTime': start,
+  'endTime': end,
+  'creatorId': 7,
+};
+
+http.Response taskPage({
+  required int page,
+  required int size,
+  required List<int> ids,
+  required int total,
+  required bool last,
+}) => jsonResponse(<String, Object?>{
+  'items': ids.map(taskSummary).toList(),
+  'page': page,
+  'size': size,
+  'total': total,
+  'last': last,
+});
+
+int queryInt(http.Request request, String name) =>
+    int.parse(request.url.queryParameters[name]!);
+
+void main() {
+  test('服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页', () async {
+    const Map<int, List<int>> serverPages = <int, List<int>>{
+      0: <int>[1, 2],
+      1: <int>[3, 4],
+      2: <int>[5],
+    };
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-09-30T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-10T15:59:59.999Z',
+      );
+      final int page = queryInt(request, 'page');
+      final int size = queryInt(request, 'size');
+      expect(size, 2);
+      return taskPage(
+        page: page,
+        size: size,
+        ids: serverPages[page] ?? const <int>[],
+        total: 5,
+        last: page == 2,
+      );
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+    final CalendarQuery query = CalendarQuery(
+      start: DateTime(2026, 10, 1, 18, 30),
+      end: DateTime(2026, 10, 10, 7, 15),
+      limit: 2,
+    );
+
+    final CalendarTaskPage first = await repository.readTasks(query);
+    expect(first.tasks.map((CalendarTask t) => t.id), <String>['1', '2']);
+    expect(first.hasMore, isTrue);
+    expect(first.total, 5);
+
+    // offset=1 不落在 size=2 的页边界上：先取第 0 页并跳过 1 条，
+    // 再从第 1 页补足本窗口，而不是把 offset 四舍五入成整页。
+    final CalendarTaskPage second = await repository.readTasks(
+      query.copyWith(offset: 1),
+    );
+    expect(second.tasks.map((CalendarTask t) => t.id), <String>['2', '3']);
+    expect(second.hasMore, isTrue);
+    expect(second.total, 5);
+
+    // offset=4 只取包含它的第 2 页；末页刚好只剩 1 条也由 last 判结束。
+    final CalendarTaskPage third = await repository.readTasks(
+      query.copyWith(offset: 4),
+    );
+    expect(third.tasks.single.id, '5');
+    expect(third.hasMore, isFalse);
+    expect(third.total, 5);
+
+    expect(harness.requests, hasLength(4));
+    expect(
+      harness.requests.every((http.Request r) => r.url.path == '/api/tasks'),
+      isTrue,
+    );
+    expect(
+      harness.requests.every(
+        (http.Request r) => r.headers['Authorization'] == 'Bearer test-token',
+      ),
+      isTrue,
+    );
+  });
+
+  test('limit 超过后端 100 时拆页读取，total 保留服务端过滤后总数', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-09-30T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-31T15:59:59.999Z',
+      );
+      final int page = queryInt(request, 'page');
+      final int size = queryInt(request, 'size');
+      expect(size, 100, reason: '后端单页上限 100，适配器不得越界请求');
+      if (page == 0) {
+        return taskPage(
+          page: 0,
+          size: 100,
+          ids: List<int>.generate(100, (int index) => index + 1),
+          total: 150,
+          last: false,
+        );
+      }
+      expect(page, 1);
+      return taskPage(
+        page: 1,
+        size: 100,
+        ids: List<int>.generate(50, (int index) => index + 101),
+        total: 150,
+        last: true,
+      );
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage result = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime(2026, 10, 1),
+        end: DateTime(2026, 10, 31),
+        limit: 150,
+      ),
+    );
+
+    expect(result.tasks, hasLength(150));
+    expect(result.tasks.first.id, '1');
+    expect(result.tasks.last.id, '150');
+    expect(result.hasMore, isFalse);
+    expect(result.total, 150);
+    expect(harness.requests, hasLength(2));
+    expect(
+      harness.requests.every((http.Request r) => r.url.path == '/api/tasks'),
+      isTrue,
+      reason: '月范围不逐条补人员详情',
+    );
+  });
+
+  test('满页不猜末页：本页刚好塞满时以 last/total 判 hasMore', () async {
+    bool lastPage = true;
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(queryInt(request, 'size'), 3);
+      return taskPage(
+        page: queryInt(request, 'page'),
+        size: 3,
+        ids: <int>[1, 2, 3],
+        total: lastPage ? 3 : 6,
+        last: lastPage,
+      );
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+    final CalendarQuery query = CalendarQuery(
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 2),
+      limit: 3,
+    );
+
+    final CalendarTaskPage end = await repository.readTasks(query);
+    expect(end.tasks, hasLength(3));
+    expect(end.hasMore, isFalse, reason: '满页但 last=true 时不能再猜还有下一页');
+
+    lastPage = false;
+    final CalendarTaskPage more = await repository.readTasks(query);
+    expect(more.tasks, hasLength(3));
+    expect(more.hasMore, isTrue, reason: '满页且 total 大于窗口已取条数');
+    expect(more.total, 6);
+  });
+
+  test('日视图只补当前页人员，且单日 rangeEnd 不漏当日下午任务', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      if (request.url.path == '/api/tasks') {
+        expect(
+          request.url.queryParameters['rangeStart'],
+          '2026-10-18T16:00:00.000Z',
+        );
+        expect(
+          request.url.queryParameters['rangeEnd'],
+          '2026-10-19T15:59:59.999Z',
+        );
+        expect(queryInt(request, 'page'), 1);
+        expect(queryInt(request, 'size'), 1);
+        return jsonResponse(<String, Object?>{
+          'items': <Object?>[
+            taskSummary(
+              2,
+              start: '2026-10-19T07:00:00.000Z',
+              end: '2026-10-19T10:00:00.000Z',
+            ),
+          ],
+          'page': 1,
+          'size': 1,
+          'total': 2,
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/tasks/2') {
+        return jsonResponse(<String, Object?>{
+          ...taskSummary(
+            2,
+            start: '2026-10-19T07:00:00.000Z',
+            end: '2026-10-19T10:00:00.000Z',
+          ),
+          'assigneeIds': <int>[],
+        });
+      }
+      if (request.url.path == '/api/users/7') {
+        return jsonResponse(<String, Object?>{'userId': 7, 'realName': '李维'});
+      }
+      fail('Unexpected request ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime(2026, 10, 19),
+        end: DateTime(2026, 10, 19),
+        offset: 1,
+        limit: 1,
+      ),
+    );
+
+    expect(page.tasks.single.id, '2');
+    expect(page.tasks.single.creatorName, '李维');
+    expect(page.hasMore, isFalse);
+    expect(page.total, 2);
+    expect(
+      harness.requests.where((http.Request r) => r.url.path == '/api/tasks/1'),
+      isEmpty,
+      reason: '只补当前返回页，不为前一页任务读详情',
+    );
+    expect(
+      harness.requests.where((http.Request r) => r.url.path == '/api/tasks/2'),
+      hasLength(1),
+    );
+  });
+
+  test('末毫秒任务进入范围：rangeEnd 精确到 23:59:59.999', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-10-17T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-19T15:59:59.999Z',
+      );
+      expect(queryInt(request, 'page'), 0);
+      expect(queryInt(request, 'size'), 20);
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            9,
+            start: '2026-10-19T15:59:59.500Z',
+            end: '2026-10-19T16:00:05.000Z',
+          ),
+        ],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime(2026, 10, 18),
+        end: DateTime(2026, 10, 19),
+        limit: 20,
+      ),
+    );
+
+    expect(page.tasks.single.id, '9');
+    expect(page.tasks.single.start, DateTime.utc(2026, 10, 19));
+    expect(page.hasMore, isFalse);
+    expect(
+      harness.requests.where((http.Request r) => r.url.path == '/api/tasks/9'),
+      isEmpty,
+      reason: '跨日范围不逐条补人员详情，边界断言不影响摘要读取',
+    );
+  });
+
+  test('calendar 403 映射为 denied', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness(
+      (http.Request request) async =>
+          errorResponse(403, code: 'FORBIDDEN', message: '无权查看任务'),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    await expectLater(
+      repository.readTasks(
+        CalendarQuery(start: DateTime(2026, 10, 1), end: DateTime(2026, 10, 2)),
+      ),
+      throwsA(
+        isA<CalendarFailure>().having(
+          (CalendarFailure f) => f.kind,
+          'kind',
+          CalendarFailureKind.denied,
+        ),
+      ),
+    );
+  });
+
+  test('非法 offset/limit 明确失败且不发请求，不伪造空页', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness(
+      (http.Request request) async => fail('非法分页不应发请求'),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    for (final CalendarQuery query in <CalendarQuery>[
+      CalendarQuery(
+        start: DateTime(2026, 10, 1),
+        end: DateTime(2026, 10, 2),
+        limit: 0,
+      ),
+      CalendarQuery(
+        start: DateTime(2026, 10, 1),
+        end: DateTime(2026, 10, 2),
+        offset: -1,
+      ),
+    ]) {
+      await expectLater(
+        repository.readTasks(query),
+        throwsA(
+          isA<CalendarFailure>().having(
+            (CalendarFailure f) => f.kind,
+            'kind',
+            CalendarFailureKind.unknown,
+          ),
+        ),
+      );
+    }
+    expect(harness.requests, isEmpty);
+  });
+}

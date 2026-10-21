@@ -28,8 +28,12 @@
 - **WHEN** 同一创建人同一天的两个写入同时到达
 - **THEN** 存储仍只有一条该人该日的日志
 
+#### Scenario: 当天已逻辑删除日志再次提交
+- **WHEN** 有写权限的操作者重新提交当前业务日期已逻辑删除的日志
+- **THEN** 系统 SHALL 恢复同一日志 id，保存新提交原文并取消逻辑删除，保留创建人与日期；并发提交仍只有一条记录，历史日期 SHALL NOT 通过重新提交恢复
+
 ### Requirement: 日志当天可改写历史原文只读
-日志模块 SHALL 以服务端配置的东八区（UTC+08:00）业务时区确定当前日期。新建日志 SHALL 归属当前日期；只有日期为当前日期的日志 SHALL 允许修改或整篇重写原文。历史日志原文 SHALL 保持只读，SHALL NOT 通过修改日期或创建人绕过限制；权限矩阵放行仍须满足此日期限制。
+日志模块 SHALL 以部署配置的业务时区（UTC offset，默认 `+08:00`）确定当前业务日期。新建日志 SHALL 归属当前日期；只有日期为当前日期的日志 SHALL 允许修改或整篇重写原文。历史日志原文 SHALL 保持只读，SHALL NOT 通过修改日期或创建人绕过限制；权限矩阵放行仍须满足此日期限制。
 
 #### Scenario: 当天重写
 - **WHEN** 有写权限的操作者重写当天日志
@@ -55,15 +59,25 @@
 - **THEN** 按日志增改的自己准则拒绝，不保存原文或触发报告
 
 ### Requirement: 日志原文保存独立于报告生成
-用户提交的日志原文 SHALL 在报告模型调用前保存。原文保存失败 SHALL NOT 触发报告；报告生成或报告写入失败 SHALL NOT 回滚原文保存。自动生成 SHALL 由系统按 `backend--ai-report` 执行，保存结果与生成失败 SHALL 分别可识别。
+用户提交的日志原文 SHALL 在报告模型调用前保存。原文保存失败 SHALL NOT 触发报告；报告生成或写入失败 SHALL NOT 回滚原文保存。原文独立事务提交成功后，日志模块 SHALL 只投递报告后台任务，HTTP SHALL NOT 等待模型；响应 SHALL 返回 `saved=true` 与 `generation.accepted/state`，`accepted` 或 `IN_PROGRESS` SHALL NOT 表述为已生成。队列拒绝或任务异常 SHALL 记录 `FAILED`，SHALL NOT 回滚原文；后台失败由报告读取的 `lastAttempt` 呈现。
+
+原文已提交而报告生成未完成或失败时，保存响应 SHALL 保持 `success=true`、`saved=true`，并单独返回 `generation`；SHALL NOT 用旧报告冒充本次生成成功。普通原文写入失败 SHALL NOT 返回保存成功载荷。
 
 #### Scenario: 报告失败不丢失输入
-- **WHEN** 已保存日志后的报告生成失败
-- **THEN** 日志原文和日期归属仍可查询，报告失败单独如实反馈
+- **WHEN** 已保存日志后的后台报告生成失败
+- **THEN** 日志原文和日期归属仍可查询，保存响应仍为 `saved=true`，失败由报告读取的 `lastAttempt` 单独呈现
 
 #### Scenario: 原文保存失败
 - **WHEN** 日志写入因权限、日期或存储失败而未提交
-- **THEN** 不用未保存内容触发报告，不返回原文保存成功
+- **THEN** 不用未保存内容投递报告，不返回原文保存成功
+
+#### Scenario: 保存不等待模型
+- **WHEN** 原文已提交且后台任务投递成功
+- **THEN** HTTP 在模型调用完成前返回 `saved=true` 与 `generation.accepted=true/state=IN_PROGRESS`，不返回本次报告内容
+
+#### Scenario: 队列拒绝保留原文
+- **WHEN** 有界执行器拒绝后台任务
+- **THEN** `generation.accepted=false/state=FAILED`，日志原文仍可查询，不回滚保存结果
 
 ### Requirement: 日志不产生 AI 拆解的衍生记录
 日志模块 SHALL 将已保存的原文直接作为报告输入，SHALL NOT 调用 AI 对原文分条、拆解任务或生成衍生日志表记录。保留用户引用任务的能力 SHALL NOT 依赖 AI 拆解，也 SHALL NOT 使 AI 自动建立任务关联。
@@ -84,7 +98,7 @@
 - **THEN** 返回可识别的参数失败，不返回无边界的全部日志
 
 ### Requirement: 日志按业务日期提供绿墙聚合读数
-日志模块 SHALL 为管理端首页绿墙提供只读聚合：按服务端东八区业务日期统计每日的有效原文日志条数，一个业务日期对应一个聚合值，作为绿墙的真实来源。只计未逻辑删除且已保存原文的日志记录；同一创建人同一业务日期的多次改写 SHALL 只计一次（复用本规格「创建人 id、日期」唯一键），SHALL NOT 因改写增加计数。
+日志模块 SHALL 为管理端首页绿墙提供只读聚合：按配置业务时区的业务日期统计每日的有效原文日志条数，一个业务日期对应一个聚合值，作为绿墙的真实来源。只计未逻辑删除且已保存原文的日志记录；同一创建人同一业务日期的多次改写 SHALL 只计一次（复用本规格「创建人 id、日期」唯一键），SHALL NOT 因改写增加计数。
 
 聚合 SHALL 只覆盖当前操作者按 `backend--role-permission` 的 `jrnl` 查看准则可见的范围，SHALL NOT 用聚合值绕过或扩大日志查看范围；聚合读数 SHALL NOT 返回单条日志原文、创建人明细或任何可定位到个人的记录，也 SHALL NOT 为此新建统计表、汇总实体或缓存快照。
 
@@ -105,7 +119,7 @@
 - **THEN** 聚合值只反映该可见范围，不用公司口径的聚合绕过日志查看范围
 
 ### Requirement: 日志业务异常按统一错误族映射
-日志模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权日志。原文保存成功后的报告失败 SHALL 作为系统的独立结果标识，SHALL NOT 把已提交原文的保存结果改为失败。
+日志模块 SHALL 把本表可预期的失败映射到 `standard--backend-server-foundation` 的稳定错误码；权限不足 SHALL 被拒绝，且 SHALL NOT 通过错误细节枚举无权日志。原文保存成功后的报告失败 SHALL 作为独立的后台结果标识，SHALL NOT 把已提交原文的保存结果改为失败。
 
 #### Scenario: 日志失败按操作条件映射
 - **WHEN** 日志操作出现下表所列失败
@@ -117,7 +131,6 @@
 | `NOT_FOUND` | 404 | 按标识读取不存在的日志；创建人或被查询用户不存在 | 不暴露内部细节；不生成孤立日志 |
 | `FORBIDDEN` | 403 | 非管理员请求创建或改写他人日志；查看被拦截 | 拒绝且不保存原文、不触发报告；与不存在相区分，文案不枚举无权日志 |
 | `STATE_CONFLICT` | 409 | 修改或重写非当前业务日期的历史日志（含管理员请求）；跨日校验失败 | 「当前状态不允许」，历史原文与归属不变；同日同人的当天改写是成功幂等更新，不返回重复冲突 |
-| `AI_UPSTREAM_FAILED` | 502 | 原文保存成功后的报告生成失败（外部模型不可用或输出不合格） | 报告失败作为系统的独立结果标识，不把已保存原文的保存结果改为失败，也不回滚原文 |
 | `INTERNAL_ERROR` | 500 | 原文保存或事务提交失败 | 不返回堆栈或异常类名；不用未保存内容触发报告，不返回保存成功 |
 
 #### Scenario: 历史改写被拒且与不存在区分
@@ -129,8 +142,8 @@
 - **THEN** 更新同一条记录并返回成功，不返回 `STATE_CONFLICT`，也不产生第二条日志
 
 #### Scenario: 报告失败不改变原文保存结果
-- **WHEN** 原文已保存成功而随后的报告生成失败
-- **THEN** 报告失败按 `AI_UPSTREAM_FAILED` 作为独立结果反馈，原文保存结果仍为成功且原文可查询
+- **WHEN** 原文已保存成功而随后的后台报告生成失败
+- **THEN** 保存响应仍为 `saved=true`，报告失败由报告读取的 `lastAttempt=FAILED` 呈现，原文保存结果仍为成功且原文可查询
 
 #### Scenario: 原文保存失败不触发报告
 - **WHEN** 日志写入因权限、日期或存储原因未提交
@@ -138,7 +151,7 @@
 
 ## 边界与依赖
 
-用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `standard--backend-data-model-common`；物理字段、实体和仓储拆分遵循 `standard--backend-data-access`。业务时区须显式配置并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。绿墙按业务日期聚合的读取口径由本规格负责，管理端首页 `frontend--admin-home` 只引用该读数，聚合与分页判据引用 `standard--api-read-pattern`，不在日志表另建统计表。
+用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `standard--backend-data-model-common`；物理字段、实体和仓储拆分遵循 `standard--backend-data-access`。业务时区须由部署显式配置（默认 `+08:00`）并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。绿墙按业务日期聚合的读取口径由本规格负责，管理端首页 `frontend--admin-home` 只引用该读数，聚合与分页判据引用 `standard--api-read-pattern`，不在日志表另建统计表。
 
 ## CodeArts 关联
 

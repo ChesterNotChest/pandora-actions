@@ -1,0 +1,129 @@
+package com.pandora.server.services;
+
+import com.pandora.server.repositories.*;
+import com.pandora.server.requests.*;
+import com.pandora.server.schema.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.Clock;
+import java.util.*;
+
+@Service
+@Transactional
+public class GoalService {
+    private final GoalRepository goals;
+    private final GoalHomeRepository homes;
+    private final GoalHomeSlotRepository slots;
+    private final PermissionService permissions;
+    private final Clock clock;
+    public GoalService(GoalRepository goals, GoalHomeRepository homes, GoalHomeSlotRepository slots,
+                       PermissionService permissions, Clock clock) {
+        this.goals = goals; this.homes = homes; this.slots = slots;
+        this.permissions = permissions; this.clock = clock;
+    }
+    private void require(PermissionEvaluator.UserFact actor, PermissionOperation operation) {
+        permissions.require(actor, operation,
+                PermissionResource.goal, new PermissionEvaluator.ResourceFacts(null, List.of()));
+    }
+    private static GoalView view(Goal goal) {
+        return new GoalView(goal.getId(), goal.getContent(), goal.getCreatorId(), goal.getEditedAt(), goal.getState());
+    }
+    private static void content(String content) {
+        if (content == null || content.isBlank()) throw BusinessException.invalid("content", "原文不能为空");
+    }
+    private java.time.Instant now() {
+        return clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+    }
+    @Transactional(readOnly = true)
+    public GoalView get(PermissionEvaluator.UserFact actor, long id) {
+        require(actor, PermissionOperation.view);
+        return view(goals.findActive(id).orElseThrow(BusinessException::notFound));
+    }
+    @Transactional(readOnly = true)
+    public PageResult<GoalView> page(PermissionEvaluator.UserFact actor, GoalState state, int page, int size) {
+        require(actor, PermissionOperation.view);
+        if (page < 0) throw BusinessException.invalid("page", "页码不能为负数");
+        if (size < 1 || size > 100) throw BusinessException.invalid("size", "每页数量须为 1 至 100");
+        long total = goals.countActive(state);
+        List<GoalView> items = (long) page * size >= total ? List.of()
+                : goals.page(state, PageRequest.of(page, size));
+        return new PageResult<>(items, page, size, total,
+                ((long) page + 1) * size >= total);
+    }
+    @Transactional(readOnly = true)
+    public long count(PermissionEvaluator.UserFact actor) {
+        require(actor, PermissionOperation.view); return goals.countActive(null);
+    }
+    public GoalView create(PermissionEvaluator.UserFact actor, String content) {
+        require(actor, PermissionOperation.edit); content(content);
+        return view(goals.save(new Goal(content, actor.id(), now())));
+    }
+    public GoalView edit(PermissionEvaluator.UserFact actor, long id, String content) {
+        require(actor, PermissionOperation.edit); content(content);
+        Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+        goal.edit(content, now()); return view(goal);
+    }
+    private GoalHome lock(long revision) {
+        GoalHome home = homes.lockRoot();
+        if (home == null) throw new IllegalStateException("主页配置根缺失");
+        if (revision != home.getRevision()) throw BusinessException.conflict();
+        return home;
+    }
+    public GoalView archive(PermissionEvaluator.UserFact actor, long id, long revision) {
+        require(actor, PermissionOperation.edit);
+        GoalHome home = lock(revision);
+        Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+        if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
+        goal.archive(now()); remove(id); home.advance(); return view(goal);
+    }
+    public void disable(PermissionEvaluator.UserFact actor, long id, long revision) {
+        require(actor, PermissionOperation.edit);
+        GoalHome home = lock(revision);
+        Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+        goal.disable(now()); remove(id); home.advance();
+    }
+    private void remove(long id) {
+        List<GoalHomeSlot> ordered = slots.lockOrdered();
+        List<Long> remaining = ordered.stream().filter(s -> !s.isDisabled())
+                .map(GoalHomeSlot::getGoalId).filter(value -> value != id).toList();
+        assign(ordered, remaining);
+    }
+    private static void assign(List<GoalHomeSlot> ordered, List<Long> ids) {
+        if (ordered.size() != 10) throw new IllegalStateException("主页配置槽位缺失");
+        for (int i = 0; i < ordered.size(); i++) ordered.get(i).assign(i < ids.size() ? ids.get(i) : null);
+    }
+    public GoalHomeView configure(PermissionEvaluator.UserFact actor, long revision, List<Long> ids) {
+        require(actor, PermissionOperation.edit);
+        if (ids == null || ids.size() > 10 || new HashSet<>(ids).size() != ids.size()
+                || ids.stream().anyMatch(id -> id == null || id <= 0))
+            throw BusinessException.invalid("goalIds", "须选择最多十个互不重复的有效目标");
+        GoalHome home = lock(revision);
+        for (long id : ids) {
+            Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+            if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
+        }
+        assign(slots.lockOrdered(), ids); home.advance();
+        return homeView(home);
+    }
+    public GoalHomeView home(PermissionEvaluator.UserFact actor) {
+        require(actor, PermissionOperation.view);
+        // 与归档/删除共享根锁，保证读到同一已提交配置版本和目标状态。
+        GoalHome home = homes.lockRoot();
+        if (home == null) throw new IllegalStateException("主页配置根缺失");
+        return homeView(home);
+    }
+    private GoalHomeView homeView(GoalHome home) {
+        // Permission checks may already have established an older RR snapshot.
+        // Under the root lock, use current reads for both slots and their goals.
+        List<GoalView> views = new ArrayList<>();
+        for (GoalHomeSlot slot : slots.lockOrdered()) {
+            if (!slot.isDisabled()) {
+                Goal goal = goals.lockActive(slot.getGoalId()).orElseThrow(() -> new IllegalStateException("主页引用失效"));
+                if (goal.getState() != GoalState.IN_PROGRESS) throw new IllegalStateException("主页引用已归档目标");
+                views.add(view(goal));
+            }
+        }
+        return new GoalHomeView(home.getRevision(), views);
+    }
+}

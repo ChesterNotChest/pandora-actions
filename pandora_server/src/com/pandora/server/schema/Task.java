@@ -1,0 +1,154 @@
+package com.pandora.server.schema;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+
+/**
+ * 任务。
+ *
+ * <p>字段集合即表结构（{@code V16__task.sql}）。三处<b>刻意缺席</b>：
+ * <ul>
+ *   <li><b>来源</b> —— 由「创建者是谁」与「当前用户是谁」派生，不是任务的固有属性。
+ *       同一条上级派发的任务，对下级是「公司」、对上级本人是「个人」，
+ *       一列数据无法同时是这两个值。</li>
+ *   <li><b>进度</b> —— 进度以状态表达，不换算百分比。</li>
+ *   <li><b>优先级</b> —— 该概念与字段已废除。</li>
+ * </ul>
+ *
+ * <p>可写字段只有名称、详情与起止时间。状态、完成时间、创建者与创建时间
+ * <b>没有公开写入器</b>：状态只经
+ * {@code TaskRepository#updateStatusIfCurrent} 的条件更新流转，完成时间随之写入，
+ * 创建时间是不可变生命周期元数据。把这几条从类型上挡住，比在注释里写「不要改」可靠。
+ *
+ * <p>见 openspec/specs/backend--task/spec.md 与
+ * openspec/specs/standard--backend-data-model-common/spec.md。
+ */
+@Entity
+@Table(name = "task")
+public class Task {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "name", nullable = false, length = 200)
+    private String name;
+
+    @Column(name = "detail", columnDefinition = "TEXT")
+    private String detail;
+
+    @Column(name = "creator_id", nullable = false, updatable = false)
+    private Long creatorId;
+
+    @Column(name = "start_time", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant startTime;
+
+    @Column(name = "end_time", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant endTime;
+
+    @Column(name = "completed_time", columnDefinition = "DATETIME(3)")
+    private Instant completedTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 16)
+    private TaskStatus status;
+
+    /** 不可变生命周期元数据：首次持久化时由服务端时钟写入，此后不因编辑或改状态而变。 */
+    @Column(name = "created_time", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
+    private Instant createdTime;
+
+    /** 逻辑删除标记。全系统只做逻辑删除，本表不提供物理删除。 */
+    @Column(name = "disabled", nullable = false)
+    private boolean disabled;
+
+    /** JPA 用。业务代码请用 {@link #create}。 */
+    protected Task() {
+    }
+
+    private Task(String name, String detail, Long creatorId,
+                 Instant startTime, Instant endTime,
+                 TaskStatus status, Instant createdTime) {
+        this.name = name;
+        this.detail = detail;
+        this.creatorId = creatorId;
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.status = status;
+        this.createdTime = createdTime;
+        this.completedTime = null;
+        this.disabled = false;
+    }
+
+    /**
+     * 新建一条任务。
+     *
+     * <p>状态由调用方按创建者当前职位判定后给出 —— 那是一次业务判定，不属于数据形状。
+     * 完成时间一律为 {@code null}：新建的任务不可能已经完成。
+     */
+    public static Task create(String name, String detail, Long creatorId,
+                              Instant startTime, Instant endTime,
+                              TaskStatus status, Instant createdTime) {
+        return new Task(name, detail, creatorId, startTime, endTime, status, createdTime);
+    }
+
+    /** 修改名称、详情与起止时间。状态变更不走这里。 */
+    public void edit(String name, String detail, Instant startTime, Instant endTime) {
+        this.name = name;
+        this.detail = detail;
+        this.startTime = startTime;
+        this.endTime = endTime;
+    }
+
+    /** 逻辑删除：记录留在存储中，只标记为已停用。 */
+    public void disable() {
+        this.disabled = true;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getDetail() {
+        return detail;
+    }
+
+    public Long getCreatorId() {
+        return creatorId;
+    }
+
+    public Instant getStartTime() {
+        return startTime;
+    }
+
+    public Instant getEndTime() {
+        return endTime;
+    }
+
+    public Instant getCompletedTime() {
+        return completedTime;
+    }
+
+    public TaskStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedTime() {
+        return createdTime;
+    }
+
+    public boolean isDisabled() {
+        return disabled;
+    }
+}

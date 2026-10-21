@@ -1,0 +1,17 @@
+package com.pandora.server.services;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+/** 通过共享 CurrentActorPort 与 UserFactsPort 取得认证身份。 */
+@Component
+public class AuthenticatedCurrentOperatorProvider implements CurrentOperatorProvider {
+    private final PermissionService permissions;
+    public AuthenticatedCurrentOperatorProvider(PermissionService permissions) { this.permissions = permissions; }
+    @Override public UserFact currentOperator() {
+        var attributes = RequestContextHolder.getRequestAttributes();
+        String authorization = attributes instanceof ServletRequestAttributes request
+                ? request.getRequest().getHeader("Authorization") : null;
+        return permissions.currentActor(authorization);
+    }
+}

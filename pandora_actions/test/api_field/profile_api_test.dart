@@ -1,0 +1,238 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:pandora_actions/field/features/journal/api/journal_content_codec.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_draft.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.dart';
+import 'package:pandora_actions/field/features/profile/api/profile_api_repository.dart';
+import 'package:pandora_actions/field/features/profile/profile_models.dart';
+import 'package:pandora_actions/field/features/profile/profile_repository.dart';
+
+import 'support.dart';
+
+Map<String, Object?> detailJson({
+  String realName = '张三',
+  int? age = 30,
+  String? phone = '13800000000',
+  String? mbti = 'INTJ',
+}) => <String, Object?>{
+  'userId': 42,
+  'username': 'me',
+  'realName': realName,
+  'age': age,
+  'position': '部门老总',
+  'phone': phone,
+  'mbti': mbti,
+  'status': 'ENABLED',
+  'createdAt': '2026-01-01T00:00:00.000Z',
+  'updatedAt': '2026-10-01T00:00:00.000Z',
+};
+
+void main() {
+  test('profile 本人资料读取/字段修改/改密/当月工作量来自真实响应与日志引用', () async {
+    final String dayOne = JournalContentCodec.encode(
+      const JournalDraft(
+        body: '一天的日志正文',
+        references: <JournalTaskRef>[JournalTaskRef(taskId: '7', title: '任务七')],
+      ),
+    );
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      if (request.url.path == '/api/profile' && request.method == 'GET') {
+        return jsonResponse(detailJson());
+      }
+      if (request.url.path == '/api/profile' && request.method == 'PUT') {
+        final Map<String, dynamic> body =
+            jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['realName'], '李四');
+        expect(body['age'], 31);
+        expect(body['phone'], '13900000000');
+        expect(body['mbti'], 'ENFP');
+        return jsonResponse(
+          detailJson(
+            realName: '李四',
+            age: 31,
+            phone: '13900000000',
+            mbti: 'ENFP',
+          ),
+        );
+      }
+      if (request.url.path == '/api/profile/password') {
+        final Map<String, dynamic> body =
+            jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['currentPassword'], 'old-pass');
+        expect(body['newPassword'], 'new-pass');
+        return jsonResponse(null);
+      }
+      if (request.url.path == '/api/journals') {
+        expect(request.url.queryParameters['creatorId'], '42');
+        expect(request.url.queryParameters['start'], '2026-10-01');
+        expect(request.url.queryParameters['end'], '2026-10-31');
+        return jsonResponse(<String, Object?>{
+          'items': <Object?>[
+            <String, Object?>{
+              'id': 71,
+              'content': dayOne,
+              'creatorId': 42,
+              'date': '2026-10-02',
+            },
+            <String, Object?>{
+              'id': 72,
+              'content': '普通原文',
+              'creatorId': 42,
+              'date': '2026-10-05',
+            },
+          ],
+          'page': 0,
+          'size': 100,
+          'total': 2,
+          'last': true,
+        });
+      }
+      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final ProfileApiRepository repository = ProfileApiRepository(api);
+
+    final ProfileUser user = await repository.readOwnProfile();
+    expect(user.id, '42');
+    expect(user.name, '张三');
+    expect(user.positionName, '部门老总');
+
+    final ProfileUser updated = await repository.updateOwnProfile(
+      const ProfileDraft(
+        name: ' 李四 ',
+        ageText: '31',
+        phone: ' 13900000000 ',
+        mbti: 'enfp',
+      ),
+    );
+    expect(updated.name, '李四');
+    expect(updated.age, 31);
+    expect(updated.mbti, 'ENFP');
+
+    await repository.changeOwnPassword(
+      const ProfilePasswordChange(
+        currentPassword: 'old-pass',
+        newPassword: 'new-pass',
+      ),
+    );
+
+    final ProfileMonthlyStats stats = await repository.readMonthlyStats(
+      const ProfileMonth(2026, 10),
+    );
+    expect(stats.activeDayCount, 2);
+    expect(stats.savedDays, <int>{2, 5});
+    expect(stats.workloadTaskCount, 1);
+    expect(stats.referencedTaskIds, <String>{'7'});
+    expect(stats.workloadAvailable, isTrue);
+
+    expect(
+      harness.requests.every(
+        (r) => r.headers['Authorization'] == 'Bearer test-token',
+      ),
+      isTrue,
+    );
+  });
+
+  test('profile 留空电话/MBTI 提交空串清除，年龄留空提交 null 并回读保留值', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/profile');
+      final Map<String, dynamic> body =
+          jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['realName'], '张三');
+      expect(body.containsKey('age'), isTrue);
+      expect(body['age'], isNull, reason: '年龄留空以 null 表达保留，不能造 0 哨兵');
+      expect(body['phone'], '', reason: '电话清空必须发空串；null 会被后端当成保留');
+      expect(body['mbti'], '', reason: 'MBTI 清空必须发空串；null 会被后端当成保留');
+      return jsonResponse(detailJson(age: 30, phone: null, mbti: null));
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final ProfileApiRepository repository = ProfileApiRepository(api);
+
+    final ProfileUser updated = await repository.updateOwnProfile(
+      const ProfileDraft(name: '张三', ageText: '', phone: '', mbti: ''),
+    );
+
+    expect(updated.age, 30, reason: '服务端保留了原年龄，页面应回读 30');
+    expect(updated.phone, isNull);
+    expect(updated.mbti, isNull);
+    expect(harness.requests.length, 1, reason: '清空不应被旧防卫挡下，也不应额外读取一次资料');
+  });
+
+  test('profile 服务端字段错误映射到应用层字段，不丢掉年龄/电话/MBTI', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness(
+      (http.Request request) async => errorResponse(
+        400,
+        code: 'VALIDATION_FAILED',
+        message: '请求参数校验失败',
+        fields: <String, String>{
+          'realName': '姓名不能为空',
+          'age': '年龄取值非法',
+          'phone': '电话号码过长',
+          'mbti': 'MBTI 需为十六型之一',
+        },
+      ),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final ProfileApiRepository repository = ProfileApiRepository(api);
+
+    await expectLater(
+      repository.updateOwnProfile(
+        const ProfileDraft(
+          name: '张三',
+          ageText: '999',
+          phone: '13800000000',
+          mbti: 'INTJ',
+        ),
+      ),
+      throwsA(
+        isA<ProfileFailure>()
+            .having(
+              (ProfileFailure f) => f.fieldErrors.keys,
+              'fieldErrors keys',
+              containsAll(<String>['name', 'age', 'phone', 'mbti']),
+            )
+            .having(
+              (ProfileFailure f) => f.fieldErrors['name'],
+              'name error',
+              '姓名不能为空',
+            ),
+      ),
+    );
+  });
+
+  test('profile 重置密码错误映射为领域失败，不把 401 当成功', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness(
+      (http.Request request) async =>
+          errorResponse(401, code: 'UNAUTHENTICATED', message: '当前密码不正确'),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final ProfileApiRepository repository = ProfileApiRepository(api);
+
+    await expectLater(
+      repository.changeOwnPassword(
+        const ProfilePasswordChange(
+          currentPassword: 'bad',
+          newPassword: 'new-pass',
+        ),
+      ),
+      throwsA(
+        isA<ProfileFailure>().having(
+          (ProfileFailure f) => f.kind,
+          'kind',
+          ProfileFailureKind.unauthenticated,
+        ),
+      ),
+    );
+  });
+}

@@ -1,0 +1,202 @@
+package com.pandora.server.requests;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * 用户模块的请求与响应形状。
+ *
+ * <p>形状与实体分开：实体字段增删不直接改接口契约，接口要什么由这里的
+ * 记录一对一表达。
+ *
+ * <p><b>任何形状里都没有口令</b> —— 不含明文、不含散列。唯一的例外是
+ * 建立人员与管理员重置完成时的「一次性交付」，它是独立动作
+ * （{@link InitialPasswordDelivered}），不是资料读取形状的一部分。
+ */
+public final class UserDtos {
+
+    private UserDtos() {
+        // 形状容器，不实例化。
+    }
+
+    /**
+     * 录入人员。
+     *
+     * <p><b>不接收口令</b>：初始密码由系统生成，请求里携带的任何密码值
+     * 一律不采用 —— 与其收下再丢弃，不如根本不收。
+     *
+     * @param username 登录名，唯一
+     * @param realName 姓名
+     * @param age      年龄，可空
+     * @param position 职位名（管理员 / 创始人 / 部门老总 / 团队长 / 员工）
+     * @param phone    电话号码，按文本保存
+     * @param mbti     MBTI 类型，十六型之一，可空
+     */
+    public record CreateRequest(
+            String username,
+            @Schema(maxLength = 64, description = "姓名，必填；trim 后最多 64 个 Unicode 字符")
+            String realName,
+            @Schema(minimum = "0", maximum = "150", description = "年龄，可空；提供时须为 0–150 的整数")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
+            Integer age,
+            String position,
+            @Schema(maxLength = 32, description = "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符")
+            String phone,
+            @Schema(maxLength = 4, description = "MBTI 十六型之一，可空")
+            String mbti
+    ) {
+    }
+
+    /**
+     * 管理员变更人员资料。
+     *
+     * <p>不含登录名（登录名是身份，不改）、不含口令（口令走重置，见
+     * 「管理员以独立授权重置他人密码」）、不含归属（归属由关系模块负责）。
+     *
+     * @param realName 姓名
+     * @param age      年龄；缺省/null 保持原年龄
+     * @param position 职位名
+     * @param phone    电话号码；空串/空白清除，缺省/null 保持
+     * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
+     */
+    public record UpdateRequest(
+            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
+            String realName,
+            @Schema(minimum = "0", maximum = "150",
+                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
+            Integer age,
+            String position,
+            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
+            String phone,
+            @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
+            String mbti
+    ) {
+    }
+
+    /**
+     * 本人变更自己的资料。
+     *
+     * <p>本人能改的比管理员少一档：<b>职位不在其中</b>。给自己升职这件事
+     * 不该由本人资料修改接口完成。
+     *
+     * @param realName 姓名
+     * @param age      年龄；缺省/null 保持原年龄
+     * @param phone    电话号码；空串/空白清除，缺省/null 保持
+     * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
+     */
+    public record SelfUpdateRequest(
+            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
+            String realName,
+            @Schema(minimum = "0", maximum = "150",
+                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
+            @JsonDeserialize(using = StrictAgeDeserializer.class)
+            Integer age,
+            @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
+            String phone,
+            @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
+            String mbti
+    ) {
+    }
+
+    /**
+     * 人员列表的摘要。
+     *
+     * <p>字段按人员管理场景挑：识别一个人、并在列表里选中他需要什么。
+     * 因此有登录名、姓名、职位、在岗状态与电话；不含时间戳与归属明细。
+     *
+     * @param userId   用户 id，与详情一致
+     * @param username 登录名
+     * @param realName 姓名
+     * @param age      年龄
+     * @param position 职位名
+     * @param phone    电话号码
+     * @param mbti     MBTI
+     * @param status   在岗状态（ENABLED / DISABLED）
+     */
+    public record Summary(
+            Long userId,
+            String username,
+            String realName,
+            Integer age,
+            String position,
+            String phone,
+            String mbti,
+            String status
+    ) {
+    }
+
+    /**
+     * 人员详情。
+     *
+     * <p>比摘要多的是这一场景需要的说明性内容：记录何时建立、何时最后
+     * 变更。仍不含口令。
+     *
+     * @param userId    用户 id，与列表一致
+     * @param username  登录名
+     * @param realName  姓名
+     * @param age       年龄
+     * @param position  职位名
+     * @param phone     电话号码
+     * @param mbti      MBTI
+     * @param status    在岗状态
+     * @param departments 有效部门归属；无归属时为空数组
+     * @param teams       有效团队归属；无归属时为空数组
+     * @param createdAt 建立时间
+     * @param updatedAt 最后变更时间
+     */
+    public record Detail(
+            Long userId,
+            String username,
+            String realName,
+            Integer age,
+            String position,
+            String phone,
+            String mbti,
+            String status,
+            List<DepartmentSummary> departments,
+            List<TeamSummary> teams,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+    }
+
+    /**
+     * 新口令的一次性交付。
+     *
+     * <p>只在建立人员与管理员重置完成时出现一次。交付后不再可读出，
+     * 也不写入日志与指标；列表与详情里永远没有它。
+     *
+     * @param userId          用户 id
+     * @param username        登录名，便于建立者交付
+     * @param initialPassword 系统刚生成的口令
+     */
+    public record InitialPasswordDelivered(
+            Long userId,
+            String username,
+            String initialPassword
+    ) {
+
+        /**
+         * 一次性口令不得经默认 record {@code toString()} 进入 DEBUG 响应日志。
+         * JSON 交付仍使用 record 组件名，不受此覆写影响。
+         */
+        @Override
+        public String toString() {
+            return "InitialPasswordDelivered(userId=" + userId
+                    + ", username=" + username
+                    + ", initialPassword=<redacted>)";
+        }
+    }
+
+    /**
+     * 在岗人数。
+     *
+     * @param activeCount 当前在岗且可查看的人员数，已排除 DISABLED
+     */
+    public record ActiveCount(long activeCount) {
+    }
+}

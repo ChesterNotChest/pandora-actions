@@ -1,0 +1,594 @@
+package com.pandora.server.services;
+
+import com.pandora.server.ports.UserAffiliationFacts;
+import com.pandora.server.ports.UserDepartureRelationsPort;
+import com.pandora.server.ports.UserLifecycleLockPort;
+import com.pandora.server.repositories.UserRepository;
+import com.pandora.server.requests.PageResult;
+import com.pandora.server.requests.UserDtos;
+import com.pandora.server.requests.UserListRow;
+import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.PermissionOperation;
+import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.Position;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.User;
+import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
+import com.pandora.server.services.PermissionEvaluator.UserFact;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * 人员生命周期：录入、变更、离职、在岗计数，以及资料的读取与口令维护。
+ *
+ * <h2>越权判定不在本模块</h2>
+ *
+ * <p>「谁能看谁、谁能改谁」由权限矩阵（{@code role_permission}）决定，
+ * 本模块只在调用点向 {@link PermissionService} 问一句，<b>不自己写
+ * 「是不是管理员」这类分支</b> —— 矩阵改一格，这里不用改代码。
+ *
+ * <p>矩阵之外还有一条本模块自己的限制：<b>人员新增与离职限管理员</b>，
+ * 见 {@code backend--user}；它不随矩阵取值放宽。
+ *
+ * <h2>离职不是删除</h2>
+ *
+ * <p>离职把 {@code status} 置为 {@link AccountStatus#DISABLED}，记录连同他
+ * 的历史一起留下 —— 历史任务、日志与报告都挂在这个用户上，删了人就断了线。
+ *
+ * <h2>本人改不了自己的职位</h2>
+ *
+ * <p>资料修改接口对非管理员开放到「改自己」为止，但<b>职位不在可改字段
+ * 内</b>：给自己升职不该由资料修改完成。这条在 {@link #update} 里显式拦。
+ *
+ * <h2>职位变更不得击穿组织上限或负责人精确职位</h2>
+ *
+ * <p>管理员可以改职位，但新职位若让该用户现有的普通成员关系超过上限，或
+ * 与现任部门/团队负责人的精确职位不符，整个请求按
+ * {@code VALIDATION_FAILED(position)} 拒绝，资料与关系一个都不写。判定由组织
+ * 模块的窄只读事实完成，本类不复制规则，也不自动摘除负责人关系。
+ *
+ * <h2>MBTI 是十六型闭集</h2>
+ *
+ * <p>先规范化为大写，再要求属于十六型；不再使用「四个大写字母」这种会把
+ * {@code ABCD}、{@code EEEE} 放过去的弱校验。
+ */
+@Service
+public class UserService {
+
+    /** 列表页大小上限：防止一次把整张表拉出来。 */
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final int MAX_AGE = 150;
+
+    /** 姓名上限按 trim 后的 Unicode 代码点计，和 JSON Schema maxLength 对齐。 */
+    private static final int MAX_NAME_CODE_POINTS = 64;
+
+    /** 电话号码上限按 trim 后的 Unicode 代码点计。 */
+    private static final int MAX_PHONE_CODE_POINTS = 32;
+
+    /** 十六型 MBTI 的规范大写集合；未列入的四个字母组合一律拒绝。 */
+    private static final Set<String> MBTI_TYPES = Set.of(
+            "ISTJ", "ISFJ", "INFJ", "INTJ",
+            "ISTP", "ISFP", "INFP", "INTP",
+            "ESTP", "ESFP", "ENFP", "ENTP",
+            "ESTJ", "ESFJ", "ENFJ", "ENTJ");
+
+    private final UserRepository userRepository;
+    private final PermissionService permissions;
+    private final SessionRevocation sessions;
+    private final UserAffiliationFacts affiliationFacts;
+    private final UserLifecycleLockPort lifecycleLock;
+    private final UserDepartureRelationsPort departureRelations;
+
+    public UserService(UserRepository userRepository, PermissionService permissions,
+                       SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
+                       UserLifecycleLockPort lifecycleLock,
+                       UserDepartureRelationsPort departureRelations) {
+        this.userRepository = userRepository;
+        this.permissions = permissions;
+        this.sessions = sessions;
+        this.affiliationFacts = affiliationFacts;
+        this.lifecycleLock = lifecycleLock;
+        this.departureRelations = departureRelations;
+    }
+
+    /**
+     * 人员列表（无内容关键词）。
+     *
+     * <p>保留既有签名供既有调用；实际读取委托给带关键词的重载。
+     *
+     * @param actor  操作者
+     * @param page   页码，从 0 起
+     * @param size   页大小
+     * @param status 在职状态筛选；缺省只看在岗
+     * @return 分页摘要
+     */
+    @Transactional(readOnly = true)
+    public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size, String status) {
+        return list(actor, page, size, status, null);
+    }
+
+    /**
+     * 人员列表：状态筛选与内容关键词搜索。
+     *
+     * <p>关键词在姓名、登录名、电话三个字段之间 OR；与状态、查看权限、逻辑删除
+     * 条件 AND。关键词先 trim，缺省/空白不限制内容；{@code %}/{@code _} 由
+     * {@link #escapeLike(String)} 转成字面量，不进入正则或通配符语义。
+     *
+     * <p>列表只取摘要投影 {@link UserListRow}，不把完整用户实体载入持久化上下文。
+     *
+     * @param actor   操作者
+     * @param page    页码，从 0 起
+     * @param size    页大小
+     * @param status  状态筛选：ENABLED、DISABLED 或 ALL；缺省 ENABLED
+     * @param keyword 内容关键词；缺省/空白不限制
+     * @return 分页摘要
+     */
+    @Transactional(readOnly = true)
+    public PageResult<UserDtos.Summary> list(UserFact actor, int page, int size,
+                                             String status, String keyword) {
+        StatusFilter filter = parseStatusFilter(status);
+        // 集合读取用与详情同一个资源准则；矩阵里 user 的 view 是「完全放行」，
+        // 但判定仍走矩阵，不在代码里写死「所有人都能看」。
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
+                ResourceFacts.ownedBy(actor));
+
+        String content = keyword == null ? "" : keyword.trim();
+        PageRequest request = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
+                // 排序以主键兜底：同一职位的人很多，只按职位排会让跨页顺序漂移。
+                Sort.by(Sort.Direction.ASC, "id"));
+        Page<UserListRow> found = userRepository.findByStatusFilterAndKeyword(
+                filter.allStatuses(), filter.status(), escapeLike(content), request);
+        return PageResult.of(found.getContent().stream().map(UserService::toSummary).toList(),
+                request.getPageNumber(), request.getPageSize(), found.getTotalElements());
+    }
+
+    /**
+     * 人员详情。
+     *
+     * @param actor  操作者
+     * @param userId 目标用户
+     * @return 详情
+     */
+    @Transactional(readOnly = true)
+    public UserDtos.Detail detail(UserFact actor, Long userId) {
+        User target = requireExisting(userId);
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
+                ResourceFacts.ownedBy(factOf(target)));
+        // 目标存在与查看权限都已通过，才读取组织归属，避免用 403/404 差异泄露关系。
+        return toDetail(target, affiliationFacts.find(target.getId()));
+    }
+
+    /**
+     * 录入人员，并一次性交付系统生成的初始密码。
+     *
+     * <p>请求里若带了任何密码值，一律不采纳 —— 录入接口根本不接收密码字段。
+     *
+     * @param actor   操作者
+     * @param request 录入请求
+     * @return 一次性交付的初始密码
+     */
+    @Transactional
+    public UserDtos.InitialPasswordDelivered create(UserFact actor, UserDtos.CreateRequest request) {
+        requireAdministrator(actor);
+
+        String username = requireText(request.username(), "username", "登录名不能为空");
+        if (userRepository.existsByUsername(username)) {
+            // 登录名是已明确的唯一键，重复就是写入冲突，不是校验失败。
+            throw BusinessException.conflict();
+        }
+
+        Position position = parsePosition(request.position());
+        String realName = requireName(request.realName());
+        Integer age = validateAge(request.age());
+        String mbti = normalizeMbti(request.mbti());
+        String phone = validatePhone(request.phone());
+
+        User user = new User(username, realName, position);
+        user.setAge(age);
+        user.setPhone(phone);
+        user.setMbti(mbti);
+
+        String initialPassword = PasswordPolicy.generateInitial();
+        // 明文只交到这里为止：仓储入口负责散列，之后再也读不出来。
+        User saved = userRepository.saveWithPassword(user, initialPassword);
+        return new UserDtos.InitialPasswordDelivered(saved.getId(), saved.getUsername(), initialPassword);
+    }
+
+    /**
+     * 变更人员资料（管理端使用）。
+     *
+     * <p>矩阵里 {@code user} 的 {@code edit} 对管理员是「完全放行」，其余职位是
+     * 「自己」，因此非管理员只能改自己；<b>并且任何人都不能借这个接口给自己或
+     * 他人改职位</b> —— 只有管理员可以改职位。
+     *
+     * <p>留空语义保持既有可空合同：{@code phone}/{@code mbti} 空串清除，字段
+     * 缺省或 {@code null} 保持；{@code age} 是数值字段，缺省或 {@code null}
+     * 保持原年龄，不以空串或哨兵值清空。
+     *
+     * @param actor   操作者
+     * @param userId  目标用户
+     * @param request 变更请求
+     * @return 变更后的详情
+     */
+    @Transactional
+    public UserDtos.Detail update(UserFact actor, Long userId, UserDtos.UpdateRequest request) {
+        lockUser(userId);
+        User target = requireExisting(userId);
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
+                ResourceFacts.ownedBy(factOf(target)));
+
+        // 先完成全部校验，再写实体：字段非法或组织兼容性不满足时，不能留下
+        // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
+        Position wanted = request.position() == null ? null : parsePosition(request.position());
+        boolean positionChanged = wanted != null && wanted != target.getPosition();
+        if (wanted != null) {
+            if (actor.role() != Role.ADMIN && positionChanged) {
+                throw BusinessException.forbidden();
+            }
+            if (positionChanged
+                    && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
+                throw BusinessException.invalid("position",
+                        "该职位与已有组织归属（成员上限或负责人精确职位）不兼容，"
+                                + "请先移除不兼容的部门或团队归属");
+            }
+        }
+        String realName = request.realName() == null ? null : requireName(request.realName());
+        Integer age = request.age() == null ? null : validateAge(request.age());
+        String phone = request.phone() == null ? null : validatePhone(request.phone());
+        String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
+        if (wanted != null) {
+            target.setPosition(wanted);
+        }
+        if (request.realName() != null) {
+            target.setRealName(realName);
+        }
+        if (request.age() != null) {
+            target.setAge(age);
+        }
+        if (request.phone() != null) {
+            target.setPhone(phone);
+        }
+        if (request.mbti() != null) {
+            target.setMbti(mbti);
+        }
+        UserDtos.Detail saved = toDetail(userRepository.save(target));
+        if (positionChanged) {
+            // 仍在用户行锁事务内：按当前权限矩阵重算该用户的关系可见性。
+            // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
+            departureRelations.reconcileViewRelationsAfterPositionChange(userId);
+        }
+        return saved;
+    }
+
+    /**
+     * 本人变更自己的资料。
+     *
+     * <p>可改字段比管理端少一个「职位」。归属关系不在这里 ——
+     * 归属由关系模块负责，改资料不会碰它。
+     *
+     * @param actor   操作者本人
+     * @param request 变更请求
+     * @return 变更后的详情
+     */
+    @Transactional
+    public UserDtos.Detail updateSelf(UserFact actor, UserDtos.SelfUpdateRequest request) {
+        lockUser(actor.id());
+        User target = requireExisting(actor.id());
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
+                ResourceFacts.ownedBy(factOf(target)));
+
+        String realName = request.realName() == null ? null : requireName(request.realName());
+        Integer age = request.age() == null ? null : validateAge(request.age());
+        String phone = request.phone() == null ? null : validatePhone(request.phone());
+        String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
+        if (request.realName() != null) {
+            target.setRealName(realName);
+        }
+        if (request.age() != null) {
+            target.setAge(age);
+        }
+        if (request.phone() != null) {
+            target.setPhone(phone);
+        }
+        if (request.mbti() != null) {
+            target.setMbti(mbti);
+        }
+        return toDetail(userRepository.save(target));
+    }
+
+    /**
+     * 办理离职：置 {@code DISABLED}，记录保留，并撤销目标的全部会话。
+     *
+     * <p>停用后即使还有旧凭据，认证模块也会在每次请求按当前状态拒绝；
+     * 这里再显式撤销一次，避免旧凭据在状态生效前继续被重试。
+     *
+     * <p>离职是一次事务内的完整清理：在用户行锁之后调用组织窄命令，停用该用户的
+     * 部门成员关系、物理删除有效团队成员关系、清空其负责的部门/团队负责人引用，
+     * 用户、部门、团队记录保留。任一步失败整体回滚，用户状态与全部组织引用回到
+     * 办理前。重复离职会再次清理遗留引用，但不会复活已停用关系。
+     *
+     * @param actor  操作者
+     * @param userId 目标用户
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void disable(UserFact actor, Long userId) {
+        requireAdministrator(actor);
+        lockUser(userId);
+        User target = requireExisting(userId);
+
+        if (target.getStatus() != AccountStatus.DISABLED) {
+            target.setStatus(AccountStatus.DISABLED);
+            userRepository.save(target);
+        }
+        // 仍在同一事务内，用户行锁由本用例持有到提交/回滚；组织侧只做清理事实。
+        departureRelations.cascadeDeparture(target.getId());
+        sessions.revokeAllOf(target.getId());
+    }
+
+    /**
+     * 在岗人数。
+     *
+     * <p>排除 {@code DISABLED}：离职的人不该还算在岗。查询失败时抛错而不是
+     * 返回 0 —— 把「查不到」显示成「零人」会让人以为公司没人了。
+     *
+     * @param actor 操作者
+     * @return 在岗人数
+     */
+    @Transactional(readOnly = true)
+    public UserDtos.ActiveCount activeCount(UserFact actor) {
+        permissions.require(actor, PermissionOperation.view, PermissionResource.user,
+                ResourceFacts.ownedBy(actor));
+        return new UserDtos.ActiveCount(userRepository.countByStatus(AccountStatus.ENABLED));
+    }
+
+    /**
+     * 本人改密：先核验当前口令，再按口令策略收新口令。
+     *
+     * <p>核验失败与「没有这个人」给同一个答案（401）—— 两句话不一样，就等于
+     * 告诉对方这个登录名在不在。
+     *
+     * <p>改密成功后撤销该用户的全部会话：旧凭据不该在旧口令已失效后继续
+     * 通行。当前这次请求的响应仍会正常返回；客户端据此清除本机登录态。
+     *
+     * @param actor           操作者本人
+     * @param currentPassword 当前口令
+     * @param newPassword     新口令
+     */
+    @Transactional
+    public void changeOwnPassword(UserFact actor, String currentPassword, String newPassword) {
+        lockUser(actor.id());
+        User target = requireExisting(actor.id());
+        if (!passwordMatches(target, currentPassword)) {
+            throw ApiErrors.unauthenticated();
+        }
+        PasswordPolicy.requireAcceptable(newPassword);
+        // 不经手散列：明文只交给仓储的入口。
+        userRepository.saveWithPassword(target, newPassword);
+        sessions.revokeAllOf(target.getId());
+    }
+
+    /**
+     * 管理员重置他人口令：新口令在本次响应里交付一次，之后读不出来。
+     *
+     * @param actor        操作者
+     * @param targetUserId 目标用户
+     * @return 一次性交付的新口令
+     */
+    @Transactional
+    public UserDtos.InitialPasswordDelivered resetPassword(UserFact actor, Long targetUserId) {
+        requireAdministrator(actor);
+        lockUser(targetUserId);
+        User target = requireExisting(targetUserId);
+
+        String newPassword = PasswordPolicy.generateInitial();
+        userRepository.saveWithPassword(target, newPassword);
+        // 管理员接管账号后，旧口令留下的会话没有理由继续通行。
+        sessions.revokeAllOf(target.getId());
+        return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
+    }
+
+    /**
+     * 人员新增与离职限管理员 —— 本模块自己的限制，不随矩阵放宽。
+     *
+     * @param actor 操作者
+     */
+    private static void requireAdministrator(UserFact actor) {
+        if (actor.role() != Role.ADMIN) {
+            throw BusinessException.forbidden();
+        }
+    }
+
+    private static UserFact factOf(User user) {
+        return new UserFact(user.getId(), user.getPosition().role());
+    }
+
+    private boolean passwordMatches(User user, String rawPassword) {
+        try {
+            return userRepository.passwordMatches(user, rawPassword);
+        } catch (RuntimeException rejected) {
+            return false;
+        }
+    }
+
+    /**
+     * 在读取目标前先取用户行锁；不存在用户时 port 按空锁处理，仍由后面的
+     * {@link #requireExisting(Long)} 做 404 判断，不用锁结果推断存在性。
+     */
+    private void lockUser(Long userId) {
+        if (userId == null) {
+            throw BusinessException.invalid("userId", "用户标识不能为空");
+        }
+        lifecycleLock.lock(userId);
+    }
+
+    private User requireExisting(Long userId) {
+        if (userId == null) {
+            throw BusinessException.invalid("userId", "用户标识不能为空");
+        }
+        return userRepository.findById(userId)
+                .orElseThrow(() -> ApiErrors.notFound("目标用户不存在"));
+    }
+
+    /**
+     * 把关键词中的 LIKE 元字符转成字面量。
+     *
+     * <p>查询固定使用 {@code escape '!'}。先转义转义符本身，再转义 {@code %} 与
+     * {@code _}，避免二次替换把刚加上的转义符再转一遍。关键词不含这些字符时原样返回。
+     */
+    private static String escapeLike(String keyword) {
+        return keyword.replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+    }
+
+    /**
+     * 解析状态筛选。缺省/空白保持既有语义为 ENABLED；ALL 表示两种状态同查。
+     */
+    private static StatusFilter parseStatusFilter(String status) {
+        if (status == null || status.isBlank()) {
+            return new StatusFilter(false, AccountStatus.ENABLED);
+        }
+        String normalized = status.trim().toUpperCase(Locale.ROOT);
+        if ("ALL".equals(normalized)) {
+            return new StatusFilter(true, AccountStatus.ENABLED);
+        }
+        try {
+            return new StatusFilter(false, AccountStatus.valueOf(normalized));
+        } catch (IllegalArgumentException ex) {
+            throw BusinessException.invalid("status",
+                    "在岗状态取值非法，允许 ENABLED、DISABLED 或 ALL");
+        }
+    }
+
+    private record StatusFilter(boolean allStatuses, AccountStatus status) {
+    }
+
+    private static Position parsePosition(String position) {
+        if (position == null || position.isBlank()) {
+            throw BusinessException.invalid("position", "职位不能为空");
+        }
+        try {
+            return Position.ofLabel(position.trim());
+        } catch (IllegalArgumentException ex) {
+            throw BusinessException.invalid("position", "职位取值非法");
+        }
+    }
+
+    private static String requireText(String value, String field, String reason) {
+        if (value == null || value.isBlank()) {
+            throw BusinessException.invalid(field, reason);
+        }
+        return value.trim();
+    }
+
+    /**
+     * 校验姓名：必填；trim 后按 Unicode 代码点不超过 64。
+     *
+     * <p>用 {@link String#codePointCount(int, int)} 而不是 {@link String#length()}，
+     * 与前端 runes、JSON Schema {@code maxLength} 的字符口径一致；emoji 不会因
+     * UTF-16 代理对多算一倍。
+     */
+    private static String requireName(String value) {
+        String trimmed = requireText(value, "realName", "姓名不能为空");
+        if (trimmed.codePointCount(0, trimmed.length()) > MAX_NAME_CODE_POINTS) {
+            throw BusinessException.invalid("realName", "姓名最多 64 个字符");
+        }
+        return trimmed;
+    }
+
+    private static Integer validateAge(Integer age) {
+        if (age == null) {
+            return null;
+        }
+        if (age < 0 || age > MAX_AGE) {
+            throw BusinessException.invalid("age", "年龄取值非法");
+        }
+        return age;
+    }
+
+    /**
+     * 归一化 MBTI。
+     *
+     * <p>空串按「未填写」处理；非空时先去除首尾空白并转成大写，再要求它属于
+     * 十六型集合。只检查「四个大写字母」会把 {@code ABCD}、{@code EEEE} 放过去，
+     * 因此这里以闭集判定，不依赖前端选择器。
+     */
+    private static String normalizeMbti(String mbti) {
+        if (mbti == null || mbti.isBlank()) {
+            return null;
+        }
+        String normalized = mbti.trim().toUpperCase(Locale.ROOT);
+        if (!MBTI_TYPES.contains(normalized)) {
+            throw BusinessException.invalid("mbti", "MBTI 需为十六型之一");
+        }
+        return normalized;
+    }
+
+    /**
+     * 校验电话号码。
+     *
+     * <p><b>不做整数转换</b>：前导零与国际区号必须原样留下。只挡控制字符与
+     * 超长，不规定号码的书写格式 —— 号码的格式千奇百怪，收紧了就会把人挡在
+     * 门外。
+     */
+    private static String validatePhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        // 只去掉空白，不在 trim 阶段悄悄吞掉控制字符；控制字符必须被显式拒绝。
+        String trimmed = phone.strip();
+        if (trimmed.codePointCount(0, trimmed.length()) > MAX_PHONE_CODE_POINTS) {
+            throw BusinessException.invalid("phone", "电话号码最多 32 个字符");
+        }
+        for (int i = 0; i < trimmed.length(); i++) {
+            if (Character.isISOControl(trimmed.charAt(i))) {
+                throw BusinessException.invalid("phone", "电话号码含有非法字符");
+            }
+        }
+        return trimmed;
+    }
+
+    private static UserDtos.Summary toSummary(UserListRow user) {
+        return new UserDtos.Summary(
+                user.id(),
+                user.username(),
+                user.realName(),
+                user.age(),
+                user.position() == null ? null : user.position().label(),
+                user.phone(),
+                user.mbti(),
+                user.status().name());
+    }
+
+    private UserDtos.Detail toDetail(User user) {
+        return toDetail(user, affiliationFacts.find(user.getId()));
+    }
+
+    private static UserDtos.Detail toDetail(User user, UserAffiliationFacts.Affiliations affiliations) {
+        return new UserDtos.Detail(
+                user.getId(),
+                user.getUsername(),
+                user.getRealName(),
+                user.getAge(),
+                user.getPosition() == null ? null : user.getPosition().label(),
+                user.getPhone(),
+                user.getMbti(),
+                user.getStatus().name(),
+                affiliations.departments(),
+                affiliations.teams(),
+                user.getCreatedAt(),
+                user.getUpdatedAt());
+    }
+}

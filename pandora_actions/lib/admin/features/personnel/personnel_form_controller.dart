@@ -1,0 +1,290 @@
+import 'package:flutter/foundation.dart';
+
+import 'personnel_models.dart';
+import 'personnel_repository.dart';
+import 'personnel_validation.dart';
+
+/// 表单模式。
+enum PersonnelFormMode {
+  /// 新增人员：初始密码由系统生成并一次性交付。
+  create('新建人员'),
+
+  /// 变更资料：表单内**不存在**新密码字段，服务端也不接受密码。
+  edit('编辑人员资料');
+
+  const PersonnelFormMode(this.title);
+
+  final String title;
+}
+
+/// 表单原始输入（未校验）。
+///
+/// **没有密码字段**：资料编辑不指定他人新密码；初始密码与重置密码都由系统生成。
+@immutable
+class PersonnelFormValues {
+  const PersonnelFormValues({
+    this.username = '',
+    this.name = '',
+    this.age = '',
+    this.position,
+    this.phone = '',
+    this.mbti,
+  });
+
+  /// 由既有记录回填（编辑模式）。年龄未填写时保持空输入。
+  factory PersonnelFormValues.from(Personnel personnel) => PersonnelFormValues(
+    username: personnel.username,
+    name: personnel.name,
+    age: personnel.age?.toString() ?? '',
+    position: personnel.position,
+    phone: personnel.phone,
+    mbti: personnel.mbti,
+  );
+
+  final String username;
+  final String name;
+  final String age;
+  final PositionName? position;
+  final String phone;
+  final MbtiType? mbti;
+
+  PersonnelFormValues copyWith({
+    String? username,
+    String? name,
+    String? age,
+    PositionName? position,
+    bool clearPosition = false,
+    String? phone,
+    MbtiType? mbti,
+    bool clearMbti = false,
+  }) {
+    return PersonnelFormValues(
+      username: username ?? this.username,
+      name: name ?? this.name,
+      age: age ?? this.age,
+      position: clearPosition ? null : (position ?? this.position),
+      phone: phone ?? this.phone,
+      mbti: clearMbti ? null : (mbti ?? this.mbti),
+    );
+  }
+}
+
+/// 表单提交结果。
+@immutable
+class PersonnelFormResult {
+  const PersonnelFormResult.submitted(this.personnel, {this.credential});
+
+  /// 服务端返回的记录（新增或变更后）。
+  final Personnel personnel;
+
+  /// 新增时系统生成的初始密码 —— **仅此一次**，由调用方立即交付后丢弃。
+  final OneTimeCredential? credential;
+
+  /// 是否为新增结果（带初始密码）。
+  bool get isCreation => credential != null;
+}
+
+/// 人员表单控制器 —— 校验、提交中状态与失败呈现。
+///
+/// 责任边界：
+/// - 非管理员提交一律在客户端拦截（`FORBIDDEN`），且不调用 repository；
+///   服务端仍按 `backend--role-permission` 独立拒绝。
+/// - 同一动作不重复提交；提交失败保留输入、给出文字，不产生假成功。
+/// - 表单内没有密码字段，提交形状 [PersonnelDraft] 也没有密码参数。
+class PersonnelFormController extends ChangeNotifier {
+  PersonnelFormController({
+    required this.repository,
+    required this.access,
+    Personnel? editing,
+  }) : _editing = editing,
+       _values = editing == null
+           ? const PersonnelFormValues()
+           : PersonnelFormValues.from(editing);
+
+  /// 注入的数据端口（只读字段）。
+  final AdminPersonnelRepository repository;
+
+  /// 页面级权限事实（只读字段；服务端授权不受其影响）。
+  final PersonnelAccess access;
+
+  final Personnel? _editing;
+
+  PersonnelFormValues _values;
+  Map<PersonnelField, String> _fieldErrors = <PersonnelField, String>{};
+  PersonnelFailure? _failure;
+  bool _submitting = false;
+  bool _disposed = false;
+
+  /// 新建 / 编辑。
+  PersonnelFormMode get mode =>
+      _editing == null ? PersonnelFormMode.create : PersonnelFormMode.edit;
+
+  /// 是否编辑既有记录。
+  bool get isEditing => _editing != null;
+
+  /// 编辑对象的 id（新建时为 `null`）。
+  String? get editingUserId => _editing?.id;
+
+  /// 编辑对象的原记录（新建时为 `null`）。
+  Personnel? get editing => _editing;
+
+  /// 原始输入。
+  PersonnelFormValues get values => _values;
+
+  /// 字段级错误（本地校验或服务端 `VALIDATION_FAILED` 回填）。
+  Map<PersonnelField, String> get fieldErrors => _fieldErrors;
+
+  /// 单个字段的错误文字。
+  String? fieldError(PersonnelField field) => _fieldErrors[field];
+
+  /// 是否正在提交。
+  bool get isSubmitting => _submitting;
+
+  /// 最近一次失败。
+  PersonnelFailure? get failure => _failure;
+
+  /// 提交失败的统一文字（按钮不吞错误，这里给出可读文字）。
+  String? get submitError => _failure?.userMessage;
+
+  /// 是否允许提交（页面级权限事实）。
+  bool get canSubmit => access.canManageOthers;
+
+  /// 变更登录名（仅新增时使用）。
+  void updateUsername(String value) =>
+      _update(_values.copyWith(username: value), PersonnelField.username);
+
+  /// 变更姓名。
+  void updateName(String value) =>
+      _update(_values.copyWith(name: value), PersonnelField.name);
+
+  /// 变更年龄输入。留空在变更时保留原值，在新增时表示未填写。
+  void updateAge(String value) =>
+      _update(_values.copyWith(age: value), PersonnelField.age);
+
+  /// 变更职位。
+  void updatePosition(PositionName? value) => _update(
+    value == null
+        ? _values.copyWith(clearPosition: true)
+        : _values.copyWith(position: value),
+    PersonnelField.position,
+  );
+
+  /// 变更电话号码（原样文本，不做整数转换）。
+  void updatePhone(String value) =>
+      _update(_values.copyWith(phone: value), PersonnelField.phone);
+
+  /// 变更 MBTI；`null` 表示未填写。
+  void updateMbti(MbtiType? value) => _update(
+    value == null
+        ? _values.copyWith(clearMbti: true)
+        : _values.copyWith(mbti: value),
+    PersonnelField.mbti,
+  );
+
+  /// 本地校验；返回是否通过。
+  bool validate() {
+    final errors = PersonnelValidation.validateForm(
+      name: _values.name,
+      age: _values.age,
+      position: _values.position,
+      phone: _values.phone,
+      mbti: _values.mbti,
+    );
+    if (!isEditing) {
+      final usernameError = PersonnelValidation.validateUsername(
+        _values.username,
+      );
+      if (usernameError != null) {
+        errors[PersonnelField.username] = usernameError;
+      }
+    }
+    _fieldErrors = errors;
+    _failure = null;
+    _notify();
+    return _fieldErrors.isEmpty;
+  }
+
+  /// 提交。
+  ///
+  /// 返回 `null` 表示失败（权限、校验或服务端失败）：调用方不得据此显示成功，
+  /// 也不得关闭「提交成功」之后的取消入口 —— 本类不产生任何假成功。
+  Future<PersonnelFormResult?> submit() async {
+    if (_submitting) return null;
+    if (!access.canManageOthers) {
+      _failure = const PersonnelFailure(PersonnelFailureKind.forbidden);
+      _notify();
+      return null;
+    }
+    if (!validate()) return null;
+
+    // 年龄可留空；变更时 null 由服务端保留原年龄（Q-117），新增时表示未填写。
+    // 职位是记录的身份事实，由 validate() 保证非空。
+    final int? age = PersonnelValidation.parseAge(_values.age);
+    final PositionName? position = _values.position;
+    if (position == null) return null;
+
+    final PersonnelDraft draft = PersonnelDraft(
+      username: isEditing ? '' : _values.username.trim(),
+      name: _values.name.trim(),
+      age: age,
+      position: position,
+      phone: _values.phone.trim(),
+      mbti: _values.mbti,
+    );
+
+    _submitting = true;
+    _failure = null;
+    _notify();
+    try {
+      if (_editing != null) {
+        final Personnel updated = await repository.updatePersonnel(
+          userId: _editing.id,
+          draft: draft,
+        );
+        return PersonnelFormResult.submitted(updated);
+      }
+      final PersonnelCreation creation = await repository.createPersonnel(
+        draft,
+      );
+      return PersonnelFormResult.submitted(
+        creation.personnel,
+        credential: creation.credential,
+      );
+    } on PersonnelFailure catch (failure) {
+      _failure = failure;
+      if (failure.fieldErrors.isNotEmpty) {
+        _fieldErrors = Map<PersonnelField, String>.from(failure.fieldErrors);
+      }
+      return null;
+    } on Object catch (_) {
+      _failure = const PersonnelFailure(PersonnelFailureKind.internalError);
+      return null;
+    } finally {
+      _submitting = false;
+      _notify();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _update(PersonnelFormValues values, PersonnelField field) {
+    _values = values;
+    if (_fieldErrors.containsKey(field)) {
+      final Map<PersonnelField, String> next = Map<PersonnelField, String>.from(
+        _fieldErrors,
+      );
+      next.remove(field);
+      _fieldErrors = next;
+    }
+    _failure = null;
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+}

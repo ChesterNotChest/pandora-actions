@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/admin/admin_app.dart';
+import 'package:pandora_actions/admin/shell/admin_login_gate.dart';
+import 'package:pandora_actions/admin/shell/admin_nav_rail.dart';
+import 'package:pandora_actions/admin/shell/admin_routes.dart';
+import 'package:pandora_actions/admin/shell/admin_session.dart';
+import 'package:pandora_actions/admin/shell/admin_work_area.dart';
+
+import 'support/admin_shell_test_support.dart';
+
+/// 管理端路由的深链、准入重定向与边界验证。
+void main() {
+  group('管理端路由', () {
+    testWidgets('未准入时深层地址被送回登录页而不是工作区', (tester) async {
+      final session = FakeAdminSessionPort(
+        initial: const AdminSessionSnapshot(
+          status: AdminAdmissionStatus.deniedNotEligible,
+          message: '当前职位不能登录管理端。',
+        ),
+      );
+
+      await pumpAdminApp(
+        tester,
+        session: session,
+        initialLocation: AdminRoutes.personnel,
+      );
+
+      expect(find.byType(AdminLoginGate), findsOneWidget);
+      expect(find.byType(AdminNavRail), findsNothing);
+      expect(find.byType(AdminWorkArea), findsNothing);
+      expect(find.text('测试页面：人员'), findsNothing);
+      expect(find.textContaining('当前职位不能登录管理端'), findsOneWidget);
+    });
+
+    testWidgets('已准入时访问 /login 回到首页', (tester) async {
+      await pumpAdminApp(
+        tester,
+        session: admittedSession(),
+        initialLocation: AdminRoutes.login,
+      );
+
+      expect(find.text('测试页面：首页'), findsOneWidget);
+      expect(find.byType(AdminNavRail), findsOneWidget);
+    });
+
+    testWidgets('登录成功后从登录页进入首页', (tester) async {
+      final session = FakeAdminSessionPort(
+        initial: const AdminSessionSnapshot(
+          status: AdminAdmissionStatus.unauthenticated,
+        ),
+      );
+
+      await pumpAdminApp(
+        tester,
+        session: session,
+        initialLocation: AdminRoutes.personnel,
+      );
+      expect(find.byType(AdminLoginGate), findsOneWidget);
+
+      session.emit(
+        AdminSessionSnapshot(
+          status: AdminAdmissionStatus.admitted,
+          principal: const AdminPrincipal(
+            userId: 'u-admin-1',
+            displayName: '管理员甲',
+            position: AdminPosition.administrator,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdminLoginGate), findsNothing);
+      expect(find.text('测试页面：首页'), findsOneWidget);
+    });
+
+    testWidgets('已准入时未知路径在工作区内显示未找到页面', (tester) async {
+      await pumpAdminApp(
+        tester,
+        session: admittedSession(),
+        initialLocation: '/not-a-page',
+      );
+
+      expect(find.byType(AdminNavRail), findsOneWidget);
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      expect(find.text('找不到该页面'), findsOneWidget);
+    });
+
+    testWidgets('未准入时未知路径不泄露工作区', (tester) async {
+      await pumpAdminApp(
+        tester,
+        session: FakeAdminSessionPort(
+          initial: const AdminSessionSnapshot(
+            status: AdminAdmissionStatus.unavailable,
+          ),
+        ),
+        initialLocation: '/not-a-page',
+      );
+
+      expect(find.byType(AdminLoginGate), findsOneWidget);
+      expect(find.byType(AdminNavRail), findsNothing);
+      expect(find.text('找不到该页面'), findsNothing);
+    });
+
+    testWidgets('未连接适配器时报告登录不可用且不自动进入工作区', (tester) async {
+      // 默认端口：未接入后端适配器。
+      await tester.pumpWidget(const AdminApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdminLoginGate), findsOneWidget);
+      expect(find.byType(AdminNavRail), findsNothing);
+      expect(find.textContaining('管理端登录暂不可用'), findsOneWidget);
+    });
+
+    testWidgets('注入的共用登录界面替代默认登录视图', (tester) async {
+      await pumpAdminApp(
+        tester,
+        session: FakeAdminSessionPort(
+          initial: const AdminSessionSnapshot(
+            status: AdminAdmissionStatus.unauthenticated,
+          ),
+        ),
+        loginBuilder: (context) =>
+            const Scaffold(body: Center(child: Text('共用登录界面'))),
+      );
+
+      expect(find.text('共用登录界面'), findsOneWidget);
+      expect(find.byType(AdminLoginGate), findsNothing);
+    });
+
+    test('管理端路由不含员工端路径', () {
+      const fieldPaths = <String>[
+        '/calendar',
+        '/journal',
+        '/personal-top-tasks',
+        '/ai',
+        '/profile',
+      ];
+      for (final path in AdminRoutes.businessPaths) {
+        expect(fieldPaths.contains(path), isFalse, reason: '$path 属于员工端');
+      }
+      expect(AdminRoutes.businessPaths.length, 7);
+      expect(
+        AdminRoutes.capabilities.keys.toSet(),
+        AdminRoutes.businessPaths.toSet(),
+      );
+    });
+  });
+}

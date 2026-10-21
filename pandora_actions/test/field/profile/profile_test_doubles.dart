@@ -1,0 +1,182 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/features/profile/profile_models.dart';
+import 'package:pandora_actions/field/features/profile/profile_repository.dart';
+
+// 显式**测试替身**：只在测试中注入，绝不作为生产回退路径。
+// 生产未注入端口时使用 Unavailable* 实现并显式失败（见 profile_repository.dart）。
+
+/// 可控的本人资料 / 统计读取替身。
+///
+/// 支持：调用计数、注入失败、注入结果、用 [Completer] 卡住调用（验证加载中、
+/// 过期响应、重复提交与作废响应）。
+class FakeProfileRepository implements ProfileRepository {
+  FakeProfileRepository({
+    ProfileUser? user,
+    ProfileMonthlyStats? stats,
+    this.profileError,
+    this.statsError,
+    this.updateError,
+    this.passwordError,
+  }) : _user = user ?? userZhang(),
+       _monthlyStats = stats;
+
+  ProfileUser _user;
+  ProfileMonthlyStats? _monthlyStats;
+
+  Object? profileError;
+  Object? statsError;
+  Object? updateError;
+  Object? passwordError;
+
+  int readProfileCalls = 0;
+  int readStatsCalls = 0;
+  int updateCalls = 0;
+  int passwordCalls = 0;
+
+  ProfileMonth? lastStatsMonth;
+  ProfileDraft? lastDraft;
+  ProfilePasswordChange? lastPasswordChange;
+
+  /// 卡住调用；[gateFirstProfileCallOnly] 为 true 时只卡第一次（验证过期响应）。
+  Completer<void>? profileGate;
+  Completer<void>? statsGate;
+  Completer<void>? updateGate;
+  Completer<void>? passwordGate;
+  bool gateFirstProfileCallOnly = false;
+
+  void setUser(ProfileUser user) => _user = user;
+
+  void setStats(ProfileMonthlyStats? stats) => _monthlyStats = stats;
+
+  @override
+  Future<ProfileUser> readOwnProfile() async {
+    readProfileCalls++;
+    final int call = readProfileCalls;
+    final Completer<void>? gate = profileGate;
+    if (gate != null && (!gateFirstProfileCallOnly || call == 1)) {
+      await gate.future;
+    }
+    final Object? error = profileError;
+    if (error != null) throw error;
+    return _user;
+  }
+
+  @override
+  Future<ProfileMonthlyStats> readMonthlyStats(ProfileMonth month) async {
+    readStatsCalls++;
+    lastStatsMonth = month;
+    final Completer<void>? gate = statsGate;
+    if (gate != null) await gate.future;
+    final Object? error = statsError;
+    if (error != null) throw error;
+    return _monthlyStats ?? ProfileMonthlyStats.of(month: month);
+  }
+
+  @override
+  Future<ProfileUser> updateOwnProfile(ProfileDraft draft) async {
+    updateCalls++;
+    lastDraft = draft;
+    final Completer<void>? gate = updateGate;
+    if (gate != null) await gate.future;
+    final Object? error = updateError;
+    if (error != null) throw error;
+    // 按 Q-117 的真实后端语义模拟：电话/MBTI 留空清除；年龄留空保留原值。
+    _user = ProfileUser(
+      id: _user.id,
+      name: draft.name.trim(),
+      age: draft.ageText.trim().isEmpty ? _user.age : draft.age,
+      positionName: _user.positionName,
+      phone: draft.phone.trim().isEmpty ? null : draft.phone.trim(),
+      mbti: draft.normalizedMbti,
+    );
+    return _user;
+  }
+
+  @override
+  Future<void> changeOwnPassword(ProfilePasswordChange change) async {
+    passwordCalls++;
+    lastPasswordChange = change;
+    final Completer<void>? gate = passwordGate;
+    if (gate != null) await gate.future;
+    final Object? error = passwordError;
+    if (error != null) throw error;
+  }
+}
+
+/// 可控的会话/退出替身：记录调用顺序，便于断言「先撤销、后清理」。
+class FakeProfileSession implements ProfileSessionPort {
+  FakeProfileSession({
+    this.revokeError,
+    this.clearError,
+    this.clearAfterPasswordError,
+  });
+
+  Object? revokeError;
+  Object? clearError;
+  Object? clearAfterPasswordError;
+
+  int revokeCalls = 0;
+  int clearCalls = 0;
+  int clearAfterPasswordCalls = 0;
+  final List<String> calls = <String>[];
+
+  Completer<void>? revokeGate;
+  Completer<void>? clearGate;
+  Completer<void>? clearAfterPasswordGate;
+
+  @override
+  Future<void> revokeCurrentSession() async {
+    revokeCalls++;
+    calls.add('revoke');
+    final Completer<void>? gate = revokeGate;
+    if (gate != null) await gate.future;
+    final Object? error = revokeError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> clearLocalSession() async {
+    clearCalls++;
+    calls.add('clear');
+    final Completer<void>? gate = clearGate;
+    if (gate != null) await gate.future;
+    final Object? error = clearError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> clearLocalSessionAfterPasswordChange() async {
+    clearAfterPasswordCalls++;
+    calls.add('clearAfterPassword');
+    final Completer<void>? gate = clearAfterPasswordGate;
+    if (gate != null) await gate.future;
+    final Object? error = clearAfterPasswordError;
+    if (error != null) throw error;
+  }
+}
+
+/// 样例用户：字段闭集 = id、姓名、年龄、职位名、电话号码、MBTI（无职称字段）。
+ProfileUser userZhang({
+  String id = 'u-1001',
+  String name = '张三',
+  int? age = 30,
+  String? positionName = '团队长',
+  String? phone = '+86 138-0000-0000',
+  String? mbti = 'INTJ',
+}) => ProfileUser(
+  id: id,
+  name: name,
+  age: age,
+  positionName: positionName,
+  phone: phone,
+  mbti: mbti,
+);
+
+/// 固定业务时刻：东八区 2026-02-15 12:00（UTC 2026-02-15 04:00）。
+ProfileClock fixedClock() =>
+    ProfileClock(fixedNow: DateTime.utc(2026, 2, 15, 4));
+
+/// 等待替身里排队的异步动作完成（不依赖真实时间）。
+Future<void> settleAsync() => pumpEventQueue();
