@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'admin_long_text.dart';
 import 'admin_nav.dart';
@@ -175,14 +178,59 @@ class AdminNavTile extends StatelessWidget {
   }
 }
 
-/// 导航栏底部：当前管理端会话的真实上下文。
+/// 导航栏底部：当前管理端会话的真实上下文与登出入口。
 ///
 /// 未连接适配器时如实显示「后端未连接」，不伪造已登录用户。
 /// 显示名可能很长，用 [AdminOverflowText] 保证鼠标与键盘都能读到全文。
-class AdminSessionFooter extends StatelessWidget {
+/// 登出对所有已准入职位一视同仁，不读取或判断管理员职位。
+class AdminSessionFooter extends StatefulWidget {
   const AdminSessionFooter({super.key, this.narrow = false});
 
+  /// 稳定 key：供测试与集成断言定位（不依赖文案）。
+  static const Key logoutButtonKey = ValueKey<String>('admin-session-logout');
+
   final bool narrow;
+
+  @override
+  State<AdminSessionFooter> createState() => _AdminSessionFooterState();
+}
+
+class _AdminSessionFooterState extends State<AdminSessionFooter> {
+  bool _signingOut = false;
+  String? _logoutError;
+
+  Future<void> _requestLogout(AdminLogoutPort logout) async {
+    if (_signingOut) return;
+    final bool confirmed = await showPaperConfirmDialog(
+      context,
+      title: '退出登录？',
+      message: '退出后需要重新登录。',
+      confirmLabel: '确认退出',
+      cancelLabel: '取消',
+      danger: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      _signingOut = true;
+      _logoutError = null;
+    });
+    bool completed;
+    try {
+      completed = await logout.logout();
+    } on Object {
+      completed = false;
+    }
+    if (!mounted) return;
+    if (completed) {
+      // 成功后的登录导航由既有路由守卫按会话快照完成；入口保持退出中直到离开。
+      return;
+    }
+    setState(() {
+      _signingOut = false;
+      _logoutError = '退出未完成，请重试。';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -191,11 +239,15 @@ class AdminSessionFooter extends StatelessWidget {
     if (port == null) return const SizedBox.shrink();
     return ValueListenableBuilder<AdminSessionSnapshot>(
       valueListenable: port.snapshot,
-      builder: (context, snapshot, _) => _buildContent(context, snapshot),
+      builder: (context, snapshot, _) => _buildContent(context, snapshot, port),
     );
   }
 
-  Widget _buildContent(BuildContext context, AdminSessionSnapshot snapshot) {
+  Widget _buildContent(
+    BuildContext context,
+    AdminSessionSnapshot snapshot,
+    AdminSessionPort port,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final principal = snapshot.principal;
@@ -212,22 +264,62 @@ class AdminSessionFooter extends StatelessWidget {
       icon = Icons.person_outline;
       text = '未登录管理端';
     }
+    final AdminLogoutPort? logoutAction =
+        snapshot.isAdmitted && port is AdminLogoutPort
+        ? port as AdminLogoutPort
+        : null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(narrow ? 12 : 16, 12, narrow ? 12 : 16, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      padding: EdgeInsets.fromLTRB(
+        widget.narrow ? 12 : 16,
+        12,
+        widget.narrow ? 12 : 16,
+        12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-          Expanded(
-            child: AdminOverflowText(
-              text: text,
-              focusOnTap: true,
-              style: textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AdminOverflowText(
+                  text: text,
+                  focusOnTap: true,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
+          if (logoutAction != null) ...<Widget>[
+            const SizedBox(height: 10),
+            PaperButton(
+              key: AdminSessionFooter.logoutButtonKey,
+              label: _signingOut ? '正在退出' : '登出',
+              icon: PaperGlyph.logout,
+              variant: PaperButtonVariant.secondary,
+              expand: true,
+              semanticHint: '退出当前管理端登录账号',
+              onPressed: _signingOut
+                  ? null
+                  : () {
+                      unawaited(_requestLogout(logoutAction));
+                    },
+            ),
+            if (_logoutError != null) ...<Widget>[
+              const SizedBox(height: 6),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _logoutError!,
+                  style: textTheme.labelMedium?.copyWith(color: scheme.error),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );

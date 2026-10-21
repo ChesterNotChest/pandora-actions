@@ -10,7 +10,7 @@ import 'package:pandora_actions/admin/shell/admin_session.dart';
 ///
 /// 只用于测试：它不访问网络、不实现登录，也不作为生产回退。
 /// 生产实现必须由 `frontend--client-entrypoints` 的鉴权适配提供。
-class FakeAdminSessionPort implements AdminSessionPort {
+class FakeAdminSessionPort implements AdminSessionPort, AdminLogoutPort {
   FakeAdminSessionPort({
     AdminSessionSnapshot? initial,
     this.fieldSessionActive = true,
@@ -33,6 +33,7 @@ class FakeAdminSessionPort implements AdminSessionPort {
   int clearAdminSessionCalls = 0;
   int reportAdmissionDeniedCalls = 0;
   int refreshAdmissionCalls = 0;
+  int logoutCalls = 0;
 
   @override
   ValueListenable<AdminSessionSnapshot> get snapshot => _snapshot;
@@ -59,6 +60,15 @@ class FakeAdminSessionPort implements AdminSessionPort {
     clearAdminSessionCalls += 1;
     adminSessionActive = false;
     _snapshot.value = AdminSessionSnapshot.signedOut;
+  }
+
+  /// 模拟真实端口的用户主动退出：只清管理端会话，员工端保持不变。
+  @override
+  Future<bool> logout() async {
+    logoutCalls += 1;
+    adminSessionActive = false;
+    _snapshot.value = AdminSessionSnapshot.signedOut;
+    return true;
   }
 }
 

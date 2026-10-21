@@ -218,6 +218,19 @@ abstract interface class AdminSessionPort {
   Future<void> clearAdminSession();
 }
 
+/// 用户主动退出管理端的动作端口。
+///
+/// 与 [AdminSessionPort.clearAdminSession] 分开：后者是准入拒绝后的本地清理，
+/// 本动作则必须复用共享会话控制器的既有 `logout()` 流程——先让服务端撤销凭据，
+/// 成功后才清除本机管理端会话；撤销未确认时保持登录，不得伪装退出完成。
+///
+/// 只有具备该动作的会话端口才在外壳中显示登出入口，避免提供没有服务端撤销的
+/// 假退出。实现 SHALL NOT 影响员工端会话与员工端路由。
+abstract interface class AdminLogoutPort {
+  /// 完成一次用户主动退出；返回 false 表示撤销未确认，可重试。
+  Future<bool> logout();
+}
+
 /// 未接入任何后端适配器时的默认端口：如实报告不可用，绝不自动进入工作区。
 class UnconnectedAdminSessionPort implements AdminSessionPort {
   UnconnectedAdminSessionPort({this.message = defaultMessage})

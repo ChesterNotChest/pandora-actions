@@ -14,7 +14,8 @@ import 'admin_session.dart';
 ///   由共享会话控制器清除**管理端**本机会话；员工端存储键不受影响；
 /// - 状态不明（未恢复、正在登录）映射为 [AdminAdmissionStatus.checking]：
 ///   外壳不展示工作区，也不把它当成未登录而立刻跳转。
-class AuthSessionControllerAdminPort implements AdminSessionPort {
+class AuthSessionControllerAdminPort
+    implements AdminSessionPort, AdminLogoutPort {
   AuthSessionControllerAdminPort(this.controller)
     : _snapshot = ValueNotifier<AdminSessionSnapshot>(
         mapAdminSessionState(controller.state),
@@ -56,6 +57,14 @@ class AuthSessionControllerAdminPort implements AdminSessionPort {
       ),
     );
     _publish();
+  }
+
+  @override
+  Future<bool> logout() async {
+    if (_disposed) return false;
+    final bool completed = await controller.logout();
+    _publish();
+    return completed;
   }
 
   /// 解除对共享会话控制器的监听。会话本身归入口 owner 管理，这里不 dispose 它。
