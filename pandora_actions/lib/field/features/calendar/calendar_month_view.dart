@@ -369,7 +369,7 @@ class _MonthWeeks extends StatelessWidget {
                     weekIndex: week,
                     weekStart: grid.days[week * CalendarDateMath.daysPerWeek],
                     segments: const <MonthBandSegment>[],
-                    hiddenHintDays: const <DateTime>{},
+                    hiddenCounts: const <DateTime, int>{},
                     laneCount: 0,
                   ),
             month: grid.month,
@@ -444,7 +444,7 @@ class _MonthWeekRow extends StatelessWidget {
                           inMonth: CalendarDateMath.isSameMonth(day, month),
                           isToday: AppDate.isSameDay(day, today),
                           isSelected: AppDate.isSameDay(day, selectedDay),
-                          hasHidden: bands.hiddenHintDays.contains(day),
+                          hiddenCount: bands.hiddenCounts[day] ?? 0,
                           onOpenWeek: onOpenWeek,
                         ),
                       ),
@@ -475,14 +475,14 @@ class _MonthWeekRow extends StatelessWidget {
   }
 }
 
-/// 一个日期格：日号 + 今日/所选形状 +（有隐藏任务时）省略号。
+/// 一个日期格：日号 + 今日/所选形状 +（有隐藏任务时）`+n` 计数。
 class _MonthDayCell extends StatelessWidget {
   const _MonthDayCell({
     required this.day,
     required this.inMonth,
     required this.isToday,
     required this.isSelected,
-    required this.hasHidden,
+    required this.hiddenCount,
     required this.onOpenWeek,
   });
 
@@ -490,7 +490,9 @@ class _MonthDayCell extends StatelessWidget {
   final bool inMonth;
   final bool isToday;
   final bool isSelected;
-  final bool hasHidden;
+
+  /// 未显示的任务条数；0 表示当天任务已全部画出。
+  final int hiddenCount;
   final ValueChanged<DateTime> onOpenWeek;
 
   @override
@@ -508,7 +510,7 @@ class _MonthDayCell extends StatelessWidget {
         AppDate.day(day),
         if (isToday) '今天',
         if (isSelected) '所选日期',
-        if (hasHidden) '还有未显示的任务',
+        if (hiddenCount > 0) '还有 $hiddenCount 个任务未显示',
         '点击进入所在周',
       ].join('，'),
       onTap: () => onOpenWeek(day),
@@ -546,8 +548,12 @@ class _MonthDayCell extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: hasHidden
-                    ? _MonthHiddenHint(day: day, onTap: onOpenWeek)
+                child: hiddenCount > 0
+                    ? _MonthHiddenHint(
+                        day: day,
+                        hiddenCount: hiddenCount,
+                        onTap: onOpenWeek,
+                      )
                     : const SizedBox(height: 0),
               ),
             ),
@@ -621,20 +627,28 @@ class _MonthTaskBar extends StatelessWidget {
   }
 }
 
-/// 省略号提示：当天任务多于 3 条时出现；点击与日期格一致进入所在周。
+/// 计数提示：当天任务多于 3 条时出现，形如 `+2`；点击与日期格一致进入所在周。
+///
+/// 数字是**未显示的任务条数**，不是标题折行数；行高固定，出现与消失都不改变格高。
 class _MonthHiddenHint extends StatelessWidget {
-  const _MonthHiddenHint({required this.day, required this.onTap});
+  const _MonthHiddenHint({
+    required this.day,
+    required this.hiddenCount,
+    required this.onTap,
+  });
 
   final DateTime day;
+  final int hiddenCount;
   final ValueChanged<DateTime> onTap;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
 
     return Semantics(
       button: true,
-      label: '还有未显示的任务',
+      label: '还有 $hiddenCount 个任务未显示',
       hint: '进入所在周查看完整任务',
       child: GestureDetector(
         key: CalendarKeys.hiddenHint(day),
@@ -642,20 +656,12 @@ class _MonthHiddenHint extends StatelessWidget {
         onTap: () => onTap(day),
         child: SizedBox(
           height: CalendarMetrics.monthHintRowHeight(context),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              for (int index = 0; index < 3; index++)
-                Container(
-                  width: 3,
-                  height: 3,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: colors.inkMuted,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-            ],
+          child: Center(
+            child: Text(
+              '+$hiddenCount',
+              maxLines: 1,
+              style: text.dense.copyWith(color: colors.inkMuted, height: 1),
+            ),
           ),
         ),
       ),

@@ -136,7 +136,7 @@ void main() {
       );
       expect(find.textContaining('进行中'), findsNothing, reason: '月条不显示状态文字');
 
-      // 每天最多 3 条，10.14 / 10.15 的第 4 条只以省略号提示。
+      // 每天最多 3 条，10.14 / 10.15 各多出的 1 条以 +1 计数提示。
       expect(
         find.byKey(CalendarKeys.hiddenHint(visualDate(2026, 10, 14))),
         findsOneWidget,
@@ -145,7 +145,7 @@ void main() {
         find.byKey(CalendarKeys.hiddenHint(visualDate(2026, 10, 15))),
         findsOneWidget,
       );
-      expect(find.textContaining('+'), findsNothing);
+      expect(find.text('+1'), findsNWidgets(2));
 
       // 今天填充 + 所选轮廓：两者都可由语义验证。
       final SemanticsHandle semantics = tester.ensureSemantics();

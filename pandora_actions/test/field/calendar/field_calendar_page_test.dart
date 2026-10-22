@@ -185,7 +185,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('五条任务显示前三条与省略号提示，且不写 +n 计数', (WidgetTester tester) async {
+    testWidgets('五条任务显示前三条，并以 +2 提示未显示的条数', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       final FakeCalendarRepository repository = FakeCalendarRepository(
         <CalendarTask>[
@@ -207,8 +207,8 @@ void main() {
         expect(find.byKey(CalendarKeys.monthTaskRow(id, day)), findsNothing);
       }
       expect(find.byKey(CalendarKeys.hiddenHint(day)), findsOneWidget);
-      expect(find.text('+2'), findsNothing);
-      expect(find.textContaining('+'), findsNothing);
+      // 未显示的 2 条写成 +2，不再是省略号。
+      expect(find.text('+2'), findsOneWidget);
 
       await disposeCalendarPage(tester);
     });

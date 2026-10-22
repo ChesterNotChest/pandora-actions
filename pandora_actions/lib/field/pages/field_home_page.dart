@@ -48,13 +48,8 @@ class FieldHomePage extends StatefulWidget {
     this.pendingReviewProbe,
   });
 
-  /// 顶部空白操作区的稳定标识（有/无新建动作都保留同一高度）。
+  /// 顶部空白操作区的稳定标识（首页不再放新建入口，留白高度保持稳定）。
   static const Key topActionKey = ValueKey<String>('field-home-top-action');
-
-  /// 圆形新建按钮可视圆（命中区在其外层，至少 48）。
-  static const Key createTaskVisualKey = ValueKey<String>(
-    'field-home-create-visual',
-  );
 
   /// 独立待审核入口（铃铛）的稳定标识。
   static const Key taskReviewBellKey = ValueKey<String>(
@@ -401,7 +396,6 @@ class _FieldHomePageState extends State<FieldHomePage> {
     // 该回调发生在构建期；若订阅者是框架的**祖先**，控制器一通知就会在构建期
     // 把祖先标脏，触发 “setState() or markNeedsBuild() called during build”。
     // 放在框架内部后，通知只落在正在构建的那棵子树上，是框架允许的。
-    final VoidCallback? createTask = _actions?.openTaskCreate;
     final bool taskReviewEnabled =
         _actions?.openTaskReviews != null &&
         _reviewStatus == _TaskReviewStatus.available;
@@ -448,103 +442,32 @@ class _FieldHomePageState extends State<FieldHomePage> {
           ),
           Positioned(
             top: 0,
-            right: createTask == null ? 0 : _homeActionHitSize,
+            right: 0,
             child: _HomeTaskReviewButton(
               onPressed: taskReviewEnabled ? _openTaskReviews : null,
               tooltip: _taskReviewTooltip,
               hint: _taskReviewTooltip,
             ),
           ),
-          if (createTask != null)
-            Positioned(
-              top: 0,
-              right: 0,
-              // 命中区必须在实际父布局内；OverflowBox 只能画出超界部分，
-              // 无法让越过 24px 父框的触点命中。透明下半部覆盖正文边角，
-              // 可视圆仍完整位于顶部留白内。
-              child: _HomeCreateButton(onPressed: createTask),
-            ),
         ],
       ),
     );
   }
 }
 
-/// 首页顶部操作区高度：在当前 48px 紧凑顶部基础上再收一半。
+/// 首页顶部留白高度：保留原 48px 紧凑顶部的一半。
 ///
-/// 无动作时同样保留 24px 留白，避免四区位置随权限/外壳动作变化而跳动。
-/// 新建按钮的可视小圆收缩到 24px 以完整落在留白内；命中区仍保持 48px，
-/// 通过页内浮层保留完整命中范围，不让视觉圆覆盖四区内容。
+/// 首页不再放新建入口，留白本身仍保留，避免四区起点随动作增减而跳动。
 const double _homeTopActionHeight = 24;
 
-/// 首页新建入口的触控命中边长（不随顶部留白收缩）。
+/// 首页顶部动作的触控命中边长（不随顶部留白收缩）。
 const double _homeActionHitSize = 48;
 
-/// 首页新建入口的可视小圆直径；完整落在 24px 留白内，不压四区内容。
+/// 首页顶部动作的可视小圆直径；完整落在 24px 留白内，不压四区内容。
 const double _homeActionVisualSize = 24;
 
-/// 24px 可视圆内的加号视觉尺寸。
+/// 24px 可视圆内的图标视觉尺寸。
 const double _homeActionGlyphSize = 16;
-
-/// 首页专属的小圆形新建入口：24px 可视圆 + 48px 命中区。
-///
-/// 纸面底色、细墨线轮廓、极轻浮起；无文字标题，语义与 tooltip 仍为
-/// 「新建任务」。它位于顶部留白右侧，可视圆不覆盖四区内容。
-class _HomeCreateButton extends StatelessWidget {
-  const _HomeCreateButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-
-    return Semantics(
-      button: true,
-      label: '新建任务',
-      hint: '打开新建任务页',
-      child: Tooltip(
-        message: '新建任务',
-        child: SizedBox(
-          width: _homeActionHitSize,
-          height: _homeActionHitSize,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onPressed,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Material(
-                  color: colors.paper,
-                  elevation: 1,
-                  shadowColor: colors.ink.withValues(alpha: 0.12),
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: colors.hairline,
-                      width: AppStroke.hair,
-                    ),
-                  ),
-                  child: const SizedBox(
-                    key: FieldHomePage.createTaskVisualKey,
-                    width: _homeActionVisualSize,
-                    height: _homeActionVisualSize,
-                    child: Center(
-                      child: PaperIcon(
-                        PaperGlyph.plus,
-                        size: _homeActionGlyphSize,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// 首页独立的待审核入口：24px 可视圆 + 48px 命中区。
 ///

@@ -89,7 +89,7 @@ void main() {
       );
     });
 
-    testWidgets('首页顶部圆形新建按钮：24px 可视、48px 命中，视觉不遮四区', (
+    testWidgets('首页不再提供新建任务入口，传入动作也不渲染加号', (
       WidgetTester tester,
     ) async {
       int created = 0;
@@ -104,37 +104,18 @@ void main() {
       await _flush(tester);
 
       expect(find.byType(PageHeader), findsNothing);
-      final Size visualSize = tester.getSize(
-        find.byKey(FieldHomePage.createTaskVisualKey),
-      );
-      expect(visualSize, const Size(24, 24));
-      final Finder button = find.byTooltip('新建任务');
-      expect(button, findsOneWidget);
-      final Rect hit = tester.getRect(button);
-      expect(hit.width, greaterThanOrEqualTo(48));
-      expect(hit.height, greaterThanOrEqualTo(48));
+      expect(find.byTooltip('新建任务'), findsNothing);
 
-      // 视觉小圆完整落在 24px 留白内，不覆盖四区内容；48px 命中区用透明
-      // 外框向上、下扩展，不改变四区起点。
+      // 入口撤掉后，24px 顶部留白仍保留，四区起点不随之跳动。
       final Rect topAction = tester.getRect(
         find.byKey(FieldHomePage.topActionKey),
       );
-      final Rect visual = tester.getRect(
-        find.byKey(FieldHomePage.createTaskVisualKey),
-      );
-      expect(visual.top, greaterThanOrEqualTo(topAction.top - 0.5));
-      expect(visual.bottom, lessThanOrEqualTo(topAction.bottom + 0.5));
+      expect(topAction.height, 24);
       expect(
-        visual.bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(HomeFourGrid)).top + 0.5),
-        reason: '圆形视觉不得盖住四区内容',
+        tester.getRect(find.byType(HomeFourGrid)).top,
+        closeTo(topAction.bottom, 1),
       );
-
-      // 点命中区左侧边缘（在 24px 可视圆之外、24px 留白高度内）也应触发，
-      // 证明命中区不是可视圆的 24px。
-      await tester.tapAt(hit.centerLeft + const Offset(2, 0));
-      await tester.pump();
-      expect(created, 1);
+      expect(created, 0);
     });
 
     testWidgets('加载中仍是四宫格，四个标题都在', (WidgetTester tester) async {

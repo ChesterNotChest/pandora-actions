@@ -103,14 +103,14 @@ class MonthBandSegment {
       'lane $lane, paint $paintIndex)';
 }
 
-/// 某一周的可见月条与省略号位置。
+/// 某一周的可见月条与计数提示位置。
 @immutable
 class MonthWeekBands {
   const MonthWeekBands({
     required this.weekIndex,
     required this.weekStart,
     required this.segments,
-    required this.hiddenHintDays,
+    required this.hiddenCounts,
     required this.laneCount,
   });
 
@@ -120,8 +120,11 @@ class MonthWeekBands {
   /// 绘制顺序（下层 → 上层）。
   final List<MonthBandSegment> segments;
 
-  /// 该周内仍被隐藏任务（总数 > 3）的日期，显示省略号并可进入所在周。
-  final Set<DateTime> hiddenHintDays;
+  /// 该周内仍被隐藏任务的日期 → 未显示条数，格内以 `+n` 提示并可进入所在周。
+  final Map<DateTime, int> hiddenCounts;
+
+  /// 出现过计数提示的日期集合，供测试与语义标注使用。
+  Set<DateTime> get hiddenHintDays => hiddenCounts.keys.toSet();
 
   /// 实际使用的 lane 数（≤ [MonthCellSummary.maxRows]）。
   final int laneCount;
@@ -129,7 +132,7 @@ class MonthWeekBands {
   @override
   String toString() =>
       'MonthWeekBands($weekIndex, ${segments.length} segments, '
-      'lanes: $laneCount, hints: ${hiddenHintDays.length})';
+      'lanes: $laneCount, hints: ${hiddenCounts.length})';
 }
 
 /// 整月连续条布局。
@@ -415,17 +418,28 @@ class CalendarTaskLayout {
           ),
       ];
 
-      final Set<DateTime> hints = <DateTime>{
-        for (final DateTime day in weekDays)
-          if (hiddenDays.contains(day) || hiddenByLane.contains(day)) day,
-      };
+      // 未显示条数 = 当天覆盖的任务数 - 当天真正画出的条数。
+      // lane 溢出被降级为隐藏的条也计入，保证 `+n` 与「进入周视图能补看 n 条」一致。
+      final Map<DateTime, int> hiddenCounts = <DateTime, int>{};
+      for (final DateTime day in weekDays) {
+        if (!hiddenDays.contains(day) && !hiddenByLane.contains(day)) continue;
+        final int shown = placed
+            .where(
+              (_MonthRawSegment segment) =>
+                  !day.isBefore(segment.firstVisibleDay) &&
+                  !day.isAfter(segment.lastVisibleDay),
+            )
+            .length;
+        final int hidden = covering[day]!.length - shown;
+        if (hidden > 0) hiddenCounts[day] = hidden;
+      }
 
       weeks.add(
         MonthWeekBands(
           weekIndex: weekIndex,
           weekStart: weekStart,
           segments: List<MonthBandSegment>.unmodifiable(weekSegments),
-          hiddenHintDays: Set<DateTime>.unmodifiable(hints),
+          hiddenCounts: Map<DateTime, int>.unmodifiable(hiddenCounts),
           laneCount: lanes.length,
         ),
       );
