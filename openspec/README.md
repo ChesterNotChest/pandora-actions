@@ -2,7 +2,7 @@
 
 命名规则见 [procedure--spec-naming](specs/procedure--spec-naming/spec.md)。主规格按四类前缀组织：`backend--` 为业务表模块的完整合同，`standard--backend-` 为后端公共技术标准；前端按页面分工，流程与跨端约定独立。
 
-当前共 48 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端登录规则归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。两端共用的视觉标准统一归 [前端视觉标准](specs/standard--frontend-visual-style/spec.md)，员工端页眉与下拉刷新等交互归 [员工端统一交互](specs/frontend--design-language/spec.md)。
+当前共 49 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端登录规则归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。两端共用的视觉标准统一归 [前端视觉标准](specs/standard--frontend-visual-style/spec.md)，员工端页眉与下拉刷新等交互归 [员工端统一交互](specs/frontend--design-language/spec.md)。
 
 本轮合并已统一权限至 backend--role-permission，报告至 backend--ai-report；旧裸名、重复权限及旧分析机制不再作为活动规格。原 frontend--field-task 已退役：全任务浏览归 frontend--field-calendar 的月周日视图，完整详情归 frontend--field-task-detail，日志入口另一面改为 frontend--field-personal-top-tasks。历史归档保持原样，当前规则以对应主规格为准。
 
@@ -31,10 +31,11 @@
 | [frontend--field-ai](specs/frontend--field-ai/spec.md) | 员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；各板块默认原文摘要，独立展开或收起，全文采用统一阅读层级 |
 | [frontend--field-calendar](specs/frontend--field-calendar/spec.md) | 员工端视图页面以任务为内容，提供月、周、日三级子视图：月格最多三个任务行、更多以下方省略号提示，支持年月确认选择与按需出现的「回到本月」；周与日点任务项进入完整详情并逐级返回 |
 | [frontend--field-home](specs/frontend--field-home/spec.md) | 员工端主页保持公司目标、公司任务、个人关联任务和近期日志四宫格；任务项点击进入完整详情且主页只读，四个板块在任何状态下严格保持四宫格 |
-| [frontend--field-journal](specs/frontend--field-journal/spec.md) | 日志页面保留当天编辑、全部历史摘要倒序滚动和只读全文，恢复用户手动引用任务，引用不依赖 AI 拆解、不生成衍生日志条；翻转的另一面是个人十大任务，本页不再承载任务列表 |
-| [frontend--field-navigation](specs/frontend--field-navigation/spec.md) | 员工端跨页面共用导航与日志入口的双面切换：日志面呈现当天编辑和历史阅读，另一面为个人十大任务且翻转控件带文字说明；未选中的顶层页不产生常驻加载态与无效请求 |
+| [frontend--field-journal](specs/frontend--field-journal/spec.md) | 日志页面保留当天编辑、全部历史摘要倒序滚动，全文支持本人近三天日志修改、窗口外只读，恢复用户手动引用任务，引用不依赖 AI 拆解、不生成衍生日志条；翻转的另一面是个人十大任务，本页不再承载任务列表 |
+| [frontend--field-navigation](specs/frontend--field-navigation/spec.md) | 员工端跨页面共用导航与日志入口的双面切换：日志面呈现当天编辑和历史阅读，全文支持近三天修改，另一面为个人十大任务且翻转控件带文字说明；未选中的顶层页不产生常驻加载态与无效请求 |
 | [frontend--field-personal-top-tasks](specs/frontend--field-personal-top-tasks/spec.md) | 日志入口翻转的另一面：本人从有效关联任务中自选最多十条并持久保存展示顺序，标题进入既有完整详情页；不承接全任务浏览、过滤或创建 |
 | [frontend--field-profile](specs/frontend--field-profile/spec.md) | 我的页面保留个人信息与修改入口、确认退出登录，活跃度与工作量按当前自然月真实数据统计；取消职称和晋升通道 |
+| [frontend--field-task-overview](specs/frontend--field-task-overview/spec.md) | 视图页眉进入的授权任务总表，保留卡片、分页、状态筛选与名称、内容、关联人搜索 |
 | [frontend--field-task-detail](specs/frontend--field-task-detail/spec.md) | 独立任务详情页面呈现名称、详情、关联人、截止时间及真实四状态，进度直接显示真实状态，不换算百分比；不恢复日志条、职称或已废除的任务优先级与紧急程度，任务审核与终止遵循后端合同 |
 | [procedure--ci-pipeline](specs/procedure--ci-pipeline/spec.md) | 流水线怎么跑：编译在流水线完成而部署目标不承担编译、客户端产物先于服务端打包、镜像在部署目标构建、凭据不落版本库，以及任一阶段失败即阻断后续 |
 | [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 每次需求修改后检查规格对齐并将未决问题登记到 QUESTIONS.md；原型这一整套做法：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |

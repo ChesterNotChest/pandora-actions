@@ -557,6 +557,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         ),
     ];
     if (controller.level == CalendarLevel.month) {
+      final bool stackActions = MediaQuery.sizeOf(context).width < 440;
       return PageHeader(
         contextWidget: CalendarMonthHeader(
           month: controller.visibleMonth,
@@ -567,7 +568,25 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           onBackToCurrentMonth: controller.backToCurrentMonth,
         ),
         automaticallyImplyLeading: false,
-        actions: actions,
+        actions: stackActions ? const [] : actions,
+        bottomHeight: stackActions ? 48 : 0,
+        bottom: stackActions
+            ? SizedBox(
+                height: 48,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    for (final action in actions)
+                      PaperIconButton(
+                        glyph: action.glyph,
+                        semanticLabel: action.semanticLabel,
+                        tooltip: action.tooltip,
+                        onPressed: action.onPressed,
+                      ),
+                  ],
+                ),
+              )
+            : null,
       );
     }
     if (controller.level == CalendarLevel.week) {
