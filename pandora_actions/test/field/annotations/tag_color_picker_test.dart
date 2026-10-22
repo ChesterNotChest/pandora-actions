@@ -49,31 +49,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('推荐色卡实时预览并确认，未确认前不写回表单', (tester) async {
+  testWidgets('无推荐色卡，连续选色实时预览并确认，未确认前不写回', (tester) async {
     String? selected;
     await open(tester, (value) => selected = value);
-    final card = find.byTooltip(TagColors.recommended.first);
-    await tester.ensureVisible(card);
-    await tester.tap(card);
+    expect(find.text('推荐色卡'), findsNothing);
+    expect(find.byType(Wrap), findsNothing);
+    final area = find.byKey(const Key('tag-saturation-value'));
+    await tester.tapAt(tester.getCenter(area));
     await tester.pump();
+    final value = tester
+        .widget<TextField>(find.byKey(const Key('tag-picker-hex')))
+        .controller!
+        .text;
     expect(selected, isNull);
+    expect(value, isNot('#7299C4'));
     expect(
       find.descendant(
         of: find.byKey(const Key('tag-color-preview')),
-        matching: find.text(TagColors.recommended.first),
+        matching: find.text(value),
       ),
       findsOneWidget,
     );
-    final node = tester.getSemantics(
-      find.bySemanticsLabel('推荐颜色 ${TagColors.recommended.first}'),
-    );
-    expect(
-      node.getSemanticsData().flagsCollection.isSelected.toBoolOrNull(),
-      isTrue,
-    );
     await tester.tap(find.text('使用颜色'));
     await tester.pumpAndSettle();
-    expect(selected, TagColors.recommended.first);
+    expect(selected, value);
   });
   testWidgets('非法HEX禁用确认且保留合法预览，合法小写规范化', (tester) async {
     String? selected;
@@ -96,10 +95,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected, '#A1B2C3');
   });
+  testWidgets('调色盘按内容收起，HEX底部仅保留内容间距', (tester) async {
+    tester.view.physicalSize = const Size(390, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await open(tester, (_) {});
+    final picker = tester.getRect(find.byType(TagColorPicker));
+    final hex = tester.getRect(find.byKey(const Key('tag-picker-hex')));
+    expect(picker.height, lessThan(1200 * .9));
+    expect(picker.bottom - hex.bottom, inInclusiveRange(20, 40));
+    expect(find.text('使用颜色').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('取消和系统返回都不应用新颜色', (tester) async {
     var selected = 'unchanged';
     await open(tester, (value) => selected = value ?? 'unchanged');
-    await tester.tap(find.byTooltip(TagColors.recommended.first));
+    await tester.tapAt(
+      tester.getCenter(find.byKey(const Key('tag-saturation-value'))),
+    );
     await tester.pump();
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
@@ -109,6 +123,26 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(selected, 'unchanged');
+  });
+  testWidgets('键盘弹出后HEX与确认仍可操作', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    String? result;
+    await open(tester, (value) => result = value);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('tag-picker-hex'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(380));
+    await tester.enterText(field, '#ABCDEF');
+    await tester.tap(find.text('使用颜色'));
+    await tester.pumpAndSettle();
+    expect(result, '#ABCDEF');
+    expect(tester.takeException(), isNull);
   });
   testWidgets('二维选色拖动、方向键和色相滑条可连续改色', (tester) async {
     await open(tester, (_) {});

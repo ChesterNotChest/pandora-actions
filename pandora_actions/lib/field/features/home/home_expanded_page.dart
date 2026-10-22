@@ -86,15 +86,25 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
       final items = switch (widget.section) {
         HomeSectionId.companyGoals => [
           for (final goal in _controller.companyGoals.items)
-            HomeGoalTile(goal: goal),
+            HomeGoalTile(goal: goal, contentPadding: const EdgeInsets.all(16)),
         ],
         HomeSectionId.companyTasks => [
           for (final task in _controller.companyTasks.items)
-            HomeTaskTile(task: task, onOpen: () => _task(task)),
+            HomeTaskTile(
+              task: task,
+              expanded: true,
+              onOpen: () => _task(task),
+              contentPadding: const EdgeInsets.all(16),
+            ),
         ],
         HomeSectionId.myRelatedTasks => [
           for (final task in _controller.myRelatedTasks.items)
-            HomeTaskTile(task: task, onOpen: () => _task(task)),
+            HomeTaskTile(
+              task: task,
+              expanded: true,
+              onOpen: () => _task(task),
+              contentPadding: const EdgeInsets.all(16),
+            ),
         ],
         HomeSectionId.recentJournals => <Widget>[],
       };
@@ -122,12 +132,19 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
           errorMessage: state.errorMessage,
           onRetry: () => _controller.retry(widget.section),
           child: ListView(
+            padding: const EdgeInsets.all(16),
             key: PageStorageKey(widget.section),
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               if (state.refreshFailed) const Text('本次刷新失败，以下为上次读取的内容。'),
-              ...items,
+              for (var i = 0; i < items.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: i == items.length - 1 ? 0 : 12,
+                  ),
+                  child: items[i],
+                ),
             ],
           ),
         ),

@@ -23,7 +23,15 @@ import 'home_models.dart';
 /// [AppRadius.chipBorder]、[AppStroke.hair] 与主题轻线，不新增底色，也不把
 /// 整条目标做成可点击卡片。
 class HomeGoalTile extends StatelessWidget {
-  const HomeGoalTile({super.key, required this.goal});
+  const HomeGoalTile({
+    super.key,
+    required this.goal,
+    this.contentPadding = const EdgeInsets.symmetric(
+      horizontal: AppSpace.xs,
+      vertical: AppSpace.xxs,
+    ),
+  });
+  final EdgeInsetsGeometry contentPadding;
 
   final HomeGoalSummary goal;
 
@@ -40,10 +48,7 @@ class HomeGoalTile extends StatelessWidget {
           border: Border.all(color: colors.hairline, width: AppStroke.hair),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.xs,
-            vertical: AppSpace.xxs,
-          ),
+          padding: contentPadding,
           child: Text(
             goal.text,
             style: text.dense.copyWith(color: colors.ink),
@@ -69,8 +74,15 @@ class HomeTaskTile extends StatelessWidget {
     required this.task,
     required this.onOpen,
     this.preview = false,
+    this.expanded = false,
+    this.contentPadding = const EdgeInsets.symmetric(
+      horizontal: AppSpace.xxs,
+      vertical: AppSpace.xs,
+    ),
   });
+  final EdgeInsetsGeometry contentPadding;
   final bool preview;
+  final bool expanded;
 
   final HomeTaskSummary task;
 
@@ -88,7 +100,7 @@ class HomeTaskTile extends StatelessWidget {
       label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
       hint: preview ? '展开任务板块' : '打开任务完整详情',
       child: Material(
-        // 状态底色保留；所有状态都不再显示可见标签。
+        // 主体按标签取色；展开卡片独立显示状态，四格预览保持紧凑。
         color: colors.tagTint(task.tagColorHex),
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.chipBorder,
@@ -101,53 +113,141 @@ class HomeTaskTile extends StatelessWidget {
             // 只保证触控与内容呼吸，不是原版卡片的固定高度；标题变长时自然增高。
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              // 横向用最紧凑档：360 宽、1.3 字号下完整日期仍需单行；
-              // 纵向保留 8，让两行标题与日期之间有清楚层级。
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.xxs,
-                vertical: AppSpace.xs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: PaperIcon(
-                      switch (task.status) {
-                        TaskStatus.pendingReview => PaperGlyph.warning,
-                        TaskStatus.rejected => PaperGlyph.close,
-                        TaskStatus.ongoing => PaperGlyph.edit,
-                        TaskStatus.closed => PaperGlyph.check,
-                      },
-                      size: 14,
-                      color: colors.ink,
+              // 默认使用预览的紧凑值，展开页单独传入更宽松的内边距。
+              padding: contentPadding,
+              child: expanded
+                  ? _ExpandedTaskSummary(task: task)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: PaperIcon(
+                            switch (task.status) {
+                              TaskStatus.pendingReview => PaperGlyph.warning,
+                              TaskStatus.rejected => PaperGlyph.close,
+                              TaskStatus.ongoing => PaperGlyph.edit,
+                              TaskStatus.closed => PaperGlyph.check,
+                            },
+                            size: 14,
+                            color: colors.ink,
+                          ),
+                        ),
+                        Text(
+                          task.title,
+                          style: text.dense.copyWith(
+                            color: colors.taskInk(task.status),
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (dueAt != null) ...<Widget>[
+                          const SizedBox(height: AppSpace.xxs),
+                          Text(
+                            // 既有日粒度格式；次要色不抢名称层级，仍完整可读。
+                            AppDate.day(dueAt),
+                            style: text.dense.copyWith(color: colors.inkMuted),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  Text(
-                    task.title,
-                    style: text.dense.copyWith(
-                      color: colors.taskInk(task.status),
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (dueAt != null) ...<Widget>[
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(
-                      // 既有日粒度格式；次要色不抢名称层级，仍完整可读。
-                      AppDate.day(dueAt),
-                      style: text.dense.copyWith(color: colors.inkMuted),
-                    ),
-                  ],
-                ],
-              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ExpandedTaskSummary extends StatelessWidget {
+  const _ExpandedTaskSummary({required this.task});
+  final HomeTaskSummary task;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    final text = AppTheme.text(context);
+    final glyph = switch (task.status) {
+      TaskStatus.pendingReview => PaperGlyph.warning,
+      TaskStatus.rejected => PaperGlyph.close,
+      TaskStatus.ongoing => PaperGlyph.edit,
+      TaskStatus.closed => PaperGlyph.check,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: PaperIcon(glyph, size: 16, color: colors.ink),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                task.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: text.dense.copyWith(
+                  color: colors.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: PaperIcon(
+                PaperGlyph.chevronRight,
+                size: 16,
+                color: colors.inkMuted,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: colors.surface.withValues(alpha: .75),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                TaskColor.accessibleLabel(task.status),
+                style: text.dense.copyWith(color: colors.ink),
+              ),
+            ),
+            if (task.dueAt != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PaperIcon(
+                    PaperGlyph.calendar,
+                    size: 14,
+                    color: colors.inkMuted,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '截止 ${AppDate.day(task.dueAt!)}',
+                      style: text.dense.copyWith(color: colors.inkMuted),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

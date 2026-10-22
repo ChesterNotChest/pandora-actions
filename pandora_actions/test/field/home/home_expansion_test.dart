@@ -7,6 +7,10 @@ import 'package:pandora_actions/field/features/home/home_preview.dart';
 import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
+import 'package:pandora_actions/field/features/home/home_tiles.dart';
+
+import 'home_audit_support.dart';
+
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 
@@ -31,6 +35,94 @@ class _HomeRepository implements FieldHomeRepository {
 }
 
 void main() {
+  for (final section in [
+    HomeSectionId.companyTasks,
+    HomeSectionId.myRelatedTasks,
+  ]) {
+    testWidgets('$section 展开卡片留白、间距、真实信息和点击', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.runAsync(loadEmbeddedHomeFont);
+      final repository = HomeTestRepository()
+        ..companyTasks = [
+          testTask('a', dueAt: DateTime(2026, 10, 24)),
+          testTask(
+            'b',
+            status: TaskStatus.ongoing,
+            dueAt: DateTime(2026, 10, 25),
+          ),
+        ];
+      repository.related = repository.companyTasks;
+      String? opened;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: HomeExpandedPage(
+            section: section,
+            repository: repository,
+            clock: TestHomeClock(DateTime(2026, 10, 22)),
+            onOpenTask: (task) => opened = task.id,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tiles = find.byType(HomeTaskTile);
+      expect(tiles, findsNWidgets(2));
+      final first = tester.getRect(tiles.at(0));
+      final second = tester.getRect(tiles.at(1));
+      expect(first.left, 16);
+      expect(390 - first.right, 16);
+      expect(second.top - first.bottom, greaterThanOrEqualTo(12));
+      expect(
+        tester.widget<HomeTaskTile>(tiles.first).contentPadding,
+        const EdgeInsets.all(16),
+      );
+      expect(find.text('进行中'), findsNWidgets(2));
+      expect(find.textContaining('截止'), findsNWidgets(2));
+      await tester.tap(tiles.first);
+      await tester.pump();
+      expect(opened, 'a');
+      expect(repository.companyTaskCalls + repository.relatedCalls, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets('窄屏大字展开卡片不溢出，预览不显示展开状态标签', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.runAsync(loadEmbeddedHomeFont);
+    final task = testTask('long', dueAt: DateTime(2026, 10, 24));
+    Widget host(bool expanded) => MaterialApp(
+      theme: AppTheme.light(),
+      home: MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+        child: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: HomeTaskTile(
+              task: task,
+              expanded: expanded,
+              onOpen: () {},
+              contentPadding: const EdgeInsets.all(16),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(host(true));
+    await tester.pumpAndSettle();
+    expect(find.text('进行中'), findsOneWidget);
+    expect(find.textContaining('截止'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(host(false));
+    await tester.pumpAndSettle();
+    expect(find.text('进行中'), findsNothing);
+    expect(find.textContaining('截止'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('键盘只能先展开板块，隐藏测量条目不获得焦点', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

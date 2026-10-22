@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'tag_colors.dart';
 
@@ -38,14 +37,6 @@ class _TagColorPickerState extends State<TagColorPicker> {
   );
   bool _valid = true;
   String get _value => TagColors.hex(_hsv.toColor());
-  void _select(Color color) {
-    setState(() {
-      _hsv = HSVColor.fromColor(color);
-      _hex.text = TagColors.hex(color);
-      _valid = true;
-    });
-  }
-
   void _sv(double saturation, double value) {
     setState(() {
       _hsv = _hsv
@@ -63,13 +54,18 @@ class _TagColorPickerState extends State<TagColorPicker> {
     final foreground = chosen.computeLuminance() > .179
         ? Colors.black
         : Colors.white;
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * .9,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .9,
+      ),
       child: Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+          bottom:
+              MediaQuery.viewInsetsOf(context).bottom +
+              MediaQuery.paddingOf(context).bottom,
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 12, 4),
@@ -94,7 +90,8 @@ class _TagColorPickerState extends State<TagColorPicker> {
                 ],
               ),
             ),
-            Expanded(
+            Flexible(
+              fit: FlexFit.loose,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
                 child: Column(
@@ -131,62 +128,6 @@ class _TagColorPickerState extends State<TagColorPicker> {
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    const Text('推荐色卡'),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final value in TagColors.recommended)
-                          Semantics(
-                            selected: _value == value,
-                            label: '推荐颜色 $value',
-                            button: true,
-                            child: Tooltip(
-                              message: value,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(24),
-                                onTap: () => _select(TagColors.parse(value)!),
-                                child: SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Center(
-                                    child: Container(
-                                      width: 32,
-                                      height: 32,
-                                      decoration: BoxDecoration(
-                                        color: TagColors.parse(value),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: _value == value
-                                              ? colors.ink
-                                              : colors.ink.withValues(
-                                                  alpha: .12,
-                                                ),
-                                          width: _value == value ? 3 : 1,
-                                        ),
-                                      ),
-                                      child: _value == value
-                                          ? PaperIcon(
-                                              PaperGlyph.check,
-                                              size: 18,
-                                              color:
-                                                  TagColors.parse(value)!
-                                                          .computeLuminance() >
-                                                      .179
-                                                  ? Colors.black
-                                                  : Colors.white,
-                                            )
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
                     ),
                     const SizedBox(height: 24),
                     const Text('自由选色'),
