@@ -28,6 +28,7 @@ class FieldRoutes {
 
   /// 视图页（底部入口 2）—— 月/周/日三级视图归 `frontend--field-calendar`。
   static const String calendar = '/calendar';
+  static const String taskOverview = '/calendar/tasks';
 
   /// 日志页（底部入口 3）—— 当天编辑归 `frontend--field-journal`。
   static const String journal = '/journal';

@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../navigation/field_routes.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/time/business_time.dart';
@@ -538,6 +541,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     final VoidCallback? createTask = FieldPageActions.maybeOf(context)
         ?.openTaskCreate;
     final List<HeaderAction> actions = <HeaderAction>[
+      HeaderAction(
+        glyph: PaperGlyph.list,
+        semanticLabel: '下属任务总表',
+        tooltip: '下属任务总表',
+        onPressed: () => context.push(FieldRoutes.taskOverview),
+      ),
       if (createTask != null)
         HeaderAction(
           glyph: PaperGlyph.plus,

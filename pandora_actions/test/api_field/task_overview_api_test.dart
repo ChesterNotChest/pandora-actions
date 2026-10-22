@@ -1,0 +1,90 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/field/features/task_overview/task_overview_api_repository.dart';
+
+import 'support.dart';
+
+Map<String, Object?> task(int id) => {
+  'id': id,
+  'name': '跨月任务 $id',
+  'status': 'IN_PROGRESS',
+  'creatorId': 5,
+  'startTime': '2025-01-01T00:00:00Z',
+  'endTime': '2027-01-01T00:00:00Z',
+  'detail': '真实进度说明',
+  'assigneeIds': [6],
+};
+
+void main() {
+  test('分页保留服务端全部可见集合，不加日期或下属筛选，人员失败不丢任务', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.headers['authorization'], isNotEmpty);
+      if (request.url.path == '/api/tasks') {
+        expect(request.url.queryParameters, {'page': '2', 'size': '20'});
+        return jsonResponse({
+          'items': [task(7), task(8)],
+          'total': 42,
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/tasks/8') {
+        return errorResponse(403, code: 'FORBIDDEN', message: '权限已撤销');
+      }
+      if (request.url.path == '/api/tasks/7') return jsonResponse(task(7));
+      if (request.url.path == '/api/users/5') {
+        return jsonResponse({'userId': 5, 'realName': '创建者'});
+      }
+      return errorResponse(403, code: 'FORBIDDEN', message: '无权读取人员资料');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final result = await TaskOverviewApiRepository(
+      api,
+      BusinessTime.defaults,
+    ).loadPage(2);
+    expect(result.total, 42);
+    expect(result.last, isTrue);
+    expect(result.items.single.id, '7');
+    expect(result.items.single.detail!.detail, '真实进度说明');
+    expect(result.items.single.detail!.creator.name, '创建者');
+    expect(
+      result.items.single.detail!.assignees.single.name,
+      contains('姓名不可用'),
+    );
+    expect(result.items.single.detailError, isNotNull);
+  });
+
+  test('无效分页不冒充空态，补充请求身份失效整页失败', () async {
+    for (final invalidPage in [true, false]) {
+      final harness = FieldApiTestHarness((request) async {
+        if (request.url.path == '/api/tasks') {
+          return jsonResponse(
+            invalidPage
+                ? {'items': [], 'last': true}
+                : {
+                    'items': [task(7)],
+                    'total': 1,
+                    'last': true,
+                  },
+          );
+        }
+        return errorResponse(401, code: 'UNAUTHORIZED', message: '请重新登录');
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      await expectLater(
+        TaskOverviewApiRepository(api, BusinessTime.defaults).loadPage(0),
+        throwsA(
+          isA<AppFailure>().having(
+            (e) => e.kind,
+            'kind',
+            invalidPage
+                ? FailureKind.malformedResponse
+                : FailureKind.unauthorized,
+          ),
+        ),
+      );
+    }
+  });
+}

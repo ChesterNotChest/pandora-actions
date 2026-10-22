@@ -1,3 +1,6 @@
+import 'features/task_overview/task_overview_page.dart';
+import 'features/task_overview/task_overview_repository.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
@@ -232,6 +235,14 @@ class _FieldAppState extends State<FieldApp> {
         ),
 
         // ---- 根 Navigator 上的 overlay：压在外壳之上，pop 即回来源页 ----
+        GoRoute(
+          path: FieldRoutes.taskOverview,
+          builder: (context, state) => TaskOverviewPage(
+            repository:
+                _dataSources?.taskOverviewRepository ??
+                const UnavailableTaskOverviewRepository(),
+          ),
+        ),
         GoRoute(
           path: FieldRoutes.taskCreate,
           builder: (BuildContext context, GoRouterState state) =>
