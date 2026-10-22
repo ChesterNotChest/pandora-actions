@@ -154,7 +154,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
               ],
             ),
             const Divider(height: 28),
-            _field('截止日期', date),
+            _iconField(PaperGlyph.calendar, '截止日期', date),
             _field(
               '关联人',
               detail == null
@@ -163,8 +163,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                   ? '未设置'
                   : detail.assignees.map((p) => p.name).join('、'),
             ),
-            _field('创建人', detail?.creator.name ?? '读取未完成'),
-            _field(
+            _iconField(
+              PaperGlyph.journal,
               '任务详情',
               detail == null
                   ? '读取未完成'
@@ -195,6 +195,21 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
         Text(label, style: Theme.of(context).textTheme.labelMedium),
         const SizedBox(height: 4),
         Text(value),
+      ],
+    ),
+  );
+
+  Widget _iconField(PaperGlyph glyph, String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Tooltip(
+          message: label,
+          child: Semantics(label: label, child: PaperIcon(glyph, size: 20)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(value)),
       ],
     ),
   );

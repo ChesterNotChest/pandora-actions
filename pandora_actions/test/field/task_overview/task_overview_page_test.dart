@@ -87,7 +87,12 @@ void main() {
     expect(find.textContaining('负责人（关联人）'), findsNothing);
     expect(find.text('关联人'), findsOneWidget);
     expect(find.text('设计组、采购组'), findsOneWidget);
-    expect(find.text('任务详情'), findsOneWidget);
+    expect(find.text('任务详情'), findsNothing);
+    expect(find.text('截止日期'), findsNothing);
+    expect(find.text('创建人'), findsNothing);
+    expect(find.text('产品负责人'), findsNothing);
+    expect(find.byTooltip('截止日期'), findsOneWidget);
+    expect(find.byTooltip('任务详情'), findsOneWidget);
     expect(find.text('任务状态 · 进行中'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {
@@ -106,6 +111,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, '1');
     expect(repo.calls, [0, 0]);
+  });
+
+  testWidgets('生成三个不同任务的图标卡片示例', (tester) async {
+    tester.view.physicalSize = const Size(390, 1500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    OverviewTask example(
+      String id,
+      String name,
+      TaskStatus status,
+      String body,
+      List<TaskPerson> people,
+      int day,
+    ) => OverviewTask(
+      id: id,
+      name: name,
+      status: status,
+      deadline: DateTime(2026, 11, day),
+      detail: item(id).detail!.copyWith(
+        name: name,
+        status: status,
+        detail: body,
+        assignees: people,
+      ),
+    );
+    final repo = Repo()
+      ..read = (_) async => OverviewPage(
+        items: [
+          example(
+            '1',
+            '秋季新品包装与生产跟进',
+            TaskStatus.ongoing,
+            '首批样品已确认，正在协调供应商排期。\n本周完成包装打样，下周安排生产。',
+            const [
+              TaskPerson(id: '6', name: '林晓'),
+              TaskPerson(id: '7', name: '陈默'),
+            ],
+            12,
+          ),
+          example(
+            '2',
+            '门店陈列方案确认',
+            TaskStatus.pendingReview,
+            '新版陈列方案已提交，待审核通过后安排物料制作。',
+            const [TaskPerson(id: '8', name: '周宁')],
+            15,
+          ),
+          example(
+            '3',
+            '第三季度客户回访整理',
+            TaskStatus.closed,
+            '回访记录已整理，重点反馈及后续建议已归档。',
+            const [
+              TaskPerson(id: '9', name: '许言'),
+              TaskPerson(id: '10', name: '李然'),
+            ],
+            18,
+          ),
+        ],
+        total: 3,
+        last: true,
+      );
+    final boundary = GlobalKey();
+    await tester.pumpWidget(host(repo, boundary: boundary));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('截止日期'), findsNWidgets(3));
+    expect(find.byTooltip('任务详情'), findsNWidgets(3));
+    expect(find.text('创建人'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(() async {
+      final image =
+          await (boundary.currentContext!.findRenderObject()
+                  as RenderRepaintBoundary)
+              .toImage();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File('../.ci-artifacts/task-overview-multiple.png')
+          .writeAsBytes(bytes!.buffer.asUint8List());
+      image.dispose();
+    });
   });
 
   testWidgets('分页失败重试原页，去重并到达末页', (tester) async {
