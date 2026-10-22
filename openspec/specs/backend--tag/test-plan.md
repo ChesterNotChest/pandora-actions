@@ -19,6 +19,6 @@
 
 - 时间：2026-10-23（Asia/Shanghai）。
 - 主 spec SHA256：`762f869c27d1286a01e3c3feacf918e7e88884b139260a4a32406983884a97fa`。
-- 初始远程 CI：`Regression` run [39786446084](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39786446084)（`e697052`）的 backend job 成功；MySQL 环境包含本文件所列测试。
-- 未在本地启动隔离 MySQL，未重复全量后端；最终精确 head 的 CI 以 PR 页面为准。
-- 限制：`AnnotationMigrationMysqlTest` 的存量重名升级测试需要 `PANDORA_MYSQL_TEST=true`；本文件不把 SQLite 或 mock 结果当作 MySQL 验证。
+- 最近运行状态：**未运行/跳过**。CI backend job 创建的是 `mysql:8.4` 服务，但未设置 `PANDORA_MYSQL_TEST=true`；下载 run [39819113716](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39819113716)（`3583196`）的 surefire 报告显示 `AnnotationMysqlTest` `tests=16, skipped=16`、`AnnotationMigrationMysqlTest` `tests=2, skipped=2`。CI job 成功不能宣称为本文件测试通过。
+- 未在本地启动隔离 MySQL，未运行这些条件测试；覆盖状态只表示已对照测试源码与断言。
+- 限制：真实 Flyway/InnoDB 证据需显式设置 `PANDORA_MYSQL_TEST=true`；不把 SQLite、mock 或 CI 的 skipped 结果当作 MySQL 验证。

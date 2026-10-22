@@ -9,7 +9,7 @@
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
 |---|---|---|---|---|
 | 创始人在 App 管理共享标签 | 编辑标签颜色 | 已覆盖 | [tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::创始人在App创建任意HEX标签并可编辑 | 创建/编辑名称与 HEX 后服务端返回值回显；保存失败保留表单草稿（另有 `保存失败保留表单和颜色，删除必须确认影响`）。 |
-| 创始人在 App 管理共享标签 | 非创始人进入 | 已覆盖 | [tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::非创始人禁止管理，职位变化后立即收起动作 | 职位从创始人变为管理员后入口与列表收起；服务端越权由后端 `AnnotationMysqlTest` 覆盖。 |
+| 创始人在 App 管理共享标签 | 非创始人进入 | 已覆盖 | [tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::非创始人禁止管理，职位变化后立即收起动作 | 职位从创始人变为管理员后入口与列表收起；服务端越权映射到后端 `AnnotationMysqlTest`，但该条件测试在 CI 被跳过，最近运行状态见 `backend--tag` 台账。 |
 | 新建标签自动选择易区分的随机颜色 | 参考后续分页 | 已覆盖 | [tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::自动配色读取所有分页，改名和重建不会重置，编辑保留原色 | 读取 page 0/1 后生成颜色并排除已有色；改名不重随机；编辑保留原色。 |
 | 新建标签自动选择易区分的随机颜色 | 颜色密集 | 已覆盖 | [tag_colors_test.dart](../../../pandora_actions/test/field/annotations/tag_colors_test.dart)::颜色密集时最大化与现有颜色的最小距离<br>[tag_colors_test.dart](../../../pandora_actions/test/field/annotations/tag_colors_test.dart)::候选全部被占用时不返回相同 HEX，忽略非法历史颜色 | 纯函数断言候选全被占用时仍返回合法非同 HEX；不承诺无限可区分。 |
 | 新建标签自动选择易区分的随机颜色 | 读取失败可恢复 | 已覆盖 | [tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::读取失败保留名称，重试成功才允许保存默认色<br>[tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::自动配色失败可手动选择颜色继续，取消调色不改变表单 | 读取失败时保存禁用、名称保留、可重试；也可手动选色继续。 |

@@ -21,6 +21,6 @@
 
 - 时间：2026-10-23（Asia/Shanghai）。
 - 主 spec SHA256：`7ecaf84833dba952c73a45e0f8d79baa6b149fb042e9e5cd318702d04a68c7df`。
-- 初始远程 CI：`Regression` run [39786446084](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39786446084)（`e697052`）的 backend job 成功；该 job 在 MySQL 9.3 上执行了本文件列出的 `AnnotationMysqlTest`。后续提交的精确 head CI 以 PR 页面为准。
-- 本地未配置隔离 MySQL，本轮没有重复运行后端全量；未把 Flutter 定向运行结果当作数据库测试结果。
-- 限制：测试使用真实 Flyway/InnoDB，但 `AnnotationMigrationMysqlTest` 只在 `PANDORA_MYSQL_TEST=true` 时启用；外部 AI 模型不属于本规格范围。
+- 最近运行状态：**未运行/跳过**。CI 的 backend job 虽创建 `mysql:8.4` 服务，但 `.github/workflows/ci.yml` 与 `scripts/ci/check_backend.py` 都未设置 `PANDORA_MYSQL_TEST=true`。下载 run [39819113716](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39819113716)（`3583196`）的 surefire 报告：`AnnotationMysqlTest` 为 `tests=16, skipped=16`，`AnnotationMigrationMysqlTest` 为 `tests=2, skipped=2`。CI job 成功不代表这些条件测试通过。
+- 本地没有隔离 MySQL，本轮没有运行这些测试；覆盖状态只表示已对照测试源码与断言，不是最近一次通过。
+- 限制：真实 Flyway/InnoDB 证据需显式设置 `PANDORA_MYSQL_TEST=true`；`AnnotationMigrationMysqlTest` 的存量重名升级测试同样依赖该变量。外部 AI 模型不属于本规格范围。
