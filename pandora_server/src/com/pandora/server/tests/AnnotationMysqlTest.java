@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import com.pandora.server.repositories.TagRepository;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,6 +41,7 @@ class AnnotationMysqlTest {
     @Autowired TaskService tasks;
     @Autowired MockMvc http;
     @Autowired JournalReader journals;
+    @MockitoSpyBean TagRepository tagRepository;
 
     private long journal(PermissionEvaluator.UserFact owner) {
         return writer.save(owner, owner.id(), dates.today(), "原文不变").id();
@@ -84,6 +87,17 @@ class AnnotationMysqlTest {
         assertEquals(2, second.total()); assertTrue(second.last());
         assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
     }
+    @Test void identicalNumericTaskAndJournalIdsHaveSeparateCommentThreads() {
+        var owner = users.create(Role.ADMIN);
+        long id = owner.id();
+        jdbc.update("insert into journal(id,content,creator_id,business_date,disabled) values(?,?,?,?,false)",id,"同号日志",owner.id(),dates.today());
+        jdbc.update("insert into task(id,name,creator_id,start_time,end_time,status,created_time,disabled) "
+                + "values(?,?,?,'2026-10-01','2026-11-01','IN_PROGRESS','2026-10-01',false)",id,"同号任务",owner.id());
+        comments.create(owner,new CommentWrite(TargetType.TASK,id,"任务讨论"));
+        comments.create(owner,new CommentWrite(TargetType.JOURNAL,id,"日志讨论"));
+        assertEquals(List.of("任务讨论"),comments.page(owner,TargetType.TASK,id,0,20).items().stream().map(CommentView::comment).toList());
+        assertEquals(List.of("日志讨论"),comments.page(owner,TargetType.JOURNAL,id,0,20).items().stream().map(CommentView::comment).toList());
+    }
     @Test void historicalAndClosedTargetsAllowCommentsButNotTags() {
         var owner = users.create(Role.ADMIN);
         var founder = users.create(Role.FOUNDER);
@@ -92,12 +106,14 @@ class AnnotationMysqlTest {
         comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "历史可讨论"));
         var tag = tag(founder, "历史");
         code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
+        assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
         var request = TaskFixture.createRequest("closed", "正文", LocalDateTime.of(2026,10,1,0,0),
                 LocalDateTime.of(2026,11,1,0,0), List.of());
         long task = tasks.create(owner.id(), request).task().id();
         jdbc.update("update task set status='CLOSED' where id=?", task);
         comments.create(owner, new CommentWrite(TargetType.TASK, task, "终态仍可讨论"));
         code(409, () -> tags.mark(owner, TargetType.TASK, task, tag.tagId(), true));
+        assertFalse(tags.editable(owner, TargetType.TASK, task));
     }
     @Test void definitionsAreFounderOnlyAndValidated() {
         var founder = users.create(Role.FOUNDER);
@@ -188,6 +204,85 @@ class AnnotationMysqlTest {
             assertEquals(selected, tags.selected(owner, TargetType.JOURNAL, id));
             assertEquals(2, jdbc.queryForObject("select count(distinct selection_order) from tag_target where target_type='JOURNAL' and target_id=?", Integer.class, id));
         } finally { pool.shutdownNow(); }
+    }
+    @Test void tagProjectionQueriesOnceForTheEntireAuthorizedPage() {
+        var owner = users.create(Role.ADMIN); var founder = users.create(Role.FOUNDER);
+        var label = tag(founder, "批量投影");
+        String keyword = "batch-" + UUID.randomUUID();
+        List<Long> ids = new ArrayList<>();
+        for (int i=0;i<3;i++) {
+            long id = tasks.create(owner.id(), TaskFixture.createRequest(keyword + i,"正文",
+                    LocalDateTime.of(2026,10,1,0,0),LocalDateTime.of(2026,11,1,0,0),List.of())).task().id();
+            tags.mark(owner,TargetType.TASK,id,label.tagId(),true); ids.add(id);
+        }
+        org.mockito.Mockito.clearInvocations(tagRepository);
+        var page = tasks.list(owner.id(),null,keyword,null,null,0,20);
+        assertEquals(3,page.items().size());
+        assertTrue(page.items().stream().allMatch(row -> row.tags().equals(List.of(label))));
+        org.mockito.Mockito.verify(tagRepository,org.mockito.Mockito.times(1)).forTargets(
+                org.mockito.ArgumentMatchers.eq(TargetType.TASK),
+                org.mockito.ArgumentMatchers.argThat(actual -> actual.size()==3 && actual.containsAll(ids)));
+    }
+    @Test void deletingTagSerializesWithWaitingAttach() throws Exception {
+        var founder = users.create(Role.FOUNDER); var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner); var label = tag(founder,"删除竞态");
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        CountDownLatch started = new CountDownLatch(1);
+        List<Future<?>> pending = new ArrayList<>();
+        try {
+            new TransactionTemplate(manager).executeWithoutResult(tx -> {
+                jdbc.queryForList("select tag_id from tag where tag_id=? for update",label.tagId());
+                pending.add(pool.submit(() -> { started.countDown(); code(404,
+                        () -> tags.mark(owner,TargetType.JOURNAL,id,label.tagId(),true)); }));
+                try { assertTrue(started.await(5,TimeUnit.SECONDS));
+                    assertThrows(TimeoutException.class,() -> pending.get(0).get(150,TimeUnit.MILLISECONDS));
+                } catch (InterruptedException e) { throw new AssertionError(e); }
+                tags.delete(founder,label.tagId());
+            });
+            pending.get(0).get(15,TimeUnit.SECONDS);
+            assertTrue(tags.selected(owner,TargetType.JOURNAL,id).isEmpty());
+            assertEquals(0,jdbc.queryForObject("select count(*) from tag_target where target_type='JOURNAL' and target_id=? and disabled=false",Integer.class,id));
+        } finally { pool.shutdownNow(); }
+    }
+    @Test void targetDeletionSerializesWithWaitingAttach() throws Exception {
+        var founder = users.create(Role.FOUNDER); var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner); var label = tag(founder,"目标删除竞态");
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        CountDownLatch started = new CountDownLatch(1);
+        List<Future<?>> pending = new ArrayList<>();
+        try {
+            new TransactionTemplate(manager).executeWithoutResult(tx -> {
+                jdbc.queryForList("select id from journal where id=? for update",id);
+                pending.add(pool.submit(() -> { started.countDown(); code(404,
+                        () -> tags.mark(owner,TargetType.JOURNAL,id,label.tagId(),true)); }));
+                try { assertTrue(started.await(5,TimeUnit.SECONDS));
+                    assertThrows(TimeoutException.class,() -> pending.get(0).get(150,TimeUnit.MILLISECONDS));
+                } catch (InterruptedException e) { throw new AssertionError(e); }
+                jdbc.update("update journal set disabled=true where id=?",id);
+            });
+            pending.get(0).get(15,TimeUnit.SECONDS);
+            assertEquals(0,jdbc.queryForObject("select count(*) from tag_target where target_type='JOURNAL' and target_id=? and disabled=false",Integer.class,id));
+        } finally { pool.shutdownNow(); }
+    }
+    @Test void establishedRepeatableReadSnapshotDoesNotResurrectDeletedCommentTarget() throws Exception {
+        var owner = users.create(Role.EMPLOYEE); long id = journal(owner);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        CountDownLatch snapshot = new CountDownLatch(1), deleted = new CountDownLatch(1);
+        try {
+            Future<?> reader = pool.submit(() -> new TransactionTemplate(manager).executeWithoutResult(tx -> {
+                assertEquals("REPEATABLE-READ",jdbc.queryForObject("select @@transaction_isolation",String.class));
+                jdbc.queryForObject("select count(*) from journal where id=?",Integer.class,id);
+                snapshot.countDown();
+                try { assertTrue(deleted.await(5,TimeUnit.SECONDS)); }
+                catch (InterruptedException e) { throw new AssertionError(e); }
+                code(404,() -> comments.create(owner,new CommentWrite(TargetType.JOURNAL,id,"拒绝旧快照")));
+                tx.setRollbackOnly();
+            }));
+            assertTrue(snapshot.await(5,TimeUnit.SECONDS));
+            jdbc.update("update journal set disabled=true where id=?",id); deleted.countDown();
+            reader.get(15,TimeUnit.SECONDS);
+            assertEquals(0,jdbc.queryForObject("select count(*) from comment where target_type='JOURNAL' and target_id=?",Integer.class,id));
+        } finally { deleted.countDown(); pool.shutdownNow(); }
     }
     @Test void deletedTargetRejectsWaitingCommentAfterCurrentRead() throws Exception {
         var owner = users.create(Role.EMPLOYEE); long id = journal(owner);

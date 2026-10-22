@@ -146,6 +146,7 @@ class PersonalTopTasksApiRepository implements PersonalTopTasksRepository {
   PersonalTopTaskSummary _summary(gen.TaskSummaryResponse raw) {
     final TaskStatus? status = FieldApiMapping.taskStatus(raw.status);
     return PersonalTopTaskSummary(
+      tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
       taskId: FieldApiMapping.idOf(raw.id, 'tasks[].id'),
       title: raw.name ?? '',
       status: status,

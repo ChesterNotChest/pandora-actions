@@ -262,6 +262,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
               failed = true;
             }
             return CalendarTask(
+              tagColorHex: task.tagColorHex,
               id: task.id,
               title: task.title,
               start: task.start,
@@ -293,6 +294,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
       );
     }
     return CalendarTask(
+      tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'tasks[].id'),
       title: raw.name ?? '',
       start: time.dateOfApiInstant(start, field: 'tasks[].startTime'),

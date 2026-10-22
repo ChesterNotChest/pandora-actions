@@ -15,6 +15,8 @@ import '../journal_navigator.dart';
 import '../journal_repository_scope.dart';
 import '../state/journal_read_controller.dart';
 import 'journal_status_banner.dart';
+import '../../annotations/annotation_repository.dart';
+import '../../annotations/annotation_sections.dart';
 
 /// 日志只读全文（`/journal/history/:id`）。
 ///
@@ -29,6 +31,7 @@ class JournalReadPage extends StatefulWidget {
     this.navigator,
     this.clock,
     this.businessTime,
+    this.pageTitle,
   });
 
   /// 与 `JournalDetailPage({required String id})` 等价的命名构造。
@@ -39,10 +42,12 @@ class JournalReadPage extends StatefulWidget {
     this.navigator,
     this.clock,
     this.businessTime,
+    this.pageTitle,
   }) : journalId = id;
 
   /// 目标日志标识。
   final String journalId;
+  final String? pageTitle;
 
   /// 日志数据端口；null 时取 [JournalRepositoryScope]，都没有则显式失败。
   final JournalRepository? repository;
@@ -130,9 +135,9 @@ class _JournalReadPageState extends State<JournalReadPage> {
           key: const Key('journal-read-frame'),
           header: PageHeader(
             // 阅读对象的上下文（具体日期），不是「日志详情」这类页面类型标题。
-            contextLabel: entry == null
-                ? null
-                : AppDate.day(entry.businessDate),
+            contextLabel:
+                widget.pageTitle ??
+                (entry == null ? null : AppDate.day(entry.businessDate)),
             showBack: true,
             onBack: () => _navigator.back(context),
           ),
@@ -183,6 +188,20 @@ class _JournalReadPageState extends State<JournalReadPage> {
       padding: const EdgeInsets.all(AppSpace.fieldPage),
       children: <Widget>[
         _ReadBodyCard(body: entry.body),
+        if (int.tryParse(entry.id) case final int id) ...<Widget>[
+          TargetTagSection(
+            key: ValueKey('journal-tags-$id'),
+            refreshToken: entry,
+            type: AnnotationTarget.journal,
+            targetId: id,
+          ),
+          CommentSection(
+            key: ValueKey('journal-comments-$id'),
+            refreshToken: entry,
+            type: AnnotationTarget.journal,
+            targetId: id,
+          ),
+        ],
         if (entry.references.isNotEmpty) ...<Widget>[
           const SizedBox(height: AppSpace.md),
           const PaperSectionTitle('引用任务'),

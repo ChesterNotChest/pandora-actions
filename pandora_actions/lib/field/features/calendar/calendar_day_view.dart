@@ -228,9 +228,7 @@ class _DayTaskCard extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final TaskStatus? status = task.status;
-    final Color stripe = status == null
-        ? colors.hairline
-        : colors.taskTint(status);
+    final Color stripe = colors.tagTint(task.tagColorHex);
 
     return PaperCard(
       key: CalendarKeys.dayTaskItem(task.id),

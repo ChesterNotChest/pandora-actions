@@ -71,7 +71,8 @@ void _registerMinorUiAudit() {
           textScale: 1.3,
         );
         expect(tester.takeException(), isNull);
-        expect(find.byType(HomeGoalTile), findsNWidgets(goals.length));
+        expect(find.byType(HomeGoalTile), findsOneWidget);
+        expect(find.text(viewport.width == 390 ? '+2' : '+3'), findsOneWidget);
         final String path = await captureHomeAuditPng(
           tester,
           name,

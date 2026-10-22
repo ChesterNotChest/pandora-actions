@@ -390,6 +390,7 @@ class TaskDetailApiRepository
       );
     }
     return TaskDetailView(
+      tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'task.id'),
       name: raw.name ?? '',
       status: status,

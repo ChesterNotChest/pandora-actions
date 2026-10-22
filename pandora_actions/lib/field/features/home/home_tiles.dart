@@ -64,7 +64,13 @@ class HomeGoalTile extends StatelessWidget {
 /// 四种状态都不显示可见状态字；真实状态由任务行底色与完整无障碍语义承载。
 /// 任务名称最多两行，超出以省略号明确表示，完整名称在详情页可读。
 class HomeTaskTile extends StatelessWidget {
-  const HomeTaskTile({super.key, required this.task, required this.onOpen});
+  const HomeTaskTile({
+    super.key,
+    required this.task,
+    required this.onOpen,
+    this.preview = false,
+  });
+  final bool preview;
 
   final HomeTaskSummary task;
 
@@ -78,12 +84,12 @@ class HomeTaskTile extends StatelessWidget {
     final DateTime? dueAt = task.dueAt;
 
     return Semantics(
-      button: true,
+      button: !preview,
       label: '${task.title}，${TaskColor.accessibleLabel(task.status)}',
-      hint: '打开任务完整详情',
+      hint: preview ? '展开任务板块' : '打开任务完整详情',
       child: Material(
         // 状态底色保留；所有状态都不再显示可见标签。
-        color: colors.taskTint(task.status),
+        color: colors.tagTint(task.tagColorHex),
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.chipBorder,
           side: BorderSide(color: colors.hairline, width: AppStroke.hair),
@@ -106,6 +112,19 @@ class HomeTaskTile extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: PaperIcon(
+                      switch (task.status) {
+                        TaskStatus.pendingReview => PaperGlyph.warning,
+                        TaskStatus.rejected => PaperGlyph.close,
+                        TaskStatus.ongoing => PaperGlyph.edit,
+                        TaskStatus.closed => PaperGlyph.check,
+                      },
+                      size: 14,
+                      color: colors.ink,
+                    ),
+                  ),
                   Text(
                     task.title,
                     style: text.dense.copyWith(

@@ -290,58 +290,42 @@ void main() {
     });
   });
 
-  group('任务状态着色（低饱和半透明，各处一致）', () {
-    test('四状态各自的色板角色与不透明度 0.60', () {
+  group('任务标签着色（低饱和半透明，各处一致）', () {
+    test('无标签为中性色，标签背景使用统一不透明度 0.60', () {
       const AppColors c = AppColors.light;
       expect(AppColors.taskTintOpacity, 0.60);
-      expect(c.taskRole(TaskStatus.pendingReview), c.butter);
-      expect(c.taskRole(TaskStatus.ongoing), c.sky);
-      expect(c.taskRole(TaskStatus.rejected), c.coral);
-      expect(c.taskRole(TaskStatus.closed), c.lilac);
 
       for (final TaskStatus status in TaskStatus.values) {
-        final Color expected = Color.alphaBlend(
-          c.taskRole(status).withValues(alpha: 0.60),
-          c.surface,
-        );
-        expect(c.taskTint(status), expected);
+        expect(c.taskTint(status), c.tagTint(null));
         // 已合成：最终底色不透明，不靠叠加层数变化。
         expect(c.taskTint(status).a, 1.0);
       }
     });
 
-    test('不是高饱和实心色块，且四状态互相可分辨', () {
+    test('不同标签颜色可分辨，任务状态不改变主体底色', () {
       const AppColors c = AppColors.light;
-      final Set<Color> tints = TaskStatus.values
-          .map((TaskStatus s) => c.taskTint(s))
-          .toSet();
+      final Set<Color> tints = [
+        '#FF0000',
+        '#00FF00',
+        '#0000FF',
+        '#FFFF00',
+      ].map(c.tagTint).toSet();
       expect(tints.length, 4);
       for (final TaskStatus status in TaskStatus.values) {
-        expect(c.taskTint(status), isNot(c.taskRole(status)));
-        // 最终底色比原始色板亮（与白面合成后被提亮）。
-        expect(
-          c.taskTint(status).computeLuminance() >=
-              c.taskRole(status).computeLuminance() - 0.001,
-          isTrue,
-        );
+        expect(c.taskTint(status), c.tagTint(null));
       }
+      expect(c.tagTint('#FF0000'), isNot(const Color(0xFFFF0000)));
     });
 
     test('深色主题按当前色板计算，文字仍取主文字色', () {
       const AppColors c = AppColors.dark;
       for (final TaskStatus status in TaskStatus.values) {
-        expect(
-          c.taskTint(status),
-          Color.alphaBlend(
-            c.taskRole(status).withValues(alpha: 0.60),
-            c.surface,
-          ),
-        );
+        expect(c.taskTint(status), c.tagTint(null));
         expect(c.taskInk(status), c.ink);
       }
       expect(
         TaskStatus.values.map((TaskStatus s) => c.taskTint(s)).toSet().length,
-        4,
+        1,
       );
     });
 
