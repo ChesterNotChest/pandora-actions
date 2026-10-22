@@ -206,6 +206,10 @@ public class UserService {
         Position position = parsePosition(request.position());
         String realName = requireName(request.realName());
         String idCard = validateIdCard(request.idCard());
+        if (idCard != null && userRepository.existsByIdCard(idCard)) {
+            // 一号一人：身份证号重复是写入冲突，与登录名同理。
+            throw BusinessException.conflict();
+        }
         String email = validateEmail(request.email());
         LocalDate birthday = validateBirthday(request.birthday());
         String mbti = normalizeMbti(request.mbti());
@@ -268,6 +272,12 @@ public class UserService {
         LocalDate birthday = validateBirthday(request.birthday());
         String phone = request.phone() == null ? null : validatePhone(request.phone());
         String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
+        if (idCard != null && !idCard.equals(target.getIdCard())
+                && userRepository.existsByIdCard(idCard)) {
+            // 一号一人：换成一个已被占用的号码同样是写入冲突。
+            throw BusinessException.conflict();
+        }
 
         // 权限矩阵之外的加严：姓名与身份证号只有管理员能改。矩阵里 user 的 edit
         // 对非管理员是「自己」，若不额外拦一道，本人就能自己改姓名与身份证号。

@@ -315,6 +315,13 @@ class UserServiceTest {
         assertEquals("VALIDATION_FAILED", badEmail.code());
         assertTrue(badEmail.fields().containsKey("email"));
 
+        // 一号一人：同一号码再录一个人是写入冲突，不是字段校验失败。
+        BusinessException duplicate = assertThrows(BusinessException.class,
+                () -> userService.create(actor(admin),
+                        new UserDtos.CreateRequest("id-dup", "证件丙", "11010519491231002X",
+                                null, null, "员工", null, null)));
+        assertEquals("STATE_CONFLICT", duplicate.code());
+
         User staff = givenUser("staff", "Staff", "010");
         userService.update(actor(admin), staff.getId(),
                 new UserDtos.UpdateRequest(null, "110105194912310021", null, null, null, null, null));

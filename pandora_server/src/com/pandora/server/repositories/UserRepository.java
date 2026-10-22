@@ -62,6 +62,18 @@ public interface UserRepository extends LogicalRepository<User, Long> {
     boolean existsByUsername(String username);
 
     /**
+     * 身份证号是否已被占用（一号一人）。
+     *
+     * <p>写入前用它把「重复号码」映射成 {@code CONFLICT}，与登录名的口径一致：
+     * 唯一键冲突是写入冲突，不是字段校验失败。数据库的
+     * {@code uk_app_user_id_card} 只兜并发下的最后一道。
+     *
+     * @param idCard 已规范化（大写）的 18 位号码
+     * @return 是否已存在
+     */
+    boolean existsByIdCard(String idCard);
+
+    /**
      * 对仍存在的用户行取数据库写锁。
      *
      * <p>无实际字段变化的 UPDATE 在 MySQL/InnoDB 上锁住目标行，在 SQLite 上取得

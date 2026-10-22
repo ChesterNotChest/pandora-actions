@@ -26,6 +26,7 @@
 - [x] 4.4 姓名与身份证号仅管理员可改：自助形状移除两字段，`update` 加显式拦截
 - [x] 4.5 画像上下文年龄改为按生日推算，删除 `StrictAgeDeserializer` 与年龄专用测试
 - [x] 4.6 `mvnw test -Dtest=UserServiceTest,UserControllerTest,InsightServiceTest` 109 项通过
+- [x] 4.9 身份证号一号一人：`V28` 唯一索引 + 服务层查重（`STATE_CONFLICT`）
 - [ ] 4.7 重新导出 `pandora_server/openapi.json` 并提交
 - [ ] 4.8 用新契约重跑 `build_runner` 生成 `openapi.swagger.dart`
 

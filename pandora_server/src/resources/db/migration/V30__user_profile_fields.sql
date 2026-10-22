@@ -9,8 +9,8 @@
 -- 年龄列直接删除：它从未承担判定职责，只有画像与展示读取，
 -- 读取侧改为按生日推算（见 InsightService），存量年龄值不做迁移。
 --
--- 身份证号暂不建唯一约束：本轮需求只要求可登记且仅管理员可改，
--- 未提出「一号一人」的写入约束；存量与并发场景下的冲突口径见 QUESTIONS.md。
+-- 身份证号的唯一约束不在这里，见 V28：本脚本只加列并删列，
+-- 「一号一人」属于写入约束，单独一条迁移便于回溯。
 ALTER TABLE app_user
     ADD COLUMN id_card VARCHAR(18) NULL AFTER real_name,
     ADD COLUMN email VARCHAR(128) NULL AFTER phone,
