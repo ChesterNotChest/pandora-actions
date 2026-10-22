@@ -1096,4 +1096,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('页眉的下级日志入口', () {
+    testWidgets('日志页页眉出现「查看下级日志」，点击进入下级列表', (tester) async {
+      final RecordingJournalNavigator navigator = RecordingJournalNavigator();
+      await pumpJournalPage(
+        tester,
+        repository: FakeJournalRepository(todayEntry: sampleEntry()),
+        navigator: navigator,
+      );
+
+      final Finder entry = find.byTooltip('查看下级日志');
+      expect(entry, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(PageHeader), matching: entry),
+        findsOneWidget,
+        reason: '入口在真实页眉内，不叠加悬浮按钮',
+      );
+
+      await tester.tap(entry);
+      await tester.pump();
+
+      expect(navigator.calls, contains('subordinates'));
+      // 入口只跳转，不改当天的编辑状态。
+      expect(bodyField(), findsOneWidget);
+    });
+  });
 }

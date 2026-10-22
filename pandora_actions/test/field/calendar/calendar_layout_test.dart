@@ -429,6 +429,200 @@ void main() {
     });
   });
 
+  group('月视图跨月、跨年与特殊月份', () {
+    CalendarTask span(String id, DateTime start, DateTime end) =>
+        calendarTask(id, id, start, end: end, status: TaskStatus.ongoing);
+
+    test('跨月任务在月末格里连续，月末后在次月网格续接', () {
+      final CalendarTask task = span(
+        'cross-month',
+        DateTime.utc(2026, 10, 26),
+        DateTime.utc(2026, 11, 8),
+      );
+
+      final MonthBandLayout october = CalendarTaskLayout.monthBandLayout(
+        grid: CalendarDateMath.monthGrid(DateTime.utc(2026, 10)),
+        tasks: <CalendarTask>[task],
+      );
+      final List<MonthBandSegment> octoberSegments = october.segments
+          .where((MonthBandSegment s) => s.task.id == 'cross-month')
+          .toList();
+
+      expect(octoberSegments.length, 1, reason: '同一条在 10 月网格里只有一根条');
+      expect(octoberSegments.single.weekIndex, 4);
+      expect(octoberSegments.single.startColumn, 0);
+      expect(octoberSegments.single.endColumn, 6);
+      expect(octoberSegments.single.continuesBefore, isFalse);
+      expect(
+        octoberSegments.single.continuesAfter,
+        isTrue,
+        reason: '任务延续到 11 月',
+      );
+      expect(
+        octoberSegments.single.lastVisibleDay,
+        DateTime.utc(2026, 11, 1),
+        reason: '10 月网格最后一天是 11 月 1 日',
+      );
+
+      final MonthBandLayout november = CalendarTaskLayout.monthBandLayout(
+        grid: CalendarDateMath.monthGrid(DateTime.utc(2026, 11)),
+        tasks: <CalendarTask>[task],
+      );
+      final List<MonthBandSegment> novemberSegments =
+          november.segments
+              .where((MonthBandSegment s) => s.task.id == 'cross-month')
+              .toList()
+            ..sort((MonthBandSegment a, MonthBandSegment b) {
+              return a.weekIndex.compareTo(b.weekIndex);
+            });
+
+      expect(novemberSegments.length, 2, reason: '跨周在次月切成两根续接条');
+      expect(novemberSegments.first.weekIndex, 0);
+      expect(novemberSegments.first.continuesAfter, isTrue);
+      expect(novemberSegments.last.weekIndex, 1);
+      expect(novemberSegments.last.startColumn, 0);
+      expect(novemberSegments.last.endColumn, 6);
+      expect(novemberSegments.last.continuesBefore, isTrue);
+      expect(novemberSegments.last.continuesAfter, isFalse);
+      expect(novemberSegments.last.lastVisibleDay, DateTime.utc(2026, 11, 8));
+    });
+
+    test('跨年任务在 12 月网格尾部与次年 1 月网格头部分别续接', () {
+      final CalendarTask task = span(
+        'cross-year',
+        DateTime.utc(2026, 12, 28),
+        DateTime.utc(2027, 1, 6),
+      );
+
+      final MonthBandLayout december = CalendarTaskLayout.monthBandLayout(
+        grid: CalendarDateMath.monthGrid(DateTime.utc(2026, 12)),
+        tasks: <CalendarTask>[task],
+      );
+      final MonthBandSegment decemberSegment = december.segments.singleWhere(
+        (MonthBandSegment s) => s.task.id == 'cross-year',
+      );
+      expect(decemberSegment.weekIndex, 4);
+      expect(decemberSegment.startColumn, 0);
+      expect(decemberSegment.endColumn, 6);
+      expect(decemberSegment.continuesAfter, isTrue);
+
+      final MonthBandLayout january = CalendarTaskLayout.monthBandLayout(
+        grid: CalendarDateMath.monthGrid(DateTime.utc(2027, 1)),
+        tasks: <CalendarTask>[task],
+      );
+      final List<MonthBandSegment> januarySegments =
+          january.segments
+              .where((MonthBandSegment s) => s.task.id == 'cross-year')
+              .toList()
+            ..sort((MonthBandSegment a, MonthBandSegment b) {
+              return a.weekIndex.compareTo(b.weekIndex);
+            });
+
+      expect(januarySegments.length, 2);
+      expect(januarySegments.first.weekIndex, 0);
+      expect(
+        januarySegments.first.continuesBefore,
+        isFalse,
+        reason: '12 月 28 日就是网格首日',
+      );
+      expect(januarySegments.last.weekIndex, 1);
+      expect(januarySegments.last.startColumn, 0);
+      expect(januarySegments.last.endColumn, 2, reason: '1 月 4 日到 1 月 6 日');
+      expect(januarySegments.last.continuesBefore, isTrue);
+      expect(januarySegments.last.lastVisibleDay, DateTime.utc(2027, 1, 6));
+    });
+
+    test('闰年 2 月含 29 日，跨到 3 月的条在最后一周连续', () {
+      final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
+        DateTime.utc(2028, 2),
+      );
+      expect(
+        grid.days.where((DateTime d) => d.month == 2).length,
+        29,
+        reason: '2028 年是闰年',
+      );
+      expect(grid.weekCount, 5);
+
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: <CalendarTask>[
+          span('leap', DateTime.utc(2028, 2, 28), DateTime.utc(2028, 3, 2)),
+        ],
+      );
+      final MonthBandSegment segment = layout.segments.singleWhere(
+        (MonthBandSegment s) => s.task.id == 'leap',
+      );
+
+      expect(segment.weekIndex, 4);
+      expect(segment.startColumn, 0);
+      expect(segment.endColumn, 3);
+      expect(segment.firstVisibleDay, DateTime.utc(2028, 2, 28));
+      expect(segment.lastVisibleDay, DateTime.utc(2028, 3, 2));
+    });
+
+    test('恰好四周的 2 月网格不补相邻月份日期格，跨天条仍落在最后一周', () {
+      final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
+        DateTime.utc(2021, 2),
+      );
+      expect(grid.weekCount, 4, reason: '2021-02-01 是周一，28 天正好四周');
+      expect(grid.days.first, DateTime.utc(2021, 2, 1));
+      expect(grid.days.last, DateTime.utc(2021, 2, 28));
+
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: <CalendarTask>[
+          span(
+            'four-week',
+            DateTime.utc(2021, 2, 22),
+            DateTime.utc(2021, 2, 28),
+          ),
+        ],
+      );
+      final MonthBandSegment segment = layout.segments.singleWhere(
+        (MonthBandSegment s) => s.task.id == 'four-week',
+      );
+
+      expect(segment.weekIndex, 3);
+      expect(segment.startColumn, 0);
+      expect(segment.endColumn, 6);
+      expect(segment.continuesAfter, isFalse);
+    });
+
+    test('同日四条覆盖时只显示三行，第四条只记为省略号', () {
+      final CalendarTask single = calendarTask(
+        'single',
+        '单日',
+        DateTime.utc(2026, 10, 14),
+        status: TaskStatus.ongoing,
+        createdAt: DateTime.utc(2026, 10, 1),
+      );
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: CalendarDateMath.monthGrid(DateTime.utc(2026, 10)),
+        tasks: <CalendarTask>[
+          span('a', DateTime.utc(2026, 10, 12), DateTime.utc(2026, 10, 16)),
+          span('b', DateTime.utc(2026, 10, 12), DateTime.utc(2026, 10, 14)),
+          span('c', DateTime.utc(2026, 10, 13), DateTime.utc(2026, 10, 17)),
+          single,
+        ],
+      );
+      final MonthWeekBands week = layout.weeks[2];
+      final MonthCellSummary cell = CalendarTaskLayout.monthCell(
+        DateTime.utc(2026, 10, 14),
+        <CalendarTask>[
+          span('a', DateTime.utc(2026, 10, 12), DateTime.utc(2026, 10, 16)),
+          span('b', DateTime.utc(2026, 10, 12), DateTime.utc(2026, 10, 14)),
+          span('c', DateTime.utc(2026, 10, 13), DateTime.utc(2026, 10, 17)),
+          single,
+        ],
+      );
+
+      expect(cell.rows.length, MonthCellSummary.maxRows, reason: '四条只显示三行');
+      expect(cell.hiddenCount, 1);
+      expect(week.laneCount, MonthCellSummary.maxRows);
+      expect(week.hiddenHintDays, contains(DateTime.utc(2026, 10, 14)));
+    });
+  });
+
   group('周视图时间网格布局（旧周条回归按新规格）', () {
     test('周外任务不进入本周，跨周任务裁剪到周一/周日边界', () {
       final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(

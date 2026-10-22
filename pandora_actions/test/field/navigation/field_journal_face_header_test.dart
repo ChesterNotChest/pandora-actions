@@ -5,6 +5,7 @@ import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/navigation/journal_face_header.dart';
+import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 
 import 'support/field_navigation_harness.dart';
 
@@ -184,6 +185,53 @@ void main() {
       ),
     );
     expect(actions, isEmpty);
+  });
+
+  testWidgets('日志面页眉增加「查看下级日志」，十大任务面不出现', (tester) async {
+    int opened = 0;
+    late List<HeaderAction> onJournal;
+    late List<HeaderAction> onTopTasks;
+
+    Future<void> pumpFace(JournalFace face) async {
+      final JournalFaceController controller = JournalFaceController(
+        initial: face,
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FieldJournalFaceScope(
+            controller: controller,
+            face: face,
+            child: Builder(
+              builder: (BuildContext context) {
+                final List<HeaderAction> actions = journalFaceHeaderActions(
+                  context,
+                  onOpenSubordinates: () => opened++,
+                );
+                if (face == JournalFace.journal) {
+                  onJournal = actions;
+                } else {
+                  onTopTasks = actions;
+                }
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
+    await pumpFace(JournalFace.journal);
+    expect(onJournal.map((HeaderAction a) => a.tooltip), <String>[
+      '查看下级日志',
+      '切换到个人十大任务',
+    ]);
+    expect(onJournal.first.glyph, PaperGlyph.person);
+    onJournal.first.onPressed!();
+    expect(opened, 1);
+
+    await pumpFace(JournalFace.personalTopTasks);
+    expect(onTopTasks.map((HeaderAction a) => a.tooltip), <String>['切换到日志']);
   });
 }
 

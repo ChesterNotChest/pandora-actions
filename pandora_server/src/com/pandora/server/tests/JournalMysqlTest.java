@@ -192,6 +192,31 @@ class JournalMysqlTest {
             return null;
         });
     }
+    @Test void subordinateListExcludesSelfAndHigherPositions() {
+        PermissionEvaluator.UserFact lead=user(Role.TEAM_LEAD), member=user(Role.EMPLOYEE),
+                boss=user(Role.FOUNDER);
+        LocalDate today=dates.today();
+        seed(lead,today,"本人日志",false);
+        seed(member,today,"下属日志",false);
+        seed(boss,today,"上级日志",false);
+        // 测试身份只在内存里登记；列表要补姓名与职位，故为下属落一行最小用户记录。
+        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
+                + "values (?,?, 'placeholder', '张三', '员工')", member.id(), "journal-subordinate-" + member.id());
+        try {
+            PageResult<JournalScopeView> page=reader.subordinates(lead,null,null,0,20);
+            assertEquals(1,page.total(),"只返回职位严格更低者");
+            JournalScopeView only=page.items().get(0);
+            assertEquals(member.id(),only.creatorId());
+            assertEquals("下属日志",only.content());
+            assertEquals(today,only.date());
+            assertEquals("张三",only.creatorName());
+            assertEquals("员工",only.positionName());
+
+            assertEquals(0,reader.subordinates(member,null,null,0,20).total(),"无下属时为空集合");
+        } finally {
+            jdbc.update("delete from app_user where user_id=?",member.id());
+        }
+    }
     @Test void crossingMidnightDuringWriteRollsBackOriginal() {
         PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE);
         java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();

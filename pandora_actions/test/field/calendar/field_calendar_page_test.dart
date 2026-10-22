@@ -131,6 +131,33 @@ void main() {
 
       await disposeCalendarPage(tester);
     });
+
+    testWidgets('点击相邻月份的日期格也进入该日期所在周', (WidgetTester tester) async {
+      // 2026-09 的网格从 8 月 31 日铺到 10 月 4 日，10 月 1 日属于「相邻月份日期格」。
+      final DateTime outside = dayIn(
+        monthStart,
+        1,
+      ).add(const Duration(days: 30));
+      final FakeCalendarRepository repository = FakeCalendarRepository();
+      await pumpCalendarPage(
+        tester,
+        repository: repository,
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(outside)));
+      await settle(tester);
+
+      final List<DateTime> week = CalendarDateMath.weekDays(outside);
+      expect(week.first, DateTime.utc(2026, 9, 28));
+      expect(week.last, DateTime.utc(2026, 10, 4));
+      for (final DateTime day in week) {
+        expect(find.byKey(CalendarKeys.weekDayHeader(day)), findsOneWidget);
+      }
+      expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);
+
+      await disposeCalendarPage(tester);
+    });
   });
 
   group('月格最多三个任务行并可进入所在周', () {

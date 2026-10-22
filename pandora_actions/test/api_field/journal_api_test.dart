@@ -273,4 +273,65 @@ void main() {
       ),
     );
   });
+
+  test('journal 下级日志：走 /api/journals/subordinates，映射姓名、职位与摘要', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/journals/subordinates');
+      expect(request.url.queryParameters['page'], '1');
+      expect(request.url.queryParameters['size'], '20');
+      // 不带 creatorId：范围由服务端按日志查看准则判定。
+      expect(request.url.queryParameters.containsKey('creatorId'), isFalse);
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          <String, Object?>{
+            'id': 88,
+            'content': '下属原文',
+            'creatorId': 12,
+            'creatorName': '张三',
+            'positionName': '员工',
+            'date': '2026-10-17',
+          },
+          <String, Object?>{
+            'id': 87,
+            'content': '',
+            'creatorId': 13,
+            'creatorName': '李四',
+            'positionName': '',
+            'date': '2026-10-16',
+          },
+        ],
+        'page': 1,
+        'size': 20,
+        'total': 22,
+        'last': false,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final JournalApiRepository repository = JournalApiRepository(
+      api,
+      clock: fixedClock,
+    );
+
+    final page = await repository.listSubordinateJournals(
+      offset: 20,
+      limit: 20,
+    );
+
+    expect(page.total, 22);
+    expect(page.hasMore, isTrue);
+    expect(page.items.first.id, '88');
+    expect(page.items.first.creatorName, '张三');
+    expect(page.items.first.authorLabel, '张三 · 员工');
+    expect(page.items.first.preview, '下属原文');
+    expect(page.items.first.businessDate, DateTime.utc(2026, 10, 17));
+    // 职位缺失时只显示姓名，不补占位符。
+    expect(page.items.last.authorLabel, '李四');
+    expect(
+      harness.requests.single.headers['Authorization'],
+      'Bearer test-token',
+    );
+  });
 }

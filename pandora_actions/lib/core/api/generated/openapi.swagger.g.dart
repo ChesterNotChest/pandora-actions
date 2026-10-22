@@ -413,6 +413,28 @@ Map<String, dynamic> _$ApiResponsePageResultGoalViewToJson(
   'success': instance.success,
 };
 
+ApiResponsePageResultJournalScopeView
+_$ApiResponsePageResultJournalScopeViewFromJson(Map<String, dynamic> json) =>
+    ApiResponsePageResultJournalScopeView(
+      data: json['data'] == null
+          ? null
+          : PageResultJournalScopeView.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponsePageResultJournalScopeViewToJson(
+  ApiResponsePageResultJournalScopeView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponsePageResultJournalView _$ApiResponsePageResultJournalViewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponsePageResultJournalView(
@@ -1015,6 +1037,28 @@ Map<String, dynamic> _$JournalSaveResultToJson(JournalSaveResult instance) =>
       'saved': instance.saved,
     };
 
+JournalScopeView _$JournalScopeViewFromJson(Map<String, dynamic> json) =>
+    JournalScopeView(
+      content: json['content'] as String?,
+      creatorId: (json['creatorId'] as num?)?.toInt(),
+      creatorName: json['creatorName'] as String?,
+      date: json['date'] == null
+          ? null
+          : DateTime.parse(json['date'] as String),
+      id: (json['id'] as num?)?.toInt(),
+      positionName: json['positionName'] as String?,
+    );
+
+Map<String, dynamic> _$JournalScopeViewToJson(JournalScopeView instance) =>
+    <String, dynamic>{
+      'content': instance.content,
+      'creatorId': instance.creatorId,
+      'creatorName': instance.creatorName,
+      'date': _dateToJson(instance.date),
+      'id': instance.id,
+      'positionName': instance.positionName,
+    };
+
 JournalView _$JournalViewFromJson(Map<String, dynamic> json) => JournalView(
   content: json['content'] as String?,
   creatorId: (json['creatorId'] as num?)?.toInt(),
@@ -1118,6 +1162,30 @@ Map<String, dynamic> _$PageResultGoalViewToJson(PageResultGoalView instance) =>
       'size': instance.size,
       'total': instance.total,
     };
+
+PageResultJournalScopeView _$PageResultJournalScopeViewFromJson(
+  Map<String, dynamic> json,
+) => PageResultJournalScopeView(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => JournalScopeView.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultJournalScopeViewToJson(
+  PageResultJournalScopeView instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
 
 PageResultJournalView _$PageResultJournalViewFromJson(
   Map<String, dynamic> json,

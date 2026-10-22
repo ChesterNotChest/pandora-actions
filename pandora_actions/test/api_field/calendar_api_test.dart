@@ -37,6 +37,15 @@ http.Response taskPage({
 int queryInt(http.Request request, String name) =>
     int.parse(request.url.queryParameters[name]!);
 
+/// 视图页固定只读「我参与且已审核通过」的任务，两个条件都必须在请求上。
+void expectViewFilters(http.Request request) {
+  expect(request.url.queryParametersAll['status'], <String>[
+    'IN_PROGRESS',
+    'CLOSED',
+  ]);
+  expect(request.url.queryParameters['associatedOnly'], 'true');
+}
+
 void main() {
   test('服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页', () async {
     const Map<int, List<int>> serverPages = <int, List<int>>{
@@ -48,6 +57,7 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-09-30T16:00:00.000Z',
@@ -116,6 +126,7 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-09-30T16:00:00.000Z',
@@ -281,6 +292,7 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-10-21T16:00:00.000Z',
@@ -328,6 +340,7 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-10-18T16:00:00.000Z',
@@ -425,6 +438,7 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-10-17T16:00:00.000Z',

@@ -93,6 +93,28 @@ class TaskRepositoryQueryContractTest {
     }
 
     @Test
+    @DisplayName("仅本人关联的过滤与可见范围、关键词、日期同一条查询，countQuery 一致")
+    void associatedOnlyFilterNarrowsVisibilityInSql() throws Exception {
+        Method method = TaskRepository.class.getMethod("findSummaryRowsFiltered",
+                Collection.class, TaskStatus.class, String.class, Instant.class, Instant.class,
+                boolean.class, Collection.class, Collection.class, boolean.class, Long.class,
+                Pageable.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query, "摘要查询必须是显式 JPQL");
+        for (String text : List.of(query.value(), query.countQuery())) {
+            assertTrue(text.contains(":associatedOnly = false"), "默认不收窄：" + text);
+            assertTrue(text.contains("t.creatorId <> :actorId"), "排除本人创建：" + text);
+            assertTrue(text.contains("tu2.userId = :actorId"), "只认本人关联：" + text);
+            assertTrue(text.contains("tu2.disabled = false"), "只认有效关联：" + text);
+            assertTrue(text.contains("t.creatorId IN :creatorIds"), "保留创建者可见范围：" + text);
+            assertTrue(text.contains("tu.userId IN :associatedUserIds"), "保留关联人可见范围：" + text);
+        }
+        assertTrue(query.value().contains("t.endTime ASC"), "保留既有排序");
+        assertTrue(query.value().contains("t.id ASC"), "保留 id 兜底");
+    }
+
+    @Test
     @DisplayName("数据访问层不提供物理删除能力")
     void repositoryExposesNoPhysicalDelete() {
         List<String> exposed = java.util.Arrays.stream(TaskRepository.class.getMethods())

@@ -72,7 +72,17 @@
 | 日历视图文本不自动滚动 | 日卡名称最多两行 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_dayCardMaxTwoLines | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 日历视图文本不自动滚动 | 完整名称可由语义与详情取得 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_fullTitleInSemanticsAndDetail | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 
+| 月视图跨天任务连续连接 | 跨月、跨年与特殊月份边界 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::跨月任务在月末格里连续，月末后在次月网格续接<br>::跨年任务在 12 月网格尾部与次年 1 月网格头部分别续接<br>::闰年 2 月含 29 日，跨到 3 月的条在最后一周连续<br>::恰好四周的 2 月网格不补相邻月份日期格，跨天条仍落在最后一周 | 新增；断言 weekIndex、起止列与续接方向。 |
+| 月格最多三个任务行并可进入所在周 | 相邻月份日期格进入所在周 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::点击相邻月份的日期格也进入该日期所在周 | 新增；以 2026-09 网格的 10 月 1 日为例。 |
+
 ## 最近验证
+
+### 2026-10-22 第四轮：月视图跨月、跨年与特殊月份（任务 7）
+
+- 变更：只补测试，不改渲染；新增 4 条月视图边界用例与 1 条页面级「相邻月份日期格」用例，另补 1 条同日四条覆盖的省略号用例。
+- 运行：`flutter test --no-pub test/field/calendar -r expanded` → 226 通过、0 失败、0 跳过；`flutter analyze --no-pub` → No issues found。
+- 覆盖：2026-10-26→11-08 跨月续接（10 月 week 4 与 11 月 week 0/1）、2026-12-28→2027-01-06 跨年续接、2028-02 闰年 29 日与 3 月 2 日、2021-02 恰好四周网格，以及同日四条覆盖时 `MonthCellSummary.maxRows` 与省略号提示。
+- 边界：仍以纯布局函数与既有页面夹具断言，不含 golden；未覆盖 6 周网格（2026-08 类月份）与其他时区的业务日切分。
 
 ### 2026-10-22 第三轮：泳道、固定全天区与两行 +N
 

@@ -879,6 +879,49 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultJournalScopeView>>
+  _apiJournalsSubordinatesGet({
+    String? authorization,
+    String? start,
+    String? end,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'subordinates',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["journal-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/journals/subordinates');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'start': start,
+      'end': end,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultJournalScopeView,
+      ApiResponsePageResultJournalScopeView
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseJournalView>> _apiJournalsIdGet({
     String? authorization,
     required int? id,
@@ -1041,6 +1084,7 @@ final class _$Openapi extends Openapi {
     String? keyword,
     String? rangeStart,
     String? rangeEnd,
+    bool? associatedOnly,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1060,6 +1104,7 @@ final class _$Openapi extends Openapi {
       'keyword': keyword,
       'rangeStart': rangeStart,
       'rangeEnd': rangeEnd,
+      'associatedOnly': associatedOnly,
       'page': page,
       'size': size,
     };

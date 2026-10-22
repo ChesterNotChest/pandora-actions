@@ -274,21 +274,37 @@ class TaskApiTest {
     }
 
     @Test
-    @DisplayName("集合读取：keyword 与 range 参数原样交给服务层")
+    @DisplayName("集合读取：keyword、range 与 associatedOnly 原样交给服务层")
     void listPassesKeywordAndRangeToService() throws Exception {
         Instant start = Instant.parse("2026-09-30T16:00:00Z");
         Instant end = Instant.parse("2026-10-31T15:59:59Z");
-        when(taskService.list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(0), eq(20)))
+        when(taskService.list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
+                eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
                         .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
                         .param("keyword", " alpha ")
                         .param("rangeStart", "2026-10-01T00:00:00+08:00")
-                        .param("rangeEnd", "2026-10-31T23:59:59+08:00"))
+                        .param("rangeEnd", "2026-10-31T23:59:59+08:00")
+                        .param("associatedOnly", "true"))
                 .andExpect(status().isOk());
 
-        verify(taskService).list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(0), eq(20));
+        verify(taskService).list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
+                eq(0), eq(20));
+    }
+
+    @Test
+    @DisplayName("集合读取：不传 associatedOnly 时按 false 交给服务层")
+    void listDefaultsAssociatedOnlyToFalse() throws Exception {
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), eq(0), eq(20)))
+                .thenReturn(PageResult.of(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isOk());
+
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), eq(0), eq(20));
     }
 
     @Test

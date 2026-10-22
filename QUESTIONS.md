@@ -2,14 +2,14 @@
 
 | 分类 | 数量 |
 |---|---:|
-| 数据与接口约定 | 1 |
+| 数据与接口约定 | 2 |
 | 任务 | 2 |
 | 用户与AI | 0 |
-| 前端边界 | 4 |
+| 前端边界 | 6 |
 | 接口联调 | 0 |
-| 组织 | 0 |
+| 组织 | 2 |
 | 用户与AI分支审查 | 0 |
-| 合计 | 7 |
+| 合计 | 12 |
 
 ## Q-fix/calendar-hour-layout-1
 
@@ -66,3 +66,43 @@
 采用默认：从后端管理端准入中解耦职位，所有有效账号取得管理端会话；不修改资源权限矩阵、手机任务接口或任务权限判定。`backend--user` 同步清理按职位准入的认证顺序与准入名单要求，保留账号存在性保护和统一认证失败。
 
 引用：`backend--role-permission`「管理端登录不按职位拦截」；`frontend--admin-shell`「管理端登录不按职位拦截」；`backend--user` 新增/修改要求；`design.md` D7。
+
+## Q-restrict-view-and-subordinate-journals-1
+
+视图里「我创建但我自己也被关联」的任务要不要显示？
+
+采用默认：不显示。按任务原文「不包括我创建的」执行，服务端在 `associatedOnly=true` 下同时要求有效关联且 `creatorId <> 操作者`；若业务希望保留这类任务，只需去掉创建者排除条件。
+
+引用：`frontend--field-calendar`「视图呈现的内容为任务」；`backend--task`「任务集合读取支持仅本人关联的过滤」；`design.md` D1。
+
+## Q-restrict-view-and-subordinate-journals-2
+
+日志页眉的「查看下级日志」对没有下属的员工是否显示？
+
+采用默认：显示。客户端拿不到权限矩阵，也不应凭展示用职位名推断下属，入口对所有日志页可见；服务端按查看准则返回空集合时页面展示「暂无可查看的下级日志」，不报错也不补本人日志。
+
+引用：`frontend--field-journal`「上级查看下级日志列表」；`design.md` D3。
+
+## Q-restrict-view-and-subordinate-journals-3
+
+下级日志列表的时间窗口、排序与是否包含本人？是否需要按人或关键词筛选？
+
+采用默认：缺省最近十个业务日（当前业务日期及此前九天），按业务日期倒序、日志标识兜底；**不含本人**；不提供按人筛选与关键词搜索，与历史列表一致只做滚动分页。
+
+引用：`backend--journal`「日志按下级范围提供只读列表」；`frontend--field-journal`「上级查看下级日志列表」；`design.md` D2、D3。
+
+## Q-restrict-view-and-subordinate-journals-4
+
+管理员的下级日志列表是否也应限制为「自己及下属」？
+
+采用默认：不限制。管理员 `jrnl` 查看准则为 `mng`，列表返回除本人外的全部创建人；其余职位为「自己及下属」，员工得到空集合。若要求管理员也只看下级，需要单独改权限矩阵。
+
+引用：`backend--journal`「日志按下级范围提供只读列表」；`backend--role-permission` 的日志查看准则格。
+
+## Q-restrict-view-and-subordinate-journals-5
+
+「日志的 view 权限都变成自己及下属」是否还需要改权限实体？
+
+采用默认：不需要。核对 `V2__role_permissions.sql`：`jrnl` 的查看准则在创始人、部门负责人、团队长、员工四类职位上已是 `hie`（自己及下属），管理员为 `mng`；本次只把该范围开成只读列表，不改矩阵与迁移。若线上库仍是旧矩阵，应由部署核对权限表而不是在本分支改种子数据。
+
+引用：`backend--role-permission`；`pandora_server/src/resources/db/migration/V2__role_permissions.sql`。

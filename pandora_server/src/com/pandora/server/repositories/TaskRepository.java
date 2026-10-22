@@ -72,6 +72,18 @@ public interface TaskRepository extends Repository<Task, Long> {
 
     String KEYWORD_RANGE_FILTER = KEYWORD_FILTER + RANGE_FILTER;
 
+    /**
+     * `associatedOnly` 为 true 时只保留「我是有效关联人且不是创建者」的任务。
+     *
+     * <p>在既有可见范围之上再收窄，因此不会扩大任何人能看到的集合；子查询按
+     * 当前操作者单独取关联，不复用可见范围的「自己或下级」集合，否则会把下属
+     * 参与的任务也算成「我参与」。
+     */
+    String ASSOCIATED_ONLY_FILTER = " AND (:associatedOnly = false"
+            + " OR (t.creatorId <> :actorId AND t.id IN "
+            + "(SELECT tu2.taskId FROM TaskUser tu2 WHERE tu2.userId = :actorId"
+            + " AND tu2.disabled = false)))";
+
     Task save(Task task);
 
     /** 按标识读取未逻辑删除的任务。已逻辑删除的记录不再可见。 */
@@ -279,11 +291,13 @@ public interface TaskRepository extends Repository<Task, Long> {
             + KEYWORD_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
-            + "AND tu.disabled = false)) " + ORDER_BY,
+            + "AND tu.disabled = false)) "
+            + ASSOCIATED_ONLY_FILTER + ORDER_BY,
             countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
-                    + "AND tu.disabled = false))")
+                    + "AND tu.disabled = false)) "
+                    + ASSOCIATED_ONLY_FILTER)
     Page<TaskListRow> findSummaryRowsFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
@@ -293,6 +307,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("associatedOnly") boolean associatedOnly,
+            @Param("actorId") Long actorId,
             Pageable pageable);
 
     /**

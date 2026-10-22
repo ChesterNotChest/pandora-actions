@@ -140,12 +140,30 @@ public class TaskService {
      */
     @Transactional(readOnly = true)
     public PageResult<TaskSummaryResponse> list(long actorId,
-                                                  Collection<TaskStatus> statuses,
-                                                  String keyword,
-                                                  Instant rangeStart,
-                                                  Instant rangeEnd,
-                                                  int page,
-                                                  int size) {
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 Instant rangeStart,
+                                                 Instant rangeEnd,
+                                                 int page,
+                                                 int size) {
+        return list(actorId, statuses, keyword, rangeStart, rangeEnd, false, page, size);
+    }
+
+    /**
+     * 集合读取，可按「仅本人关联」再收窄。
+     *
+     * @param associatedOnly 为 true 时只保留当前操作者有效关联、且创建者不是本人的任务；
+     *                       该条件与权限范围、状态、关键词、日期交集一并 AND
+     */
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 Instant rangeStart,
+                                                 Instant rangeEnd,
+                                                 boolean associatedOnly,
+                                                 int page,
+                                                 int size) {
         Paging.requireValid(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
@@ -170,7 +188,7 @@ public class TaskService {
                 ? List.of(-1L) : scope.associatedUserIds();
         Page<TaskListRow> found = repository.findSummaryRowsFiltered(
                 boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
-                scope.unrestricted(), creatorIds, associatedIds, pageable);
+                scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
 
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))

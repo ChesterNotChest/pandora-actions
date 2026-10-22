@@ -1048,6 +1048,61 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param start
+  ///@param end
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultJournalScopeView>>
+  apiJournalsSubordinatesGet({
+    String? authorization,
+    String? start,
+    String? end,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultJournalScopeView,
+      () => ApiResponsePageResultJournalScopeView.fromJsonFactory,
+    );
+
+    return _apiJournalsSubordinatesGet(
+      authorization: authorization?.toString(),
+      start: start,
+      end: end,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param start
+  ///@param end
+  ///@param page
+  ///@param size
+  @GET(path: '/api/journals/subordinates')
+  Future<chopper.Response<ApiResponsePageResultJournalScopeView>>
+  _apiJournalsSubordinatesGet({
+    @Header('Authorization') String? authorization,
+    @Query('start') String? start,
+    @Query('end') String? end,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'subordinates',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["journal-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   ///@param id
   Future<chopper.Response<ApiResponseJournalView>> apiJournalsIdGet({
     String? authorization,
@@ -1228,6 +1283,7 @@ abstract class Openapi extends ChopperService {
   ///@param keyword
   ///@param rangeStart
   ///@param rangeEnd
+  ///@param associatedOnly
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
@@ -1237,6 +1293,7 @@ abstract class Openapi extends ChopperService {
     String? keyword,
     String? rangeStart,
     String? rangeEnd,
+    bool? associatedOnly,
     int? page,
     int? size,
   }) {
@@ -1251,6 +1308,7 @@ abstract class Openapi extends ChopperService {
       keyword: keyword,
       rangeStart: rangeStart,
       rangeEnd: rangeEnd,
+      associatedOnly: associatedOnly,
       page: page,
       size: size,
     );
@@ -1262,6 +1320,7 @@ abstract class Openapi extends ChopperService {
   ///@param keyword
   ///@param rangeStart
   ///@param rangeEnd
+  ///@param associatedOnly
   ///@param page
   ///@param size
   @GET(path: '/api/tasks')
@@ -1272,6 +1331,7 @@ abstract class Openapi extends ChopperService {
     @Query('keyword') String? keyword,
     @Query('rangeStart') String? rangeStart,
     @Query('rangeEnd') String? rangeEnd,
+    @Query('associatedOnly') bool? associatedOnly,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -4093,6 +4153,81 @@ extension $ApiResponsePageResultGoalViewExtension
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultJournalScopeView {
+  const ApiResponsePageResultJournalScopeView({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultJournalScopeView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultJournalScopeViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultJournalScopeViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultJournalScopeViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultJournalScopeView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponsePageResultJournalScopeViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultJournalScopeView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultJournalScopeViewExtension
+    on ApiResponsePageResultJournalScopeView {
+  ApiResponsePageResultJournalScopeView copyWith({
+    PageResultJournalScopeView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultJournalScopeView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultJournalScopeView copyWithWrapped({
+    Wrapped<PageResultJournalScopeView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultJournalScopeView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponsePageResultJournalView {
   const ApiResponsePageResultJournalView({this.data, this.error, this.success});
 
@@ -6617,6 +6752,121 @@ extension $JournalSaveResultExtension on JournalSaveResult {
 }
 
 @JsonSerializable(explicitToJson: true)
+class JournalScopeView {
+  const JournalScopeView({
+    this.content,
+    this.creatorId,
+    this.creatorName,
+    this.date,
+    this.id,
+    this.positionName,
+  });
+
+  factory JournalScopeView.fromJson(Map<String, dynamic> json) =>
+      _$JournalScopeViewFromJson(json);
+
+  static const toJsonFactory = _$JournalScopeViewToJson;
+  Map<String, dynamic> toJson() => _$JournalScopeViewToJson(this);
+
+  @JsonKey(name: 'content')
+  final String? content;
+  @JsonKey(name: 'creatorId')
+  final int? creatorId;
+  @JsonKey(name: 'creatorName')
+  final String? creatorName;
+  @JsonKey(name: 'date', toJson: _dateToJson)
+  final DateTime? date;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'positionName')
+  final String? positionName;
+  static const fromJsonFactory = _$JournalScopeViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is JournalScopeView &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.creatorId, creatorId) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorId,
+                  creatorId,
+                )) &&
+            (identical(other.creatorName, creatorName) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorName,
+                  creatorName,
+                )) &&
+            (identical(other.date, date) ||
+                const DeepCollectionEquality().equals(other.date, date)) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.positionName, positionName) ||
+                const DeepCollectionEquality().equals(
+                  other.positionName,
+                  positionName,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(creatorId) ^
+      const DeepCollectionEquality().hash(creatorName) ^
+      const DeepCollectionEquality().hash(date) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(positionName) ^
+      runtimeType.hashCode;
+}
+
+extension $JournalScopeViewExtension on JournalScopeView {
+  JournalScopeView copyWith({
+    String? content,
+    int? creatorId,
+    String? creatorName,
+    DateTime? date,
+    int? id,
+    String? positionName,
+  }) {
+    return JournalScopeView(
+      content: content ?? this.content,
+      creatorId: creatorId ?? this.creatorId,
+      creatorName: creatorName ?? this.creatorName,
+      date: date ?? this.date,
+      id: id ?? this.id,
+      positionName: positionName ?? this.positionName,
+    );
+  }
+
+  JournalScopeView copyWithWrapped({
+    Wrapped<String?>? content,
+    Wrapped<int?>? creatorId,
+    Wrapped<String?>? creatorName,
+    Wrapped<DateTime?>? date,
+    Wrapped<int?>? id,
+    Wrapped<String?>? positionName,
+  }) {
+    return JournalScopeView(
+      content: (content != null ? content.value : this.content),
+      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
+      creatorName: (creatorName != null ? creatorName.value : this.creatorName),
+      date: (date != null ? date.value : this.date),
+      id: (id != null ? id.value : this.id),
+      positionName: (positionName != null
+          ? positionName.value
+          : this.positionName),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class JournalView {
   const JournalView({this.content, this.creatorId, this.date, this.id});
 
@@ -7094,6 +7344,97 @@ extension $PageResultGoalViewExtension on PageResultGoalView {
     Wrapped<int?>? total,
   }) {
     return PageResultGoalView(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultJournalScopeView {
+  const PageResultJournalScopeView({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultJournalScopeView.fromJson(Map<String, dynamic> json) =>
+      _$PageResultJournalScopeViewFromJson(json);
+
+  static const toJsonFactory = _$PageResultJournalScopeViewToJson;
+  Map<String, dynamic> toJson() => _$PageResultJournalScopeViewToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <JournalScopeView>[])
+  final List<JournalScopeView>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultJournalScopeViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultJournalScopeView &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultJournalScopeViewExtension on PageResultJournalScopeView {
+  PageResultJournalScopeView copyWith({
+    List<JournalScopeView>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultJournalScopeView(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultJournalScopeView copyWithWrapped({
+    Wrapped<List<JournalScopeView>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultJournalScopeView(
       items: (items != null ? items.value : this.items),
       last: (last != null ? last.value : this.last),
       page: (page != null ? page.value : this.page),
