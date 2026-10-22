@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
-import 'package:pandora_actions/field/features/task_overview/task_overview_api_repository.dart';
+import 'package:pandora_actions/field/features/task_overview/api/task_overview_api_repository.dart';
 
 import 'support.dart';
 
@@ -40,7 +40,7 @@ void main() {
     expect(empty.total, 0);
     expect(harness.requests.length, calls);
   });
-  test('分页保留服务端全部可见集合，不加日期或下属筛选，人员失败不丢任务', () async {
+  test('分页保留服务端全部可见集合，不加日期或创建人筛选，人员失败不丢任务', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.headers['authorization'], isNotEmpty);
       if (request.url.path == '/api/tasks') {
@@ -55,9 +55,6 @@ void main() {
         return errorResponse(403, code: 'FORBIDDEN', message: '权限已撤销');
       }
       if (request.url.path == '/api/tasks/7') return jsonResponse(task(7));
-      if (request.url.path == '/api/users/5') {
-        return jsonResponse({'userId': 5, 'realName': '创建者'});
-      }
       return errorResponse(403, code: 'FORBIDDEN', message: '无权读取人员资料');
     });
     final api = await harness.build();
@@ -70,12 +67,49 @@ void main() {
     expect(result.last, isTrue);
     expect(result.items.single.id, '7');
     expect(result.items.single.detail!.detail, '真实进度说明');
-    expect(result.items.single.detail!.creator.name, '创建者');
+    expect(result.items.single.detail!.creator.id, '5');
     expect(
       result.items.single.detail!.assignees.single.name,
       contains('姓名不可用'),
     );
     expect(result.items.single.detailError, isNotNull);
+    expect(
+      harness.requests.any((request) => request.url.path == '/api/users/5'),
+      isFalse,
+      reason: '总表不展示创建人，不读取其资料',
+    );
+  });
+
+  test('创建人资料不可读不影响已展示字段，也不产生补充读取失败', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.url.path == '/api/tasks') {
+        return jsonResponse({
+          'items': [task(7)],
+          'total': 1,
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/tasks/7') return jsonResponse(task(7));
+      if (request.url.path == '/api/users/6') {
+        return jsonResponse({'userId': 6, 'realName': '林晓'});
+      }
+      if (request.url.path == '/api/users/5') {
+        return errorResponse(403, code: 'FORBIDDEN', message: '无权读取创建人');
+      }
+      return errorResponse(500, code: 'INTERNAL_ERROR', message: '意外请求');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final result = await TaskOverviewApiRepository(
+      api,
+      BusinessTime.defaults,
+    ).loadPage(0);
+    expect(result.items.single.detail!.assignees.single.name, '林晓');
+    expect(result.items.single.detailError, isNull);
+    expect(
+      harness.requests.any((request) => request.url.path == '/api/users/5'),
+      isFalse,
+    );
   });
 
   test('无效分页不冒充空态，补充请求身份失效整页失败', () async {

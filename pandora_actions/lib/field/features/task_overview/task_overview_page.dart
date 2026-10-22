@@ -214,8 +214,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
 
   Widget _card(OverviewTask task) {
     final detail = task.detail;
-    final date =
-        '${task.deadline.year}/${task.deadline.month.toString().padLeft(2, '0')}/${task.deadline.day.toString().padLeft(2, '0')}';
+    final date = AppDate.day(task.deadline);
     return PaperCard(
       padding: EdgeInsets.zero,
       child: Padding(

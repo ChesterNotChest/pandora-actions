@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('视图'));
     await tester.pumpAndSettle();
     final calendarState = tester.state(find.byType(FieldCalendarPage));
-    await tester.tap(find.byTooltip('下属任务总表'));
+    await tester.tap(find.byTooltip('授权任务总表'));
     await tester.pumpAndSettle();
     final overview = tester.widget<TaskOverviewPage>(
       find.byType(TaskOverviewPage),

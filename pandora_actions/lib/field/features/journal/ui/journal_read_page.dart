@@ -373,7 +373,7 @@ class _ReadReferenceRow extends StatelessWidget {
 /// 与 `frontend--field-navigation` 已锁定签名一致的日志全文入口。
 ///
 /// 其 contract §3.3 写的是 `JournalDetailPage({required String id, FieldRepository? repository})`；
-/// 本类是该签名的薄封装，实现与只读语义完全由 [JournalReadPage] 提供，不复制视图。
+/// 本类是该签名的薄封装，实现与读取/修改语义完全由 [JournalReadPage] 提供，不复制视图。
 class JournalDetailPage extends StatelessWidget {
   const JournalDetailPage({
     super.key,

@@ -541,21 +541,36 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   PageHeader _header(CalendarController controller) {
     final VoidCallback? createTask = FieldPageActions.maybeOf(context)
         ?.openTaskCreate;
-    final List<HeaderAction> actions = <HeaderAction>[
-      HeaderAction(
-        glyph: PaperGlyph.list,
-        semanticLabel: '下属任务总表',
-        tooltip: '下属任务总表',
-        onPressed: () => context.push(FieldRoutes.taskOverview),
+    final HeaderAction overview = HeaderAction(
+      glyph: PaperGlyph.list,
+      semanticLabel: '授权任务总表',
+      tooltip: '授权任务总表',
+      onPressed: () => context.push(FieldRoutes.taskOverview),
+    );
+    final HeaderAction? create = createTask == null
+        ? null
+        : HeaderAction(
+            glyph: PaperGlyph.plus,
+            semanticLabel: '新建任务',
+            tooltip: '新建任务',
+            onPressed: createTask,
+          );
+    final List<HeaderAction> actions = <HeaderAction>[overview, ?create];
+    Widget actionRow(List<HeaderAction> items) => SizedBox(
+      height: 48,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          for (final action in items)
+            PaperIconButton(
+              glyph: action.glyph,
+              semanticLabel: action.semanticLabel,
+              tooltip: action.tooltip,
+              onPressed: action.onPressed,
+            ),
+        ],
       ),
-      if (createTask != null)
-        HeaderAction(
-          glyph: PaperGlyph.plus,
-          semanticLabel: '新建任务',
-          tooltip: '新建任务',
-          onPressed: createTask,
-        ),
-    ];
+    );
     if (controller.level == CalendarLevel.month) {
       final bool stackActions = MediaQuery.sizeOf(context).width < 440;
       return PageHeader(
@@ -570,31 +585,20 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         automaticallyImplyLeading: false,
         actions: stackActions ? const [] : actions,
         bottomHeight: stackActions ? 48 : 0,
-        bottom: stackActions
-            ? SizedBox(
-                height: 48,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    for (final action in actions)
-                      PaperIconButton(
-                        glyph: action.glyph,
-                        semanticLabel: action.semanticLabel,
-                        tooltip: action.tooltip,
-                        onPressed: action.onPressed,
-                      ),
-                  ],
-                ),
-              )
-            : null,
+        bottom: stackActions ? actionRow(actions) : null,
       );
     }
     if (controller.level == CalendarLevel.week) {
+      // 窄屏周范围与新建入口保持同排；总表入口单独占页眉动作行，避免
+      // 第二个 48px 触点把完整起止日期挤成省略号。
+      final bool stackOverview = MediaQuery.sizeOf(context).width < 440;
       return PageHeader(
         contextWidget: CalendarWeekRange(weekStart: controller.weekStart),
         showBack: true,
         onBack: () => controller.goBackOneLevel(),
-        actions: actions,
+        actions: stackOverview ? <HeaderAction>[?create] : actions,
+        bottomHeight: stackOverview ? 48 : 0,
+        bottom: stackOverview ? actionRow(<HeaderAction>[overview]) : null,
       );
     }
     return PageHeader(

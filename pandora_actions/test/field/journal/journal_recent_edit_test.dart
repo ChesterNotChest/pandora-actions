@@ -109,6 +109,35 @@ void main() {
     expect(find.text('保留草稿'), findsOneWidget);
     expect(find.textContaining('超出近三天'), findsOneWidget);
   });
+  testWidgets('今天可修改并保存', (tester) async {
+    final repo = EditableRepository(
+      JournalEntry(
+        id: '1',
+        businessDate: journalTestBusinessDate,
+        body: '今天原文',
+        isOwn: true,
+      ),
+    );
+    await tester.pumpWidget(
+      journalTestHost(
+        JournalReadPage(
+          journalId: '1',
+          repository: repo,
+          clock: TestJournalClock(journalTestInstant),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改日志'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '今天修改');
+    await tester.tap(find.text('保存修改'));
+    await tester.pumpAndSettle();
+    expect(repo.written?.body, '今天修改');
+    expect(repo.written?.references, isEmpty);
+    expect(find.byType(TextField), findsNothing);
+  });
+
   testWidgets('昨日可修改，失败保留输入，报告失败仍保存并保留引用', (tester) async {
     final repo = EditableRepository(
       JournalEntry(

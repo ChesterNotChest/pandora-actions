@@ -37,6 +37,7 @@ OverviewTask item(String id) => OverviewTask(
 class Repo implements TaskOverviewRepository {
   final calls = <int>[];
   final keywords = <String?>[];
+  final statusCalls = <Set<TaskStatus>?>[];
   late Future<OverviewPage> Function(int) read;
   @override
   Future<OverviewPage> loadPage(
@@ -46,6 +47,7 @@ class Repo implements TaskOverviewRepository {
   }) async {
     calls.add(page);
     keywords.add(keyword);
+    statusCalls.add(statuses == null ? null : Set<TaskStatus>.of(statuses));
     if (statuses != null && statuses.isEmpty) {
       return const OverviewPage(items: [], total: 0, last: true);
     }
@@ -112,6 +114,8 @@ void main() {
     expect(find.text('创建人'), findsNothing);
     expect(find.text('产品负责人'), findsNothing);
     expect(find.text('日期'), findsOneWidget);
+    expect(find.text(AppDate.day(DateTime(2026, 11, 12))), findsOneWidget);
+    expect(find.text('2026/11/12'), findsNothing);
     expect(find.text('任务内容'), findsOneWidget);
     expect(find.text('进行中'), findsNWidgets(2));
     expect(find.textContaining('任务状态 ·'), findsNothing);
@@ -333,6 +337,64 @@ void main() {
     pending.complete(const OverviewPage(items: [], total: 0, last: true));
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('补充信息失败明确说明且保留摘要', (tester) async {
+    final repo = Repo()
+      ..read = (_) async => OverviewPage(
+        items: [
+          OverviewTask(
+            id: '1',
+            name: '仅有摘要的任务',
+            status: TaskStatus.ongoing,
+            deadline: DateTime(2026, 11, 12),
+            detailError: '网络中断',
+          ),
+        ],
+        total: 1,
+        last: true,
+      );
+    await tester.pumpWidget(host(repo));
+    await tester.pumpAndSettle();
+    expect(find.text('仅有摘要的任务'), findsOneWidget);
+    expect(find.text('读取未完成'), findsNWidgets(2));
+    expect(find.textContaining('补充信息读取失败'), findsOneWidget);
+    expect(find.textContaining('网络中断'), findsOneWidget);
+  });
+
+  testWidgets('后续页沿用同一关键词与状态选择', (tester) async {
+    final repo = Repo()
+      ..read = (page) async => OverviewPage(
+        items: [item(page == 0 ? '1' : '2')],
+        total: 2,
+        last: page == 1,
+      );
+    await tester.pumpWidget(host(repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('filter-pendingReview')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '包装');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('加载更多任务'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('加载更多任务'));
+    await tester.pumpAndSettle();
+    expect(repo.statusCalls.last, <TaskStatus>{
+      TaskStatus.rejected,
+      TaskStatus.ongoing,
+      TaskStatus.closed,
+    });
+    expect(repo.keywords.last, '包装');
+    expect(find.byKey(const ValueKey('2')), findsOneWidget);
   });
 
   testWidgets('刷新丢弃旧分页响应，窄屏放大字体无溢出', (tester) async {

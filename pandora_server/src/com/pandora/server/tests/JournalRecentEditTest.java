@@ -61,4 +61,14 @@ class JournalRecentEditTest {
         assertThrows(BusinessException.class, () -> writer.save(owner, 1, oldest, "修改"));
         assertEquals("原文", journal.getContent());
     }
+    @Test void rejectsNewJournalCreatedAcrossMidnight() {
+        setup();
+        when(journals.daily(1, today)).thenReturn(Optional.empty());
+        Journal created = mock(Journal.class);
+        when(journals.lockOrCreate(1, today, "新日志")).thenReturn(created);
+        when(dates.today()).thenReturn(today, today, today.plusDays(1), today.plusDays(1));
+        assertThrows(BusinessException.class, () -> writer.save(owner, 1, today, "新日志"));
+        verify(journals).lockOrCreate(1, today, "新日志");
+        verify(created, never()).restore(anyString());
+    }
 }

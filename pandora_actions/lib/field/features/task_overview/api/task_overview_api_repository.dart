@@ -3,10 +3,10 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
-import '../../api/field_api.dart';
-import '../../api/field_api_mapping.dart';
-import '../task_detail/task_detail_models.dart';
-import 'task_overview_repository.dart';
+import '../../../api/field_api.dart';
+import '../../../api/field_api_mapping.dart';
+import '../../task_detail/task_detail_models.dart';
+import '../task_overview_repository.dart';
 
 /// No date or creator restriction. Selected statuses form a union; authorization,
 /// filtering and pagination belong to GET /api/tasks.
@@ -128,7 +128,6 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                   );
                 }
 
-                final creator = await personOf(task.creatorId!);
                 final people = <TaskPerson>[];
                 // Sequential within each task bounds concurrent user reads too.
                 for (final userId in task.assigneeIds ?? <int>[]) {
@@ -147,7 +146,8 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                     task.endTime!,
                     field: 'task.endTime',
                   ),
-                  creator: creator,
+                  // 总表不展示创建人，也不为其发起额外的用户资料请求。
+                  creator: TaskPerson(id: '${task.creatorId}', name: ''),
                   assignees: people,
                   viewerRole: TaskViewerRole.other,
                 );

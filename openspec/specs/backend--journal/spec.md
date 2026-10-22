@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录。日志模块负责当天写入、历史读取、日期区间查询及向报告模块提供已保存原文，日志的页面表现由页面规格负责。
+定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录。日志模块负责近三天改写、历史读取、日期区间查询及向报告模块提供已保存原文，日志的页面表现由页面规格负责。
 
 ## Requirements
 
@@ -32,14 +32,14 @@
 - **WHEN** 有写权限的操作者重新提交当前业务日期已逻辑删除的日志
 - **THEN** 系统 SHALL 恢复同一日志 id，保存新提交原文并取消逻辑删除，保留创建人与日期；并发提交仍只有一条记录，历史日期 SHALL NOT 通过重新提交恢复
 
-### Requirement: 日志当天可改写历史原文只读
+### Requirement: 日志近三天可改写、窗口外只读
 日志模块 SHALL 以部署配置的业务时区（默认 +08:00）确定当前日期 D。已有且未逻辑删除的日志 SHALL 在 [D-2,D] 三个自然日内允许修改或整篇重写原文，包含今天、昨天、前天；更早或未来日志 SHALL 只读。新建及已删除日志恢复 SHALL 仅允许当前业务日期。修改 SHALL 保留日志 id、创建人和业务日期，SHALL NOT 通过修改日期或创建人绕过限制；权限矩阵放行仍须满足此日期限制。
 
-#### Scenario: 当天重写
+#### Scenario: 近三天重写
 - **WHEN** 有写权限的操作者修改今天、昨天或前天的有效日志
 - **THEN** 更新同一日志的原文，身份和日期不变
 
-#### Scenario: 历史不可编辑
+#### Scenario: 窗口外不可编辑
 - **WHEN** 请求修改 D-3 或更早日志、未来日志，包括管理员请求
 - **THEN** 返回 STATE_CONFLICT，原文不变且不触发报告
 
@@ -138,7 +138,7 @@
 | `STATE_CONFLICT` | 409 | 修改近三天窗口外日志、补写或恢复过去日期日志（含管理员请求）；写入期间窗口越界 | 「当前状态不允许」，历史原文与归属不变；同日同人的当天改写是成功幂等更新，不返回重复冲突 |
 | `INTERNAL_ERROR` | 500 | 原文保存或事务提交失败 | 不返回堆栈或异常类名；不用未保存内容触发报告，不返回保存成功 |
 
-#### Scenario: 历史改写被拒且与不存在区分
+#### Scenario: 窗口外改写被拒且与不存在区分
 - **WHEN** 分别请求改写一条近三天窗口外的日志与一条不存在的日志
 - **THEN** 前者返回 `STATE_CONFLICT` 并保持历史原文，后者返回 `NOT_FOUND`，两者 code 不同
 
@@ -164,10 +164,10 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志当天可改写历史原文只读、日志读写采用日志资源权限、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录、日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数（日志 段） |
-| 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志当天可改写历史原文只读、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录 |
+| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志近三天可改写、窗口外只读、日志读写采用日志资源权限、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录、日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数（日志 段） |
+| 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志近三天可改写、窗口外只读、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录 |
 | 日志 | Story | [71163466 记录日志原文、业务日期与创建人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163466) | 日志记录标识原文日期和创建人 |
-| 日志 | Story | [71163470 当天日志写入、改写与历史原文保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 日志以人加日期为单位持久化、日志当天可改写历史原文只读 |
+| 日志 | Story | [71163470 当天日志写入、改写与历史原文保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 日志以人加日期为单位持久化、日志近三天可改写、窗口外只读 |
 | 日志 | Story | [71163475 先保存原文再触发报告，报告失败不回滚](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163475) | 日志原文保存独立于报告生成 |
 | 日志 | Story | [71163478 原文整体保存不做 AI 拆解](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163478) | 日志不产生 AI 拆解的衍生记录 |
 | 日志 | Feature | [71163484 日志访问权限与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 日志读写采用日志资源权限、日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数 |
