@@ -1,0 +1,207 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.requests.*;
+import com.pandora.server.schema.*;
+import com.pandora.server.services.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** 真实 Flyway、权限 SQL、事务和 InnoDB 锁；测试身份只替代认证事实。 */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(ModuleTestConfiguration.class)
+@EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
+class AnnotationMysqlTest {
+    @Autowired CommentService comments;
+    @Autowired TagService tags;
+    @Autowired JournalWriter writer;
+    @Autowired BusinessDate dates;
+    @Autowired ModuleTestConfiguration.TestUsers users;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager manager;
+    @Autowired TaskService tasks;
+    @Autowired MockMvc http;
+    @Autowired JournalReader journals;
+
+    private long journal(PermissionEvaluator.UserFact owner) {
+        return writer.save(owner, owner.id(), dates.today(), "原文不变").id();
+    }
+    private static void code(int code, Runnable action) {
+        assertEquals(code, assertThrows(BusinessException.class, action::run).status());
+    }
+    private TagView tag(PermissionEvaluator.UserFact founder, String name) {
+        return tags.create(founder, new TagWrite(name, "#12abEF"));
+    }
+    @Test void commentsOnlyAuthorMayDeleteEvenForAdministratorsAndFounders() {
+        var owner = users.create(Role.EMPLOYEE);
+        var admin = users.create(Role.ADMIN);
+        var founder = users.create(Role.FOUNDER);
+        long id = journal(owner);
+        var saved = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "  文本 <script>纯文本</script>  "));
+        assertEquals(owner.id(), saved.creatorId());
+        assertTrue(saved.canDelete());
+        assertEquals("文本 <script>纯文本</script>", saved.comment());
+        code(403, () -> comments.delete(admin, saved.commentId()));
+        code(403, () -> comments.delete(founder, saved.commentId()));
+        assertFalse(comments.page(admin, TargetType.JOURNAL, id, 0, 20).items().get(0).canDelete());
+        comments.delete(owner, saved.commentId());
+        comments.delete(owner, saved.commentId());
+        assertEquals(0, comments.page(owner, TargetType.JOURNAL, id, 0, 20).total());
+    }
+    @Test void commentInputAndPermissionAndStablePagination() {
+        var owner = users.create(Role.EMPLOYEE);
+        var peer = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        code(400, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, " \n")));
+        code(400, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "a".repeat(2001))));
+        code(403, () -> comments.create(peer, new CommentWrite(TargetType.JOURNAL, id, "不允许")));
+        code(403, () -> comments.page(peer, TargetType.JOURNAL, id, 0, 20));
+        code(400, () -> comments.page(owner, TargetType.JOURNAL, id, -1, 20));
+        code(400, () -> comments.page(owner, TargetType.JOURNAL, id, 0, 101));
+        var a = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "a".repeat(2000)));
+        var b = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "第二条"));
+        jdbc.update("update comment set created_at='2026-10-22 00:00:00.000' where target_type='JOURNAL' and target_id=?", id);
+        assertEquals(a.commentId(), comments.page(owner, TargetType.JOURNAL, id, 0, 1).items().get(0).commentId());
+        var second = comments.page(owner, TargetType.JOURNAL, id, 1, 1);
+        assertEquals(b.commentId(), second.items().get(0).commentId());
+        assertEquals(2, second.total()); assertTrue(second.last());
+        assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+    }
+    @Test void historicalAndClosedTargetsAllowCommentsButNotTags() {
+        var owner = users.create(Role.ADMIN);
+        var founder = users.create(Role.FOUNDER);
+        long id = journal(owner);
+        jdbc.update("update journal set business_date=? where id=?", dates.today().minusDays(1), id);
+        comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "历史可讨论"));
+        var tag = tag(founder, "历史");
+        code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
+        var request = TaskFixture.createRequest("closed", "正文", LocalDateTime.of(2026,10,1,0,0),
+                LocalDateTime.of(2026,11,1,0,0), List.of());
+        long task = tasks.create(owner.id(), request).task().id();
+        jdbc.update("update task set status='CLOSED' where id=?", task);
+        comments.create(owner, new CommentWrite(TargetType.TASK, task, "终态仍可讨论"));
+        code(409, () -> tags.mark(owner, TargetType.TASK, task, tag.tagId(), true));
+    }
+    @Test void definitionsAreFounderOnlyAndValidated() {
+        var founder = users.create(Role.FOUNDER);
+        var created = tag(founder, "颜色");
+        assertEquals("#12ABEF", created.colorTagHex());
+        for (Role role : Role.values()) if (role != Role.FOUNDER) {
+            var actor = users.create(role);
+            code(403, () -> tag(actor, "不得创建"));
+            code(403, () -> tags.edit(actor, created.tagId(), new TagWrite("改名", "#FFFFFF")));
+            code(403, () -> tags.delete(actor, created.tagId()));
+        }
+        code(400, () -> tags.create(founder, new TagWrite("a".repeat(51), "#FFFFFF")));
+        code(400, () -> tags.create(founder, new TagWrite("a", "#FFFFFFFF")));
+        code(400, () -> tags.create(founder, new TagWrite("a", "red")));
+        assertNotNull(tags.create(founder, new TagWrite("a".repeat(50), "#000000")));
+    }
+    @Test void realHttpAuthenticationValidationAndAuthorOwnership() throws Exception {
+        var owner = users.create(Role.EMPLOYEE); long id = journal(owner);
+        String auth = users.authorization(owner);
+        http.perform(get("/api/comments").param("targetType", "JOURNAL").param("targetId", "" + id))
+                .andExpect(status().isUnauthorized());
+        http.perform(get("/api/comments").header("Authorization", auth)
+                .param("targetType", "UNSAFE").param("targetId", "" + id))
+                .andExpect(status().isBadRequest());
+        http.perform(post("/api/comments").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"targetType\":\"JOURNAL\",\"targetId\":" + id + ",\"comment\":\"hello\",\"creatorId\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.creatorId").value(owner.id()));
+        http.perform(get("/api/comments").header("Authorization", auth)
+                .param("targetType", "JOURNAL").param("targetId", "" + id).param("size", "101"))
+                .andExpect(status().isBadRequest());
+        http.perform(post("/api/tags").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"forbidden\",\"colorTagHex\":\"#000000\"}"))
+                .andExpect(status().isForbidden());
+        var peer = users.create(Role.EMPLOYEE);
+        http.perform(get("/api/comments").header("Authorization", users.authorization(peer))
+                .param("targetType", "JOURNAL").param("targetId", "" + id))
+                .andExpect(status().isForbidden());
+        http.perform(get("/api/comments").header("Authorization", auth)
+                .param("targetType", "JOURNAL").param("targetId", "9223372036854775807"))
+                .andExpect(status().isNotFound());
+    }
+    @Test void targetResponsesIncludeFreshOrderedTags() {
+        var founder = users.create(Role.FOUNDER); var owner = users.create(Role.ADMIN);
+        var a = tag(founder, "投影A"); var b = tag(founder, "投影B");
+        long journal = journal(owner);
+        tags.mark(owner, TargetType.JOURNAL, journal, b.tagId(), true);
+        tags.mark(owner, TargetType.JOURNAL, journal, a.tagId(), true);
+        assertEquals(List.of(b,a), journals.get(owner, journal).tags());
+        assertEquals(List.of(b,a), journals.page(owner, owner.id(), dates.today(), dates.today(), 0, 20).items().get(0).tags());
+        String name = "projection-" + UUID.randomUUID();
+        long task = tasks.create(owner.id(), TaskFixture.createRequest(name, "正文", LocalDateTime.of(2026,10,1,0,0),
+                LocalDateTime.of(2026,11,1,0,0), List.of())).task().id();
+        tags.mark(owner, TargetType.TASK, task, b.tagId(), true);
+        assertEquals(List.of(b), tasks.detail(owner.id(), task).tags());
+        assertEquals(List.of(b), tasks.list(owner.id(), null, name, null, null, 0, 20).items().get(0).tags());
+        var changed = tags.edit(founder, b.tagId(), new TagWrite("投影已更新", "#112233"));
+        assertEquals(List.of(changed), tasks.detail(owner.id(), task).tags());
+    }
+    @Test void selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges() {
+        var founder = users.create(Role.FOUNDER);
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        var a = tag(founder, "A"); var b = tag(founder, "B");
+        tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), true);
+        tags.mark(owner, TargetType.JOURNAL, id, b.tagId(), true);
+        assertEquals(List.of(a,b), tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), true));
+        tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), false);
+        tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), false);
+        assertEquals(List.of(b,a), tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), true));
+        var changed = tags.edit(founder, b.tagId(), new TagWrite("新名称", "#FFFFFF"));
+        assertEquals(changed, tags.selected(owner, TargetType.JOURNAL, id).get(0));
+        tags.delete(founder, b.tagId());
+        assertEquals(List.of(a), tags.selected(owner, TargetType.JOURNAL, id));
+        assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+    }
+    @Test void concurrentSelectionsHaveOneStableServerOrder() throws Exception {
+        var founder = users.create(Role.FOUNDER); var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        var a = tag(founder, "并发A"); var b = tag(founder, "并发B");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> tags.mark(owner, TargetType.JOURNAL, id, a.tagId(), true));
+            var second = pool.submit(() -> tags.mark(owner, TargetType.JOURNAL, id, b.tagId(), true));
+            first.get(15, TimeUnit.SECONDS); second.get(15, TimeUnit.SECONDS);
+            var selected = tags.selected(owner, TargetType.JOURNAL, id);
+            assertEquals(2, selected.size());
+            assertEquals(Set.of(a.tagId(),b.tagId()), new HashSet<>(selected.stream().map(TagView::tagId).toList()));
+            assertEquals(selected, tags.selected(owner, TargetType.JOURNAL, id));
+            assertEquals(2, jdbc.queryForObject("select count(distinct selection_order) from tag_target where target_type='JOURNAL' and target_id=?", Integer.class, id));
+        } finally { pool.shutdownNow(); }
+    }
+    @Test void deletedTargetRejectsWaitingCommentAfterCurrentRead() throws Exception {
+        var owner = users.create(Role.EMPLOYEE); long id = journal(owner);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        CompletableFuture<Future<?>> waiting = new CompletableFuture<>();
+        try {
+            new TransactionTemplate(manager).executeWithoutResult(tx -> {
+                jdbc.queryForList("select id from journal where id=? for update", id);
+                waiting.complete(pool.submit(() -> code(404,
+                        () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "不保存")))));
+                jdbc.update("update journal set disabled=true where id=?", id);
+            });
+            waiting.get().get(15, TimeUnit.SECONDS);
+            assertEquals(0, jdbc.queryForObject("select count(*) from comment where target_type='JOURNAL' and target_id=?", Integer.class, id));
+        } finally { pool.shutdownNow(); }
+    }
+}

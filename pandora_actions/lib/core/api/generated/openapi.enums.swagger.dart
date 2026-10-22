@@ -4,6 +4,20 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:collection/collection.dart';
 
+enum CommentWriteTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const CommentWriteTargetType(this.value);
+}
+
 enum GoalViewState {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),
@@ -96,6 +110,20 @@ enum TaskSummaryResponseStatus {
   const TaskSummaryResponseStatus(this.value);
 }
 
+enum ApiCommentsGetTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const ApiCommentsGetTargetType(this.value);
+}
+
 enum ApiGoalsGetState {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),
@@ -108,4 +136,60 @@ enum ApiGoalsGetState {
   final String? value;
 
   const ApiGoalsGetState(this.value);
+}
+
+enum ApiTargetsTargetTypeTargetIdTagEditableGetTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const ApiTargetsTargetTypeTargetIdTagEditableGetTargetType(this.value);
+}
+
+enum ApiTargetsTargetTypeTargetIdTagsGetTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const ApiTargetsTargetTypeTargetIdTagsGetTargetType(this.value);
+}
+
+enum ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType(this.value);
+}
+
+enum ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType(this.value);
 }

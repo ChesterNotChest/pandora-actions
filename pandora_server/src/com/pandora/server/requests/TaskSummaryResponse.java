@@ -28,8 +28,13 @@ public record TaskSummaryResponse(
         long creatorId,
         Instant startTime,
         Instant endTime,
-        Instant createdTime
+        Instant createdTime,
+        java.util.List<TagView> tags
 ) {
+    public TaskSummaryResponse(long id, String name, TaskStatus status, TaskSource source,
+                               long creatorId, Instant startTime, Instant endTime, Instant createdTime) {
+        this(id, name, status, source, creatorId, startTime, endTime, createdTime, java.util.List.of());
+    }
     public TaskSummaryResponse(long id, String name, TaskStatus status, TaskSource source,
                                long creatorId, Instant startTime, Instant endTime) {
         this(id, name, status, source, creatorId, startTime, endTime, null);

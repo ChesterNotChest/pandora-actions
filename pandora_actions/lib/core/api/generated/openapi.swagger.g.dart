@@ -44,6 +44,42 @@ Map<String, dynamic> _$ApiResponseActiveCountToJson(
   'success': instance.success,
 };
 
+ApiResponseBoolean _$ApiResponseBooleanFromJson(Map<String, dynamic> json) =>
+    ApiResponseBoolean(
+      data: json['data'] as bool?,
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseBooleanToJson(ApiResponseBoolean instance) =>
+    <String, dynamic>{
+      'data': instance.data,
+      'error': instance.error?.toJson(),
+      'success': instance.success,
+    };
+
+ApiResponseCommentView _$ApiResponseCommentViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCommentView(
+  data: json['data'] == null
+      ? null
+      : CommentView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCommentViewToJson(
+  ApiResponseCommentView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseCompletionRateResponse _$ApiResponseCompletionRateResponseFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseCompletionRateResponse(
@@ -291,6 +327,28 @@ Map<String, dynamic> _$ApiResponseListPersonalTopTaskResponseToJson(
   'success': instance.success,
 };
 
+ApiResponseListTagView _$ApiResponseListTagViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseListTagView(
+  data:
+      (json['data'] as List<dynamic>?)
+          ?.map((e) => TagView.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseListTagViewToJson(
+  ApiResponseListTagView instance,
+) => <String, dynamic>{
+  'data': instance.data?.map((e) => e.toJson()).toList(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseListTaskSummaryResponse _$ApiResponseListTaskSummaryResponseFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseListTaskSummaryResponse(
@@ -371,6 +429,26 @@ Map<String, dynamic> _$ApiResponseLongToJson(ApiResponseLong instance) =>
       'success': instance.success,
     };
 
+ApiResponsePageResultCommentView _$ApiResponsePageResultCommentViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultCommentView(
+  data: json['data'] == null
+      ? null
+      : PageResultCommentView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultCommentViewToJson(
+  ApiResponsePageResultCommentView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponsePageResultDepartmentSummary
 _$ApiResponsePageResultDepartmentSummaryFromJson(Map<String, dynamic> json) =>
     ApiResponsePageResultDepartmentSummary(
@@ -447,6 +525,26 @@ ApiResponsePageResultSummary _$ApiResponsePageResultSummaryFromJson(
 
 Map<String, dynamic> _$ApiResponsePageResultSummaryToJson(
   ApiResponsePageResultSummary instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponsePageResultTagView _$ApiResponsePageResultTagViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultTagView(
+  data: json['data'] == null
+      ? null
+      : PageResultTagView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultTagViewToJson(
+  ApiResponsePageResultTagView instance,
 ) => <String, dynamic>{
   'data': instance.data?.toJson(),
   'error': instance.error?.toJson(),
@@ -557,6 +655,24 @@ Map<String, dynamic> _$ApiResponseSessionInfoToJson(
   'error': instance.error?.toJson(),
   'success': instance.success,
 };
+
+ApiResponseTagView _$ApiResponseTagViewFromJson(Map<String, dynamic> json) =>
+    ApiResponseTagView(
+      data: json['data'] == null
+          ? null
+          : TagView.fromJson(json['data'] as Map<String, dynamic>),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseTagViewToJson(ApiResponseTagView instance) =>
+    <String, dynamic>{
+      'data': instance.data?.toJson(),
+      'error': instance.error?.toJson(),
+      'success': instance.success,
+    };
 
 ApiResponseTaskDetailResponse _$ApiResponseTaskDetailResponseFromJson(
   Map<String, dynamic> json,
@@ -703,6 +819,40 @@ Map<String, dynamic> _$ChangePasswordRequestToJson(
   'currentPassword': instance.currentPassword,
   'newPassword': instance.newPassword,
 };
+
+CommentView _$CommentViewFromJson(Map<String, dynamic> json) => CommentView(
+  authorName: json['authorName'] as String?,
+  canDelete: json['canDelete'] as bool?,
+  comment: json['comment'] as String?,
+  commentId: (json['commentId'] as num?)?.toInt(),
+  createdAt: json['createdAt'] == null
+      ? null
+      : DateTime.parse(json['createdAt'] as String),
+  creatorId: (json['creatorId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$CommentViewToJson(CommentView instance) =>
+    <String, dynamic>{
+      'authorName': instance.authorName,
+      'canDelete': instance.canDelete,
+      'comment': instance.comment,
+      'commentId': instance.commentId,
+      'createdAt': instance.createdAt?.toIso8601String(),
+      'creatorId': instance.creatorId,
+    };
+
+CommentWrite _$CommentWriteFromJson(Map<String, dynamic> json) => CommentWrite(
+  comment: json['comment'] as String,
+  targetId: (json['targetId'] as num?)?.toInt(),
+  targetType: commentWriteTargetTypeFromJson(json['targetType']),
+);
+
+Map<String, dynamic> _$CommentWriteToJson(CommentWrite instance) =>
+    <String, dynamic>{
+      'comment': instance.comment,
+      'targetId': instance.targetId,
+      'targetType': commentWriteTargetTypeToJson(instance.targetType),
+    };
 
 CompletionRateResponse _$CompletionRateResponseFromJson(
   Map<String, dynamic> json,
@@ -1020,6 +1170,11 @@ JournalView _$JournalViewFromJson(Map<String, dynamic> json) => JournalView(
   creatorId: (json['creatorId'] as num?)?.toInt(),
   date: json['date'] == null ? null : DateTime.parse(json['date'] as String),
   id: (json['id'] as num?)?.toInt(),
+  tags:
+      (json['tags'] as List<dynamic>?)
+          ?.map((e) => TagView.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
 );
 
 Map<String, dynamic> _$JournalViewToJson(JournalView instance) =>
@@ -1028,6 +1183,7 @@ Map<String, dynamic> _$JournalViewToJson(JournalView instance) =>
       'creatorId': instance.creatorId,
       'date': _dateToJson(instance.date),
       'id': instance.id,
+      'tags': instance.tags?.map((e) => e.toJson()).toList(),
     };
 
 JournalWrite _$JournalWriteFromJson(Map<String, dynamic> json) => JournalWrite(
@@ -1072,6 +1228,30 @@ Map<String, dynamic> _$LoginResultToJson(LoginResult instance) =>
       'token': instance.token,
       'user': instance.user?.toJson(),
     };
+
+PageResultCommentView _$PageResultCommentViewFromJson(
+  Map<String, dynamic> json,
+) => PageResultCommentView(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => CommentView.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultCommentViewToJson(
+  PageResultCommentView instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
 
 PageResultDepartmentSummary _$PageResultDepartmentSummaryFromJson(
   Map<String, dynamic> json,
@@ -1157,6 +1337,28 @@ PageResultSummary _$PageResultSummaryFromJson(Map<String, dynamic> json) =>
     );
 
 Map<String, dynamic> _$PageResultSummaryToJson(PageResultSummary instance) =>
+    <String, dynamic>{
+      'items': instance.items?.map((e) => e.toJson()).toList(),
+      'last': instance.last,
+      'page': instance.page,
+      'size': instance.size,
+      'total': instance.total,
+    };
+
+PageResultTagView _$PageResultTagViewFromJson(Map<String, dynamic> json) =>
+    PageResultTagView(
+      items:
+          (json['items'] as List<dynamic>?)
+              ?.map((e) => TagView.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      last: json['last'] as bool?,
+      page: (json['page'] as num?)?.toInt(),
+      size: (json['size'] as num?)?.toInt(),
+      total: (json['total'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$PageResultTagViewToJson(PageResultTagView instance) =>
     <String, dynamic>{
       'items': instance.items?.map((e) => e.toJson()).toList(),
       'last': instance.last,
@@ -1393,6 +1595,28 @@ Map<String, dynamic> _$SummaryToJson(Summary instance) => <String, dynamic>{
   'username': instance.username,
 };
 
+TagView _$TagViewFromJson(Map<String, dynamic> json) => TagView(
+  colorTagHex: json['colorTagHex'] as String?,
+  content: json['content'] as String?,
+  tagId: (json['tagId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$TagViewToJson(TagView instance) => <String, dynamic>{
+  'colorTagHex': instance.colorTagHex,
+  'content': instance.content,
+  'tagId': instance.tagId,
+};
+
+TagWrite _$TagWriteFromJson(Map<String, dynamic> json) => TagWrite(
+  colorTagHex: json['colorTagHex'] as String,
+  content: json['content'] as String,
+);
+
+Map<String, dynamic> _$TagWriteToJson(TagWrite instance) => <String, dynamic>{
+  'colorTagHex': instance.colorTagHex,
+  'content': instance.content,
+};
+
 TaskAssigneesRequest _$TaskAssigneesRequestFromJson(
   Map<String, dynamic> json,
 ) => TaskAssigneesRequest(
@@ -1454,6 +1678,11 @@ TaskDetailResponse _$TaskDetailResponseFromJson(Map<String, dynamic> json) =>
           ? null
           : DateTime.parse(json['startTime'] as String),
       status: taskDetailResponseStatusNullableFromJson(json['status']),
+      tags:
+          (json['tags'] as List<dynamic>?)
+              ?.map((e) => TagView.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
     );
 
 Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
@@ -1469,6 +1698,7 @@ Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
       'source': taskDetailResponseSourceNullableToJson(instance.source),
       'startTime': instance.startTime?.toIso8601String(),
       'status': taskDetailResponseStatusNullableToJson(instance.status),
+      'tags': instance.tags?.map((e) => e.toJson()).toList(),
     };
 
 TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
@@ -1529,6 +1759,11 @@ TaskSummaryResponse _$TaskSummaryResponseFromJson(Map<String, dynamic> json) =>
           ? null
           : DateTime.parse(json['startTime'] as String),
       status: taskSummaryResponseStatusNullableFromJson(json['status']),
+      tags:
+          (json['tags'] as List<dynamic>?)
+              ?.map((e) => TagView.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
     );
 
 Map<String, dynamic> _$TaskSummaryResponseToJson(
@@ -1542,6 +1777,7 @@ Map<String, dynamic> _$TaskSummaryResponseToJson(
   'source': taskSummaryResponseSourceNullableToJson(instance.source),
   'startTime': instance.startTime?.toIso8601String(),
   'status': taskSummaryResponseStatusNullableToJson(instance.status),
+  'tags': instance.tags?.map((e) => e.toJson()).toList(),
 };
 
 TeamDetail _$TeamDetailFromJson(Map<String, dynamic> json) => TeamDetail(

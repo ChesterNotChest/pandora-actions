@@ -287,7 +287,8 @@ class TaskClosedLifecycleSqliteTest {
                                         BusinessTime businessTime,
                                         UserLifecycleLockPort userLifecycleLock) {
             return new TaskUserService(
-                    relations, tasks, permission, organization, businessTime, userLifecycleLock);
+                    relations, tasks, permission, organization, businessTime, userLifecycleLock,
+                    new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
         }
 
         @Bean
@@ -299,7 +300,8 @@ class TaskClosedLifecycleSqliteTest {
                                 RelationLifecycleService relationLifecycle,
                                 BusinessTime businessTime) {
             return new TaskService(
-                    tasks, permission, actors, reviewPolicy, taskUserService, relationLifecycle, businessTime);
+                    tasks, permission, actors, reviewPolicy, taskUserService, relationLifecycle, businessTime,
+                    new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
         }
     }
 }
