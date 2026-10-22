@@ -52,6 +52,7 @@ public class TaskService {
     private final TaskUserService taskUserService;
     private final RelationLifecycleService relationLifecycle;
     private final BusinessTime time;
+    private final TagProjection tags;
 
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
@@ -59,7 +60,7 @@ public class TaskService {
                        TaskReviewPolicy reviewPolicy,
                        TaskUserService taskUserService,
                        RelationLifecycleService relationLifecycle,
-                       BusinessTime time) {
+                       BusinessTime time, TagProjection tags) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
@@ -67,6 +68,7 @@ public class TaskService {
         this.taskUserService = taskUserService;
         this.relationLifecycle = relationLifecycle;
         this.time = time;
+        this.tags = tags;
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -175,7 +177,7 @@ public class TaskService {
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
                 .toList();
-        return PageResult.of(items, page, size, found.getTotalElements());
+        return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
 
     /** 单对象详情读取。 */
@@ -533,7 +535,7 @@ public class TaskService {
     }
 
     private TaskDetailResponse toDetail(Task task, long viewerId) {
-        return new TaskDetailResponse(
+        return tags.detail(new TaskDetailResponse(
                 task.getId(),
                 task.getName(),
                 task.getDetail(),
@@ -544,6 +546,6 @@ public class TaskService {
                 task.getEndTime(),
                 task.getCompletedTime(),
                 task.getCreatedTime(),
-                taskUserService.listAssigneeIds(task.getId()));
+                taskUserService.listAssigneeIds(task.getId())));
     }
 }

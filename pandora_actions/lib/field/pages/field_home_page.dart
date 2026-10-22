@@ -5,8 +5,9 @@
 ///
 /// 1. **固定四宫格**：两行两列、四格等大定高，任何状态下都不改格数、不撑高某一格；
 /// 2. **只读**：页面不提供就地编辑，也没有「全部 / 查看全部」入口；
-/// 3. **点击任务进入完整详情、点击日志进入全文**：走导航外壳公布的
-///    `FieldPageActions`，页面内不展开、不弹窗、不盖浮层；
+/// 3. **先展开板块，再读详情**：四格为不可内滚动的预览，点击进入全屏板块；
+///    展开任务列表再走 `FieldPageActions` 打开详情；日志摘要进入全文，
+///    本人近三天已有日志可在全文页修改，窗口外只读；
 /// 4. **四格各自读取**：一格失败不影响其他格，失败给说明与重试，空结果与失败区分。
 ///
 /// 数据来自可注入的 [FieldHomeRepository]。生产入口已接入真实适配器；独立控件未注入时，默认实现
@@ -25,6 +26,7 @@ import '../features/home/home_controller.dart';
 import '../features/home/home_grid.dart';
 import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
+import '../features/home/home_expanded_page.dart';
 import '../navigation/field_branch.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_visibility.dart';
@@ -199,6 +201,29 @@ class _FieldHomePageState extends State<FieldHomePage> {
     actions.openTaskDetail(task.id);
   }
 
+  Future<void> _expand(HomeSectionId section) async {
+    if (section == HomeSectionId.recentJournals &&
+        _actions != null &&
+        _controller.recentJournals.items.isNotEmpty) {
+      _openJournal(_controller.recentJournals.items.single);
+      return;
+    }
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => HomeExpandedPage(
+          section: section,
+          onOpenTask: _actions == null ? null : _openTask,
+          repository:
+              widget.repository ?? const UnconnectedFieldHomeRepository(),
+          clock:
+              widget.clock ??
+              FieldHomeClock.configured(time: widget.businessTime),
+        ),
+      ),
+    );
+    if (mounted) await _controller.retry(section);
+  }
+
   void _openJournal(HomeJournalSummary journal) {
     final FieldPageActions? actions = _actions;
     if (actions == null) {
@@ -287,6 +312,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
                         onOpenTask: _openTask,
                         onOpenJournal: _openJournal,
                         onWriteJournal: _actions == null ? null : _writeJournal,
+                        onExpand: _expand,
                         cellScrollControllers: _cellScrollControllers,
                       ),
                 ),

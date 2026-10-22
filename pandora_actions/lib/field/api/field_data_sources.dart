@@ -16,6 +16,8 @@ import '../features/profile/profile_repository.dart';
 import '../features/task_detail/api/task_detail_api_repository.dart';
 import '../features/task_detail/task_detail_repository.dart';
 import 'field_api.dart';
+import '../features/annotations/annotation_repository.dart';
+import '../features/annotations/api/annotation_api_repository.dart';
 import '../features/task_overview/task_overview_repository.dart';
 import '../features/task_overview/api/task_overview_api_repository.dart';
 
@@ -35,6 +37,7 @@ class FieldDataSources {
     required this.assigneeDirectory,
     required this.aiRepository,
     required this.profileRepository,
+    this.annotationRepository,
   });
 
   final TaskOverviewRepository? taskOverviewRepository;
@@ -46,6 +49,7 @@ class FieldDataSources {
   final TaskAssigneeDirectory assigneeDirectory;
   final AiAnalysisRepository aiRepository;
   final ProfileRepository profileRepository;
+  final AnnotationRepository? annotationRepository;
 
   /// 从共享后端边界构造全部员工端适配器。
   ///
@@ -78,6 +82,7 @@ class FieldDataSources {
       assigneeDirectory: taskDetail,
       aiRepository: AiAnalysisApiRepository(api, time: businessTime),
       profileRepository: ProfileApiRepository(api),
+      annotationRepository: AnnotationApiRepository(api),
     );
   }
 }

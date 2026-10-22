@@ -121,6 +121,7 @@ class HomeTaskSummary {
     required this.title,
     required this.status,
     this.dueAt,
+    this.tagColorHex,
   });
 
   /// 任务标识 —— 点击后按它打开完整详情页。
@@ -134,6 +135,7 @@ class HomeTaskSummary {
 
   /// 截止时间（结束时间）；未知时为 null，不编造。
   final DateTime? dueAt;
+  final String? tagColorHex;
 
   @override
   bool operator ==(Object other) =>
@@ -141,10 +143,11 @@ class HomeTaskSummary {
       other.id == id &&
       other.title == title &&
       other.status == status &&
-      other.dueAt == dueAt;
+      other.dueAt == dueAt &&
+      other.tagColorHex == tagColorHex;
 
   @override
-  int get hashCode => Object.hash(id, title, status, dueAt);
+  int get hashCode => Object.hash(id, title, status, dueAt, tagColorHex);
 
   @override
   String toString() => 'HomeTaskSummary($id, $title, ${status.label})';

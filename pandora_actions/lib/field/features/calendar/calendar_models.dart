@@ -39,10 +39,12 @@ class CalendarTask {
     this.assigneeNames = const <String>[],
     this.peopleLoaded = false,
     this.peopleReadFailed = false,
+    this.tagColorHex,
   });
 
   /// 任务标识 —— 点击后按它打开完整详情。
   final String id;
+  final String? tagColorHex;
 
   /// 任务名称。
   final String title;
@@ -145,6 +147,7 @@ class CalendarTask {
       other.creatorName == creatorName &&
       other.peopleLoaded == peopleLoaded &&
       other.peopleReadFailed == peopleReadFailed &&
+      other.tagColorHex == tagColorHex &&
       listEquals(other.assigneeNames, assigneeNames);
 
   @override
@@ -160,6 +163,7 @@ class CalendarTask {
     creatorName,
     peopleLoaded,
     peopleReadFailed,
+    tagColorHex,
     Object.hashAll(assigneeNames),
   );
 

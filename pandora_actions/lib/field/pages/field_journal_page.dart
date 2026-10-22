@@ -3,6 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../features/annotations/annotation_repository.dart';
+import '../features/annotations/annotation_sections.dart';
+
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -209,6 +212,21 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
                 onTap: () => _navigator.openHistory(context),
               ),
             ),
+            if (int.tryParse(editor.existingEntry?.id ?? '')
+                case final int id) ...<Widget>[
+              TargetTagSection(
+                key: ValueKey('editor-journal-tags-$id'),
+                refreshToken: editor.existingEntry,
+                type: AnnotationTarget.journal,
+                targetId: id,
+              ),
+              CommentSection(
+                key: ValueKey('editor-journal-comments-$id'),
+                refreshToken: editor.existingEntry,
+                type: AnnotationTarget.journal,
+                targetId: id,
+              ),
+            ],
           ],
         ),
       ),

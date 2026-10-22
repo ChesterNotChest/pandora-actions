@@ -280,7 +280,7 @@ class TaskUpcomingHomeSqliteTest {
                                         BusinessTime businessTime) {
             return new TaskUserService(
                     relations, tasks, permission, organization, businessTime, ignored -> {
-                    });
+                    }, new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
         }
     }
 }

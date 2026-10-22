@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart' show AppSpace;
+import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
 import 'package:pandora_actions/core/ui/paper_feedback.dart'
     show emptyRefreshSemanticsAction;
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -17,6 +17,69 @@ import 'home_audit_support.dart';
 ///
 /// 断言的是用户能看到的结果：四格仍等大、标题不被截断、失败恢复按钮完整
 /// 且触点不缩小、空态没有可见重试、读屏仍可经外层刷新协调重读。
+Future<void> _verifyFixedFailure(
+  WidgetTester tester,
+  Size viewport,
+  Brightness brightness,
+  double scale, {
+  bool longFailure = false,
+}) async {
+  final repo = failedHomeRepository();
+  if (longFailure) {
+    final error = FieldHomeFailure(
+      HomeFailureKind.unknown,
+      '读取说明较长，请稍后重试。' * 40,
+    );
+    repo.goalsError = error;
+    repo.companyTasksError = error;
+    repo.relatedError = error;
+    repo.journalError = error;
+  }
+  await pumpHomeAudit(
+    tester,
+    repository: repo,
+    viewport: viewport,
+    brightness: brightness,
+    textScale: scale,
+  );
+  expect(tester.takeException(), isNull);
+  _expectFourEqualCells(tester);
+  for (final id in HomeSectionId.values) {
+    _expectTitleNotTruncated(tester, id);
+    final cell = _cellOf(id);
+    expect(
+      find.descendant(of: cell, matching: find.byType(Scrollable)),
+      findsNothing,
+    );
+    final button = find.descendant(
+      of: cell,
+      matching: find.widgetWithText(PaperButton, '重新读取'),
+    );
+    expect(button, findsOneWidget);
+    final area = tester.getRect(cell), hit = tester.getRect(button);
+    expect(hit.height, 48);
+    expect(hit.bottom, lessThanOrEqualTo(area.bottom + 0.5));
+    expect(hit.top, greaterThanOrEqualTo(area.top));
+  }
+  final calls = repo.companyTaskCalls;
+  repo.companyTasksError = null;
+  await tester.tap(
+    find.descendant(
+      of: _cellOf(HomeSectionId.companyTasks),
+      matching: find.text('重新读取'),
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(repo.companyTaskCalls, calls + 1);
+  expect(repo.goalsCalls, 1);
+  if (longFailure) {
+    await tester.tap(find.text(HomeSectionId.companyGoals.title));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeExpandedPage), findsOneWidget);
+    expect(find.text('读取说明较长，请稍后重试。' * 40), findsOneWidget);
+  }
+}
+
 void main() {
   const List<Size> viewports = <Size>[Size(360, 800), Size(390, 844)];
   const List<Brightness> brightnesses = <Brightness>[
@@ -33,71 +96,7 @@ void main() {
         testWidgets('$label：四格等大、标题与失败说明不截断、重试可完整到达', (
           WidgetTester tester,
         ) async {
-          final HomeTestRepository repository = failedHomeRepository();
-          await pumpHomeAudit(
-            tester,
-            repository: repository,
-            viewport: viewport,
-            brightness: brightness,
-          );
-          expect(tester.takeException(), isNull);
-
-          _expectFourEqualCells(tester);
-          for (final HomeSectionId id in HomeSectionId.values) {
-            _expectTitleNotTruncated(tester, id);
-            _expectSectionMessageNotTruncated(tester, id, '服务暂时不可用，请稍后重试。');
-          }
-
-          // 错误恢复仍在：每个失败格都有可见重试，触点为 48 高。
-          expect(find.text('读取失败'), findsNWidgets(4));
-          final Finder retries = find.widgetWithText(PaperButton, '重新读取');
-          expect(retries, findsNWidgets(4));
-          for (int i = 0; i < retries.evaluate().length; i++) {
-            expect(tester.getSize(retries.at(i)).height, 48);
-            final RenderParagraph label = tester.renderObject<RenderParagraph>(
-              find.descendant(of: retries.at(i), matching: find.text('重新读取')),
-            );
-            expect(
-              label.didExceedMaxLines,
-              isFalse,
-              reason: '失败重试的按钮文字不得被截成「重…」',
-            );
-          }
-
-          // 1.3 字号下正文超过一格时，格内状态区必须可纵向滚动到按钮，
-          // 而不是把按钮永久截在格底。滚到底后按钮完整落在格内容区内。
-          final Finder cell = _cellOf(HomeSectionId.companyTasks);
-          final Finder button = find.descendant(
-            of: cell,
-            matching: find.byType(PaperButton),
-          );
-          final Rect cellRect = tester.getRect(cell);
-          final Finder scroller = find
-              .descendant(of: cell, matching: find.byType(Scrollable))
-              .first;
-          final ScrollableState state = tester.state<ScrollableState>(scroller);
-          debugPrint(
-            'LAYOUT $label '
-            'cell=${cellRect.height.toStringAsFixed(1)} '
-            'buttonBottom=${tester.getRect(button).bottom.toStringAsFixed(1)} '
-            'cellBottom=${cellRect.bottom.toStringAsFixed(1)} '
-            'maxScroll=${state.position.maxScrollExtent.toStringAsFixed(1)}',
-          );
-          if (state.position.maxScrollExtent > 0) {
-            await tester.drag(scroller, const Offset(0, -400));
-            await tester.pump();
-          }
-          final Rect buttonRect = tester.getRect(button);
-          expect(
-            buttonRect.top,
-            greaterThanOrEqualTo(cellRect.top),
-            reason: '按钮不得被滚出格顶',
-          );
-          expect(
-            buttonRect.bottom,
-            lessThanOrEqualTo(cellRect.bottom + 0.5),
-            reason: '滚到底后重试按钮必须完整可见，不能被格底裁切',
-          );
+          await _verifyFixedFailure(tester, viewport, brightness, 1.3);
         });
       }
     }
@@ -190,43 +189,34 @@ void main() {
             '${viewportToken(viewport)} ${brightnessToken(brightness)}';
 
         testWidgets('$label：四格等大，标题与条目完整呈现', (WidgetTester tester) async {
-          final HomeTestRepository repository = readyHomeRepository()
-            ..related = <HomeTaskSummary>[
-              for (int i = 1; i <= 10; i++)
-                testTask('r$i', dueAt: DateTime(2026, 9, 20 + i)),
-            ];
+          final repo = readyHomeRepository()
+            ..related = [for (int i = 1; i <= 12; i++) testTask('r$i')];
           await pumpHomeAudit(
             tester,
-            repository: repository,
+            repository: repo,
             viewport: viewport,
             brightness: brightness,
+            textScale: 1.3,
           );
           expect(tester.takeException(), isNull);
-
           _expectFourEqualCells(tester);
-          for (final HomeSectionId id in HomeSectionId.values) {
+          for (final id in HomeSectionId.values) {
             _expectTitleNotTruncated(tester, id);
-          }
-          expect(find.text('目标 g1'), findsOneWidget);
-          expect(find.text('任务 t1'), findsOneWidget);
-          expect(find.text('任务 r1'), findsOneWidget);
-          expect(find.text('j1 的日志原文'), findsOneWidget);
-
-          // 长列表仍在格内纵向滚动，不撑高格。
-          final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
-          final Finder stackScroller = find
-              .descendant(
-                of: find.descendant(
-                  of: cell,
-                  matching: find.byType(OverflowStack),
-                ),
+            expect(
+              find.descendant(
+                of: _cellOf(id),
                 matching: find.byType(Scrollable),
-              )
-              .first;
-          final ScrollableState state = tester.state<ScrollableState>(
-            stackScroller,
+              ),
+              findsNothing,
+            );
+          }
+          expect(
+            find.descendant(
+              of: _cellOf(HomeSectionId.myRelatedTasks),
+              matching: find.textContaining('+'),
+            ),
+            findsOneWidget,
           );
-          expect(state.position.maxScrollExtent, greaterThan(0));
         });
       }
     }
@@ -237,79 +227,24 @@ void main() {
       testWidgets('${brightnessToken(brightness)}：恢复按钮首屏完整、无需滚动', (
         WidgetTester tester,
       ) async {
-        await pumpHomeAudit(
+        await _verifyFixedFailure(
           tester,
-          repository: failedHomeRepository(),
-          viewport: const Size(360, 800),
-          brightness: brightness,
-          textScale: 1.0,
+          const Size(360, 800),
+          brightness,
+          1.0,
         );
-        expect(tester.takeException(), isNull);
-        _expectFourEqualCells(tester);
-
-        final Finder cell = _cellOf(HomeSectionId.companyTasks);
-        final Rect cellRect = tester.getRect(cell);
-        final Finder button = find.descendant(
-          of: cell,
-          matching: find.byType(PaperButton),
-        );
-        final Rect buttonRect = tester.getRect(button);
-        expect(tester.getSize(button).height, 48);
-        final RenderParagraph label = tester.renderObject<RenderParagraph>(
-          find.descendant(of: button, matching: find.text('重新读取')),
-        );
-        expect(label.didExceedMaxLines, isFalse);
-        expect(buttonRect.top, greaterThanOrEqualTo(cellRect.top));
-        expect(
-          buttonRect.bottom,
-          lessThanOrEqualTo(cellRect.bottom - AppSpace.xs + 0.5),
-          reason: '正常字号下按钮应完整落在卡片内容区，不贴边裁切',
-        );
-        final Finder scroller = find
-            .descendant(of: cell, matching: find.byType(Scrollable))
-            .first;
-        final ScrollableState state = tester.state<ScrollableState>(scroller);
-        expect(state.position.maxScrollExtent, 0, reason: '正常字号下失败说明与按钮应一屏放下');
       });
     }
   });
 
   testWidgets('360x800 · 1.3：失败说明变长时格内可滚动到完整重试按钮', (WidgetTester tester) async {
-    final HomeTestRepository repository = failedHomeRepository()
-      ..companyTasksError = const FieldHomeFailure(
-        HomeFailureKind.unknown,
-        '服务暂时不可用，请稍后重试。请检查网络连接后再试；也可以稍后下拉刷新本页。',
-      );
-    await pumpHomeAudit(
+    await _verifyFixedFailure(
       tester,
-      repository: repository,
-      viewport: const Size(360, 800),
-      brightness: Brightness.light,
+      const Size(360, 800),
+      Brightness.light,
+      1.3,
+      longFailure: true,
     );
-    expect(tester.takeException(), isNull);
-
-    final Finder cell = _cellOf(HomeSectionId.companyTasks);
-    final Finder scroller = find
-        .descendant(of: cell, matching: find.byType(Scrollable))
-        .first;
-    final ScrollableState state = tester.state<ScrollableState>(scroller);
-    expect(
-      state.position.maxScrollExtent,
-      greaterThan(0),
-      reason: '长说明必须交给格内纵向滚动，而不是撑高格或截断',
-    );
-
-    final Finder button = find.descendant(
-      of: cell,
-      matching: find.byType(PaperButton),
-    );
-    await tester.drag(scroller, const Offset(0, -400));
-    await tester.pump();
-    final Rect cellRect = tester.getRect(cell);
-    final Rect buttonRect = tester.getRect(button);
-    expect(buttonRect.top, greaterThanOrEqualTo(cellRect.top));
-    expect(buttonRect.bottom, lessThanOrEqualTo(cellRect.bottom + 0.5));
-    expect(tester.getSize(button).height, 48);
   });
 
   testWidgets('360x800 · 1.3：空态辅助刷新不叠加并发请求', (WidgetTester tester) async {

@@ -1,0 +1,55 @@
+package com.pandora.server.controller;
+
+import com.pandora.server.requests.*;
+import com.pandora.server.schema.TargetType;
+import com.pandora.server.services.*;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api")
+public class TagController {
+    private final PermissionService permissions;
+    private final TagService tags;
+    public TagController(PermissionService permissions, TagService tags) { this.permissions = permissions; this.tags = tags; }
+    @GetMapping("/tags")
+    public ApiResponse<PageResult<TagView>> page(@RequestHeader(value="Authorization", required=false) String token,
+            @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
+        permissions.currentActor(token); return ApiResponse.ok(tags.page(page, size));
+    }
+    @PostMapping("/tags")
+    public ApiResponse<TagView> create(@RequestHeader(value="Authorization", required=false) String token,
+                                      @Valid @RequestBody TagWrite request) {
+        return ApiResponse.ok(tags.create(permissions.currentActor(token), request));
+    }
+    @PutMapping("/tags/{tagId}")
+    public ApiResponse<TagView> edit(@RequestHeader(value="Authorization", required=false) String token,
+                                    @PathVariable long tagId, @Valid @RequestBody TagWrite request) {
+        return ApiResponse.ok(tags.edit(permissions.currentActor(token), tagId, request));
+    }
+    @DeleteMapping("/tags/{tagId}")
+    public ApiResponse<Void> delete(@RequestHeader(value="Authorization", required=false) String token, @PathVariable long tagId) {
+        tags.delete(permissions.currentActor(token), tagId); return ApiResponse.ok(null);
+    }
+    @GetMapping("/targets/{targetType}/{targetId}/tags")
+    public ApiResponse<List<TagView>> selected(@RequestHeader(value="Authorization", required=false) String token,
+                                              @PathVariable TargetType targetType, @PathVariable long targetId) {
+        return ApiResponse.ok(tags.selected(permissions.currentActor(token), targetType, targetId));
+    }
+    @GetMapping("/targets/{targetType}/{targetId}/tag-editable")
+    public ApiResponse<Boolean> editable(@RequestHeader(value="Authorization", required=false) String token,
+                                         @PathVariable TargetType targetType, @PathVariable long targetId) {
+        return ApiResponse.ok(tags.editable(permissions.currentActor(token), targetType, targetId));
+    }
+    @PutMapping("/targets/{targetType}/{targetId}/tags/{tagId}")
+    public ApiResponse<List<TagView>> add(@RequestHeader(value="Authorization", required=false) String token,
+            @PathVariable TargetType targetType, @PathVariable long targetId, @PathVariable long tagId) {
+        return ApiResponse.ok(tags.mark(permissions.currentActor(token), targetType, targetId, tagId, true));
+    }
+    @DeleteMapping("/targets/{targetType}/{targetId}/tags/{tagId}")
+    public ApiResponse<List<TagView>> remove(@RequestHeader(value="Authorization", required=false) String token,
+            @PathVariable TargetType targetType, @PathVariable long targetId, @PathVariable long tagId) {
+        return ApiResponse.ok(tags.mark(permissions.currentActor(token), targetType, targetId, tagId, false));
+    }
+}

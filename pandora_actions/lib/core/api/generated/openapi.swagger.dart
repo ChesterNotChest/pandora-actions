@@ -281,6 +281,133 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultCommentView>> apiCommentsGet({
+    String? authorization,
+    required enums.ApiCommentsGetTargetType? targetType,
+    required int? targetId,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultCommentView,
+      () => ApiResponsePageResultCommentView.fromJsonFactory,
+    );
+
+    return _apiCommentsGet(
+      authorization: authorization?.toString(),
+      targetType: targetType?.value?.toString(),
+      targetId: targetId,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  ///@param page
+  ///@param size
+  @GET(path: '/api/comments')
+  Future<chopper.Response<ApiResponsePageResultCommentView>> _apiCommentsGet({
+    @Header('Authorization') String? authorization,
+    @Query('targetType') required String? targetType,
+    @Query('targetId') required int? targetId,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["comment-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseCommentView>> apiCommentsPost({
+    String? authorization,
+    required CommentWrite? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCommentView,
+      () => ApiResponseCommentView.fromJsonFactory,
+    );
+
+    return _apiCommentsPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/comments', optionalBody: true)
+  Future<chopper.Response<ApiResponseCommentView>> _apiCommentsPost({
+    @Header('Authorization') String? authorization,
+    @Body() required CommentWrite? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'create_4',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["comment-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param commentId
+  Future<chopper.Response<ApiResponseVoid>> apiCommentsCommentIdDelete({
+    String? authorization,
+    required int? commentId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiCommentsCommentIdDelete(
+      authorization: authorization?.toString(),
+      commentId: commentId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param commentId
+  @DELETE(path: '/api/comments/{commentId}')
+  Future<chopper.Response<ApiResponseVoid>> _apiCommentsCommentIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('commentId') required int? commentId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'delete_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["comment-controller"],
+      deprecated: false,
+    ),
+  });
+
   ///分页读取部门集合
   ///@param Authorization
   ///@param name
@@ -555,7 +682,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page',
+      operationId: 'page_1',
       consumes: [],
       produces: [],
       security: [],
@@ -588,7 +715,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'create_2',
+      operationId: 'create_3',
       consumes: [],
       produces: [],
       security: [],
@@ -805,7 +932,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'edit_1',
+      operationId: 'edit_2',
       consumes: [],
       produces: [],
       security: [],
@@ -906,7 +1033,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_1',
+      operationId: 'page_3',
       consumes: [],
       produces: [],
       security: [],
@@ -1218,6 +1345,357 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["profile-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponsePageResultTagView>> apiTagsGet({
+    String? authorization,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultTagView,
+      () => ApiResponsePageResultTagView.fromJsonFactory,
+    );
+
+    return _apiTagsGet(
+      authorization: authorization?.toString(),
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param page
+  ///@param size
+  @GET(path: '/api/tags')
+  Future<chopper.Response<ApiResponsePageResultTagView>> _apiTagsGet({
+    @Header('Authorization') String? authorization,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseTagView>> apiTagsPost({
+    String? authorization,
+    required TagWrite? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseTagView,
+      () => ApiResponseTagView.fromJsonFactory,
+    );
+
+    return _apiTagsPost(authorization: authorization?.toString(), body: body);
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/tags', optionalBody: true)
+  Future<chopper.Response<ApiResponseTagView>> _apiTagsPost({
+    @Header('Authorization') String? authorization,
+    @Body() required TagWrite? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'create_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param tagId
+  Future<chopper.Response<ApiResponseVoid>> apiTagsTagIdDelete({
+    String? authorization,
+    required int? tagId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiTagsTagIdDelete(
+      authorization: authorization?.toString(),
+      tagId: tagId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param tagId
+  @DELETE(path: '/api/tags/{tagId}')
+  Future<chopper.Response<ApiResponseVoid>> _apiTagsTagIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('tagId') required int? tagId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'delete',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param tagId
+  Future<chopper.Response<ApiResponseTagView>> apiTagsTagIdPut({
+    String? authorization,
+    required int? tagId,
+    required TagWrite? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseTagView,
+      () => ApiResponseTagView.fromJsonFactory,
+    );
+
+    return _apiTagsTagIdPut(
+      authorization: authorization?.toString(),
+      tagId: tagId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param tagId
+  @PUT(path: '/api/tags/{tagId}', optionalBody: true)
+  Future<chopper.Response<ApiResponseTagView>> _apiTagsTagIdPut({
+    @Header('Authorization') String? authorization,
+    @Path('tagId') required int? tagId,
+    @Body() required TagWrite? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'edit_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  Future<chopper.Response<ApiResponseBoolean>>
+  apiTargetsTargetTypeTargetIdTagEditableGet({
+    String? authorization,
+    required enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType?
+    targetType,
+    required int? targetId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseBoolean,
+      () => ApiResponseBoolean.fromJsonFactory,
+    );
+
+    return _apiTargetsTargetTypeTargetIdTagEditableGet(
+      authorization: authorization?.toString(),
+      targetType: targetType?.value?.toString(),
+      targetId: targetId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  @GET(path: '/api/targets/{targetType}/{targetId}/tag-editable')
+  Future<chopper.Response<ApiResponseBoolean>>
+  _apiTargetsTargetTypeTargetIdTagEditableGet({
+    @Header('Authorization') String? authorization,
+    @Path('targetType') required String? targetType,
+    @Path('targetId') required int? targetId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'editable',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  Future<chopper.Response<ApiResponseListTagView>>
+  apiTargetsTargetTypeTargetIdTagsGet({
+    String? authorization,
+    required enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType? targetType,
+    required int? targetId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListTagView,
+      () => ApiResponseListTagView.fromJsonFactory,
+    );
+
+    return _apiTargetsTargetTypeTargetIdTagsGet(
+      authorization: authorization?.toString(),
+      targetType: targetType?.value?.toString(),
+      targetId: targetId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  @GET(path: '/api/targets/{targetType}/{targetId}/tags')
+  Future<chopper.Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsGet({
+    @Header('Authorization') String? authorization,
+    @Path('targetType') required String? targetType,
+    @Path('targetId') required int? targetId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'selected',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  ///@param tagId
+  Future<chopper.Response<ApiResponseListTagView>>
+  apiTargetsTargetTypeTargetIdTagsTagIdDelete({
+    String? authorization,
+    required enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType?
+    targetType,
+    required int? targetId,
+    required int? tagId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListTagView,
+      () => ApiResponseListTagView.fromJsonFactory,
+    );
+
+    return _apiTargetsTargetTypeTargetIdTagsTagIdDelete(
+      authorization: authorization?.toString(),
+      targetType: targetType?.value?.toString(),
+      targetId: targetId,
+      tagId: tagId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  ///@param tagId
+  @DELETE(path: '/api/targets/{targetType}/{targetId}/tags/{tagId}')
+  Future<chopper.Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsTagIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('targetType') required String? targetType,
+    @Path('targetId') required int? targetId,
+    @Path('tagId') required int? tagId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'remove',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  ///@param tagId
+  Future<chopper.Response<ApiResponseListTagView>>
+  apiTargetsTargetTypeTargetIdTagsTagIdPut({
+    String? authorization,
+    required enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType?
+    targetType,
+    required int? targetId,
+    required int? tagId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListTagView,
+      () => ApiResponseListTagView.fromJsonFactory,
+    );
+
+    return _apiTargetsTargetTypeTargetIdTagsTagIdPut(
+      authorization: authorization?.toString(),
+      targetType: targetType?.value?.toString(),
+      targetId: targetId,
+      tagId: tagId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  ///@param tagId
+  @PUT(
+    path: '/api/targets/{targetType}/{targetId}/tags/{tagId}',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsTagIdPut({
+    @Header('Authorization') String? authorization,
+    @Path('targetType') required String? targetType,
+    @Path('targetId') required int? targetId,
+    @Path('tagId') required int? tagId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'add',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
       deprecated: false,
     ),
   });
@@ -2848,6 +3326,136 @@ extension $ApiResponseActiveCountExtension on ApiResponseActiveCount {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseBoolean {
+  const ApiResponseBoolean({this.data, this.error, this.success});
+
+  factory ApiResponseBoolean.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseBooleanFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseBooleanToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseBooleanToJson(this);
+
+  @JsonKey(name: 'data')
+  final bool? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseBooleanFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseBoolean &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseBooleanExtension on ApiResponseBoolean {
+  ApiResponseBoolean copyWith({bool? data, ApiError? error, bool? success}) {
+    return ApiResponseBoolean(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseBoolean copyWithWrapped({
+    Wrapped<bool?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseBoolean(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCommentView {
+  const ApiResponseCommentView({this.data, this.error, this.success});
+
+  factory ApiResponseCommentView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseCommentViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCommentViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseCommentViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final CommentView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCommentViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCommentView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCommentViewExtension on ApiResponseCommentView {
+  ApiResponseCommentView copyWith({
+    CommentView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCommentView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCommentView copyWithWrapped({
+    Wrapped<CommentView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCommentView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseCompletionRateResponse {
   const ApiResponseCompletionRateResponse({
     this.data,
@@ -3672,6 +4280,73 @@ extension $ApiResponseListPersonalTopTaskResponseExtension
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseListTagView {
+  const ApiResponseListTagView({this.data, this.error, this.success});
+
+  factory ApiResponseListTagView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseListTagViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseListTagViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseListTagViewToJson(this);
+
+  @JsonKey(name: 'data', defaultValue: <TagView>[])
+  final List<TagView>? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseListTagViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseListTagView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseListTagViewExtension on ApiResponseListTagView {
+  ApiResponseListTagView copyWith({
+    List<TagView>? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseListTagView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseListTagView copyWithWrapped({
+    Wrapped<List<TagView>?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseListTagView(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseListTaskSummaryResponse {
   const ApiResponseListTaskSummaryResponse({
     this.data,
@@ -3942,6 +4617,76 @@ extension $ApiResponseLongExtension on ApiResponseLong {
     Wrapped<bool?>? success,
   }) {
     return ApiResponseLong(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultCommentView {
+  const ApiResponsePageResultCommentView({this.data, this.error, this.success});
+
+  factory ApiResponsePageResultCommentView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultCommentViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultCommentViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultCommentViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultCommentView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultCommentViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultCommentView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultCommentViewExtension
+    on ApiResponsePageResultCommentView {
+  ApiResponsePageResultCommentView copyWith({
+    PageResultCommentView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultCommentView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultCommentView copyWithWrapped({
+    Wrapped<PageResultCommentView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultCommentView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -4223,6 +4968,74 @@ extension $ApiResponsePageResultSummaryExtension
     Wrapped<bool?>? success,
   }) {
     return ApiResponsePageResultSummary(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultTagView {
+  const ApiResponsePageResultTagView({this.data, this.error, this.success});
+
+  factory ApiResponsePageResultTagView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponsePageResultTagViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultTagViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponsePageResultTagViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultTagView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultTagViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultTagView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultTagViewExtension
+    on ApiResponsePageResultTagView {
+  ApiResponsePageResultTagView copyWith({
+    PageResultTagView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultTagView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultTagView copyWithWrapped({
+    Wrapped<PageResultTagView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultTagView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -4578,6 +5391,69 @@ extension $ApiResponseSessionInfoExtension on ApiResponseSessionInfo {
     Wrapped<bool?>? success,
   }) {
     return ApiResponseSessionInfo(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseTagView {
+  const ApiResponseTagView({this.data, this.error, this.success});
+
+  factory ApiResponseTagView.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseTagViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseTagViewToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseTagViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final TagView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseTagViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseTagView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseTagViewExtension on ApiResponseTagView {
+  ApiResponseTagView copyWith({TagView? data, ApiError? error, bool? success}) {
+    return ApiResponseTagView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseTagView copyWithWrapped({
+    Wrapped<TagView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseTagView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -5146,6 +6022,209 @@ extension $ChangePasswordRequestExtension on ChangePasswordRequest {
           ? currentPassword.value
           : this.currentPassword),
       newPassword: (newPassword != null ? newPassword.value : this.newPassword),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CommentView {
+  const CommentView({
+    this.authorName,
+    this.canDelete,
+    this.comment,
+    this.commentId,
+    this.createdAt,
+    this.creatorId,
+  });
+
+  factory CommentView.fromJson(Map<String, dynamic> json) =>
+      _$CommentViewFromJson(json);
+
+  static const toJsonFactory = _$CommentViewToJson;
+  Map<String, dynamic> toJson() => _$CommentViewToJson(this);
+
+  @JsonKey(name: 'authorName')
+  final String? authorName;
+  @JsonKey(name: 'canDelete')
+  final bool? canDelete;
+  @JsonKey(name: 'comment')
+  final String? comment;
+  @JsonKey(name: 'commentId')
+  final int? commentId;
+  @JsonKey(name: 'createdAt')
+  final DateTime? createdAt;
+  @JsonKey(name: 'creatorId')
+  final int? creatorId;
+  static const fromJsonFactory = _$CommentViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CommentView &&
+            (identical(other.authorName, authorName) ||
+                const DeepCollectionEquality().equals(
+                  other.authorName,
+                  authorName,
+                )) &&
+            (identical(other.canDelete, canDelete) ||
+                const DeepCollectionEquality().equals(
+                  other.canDelete,
+                  canDelete,
+                )) &&
+            (identical(other.comment, comment) ||
+                const DeepCollectionEquality().equals(
+                  other.comment,
+                  comment,
+                )) &&
+            (identical(other.commentId, commentId) ||
+                const DeepCollectionEquality().equals(
+                  other.commentId,
+                  commentId,
+                )) &&
+            (identical(other.createdAt, createdAt) ||
+                const DeepCollectionEquality().equals(
+                  other.createdAt,
+                  createdAt,
+                )) &&
+            (identical(other.creatorId, creatorId) ||
+                const DeepCollectionEquality().equals(
+                  other.creatorId,
+                  creatorId,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(authorName) ^
+      const DeepCollectionEquality().hash(canDelete) ^
+      const DeepCollectionEquality().hash(comment) ^
+      const DeepCollectionEquality().hash(commentId) ^
+      const DeepCollectionEquality().hash(createdAt) ^
+      const DeepCollectionEquality().hash(creatorId) ^
+      runtimeType.hashCode;
+}
+
+extension $CommentViewExtension on CommentView {
+  CommentView copyWith({
+    String? authorName,
+    bool? canDelete,
+    String? comment,
+    int? commentId,
+    DateTime? createdAt,
+    int? creatorId,
+  }) {
+    return CommentView(
+      authorName: authorName ?? this.authorName,
+      canDelete: canDelete ?? this.canDelete,
+      comment: comment ?? this.comment,
+      commentId: commentId ?? this.commentId,
+      createdAt: createdAt ?? this.createdAt,
+      creatorId: creatorId ?? this.creatorId,
+    );
+  }
+
+  CommentView copyWithWrapped({
+    Wrapped<String?>? authorName,
+    Wrapped<bool?>? canDelete,
+    Wrapped<String?>? comment,
+    Wrapped<int?>? commentId,
+    Wrapped<DateTime?>? createdAt,
+    Wrapped<int?>? creatorId,
+  }) {
+    return CommentView(
+      authorName: (authorName != null ? authorName.value : this.authorName),
+      canDelete: (canDelete != null ? canDelete.value : this.canDelete),
+      comment: (comment != null ? comment.value : this.comment),
+      commentId: (commentId != null ? commentId.value : this.commentId),
+      createdAt: (createdAt != null ? createdAt.value : this.createdAt),
+      creatorId: (creatorId != null ? creatorId.value : this.creatorId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CommentWrite {
+  const CommentWrite({
+    required this.comment,
+    this.targetId,
+    required this.targetType,
+  });
+
+  factory CommentWrite.fromJson(Map<String, dynamic> json) =>
+      _$CommentWriteFromJson(json);
+
+  static const toJsonFactory = _$CommentWriteToJson;
+  Map<String, dynamic> toJson() => _$CommentWriteToJson(this);
+
+  @JsonKey(name: 'comment')
+  final String comment;
+  @JsonKey(name: 'targetId')
+  final int? targetId;
+  @JsonKey(
+    name: 'targetType',
+    toJson: commentWriteTargetTypeToJson,
+    fromJson: commentWriteTargetTypeFromJson,
+  )
+  final enums.CommentWriteTargetType targetType;
+  static const fromJsonFactory = _$CommentWriteFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CommentWrite &&
+            (identical(other.comment, comment) ||
+                const DeepCollectionEquality().equals(
+                  other.comment,
+                  comment,
+                )) &&
+            (identical(other.targetId, targetId) ||
+                const DeepCollectionEquality().equals(
+                  other.targetId,
+                  targetId,
+                )) &&
+            (identical(other.targetType, targetType) ||
+                const DeepCollectionEquality().equals(
+                  other.targetType,
+                  targetType,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(comment) ^
+      const DeepCollectionEquality().hash(targetId) ^
+      const DeepCollectionEquality().hash(targetType) ^
+      runtimeType.hashCode;
+}
+
+extension $CommentWriteExtension on CommentWrite {
+  CommentWrite copyWith({
+    String? comment,
+    int? targetId,
+    enums.CommentWriteTargetType? targetType,
+  }) {
+    return CommentWrite(
+      comment: comment ?? this.comment,
+      targetId: targetId ?? this.targetId,
+      targetType: targetType ?? this.targetType,
+    );
+  }
+
+  CommentWrite copyWithWrapped({
+    Wrapped<String>? comment,
+    Wrapped<int?>? targetId,
+    Wrapped<enums.CommentWriteTargetType>? targetType,
+  }) {
+    return CommentWrite(
+      comment: (comment != null ? comment.value : this.comment),
+      targetId: (targetId != null ? targetId.value : this.targetId),
+      targetType: (targetType != null ? targetType.value : this.targetType),
     );
   }
 }
@@ -6618,7 +7697,13 @@ extension $JournalSaveResultExtension on JournalSaveResult {
 
 @JsonSerializable(explicitToJson: true)
 class JournalView {
-  const JournalView({this.content, this.creatorId, this.date, this.id});
+  const JournalView({
+    this.content,
+    this.creatorId,
+    this.date,
+    this.id,
+    this.tags,
+  });
 
   factory JournalView.fromJson(Map<String, dynamic> json) =>
       _$JournalViewFromJson(json);
@@ -6634,6 +7719,8 @@ class JournalView {
   final DateTime? date;
   @JsonKey(name: 'id')
   final int? id;
+  @JsonKey(name: 'tags', defaultValue: <TagView>[])
+  final List<TagView>? tags;
   static const fromJsonFactory = _$JournalViewFromJson;
 
   @override
@@ -6653,7 +7740,9 @@ class JournalView {
             (identical(other.date, date) ||
                 const DeepCollectionEquality().equals(other.date, date)) &&
             (identical(other.id, id) ||
-                const DeepCollectionEquality().equals(other.id, id)));
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.tags, tags) ||
+                const DeepCollectionEquality().equals(other.tags, tags)));
   }
 
   @override
@@ -6665,6 +7754,7 @@ class JournalView {
       const DeepCollectionEquality().hash(creatorId) ^
       const DeepCollectionEquality().hash(date) ^
       const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(tags) ^
       runtimeType.hashCode;
 }
 
@@ -6674,12 +7764,14 @@ extension $JournalViewExtension on JournalView {
     int? creatorId,
     DateTime? date,
     int? id,
+    List<TagView>? tags,
   }) {
     return JournalView(
       content: content ?? this.content,
       creatorId: creatorId ?? this.creatorId,
       date: date ?? this.date,
       id: id ?? this.id,
+      tags: tags ?? this.tags,
     );
   }
 
@@ -6688,12 +7780,14 @@ extension $JournalViewExtension on JournalView {
     Wrapped<int?>? creatorId,
     Wrapped<DateTime?>? date,
     Wrapped<int?>? id,
+    Wrapped<List<TagView>?>? tags,
   }) {
     return JournalView(
       content: (content != null ? content.value : this.content),
       creatorId: (creatorId != null ? creatorId.value : this.creatorId),
       date: (date != null ? date.value : this.date),
       id: (id != null ? id.value : this.id),
+      tags: (tags != null ? tags.value : this.tags),
     );
   }
 }
@@ -6917,6 +8011,97 @@ extension $LoginResultExtension on LoginResult {
       expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
       token: (token != null ? token.value : this.token),
       user: (user != null ? user.value : this.user),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultCommentView {
+  const PageResultCommentView({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultCommentView.fromJson(Map<String, dynamic> json) =>
+      _$PageResultCommentViewFromJson(json);
+
+  static const toJsonFactory = _$PageResultCommentViewToJson;
+  Map<String, dynamic> toJson() => _$PageResultCommentViewToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <CommentView>[])
+  final List<CommentView>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultCommentViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultCommentView &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultCommentViewExtension on PageResultCommentView {
+  PageResultCommentView copyWith({
+    List<CommentView>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultCommentView(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultCommentView copyWithWrapped({
+    Wrapped<List<CommentView>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultCommentView(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
     );
   }
 }
@@ -7276,6 +8461,97 @@ extension $PageResultSummaryExtension on PageResultSummary {
     Wrapped<int?>? total,
   }) {
     return PageResultSummary(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultTagView {
+  const PageResultTagView({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultTagView.fromJson(Map<String, dynamic> json) =>
+      _$PageResultTagViewFromJson(json);
+
+  static const toJsonFactory = _$PageResultTagViewToJson;
+  Map<String, dynamic> toJson() => _$PageResultTagViewToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <TagView>[])
+  final List<TagView>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultTagViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultTagView &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultTagViewExtension on PageResultTagView {
+  PageResultTagView copyWith({
+    List<TagView>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultTagView(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultTagView copyWithWrapped({
+    Wrapped<List<TagView>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultTagView(
       items: (items != null ? items.value : this.items),
       last: (last != null ? last.value : this.last),
       page: (page != null ? page.value : this.page),
@@ -8270,6 +9546,133 @@ extension $SummaryExtension on Summary {
 }
 
 @JsonSerializable(explicitToJson: true)
+class TagView {
+  const TagView({this.colorTagHex, this.content, this.tagId});
+
+  factory TagView.fromJson(Map<String, dynamic> json) =>
+      _$TagViewFromJson(json);
+
+  static const toJsonFactory = _$TagViewToJson;
+  Map<String, dynamic> toJson() => _$TagViewToJson(this);
+
+  @JsonKey(name: 'colorTagHex')
+  final String? colorTagHex;
+  @JsonKey(name: 'content')
+  final String? content;
+  @JsonKey(name: 'tagId')
+  final int? tagId;
+  static const fromJsonFactory = _$TagViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TagView &&
+            (identical(other.colorTagHex, colorTagHex) ||
+                const DeepCollectionEquality().equals(
+                  other.colorTagHex,
+                  colorTagHex,
+                )) &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.tagId, tagId) ||
+                const DeepCollectionEquality().equals(other.tagId, tagId)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(colorTagHex) ^
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(tagId) ^
+      runtimeType.hashCode;
+}
+
+extension $TagViewExtension on TagView {
+  TagView copyWith({String? colorTagHex, String? content, int? tagId}) {
+    return TagView(
+      colorTagHex: colorTagHex ?? this.colorTagHex,
+      content: content ?? this.content,
+      tagId: tagId ?? this.tagId,
+    );
+  }
+
+  TagView copyWithWrapped({
+    Wrapped<String?>? colorTagHex,
+    Wrapped<String?>? content,
+    Wrapped<int?>? tagId,
+  }) {
+    return TagView(
+      colorTagHex: (colorTagHex != null ? colorTagHex.value : this.colorTagHex),
+      content: (content != null ? content.value : this.content),
+      tagId: (tagId != null ? tagId.value : this.tagId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TagWrite {
+  const TagWrite({required this.colorTagHex, required this.content});
+
+  factory TagWrite.fromJson(Map<String, dynamic> json) =>
+      _$TagWriteFromJson(json);
+
+  static const toJsonFactory = _$TagWriteToJson;
+  Map<String, dynamic> toJson() => _$TagWriteToJson(this);
+
+  @JsonKey(name: 'colorTagHex')
+  final String colorTagHex;
+  @JsonKey(name: 'content')
+  final String content;
+  static const fromJsonFactory = _$TagWriteFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TagWrite &&
+            (identical(other.colorTagHex, colorTagHex) ||
+                const DeepCollectionEquality().equals(
+                  other.colorTagHex,
+                  colorTagHex,
+                )) &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(other.content, content)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(colorTagHex) ^
+      const DeepCollectionEquality().hash(content) ^
+      runtimeType.hashCode;
+}
+
+extension $TagWriteExtension on TagWrite {
+  TagWrite copyWith({String? colorTagHex, String? content}) {
+    return TagWrite(
+      colorTagHex: colorTagHex ?? this.colorTagHex,
+      content: content ?? this.content,
+    );
+  }
+
+  TagWrite copyWithWrapped({
+    Wrapped<String>? colorTagHex,
+    Wrapped<String>? content,
+  }) {
+    return TagWrite(
+      colorTagHex: (colorTagHex != null ? colorTagHex.value : this.colorTagHex),
+      content: (content != null ? content.value : this.content),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class TaskAssigneesRequest {
   const TaskAssigneesRequest({required this.userIds});
 
@@ -8427,6 +9830,7 @@ class TaskDetailResponse {
     this.source,
     this.startTime,
     this.status,
+    this.tags,
   });
 
   factory TaskDetailResponse.fromJson(Map<String, dynamic> json) =>
@@ -8465,6 +9869,8 @@ class TaskDetailResponse {
     fromJson: taskDetailResponseStatusNullableFromJson,
   )
   final enums.TaskDetailResponseStatus? status;
+  @JsonKey(name: 'tags', defaultValue: <TagView>[])
+  final List<TagView>? tags;
   static const fromJsonFactory = _$TaskDetailResponseFromJson;
 
   @override
@@ -8510,7 +9916,9 @@ class TaskDetailResponse {
                   startTime,
                 )) &&
             (identical(other.status, status) ||
-                const DeepCollectionEquality().equals(other.status, status)));
+                const DeepCollectionEquality().equals(other.status, status)) &&
+            (identical(other.tags, tags) ||
+                const DeepCollectionEquality().equals(other.tags, tags)));
   }
 
   @override
@@ -8529,6 +9937,7 @@ class TaskDetailResponse {
       const DeepCollectionEquality().hash(source) ^
       const DeepCollectionEquality().hash(startTime) ^
       const DeepCollectionEquality().hash(status) ^
+      const DeepCollectionEquality().hash(tags) ^
       runtimeType.hashCode;
 }
 
@@ -8545,6 +9954,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     enums.TaskDetailResponseSource? source,
     DateTime? startTime,
     enums.TaskDetailResponseStatus? status,
+    List<TagView>? tags,
   }) {
     return TaskDetailResponse(
       assigneeIds: assigneeIds ?? this.assigneeIds,
@@ -8558,6 +9968,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
       source: source ?? this.source,
       startTime: startTime ?? this.startTime,
       status: status ?? this.status,
+      tags: tags ?? this.tags,
     );
   }
 
@@ -8573,6 +9984,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     Wrapped<enums.TaskDetailResponseSource?>? source,
     Wrapped<DateTime?>? startTime,
     Wrapped<enums.TaskDetailResponseStatus?>? status,
+    Wrapped<List<TagView>?>? tags,
   }) {
     return TaskDetailResponse(
       assigneeIds: (assigneeIds != null ? assigneeIds.value : this.assigneeIds),
@@ -8588,6 +10000,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
       source: (source != null ? source.value : this.source),
       startTime: (startTime != null ? startTime.value : this.startTime),
       status: (status != null ? status.value : this.status),
+      tags: (tags != null ? tags.value : this.tags),
     );
   }
 }
@@ -8796,6 +10209,7 @@ class TaskSummaryResponse {
     this.source,
     this.startTime,
     this.status,
+    this.tags,
   });
 
   factory TaskSummaryResponse.fromJson(Map<String, dynamic> json) =>
@@ -8828,6 +10242,8 @@ class TaskSummaryResponse {
     fromJson: taskSummaryResponseStatusNullableFromJson,
   )
   final enums.TaskSummaryResponseStatus? status;
+  @JsonKey(name: 'tags', defaultValue: <TagView>[])
+  final List<TagView>? tags;
   static const fromJsonFactory = _$TaskSummaryResponseFromJson;
 
   @override
@@ -8861,7 +10277,9 @@ class TaskSummaryResponse {
                   startTime,
                 )) &&
             (identical(other.status, status) ||
-                const DeepCollectionEquality().equals(other.status, status)));
+                const DeepCollectionEquality().equals(other.status, status)) &&
+            (identical(other.tags, tags) ||
+                const DeepCollectionEquality().equals(other.tags, tags)));
   }
 
   @override
@@ -8877,6 +10295,7 @@ class TaskSummaryResponse {
       const DeepCollectionEquality().hash(source) ^
       const DeepCollectionEquality().hash(startTime) ^
       const DeepCollectionEquality().hash(status) ^
+      const DeepCollectionEquality().hash(tags) ^
       runtimeType.hashCode;
 }
 
@@ -8890,6 +10309,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     enums.TaskSummaryResponseSource? source,
     DateTime? startTime,
     enums.TaskSummaryResponseStatus? status,
+    List<TagView>? tags,
   }) {
     return TaskSummaryResponse(
       createdTime: createdTime ?? this.createdTime,
@@ -8900,6 +10320,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
       source: source ?? this.source,
       startTime: startTime ?? this.startTime,
       status: status ?? this.status,
+      tags: tags ?? this.tags,
     );
   }
 
@@ -8912,6 +10333,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
     Wrapped<enums.TaskSummaryResponseSource?>? source,
     Wrapped<DateTime?>? startTime,
     Wrapped<enums.TaskSummaryResponseStatus?>? status,
+    Wrapped<List<TagView>?>? tags,
   }) {
     return TaskSummaryResponse(
       createdTime: (createdTime != null ? createdTime.value : this.createdTime),
@@ -8922,6 +10344,7 @@ extension $TaskSummaryResponseExtension on TaskSummaryResponse {
       source: (source != null ? source.value : this.source),
       startTime: (startTime != null ? startTime.value : this.startTime),
       status: (status != null ? status.value : this.status),
+      tags: (tags != null ? tags.value : this.tags),
     );
   }
 }
@@ -9515,6 +10938,84 @@ extension $UserTeamRelationResponseExtension on UserTeamRelationResponse {
   }
 }
 
+String? commentWriteTargetTypeNullableToJson(
+  enums.CommentWriteTargetType? commentWriteTargetType,
+) {
+  return commentWriteTargetType?.value;
+}
+
+String? commentWriteTargetTypeToJson(
+  enums.CommentWriteTargetType commentWriteTargetType,
+) {
+  return commentWriteTargetType.value;
+}
+
+enums.CommentWriteTargetType commentWriteTargetTypeFromJson(
+  Object? commentWriteTargetType, [
+  enums.CommentWriteTargetType? defaultValue,
+]) {
+  return enums.CommentWriteTargetType.values.firstWhereOrNull(
+        (e) => e.value == commentWriteTargetType,
+      ) ??
+      defaultValue ??
+      enums.CommentWriteTargetType.swaggerGeneratedUnknown;
+}
+
+enums.CommentWriteTargetType? commentWriteTargetTypeNullableFromJson(
+  Object? commentWriteTargetType, [
+  enums.CommentWriteTargetType? defaultValue,
+]) {
+  if (commentWriteTargetType == null) {
+    return null;
+  }
+  return enums.CommentWriteTargetType.values.firstWhereOrNull(
+        (e) => e.value == commentWriteTargetType,
+      ) ??
+      defaultValue;
+}
+
+String commentWriteTargetTypeExplodedListToJson(
+  List<enums.CommentWriteTargetType>? commentWriteTargetType,
+) {
+  return commentWriteTargetType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> commentWriteTargetTypeListToJson(
+  List<enums.CommentWriteTargetType>? commentWriteTargetType,
+) {
+  if (commentWriteTargetType == null) {
+    return [];
+  }
+
+  return commentWriteTargetType.map((e) => e.value!).toList();
+}
+
+List<enums.CommentWriteTargetType> commentWriteTargetTypeListFromJson(
+  List? commentWriteTargetType, [
+  List<enums.CommentWriteTargetType>? defaultValue,
+]) {
+  if (commentWriteTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return commentWriteTargetType
+      .map((e) => commentWriteTargetTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CommentWriteTargetType>? commentWriteTargetTypeNullableListFromJson(
+  List? commentWriteTargetType, [
+  List<enums.CommentWriteTargetType>? defaultValue,
+]) {
+  if (commentWriteTargetType == null) {
+    return defaultValue;
+  }
+
+  return commentWriteTargetType
+      .map((e) => commentWriteTargetTypeFromJson(e.toString()))
+      .toList();
+}
+
 String? goalViewStateNullableToJson(enums.GoalViewState? goalViewState) {
   return goalViewState?.value;
 }
@@ -9978,6 +11479,85 @@ taskSummaryResponseStatusNullableListFromJson(
       .toList();
 }
 
+String? apiCommentsGetTargetTypeNullableToJson(
+  enums.ApiCommentsGetTargetType? apiCommentsGetTargetType,
+) {
+  return apiCommentsGetTargetType?.value;
+}
+
+String? apiCommentsGetTargetTypeToJson(
+  enums.ApiCommentsGetTargetType apiCommentsGetTargetType,
+) {
+  return apiCommentsGetTargetType.value;
+}
+
+enums.ApiCommentsGetTargetType apiCommentsGetTargetTypeFromJson(
+  Object? apiCommentsGetTargetType, [
+  enums.ApiCommentsGetTargetType? defaultValue,
+]) {
+  return enums.ApiCommentsGetTargetType.values.firstWhereOrNull(
+        (e) => e.value == apiCommentsGetTargetType,
+      ) ??
+      defaultValue ??
+      enums.ApiCommentsGetTargetType.swaggerGeneratedUnknown;
+}
+
+enums.ApiCommentsGetTargetType? apiCommentsGetTargetTypeNullableFromJson(
+  Object? apiCommentsGetTargetType, [
+  enums.ApiCommentsGetTargetType? defaultValue,
+]) {
+  if (apiCommentsGetTargetType == null) {
+    return null;
+  }
+  return enums.ApiCommentsGetTargetType.values.firstWhereOrNull(
+        (e) => e.value == apiCommentsGetTargetType,
+      ) ??
+      defaultValue;
+}
+
+String apiCommentsGetTargetTypeExplodedListToJson(
+  List<enums.ApiCommentsGetTargetType>? apiCommentsGetTargetType,
+) {
+  return apiCommentsGetTargetType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> apiCommentsGetTargetTypeListToJson(
+  List<enums.ApiCommentsGetTargetType>? apiCommentsGetTargetType,
+) {
+  if (apiCommentsGetTargetType == null) {
+    return [];
+  }
+
+  return apiCommentsGetTargetType.map((e) => e.value!).toList();
+}
+
+List<enums.ApiCommentsGetTargetType> apiCommentsGetTargetTypeListFromJson(
+  List? apiCommentsGetTargetType, [
+  List<enums.ApiCommentsGetTargetType>? defaultValue,
+]) {
+  if (apiCommentsGetTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiCommentsGetTargetType
+      .map((e) => apiCommentsGetTargetTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.ApiCommentsGetTargetType>?
+apiCommentsGetTargetTypeNullableListFromJson(
+  List? apiCommentsGetTargetType, [
+  List<enums.ApiCommentsGetTargetType>? defaultValue,
+]) {
+  if (apiCommentsGetTargetType == null) {
+    return defaultValue;
+  }
+
+  return apiCommentsGetTargetType
+      .map((e) => apiCommentsGetTargetTypeFromJson(e.toString()))
+      .toList();
+}
+
 String? apiGoalsGetStateNullableToJson(
   enums.ApiGoalsGetState? apiGoalsGetState,
 ) {
@@ -10051,6 +11631,428 @@ List<enums.ApiGoalsGetState>? apiGoalsGetStateNullableListFromJson(
 
   return apiGoalsGetState
       .map((e) => apiGoalsGetStateFromJson(e.toString()))
+      .toList();
+}
+
+String? apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeNullableToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType?
+  apiTargetsTargetTypeTargetIdTagEditableGetTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagEditableGetTargetType?.value;
+}
+
+String? apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType
+  apiTargetsTargetTypeTargetIdTagEditableGetTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagEditableGetTargetType.value;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType
+apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagEditableGetTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType? defaultValue,
+]) {
+  return enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value == apiTargetsTargetTypeTargetIdTagEditableGetTargetType,
+          ) ??
+      defaultValue ??
+      enums
+          .ApiTargetsTargetTypeTargetIdTagEditableGetTargetType
+          .swaggerGeneratedUnknown;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType?
+apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeNullableFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagEditableGetTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagEditableGetTargetType == null) {
+    return null;
+  }
+  return enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value == apiTargetsTargetTypeTargetIdTagEditableGetTargetType,
+          ) ??
+      defaultValue;
+}
+
+String apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeExplodedListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType>?
+  apiTargetsTargetTypeTargetIdTagEditableGetTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagEditableGetTargetType
+          ?.map((e) => e.value!)
+          .join(',') ??
+      '';
+}
+
+List<String> apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType>?
+  apiTargetsTargetTypeTargetIdTagEditableGetTargetType,
+) {
+  if (apiTargetsTargetTypeTargetIdTagEditableGetTargetType == null) {
+    return [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagEditableGetTargetType
+      .map((e) => e.value!)
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType>
+apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagEditableGetTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType>?
+  defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagEditableGetTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagEditableGetTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeFromJson(
+          e.toString(),
+        ),
+      )
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType>?
+apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeNullableListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagEditableGetTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagEditableGetTargetType>?
+  defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagEditableGetTargetType == null) {
+    return defaultValue;
+  }
+
+  return apiTargetsTargetTypeTargetIdTagEditableGetTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagEditableGetTargetTypeFromJson(
+          e.toString(),
+        ),
+      )
+      .toList();
+}
+
+String? apiTargetsTargetTypeTargetIdTagsGetTargetTypeNullableToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType?
+  apiTargetsTargetTypeTargetIdTagsGetTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsGetTargetType?.value;
+}
+
+String? apiTargetsTargetTypeTargetIdTagsGetTargetTypeToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType
+  apiTargetsTargetTypeTargetIdTagsGetTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsGetTargetType.value;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType
+apiTargetsTargetTypeTargetIdTagsGetTargetTypeFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsGetTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType? defaultValue,
+]) {
+  return enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType.values
+          .firstWhereOrNull(
+            (e) => e.value == apiTargetsTargetTypeTargetIdTagsGetTargetType,
+          ) ??
+      defaultValue ??
+      enums
+          .ApiTargetsTargetTypeTargetIdTagsGetTargetType
+          .swaggerGeneratedUnknown;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType?
+apiTargetsTargetTypeTargetIdTagsGetTargetTypeNullableFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsGetTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsGetTargetType == null) {
+    return null;
+  }
+  return enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType.values
+          .firstWhereOrNull(
+            (e) => e.value == apiTargetsTargetTypeTargetIdTagsGetTargetType,
+          ) ??
+      defaultValue;
+}
+
+String apiTargetsTargetTypeTargetIdTagsGetTargetTypeExplodedListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType>?
+  apiTargetsTargetTypeTargetIdTagsGetTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsGetTargetType
+          ?.map((e) => e.value!)
+          .join(',') ??
+      '';
+}
+
+List<String> apiTargetsTargetTypeTargetIdTagsGetTargetTypeListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType>?
+  apiTargetsTargetTypeTargetIdTagsGetTargetType,
+) {
+  if (apiTargetsTargetTypeTargetIdTagsGetTargetType == null) {
+    return [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsGetTargetType
+      .map((e) => e.value!)
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType>
+apiTargetsTargetTypeTargetIdTagsGetTargetTypeListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsGetTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType>? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsGetTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsGetTargetType
+      .map(
+        (e) =>
+            apiTargetsTargetTypeTargetIdTagsGetTargetTypeFromJson(e.toString()),
+      )
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType>?
+apiTargetsTargetTypeTargetIdTagsGetTargetTypeNullableListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsGetTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType>? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsGetTargetType == null) {
+    return defaultValue;
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsGetTargetType
+      .map(
+        (e) =>
+            apiTargetsTargetTypeTargetIdTagsGetTargetTypeFromJson(e.toString()),
+      )
+      .toList();
+}
+
+String? apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeNullableToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType?
+  apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType?.value;
+}
+
+String? apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType
+  apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType.value;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType
+apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType? defaultValue,
+]) {
+  return enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value ==
+                apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType,
+          ) ??
+      defaultValue ??
+      enums
+          .ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType
+          .swaggerGeneratedUnknown;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType?
+apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeNullableFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType == null) {
+    return null;
+  }
+  return enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value ==
+                apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType,
+          ) ??
+      defaultValue;
+}
+
+String apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeExplodedListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType>?
+  apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType
+          ?.map((e) => e.value!)
+          .join(',') ??
+      '';
+}
+
+List<String> apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType>?
+  apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType,
+) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType == null) {
+    return [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType
+      .map((e) => e.value!)
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType>
+apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType>?
+  defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeFromJson(
+          e.toString(),
+        ),
+      )
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType>?
+apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeNullableListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType>?
+  defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType == null) {
+    return defaultValue;
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetTypeFromJson(
+          e.toString(),
+        ),
+      )
+      .toList();
+}
+
+String? apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeNullableToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType?
+  apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType?.value;
+}
+
+String? apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType
+  apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType.value;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType
+apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType? defaultValue,
+]) {
+  return enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value == apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType,
+          ) ??
+      defaultValue ??
+      enums
+          .ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType
+          .swaggerGeneratedUnknown;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType?
+apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeNullableFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType == null) {
+    return null;
+  }
+  return enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value == apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType,
+          ) ??
+      defaultValue;
+}
+
+String apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeExplodedListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType>?
+  apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType
+          ?.map((e) => e.value!)
+          .join(',') ??
+      '';
+}
+
+List<String> apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType>?
+  apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType,
+) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType == null) {
+    return [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType
+      .map((e) => e.value!)
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType>
+apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType>? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeFromJson(
+          e.toString(),
+        ),
+      )
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType>?
+apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeNullableListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType>? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType == null) {
+    return defaultValue;
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsTagIdPutTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagsTagIdPutTargetTypeFromJson(
+          e.toString(),
+        ),
+      )
       .toList();
 }
 

@@ -6,6 +6,8 @@ import 'profile_activity_heatmap.dart';
 import 'profile_controller.dart';
 import 'profile_models.dart';
 import 'profile_widgets.dart';
+import '../../navigation/field_page_dependencies.dart';
+import '../annotations/tag_management_page.dart';
 
 /// 「我的」页概览：本人身份陈列、修改入口、当月活跃度与工作量、底部退出登录。
 ///
@@ -249,6 +251,18 @@ class ProfileOverviewSection extends StatelessWidget {
           label: '修改密码',
           onTap: onOpenPassword,
         ),
+        if (isTagFounder(
+          FieldPageDependencies.of(context).user?.positionName,
+        )) ...[
+          const SizedBox(height: AppSpace.xs),
+          ProfileActionRow(
+            glyph: PaperGlyph.edit,
+            label: '标签管理',
+            onTap: () => Navigator.of(context, rootNavigator: true).push<void>(
+              MaterialPageRoute(builder: (_) => const TagManagementPage()),
+            ),
+          ),
+        ],
       ],
     );
   }

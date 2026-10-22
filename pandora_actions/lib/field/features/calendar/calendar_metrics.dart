@@ -305,8 +305,7 @@ class CalendarTaskTint {
 
   static Color fill(BuildContext context, CalendarTask task) {
     final AppColors colors = AppTheme.colors(context);
-    final TaskStatus? status = task.status;
-    return status == null ? colors.surface : colors.taskTint(status);
+    return colors.tagTint(task.tagColorHex);
   }
 
   static Color border(BuildContext context, CalendarTask task) {

@@ -77,10 +77,23 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
 
   /// 半透明叠加到内容表面之后的**最终**底色 —— 各处引用同一计算，避免页面各算一套。
   @override
-  Color taskTint(TaskStatus status) => Color.alphaBlend(
-    taskRole(status).withValues(alpha: taskTintOpacity),
-    surface,
-  );
+  Color taskTint(TaskStatus status) => tagTint(null);
+
+  /// 标签保存原始 HEX；任务背景统一低饱和化，不再用任务状态取色。
+  Color tagTint(String? hex) {
+    final value = hex != null && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)
+        ? int.tryParse(hex.substring(1), radix: 16)
+        : null;
+    if (value == null) {
+      return Color.alphaBlend(ink.withValues(alpha: 0.06), surface);
+    }
+    final hue = HSLColor.fromColor(Color(0xFF000000 | value));
+    final tint = hue
+        .withSaturation(hue.saturation.clamp(0.0, 0.25))
+        .withLightness(surface.computeLuminance() > 0.5 ? 0.86 : 0.22)
+        .toColor();
+    return Color.alphaBlend(tint.withValues(alpha: taskTintOpacity), surface);
+  }
 
   /// 叠加底色上的任务文字色。低饱和底色可能吞掉次要文字，这里回升到主文字色。
   @override

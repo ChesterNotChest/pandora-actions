@@ -138,6 +138,7 @@ class HomeApiRepository implements FieldHomeRepository {
       );
     }
     return HomeTaskSummary(
+      tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'tasks[].id'),
       title: raw.name ?? '',
       status: status,
