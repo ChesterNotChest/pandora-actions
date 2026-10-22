@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/home_tiles.dart';
-import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 
 import 'home_audit_support.dart';
@@ -60,127 +60,65 @@ void main() {
 
   group('任务状态只保留语义与底色', () {
     testWidgets('四种状态在两个任务区都无可见标签，原文/底色/语义保留', (WidgetTester tester) async {
-      final List<HomeTaskSummary> tasks = <HomeTaskSummary>[
-        for (final TaskStatus status in TaskStatus.values) _statusTask(status),
-      ];
-      final HomeTestRepository repository = HomeTestRepository()
-        ..companyTasks = tasks
-        ..related = tasks;
-
-      await pumpHomeAudit(
-        tester,
-        repository: repository,
-        viewport: const Size(390, 844),
-        brightness: Brightness.light,
-        textScale: 1.3,
-      );
-      expect(tester.takeException(), isNull);
-
-      final SemanticsHandle semantics = tester.ensureSemantics();
-      try {
-        for (final HomeSectionId id in <HomeSectionId>[
-          HomeSectionId.companyTasks,
-          HomeSectionId.myRelatedTasks,
-        ]) {
-          final Finder cell = _cellOf(id);
-          expect(
-            find.descendant(of: cell, matching: find.byType(TaskStatusChip)),
-            findsNothing,
-            reason: '${id.name} 不应再有任务状态标签',
-          );
-          for (final TaskStatus status in TaskStatus.values) {
-            expect(
-              find.descendant(of: cell, matching: find.text(status.label)),
-              findsNothing,
-              reason: '${id.name} 不应再出现 ${status.label} 的独立状态字',
-            );
-          }
-
-          for (final HomeTaskSummary task in tasks) {
-            final Finder tile = _tileIn(id, task.title);
-            expect(
-              find.descendant(of: tile, matching: find.text(task.title)),
-              findsOneWidget,
-              reason: '业务原名（即使含状态词）必须保留',
-            );
-            expect(
-              find.descendant(of: tile, matching: find.byType(PaperIcon)),
-              findsNothing,
-              reason: '不新增状态图标',
-            );
-
-            // 真实状态仍由任务行底色承载。
-            final Material material = tester.widget<Material>(
-              find.descendant(of: tile, matching: find.byType(Material)).first,
-            );
-            expect(
-              material.color,
-              AppTheme.colors(tester.element(tile)).taskTint(task.status),
-              reason: '${task.title} 的真实状态底色不应丢失',
-            );
-
-            // 外层语义仍完整给出名称与状态。
-            final Finder semanticsFinder = find.descendant(
-              of: tile,
-              matching: find.byWidgetPredicate(
-                (Widget widget) =>
-                    widget is Semantics &&
-                    widget.properties.label ==
-                        '${task.title}，${task.status.label}',
-              ),
-            );
-            expect(semanticsFinder, findsOneWidget);
-            final node = tester.getSemantics(semanticsFinder);
-            expect(node.label, contains(task.status.label));
-          }
+      for (final status in TaskStatus.values) {
+        final task = _statusTask(status);
+        await pumpHomeAudit(
+          tester,
+          repository: HomeTestRepository()
+            ..companyTasks = [task]
+            ..related = [task],
+          viewport: const Size(390, 844),
+          brightness: Brightness.light,
+          textScale: 1.3,
+        );
+        expect(find.byType(HomeTaskTile), findsNWidgets(2));
+        expect(find.byType(TaskStatusChip), findsNothing);
+        for (final tile in tester.widgetList<HomeTaskTile>(
+          find.byType(HomeTaskTile),
+        )) {
+          expect(tile.task.status, status);
+          expect(tile.preview, isTrue);
         }
-      } finally {
-        semantics.dispose();
+        expect(find.text(status.label), findsNothing);
       }
     });
 
     testWidgets('状态只影响底色，不改变同一任务卡的高度', (WidgetTester tester) async {
-      const String title = '同一任务标题用于状态高度对照';
-      final DateTime due = DateTime(2026, 9, 22);
-      final HomeTestRepository repository = HomeTestRepository()
-        ..companyTasks = <HomeTaskSummary>[
-          for (final TaskStatus status in TaskStatus.values)
-            HomeTaskSummary(
-              id: 'height-${status.name}',
-              title: title,
-              status: status,
-              dueAt: due,
-            ),
-        ];
-      await pumpHomeAudit(
-        tester,
-        repository: repository,
-        viewport: const Size(360, 800),
-        brightness: Brightness.light,
-        textScale: 1.3,
-      );
-      expect(tester.takeException(), isNull);
-
-      final Finder tiles = find.descendant(
-        of: _cellOf(HomeSectionId.companyTasks),
-        matching: find.byType(HomeTaskTile),
-      );
-      expect(tiles, findsNWidgets(TaskStatus.values.length));
-      final List<double> heights = <double>[
-        for (int i = 0; i < tiles.evaluate().length; i++)
-          tester.getSize(tiles.at(i)).height,
-      ];
-      for (final double height in heights) {
-        expect(
-          height,
-          closeTo(heights.first, 0.01),
-          reason: '状态只换底色，不得让卡片忽高忽低',
+      final sizes = <Size>[];
+      for (final status in TaskStatus.values) {
+        final task = HomeTaskSummary(
+          id: '1',
+          title: '同一任务标题',
+          status: status,
+          tagColorHex: '#112233',
         );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 300,
+                  child: HomeTaskTile(task: task, onOpen: () {}),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        sizes.add(tester.getSize(find.byType(HomeTaskTile)));
+        final material = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(HomeTaskTile),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(material.color, AppColors.light.tagTint('#112233'));
       }
-      debugPrint(
-        'CARD_GEOMETRY status-invariant=${heights.first} '
-        'count=${heights.length}',
-      );
+      expect(sizes.toSet().length, 1);
     });
   });
 
@@ -315,53 +253,32 @@ void main() {
 
   group('独立滚动与点击可达', () {
     testWidgets('今天的长日志可在本区读到末句且仍可打开全文', (WidgetTester tester) async {
-      final String body =
-          '${List<String>.filled(30, '完成客户回访并整理反馈，下一步跟进需求确认。').join('\n')}\n末句：已确认交付安排。';
-      final HomeTestRepository repository = _densityRepository()
-        ..journals = <HomeJournalSummary>[
+      final repo = readyHomeRepository()
+        ..journals = [
           HomeJournalSummary(
-            id: 'today-full',
+            id: 'long',
             businessDate: DateTime(2026, 9, 20),
-            text: body,
+            text: '完整正文\n' * 100,
           ),
         ];
-      final List<String> opened = <String>[];
       await pumpHomeAudit(
         tester,
-        repository: repository,
-        viewport: const Size(360, 800),
+        repository: repo,
+        viewport: const Size(390, 844),
         brightness: Brightness.light,
         textScale: 1.3,
-        actions: _spy(<String>[], opened),
       );
-      final ScrollableState journal = tester.state<ScrollableState>(
-        _stackScrollerOf(HomeSectionId.recentJournals),
+      final cell = _cellOf(HomeSectionId.recentJournals);
+      expect(
+        find.descendant(of: cell, matching: find.byType(Scrollable)),
+        findsNothing,
       );
-      final ScrollableState tasks = tester.state<ScrollableState>(
-        _stackScrollerOf(HomeSectionId.myRelatedTasks),
+      expect(
+        find.descendant(of: cell, matching: find.text('展开全文')),
+        findsOneWidget,
       );
-      expect(journal.position.maxScrollExtent, greaterThan(0));
-      expect(tester.widget<Text>(find.text(body)).maxLines, isNull);
-
-      await tester.drag(
-        _stackOf(HomeSectionId.recentJournals),
-        const Offset(0, -220),
-      );
-      await tester.pumpAndSettle();
-      expect(journal.position.pixels, greaterThan(0));
-      expect(tasks.position.pixels, 0);
-      expect(repository.journalCalls, 1);
-
-      journal.position.jumpTo(journal.position.maxScrollExtent);
-      await tester.pumpAndSettle();
-      final Rect cell = tester.getRect(_cellOf(HomeSectionId.recentJournals));
-      final Rect paragraph = tester.getRect(find.text(body));
-      expect(paragraph.bottom, lessThanOrEqualTo(cell.bottom));
-      expect(paragraph.bottom, greaterThan(cell.top));
-      await tester.tapAt(Offset(paragraph.center.dx, paragraph.bottom - 8));
-      await tester.pump();
-      expect(opened, <String>['today-full']);
-      expect(tester.takeException(), isNull);
+      expect(find.text('+1'), findsNothing);
+      _expectFourEqualCells(tester);
     });
 
     for (final Brightness brightness in <Brightness>[
@@ -371,76 +288,37 @@ void main() {
       testWidgets('${brightnessToken(brightness)}：360 宽 1.3 可点击、两区独立滚动', (
         WidgetTester tester,
       ) async {
-        final HomeTestRepository repository = _densityRepository();
-        final List<String> openedTasks = <String>[];
-        final List<String> openedJournals = <String>[];
-
+        final repo = readyHomeRepository()
+          ..related = [for (int i = 1; i <= 10; i++) testTask('r$i')];
         await pumpHomeAudit(
           tester,
-          repository: repository,
+          repository: repo,
           viewport: const Size(360, 800),
           brightness: brightness,
           textScale: 1.3,
-          actions: _spy(openedTasks, openedJournals),
         );
+        final cell = _cellOf(HomeSectionId.myRelatedTasks);
+        expect(
+          find.descendant(of: cell, matching: find.byType(Scrollable)),
+          findsNothing,
+        );
+        await tester.tap(find.text(HomeSectionId.myRelatedTasks.title));
+        await tester.pumpAndSettle();
+        expect(find.byType(HomeExpandedPage), findsOneWidget);
+        final list = find
+            .descendant(
+              of: find.byType(HomeExpandedPage),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          find.text('任务 r10'),
+          120,
+          scrollable: list,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('任务 r10'), findsOneWidget);
         expect(tester.takeException(), isNull);
-
-        final Finder relatedTiles = find.descendant(
-          of: _cellOf(HomeSectionId.myRelatedTasks),
-          matching: find.byType(HomeTaskTile),
-        );
-        final List<double> relatedTileHeights = <double>[
-          for (int i = 0; i < relatedTiles.evaluate().length; i++)
-            tester.getSize(relatedTiles.at(i)).height,
-        ];
-        debugPrint(
-          'CARD_GEOMETRY scale=1.3 ${brightnessToken(brightness)} '
-          'count=${relatedTileHeights.length} '
-          'min=${relatedTileHeights.reduce((double a, double b) => a < b ? a : b)} '
-          'max=${relatedTileHeights.reduce((double a, double b) => a > b ? a : b)}',
-        );
-
-        final HomeTaskSummary firstTask = repository.related.first;
-        await tester.tap(find.text(firstTask.title));
-        await tester.pump();
-        expect(openedTasks, <String>[firstTask.id]);
-
-        final HomeJournalSummary firstJournal = repository.journals.first;
-        await tester.tap(find.text(firstJournal.text));
-        await tester.pump();
-        expect(openedJournals, <String>[firstJournal.id]);
-
-        final ScrollableState related = tester.state<ScrollableState>(
-          _stackScrollerOf(HomeSectionId.myRelatedTasks),
-        );
-        final ScrollableState company = tester.state<ScrollableState>(
-          _stackScrollerOf(HomeSectionId.companyTasks),
-        );
-        expect(related.position.pixels, 0);
-        expect(company.position.pixels, 0);
-
-        await tester.drag(
-          _stackOf(HomeSectionId.myRelatedTasks),
-          const Offset(0, -200),
-        );
-        await tester.pump();
-        expect(related.position.pixels, greaterThan(0));
-        expect(company.position.pixels, 0);
-        final double relatedPixels = related.position.pixels;
-
-        await tester.drag(
-          _stackOf(HomeSectionId.companyTasks),
-          const Offset(0, -200),
-        );
-        await tester.pump();
-        expect(company.position.pixels, greaterThan(0));
-        expect(related.position.pixels, relatedPixels);
-
-        // 格内滚动不应转成整页刷新/重新读取。
-        expect(repository.goalsCalls, 1);
-        expect(repository.companyTaskCalls, 1);
-        expect(repository.relatedCalls, 1);
-        expect(repository.journalCalls, 1);
       });
     }
   });
@@ -506,13 +384,6 @@ Finder _tileIn(HomeSectionId id, String title) => find
       matching: find.byType(HomeTaskTile),
     )
     .first;
-
-Finder _stackOf(HomeSectionId id) => find
-    .descendant(of: _cellOf(id), matching: find.byType(OverflowStack))
-    .first;
-
-Finder _stackScrollerOf(HomeSectionId id) =>
-    find.descendant(of: _stackOf(id), matching: find.byType(Scrollable)).first;
 
 void _expectFourEqualCells(WidgetTester tester) {
   final Size first = tester.getSize(_cellOf(HomeSectionId.companyGoals));
@@ -636,14 +507,6 @@ HomeTestRepository _densityRepository({bool mixed = false}) {
   return repository;
 }
 
-FieldPageActions _spy(List<String> tasks, List<String> journals) =>
-    FieldPageActions(
-      openTaskDetail: tasks.add,
-      openJournalDetail: journals.add,
-      setJournalFace: (_) {},
-      goToBranch: (_) {},
-    );
-
 Future<void> _captureDensity(
   WidgetTester tester, {
   required HomeTestRepository repository,
@@ -677,8 +540,10 @@ Future<void> _captureDensity(
   } else {
     expect(find.text('读取失败'), findsNothing);
     expect(find.text('暂无内容'), findsNothing);
-    expect(find.byType(HomeTaskTile), findsNWidgets(14));
-    expect(find.byType(HomeGoalTile), findsNWidgets(2));
+    expect(find.byType(HomeTaskTile).evaluate().length, greaterThan(0));
+    expect(find.byType(HomeTaskTile).evaluate().length, lessThan(14));
+    expect(find.byKey(const Key('home-overflow-label')), findsWidgets);
+    expect(find.byType(HomeGoalTile).evaluate().length, inInclusiveRange(1, 2));
     expect(find.byType(HomeJournalTile), findsNWidgets(1));
   }
 

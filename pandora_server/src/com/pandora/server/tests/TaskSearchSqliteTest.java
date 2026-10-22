@@ -45,7 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Sql(statements = {
         "DROP TABLE IF EXISTS task_user",
+        "DROP TABLE IF EXISTS app_user",
         "DROP TABLE IF EXISTS task",
+        "CREATE TABLE app_user (user_id BIGINT PRIMARY KEY, real_name TEXT, username TEXT, status TEXT)",
         "CREATE TABLE task ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "name VARCHAR(200) NOT NULL, detail TEXT, "
@@ -74,6 +76,32 @@ class TaskSearchSqliteTest {
 
     @Autowired
     private TaskRepository repository;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    @DisplayName("关联人姓名账号模糊匹配，排除无效关系及停用人员，计数和分页一致")
+    void keywordMatchesActiveAssignees() {
+        save("包装任务", "打样", TaskStatus.IN_PROGRESS, at(1), at(2));
+        save("陈列任务", "制作", TaskStatus.IN_PROGRESS, at(1), at(3));
+        jdbc.update("INSERT INTO app_user VALUES (9,'林晓','Lin_Xiao','ENABLED')");
+        jdbc.update("INSERT INTO task_user(task_id,user_id,disabled) SELECT id,9,0 FROM task");
+        assertEquals(2, query("林", null, null, 0, 1).getTotalElements());
+        assertFalse(query("lin_", null, null, 0, 1).isLast());
+        assertTrue(query("LIN_", null, null, 1, 1).isLast());
+        assertEquals(2, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "林", null, null, true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1)).getTotalElements());
+        assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "林", null, null, false, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1)).getTotalElements(), "姓名命中不可扩大查看权限");
+        assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.CLOSED),
+                TaskStatus.IN_PROGRESS, "林", null, null, true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1)).getTotalElements(), "状态与关键词仍取交集");
+        jdbc.update("UPDATE task_user SET disabled=1 WHERE task_id=(SELECT id FROM task WHERE name='包装任务')");
+        assertEquals(1, query("林", null, null, 0, 10).getTotalElements());
+        jdbc.update("UPDATE app_user SET status='DISABLED'");
+        assertEquals(0, query("林", null, null, 0, 10).getTotalElements());
+    }
 
     @Autowired
     private TaskUserRepository taskUsers;

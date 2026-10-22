@@ -21,15 +21,17 @@ public class JournalReader {
     private final UserFactsPort users;
     private final JournalAccess access;
     private final BusinessDate dates;
+    private final TagProjection tags;
     public JournalReader(JournalRepository journals, UserRepository authors, UserFactsPort users,
-                         JournalAccess access, BusinessDate dates) {
+                         JournalAccess access, BusinessDate dates, TagProjection tags) {
         this.journals = journals; this.authors = authors;
         this.users = users; this.access = access; this.dates = dates;
+        this.tags = tags;
     }
     public JournalView get(PermissionEvaluator.UserFact actor, long id) {
         Journal journal = journals.find(id).orElseThrow(BusinessException::notFound);
         access.require(actor, users.find(journal.getCreatorId()).orElseThrow(BusinessException::notFound), PermissionOperation.view);
-        return JournalWriter.view(journal);
+        return tags.journals(List.of(JournalWriter.view(journal))).get(0);
     }
     public PageResult<JournalView> page(PermissionEvaluator.UserFact actor, long creatorId, LocalDate start, LocalDate end, int page, int size) {
         range(start, end);
@@ -42,7 +44,7 @@ public class JournalReader {
         long offset = (long) page * size;
         List<JournalView> items = offset >= total ? List.of()
                 : journals.page(scope, creatorId, start, end, Math.toIntExact(offset), size);
-        return new PageResult<>(items, page, size, total, ((long) page + 1) * size >= total);
+        return new PageResult<>(tags.journals(items), page, size, total, ((long) page + 1) * size >= total);
     }
     public PageResult<JournalView> recent(PermissionEvaluator.UserFact actor, long creatorId, int page, int size) {
         LocalDate today = dates.today(); return page(actor, creatorId, today.minusDays(9), today, page, size);

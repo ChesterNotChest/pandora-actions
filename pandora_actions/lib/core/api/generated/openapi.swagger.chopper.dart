@@ -232,6 +232,110 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultCommentView>> _apiCommentsGet({
+    String? authorization,
+    required String? targetType,
+    required int? targetId,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["comment-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/comments');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'targetType': targetType,
+      'targetId': targetId,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultCommentView,
+      ApiResponsePageResultCommentView
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseCommentView>> _apiCommentsPost({
+    String? authorization,
+    required CommentWrite? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'create_4',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["comment-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/comments');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseCommentView, ApiResponseCommentView>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseVoid>> _apiCommentsCommentIdDelete({
+    String? authorization,
+    required int? commentId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'delete_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["comment-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/comments/${commentId}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultDepartmentSummary>> _apiDepartmentsGet({
     String? authorization,
     String? name,
@@ -440,7 +544,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page',
+      operationId: 'page_1',
       consumes: [],
       produces: [],
       security: [],
@@ -478,7 +582,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'create_2',
+      operationId: 'create_3',
       consumes: [],
       produces: [],
       security: [],
@@ -664,7 +768,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'edit_1',
+      operationId: 'edit_2',
       consumes: [],
       produces: [],
       security: [],
@@ -733,7 +837,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'page_1',
+      operationId: 'page_3',
       consumes: [],
       produces: [],
       security: [],
@@ -1075,6 +1179,274 @@ final class _$Openapi extends Openapi {
       tag: swaggerMetaData,
     );
     return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
+  Future<Response<ApiResponsePageResultTagView>> _apiTagsGet({
+    String? authorization,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'page',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tags');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponsePageResultTagView, ApiResponsePageResultTagView>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseTagView>> _apiTagsPost({
+    String? authorization,
+    required TagWrite? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'create_2',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tags');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseTagView, ApiResponseTagView>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseVoid>> _apiTagsTagIdDelete({
+    String? authorization,
+    required int? tagId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'delete',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tags/${tagId}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseTagView>> _apiTagsTagIdPut({
+    String? authorization,
+    required int? tagId,
+    required TagWrite? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'edit_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/tags/${tagId}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseTagView, ApiResponseTagView>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseBoolean>>
+  _apiTargetsTargetTypeTargetIdTagEditableGet({
+    String? authorization,
+    required String? targetType,
+    required int? targetId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'editable',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/targets/${targetType}/${targetId}/tag-editable',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseBoolean, ApiResponseBoolean>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsGet({
+    String? authorization,
+    required String? targetType,
+    required int? targetId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'selected',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/targets/${targetType}/${targetId}/tags');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseListTagView, ApiResponseListTagView>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsTagIdDelete({
+    String? authorization,
+    required String? targetType,
+    required int? targetId,
+    required int? tagId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'remove',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/targets/${targetType}/${targetId}/tags/${tagId}',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseListTagView, ApiResponseListTagView>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsTagIdPut({
+    String? authorization,
+    required String? targetType,
+    required int? targetId,
+    required int? tagId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'add',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/targets/${targetType}/${targetId}/tags/${tagId}',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseListTagView, ApiResponseListTagView>(
+      $request,
+    );
   }
 
   @override

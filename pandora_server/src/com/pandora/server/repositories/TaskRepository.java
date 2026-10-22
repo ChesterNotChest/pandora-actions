@@ -56,7 +56,7 @@ public interface TaskRepository extends Repository<Task, Long> {
     String FILTER = "FROM Task t WHERE t.disabled = false AND t.status IN :statuses";
 
     /**
-     * 关键词只匹配任务名称与详情，大小写不敏感、按字面子串处理。
+     * 关键词匹配名称、详情或有效关联人的姓名/账号，按字面子串处理。
      *
      * <p>用 {@code LOCATE(LOWER(...))} 而不是 LIKE：用户输入的 {@code %}/{@code _}
      * 不应变成通配符，也不需要额外拼接转义串。该条件与权限/状态/日期条件在同一条
@@ -64,7 +64,12 @@ public interface TaskRepository extends Repository<Task, Long> {
      */
     String KEYWORD_FILTER = " AND (:keyword IS NULL"
             + " OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0"
-            + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0)";
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0"
+            + " OR EXISTS (SELECT tu.id FROM TaskUser tu, User u"
+            + " WHERE tu.taskId = t.id AND tu.disabled = false AND u.id = tu.userId"
+            + " AND u.status = com.pandora.server.schema.AccountStatus.ENABLED"
+            + " AND (LOCATE(LOWER(:keyword), LOWER(u.realName)) > 0"
+            + " OR LOCATE(LOWER(:keyword), LOWER(u.username)) > 0)))";
 
     /** 闭区间交集：任务区间与请求区间有重叠，边界相等算相交。 */
     String RANGE_FILTER = " AND (:rangeStart IS NULL"

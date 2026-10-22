@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/features/task_overview/task_overview_page.dart';
 import 'package:chopper/chopper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/api/generated/client_index.dart';
@@ -99,5 +101,25 @@ void main() {
       find.byType(FieldHomePage, skipOffstage: false),
     );
     expect(home.repository, same(sources.homeRepository));
+    await tester.tap(find.text('视图'));
+    await tester.pumpAndSettle();
+    final calendarState = tester.state(find.byType(FieldCalendarPage));
+    await tester.tap(find.byTooltip('授权任务总表'));
+    await tester.pumpAndSettle();
+    final overview = tester.widget<TaskOverviewPage>(
+      find.byType(TaskOverviewPage),
+    );
+    expect(overview.repository, same(sources.taskOverviewRepository));
+    expect(find.text('重试'), findsOneWidget);
+    await tester.tap(
+      find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is PaperIconButton && widget.glyph == PaperGlyph.back,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(FieldCalendarPage)), same(calendarState));
   });
 }

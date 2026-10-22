@@ -76,6 +76,7 @@
 | 日历视图文本不自动滚动 | 周时间块长名称保持不动 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_weekBlockWrapsWithoutAutoScroll | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 日历视图文本不自动滚动 | 日卡名称最多两行 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_dayCardMaxTwoLines | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 日历视图文本不自动滚动 | 完整名称可由语义与详情取得 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_fullTitleInSemanticsAndDetail | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 授权任务总表入口 | 从任一日历层级查看全部任务 | 部分覆盖 | [field_page_slots_api_injection_test.dart](../../../pandora_actions/test/field/navigation/field_page_slots_api_injection_test.dart)::FieldApp 把注入的真实适配器集交给生产路由页面<br>[field_header_followup_v2_visual_test.dart](../../../pandora_actions/test/field/followup/field_header_followup_v2_visual_test.dart)::周视图 360x800-scale-1.3-light：完整周范围在实际 PageHeader，不占正文日期栏 | 月视图已走真实 FieldApp 路由进入总表、返回并断言日历 State 保留；周视图页眉入口存在，且窄屏动作行不再挤压完整周范围。日视图入口与周/日点击进入总表尚未端到端覆盖。 |
 
 | 月视图跨天任务连续连接 | 同周连续跨天 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::同一周跨天任务只生成一根连续条，不按天拆成多个 pill<br>::跨月任务在月末格里连续，月末后在次月网格续接<br>::跨年任务在 12 月网格尾部与次年 1 月网格头部分别续接<br>::闰年 2 月含 29 日，跨到 3 月的条在最后一周连续 | 新增边界用例断言 weekIndex、起止列、续接方向与闰年天数；纯布局层。 |
 | 月视图跨天任务连续连接 | 跨周与可见上限 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::跨周任务在周边界分成两根条，并标注续接方向<br>::恰好四周的 2 月网格不补相邻月份日期格，跨天条仍落在最后一周<br>::同日四条覆盖时只显示三行，第四条只记为省略号 | 新增 4 周月与每日三条上限边界；未覆盖 6 周网格。 |
@@ -83,6 +84,15 @@
 | 月周日三级视图与逐级返回 | 点击日期或剩余省略号 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::点击相邻月份的日期格也进入该日期所在周 | 相邻月份日期格点击后进入该日期所在周；页面级断言周头与周视图结构。 |
 
 ## 最近验证
+
+### 2026-10-23 合并后定向验证（PR #35 × dev）
+
+- 时间：2026-10-23 02:22 +08:00（本地定向，非全量）。
+- 版本：合并 `origin/dev@c849f803` 后的工作树；提交后见本分支 merge commit。
+- 主 spec SHA256：`3F744FC90ED0601F884A932F578745529C1CE5E1A0626069B331446D10FA0037`。
+- 运行：合并后执行 `flutter test --no-pub test/field/calendar test/api_field/calendar_api_test.dart test/field/journal test/field/navigation/field_journal_face_header_test.dart test/field/annotations test/api_field/journal_api_test.dart test/api_field/annotation_api_test.dart`；结果 454 通过、0 失败、0 跳过。日志：`.cache/integrate-pr32-pr35-20261023/view-frontend-targeted.log`。
+- 覆盖：本次运行覆盖本文件既有月视图边界与 `calendar_api_test` 每次任务列表请求的 `status=IN_PROGRESS,CLOSED` + `associatedOnly=true` 断言；dev #31 的授权任务总表入口断言保留在本台账下方既有记录，本批未重跑。
+- 限制：真实后端 + 页面端到端、审批通过后刷新出现、月/周空态仍未覆盖；后端 MySQL 未在本轮本地运行。
 
 ### 2026-10-23 第五轮：PR #35 视图过滤与月视图边界复核
 
@@ -99,6 +109,15 @@
 - 运行：`flutter test --no-pub test/field/calendar -r expanded` → 226 通过、0 失败、0 跳过；`flutter analyze --no-pub` → No issues found。
 - 覆盖：2026-10-26→11-08 跨月续接（10 月 week 4 与 11 月 week 0/1）、2026-12-28→2027-01-06 跨年续接、2028-02 闰年 29 日与 3 月 2 日、2021-02 恰好四周网格，以及同日四条覆盖时 `MonthCellSummary.maxRows` 与省略号提示。
 - 边界：仍以纯布局函数与既有页面夹具断言，不含 golden；未覆盖 6 周网格（2026-08 类月份）与其他时区的业务日切分。
+
+### 2026-10-23 授权任务总表入口与周页眉动作行
+
+- 时间：2026-10-23 +08:00。
+- 版本：`e43a8da` 加本轮工作区修复与测试；本台账与修复同批提交。
+- 主 spec SHA256：`779214c3fe10b65bd70e868c40c00cc96a5f8b4b527fcaeb951b6b4792b47b30`。
+- 命令与环境：Windows 10，Flutter 3.47.5，在 `pandora_actions` 下执行 `flutter test test/field/task_overview test/api_field/task_overview_api_test.dart test/field/home test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_read_page_test.dart test/api_field/journal_api_test.dart test/field/followup/field_header_followup_v2_visual_test.dart test/field/navigation/field_page_slots_api_injection_test.dart --no-pub --reporter expanded`。
+- 结果：定向套件 164 项通过、0 失败、0 跳过；覆盖 360/390/420 宽、1.3 字号、亮暗主题下周页眉完整周范围不截断、总表入口存在，以及月视图真实路由进入/返回保留日历 State。
+- 限制或尚未运行项：日视图入口与周/日点击进入总表未端到端覆盖；未运行全量 Flutter 套件。
 
 ### 2026-10-22 第三轮：泳道、固定全天区与两行 +N
 

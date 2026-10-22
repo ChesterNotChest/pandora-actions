@@ -6,12 +6,12 @@ import '../domain/journal_entry.dart';
 import '../domain/journal_failure.dart';
 import '../domain/journal_repository.dart';
 
-/// 只读全文的呈现阶段。
+/// 全文的呈现阶段。
 enum JournalReadPhase {
   /// 正在读取。
   loading,
 
-  /// 已读到全文（历史与当天都在此状态：当天同样只读）。
+  /// 已读到全文（历史与当天都在此状态；修改入口由页面按窗口另行控制）。
   ready,
 
   /// 目标日志不存在。
@@ -24,10 +24,11 @@ enum JournalReadPhase {
   denied,
 }
 
-/// 只读全文控制器。
+/// 日志全文控制器。
 ///
-/// 只读全文同时服务历史列表与首页日志摘要（`frontend--field-home` 复用本视图），
-/// 因此这里**只有读**：没有任何保存、修改或重写入口；当天日志也走同一条只读路径。
+/// 全文同时服务历史列表与首页日志摘要（`frontend--field-home` 复用本视图）。
+/// 本控制器只负责读取；本人近三天日志的修改由页面在读取结果之上经
+/// `JournalRewriteRepository` 提交，不把写状态混入读取阶段。
 class JournalReadController extends ChangeNotifier {
   JournalReadController({
     required this.repository,
@@ -61,7 +62,7 @@ class JournalReadController extends ChangeNotifier {
 
   String? get failureMessage => _failureMessage;
 
-  /// 是否属于当前东八区业务日（只影响文案，不改变只读语义）。
+  /// 是否属于当前东八区业务日（只影响文案，不改变本控制器的读取职责）。
   bool get isBusinessToday {
     final JournalEntry? entry = _entry;
     if (entry == null) return false;

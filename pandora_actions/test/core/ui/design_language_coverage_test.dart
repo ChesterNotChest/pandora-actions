@@ -685,16 +685,13 @@ void main() {
         TaskColor.tint(colors, TaskStatus.ongoing),
         colors.taskTint(TaskStatus.ongoing),
       );
-      expect(colors.taskRole(TaskStatus.ongoing), colors.sky);
-      expect(colors.taskRole(TaskStatus.pendingReview), colors.butter);
-      expect(colors.taskRole(TaskStatus.rejected), colors.coral);
-      expect(colors.taskRole(TaskStatus.closed), colors.lilac);
+      for (final status in TaskStatus.values) {
+        expect(TaskColor.tint(colors, status), colors.tagTint(null));
+      }
+      expect(colors.tagTint('#FF0000'), isNot(colors.tagTint('#0000FF')));
       // 深色主题按当前色板计算，同一状态名与含义不变。
       const AppColors dark = AppColors.dark;
-      expect(
-        TaskColor.tint(dark, TaskStatus.ongoing),
-        Color.alphaBlend(dark.sky.withValues(alpha: 0.60), dark.surface),
-      );
+      expect(TaskColor.tint(dark, TaskStatus.ongoing), dark.tagTint(null));
       expect(TaskStatus.ongoing.label, '进行中');
     });
 

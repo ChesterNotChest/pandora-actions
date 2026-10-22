@@ -66,19 +66,21 @@ public class TaskUserService {
     private final OrganizationFacts organizationFacts;
     private final BusinessTime time;
     private final UserLifecycleLockPort userLifecycleLock;
+    private final TagProjection tags;
 
     public TaskUserService(TaskUserRepository repository,
                            TaskRepository taskRepository,
                            TaskPermission taskPermission,
                            OrganizationFacts organizationFacts,
                            BusinessTime time,
-                           UserLifecycleLockPort userLifecycleLock) {
+                           UserLifecycleLockPort userLifecycleLock, TagProjection tags) {
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.taskPermission = taskPermission;
         this.organizationFacts = organizationFacts;
         this.time = time;
         this.userLifecycleLock = userLifecycleLock;
+        this.tags = tags;
     }
 
     // ── 关联人 ───────────────────────────────────────────────────
@@ -225,9 +227,9 @@ public class TaskUserService {
     @Transactional(readOnly = true)
     public List<TaskSummaryResponse> homeTopTen(long actorId) {
         Page<Task> found = assignedTasks(actorId, PageRequest.of(0, PERSONAL_TOP_LIMIT));
-        return found.getContent().stream()
+        return tags.summaries(found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
-                .toList();
+                .toList());
     }
 
     /**
@@ -264,9 +266,9 @@ public class TaskUserService {
             found = repository.findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
                     actorId, scope.creatorIds(), from, limit);
         }
-        return found.stream()
+        return tags.summaries(found.stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
-                .toList();
+                .toList());
     }
 
     /**
@@ -282,7 +284,7 @@ public class TaskUserService {
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
                 .toList();
-        return PageResult.of(items, page, size, found.getTotalElements());
+        return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
 
     // ── 个人十大任务名单 ─────────────────────────────────────────
@@ -309,7 +311,7 @@ public class TaskUserService {
             entries.add(new PersonalTopTaskResponse(
                     relation.getDisplayOrder(), TaskSummaryResponse.of(task, actorId)));
         }
-        return entries;
+        return tags.personal(entries);
     }
 
     /**

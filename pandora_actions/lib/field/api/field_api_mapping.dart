@@ -5,6 +5,8 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 
 import 'field_api.dart';
 
+import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
+
 /// 员工端 API 适配器的共享映射工具。
 ///
 /// 共享 `BackendApi.invoke` 只返回普通 JSON（Map/List/primitive/null）。
@@ -12,6 +14,15 @@ import 'field_api.dart';
 /// “不是 DTO”的条目静默过滤成空列表。
 class FieldApiMapping {
   const FieldApiMapping._();
+
+  static String? firstTagHex(List<gen.TagView>? tags) {
+    if (tags == null || tags.isEmpty) return null;
+    final hex = tags.first.colorTagHex;
+    if (hex == null || !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(hex)) {
+      throw AppFailure.malformedResponse(developerDetail: '首个标签缺少合法颜色');
+    }
+    return hex;
+  }
 
   /// 共享层当前用户 id。缺失或不是后端 64 位整数时明确失败，绝不把
   /// 0、1 或“当前用户”猜成某个账号。

@@ -90,10 +90,12 @@ final class TaskFixture {
                 org.mockito.Mockito.mock(DepartmentRepository.class),
                 taskPermission, criteria, actors);
         this.taskUserService = new TaskUserService(
-                taskUsers, repository, taskPermission, organization, businessTime, lifecycleLock);
+                taskUsers, repository, taskPermission, organization, businessTime, lifecycleLock,
+                new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
         this.service = new TaskService(
                 repository, taskPermission, actors, reviewPolicy, taskUserService,
-                relationLifecycle, businessTime);
+                relationLifecycle, businessTime,
+                new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
 
         organization.role(管理员, Role.ADMIN)
                 .role(创始人, Role.FOUNDER)

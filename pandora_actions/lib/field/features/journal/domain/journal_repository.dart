@@ -14,7 +14,7 @@ import 'journal_task_ref.dart';
 ///
 /// 实现方（后续适配器）必须遵守：
 /// * 每人每天至多一条：`saveTodayJournal` 对当天已有记录做**更新**，不新建第二条；
-/// * 历史只读：不提供任何改写历史日志的方法；
+/// * 近三天已有日志改写通过 [JournalRewriteRepository] 按标识提交；
 /// * 业务日期以东八区服务端判据为准，客户端日期不作为写入判据；
 /// * 原文保存成功后报告生成失败，必须通过 [JournalSaveResult.reportState] 返回，
 ///   不得抛异常，也不得把保存结果改成失败；原文保存失败才抛 [JournalFailure]。
@@ -130,4 +130,9 @@ class UnavailableJournalRepository implements JournalRepository {
     required int offset,
     required int limit,
   }) => Future<JournalPage<JournalTaskRef>>.error(journalBackendUnavailable);
+}
+
+/// 按标识修改已有日志；日期与归属由服务端复核。
+abstract interface class JournalRewriteRepository {
+  Future<JournalSaveResult> rewriteJournal(String id, JournalDraft draft);
 }

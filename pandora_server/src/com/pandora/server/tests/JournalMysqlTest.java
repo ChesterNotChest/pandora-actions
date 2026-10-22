@@ -87,13 +87,16 @@ class JournalMysqlTest {
         seed(owner,today.minusDays(1),"历史",false);
         long historical=jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",
                 Long.class,owner.id(),today.minusDays(1));
-        code(409,()->writer.rewrite(admin,historical,"不允许"));
+        assertEquals(historical,writer.rewrite(admin,historical,"允许近三天改写").id());
+        code(403,()->writer.rewrite(peer,historical,"无权"));
+        seed(owner,today.minusDays(3),"窗口外",false);
+        code(409,()->writer.save(owner,owner.id(),today.minusDays(3),"不得修改"));
         code(409,()->writer.save(admin,owner.id(),today.minusDays(2),"不允许新建过去"));
         code(409,()->writer.save(owner,owner.id(),today.plusDays(1),"不允许未来"));
         code(404,()->writer.rewrite(owner,Long.MAX_VALUE,"不存在"));
         code(404,()->writer.save(admin,Long.MAX_VALUE,today,"用户不存在"));
         code(400,()->writer.save(owner,owner.id(),today," \n"));
-        assertEquals("历史",reader.get(admin,historical).content());
+        assertEquals("允许近三天改写",reader.get(admin,historical).content());
     }
     @org.junit.jupiter.api.RepeatedTest(5) void concurrentFirstSaveKeepsOneIdentity() throws Exception {
         PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE); LocalDate today=dates.today();
@@ -227,23 +230,24 @@ class JournalMysqlTest {
                     ? "2026-10-16T15:59:59Z" : "2026-10-16T16:00:00Z"); }
         };
         JournalWriter crossingWriter=new JournalWriter(journals,users,access,new BusinessDate(crossing,"+08:00"));
+        seed(owner,LocalDate.of(2026,10,14),"窗口边界原文",false);
         code(409,()->new TransactionTemplate(manager).execute(status -> crossingWriter.save(owner,owner.id(),
-                LocalDate.of(2026,10,16),"跨日不能保存")));
-        assertEquals(0,jdbc.queryForObject("select count(*) from journal where creator_id=?",Integer.class,owner.id()));
+                LocalDate.of(2026,10,14),"跨日不能保存")));
+        assertEquals("窗口边界原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,owner.id()));
         PermissionEvaluator.UserFact deletedOwner=user(Role.EMPLOYEE);
-        LocalDate beforeMidnight=LocalDate.of(2026,10,16);
-        seed(deletedOwner,beforeMidnight,"删除前原文",true);
+        LocalDate beforeMidnight=LocalDate.of(2026,10,14);
+        seed(deletedOwner,beforeMidnight,"越界前原文",false);
         calls.set(0);
         Clock crossingAfterRestore=new Clock() {
             public ZoneId getZone() { return ZoneOffset.ofHours(8); }
             public Clock withZone(ZoneId zone) { return this; }
-            public Instant instant() { return Instant.parse(calls.getAndIncrement()<2
+            public Instant instant() { return Instant.parse(calls.getAndIncrement()<4
                     ? "2026-10-16T15:59:59Z" : "2026-10-16T16:00:00Z"); }
         };
         JournalWriter restoringWriter=new JournalWriter(journals,users,access,new BusinessDate(crossingAfterRestore,"+08:00"));
         code(409,()->new TransactionTemplate(manager).execute(status ->
-                restoringWriter.save(deletedOwner,deletedOwner.id(),beforeMidnight,"不得跨日恢复")));
-        assertEquals(true,jdbc.queryForObject("select disabled from journal where creator_id=?",Boolean.class,deletedOwner.id()));
-        assertEquals("删除前原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,deletedOwner.id()));
+                restoringWriter.save(deletedOwner,deletedOwner.id(),beforeMidnight,"不得越界修改")));
+        assertEquals(false,jdbc.queryForObject("select disabled from journal where creator_id=?",Boolean.class,deletedOwner.id()));
+        assertEquals("越界前原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,deletedOwner.id()));
     }
 }

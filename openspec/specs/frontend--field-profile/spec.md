@@ -14,6 +14,14 @@
 
 ## Requirements
 
+### Requirement: 创始人的标签管理入口
+「我的」页面 SHALL 在个人信息区域提供仅创始人可见的“标签管理”次级入口，进入 `frontend--field-tag-management`；不新增底部顶层导航，不占用或改变顶部约 24px 留白。非创始人 SHALL 不显示该管理入口，不能因管理员与创始人同层级而开放。返回 SHALL 保留「我的」页面当前上下文。
+
+#### Scenario: 创始人管理标签
+- **WHEN** 创始人从「我的」点击标签管理并返回
+- **THEN** 进入真实标签管理子页，再回「我的」原上下文，个人资料、改密及退出入口不变
+
+
 ### Requirement: 概览使用紧凑顶部留白
 
 「我的」概览 SHALL 与首页一样，在系统顶部安全区之后只保留约 24 逻辑像素的留白，不渲染完整空页眉、不添加栏目名或装饰动作。SafeArea、下拉刷新与页面可见性合同 SHALL 保留；个人资料与改密子页 SHALL 继续使用标准页眉及返回导航，不因概览收紧而删除返回入口。
@@ -199,3 +207,5 @@
 | 用户 | Story | [71163345 本人修改密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163345) | 提供修改本人密码入口 |
 | 用户 | Feature | [71163349 登录会话与退出](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163349) | 页面底部提供红色退出登录按钮、退出前确认、退出后不能恢复原登录状态 |
 | 用户 | Story | [71163352 退出登录与会话失效](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163352) | 页面底部提供红色退出登录按钮、退出前确认、退出后不能恢复原登录状态 |
+
+本次评论、共享标签及主页展开相关新增／修改要求尚未录入或同步到 CodeArts；以上既有链接不代表这些变更已同步。

@@ -52,6 +52,7 @@ public class TaskService {
     private final TaskUserService taskUserService;
     private final RelationLifecycleService relationLifecycle;
     private final BusinessTime time;
+    private final TagProjection tags;
 
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
@@ -59,7 +60,7 @@ public class TaskService {
                        TaskReviewPolicy reviewPolicy,
                        TaskUserService taskUserService,
                        RelationLifecycleService relationLifecycle,
-                       BusinessTime time) {
+                       BusinessTime time, TagProjection tags) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
@@ -67,6 +68,7 @@ public class TaskService {
         this.taskUserService = taskUserService;
         this.relationLifecycle = relationLifecycle;
         this.time = time;
+        this.tags = tags;
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -131,7 +133,7 @@ public class TaskService {
     /**
      * 集合读取：状态、关键词与日期交集在同一查询内 AND，分页与 total 同源。
      *
-     * <p>{@code keyword} 只匹配任务名称/详情；去除首尾空白后为空时不搜索。
+     * <p>{@code keyword} 匹配任务名称/详情或有效关联人的姓名/账号；空白时不搜索。
      * 日期区间为闭区间交集，两端必须成对出现。旧的三参数 {@link #list(long, Collection, int, int)}
      * 仅把两个新条件留空，既有调用方不受影响。
      *
@@ -193,7 +195,7 @@ public class TaskService {
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
                 .toList();
-        return PageResult.of(items, page, size, found.getTotalElements());
+        return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
 
     /** 单对象详情读取。 */
@@ -551,7 +553,7 @@ public class TaskService {
     }
 
     private TaskDetailResponse toDetail(Task task, long viewerId) {
-        return new TaskDetailResponse(
+        return tags.detail(new TaskDetailResponse(
                 task.getId(),
                 task.getName(),
                 task.getDetail(),
@@ -562,6 +564,6 @@ public class TaskService {
                 task.getEndTime(),
                 task.getCompletedTime(),
                 task.getCreatedTime(),
-                taskUserService.listAssigneeIds(task.getId()));
+                taskUserService.listAssigneeIds(task.getId())));
     }
 }

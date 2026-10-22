@@ -283,7 +283,7 @@ class FieldHomeController extends ChangeNotifier {
   ///
   /// 不可见：作废在途读取、结束「进行中」，不留常驻加载态；
   /// 可见：按当前数据决定是否需要重新加载（已有数据的格不重复请求，最多一次）。
-  void setVisible(bool visible) {
+  void setVisible(bool visible, {HomeSectionId? only}) {
     if (_disposed || _visible == visible) return;
     _visible = visible;
     if (!visible) {
@@ -296,6 +296,10 @@ class FieldHomeController extends ChangeNotifier {
       }
       _refreshing = false;
       _notify();
+      return;
+    }
+    if (only != null) {
+      unawaited(_slotOf(only).beginRead(force: true));
       return;
     }
     // 跨天后切回：右上“今天/未来”与右下“今天”都可能过期，强制重读；

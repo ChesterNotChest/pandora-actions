@@ -5,8 +5,8 @@
 /// * 两行两列、四个板块**同时可见**、**等大定高**；
 /// * 任何状态下（默认、空态、加载中、失败、权限）都不改格数、不撑高某一格、
 ///   不把其余格挤出屏幕；
-/// * 条目放不下时**在格内解决**：格内 [OverflowStack] 纵向拖动查看全部条目，
-///   条目标题/目标/日志正文按首页局部例外自然换行 —— 都不改变格高与格的位置；
+/// * 格内不滚动：按可用高度展示预览，以 +n / 展开全文提示未完整展示内容，
+///   点击进入全屏阅读，不改变根页面格高与位置；
 /// * 四区共用一个内容面与细十字分隔，不各自套 PaperCard；区标题使用现有
 ///   body 档（16 / 600），最多两行，不再用 20px 区标题在窄格中占位。
 library;
@@ -20,6 +20,7 @@ import '../../../core/ui/paper_ui.dart';
 import 'home_controller.dart';
 import 'home_models.dart';
 import 'home_tiles.dart';
+import 'home_preview.dart';
 
 /// 固定四宫格容器：两行两列、等分高度。
 ///
@@ -32,6 +33,7 @@ class HomeFourGrid extends StatelessWidget {
     required this.onOpenTask,
     required this.onOpenJournal,
     this.onWriteJournal,
+    this.onExpand,
     this.cellScrollControllers = const <HomeSectionId, ScrollController>{},
   });
 
@@ -53,6 +55,7 @@ class HomeFourGrid extends StatelessWidget {
 
   /// 打开日志只读全文。
   final void Function(HomeJournalSummary journal) onOpenJournal;
+  final void Function(HomeSectionId section)? onExpand;
 
   /// 空态「写今天的日志」动作；仅当外壳提供真实日志导航时才传入。
   /// 不新增路由，不伪造编辑入口。
@@ -130,6 +133,7 @@ class HomeFourGrid extends StatelessWidget {
       state: controller.stateOf(id),
       items: _itemsOf(id),
       scrollController: cellScrollControllers[id],
+      onOpen: onExpand == null ? null : () => onExpand!(id),
       // 空态的业务动作只来自真实导航；没有时保持纯说明，不造假入口。
       emptyAction: writeJournal == null
           ? null
@@ -158,12 +162,20 @@ class HomeFourGrid extends StatelessWidget {
       case HomeSectionId.companyTasks:
         return <Widget>[
           for (final HomeTaskSummary task in controller.companyTasks.items)
-            HomeTaskTile(task: task, onOpen: () => onOpenTask(task)),
+            HomeTaskTile(
+              task: task,
+              onOpen: () => onOpenTask(task),
+              preview: true,
+            ),
         ];
       case HomeSectionId.myRelatedTasks:
         return <Widget>[
           for (final HomeTaskSummary task in controller.myRelatedTasks.items)
-            HomeTaskTile(task: task, onOpen: () => onOpenTask(task)),
+            HomeTaskTile(
+              task: task,
+              onOpen: () => onOpenTask(task),
+              preview: true,
+            ),
         ];
       case HomeSectionId.recentJournals:
         return <Widget>[
@@ -192,9 +204,11 @@ class HomeSectionCard extends StatelessWidget {
     this.onRefreshAll,
     this.scrollController,
     this.emptyAction,
+    this.onOpen,
   });
 
   final HomeSectionId section;
+  final VoidCallback? onOpen;
 
   /// 该格的状态快照（未类型化即可：标题、空态、失败与刷新标识与条目类型无关）。
   final HomeSectionState<Object?> state;
@@ -228,28 +242,35 @@ class HomeSectionCard extends StatelessWidget {
     // 区标题降到现有 body 档（16 / 600），不再用 20px 区块标题在窄格中
     // 占两行；正常字号下多数标题一行即可，1.3 字号最多两行。
     // 内容区只保留这一层 padding，不再叠加 PaperCard 的 16 与条目自身的外框。
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.xs,
-        AppSpace.xs,
-        AppSpace.xs,
-        AppSpace.xxs,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Semantics(
-            header: true,
-            child: Text(
-              section.title,
-              style: text.body.copyWith(fontWeight: FontWeight.w600),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+    return Semantics(
+      label: '展开${section.title}',
+      button: onOpen != null,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xs,
+            AppSpace.xs,
+            AppSpace.xs,
+            AppSpace.xxs,
           ),
-          const SizedBox(height: AppSpace.xxs),
-          Expanded(child: _body(context)),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text(
+                  section.title,
+                  style: text.body.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              Expanded(child: _body(context)),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -300,29 +321,62 @@ class HomeSectionCard extends StatelessWidget {
           ),
         );
       case HomeSectionStatus.failed:
-        return _inCellScroll(
-          AsyncRegion(
-            phase: AsyncPhase.failed,
-            errorTitle: section.failureTitle,
-            errorMessage: state.errorMessage,
-            onRetry: () => unawaited(onRetry()),
-            padding: _cellPanelPadding,
-            minHeight: 0,
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              section.failureTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.text(context).dense,
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  state.errorMessage ?? '请稍后重试。',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.text(context).dense,
+                ),
+              ),
+            ),
+            PaperButton(
+              label: '重新读取',
+              height: 48,
+              variant: PaperButtonVariant.secondary,
+              onPressed: () => unawaited(onRetry()),
+            ),
+          ],
         );
       case HomeSectionStatus.ready:
-        return OverflowStack(
-          // 滚动位置由页面持有的控制器承载：框架重建格内子树时位置不丢。
-          controller: scrollController,
-          semanticLabel: '${section.title}列表',
-          children: <Widget>[
-            // 有旧数据但本轮刷新失败：旧内容继续可读，并明确标识本次失败。
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             if (state.refreshFailed)
-              _StaleRefreshNotice(
-                message: state.errorMessage,
-                onRetry: onRetry,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '本次刷新失败：${state.errorMessage ?? '请稍后重试。'}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.text(context).dense
+                          .copyWith(color: AppTheme.colors(context).danger),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => unawaited(onRetry()),
+                    child: const Text('重试'),
+                  ),
+                ],
               ),
-            ...items,
+            Expanded(
+              child: HomePreview(
+                items: items,
+                journal: section == HomeSectionId.recentJournals,
+              ),
+            ),
           ],
         );
     }
@@ -337,80 +391,12 @@ class HomeSectionCard extends StatelessWidget {
   /// 因此按「多行文本块以独立纵向滚动呈现且不截断」在格内滚动，而不是撑高格
   /// 或截断文字。内容不超过一格时保持居中，不出现滚动条外观。
   Widget _inCellScroll(Widget panel) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        return CustomScrollView(
-          primary: false,
-          slivers: <Widget>[
-            SliverToBoxAdapter(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: panel,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// 「本次刷新失败」标识 + 该格重试。放在格内滚动区，不占用标题空间、不遮旧内容。
-class _StaleRefreshNotice extends StatelessWidget {
-  const _StaleRefreshNotice({required this.message, required this.onRetry});
-
-  final String? message;
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
-
-    return Semantics(
-      liveRegion: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              PaperIcon(
-                PaperGlyph.warning,
-                size: AppIconSize.action,
-                color: colors.danger,
-              ),
-              const SizedBox(width: AppSpace.xxs + 2),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      '本次刷新失败，以下为上次读取的内容。',
-                      style: text.dense.copyWith(color: colors.danger),
-                    ),
-                    // 失败说明是**面向用户**的一句话（不含实现细节）；
-                    // 错误码与原始异常只留在状态里供诊断，不在此渲染。
-                    if (message != null && message!.trim().isNotEmpty)
-                      Text(
-                        message!,
-                        style: text.dense.copyWith(color: colors.danger),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.xxs),
-          PaperButton(
-            label: '重试',
-            icon: PaperGlyph.refreshHint,
-            variant: PaperButtonVariant.secondary,
-            height: 32,
-            onPressed: onRetry,
-            semanticHint: '重新读取本区域数据',
-          ),
-        ],
+    return ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: 0,
+        maxHeight: double.infinity,
+        child: panel,
       ),
     );
   }
