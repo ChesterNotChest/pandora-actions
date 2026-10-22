@@ -27,7 +27,7 @@ void main() {
 
       expect(guard.notice, isNotNull);
       expect(guard.notice!.status, AdminAdmissionStatus.deniedDowngraded);
-      expect(guard.notice!.message, contains('当前职位已不能使用管理端'));
+      expect(guard.notice!.message, contains('管理端会话已失效'));
       expect(guard.allowsWorkspace, isFalse);
       expect(port.clearAdminSessionCalls, 1);
       expect(port.adminSessionActive, isFalse);
@@ -35,7 +35,7 @@ void main() {
       expect(port.fieldSessionActive, isTrue);
     });
 
-    test('无资格拒绝不触碰员工端会话', () async {
+    test('服务端拒绝准入不触碰员工端会话', () async {
       final port = FakeAdminSessionPort();
       final guard = AdminAccessGuard(port);
       addTearDown(guard.dispose);

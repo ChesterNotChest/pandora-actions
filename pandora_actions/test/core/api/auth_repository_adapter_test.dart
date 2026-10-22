@@ -138,13 +138,13 @@ void main() {
       expect(session.canEnterAdminWorkspace, isTrue);
     });
 
-    test('管理端凭据正确但员工职位：403 标记转为 admissionDenied', () async {
+    test('服务端明确拒绝管理端准入：403 标记转为 admissionDenied', () async {
       final repo = _repository(
         MockClient(
           (request) async => _json(
             _error(
               'FORBIDDEN',
-              '没有进入管理端的资格',
+              '管理端会话不可用',
               fields: <String, String>{'adminAdmission': 'DENIED'},
             ),
             403,

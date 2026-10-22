@@ -6,15 +6,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:pandora_actions/admin/features/task/admin_task_form_panel.dart';
-import 'package:pandora_actions/admin/features/task/task_form_controller.dart';
-import 'package:pandora_actions/admin/shell/admin_work_area.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_body.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
 
-import '../../admin/task/test_support.dart';
 import 'fakes.dart';
 
 /// 日期编辑改造的视觉与真实渲染证据。
@@ -64,6 +60,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required Widget home,
   Size viewport = const Size(390, 844),
+  Brightness brightness = Brightness.light,
 }) async {
   await _loadFonts();
   tester.view.physicalSize = viewport;
@@ -72,7 +69,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.of(brightness),
       builder: (BuildContext context, Widget? child) => RepaintBoundary(
         key: _boundaryKey,
         child: child ?? const SizedBox.shrink(),
@@ -225,57 +222,96 @@ void main() {
     await _capture(tester, 'app-task-resubmit-range-error-390x844-light');
   });
 
-  testWidgets('Web 管理端任务日期字段与日期选择器截图', (WidgetTester tester) async {
-    useDesktopWorkspace(tester);
-    final FakeAdminTaskRepository repository = FakeAdminTaskRepository(
-      actor: leadActor,
-    );
-    final AdminTaskFormController controller = AdminTaskFormController(
-      repository: repository,
-      actor: leadActor,
-      now: DateTime.utc(2026, 9, 10),
-    );
-    addTearDown(controller.dispose);
-    await _pump(
-      tester,
-      viewport: const Size(1024, 768),
-      home: Scaffold(
-        body: SafeArea(
-          child: AdminWorkArea(
-            child: AdminTaskFormPanel(
-              controller: controller,
-              onCancel: () {},
-              onSubmitted: (_) {},
-            ),
-          ),
+  testWidgets('APP 新建任务时间入口与中文时间选择器 390x844 浅/深色截图', (
+    WidgetTester tester,
+  ) async {
+    for (final Brightness brightness in <Brightness>[
+      Brightness.light,
+      Brightness.dark,
+    ]) {
+      final String scheme = brightness == Brightness.light ? 'light' : 'dark';
+      await _pump(
+        tester,
+        brightness: brightness,
+        home: FieldTaskCreatePage(
+          repository: FakeTaskDetailRepository(view: buildView()),
+          assigneeDirectory: FakeAssigneeDirectory(),
+          onBack: () {},
+          onCreated: (_) {},
+          initialDate: DateTime.utc(2026, 9, 10, 14, 30),
         ),
-      ),
-    );
-    await _capture(tester, 'admin-task-date-fields-1024x768-light');
+      );
+      await tester.enterText(
+        find.byKey(const Key('task-create-name')),
+        '整理季度任务台账',
+      );
+      await tester.enterText(
+        find.byKey(const Key('task-create-detail')),
+        '核对开始与截止的日期和 24 小时时分。',
+      );
+      await tester.pumpAndSettle();
 
-    final Finder start = find.textContaining('开始时间：');
-    await tester.ensureVisible(start);
-    await tester.tap(start);
-    await tester.pumpAndSettle();
-    final Finder picker = find.byType(DatePickerDialog);
-    expect(picker, findsOneWidget);
-    expect(
-      find.descendant(of: picker, matching: find.text('2026年9月')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: picker, matching: find.text('取消')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: picker, matching: find.text('确定')),
-      findsOneWidget,
-    );
-    expect(find.text('Cancel'), findsNothing);
-    expect(find.text('September 2026'), findsNothing);
-    expect(tester.testTextInput.isVisible, isFalse);
-    await _capture(tester, 'admin-task-date-picker-1024x768-light');
-    await _cancelPicker(tester);
-    expect(controller.draft.startAt, DateTime.utc(2026, 9, 10));
+      expect(find.byType(PaperTimeField), findsNWidgets(2));
+      expect(find.text('14:30'), findsOneWidget);
+      expect(find.text('15:30'), findsOneWidget);
+      await _capture(tester, 'app-task-create-time-fields-390x844-$scheme');
+
+      final Finder startTime = find.byKey(const Key('task-create-start-time'));
+      await tester.ensureVisible(startTime);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: startTime, matching: find.byType(TextField)),
+      );
+      await tester.pumpAndSettle();
+
+      final Finder picker = find.byType(TimePickerDialog);
+      expect(picker, findsOneWidget);
+      expect(
+        find.descendant(of: picker, matching: find.text('取消')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: picker, matching: find.text('确定')),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel'), findsNothing);
+      expect(
+        find.descendant(of: picker, matching: find.text('14')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: picker, matching: find.text('30')),
+        findsOneWidget,
+      );
+      // 24 小时中文表盘：没有上午/下午或 AM/PM。
+      expect(
+        find.descendant(of: picker, matching: find.text('上午')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: picker, matching: find.text('下午')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: picker, matching: find.text('AM')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: picker, matching: find.text('PM')),
+        findsNothing,
+      );
+      // dialOnly：没有输入模式切换与自由文本字段，也不弹文本键盘。
+      expect(
+        find.descendant(of: picker, matching: find.byType(TextField)),
+        findsNothing,
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+      await _capture(tester, 'app-task-create-time-picker-390x844-$scheme');
+
+      await tester.tap(find.descendant(of: picker, matching: find.text('取消')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsNothing);
+      expect(find.text('14:30'), findsOneWidget);
+    }
   });
 }

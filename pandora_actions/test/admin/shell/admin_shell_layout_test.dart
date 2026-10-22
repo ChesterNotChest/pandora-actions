@@ -42,7 +42,6 @@ void main() {
         AdminRoutes.organization: '测试页面：组织',
         AdminRoutes.goals: '测试页面：目标',
         AdminRoutes.goalArchive: '测试页面：归档目标',
-        AdminRoutes.tasks: '测试页面：任务',
         AdminRoutes.system: '测试页面：系统',
       };
 

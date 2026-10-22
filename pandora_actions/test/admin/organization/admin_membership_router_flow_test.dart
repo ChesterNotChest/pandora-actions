@@ -7,7 +7,6 @@ import 'package:pandora_actions/admin/features/home/admin_home_repository.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
-import 'package:pandora_actions/admin/features/task/task_repository.dart';
 import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';
 import 'package:pandora_actions/admin/shell/admin_page_dependencies.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
@@ -64,7 +63,6 @@ void main() {
       personnel: personnel,
       goals: const UnavailableAdminGoalRepository(),
       goalArchive: const UnavailableGoalArchiveRepository(),
-      tasks: const UnavailableAdminTaskRepository(),
     );
 
     await tester.pumpWidget(
@@ -135,7 +133,6 @@ void main() {
       personnel: personnel,
       goals: const UnavailableAdminGoalRepository(),
       goalArchive: const UnavailableGoalArchiveRepository(),
-      tasks: const UnavailableAdminTaskRepository(),
     );
     final session = admittedSession();
     await tester.pumpWidget(

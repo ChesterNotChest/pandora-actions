@@ -24,7 +24,6 @@ class AdminRoutes {
   /// 归档目标页：由目标管理页进入，不是导航项。
   static const String goalArchive = '/goals/archive';
 
-  static const String tasks = '/tasks';
   static const String system = '/system';
 
   /// 部署前缀（仅供文档与测试断言，应用内路径不带它）。
@@ -40,7 +39,6 @@ class AdminRoutes {
     organization,
     goals,
     goalArchive,
-    tasks,
     system,
   ];
 
@@ -59,7 +57,6 @@ class AdminRoutes {
     organization: 'frontend--admin-organization',
     goals: 'frontend--admin-goal',
     goalArchive: 'frontend--admin-goal-archive',
-    tasks: 'frontend--admin-task',
     system: 'frontend--admin-system',
   };
 
@@ -68,8 +65,8 @@ class AdminRoutes {
 
   /// 构建管理端路由。
   ///
-  /// - 未准入（未登录、无资格、已降级、后端不可用）时一律回到 [login]，
-  ///   不展示受保护的工作区；
+  /// - 未准入（未登录、认证失败、服务端拒绝准入或后端不可用）时一律回到
+  ///   [login]，不展示受保护的工作区；
   /// - 已准入时访问 [login] 回到 [home]；
   /// - 未匹配路径：未准入显示登录页，已准入在工作区内显示未找到页面。
   static GoRouter router({

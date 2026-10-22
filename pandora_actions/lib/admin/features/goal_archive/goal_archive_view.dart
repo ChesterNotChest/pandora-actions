@@ -74,8 +74,9 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
 
   GoalArchiveFailure? _reportedAdmissionDenial;
 
-  /// 已认证但职位不再具备管理端准入：上报给外壳（`AdminSessionScope`），
-  /// 由外壳统一清除管理端登录态并返回登录页。普通业务权限不足不上报。
+  /// 服务端明确拒绝管理端准入：上报给外壳（`AdminSessionScope`），
+  /// 由外壳统一清除管理端登录态并返回登录页。普通业务权限不足与职位变化
+  /// 都不上报。
   void _reportAdmissionDenialIfNeeded() {
     final GoalArchiveFailure? failure = _controller.failure;
     if (failure == null ||

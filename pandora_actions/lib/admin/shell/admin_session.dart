@@ -5,10 +5,10 @@ import 'package:flutter/widgets.dart';
 
 /// 管理端职位。取值与 `backend--user` 的职位集合一致。
 ///
-/// 本规格**不实现**“职位 → 管理端准入”的判定：准入由服务端在登录与每次管理端
+/// 本规格**不实现**“职位 → 管理端准入”的判定：准入由服务端签发并在管理端
 /// 请求时给出结果，前端只如实展示与响应（见 [AdminSessionPort]）。
-/// 因此本文件不含任何“哪些职位应放行”的前端授权分支，
-/// 员工即使凭据正确也不会因前端判断而进入工作区。
+/// 因此本文件不含任何“哪些职位应放行”的前端授权分支：员工凭据通过并取得
+/// 服务端准入后同样进入工作区，资源动作仍由权限矩阵判定。
 enum AdminPosition {
   administrator('管理员'),
   founder('创始人'),
@@ -53,7 +53,8 @@ class AdminPrincipal {
 
   /// 当前职位事实；会话未给出可识别的职位名时为 null（不猜测）。
   ///
-  /// 降级后由服务端在下次请求时拒绝准入（见 [AdminDenialReason]）。
+  /// 职位变化只更新身份事实，不单独使管理端登录态失效；资源动作按当前职位
+  /// 的权限矩阵重新判定。
   final AdminPosition? position;
 
   @override
@@ -83,10 +84,10 @@ enum AdminAdmissionStatus {
   /// 已通过服务端管理端准入。
   admitted,
 
-  /// 凭据可能正确，但职位不具备管理端准入资格（例如员工）。
+  /// 服务端明确拒绝管理端准入（前端不推断原因或职位）。
   deniedNotEligible,
 
-  /// 曾获准入，服务端以当前职位复核后拒绝（职位已降为员工等）。
+  /// 已持有的管理端会话被服务端撤销或判定不可用。
   deniedDowngraded,
 
   /// 后端/适配器未连接，无法判定。此时**不得**进入工作区。
@@ -171,19 +172,20 @@ class AdminSessionSnapshot {
 
 /// 管理端请求收到准入拒绝的原因。
 ///
-/// 只有“职位不再具备管理端准入”这一种拒绝会走本通道；普通业务权限不足
-/// （已认证但无权）不属于本拒绝，不得据此退出管理端。
+/// 只有服务端明确拒绝管理端准入（例如通道或会话不可用）才走本通道；
+/// 普通业务权限不足（已认证但无权）不属于本拒绝，不得据此退出管理端。
+/// 前端不得仅凭职位名称推断本拒绝。
 enum AdminDenialReason {
-  /// 职位本身没有管理端准入资格（登录时被拒）。
+  /// 服务端在登录时明确拒绝管理端准入。
   notEligiblePosition(
     status: AdminAdmissionStatus.deniedNotEligible,
-    message: '当前职位不能登录管理端。',
+    message: '管理端登录未被接受，请重新登录。',
   ),
 
-  /// 已登录用户被降为员工，下一次管理端请求被拒绝。
+  /// 已持有的管理端会话被服务端撤销或判定不可用。
   downgradedToEmployee(
     status: AdminAdmissionStatus.deniedDowngraded,
-    message: '当前职位已不能使用管理端，请重新登录。',
+    message: '管理端会话已失效，请重新登录。',
   );
 
   const AdminDenialReason({required this.status, required this.message});
@@ -287,9 +289,10 @@ class AdminAccessNotice {
 
 /// 管理端准入守卫：把端口状态翻译成“能否显示工作区”和一个可展示的提示。
 ///
-/// 关键行为（对应主规格「管理端登录须具备职位准入资格」）：
-/// - 收到准入拒绝时记录提示，并调用 [AdminSessionPort.clearAdminSession]
-///   清除管理端登录态（每个拒绝事件一次）；
+/// 关键行为（对应主规格「管理端登录不按职位拦截」）：
+/// - 收到服务端准入拒绝时记录提示，并调用
+///   [AdminSessionPort.clearAdminSession] 清除管理端登录态（每个拒绝事件一次）；
+/// - 职位变化本身不是拒绝，不得据此清除管理端登录态；
 /// - 拒绝后即使适配器未成功清除，[allowsWorkspace] 也为 false（fail-closed），
 ///   工作区不再显示；
 /// - 只清管理端会话：守卫从不触碰员工端会话与路由。

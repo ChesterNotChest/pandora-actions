@@ -4,14 +4,12 @@ import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 
 import '../features/personnel/personnel_models.dart'
     show PersonnelOperator, PositionName;
-import '../features/task/task_models.dart' show TaskPerson, TaskPosition;
 import '../pages/admin_goal_archive_page.dart' show AdminGoalArchivePage;
 import '../pages/admin_goal_page.dart' show AdminGoalPage;
 import '../pages/admin_home_page.dart' show AdminHomePage;
 import '../pages/admin_organization_page.dart' show AdminOrganizationPage;
 import '../pages/admin_personnel_page.dart' show AdminPersonnelPage;
 import '../pages/admin_system_page.dart' show AdminSystemPage;
-import '../pages/admin_task_page.dart' show AdminTaskPage;
 import 'admin_page_dependencies.dart';
 import 'admin_routes.dart';
 import 'admin_session.dart';
@@ -40,7 +38,6 @@ class AdminPageBindings {
     this.organization,
     this.goals,
     this.goalArchive,
-    this.tasks,
     this.system,
   });
 
@@ -49,7 +46,6 @@ class AdminPageBindings {
   final AdminPageBuilder? organization;
   final AdminPageBuilder? goals;
   final AdminPageBuilder? goalArchive;
-  final AdminPageBuilder? tasks;
   final AdminPageBuilder? system;
 
   /// 全部未绑定（测试与集成边界验证使用）。
@@ -57,7 +53,7 @@ class AdminPageBindings {
 
   /// 正式绑定：每条路由都指向对应 capability 交付的真实页面类。
   ///
-  /// 会话职位事实通过 [AdminSessionConsumer] 交给需要它的页面（人员、任务），
+  /// 会话职位事实通过 [AdminSessionConsumer] 交给需要它的页面（人员），
   /// 只用于页面呈现写入入口的取舍；业务动作仍由服务端按
   /// `backend--role-permission` 判定，页面自身的策略实现也不以本注入为准。
   static const AdminPageBindings production = AdminPageBindings(
@@ -66,7 +62,6 @@ class AdminPageBindings {
     organization: _organizationPage,
     goals: _goalsPage,
     goalArchive: _goalArchivePage,
-    tasks: _tasksPage,
     system: _systemPage,
   );
 
@@ -77,7 +72,6 @@ class AdminPageBindings {
     if (path == AdminRoutes.organization) return organization;
     if (path == AdminRoutes.goals) return goals;
     if (path == AdminRoutes.goalArchive) return goalArchive;
-    if (path == AdminRoutes.tasks) return tasks;
     if (path == AdminRoutes.system) return system;
     return null;
   }
@@ -335,28 +329,6 @@ void returnFromGoalArchive(BuildContext context) {
   context.go(AdminRoutes.goals);
 }
 
-Widget _tasksPage(BuildContext context, GoRouterState state) {
-  final dependencies = AdminPageDependenciesScope.maybeOf(context);
-  return AdminSessionConsumer(
-    builder: (context, snapshot) {
-      final principal = snapshot.principal;
-      final position = taskPositionOf(principal?.position);
-      final actor = (principal == null || position == null)
-          ? null
-          : TaskPerson(
-              userId: principal.userId,
-              name: principal.displayName,
-              position: position,
-            );
-      return AdminTaskPage(
-        repository: dependencies?.tasks,
-        actor: actor,
-        businessTime: RuntimeScope.maybeOf(context)?.businessTime,
-      );
-    },
-  );
-}
-
 Widget _systemPage(BuildContext context, GoRouterState state) =>
     const AdminSystemPage();
 
@@ -369,17 +341,5 @@ PositionName? personnelPositionOf(AdminPosition? position) {
   }
   if (position == AdminPosition.teamLead) return PositionName.teamLead;
   if (position == AdminPosition.employee) return PositionName.staff;
-  return null;
-}
-
-/// 会话职位 → 任务页的职位事实。仅用于页面呈现写入入口的取舍，不代替服务端授权。
-TaskPosition? taskPositionOf(AdminPosition? position) {
-  if (position == AdminPosition.administrator) return TaskPosition.admin;
-  if (position == AdminPosition.founder) return TaskPosition.founder;
-  if (position == AdminPosition.departmentHead) {
-    return TaskPosition.departmentHead;
-  }
-  if (position == AdminPosition.teamLead) return TaskPosition.teamLead;
-  if (position == AdminPosition.employee) return TaskPosition.staff;
   return null;
 }
