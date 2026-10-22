@@ -16,6 +16,8 @@ import '../features/profile/profile_repository.dart';
 import '../features/task_detail/api/task_detail_api_repository.dart';
 import '../features/task_detail/task_detail_repository.dart';
 import 'field_api.dart';
+import '../features/task_overview/task_overview_repository.dart';
+import '../features/task_overview/api/task_overview_api_repository.dart';
 
 /// 一次登录会话内共享的真实数据适配器集合。
 ///
@@ -25,6 +27,7 @@ import 'field_api.dart';
 class FieldDataSources {
   const FieldDataSources({
     required this.homeRepository,
+    this.taskOverviewRepository,
     required this.calendarRepository,
     required this.journalRepository,
     required this.personalTopTasksRepository,
@@ -34,6 +37,7 @@ class FieldDataSources {
     required this.profileRepository,
   });
 
+  final TaskOverviewRepository? taskOverviewRepository;
   final FieldHomeRepository homeRepository;
   final FieldCalendarRepository calendarRepository;
   final JournalRepository journalRepository;
@@ -58,6 +62,7 @@ class FieldDataSources {
       time: businessTime,
     );
     return FieldDataSources(
+      taskOverviewRepository: TaskOverviewApiRepository(api, businessTime),
       homeRepository: HomeApiRepository(
         api,
         clock: FieldHomeClock.withTime(businessTime),

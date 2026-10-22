@@ -24,7 +24,8 @@ import 'journal_content_codec.dart';
 ///
 /// 共享 `BackendApi.invoke` 返回普通 JSON；这里逐层调用生成 DTO 的
 /// `fromJson`，任何形状错误都让读取失败而不是过滤成空。
-class JournalApiRepository implements JournalRepository {
+class JournalApiRepository
+    implements JournalRepository, JournalRewriteRepository {
   JournalApiRepository(
     this.api, {
     DateTime Function()? clock,
@@ -137,6 +138,25 @@ class JournalApiRepository implements JournalRepository {
   }
 
   @override
+  Future<JournalSaveResult> rewriteJournal(
+    String id,
+    JournalDraft draft,
+  ) async {
+    try {
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiJournalsIdPut(
+          authorization: authorization,
+          id: int.parse(id),
+          body: gen.GoalWrite(content: JournalContentCodec.encode(draft)),
+        ),
+      );
+      return _saveResult(raw);
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
   Future<JournalPage<JournalTaskRef>> listReferenceableTasks({
     required int offset,
     required int limit,
@@ -217,6 +237,7 @@ class JournalApiRepository implements JournalRepository {
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     return JournalEntry(
+      isOwn: raw.creatorId == _creatorId,
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: time.parseDate(date, field: 'journals[].date'),
       body: decoded.body,
@@ -352,6 +373,7 @@ extension on JournalEntry {
     required JournalReportState state,
     String? message,
   }) => JournalEntry(
+    isOwn: isOwn,
     id: id,
     businessDate: businessDate,
     body: body,

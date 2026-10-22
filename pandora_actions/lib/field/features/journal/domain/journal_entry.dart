@@ -35,7 +35,11 @@ class JournalEntry {
     this.references = const <JournalTaskRef>[],
     this.reportState = JournalReportState.notRequested,
     this.reportMessage,
+    this.isOwn = false,
   });
+
+  /// 是否属于当前登录用户。
+  final bool isOwn;
 
   /// 日志标识（改写当天日志时保持不变，不产生第二条）。
   final String id;
