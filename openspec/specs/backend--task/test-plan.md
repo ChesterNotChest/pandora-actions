@@ -20,5 +20,5 @@
 - 版本：`e43a8da` 加本轮工作区修复与测试；本台账与修复同批提交。
 - 主 spec SHA256：`8b1b942d80e095e57093147343c6e814de1a3318603415ccfe3b272c797f0c2f`。
 - 命令与环境：Windows 10，Java 17.0.11，在 `pandora_server` 下执行 `.\mvnw.cmd -q '-Dtest=TaskSearchSqliteTest' test` 与 `.\mvnw.cmd -q '-Dtest=TaskServiceTest' test`；SQLite 使用类内内存库，不连接开发库或远端。
-- 结果：`TaskSearchSqliteTest` 3 项通过、0 失败、0 跳过；`TaskServiceTest` 43 项通过、0 失败、0 跳过。未运行全量后端套件，MySQL 方言验证留给 CI。日志：`.cache/pr-review-20261023/reports/logs/backend-targeted-1.log`、`.cache/pr-review-20261023/reports/logs/backend-taskservice.log`。
-- 限制或尚未运行项：本台账只证明关键词相关场景；未运行 MySQL 方言、真实 HTTP 与全量后端套件。
+- 结果：`TaskSearchSqliteTest` 3 项通过、0 失败、0 跳过；`TaskServiceTest` 43 项通过、0 失败、0 跳过。未运行全量后端套件；最新 CI 未设置 `PANDORA_MYSQL_TEST`，MySQL 相关用例被跳过，因此 backend 绿不能作为 MySQL 方言验证。日志：`.cache/pr-review-20261023/reports/logs/backend-targeted-1.log`、`.cache/pr-review-20261023/reports/logs/backend-taskservice.log`。
+- 限制或尚未运行项：本台账只证明关键词相关场景；未运行 MySQL 方言、真实 HTTP 与全量后端套件；CI 的 MySQL 用例为跳过，不是通过。

@@ -20,4 +20,4 @@
 - 主 spec SHA256：`f33d9508263568853b2a6c3f167e6b40d694a768d792b38c5f1c213f4dcb7c54`。
 - 命令与环境：Windows 10，Flutter 3.47.5，在 `pandora_actions` 下执行定向 Flutter 套件（包含 `test/field/journal/journal_recent_edit_test.dart`、`test/field/journal/journal_read_page_test.dart`、`test/api_field/journal_api_test.dart`、`test/field/home`），`--no-pub --reporter expanded`；完整命令见执行日志。
 - 结果：本轮定向 Flutter 套件 164 项通过、0 失败、0 跳过（含本 capability 与同批受影响页面）；全量 Flutter 套件未在本轮本地运行。
-- 限制或尚未运行项：本台账不重复验证服务端 MySQL 事务窗口；由 backend--journal 台账与 CI 覆盖。未运行全量套件。
+- 限制或尚未运行项：本台账不重复验证服务端 MySQL 事务窗口；最新 CI 未执行 MySQL 用例（`JournalMysqlTest` 报 `Tests run: 9, Skipped: 9`），不能由 backend 绿推导数据库验证。未运行全量套件。

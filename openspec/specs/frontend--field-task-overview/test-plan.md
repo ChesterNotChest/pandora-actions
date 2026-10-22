@@ -28,4 +28,4 @@
 - 主 spec SHA256：`fef0cd315cf0a63eb3e360fbbdc987cfdfcc452be00ee18a216d98e980482375`。
 - 命令与环境：Windows 10，Flutter 3.47.5（Dart 3.13.4），在 `pandora_actions` 下执行 `flutter test test/field/task_overview test/api_field/task_overview_api_test.dart test/field/home test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_read_page_test.dart test/api_field/journal_api_test.dart test/field/followup/field_header_followup_v2_visual_test.dart test/field/navigation/field_page_slots_api_injection_test.dart --no-pub --reporter expanded`。
 - 结果：本轮定向 Flutter 套件 164 项通过、0 失败、0 跳过（`00:36 +164: All tests passed!`，含本 capability 与同批受影响页面）；全量 Flutter 套件未在本轮本地运行。定向命令日志：`.cache/pr-review-20261023/reports/logs/flutter-targeted-final.log`。
-- 限制或尚未运行项：未运行全量 Flutter 套件；MySQL/真实后端由 CI 验证；周/日入口端到端导航和「全部详情 403 时整页表现」仍是缺口。
+- 限制或尚未运行项：未运行全量 Flutter 套件；前端由 CI 验证，但 CI 未执行 MySQL 用例（`PANDORA_MYSQL_TEST` 未设置），不能把 backend 绿作为真实数据库验证；周/日入口端到端导航和「全部详情 403 时整页表现」仍是缺口。
