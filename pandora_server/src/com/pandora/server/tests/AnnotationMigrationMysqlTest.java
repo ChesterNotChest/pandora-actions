@@ -4,15 +4,16 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import java.sql.*;
-import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** 先迁移已发布 V26 并写旧数据，再验证新增迁移，不以空库成功替代升级证据。 */
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
 class AnnotationMigrationMysqlTest {
     @Test void existingDuplicateNamesBlockUpgradeWithoutChangingTags() throws Exception {
-        String schema = "pandora_test_annotation_upgrade_" + UUID.randomUUID().toString().replace("-", "");
-        assertTrue(schema.matches("pandora_test_annotation_upgrade_[a-f0-9]{32}"));
+        // CI 数据库账号只对 TestDatabaseFixtures 指定的迁移库有权限；
+        // 临机库名会被 MySQL 拒绝，且无法在不改数据库授权的条件下建立。
+        String schema = TestDatabaseFixtures.migrationDatabaseName();
+        assertTrue(schema.matches("pandora_test_[A-Za-z0-9_]+"));
         String host = System.getenv().getOrDefault("DB_HOST", "localhost");
         String port = System.getenv().getOrDefault("DB_PORT", "3306");
         String user = System.getenv().getOrDefault("DB_USER", "root");
@@ -21,6 +22,7 @@ class AnnotationMigrationMysqlTest {
         String options = "?sslMode=DISABLED&allowPublicKeyRetrieval=true";
         try (Connection admin = DriverManager.getConnection(server + options, user, password);
              Statement statement = admin.createStatement()) {
+            statement.execute("drop database if exists " + schema);
             statement.execute("create database " + schema + " character set utf8mb4");
             String url = server + schema + options;
             try {
@@ -34,12 +36,14 @@ class AnnotationMigrationMysqlTest {
                      ResultSet rows = sql.executeQuery("select count(*) from tag where content='duplicate' and disabled=false")) {
                     assertTrue(rows.next()); assertEquals(2, rows.getInt(1));
                 }
-            } finally { statement.execute("drop database " + schema); }
+            } finally { statement.execute("drop database if exists " + schema); }
         }
     }
     @Test void upgradeFromV26PreservesTaskAndJournal() throws Exception {
-        String schema = "pandora_test_annotation_upgrade_" + UUID.randomUUID().toString().replace("-", "");
-        assertTrue(schema.matches("pandora_test_annotation_upgrade_[a-f0-9]{32}"));
+        // CI 数据库账号只对 TestDatabaseFixtures 指定的迁移库有权限；
+        // 临机库名会被 MySQL 拒绝，且无法在不改数据库授权的条件下建立。
+        String schema = TestDatabaseFixtures.migrationDatabaseName();
+        assertTrue(schema.matches("pandora_test_[A-Za-z0-9_]+"));
         String host = System.getenv().getOrDefault("DB_HOST", "localhost");
         String port = System.getenv().getOrDefault("DB_PORT", "3306");
         String user = System.getenv().getOrDefault("DB_USER", "root");
@@ -48,6 +52,7 @@ class AnnotationMigrationMysqlTest {
         String options = "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true";
         try (Connection admin = DriverManager.getConnection(server + options, user, password);
              Statement statement = admin.createStatement()) {
+            statement.execute("drop database if exists " + schema);
             statement.execute("create database " + schema + " character set utf8mb4");
             String url = server + schema + options;
             try {
@@ -73,7 +78,7 @@ class AnnotationMigrationMysqlTest {
                         assertTrue(rows.next()); assertEquals(2,rows.getInt(1));
                     }
                 }
-            } finally { statement.execute("drop database " + schema); }
+            } finally { statement.execute("drop database if exists " + schema); }
         }
     }
 }
