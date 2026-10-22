@@ -678,6 +678,60 @@ void main() {
     await drainSnackBar(tester);
   });
 
+  testWidgets('editAndResubmit_preserveStoredMinutes_whenOnlyDateChanges', (
+    WidgetTester tester,
+  ) async {
+    Future<void> assertDateOnlyEditKeepsMinutes({
+      required TaskStatus status,
+      required String entryLabel,
+      required String expectedCall,
+    }) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: status,
+          startAt: DateTime(2026, 9, 1, 9, 15),
+          deadline: DateTime(2026, 9, 15, 18, 45),
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+      await tester.tap(find.text(entryLabel));
+      await tester.pumpAndSettle();
+
+      // 一般编辑与重提都不在本次范围内新增时分入口。
+      expect(find.byType(PaperTimeField), findsNothing);
+      expect(find.byType(PaperDateField), findsNWidgets(2));
+
+      await _openDateField(tester, const Key('task-resubmit-start'));
+      await _chooseDay(tester, 2);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('task-resubmit-start')),
+          matching: find.text('2026.09.02 周三'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', expectedCall]);
+      expect(repository.lastDraft?.startAt, DateTime(2026, 9, 2, 9, 15));
+      expect(repository.lastDraft?.deadline, DateTime(2026, 9, 15, 18, 45));
+      await drainSnackBar(tester);
+    }
+
+    await assertDateOnlyEditKeepsMinutes(
+      status: TaskStatus.rejected,
+      entryLabel: '修改并重新提交',
+      expectedCall: 'resubmit',
+    );
+    await assertDateOnlyEditKeepsMinutes(
+      status: TaskStatus.ongoing,
+      entryLabel: '编辑任务',
+      expectedCall: 'edit',
+    );
+  });
+
   group('终止（进行中 + 创建者）', () {
     testWidgets('确认对话框：取消不产生请求；确认后已关闭并记录完成时间', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(

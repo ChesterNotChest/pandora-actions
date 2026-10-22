@@ -26,13 +26,22 @@ class FieldTaskCreatePage extends StatefulWidget {
     this.onBack,
     this.initialDate,
     this.businessTime,
+    this.clock,
   });
 
   final TaskDetailRepository repository;
   final TaskAssigneeDirectory assigneeDirectory;
   final ValueChanged<TaskDetailView>? onCreated;
   final VoidCallback? onBack;
+
+  /// 固定业务墙钟起点（保留完整时分秒，不按设备时区重新解释）。
+  ///
+  /// 提供时优先于 [clock]，用于测试/预览；省略时按 [businessTime] 与 [clock]
+  /// 计算当前业务墙钟。
   final DateTime? initialDate;
+
+  /// 注入当前绝对时刻（测试/预览用）；省略时读取 `DateTime.now`。
+  final DateTime Function()? clock;
 
   /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
   final BusinessTime? businessTime;
@@ -51,22 +60,57 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   String? _failureMessage;
   bool _submitting = false;
 
-  DateTime get _today {
+  /// 默认开始：业务当前时刻向上取整到下一个 30 分钟边界。
+  ///
+  /// 已落在边界上（秒/毫秒/微秒均为 0）则保持原值。返回值用 `DateTime.utc`
+  /// 承载业务墙钟组件，绝不把设备本地时区带进草稿。
+  DateTime get _defaultStart {
     final DateTime? injected = widget.initialDate;
+    final DateTime nowWall;
     if (injected != null) {
-      return AppDate.dateOnly(injected);
+      nowWall = DateTime.utc(
+        injected.year,
+        injected.month,
+        injected.day,
+        injected.hour,
+        injected.minute,
+        injected.second,
+        injected.millisecond,
+        injected.microsecond,
+      );
+    } else {
+      final BusinessTime businessTime =
+          widget.businessTime ?? BusinessTime.fromEnvironment();
+      nowWall = businessTime.nowWall(widget.clock);
     }
-    // 默认日期按构建配置的业务时区取，不依赖设备时区。
-    final BusinessTime time =
-        widget.businessTime ?? BusinessTime.fromEnvironment();
-    return time.today();
+    final DateTime minute = DateTime.utc(
+      nowWall.year,
+      nowWall.month,
+      nowWall.day,
+      nowWall.hour,
+      nowWall.minute,
+    );
+    final bool onBoundary =
+        nowWall.minute % 30 == 0 &&
+        nowWall.second == 0 &&
+        nowWall.millisecond == 0 &&
+        nowWall.microsecond == 0;
+    if (onBoundary) return minute;
+    final int minutesToAdd = 30 - nowWall.minute % 30;
+    return DateTime.utc(
+      minute.year,
+      minute.month,
+      minute.day,
+      minute.hour,
+      minute.minute + minutesToAdd,
+    );
   }
 
   @override
   void initState() {
     super.initState();
-    _startAt = _today;
-    _deadline = _today;
+    _startAt = _defaultStart;
+    _deadline = _startAt.add(const Duration(hours: 1));
   }
 
   @override
@@ -161,6 +205,20 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
     });
   }
 
+  /// 时分入口只改时刻；开始变化不自动改写已选截止（避免悄悄移动用户的选择）。
+  void _selectTime({required bool start, required DateTime time}) {
+    setState(() {
+      if (start) {
+        _startAt = time;
+      } else {
+        _deadline = time;
+      }
+      _errors = Map<TaskDraftField, String>.of(_errors)
+        ..remove(start ? TaskDraftField.startAt : TaskDraftField.deadline);
+      _failureMessage = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
@@ -212,22 +270,40 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                 const SizedBox(height: AppSpace.formRow),
                 PaperDateField(
                   key: const Key('task-create-start'),
-                  label: '开始时间',
+                  label: '开始日期',
                   date: _startAt,
                   enabled: !_submitting,
-                  errorText: _errors[TaskDraftField.startAt],
                   onChanged: (DateTime date) =>
                       _selectDate(start: true, date: date),
+                ),
+                const SizedBox(height: AppSpace.xs),
+                PaperTimeField(
+                  key: const Key('task-create-start-time'),
+                  label: '开始时间',
+                  time: _startAt,
+                  enabled: !_submitting,
+                  errorText: _errors[TaskDraftField.startAt],
+                  onChanged: (DateTime time) =>
+                      _selectTime(start: true, time: time),
                 ),
                 const SizedBox(height: AppSpace.formRow),
                 PaperDateField(
                   key: const Key('task-create-deadline'),
-                  label: '截止时间',
+                  label: '截止日期',
                   date: _deadline,
                   enabled: !_submitting,
-                  errorText: _errors[TaskDraftField.deadline],
                   onChanged: (DateTime date) =>
                       _selectDate(start: false, date: date),
+                ),
+                const SizedBox(height: AppSpace.xs),
+                PaperTimeField(
+                  key: const Key('task-create-deadline-time'),
+                  label: '截止时间',
+                  time: _deadline,
+                  enabled: !_submitting,
+                  errorText: _errors[TaskDraftField.deadline],
+                  onChanged: (DateTime time) =>
+                      _selectTime(start: false, time: time),
                 ),
                 const SizedBox(height: AppSpace.md),
                 Text('关联人', style: text.nav),

@@ -59,11 +59,12 @@ void main() {
       ),
     );
 
-    expect(page.tasks.single.start, DateTime.utc(2026, 9, 30));
+    // +05:30 下为 2026-09-30 23:59:59.999 业务墙钟，不能只断言到日期。
+    expect(page.tasks.single.start, DateTime.utc(2026, 9, 30, 23, 59, 59, 999));
     expect(page.tasks.single.end, DateTime.utc(2026, 10, 1));
   });
 
-  test('+05:30 任务详情把响应时刻读成业务墙钟日期', () async {
+  test('+05:30 任务详情把响应时刻读成完整业务墙钟', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((request) async {
       if (request.url.path == '/api/tasks/55') {
         return jsonResponse(taskJson());
@@ -87,7 +88,8 @@ void main() {
     );
 
     final TaskDetailView view = await repository.loadTask('55');
-    expect(view.startAt, DateTime.utc(2026, 9, 30));
+    // 同一 +05:30 边界：23:59:59.999，不能被截成 00:00。
+    expect(view.startAt, DateTime.utc(2026, 9, 30, 23, 59, 59, 999));
     expect(view.deadline, DateTime.utc(2026, 10, 1));
   });
 

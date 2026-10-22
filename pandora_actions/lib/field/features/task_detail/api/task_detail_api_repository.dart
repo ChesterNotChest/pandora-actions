@@ -394,8 +394,11 @@ class TaskDetailApiRepository
       name: raw.name ?? '',
       status: status,
       detail: raw.detail ?? '',
-      startAt: time.dateOfApiInstant(start, field: 'task.startTime'),
-      deadline: time.dateOfApiInstant(end, field: 'task.endTime'),
+      // 详情编辑/重提只提供日期入口，但读取时必须保留业务墙钟的时分，
+      // 否则只改日期回写会把原 09:15/10:29 静默截成 00:00。
+      // parseInstant 已完成 UTC→业务时区换算，不能再套 dateOnly。
+      startAt: time.parseInstant(start, field: 'task.startTime'),
+      deadline: time.parseInstant(end, field: 'task.endTime'),
       completedAt: raw.completedTime == null
           ? null
           : time.dateOfApiInstant(
