@@ -25,6 +25,14 @@ class JournalBusinessDay {
   static DateTime businessDateOf(DateTime instant, {BusinessTime? time}) =>
       (time ?? BusinessTime.fromEnvironment()).dateOfInstant(instant);
 
+  /// 今天及此前两个自然日可修改，未来日期不可修改。
+  static bool isEditable(DateTime date, DateTime today) {
+    final DateTime day = DateTime.utc(date.year, date.month, date.day);
+    final DateTime current = DateTime.utc(today.year, today.month, today.day);
+    final int age = current.difference(day).inDays;
+    return age >= 0 && age <= 2;
+  }
+
   /// 是否同一业务日（只比年月日，不比时刻与时间戳）。
   static bool isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;

@@ -802,6 +802,64 @@ void main() {
       expect(find.text('任务 r11'), findsNothing);
     });
   });
+
+  group('独立待审核入口', () {
+    testWidgets('注入 openTaskReviews 后点击铃铛调用回调', (WidgetTester tester) async {
+      int calls = 0;
+      final FieldPageActions actions = FieldPageActions(
+        openTaskDetail: (_) {},
+        openJournalDetail: (_) {},
+        setJournalFace: (_) {},
+        goToBranch: (_) {},
+        openTaskReviews: () async {
+          calls++;
+        },
+      );
+      await tester.pumpWidget(host(_readyRepository(), actions: actions));
+      await _flush(tester);
+
+      final Finder bell = find.byKey(FieldHomePage.taskReviewBellKey);
+      expect(bell, findsOneWidget);
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(of: bell, matching: find.byType(InkWell)),
+            )
+            .onTap,
+        isNotNull,
+      );
+
+      await tester.tap(bell);
+      await tester.pump();
+      expect(calls, 1);
+    });
+
+    testWidgets('未注入回调时铃铛保持可见但禁用', (WidgetTester tester) async {
+      final FieldPageActions actions = FieldPageActions(
+        openTaskDetail: (_) {},
+        openJournalDetail: (_) {},
+        setJournalFace: (_) {},
+        goToBranch: (_) {},
+      );
+      await tester.pumpWidget(host(_readyRepository(), actions: actions));
+      await _flush(tester);
+
+      final Finder bell = find.byKey(FieldHomePage.taskReviewBellKey);
+      expect(bell, findsOneWidget);
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(of: bell, matching: find.byType(InkWell)),
+            )
+            .onTap,
+        isNull,
+      );
+
+      await tester.tap(bell);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
 
 // ------------------------------------------------------------------ 测试脚手架

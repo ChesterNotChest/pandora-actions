@@ -23,12 +23,21 @@ public class JournalWriter {
         validate(content, date);
         PermissionEvaluator.UserFact creator = users.find(creatorId).orElseThrow(BusinessException::notFound);
         access.require(actor, creator, PermissionOperation.edit);
-        // 写入前和取得日志行锁后均检查业务日期，跨午夜则回滚。
-        if (!date.equals(dates.today())) throw BusinessException.conflict();
+        // 写入前、行锁后及变更后复核窗口；跨零点且移出窗口时回滚。
+        requireEditable(date);
+        // 先记录本次写入前是否已有有效日志：今天新建一条日志时若跨过零点，
+        // 该行在锁后仍位于近三天窗口内，但“新建”已不属于当前业务日。
+        var existing = journals.daily(creatorId, date);
+        boolean existedActive = existing.filter(j -> !j.isDisabled()).isPresent();
+        if (!date.equals(dates.today()) && !existedActive) throw BusinessException.conflict();
         Journal journal = journals.lockOrCreate(creatorId, date, content);
-        if (!date.equals(dates.today())) throw BusinessException.conflict();
+        requireEditable(date);
+        if (!date.equals(dates.today()) && (!existedActive || journal.isDisabled())) {
+            throw BusinessException.conflict();
+        }
         journal.restore(content);
-        if (!date.equals(dates.today())) throw BusinessException.conflict();
+        requireEditable(date);
+        if (!date.equals(dates.today()) && !existedActive) throw BusinessException.conflict();
         return view(journal);
     }
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -36,6 +45,10 @@ public class JournalWriter {
         Journal existing = journals.find(id).orElseThrow(BusinessException::notFound);
         // 同一事务内调用保存逻辑，仍由外层代理提交。
         return save(actor, existing.getCreatorId(), existing.getDate(), content);
+    }
+    private void requireEditable(LocalDate date) {
+        LocalDate today = dates.today();
+        if (date.isAfter(today) || date.isBefore(today.minusDays(2))) throw BusinessException.conflict();
     }
     private static void validate(String content, LocalDate date) {
         if (content == null || content.isBlank()) throw BusinessException.invalid("content", "原文不能为空");

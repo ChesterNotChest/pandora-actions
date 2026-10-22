@@ -6,7 +6,8 @@
 /// 1. **固定四宫格**：两行两列、四格等大定高，任何状态下都不改格数、不撑高某一格；
 /// 2. **只读**：页面不提供就地编辑，也没有「全部 / 查看全部」入口；
 /// 3. **先展开板块，再读详情**：四格为不可内滚动的预览，点击进入全屏板块；
-///    展开任务列表再走 `FieldPageActions` 打开详情，日志复用只读全文；
+///    展开任务列表再走 `FieldPageActions` 打开详情；日志摘要进入全文，
+///    本人近三天已有日志可在全文页修改，窗口外只读；
 /// 4. **四格各自读取**：一格失败不影响其他格，失败给说明与重试，空结果与失败区分。
 ///
 /// 数据来自可注入的 [FieldHomeRepository]。生产入口已接入真实适配器；独立控件未注入时，默认实现
@@ -49,6 +50,11 @@ class FieldHomePage extends StatefulWidget {
   /// 圆形新建按钮可视圆（命中区在其外层，至少 48）。
   static const Key createTaskVisualKey = ValueKey<String>(
     'field-home-create-visual',
+  );
+
+  /// 独立待审核入口（铃铛）的稳定标识。
+  static const Key taskReviewBellKey = ValueKey<String>(
+    'field-home-task-review-bell',
   );
 
   /// 主页数据读取端口。`null` → 未连接真实后端，四格各自显示失败与重试。
@@ -221,7 +227,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
   void _openJournal(HomeJournalSummary journal) {
     final FieldPageActions? actions = _actions;
     if (actions == null) {
-      _reportActionUnavailable('日志只读全文');
+      _reportActionUnavailable('日志全文');
       return;
     }
     actions.openJournalDetail(journal.id);
@@ -233,6 +239,13 @@ class _FieldHomePageState extends State<FieldHomePage> {
     if (actions == null) return;
     actions.setJournalFace(JournalFace.journal);
     actions.goToBranch(FieldBranch.journal);
+  }
+
+  /// 待审核入口只调用外壳注入的动作；没有注入时入口保持禁用。
+  void _openTaskReviews() {
+    final Future<void> Function()? open = _actions?.openTaskReviews;
+    if (open == null) return;
+    unawaited(open());
   }
 
   /// 导航动作不可用时给一句普通用户能懂的话：不跳到别处，也不把本次点击当成已打开。
@@ -264,6 +277,7 @@ class _FieldHomePageState extends State<FieldHomePage> {
     // 把祖先标脏，触发 “setState() or markNeedsBuild() called during build”。
     // 放在框架内部后，通知只落在正在构建的那棵子树上，是框架允许的。
     final VoidCallback? createTask = _actions?.openTaskCreate;
+    final bool taskReviewEnabled = _actions?.openTaskReviews != null;
     return FieldPageFrame(
       // 首页明确例外：不再渲染完整 PageHeader，顶部 24px 空白操作区由
       // 页面自己提供；安全区、下拉刷新、可见性与生命周期仍由框架承载。
@@ -305,6 +319,13 @@ class _FieldHomePageState extends State<FieldHomePage> {
               ),
             ],
           ),
+          Positioned(
+            top: 0,
+            right: createTask == null ? 0 : _homeActionHitSize,
+            child: _HomeTaskReviewButton(
+              onPressed: taskReviewEnabled ? _openTaskReviews : null,
+            ),
+          ),
           if (createTask != null)
             Positioned(
               top: 0,
@@ -328,13 +349,13 @@ class _FieldHomePageState extends State<FieldHomePage> {
 const double _homeTopActionHeight = 24;
 
 /// 首页新建入口的触控命中边长（不随顶部留白收缩）。
-const double _homeCreateHitSize = 48;
+const double _homeActionHitSize = 48;
 
 /// 首页新建入口的可视小圆直径；完整落在 24px 留白内，不压四区内容。
-const double _homeCreateVisualSize = 24;
+const double _homeActionVisualSize = 24;
 
 /// 24px 可视圆内的加号视觉尺寸。
-const double _homeCreateGlyphSize = 16;
+const double _homeActionGlyphSize = 16;
 
 /// 首页专属的小圆形新建入口：24px 可视圆 + 48px 命中区。
 ///
@@ -356,8 +377,8 @@ class _HomeCreateButton extends StatelessWidget {
       child: Tooltip(
         message: '新建任务',
         child: SizedBox(
-          width: _homeCreateHitSize,
-          height: _homeCreateHitSize,
+          width: _homeActionHitSize,
+          height: _homeActionHitSize,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -377,12 +398,78 @@ class _HomeCreateButton extends StatelessWidget {
                   ),
                   child: const SizedBox(
                     key: FieldHomePage.createTaskVisualKey,
-                    width: _homeCreateVisualSize,
-                    height: _homeCreateVisualSize,
+                    width: _homeActionVisualSize,
+                    height: _homeActionVisualSize,
                     child: Center(
                       child: PaperIcon(
                         PaperGlyph.plus,
-                        size: _homeCreateGlyphSize,
+                        size: _homeActionGlyphSize,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 首页独立的待审核入口：24px 可视圆 + 48px 命中区。
+///
+/// 只呈现图标与动作，不在入口上加载或展示数量、状态或队列内容。外壳注入
+/// `openTaskReviews` 时可点击；未注入时保持可见但禁用，不跳转、不伪造页面。
+class _HomeTaskReviewButton extends StatelessWidget {
+  const _HomeTaskReviewButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final bool enabled = onPressed != null;
+
+    return Semantics(
+      key: FieldHomePage.taskReviewBellKey,
+      button: true,
+      enabled: enabled,
+      label: '待审核任务',
+      hint: enabled ? '打开待审核任务' : '当前不可用',
+      child: Tooltip(
+        message: enabled ? '待审核任务' : '待审核任务（暂不可用）',
+        child: SizedBox(
+          width: _homeActionHitSize,
+          height: _homeActionHitSize,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onPressed,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Material(
+                  color: colors.paper,
+                  elevation: enabled ? 1 : 0,
+                  shadowColor: colors.ink.withValues(alpha: 0.12),
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: colors.hairline,
+                      width: AppStroke.hair,
+                    ),
+                  ),
+                  child: SizedBox(
+                    width: _homeActionVisualSize,
+                    height: _homeActionVisualSize,
+                    child: Center(
+                      child: PaperIcon(
+                        PaperGlyph.bell,
+                        size: _homeActionGlyphSize,
+                        color: enabled
+                            ? null
+                            : colors.inkMuted.withValues(alpha: 0.55),
+                        fill: enabled ? null : colors.hairline,
                       ),
                     ),
                   ),
