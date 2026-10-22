@@ -2,7 +2,7 @@
 
 命名规则见 [procedure--spec-naming](specs/procedure--spec-naming/spec.md)。主规格按四类前缀组织：`backend--` 为业务表模块的完整合同，`standard--backend-` 为后端公共技术标准；前端按页面分工，流程与跨端约定独立。
 
-当前共 49 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端准入归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。两端共用的视觉标准统一归 [前端视觉标准](specs/standard--frontend-visual-style/spec.md)，员工端页眉与下拉刷新等交互归 [员工端统一交互](specs/frontend--design-language/spec.md)。
+当前共 48 份主规格，其中 11 份后端业务模块、7 份后端技术标准。登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端登录规则归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。两端共用的视觉标准统一归 [前端视觉标准](specs/standard--frontend-visual-style/spec.md)，员工端页眉与下拉刷新等交互归 [员工端统一交互](specs/frontend--design-language/spec.md)。
 
 本轮合并已统一权限至 backend--role-permission，报告至 backend--ai-report；旧裸名、重复权限及旧分析机制不再作为活动规格。原 frontend--field-task 已退役：全任务浏览归 frontend--field-calendar 的月周日视图，完整详情归 frontend--field-task-detail，日志入口另一面改为 frontend--field-personal-top-tasks。历史归档保持原样，当前规则以对应主规格为准。
 
@@ -16,7 +16,7 @@
 | [backend--task](specs/backend--task/spec.md) | 任务表的字段、四状态及上级审核合同：创建按起始层进入待审核或进行中，严格较高职位审核接受或驳回，创建者仅终止进行中任务；保留来源派生与起止时间约束，任务优先级概念与字段已废除；查询排序、完成率分子与分母口径已确认，进度以状态表达 |
 | [backend--task-user](specs/backend--task-user/spec.md) | 定义任务—用户关系这一张关联表的记录粒度、两端标识与多对多语义，并承载个人十大任务的展示顺序；后端已实现关联人读写、主页前十条、候选分页与个人名单读写，用户与组织事实复用共享模块 |
 | [backend--team](specs/backend--team/spec.md) | 定义团队这一张实体表的标识、名称与负责人，以及团队创建与负责人任命按团队权限判定的行为；团队归属一个部门，部门老总管理下属团队及负责人，团队长维护本团队成员 |
-| [backend--user](specs/backend--user/spec.md) | 用户模块：资料与人员生命周期，以及登录、密码、会话和登录失败防护；职位权限与管理端准入引用权限模块 |
+| [backend--user](specs/backend--user/spec.md) | 用户模块：资料与人员生命周期，以及登录、密码、会话和登录失败防护；职位权限与管理端登录规则引用权限模块 |
 | [backend--user-department](specs/backend--user-department/spec.md) | 定义用户—部门关系这一张关联表的两端标识和多对多归属，以独立记录支持同一用户加入多个部门 |
 | [backend--user-team](specs/backend--user-team/spec.md) | 定义用户—团队关系这一张关联表的用户与团队标识、多对多成员归属，以及团队长维护本人负责团队成员关系的行为；后端已实现成员维护与双向分页读取，用户与团队事实复用共享模块 |
 | [frontend--admin-goal](specs/frontend--admin-goal/spec.md) | 管理端目标管理页：公司十大目标展示配置与未结束目标池两个列区，独立保存有序配置，并提供新建、编辑与归档 |
@@ -24,9 +24,8 @@
 | [frontend--admin-home](specs/frontend--admin-home/spec.md) | 管理员登录后的首页与统计信息：展示在岗人数、部门数、团队数、目标数与绿墙五项真实计数，只在读取时跨来源聚合；个人「我的」页统计按当前自然月口径独立计算 |
 | [frontend--admin-organization](specs/frontend--admin-organization/spec.md) | 管理端组织架构页按部门、下属团队、负责人及成员呈现树形关系 |
 | [frontend--admin-personnel](specs/frontend--admin-personnel/spec.md) | 管理端人员管理页面保留列表与人员生命周期入口，用户资料与服务端权限来自 backend--user；不再展示、录入或编辑职称，不建立职业序列或晋升通道结构 |
-| [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，导航按业务闭环组织并含目标管理入口；登录时允许管理员、创始人、部门老总及团队长通过后端职位准入，员工不能进入 |
+| [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，保留目标管理入口，移除 Web 任务管理；Web 名义上服务管理员，登录不按职位拦截，资源操作仍按权限矩阵判定 |
 | [frontend--admin-system](specs/frontend--admin-system/spec.md) | 管理端现有 /system 系统信息页：列出运行平台、构建模式与渲染器信息，并可返回首页 |
-| [frontend--admin-task](specs/frontend--admin-task/spec.md) | 管理端任务页面提供完整增删改查及两端一致的来源判定；公司十大任务手选配置已退役，员工首页右上自动读取本人即将到期任务 |
 | [frontend--client-entrypoints](specs/frontend--client-entrypoints/spec.md) | Flutter 双入口与共享目录边界，以及管理端 release 构建、首屏传输预算和冷暖浏览器加载验收 |
 | [frontend--design-language](specs/frontend--design-language/spec.md) | 员工端跨页面共用的呈现与交互约定 |
 | [frontend--field-ai](specs/frontend--field-ai/spec.md) | 员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；各板块默认原文摘要，独立展开或收起，全文采用统一阅读层级 |
