@@ -215,7 +215,7 @@ class _DayTaskListState extends State<_DayTaskList> {
 
 /// 一条该日任务：名称、状态、起止日期、创建人/关联者 + 详情入口。
 ///
-/// 卡片随内容自然增高，标题保持单行自动滚动，不压扁；人员信息缺什么就显示
+/// 卡片随内容自然增高，标题最多两行静态省略，不压扁；人员信息缺什么就显示
 /// 「未提供」，不用假姓名填充。
 class _DayTaskCard extends StatelessWidget {
   const _DayTaskCard({required this.task, required this.onOpenTask});

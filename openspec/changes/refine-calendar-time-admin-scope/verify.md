@@ -25,7 +25,7 @@
 | 管理端构建 | `flutter build web --no-pub -t lib/main_admin.dart --base-href=/admins/` | Built build/web，退出码 0；Wasm dry-run 信息非构建失败 |
 | Maven 全套 | 在 `pandora_server` 执行 `mvnw.cmd test`；`PANDORA_MYSQL_TEST=true`，`AI_REAL_MODEL_TEST=false` | Tests run 778、Failures 0、Errors 0、Skipped 1；即 777 实际通过，BUILD SUCCESS |
 | 认证/矩阵定向 | `mvnw.cmd -q -Dtest=AuthServiceTest,AuthControllerTest,PermissionEvaluatorTest test` | 23 通过、0 失败、0 跳过 |
-| 新增日期/时分与 API | 创建、详情、日期、时分及 API 定向；详情读取再只改日期后编辑/重提 | 151 通过；另有完整业务墙钟 API 3 通过；保留 09:15/10:29，不重复偏移 |
+| 新增日期/时分与 API | 创建、详情、日期、时分及 API 定向；详情读取再只改日期后编辑/重提 | 151 通过；另有完整业务墙钟 API 3 通过；保留 09:15/18:45，不重复偏移 |
 | 日历/共享交互 | `test/field/calendar`、`test/api_field/calendar_api_test.dart`、共享 pull_to_refresh/overflow 套件 | 255 通过；纵向滚动、起点刷新、横向阈值均验证 |
 | OpenSpec | `openspec validate refine-calendar-time-admin-scope --strict`；`openspec validate --specs --strict --json` | change valid；48 主规格通过、0 失败 |
 | 映射与边界 | 103 行实际测试定位检查；`git diff --check`；契约/依赖/迁移路径 diff | 无缺失定位、无空白错误；OpenAPI/generated、依赖、数据库迁移未变 |
@@ -68,6 +68,12 @@ MySQL 验证使用现有 SSH 连接的一次性专属 schema 和临时账号，�
 最终运行日志在本工作树 `.cache/final-full-flutter.log` 与 `.cache/final-full-analyze.log`；局部证据在 `.cache/compact-picker-evidence.md`、`.cache/week-reference-followup/evidence.md`。截图位于 `.cache/compact-picker-screenshots/` 与 `.cache/week-reference-followup/`。测试环境进程内清空 HTTP(S) 代理，localhost 直连。
 
 本轮新增差异仅包含 Flutter、相关测试和 OpenSpec；后端、OpenAPI/generated、依赖、迁移未改，因此未重复后端套件，未访问数据库/SSH/Jenkins或部署。此前后端外部真实模型人工验收未启用的限制仍保留。当前功能与前端回归完成，change 不归档。
+
+## PR 前文档收口
+
+独立自查未发现功能阻塞，另运行 51 项定向测试及全项目分析通过。清退已获用户明确答复、且旧默认与最终全天区行为相反的 Q2，仅删除该问题及同步数量；其他问题不改写。清理首页/个人十大任务对已退役 Web 任务管理的失效引用，并修正时分、静态标题和小时刻度注释；没有改变运行逻辑或新增场景。
+
+主规格已先行同步，因此当前 change 校验 valid 但仍输出 archive 的 ADDED-already-exists INFO。后续归档时必须先核对主规格与 delta 一致，再使用 `--skip-specs`，避免重复应用已同步内容；本次只开待审 PR，不运行归档。外部模型人工验收的既有 FAIL 门禁继续如实保留。
 
 ## Overall Decision
 
