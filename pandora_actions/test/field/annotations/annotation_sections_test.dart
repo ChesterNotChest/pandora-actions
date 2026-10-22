@@ -91,6 +91,27 @@ void main() {
   Widget host(Widget child) => MaterialApp(
     home: Scaffold(body: SingleChildScrollView(child: child)),
   );
+  testWidgets('超过旧2000上限的评论仍可正常发表', (tester) async {
+    final repo = FakeAnnotations();
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.task,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final body = List.filled(2001, 'a').join();
+    await tester.enterText(find.byType(TextField), body);
+    await tester.pump();
+    await tester.ensureVisible(find.text('发表评论'));
+    await tester.tap(find.text('发表评论'));
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(repo.rows.single.body, body);
+  });
   testWidgets('提交在途禁止再次发表或编辑输入', (tester) async {
     final repo = _PendingAnnotations();
     await tester.pumpWidget(

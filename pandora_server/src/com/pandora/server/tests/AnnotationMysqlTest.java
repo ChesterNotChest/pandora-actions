@@ -50,7 +50,34 @@ class AnnotationMysqlTest {
         assertEquals(code, assertThrows(BusinessException.class, action::run).status());
     }
     private TagView tag(PermissionEvaluator.UserFact founder, String name) {
-        return tags.create(founder, new TagWrite(name, "#12abEF"));
+        return tags.create(founder, new TagWrite(name + "-" + UUID.randomUUID(), "#12abEF"));
+    }
+    @Test void namesAreUniqueOnCreateAndRenameAndReusableAfterDeletion() {
+        var founder = users.create(Role.FOUNDER);
+        String name = "唯一-" + UUID.randomUUID();
+        var a = tags.create(founder, new TagWrite("  " + name + "  ", "#FFFFFF"));
+        code(409, () -> tags.create(founder, new TagWrite(name, "#000000")));
+        var b = tag(founder, "其他");
+        code(409, () -> tags.edit(founder, b.tagId(), new TagWrite(name, "#000000")));
+        assertEquals(name, tags.edit(founder, a.tagId(), new TagWrite(name, "#123456")).content());
+        tags.delete(founder, a.tagId());
+        assertNotNull(tags.create(founder, new TagWrite(name, "#000000")));
+    }
+    @Test void concurrentDuplicateNamesHaveExactlyOneWinner() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        String name = "并发同名-" + UUID.randomUUID();
+        var pool = Executors.newFixedThreadPool(2);
+        var gate = new CountDownLatch(1);
+        Callable<Integer> create = () -> {
+            assertTrue(gate.await(5, TimeUnit.SECONDS));
+            try { tags.create(founder, new TagWrite(name, "#FFFFFF")); return 201; }
+            catch (BusinessException failure) { return failure.status(); }
+        };
+        try {
+            var a = pool.submit(create); var b = pool.submit(create); gate.countDown();
+            assertEquals(List.of(201,409), java.util.stream.Stream.of(a.get(15,TimeUnit.SECONDS), b.get(15,TimeUnit.SECONDS)).sorted().toList());
+            assertEquals(1, jdbc.queryForObject("select count(*) from tag where content=? and disabled=false", Integer.class, name));
+        } finally { pool.shutdownNow(); }
     }
     @Test void commentsOnlyAuthorMayDeleteEvenForAdministratorsAndFounders() {
         var owner = users.create(Role.EMPLOYEE);
@@ -73,12 +100,12 @@ class AnnotationMysqlTest {
         var peer = users.create(Role.EMPLOYEE);
         long id = journal(owner);
         code(400, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, " \n")));
-        code(400, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "a".repeat(2001))));
+        code(400, () -> comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "a".repeat(1000001))));
         code(403, () -> comments.create(peer, new CommentWrite(TargetType.JOURNAL, id, "不允许")));
         code(403, () -> comments.page(peer, TargetType.JOURNAL, id, 0, 20));
         code(400, () -> comments.page(owner, TargetType.JOURNAL, id, -1, 20));
         code(400, () -> comments.page(owner, TargetType.JOURNAL, id, 0, 101));
-        var a = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "a".repeat(2000)));
+        var a = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "a".repeat(1000000)));
         var b = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "第二条"));
         jdbc.update("update comment set created_at='2026-10-22 00:00:00.000' where target_type='JOURNAL' and target_id=?", id);
         assertEquals(a.commentId(), comments.page(owner, TargetType.JOURNAL, id, 0, 1).items().get(0).commentId());
@@ -125,10 +152,11 @@ class AnnotationMysqlTest {
             code(403, () -> tags.edit(actor, created.tagId(), new TagWrite("改名", "#FFFFFF")));
             code(403, () -> tags.delete(actor, created.tagId()));
         }
-        code(400, () -> tags.create(founder, new TagWrite("a".repeat(51), "#FFFFFF")));
+        code(400, () -> tags.create(founder, new TagWrite("a".repeat(1000001), "#FFFFFF")));
         code(400, () -> tags.create(founder, new TagWrite("a", "#FFFFFFFF")));
         code(400, () -> tags.create(founder, new TagWrite("a", "red")));
-        assertNotNull(tags.create(founder, new TagWrite("a".repeat(50), "#000000")));
+        String longName = UUID.randomUUID() + "a".repeat(1000000 - 36);
+        assertNotNull(tags.create(founder, new TagWrite(longName, "#000000")));
     }
     @Test void realHttpAuthenticationValidationAndAuthorOwnership() throws Exception {
         var owner = users.create(Role.EMPLOYEE); long id = journal(owner);
@@ -169,7 +197,7 @@ class AnnotationMysqlTest {
         tags.mark(owner, TargetType.TASK, task, b.tagId(), true);
         assertEquals(List.of(b), tasks.detail(owner.id(), task).tags());
         assertEquals(List.of(b), tasks.list(owner.id(), null, name, null, null, 0, 20).items().get(0).tags());
-        var changed = tags.edit(founder, b.tagId(), new TagWrite("投影已更新", "#112233"));
+        var changed = tags.edit(founder, b.tagId(), new TagWrite("投影已更新-" + UUID.randomUUID(), "#112233"));
         assertEquals(List.of(changed), tasks.detail(owner.id(), task).tags());
     }
     @Test void selectionOrderSurvivesRetriesRemovalReadditionAndDefinitionChanges() {

@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 public class Tag {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "tag_id") private Long id;
-    @Column(nullable = false, length = 200) private String content;
+    @Column(nullable = false, columnDefinition = "LONGTEXT") private String content;
     @Column(name = "color_tag_HEX", nullable = false, length = 7) private String colorTagHex;
     @Column(nullable = false) private boolean disabled;
     protected Tag() { }

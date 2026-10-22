@@ -8,7 +8,7 @@ import java.time.Instant;
 public class Comment {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "comment_id") private Long id;
-    @Column(nullable = false, columnDefinition = "TEXT") private String comment;
+    @Column(nullable = false, columnDefinition = "LONGTEXT") private String comment;
     @Enumerated(EnumType.STRING) @Column(name = "target_type", nullable = false, length = 16)
     private TargetType targetType;
     @Column(name = "target_id", nullable = false) private long targetId;

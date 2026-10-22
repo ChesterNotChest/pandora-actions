@@ -29,7 +29,7 @@ public class CommentService {
     @Transactional
     public CommentView create(PermissionEvaluator.UserFact actor, CommentWrite request) {
         String body = request.comment() == null ? "" : request.comment().strip();
-        if (body.isBlank() || body.length() > 2000) throw BusinessException.invalid("comment", "评论须为 1 至 2000 字符");
+        if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");
         targets.require(actor, request.targetType(), request.targetId(), false, true);
         Comment comment = comments.save(new Comment(body, request.targetType(), request.targetId(), actor.id(), time.now()));
         return view(comment, actor.id(), comments.authorNames(List.of(actor.id())));

@@ -92,7 +92,9 @@ class _CommentSectionState extends State<CommentSection> {
   Future<void> _publish() async {
     final repo = _repository;
     final body = _input.text.trim();
-    if (repo == null || _writing || body.isEmpty || body.length > 2000) return;
+    if (repo == null || _writing || body.isEmpty || body.length > 1000000) {
+      return;
+    }
     final generation = _resourceEpoch;
     setState(() {
       _writing = true;
@@ -215,8 +217,10 @@ class _CommentSectionState extends State<CommentSection> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: '写评论',
-                counterText: '${_input.text.length}/2000',
-                errorText: _input.text.length > 2000 ? '评论最多 2000 字符' : null,
+                counterText: '${_input.text.length}/1000000',
+                errorText: _input.text.length > 1000000
+                    ? '评论最多 1000000 字符'
+                    : null,
               ),
             ),
             Align(
@@ -225,7 +229,7 @@ class _CommentSectionState extends State<CommentSection> {
                 onPressed:
                     _writing ||
                         _input.text.trim().isEmpty ||
-                        _input.text.trim().length > 2000
+                        _input.text.trim().length > 1000000
                     ? null
                     : _publish,
                 child: Text(_writing ? '提交中…' : '发表评论'),

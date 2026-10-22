@@ -10,6 +10,33 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 先迁移已发布 V26 并写旧数据，再验证新增迁移，不以空库成功替代升级证据。 */
 @EnabledIfEnvironmentVariable(named="PANDORA_MYSQL_TEST", matches="true")
 class AnnotationMigrationMysqlTest {
+    @Test void existingDuplicateNamesBlockUpgradeWithoutChangingTags() throws Exception {
+        String schema = "pandora_test_annotation_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        assertTrue(schema.matches("pandora_test_annotation_upgrade_[a-f0-9]{32}"));
+        String host = System.getenv().getOrDefault("DB_HOST", "localhost");
+        String port = System.getenv().getOrDefault("DB_PORT", "3306");
+        String user = System.getenv().getOrDefault("DB_USER", "root");
+        String password = System.getenv().getOrDefault("DB_PASSWORD", "");
+        String server = "jdbc:mysql://" + host + ":" + port + "/";
+        String options = "?sslMode=DISABLED&allowPublicKeyRetrieval=true";
+        try (Connection admin = DriverManager.getConnection(server + options, user, password);
+             Statement statement = admin.createStatement()) {
+            statement.execute("create database " + schema + " character set utf8mb4");
+            String url = server + schema + options;
+            try {
+                Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration").target("28").load().migrate();
+                try (Connection connection = DriverManager.getConnection(url,user,password); Statement sql = connection.createStatement()) {
+                    sql.executeUpdate("insert into tag(content,color_tag_HEX,disabled) values('duplicate','#112233',false),('duplicate','#445566',false)");
+                }
+                assertThrows(org.flywaydb.core.api.FlywayException.class,
+                        () -> Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration").load().migrate());
+                try (Connection connection = DriverManager.getConnection(url,user,password); Statement sql = connection.createStatement();
+                     ResultSet rows = sql.executeQuery("select count(*) from tag where content='duplicate' and disabled=false")) {
+                    assertTrue(rows.next()); assertEquals(2, rows.getInt(1));
+                }
+            } finally { statement.execute("drop database " + schema); }
+        }
+    }
     @Test void upgradeFromV26PreservesTaskAndJournal() throws Exception {
         String schema = "pandora_test_annotation_upgrade_" + UUID.randomUUID().toString().replace("-", "");
         assertTrue(schema.matches("pandora_test_annotation_upgrade_[a-f0-9]{32}"));

@@ -22,13 +22,17 @@ public class TagService {
     @Transactional
     public TagView create(PermissionEvaluator.UserFact actor, TagWrite request) {
         founder(actor); TagWrite clean = validate(request);
-        return TagView.of(tags.save(new Tag(clean.content(), clean.colorTagHex())));
+        try { return TagView.of(tags.save(new Tag(clean.content(), clean.colorTagHex()))); }
+        catch (org.springframework.dao.DataIntegrityViolationException failure) { throw duplicate(failure); }
     }
     @Transactional
     public TagView edit(PermissionEvaluator.UserFact actor, long id, TagWrite request) {
         founder(actor); TagWrite clean = validate(request);
         Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
-        tag.edit(clean.content(), clean.colorTagHex()); return TagView.of(tag);
+        tag.edit(clean.content(), clean.colorTagHex());
+        try { tags.flush(); }
+        catch (org.springframework.dao.DataIntegrityViolationException failure) { throw duplicate(failure); }
+        return TagView.of(tag);
     }
     @Transactional
     public void delete(PermissionEvaluator.UserFact actor, long id) {
@@ -63,12 +67,20 @@ public class TagService {
         } else if (!add && existing != null) existing.disable();
         return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
     }
+    private static BusinessException duplicate(org.springframework.dao.DataIntegrityViolationException failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.sql.SQLException sql && sql.getErrorCode() == 1062
+                    && sql.getMessage().contains("uq_tag_active_name"))
+                return new BusinessException("STATE_CONFLICT", 409, "标签名称已存在", Map.of("content", "标签名称已存在"));
+        }
+        throw failure;
+    }
     private static void founder(PermissionEvaluator.UserFact actor) {
         if (actor.role() != Role.FOUNDER) throw BusinessException.forbidden();
     }
     private static TagWrite validate(TagWrite request) {
         String name = request.content() == null ? "" : request.content().strip();
-        if (name.isBlank() || name.length() > 50) throw BusinessException.invalid("content", "标签名称须为 1 至 50 字符");
+        if (name.isBlank() || name.length() > 1000000) throw BusinessException.invalid("content", "标签名称须为 1 至 1000000 字符");
         if (request.colorTagHex() == null || !request.colorTagHex().matches("#[0-9a-fA-F]{6}"))
             throw BusinessException.invalid("colorTagHex", "颜色须采用 #RRGGBB 格式");
         return new TagWrite(name, request.colorTagHex().toUpperCase(Locale.ROOT));

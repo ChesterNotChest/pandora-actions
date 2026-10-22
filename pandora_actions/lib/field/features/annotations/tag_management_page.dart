@@ -194,9 +194,9 @@ class _TagEditorState extends State<_TagEditor> {
   Future<void> _save() async {
     if (_busy) return;
     if (_name.text.trim().isEmpty ||
-        _name.text.trim().length > 50 ||
+        _name.text.trim().length > 1000000 ||
         !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(_hex.text)) {
-      setState(() => _error = '名称须为 1 至 50 字符，颜色采用 #RRGGBB。');
+      setState(() => _error = '名称须为 1 至 1000000 字符，颜色采用 #RRGGBB。');
       return;
     }
     setState(() {
@@ -251,7 +251,7 @@ class _TagEditorState extends State<_TagEditor> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: '标签名称',
-                counterText: '${_name.text.length}/50',
+                counterText: '${_name.text.length}/1000000',
               ),
             ),
             TextField(

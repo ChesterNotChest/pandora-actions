@@ -10,7 +10,8 @@ import java.util.*;
 public class TagRepository {
     private final EntityManager em;
     public TagRepository(EntityManager em) { this.em = em; }
-    public Tag save(Tag tag) { em.persist(tag); return tag; }
+    public Tag save(Tag tag) { em.persist(tag); em.flush(); return tag; }
+    public void flush() { em.flush(); }
     public Optional<Tag> lock(long id) {
         Tag tag = lockedTag(id);
         if (tag != null) em.detach(tag);

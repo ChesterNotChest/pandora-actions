@@ -7,7 +7,9 @@
 ## Requirements
 
 ### Requirement: 标签定义与 HEX 颜色持久化
-系统 SHALL 新增 `tag` 表，至少保存 `tag_id`、`content`、`color_tag_HEX` 及逻辑删除标志。名称 SHALL 去除首尾空白后非空且不超过 50 个 UTF-16 码元；颜色 SHALL 接受 `#RRGGBB` 格式并统一返回大写 HEX，不把透明度写入该值。标签 SHALL 在当前公司共用，不按作者建立私有标签，不新增租户参数。
+系统 SHALL 新增 `tag` 表，至少保存 `tag_id`、`content`、`color_tag_HEX` 及逻辑删除标志。名称 SHALL 去除首尾空白后非空且不超过 1000000 个 UTF-16 码元；颜色 SHALL 接受 `#RRGGBB` 格式并统一返回大写 HEX，不把透明度写入该值。标签 SHALL 在当前公司共用，不按作者建立私有标签，不新增租户参数。
+
+有效标签名称 SHALL 在去除首尾空白后按完整 Unicode 文本精确比较且保持公司内唯一，区分大小写，不进行大小写或全半角归一；已删除名称可复用。创建及改名 SHALL 在名称冲突时返回 `STATE_CONFLICT`（409），不修改原定义及关系；更新自身同名合法。数据库 SHALL 通过完整名称 SHA-256 唯一键阻止并发重复，哈希碰撞亦保守拒绝，不使用名称前缀判重。既有有效同名记录 SHALL 阻止升级，禁止静默合并、删除或改名。
 
 #### Scenario: 自选颜色
 - **WHEN** 创始人创建名称合法、颜色为 `#12abEF` 的标签
@@ -16,6 +18,14 @@
 #### Scenario: 非法颜色
 - **WHEN** 输入颜色名、缺少井号、非法十六进制或带透明度的八位 HEX
 - **THEN** 返回 `VALIDATION_FAILED` 且不改变标签
+
+#### Scenario: 创建和改名不得同名
+- **WHEN** 创建或改名为另一有效标签去除首尾空白后的同一名称
+- **THEN** 返回 409，原标签及标记不变；同时创建同名标签最多一个成功
+
+#### Scenario: 自身改色和已删除名称复用
+- **WHEN** 标签保持自身名称只改色，或创建名称与已删除标签相同的新标签
+- **THEN** 请求成功，且不恢复已删除定义或旧标记
 
 ### Requirement: 只有创始人管理标签定义
 系统 SHALL 仅允许有效职位为 `FOUNDER` 的用户创建、编辑、删除标签；管理员 SHALL NOT 因与创始人层级相同而获得管理权。所有已登录用户 SHALL 可以分页列举未删除标签供选择。接口 SHALL 为 `GET/POST /api/tags`、`PUT/DELETE /api/tags/{tagId}`；分页使用 page、size，默认 20、最大 100，按 tag_id 升序返回，不增加搜索或统计接口。
