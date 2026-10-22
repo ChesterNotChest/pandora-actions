@@ -31,7 +31,7 @@ public class AuthSession {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    /** 签发通道；管理端通道每次请求都要按当前职位复核准入。 */
+    /** 签发通道；只用于凭据隔离，管理端通道不按职位复核。 */
     @Enumerated(EnumType.STRING)
     @Column(name = "channel", nullable = false, length = 16)
     private AuthChannel channel;

@@ -129,6 +129,7 @@ Future<void> pumpCalendarPage(
   RecordingPageActions? recorder,
   bool visible = true,
   bool disableAnimations = false,
+  double textScale = 1,
   Size size = const Size(500, 1400),
   DateTime? businessToday,
 }) async {
@@ -156,12 +157,16 @@ Future<void> pumpCalendarPage(
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
-      builder: disableAnimations
-          ? (BuildContext context, Widget? child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: true),
-              child: child!,
-            )
-          : null,
+      builder: (BuildContext context, Widget? child) {
+        MediaQueryData data = MediaQuery.of(context);
+        if (textScale != 1) {
+          data = data.copyWith(textScaler: TextScaler.linear(textScale));
+        }
+        if (disableAnimations) {
+          data = data.copyWith(disableAnimations: true);
+        }
+        return MediaQuery(data: data, child: child!);
+      },
       home: page,
     ),
   );

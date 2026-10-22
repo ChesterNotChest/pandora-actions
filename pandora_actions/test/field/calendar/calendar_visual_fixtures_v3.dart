@@ -8,6 +8,77 @@ import 'calendar_test_support.dart';
 import 'calendar_visual_support.dart';
 
 DateTime _d(int month, int day) => visualDate(2026, month, day);
+DateTime _at(int month, int day, int hour, [int minute = 0]) =>
+    DateTime.utc(2026, month, day, hour, minute);
+
+/// 周时间网格视觉基线：早班初始定位、09:15 正常片段、同日重叠、
+/// 跨日午夜切段、日终零时长与长名称块内换行。
+List<CalendarTask> weekTimeV3Tasks() {
+  return <CalendarTask>[
+    calendarTask(
+      'wt-early',
+      '早班巡检',
+      _at(10, 12, 5, 30),
+      end: _at(10, 12, 6, 15),
+      status: TaskStatus.ongoing,
+      createdAt: _d(10, 1),
+    ),
+    calendarTask(
+      'wt-normal',
+      '上午需求评审与方案确认',
+      _at(10, 15, 9, 15),
+      end: _at(10, 15, 10, 45),
+      status: TaskStatus.pendingReview,
+      createdAt: _d(10, 2),
+    ),
+    calendarTask(
+      'wt-overlap-a',
+      '客户方案确认',
+      _at(10, 14, 9, 45),
+      end: _at(10, 14, 11, 15),
+      status: TaskStatus.pendingReview,
+      createdAt: _d(10, 3),
+    ),
+    calendarTask(
+      'wt-overlap-b',
+      '回归测试',
+      _at(10, 14, 10),
+      end: _at(10, 14, 10, 45),
+      status: TaskStatus.rejected,
+      createdAt: _d(10, 4),
+    ),
+    calendarTask(
+      'wt-long',
+      '季度复盘：跨部门协作与交付节奏的完整回顾以及下一阶段改进计划',
+      _at(10, 15, 6, 30),
+      end: _at(10, 15, 8, 30),
+      status: TaskStatus.ongoing,
+      createdAt: _d(10, 5),
+    ),
+    calendarTask(
+      'wt-late',
+      '日终零时长标记',
+      _at(10, 14, 23, 59),
+      status: TaskStatus.closed,
+      createdAt: _d(10, 7),
+    ),
+  ];
+}
+
+/// 周时间网格的跨日场景：在基础夹具上增加一条周二 22:00 → 周三 02:30 的任务。
+///
+/// 单独成组，避免周一 00:00 的跨日片段把基础截图的初始滚动拉到 00:00。
+List<CalendarTask> weekCrossDayV3Tasks() => <CalendarTask>[
+  ...weekTimeV3Tasks(),
+  calendarTask(
+    'wt-cross',
+    '夜间发布值守',
+    _at(10, 13, 22),
+    end: _at(10, 14, 2, 30),
+    status: TaskStatus.rejected,
+    createdAt: _d(10, 6),
+  ),
+];
 
 /// 月视图基线：连续跨天条、跨周分段、每格最多 3 行 + 省略号。
 ///

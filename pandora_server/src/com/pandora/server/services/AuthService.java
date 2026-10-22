@@ -28,11 +28,12 @@ import java.util.Optional;
  * <p>先问防护、再比对凭据。反过来的话，持有一个正确口令就能穿过防护继续
  * 试探别的账号。被防护挡下的尝试继续计入失败。
  *
- * <h2>管理端准入只在校验之后</h2>
+ * <h2>管理端准入不按职位拦截</h2>
  *
- * <p>凭据不过返回统一 401，不提前进入职位判定；凭据通过但职位不够返回带
- * {@code adminAdmission=DENIED} 标记的 403。管理端通道的每次请求都按用户
- * <b>当前</b>职位重新核验，职位降级立即生效；员工端通道不受影响。
+ * <p>凭据、账号有效性与既有登录限制通过后，任何职位都签发管理端通道会话，
+ * 并在登录/当前会话响应中给出 {@code adminAdmission=GRANTED}。管理端通道的
+ * 后续请求只校验会话与通道，不按当前职位复核，也不因职位变化撤销会话；
+ * 资源操作仍由权限矩阵按当前职位判定。员工端通道不受影响。
  */
 @Service
 public class AuthService {
@@ -66,7 +67,9 @@ public class AuthService {
     }
 
     /**
-     * 管理端登录：凭据通过后再做职位准入。
+     * 管理端登录：与员工端共用凭据校验，通过后签发管理端通道会话。
+     *
+     * <p>不按职位准入：员工凭有效凭据同样取得管理端会话与 GRANTED 结论。
      */
     @Transactional
     public AuthDtos.LoginResult loginAdminConsole(String username, String password, String source) {
@@ -95,12 +98,6 @@ public class AuthService {
             throw fail(source, account);
         }
 
-        if (adminConsole && (user.getPosition() == null
-                || !user.getPosition().mayEnterAdminConsole())) {
-            metrics.record(AuthMetrics.Event.ADMISSION_DENIED, source, account, null);
-            throw BusinessException.adminAdmissionDenied("没有进入管理端的资格");
-        }
-
         if (users.passwordNeedsUpgrade(user)) {
             // 提高工作因子后的一次性重算：用的是本次登录提供的明文。
             user = users.saveWithPassword(user, password);
@@ -124,7 +121,7 @@ public class AuthService {
     /**
      * 校验当前会话并返回当前身份。
      *
-     * @param adminConsole 是否要求管理端通道与当前职位准入
+     * @param adminConsole 是否要求管理端通道（不按职位复核）
      */
     @Transactional(readOnly = true)
     public AuthDtos.SessionInfo currentSession(String authorization, boolean adminConsole) {
@@ -138,16 +135,12 @@ public class AuthService {
     /**
      * 供共享 {@code CurrentActorPort} 使用的当前操作者标识。
      *
-     * <p>管理端通道在这里按当前职位复核准入；员工端通道不因为职位变化失活。
+     * <p>管理端会话只校验会话本身，不按当前职位复核；职位变化不会使会话失效。
      */
     @Transactional(readOnly = true)
     public long currentActorId(String authorization) {
         AuthSession session = sessions.resolve(authorization).orElseThrow(AuthService::unauthenticated);
         User user = activeUser(session.getUserId());
-        if (session.getChannel() == AuthChannel.ADMIN
-                && (user.getPosition() == null || !user.getPosition().mayEnterAdminConsole())) {
-            throw BusinessException.adminAdmissionDenied();
-        }
         return user.getId();
     }
 
@@ -163,12 +156,9 @@ public class AuthService {
     private Authenticated requireAuthenticated(String authorization, boolean adminConsole) {
         AuthSession session = sessions.resolve(authorization).orElseThrow(AuthService::unauthenticated);
         User user = activeUser(session.getUserId());
-        if (adminConsole) {
-            if (session.getChannel() != AuthChannel.ADMIN
-                    || user.getPosition() == null
-                    || !user.getPosition().mayEnterAdminConsole()) {
-                throw BusinessException.adminAdmissionDenied();
-            }
+        if (adminConsole && session.getChannel() != AuthChannel.ADMIN) {
+            // 员工端令牌不能冒充管理端通道；这是通道隔离，不是职位准入。
+            throw BusinessException.adminAdmissionDenied();
         }
         return new Authenticated(user, session);
     }

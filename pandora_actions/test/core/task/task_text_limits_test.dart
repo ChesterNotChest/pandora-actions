@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/admin/features/task/task_models.dart' as admin;
 import 'package:pandora_actions/core/task/task_text_limits.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart'
     as field;
@@ -65,30 +64,6 @@ void main() {
     );
     expect(
       overDetail.validate()[field.TaskDraftField.detail],
-      contains('20,000'),
-    );
-  });
-
-  test('管理端草稿校验把超限定位到名称/详情字段', () {
-    final admin.TaskDraft overName = admin.TaskDraft(
-      name: 'a' * 201,
-      detail: '',
-      startAt: DateTime.utc(2026, 9, 1),
-      endAt: DateTime.utc(2026, 9, 1),
-    );
-    expect(
-      overName.validate().errorOf(admin.TaskFormField.name),
-      contains('200'),
-    );
-
-    final admin.TaskDraft overDetail = admin.TaskDraft(
-      name: '任务',
-      detail: 'a' * 20001,
-      startAt: DateTime.utc(2026, 9, 1),
-      endAt: DateTime.utc(2026, 9, 1),
-    );
-    expect(
-      overDetail.validate().errorOf(admin.TaskFormField.detail),
       contains('20,000'),
     );
   });

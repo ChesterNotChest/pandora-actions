@@ -1,0 +1,40 @@
+# frontend--field-task-detail 测试覆盖
+
+规格：[spec.md](spec.md)
+
+本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与本轮运行结果。
+
+## 当前场景映射
+
+| Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
+|---|---|---|---|---|
+| 新建任务表单以整合日期时间弹窗选择起止 | 新建任务在同一弹窗选择日期与时分 | 已覆盖 | [paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_opensOneDialogWithSummaryCalendarAndTwoCompactWheels<br>[paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_confirmCommitsDateAndMinuteTogether_andPreservesUtc<br>[task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_usesDateAndTimePickers_andSubmitsSelectedMinutes | 同一弹窗同时存在摘要、日历、24 小时双轮；两列实际高度 50，分钟 00–59，邻项可见；选满 14:30 后一次写回并随创建请求提交，秒以下清零。 |
+| 新建任务表单以整合日期时间弹窗选择起止 | 取消整次日期时间选择 | 已覆盖 | [task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_cancelDateOrTime_keepsDraft<br>[paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_cancelAfterEditing_keepsOriginalValue | 改动日期与双轮后取消，字段和草稿都没有半次写回；再次打开仍从草稿值开始。 |
+| 新建任务表单以整合日期时间弹窗选择起止 | 开始与截止分别使用同一个整合弹窗 | 已覆盖 | [task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_integratedDialog_selectionIsScopedPerField | 两个入口分别打开同结构弹窗，带各自初值；确认一个只改对应字段。 |
+| 新建任务表单以整合日期时间弹窗选择起止 | 无自由文本且提交中不可改 | 已覆盖 | [task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_timeEntryIsReadOnly_andDisabledWhileSubmitting<br>[paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_disabledDoesNotOpenDialogOrWriteBack<br>[paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_disabledWhileDialogOpen_doesNotWriteBack | 弹窗内无 TextField、不弹键盘、无旋转表盘；字段只读；请求未完成时入口禁用且点按不打开弹窗；弹窗等待期间失活也不写回。 |
+| 整合日期时间弹窗的紧凑布局 | 紧凑双轮保留当前行与邻项 | 已覆盖 | [paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_opensOneDialogWithSummaryCalendarAndTwoCompactWheels<br>[paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_wheelDragsVertically_withOneMinuteGranularity<br>[paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_hourAndMinuteEndpoints_stayIn24HourRange | 两列滚轮实际高度 50；当前值高亮；上一项 13/29 与下一项 15/31 都露出；上下各 10 高渐变遮罩渐隐且不拦截触摸；拖动可逐分钟改变；23:59 边界不越界。 |
+| 整合日期时间弹窗的紧凑布局 | 六周月份与大字号不遮挡确定按钮 | 已覆盖 | [paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_sixWeekMonthAtTextScale13_keepsConfirmVisibleAndWheels50<br>[date_editor_visual_test.dart](../../../pandora_actions/test/field/task_detail/date_editor_visual_test.dart)::APP 六周月份 1.3 倍字号仍保留确定按钮与 50px 双轮截图 | 2026 年 8 月六周、1.3 倍文字与 390×844 下取消/确定仍在视口内；双轮高度仍为 50；另有 330×560 滚动回归确保按钮可见。 |
+| 整合日期时间弹窗的年份浏览 | 远年跳转与取消不提交 | 已覆盖 | [paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_yearJump2026To2036_respectsBounds_andCancelKeepsValue | 月份标题可点开 YearPicker；2026→2036 仅切换浏览月份，取消后字段仍为 2026-09-10 14:30。 |
+| 整合日期时间弹窗的年份浏览 | 年份浏览受首末日期约束 | 已覆盖 | [paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_yearJump2026To2036_respectsBounds_andCancelKeepsValue | 自定义 firstDate/lastDate 下选 2036 夹取到 2036年3月，下个月入口禁用，摘要等待点日期后才变化。 |
+| 整合日期时间弹窗的年份浏览 | 年份浏览后的日期与时分一次提交 | 已覆盖 | [paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_yearJump2026To2036_respectsBounds_andCancelKeepsValue | 重新跳至 2036、点 2036-03-20 后确定，才一次写回 2036-03-20 14:30。 |
+| 新建任务按业务时区提交完整时分 | 默认时刻跨业务日界 | 已覆盖 | [task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_defaultStartRoundsUp_toNextHalfHourAcrossDay | 已复核断言并运行；默认取整 30 分钟、跨日与 UTC 规则未变。 |
+| 新建任务按业务时区提交完整时分 | 分钟级逆序被拦下 | 已覆盖 | [task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_rejectsReversedMinuteDeadline | 已复核断言并运行；分钟 1 分钟粒度可到 10:29，逆序不发请求。 |
+| 新建任务按业务时区提交完整时分 | 一般编辑与重提仍保留原时刻 | 已覆盖 | [task_detail_page_test.dart](../../../pandora_actions/test/field/task_detail/task_detail_page_test.dart)::editAndResubmit_preserveStoredMinutes_whenOnlyDateChanges | 已复核断言并运行；一般编辑/重提仍只有两个 PaperDateField，不出现 PaperDateTimeField，原 09:15/18:45 保留。 |
+
+## 最近验证
+
+- 时间：2026-10-22 +08:00；本轮为独立 review 4 点收尾（年份直选、邻项渐隐、重复测试清理、台账 18:45），未提交、未推送。
+- 主 spec SHA256：`b5b411c22a91b282f925072730cf6a641f9e721e35047e5d853f2b7eb7b367e4`。
+- 组件：`flutter test --no-pub -r expanded test/core/ui/paper_date_time_field_test.dart` → 11 通过、0 失败；含 2026→2036 年份直选、firstDate/lastDate 夹取、取消不提交与确定原子写回。
+- 创建页：同参数 `test/field/task_detail/task_create_page_test.dart` → 9 通过、0 失败；已删除重复的“提交中日期时间字段禁用，点按不打开选择器”，保留更完整的 `newTask_timeEntryIsReadOnly_andDisabledWhileSubmitting`。
+- 任务详情/一般编辑与重提：`task_detail_page_test.dart` → 43 通过、0 失败；台账已修正为实际 09:15/18:45。
+- 视觉：`test/field/task_detail/date_editor_visual_test.dart` → 3 通过、0 失败；真实捕获 390×844 浅/深色日历、年份直选、六周 1.3 与重提回归截图到 `.cache/compact-picker-screenshots/`。
+- 本轮四个定向文件合计 66 通过、0 失败。API 15 通过属于上一轮结果，本轮未改 API 且按要求未重跑；未运行全量 Flutter。
+- Analyze：`dart analyze lib/core/ui test/core/ui test/field/task_detail` 全部 No issues；未跑全仓 analyze，父将统一 full Flutter。
+- OpenSpec：`openspec validate refine-calendar-time-admin-scope --strict` 通过；`openspec validate --specs --strict --json` 48/48 通过。
+- 环境：进程内清空 `HTTP_PROXY`/`HTTPS_PROXY`，设 `NO_PROXY=localhost,127.0.0.1,::1`。
+- 范围：本轮只更新上述变化场景；未受影响条目与历史记录保留。父整合 change 的完整验证仍以 `.cache/compact-picker-evidence.md` 汇总为准。
+
+## 父代理最终回归（2026-10-22）
+
+本轮最终工作树统一执行 `flutter test --no-pub -r expanded`：2350 通过、0 失败、0 跳过；`flutter analyze --no-pub`：No issues found。此结果包含上述场景及既有保护；前文的局部运行范围保留作为实施记录。
