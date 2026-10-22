@@ -17,6 +17,12 @@
 
 ## 核对对象
 
+### 远程 specs 失败后的复验
+
+PR #32 的 Regression/specs 使用 OpenSpec 1.14.1，本地此前为 1.13.0。1.14.1 严格模式将 `frontend--design-language`「堆叠超出的内容可纵向拖动查看」过长正文警告判为失败。已去除合并产生的重复表述，并同时精简主规格与 dev 活动增量；保留首页格内不滚动、月格摘要、小时网格重叠并排、溢出提示和刷新边界，未删除场景或修改业务代码。
+
+通过 `npx --yes --package @fission-ai/openspec@1.14.1 openspec validate --all --strict` 复现并修复后，55 项全部通过，退出码 0；`git diff --check` 通过。日志：`outputs/specs-1.14.1-fixed.log`。
+
 当前分支 `feat-tag-n-comment`，基于合并提交 `7280c31`（包含 dev `4475ec7`）及当前工作区未提交的调色盘、首页展开页修改。以用户当天最新决定和冲突审阅结论为准：保留本地新增要求和 dev 新增要求，修订过时条款。
 
 ## 今日要求与验证证据
