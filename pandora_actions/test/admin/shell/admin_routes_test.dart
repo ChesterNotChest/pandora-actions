@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
 import 'package:pandora_actions/admin/shell/admin_login_gate.dart';
 import 'package:pandora_actions/admin/shell/admin_nav_rail.dart';
+import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
@@ -12,11 +13,10 @@ import 'support/admin_shell_test_support.dart';
 /// 管理端路由的深链、准入重定向与边界验证。
 void main() {
   group('管理端路由', () {
-    testWidgets('未准入时深层地址被送回登录页而不是工作区', (tester) async {
+    testWidgets('未认证时深层地址被送回登录页而不是工作区', (tester) async {
       final session = FakeAdminSessionPort(
         initial: const AdminSessionSnapshot(
-          status: AdminAdmissionStatus.deniedNotEligible,
-          message: '当前职位不能登录管理端。',
+          status: AdminAdmissionStatus.unauthenticated,
         ),
       );
 
@@ -30,7 +30,6 @@ void main() {
       expect(find.byType(AdminNavRail), findsNothing);
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.text('测试页面：人员'), findsNothing);
-      expect(find.textContaining('当前职位不能登录管理端'), findsOneWidget);
     });
 
     testWidgets('已准入时访问 /login 回到首页', (tester) async {
@@ -128,6 +127,28 @@ void main() {
       expect(find.byType(AdminLoginGate), findsNothing);
     });
 
+    test('tasksRouteAndPageBindingsRemoved', () {
+      expect(AdminRoutes.businessPaths, isNot(contains('/tasks')));
+      expect(AdminRoutes.isWorkspacePath('/tasks'), isFalse);
+      expect(AdminRoutes.capabilities.containsKey('/tasks'), isFalse);
+      expect(AdminPageBindings.production.forPath('/tasks'), isNull);
+    });
+
+    testWidgets('tasksDeepLinkShowsNotFound', (tester) async {
+      await pumpAdminApp(
+        tester,
+        session: admittedSession(),
+        initialLocation: '/tasks',
+      );
+
+      expect(find.byType(AdminNavRail), findsOneWidget);
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      expect(find.text('找不到该页面'), findsOneWidget);
+      // 不渲染任务页面，也不静默跳回首页冒充成功。
+      expect(find.text('测试页面：首页'), findsNothing);
+      expect(find.text('测试页面：任务'), findsNothing);
+    });
+
     test('管理端路由不含员工端路径', () {
       const fieldPaths = <String>[
         '/calendar',
@@ -139,7 +160,7 @@ void main() {
       for (final path in AdminRoutes.businessPaths) {
         expect(fieldPaths.contains(path), isFalse, reason: '$path 属于员工端');
       }
-      expect(AdminRoutes.businessPaths.length, 7);
+      expect(AdminRoutes.businessPaths.length, 6);
       expect(
         AdminRoutes.capabilities.keys.toSet(),
         AdminRoutes.businessPaths.toSet(),

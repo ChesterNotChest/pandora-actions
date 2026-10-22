@@ -70,6 +70,7 @@ String adminLoginStatusMessage(
   if (snapshot.status == AdminAdmissionStatus.checking) {
     return '正在确认管理端登录…';
   }
+  // 真正未认证：只提示重新登录，不推断账号是否存在或停用原因。
   return '请使用管理端账号登录。';
 }
 

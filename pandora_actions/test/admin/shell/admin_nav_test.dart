@@ -10,13 +10,12 @@ import 'support/admin_shell_test_support.dart';
 /// 主规格「导航按业务闭环组织」与「管理端导航提供目标管理入口」的行为验证。
 void main() {
   group('导航按业务闭环分组', () {
-    test('恰好六个条目，顺序与路径固定', () {
+    test('恰好五个条目，顺序与路径固定', () {
       expect(AdminNav.items.map((item) => item.id).toList(), <String>[
         'home',
         'personnel',
         'organization',
         'goals',
-        'tasks',
         'system',
       ]);
       expect(AdminNav.items.map((item) => item.path).toList(), <String>[
@@ -24,9 +23,31 @@ void main() {
         '/personnel',
         '/org',
         '/goals',
-        '/tasks',
         '/system',
       ]);
+    });
+
+    test('adminNav_hasNoTaskManagementEntryOrGroupCopy', () {
+      expect(
+        AdminNav.items.where(
+          (item) =>
+              item.id == 'tasks' ||
+              item.path == '/tasks' ||
+              item.label.contains('任务') ||
+              item.description.contains('任务'),
+        ),
+        isEmpty,
+      );
+      // 原「目标与任务」闭环收缩为「目标」，不得继续暗示 Web 仍有任务管理。
+      expect(AdminNavGroup.operation.label, '目标');
+      expect(
+        AdminNav.groups.map((group) => group.label),
+        isNot(contains('目标与任务')),
+      );
+      expect(
+        AdminNav.groupedItems[AdminNavGroup.operation]!.map((item) => item.id),
+        <String>['goals'],
+      );
     });
 
     test('每组的展示名与条目名不重复（分组是闭环名，条目才是页面名）', () {
@@ -45,7 +66,7 @@ void main() {
       expect(AdminNav.groups.map((group) => group.label).toList(), <String>[
         '概览',
         '组织与人事',
-        '目标与任务',
+        '目标',
         '系统与运行时',
       ]);
       expect(
@@ -60,7 +81,7 @@ void main() {
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.operation]!.map((item) => item.id),
-        <String>['goals', 'tasks'],
+        <String>['goals'],
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.system]!.map((item) => item.id),
@@ -146,26 +167,34 @@ void main() {
       );
     });
 
-    testWidgets('任务管理入口不再承载公司十大任务配置', (tester) async {
+    testWidgets('任务管理入口与分组文案不再出现在导航中', (tester) async {
       await pumpAdminApp(tester, session: admittedSession());
 
-      final tasksTile = find.byKey(const ValueKey<String>('admin-nav-tasks'));
-      expect(tasksTile, findsOneWidget);
-      expect(tester.widget<AdminNavTile>(tasksTile).item.path, '/tasks');
       expect(
-        tester.widget<AdminNavTile>(tasksTile).item.description,
-        contains('任务增删改查'),
+        find.byKey(const ValueKey<String>('admin-nav-tasks')),
+        findsNothing,
       );
       expect(
-        tester.widget<AdminNavTile>(tasksTile).item.description,
-        isNot(contains('公司十大任务')),
+        find.descendant(
+          of: find.byType(AdminNavRail),
+          matching: find.text('任务管理'),
+        ),
+        findsNothing,
       );
-
-      await tester.tap(tasksTile);
-      await tester.pumpAndSettle();
-      expect(find.text('测试页面：任务'), findsOneWidget);
-      // 目标入口与任务入口是两个独立条目。
-      expect(AdminNav.goals.path, isNot(AdminNav.tasks.path));
+      expect(
+        find.descendant(
+          of: find.byType(AdminNavRail),
+          matching: find.text('目标与任务'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AdminNavRail),
+          matching: find.text('目标'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('导航不出现归档目标入口', (tester) async {
@@ -203,12 +232,13 @@ void main() {
   });
 
   group('导航与授权分离', () {
-    testWidgets('六个条目对四种已准入职位一致可见（可见性不承担授权）', (tester) async {
+    testWidgets('五个条目对五种已认证职位一致可见（可见性不承担授权）', (tester) async {
       const positions = <AdminPosition>[
         AdminPosition.administrator,
         AdminPosition.founder,
         AdminPosition.departmentHead,
         AdminPosition.teamLead,
+        AdminPosition.employee,
       ];
       for (final position in positions) {
         await pumpAdminApp(

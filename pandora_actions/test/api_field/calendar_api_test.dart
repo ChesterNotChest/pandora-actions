@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_week_time_layout.dart';
 
 import 'support.dart';
 
@@ -275,6 +276,150 @@ void main() {
     );
   });
 
+  test('calendarApi_keepsBusinessWallClockMinutes', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-10-21T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-22T15:59:59.999Z',
+      );
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            42,
+            start: '2026-10-22T01:00:00.000Z',
+            end: '2026-10-22T02:30:00.000Z',
+          ),
+        ],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime.utc(2026, 10, 22),
+        end: DateTime.utc(2026, 10, 22),
+        limit: 20,
+      ),
+    );
+
+    final CalendarTask task = page.tasks.single;
+    // +08:00 业务时区：UTC 01:00 → 墙钟 09:00，UTC 02:30 → 墙钟 10:30。
+    expect(task.start, DateTime.utc(2026, 10, 22, 9));
+    expect(task.end, DateTime.utc(2026, 10, 22, 10, 30));
+    expect(task.startDay, DateTime.utc(2026, 10, 22));
+    expect(task.endDay, DateTime.utc(2026, 10, 22));
+  });
+
+  test('calendarApi_utcFullDaysUseBusinessDayAllDayPartition', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-10-18T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-25T15:59:59.999Z',
+      );
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            43,
+            // +08:00 业务日：10.22 00:00 → 10.24 00:00，完整覆盖两个自然日。
+            start: '2026-10-21T16:00:00.000Z',
+            end: '2026-10-23T16:00:00.000Z',
+          ),
+        ],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime.utc(2026, 10, 19),
+        end: DateTime.utc(2026, 10, 25),
+        limit: 20,
+      ),
+    );
+    final CalendarTask task = page.tasks.single;
+    expect(task.start, DateTime.utc(2026, 10, 22));
+    expect(task.end, DateTime.utc(2026, 10, 24));
+
+    final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
+      weekStart: DateTime.utc(2026, 10, 19),
+      tasks: <CalendarTask>[task],
+    );
+    expect(layout.segments, isEmpty, reason: '换算后的完整业务日只进全天区');
+    final WeekAllDaySegment allDay = layout.allDaySegments.single;
+    expect(allDay.startDayIndex, 3, reason: '周一为 0，10.22 周四是第 3 列');
+    expect(allDay.endDayIndex, 5);
+    expect(allDay.dayCount, 2);
+    expect(allDay.startDay, DateTime.utc(2026, 10, 22));
+    expect(allDay.endDayExclusive, DateTime.utc(2026, 10, 24));
+  });
+
+  test('calendarApi_missingTimeFailsWithoutPlaceholder', () async {
+    for (final Object? startTime in <Object?>[
+      null,
+      '2026-10-22T09:15:00', // 无显式偏移，不能按设备本地时区猜测
+    ]) {
+      final FieldApiTestHarness harness = FieldApiTestHarness(
+        (http.Request request) async => jsonResponse(<String, Object?>{
+          'items': <Object?>[
+            <String, Object?>{
+              'id': 7,
+              'name': '缺少或无法解析时刻的任务',
+              'status': 'IN_PROGRESS',
+              'startTime': startTime,
+              'endTime': '2026-10-22T02:30:00.000Z',
+              'creatorId': 7,
+            },
+          ],
+          'page': 0,
+          'size': 20,
+          'total': 1,
+          'last': true,
+        }),
+      );
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final CalendarApiRepository repository = CalendarApiRepository(api);
+
+      await expectLater(
+        repository.readTasks(
+          CalendarQuery(
+            start: DateTime.utc(2026, 10, 22),
+            end: DateTime.utc(2026, 10, 22),
+            limit: 20,
+          ),
+        ),
+        throwsA(isA<CalendarFailure>()),
+        reason: '缺失或无法解析时刻必须如实失败，不能为任务猜测位置',
+      );
+    }
+  });
+
   test('末毫秒任务进入范围：rangeEnd 精确到 23:59:59.999', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
@@ -317,7 +462,13 @@ void main() {
     );
 
     expect(page.tasks.single.id, '9');
-    expect(page.tasks.single.start, DateTime.utc(2026, 10, 19));
+    // 末毫秒任务保留业务墙钟时分（UTC 15:59:59.500 +08:00 = 23:59:59.500），
+    // 日期归属仍是 10.19；旧的“截到当天零点”断言已按新规格更新。
+    expect(
+      page.tasks.single.start,
+      DateTime.utc(2026, 10, 19, 23, 59, 59, 500),
+    );
+    expect(page.tasks.single.startDay, DateTime.utc(2026, 10, 19));
     expect(page.hasMore, isFalse);
     expect(
       harness.requests.where((http.Request r) => r.url.path == '/api/tasks/9'),

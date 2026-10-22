@@ -297,8 +297,10 @@ class CalendarApiRepository implements FieldCalendarRepository {
       tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'tasks[].id'),
       title: raw.name ?? '',
-      start: time.dateOfApiInstant(start, field: 'tasks[].startTime'),
-      end: time.dateOfApiInstant(end, field: 'tasks[].endTime'),
+      // 保留完整业务墙钟（含时分），周时间网格据此按分钟定位；
+      // parseInstant 已从绝对时刻换到业务时区，不能再做第二次偏移。
+      start: time.parseInstant(start, field: 'tasks[].startTime'),
+      end: time.parseInstant(end, field: 'tasks[].endTime'),
       status: parsed,
       rawStatus: rawStatus,
       // 姓名与接收人由日视图当前页继续读取详情和用户资料，不改写 API 契约。

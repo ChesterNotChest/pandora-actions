@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AuthMetrics;
@@ -110,6 +111,20 @@ class AuthServiceTest {
             assertFalse(error.getMessage().contains("不存在"));
             assertFalse(error.getMessage().contains("密码错误"));
         }
+
+        // 管理端入口对未知账号、错误密码与停用账号同样只返回统一认证失败。
+        BusinessException adminMissing = assertThrows(BusinessException.class,
+                () -> auth.loginAdminConsole("nobody", PASSWORD, SOURCE));
+        BusinessException adminWrong = assertThrows(BusinessException.class,
+                () -> auth.loginAdminConsole("alice", "wrong-password", SOURCE));
+        BusinessException adminStopped = assertThrows(BusinessException.class,
+                () -> auth.loginAdminConsole("disabled", PASSWORD, SOURCE));
+        for (BusinessException error : new BusinessException[]{adminMissing, adminWrong, adminStopped}) {
+            assertEquals("UNAUTHENTICATED", error.code());
+            assertEquals(401, error.status());
+            assertEquals("登录信息无效或已过期", error.getMessage());
+            assertFalse(error.fields().containsKey("adminAdmission"));
+        }
         // 超长口令也不能变成 500；仍是统一凭据失败。
         BusinessException huge = assertThrows(BusinessException.class,
                 () -> auth.login("alice", "x".repeat(1024), SOURCE));
@@ -150,41 +165,45 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("员工以正确凭据登录管理端：403 准入拒绝，员工端仍可登录")
-    void employeeIsDeniedAdminButKeepsFieldAccess() {
-        givenUser("staff", Position.STAFF, PASSWORD);
+    @DisplayName("员工以有效凭据登录管理端：签发管理端会话且准入通过")
+    void employeeCanLoginToAdminConsole() {
+        User user = givenUser("staff", Position.STAFF, PASSWORD);
 
-        BusinessException denied = assertThrows(BusinessException.class,
-                () -> auth.loginAdminConsole("staff", PASSWORD, SOURCE));
-        assertEquals("FORBIDDEN", denied.code());
-        assertEquals(403, denied.status());
-        assertEquals("DENIED", denied.fields().get("adminAdmission"));
+        AuthDtos.LoginResult admin = auth.loginAdminConsole("staff", PASSWORD, SOURCE);
 
+        assertNotNull(admin.token());
+        assertEquals(AuthDtos.ADMISSION_GRANTED, admin.adminAdmission());
+        assertEquals(user.getId(), admin.user().userId());
+        assertEquals("员工", admin.user().position());
+        assertTrue(sessionService.resolve(bearer(admin)).isPresent());
+        assertEquals(AuthChannel.ADMIN,
+                sessionService.resolve(bearer(admin)).orElseThrow().getChannel());
+        assertEquals(user.getId(), auth.currentActorId(bearer(admin)));
+        assertEquals("员工", auth.currentSession(bearer(admin), true).user().position());
+
+        // 员工端登录入口与令牌形态不变。
         AuthDtos.LoginResult field = loginField("staff", PASSWORD);
         assertEquals(AuthDtos.ADMISSION_NOT_APPLICABLE, field.adminAdmission());
+        assertEquals(AuthChannel.FIELD,
+                sessionService.resolve(bearer(field)).orElseThrow().getChannel());
     }
 
     @Test
-    @DisplayName("管理端会话每次按当前职位复核；降级只影响管理端通道")
-    void adminDowngradeTakesEffectOnNextRequest() {
+    @DisplayName("职位变化不使管理端会话失效，资源仍按当前职位判定")
+    void positionChangeDoesNotDenyAdminSession() {
         User user = givenUser("lead", Position.TEAM_LEAD, PASSWORD);
         AuthDtos.LoginResult admin = auth.loginAdminConsole("lead", PASSWORD, SOURCE);
-        AuthDtos.LoginResult field = loginField("lead", PASSWORD);
         assertEquals(AuthDtos.ADMISSION_GRANTED, admin.adminAdmission());
         assertNotNull(auth.currentSession(bearer(admin), true));
 
         user.setPosition(Position.STAFF);
         users.save(user);
 
-        BusinessException downgraded = assertThrows(BusinessException.class,
-                () -> auth.currentActorId(bearer(admin)));
-        assertEquals("FORBIDDEN", downgraded.code());
-        assertEquals(403, downgraded.status());
-        assertEquals("DENIED", downgraded.fields().get("adminAdmission"));
-        assertThrows(BusinessException.class, () -> auth.currentSession(bearer(admin), true));
-        // 员工端通道仍有效，职位名按当前事实返回。
-        assertEquals(user.getId(), auth.currentActorId(bearer(field)));
-        assertEquals("员工", auth.currentSession(bearer(field), false).user().position());
+        // 管理端通道继续有效，不因不再是原职位被拒绝或清除会话。
+        assertEquals(user.getId(), auth.currentActorId(bearer(admin)));
+        AuthDtos.SessionInfo current = auth.currentSession(bearer(admin), true);
+        assertEquals(AuthDtos.ADMISSION_GRANTED, current.adminAdmission());
+        assertEquals("员工", current.user().position());
     }
 
     @Test

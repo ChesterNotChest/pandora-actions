@@ -6,14 +6,14 @@ import 'admin_routes.dart';
 ///
 /// 需求方对分组的措辞是「按闭环来组织即可」，此处为实现取值：
 /// 概览（登录后总览）→ 组织与人事（组织 → 人 → 岗位）→
-/// 目标与任务（目标设定 → 任务执行）→ 系统与运行时（运行时信息）。
+/// 目标（目标设定与归档）→ 系统与运行时（运行时信息）。
 ///
 /// 分组名与条目名不重复：分组是闭环名，条目才是页面名
 /// （例如分组「系统与运行时」下的条目是「系统信息」）。
 enum AdminNavGroup {
   overview('概览'),
   organization('组织与人事'),
-  operation('目标与任务'),
+  operation('目标'),
   system('系统与运行时');
 
   const AdminNavGroup(this.label);
@@ -94,9 +94,9 @@ class AdminRouteContext {
 
 /// 管理端导航注册表。
 ///
-/// 六个条目固定为 首页 / 人员管理 / 组织架构 / 目标管理 / 任务管理 / 系统信息：
+/// 五个条目固定为 首页 / 人员管理 / 组织架构 / 目标管理 / 系统信息：
 /// - 「目标管理」是目标管理页入口（含公司十大目标展示配置与目标池）；
-/// - 「任务管理」只承载任务增删改查、筛选、状态与权限，不再包含公司十大任务配置；
+/// - Web 不提供任务管理，导航与分组文案不得继续暗示任务闭环；
 /// - 归档目标页**不是**导航项，只由目标管理页进入；
 /// - 导航可见性不承担授权：条目对所有已准入职位一致可见，
 ///   业务动作仍按 `backend--role-permission` 由服务端判定。
@@ -142,16 +142,6 @@ class AdminNav {
     matchesSubPaths: true,
   );
 
-  static const AdminNavItem tasks = AdminNavItem(
-    id: 'tasks',
-    path: AdminRoutes.tasks,
-    label: '任务管理',
-    description: '任务增删改查、筛选、状态与权限',
-    group: AdminNavGroup.operation,
-    icon: Icons.assignment_outlined,
-    matchesSubPaths: true,
-  );
-
   static const AdminNavItem system = AdminNavItem(
     id: 'system',
     path: AdminRoutes.system,
@@ -168,7 +158,6 @@ class AdminNav {
     personnel,
     organization,
     goals,
-    tasks,
     system,
   ];
 
@@ -185,7 +174,7 @@ class AdminNav {
       <AdminNavGroup, List<AdminNavItem>>{
         AdminNavGroup.overview: <AdminNavItem>[home],
         AdminNavGroup.organization: <AdminNavItem>[personnel, organization],
-        AdminNavGroup.operation: <AdminNavItem>[goals, tasks],
+        AdminNavGroup.operation: <AdminNavItem>[goals],
         AdminNavGroup.system: <AdminNavItem>[system],
       };
 

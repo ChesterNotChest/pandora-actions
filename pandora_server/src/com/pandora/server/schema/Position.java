@@ -84,16 +84,6 @@ public enum Position {
     }
 
     /**
-     * 本职位是否属于管理端准入名单（管理员、创始人、部门老总、团队长）。
-     *
-     * <p>只是名单本身的事实，准入判定归 {@code services} 的公开方法；
-     * 且名单会随职位变更而变，故调用方每次判定都要用**当前**职位重取。
-     */
-    public boolean mayEnterAdminConsole() {
-        return this != STAFF;
-    }
-
-    /**
      * 按中文职位名解析。找不到时抛出，不返回 {@code null} ——
      * 静默兜底会把「配置里写了错别字」变成「权限悄悄错一格」。
      *

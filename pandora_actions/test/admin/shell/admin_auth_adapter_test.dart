@@ -201,7 +201,7 @@ void main() {
   });
 
   group('AuthSessionControllerAdminPort', () {
-    testWidgets('准入由共享会话控制器给出；降级只清管理端会话并返回登录页', (tester) async {
+    testWidgets('准入由共享会话控制器给出；服务端撤销只清管理端会话并返回登录页', (tester) async {
       final store = InMemorySessionStore();
       // 同一台设备上同时存在员工端会话：管理端降级不得影响它。
       await store.write(
@@ -243,7 +243,7 @@ void main() {
       expect(find.byType(AdminLoginGate), findsNothing);
       expect(find.text('职位：管理员'), findsOneWidget);
 
-      // 下一次管理端请求被拒（职位已降为员工）。
+      // 服务端明确撤销管理端准入：前端只清管理端会话。
       await adapter.reportAdmissionDenied(
         AdminDenialReason.downgradedToEmployee,
       );
@@ -251,7 +251,7 @@ void main() {
 
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.byType(AdminNavRail), findsNothing);
-      expect(find.textContaining('当前职位已不能使用管理端'), findsOneWidget);
+      expect(find.textContaining('管理端会话已失效'), findsOneWidget);
       // 只清管理端本机会话；员工端会话保持不变。
       expect(store.contains(ClientEndpoint.admin), isFalse);
       expect(store.contains(ClientEndpoint.field), isTrue);
@@ -359,7 +359,7 @@ void main() {
       return adapter;
     }
 
-    testWidgets('服务端 granted：四个允许职位名都进入工作区', (tester) async {
+    testWidgets('服务端 granted：四个已认证职位名都进入工作区', (tester) async {
       for (final positionName in <String>['管理员', '创始人', '部门老总', '团队长']) {
         final adapter = await adapterWithStoredSession(
           admission: AdminAdmission.granted,
@@ -425,7 +425,7 @@ void main() {
       await pumpAdminApp(
         tester,
         session: adapter,
-        initialLocation: AdminRoutes.tasks,
+        initialLocation: AdminRoutes.system,
       );
       expect(find.byType(AdminWorkArea), findsOneWidget);
 

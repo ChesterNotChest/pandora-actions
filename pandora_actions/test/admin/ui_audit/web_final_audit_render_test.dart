@@ -5,19 +5,14 @@ import 'package:pandora_actions/admin/features/home/widgets/journal_wall_card.da
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_workspace.dart';
 import 'package:pandora_actions/admin/features/system/system_models.dart';
-import 'package:pandora_actions/admin/features/task/admin_task_form_panel.dart';
-import 'package:pandora_actions/admin/features/task/admin_task_widgets.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_archive_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
 import 'package:pandora_actions/admin/pages/admin_home_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
 import 'package:pandora_actions/admin/pages/admin_system_page.dart';
-import 'package:pandora_actions/admin/pages/admin_task_page.dart';
-import 'package:pandora_actions/admin/features/task/admin_task_detail_page.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../goal_archive/goal_archive_test_doubles.dart';
@@ -73,43 +68,6 @@ void main() {
     final double gap = tester.getSize(labelFinder).width - painter.width;
     painter.dispose();
     return gap;
-  }
-
-  Future<void> pumpStandalone(
-    WidgetTester tester, {
-    required Size viewport,
-    required double textScale,
-    required Widget page,
-    Brightness brightness = Brightness.light,
-  }) async {
-    await tester.runAsync(loadAuditFont);
-    tester.view.physicalSize = viewport;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: brightness == Brightness.light
-            ? AppTheme.light()
-            : AppTheme.dark(),
-        builder: (BuildContext context, Widget? child) {
-          return RepaintBoundary(
-            key: auditBoundaryKey,
-            child: MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(textScale)),
-              child: child ?? const SizedBox.shrink(),
-            ),
-          );
-        },
-        home: page,
-      ),
-    );
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      EnginePhase.sendSemanticsUpdate,
-      const Duration(seconds: 15),
-    );
   }
 
   Future<void> selectLongTeam(WidgetTester tester) async {
@@ -291,68 +249,6 @@ void main() {
       }
     });
 
-    testWidgets('任务页 $suffix：无二次边距、工具栏分组不拆散', (WidgetTester tester) async {
-      await pumpAuditPage(
-        tester,
-        viewport: viewport,
-        location: AdminRoutes.tasks,
-        textScale: scale,
-        page: AdminTaskPage(
-          repository: auditTaskRepository(),
-          actor: auditAdminActor,
-        ),
-      );
-      await expectClean(tester, '任务页 $suffix 不应有布局异常');
-      final Rect work = workRect(tester);
-      final Rect firstSection = tester.getRect(
-        find.byType(AdminFilterChip).first,
-      );
-      final Rect create = tester.getRect(
-        find.widgetWithText(PaperButton, '新建任务').first,
-      );
-      auditMeasure('task.$suffix.work', work);
-      auditMeasure('task.$suffix.section', firstSection);
-      auditMeasure('task.$suffix.create', create);
-      expect(
-        firstSection.left,
-        greaterThanOrEqualTo(contentLeft(tester) - 0.1),
-        reason: '状态筛选属于工具栏内部，不得越过工作区左缘',
-      );
-      expect(
-        firstSection.right,
-        lessThanOrEqualTo(work.right + 0.1),
-        reason: '状态筛选不得越出工作区右缘',
-      );
-      expect(
-        create.left,
-        moreOrLessEquals(contentLeft(tester), epsilon: 0.1),
-        reason: '工具栏不得再叠加 24 的页内边距（新建任务为第一个控件）',
-      );
-
-      final Finder allFilter = find.widgetWithText(AdminFilterChip, '全部');
-      final Finder keyword = find.byKey(const Key('task-keyword'));
-      final Finder query = find.widgetWithText(PaperButton, '查询');
-      final Rect filterRect = tester.getRect(allFilter);
-      final Rect keywordRect = tester.getRect(keyword);
-      final Rect queryRect = tester.getRect(query);
-      auditMeasure('task.$suffix.filter', filterRect);
-      auditMeasure('task.$suffix.keyword', keywordRect);
-      auditMeasure('task.$suffix.query', queryRect);
-      final bool compact =
-          keywordRect.left <= filterRect.right &&
-          keywordRect.top > filterRect.bottom;
-      if (compact) {
-        expect(create.bottom, lessThanOrEqualTo(filterRect.top));
-        expect(filterRect.bottom, lessThanOrEqualTo(keywordRect.top));
-        expect(keywordRect.width, greaterThanOrEqualTo(280));
-        expect(keywordRect.right, lessThanOrEqualTo(queryRect.left));
-      } else {
-        expect(keywordRect.left, greaterThan(filterRect.right));
-      }
-      expect(queryRect.right, lessThanOrEqualTo(work.right));
-      await capture(tester, 'task-$suffix');
-    });
-
     testWidgets('归档页 $suffix：长文本列布局稳定', (WidgetTester tester) async {
       await pumpAuditPage(
         tester,
@@ -397,50 +293,6 @@ void main() {
       await capture(tester, 'system-$suffix');
     });
   }
-
-  testWidgets('任务详情 1024×768、1.0 / 1.3：长页眉与正文', (WidgetTester tester) async {
-    for (final double scale in <double>[1.0, 1.3]) {
-      await pumpStandalone(
-        tester,
-        viewport: const Size(1024, 768),
-        textScale: scale,
-        page: AdminTaskDetailPage(
-          taskId: 'task-long-1',
-          repository: auditTaskRepository(),
-          actor: auditAdminActor,
-        ),
-      );
-      await expectClean(tester, '任务详情 1.0/1.3 不应有布局异常');
-      expect(find.text(longTaskName), findsWidgets);
-      expect(find.text('任务属性'), findsOneWidget);
-      await capture(
-        tester,
-        'task-detail-1024x768-scale-${scale.toStringAsFixed(1)}',
-      );
-    }
-  });
-
-  testWidgets('任务表单 1024×768、1.3：与工作区左缘对齐', (WidgetTester tester) async {
-    await pumpAuditPage(
-      tester,
-      viewport: const Size(1024, 768),
-      location: AdminRoutes.tasks,
-      textScale: 1.3,
-      page: AdminTaskPage(
-        repository: auditTaskRepository(),
-        actor: auditAdminActor,
-      ),
-    );
-    await tester.tap(find.widgetWithText(PaperButton, '新建任务').first);
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(find.byType(AdminTaskFormPanel), findsOneWidget);
-    await expectClean(tester, '任务表单 1.3 不应有布局异常');
-    final Rect field = tester.getRect(
-      find.widgetWithText(PaperTextField, '任务名称（必填）'),
-    );
-    expect(field.left, moreOrLessEquals(contentLeft(tester), epsilon: 0.1));
-    await capture(tester, 'task-form-1024x768-scale-1.3');
-  });
 
   testWidgets('人员详情浮层 1024×768、1.3：标签与操作可读', (WidgetTester tester) async {
     await pumpAuditPage(
@@ -568,21 +420,7 @@ void main() {
     await capture(tester, 'org-dialog-assign-leader-1024x768-scale-1.3');
   });
 
-  testWidgets('深色 1024×768、1.3：任务页与组织页无溢出', (WidgetTester tester) async {
-    await pumpAuditPage(
-      tester,
-      viewport: const Size(1024, 768),
-      location: AdminRoutes.tasks,
-      textScale: 1.3,
-      brightness: Brightness.dark,
-      page: AdminTaskPage(
-        repository: auditTaskRepository(),
-        actor: auditAdminActor,
-      ),
-    );
-    await expectClean(tester, '深色任务页不应有布局异常');
-    await capture(tester, 'task-1024x768-scale-1.3-dark');
-
+  testWidgets('深色 1024×768、1.3：组织页无溢出', (WidgetTester tester) async {
     await pumpAuditPage(
       tester,
       viewport: const Size(1024, 768),
