@@ -132,6 +132,41 @@ void main() {
     expect(repo.deletes, 1);
     expect(find.text('已有标签'), findsNothing);
   });
+  testWidgets('删除首页条目后重载分页，不丢失后页标签', (tester) async {
+    final repo = _ManagedAnnotations()
+      ..definitions = [
+        for (int i = 1; i <= 21; i++) TagLabel(i, '标签 $i', '#112233'),
+      ];
+    repo.readHook = (page, call) async {
+      final int start = page * 20;
+      final List<TagLabel> pageItems = repo.definitions
+          .skip(start)
+          .take(20)
+          .toList();
+      return AnnotationPage(pageItems, start + 20 >= repo.definitions.length);
+    };
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+
+    final Finder list = find.byType(ListView);
+    await tester.drag(list, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(find.text('更多标签'), findsOneWidget);
+
+    await tester.drag(list, const Offset(0, 5000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('删除标签').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(repo.deletes, 1);
+
+    // 删除后服务端总数变为 20；原第 21 条前移到当前页，必须重新加载后仍可见。
+    await tester.drag(list, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    expect(find.text('更多标签'), findsNothing);
+    expect(find.text('标签 21'), findsOneWidget);
+  });
   testWidgets('自动配色读取所有分页，改名和重建不会重置，编辑保留原色', (tester) async {
     final repo = _ManagedAnnotations();
     repo.readHook = (page, call) async => page == 0

@@ -43,6 +43,13 @@
 
 | 日期与星期的显示格式统一 | 日粒度格式 | 已覆盖 | [design_language_coverage_test.dart](../../../pandora_actions/test/core/ui/design_language_coverage_test.dart)::Scenario 日粒度格式 → YYYY.MM.DD 周X | 本轮全套覆盖，日期格式未改变。 |
 | 日期与星期的显示格式统一 | 月粒度格式 | 已覆盖 | [design_language_coverage_test.dart](../../../pandora_actions/test/core/ui/design_language_coverage_test.dart)::Scenario 月粒度格式 → YYYY.MM | 本轮全套覆盖，月份格式未改变。 |
+| 首页自然换行局部例外 | 首页长文本 | 已覆盖 | [home_density_test.dart](../../../pandora_actions/test/field/home/home_density_test.dart)::任务两行省略、目标与今天日志完整换行，区标题用 body 档<br>[home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::日志溢出使用展开全文而非+1 | 四格任务两行省略、日志/目标完整换行；溢出使用 `+n`/“展开全文”，格内不滚动。 |
+| 多行文本块以独立纵向滚动呈现且不截断 | 长段落完整可读 | 部分覆盖 | [home_density_test.dart](../../../pandora_actions/test/field/home/home_density_test.dart)::今天的长日志可在本区读到末句且仍可打开全文 | 首页预览不滚动并提供全文入口；任务详情/日志全文的独立滚动由既有组件测试覆盖，本轮未重跑其完整断言。 |
+| 堆叠超出的内容可纵向拖动查看 | 主页板块条目超出 | 已覆盖 | [home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::十条仅容纳三条时显示+7且不能格内滚动 | 十格十条时格内不滚动、显示 `+7`，展开页可读原集合。 |
+| 拖动手势在各处一致 | 两处手势一致 | 部分覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::格内从中段下滑到顶仅滚当前栏目，不拖动整页或触发刷新 | 首页四格明确不套用单行拖动；其他非日历页面的既有拖动断言未在本轮定向中重跑。 |
+| 任务的着色统一为低饱和半透明 | 任务条不再整片实心 | 已覆盖 | [tag_color_test.dart](../../../pandora_actions/test/field/annotations/tag_color_test.dart)::标签决定颜色，任务状态不再决定主体底色，极端HEX仍有文字对比 | 任务底色按首标签派生为低饱和、`0.60` 叠加；状态不再决定主体底色。 |
+| 任务的着色统一为低饱和半透明 | 同一状态各处一致 | 已覆盖 | [home_density_test.dart](../../../pandora_actions/test/field/home/home_density_test.dart)::状态只影响底色，不改变同一任务卡的高度<br>[calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekBlock_usesLowSaturationTint | 首页任务卡与日历周条均按同一 `tagTint` 派生；未逐视图比对同一真实任务截图。 |
+| 任务的着色统一为低饱和半透明 | 重叠任务并排且仍可分辨 | 部分覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekOverlapBlocks_keepVisibleBoundaries | 重叠条保留可见边界；未专项断言同标签色重叠时的最终颜色与文字对比。 |
 
 ## 最近验证
 
@@ -58,3 +65,11 @@
 ## 父代理最终回归（2026-10-22）
 
 本轮最终工作树统一执行 `flutter test --no-pub -r expanded`：2350 通过、0 失败、0 跳过；`flutter analyze --no-pub`：No issues found。此结果包含上述场景及既有保护；前文的局部运行范围保留作为实施记录。
+
+## 本分支增量验证（feat-tag-n-comment）
+
+- 时间：2026-10-23（Asia/Shanghai）。
+- 主 spec SHA256：`83154b423c06a0519c368a3df657990caa802e3ada80e31948431138d9f8e34d`。
+- 本地定向命令：`flutter test --no-pub -r expanded test/field/annotations test/api_field/annotation_api_test.dart test/field/home test/field/journal/field_journal_page_test.dart test/field/task_detail/task_detail_page_test.dart test/core/theme/app_theme_test.dart test/core/ui/design_language_coverage_test.dart` → 296 通过、0 失败（日志：`.cache/pr-review-20261023/reports/tag-targeted-flutter.log`）。
+- 初始远程 CI：`Regression` run [39786446084](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39786446084)（`e697052`）frontend job 成功；最终 head CI 以 PR 页面为准。
+- 限制：本轮未运行全量 Flutter，未做浅深主题、系统字号与读屏器真机验收；既有历史运行记录仅代表当时版本。

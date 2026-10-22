@@ -105,14 +105,24 @@ class _TagManagementPageState extends State<TagManagementPage> {
     );
     if (confirmed != true || !mounted || !_allowed || _busy) return;
     setState(() => _busy = true);
+    var deleted = false;
     try {
       await _repository!.deleteTag(tag.id);
-      if (mounted) setState(() => _items.removeWhere((t) => t.id == tag.id));
+      deleted = true;
     } catch (error) {
       if (mounted) setState(() => _error = annotationFailure(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (!deleted || !mounted) return;
+    // 删除会让后续页整体前移；只移除本地条目会把原下一页的首条挤出当前
+    // 分页窗口，且游标仍指向旧 offset。重载第 0 页并重置游标，避免漏标签。
+    setState(() {
+      _items.removeWhere((t) => t.id == tag.id);
+      _page = -1;
+      _last = false;
+    });
+    await _load(reset: true);
   }
 
   @override
