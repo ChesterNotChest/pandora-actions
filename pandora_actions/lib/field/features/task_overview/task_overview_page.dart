@@ -149,15 +149,14 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                     AppTheme.colors(context),
                     task.status,
                   ),
-                  label: Text('完成情况 · ${task.status.label}'),
+                  label: Text('任务状态 · ${task.status.label}'),
                 ),
-                const Chip(label: Text('紧急程度 · 未设置')),
               ],
             ),
             const Divider(height: 28),
             _field('截止日期', date),
             _field(
-              '负责人（关联人）',
+              '关联人',
               detail == null
                   ? '读取未完成'
                   : detail.assignees.isEmpty
@@ -166,7 +165,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
             ),
             _field('创建人', detail?.creator.name ?? '读取未完成'),
             _field(
-              '进度备注（任务详情）',
+              '任务详情',
               detail == null
                   ? '读取未完成'
                   : detail.detail.trim().isEmpty

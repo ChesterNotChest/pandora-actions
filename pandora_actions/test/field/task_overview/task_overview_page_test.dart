@@ -82,10 +82,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('紧急程度 · 未设置'), findsOneWidget);
-    expect(find.text('负责人（关联人）'), findsOneWidget);
+    expect(find.textContaining('紧急程度'), findsNothing);
+    expect(find.textContaining('进度备注'), findsNothing);
+    expect(find.textContaining('负责人（关联人）'), findsNothing);
+    expect(find.text('关联人'), findsOneWidget);
     expect(find.text('设计组、采购组'), findsOneWidget);
-    expect(find.text('进度备注（任务详情）'), findsOneWidget);
+    expect(find.text('任务详情'), findsOneWidget);
+    expect(find.text('任务状态 · 进行中'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {
       final image =
