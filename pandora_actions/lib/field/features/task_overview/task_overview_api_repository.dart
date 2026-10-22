@@ -1,26 +1,43 @@
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../api/field_api.dart';
 import '../../api/field_api_mapping.dart';
 import '../task_detail/task_detail_models.dart';
 import 'task_overview_repository.dart';
 
-/// No date, creator or status restriction: authorization and pagination belong
-/// to GET /api/tasks. Detail reads use the same authenticated API boundary.
+/// No date or creator restriction. Selected statuses form a union; authorization,
+/// filtering and pagination belong to GET /api/tasks.
 class TaskOverviewApiRepository implements TaskOverviewRepository {
   TaskOverviewApiRepository(this.api, this.time);
   final FieldApi api;
   final BusinessTime time;
   @override
-  Future<OverviewPage> loadPage(int page) async {
+  Future<OverviewPage> loadPage(int page, {Set<TaskStatus>? statuses}) async {
+    if (statuses != null && statuses.isEmpty) {
+      return const OverviewPage(items: [], total: 0, last: true);
+    }
     try {
       final raw = await api.invoke(
         (client, authorization) => client.apiTasksGet(
           authorization: authorization,
           page: page,
           size: 20,
+          status:
+              statuses == null || statuses.length == TaskStatus.values.length
+              ? null
+              : [
+                  for (final status in TaskStatus.values)
+                    if (statuses.contains(status))
+                      switch (status) {
+                        TaskStatus.pendingReview => 'PENDING_REVIEW',
+                        TaskStatus.rejected => 'REJECTED',
+                        TaskStatus.ongoing => 'IN_PROGRESS',
+                        TaskStatus.closed => 'CLOSED',
+                      },
+                ],
         ),
       );
       final data = FieldApiMapping.mapOf(raw, 'tasks');

@@ -38,9 +38,23 @@ class Repo implements TaskOverviewRepository {
   final calls = <int>[];
   late Future<OverviewPage> Function(int) read;
   @override
-  Future<OverviewPage> loadPage(int page) {
+  Future<OverviewPage> loadPage(int page, {Set<TaskStatus>? statuses}) async {
     calls.add(page);
-    return read(page);
+    if (statuses != null && statuses.isEmpty) {
+      return const OverviewPage(items: [], total: 0, last: true);
+    }
+    final result = await read(page);
+    if (statuses == null || statuses.length == TaskStatus.values.length) {
+      return result;
+    }
+    final filtered = result.items
+        .where((task) => statuses.contains(task.status))
+        .toList();
+    return OverviewPage(
+      items: filtered,
+      total: filtered.length,
+      last: result.last,
+    );
   }
 }
 
@@ -91,9 +105,10 @@ void main() {
     expect(find.text('截止日期'), findsNothing);
     expect(find.text('创建人'), findsNothing);
     expect(find.text('产品负责人'), findsNothing);
-    expect(find.byTooltip('截止日期'), findsOneWidget);
-    expect(find.byTooltip('任务详情'), findsOneWidget);
-    expect(find.text('任务状态 · 进行中'), findsOneWidget);
+    expect(find.text('日期'), findsOneWidget);
+    expect(find.text('任务内容'), findsOneWidget);
+    expect(find.text('进行中'), findsNWidgets(2));
+    expect(find.textContaining('任务状态 ·'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {
       final image =
@@ -177,8 +192,8 @@ void main() {
     final boundary = GlobalKey();
     await tester.pumpWidget(host(repo, boundary: boundary));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('截止日期'), findsNWidgets(3));
-    expect(find.byTooltip('任务详情'), findsNWidgets(3));
+    expect(find.text('日期'), findsNWidgets(3));
+    expect(find.text('任务内容'), findsNWidgets(3));
     expect(find.text('创建人'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {
@@ -191,6 +206,25 @@ void main() {
           .writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
     });
+    // Selected statuses form a union; switching tags resets the page.
+    await tester.tap(find.byKey(const ValueKey('filter-ongoing')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('1')), findsNothing);
+    expect(find.byKey(const ValueKey('2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('3')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('filter-pendingReview')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('2')), findsNothing);
+    expect(find.byKey(const ValueKey('3')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('filter-rejected')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('filter-closed')));
+    await tester.tap(find.byKey(const ValueKey('filter-closed')));
+    await tester.pumpAndSettle();
+    expect(find.text('请选择要展示的任务状态。'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('filter-ongoing')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('1')), findsOneWidget);
   });
 
   testWidgets('分页失败重试原页，去重并到达末页', (tester) async {
@@ -212,10 +246,24 @@ void main() {
       };
     await tester.pumpWidget(host(repo));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('加载更多任务'), 250);
+    await tester.scrollUntilVisible(
+      find.text('加载更多任务'),
+      250,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('加载更多任务'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('重试'), 150);
+    await tester.scrollUntilVisible(
+      find.text('重试'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
     expect(repo.calls, [0, 1, 1]);
@@ -230,12 +278,12 @@ void main() {
     await tester.pumpWidget(host(repo));
     await tester.pumpAndSettle();
     expect(find.text('网络中断'), findsOneWidget);
-    expect(find.text('暂无有权限查看的任务。'), findsNothing);
+    expect(find.text('暂无符合筛选条件的任务。'), findsNothing);
     repo.read = (_) async =>
         const OverviewPage(items: [], total: 0, last: true);
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
-    expect(find.text('暂无有权限查看的任务。'), findsOneWidget);
+    expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
     final pending = Completer<OverviewPage>();
     repo.read = (_) => pending.future;
     await tester.pumpWidget(const SizedBox());

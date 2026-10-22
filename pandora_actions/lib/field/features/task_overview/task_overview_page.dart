@@ -23,6 +23,7 @@ class TaskOverviewPage extends StatefulWidget {
 
 class _TaskOverviewPageState extends State<TaskOverviewPage> {
   final _items = <OverviewTask>[];
+  final _selected = TaskStatus.values.toSet();
   bool _loading = false, _last = false, _loaded = false;
   int _next = 0, _total = 0, _generation = 0;
   String? _error;
@@ -50,7 +51,9 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       }
     });
     try {
-      final result = await widget.repository.loadPage(page);
+      final result = _selected.isEmpty
+          ? const OverviewPage(items: [], total: 0, last: true)
+          : await widget.repository.loadPage(page, statuses: Set.of(_selected));
       if (!mounted || generation != _generation) return;
       setState(() {
         final ids = _items.map((item) => item.id).toSet();
@@ -88,6 +91,37 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       showBack: true,
       onBack: () =>
           context.canPop() ? context.pop() : context.go(FieldRoutes.calendar),
+      bottomHeight: 56,
+      bottom: SizedBox(
+        height: 56,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              for (final status in TaskStatus.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    key: ValueKey('filter-${status.name}'),
+                    label: Text(status.label),
+                    selected: _selected.contains(status),
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _selected.add(status);
+                        } else {
+                          _selected.remove(status);
+                        }
+                      });
+                      unawaited(_refresh());
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     ),
     onRefresh: _refresh,
     child: ListView(
@@ -100,16 +134,18 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
           padding: EdgeInsets.symmetric(vertical: 12),
           child: Text('展示你有权限查看的全部任务'),
         ),
-        for (final task in _items)
+        for (final task in _items.where(
+          (task) => _selected.contains(task.status),
+        ))
           Padding(
             key: ValueKey(task.id),
             padding: const EdgeInsets.only(bottom: 16),
             child: _card(task),
           ),
         if (_loaded && _items.isEmpty && _last && _error == null)
-          const Padding(
-            padding: EdgeInsets.all(32),
-            child: Text('暂无有权限查看的任务。'),
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(_selected.isEmpty ? '请选择要展示的任务状态。' : '暂无符合筛选条件的任务。'),
           ),
         if (_error != null) ...[
           Semantics(liveRegion: true, child: Text(_error!)),
@@ -138,23 +174,27 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(task.name, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Expanded(
+                  child: Text(
+                    task.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Chip(
                   backgroundColor: TaskColor.tint(
                     AppTheme.colors(context),
                     task.status,
                   ),
-                  label: Text('任务状态 · ${task.status.label}'),
+                  label: Text(task.status.label),
                 ),
               ],
             ),
             const Divider(height: 28),
-            _iconField(PaperGlyph.calendar, '截止日期', date),
+            _field('日期', date),
             _field(
               '关联人',
               detail == null
@@ -163,9 +203,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                   ? '未设置'
                   : detail.assignees.map((p) => p.name).join('、'),
             ),
-            _iconField(
-              PaperGlyph.journal,
-              '任务详情',
+            _field(
+              '任务内容',
               detail == null
                   ? '读取未完成'
                   : detail.detail.trim().isEmpty
@@ -175,7 +214,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
             if (task.detailError != null)
               Text('补充信息读取失败：${task.detailError}；可下拉刷新重试。'),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => _open(task),
                 child: const Text('查看详情 →'),
@@ -189,26 +228,11 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
 
   Widget _field(String label, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: 4),
-        Text(value),
-      ],
-    ),
-  );
-
-  Widget _iconField(PaperGlyph glyph, String label, String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Tooltip(
-          message: label,
-          child: Semantics(label: label, child: PaperIcon(glyph, size: 20)),
-        ),
-        const SizedBox(width: 10),
+        Text(label, style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(width: 12),
         Expanded(child: Text(value)),
       ],
     ),

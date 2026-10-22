@@ -32,12 +32,12 @@ class OverviewPage {
 }
 
 abstract interface class TaskOverviewRepository {
-  Future<OverviewPage> loadPage(int page);
+  Future<OverviewPage> loadPage(int page, {Set<TaskStatus>? statuses});
 }
 
 class UnavailableTaskOverviewRepository implements TaskOverviewRepository {
   const UnavailableTaskOverviewRepository();
   @override
-  Future<OverviewPage> loadPage(int page) =>
+  Future<OverviewPage> loadPage(int page, {Set<TaskStatus>? statuses}) =>
       Future.error(AppFailure.backendUnavailable(message: '任务总表暂时无法连接，请稍后重试。'));
 }

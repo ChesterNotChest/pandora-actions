@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/task_overview/task_overview_api_repository.dart';
 
 import 'support.dart';
@@ -17,6 +18,23 @@ Map<String, Object?> task(int id) => {
 };
 
 void main() {
+  test('多个状态以并集参数交给服务端分页，全灭不请求', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.queryParametersAll['status'], [
+        'IN_PROGRESS',
+        'CLOSED',
+      ]);
+      return jsonResponse({'items': [], 'total': 0, 'last': true});
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
+    await repo.loadPage(0, statuses: {TaskStatus.ongoing, TaskStatus.closed});
+    final calls = harness.requests.length;
+    final empty = await repo.loadPage(0, statuses: {});
+    expect(empty.total, 0);
+    expect(harness.requests.length, calls);
+  });
   test('分页保留服务端全部可见集合，不加日期或下属筛选，人员失败不丢任务', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.headers['authorization'], isNotEmpty);
