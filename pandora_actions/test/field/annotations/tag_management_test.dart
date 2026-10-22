@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/auth/auth_session.dart';
@@ -14,9 +16,16 @@ class _ManagedAnnotations extends FakeAnnotations {
   List<TagLabel> definitions = const [TagLabel(1, '已有标签', '#112233')];
   bool failSave = false;
   int deletes = 0;
+  final reads = <int>[];
+  Future<AnnotationPage<TagLabel>> Function(int page, int call)? readHook;
   @override
-  Future<AnnotationPage<TagLabel>> tags(int page) async =>
-      AnnotationPage(definitions, true);
+  Future<AnnotationPage<TagLabel>> tags(int page) async {
+    reads.add(page);
+    return readHook == null
+        ? AnnotationPage(definitions, true)
+        : await readHook!(page, reads.length);
+  }
+
   @override
   Future<TagLabel> saveTag(int? id, String name, String hex) async {
     if (failSave) throw AppFailure.network();
@@ -33,6 +42,17 @@ class _ManagedAnnotations extends FakeAnnotations {
 }
 
 void main() {
+  Future<void> choose(WidgetTester tester, String hex) async {
+    await tester.tap(find.byKey(const Key('tag-open-palette')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('tag-picker-hex'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, hex);
+    await tester.pump();
+    await tester.tap(find.text('使用颜色'));
+    await tester.pumpAndSettle();
+  }
+
   Widget host(_ManagedAnnotations repo, String role) => MaterialApp(
     home: FieldPageDependenciesScope(
       dependencies: FieldPageDependencies(
@@ -58,9 +78,8 @@ void main() {
     await tester.tap(find.text('新建标签'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '新标签');
-    await tester.enterText(find.byType(TextField).at(1), '#a1b2c3');
-    await tester.pump();
-    expect(find.byType(Slider), findsNWidgets(3));
+    expect(find.byType(Slider), findsNothing);
+    await choose(tester, '#a1b2c3');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(repo.definitions.last.hex, '#A1B2C3');
@@ -71,8 +90,7 @@ void main() {
       tester.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
       '新标签',
     );
-    await tester.enterText(find.byType(TextField).at(1), '#445566');
-    await tester.pump();
+    await choose(tester, '#445566');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(repo.definitions.last.hex, '#445566');
@@ -95,18 +113,14 @@ void main() {
     await tester.tap(find.text('已有标签'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '草稿名称');
-    await tester.enterText(find.byType(TextField).at(1), '#FFFFFF');
-    await tester.pump();
+    await choose(tester, '#FFFFFF');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
       '草稿名称',
     );
-    expect(
-      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
-      '#FFFFFF',
-    );
+    expect(find.text('#FFFFFF'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('删除标签'));
@@ -117,5 +131,154 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.deletes, 1);
     expect(find.text('已有标签'), findsNothing);
+  });
+  testWidgets('自动配色读取所有分页，改名和重建不会重置，编辑保留原色', (tester) async {
+    final repo = _ManagedAnnotations();
+    repo.readHook = (page, call) async => page == 0
+        ? const AnnotationPage([TagLabel(1, '已有标签', '#112233')], false)
+        : const AnnotationPage([TagLabel(2, '后页标签', '#FF0000')], true);
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建标签'));
+    await tester.pumpAndSettle();
+    expect(repo.reads, [0, 0, 1]);
+    final before = tester
+        .widget<Text>(find.byKey(const Key('tag-editor-hex')))
+        .data!;
+    expect(before, isNot(isIn(['#112233', '#FF0000'])));
+    await tester.enterText(find.byType(TextField), '改名字');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tag-editor-hex'))).data,
+      before,
+    );
+    expect(repo.reads, [0, 0, 1]);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('已有标签'));
+    await tester.pumpAndSettle();
+    expect(find.text('#112233'), findsWidgets);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tag-editor-hex'))).data,
+      '#112233',
+    );
+    expect(repo.reads, [0, 0, 1]);
+  });
+  testWidgets('读取失败保留名称，重试成功才允许保存默认色', (tester) async {
+    final repo = _ManagedAnnotations();
+    var fail = true;
+    repo.readHook = (page, call) async {
+      if (call > 1 && fail) throw AppFailure.network();
+      return AnnotationPage(repo.definitions, true);
+    };
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建标签'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '保留名称');
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
+          .onPressed,
+      isNull,
+    );
+    expect(find.text('重试自动配色'), findsOneWidget);
+    fail = false;
+    await tester.tap(find.text('重试自动配色'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '保留名称',
+    );
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repo.definitions.last.content, '保留名称');
+  });
+  testWidgets('手动同色可保存，迟到自动配色不覆盖手动选择', (tester) async {
+    final repo = _ManagedAnnotations();
+    final pending = Completer<AnnotationPage<TagLabel>>();
+    repo.readHook = (page, call) => call == 2
+        ? pending.future
+        : Future.value(AnnotationPage(repo.definitions, true));
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建标签'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(find.byType(TextField), '同色标签');
+    // Do not pumpAndSettle while the loading progress indicator is active.
+    await tester.tap(find.byKey(const Key('tag-open-palette')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final field = find.byKey(const Key('tag-picker-hex'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '#112233');
+    await tester.pump();
+    await tester.tap(find.text('使用颜色'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    pending.complete(
+      const AnnotationPage([TagLabel(1, '已有标签', '#112233')], true),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tag-editor-hex'))).data,
+      '#112233',
+    );
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repo.definitions.last.hex, '#112233');
+  });
+  testWidgets('自动配色未完成时关闭表单，迟到响应不更新已销毁页面', (tester) async {
+    final repo = _ManagedAnnotations();
+    final pending = Completer<AnnotationPage<TagLabel>>();
+    repo.readHook = (page, call) => call == 2
+        ? pending.future
+        : Future.value(AnnotationPage(repo.definitions, true));
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建标签'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    pending.complete(const AnnotationPage([], true));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(repo.definitions.length, 1);
+  });
+  testWidgets('自动配色失败可手动选择颜色继续，取消调色不改变表单', (tester) async {
+    final repo = _ManagedAnnotations();
+    repo.readHook = (page, call) async {
+      if (call == 2) throw AppFailure.network();
+      return AnnotationPage(repo.definitions, true);
+    };
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建标签'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '手动配色');
+    await choose(tester, '#112233');
+    await tester.tap(find.byKey(const Key('tag-open-palette')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('tag-picker-hex'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '#FFFFFF');
+    await tester.pump();
+    await tester.tap(find.text('取消').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tag-editor-hex'))).data,
+      '#112233',
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '手动配色',
+    );
+    expect(find.text('重试自动配色'), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repo.definitions.last.hex, '#112233');
   });
 }
