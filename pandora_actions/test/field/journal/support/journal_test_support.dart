@@ -12,6 +12,7 @@ import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_page.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_subordinate.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.dart';
 import 'package:pandora_actions/field/features/journal/journal_navigator.dart';
 
@@ -112,6 +113,27 @@ List<JournalSummary> sampleHistory({
   );
 }
 
+/// 下级日志测试数据：默认三条，姓名与职位各异，日期逐日递减。
+List<SubordinateJournalSummary> journalTestSubordinates({
+  int count = 3,
+  DateTime? latest,
+  String idPrefix = 'jrn-s',
+}) {
+  const List<String> names = <String>['张三', '李四', '王五'];
+  const List<String> positions = <String>['员工', '员工', '团队长'];
+  final DateTime start = latest ?? journalTestBusinessDate;
+  return List<SubordinateJournalSummary>.generate(
+    count,
+    (int index) => SubordinateJournalSummary(
+      id: '$idPrefix$index',
+      businessDate: start.subtract(Duration(days: index)),
+      creatorName: names[index % names.length],
+      positionName: positions[index % positions.length],
+      preview: '第 $index 条下级日志摘要',
+    ),
+  );
+}
+
 /// 日志 repository 的测试替身（**只在测试中使用**，不是生产回退）。
 ///
 /// 默认按真实语义工作：每人每天一条（同一天保存更新同一条，不新建），
@@ -122,9 +144,11 @@ class FakeJournalRepository implements JournalRepository {
     List<JournalEntry>? entries,
     List<JournalSummary>? history,
     List<JournalTaskRef>? tasks,
+    List<SubordinateJournalSummary>? subordinates,
     this.businessDate,
     this.todayFailure,
     this.historyFailure,
+    this.subordinateFailure,
     this.tasksFailure,
     this.saveFailure,
     this.readFailure,
@@ -134,9 +158,11 @@ class FakeJournalRepository implements JournalRepository {
     this.loadDelay = Duration.zero,
     this.readDelay = Duration.zero,
     this.historyDelay = Duration.zero,
+    this.subordinateDelay = Duration.zero,
     this.saveGate,
   }) : _today = todayEntry,
        _history = history ?? <JournalSummary>[],
+       _subordinates = subordinates ?? <SubordinateJournalSummary>[],
        _tasks = tasks ?? <JournalTaskRef>[] {
     if (todayEntry != null) {
       _byId[todayEntry.id] = todayEntry;
@@ -148,6 +174,7 @@ class FakeJournalRepository implements JournalRepository {
 
   JournalEntry? _today;
   final List<JournalSummary> _history;
+  final List<SubordinateJournalSummary> _subordinates;
   final List<JournalTaskRef> _tasks;
   final Map<String, JournalEntry> _byId = <String, JournalEntry>{};
 
@@ -157,6 +184,7 @@ class FakeJournalRepository implements JournalRepository {
   /// 非空时 `loadTodayJournal` / `loadJournal` 等按类别抛出。
   JournalFailure? todayFailure;
   JournalFailure? historyFailure;
+  JournalFailure? subordinateFailure;
   JournalFailure? tasksFailure;
   JournalFailure? saveFailure;
   JournalFailure? readFailure;
@@ -169,6 +197,7 @@ class FakeJournalRepository implements JournalRepository {
   Duration loadDelay;
   Duration readDelay;
   Duration historyDelay;
+  Duration subordinateDelay;
 
   /// 非空时保存请求先等待该 Completer，用于测试“保存过程中继续编辑”。
   Completer<void>? saveGate;
@@ -176,9 +205,11 @@ class FakeJournalRepository implements JournalRepository {
   int todayLoadCount = 0;
   int saveCount = 0;
   int historyCallCount = 0;
+  int subordinateCallCount = 0;
   int readCount = 0;
   int taskCallCount = 0;
   final List<int> historyOffsets = <int>[];
+  final List<int> subordinateOffsets = <int>[];
   final List<int> taskOffsets = <int>[];
   final List<JournalDraft> savedDrafts = <JournalDraft>[];
 
@@ -250,6 +281,28 @@ class FakeJournalRepository implements JournalRepository {
   }
 
   @override
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
+    required int offset,
+    required int limit,
+  }) async {
+    subordinateCallCount++;
+    subordinateOffsets.add(offset);
+    if (subordinateDelay > Duration.zero) {
+      await Future<void>.delayed(subordinateDelay);
+    }
+    if (subordinateFailure != null) throw subordinateFailure!;
+    final int end = math.min(offset + limit, _subordinates.length);
+    final List<SubordinateJournalSummary> items = offset >= _subordinates.length
+        ? <SubordinateJournalSummary>[]
+        : _subordinates.sublist(offset, end);
+    return JournalPage<SubordinateJournalSummary>(
+      items: items,
+      hasMore: end < _subordinates.length,
+      total: _subordinates.length,
+    );
+  }
+
+  @override
   Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) async {
     saveCount++;
     if (saveGate != null) await saveGate!.future;
@@ -310,6 +363,9 @@ class RecordingJournalNavigator implements JournalNavigator {
       calls.add('read:$journalId');
 
   @override
+  void openSubordinates(BuildContext context) => calls.add('subordinates');
+
+  @override
   void openTaskDetail(BuildContext context, String taskId) =>
       calls.add('task:$taskId');
 
@@ -328,6 +384,18 @@ class PushingJournalNavigator implements JournalNavigator {
           MaterialPageRoute<void>(
             builder: (BuildContext context) =>
                 const Scaffold(body: Center(child: Text('历史列表子视图（测试）'))),
+          ),
+        )
+        .ignore();
+  }
+
+  @override
+  void openSubordinates(BuildContext context) {
+    Navigator.of(context)
+        .push<void>(
+          MaterialPageRoute<void>(
+            builder: (BuildContext context) =>
+                const Scaffold(body: Center(child: Text('下级日志列表子视图（测试）'))),
           ),
         )
         .ignore();

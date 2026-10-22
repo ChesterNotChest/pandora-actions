@@ -21,9 +21,43 @@ import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 ///
 /// 返回空列表表示当前树上没有日志入口作用域（独立控件测试、无外壳页面），
 /// 页面无需为适配测试另写分支。
-List<HeaderAction> journalFaceHeaderActions(BuildContext context) {
+///
+/// [onOpenSubordinates] 给出时，日志面页眉额外出现「查看下级日志」入口
+/// （`frontend--field-journal` 的「上级查看下级日志列表」）。标题切换动作仍是
+/// 列表末位，保持固定切换位置不变；十大任务面不显示该入口。
+List<HeaderAction> journalFaceHeaderActions(
+  BuildContext context, {
+  VoidCallback? onOpenSubordinates,
+}) {
   final HeaderAction? action = journalFaceHeaderAction(context);
-  return action == null ? const <HeaderAction>[] : <HeaderAction>[action];
+  final HeaderAction? subordinates = journalSubordinatesHeaderAction(
+    context,
+    onOpenSubordinates,
+  );
+  return <HeaderAction>[?subordinates, ?action];
+}
+
+/// 页眉「查看下级日志」动作；没有回调或不在日志面时返回 `null`。
+///
+/// 只表达入口，不判断当前用户是否有下属：范围由服务端按日志查看准则判定，
+/// 客户端拿不到权限矩阵，也不应凭职位名推断。
+HeaderAction? journalSubordinatesHeaderAction(
+  BuildContext context,
+  VoidCallback? onPressed,
+) {
+  if (onPressed == null) {
+    return null;
+  }
+  final FieldJournalFaceScope? scope = FieldJournalFaceScope.maybeOf(context);
+  if (scope != null && scope.face != JournalFace.journal) {
+    return null;
+  }
+  return HeaderAction(
+    glyph: PaperGlyph.person,
+    semanticLabel: '查看下级日志',
+    tooltip: '查看下级日志',
+    onPressed: onPressed,
+  );
 }
 
 /// 页眉切换动作；没有 [FieldJournalFaceScope] 时返回 `null`。

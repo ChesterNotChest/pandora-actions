@@ -2,12 +2,21 @@
 
 规格：[spec.md](spec.md)
 
-本台账合并 `feat-tag-n-comment` 的日志评论区与共享标签场景，以及 dev 的近三天已有日志修改场景；未改动的当天编辑、引用选择、分页加载等既有行保留原有测试，不在此重复声明。覆盖状态表示断言覆盖，运行结果单列。
+本台账为本轮增量：并入 PR #35 新增的下级日志入口/列表以及因此受影响的页眉场景，并合并 dev #31 的近三天已有日志修改、`feat-tag-n-comment` 的日志评论区与共享标签场景；未改动的当天编辑、引用选择、分页加载等既有行保留原有测试，不在此重复声明。覆盖状态表示断言覆盖，运行结果单列。
 
 ## 当前场景映射
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
 |---|---|---|---|---|
+| 上级查看下级日志列表 | 进入并查看下级日志 | 已覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::日志页页眉出现「查看下级日志」，点击进入下级列表<br>[journal_subordinate_page_test.dart](../../../pandora_actions/test/field/journal/journal_subordinate_page_test.dart)::进入后才读取，按日期倒序显示姓名、职位与摘要<br>[journal_api_test.dart](../../../pandora_actions/test/api_field/journal_api_test.dart)::journal 下级日志：走 /api/journals/subordinates，映射姓名、职位与摘要 | 页眉入口、列表渲染、真实 API 路径三层；未做真实后端 + 页面端到端。 |
+| 上级查看下级日志列表 | 打开下级日志全文 | 部分覆盖 | [journal_subordinate_page_test.dart](../../../pandora_actions/test/field/journal/journal_subordinate_page_test.dart)::点条目进入只读全文 | 只断言导航目标；只读页无修改/保存由既有 `journal_read_page.dart` 约束与测试覆盖，但没有从下级列表实际入栈再返回的断言。 |
+| 上级查看下级日志列表 | 没有下级或下级无日志 | 已覆盖 | [journal_subordinate_page_test.dart](../../../pandora_actions/test/field/journal/journal_subordinate_page_test.dart)::没有可查看的下级日志时是空态，不是错误 | 空集合显示空态而非失败；替身不补本人日志。 |
+| 上级查看下级日志列表 | 返回保留草稿 | 未覆盖 | — | 没有从 `/journal/subordinates` 真实返回日志主页面并断言草稿、引用与滚动位置的用例。 |
+| 上级查看下级日志列表 | 读取失败 | 已覆盖 | [journal_subordinate_page_test.dart](../../../pandora_actions/test/field/journal/journal_subordinate_page_test.dart)::读取失败可重试，重试后显示列表 | 首次失败呈现可重试失败态，重试后成功；空集合不被当作失败。 |
+| 当天编辑与历史阅读分区 | 日期位于真实页眉且与切换并置 | 部分覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::日期只出现一次且实际位于页眉，正文只有一个输入区<br>[field_journal_face_header_test.dart](../../../pandora_actions/test/field/navigation/field_journal_face_header_test.dart)::日志面页眉增加「查看下级日志」，十大任务面不出现 | 断言入口存在、动作顺序与十大任务面隐藏；未断言入口命中区尺寸。 |
+| 当天编辑与历史阅读分区 | 窄屏或字号放大 | 部分覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::360/420 宽、1.3 字号：页眉日期与切换不溢出且都在页眉内 | 页面现在同时渲染新入口，测试会捕获溢出异常；但没有单独断言新入口的 48 逻辑像素命中区与可见性。 |
+| 当天编辑与历史阅读分区 | 日志面只显示日志 | 部分覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::页眉仍是共享 PageHeader，日期与固定切换动作并置，不放刷新入口<br>[field_journal_face_header_test.dart](../../../pandora_actions/test/field/navigation/field_journal_face_header_test.dart)::日志面页眉增加「查看下级日志」，十大任务面不出现 | 覆盖新入口与无刷新入口；未逐项断言正文不混入任务列表/历史摘要。 |
+| 当天编辑与历史阅读分区 | 不新增底部顶层入口 | 未覆盖 | — | 没有对新增 `/journal/subordinates` 后底部导航仍为五个入口的直接断言。 |
 | 已保存日志提供独立评论区 | 窗口外历史正文只读但可以评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::他人评论没有删除入口<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖评论列表、发表与本人删除入口；**未**建立窗口外 `JournalReadPage` 注入评论仓库的页面集成断言，也未验证评论不重触发报告。 |
 | 已保存日志提供独立评论区 | 当天日志尚未保存 | 未覆盖 | — | 代码仅在 `existingEntry.id` 存在时挂载评论区，没有“本地草稿无 id 时评论区不请求/不提交”的定向测试。 |
 | 日志支持共享多标签且不写入原文 | 日志标记与引用不同 | 部分覆盖 | [annotation_api_test.dart](../../../pandora_actions/test/api_field/annotation_api_test.dart)::标签资格与顺序来自服务端，标记不调用日志或任务保存<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::无编辑资格时仅展示标签，保持服务端顺序 | API 测试覆盖 TASK 标记路径与“不调用日志/任务保存”；组件测试覆盖 JOURNAL 只读顺序。**未**在真实 `FieldJournalPage` 中验证日志标签写入不增加引用、不改正文、不触发报告。 |
@@ -18,9 +27,28 @@
 
 ## 最近验证
 
+### 2026-10-23 合并后定向验证（PR #35 × dev）
+
+- 时间：2026-10-23 02:22 +08:00（本地定向，非全量）。
+- 版本：合并 `origin/dev@c849f803` 后的工作树；提交后见本分支 merge commit。
+- 主 spec SHA256：`00EC43A550170F7C7958B741B299A566DFDED2BA45C1A4519D37FE85A30C3226`。
+- 命令与环境：合并后执行 `flutter test --no-pub test/field/calendar test/api_field/calendar_api_test.dart test/field/journal test/field/navigation/field_journal_face_header_test.dart test/field/annotations test/api_field/journal_api_test.dart test/api_field/annotation_api_test.dart`；Windows，Dart/Flutter 测试 VM；结果 454 通过、0 失败、0 跳过。日志：`.cache/integrate-pr32-pr35-20261023/view-frontend-targeted.log`。
+- 限制：未运行全量 Flutter；未启动真实后端做端到端；`返回保留草稿`与底部入口数量仍是缺口。
+
+### 2026-10-23 PR #35 既有验证
+
+- 时间：2026-10-23 +08:00（本地定向，非全量）。
+- 版本：基线 `1cda9d9` + 本轮审查修改（工作树；提交后见 PR head）。
+- 主 spec SHA256：`D6C4CB2B7E3D168B33102B3657797C65CC7A3CFC728EE1850F3D297CFFE0965D`（#35 合并前内容）。
+- 命令与环境：`flutter test --no-pub test/field/journal/journal_subordinate_page_test.dart test/field/journal/field_journal_page_test.dart test/field/navigation/field_journal_face_header_test.dart test/api_field/journal_api_test.dart`；Windows，Dart/Flutter 测试 VM。
+- 结果：本轮定向 7 个文件合计 114 通过、0 失败、0 跳过（见 `reports/view-frontend-baseline.log`）；其中上述用例均包含在运行内。
+- 限制：未运行全量 Flutter；未启动真实后端做端到端；`返回保留草稿`与底部入口数量仍是缺口。
+
+### 2026-10-23 dev #31 既有验证
+
 - 时间：2026-10-23（Asia/Shanghai）。
 - 版本：合并 `feat-tag-n-comment@74b967f` 与 `origin/dev@88f1b5e` 的工作树；合并提交见 git 历史。
-- 主 spec SHA256：`bad1c5f82b227ae3d7bb479128cde33433e315b301016cbb20e1ee4461b8a7d0`。
+- 主 spec SHA256：`bad1c5f82b227ae3d7bb479128cde33433e315b301016cbb20e1ee4461b8a7d0`（dev #31 合并前内容）。
 - 命令与环境：Windows 10，Flutter 3.47.5，在 `pandora_actions` 下执行 `flutter test --no-pub -r expanded test/field/home test/field/journal/journal_read_page_test.dart test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_history_page_test.dart test/field/annotations test/api_field/annotation_api_test.dart test/api_field/journal_api_test.dart test/api_field/task_overview_api_test.dart test/field/task_overview`。
 - 结果：本次定向 Flutter 套件 202 项通过、0 失败、0 跳过；日志见 `E:/AI/pandora-actions/.cache/integrate-pr32-pr35-20261023/tag-targeted-flutter.log`。
 - 限制或尚未运行项：本台账不重复验证服务端 MySQL 事务窗口；最新 CI 未执行 MySQL 用例（`JournalMysqlTest` 报 `Tests run: 9, Skipped: 9`），不能由 backend 绿推导数据库验证。`JournalReadPage` 同时挂载修改入口与评论/标签区由代码路径保证，现有页面测试未注入评论/标签仓库做同屏断言，评论/标签行为由组件级测试覆盖。未运行全量 Flutter 套件。

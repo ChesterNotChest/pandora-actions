@@ -155,7 +155,10 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
       header: PageHeader(
         key: const Key('journal-page-header'),
         contextWidget: _JournalHeaderDate(editor: editor),
-        actions: journalFaceHeaderActions(context),
+        actions: journalFaceHeaderActions(
+          context,
+          onOpenSubordinates: () => _navigator.openSubordinates(context),
+        ),
       ),
       isVisible: _visible,
       onRefresh: () => editor.refresh(),

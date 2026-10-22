@@ -369,6 +369,20 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultJournalScopeView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultJournalScopeView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultJournalView": {
         "properties": {
           "data": {
@@ -1033,6 +1047,32 @@
         },
         "type": "object"
       },
+      "JournalScopeView": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "positionName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "JournalView": {
         "properties": {
           "content": {
@@ -1168,6 +1208,32 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/GoalView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultJournalScopeView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalScopeView"
             },
             "type": "array"
           },
@@ -3178,6 +3244,74 @@
         ]
       }
     },
+    "/api/journals/subordinates": {
+      "get": {
+        "operationId": "subordinates",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultJournalScopeView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "journal-controller"
+        ]
+      }
+    },
     "/api/journals/{id}": {
       "get": {
         "operationId": "get",
@@ -3817,6 +3951,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "associatedOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           },
           {

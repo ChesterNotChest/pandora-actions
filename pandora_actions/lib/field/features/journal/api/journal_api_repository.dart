@@ -10,6 +10,7 @@ import '../domain/journal_entry.dart';
 import '../domain/journal_failure.dart';
 import '../domain/journal_page.dart';
 import '../domain/journal_repository.dart';
+import '../domain/journal_subordinate.dart';
 import '../domain/journal_task_ref.dart';
 import 'journal_content_codec.dart';
 
@@ -112,6 +113,45 @@ class JournalApiRepository
         ],
         hasMore: !FieldApiMapping.lastOf(page.last, 'journals.last'),
         total: page.total,
+      );
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
+    required int offset,
+    required int limit,
+  }) async {
+    try {
+      final int pageIndex = FieldApiMapping.pageOfOffset(offset, limit);
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiJournalsSubordinatesGet(
+          authorization: authorization,
+          page: pageIndex,
+          size: limit,
+        ),
+      );
+      final Map<String, dynamic> data = FieldApiMapping.mapOf(
+        raw,
+        'journals/subordinates',
+      );
+      final List<gen.JournalScopeView> items =
+          FieldApiMapping.decodeItems<gen.JournalScopeView>(
+            data,
+            gen.JournalScopeView.fromJson,
+            'journals/subordinates',
+          );
+      return JournalPage<SubordinateJournalSummary>(
+        items: <SubordinateJournalSummary>[
+          for (final gen.JournalScopeView item in items) _subordinate(item),
+        ],
+        hasMore: !FieldApiMapping.lastOf(
+          data['last'],
+          'journals/subordinates.last',
+        ),
+        total: FieldApiMapping.intOrNull(data['total']),
       );
     } catch (error) {
       throw _failure(error);
@@ -258,6 +298,24 @@ class JournalApiRepository
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: time.parseDate(date, field: 'journals[].date'),
       preview: preview,
+    );
+  }
+
+  /// 下级日志条目：姓名与职位由服务端给出，缺失时留空而不是编造。
+  SubordinateJournalSummary _subordinate(gen.JournalScopeView raw) {
+    final DateTime? date = raw.date;
+    if (date == null) {
+      throw AppFailure.malformedResponse(
+        developerDetail: '日志 ${raw.id} 缺少业务日期。',
+      );
+    }
+    final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
+    return SubordinateJournalSummary(
+      id: FieldApiMapping.idOf(raw.id, 'journals/subordinates[].id'),
+      businessDate: time.parseDate(date, field: 'journals/subordinates[].date'),
+      creatorName: raw.creatorName ?? '',
+      positionName: raw.positionName ?? '',
+      preview: decoded.body,
     );
   }
 

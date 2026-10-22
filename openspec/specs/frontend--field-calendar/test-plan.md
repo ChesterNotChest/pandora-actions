@@ -8,6 +8,11 @@
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
 |---|---|---|---|---|
+| 视图呈现的内容为任务 | 某日的日视图内容 | 部分覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::只包含归属所选日期的任务，不含其它日期任务 | 断言任务卡只含所选日期；未单独断言日志不混入。 |
+| 视图呈现的内容为任务 | 只出现我参与且已通过的任务 | 部分覆盖 | [calendar_api_test.dart](../../../pandora_actions/test/api_field/calendar_api_test.dart)::服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页（每页都经 `expectViewFilters`）<br>[TaskServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskServiceTest.java)::associatedOnlyKeepsMyApprovedAssociations | 前端请求契约与后端服务过滤分层验证；没有真实后端 + 页面端到端。 |
+| 视图呈现的内容为任务 | 自己创建且自己也被关联 | 部分覆盖 | [TaskServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskServiceTest.java)::associatedOnlyKeepsMyApprovedAssociations<br>[TaskSearchSqliteTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java)::associatedOnlyFiltersCreatorStatusAndDisabledRelations | 服务层与 SQLite 实际执行排除创建者；页面没有单独构造该夹具。 |
+| 视图呈现的内容为任务 | 审批通过后进入视图 | 未覆盖 | — | 没有“审核通过→刷新视图出现”的跨层用例；审核状态转换与视图过滤分别有测试。 |
+| 视图呈现的内容为任务 | 全部被过滤时保持空态 | 部分覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::该日没有任务时呈现空状态，不用其它日期任务或占位条目填充 | 只覆盖日视图；月/周空态未在本轮新增断言。 |
 | 横向滑动翻阅相邻日期范围 | 三种视图按各自粒度翻阅 | 已覆盖 | [calendar_period_swipe_test.dart](../../../pandora_actions/test/field/calendar/calendar_period_swipe_test.dart)::左右滑动翻月、翻周、翻日，保持层级并更新日期查询 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 横向滑动翻阅相邻日期范围 | 翻日跨周及快速连续翻阅 | 已覆盖 | [calendar_period_swipe_test.dart](../../../pandora_actions/test/field/calendar/calendar_period_swipe_test.dart)::快速翻日清除旧日任务与分页，迟到响应不能覆盖当前日期 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 横向滑动翻阅相邻日期范围 | 文字上横拖达到阈值仍翻页 | 已覆盖 | [calendar_period_animation_test.dart](../../../pandora_actions/test/field/calendar/calendar_period_animation_test.dart)::periodSwipe_taskTextReachesThreshold_flips | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
@@ -73,7 +78,37 @@
 | 日历视图文本不自动滚动 | 完整名称可由语义与详情取得 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_fullTitleInSemanticsAndDetail | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 授权任务总表入口 | 从任一日历层级查看全部任务 | 部分覆盖 | [field_page_slots_api_injection_test.dart](../../../pandora_actions/test/field/navigation/field_page_slots_api_injection_test.dart)::FieldApp 把注入的真实适配器集交给生产路由页面<br>[field_header_followup_v2_visual_test.dart](../../../pandora_actions/test/field/followup/field_header_followup_v2_visual_test.dart)::周视图 360x800-scale-1.3-light：完整周范围在实际 PageHeader，不占正文日期栏 | 月视图已走真实 FieldApp 路由进入总表、返回并断言日历 State 保留；周视图页眉入口存在，且窄屏动作行不再挤压完整周范围。日视图入口与周/日点击进入总表尚未端到端覆盖。 |
 
+| 月视图跨天任务连续连接 | 同周连续跨天 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::同一周跨天任务只生成一根连续条，不按天拆成多个 pill<br>::跨月任务在月末格里连续，月末后在次月网格续接<br>::跨年任务在 12 月网格尾部与次年 1 月网格头部分别续接<br>::闰年 2 月含 29 日，跨到 3 月的条在最后一周连续 | 新增边界用例断言 weekIndex、起止列、续接方向与闰年天数；纯布局层。 |
+| 月视图跨天任务连续连接 | 跨周与可见上限 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::跨周任务在周边界分成两根条，并标注续接方向<br>::恰好四周的 2 月网格不补相邻月份日期格，跨天条仍落在最后一周<br>::同日四条覆盖时只显示三行，第四条只记为省略号 | 新增 4 周月与每日三条上限边界；未覆盖 6 周网格。 |
+| 月格最多三个任务行并可进入所在周 | 超过三个任务行 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::同日四条覆盖时只显示三行，第四条只记为省略号<br>[field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::五条任务显示前三条与省略号提示，且不写 +n 计数 | 四条只显示三行并隐藏 1 条；页面级 5 条由既有用例覆盖。 |
+| 月周日三级视图与逐级返回 | 点击日期或剩余省略号 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::点击相邻月份的日期格也进入该日期所在周 | 相邻月份日期格点击后进入该日期所在周；页面级断言周头与周视图结构。 |
+
 ## 最近验证
+
+### 2026-10-23 合并后定向验证（PR #35 × dev）
+
+- 时间：2026-10-23 02:22 +08:00（本地定向，非全量）。
+- 版本：合并 `origin/dev@c849f803` 后的工作树；提交后见本分支 merge commit。
+- 主 spec SHA256：`3F744FC90ED0601F884A932F578745529C1CE5E1A0626069B331446D10FA0037`。
+- 运行：合并后执行 `flutter test --no-pub test/field/calendar test/api_field/calendar_api_test.dart test/field/journal test/field/navigation/field_journal_face_header_test.dart test/field/annotations test/api_field/journal_api_test.dart test/api_field/annotation_api_test.dart`；结果 454 通过、0 失败、0 跳过。日志：`.cache/integrate-pr32-pr35-20261023/view-frontend-targeted.log`。
+- 覆盖：本次运行覆盖本文件既有月视图边界与 `calendar_api_test` 每次任务列表请求的 `status=IN_PROGRESS,CLOSED` + `associatedOnly=true` 断言；dev #31 的授权任务总表入口断言保留在本台账下方既有记录，本批未重跑。
+- 限制：真实后端 + 页面端到端、审批通过后刷新出现、月/周空态仍未覆盖；后端 MySQL 未在本轮本地运行。
+
+### 2026-10-23 第五轮：PR #35 视图过滤与月视图边界复核
+
+- 时间：2026-10-23 +08:00（本地定向，非全量）。
+- 版本：基线 `1cda9d9` + 本轮审查修改（工作树；提交后见 PR head）。
+- 主 spec SHA256：`8BA1084939F73240BE8F522D09561601E4225DE31127D27B38D6FB6EDD26E042`。
+- 运行：`flutter test --no-pub test/field/calendar/calendar_layout_test.dart test/field/calendar/field_calendar_page_test.dart test/api_field/calendar_api_test.dart ...`（与日志定向同一命令）→ 7 个文件 114 通过、0 失败、0 跳过；后端 SQLite `TaskSearchSqliteTest` → 3 通过；`openspec validate --all --strict` → 49/49。
+- 覆盖：新增月视图跨月、跨年、2028 闰年、2021 恰好四周、同日四条覆盖与相邻月份日期格点击；`expectViewFilters` 在每次任务列表请求上断言 `status=IN_PROGRESS,CLOSED` 与 `associatedOnly=true`。
+- 限制：`视图呈现的内容为任务` 的页面级组合断言、审批通过后刷新出现、月/周空态未见独立用例；MySQL 未在本轮本地运行。
+
+### 2026-10-22 第四轮：月视图跨月、跨年与特殊月份（任务 7）
+
+- 变更：只补测试，不改渲染；新增 4 条月视图边界用例与 1 条页面级「相邻月份日期格」用例，另补 1 条同日四条覆盖的省略号用例。
+- 运行：`flutter test --no-pub test/field/calendar -r expanded` → 226 通过、0 失败、0 跳过；`flutter analyze --no-pub` → No issues found。
+- 覆盖：2026-10-26→11-08 跨月续接（10 月 week 4 与 11 月 week 0/1）、2026-12-28→2027-01-06 跨年续接、2028-02 闰年 29 日与 3 月 2 日、2021-02 恰好四周网格，以及同日四条覆盖时 `MonthCellSummary.maxRows` 与省略号提示。
+- 边界：仍以纯布局函数与既有页面夹具断言，不含 golden；未覆盖 6 周网格（2026-08 类月份）与其他时区的业务日切分。
 
 ### 2026-10-23 授权任务总表入口与周页眉动作行
 

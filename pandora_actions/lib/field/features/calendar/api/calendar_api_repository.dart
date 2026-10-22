@@ -13,9 +13,13 @@ import '../calendar_repository.dart';
 /// 视图页对 `GET /api/tasks` 的真实读取适配器。
 ///
 /// 后端按 `rangeStart`/`rangeEnd` 的**闭区间交集**过滤任务，并在同一集合上
-/// 执行权限、逻辑删除、排序、`total` 与分页。本适配器只把上层日粒度的
+/// 执行权限、逻辑删除、状态、关联、排序、`total` 与分页。本适配器只把上层日粒度的
 /// `offset/limit` 映射成后端 0 基 `page/size`，按需读取覆盖窗口的那几页；
 /// 不再全量读取可见任务后在客户端按日期过滤。
+///
+/// 视图只呈现「我参与且已审核通过」的任务，因此每次请求固定带上：
+/// - `status=IN_PROGRESS`、`status=CLOSED`：排除审核中与已驳回；
+/// - `associatedOnly=true`：我是有效关联人且不是创建者。
 class CalendarApiRepository implements FieldCalendarRepository {
   CalendarApiRepository(this.api, {BusinessTime? time})
     : time = time ?? BusinessTime.fromEnvironment();
@@ -124,6 +128,9 @@ class CalendarApiRepository implements FieldCalendarRepository {
     }
   }
 
+  /// 视图页只读「我参与且已审核通过」的任务：状态边界与关联条件都由服务端过滤。
+  static const List<String> _viewStatuses = <String>['IN_PROGRESS', 'CLOSED'];
+
   Future<Map<String, dynamic>> _readTaskPage({
     required int page,
     required int size,
@@ -133,6 +140,8 @@ class CalendarApiRepository implements FieldCalendarRepository {
     final Object? raw = await api.invoke(
       (client, authorization) => client.apiTasksGet(
         authorization: authorization,
+        status: _viewStatuses,
+        associatedOnly: true,
         page: page,
         size: size,
         rangeStart: rangeStart,

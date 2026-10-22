@@ -51,4 +51,12 @@ public class JournalController {
             @RequestParam LocalDate start,@RequestParam LocalDate end) {
         return ApiResponse.ok(reader.greenWall(permissions.currentActor(token),start,end));
     }
+    /** 下级日志列表：只读、排除本人；日期缺省为最近十个业务日。 */
+    @GetMapping("/subordinates")
+    public ApiResponse<PageResult<JournalScopeView>> subordinates(
+            @RequestHeader(value="Authorization",required=false) String token,
+            @RequestParam(required=false) LocalDate start,@RequestParam(required=false) LocalDate end,
+            @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return ApiResponse.ok(reader.subordinates(permissions.currentActor(token),start,end,page,size));
+    }
 }

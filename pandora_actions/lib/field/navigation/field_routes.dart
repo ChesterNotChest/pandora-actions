@@ -41,6 +41,9 @@ class FieldRoutes {
   /// 日志历史列表子视图（日期倒序、分页）。不预取：只有用户进入才读取。
   static const String journalHistory = '/journal/history';
 
+  /// 下级日志列表子视图（上级查看下级、不含本人）。与历史列表同栏、同为子路由。
+  static const String journalSubordinates = '/journal/subordinates';
+
   /// 日志只读全文子路由。历史列表与首页日志摘要共用它。
   static const String journalHistoryDetail = '/journal/history/:id';
 

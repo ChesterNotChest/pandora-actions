@@ -18,6 +18,12 @@ abstract interface class JournalNavigator {
   /// 这是**日志栏内的子路由**：用 `go` 在栏内前进，来源栏的栈与保活不受影响。
   void openHistory(BuildContext context);
 
+  /// 进入下级日志列表子视图（`/journal/subordinates`）。
+  ///
+  /// 与 [openHistory] 同为日志栏内的子路由：`go` 前进，不替换来源栏的栈，
+  /// 因此返回日志主页面时草稿与位置都还在。
+  void openSubordinates(BuildContext context);
+
   /// 进入只读全文（`/journal/history/<id>`）；历史列表与首页摘要共用。
   ///
   /// 只读全文是**根 Navigator 上的 overlay**（`field-navigation` 契约）：必须
@@ -46,6 +52,12 @@ class RouteJournalNavigator implements JournalNavigator {
   void openHistory(BuildContext context) {
     // 栏内子路由：`go` 只在本栏前进，栏的 Navigator 栈与保活都保留。
     context.go(FieldRoutes.journalHistory);
+  }
+
+  @override
+  void openSubordinates(BuildContext context) {
+    // 同为栏内子路由：`go` 只在本栏前进，来源页的草稿与位置保留。
+    context.go(FieldRoutes.journalSubordinates);
   }
 
   @override

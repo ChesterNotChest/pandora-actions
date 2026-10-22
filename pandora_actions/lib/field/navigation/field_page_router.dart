@@ -34,6 +34,9 @@ class FieldPageRouter {
     if (location == FieldRoutes.journalHistory) {
       return slots.buildJournalHistory(dependencies);
     }
+    if (location == FieldRoutes.journalSubordinates) {
+      return slots.buildJournalSubordinates(dependencies);
+    }
 
     final String? journalDetailId = _segmentAfter(
       location,

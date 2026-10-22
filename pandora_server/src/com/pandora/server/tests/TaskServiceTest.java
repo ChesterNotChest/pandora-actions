@@ -473,6 +473,32 @@ class TaskServiceTest {
     }
 
     @Test
+    @DisplayName("仅本人关联：排除本人创建与未通过审核，只留已通过的关联任务")
+    void associatedOnlyKeepsMyApprovedAssociations() {
+        // 1 由本人创建且本人也被关联；按口径排除。
+        fixture.repository.seed(1, 队长, TaskStatus.IN_PROGRESS, at(1), at(5), at(1), null);
+        fixture.taskUsers.seed(1, 队长, null);
+        fixture.repository.seed(2, 创始人, TaskStatus.IN_PROGRESS, at(1), at(6), at(1), null);
+        fixture.taskUsers.seed(2, 队长, null);
+        fixture.repository.seed(3, 创始人, TaskStatus.PENDING_REVIEW, at(1), at(7), at(1), null);
+        fixture.taskUsers.seed(3, 队长, null);
+        fixture.repository.seed(4, 创始人, TaskStatus.REJECTED, at(1), at(8), at(1), null);
+        fixture.taskUsers.seed(4, 队长, null);
+        fixture.repository.seed(5, 创始人, TaskStatus.CLOSED, at(1), at(9), at(1), at(9));
+        fixture.taskUsers.seed(5, 队长, null);
+
+        PageResult<TaskSummaryResponse> filtered = fixture.service.list(队长,
+                List.of(TaskStatus.IN_PROGRESS, TaskStatus.CLOSED), null, null, null, true, 0, 10);
+
+        assertEquals(List.of(2L, 5L),
+                filtered.items().stream().map(TaskSummaryResponse::id).toList(),
+                "只保留我关联、非我创建、且已通过审核的任务");
+        assertEquals(2, filtered.total(), "total 与过滤同源");
+        assertEquals(5, fixture.service.list(队长, null, 0, 10).total(),
+                "不提供 associatedOnly 时保持既有并集行为");
+    }
+
+    @Test
     @DisplayName("排序：进行中先于已关闭，不因已关闭任务截止更近而反转")
     void inProgressSortsBeforeClosed() {
         fixture.repository.seed(1, 员工, TaskStatus.CLOSED, at(1), at(2), at(1), at(2));

@@ -154,6 +154,39 @@
 - **WHEN** 日志写入因权限、日期或存储原因未提交
 - **THEN** 按对应失败 code 返回，不返回原文保存成功，也不用未保存内容触发 `backend--ai-report` 的生成
 
+### Requirement: 日志按下级范围提供只读列表
+
+日志模块 SHALL 提供只读列表 `GET /api/journals/subordinates`，接受可选 `start`、`end`（业务日期，缺省为当前业务日期及此前九个业务日）、`page`（默认 0）与 `size`（默认 20，1–100）。
+
+集合 SHALL 只包含当前操作者按 `backend--role-permission` 的 `jrnl` 查看准则可见、且创建人不是本人的日志；即管理员覆盖全部创建人，其余职位覆盖严格低于其职位的用户。准则为无查看权时 SHALL 返回权限拒绝。列表 SHALL 逐条包含日志标识、正文、创建人标识、创建人姓名、创建人职位名称与业务日期；分页与 `total` SHALL 使用同一谓词，排序 SHALL 按业务日期倒序并以日志标识兜底。
+
+本接口 SHALL NOT 返回本人日志，SHALL NOT 因聚合或统计目的扩大查看范围，也 SHALL NOT 提供写入。日志 `jrnl` 查看准则本身 SHALL 保持「自己及下属」不变。
+
+#### Scenario: 上级读到下级日志
+
+- **WHEN** 职位为团队长的操作者请求 `GET /api/journals/subordinates`
+- **THEN** 返回其下属在最近十个业务日的日志，按日期倒序，每条带创建人姓名与职位名称
+
+#### Scenario: 本人日志不在该列表
+
+- **WHEN** 操作者本人在同一日期区间有日志，且其下属也有日志
+- **THEN** 结果只包含下属日志，本人日志仍通过按创建人查询的既有接口读取
+
+#### Scenario: 无下属职位得到空集合
+
+- **WHEN** 职位为员工的操作者请求该列表
+- **THEN** 返回空集合与 `total=0`，不返回权限拒绝
+
+#### Scenario: 日期区间非法
+
+- **WHEN** `start` 晚于 `end` 或日期无法解析
+- **THEN** 返回可识别的参数失败，不返回无边界的全部日志
+
+#### Scenario: 无查看权
+
+- **WHEN** 操作者的 `jrnl` 查看准则为不通过
+- **THEN** 返回权限拒绝，不返回任何日志
+
 ## 边界与依赖
 
 用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `standard--backend-data-model-common`；物理字段、实体和仓储拆分遵循 `standard--backend-data-access`。业务时区须由部署显式配置（默认 `+08:00`）并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。绿墙按业务日期聚合的读取口径由本规格负责，管理端首页 `frontend--admin-home` 只引用该读数，聚合与分页判据引用 `standard--api-read-pattern`，不在日志表另建统计表。

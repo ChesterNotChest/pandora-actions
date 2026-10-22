@@ -324,6 +324,14 @@ class _FieldAppState extends State<FieldApp> {
                         _page(FieldRoutes.journalHistory),
                       ),
                     ),
+                    // 上级查看下级日志：与历史列表同栏子路由，不新增顶层入口。
+                    GoRoute(
+                      path: 'subordinates',
+                      builder: (context, state) => _branchPage(
+                        FieldBranch.journal,
+                        _page(FieldRoutes.journalSubordinates),
+                      ),
+                    ),
                   ],
                 ),
                 // 同一入口的另一面：先呈现个人十大任务；翻转只改面不换路由，

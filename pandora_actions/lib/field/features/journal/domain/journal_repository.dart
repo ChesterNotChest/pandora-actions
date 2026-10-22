@@ -4,6 +4,7 @@ import 'journal_draft.dart';
 import 'journal_entry.dart';
 import 'journal_failure.dart';
 import 'journal_page.dart';
+import 'journal_subordinate.dart';
 import 'journal_task_ref.dart';
 
 /// 日志的应用层数据端口（页面自有视图数据，**不是** API DTO，不序列化）。
@@ -33,6 +34,15 @@ abstract interface class JournalRepository {
   ///
   /// [offset]/[limit] 为分页位置与页大小；`hasMore` 必须由后端显式给出。
   Future<JournalPage<JournalSummary>> listJournalHistory({
+    required int offset,
+    required int limit,
+  });
+
+  /// 下级日志：可见范围内排除本人，按业务日期倒序、分页。
+  ///
+  /// 范围由服务端按日志查看准则（自己及下属）判定，客户端**不**自行推断下属，
+  /// 也不把本人日志补进结果。日期缺省为最近十个业务日。
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
     required int offset,
     required int limit,
   });
@@ -102,6 +112,14 @@ class UnavailableJournalRepository implements JournalRepository {
     required int offset,
     required int limit,
   }) => Future<JournalPage<JournalSummary>>.error(journalBackendUnavailable);
+
+  @override
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
+    required int offset,
+    required int limit,
+  }) => Future<JournalPage<SubordinateJournalSummary>>.error(
+    journalBackendUnavailable,
+  );
 
   @override
   Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) =>
