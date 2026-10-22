@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_week_time_layout.dart';
 
 import 'support.dart';
 
@@ -320,6 +321,62 @@ void main() {
     expect(task.end, DateTime.utc(2026, 10, 22, 10, 30));
     expect(task.startDay, DateTime.utc(2026, 10, 22));
     expect(task.endDay, DateTime.utc(2026, 10, 22));
+  });
+
+  test('calendarApi_utcFullDaysUseBusinessDayAllDayPartition', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-10-18T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-25T15:59:59.999Z',
+      );
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            43,
+            // +08:00 业务日：10.22 00:00 → 10.24 00:00，完整覆盖两个自然日。
+            start: '2026-10-21T16:00:00.000Z',
+            end: '2026-10-23T16:00:00.000Z',
+          ),
+        ],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime.utc(2026, 10, 19),
+        end: DateTime.utc(2026, 10, 25),
+        limit: 20,
+      ),
+    );
+    final CalendarTask task = page.tasks.single;
+    expect(task.start, DateTime.utc(2026, 10, 22));
+    expect(task.end, DateTime.utc(2026, 10, 24));
+
+    final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
+      weekStart: DateTime.utc(2026, 10, 19),
+      tasks: <CalendarTask>[task],
+    );
+    expect(layout.segments, isEmpty, reason: '换算后的完整业务日只进全天区');
+    final WeekAllDaySegment allDay = layout.allDaySegments.single;
+    expect(allDay.startDayIndex, 3, reason: '周一为 0，10.22 周四是第 3 列');
+    expect(allDay.endDayIndex, 5);
+    expect(allDay.dayCount, 2);
+    expect(allDay.startDay, DateTime.utc(2026, 10, 22));
+    expect(allDay.endDayExclusive, DateTime.utc(2026, 10, 24));
   });
 
   test('calendarApi_missingTimeFailsWithoutPlaceholder', () async {

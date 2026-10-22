@@ -69,14 +69,26 @@ void main() {
       for (final DateTime value in CalendarDateMath.weekDays(day)) {
         expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
       }
-      // 二十四小时画布：00:00–23:00 每个整点刻度都在，网格不横向滚动。
+      // 二十四小时画布：00–23 每个整点刻度都在，网格不横向滚动。
+      // 可见文字用紧凑两位小时，完整 HH:00 由刻度语义承载。
+      final Finder ruler = find.byKey(CalendarKeys.weekHourRuler);
       for (int hour = 0; hour < 24; hour++) {
+        final String compact = hour.toString().padLeft(2, '0');
         expect(
-          find.text('${hour.toString().padLeft(2, '0')}:00'),
+          find.descendant(of: ruler, matching: find.text(compact)),
           findsOneWidget,
-          reason: '缺少 $hour 点的小时刻度',
+          reason: '缺少 $hour 点的紧凑小时刻度',
+        );
+        expect(
+          find.descendant(of: ruler, matching: find.text('$compact:00')),
+          findsNothing,
+          reason: '小时轴不再绘制五位时刻文字',
         );
       }
+      final SemanticsHandle hourSemantics = tester.ensureSemantics();
+      expect(find.bySemanticsLabel('00:00'), findsOneWidget);
+      expect(find.bySemanticsLabel('23:00'), findsOneWidget);
+      hourSemantics.dispose();
       expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
       expect(find.byKey(CalendarKeys.weekGrid), findsOneWidget);
       expect(find.text('全天'), findsNothing);
@@ -315,7 +327,7 @@ void main() {
       );
       await openWeek(tester, day);
 
-      for (final String forbidden in <String>['会员', '广告', '兔子', '全天', '促销']) {
+      for (final String forbidden in <String>['会员', '广告', '兔子', '促销']) {
         expect(find.textContaining(forbidden), findsNothing);
       }
       expect(find.byType(PageHeader), findsOneWidget);
@@ -324,7 +336,9 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('weekGrid_hasNoAllDayStrip', (WidgetTester tester) async {
+    testWidgets('weekGrid_withoutFullDay_hasNoAllDayBand', (
+      WidgetTester tester,
+    ) async {
       final DateTime day = dayIn(10);
       await pumpCalendarPage(
         tester,
@@ -335,14 +349,441 @@ void main() {
       await openWeek(tester, day);
 
       expect(find.text('全天'), findsNothing);
-      expect(find.text('00:00'), findsOneWidget);
-      expect(find.text('23:00'), findsOneWidget);
-      // 没有单独的全天区容器；时间画布从 00:00 开始。
+      expect(find.byKey(CalendarKeys.weekAllDayBand), findsNothing);
+      final Finder ruler = find.byKey(CalendarKeys.weekHourRuler);
+      expect(
+        find.descendant(of: ruler, matching: find.text('00')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: ruler, matching: find.text('23')),
+        findsOneWidget,
+      );
+      // 无整日片段时时间画布紧接日期轴，不保留空白全天带。
       final Rect canvas = tester.getRect(
         find.byKey(CalendarKeys.weekTimeCanvas),
       );
-      final Rect ruler = tester.getRect(find.byKey(CalendarKeys.weekHourRuler));
-      expect(canvas.top, ruler.top);
+      final Rect rulerRect = tester.getRect(
+        find.byKey(CalendarKeys.weekHourRuler),
+      );
+      expect(canvas.top, rulerRect.top);
+
+      await disposeCalendarPage(tester);
+    });
+  });
+
+  group('周视图全天区', () {
+    final DateTime monday = DateTime.utc(2026, 9, 7);
+    final DateTime tuesday = DateTime.utc(2026, 9, 8);
+    final DateTime wednesday = DateTime.utc(2026, 9, 9);
+    final DateTime thursday = DateTime.utc(2026, 9, 10);
+
+    CalendarTask crossDayTask() => calendarTask(
+      'long',
+      '跨天项目',
+      DateTime.utc(2026, 9, 7, 15),
+      end: DateTime.utc(2026, 9, 10, 11),
+      status: TaskStatus.ongoing,
+      createdAt: DateTime.utc(2026, 9, 1),
+    );
+
+    testWidgets(
+      'weekGrid_allDayBand_connectsFullDays_andKeepsBoundaryDaysInLanes',
+      (WidgetTester tester) async {
+        await pumpCalendarPage(
+          tester,
+          repository: FakeCalendarRepository(<CalendarTask>[crossDayTask()]),
+          recorder: RecordingPageActions(),
+          size: const Size(390, 844),
+        );
+        await openWeek(tester, tuesday);
+
+        final Finder band = find.byKey(CalendarKeys.weekAllDayBand);
+        final Finder bar = find.byKey(
+          CalendarKeys.weekAllDayBar('long', tuesday),
+        );
+        expect(band, findsOneWidget);
+        expect(find.text('全天'), findsOneWidget);
+        expect(bar, findsOneWidget);
+        expect(
+          find.byKey(CalendarKeys.weekAllDayBar('long', wednesday)),
+          findsNothing,
+          reason: '连续全天日期合并为一根横条，不按天断裂',
+        );
+        expect(
+          find.byKey(CalendarKeys.weekSegment('long', monday)),
+          findsOneWidget,
+          reason: '周一 15:00–24:00 不足整日，留下方泳道',
+        );
+        expect(
+          find.byKey(CalendarKeys.weekSegment('long', thursday)),
+          findsOneWidget,
+          reason: '周四 00:00–11:00 不足整日，留下方泳道',
+        );
+        expect(
+          find.byKey(CalendarKeys.weekSegment('long', tuesday)),
+          findsNothing,
+          reason: '周二完整覆盖只进顶部全天区',
+        );
+        expect(
+          find.byKey(CalendarKeys.weekSegment('long', wednesday)),
+          findsNothing,
+          reason: '周三完整覆盖只进顶部全天区',
+        );
+        final double dayWidth = tester
+            .getSize(find.byKey(CalendarKeys.weekDayColumn(tuesday)))
+            .width;
+        expect(
+          tester.getSize(bar).width,
+          greaterThan(dayWidth * 1.8),
+          reason: '周二与周三应连成跨越两列的同一根横条',
+        );
+
+        final DecoratedBox barBox = tester.widget<DecoratedBox>(
+          find.descendant(of: bar, matching: find.byType(DecoratedBox)).first,
+        );
+        final BoxDecoration decoration = barBox.decoration as BoxDecoration;
+        expect(decoration.border, isNull);
+        expect(decoration.borderRadius, isNull);
+
+        final SemanticsHandle handle = tester.ensureSemantics();
+        expect(tester.getSemantics(bar).label, contains('全天'));
+        expect(tester.getSemantics(bar).label, contains('跨天项目'));
+        handle.dispose();
+
+        await disposeCalendarPage(tester);
+      },
+    );
+
+    testWidgets('weekGrid_allDayBand_staysFixedWhileTimelineScrolls', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = DateTime.utc(2026, 9, 8);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask(
+            'all',
+            '全天发布',
+            tuesday,
+            end: wednesday,
+            status: TaskStatus.ongoing,
+          ),
+          calendarTask(
+            'later',
+            '下午复盘',
+            DateTime.utc(2026, 9, 9, 9),
+            end: DateTime.utc(2026, 9, 9, 10),
+            status: TaskStatus.pendingReview,
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final Finder band = find.byKey(CalendarKeys.weekAllDayBand);
+      expect(band, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(CalendarKeys.weekTimeScroll),
+          matching: band,
+        ),
+        findsNothing,
+        reason: '顶部全天区不在时间轴滚动容器内',
+      );
+      final Rect before = tester.getRect(band);
+
+      await tester.drag(
+        find.byKey(CalendarKeys.weekTimeScroll),
+        const Offset(0, -260),
+      );
+      await settle(tester);
+
+      expect(tester.getRect(band), before, reason: '纵向滚动时全天区保持固定');
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_allDayBand_twoRowsShowPerDayHiddenCount', (
+      WidgetTester tester,
+    ) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('a', '全天甲', wednesday, end: thursday),
+          calendarTask('b', '全天乙', wednesday, end: thursday),
+          calendarTask('c', '全天丙', wednesday, end: thursday),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, wednesday);
+
+      expect(find.byKey(CalendarKeys.weekAllDayBand), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(CalendarKeys.weekAllDayBand)).height,
+        closeTo(
+          CalendarMetrics.weekAllDayBandHeight(
+            tester.element(find.byKey(CalendarKeys.weekAllDayBand)),
+          ),
+          0.5,
+        ),
+        reason: '全天区固定两行，不因第三条任务再加高',
+      );
+      expect(
+        find.byKey(CalendarKeys.weekAllDayBar('a', wednesday)),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(CalendarKeys.weekAllDayBar('b', wednesday)),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(CalendarKeys.weekAllDayBar('c', wednesday)),
+        findsNothing,
+        reason: '第三行任务隐藏，不能挤出第三行或虚构连条',
+      );
+      final Finder overflow = find.byKey(
+        CalendarKeys.weekAllDayHiddenCount(wednesday),
+      );
+      expect(overflow, findsOneWidget);
+      expect(
+        find.descendant(of: overflow, matching: find.text('+1')),
+        findsOneWidget,
+      );
+
+      await tester.tap(overflow);
+      await settle(tester);
+      expect(find.byKey(CalendarKeys.dayList), findsOneWidget);
+      expect(
+        find.byKey(CalendarKeys.dayTaskItem('c')),
+        findsOneWidget,
+        reason: '日视图完整列表包含被 +N 隐藏的任务',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_allDayBand_hiddenRunAndCountStayFixedOnScroll', (
+      WidgetTester tester,
+    ) async {
+      final RecordingPageActions recorder = RecordingPageActions();
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('visible-a', '跨三日可见', monday, end: thursday),
+          calendarTask(
+            'visible-b',
+            '第二行可见',
+            tuesday,
+            end: DateTime.utc(2026, 9, 11),
+          ),
+          calendarTask(
+            'hidden-c',
+            '第三行隐藏',
+            wednesday,
+            end: DateTime.utc(2026, 9, 12),
+          ),
+          calendarTask(
+            'visible-d',
+            '四日起可见',
+            thursday,
+            end: DateTime.utc(2026, 9, 13),
+          ),
+        ]),
+        recorder: recorder,
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, thursday);
+
+      expect(
+        find.byKey(CalendarKeys.weekAllDayBar('visible-a', monday)),
+        findsOneWidget,
+        reason: '第一行连续全天日期保持一整条',
+      );
+      expect(
+        find.byKey(
+          CalendarKeys.weekAllDayBar('visible-d', DateTime.utc(2026, 9, 11)),
+        ),
+        findsOneWidget,
+        reason: '恢复显示后从可见首日重新起条',
+      );
+      expect(
+        find.byKey(CalendarKeys.weekAllDayBar('visible-d', thursday)),
+        findsNothing,
+        reason: '周四没有空位时 D 不绘制',
+      );
+      expect(
+        find.byKey(CalendarKeys.weekAllDayBar('hidden-c', wednesday)),
+        findsNothing,
+        reason: '周三没有空位时 C 不绘制',
+      );
+      final Finder recoveredBar = find.byKey(
+        CalendarKeys.weekAllDayBar('hidden-c', thursday),
+      );
+      expect(recoveredBar, findsOneWidget, reason: '周四空位补入后 C 恢复显示');
+      await tester.tap(recoveredBar);
+      await settle(tester);
+      expect(recorder.openedTaskIds, <String>['hidden-c']);
+
+      for (final DateTime day in <DateTime>[wednesday, thursday]) {
+        expect(
+          find.byKey(CalendarKeys.weekAllDayHiddenCount(day)),
+          findsOneWidget,
+          reason: '各日按实际未显示任务数显示 +N',
+        );
+      }
+      expect(
+        find.byKey(
+          CalendarKeys.weekAllDayHiddenCount(DateTime.utc(2026, 9, 11)),
+        ),
+        findsNothing,
+        reason: '周五两条都恢复可见，不能再显示 +N',
+      );
+      expect(
+        find.byKey(
+          CalendarKeys.weekAllDayHiddenCount(DateTime.utc(2026, 9, 7)),
+        ),
+        findsNothing,
+      );
+
+      final Finder overflow = find.byKey(
+        CalendarKeys.weekAllDayHiddenCount(thursday),
+      );
+      final Rect bandBefore = tester.getRect(
+        find.byKey(CalendarKeys.weekAllDayBand),
+      );
+      final Rect overflowBefore = tester.getRect(overflow);
+      await tester.drag(
+        find.byKey(CalendarKeys.weekTimeScroll),
+        const Offset(0, -260),
+      );
+      await settle(tester);
+      expect(
+        tester.getRect(find.byKey(CalendarKeys.weekAllDayBand)),
+        bandBefore,
+      );
+      expect(tester.getRect(overflow), overflowBefore);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets(
+      'weekGrid_allDayBand_fillsVacatedRowsAndKeepsRecoveredBarClickable',
+      (WidgetTester tester) async {
+        final RecordingPageActions recorder = RecordingPageActions();
+        await pumpCalendarPage(
+          tester,
+          repository: FakeCalendarRepository(<CalendarTask>[
+            calendarTask('a', '周一短任务', monday, end: tuesday),
+            calendarTask('b', '周一周二任务', monday, end: wednesday),
+            calendarTask('c', '三天任务', monday, end: thursday),
+          ]),
+          recorder: recorder,
+          size: const Size(390, 844),
+        );
+        await openWeek(tester, monday);
+
+        expect(
+          find.byKey(CalendarKeys.weekAllDayHiddenCount(monday)),
+          findsOneWidget,
+          reason: '周一三条任务只有两行，显示 +1',
+        );
+        for (final DateTime day in <DateTime>[tuesday, wednesday]) {
+          expect(
+            find.byKey(CalendarKeys.weekAllDayHiddenCount(day)),
+            findsNothing,
+            reason: '空位补入后不得继续显示 +N',
+          );
+        }
+        expect(
+          find.byKey(CalendarKeys.weekAllDayBar('c', monday)),
+          findsNothing,
+          reason: 'C 周一隐藏，不能画跨过隐藏日的横条',
+        );
+        final Finder recovered = find.byKey(
+          CalendarKeys.weekAllDayBar('c', tuesday),
+        );
+        expect(recovered, findsOneWidget, reason: 'C 从周二空位恢复显示');
+        await tester.tap(recovered);
+        await settle(tester);
+        expect(recorder.openedTaskIds, <String>['c']);
+
+        final Finder overflow = find.byKey(
+          CalendarKeys.weekAllDayHiddenCount(monday),
+        );
+        final Rect bandBefore = tester.getRect(
+          find.byKey(CalendarKeys.weekAllDayBand),
+        );
+        final Rect overflowBefore = tester.getRect(overflow);
+        await tester.drag(
+          find.byKey(CalendarKeys.weekTimeScroll),
+          const Offset(0, -260),
+        );
+        await settle(tester);
+        expect(
+          tester.getRect(find.byKey(CalendarKeys.weekAllDayBand)),
+          bandBefore,
+        );
+        expect(tester.getRect(overflow), overflowBefore);
+
+        await disposeCalendarPage(tester);
+      },
+    );
+
+    testWidgets('weekGrid_allDayBand_keepsDateTapAndWeekSwipe', (
+      WidgetTester tester,
+    ) async {
+      final FakeCalendarRepository repository = FakeCalendarRepository(
+        <CalendarTask>[calendarTask('all', '全天发布', tuesday, end: wednesday)],
+      );
+      await pumpCalendarPage(
+        tester,
+        repository: repository,
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, tuesday);
+
+      final Finder bar = find.byKey(CalendarKeys.weekAllDayBar('all', tuesday));
+      final int callsBefore = repository.calls;
+      await tester.dragFrom(tester.getCenter(bar), const Offset(-180, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        repository.lastQuery.start,
+        DateTime.utc(2026, 9, 14),
+        reason: '从全天横条起手横滑仍按页面阈值翻到下一周',
+      );
+      expect(repository.calls, greaterThan(callsBefore));
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_allDayBand_dateColumnOpensDayView', (
+      WidgetTester tester,
+    ) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('all', '全天发布', tuesday, end: wednesday),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, tuesday);
+
+      final Finder mondayColumn = find.byKey(
+        CalendarKeys.weekAllDayColumn(monday),
+      );
+      final Rect rect = tester.getRect(mondayColumn);
+      await tester.tapAt(rect.topLeft + const Offset(8, 6));
+      await settle(tester);
+      expect(
+        find.byKey(CalendarKeys.dayEmpty),
+        findsOneWidget,
+        reason: '周一没有任务，日视图呈现空态而不是停留在周视图',
+      );
 
       await disposeCalendarPage(tester);
     });
@@ -661,13 +1102,22 @@ void main() {
       await openWeek(tester, day);
 
       final Finder block = find.byKey(CalendarKeys.weekSegment('a', day));
-      final DecoratedBox box = tester.widget<DecoratedBox>(
-        find.descendant(of: block, matching: find.byType(DecoratedBox)).first,
-      );
-      final BoxDecoration decoration = box.decoration as BoxDecoration;
+      final BoxDecoration decoration =
+          (tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: block,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration);
       expect(decoration.color, AppColors.light.taskTint(TaskStatus.ongoing));
       expect(decoration.color, isNot(AppPalette.skyLight));
-      expect(decoration.border, isNotNull);
+      expect(decoration.border, isNull, reason: '泳道块只用浅色矩形填充');
+      expect(decoration.borderRadius, isNull, reason: '泳道块不引用通用圆角');
 
       await disposeCalendarPage(tester);
     });

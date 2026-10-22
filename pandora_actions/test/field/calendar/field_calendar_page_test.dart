@@ -524,7 +524,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('任务块使用低饱和半透明底色与细边界，不是高饱和实心块', (WidgetTester tester) async {
+    testWidgets('任务块使用低饱和半透明浅色矩形且无边框圆角', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       await pumpCalendarPage(
         tester,
@@ -554,7 +554,8 @@ void main() {
 
       expect(decoration.color, AppColors.light.taskTint(TaskStatus.ongoing));
       expect(decoration.color, isNot(AppPalette.skyLight));
-      expect(decoration.border, isNotNull, reason: '并排时仍能分辨相邻任务');
+      expect(decoration.border, isNull, reason: '泳道块只用浅色矩形填充');
+      expect(decoration.borderRadius, isNull, reason: '泳道块不引用通用圆角');
 
       await disposeCalendarPage(tester);
     });
@@ -756,7 +757,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('周视图使用二十四小时时间轴且没有全天区', (WidgetTester tester) async {
+    testWidgets('周视图使用二十四小时时间轴且无整日片段不显示全天区', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       await pumpCalendarPage(
         tester,
@@ -776,8 +777,13 @@ void main() {
 
       expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
       expect(find.byKey(CalendarKeys.weekGrid), findsOneWidget);
-      for (final String hour in <String>['00:00', '09:00', '12:00', '23:00']) {
-        expect(find.text(hour), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekAllDayBand), findsNothing);
+      final Finder ruler = find.byKey(CalendarKeys.weekHourRuler);
+      for (final String hour in <String>['00', '09', '12', '23']) {
+        expect(
+          find.descendant(of: ruler, matching: find.text(hour)),
+          findsOneWidget,
+        );
       }
       expect(find.textContaining('全天'), findsNothing);
 

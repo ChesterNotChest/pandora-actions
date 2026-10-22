@@ -463,25 +463,32 @@ void main() {
         ),
         isFalse,
       );
-      final WeekTimeSegment first = layout.segmentOf(
-        'cross',
-        DateTime.utc(2026, 8, 31),
-      )!;
-      expect(first.startMinute, 0);
-      expect(first.endMinute, 24 * 60, reason: '周一整日都属于本周可见片段');
-      expect(first.continuesBefore, isTrue);
+      // 周一整天属于本周且被完整覆盖：进入头顶全天区，不再进入下方泳道。
+      final WeekAllDaySegment mondayRun = layout.allDaySegments.firstWhere(
+        (WeekAllDaySegment segment) => segment.task.id == 'cross',
+      );
+      expect(mondayRun.startDayIndex, 0);
+      expect(mondayRun.endDayIndex, 1);
+      expect(mondayRun.continuesBefore, isTrue);
+      expect(layout.segmentOf('cross', DateTime.utc(2026, 8, 31)), isNull);
       final WeekTimeSegment second = layout.segmentOf(
         'cross',
         DateTime.utc(2026, 9, 1),
       )!;
       expect(second.startMinute, 0);
       expect(second.endMinute, 9 * 60 + 30);
-      final WeekTimeSegment last = layout.segmentOf(
+      final WeekTimeSegment afterSaturday = layout.segmentOf(
         'after',
-        DateTime.utc(2026, 9, 6),
+        DateTime.utc(2026, 9, 5),
       )!;
-      expect(last.endMinute, 24 * 60);
-      expect(last.continuesAfter, isTrue);
+      expect(afterSaturday.startMinute, 20 * 60);
+      expect(afterSaturday.endMinute, 24 * 60);
+      final WeekAllDaySegment sundayRun = layout.allDaySegments.firstWhere(
+        (WeekAllDaySegment segment) => segment.task.id == 'after',
+      );
+      expect(sundayRun.startDayIndex, 6);
+      expect(sundayRun.endDayIndex, 7);
+      expect(sundayRun.continuesAfter, isTrue);
     });
 
     test('同日重叠任务按最终矩形并排，不互相覆盖', () {

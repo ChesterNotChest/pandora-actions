@@ -379,8 +379,14 @@ void main() {
       for (final DateTime value in CalendarDateMath.weekDays(day)) {
         expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
       }
-      for (final String label in <String>['00:00', '07:00', '12:00', '23:00']) {
-        expect(find.text(label), findsOneWidget);
+      for (final String label in <String>['00', '07', '12', '23']) {
+        expect(
+          find.descendant(
+            of: find.byKey(CalendarKeys.weekHourRuler),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
       }
       expect(find.byType(OverflowText), findsNothing);
       expect(find.text('全天'), findsNothing);

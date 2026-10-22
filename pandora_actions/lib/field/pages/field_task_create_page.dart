@@ -192,26 +192,13 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
     }
   }
 
-  void _selectDate({required bool start, required DateTime date}) {
+  /// 同一个日期时间弹窗确认后一次写回日期与时分；开始变化不自动改写截止。
+  void _selectDateTime({required bool start, required DateTime dateTime}) {
     setState(() {
       if (start) {
-        _startAt = date;
+        _startAt = dateTime;
       } else {
-        _deadline = date;
-      }
-      _errors = Map<TaskDraftField, String>.of(_errors)
-        ..remove(start ? TaskDraftField.startAt : TaskDraftField.deadline);
-      _failureMessage = null;
-    });
-  }
-
-  /// 时分入口只改时刻；开始变化不自动改写已选截止（避免悄悄移动用户的选择）。
-  void _selectTime({required bool start, required DateTime time}) {
-    setState(() {
-      if (start) {
-        _startAt = time;
-      } else {
-        _deadline = time;
+        _deadline = dateTime;
       }
       _errors = Map<TaskDraftField, String>.of(_errors)
         ..remove(start ? TaskDraftField.startAt : TaskDraftField.deadline);
@@ -268,42 +255,24 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                   }),
                 ),
                 const SizedBox(height: AppSpace.formRow),
-                PaperDateField(
+                PaperDateTimeField(
                   key: const Key('task-create-start'),
-                  label: '开始日期',
-                  date: _startAt,
-                  enabled: !_submitting,
-                  onChanged: (DateTime date) =>
-                      _selectDate(start: true, date: date),
-                ),
-                const SizedBox(height: AppSpace.xs),
-                PaperTimeField(
-                  key: const Key('task-create-start-time'),
-                  label: '开始时间',
-                  time: _startAt,
+                  label: '开始日期与时间',
+                  dateTime: _startAt,
                   enabled: !_submitting,
                   errorText: _errors[TaskDraftField.startAt],
-                  onChanged: (DateTime time) =>
-                      _selectTime(start: true, time: time),
+                  onChanged: (DateTime dateTime) =>
+                      _selectDateTime(start: true, dateTime: dateTime),
                 ),
                 const SizedBox(height: AppSpace.formRow),
-                PaperDateField(
+                PaperDateTimeField(
                   key: const Key('task-create-deadline'),
-                  label: '截止日期',
-                  date: _deadline,
-                  enabled: !_submitting,
-                  onChanged: (DateTime date) =>
-                      _selectDate(start: false, date: date),
-                ),
-                const SizedBox(height: AppSpace.xs),
-                PaperTimeField(
-                  key: const Key('task-create-deadline-time'),
-                  label: '截止时间',
-                  time: _deadline,
+                  label: '截止日期与时间',
+                  dateTime: _deadline,
                   enabled: !_submitting,
                   errorText: _errors[TaskDraftField.deadline],
-                  onChanged: (DateTime time) =>
-                      _selectTime(start: false, time: time),
+                  onChanged: (DateTime dateTime) =>
+                      _selectDateTime(start: false, dateTime: dateTime),
                 ),
                 const SizedBox(height: AppSpace.md),
                 Text('关联人', style: text.nav),

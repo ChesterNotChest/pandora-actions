@@ -697,8 +697,8 @@ void main() {
       await tester.tap(find.text(entryLabel));
       await tester.pumpAndSettle();
 
-      // 一般编辑与重提都不在本次范围内新增时分入口。
-      expect(find.byType(PaperTimeField), findsNothing);
+      // 一般编辑与重提都不在本次范围内新增日期时间弹窗。
+      expect(find.byType(PaperDateTimeField), findsNothing);
       expect(find.byType(PaperDateField), findsNWidgets(2));
 
       await _openDateField(tester, const Key('task-resubmit-start'));

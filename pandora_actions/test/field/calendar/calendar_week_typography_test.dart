@@ -62,26 +62,37 @@ void main() {
       final TextScaler scaler = MediaQuery.textScalerOf(context);
       final TextDirection direction = Directionality.of(context);
 
-      // 刻度宽度必须由实际字体/字号测量得到，而不是固定 46*scale。
+      // 左侧栏宽度必须由实际字体/字号测量得到，而不是固定 46*scale。
       final TextPainter hourLabel = TextPainter(
-        text: TextSpan(text: '00:00', style: text.dense),
+        text: TextSpan(text: '00', style: text.dense),
         textDirection: direction,
         textScaler: scaler,
         maxLines: 1,
       )..layout();
+      final TextPainter allDayLabel = TextPainter(
+        text: TextSpan(text: '全天', style: text.dense),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final double labelWidth = allDayLabel.width > hourLabel.width
+          ? allDayLabel.width
+          : hourLabel.width;
       final double gutter = CalendarMetrics.weekGutterWidth(context);
       final double gap = CalendarMetrics.weekHourLabelGap(context);
-      expect(gutter, greaterThanOrEqualTo(hourLabel.width));
+      final double leading = CalendarMetrics.weekHourLabelLeading(context);
+      expect(gutter, greaterThanOrEqualTo(labelWidth));
       expect(
-        gutter - hourLabel.width,
-        closeTo(gap + 1, 0.5),
-        reason: 'gutter = 实测 HH:mm 宽 + 少量间距 + 1dp 轮廓余量',
+        gutter - labelWidth,
+        closeTo(leading + gap, 0.5),
+        reason: 'gutter = 两位小时与「全天」较宽者 + 左侧呼吸位 + 少量间距',
       );
       final RenderParagraph hourParagraph = tester
-          .renderObject<RenderParagraph>(find.text('00:00'));
+          .renderObject<RenderParagraph>(find.text('00'));
       expect(hourParagraph.didExceedMaxLines, isFalse);
       expect(hourParagraph.size.width, lessThanOrEqualTo(gutter));
       hourLabel.dispose();
+      allDayLabel.dispose();
 
       final Finder block = find.byKey(CalendarKeys.weekSegment('a', day));
       final Finder titleFinder = find

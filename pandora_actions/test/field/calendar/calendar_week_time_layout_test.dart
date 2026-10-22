@@ -93,28 +93,195 @@ void main() {
         ),
       ]);
 
-      final WeekTimeSegment beforeMonday = layout.segmentOf('before', day(0))!;
-      expect(beforeMonday.startMinute, 0, reason: '从周一开始裁剪，不使用周外 20:00');
-      expect(beforeMonday.continuesBefore, isTrue);
-      final WeekTimeSegment beforeTuesday = layout.segmentOf('before', day(1))!;
-      expect(beforeTuesday.continuesBefore, isFalse, reason: '续接提示只在周一列');
+      // 周前开始、周一与周二完整覆盖：连续两日合并到顶部全天区；
+      // 周三不足整日，留在下方时间轴并从 00:00 裁剪。
+      final WeekAllDaySegment beforeRun = layout.allDaySegments.firstWhere(
+        (WeekAllDaySegment segment) => segment.task.id == 'before',
+      );
+      expect(beforeRun.startDayIndex, 0);
+      expect(beforeRun.endDayIndex, 2);
+      expect(beforeRun.dayCount, 2);
+      expect(beforeRun.continuesBefore, isTrue);
+      expect(layout.segmentOf('before', day(0)), isNull);
+      expect(layout.segmentOf('before', day(1)), isNull);
+      final WeekTimeSegment beforeWednesday = layout.segmentOf(
+        'before',
+        day(2),
+      )!;
+      expect(beforeWednesday.startMinute, 0);
+      expect(beforeWednesday.endMinute, 9 * 60 + 30);
 
-      final WeekTimeSegment afterSunday = layout.segmentOf('after', day(6))!;
-      expect(afterSunday.endMinute, 24 * 60);
-      expect(afterSunday.continuesAfter, isTrue);
+      // 周六晚到周日结束：周六只进入下方时间轴，周日整日进入全天区。
+      final WeekTimeSegment afterSaturday = layout.segmentOf('after', day(5))!;
+      expect(afterSaturday.startMinute, 20 * 60);
+      expect(afterSaturday.endMinute, 24 * 60);
+      final WeekAllDaySegment afterRun = layout.allDaySegments.firstWhere(
+        (WeekAllDaySegment segment) => segment.task.id == 'after',
+      );
+      expect(afterRun.startDayIndex, 6);
+      expect(afterRun.endDayIndex, 7);
+      expect(afterRun.continuesAfter, isTrue);
       expect(
         layout.segmentOf('after', DateTime.utc(2026, 9, 21)),
         isNull,
         reason: '不得延长到不存在的下一周日期列',
       );
 
-      final List<WeekTimeSegment> whole = <WeekTimeSegment>[
-        for (final WeekTimeSegment segment in layout.segments)
-          if (segment.task.id == 'whole') segment,
-      ];
-      expect(whole, hasLength(7));
-      expect(whole.first.continuesBefore, isTrue);
-      expect(whole.last.continuesAfter, isTrue);
+      final WeekAllDaySegment whole = layout.allDaySegments.singleWhere(
+        (WeekAllDaySegment segment) => segment.task.id == 'whole',
+      );
+      expect(whole.startDayIndex, 0);
+      expect(whole.endDayIndex, 7);
+      expect(whole.continuesBefore, isTrue);
+      expect(whole.continuesAfter, isTrue);
+      expect(
+        layout.segments.any(
+          (WeekTimeSegment segment) => segment.task.id == 'whole',
+        ),
+        isFalse,
+        reason: '整周完整覆盖只进入顶部全天区，不重复进入下方泳道',
+      );
+    });
+
+    test('weekGrid_allDay_partialAndFullDaysAreMutuallyExclusive', () {
+      // 周一 15:00 → 周四 11:00：周一/周四不足整日，周二/周三完整覆盖。
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask('long', '跨天任务', at(0, 15), end: at(3, 11)),
+      ]);
+
+      final WeekTimeSegment monday = layout.segmentOf('long', day(0))!;
+      expect(monday.startMinute, 15 * 60);
+      expect(monday.endMinute, 24 * 60);
+      final WeekTimeSegment thursday = layout.segmentOf('long', day(3))!;
+      expect(thursday.startMinute, 0);
+      expect(thursday.endMinute, 11 * 60);
+      expect(layout.segmentOf('long', day(1)), isNull);
+      expect(layout.segmentOf('long', day(2)), isNull);
+
+      final WeekAllDaySegment run = layout.allDaySegments.single;
+      expect(run.startDayIndex, 1);
+      expect(run.endDayIndex, 3);
+      expect(run.dayCount, 2);
+      expect(run.startDay, day(1));
+      expect(run.endDayExclusive, day(3));
+
+      for (int index = 0; index < 7; index++) {
+        final bool inTimeline = layout.segmentsForDay(index).isNotEmpty;
+        final bool inAllDay = layout.allDaySegments.any(
+          (WeekAllDaySegment segment) =>
+              index >= segment.startDayIndex && index < segment.endDayIndex,
+        );
+        expect(
+          inTimeline && inAllDay,
+          isFalse,
+          reason: '第 $index 天不能同时进入全天区和下方泳道',
+        );
+      }
+    });
+
+    test('weekGrid_allDay_connectsConsecutiveDaysIntoOneBar', () {
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask('long', '跨天任务', at(0, 15), end: at(3, 11)),
+      ]);
+
+      expect(layout.allDaySegments, hasLength(1));
+      expect(layout.allDaySegments.single.dayCount, 2);
+      expect(layout.allDayLaneCount, 1);
+    });
+
+    test('weekGrid_allDay_ignoredByInitialScroll', () {
+      final WeekTimeLayout allDayOnly = layoutFor(<CalendarTask>[
+        calendarTask('full', '整日', at(2, 0), end: at(3, 0)),
+      ]);
+      expect(allDayOnly.segments, isEmpty);
+      expect(allDayOnly.allDaySegments, hasLength(1));
+      expect(allDayOnly.initialScrollMinute, 7 * 60);
+
+      final WeekTimeLayout withEarlyBoundary = layoutFor(<CalendarTask>[
+        calendarTask('full', '整日', at(2, 0), end: at(3, 0)),
+        calendarTask('early', '边界早班', at(4, 5, 30), end: at(4, 6, 30)),
+      ]);
+      expect(withEarlyBoundary.initialScrollMinute, 5 * 60);
+    });
+
+    test('weekGrid_allDay_overlappingRunsUseSeparateRows', () {
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask('a', '全天甲', at(2, 0), end: at(4, 0)),
+        calendarTask('b', '全天乙', at(3, 0), end: at(5, 0)),
+        calendarTask('c', '相邻丙', at(4, 0), end: at(6, 0)),
+      ]);
+
+      final Map<String, WeekAllDaySegment> byId = <String, WeekAllDaySegment>{
+        for (final WeekAllDaySegment segment in layout.allDaySegments)
+          segment.task.id: segment,
+      };
+      expect(byId['a']!.lane, 0);
+      expect(byId['b']!.lane, 1);
+      expect(byId['c']!.lane, 0, reason: '端点相接可复用同一行');
+      expect(layout.allDayLaneCount, 2);
+    });
+
+    test('weekGrid_allDay_hiddenCountsRespectTwoRowCapPerDay', () {
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask('visible-a', '跨三日可见', at(0, 0), end: at(3, 0)),
+        calendarTask('visible-b', '第二行可见', at(1, 0), end: at(4, 0)),
+        calendarTask('hidden-c', '第三行隐藏', at(2, 0), end: at(5, 0)),
+        calendarTask('visible-d', '四日起可见', at(3, 0), end: at(6, 0)),
+      ]);
+
+      bool visibleOn(String taskId, int dayIndex) => layout.allDaySegments.any(
+        (WeekAllDaySegment segment) =>
+            segment.task.id == taskId &&
+            dayIndex >= segment.startDayIndex &&
+            dayIndex < segment.endDayIndex,
+      );
+
+      // 周三只有两行容量：C 被隐藏，D 也未开始；周四 C 补入空位，D 被隐藏；
+      // 周五 D 补入空位。+N 必须按每天实际隐藏的任务数计算。
+      expect(layout.allDayHiddenCounts, <int>[0, 0, 1, 1, 0, 0, 0]);
+      expect(layout.allDayLaneCount, 2);
+      expect(visibleOn('visible-a', 0), isTrue);
+      expect(visibleOn('visible-b', 1), isTrue);
+      expect(visibleOn('hidden-c', 2), isFalse);
+      expect(visibleOn('hidden-c', 3), isTrue, reason: '空位恢复后隐藏任务重新可见');
+      expect(visibleOn('visible-d', 3), isFalse);
+      expect(visibleOn('visible-d', 4), isTrue);
+
+      final WeekAllDaySegment cBar = layout.allDaySegments.singleWhere(
+        (WeekAllDaySegment segment) => segment.task.id == 'hidden-c',
+      );
+      expect(cBar.startDayIndex, 3, reason: '恢复后从周四起画，不虚构周三连接');
+      expect(cBar.endDayIndex, 5);
+      expect(cBar.lane, 0);
+    });
+
+    test('weekGrid_allDay_capacityRecoversWhenEarlierRunsEnd', () {
+      // 父代理缓存用例：A 仅周一、B 周一周二、C 周一至周三。
+      // 周一三选二，周二/周三空位应补入 C，不得固定把 C 压在第三行。
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask('a', '周一短任务', at(0, 0), end: at(1, 0)),
+        calendarTask('b', '周一周二任务', at(0, 0), end: at(2, 0)),
+        calendarTask('c', '三天任务', at(0, 0), end: at(3, 0)),
+      ]);
+
+      expect(layout.allDayHiddenCounts, <int>[1, 0, 0, 0, 0, 0, 0]);
+      expect(layout.allDayLaneCount, 2);
+      bool visibleOn(String taskId, int dayIndex) => layout.allDaySegments.any(
+        (WeekAllDaySegment segment) =>
+            segment.task.id == taskId &&
+            dayIndex >= segment.startDayIndex &&
+            dayIndex < segment.endDayIndex,
+      );
+      expect(visibleOn('c', 0), isFalse);
+      expect(visibleOn('c', 1), isTrue, reason: '周二空位恢复显示 C');
+      expect(visibleOn('c', 2), isTrue, reason: '周三 C 继续可见');
+      expect(
+        layout.allDaySegments
+            .where((WeekAllDaySegment segment) => segment.task.id == 'c')
+            .every((WeekAllDaySegment segment) => segment.startDayIndex > 0),
+        isTrue,
+        reason: 'C 的隐藏日不能被后续可见条跨过连接',
+      );
     });
 
     test('weekGrid_endAtMidnight_hasNoNextDaySegment', () {

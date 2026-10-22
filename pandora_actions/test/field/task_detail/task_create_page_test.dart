@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,168 +10,120 @@ import 'package:pandora_actions/field/pages/field_task_create_page.dart';
 
 import 'fakes.dart';
 
-/// 创建页加入日期与时分入口后内容高于默认 600 高测试窗口；用高视口保证
-/// 提交按钮与四个字段都在树且可点击，避免把滚动几何混进时间语义测试。
+const Key _pickerKey = Key('paper-date-time-picker');
+const Key _hourWheelKey = Key('paper-date-time-picker-hour');
+const Key _minuteWheelKey = Key('paper-date-time-picker-minute');
+const Key _confirmKey = Key('paper-date-time-picker-confirm');
+const Key _cancelKey = Key('paper-date-time-picker-cancel');
+
+/// 创建页有两个只读日期时间入口，内容高于默认 600 高测试窗口；用高视口
+/// 保证提交按钮与字段都可点击，避免把页面滚动几何混进弹窗语义测试。
 void _useTallViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(800, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
 
-/// 时间选择器表盘（CustomPaint）的真实几何交互。
-Finder _dial(WidgetTester tester) {
-  final Finder dialog = find.byType(TimePickerDialog);
-  final Finder paints = find.descendant(
-    of: dialog,
-    matching: find.byWidgetPredicate(
-      (Widget widget) =>
-          widget is CustomPaint &&
-          '${widget.painter.runtimeType}'.contains('DialPainter'),
-    ),
-  );
-  expect(paints, findsOneWidget);
-  return paints;
-}
+Finder get _dialog => find.byKey(_pickerKey);
 
-double _labelRadius(WidgetTester tester) =>
-    tester.getSize(_dial(tester)).shortestSide / 2 - 28;
+Finder _field(Key key) => find.byKey(key);
 
-Offset _dialPoint(
-  WidgetTester tester, {
-  required int value,
-  required int count,
-}) {
-  final Rect rect = tester.getRect(_dial(tester));
-  final double radius = _labelRadius(tester) - 4;
-  final double theta =
-      (math.pi / 2 - value / count * 2 * math.pi) % (2 * math.pi);
-  return rect.center +
-      Offset(radius * math.cos(theta), -radius * math.sin(theta));
-}
+String _pickerDayKey(int year, int month, int day) =>
+    'paper-date-time-picker-day-'
+    '${year.toString().padLeft(4, '0')}-'
+    '${month.toString().padLeft(2, '0')}-'
+    '${day.toString().padLeft(2, '0')}';
 
-/// 表盘小时 0..23 是双环：0..11 在外环，12..23 在内环。
-Future<void> _tapHour(WidgetTester tester, int hour) async {
-  final Rect rect = tester.getRect(_dial(tester));
-  final double labelRadius = _labelRadius(tester);
-  final double radius = hour >= 12 ? labelRadius - 28 + 4 : labelRadius - 4;
-  final double theta = (math.pi / 2 - hour / 12 * 2 * math.pi) % (2 * math.pi);
-  await tester.tapAt(
-    rect.center + Offset(radius * math.cos(theta), -radius * math.sin(theta)),
-  );
-  await tester.pumpAndSettle();
-}
-
-Future<void> _tapMinute(WidgetTester tester, int minute) async {
-  await tester.tapAt(_dialPoint(tester, value: minute, count: 60));
-  await tester.pumpAndSettle();
-}
-
-/// 真实表盘的点按分钟会取整到 5 分钟；拖动可保留精确分钟。
-Future<void> _dragMinute(WidgetTester tester, int minute) async {
-  final Offset start = _dialPoint(tester, value: 0, count: 60);
-  final Offset end = _dialPoint(tester, value: minute, count: 60);
-  final TestGesture gesture = await tester.startGesture(start);
-  await tester.pump();
-  await gesture.moveTo(end);
-  await tester.pump();
-  await gesture.up();
-  await tester.pumpAndSettle();
-}
-
-Future<void> _openTimeField(WidgetTester tester, Key key) async {
-  final Finder field = find.byKey(key);
+Future<void> _openDateTimeField(
+  WidgetTester tester,
+  Key key, {
+  required String title,
+}) async {
+  final Finder field = _field(key);
   await tester.ensureVisible(field);
   await tester.pumpAndSettle();
   await tester.tap(
     find.descendant(of: field, matching: find.byType(TextField)),
   );
   await tester.pumpAndSettle();
-  final Finder dialog = find.byType(TimePickerDialog);
-  expect(dialog, findsOneWidget);
+
+  expect(_dialog, findsOneWidget);
+  expect(find.byType(DatePickerDialog), findsNothing);
+  expect(find.byType(TimePickerDialog), findsNothing);
   expect(
-    find.descendant(of: dialog, matching: find.text('取消')),
+    find.descendant(of: _dialog, matching: find.text(title)),
     findsOneWidget,
   );
   expect(
-    find.descendant(of: dialog, matching: find.text('确定')),
+    find.descendant(of: _dialog, matching: find.byKey(_hourWheelKey)),
     findsOneWidget,
   );
-  expect(find.text('Cancel'), findsNothing);
+  expect(
+    find.descendant(of: _dialog, matching: find.byKey(_minuteWheelKey)),
+    findsOneWidget,
+  );
+  expect(find.descendant(of: _dialog, matching: find.text('上午')), findsNothing);
+  expect(find.descendant(of: _dialog, matching: find.text('下午')), findsNothing);
 }
 
-Future<void> _chooseTime(
+Future<void> _selectDay(
   WidgetTester tester, {
-  required int hour,
-  required int minute,
-  bool dragMinute = false,
+  required int year,
+  required int month,
+  required int day,
 }) async {
-  await _tapHour(tester, hour);
-  if (dragMinute) {
-    await _dragMinute(tester, minute);
-  } else {
-    await _tapMinute(tester, minute);
+  final Finder cell = find.byKey(Key(_pickerDayKey(year, month, day)));
+  expect(cell, findsOneWidget);
+  await tester.tap(cell);
+  await tester.pumpAndSettle();
+}
+
+/// 时间轮当前行高亮、上下邻项露在 50px 视口内；点按上/下邻项区域每次改 1。
+Future<void> _stepWheel(WidgetTester tester, Key key, int steps) async {
+  expect(_dialog, findsOneWidget);
+  for (int index = 0; index < steps.abs(); index++) {
+    final Finder wheel = find.byKey(key);
+    expect(wheel, findsOneWidget);
+    final Rect rect = tester.getRect(wheel);
+    final Offset point = Offset(
+      rect.center.dx,
+      steps > 0 ? rect.bottom - 4 : rect.top + 4,
+    );
+    await tester.tapAt(point);
+    await tester.pumpAndSettle();
   }
-  final Finder dialog = find.byType(TimePickerDialog);
-  await tester.tap(find.descendant(of: dialog, matching: find.text('确定')));
-  await tester.pumpAndSettle();
 }
 
-Future<void> _cancelTime(WidgetTester tester) async {
-  final Finder dialog = find.byType(TimePickerDialog);
-  await tester.tap(find.descendant(of: dialog, matching: find.text('取消')));
+Future<void> _confirmPicker(WidgetTester tester) async {
+  await tester.tap(find.byKey(_confirmKey));
   await tester.pumpAndSettle();
+  expect(_dialog, findsNothing);
 }
 
-/// 创建页加入时分入口后内容超过默认 600 高视口；提交前滚动到可见区。
+Future<void> _cancelPicker(WidgetTester tester) async {
+  await tester.tap(find.byKey(_cancelKey));
+  await tester.pumpAndSettle();
+  expect(_dialog, findsNothing);
+}
+
+Finder _fieldValue(Key key, String value) =>
+    find.descendant(of: _field(key), matching: find.text(value));
+
+String _pickerSummaryDate(int month, int day, String weekday) =>
+    '$month月$day日$weekday';
+
 Future<void> _scrollToSubmit(WidgetTester tester) async {
   final Finder submit = find.byKey(const Key('task-create-submit'));
   await tester.ensureVisible(submit);
   await tester.pumpAndSettle();
 }
 
-Future<void> _chooseDay(WidgetTester tester, int day) async {
-  final Finder dialog = find.byType(DatePickerDialog);
-  expect(dialog, findsOneWidget);
-  final Finder dayCell = find.descendant(
-    of: dialog,
-    matching: find.text('$day'),
-  );
-  expect(dayCell, findsOneWidget);
-  await tester.tap(dayCell);
-  await tester.pumpAndSettle();
-  await tester.tap(find.descendant(of: dialog, matching: find.text('确定')));
-  await tester.pumpAndSettle();
-}
-
-Future<void> _openDateField(
-  WidgetTester tester,
-  Key key, {
-  String monthLabel = '2026年9月',
-}) async {
-  final Finder field = find.byKey(key);
-  await tester.ensureVisible(field);
-  await tester.pumpAndSettle();
-  // 点内部只读输入框：外层字段在滚动后可能仍有一部分落在视口裁剪区。
-  await tester.tap(
-    find.descendant(of: field, matching: find.byType(TextField)),
-  );
-  await tester.pumpAndSettle();
-  final Finder dialog = find.byType(DatePickerDialog);
-  expect(dialog, findsOneWidget);
-  expect(
-    find.descendant(of: dialog, matching: find.text(monthLabel)),
-    findsOneWidget,
-  );
-  expect(
-    find.descendant(of: dialog, matching: find.text('取消')),
-    findsOneWidget,
-  );
-  expect(
-    find.descendant(of: dialog, matching: find.text('确定')),
-    findsOneWidget,
-  );
-  expect(find.text('Cancel'), findsNothing);
-  expect(find.text('September 2026'), findsNothing);
+Future<void> _submit(WidgetTester tester) async {
+  await _scrollToSubmit(tester);
+  await tester.pump();
+  await tester.tap(find.byKey(const Key('task-create-submit')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 void main() {
@@ -203,10 +154,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('task-create-name')), '新任务');
     await tester.enterText(find.byKey(const Key('task-create-detail')), '创建详情');
 
-    await _scrollToSubmit(tester);
-    await tester.tap(find.byKey(const Key('task-create-submit')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await _submit(tester);
 
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.name, '新任务');
@@ -238,9 +186,7 @@ void main() {
     );
 
     await tester.enterText(find.byKey(const Key('task-create-name')), '重复任务');
-    await _scrollToSubmit(tester);
-    await tester.tap(find.byKey(const Key('task-create-submit')));
-    await tester.pumpAndSettle();
+    await _submit(tester);
 
     expect(find.byKey(const Key('task-create-error')), findsOneWidget);
     expect(find.text('任务名称已存在'), findsOneWidget);
@@ -258,7 +204,9 @@ void main() {
     );
   });
 
-  testWidgets('日期字段只读点按选择：取消不改变初值，确认后回显并提交', (tester) async {
+  testWidgets('newTask_integratedDialog_selectionIsScopedPerField', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
       view: buildView(status: TaskStatus.ongoing),
@@ -276,55 +224,101 @@ void main() {
       ),
     );
 
-    expect(find.text('2026.09.10 周四'), findsNWidgets(2));
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.09.10 周四 00:00'),
+      findsOneWidget,
+    );
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.09.10 周四 01:00'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byKey(const Key('task-create-name')), '日期任务');
 
-    await _openDateField(tester, const Key('task-create-start'));
-    // 点按日期字段不会弹出自由文本键盘；内部输入框只读。
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-start'),
+      title: '开始日期与时间',
+    );
+    expect(
+      find.descendant(
+        of: _dialog,
+        matching: find.text(_pickerSummaryDate(9, 10, '周四')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _dialog, matching: find.text('2026年9月')),
+      findsOneWidget,
+    );
+    // 只读入口与选择器都不提供自由文本键盘。
     expect(tester.testTextInput.isVisible, isFalse);
     expect(
       tester
           .widget<TextField>(
             find.descendant(
-              of: find.byKey(const Key('task-create-start')),
+              of: _field(const Key('task-create-start')),
               matching: find.byType(TextField),
             ),
           )
           .readOnly,
       isTrue,
     );
-    await tester.tap(
-      find.descendant(
-        of: find.byType(DatePickerDialog),
-        matching: find.text('取消'),
-      ),
+    expect(
+      find.descendant(of: _dialog, matching: find.byType(TextField)),
+      findsNothing,
     );
-    await tester.pumpAndSettle();
-    expect(find.text('2026.09.10 周四'), findsNWidgets(2));
 
-    await _openDateField(tester, const Key('task-create-start'));
-    await _chooseDay(tester, 20);
-    expect(find.text('2026.09.20 周日'), findsOneWidget);
+    await _selectDay(tester, year: 2026, month: 9, day: 20);
+    expect(
+      find.descendant(
+        of: _dialog,
+        matching: find.text(_pickerSummaryDate(9, 20, '周日')),
+      ),
+      findsOneWidget,
+    );
+    await _cancelPicker(tester);
+    // 取消整次选择：日期与时间都不变，不发生半次写回。
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.09.10 周四 00:00'),
+      findsOneWidget,
+    );
 
-    await _openDateField(tester, const Key('task-create-deadline'));
-    await _chooseDay(tester, 21);
-    expect(find.text('2026.09.21 周一'), findsOneWidget);
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-start'),
+      title: '开始日期与时间',
+    );
+    await _selectDay(tester, year: 2026, month: 9, day: 20);
+    await _confirmPicker(tester);
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.09.20 周日 00:00'),
+      findsOneWidget,
+    );
+    // 只更新开始字段，截止字段不受影响。
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.09.10 周四 01:00'),
+      findsOneWidget,
+    );
 
-    final Finder submit = find.byKey(const Key('task-create-submit'));
-    await _scrollToSubmit(tester);
-    await tester.pump();
-    await tester.tap(submit);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-deadline'),
+      title: '截止日期与时间',
+    );
+    await _selectDay(tester, year: 2026, month: 9, day: 21);
+    await _confirmPicker(tester);
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.09.21 周一 01:00'),
+      findsOneWidget,
+    );
 
+    await _submit(tester);
     expect(repository.calls, contains('create'));
-    // 日期选择只改日期：开始保留默认 00:00，截止保留默认 +1h 的 01:00。
     expect(repository.lastDraft?.startAt, DateTime.utc(2026, 9, 20));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 9, 21, 1));
-    expect(find.byKey(const Key('task-create-error')), findsNothing);
   });
 
-  testWidgets('日期选择器不绕过起止顺序校验：逆序不发请求，改正后可提交', (tester) async {
+  testWidgets('日期与时间选择器不绕过起止顺序校验：逆序不发请求，改正后可提交', (tester) async {
     _useTallViewport(tester);
     final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
       view: buildView(status: TaskStatus.ongoing),
@@ -343,73 +337,39 @@ void main() {
     );
 
     await tester.enterText(find.byKey(const Key('task-create-name')), '逆序任务');
-    await _openDateField(tester, const Key('task-create-start'));
-    await _chooseDay(tester, 20);
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-start'),
+      title: '开始日期与时间',
+    );
+    await _selectDay(tester, year: 2026, month: 9, day: 20);
+    await _confirmPicker(tester);
 
-    final Finder submit = find.byKey(const Key('task-create-submit'));
     await _scrollToSubmit(tester);
     await tester.pump();
-    await tester.tap(submit);
+    await tester.tap(find.byKey(const Key('task-create-submit')));
     await tester.pumpAndSettle();
 
     expect(find.text('截止时间不能早于开始时间'), findsOneWidget);
     expect(repository.calls, isNot(contains('create')));
 
-    await _openDateField(tester, const Key('task-create-deadline'));
-    await _chooseDay(tester, 21);
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-deadline'),
+      title: '截止日期与时间',
+    );
+    await _selectDay(tester, year: 2026, month: 9, day: 21);
+    await _confirmPicker(tester);
     expect(find.text('截止时间不能早于开始时间'), findsNothing);
 
-    await _scrollToSubmit(tester);
-    await tester.pump();
-    await tester.tap(submit);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
+    await _submit(tester);
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.startAt, DateTime.utc(2026, 9, 20));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 9, 21, 1));
   });
 
-  testWidgets('提交中日期字段禁用，点按不打开选择器', (tester) async {
-    _useTallViewport(tester);
-    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
-      view: buildView(status: TaskStatus.ongoing),
-    );
-    final Completer<void> gate = Completer<void>();
-    repository.actionGate = gate;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: FieldTaskCreatePage(
-          repository: repository,
-          assigneeDirectory: FakeAssigneeDirectory(),
-          onBack: () {},
-          onCreated: (_) {},
-          initialDate: DateTime.utc(2026, 9, 10),
-        ),
-      ),
-    );
-
-    await tester.enterText(find.byKey(const Key('task-create-name')), '提交中的任务');
-    final Finder submit = find.byKey(const Key('task-create-submit'));
-    await _scrollToSubmit(tester);
-    await tester.tap(submit);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
-
-    expect(repository.calls, contains('create'));
-    // 创建请求尚未完成：日期字段禁用，点按不会打开第二个浮层。
-    await _openDateFieldExpectingNothing(
-      tester,
-      const Key('task-create-start'),
-    );
-
-    gate.complete();
-    await tester.pump(const Duration(milliseconds: 300));
-  });
-
   testWidgets('newTask_usesDateAndTimePickers_andSubmitsSelectedMinutes', (
-    WidgetTester tester,
+    tester,
   ) async {
     _useTallViewport(tester);
     final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
@@ -428,75 +388,71 @@ void main() {
       ),
     );
 
-    expect(find.byType(PaperTimeField), findsNWidgets(2));
-    expect(find.text('2026.10.22 周四'), findsNWidgets(2));
-    expect(find.text('08:00'), findsOneWidget);
-    expect(find.text('09:00'), findsOneWidget);
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.10.22 周四 08:00'),
+      findsOneWidget,
+    );
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.10.22 周四 09:00'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byKey(const Key('task-create-name')), '时分任务');
 
-    // 日期选择只改日期：选完新日期后，原有 08:00 仍保留。
-    await _openDateField(
+    await _openDateTimeField(
       tester,
       const Key('task-create-start'),
-      monthLabel: '2026年10月',
+      title: '开始日期与时间',
     );
-    await _chooseDay(tester, 23);
-    expect(find.text('2026.10.23 周五'), findsOneWidget);
-    expect(find.text('08:00'), findsOneWidget);
-
-    // 时分选择只改时刻：选完 14:30 后，日期仍是 10 月 23 日。
-    await _openTimeField(tester, const Key('task-create-start-time'));
-    await _chooseTime(tester, hour: 14, minute: 30);
-    expect(find.text('14:30'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const Key('task-create-start')),
-        matching: find.text('2026.10.23 周五'),
+        of: _dialog,
+        matching: find.text(_pickerSummaryDate(10, 22, '周四')),
       ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _dialog, matching: find.text('08:00')),
+      findsOneWidget,
+    );
+    await _selectDay(tester, year: 2026, month: 10, day: 23);
+    await _stepWheel(tester, _hourWheelKey, 6);
+    await _stepWheel(tester, _minuteWheelKey, 30);
+    expect(
+      find.descendant(
+        of: _dialog,
+        matching: find.text(_pickerSummaryDate(10, 23, '周五')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _dialog, matching: find.text('14:30')),
+      findsOneWidget,
+    );
+    await _confirmPicker(tester);
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.10.23 周五 14:30'),
       findsOneWidget,
     );
     // 开始日期/时分变化都不自动改写截止值。
     expect(
-      find.descendant(
-        of: find.byKey(const Key('task-create-deadline')),
-        matching: find.text('2026.10.22 周四'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('task-create-deadline-time')),
-        matching: find.text('09:00'),
-      ),
+      _fieldValue(const Key('task-create-deadline'), '2026.10.22 周四 09:00'),
       findsOneWidget,
     );
 
-    await _openDateField(
+    await _openDateTimeField(
       tester,
       const Key('task-create-deadline'),
-      monthLabel: '2026年10月',
+      title: '截止日期与时间',
     );
-    await _chooseDay(tester, 23);
-    expect(find.text('2026.10.23 周五'), findsNWidgets(2));
-    expect(find.text('09:00'), findsOneWidget);
-
-    await _openTimeField(tester, const Key('task-create-deadline-time'));
-    await _chooseTime(tester, hour: 16, minute: 0);
+    await _selectDay(tester, year: 2026, month: 10, day: 23);
+    await _stepWheel(tester, _hourWheelKey, 7);
+    await _confirmPicker(tester);
     expect(
-      find.descendant(
-        of: find.byKey(const Key('task-create-deadline-time')),
-        matching: find.text('16:00'),
-      ),
+      _fieldValue(const Key('task-create-deadline'), '2026.10.23 周五 16:00'),
       findsOneWidget,
     );
 
-    final Finder submit = find.byKey(const Key('task-create-submit'));
-    await _scrollToSubmit(tester);
-    await tester.pump();
-    await tester.tap(submit);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
+    await _submit(tester);
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.startAt, DateTime.utc(2026, 10, 23, 14, 30));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 23, 16));
@@ -527,64 +483,56 @@ void main() {
     );
     await tester.enterText(find.byKey(const Key('task-create-name')), '取消任务');
 
-    await _openTimeField(tester, const Key('task-create-start-time'));
-    await _chooseTime(tester, hour: 14, minute: 30);
-    expect(find.text('14:30'), findsOneWidget);
-
-    // 再次打开并改动表盘，但取消：不得发生半次写回。
-    await _openTimeField(tester, const Key('task-create-start-time'));
-    await _tapHour(tester, 16);
-    await _tapMinute(tester, 5);
-    await _cancelTime(tester);
-    expect(find.text('14:30'), findsOneWidget);
-    expect(find.text('16:05'), findsNothing);
-
-    await _openDateField(
+    await _openDateTimeField(
       tester,
       const Key('task-create-start'),
-      monthLabel: '2026年10月',
+      title: '开始日期与时间',
     );
-    await _chooseDay(tester, 23);
-    expect(find.text('2026.10.23 周五'), findsOneWidget);
+    await _selectDay(tester, year: 2026, month: 10, day: 23);
+    await _stepWheel(tester, _hourWheelKey, 6);
+    await _stepWheel(tester, _minuteWheelKey, 30);
+    expect(
+      find.descendant(
+        of: _dialog,
+        matching: find.text(_pickerSummaryDate(10, 23, '周五')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _dialog, matching: find.text('14:30')),
+      findsOneWidget,
+    );
+    await _cancelPicker(tester);
 
-    // 日期选择器取消同样保留已选的 23 日与 14:30：先改选 24，再取消。
-    await _openDateField(
+    // 取消的是整次日期+时分选择，草稿没有任何半边写回。
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.10.22 周四 08:00'),
+      findsOneWidget,
+    );
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.10.22 周四 09:00'),
+      findsOneWidget,
+    );
+    expect(repository.calls, isNot(contains('create')));
+
+    // 再次打开从已提交草稿开始，不残留被取消的临时选择。
+    await _openDateTimeField(
       tester,
       const Key('task-create-start'),
-      monthLabel: '2026年10月',
+      title: '开始日期与时间',
     );
-    final Finder dateDialog = find.byType(DatePickerDialog);
-    await tester.tap(
-      find.descendant(of: dateDialog, matching: find.text('24')),
+    expect(
+      find.descendant(
+        of: _dialog,
+        matching: find.text(_pickerSummaryDate(10, 22, '周四')),
+      ),
+      findsOneWidget,
     );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: dateDialog, matching: find.text('取消')),
+    expect(
+      find.descendant(of: _dialog, matching: find.text('08:00')),
+      findsOneWidget,
     );
-    await tester.pumpAndSettle();
-    expect(find.text('2026.10.23 周五'), findsOneWidget);
-    expect(find.text('2026.10.24 周六'), findsNothing);
-    expect(find.text('14:30'), findsOneWidget);
-
-    // 截止设为合法时刻后提交，草稿仍是从未被取消操作改写的开始值。
-    await _openDateField(
-      tester,
-      const Key('task-create-deadline'),
-      monthLabel: '2026年10月',
-    );
-    await _chooseDay(tester, 24);
-    await _openTimeField(tester, const Key('task-create-deadline-time'));
-    await _chooseTime(tester, hour: 16, minute: 0);
-
-    final Finder submit = find.byKey(const Key('task-create-submit'));
-    await _scrollToSubmit(tester);
-    await tester.pump();
-    await tester.tap(submit);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(repository.lastDraft?.startAt, DateTime.utc(2026, 10, 23, 14, 30));
-    expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 24, 16));
+    await _cancelPicker(tester);
   });
 
   testWidgets('newTask_timeEntryIsReadOnly_andDisabledWhileSubmitting', (
@@ -609,77 +557,53 @@ void main() {
       ),
     );
 
-    expect(find.byType(PaperTimeField), findsNWidgets(2));
-    await _openTimeField(tester, const Key('task-create-start-time'));
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-start'),
+      title: '开始日期与时间',
+    );
     expect(tester.testTextInput.isVisible, isFalse);
     expect(
-      tester
-          .widget<TextField>(
-            find.descendant(
-              of: find.byKey(const Key('task-create-start-time')),
-              matching: find.byType(TextField),
-            ),
-          )
-          .readOnly,
-      isTrue,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(TimePickerDialog),
-        matching: find.byType(TextField),
-      ),
-      findsNothing,
-      reason: 'dialOnly 不提供可自由输入的时分文本字段',
-    );
-    final MaterialLocalizations localizations = MaterialLocalizations.of(
-      tester.element(find.byType(TimePickerDialog)),
-    );
-    expect(
-      find.byTooltip(localizations.inputTimeModeButtonLabel),
+      find.descendant(of: _dialog, matching: find.byType(TextField)),
       findsNothing,
     );
-    await _cancelTime(tester);
+    // 小时轮与分钟轮同时存在，不使用会遮挡字段的独立表盘对话框。
+    expect(
+      find.descendant(of: _dialog, matching: find.text('小时')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _dialog, matching: find.text('分钟')),
+      findsOneWidget,
+    );
+    await _cancelPicker(tester);
 
     await tester.enterText(
       find.byKey(const Key('task-create-name')),
       '提交中不可改时间',
     );
-    final Finder submit = find.byKey(const Key('task-create-submit'));
     await _scrollToSubmit(tester);
-    await tester.tap(submit);
+    await tester.tap(find.byKey(const Key('task-create-submit')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
 
     expect(repository.calls, contains('create'));
-    final PaperTimeField startTime = tester.widget<PaperTimeField>(
-      find.byKey(const Key('task-create-start-time')),
-    );
-    expect(startTime.enabled, isFalse);
+    final Finder start = _field(const Key('task-create-start'));
     expect(
       tester
           .widget<TextField>(
-            find.descendant(
-              of: find.byKey(const Key('task-create-start-time')),
-              matching: find.byType(TextField),
-            ),
+            find.descendant(of: start, matching: find.byType(TextField)),
           )
           .enabled,
       isFalse,
     );
-
-    final Finder startTimeField = find.byKey(
-      const Key('task-create-start-time'),
-    );
-    await tester.ensureVisible(startTimeField);
+    await tester.ensureVisible(start);
     await tester.tap(
-      find.descendant(of: startTimeField, matching: find.byType(TextField)),
+      find.descendant(of: start, matching: find.byType(TextField)),
+      warnIfMissed: false,
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(TimePickerDialog), findsNothing);
-    await _openDateFieldExpectingNothing(
-      tester,
-      const Key('task-create-start'),
-    );
+    expect(_dialog, findsNothing);
 
     gate.complete();
     await tester.pump(const Duration(milliseconds: 300));
@@ -707,18 +631,17 @@ void main() {
       ),
     );
 
-    expect(find.text('2026.10.23 周五'), findsNWidgets(2));
-    expect(find.text('00:00'), findsOneWidget);
-    expect(find.text('01:00'), findsOneWidget);
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.10.23 周五 00:00'),
+      findsOneWidget,
+    );
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.10.23 周五 01:00'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byKey(const Key('task-create-name')), '跨日默认值');
 
-    final Finder submit = find.byKey(const Key('task-create-submit'));
-    await _scrollToSubmit(tester);
-    await tester.pump();
-    await tester.tap(submit);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
+    await _submit(tester);
     expect(repository.lastDraft?.startAt, DateTime.utc(2026, 10, 23));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 23, 1));
     expect(repository.lastDraft?.startAt.isUtc, isTrue);
@@ -727,9 +650,7 @@ void main() {
     expect(repository.lastDraft?.startAt.microsecond, 0);
   });
 
-  testWidgets('newTask_rejectsReversedMinuteDeadline', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('newTask_rejectsReversedMinuteDeadline', (tester) async {
     _useTallViewport(tester);
     final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
       view: buildView(status: TaskStatus.ongoing),
@@ -748,60 +669,48 @@ void main() {
     );
     await tester.enterText(find.byKey(const Key('task-create-name')), '分钟逆序');
 
-    final Finder deadlineTime = find.byKey(
-      const Key('task-create-deadline-time'),
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-deadline'),
+      title: '截止日期与时间',
     );
-    final Finder startTime = find.byKey(const Key('task-create-start-time'));
     expect(
-      find.descendant(of: startTime, matching: find.text('10:30')),
+      find.descendant(of: _dialog, matching: find.text('11:30')),
+      findsOneWidget,
+    );
+    // 分钟轮按 1 分钟粒度直接选到 10:29；不经过表盘的 5 分钟取整。
+    await _stepWheel(tester, _hourWheelKey, -1);
+    await _stepWheel(tester, _minuteWheelKey, -1);
+    expect(
+      find.descendant(of: _dialog, matching: find.text('10:29')),
+      findsOneWidget,
+    );
+    await _confirmPicker(tester);
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.10.22 周四 10:29'),
       findsOneWidget,
     );
 
-    // 表盘点按只到 5 分钟；拖动可把截止精确选到 10:29。
-    await _openTimeField(tester, const Key('task-create-deadline-time'));
-    await _chooseTime(tester, hour: 10, minute: 29, dragMinute: true);
-    expect(
-      find.descendant(of: deadlineTime, matching: find.text('10:29')),
-      findsOneWidget,
-    );
-
-    final Finder submit = find.byKey(const Key('task-create-submit'));
-    await _scrollToSubmit(tester);
-    await tester.pump();
-    await tester.tap(submit);
-    await tester.pumpAndSettle();
-
+    await _submit(tester);
     expect(find.text('截止时间不能早于开始时间'), findsOneWidget);
     expect(repository.calls, isNot(contains('create')));
 
     // 相等时刻不是逆序：截止改到 10:30 后允许提交。
-    await _openTimeField(tester, const Key('task-create-deadline-time'));
-    await _chooseTime(tester, hour: 10, minute: 30);
+    await _openDateTimeField(
+      tester,
+      const Key('task-create-deadline'),
+      title: '截止日期与时间',
+    );
+    await _stepWheel(tester, _minuteWheelKey, 1);
+    await _confirmPicker(tester);
     expect(find.text('截止时间不能早于开始时间'), findsNothing);
     expect(
-      find.descendant(of: deadlineTime, matching: find.text('10:30')),
+      _fieldValue(const Key('task-create-deadline'), '2026.10.22 周四 10:30'),
       findsOneWidget,
     );
 
-    await _scrollToSubmit(tester);
-    await tester.pump();
-    await tester.tap(submit);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
+    await _submit(tester);
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 22, 10, 30));
   });
-}
-
-Future<void> _openDateFieldExpectingNothing(
-  WidgetTester tester,
-  Key key,
-) async {
-  final Finder field = find.byKey(key);
-  await tester.ensureVisible(field);
-  await tester.pump();
-  await tester.tap(field);
-  await tester.pump(const Duration(milliseconds: 300));
-  expect(find.byType(DatePickerDialog), findsNothing);
 }

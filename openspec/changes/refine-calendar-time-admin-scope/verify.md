@@ -1,6 +1,6 @@
 ## Verification Results
 
-### Task Completion
+### 首轮 Task Completion（下方追加本轮最终结果）
 
 - [x] 新建任务、周小时网格、日历静态文字、Web 任务退役与登录规则均已实现。
 - [x] 24 项实施/运行任务已完成，主规格及对应测试台账已同步。
@@ -47,6 +47,27 @@ MySQL 验证使用现有 SSH 连接的一次性专属 schema 和临时账号，�
 - 已提交规格与分模块实现：`68d4f35`、`a07569b`、`88319b2`、`eb930f2`、`0355cd9`。
 - 最终认证集成断言及本验证记录另作收尾提交；未推送、未合入 dev、未部署、未归档。
 - 原工作区和其他成员历史保持不变。
+
+## 紧凑选择器与周泳道最终验收（2026-10-22）
+
+- 分支已改为 `feat-minutes-count`，旧本地 `fix/calendar-hour-layout` 引用已删除；工作树目录名不影响分支。主工作区仍为 `feat-task`，未切换。
+- 28 项任务全部完成；当前 delta 共 131 个 Scenario，已重建测试映射并检查每个文件及具名测试存在，不再引用退役的小时表盘测试。
+- 同一日期时间弹窗已实现完整日历、年份直选和左右并排的上下滚轮；轮体固定 50 逻辑像素，邻项渐隐，确定原子写回、取消不改值。默认取整、UTC 编解码及一般编辑/重提保留时分的规则未变。
+- 周视图为七列泳道、84 逻辑像素小时基准、纯浅色矩形。完整整日片段进入固定两行全天区，各日 `+N` 计实际隐藏任务；不足整日的首末片段留在下方。新增 A/B/C 容量恢复回归：周一隐藏 C，周二空位释放后 C 进入，隐藏数 `[1,0,0,0,0,0,0]`，不再空着行却仍提示隐藏。
+- DSH 独立上下文审查 picker 与周视图均 PASS、无阻塞；年份直选/渐隐/重复测试/台账及设计、模型注释漂移均已处理。父代理查看真实 Flutter 浅深色截图与全天恢复图；用户已认可的 SVG 固定于 `assets/week-swimlane-approved.svg`。
+
+| 最终检查 | 实际结果 |
+|---|---|
+| `flutter test --no-pub -r expanded` | 2350 通过、0 失败、0 跳过，退出码 0 |
+| `flutter analyze --no-pub` | No issues found，退出码 0 |
+| 日期时间 4 文件定向 | 66 通过；含年份范围、取消与确认、双轮渐隐、六周大字与详情回归 |
+| 日历/API 定向 | 230 通过；父代理容量恢复缓存用例另 1 通过 |
+| 测试映射 | 131 行，文件与具名测试全部存在；前端全部由本轮全套执行，后端沿用上方既有验证 |
+| OpenSpec 与差异检查 | change 严格校验 valid；48 个主规格全部通过；`git diff --check` 无空白错误 |
+
+最终运行日志在本工作树 `.cache/final-full-flutter.log` 与 `.cache/final-full-analyze.log`；局部证据在 `.cache/compact-picker-evidence.md`、`.cache/week-reference-followup/evidence.md`。截图位于 `.cache/compact-picker-screenshots/` 与 `.cache/week-reference-followup/`。测试环境进程内清空 HTTP(S) 代理，localhost 直连。
+
+本轮新增差异仅包含 Flutter、相关测试和 OpenSpec；后端、OpenAPI/generated、依赖、迁移未改，因此未重复后端套件，未访问数据库/SSH/Jenkins或部署。此前后端外部真实模型人工验收未启用的限制仍保留。当前功能与前端回归完成，change 不归档。
 
 ## Overall Decision
 

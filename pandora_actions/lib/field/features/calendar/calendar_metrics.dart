@@ -8,6 +8,8 @@
 /// 与省略号行组成，不随任务条数变化；6 周月或大字号下由整张网格滚动。
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -60,16 +62,33 @@ class CalendarMetrics {
   /// 周视图日期轴高度（日号 + 星期，另留上下呼吸）。
   static double weekAxisHeight(BuildContext context) => _scaled(context, 56);
 
-  /// 小时时间画布每小时的高度（纵向滚动的基本单位）。
-  static double weekHourHeight(BuildContext context) => _scaled(context, 56);
+  /// 一小时泳道的纵向高度。
+  ///
+  /// 参考图的一小时跨度约为 80–90dp；这里取 84，足以容纳一块 45 分钟任务
+  /// 的 2–3 行名称，也让 30 分钟块保持可点击。不再使用旧的 56dp 紧凑值。
+  static double weekHourHeight(BuildContext context) => _scaled(context, 84);
 
   /// 小时刻度文字与日期列之间的少量间距。
-  static double weekHourLabelGap(BuildContext context) => _scaled(context, 4);
+  static double weekHourLabelGap(BuildContext context) => _scaled(context, 3);
 
-  /// 用实际字体/字号测量 `HH:mm` 的宽度，不靠固定 46dp 猜。
-  static double weekHourLabelWidth(BuildContext context) {
+  /// 刻度左侧呼吸位；不把第一个 `07` 贴到屏幕边缘。
+  static double weekHourLabelLeading(BuildContext context) =>
+      _scaled(context, 3);
+
+  /// 用实际字体/字号测量两位小时 `HH` 的宽度，不靠固定宽度猜。
+  ///
+  /// 参考图的小时轴只写 `07` / `08`，完整 `07:00` 留给语义与读屏；这样
+  /// 窄屏不必为 `:00` 让出约两个汉字宽的日期列。
+  static double weekHourLabelWidth(BuildContext context) =>
+      _measureTextWidth(context, '00');
+
+  /// 顶部「全天」区左侧标签宽度；与小时刻度共用同一条左侧留白。
+  static double weekAllDayLabelWidth(BuildContext context) =>
+      _measureTextWidth(context, '全天');
+
+  static double _measureTextWidth(BuildContext context, String text) {
     final TextPainter painter = TextPainter(
-      text: TextSpan(text: '00:00', style: AppTheme.text(context).dense),
+      text: TextSpan(text: text, style: AppTheme.text(context).dense),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
@@ -79,12 +98,14 @@ class CalendarMetrics {
     return width;
   }
 
-  /// 左侧小时刻度 gutter 的宽度，与日期轴左侧空档共用。
+  /// 左侧小时刻度 gutter 的宽度，与日期轴和全天区左侧空档共用。
   ///
-  /// 实测文字宽度 + 少量间距 + 1dp 轮廓余量；时间画布与日期轴调用同一函数，
-  /// 因此七列横向几何严格对齐，且不会因固定值浪费窄屏列宽。
+  /// 取两位小时与「全天」标签中更宽者；仍远窄于旧的 `HH:mm` 刻度，
+  /// 七列横向几何严格对齐，且不会因固定值浪费窄屏列宽。
   static double weekGutterWidth(BuildContext context) =>
-      weekHourLabelWidth(context) + weekHourLabelGap(context) + 1;
+      weekHourLabelLeading(context) +
+      math.max(weekHourLabelWidth(context), weekAllDayLabelWidth(context)) +
+      weekHourLabelGap(context);
 
   /// 短任务与零时长标记的最小可见/点击高度。
   static double weekMinBlockHeight(BuildContext context) =>
@@ -94,11 +115,39 @@ class CalendarMetrics {
   static double weekMinBlockMinutes(BuildContext context) =>
       weekMinBlockHeight(context) * 60 / weekHourHeight(context);
 
-  /// 周视图是 7 列密集数据，使用比普通页面更小的 8dp 边距，为日期列让宽。
-  static const double weekContentPadding = 8;
+  /// 周视图正文直接铺满可用宽度：页边距、刻度与块内边距都不再重复吃列宽。
+  ///
+  /// 参考图的主体是无横向滚动的七列日期轴；窄屏上每一像素都会变成
+  /// 名称的可读宽度，因此这里不保留普通页面的 8dp 外边距。
+  static const double weekContentPadding = 0;
 
-  /// 任务块与日期列边界之间的内缩。
-  static double weekBarInset(BuildContext context) => _scaled(context, 1);
+  /// 任务块与日期列边界之间的内缩；只留半个像素的相邻块间隙。
+  static double weekBarInset(BuildContext context) => _scaled(context, 0.5);
+
+  /// 顶部全天区固定展示的行数。
+  static const int weekAllDayVisibleLaneCount = 2;
+
+  /// 顶部全天区的单行横条高度。
+  static double weekAllDayRowHeight(BuildContext context) =>
+      _scaled(context, 26);
+
+  /// 顶部全天区的行距。
+  static double weekAllDayRowGap(BuildContext context) => _scaled(context, 2);
+
+  /// 顶部全天区的上下呼吸位。
+  static double weekAllDayBandPadding(BuildContext context) =>
+      _scaled(context, 3);
+
+  /// 顶部全天区底部的 `+N` 计数行高度。
+  static double weekAllDayCountHeight(BuildContext context) =>
+      _scaled(context, 14);
+
+  /// 顶部全天区总高度：固定两行 + 底部计数行；无横条时由调用方不渲染。
+  static double weekAllDayBandHeight(BuildContext context) =>
+      weekAllDayBandPadding(context) * 2 +
+      weekAllDayVisibleLaneCount * weekAllDayRowHeight(context) +
+      (weekAllDayVisibleLaneCount - 1) * weekAllDayRowGap(context) +
+      weekAllDayCountHeight(context);
 
   // ---- 日视图 -----------------------------------------------------------
 
@@ -209,6 +258,25 @@ class CalendarKeys {
   /// 周视图的一列日期（点击进入该日日视图）。
   static Key weekDayColumn(DateTime day) =>
       ValueKey<String>('calendar-week-column-${AppDate.dayShort(day)}');
+
+  /// 顶部固定全天区。
+  static const Key weekAllDayBand = ValueKey<String>(
+    'calendar-week-all-day-band',
+  );
+
+  /// 顶部全天区中的一条连续整日横条；键取该条的首个日期。
+  static Key weekAllDayBar(String taskId, DateTime firstDay) =>
+      ValueKey<String>(
+        'calendar-week-all-day-$taskId-${AppDate.dayShort(firstDay)}',
+      );
+
+  /// 顶部全天区的日期点击区（与下方时间轴日期列分开，避免重复 Key）。
+  static Key weekAllDayColumn(DateTime day) =>
+      ValueKey<String>('calendar-week-all-day-column-${AppDate.dayShort(day)}');
+
+  /// 顶部全天区某日被两行上限隐藏的任务数提示。
+  static Key weekAllDayHiddenCount(DateTime day) =>
+      ValueKey<String>('calendar-week-all-day-hidden-${AppDate.dayShort(day)}');
 
   /// 周视图任务区外框。
   static const Key weekStack = ValueKey<String>('calendar-week-stack');

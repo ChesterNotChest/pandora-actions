@@ -147,29 +147,30 @@ class CalendarWeekViewState extends State<CalendarWeekView> {
           selectedDay: widget.selectedDay,
           onOpenDay: widget.onOpenDay,
         ),
+        if (widget.layout.allDaySegments.isNotEmpty)
+          _WeekAllDayBand(
+            days: days,
+            layout: widget.layout,
+            onOpenDay: widget.onOpenDay,
+            onOpenTask: widget.onOpenTask,
+          ),
         Expanded(
           child: Stack(
             children: <Widget>[
               Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: CalendarMetrics.weekContentPadding,
-                  ),
-                  child: _WeekTimeline(
-                    days: days,
-                    layout: widget.layout,
-                    selectedDay: widget.selectedDay,
-                    showEmpty: showEmpty,
-                    scrollController: _scroll,
-                    onOpenTask: widget.onOpenTask,
-                    onOpenDay: widget.onOpenDay,
-                  ),
+                child: _WeekTimeline(
+                  days: days,
+                  layout: widget.layout,
+                  showEmpty: showEmpty,
+                  scrollController: _scroll,
+                  onOpenTask: widget.onOpenTask,
+                  onOpenDay: widget.onOpenDay,
                 ),
               ),
               Positioned(
                 top: AppSpace.xs,
-                left: CalendarMetrics.weekContentPadding,
-                right: CalendarMetrics.weekContentPadding,
+                left: AppSpace.xs,
+                right: AppSpace.xs,
                 child: CalendarStatusStrip(
                   phase: widget.phase,
                   failure: widget.failure,
@@ -243,32 +244,255 @@ class _WeekAxis extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: CalendarMetrics.weekContentPadding,
+    return DecoratedBox(
+      key: CalendarKeys.weekAxis,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: colors.hairline, width: AppStroke.hair),
+        ),
       ),
+      child: SizedBox(
+        height: CalendarMetrics.weekAxisHeight(context),
+        child: Row(
+          children: <Widget>[
+            SizedBox(width: CalendarMetrics.weekGutterWidth(context)),
+            for (final DateTime day in days)
+              Expanded(
+                child: _WeekDayHeader(
+                  day: day,
+                  isToday: AppDate.isSameDay(day, today),
+                  isSelected: AppDate.isSameDay(day, selectedDay),
+                  onTap: () => onOpenDay(day),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 日期轴下方的固定「全天」区：连续整日任务横跨日期列，不随时间轴滚动。
+class _WeekAllDayBand extends StatelessWidget {
+  const _WeekAllDayBand({
+    required this.days,
+    required this.layout,
+    required this.onOpenDay,
+    required this.onOpenTask,
+  });
+
+  final List<DateTime> days;
+  final WeekTimeLayout layout;
+  final ValueChanged<DateTime> onOpenDay;
+  final ValueChanged<String> onOpenTask;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final double gutter = CalendarMetrics.weekGutterWidth(context);
+    final double leading = CalendarMetrics.weekHourLabelLeading(context);
+    final double labelGap = CalendarMetrics.weekHourLabelGap(context);
+    final double inset = CalendarMetrics.weekBarInset(context);
+    final double rowHeight = CalendarMetrics.weekAllDayRowHeight(context);
+    final double rowGap = CalendarMetrics.weekAllDayRowGap(context);
+    final double padding = CalendarMetrics.weekAllDayBandPadding(context);
+    final double countHeight = CalendarMetrics.weekAllDayCountHeight(context);
+    final double height = CalendarMetrics.weekAllDayBandHeight(context);
+
+    return SizedBox(
+      key: CalendarKeys.weekAllDayBand,
+      height: height,
       child: DecoratedBox(
-        key: CalendarKeys.weekAxis,
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(color: colors.hairline, width: AppStroke.hair),
           ),
         ),
-        child: SizedBox(
-          height: CalendarMetrics.weekAxisHeight(context),
-          child: Row(
-            children: <Widget>[
-              SizedBox(width: CalendarMetrics.weekGutterWidth(context)),
-              for (final DateTime day in days)
-                Expanded(
-                  child: _WeekDayHeader(
-                    day: day,
-                    isToday: AppDate.isSameDay(day, today),
-                    isSelected: AppDate.isSameDay(day, selectedDay),
-                    onTap: () => onOpenDay(day),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double dayWidth = (constraints.maxWidth - gutter) / 7;
+            final double countsTop =
+                padding +
+                CalendarMetrics.weekAllDayVisibleLaneCount *
+                    (rowHeight + rowGap) -
+                rowGap;
+            return Stack(
+              clipBehavior: Clip.hardEdge,
+              children: <Widget>[
+                // 空白处仍可点日期进入日视图；任务横条绘制在它上层。
+                for (int index = 0; index < days.length; index++)
+                  Positioned(
+                    left: gutter + index * dayWidth,
+                    top: 0,
+                    width: dayWidth,
+                    height: height,
+                    child: Semantics(
+                      button: true,
+                      label: '${AppDate.day(days[index])}，全天区',
+                      hint: '进入这一天的日视图',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        key: CalendarKeys.weekAllDayColumn(days[index]),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onOpenDay(days[index]),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: leading,
+                  top: padding,
+                  width: math.max(0, gutter - leading - labelGap),
+                  height: rowHeight,
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '全天',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: text.dense.copyWith(color: colors.inkMuted),
+                      ),
+                    ),
                   ),
                 ),
-            ],
+                for (final WeekAllDaySegment segment in layout.allDaySegments)
+                  if (segment.lane < CalendarMetrics.weekAllDayVisibleLaneCount)
+                    Positioned(
+                      left: gutter + segment.startDayIndex * dayWidth + inset,
+                      top: padding + segment.lane * (rowHeight + rowGap),
+                      width: math.max(
+                        1,
+                        segment.dayCount * dayWidth - 2 * inset,
+                      ),
+                      height: rowHeight,
+                      child: _WeekAllDayBar(
+                        segment: segment,
+                        onOpenTask: onOpenTask,
+                      ),
+                    ),
+                // 固定两行之外的隐藏任务按日计数；点击沿用该日期入口。
+                for (int index = 0; index < days.length; index++)
+                  if (layout.allDayHiddenCounts[index] > 0)
+                    Positioned(
+                      left: gutter + index * dayWidth,
+                      top: countsTop,
+                      width: dayWidth,
+                      height: countHeight,
+                      child: Semantics(
+                        button: true,
+                        label:
+                            '还有 ${layout.allDayHiddenCounts[index]} 条全天任务，'
+                            '进入当天日视图',
+                        hint: '打开这一天的完整任务列表',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          key: CalendarKeys.weekAllDayHiddenCount(days[index]),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onOpenDay(days[index]),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Text(
+                                '+${layout.allDayHiddenCounts[index]}',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: text.dense.copyWith(
+                                  color: colors.ink,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// 一条连续整日横条：无边框、无圆角的浅色矩形，只显示任务名称。
+class _WeekAllDayBar extends StatelessWidget {
+  const _WeekAllDayBar({required this.segment, required this.onOpenTask});
+
+  final WeekAllDaySegment segment;
+  final ValueChanged<String> onOpenTask;
+
+  @override
+  Widget build(BuildContext context) {
+    final CalendarTask task = segment.task;
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final Color fill = CalendarTaskTint.fill(context, task);
+    final String semanticLabel =
+        '${task.title}，状态${task.statusLabel}，全天，'
+        '开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}，'
+        '截止 ${CalendarWeekTimeLayout.wallClockLabel(task.end)}'
+        '${segment.continuesBefore ? '，从上一周延续' : ''}'
+        '${segment.continuesAfter ? '，延续到下一周' : ''}';
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: semanticLabel,
+      hint: '打开任务详情',
+      onTap: () => onOpenTask(task.id),
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: CalendarKeys.weekAllDayBar(task.id, segment.startDay),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onOpenTask(task.id),
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: fill),
+          child: ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      task.title,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.dense.copyWith(
+                        color: colors.ink,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
+                if (segment.continuesBefore)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 2,
+                    child: ColoredBox(color: colors.inkMuted),
+                  ),
+                if (segment.continuesAfter)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 2,
+                    child: ColoredBox(color: colors.inkMuted),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -363,7 +587,6 @@ class _WeekTimeline extends StatelessWidget {
   const _WeekTimeline({
     required this.days,
     required this.layout,
-    required this.selectedDay,
     required this.showEmpty,
     required this.scrollController,
     required this.onOpenTask,
@@ -372,7 +595,6 @@ class _WeekTimeline extends StatelessWidget {
 
   final List<DateTime> days;
   final WeekTimeLayout layout;
-  final DateTime selectedDay;
   final bool showEmpty;
   final ScrollController scrollController;
   final ValueChanged<String> onOpenTask;
@@ -398,7 +620,6 @@ class _WeekTimeline extends StatelessWidget {
                 child: _WeekTimeCanvas(
                   days: days,
                   layout: layout,
-                  selectedDay: selectedDay,
                   hourHeight: hourHeight,
                   onOpenTask: onOpenTask,
                   onOpenDay: onOpenDay,
@@ -430,7 +651,6 @@ class _WeekTimeCanvas extends StatelessWidget {
   const _WeekTimeCanvas({
     required this.days,
     required this.layout,
-    required this.selectedDay,
     required this.hourHeight,
     required this.onOpenTask,
     required this.onOpenDay,
@@ -438,7 +658,6 @@ class _WeekTimeCanvas extends StatelessWidget {
 
   final List<DateTime> days;
   final WeekTimeLayout layout;
-  final DateTime selectedDay;
   final double hourHeight;
   final ValueChanged<String> onOpenTask;
   final ValueChanged<DateTime> onOpenDay;
@@ -463,32 +682,13 @@ class _WeekTimeCanvas extends StatelessWidget {
               child: CustomPaint(
                 key: CalendarKeys.weekGrid,
                 painter: _WeekGridPainter(
-                  hourLine: colors.hairline,
-                  columnLine: colors.hairline,
+                  columnLine: colors.hairline.withValues(
+                    alpha: colors.hairline.a * 0.55,
+                  ),
                   gutter: gutter,
-                  hourHeight: hourHeight,
                 ),
               ),
             ),
-            if (days.any((DateTime day) => AppDate.isSameDay(day, selectedDay)))
-              Positioned(
-                left:
-                    gutter +
-                    days.indexWhere(
-                          (DateTime day) => AppDate.isSameDay(day, selectedDay),
-                        ) *
-                        dayWidth,
-                top: 0,
-                width: dayWidth,
-                height: hourHeight * 24,
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    color: colors.butter.withValues(
-                      alpha: colors.brightness == Brightness.dark ? 0.10 : 0.16,
-                    ),
-                  ),
-                ),
-              ),
             // 日期列点击区：任务块在其上层，点任务块不会落到这里。
             for (int index = 0; index < days.length; index++)
               Positioned(
@@ -545,7 +745,9 @@ class _WeekTimeCanvas extends StatelessWidget {
   }
 }
 
-/// 左侧整点刻度：`00:00`–`23:00`，与横向小时线共用同一纵向坐标。
+/// 左侧整点刻度：`00`–`23`，与横向小时线共用同一纵向坐标。
+///
+/// 可见文字只保留两位小时，为七列让宽；完整 `HH:00` 留在每个刻度的语义中。
 class _HourRuler extends StatelessWidget {
   const _HourRuler({required this.hourHeight, required this.color});
 
@@ -555,11 +757,14 @@ class _HourRuler extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
+    final double gutter = CalendarMetrics.weekGutterWidth(context);
+    final double leading = CalendarMetrics.weekHourLabelLeading(context);
+    final double gap = CalendarMetrics.weekHourLabelGap(context);
 
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       label: '小时刻度',
-      excludeSemantics: true,
       child: Stack(
         key: CalendarKeys.weekHourRuler,
         children: <Widget>[
@@ -567,15 +772,22 @@ class _HourRuler extends StatelessWidget {
             Positioned(
               top: hour * hourHeight,
               left: 0,
-              right: CalendarMetrics.weekHourLabelGap(context),
+              width: gutter,
               height: hourHeight,
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Text(
-                  '${hour.toString().padLeft(2, '0')}:00',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: text.dense.copyWith(color: color),
+              child: Semantics(
+                label: '${hour.toString().padLeft(2, '0')}:00',
+                excludeSemantics: true,
+                child: Padding(
+                  padding: EdgeInsets.only(left: leading, right: gap),
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: Text(
+                      hour.toString().padLeft(2, '0'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: text.dense.copyWith(color: color),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -585,7 +797,7 @@ class _HourRuler extends StatelessWidget {
   }
 }
 
-/// 一个任务片段：低饱和状态色 + 细轮廓 + 静态换行名称。
+/// 一个任务片段：浅色矩形泳道块 + 静态换行名称，无边框、无圆角。
 class _WeekTaskBlock extends StatelessWidget {
   const _WeekTaskBlock({required this.segment, required this.onOpenTask});
 
@@ -598,7 +810,6 @@ class _WeekTaskBlock extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final Color fill = CalendarTaskTint.fill(context, task);
-    final Color border = CalendarTaskTint.border(context, task);
     final String semanticLabel =
         '${task.title}，状态${task.statusLabel}，'
         '开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}，'
@@ -619,18 +830,12 @@ class _WeekTaskBlock extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => onOpenTask(task.id),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: AppRadius.chipBorder,
-            border: Border.all(color: border, width: AppStroke.hair),
-          ),
-          child: ClipRRect(
-            borderRadius: AppRadius.chipBorder,
+          // 参考图主体是浅色矩形块：只保留状态底色，不描边、不做圆角。
+          decoration: BoxDecoration(color: fill),
+          child: ClipRect(
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
                 final double width = constraints.maxWidth;
-                final bool showLeading = segment.continuesBefore && width >= 42;
-                final bool showTrailing = segment.continuesAfter && width >= 42;
                 final TextStyle nameStyle = text.dense.copyWith(
                   color: colors.ink,
                   height: 1.25,
@@ -639,22 +844,21 @@ class _WeekTaskBlock extends StatelessWidget {
                     MediaQuery.textScalerOf(context)
                         .scale(nameStyle.fontSize ?? AppDims.denseSize) *
                     (nameStyle.height ?? 1.25);
+                const double verticalPadding = 2;
                 final int maxLines = lineHeight <= 0
                     ? 0
-                    : ((constraints.maxHeight - 4) / lineHeight).floor().clamp(
-                        0,
-                        30,
-                      );
+                    : ((constraints.maxHeight - verticalPadding * 2) /
+                              lineHeight)
+                          .floor()
+                          .clamp(0, 30);
 
-                // 单列 360/390 + 1.3 字号优先容纳两个汉字：列宽足够时用 1dp
-                // 内边距，重叠窄列收紧到 0，给完整汉字让出宽度。
-                final double horizontalPadding = width >= 32 ? 1.0 : 0.0;
-                final double iconSpace =
-                    (showLeading ? 10 : 0) + (showTrailing ? 10 : 0);
-                final double textWidth =
-                    (width - horizontalPadding * 2 - iconSpace)
-                        .clamp(0.0, double.infinity)
-                        .toDouble();
+                // 续接只用 2dp 边缘条，名称在续接侧让 3dp；不再把 10dp
+                // 箭头塞进文本行。其余块只留 1dp 内边距，宽度全给名称。
+                final double leftPadding = segment.continuesBefore ? 3.0 : 1.0;
+                final double rightPadding = segment.continuesAfter ? 3.0 : 1.0;
+                final double textWidth = (width - leftPadding - rightPadding)
+                    .clamp(0.0, double.infinity)
+                    .toDouble();
                 final TextDirection direction = Directionality.of(context);
                 final TextScaler scaler = MediaQuery.textScalerOf(context);
                 double measure(String value) {
@@ -683,8 +887,8 @@ class _WeekTaskBlock extends StatelessWidget {
                     softWrap: true,
                   );
                 } else {
-                  // 放不下一个完整汉字时不画被裁半个字，改用静态省略/小标记；
-                  // 完整名称仍在语义和详情中。
+                  // 放不下一个完整汉字时（三列以上极端重叠），不画被裁半个字，
+                  // 改用静态省略/小标记；完整名称仍在语义和详情中。
                   name = _NarrowTaskName(
                     key: CalendarKeys.weekNarrowMarker(task.id, segment.day),
                     style: nameStyle,
@@ -697,45 +901,32 @@ class _WeekTaskBlock extends StatelessWidget {
                   fit: StackFit.expand,
                   children: <Widget>[
                     Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: horizontalPadding,
-                        vertical: 2,
+                      padding: EdgeInsets.only(
+                        left: leftPadding,
+                        right: rightPadding,
+                        top: verticalPadding,
+                        bottom: verticalPadding,
                       ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          if (showLeading)
-                            PaperIcon(
-                              PaperGlyph.chevronLeft,
-                              size: 10,
-                              color: colors.inkMuted,
-                            ),
-                          Expanded(child: name),
-                          if (showTrailing)
-                            PaperIcon(
-                              PaperGlyph.chevronRight,
-                              size: 10,
-                              color: colors.inkMuted,
-                            ),
-                        ],
+                      child: SizedBox(
+                        width: textWidth,
+                        child: Align(alignment: Alignment.topLeft, child: name),
                       ),
                     ),
-                    // 窄列放不下 chevron 时，用边缘细条表达周边界续接；
-                    // 它覆盖在块内，不挤压名称宽度，也不改变块的时间几何。
-                    if (segment.continuesBefore && !showLeading)
+                    // 周边界续接贴在块边缘，不进入名称行，也不改变时间几何。
+                    if (segment.continuesBefore)
                       Positioned(
                         left: 0,
                         top: 0,
                         bottom: 0,
-                        width: 3,
+                        width: 2,
                         child: ColoredBox(color: colors.inkMuted),
                       ),
-                    if (segment.continuesAfter && !showTrailing)
+                    if (segment.continuesAfter)
                       Positioned(
                         right: 0,
                         top: 0,
                         bottom: 0,
-                        width: 3,
+                        width: 2,
                         child: ColoredBox(color: colors.inkMuted),
                       ),
                   ],
@@ -784,39 +975,25 @@ class _NarrowTaskName extends StatelessWidget {
   }
 }
 
-/// 小时线与日期列线；不绘制整格边框，避免网格过重。
+/// 日期泳道分隔线；不画逐小时横线，时刻位置由左侧刻度与块本身表达。
 class _WeekGridPainter extends CustomPainter {
-  const _WeekGridPainter({
-    required this.hourLine,
-    required this.columnLine,
-    required this.gutter,
-    required this.hourHeight,
-  });
+  const _WeekGridPainter({required this.columnLine, required this.gutter});
 
-  final Color hourLine;
   final Color columnLine;
   final double gutter;
-  final double hourHeight;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
-    final Paint hourPaint = Paint()
-      ..color = hourLine
-      ..strokeWidth = AppStroke.hair
-      ..style = PaintingStyle.stroke;
-    for (int hour = 0; hour <= 24; hour++) {
-      final double y = hour * hourHeight;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), hourPaint);
-    }
-
     if (size.width <= gutter) return;
+
     final double dayWidth = (size.width - gutter) / 7;
     final Paint columnPaint = Paint()
       ..color = columnLine
       ..strokeWidth = AppStroke.hair
       ..style = PaintingStyle.stroke;
-    for (int column = 0; column <= 7; column++) {
+    // 只画左侧标尺边界与六条日内分隔线；最右边界交给屏幕边缘。
+    for (int column = 0; column < 7; column++) {
       final double x = gutter + column * dayWidth;
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), columnPaint);
     }
@@ -824,8 +1001,5 @@ class _WeekGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WeekGridPainter oldDelegate) =>
-      oldDelegate.hourLine != hourLine ||
-      oldDelegate.columnLine != columnLine ||
-      oldDelegate.gutter != gutter ||
-      oldDelegate.hourHeight != hourHeight;
+      oldDelegate.columnLine != columnLine || oldDelegate.gutter != gutter;
 }

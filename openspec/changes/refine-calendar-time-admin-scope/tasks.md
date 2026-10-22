@@ -1,7 +1,7 @@
 ## 1. A — 时间创建
 
 - [x] 1.1 Write failing tests: `newTask_usesDateAndTimePickers_andSubmitsSelectedMinutes`, `newTask_cancelDateOrTime_keepsDraft`, `newTask_timeEntryIsReadOnly_andDisabledWhileSubmitting`, `newTask_defaultStartRoundsUp_toNextHalfHourAcrossDay`, `newTask_rejectsReversedMinuteDeadline`, `editAndResubmit_preserveStoredMinutes_whenOnlyDateChanges`；覆盖 `frontend--field-task-detail` 的 6 个场景，先确认失败原因为缺少时分界面/提交或既有日粒度假设，不破坏现有日期测试。
-- [x] 1.2 Implement: 只读日期+时分控件、默认跨日、完整时刻校验与创建请求时分提交；一般编辑/重提保持既有日期编辑和原时刻。
+- [x] 1.2 Implement: 只读日期时间入口、默认跨日、完整时刻校验与创建请求时分提交；一般编辑/重提保持既有日期编辑和原时刻。
 - [x] 1.3 Refactor: 抽取共用选择器/格式化；运行 `task_create_page_test.dart`、`task_detail_page_test.dart`、`task_detail_api_test.dart` 及既有日期/模型测试，旧行为不回退。
 - [x] 1.4 Write failing API/time-zone test: `createRequest_keepsSelectedMinutesInBusinessTime`，覆盖创建请求的 `startTime`/`endTime` 分钟和业务偏移；确认当前缺失测试或旧日粒度断言是唯一失败原因。
 - [x] 1.5 Implement/refactor: 保持 `BusinessTime` 编解码与既有失败映射，让 1.4 转绿；如无需生产改动，只补测试并记录该事实。
@@ -30,3 +30,10 @@
 - [x] 3.5 Implement: 服务端管理端登录/会话/当前身份去掉职位准入；保留账号存在性保护、统一凭据失败、频控与资源权限矩阵；前端只按凭据/服务端准入显示，不推断停用原因。
 - [x] 3.6 Refactor/regression: 更新后端认证测试与 `admin_admission_test.dart` 的旧职位拒绝断言；运行 `AuthServiceTest`、`AuthControllerTest`、`PermissionEvaluatorTest`、`test/admin/shell`，不修改手机任务能力或任务 API。
 - [x] 3.7 Run full affected suites once and record real evidence: 清空 `HTTP_PROXY`/`HTTPS_PROXY`、设 `NO_PROXY=localhost,127.0.0.1,::1`；所有新增/改动测试转绿，复用的既有测试经复核，未运行或失败项保留在 verify 中，不预填通过。
+
+## 4. 紧凑日期时间选择与周视图复核
+
+- [x] 4.1 先补有意义的失败测试：同一弹窗的日历与双列纵向轮、50px 时间轮、取消原子性、提交禁用、六周月份及放大文字；删除独立小时表盘的生产入口和专用测试。
+- [x] 4.2 实现组合选择器，保留完整年月日、24 小时时分、默认跨日与 UTC 提交；生成真实浅深色及窄屏截图，父代理检视。
+- [x] 4.3 对照原参考图修正周泳道的小时侧栏、有效列宽、无圆角无边框矩形和放大的小时跨度；逐日完整覆盖的片段在固定两行全天区跨列连接，各日期列以 `+N` 表示隐藏数量，部分时段在下方按真实时间纵向呈现；保留日期归属、并排、详情与翻页手势。
+- [x] 4.4 完成新规格独立复核、目标测试及前端完整套件，更新真实测试台账与 verify；分支使用 `feat-minutes-count`，不保留旧分支名。

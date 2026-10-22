@@ -99,13 +99,69 @@ class WeekTimeSegment {
       'lane $lane/$laneCount)';
 }
 
-/// 一周的时间网格布局结果。
+/// 周视图顶部固定「全天」区中的一个连续横条。
+///
+/// 只表示某任务在连续自然日里完整覆盖 `00:00–24:00` 的片段；不足整日的
+/// 首尾片段仍由 [WeekTimeSegment] 放到下方时间轴。这里不新增任务类型或
+/// 后端字段，完全由既有起止时刻派生。
+@immutable
+class WeekAllDaySegment {
+  const WeekAllDaySegment({
+    required this.task,
+    required this.startDayIndex,
+    required this.endDayIndex,
+    required this.startDay,
+    required this.endDayExclusive,
+    required this.lane,
+    required this.continuesBefore,
+    required this.continuesAfter,
+    required this.order,
+  });
+
+  final CalendarTask task;
+
+  /// 连续整日片段的第一个日期列（0 = 周一）。
+  final int startDayIndex;
+
+  /// 连续整日片段的结束列（不包含）。
+  final int endDayIndex;
+
+  /// 片段第一天的业务日（UTC 标记，只含年月日）。
+  final DateTime startDay;
+
+  /// 片段结束后的第一天（不包含）。
+  final DateTime endDayExclusive;
+
+  /// 全天横条的纵向行号（0 起）。
+  final int lane;
+
+  /// 连续整日片段从周一延续自上一周。
+  final bool continuesBefore;
+
+  /// 连续整日片段从周日延续到下一周。
+  final bool continuesAfter;
+
+  /// 既有任务排序中的稳定序号。
+  final int order;
+
+  int get dayCount => endDayIndex - startDayIndex;
+
+  @override
+  String toString() =>
+      'WeekAllDaySegment(${task.id}, days $startDayIndex..$endDayIndex, '
+      'lane $lane)';
+}
+
+/// 一周的顶部全天区与下方时间轴布局结果。
 @immutable
 class WeekTimeLayout {
   const WeekTimeLayout({
     required this.weekStart,
     required this.segments,
     required this.initialScrollMinute,
+    required this.allDaySegments,
+    required this.allDayLaneCount,
+    required this.allDayHiddenCounts,
   });
 
   /// 一天的总分钟数。
@@ -114,18 +170,30 @@ class WeekTimeLayout {
   /// 缺省初始滚动位置：`07:00`。
   static const int defaultInitialScrollMinute = 7 * 60;
 
+  /// 顶部全天区固定展示的行数；更多全天横条隐藏并由 `+N` 提示。
+  static const int allDayVisibleLaneCount = 2;
+
   /// 周一（业务日历日）。
   final DateTime weekStart;
 
-  /// 按日期列、再按顶部分钟稳定排序的全部片段。
+  /// 下方时间轴中的逐日片段（按日期列、再按顶部分钟稳定排序）。
   final List<WeekTimeSegment> segments;
+
+  /// 顶部固定全天区中的连续可见整日横条；隐藏日只计入隐藏数量。
+  final List<WeekAllDaySegment> allDaySegments;
+
+  /// 顶部全天区实际分配到的可见行数，不超过两行。
+  final int allDayLaneCount;
+
+  /// 每个日期列因全天区只展示两行而被隐藏的任务数量（下标 0 = 周一）。
+  final List<int> allDayHiddenCounts;
 
   /// 首次进入本周时的滚动顶部（`0..1380`，整点）。
   final int initialScrollMinute;
 
-  bool get isEmpty => segments.isEmpty;
+  bool get isEmpty => segments.isEmpty && allDaySegments.isEmpty;
 
-  /// 某个日期列内的片段（按顶部分钟排序）。
+  /// 某个日期列内的下方时间轴片段（按顶部分钟排序）。
   List<WeekTimeSegment> segmentsForDay(int dayIndex) => <WeekTimeSegment>[
     for (final WeekTimeSegment segment in segments)
       if (segment.dayIndex == dayIndex) segment,
@@ -144,16 +212,25 @@ class WeekTimeLayout {
     DateTime? weekStart,
     List<WeekTimeSegment>? segments,
     int? initialScrollMinute,
+    List<WeekAllDaySegment>? allDaySegments,
+    int? allDayLaneCount,
+    List<int>? allDayHiddenCounts,
   }) => WeekTimeLayout(
     weekStart: weekStart ?? this.weekStart,
     segments: segments ?? this.segments,
     initialScrollMinute: initialScrollMinute ?? this.initialScrollMinute,
+    allDaySegments: allDaySegments ?? this.allDaySegments,
+    allDayLaneCount: allDayLaneCount ?? this.allDayLaneCount,
+    allDayHiddenCounts: allDayHiddenCounts ?? this.allDayHiddenCounts,
   );
 
   @override
   String toString() =>
       'WeekTimeLayout(${AppDate.dayShort(weekStart)}, '
-      '${segments.length} segments, initial: $initialScrollMinute)';
+      '${segments.length} time segments, '
+      '${allDaySegments.length} all-day runs, '
+      'all-day lanes: $allDayLaneCount, '
+      'hidden: $allDayHiddenCounts, initial: $initialScrollMinute)';
 }
 
 /// 时间网格的纯计算入口。
@@ -180,6 +257,7 @@ class CalendarWeekTimeLayout {
 
     final List<CalendarTask> sorted = CalendarTaskLayout.sortTasks(tasks);
     final List<_RawSegment> raw = <_RawSegment>[];
+    final List<_RawAllDay> allDayRaw = <_RawAllDay>[];
 
     for (int order = 0; order < sorted.length; order++) {
       final CalendarTask task = sorted[order];
@@ -219,6 +297,7 @@ class CalendarWeekTimeLayout {
         continue;
       }
 
+      final List<int> fullDays = <int>[];
       for (
         int dayIndex = 0;
         dayIndex < CalendarDateMath.daysPerWeek;
@@ -231,6 +310,13 @@ class CalendarWeekTimeLayout {
             : dayStart;
         final DateTime to = taskEnd.isBefore(dayEnd) ? taskEnd : dayEnd;
         if (!to.isAfter(from)) continue;
+
+        // 完整覆盖自然日：只进入顶部固定全天区，不再进入下方时间轴。
+        final bool fullDay = !from.isAfter(dayStart) && !to.isBefore(dayEnd);
+        if (fullDay) {
+          fullDays.add(dayIndex);
+          continue;
+        }
 
         final double startMinute = minuteOfDay(from);
         final double endMinute = to.isAtSameMomentAs(dayEnd)
@@ -255,9 +341,41 @@ class CalendarWeekTimeLayout {
           ),
         );
       }
+
+      // 连续整日合并为一根横条；首尾不足整日的片段已进入上方时间轴。
+      if (fullDays.isNotEmpty) {
+        int runStart = fullDays.first;
+        int previous = runStart;
+        for (int index = 1; index <= fullDays.length; index++) {
+          final bool continues =
+              index < fullDays.length && fullDays[index] == previous + 1;
+          if (continues) {
+            previous = fullDays[index];
+            continue;
+          }
+          final int runEnd = previous + 1;
+          allDayRaw.add(
+            _RawAllDay(
+              task: task,
+              startDayIndex: runStart,
+              endDayIndex: runEnd,
+              continuesBefore: runStart == 0 && taskStart.isBefore(start),
+              continuesAfter:
+                  runEnd == CalendarDateMath.daysPerWeek &&
+                  taskEnd.isAfter(endExclusive),
+              order: order,
+            ),
+          );
+          if (index < fullDays.length) {
+            runStart = fullDays[index];
+            previous = runStart;
+          }
+        }
+      }
     }
 
     _assignLanes(raw);
+    final _AllDayPackingResult allDay = _packAllDay(start, allDayRaw);
 
     raw.sort((_RawSegment a, _RawSegment b) {
       final int byDay = a.dayIndex.compareTo(b.dayIndex);
@@ -290,6 +408,121 @@ class CalendarWeekTimeLayout {
       weekStart: start,
       segments: List<WeekTimeSegment>.unmodifiable(segments),
       initialScrollMinute: initialScrollMinuteFor(segments),
+      allDaySegments: allDay.segments,
+      allDayLaneCount: allDay.laneCount,
+      allDayHiddenCounts: allDay.hiddenCounts,
+    );
+  }
+
+  /// 逐日分配最多两行可见全天条；保留前一天可见行以维持连接，空位由当日
+  /// 隐藏候选按任务稳定顺序补入。完整整日但当天被挤出的任务不绘制横条，
+  /// 只在当天底部计入 `+N`。
+  static _AllDayPackingResult _packAllDay(
+    DateTime weekStart,
+    List<_RawAllDay> raw,
+  ) {
+    final List<int> hiddenCounts = List<int>.filled(
+      CalendarDateMath.daysPerWeek,
+      0,
+    );
+    for (
+      int dayIndex = 0;
+      dayIndex < CalendarDateMath.daysPerWeek;
+      dayIndex++
+    ) {
+      final List<_RawAllDay> candidates = <_RawAllDay>[
+        for (final _RawAllDay run in raw)
+          if (dayIndex >= run.startDayIndex && dayIndex < run.endDayIndex) run,
+      ]..sort((_RawAllDay a, _RawAllDay b) => a.order.compareTo(b.order));
+
+      final Map<int, _RawAllDay> chosen = <int, _RawAllDay>{};
+      if (dayIndex > 0) {
+        for (final _RawAllDay run in candidates) {
+          final int? previousLane = run.visibleLanes[dayIndex - 1];
+          if (previousLane != null) chosen[previousLane] = run;
+        }
+      }
+
+      for (int lane = 0; lane < WeekTimeLayout.allDayVisibleLaneCount; lane++) {
+        if (chosen.containsKey(lane)) continue;
+        for (final _RawAllDay run in candidates) {
+          if (chosen.containsValue(run)) continue;
+          chosen[lane] = run;
+          break;
+        }
+      }
+
+      for (final MapEntry<int, _RawAllDay> entry in chosen.entries) {
+        entry.value.visibleLanes[dayIndex] = entry.key;
+      }
+      hiddenCounts[dayIndex] = candidates.length - chosen.length;
+    }
+
+    final List<_RawAllDayBar> bars = <_RawAllDayBar>[];
+    for (final _RawAllDay run in raw) {
+      int? start;
+      int? lane;
+      for (
+        int dayIndex = 0;
+        dayIndex <= CalendarDateMath.daysPerWeek;
+        dayIndex++
+      ) {
+        final int? current = dayIndex < CalendarDateMath.daysPerWeek
+            ? run.visibleLanes[dayIndex]
+            : null;
+        if (start != null && (current == null || current != lane)) {
+          bars.add(
+            _RawAllDayBar(
+              run: run,
+              startDayIndex: start,
+              endDayIndex: dayIndex,
+              lane: lane!,
+            ),
+          );
+          start = null;
+          lane = null;
+        }
+        if (start == null && current != null) {
+          start = dayIndex;
+          lane = current;
+        }
+      }
+    }
+
+    bars.sort((_RawAllDayBar a, _RawAllDayBar b) {
+      final int byStart = a.startDayIndex.compareTo(b.startDayIndex);
+      if (byStart != 0) return byStart;
+      final int byLane = a.lane.compareTo(b.lane);
+      if (byLane != 0) return byLane;
+      return a.run.order.compareTo(b.run.order);
+    });
+
+    int laneCount = 0;
+    final List<WeekAllDaySegment> segments = <WeekAllDaySegment>[
+      for (final _RawAllDayBar bar in bars)
+        WeekAllDaySegment(
+          task: bar.run.task,
+          startDayIndex: bar.startDayIndex,
+          endDayIndex: bar.endDayIndex,
+          startDay: CalendarDateMath.addDays(weekStart, bar.startDayIndex),
+          endDayExclusive: CalendarDateMath.addDays(weekStart, bar.endDayIndex),
+          lane: bar.lane,
+          continuesBefore:
+              bar.run.continuesBefore &&
+              bar.startDayIndex == bar.run.startDayIndex,
+          continuesAfter:
+              bar.run.continuesAfter && bar.endDayIndex == bar.run.endDayIndex,
+          order: bar.run.order,
+        ),
+    ];
+    for (final _RawAllDayBar bar in bars) {
+      if (bar.lane + 1 > laneCount) laneCount = bar.lane + 1;
+    }
+
+    return _AllDayPackingResult(
+      segments: List<WeekAllDaySegment>.unmodifiable(segments),
+      hiddenCounts: List<int>.unmodifiable(hiddenCounts),
+      laneCount: laneCount,
     );
   }
 
@@ -450,4 +683,57 @@ class _RawSegment {
 
   int lane = 0;
   int laneCount = 1;
+}
+
+/// 计算过程中的原始全天片段；可见行按天写入 [visibleLanes]。
+class _RawAllDay {
+  _RawAllDay({
+    required this.task,
+    required this.startDayIndex,
+    required this.endDayIndex,
+    required this.continuesBefore,
+    required this.continuesAfter,
+    required this.order,
+  });
+
+  final CalendarTask task;
+  final int startDayIndex;
+  final int endDayIndex;
+  final bool continuesBefore;
+  final bool continuesAfter;
+  final int order;
+
+  /// 每个日期列最终可见的纵向行；`null` 表示当天被隐藏。
+  final List<int?> visibleLanes = List<int?>.filled(
+    CalendarDateMath.daysPerWeek,
+    null,
+  );
+}
+
+/// 逐日分配后、按 task + lane 连续日合并的可见全天条。
+class _RawAllDayBar {
+  const _RawAllDayBar({
+    required this.run,
+    required this.startDayIndex,
+    required this.endDayIndex,
+    required this.lane,
+  });
+
+  final _RawAllDay run;
+  final int startDayIndex;
+  final int endDayIndex;
+  final int lane;
+}
+
+/// 全天区逐日分配结果。
+class _AllDayPackingResult {
+  const _AllDayPackingResult({
+    required this.segments,
+    required this.hiddenCounts,
+    required this.laneCount,
+  });
+
+  final List<WeekAllDaySegment> segments;
+  final List<int> hiddenCounts;
+  final int laneCount;
 }
