@@ -58,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "username VARCHAR(64) NOT NULL, "
                 + "password_hash VARCHAR(100) NOT NULL, "
                 + "real_name VARCHAR(64) NOT NULL, "
-                + "age INTEGER, "
+                + "id_card VARCHAR(18), email VARCHAR(128), birthday DATE, "
                 + "position_name VARCHAR(16) NOT NULL, "
                 + "phone VARCHAR(32), "
                 + "mbti VARCHAR(4), "
