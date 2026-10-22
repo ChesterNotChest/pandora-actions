@@ -36,10 +36,16 @@ OverviewTask item(String id) => OverviewTask(
 
 class Repo implements TaskOverviewRepository {
   final calls = <int>[];
+  final keywords = <String?>[];
   late Future<OverviewPage> Function(int) read;
   @override
-  Future<OverviewPage> loadPage(int page, {Set<TaskStatus>? statuses}) async {
+  Future<OverviewPage> loadPage(
+    int page, {
+    Set<TaskStatus>? statuses,
+    String? keyword,
+  }) async {
     calls.add(page);
+    keywords.add(keyword);
     if (statuses != null && statuses.isEmpty) {
       return const OverviewPage(items: [], total: 0, last: true);
     }
@@ -109,6 +115,9 @@ void main() {
     expect(find.text('任务内容'), findsOneWidget);
     expect(find.text('进行中'), findsNWidgets(2));
     expect(find.textContaining('任务状态 ·'), findsNothing);
+    expect(find.text('任务列表'), findsOneWidget);
+    expect(find.text('任务一览'), findsNothing);
+    expect(find.textContaining('已加载'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {
       final image =
@@ -227,6 +236,33 @@ void main() {
     expect(find.byKey(const ValueKey('1')), findsOneWidget);
   });
 
+  testWidgets('搜索防抖、分页重置、清空与迟到响应', (tester) async {
+    final pending = Completer<OverviewPage>();
+    final repo = Repo()
+      ..read = (_) async =>
+          OverviewPage(items: [item('1')], total: 1, last: true);
+    await tester.pumpWidget(host(repo));
+    await tester.pumpAndSettle();
+    repo.read = (_) => pending.future;
+    await tester.enterText(find.byType(TextField), ' 包装 ');
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(repo.keywords.last, '包装');
+    expect(find.byKey(const ValueKey('1')), findsNothing);
+    repo.read = (_) async =>
+        OverviewPage(items: [item('new')], total: 1, last: true);
+    await tester.enterText(find.byType(TextField), '林晓');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    pending.complete(OverviewPage(items: [item('old')], total: 1, last: true));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('old')), findsNothing);
+    expect(find.byKey(const ValueKey('new')), findsOneWidget);
+    await tester.tap(find.byTooltip('清空搜索'));
+    await tester.pumpAndSettle();
+    expect(repo.keywords.last, '');
+    expect(repo.calls.every((page) => page == 0), isTrue);
+  });
+
   testWidgets('分页失败重试原页，去重并到达末页', (tester) async {
     var failed = false;
     final repo = Repo()
@@ -249,20 +285,24 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('加载更多任务'),
       250,
-      scrollable: find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ),
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.tap(find.text('加载更多任务'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('重试'),
       150,
-      scrollable: find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ),
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();

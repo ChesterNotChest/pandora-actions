@@ -15,7 +15,11 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
   final FieldApi api;
   final BusinessTime time;
   @override
-  Future<OverviewPage> loadPage(int page, {Set<TaskStatus>? statuses}) async {
+  Future<OverviewPage> loadPage(
+    int page, {
+    Set<TaskStatus>? statuses,
+    String? keyword,
+  }) async {
     if (statuses != null && statuses.isEmpty) {
       return const OverviewPage(items: [], total: 0, last: true);
     }
@@ -25,6 +29,9 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
           authorization: authorization,
           page: page,
           size: 20,
+          keyword: keyword == null || keyword.trim().isEmpty
+              ? null
+              : keyword.trim(),
           status:
               statuses == null || statuses.length == TaskStatus.values.length
               ? null

@@ -131,7 +131,7 @@ public class TaskService {
     /**
      * 集合读取：状态、关键词与日期交集在同一查询内 AND，分页与 total 同源。
      *
-     * <p>{@code keyword} 只匹配任务名称/详情；去除首尾空白后为空时不搜索。
+     * <p>{@code keyword} 匹配任务名称/详情或有效关联人的姓名/账号；空白时不搜索。
      * 日期区间为闭区间交集，两端必须成对出现。旧的三参数 {@link #list(long, Collection, int, int)}
      * 仅把两个新条件留空，既有调用方不受影响。
      *

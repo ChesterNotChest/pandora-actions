@@ -25,8 +25,32 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
   final _items = <OverviewTask>[];
   final _selected = TaskStatus.values.toSet();
   bool _loading = false, _last = false, _loaded = false;
-  int _next = 0, _total = 0, _generation = 0;
+  int _next = 0, _generation = 0;
   String? _error;
+  final _search = TextEditingController();
+  Timer? _searchTimer;
+
+  @override
+  void dispose() {
+    _searchTimer?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _searchChanged(String value) {
+    _searchTimer?.cancel();
+    // Immediately invalidate results for the previous query during debounce.
+    _generation++;
+    setState(() {
+      _items.clear();
+      _loaded = false;
+      _loading = true;
+    });
+    _searchTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(_refresh()),
+    );
+  }
 
   @override
   void initState() {
@@ -53,12 +77,15 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     try {
       final result = _selected.isEmpty
           ? const OverviewPage(items: [], total: 0, last: true)
-          : await widget.repository.loadPage(page, statuses: Set.of(_selected));
+          : await widget.repository.loadPage(
+              page,
+              statuses: Set.of(_selected),
+              keyword: _search.text.trim(),
+            );
       if (!mounted || generation != _generation) return;
       setState(() {
         final ids = _items.map((item) => item.id).toSet();
         _items.addAll(result.items.where((item) => ids.add(item.id)));
-        _total = result.total;
         _last = result.last;
         _next = page + 1;
         _loaded = true;
@@ -87,7 +114,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
   @override
   Widget build(BuildContext context) => FieldPageFrame(
     header: PageHeader(
-      contextLabel: '下属任务总表',
+      contextLabel: '任务列表',
       showBack: true,
       onBack: () =>
           context.canPop() ? context.pop() : context.go(FieldRoutes.calendar),
@@ -128,11 +155,33 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(20),
       children: [
-        const PaperSectionTitle('任务一览'),
-        Text(_loaded ? '共 $_total 项 · 已加载 ${_items.length} 项' : '正在读取任务总表'),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text('展示你有权限查看的全部任务'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              hintText: '搜索任务名称、内容或关联人',
+              prefixIcon: const Padding(
+                padding: EdgeInsets.all(12),
+                child: PaperIcon(PaperGlyph.search, size: 20),
+              ),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: '清空搜索',
+                      icon: const PaperIcon(PaperGlyph.close, size: 20),
+                      onPressed: () {
+                        _search.clear();
+                        _searchChanged('');
+                      },
+                    ),
+            ),
+            onChanged: _searchChanged,
+            onSubmitted: (_) {
+              _searchTimer?.cancel();
+              unawaited(_refresh());
+            },
+          ),
         ),
         for (final task in _items.where(
           (task) => _selected.contains(task.status),
@@ -184,12 +233,23 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Chip(
-                  backgroundColor: TaskColor.tint(
-                    AppTheme.colors(context),
-                    task.status,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
                   ),
-                  label: Text(task.status.label),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(7),
+                    color: TaskColor.tint(
+                      AppTheme.colors(context),
+                      task.status,
+                    ),
+                    border: Border.all(color: Theme.of(context).dividerColor),
+                  ),
+                  child: Text(
+                    task.status.label,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
                 ),
               ],
             ),

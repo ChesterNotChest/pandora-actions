@@ -24,12 +24,17 @@ void main() {
         'IN_PROGRESS',
         'CLOSED',
       ]);
+      expect(request.url.queryParameters['keyword'], '林');
       return jsonResponse({'items': [], 'total': 0, 'last': true});
     });
     final api = await harness.build();
     addTearDown(harness.dispose);
     final repo = TaskOverviewApiRepository(api, BusinessTime.defaults);
-    await repo.loadPage(0, statuses: {TaskStatus.ongoing, TaskStatus.closed});
+    await repo.loadPage(
+      0,
+      statuses: {TaskStatus.ongoing, TaskStatus.closed},
+      keyword: ' 林 ',
+    );
     final calls = harness.requests.length;
     final empty = await repo.loadPage(0, statuses: {});
     expect(empty.total, 0);
