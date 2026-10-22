@@ -10,6 +10,8 @@ import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionService;
+
+import java.time.LocalDate;
 import com.pandora.server.services.RelationReadGate;
 import com.pandora.server.services.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -167,9 +169,9 @@ class UserControllerTest {
     }
 
     @Test
-    @DisplayName("HTTP 资料更新：电话/MBTI空串清空，年龄省略保留")
+    @DisplayName("HTTP 资料更新：电话/MBTI空串清空，生日省略保留")
     void blankTextClearsOverHttp() throws Exception {
-        target.setAge(30);
+        target.setBirthday(LocalDate.of(1990, 1, 1));
         target.setPhone("010-1234");
         target.setMbti("INFP");
         users.save(target);
@@ -182,7 +184,7 @@ class UserControllerTest {
         User stored = users.findById(target.getId()).orElseThrow();
         assertNull(stored.getPhone());
         assertNull(stored.getMbti());
-        assertEquals(30, stored.getAge());
+        assertEquals(LocalDate.of(1990, 1, 1), stored.getBirthday());
     }
 
     @Test

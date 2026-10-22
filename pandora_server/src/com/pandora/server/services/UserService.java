@@ -22,8 +22,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * 人员生命周期：录入、变更、离职、在岗计数，以及资料的读取与口令维护。
@@ -42,10 +45,12 @@ import java.util.Set;
  * <p>离职把 {@code status} 置为 {@link AccountStatus#DISABLED}，记录连同他
  * 的历史一起留下 —— 历史任务、日志与报告都挂在这个用户上，删了人就断了线。
  *
- * <h2>本人改不了自己的职位</h2>
+ * <h2>本人改不了自己的职位、姓名与身份证号</h2>
  *
- * <p>资料修改接口对非管理员开放到「改自己」为止，但<b>职位不在可改字段
- * 内</b>：给自己升职不该由资料修改完成。这条在 {@link #update} 里显式拦。
+ * <p>资料修改接口对非管理员开放到「改自己」为止，但<b>职位、姓名、身份证号
+ * 都不在可改字段内</b>：给自己升职不该由资料修改完成；姓名与身份证号属于
+ * 身份信息，需求要求只有管理员能改。职位与身份字段都在 {@link #update} 里
+ * 显式拦，本人的自助形状 {@link UserDtos.SelfUpdateRequest} 索性不提供它们。
  *
  * <h2>职位变更不得击穿组织上限或负责人精确职位</h2>
  *
@@ -65,7 +70,18 @@ public class UserService {
     /** 列表页大小上限：防止一次把整张表拉出来。 */
     private static final int MAX_PAGE_SIZE = 100;
 
-    private static final int MAX_AGE = 150;
+    /** 身份证号形状：17 位数字 + 数字或 X，长度固定 18。 */
+    private static final Pattern ID_CARD_PATTERN = Pattern.compile("\\d{17}[\\dX]");
+
+    /** 邮箱形状：单个 @，本地段与域名段非空，顶级域至少两位字母。 */
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+
+    /** 邮箱长度上限，与列宽一致。 */
+    private static final int MAX_EMAIL_LENGTH = 128;
+
+    /** 生日的合理下界：早于它一律视为录入错误，不是「更早出生」。 */
+    private static final LocalDate MIN_BIRTHDAY = LocalDate.of(1900, 1, 1);
 
     /** 姓名上限按 trim 后的 Unicode 代码点计，和 JSON Schema maxLength 对齐。 */
     private static final int MAX_NAME_CODE_POINTS = 64;
@@ -189,12 +205,16 @@ public class UserService {
 
         Position position = parsePosition(request.position());
         String realName = requireName(request.realName());
-        Integer age = validateAge(request.age());
+        String idCard = validateIdCard(request.idCard());
+        String email = validateEmail(request.email());
+        LocalDate birthday = validateBirthday(request.birthday());
         String mbti = normalizeMbti(request.mbti());
         String phone = validatePhone(request.phone());
 
         User user = new User(username, realName, position);
-        user.setAge(age);
+        user.setIdCard(idCard);
+        user.setEmail(email);
+        user.setBirthday(birthday);
         user.setPhone(phone);
         user.setMbti(mbti);
 
@@ -211,9 +231,9 @@ public class UserService {
      * 「自己」，因此非管理员只能改自己；<b>并且任何人都不能借这个接口给自己或
      * 他人改职位</b> —— 只有管理员可以改职位。
      *
-     * <p>留空语义保持既有可空合同：{@code phone}/{@code mbti} 空串清除，字段
-     * 缺省或 {@code null} 保持；{@code age} 是数值字段，缺省或 {@code null}
-     * 保持原年龄，不以空串或哨兵值清空。
+     * <p>留空语义保持既有可空合同：{@code phone}/{@code mbti}/{@code idCard}/
+     * {@code email} 空串清除，字段缺省或 {@code null} 保持；{@code birthday}
+     * 是日期字段，缺省或 {@code null} 保持原值，不以空串或哨兵值清空。
      *
      * @param actor   操作者
      * @param userId  目标用户
@@ -243,9 +263,17 @@ public class UserService {
             }
         }
         String realName = request.realName() == null ? null : requireName(request.realName());
-        Integer age = request.age() == null ? null : validateAge(request.age());
+        String idCard = request.idCard() == null ? null : validateIdCard(request.idCard());
+        String email = request.email() == null ? null : validateEmail(request.email());
+        LocalDate birthday = validateBirthday(request.birthday());
         String phone = request.phone() == null ? null : validatePhone(request.phone());
         String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
+        // 权限矩阵之外的加严：姓名与身份证号只有管理员能改。矩阵里 user 的 edit
+        // 对非管理员是「自己」，若不额外拦一道，本人就能自己改姓名与身份证号。
+        if (actor.role() != Role.ADMIN && changesIdentity(target, request, realName, idCard)) {
+            throw BusinessException.forbidden();
+        }
 
         if (wanted != null) {
             target.setPosition(wanted);
@@ -253,8 +281,14 @@ public class UserService {
         if (request.realName() != null) {
             target.setRealName(realName);
         }
-        if (request.age() != null) {
-            target.setAge(age);
+        if (request.idCard() != null) {
+            target.setIdCard(idCard);
+        }
+        if (request.email() != null) {
+            target.setEmail(email);
+        }
+        if (request.birthday() != null) {
+            target.setBirthday(birthday);
         }
         if (request.phone() != null) {
             target.setPhone(phone);
@@ -274,7 +308,7 @@ public class UserService {
     /**
      * 本人变更自己的资料。
      *
-     * <p>可改字段比管理端少一个「职位」。归属关系不在这里 ——
+     * <p>可改字段比管理端少三样：职位、姓名、身份证号。归属关系不在这里 ——
      * 归属由关系模块负责，改资料不会碰它。
      *
      * @param actor   操作者本人
@@ -288,16 +322,16 @@ public class UserService {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
                 ResourceFacts.ownedBy(factOf(target)));
 
-        String realName = request.realName() == null ? null : requireName(request.realName());
-        Integer age = request.age() == null ? null : validateAge(request.age());
+        String email = request.email() == null ? null : validateEmail(request.email());
+        LocalDate birthday = validateBirthday(request.birthday());
         String phone = request.phone() == null ? null : validatePhone(request.phone());
         String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
 
-        if (request.realName() != null) {
-            target.setRealName(realName);
+        if (request.email() != null) {
+            target.setEmail(email);
         }
-        if (request.age() != null) {
-            target.setAge(age);
+        if (request.birthday() != null) {
+            target.setBirthday(birthday);
         }
         if (request.phone() != null) {
             target.setPhone(phone);
@@ -508,14 +542,76 @@ public class UserService {
         return trimmed;
     }
 
-    private static Integer validateAge(Integer age) {
-        if (age == null) {
+    /**
+     * 校验身份证号：空串/纯空白按未填写处理；非空时须为 18 位，末位可为 X。
+     *
+     * <p>只做形状校验，不校验末位校验码 —— 校验码算法判定的是号码真伪，
+     * 本轮需求只要求可登记且仅管理员可改，登记时不做真实性判定。
+     */
+    private static String validateIdCard(String idCard) {
+        if (idCard == null) {
             return null;
         }
-        if (age < 0 || age > MAX_AGE) {
-            throw BusinessException.invalid("age", "年龄取值非法");
+        String trimmed = idCard.trim().toUpperCase(Locale.ROOT);
+        if (trimmed.isEmpty()) {
+            return null;
         }
-        return age;
+        if (!ID_CARD_PATTERN.matcher(trimmed).matches()) {
+            throw BusinessException.invalid("idCard", "身份证号需为 18 位，末位可为 X");
+        }
+        return trimmed;
+    }
+
+    /**
+     * 校验邮箱：空串/纯空白按未填写处理；非空时须符合单个 @ 的地址形状。
+     *
+     * <p>不做投递验证，也不拆分本地段与域名段的细规则；只挡住明显不是邮箱的输入。
+     */
+    private static String validateEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+        String trimmed = email.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.matcher(trimmed).matches()) {
+            throw BusinessException.invalid("email", "邮箱格式非法");
+        }
+        return trimmed;
+    }
+
+    /**
+     * 校验生日：可空；不得晚于今天，也不得早于 1900-01-01。
+     *
+     * <p>早于下界视为录入错误而不是「更早出生」，避免 {@code 0001-01-01} 这类
+     * 明显误填进入画像；年龄由生日推算，因此这里不额外限制年龄上限。
+     */
+    private static LocalDate validateBirthday(LocalDate birthday) {
+        if (birthday == null) {
+            return null;
+        }
+        if (birthday.isAfter(LocalDate.now())) {
+            throw BusinessException.invalid("birthday", "生日不能晚于今天");
+        }
+        if (birthday.isBefore(MIN_BIRTHDAY)) {
+            throw BusinessException.invalid("birthday", "生日不能早于 1900-01-01");
+        }
+        return birthday;
+    }
+
+    /**
+     * 请求是否改动了「仅管理员可改」的两个字段：姓名、身份证号。
+     *
+     * <p>只在字段真的被提供且与现值不同时才算改动：把原值原样回填不算改，
+     * 清空（空串 → null）算改。
+     */
+    private static boolean changesIdentity(User target, UserDtos.UpdateRequest request,
+                                           String realName, String idCard) {
+        if (request.realName() != null && !realName.equals(target.getRealName())) {
+            return true;
+        }
+        return request.idCard() != null && !Objects.equals(idCard, target.getIdCard());
     }
 
     /**
@@ -565,7 +661,6 @@ public class UserService {
                 user.id(),
                 user.username(),
                 user.realName(),
-                user.age(),
                 user.position() == null ? null : user.position().label(),
                 user.phone(),
                 user.mbti(),
@@ -581,7 +676,9 @@ public class UserService {
                 user.getId(),
                 user.getUsername(),
                 user.getRealName(),
-                user.getAge(),
+                user.getIdCard(),
+                user.getEmail(),
+                user.getBirthday(),
                 user.getPosition() == null ? null : user.getPosition().label(),
                 user.getPhone(),
                 user.getMbti(),

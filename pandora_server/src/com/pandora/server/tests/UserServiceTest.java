@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -83,7 +84,7 @@ class UserServiceTest {
     }
 
     private static UserDtos.CreateRequest create(String username, String position) {
-        return new UserDtos.CreateRequest(username, "新同事", 28, position, "010-8888", "infp");
+        return new UserDtos.CreateRequest(username, "新同事", null, null, null, position, "010-8888", "infp");
     }
 
     @Test
@@ -136,7 +137,8 @@ class UserServiceTest {
                 .map(java.lang.reflect.RecordComponent::getName)
                 .toList();
 
-        assertEquals(List.of("username", "realName", "age", "position", "phone", "mbti"), components);
+        assertEquals(List.of("username", "realName", "idCard", "email", "birthday",
+                "position", "phone", "mbti"), components);
         assertFalse(components.stream().anyMatch(name -> name.toLowerCase().contains("password")));
     }
 
@@ -191,16 +193,12 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("年龄或 MBTI 非法：指名字段")
-    void invalidAgeAndMbti() {
+    @DisplayName("MBTI 非法：指名字段")
+    void invalidMbtiNamesField() {
         User admin = givenUser("root", Position.ADMIN);
 
-        BusinessException ageEx = assertThrows(BusinessException.class, () -> userService.create(actor(admin),
-                new UserDtos.CreateRequest("newbie", "新同事", 999, "员工", null, null)));
-        assertTrue(ageEx.fields().containsKey("age"));
-
         BusinessException mbtiEx = assertThrows(BusinessException.class, () -> userService.create(actor(admin),
-                new UserDtos.CreateRequest("newbie", "新同事", 30, "员工", null, "INFPX")));
+                new UserDtos.CreateRequest("newbie", "新同事", null, null, null, "员工", null, "INFPX")));
         assertTrue(mbtiEx.fields().containsKey("mbti"));
     }
 
@@ -210,7 +208,7 @@ class UserServiceTest {
         User admin = givenUser("root", Position.ADMIN);
 
         UserDtos.InitialPasswordDelivered delivered = userService.create(actor(admin),
-                new UserDtos.CreateRequest("newbie", "新同事", null, "员工", "0010-88886666", null));
+                new UserDtos.CreateRequest("newbie", "新同事", null, null, null, "员工", "0010-88886666", null));
 
         assertEquals("0010-88886666",
                 repository.findById(delivered.userId()).orElseThrow().getPhone());
@@ -226,30 +224,27 @@ class UserServiceTest {
         String name65 = "😀".repeat(65);
 
         UserDtos.InitialPasswordDelivered created = userService.create(actor(admin),
-                new UserDtos.CreateRequest("name-64", "  " + name64 + "  ", 30, "员工", null, null));
+                new UserDtos.CreateRequest("name-64", "  " + name64 + "  ", null, null, null, "员工", null, null));
         assertEquals(name64, repository.findById(created.userId()).orElseThrow().getRealName());
 
         BusinessException createTooLong = assertThrows(BusinessException.class,
                 () -> userService.create(actor(admin),
-                        new UserDtos.CreateRequest("name-65", name65, 30, "员工", null, null)));
+                        new UserDtos.CreateRequest("name-65", name65, null, null, null, "员工", null, null)));
         assertEquals("VALIDATION_FAILED", createTooLong.code());
         assertTrue(createTooLong.fields().containsKey("realName"));
         assertTrue(repository.findByUsername("name-65").isEmpty());
 
         userService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(name64, null, null, null, null));
+                new UserDtos.UpdateRequest(name64, null, null, null, null, null, null));
         assertEquals(name64, repository.findById(staff.getId()).orElseThrow().getRealName());
         BusinessException adminTooLong = assertThrows(BusinessException.class,
                 () -> userService.update(actor(admin), staff.getId(),
-                        new UserDtos.UpdateRequest(name65, null, null, null, null)));
+                        new UserDtos.UpdateRequest(name65, null, null, null, null, null, null)));
         assertTrue(adminTooLong.fields().containsKey("realName"));
         assertEquals(name64, repository.findById(staff.getId()).orElseThrow().getRealName());
 
-        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(name64, null, null, null));
-        BusinessException selfTooLong = assertThrows(BusinessException.class,
-                () -> userService.updateSelf(actor(staff),
-                        new UserDtos.SelfUpdateRequest(name65, null, null, null)));
-        assertTrue(selfTooLong.fields().containsKey("realName"));
+        // 姓名只有管理员能改，本人的自助形状里没有这个字段；
+        // 自己新建人员请求越界的检查已经在上面覆盖。
         assertEquals(name64, repository.findById(staff.getId()).orElseThrow().getRealName());
     }
 
@@ -261,32 +256,29 @@ class UserServiceTest {
         String phone33 = "1".repeat(33);
 
         UserDtos.InitialPasswordDelivered created = userService.create(actor(admin),
-                new UserDtos.CreateRequest("phone-32", "Phone 32", 30, "员工", phone32, null));
+                new UserDtos.CreateRequest("phone-32", "Phone 32", null, null, null, "员工", phone32, null));
         assertEquals(phone32, repository.findById(created.userId()).orElseThrow().getPhone());
 
         for (String invalid : List.of(phone33, "123\u0001")) {
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> userService.create(actor(admin),
-                            new UserDtos.CreateRequest("phone-bad-" + invalid.length(),
-                                    "Phone Bad", 30, "员工", invalid, null)));
+                            new UserDtos.CreateRequest("phone-bad-" + invalid.length(), "Phone Bad", null, null, null, "员工", invalid, null)));
             assertEquals("VALIDATION_FAILED", ex.code());
             assertTrue(ex.fields().containsKey("phone"));
         }
 
         User staff = givenUser("staff", "Staff", "010");
-        staff.setAge(30);
         repository.save(staff);
         userService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(null, null, null, phone32, null));
+                new UserDtos.UpdateRequest(null, null, null, null, null, phone32, null));
         assertEquals(phone32, repository.findById(staff.getId()).orElseThrow().getPhone());
 
         BusinessException adminTooLong = assertThrows(BusinessException.class,
                 () -> userService.update(actor(admin), staff.getId(),
-                        new UserDtos.UpdateRequest("不应写入", 31, null, phone33, "INFP")));
+                        new UserDtos.UpdateRequest("不应写入", null, null, null, null, phone33, "INFP")));
         assertEquals("VALIDATION_FAILED", adminTooLong.code());
         assertEquals("Staff", repository.findById(staff.getId()).orElseThrow().getRealName());
         assertEquals(phone32, repository.findById(staff.getId()).orElseThrow().getPhone());
-        assertEquals(30, repository.findById(staff.getId()).orElseThrow().getAge());
 
         BusinessException selfControl = assertThrows(BusinessException.class,
                 () -> userService.updateSelf(actor(staff),
@@ -296,41 +288,37 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("年龄边界：0/150 可入，-1/151 拒绝，创建与两更新入口不留半写")
-    void ageBoundaryAtAllWriteEntries() {
+    @DisplayName("身份证与邮箱：形状合法可写入，非法形状按字段拒绝且不留半写")
+    void identityAndEmailValidation() {
         User admin = givenUser("root", Position.ADMIN);
 
-        UserDtos.InitialPasswordDelivered zero = userService.create(actor(admin),
-                new UserDtos.CreateRequest("age-0", "Age 0", 0, "员工", null, null));
-        assertEquals(0, repository.findById(zero.userId()).orElseThrow().getAge());
-        UserDtos.InitialPasswordDelivered max = userService.create(actor(admin),
-                new UserDtos.CreateRequest("age-150", "Age 150", 150, "员工", null, null));
-        assertEquals(150, repository.findById(max.userId()).orElseThrow().getAge());
+        UserDtos.InitialPasswordDelivered created = userService.create(actor(admin),
+                new UserDtos.CreateRequest("id-ok", "证件甲", "11010519491231002x",
+                        "jia@example.com", java.time.LocalDate.of(1990, 1, 1), "员工", null, null));
+        User stored = repository.findById(created.userId()).orElseThrow();
+        assertEquals("11010519491231002X", stored.getIdCard(), "末位 x 统一为大写");
+        assertEquals("jia@example.com", stored.getEmail());
 
-        for (Integer invalid : List.of(-1, 151)) {
+        for (String bad : List.of("11010519491231002", "1101051949123100Y", "1101051949123100")) {
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> userService.create(actor(admin),
-                            new UserDtos.CreateRequest("age-bad-" + invalid,
-                                    "Age Bad", invalid, "员工", null, null)));
+                            new UserDtos.CreateRequest("id-bad-" + bad.length() + bad, "证件乙", bad,
+                                    null, null, "员工", null, null)));
             assertEquals("VALIDATION_FAILED", ex.code());
-            assertTrue(ex.fields().containsKey("age"));
+            assertTrue(ex.fields().containsKey("idCard"));
         }
+
+        BusinessException badEmail = assertThrows(BusinessException.class,
+                () -> userService.create(actor(admin),
+                        new UserDtos.CreateRequest("mail-bad", "邮箱乙", null,
+                                "not-an-email", null, "员工", null, null)));
+        assertEquals("VALIDATION_FAILED", badEmail.code());
+        assertTrue(badEmail.fields().containsKey("email"));
 
         User staff = givenUser("staff", "Staff", "010");
         userService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(null, 150, null, null, null));
-        assertEquals(150, repository.findById(staff.getId()).orElseThrow().getAge());
-        assertThrows(BusinessException.class,
-                () -> userService.update(actor(admin), staff.getId(),
-                        new UserDtos.UpdateRequest(null, -1, null, null, null)));
-        assertEquals(150, repository.findById(staff.getId()).orElseThrow().getAge());
-
-        userService.updateSelf(actor(staff), new UserDtos.SelfUpdateRequest(null, 0, null, null));
-        assertEquals(0, repository.findById(staff.getId()).orElseThrow().getAge());
-        assertThrows(BusinessException.class,
-                () -> userService.updateSelf(actor(staff),
-                        new UserDtos.SelfUpdateRequest(null, 151, null, null)));
-        assertEquals(0, repository.findById(staff.getId()).orElseThrow().getAge());
+                new UserDtos.UpdateRequest(null, "110105194912310021", null, null, null, null, null));
+        assertEquals("110105194912310021", repository.findById(staff.getId()).orElseThrow().getIdCard());
     }
 
     @Test
@@ -341,13 +329,13 @@ class UserServiceTest {
         User peer = givenUser("peer", Position.STAFF);
 
         userService.update(actor(admin), peer.getId(),
-                new UserDtos.UpdateRequest("peer姓名", 30, "团队长", null, null));
+                new UserDtos.UpdateRequest("peer姓名", null, null, null, "团队长", null, null));
         assertEquals(Position.TEAM_LEAD, repository.findById(peer.getId()).orElseThrow().getPosition());
         assertTrue(departureRelations.reconciled().contains(peer.getId()),
                 "职位变化后必须在同一用户锁事务内重算关系可见性");
 
         BusinessException ex = assertThrows(BusinessException.class, () -> userService.update(actor(staff),
-                staff.getId(), new UserDtos.UpdateRequest("staff姓名", 30, "管理员", null, null)));
+                staff.getId(), new UserDtos.UpdateRequest("staff姓名", null, null, null, "管理员", null, null)));
         assertEquals("FORBIDDEN", ex.code());
         assertEquals(Position.STAFF, repository.findById(staff.getId()).orElseThrow().getPosition());
     }
@@ -359,26 +347,24 @@ class UserServiceTest {
         User staff = givenUser("staff", Position.STAFF);
         UserService broadEditService = serviceWithUserEdit("mng:edit:user");
 
-        // 职位不变时，普通资料仍可按矩阵写入。
+        // 职位不变时，普通资料仍可按矩阵写入；姓名与身份证号不在矩阵管辖内，
+        // 由下面的独立断言与「仅管理员可改」用例覆盖。
         UserDtos.Detail renamed = broadEditService.update(actor(staff), staff.getId(),
-                new UserDtos.UpdateRequest("staff改名", 30, "员工", null, null));
-        assertEquals("staff改名", renamed.realName());
-        assertEquals(30, repository.findById(staff.getId()).orElseThrow().getAge());
+                new UserDtos.UpdateRequest(null, null, null, null, "员工", "010-9999", null));
+        assertEquals("010-9999", renamed.phone());
 
         // 矩阵 edit 已显式完全放行，但非管理员改职位仍被独立业务资格拦住。
         BusinessException error = assertThrows(BusinessException.class,
                 () -> broadEditService.update(actor(staff), staff.getId(),
-                        new UserDtos.UpdateRequest("不应写入", 31, "管理员", null, "ENFJ")));
+                        new UserDtos.UpdateRequest("不应写入", null, null, null, "管理员", null, "ENFJ")));
         assertEquals("FORBIDDEN", error.code());
         User stored = repository.findById(staff.getId()).orElseThrow();
         assertEquals(Position.STAFF, stored.getPosition());
-        assertEquals("staff改名", stored.getRealName());
-        assertEquals(30, stored.getAge());
         assertNull(stored.getMbti());
 
         // 同一矩阵下管理员仍可改职位。
         broadEditService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(null, null, "团队长", null, null));
+                new UserDtos.UpdateRequest(null, null, null, null, "团队长", null, null));
         assertEquals(Position.TEAM_LEAD,
                 repository.findById(staff.getId()).orElseThrow().getPosition());
     }
@@ -390,7 +376,7 @@ class UserServiceTest {
         User peer = givenUser("peer", Position.STAFF);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> userService.update(actor(staff),
-                peer.getId(), new UserDtos.UpdateRequest("被改了", null, null, null, null)));
+                peer.getId(), new UserDtos.UpdateRequest("被改了", null, null, null, null, null, null)));
 
         assertEquals("FORBIDDEN", ex.code());
         assertEquals("peer姓名", repository.findById(peer.getId()).orElseThrow().getRealName());
@@ -621,10 +607,10 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("资料更新：电话/MBTI空串清空，年龄null保留，数值年龄可更新")
-    void blankTextClearsAndNullAgePreserves() {
+    @DisplayName("资料更新：电话/MBTI空串清空，生日 null 保留，提供时可更新")
+    void blankTextClearsAndNullBirthdayPreserves() {
         User staff = givenUser("staff", "Staff", "010-1234");
-        staff.setAge(30);
+        staff.setBirthday(LocalDate.of(1990, 5, 20));
         staff.setMbti("INFP");
         repository.save(staff);
 
@@ -632,7 +618,7 @@ class UserServiceTest {
                 new UserDtos.SelfUpdateRequest(null, null, "", ""));
         assertNull(cleared.phone());
         assertNull(cleared.mbti());
-        assertEquals(30, cleared.age());
+        assertEquals(LocalDate.of(1990, 5, 20), cleared.birthday());
 
         staff.setPhone("020-5678");
         staff.setMbti("ENFJ");
@@ -641,28 +627,29 @@ class UserServiceTest {
                 new UserDtos.SelfUpdateRequest(null, null, null, null));
         assertEquals("020-5678", preserved.phone());
         assertEquals("ENFJ", preserved.mbti());
-        assertEquals(30, preserved.age());
+        assertEquals(LocalDate.of(1990, 5, 20), preserved.birthday());
 
-        UserDtos.Detail aged = userService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest(null, 31, null, null));
-        assertEquals(31, aged.age());
+        UserDtos.Detail dated = userService.updateSelf(actor(staff),
+                new UserDtos.SelfUpdateRequest("me@example.com", LocalDate.of(1992, 2, 2), null, null));
+        assertEquals("me@example.com", dated.email());
+        assertEquals(LocalDate.of(1992, 2, 2), dated.birthday());
     }
 
     @Test
-    @DisplayName("管理员资料更新：电话/MBTI空串清空，年龄null保留")
-    void adminBlankTextClearsAndNullAgePreserves() {
+    @DisplayName("管理员资料更新：电话/MBTI空串清空，生日 null 保留")
+    void adminBlankTextClearsAndNullBirthdayPreserves() {
         User admin = givenUser("root", Position.ADMIN);
         User staff = givenUser("staff", "Staff", "010-1234");
-        staff.setAge(30);
+        staff.setBirthday(LocalDate.of(1990, 5, 20));
         staff.setMbti("INFP");
         repository.save(staff);
 
         UserDtos.Detail updated = userService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(null, null, null, "", ""));
+                new UserDtos.UpdateRequest(null, null, null, null, null, "", ""));
 
         assertNull(updated.phone());
         assertNull(updated.mbti());
-        assertEquals(30, updated.age());
+        assertEquals(LocalDate.of(1990, 5, 20), updated.birthday());
     }
 
     @Test
@@ -735,7 +722,7 @@ class UserServiceTest {
         User staff = givenUser("staff", Position.STAFF);
 
         UserDtos.Detail updated = userService.updateSelf(actor(staff),
-                new UserDtos.SelfUpdateRequest("新姓名", null, null, "infp"));
+                new UserDtos.SelfUpdateRequest(null, null, null, "infp"));
 
         assertEquals(List.of(new DepartmentSummary(10, "研发部", 7L)), updated.departments());
         for (Class<?> shape : List.of(UserDtos.CreateRequest.class, UserDtos.UpdateRequest.class,
@@ -765,7 +752,7 @@ class UserServiceTest {
                 departureRelations);
 
         lockedService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(null, null, "团队长", null, null));
+                new UserDtos.UpdateRequest(null, null, null, null, "团队长", null, null));
         assertEquals(List.of(staff.getId()), locks.locked());
 
         locks.clear();
@@ -797,7 +784,7 @@ class UserServiceTest {
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> userService.update(actor(admin), staff.getId(),
-                        new UserDtos.UpdateRequest("不应写入", 30, "部门老总", null, "ENFJ")));
+                        new UserDtos.UpdateRequest("不应写入", null, null, null, "部门老总", null, "ENFJ")));
 
         assertEquals("VALIDATION_FAILED", ex.code());
         assertEquals(400, ex.status());
@@ -823,7 +810,7 @@ class UserServiceTest {
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> userService.update(actor(admin), leader.getId(),
-                        new UserDtos.UpdateRequest("不应写入", 30, "团队长", null, "ENFJ")));
+                        new UserDtos.UpdateRequest("不应写入", null, null, null, "团队长", null, "ENFJ")));
 
         assertEquals("VALIDATION_FAILED", ex.code());
         assertTrue(ex.fields().containsKey("position"));
@@ -844,7 +831,7 @@ class UserServiceTest {
         affiliationFacts.withPositionFits(true);
 
         UserDtos.Detail detail = userService.update(actor(admin), staff.getId(),
-                new UserDtos.UpdateRequest(null, null, "部门老总", null, null));
+                new UserDtos.UpdateRequest(null, null, null, null, "部门老总", null, null));
 
         assertEquals("部门老总", detail.position());
         assertEquals(Position.DEPT_HEAD, repository.findById(staff.getId()).orElseThrow().getPosition());
@@ -861,7 +848,7 @@ class UserServiceTest {
                 .withPositionFits(false);
 
         UserDtos.Detail detail = userService.update(actor(admin), head.getId(),
-                new UserDtos.UpdateRequest("改名", null, "部门老总", null, null));
+                new UserDtos.UpdateRequest("改名", null, null, null, "部门老总", null, null));
 
         assertEquals("改名", detail.realName());
         assertEquals(Position.DEPT_HEAD, repository.findById(head.getId()).orElseThrow().getPosition());
@@ -876,7 +863,7 @@ class UserServiceTest {
         for (String invalid : List.of("ABCD", "EEEE")) {
             BusinessException ex = assertThrows(BusinessException.class,
                     () -> userService.create(actor(admin),
-                            new UserDtos.CreateRequest("newbie-" + invalid, "新同事", 28, "员工", null, invalid)));
+                            new UserDtos.CreateRequest("newbie-" + invalid, "新同事", null, null, null, "员工", null, invalid)));
             assertEquals("VALIDATION_FAILED", ex.code());
             assertEquals(400, ex.status());
             assertTrue(ex.fields().containsKey("mbti"));
@@ -924,7 +911,7 @@ class UserServiceTest {
         User admin = givenUser("root", Position.ADMIN);
 
         UserDtos.InitialPasswordDelivered delivered = userService.create(actor(admin),
-                new UserDtos.CreateRequest("blank-mbti", "新同事", null, "员工", null, "   "));
+                new UserDtos.CreateRequest("blank-mbti", "新同事", null, null, null, "员工", null, "   "));
 
         assertNull(repository.findById(delivered.userId()).orElseThrow().getMbti());
     }

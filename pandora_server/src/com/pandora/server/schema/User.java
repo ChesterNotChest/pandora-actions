@@ -10,6 +10,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * 用户。系统里所有业务数据的归属点：组织、任务、日志、目标与报告都挂在他身上。
@@ -21,8 +22,9 @@ import java.time.Instant;
  * 只存带盐的不可逆散列。散列值的产生与持久化收在
  * {@code UserRepository} 的同一个入口，本类只负责携带。
  *
- * <p>基础信息是闭集：姓名、年龄、职位名、电话号码、MBTI。本轮不追加
- * 身份证、地址、邮箱、工号等字段，也不保留职称或晋升通道。
+ * <p>基础信息是闭集：姓名、身份证号、邮箱、生日、职位名、电话号码、MBTI。
+ * 其中姓名与身份证号在权限矩阵之外额外收紧为「仅管理员可改」；生日取代了
+ * 原先的年龄字段，年龄需要时按生日推算，不再单独存储。
  *
  * <p>「离职」以 {@link AccountStatus#DISABLED} 表达，记录保留。
  */
@@ -48,9 +50,17 @@ public class User {
     @Column(name = "real_name", nullable = false, length = 64)
     private String realName;
 
-    /** 年龄。AI 画像的上下文输入之一，可空。 */
-    @Column(name = "age")
-    private Integer age;
+    /** 身份证号。18 位，末位可为 {@code X}（按大写保存）。仅管理员可改，可空。 */
+    @Column(name = "id_card", length = 18)
+    private String idCard;
+
+    /** 邮箱。可空，按文本保存，不自动成为登录名。 */
+    @Column(name = "email", length = 128)
+    private String email;
+
+    /** 生日。可空；年龄按它推算，不再单独存储。 */
+    @Column(name = "birthday")
+    private LocalDate birthday;
 
     /** 职位名。权限判定与上下级分层的唯一依据。 */
     @Column(name = "position_name", nullable = false)
@@ -131,12 +141,28 @@ public class User {
         this.realName = realName;
     }
 
-    public Integer getAge() {
-        return age;
+    public String getIdCard() {
+        return idCard;
     }
 
-    public void setAge(Integer age) {
-        this.age = age;
+    public void setIdCard(String idCard) {
+        this.idCard = idCard;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public LocalDate getBirthday() {
+        return birthday;
+    }
+
+    public void setBirthday(LocalDate birthday) {
+        this.birthday = birthday;
     }
 
     public Position getPosition() {

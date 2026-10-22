@@ -149,7 +149,7 @@ class InsightServiceTest {
     private User givenUser(String username, Position position) {
         User user = new User(username, username + "姓名", position);
         EntityIds.assign(user, "id", IDS.incrementAndGet());
-        user.setAge(30);
+        user.setBirthday(LocalDate.of(1996, 3, 1));
         user.setMbti("INFP");
         users.save(user);
         return user;
