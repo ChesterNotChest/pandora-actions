@@ -16,8 +16,9 @@ import 'calendar_status_strip.dart';
 /// 月视图 —— 整月七列网格 + **连续跨天任务条**。
 ///
 /// 契约（`frontend--field-calendar`）：
-/// * 默认视图；点击日期、省略号或任务条都进入该日期所在**周**，不直接进详情；
-/// * 每天按既有顺序最多 3 条可见任务；多于 3 条时格内显示省略号（不写 `+n`）；
+/// * 默认视图；点击日期、`+n` 提示或任务条都进入该日期所在**周**，不直接进详情；
+/// * 每天按既有顺序最多 3 条可见任务；多于 3 条时格内显示 `+n` 计数 ——
+///   省略号表达「文字被截断」，`+n` 才说清「还有几条」，两者不能互相顶替；
 /// * 跨天任务在同一周内只有一根连续条，跨周才在周边界分段，分段处显示续接
 ///   chevron；条内只显示任务名称，状态仍在语义与日视图中表达；
 /// * 年月标题与翻月动作在真实 [PageHeader] 中承载（[CalendarMonthHeader]），
@@ -57,7 +58,7 @@ class CalendarMonthView extends StatelessWidget {
   final CalendarFailure? failure;
   final bool truncated;
 
-  /// 点击日期 / 省略号 / 任务条 —— 统一进入对应周。
+  /// 点击日期 / `+n` 提示 / 任务条 —— 统一进入对应周。
   final ValueChanged<DateTime> onOpenWeek;
 
   final VoidCallback onRetry;
@@ -290,7 +291,7 @@ class _MonthBody extends StatelessWidget {
           0,
           constraints.maxHeight - AppSpace.xxs * 2,
         );
-        // 五周月优先把正文高度自然分配；只有低于「日号 + 3 lane + 省略号」
+        // 五周月优先把正文高度自然分配；只有低于「日号 + 3 lane + +n 提示行」
         // 的最小周高时，才让整张网格滚动。
         final double weekHeight = math.max(
           minWeekHeight,
@@ -412,7 +413,7 @@ class _MonthWeekRow extends StatelessWidget {
     final double barHeight = CalendarMetrics.monthBarHeight(context);
     final double topPadding = CalendarMetrics.monthWeekTopPadding(context);
     final double hintHeight = CalendarMetrics.monthHintRowHeight(context);
-    // 周行自然分配到的额外高度均分给 3 条 lane，日期/省略号仍贴周行顶部/底部；
+    // 周行自然分配到的额外高度均分给 3 条 lane，日期/+n 提示仍贴周行顶部/底部；
     // 不能低于最小 lane 高。滚动时 weekHeight 就是最小高，布局不变。
     final double computedLaneHeight =
         (weekHeight - topPadding - dateRow - hintHeight) /

@@ -128,114 +128,107 @@ void main() {
       expect(userZhang(positionName: '  ').hasPosition, isFalse);
     });
 
-    test('toDraft 只带本人可写字段', () {
+    test('toDraft 只带本人可写字段：姓名与身份证号不进草稿', () {
       final ProfileDraft draft = userZhang().toDraft();
 
-      expect(draft.name, '张三');
-      expect(draft.ageText, '30');
+      expect(draft.email, 'zhangsan@example.com');
+      expect(draft.birthday, DateTime(1990, 1, 1));
       expect(draft.phone, '+86 138-0000-0000');
       expect(draft.mbti, 'INTJ');
-      expect(draft.age, 30);
+      expect(draft.toString(), isNot(contains('张三')));
+      expect(draft.toString(), isNot(contains('110101199001011234')));
     });
 
-    test('字段闭集不含职称（本轮废除字段）', () {
-      // 结构性守卫：一旦有人把职称加回可写字段，这条会失败。
+    test('字段闭集不含职称、姓名与身份证号（身份字段只读）', () {
+      // 结构性守卫：一旦有人把身份字段加回可写集合，这条会失败。
       expect(ProfileField.values, <ProfileField>[
-        ProfileField.name,
-        ProfileField.age,
+        ProfileField.email,
+        ProfileField.birthday,
         ProfileField.phone,
         ProfileField.mbti,
       ]);
     });
   });
 
-  group('ProfileDraft 表单校验（Q-97 已确认边界）', () {
-    test('姓名必填，trim 后最多 64 个 Unicode 代码点', () {
-      expect(const ProfileDraft().validate()[ProfileField.name], '请填写姓名');
-      expect(const ProfileDraft(name: '   ').isValid, isFalse);
-      expect(ProfileDraft(name: '张三').validate(), isEmpty);
-
-      expect(ProfileDraft(name: '张' * 64).isValid, isTrue);
+  group('ProfileDraft 表单校验（与服务端同口径）', () {
+    test('邮箱可留空；非空时须符合单个 @ 的地址形状', () {
+      expect(const ProfileDraft().isValid, isTrue);
+      expect(const ProfileDraft(email: '   ').isValid, isTrue);
+      expect(const ProfileDraft(email: 'name@example.com').isValid, isTrue);
       expect(
-        ProfileDraft(name: '张' * 65).validate()[ProfileField.name],
-        '姓名最多 64 个字符',
+        const ProfileDraft(
+          email: 'first.last+tag@sub.example.cn',
+        ).isValid,
+        isTrue,
       );
-      expect(ProfileDraft(name: '  ${'张' * 64}  ').isValid, isTrue);
-      // 代码点计数：astral 字符只计 1，而不是 UTF-16 的两个码元。
-      expect(ProfileDraft(name: '😀' * 64).isValid, isTrue);
-      expect(ProfileDraft(name: '😀' * 65).isValid, isFalse);
+
+      expect(
+        const ProfileDraft(email: 'abc@def').validate()[ProfileField.email],
+        '邮箱请填写如 name@example.com 的地址',
+      );
+      for (final String invalid in <String>[
+        'abc@def.c',
+        'abc@@example.com',
+        'abc example.com',
+        ' @example.com',
+      ]) {
+        expect(
+          ProfileDraft(email: invalid).isValid,
+          isFalse,
+          reason: '$invalid 应被拒绝',
+        );
+      }
+
+      final String exactly128 = '${'a' * 116}@example.com';
+      expect(exactly128.length, 128);
+      expect(ProfileDraft(email: exactly128).isValid, isTrue);
+      expect(ProfileDraft(email: 'a$exactly128').isValid, isFalse);
     });
 
-    test('年龄可留空；非空时为 0–150 的整数', () {
-      expect(
-        const ProfileDraft(
-          name: '张三',
-          ageText: '三十',
-        ).validate()[ProfileField.age],
-        '年龄请填写整数',
-      );
-      expect(
-        const ProfileDraft(
-          name: '张三',
-          ageText: '3.5',
-        ).validate()[ProfileField.age],
-        '年龄请填写整数',
-      );
+    test('生日可留空；非空时不得晚于今天，也不得早于 1900-01-01', () {
+      final DateTime today = DateTime(2026, 10, 22);
 
-      expect(const ProfileDraft(name: '张三').isValid, isTrue);
-      expect(const ProfileDraft(name: '张三', ageText: '0').isValid, isTrue);
-      expect(const ProfileDraft(name: '张三', ageText: '150').isValid, isTrue);
-      expect(const ProfileDraft(name: '张三', ageText: ' 150 ').isValid, isTrue);
+      expect(const ProfileDraft().isValid, isTrue);
+      expect(ProfileDraft(birthday: today).validate(today: today), isEmpty);
       expect(
-        const ProfileDraft(
-          name: '张三',
-          ageText: '-1',
-        ).validate()[ProfileField.age],
-        '年龄需在 0–150 之间',
+        ProfileDraft(
+          birthday: DateTime(1990, 1, 1),
+        ).validate(today: today),
+        isEmpty,
       );
       expect(
-        const ProfileDraft(
-          name: '张三',
-          ageText: '151',
-        ).validate()[ProfileField.age],
-        '年龄需在 0–150 之间',
+        ProfileDraft(
+          birthday: DateTime(2026, 10, 23),
+        ).validate(today: today)[ProfileField.birthday],
+        '生日不能晚于今天',
       );
       expect(
-        const ProfileDraft(
-          name: '张三',
-          ageText: '999',
-        ).validate()[ProfileField.age],
-        '年龄需在 0–150 之间',
+        ProfileDraft(
+          birthday: DateTime(1899, 12, 31),
+        ).validate(today: today)[ProfileField.birthday],
+        '生日不能早于 1900-01-01',
       );
-      expect(const ProfileDraft(name: '张三', ageText: '30').age, 30);
-      expect(const ProfileDraft(name: '张三').age, isNull);
+      expect(
+        ProfileDraft(
+          birthday: DateTime(1900, 1, 1),
+        ).validate(today: today),
+        isEmpty,
+      );
     });
 
     test('电话可留空，trim 后最多 32 个代码点并拒绝控制字符', () {
+      expect(const ProfileDraft(phone: '010-12345678').isValid, isTrue);
+      expect(const ProfileDraft(phone: '+86 138-0000-0000').isValid, isTrue);
+      expect(const ProfileDraft(phone: '138 0013 8000 转 123').isValid, isTrue);
+      expect(const ProfileDraft(phone: '').isValid, isTrue);
+      expect(ProfileDraft(phone: '1' * 32).isValid, isTrue);
+      expect(ProfileDraft(phone: ' ${'1' * 32} ').isValid, isTrue);
       expect(
-        const ProfileDraft(name: '张三', phone: '010-12345678').isValid,
-        isTrue,
-      );
-      expect(
-        const ProfileDraft(name: '张三', phone: '+86 138-0000-0000').isValid,
-        isTrue,
-      );
-      expect(
-        const ProfileDraft(name: '张三', phone: '138 0013 8000 转 123').isValid,
-        isTrue,
-      );
-      expect(const ProfileDraft(name: '张三', phone: '').isValid, isTrue);
-      expect(ProfileDraft(name: '张三', phone: '1' * 32).isValid, isTrue);
-      expect(ProfileDraft(name: '张三', phone: ' ${'1' * 32} ').isValid, isTrue);
-      expect(
-        ProfileDraft(
-          name: '张三',
-          phone: '1' * 33,
-        ).validate()[ProfileField.phone],
+        ProfileDraft(phone: '1' * 33).validate()[ProfileField.phone],
         '电话号码最多 32 个字符',
       );
-      expect(ProfileDraft(name: '张三', phone: '😀' * 32).isValid, isTrue);
-      expect(ProfileDraft(name: '张三', phone: '😀' * 33).isValid, isFalse);
+      expect(ProfileDraft(phone: '😀' * 32).isValid, isTrue);
+      expect(ProfileDraft(phone: '😀' * 33).isValid, isFalse);
 
       for (final String control in <String>[
         '010\u0000123',
@@ -243,10 +236,7 @@ void main() {
         '010\u009f123',
       ]) {
         expect(
-          ProfileDraft(
-            name: '张三',
-            phone: control,
-          ).validate()[ProfileField.phone],
+          ProfileDraft(phone: control).validate()[ProfileField.phone],
           '电话号码不能包含控制字符',
           reason: control,
         );
@@ -254,49 +244,25 @@ void main() {
     });
 
     test('MBTI 必须是真实 16 型之一（拒绝 IIII 这类不存在的组合）', () {
-      expect(const ProfileDraft(name: '张三', mbti: 'intj').isValid, isTrue);
-      expect(
-        const ProfileDraft(name: '张三', mbti: 'intj').normalizedMbti,
-        'INTJ',
-      );
+      expect(const ProfileDraft(mbti: 'intj').isValid, isTrue);
+      expect(const ProfileDraft(mbti: 'intj').normalizedMbti, 'INTJ');
       for (final String type in ProfileMbti.types) {
         expect(
-          ProfileDraft(name: '张三', mbti: type.toLowerCase()).isValid,
+          ProfileDraft(mbti: type.toLowerCase()).isValid,
           isTrue,
           reason: '$type 应被接受',
         );
       }
       expect(ProfileMbti.types.length, 16);
       expect(
-        const ProfileDraft(
-          name: '张三',
-          mbti: 'IIII',
-        ).validate()[ProfileField.mbti],
+        const ProfileDraft(mbti: 'IIII').validate()[ProfileField.mbti],
         'MBTI 请填写 16 型之一，如 INTJ',
       );
-      expect(
-        const ProfileDraft(
-          name: '张三',
-          mbti: 'XXXX',
-        ).validate()[ProfileField.mbti],
-        isNotNull,
-      );
-      expect(
-        const ProfileDraft(
-          name: '张三',
-          mbti: 'INT',
-        ).validate()[ProfileField.mbti],
-        isNotNull,
-      );
-      expect(
-        const ProfileDraft(
-          name: '张三',
-          mbti: 'INTX',
-        ).validate()[ProfileField.mbti],
-        isNotNull,
-      );
+      expect(const ProfileDraft(mbti: 'XXXX').validate()[ProfileField.mbti], isNotNull);
+      expect(const ProfileDraft(mbti: 'INT').validate()[ProfileField.mbti], isNotNull);
+      expect(const ProfileDraft(mbti: 'INTX').validate()[ProfileField.mbti], isNotNull);
       // Q-97 已确认：MBTI 可空，非空时才要求 16 型。
-      expect(const ProfileDraft(name: '张三', mbti: '').isValid, isTrue);
+      expect(const ProfileDraft(mbti: '').isValid, isTrue);
     });
   });
 
@@ -525,13 +491,13 @@ void main() {
 
     test('字段级错误只映射已知应用层字段名', () {
       final Map<ProfileField, String> profile = profileFieldErrors(
-        <String, String>{'name': ' 姓名不符合要求 ', 'phone': '', 'title': '职称不合法'},
+        <String, String>{'email': ' 邮箱不符合要求 ', 'phone': '', 'title': '职称不合法'},
       );
       final Map<ProfilePasswordField, String> password = passwordFieldErrors(
         <String, String>{'currentPassword': '当前密码不正确', 'unknown': 'x'},
       );
 
-      expect(profile, <ProfileField, String>{ProfileField.name: '姓名不符合要求'});
+      expect(profile, <ProfileField, String>{ProfileField.email: '邮箱不符合要求'});
       expect(password, <ProfilePasswordField, String>{
         ProfilePasswordField.currentPassword: '当前密码不正确',
       });

@@ -104,7 +104,10 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           body: CreateRequest(
             username: username,
             realName: draft.name.trim(),
-            age: draft.age,
+            // 新增时空串/null 都表示未登记，不需要清除语义。
+            idCard: draft.idCard.trim(),
+            email: draft.email.trim(),
+            birthday: _dateOnly(draft.birthday),
             position: draft.position.label,
             phone: draft.phone,
             mbti: draft.mbti?.label,
@@ -124,7 +127,9 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
         id: '$userId',
         username: (delivered.username ?? username).trim(),
         name: draft.name.trim(),
-        age: draft.age,
+        idCard: draft.idCard.trim(),
+        email: draft.email.trim(),
+        birthday: _dateOnly(draft.birthday),
         position: draft.position,
         phone: draft.phone,
         mbti: draft.mbti,
@@ -154,8 +159,11 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
           userId: _id(userId),
           body: UpdateRequest(
             realName: draft.name.trim(),
-            // 年龄 null 表示保留原值（Q-117）：年龄没有清除语义，也不造 0 哨兵。
-            age: draft.age,
+            // 身份证号与邮箱：空串表示清除登记（null 会被服务端当作「不修改」）。
+            idCard: draft.idCard.trim(),
+            email: draft.email.trim(),
+            // 生日 null 表示保留原值：生日没有清除语义，也不能造 1900-01-01 哨兵。
+            birthday: _dateOnly(draft.birthday),
             position: draft.position.label,
             // 服务端以 null 表示「不修改」，因此清除电话/MBTI 必须发空串。
             phone: draft.phone.trim(),
@@ -232,7 +240,8 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
       id: '$id',
       username: (summary.username ?? '').trim(),
       name: _displayName(summary.realName, summary.username, id),
-      age: summary.age,
+      // 摘要按人员管理场景裁剪：不含身份证号、邮箱与生日 —— 三者只在详情出现，
+      // 列表因此不展示，也不把缺失当成「已清除」。
       position: position,
       phone: (summary.phone ?? '').trim(),
       mbti: MbtiType.tryParse(summary.mbti),
@@ -254,13 +263,19 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
       id: '$id',
       username: (detail.username ?? '').trim(),
       name: _displayName(detail.realName, detail.username, id),
-      age: detail.age,
+      idCard: (detail.idCard ?? '').trim(),
+      email: (detail.email ?? '').trim(),
+      birthday: _dateOnly(detail.birthday),
       position: position,
       phone: (detail.phone ?? '').trim(),
       mbti: MbtiType.tryParse(detail.mbti),
       status: status,
     );
   }
+
+  /// 生日只有日历日语义：契约以 `yyyy-MM-dd` 传输，页面也只比较年月日。
+  static DateTime? _dateOnly(DateTime? value) =>
+      value == null ? null : DateTime(value.year, value.month, value.day);
 
   static String _displayName(String? realName, String? username, int id) {
     final name = (realName ?? '').trim();
@@ -332,8 +347,12 @@ class BackendAdminPersonnelRepository implements AdminPersonnelRepository {
       case 'realName':
       case 'name':
         return PersonnelField.name;
-      case 'age':
-        return PersonnelField.age;
+      case 'idCard':
+        return PersonnelField.idCard;
+      case 'email':
+        return PersonnelField.email;
+      case 'birthday':
+        return PersonnelField.birthday;
       case 'position':
         return PersonnelField.position;
       case 'phone':

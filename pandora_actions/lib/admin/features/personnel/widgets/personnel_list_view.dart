@@ -90,7 +90,6 @@ class _TableHeader extends StatelessWidget {
         children: <Widget>[
           _cell(3, Text('姓名', style: style)),
           _cell(2, Text('职位', style: style)),
-          _cell(1, Text('年龄', style: style)),
           _cell(3, Text('电话号码', style: style)),
           _cell(2, Text('MBTI', style: style)),
           _cell(2, Text('状态', style: style)),
@@ -134,7 +133,6 @@ class _PersonnelRow extends StatelessWidget {
             ),
           ),
           _cell(2, Text(person.position.label, style: text.dense)),
-          _cell(1, Text(person.age?.toString() ?? '未填写', style: text.dense)),
           _cell(
             3,
             AdminOverflowText(
@@ -195,7 +193,6 @@ class _PersonnelCard extends StatelessWidget {
           if (person.username.isNotEmpty)
             _FieldLine(label: '登录名', value: person.username, fullText: true),
           _FieldLine(label: '职位', value: person.position.label),
-          _FieldLine(label: '年龄', value: person.age?.toString() ?? '未填写'),
           _FieldLine(
             label: '电话',
             value: person.phone.isEmpty ? '未填写' : person.phone,

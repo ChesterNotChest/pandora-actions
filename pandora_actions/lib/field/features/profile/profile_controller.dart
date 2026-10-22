@@ -126,6 +126,9 @@ class FieldProfileController extends ChangeNotifier {
   bool get hasDraft => _hasDraft;
 
   /// 草稿是否与最近一次读取/保存的服务端资料不同。
+  ///
+  /// 只比较本人可写字段：姓名与身份证号是管理员管辖的身份字段，不参与
+  /// 「草稿是否变脏」的判断。
   bool get draftDirty {
     if (!_hasDraft) return false;
     final ProfileUser? current = _user;
@@ -134,8 +137,17 @@ class FieldProfileController extends ChangeNotifier {
         current.mbti == null || current.mbti!.trim().isEmpty
         ? null
         : current.mbti!.trim().toUpperCase();
-    return _draft.name.trim() != current.name.trim() ||
-        _draft.ageText.trim() != (current.age?.toString() ?? '') ||
+    final DateTime? currentBirthday = current.birthday;
+    final DateTime? birthday = _draft.birthday;
+    final bool birthdayChanged =
+        (birthday == null) != (currentBirthday == null) ||
+        (birthday != null &&
+            currentBirthday != null &&
+            (birthday.year != currentBirthday.year ||
+                birthday.month != currentBirthday.month ||
+                birthday.day != currentBirthday.day));
+    return _draft.email.trim() != (current.email ?? '').trim() ||
+        birthdayChanged ||
         _draft.phone.trim() != (current.phone ?? '').trim() ||
         _draft.normalizedMbti != currentMbti;
   }

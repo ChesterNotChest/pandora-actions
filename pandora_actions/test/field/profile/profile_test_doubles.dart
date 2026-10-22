@@ -82,11 +82,14 @@ class FakeProfileRepository implements ProfileRepository {
     if (gate != null) await gate.future;
     final Object? error = updateError;
     if (error != null) throw error;
-    // 按 Q-117 的真实后端语义模拟：电话/MBTI 留空清除；年龄留空保留原值。
+    // 按真实后端语义模拟：电话/邮箱/MBTI 留空清除；生日 null 保留原值。
+    // 姓名与身份证号不在本人改资料形状里 —— 替身也不改它们。
     _user = ProfileUser(
       id: _user.id,
-      name: draft.name.trim(),
-      age: draft.ageText.trim().isEmpty ? _user.age : draft.age,
+      name: _user.name,
+      idCard: _user.idCard,
+      email: draft.email.trim().isEmpty ? null : draft.email.trim(),
+      birthday: draft.birthday ?? _user.birthday,
       positionName: _user.positionName,
       phone: draft.phone.trim().isEmpty ? null : draft.phone.trim(),
       mbti: draft.normalizedMbti,
@@ -157,18 +160,23 @@ class FakeProfileSession implements ProfileSessionPort {
   }
 }
 
-/// 样例用户：字段闭集 = id、姓名、年龄、职位名、电话号码、MBTI（无职称字段）。
+/// 样例用户：字段闭集 = id、姓名、身份证号、邮箱、生日、职位名、电话号码、MBTI
+/// （无职称字段；年龄已删除，它是生日的派生值）。
 ProfileUser userZhang({
   String id = 'u-1001',
   String name = '张三',
-  int? age = 30,
+  String? idCard = '110101199001011234',
+  String? email = 'zhangsan@example.com',
+  DateTime? birthday,
   String? positionName = '团队长',
   String? phone = '+86 138-0000-0000',
   String? mbti = 'INTJ',
 }) => ProfileUser(
   id: id,
   name: name,
-  age: age,
+  idCard: idCard,
+  email: email,
+  birthday: birthday ?? DateTime(1990, 1, 1),
   positionName: positionName,
   phone: phone,
   mbti: mbti,

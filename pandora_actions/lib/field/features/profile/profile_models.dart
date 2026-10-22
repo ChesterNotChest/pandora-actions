@@ -109,14 +109,17 @@ class ProfileClock {
 
 /// 本人资料读数。
 ///
-/// 字段闭集来自 `backend--user`：用户 id、姓名、年龄、职位名、电话号码、MBTI。
-/// 本轮**没有**职称字段：模型不设、页面不显示。
+/// 字段闭集来自 `backend--user`：用户 id、姓名、身份证号、邮箱、生日、职位名、
+/// 电话号码、MBTI。本轮**没有**职称字段：模型不设、页面不显示。年龄已删除：
+/// 它是生日的派生值，两者同存必然漂移。
 @immutable
 class ProfileUser {
   const ProfileUser({
     required this.id,
     required this.name,
-    this.age,
+    this.idCard,
+    this.email,
+    this.birthday,
     this.positionName,
     this.phone,
     this.mbti,
@@ -125,9 +128,17 @@ class ProfileUser {
   /// 用户标识。只读（Q-94 临时边界：本人不在此改 id）。
   final String id;
 
+  /// 姓名 —— 身份字段：契约的本人改资料形状不提供它，本人只读。
   final String name;
 
-  final int? age;
+  /// 身份证号 —— 身份字段：同样只接受管理员改写，本人只读。
+  final String? idCard;
+
+  /// 邮箱；未登记时为空。
+  final String? email;
+
+  /// 生日；未登记时为 `null`。
+  final DateTime? birthday;
 
   /// 职位名。只读（Q-94 临时边界：本人改职位会改动权限来源，本页不提供该入口）。
   final String? positionName;
@@ -154,39 +165,42 @@ class ProfileUser {
 
   /// 进入编辑时的草稿基线（只含本人可写字段）。
   ProfileDraft toDraft() => ProfileDraft(
-    name: name,
-    ageText: age?.toString() ?? '',
+    email: email ?? '',
+    birthday: birthday,
     phone: phone ?? '',
     mbti: mbti ?? '',
   );
 }
 
 /// 本人资料表单字段（用于把错误文字定位到字段）。
-enum ProfileField { name, age, phone, mbti }
+///
+/// 只包含本人可写字段：姓名与身份证号是身份字段，契约的本人改资料形状里
+/// 没有它们，本页因此不提供编辑控件，也不进字段错误集合。
+enum ProfileField { email, birthday, phone, mbti }
 
 /// 本人可写字段的表单草稿。
 ///
-/// 只含本人可改的四个字段；用户 id 与职位名按 Q-94 临时边界留在只读区。
-/// 年龄保留为文本：非法输入不被静默丢弃，校验时给出明确文字。
+/// 只含本人可改的四个字段；用户 id、姓名、身份证号与职位名留在只读区。
+/// 生日用 `DateTime?` 表达未填写：生日没有「清除」语义（服务端把 `null`
+/// 视为保留原值），因此草稿的空值只出现在从未登记的情形。
 @immutable
 class ProfileDraft {
   const ProfileDraft({
-    this.name = '',
-    this.ageText = '',
+    this.email = '',
+    this.birthday,
     this.phone = '',
     this.mbti = '',
   });
 
-  final String name;
-  final String ageText;
+  final String email;
+
+  /// 生日；`null` 表示未登记 / 保留原值。
+  final DateTime? birthday;
+
   final String phone;
 
   /// MBTI 原文；大写化的读法见 [normalizedMbti]。
   final String mbti;
-
-  /// 年龄的提交值。留空为 `null`：按 Q-117 已确认语义，保存时保留原年龄
-  /// （不能把 `null` 当作清空，也不能用 `0` 当哨兵）。
-  int? get age => int.tryParse(ageText.trim());
 
   /// MBTI 的规范读法；留空为 `null`。更新适配器必须把留空转换为空文本提交，
   /// 因为后端把 `null` 视为「不修改」，空文本才表示清除。
@@ -196,56 +210,68 @@ class ProfileDraft {
   }
 
   bool get isEmpty =>
-      name.trim().isEmpty &&
-      ageText.trim().isEmpty &&
+      email.trim().isEmpty &&
+      birthday == null &&
       phone.trim().isEmpty &&
       mbti.trim().isEmpty;
 
   ProfileDraft copyWith({
-    String? name,
-    String? ageText,
+    String? email,
+    DateTime? birthday,
     String? phone,
     String? mbti,
   }) => ProfileDraft(
-    name: name ?? this.name,
-    ageText: ageText ?? this.ageText,
+    email: email ?? this.email,
+    // 生日没有清除语义：null 表示保留当前输入。
+    birthday: birthday ?? this.birthday,
     phone: phone ?? this.phone,
     mbti: mbti ?? this.mbti,
   );
 
-  /// 姓名上限，按去除首尾空白后的 Unicode 代码点计（Q-97）。
-  static const int nameMaxCodePoints = 64;
-
   /// 电话上限，按去除首尾空白后的 Unicode 代码点计（Q-97）。
   static const int phoneMaxCodePoints = 32;
 
-  /// 年龄闭区间（Q-97）。
-  static const int minAge = 0;
-  static const int maxAge = 150;
+  /// 邮箱长度上限，与服务端列宽一致。
+  static const int maxEmailLength = 128;
+
+  /// 生日的合理下界：早于它一律视为录入错误。
+  static final DateTime minBirthday = DateTime(1900, 1, 1);
 
   /// 与后端 `Character.isISOControl` 对齐：C0、DEL 与 C1 控制字符。
   static final RegExp _isoControls = RegExp(r'[\x00-\x1F\x7F-\x9F]');
 
-  /// 前端结构性校验：Q-97 已确认的字段边界。
+  /// 邮箱形状：与服务端同一条正则 —— 单个 `@`，域名含点号，顶级域至少两位字母。
+  static final RegExp _emailPattern = RegExp(
+    r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
+  );
+
+  /// 前端结构性校验：与服务端同口径的字段边界。
   ///
-  /// 长度一律按 trim 后的 Unicode 代码点计；不追加未确认的姓名/电话格式限制。
-  Map<ProfileField, String> validate() {
+  /// 邮箱与生日都可留空；邮箱非空时须符合地址形状，生日非空时不得晚于
+  /// [today]（供测试注入），也不得早于 1900-01-01。
+  Map<ProfileField, String> validate({DateTime? today}) {
     final Map<ProfileField, String> errors = <ProfileField, String>{};
 
-    final String nameValue = name.trim();
-    if (nameValue.isEmpty) {
-      errors[ProfileField.name] = '请填写姓名';
-    } else if (nameValue.runes.length > nameMaxCodePoints) {
-      errors[ProfileField.name] = '姓名最多 $nameMaxCodePoints 个字符';
+    final String emailValue = email.trim();
+    if (emailValue.isNotEmpty &&
+        (emailValue.length > maxEmailLength ||
+            !_emailPattern.hasMatch(emailValue))) {
+      errors[ProfileField.email] = '邮箱请填写如 name@example.com 的地址';
     }
 
-    final String ageValue = ageText.trim();
-    if (ageValue.isNotEmpty) {
-      final int? parsed = int.tryParse(ageValue);
-      if (parsed == null) {
-        errors[ProfileField.age] = '年龄请填写整数';
-      } else if (parsed < minAge || parsed > maxAge) {
-        errors[ProfileField.age] = '年龄需在 $minAge–$maxAge 之间';
+    final DateTime? birthdayValue = birthday;
+    if (birthdayValue != null) {
+      final DateTime date = DateTime(
+        birthdayValue.year,
+        birthdayValue.month,
+        birthdayValue.day,
+      );
+      final DateTime now = today ?? DateTime.now();
+      final DateTime limit = DateTime(now.year, now.month, now.day);
+      if (date.isAfter(limit)) {
+        errors[ProfileField.birthday] = '生日不能晚于今天';
+      } else if (date.isBefore(minBirthday)) {
+        errors[ProfileField.birthday] = '生日不能早于 1900-01-01';
       }
     }
 
@@ -273,17 +299,18 @@ class ProfileDraft {
   @override
   bool operator ==(Object other) =>
       other is ProfileDraft &&
-      other.name == name &&
-      other.ageText == ageText &&
+      other.email == email &&
+      other.birthday == birthday &&
       other.phone == phone &&
       other.mbti == mbti;
 
   @override
-  int get hashCode => Object.hash(name, ageText, phone, mbti);
+  int get hashCode => Object.hash(email, birthday, phone, mbti);
 
   @override
   String toString() =>
-      'ProfileDraft(name: $name, ageText: $ageText, phone: $phone, mbti: $mbti)';
+      'ProfileDraft(email: $email, birthday: $birthday, '
+      'phone: $phone, mbti: $mbti)';
 }
 
 /// MBTI 的已确认取值集合（16 型），大小写不敏感。

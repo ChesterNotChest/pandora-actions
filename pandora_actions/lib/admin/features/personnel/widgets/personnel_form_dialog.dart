@@ -4,6 +4,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_form_controller.dart';
 import '../personnel_models.dart';
+import '../personnel_validation.dart';
 
 /// 打开人员表单（新增 / 变更资料）。
 ///
@@ -37,8 +38,11 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
   late final TextEditingController _name = TextEditingController(
     text: widget.controller.values.name,
   );
-  late final TextEditingController _age = TextEditingController(
-    text: widget.controller.values.age,
+  late final TextEditingController _idCard = TextEditingController(
+    text: widget.controller.values.idCard,
+  );
+  late final TextEditingController _email = TextEditingController(
+    text: widget.controller.values.email,
   );
   late final TextEditingController _phone = TextEditingController(
     text: widget.controller.values.phone,
@@ -48,7 +52,8 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
   void dispose() {
     _username.dispose();
     _name.dispose();
-    _age.dispose();
+    _idCard.dispose();
+    _email.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -101,27 +106,69 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     ),
                     const SizedBox(height: AppSpace.formRow),
                   ],
+                  if (controller.canEditIdentity)
+                    PaperTextField(
+                      key: const Key('personnel-form-name'),
+                      label: '姓名',
+                      controller: _name,
+                      helperText: '必填；去除首尾空白后最多 64 个字符',
+                      errorText: controller.fieldError(PersonnelField.name),
+                      onChanged: controller.updateName,
+                      textInputAction: TextInputAction.next,
+                    )
+                  else
+                    _ReadOnlyField(
+                      key: const Key('personnel-form-name-readonly'),
+                      label: '姓名',
+                      value: controller.values.name,
+                      hint: '姓名仅管理员可改',
+                    ),
+                  const SizedBox(height: AppSpace.formRow),
+                  if (controller.canEditIdentity)
+                    PaperTextField(
+                      key: const Key('personnel-form-idcard'),
+                      label: '身份证号',
+                      controller: _idCard,
+                      helperText: '可留空；18 位，末位可为 X；一人一号',
+                      errorText: controller.fieldError(PersonnelField.idCard),
+                      onChanged: controller.updateIdCard,
+                      textInputAction: TextInputAction.next,
+                    )
+                  else
+                    _ReadOnlyField(
+                      key: const Key('personnel-form-idcard-readonly'),
+                      label: '身份证号',
+                      value: controller.values.idCard,
+                      hint: '身份证号仅管理员可改',
+                    ),
+                  const SizedBox(height: AppSpace.formRow),
                   PaperTextField(
-                    key: const Key('personnel-form-name'),
-                    label: '姓名',
-                    controller: _name,
-                    helperText: '必填；去除首尾空白后最多 64 个字符',
-                    errorText: controller.fieldError(PersonnelField.name),
-                    onChanged: controller.updateName,
+                    key: const Key('personnel-form-email'),
+                    label: '邮箱',
+                    controller: _email,
+                    helperText: editing == null
+                        ? '可留空；格式如 name@example.com'
+                        : '可留空，保存后清除；格式如 name@example.com',
+                    errorText: controller.fieldError(PersonnelField.email),
+                    onChanged: controller.updateEmail,
+                    keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: AppSpace.formRow),
-                  PaperTextField(
-                    key: const Key('personnel-form-age'),
-                    label: '年龄',
-                    controller: _age,
+                  PaperOptionalDateField(
+                    key: const Key('personnel-form-birthday'),
+                    label: '生日',
+                    date: controller.values.birthday,
+                    // 生日没有清除语义：编辑时不提供清除，null 由服务端保留原值。
+                    clearable: editing == null,
                     helperText: editing == null
-                        ? '可留空；填写时需为 0–150 的整数'
-                        : '可留空，保存时保留原年龄；填写时需为 0–150 的整数',
-                    errorText: controller.fieldError(PersonnelField.age),
-                    onChanged: controller.updateAge,
-                    keyboardType: TextInputType.number,
-                    textInputAction: TextInputAction.next,
+                        ? '可留空；留空表示未登记'
+                        : '可留空，保存时保留原生日',
+                    errorText: controller.fieldError(PersonnelField.birthday),
+                    enabled: !submitting,
+                    firstDate: PersonnelValidation.minBirthday,
+                    lastDate: DateTime.now(),
+                    onChanged: controller.updateBirthday,
                   ),
                   const SizedBox(height: AppSpace.formRow),
                   PaperDropdownField<PositionName>(
@@ -207,6 +254,44 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
         // 提交按钮的进行中状态与输入焦点都会丢失（表现为点了提交却没有进度）。
         return PopScope(canPop: !submitting, child: dialog);
       },
+    );
+  }
+}
+
+/// 身份字段的只读呈现 —— 只有文本，没有输入框，也没有保存入口。
+///
+/// 非管理员查看档案时，姓名与身份证号用这一形态：规格要求它们「只读文本，
+/// 不提供编辑控件」，因此不复用禁用的输入框。
+class _ReadOnlyField extends StatelessWidget {
+  const _ReadOnlyField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.hint,
+  });
+
+  final String label;
+  final String value;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTextStyles text = AppTheme.text(context);
+    final AppColors colors = AppTheme.colors(context);
+    final String shown = value.trim().isEmpty ? '未填写' : value.trim();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(label, style: text.nav),
+          const SizedBox(height: AppSpace.xxs),
+          Text(shown, style: text.body),
+          const SizedBox(height: AppSpace.xxs),
+          Text(hint, style: text.dense.copyWith(color: colors.inkMuted)),
+        ],
+      ),
     );
   }
 }

@@ -8,8 +8,10 @@ import 'profile_widgets.dart';
 
 /// 修改个人信息子页（页内子页，路径 `/profile/edit` 由 `FieldProfileRoutes` 预留）。
 ///
-/// 只能改姓名、年龄、电话号码与 MBTI：用户标识与职位名显示为只读
-/// （Q-94 临时边界 —— 本人资料路径不得改变权限来源，也不由页面代替服务端校验）。
+/// 只能改邮箱、生日、电话号码与 MBTI：用户标识、姓名、身份证号与职位名显示为
+/// 只读（姓名与身份证号是身份字段 —— 契约只为管理员提供改写路径；职位与用户
+/// 标识按 Q-94 临时边界保留在只读区，本人资料路径不得改变权限来源，也不由页面
+/// 代替服务端校验）。
 ///
 /// 草稿保存在 [FieldProfileController] 上：刷新、切回概览再回来都不丢未保存输入。
 /// 字段与按钮取自 `core/ui/paper_ui.dart`；校验由控制器单点负责，失败时给出字段
@@ -24,8 +26,8 @@ class ProfileEditSection extends StatefulWidget {
   final FieldProfileController controller;
   final VoidCallback onClose;
 
-  static const Key nameFieldKey = ValueKey<String>('profile-field-name');
-  static const Key ageFieldKey = ValueKey<String>('profile-field-age');
+  static const Key emailFieldKey = ValueKey<String>('profile-field-email');
+  static const Key birthdayFieldKey = ValueKey<String>('profile-field-birthday');
   static const Key phoneFieldKey = ValueKey<String>('profile-field-phone');
   static const Key mbtiFieldKey = ValueKey<String>('profile-field-mbti');
   static const Key saveButtonKey = ValueKey<String>('profile-save-button');
@@ -40,13 +42,14 @@ class ProfileEditSection extends StatefulWidget {
 }
 
 class _ProfileEditSectionState extends State<ProfileEditSection> {
-  late final TextEditingController _name;
-  late final TextEditingController _age;
+  late final TextEditingController _email;
   late final TextEditingController _phone;
   late final TextEditingController _mbti;
 
-  final FocusNode _nameFocus = FocusNode();
-  final FocusNode _ageFocus = FocusNode();
+  /// 生日没有文本输入：它由日期选择器维护，`null` 表示未登记。
+  late DateTime? _birthday;
+
+  final FocusNode _emailFocus = FocusNode();
   final FocusNode _phoneFocus = FocusNode();
   final FocusNode _mbtiFocus = FocusNode();
 
@@ -60,13 +63,12 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
   void initState() {
     super.initState();
     final ProfileDraft draft = widget.controller.draft;
-    _name = TextEditingController(text: draft.name);
-    _age = TextEditingController(text: draft.ageText);
+    _email = TextEditingController(text: draft.email);
     _phone = TextEditingController(text: draft.phone);
     _mbti = TextEditingController(text: draft.mbti);
+    _birthday = draft.birthday;
     for (final TextEditingController controller in <TextEditingController>[
-      _name,
-      _age,
+      _email,
       _phone,
       _mbti,
     ]) {
@@ -78,12 +80,10 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
-    _name.dispose();
-    _age.dispose();
+    _email.dispose();
     _phone.dispose();
     _mbti.dispose();
-    _nameFocus.dispose();
-    _ageFocus.dispose();
+    _emailFocus.dispose();
     _phoneFocus.dispose();
     _mbtiFocus.dispose();
     super.dispose();
@@ -96,8 +96,8 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
   void _pushDraft() {
     if (_syncing) return;
     final ProfileDraft next = ProfileDraft(
-      name: _name.text,
-      ageText: _age.text,
+      email: _email.text,
+      birthday: _birthday,
       phone: _phone.text,
       mbti: _mbti.text,
     );
@@ -125,11 +125,15 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
 
   void _applyDraft(ProfileDraft draft) {
     _syncing = true;
-    _name.text = draft.name;
-    _age.text = draft.ageText;
+    _email.text = draft.email;
     _phone.text = draft.phone;
     _mbti.text = draft.mbti;
     _syncing = false;
+    if (_birthday != draft.birthday && mounted) {
+      setState(() => _birthday = draft.birthday);
+    } else {
+      _birthday = draft.birthday;
+    }
   }
 
   Future<void> _save() async {
@@ -147,9 +151,10 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
 
   void _focusFirstInvalid(Map<ProfileField, String> errors) {
     if (errors.isEmpty) return;
-    final Map<ProfileField, FocusNode> nodes = <ProfileField, FocusNode>{
-      ProfileField.name: _nameFocus,
-      ProfileField.age: _ageFocus,
+    final Map<ProfileField, FocusNode?> nodes = <ProfileField, FocusNode?>{
+      ProfileField.email: _emailFocus,
+      // 生日由日期选择器维护：没有可聚焦的文本输入，错误文字已在字段旁。
+      ProfileField.birthday: null,
       ProfileField.phone: _phoneFocus,
       ProfileField.mbti: _mbtiFocus,
     };
@@ -172,6 +177,7 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
     final bool saving = controller.isSaving;
     final Map<ProfileField, String> errors = controller.draftErrors;
     final Object? saveError = controller.saveError;
+    final String idCardText = user?.idCard?.trim() ?? '';
 
     return ListView(
       key: const ValueKey<String>('profile-edit-scroll'),
@@ -192,6 +198,18 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
                 readOnlyHint: '用户标识由系统维护，本人不能修改',
               ),
               ProfileInfoRow(
+                label: '姓名',
+                value: user?.name ?? '尚未读取',
+                readOnly: true,
+                readOnlyHint: '姓名仅管理员可修改',
+              ),
+              ProfileInfoRow(
+                label: '身份证号',
+                value: idCardText.isEmpty ? '未填写' : idCardText,
+                readOnly: true,
+                readOnlyHint: '身份证号仅管理员可修改',
+              ),
+              ProfileInfoRow(
                 label: '职位',
                 value: user?.positionLabel ?? '尚未读取',
                 readOnly: true,
@@ -202,28 +220,33 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
         ),
         const SizedBox(height: AppSpace.md),
         PaperTextField(
-          key: ProfileEditSection.nameFieldKey,
-          controller: _name,
-          focusNode: _nameFocus,
+          key: ProfileEditSection.emailFieldKey,
+          controller: _email,
+          focusNode: _emailFocus,
           enabled: !saving,
-          label: '姓名',
-          helperText: '必填，最多 64 字',
-          errorText: errors[ProfileField.name],
-          textInputAction: TextInputAction.next,
-          onFieldSubmitted: (_) => _ageFocus.requestFocus(),
-        ),
-        const SizedBox(height: AppSpace.formRow),
-        PaperTextField(
-          key: ProfileEditSection.ageFieldKey,
-          controller: _age,
-          focusNode: _ageFocus,
-          enabled: !saving,
-          label: '年龄',
-          helperText: '可留空，保存时保留原年龄；填写 0–150 的整数',
-          errorText: errors[ProfileField.age],
-          keyboardType: TextInputType.number,
+          label: '邮箱',
+          helperText: '可留空，保存后清除；格式如 name@example.com',
+          errorText: errors[ProfileField.email],
+          keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) => _phoneFocus.requestFocus(),
+        ),
+        const SizedBox(height: AppSpace.formRow),
+        PaperOptionalDateField(
+          key: ProfileEditSection.birthdayFieldKey,
+          date: _birthday,
+          label: '生日',
+          // 生日没有清除语义：服务端把 null 视为保留原值，因此不提供清除动作。
+          helperText: '可留空，保存时保留原生日',
+          errorText: errors[ProfileField.birthday],
+          enabled: !saving,
+          firstDate: ProfileDraft.minBirthday,
+          lastDate: DateTime.now(),
+          onChanged: (DateTime? value) {
+            if (value == null) return;
+            setState(() => _birthday = value);
+            _pushDraft();
+          },
         ),
         const SizedBox(height: AppSpace.formRow),
         PaperTextField(
@@ -278,7 +301,7 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           expand: true,
           // onPressed 返回 Future → 提交中显示进度并忽略重复提交（控制器同样拒绝并发）。
           onPressed: _save,
-          semanticHint: '保存姓名、年龄、电话号码与 MBTI',
+          semanticHint: '保存邮箱、生日、电话号码与 MBTI',
         ),
         const SizedBox(height: AppSpace.xs),
         PaperButton(

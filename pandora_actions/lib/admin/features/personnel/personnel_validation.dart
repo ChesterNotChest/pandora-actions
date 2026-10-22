@@ -2,10 +2,12 @@ import 'personnel_models.dart';
 
 /// 字段级校验 —— 纯函数，表单控制器与测试共用同一套规则。
 ///
-/// 口径依据 Q-97 已确认边界：
+/// 口径与服务端 `UserService` 对齐（`backend--user`）：
 /// - 姓名：必填（去首尾空白后非空）、单行，最多 **64 个 Unicode 代码点**；
-/// - 年龄：可留空；填写时必须是 **0–150** 的整数；变更时留空按 Q-117 保留原值，
-///   `0` 是合法年龄，不是留空哨兵；
+/// - 身份证号：可留空；非空时为 **18 位**，前 17 位数字，末位数字或 `X`
+///   （小写 `x` 按大写归一，与服务端一致）；
+/// - 邮箱：可留空；非空时需符合单个 `@` 的地址形状，长度不超过 **128**；
+/// - 生日：可留空；非空时不得晚于今天，也不得早于 **1900-01-01**；
 /// - 电话号码：可留空；去首尾空白后最多 **32 个 Unicode 代码点**，非空时拒绝控制字符；
 ///   按文本保存，保留前导零与国际区号，不做整数转换；变更时留空清除；
 /// - 职位：必填（记录的身份事实，五个取值之一）；
@@ -22,18 +24,28 @@ class PersonnelValidation {
   /// 电话号码去首尾空白后的最大 Unicode 代码点数。
   static const int maxPhoneCodePoints = 32;
 
-  /// 年龄允许的最小值（0 是合法年龄，不是未填写）。
-  static const int minAge = 0;
+  /// 邮箱长度上限，与服务端列宽一致。
+  static const int maxEmailLength = 128;
 
-  /// 年龄允许的最大值。
-  static const int maxAge = 150;
+  /// 生日的合理下界：早于它一律视为录入错误，不是「更早出生」。
+  static final DateTime minBirthday = DateTime(1900, 1, 1);
 
   static const String _nameTooLong = '姓名最多 64 个字符。';
   static const String _phoneTooLong = '电话号码最多 32 个字符。';
-  static const String _ageOutOfRange = '年龄需为 0–150 的整数。';
+  static const String _idCardShape = '身份证号需为 18 位，前 17 位为数字，末位为数字或 X。';
+  static const String _emailShape = '邮箱格式不正确，请填写如 name@example.com 的地址。';
+  static const String _birthdayTooLate = '生日不能晚于今天。';
+  static const String _birthdayTooEarly = '生日不能早于 1900-01-01。';
 
   static final RegExp _controlCharacters = RegExp(r'[\x00-\x1F\x7F]');
-  static final RegExp _digitsOnly = RegExp(r'^[0-9]+$');
+
+  /// 身份证号形状：17 位数字 + 数字或大写 `X`（归一后）。
+  static final RegExp _idCardPattern = RegExp(r'^\d{17}[\dX]$');
+
+  /// 邮箱形状：与服务端同一条正则 —— 单个 `@`，域名含点号，顶级域至少两位字母。
+  static final RegExp _emailPattern = RegExp(
+    r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
+  );
 
   /// 登录名：新增人员时必填、单行；编辑时身份字段不可改写。
   ///
@@ -55,26 +67,41 @@ class PersonnelValidation {
     return null;
   }
 
-  /// 年龄：可留空；填写时必须是 0–150 的整数。
+  /// 身份证号的归一读法：去首尾空白并转大写（末位 `x` → `X`）。
+  static String normalizeIdCard(String raw) => raw.trim().toUpperCase();
+
+  /// 身份证号：可留空；非空时须为 18 位，末位可为 `X`。
   ///
-  /// 0 是合法年龄，不是未填写哨兵；留空在编辑时由服务端按 Q-117 保留原年龄。
-  static String? validateAge(String raw) {
-    final String value = raw.trim();
+  /// 只做形状校验，不校验末位校验码 —— 那判定的是号码真伪，不是登记要求。
+  static String? validateIdCard(String raw) {
+    final String value = normalizeIdCard(raw);
     if (value.isEmpty) return null;
-    if (parseAge(value) == null) return _ageOutOfRange;
+    if (!_idCardPattern.hasMatch(value)) return _idCardShape;
     return null;
   }
 
-  /// 解析年龄；留空、非整数或超出 0–150 返回 `null`。
-  ///
-  /// 新增时 `null` 表示未填写；变更时 `null` 由服务端按 Q-117 保留原年龄，
-  /// 不能被解释为清空，也不能把 `0` 当留空。
-  static int? parseAge(String raw) {
+  /// 邮箱：可留空；非空时须符合单个 `@` 的地址形状。
+  static String? validateEmail(String raw) {
     final String value = raw.trim();
-    if (!_digitsOnly.hasMatch(value)) return null;
-    final int? parsed = int.tryParse(value);
-    if (parsed == null || parsed < minAge || parsed > maxAge) return null;
-    return parsed;
+    if (value.isEmpty) return null;
+    if (value.length > maxEmailLength || !_emailPattern.hasMatch(value)) {
+      return _emailShape;
+    }
+    return null;
+  }
+
+  /// 生日：可留空；非空时不得晚于 [today]，不得早于 1900-01-01。
+  ///
+  /// 只比较日历日组件，不做时区换算：生日是日历日期，不是时刻。
+  /// [today] 供测试注入，生产默认取本机当天。
+  static String? validateBirthday(DateTime? value, {DateTime? today}) {
+    if (value == null) return null;
+    final DateTime date = DateTime(value.year, value.month, value.day);
+    final DateTime now = today ?? DateTime.now();
+    final DateTime limit = DateTime(now.year, now.month, now.day);
+    if (date.isAfter(limit)) return _birthdayTooLate;
+    if (date.isBefore(minBirthday)) return _birthdayTooEarly;
+    return null;
   }
 
   /// 职位：必填，取 `backend--user` 的五值之一。
@@ -114,16 +141,23 @@ class PersonnelValidation {
   /// 汇总表单校验结果；返回空表表示通过。
   static Map<PersonnelField, String> validateForm({
     required String name,
-    required String age,
+    required String idCard,
+    required String email,
+    DateTime? birthday,
     required PositionName? position,
     required String phone,
     MbtiType? mbti,
+    DateTime? today,
   }) {
     final Map<PersonnelField, String> errors = <PersonnelField, String>{};
     final String? nameError = validateName(name);
     if (nameError != null) errors[PersonnelField.name] = nameError;
-    final String? ageError = validateAge(age);
-    if (ageError != null) errors[PersonnelField.age] = ageError;
+    final String? idCardError = validateIdCard(idCard);
+    if (idCardError != null) errors[PersonnelField.idCard] = idCardError;
+    final String? emailError = validateEmail(email);
+    if (emailError != null) errors[PersonnelField.email] = emailError;
+    final String? birthdayError = validateBirthday(birthday, today: today);
+    if (birthdayError != null) errors[PersonnelField.birthday] = birthdayError;
     final String? positionError = validatePosition(position);
     if (positionError != null) errors[PersonnelField.position] = positionError;
     final String? phoneError = validatePhone(phone);

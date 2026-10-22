@@ -261,15 +261,21 @@ void main() {
       expect(find.text('张'), findsOneWidget); // 姓名首字头像标识
       expect(find.text('张三'), findsWidgets);
       expect(find.text('u-1001'), findsOneWidget);
-      expect(find.text('30'), findsOneWidget);
+      expect(find.text('110101199001011234'), findsOneWidget);
+      expect(find.text('zhangsan@example.com'), findsOneWidget);
+      expect(find.text('1990.01.01'), findsOneWidget);
       expect(find.text('+86 138-0000-0000'), findsOneWidget);
       expect(find.text('INTJ'), findsOneWidget);
       expect(find.text('职位'), findsOneWidget);
+      // 年龄已删除：概览不再出现它，也不出现由它派生的数字。
+      expect(find.text('年龄'), findsNothing);
       // 只读标志不再常驻显示；不可编辑事实改由 tooltip + 非可见语义表达。
       expect(find.text('只读'), findsNothing);
       expect(find.byType(PaperTextField), findsNothing);
       for (final String hint in <String>[
         '用户标识由系统维护，本人不能修改',
+        '姓名仅管理员可修改',
+        '身份证号仅管理员可修改',
         '职位由管理员维护，本人不能修改',
       ]) {
         expect(find.byTooltip(hint), findsOneWidget, reason: hint);
@@ -299,13 +305,13 @@ void main() {
       }
     });
 
-    testWidgets('姓名缺失时如实显示未填写，不伪造', (tester) async {
+    testWidgets('邮箱/电话/MBTI 缺失时如实显示未填写，不伪造', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository(
-        user: userZhang(age: null, phone: null, mbti: null),
+        user: userZhang(email: null, phone: null, mbti: null),
       );
       await pumpProfile(tester, repository: repo);
 
-      expect(find.text('未填写'), findsNWidgets(3)); // 年龄、电话、MBTI
+      expect(find.text('未填写'), findsNWidgets(3)); // 邮箱、电话、MBTI
     });
 
     testWidgets('概览 SafeArea 保留：紧凑留白从安全区下方开始，子页返回栏恢复', (tester) async {
@@ -538,24 +544,38 @@ void main() {
   });
 
   group('修改个人信息', () {
-    testWidgets('入口进入表单：四个可写字段 + id/职位只读 + 子页页眉为本人上下文', (tester) async {
+    testWidgets('入口进入表单：四个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文', (tester) async {
       await pumpProfile(tester, repository: FakeProfileRepository());
       await openEdit(tester);
 
       expect(find.text('修改个人信息'), findsOneWidget);
-      expect(find.byType(PaperTextField), findsNWidgets(4));
-      expect(fieldLabels(tester), <String>['姓名', '年龄', '电话号码', 'MBTI']);
-      expect(fieldText(tester, ProfileEditSection.nameFieldKey), '张三');
-      expect(fieldText(tester, ProfileEditSection.ageFieldKey), '30');
+      expect(find.byType(PaperTextField), findsNWidgets(3));
+      expect(fieldLabels(tester), <String>['邮箱', '电话号码', 'MBTI']);
+      expect(
+        tester
+            .widget<PaperOptionalDateField>(
+              find.byKey(ProfileEditSection.birthdayFieldKey),
+            )
+            .date,
+        DateTime(1990, 1, 1),
+      );
+      expect(
+        fieldText(tester, ProfileEditSection.emailFieldKey),
+        'zhangsan@example.com',
+      );
       expect(
         fieldText(tester, ProfileEditSection.phoneFieldKey),
         '+86 138-0000-0000',
       );
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'INTJ');
       expect(find.text('u-1001'), findsOneWidget);
+      // 身份字段只读：姓名与身份证号只有文本，没有输入控件。
+      expect(find.text('110101199001011234'), findsOneWidget);
       expect(find.text('只读'), findsNothing);
       for (final String hint in <String>[
         '用户标识由系统维护，本人不能修改',
+        '姓名仅管理员可修改',
+        '身份证号仅管理员可修改',
         '职位由管理员维护，本人不能修改',
       ]) {
         expect(find.byTooltip(hint), findsOneWidget, reason: hint);
@@ -569,6 +589,7 @@ void main() {
         );
       }
       expect(find.text('职称'), findsNothing);
+      expect(find.text('年龄'), findsNothing);
 
       // 子页页眉只承载返回与真实上下文（本人姓名），不放刷新入口。
       final PageHeader header = tester.widget<PageHeader>(
@@ -585,8 +606,8 @@ void main() {
       await openEdit(tester);
 
       await tester.enterText(
-        find.byKey(ProfileEditSection.nameFieldKey),
-        '张三丰',
+        find.byKey(ProfileEditSection.emailFieldKey),
+        'zhangsanfeng@example.com',
       );
       await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
       await tester.pumpAndSettle();
@@ -596,36 +617,50 @@ void main() {
       expect(find.byKey(ProfileEditSection.saveErrorKey), findsNothing);
 
       await tapHeaderBack(tester);
-      expect(find.text('张三丰'), findsWidgets);
+      expect(find.text('zhangsanfeng@example.com'), findsWidgets);
     });
 
-    testWidgets('留空电话/MBTI 清除，年龄留空回读保留的原年龄，不出现额外清空入口', (tester) async {
+    testWidgets('留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
 
-      await tester.enterText(find.byKey(ProfileEditSection.ageFieldKey), '');
+      await tester.enterText(find.byKey(ProfileEditSection.emailFieldKey), '');
       await tester.enterText(find.byKey(ProfileEditSection.phoneFieldKey), '');
       await tester.enterText(find.byKey(ProfileEditSection.mbtiFieldKey), '');
       await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
       await tester.pumpAndSettle();
 
       expect(repo.updateCalls, 1);
-      expect(repo.lastDraft?.age, isNull, reason: '年龄留空提交 null 表示保留');
+      expect(repo.lastDraft?.email, '', reason: '邮箱留空提交空文本表示清除');
       expect(repo.lastDraft?.phone, '', reason: '电话留空提交空文本表示清除');
       expect(repo.lastDraft?.mbti, '', reason: 'MBTI 留空提交空文本表示清除');
+      expect(
+        repo.lastDraft?.birthday,
+        DateTime(1990, 1, 1),
+        reason: '生日未被改动，按原值提交',
+      );
       expect(find.byKey(ProfileEditSection.saveSuccessKey), findsOneWidget);
       expect(find.byKey(ProfileEditSection.saveErrorKey), findsNothing);
 
-      // 服务端保留了原年龄：输入框与概览都回读 30，而不是伪装成已清空或 0。
-      expect(fieldText(tester, ProfileEditSection.ageFieldKey), '30');
+      // 服务端保留了生日：日期字段与概览都回读 1990.01.01，不是伪造的哨兵值。
+      expect(
+        tester
+            .widget<PaperOptionalDateField>(
+              find.byKey(ProfileEditSection.birthdayFieldKey),
+            )
+            .date,
+        DateTime(1990, 1, 1),
+      );
+      expect(fieldText(tester, ProfileEditSection.emailFieldKey), '');
       expect(fieldText(tester, ProfileEditSection.phoneFieldKey), '');
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), '');
+      // 生日没有清除语义：编辑页不出现额外的清空入口。
       expect(find.text('清空'), findsNothing);
-      expect(find.byTooltip('清空'), findsNothing);
+      expect(find.text('清除'), findsNothing);
 
       await tapHeaderBack(tester);
-      expect(find.text('30'), findsWidgets);
+      expect(find.text('1990.01.01'), findsWidgets);
       expect(find.text('未填写'), findsWidgets);
     });
 
@@ -634,23 +669,25 @@ void main() {
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
 
-      await tester.enterText(find.byKey(ProfileEditSection.nameFieldKey), '张三');
-      await tester.enterText(find.byKey(ProfileEditSection.ageFieldKey), '三十');
-      // 最后输入的是电话（含非法字符），但年龄先于电话出错。
       await tester.enterText(
         find.byKey(ProfileEditSection.phoneFieldKey),
-        '138abc',
+        '1' * 33,
+      );
+      // 最后输入的是邮箱（形状非法），但邮箱先于电话出错。
+      await tester.enterText(
+        find.byKey(ProfileEditSection.emailFieldKey),
+        'abc@def',
       );
       await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
       await tester.pumpAndSettle();
 
       expect(repo.updateCalls, 0);
-      expect(find.text('年龄请填写整数'), findsOneWidget);
+      expect(find.text('邮箱请填写如 name@example.com 的地址'), findsOneWidget);
       expect(find.byKey(ProfileEditSection.saveErrorKey), findsOneWidget);
 
-      final TextField ageField = tester.widget<TextField>(
+      final TextField emailField = tester.widget<TextField>(
         find.descendant(
-          of: find.byKey(ProfileEditSection.ageFieldKey),
+          of: find.byKey(ProfileEditSection.emailFieldKey),
           matching: find.byType(TextField),
         ),
       );
@@ -660,16 +697,19 @@ void main() {
           matching: find.byType(TextField),
         ),
       );
-      expect(ageField.focusNode?.hasFocus, isTrue);
+      expect(emailField.focusNode?.hasFocus, isTrue);
       expect(phoneField.focusNode?.hasFocus, isFalse);
     });
 
-    testWidgets('必填姓名缺失时给出文字且不影响其它字段输入', (tester) async {
+    testWidgets('邮箱非法时给出文字且不影响其它字段输入', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
 
-      await tester.enterText(find.byKey(ProfileEditSection.nameFieldKey), '');
+      await tester.enterText(
+        find.byKey(ProfileEditSection.emailFieldKey),
+        'abc@def',
+      );
       await tester.enterText(
         find.byKey(ProfileEditSection.mbtiFieldKey),
         'enfp',
@@ -678,20 +718,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.updateCalls, 0);
-      expect(find.text('请填写姓名'), findsOneWidget);
+      expect(find.text('邮箱请填写如 name@example.com 的地址'), findsOneWidget);
       expect(fieldText(tester, ProfileEditSection.mbtiFieldKey), 'enfp');
     });
 
-    testWidgets('Q-97 边界：姓名 65、电话 33、年龄 151 给出字段错误且不发请求', (tester) async {
+    testWidgets('边界：邮箱超 128、电话 33 给出字段错误且不发请求', (tester) async {
       final FakeProfileRepository repo = FakeProfileRepository();
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
 
       await tester.enterText(
-        find.byKey(ProfileEditSection.nameFieldKey),
-        '张' * 65,
+        find.byKey(ProfileEditSection.emailFieldKey),
+        'a${'a' * 116}@example.com',
       );
-      await tester.enterText(find.byKey(ProfileEditSection.ageFieldKey), '151');
       await tester.enterText(
         find.byKey(ProfileEditSection.phoneFieldKey),
         '1' * 33,
@@ -704,8 +743,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repo.updateCalls, 0);
-      expect(find.text('姓名最多 64 个字符'), findsOneWidget);
-      expect(find.text('年龄需在 0–150 之间'), findsOneWidget);
+      expect(find.text('邮箱请填写如 name@example.com 的地址'), findsOneWidget);
       expect(find.text('电话号码最多 32 个字符'), findsOneWidget);
       expect(find.byKey(ProfileEditSection.saveErrorKey), findsOneWidget);
       expect(find.byKey(ProfileEditSection.saveSuccessKey), findsNothing);
@@ -777,8 +815,8 @@ void main() {
       await pumpProfile(tester, repository: repo);
       await openEdit(tester);
       await tester.enterText(
-        find.byKey(ProfileEditSection.nameFieldKey),
-        '张三丰',
+        find.byKey(ProfileEditSection.emailFieldKey),
+        'zhangsanfeng@example.com',
       );
 
       await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
@@ -804,17 +842,17 @@ void main() {
       await openEdit(tester);
 
       await tester.enterText(
-        find.byKey(ProfileEditSection.nameFieldKey),
-        '张三丰',
+        find.byKey(ProfileEditSection.emailFieldKey),
+        'zhangsanfeng@example.com',
       );
       await triggerRefresh(tester); // 在编辑页刷新：读取结果不得覆盖草稿
 
       expect(repo.readProfileCalls, 2);
-      expect(fieldText(tester, ProfileEditSection.nameFieldKey), '张三丰');
+      expect(fieldText(tester, ProfileEditSection.emailFieldKey), 'zhangsanfeng@example.com');
 
       await tapHeaderBack(tester);
       await openEdit(tester);
-      expect(fieldText(tester, ProfileEditSection.nameFieldKey), '张三丰');
+      expect(fieldText(tester, ProfileEditSection.emailFieldKey), 'zhangsanfeng@example.com');
     });
 
     testWidgets('放弃修改清掉草稿并回到概览', (tester) async {
@@ -822,17 +860,20 @@ void main() {
       await openEdit(tester);
 
       await tester.enterText(
-        find.byKey(ProfileEditSection.nameFieldKey),
+        find.byKey(ProfileEditSection.emailFieldKey),
         '临时名字',
       );
       await tester.tap(find.byKey(ProfileEditSection.discardButtonKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('临时名字'), findsNothing);
-      expect(find.text('张三'), findsWidgets);
+      expect(find.text('temp@example.com'), findsNothing);
+      expect(find.text('zhangsan@example.com'), findsWidgets);
 
       await openEdit(tester);
-      expect(fieldText(tester, ProfileEditSection.nameFieldKey), '张三');
+      expect(
+        fieldText(tester, ProfileEditSection.emailFieldKey),
+        'zhangsan@example.com',
+      );
     });
 
     testWidgets('返回键回到概览而不是弹出页面', (tester) async {
@@ -840,7 +881,8 @@ void main() {
       await openEdit(tester);
       // 编辑区内只有区块标题带「修改个人信息」字样。
       expect(find.text('修改个人信息'), findsOneWidget);
-      expect(find.byType(PaperTextField), findsNWidgets(4));
+      expect(find.byType(PaperTextField), findsNWidgets(3));
+      expect(find.byType(PaperOptionalDateField), findsOneWidget);
 
       await tapHeaderBack(tester);
 
@@ -870,7 +912,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('修改个人信息'), findsOneWidget);
-      expect(fieldText(tester, ProfileEditSection.nameFieldKey), '张三');
+      expect(
+        fieldText(tester, ProfileEditSection.emailFieldKey),
+        'zhangsan@example.com',
+      );
 
       await tapHeaderBack(tester);
       expect(find.byKey(ProfileOverviewSection.editEntryKey), findsOneWidget);
@@ -1336,7 +1381,10 @@ void main() {
       await openEdit(tester);
       expectNoImplementationLeak(tester, state: '修改资料（数据源不可用）');
 
-      await tester.enterText(find.byKey(ProfileEditSection.nameFieldKey), '张三');
+      await tester.enterText(
+        find.byKey(ProfileEditSection.emailFieldKey),
+        'zhangsan@example.com',
+      );
       await tester.tap(find.byKey(ProfileEditSection.saveButtonKey));
       await tester.pumpAndSettle();
       expect(find.textContaining('保存本人资料暂不可用，请稍后重试'), findsOneWidget);

@@ -37,7 +37,8 @@ void main() {
       repository.createPersonnel(
         const PersonnelDraft(
           name: '张三',
-          age: 30,
+          idCard: '110101199001011234',
+          email: 'zhangsan@example.com',
           position: PositionName.staff,
           phone: '010-1234',
         ),
@@ -52,7 +53,8 @@ void main() {
         userId: 'u-1',
         draft: const PersonnelDraft(
           name: '张三',
-          age: 31,
+          idCard: '110101199001011234',
+          email: 'zhangsan@example.com',
           position: PositionName.staff,
           phone: '010-1234',
         ),

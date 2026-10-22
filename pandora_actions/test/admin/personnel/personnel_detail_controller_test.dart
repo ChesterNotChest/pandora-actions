@@ -209,10 +209,16 @@ void main() {
       addTearDown(controller.dispose);
       await controller.load('u-1');
 
-      controller.replace(testPersonnel(id: 'u-1', name: '张三丰', age: 44));
+      controller.replace(
+        testPersonnel(
+          id: 'u-1',
+          name: '张三丰',
+          birthday: DateTime(1982, 6, 6),
+        ),
+      );
 
       expect(controller.personnel?.name, '张三丰');
-      expect(controller.personnel?.age, 44);
+      expect(controller.personnel?.birthday, DateTime(1982, 6, 6));
       expect(controller.phase, AsyncPhase.ready);
     });
   });

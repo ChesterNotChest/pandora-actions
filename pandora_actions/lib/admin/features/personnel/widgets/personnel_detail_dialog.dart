@@ -35,9 +35,12 @@ class PersonnelOrganizationTarget {
   final String? teamId;
 }
 
-/// 详情标签列宽度：随系统字号放宽，避免 1.3 字号下「登录名」与值贴在一起。
+/// 详情标签列宽度：随系统字号放宽。
+///
+/// 「身份证号」是四个中文字，比「登录名」宽，因此按 72 起算：既避免 1.3 字号下
+/// 标签与值贴在一起，也不让四字标签折行。
 double _labelWidth(BuildContext context) =>
-    56 * MediaQuery.textScalerOf(context).scale(1);
+    72 * MediaQuery.textScalerOf(context).scale(1);
 
 /// 打开人员详情。
 ///
@@ -308,7 +311,22 @@ class _PersonnelDetailDialogState extends State<_PersonnelDetailDialog> {
         if (person.username.isNotEmpty)
           _DetailLine(label: '登录名', value: person.username, fullText: true),
         _DetailLine(label: '姓名', value: person.name, fullText: true),
-        _DetailLine(label: '年龄', value: person.age?.toString() ?? '未填写'),
+        _DetailLine(
+          label: '身份证号',
+          value: person.idCard.trim().isEmpty ? '未填写' : person.idCard,
+          fullText: true,
+        ),
+        _DetailLine(
+          label: '邮箱',
+          value: person.email.trim().isEmpty ? '未填写' : person.email,
+          fullText: true,
+        ),
+        _DetailLine(
+          label: '生日',
+          value: person.birthday == null
+              ? '未填写'
+              : AppDate.dayShort(person.birthday!),
+        ),
         _DetailLine(label: '职位', value: person.position.label),
         _DetailLine(
           label: '电话',

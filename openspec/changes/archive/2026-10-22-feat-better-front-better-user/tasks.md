@@ -16,7 +16,7 @@
 
 - [x] 3.1 确认 `journalFaceHeaderActions` 已在页眉提供「日志 / 个人十大任务」切换，无需结构改动
 - [x] 3.2 回归 `test/field/followup/field_header_followup_visual_test.dart`
-- [ ] 3.3 若视觉基线仍显示浮动入口，按基线重截（复核结论：无浮动入口，无需改动）
+- [x] 3.3 若视觉基线仍显示浮动入口，按基线重截（复核结论：无浮动入口，无需改动）
 
 ## 4. 用户表字段（后端）
 
@@ -27,22 +27,23 @@
 - [x] 4.5 画像上下文年龄改为按生日推算，删除 `StrictAgeDeserializer` 与年龄专用测试
 - [x] 4.6 `mvnw test -Dtest=UserServiceTest,UserControllerTest,InsightServiceTest` 109 项通过
 - [x] 4.9 身份证号一号一人：`V28` 唯一索引 + 服务层查重（`STATE_CONFLICT`）
-- [ ] 4.7 重新导出 `pandora_server/openapi.json` 并提交
-- [ ] 4.8 用新契约重跑 `build_runner` 生成 `openapi.swagger.dart`
+- [x] 4.7 重新导出 `pandora_server/openapi.json` 并提交
+- [x] 4.8 用新契约重跑 `build_runner` 生成 `openapi.swagger.dart`
 
 ## 5. 人员管理界面（前端）
 
-- [ ] 5.1 `personnel_models.dart`：`Personnel.age`/`PersonnelDraft.age` 换成 `idCard`/`email`/`birthday`，`PersonnelField` 同步
-- [ ] 5.2 `personnel_validation.dart`：身份证 18 位（末位 X）、邮箱形状、生日不晚于今天
-- [ ] 5.3 `personnel_form_dialog.dart`：三字段输入控件，生日用日期选择
-- [ ] 5.4 `personnel_form_controller.dart`：提交体改发 `idCard`/`email`/`birthday`
-- [ ] 5.5 `personnel_list_view.dart`、`personnel_detail_dialog.dart`：去掉年龄展示，详情加三个新字段
-- [ ] 5.6 非管理员：姓名与身份证号只读呈现，不提供编辑控件
-- [ ] 5.7 `backend_personnel_repository.dart`：JSON 映射改新字段
-- [ ] 5.8 补测试并通过 `flutter test test/admin/features/personnel`
+- [x] 5.1 `personnel_models.dart`：`Personnel.age`/`PersonnelDraft.age` 换成 `idCard`/`email`/`birthday`，`PersonnelField` 同步
+- [x] 5.2 `personnel_validation.dart`：身份证 18 位（末位 X）、邮箱形状、生日不晚于今天
+- [x] 5.3 `personnel_form_dialog.dart`：三字段输入控件，生日用日期选择（新增 `PaperOptionalDateField`）
+- [x] 5.4 `personnel_form_controller.dart`：提交体改发 `idCard`/`email`/`birthday`
+- [x] 5.5 `personnel_list_view.dart`、`personnel_detail_dialog.dart`：去掉年龄展示，详情加三个新字段
+- [x] 5.6 非管理员：姓名与身份证号只读呈现，不提供编辑控件（`canEditIdentity` 由职位派生，非「能否进页」）
+- [x] 5.7 `backend_personnel_repository.dart`：JSON 映射改新字段（摘要不含身份证号/邮箱/生日）
+- [x] 5.8 补测试并通过 `flutter test test/admin/personnel test/api_admin/personnel`（161 项）
+- [x] 5.9 「我的」编辑页同步：邮箱/生日可写，姓名与身份证号只读（自助形状已无这两个字段）
 
 ## 6. 台账与归档
 
-- [ ] 6.1 在 `QUESTIONS.md` 按 `feat-better-front-better-user-<序号>` 登记歧义
-- [ ] 6.2 `openspec validate` 通过
-- [ ] 6.3 归档到 `openspec/changes/archive/2026-10-22-feat-better-front-better-user/`
+- [x] 6.1 在 `QUESTIONS.md` 按 `feat-better-front-better-user-<序号>` 登记歧义（本轮无新增歧义：只读呈现与生日不可清除已按 `-4`/`-5` 的答复落地，取舍写进 `design.md` 决策七至九）
+- [x] 6.2 `openspec validate` 通过
+- [x] 6.3 归档到 `openspec/changes/archive/2026-10-22-feat-better-front-better-user/`
