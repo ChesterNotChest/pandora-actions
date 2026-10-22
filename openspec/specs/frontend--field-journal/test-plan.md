@@ -22,7 +22,7 @@
 
 - 时间：2026-10-23 +08:00（本地定向，非全量）。
 - 版本：基线 `1cda9d9` + 本轮审查修改（工作树；提交后见 PR head）。
-- 主 spec SHA256：`8A21A6B6B9209E5E96C344ADF17F70EF1F2970CC21B91E9E7130918A9F9E167A`。
+- 主 spec SHA256：`D6C4CB2B7E3D168B33102B3657797C65CC7A3CFC728EE1850F3D297CFFE0965D`。
 - 命令与环境：`flutter test --no-pub test/field/journal/journal_subordinate_page_test.dart test/field/journal/field_journal_page_test.dart test/field/navigation/field_journal_face_header_test.dart test/api_field/journal_api_test.dart`；Windows，Dart/Flutter 测试 VM。
 - 结果：本轮定向 7 个文件合计 114 通过、0 失败、0 跳过（见 `reports/view-frontend-baseline.log`）；其中上述用例均包含在运行内。
 - 限制：未运行全量 Flutter；未启动真实后端做端到端；`返回保留草稿`与底部入口数量仍是缺口。
