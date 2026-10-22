@@ -1,0 +1,867 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_date_math.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+
+import 'calendar_test_support.dart';
+
+void main() {
+  final DateTime today = defaultBusinessToday; // 2026-09-15 周二
+  final DateTime monthStart = CalendarDateMath.startOfMonth(today);
+
+  DateTime dayIn(int day) =>
+      DateTime.utc(monthStart.year, monthStart.month, day);
+  DateTime at(DateTime day, int hour, [int minute = 0]) =>
+      DateTime.utc(day.year, day.month, day.day, hour, minute);
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+  }
+
+  Future<void> openWeek(WidgetTester tester, DateTime day) async {
+    final Rect cell = tester.getRect(find.byKey(CalendarKeys.dayCell(day)));
+    await tester.tapAt(cell.topLeft + const Offset(8, 8));
+    await settle(tester);
+  }
+
+  double weekOffset(WidgetTester tester) => tester
+      .widget<SingleChildScrollView>(find.byKey(CalendarKeys.weekTimeScroll))
+      .controller!
+      .offset;
+
+  double hourHeight(WidgetTester tester) => CalendarMetrics.weekHourHeight(
+    tester.element(find.byKey(CalendarKeys.weekTimeScroll)),
+  );
+
+  bool hasTint(WidgetTester tester, Finder root, Color tint) => tester
+      .widgetList<DecoratedBox>(
+        find.descendant(of: root, matching: find.byType(DecoratedBox)),
+      )
+      .any((DecoratedBox box) {
+        final Decoration decoration = box.decoration;
+        return decoration is BoxDecoration && decoration.color == tint;
+      });
+
+  group('周视图结构：七列日期轴与小时刻度', () {
+    testWidgets('weekGrid_rendersSevenColumnsAndHourRuler', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('a', '上午评审', at(day, 9, 15), end: at(day, 10, 45)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      for (final DateTime value in CalendarDateMath.weekDays(day)) {
+        expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
+      }
+      // 二十四小时画布：00:00–23:00 每个整点刻度都在，网格不横向滚动。
+      for (int hour = 0; hour < 24; hour++) {
+        expect(
+          find.text('${hour.toString().padLeft(2, '0')}:00'),
+          findsOneWidget,
+          reason: '缺少 $hour 点的小时刻度',
+        );
+      }
+      expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekGrid), findsOneWidget);
+      expect(find.text('全天'), findsNothing);
+      expect(find.byType(OverflowText), findsNothing);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_sevenColumns_mondayToSunday_headerRange', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('a', '任务', at(day, 9), end: at(day, 10)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final List<DateTime> week = CalendarDateMath.weekDays(day);
+      expect(week.first.weekday, DateTime.monday);
+      expect(week.last.weekday, DateTime.sunday);
+      for (final DateTime value in week) {
+        expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
+      }
+      expect(
+        find.byKey(
+          CalendarKeys.weekDayHeader(CalendarDateMath.addDays(week.first, -1)),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byKey(
+          CalendarKeys.weekDayHeader(CalendarDateMath.addDays(week.last, 1)),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          '${AppDate.dayShort(week.first)}—${AppDate.dayShort(week.last)}',
+        ),
+        findsOneWidget,
+      );
+      final List<Rect> rects = <Rect>[
+        for (final DateTime value in week)
+          tester.getRect(find.byKey(CalendarKeys.weekDayHeader(value))),
+      ];
+      for (int index = 1; index < rects.length; index++) {
+        expect(
+          rects[index].left,
+          greaterThanOrEqualTo(rects[index - 1].right - 0.5),
+        );
+      }
+      final double width = rects.first.width;
+      for (final Rect rect in rects) {
+        expect(rect.width, closeTo(width, 0.5));
+      }
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_crossMonthAndYear_keepsSevenDays', (
+      WidgetTester tester,
+    ) async {
+      final DateTime yearEnd = DateTime.utc(2026, 12, 31);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(),
+        recorder: RecordingPageActions(),
+        businessToday: yearEnd,
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, yearEnd);
+
+      final List<DateTime> week = CalendarDateMath.weekDays(yearEnd);
+      expect(week.first, DateTime.utc(2026, 12, 28));
+      expect(week.last, DateTime.utc(2027, 1, 3));
+      for (final DateTime value in week) {
+        expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
+      }
+      expect(
+        find.text('2026.12.28—2027.01.03'),
+        findsOneWidget,
+        reason: '跨年周仍保留完整年、月、日',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_narrowScale_keepsSevenColumnsReadable', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('a', '任务', at(day, 9, 15), end: at(day, 10, 45)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(360, 800),
+        textScale: 1.3,
+      );
+      await openWeek(tester, day);
+      expect(tester.takeException(), isNull);
+
+      final List<DateTime> week = CalendarDateMath.weekDays(day);
+      final List<Rect> rects = <Rect>[
+        for (final DateTime value in week)
+          tester.getRect(find.byKey(CalendarKeys.weekDayHeader(value))),
+      ];
+      for (int index = 1; index < rects.length; index++) {
+        expect(
+          rects[index].left,
+          greaterThanOrEqualTo(rects[index - 1].right - 0.5),
+        );
+      }
+      for (final Rect rect in rects) {
+        expect(rect.width, greaterThan(28), reason: '360 宽 1.3 字号仍保持七列可读');
+      }
+      for (final String weekday in <String>[
+        '周一',
+        '周二',
+        '周三',
+        '周四',
+        '周五',
+        '周六',
+        '周日',
+      ]) {
+        expect(find.text(weekday), findsOneWidget);
+      }
+      expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_fixedDateAxis_whileTimelineScrolls', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('a', '任务', at(day, 9), end: at(day, 10)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final Rect axisBefore = tester.getRect(find.byKey(CalendarKeys.weekAxis));
+      final Rect headerBefore = tester.getRect(
+        find.byKey(CalendarKeys.weekDayHeader(day)),
+      );
+      final double offsetBefore = weekOffset(tester);
+
+      await tester.drag(
+        find.byKey(CalendarKeys.weekTimeScroll),
+        const Offset(0, -260),
+      );
+      await settle(tester);
+
+      expect(weekOffset(tester), greaterThan(offsetBefore));
+      expect(tester.getRect(find.byKey(CalendarKeys.weekAxis)), axisBefore);
+      expect(
+        tester.getRect(find.byKey(CalendarKeys.weekDayHeader(day))),
+        headerBefore,
+        reason: '日期轴在时间画布滚动时保持可见且不动',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_emptyWeek_keepsGrid', (WidgetTester tester) async {
+      final DateTime day = dayIn(10);
+      final FakeCalendarRepository repository = FakeCalendarRepository();
+      await pumpCalendarPage(
+        tester,
+        repository: repository,
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+
+      repository.gate = Completer<void>();
+      await openWeek(tester, day);
+      // 加载中仍铺开七列与时间标尺。
+      expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekGrid), findsOneWidget);
+      for (final DateTime value in CalendarDateMath.weekDays(day)) {
+        expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
+      }
+      expect(find.textContaining('正在读取本周任务'), findsOneWidget);
+
+      repository.gate!.complete();
+      repository.gate = null;
+      await settle(tester);
+      expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekEmpty), findsOneWidget);
+      expect(find.text('这一周没有任务'), findsOneWidget);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_failed_keepsGrid', (WidgetTester tester) async {
+      final DateTime day = dayIn(10);
+      final FakeCalendarRepository repository = FakeCalendarRepository()
+        ..failure = const CalendarUnavailable();
+      await pumpCalendarPage(
+        tester,
+        repository: repository,
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekGrid), findsOneWidget);
+      expect(find.textContaining('任务暂时读不到'), findsOneWidget);
+      expect(find.text('重新读取'), findsOneWidget);
+      expect(find.textContaining('OpenAPI'), findsNothing);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_referenceStructure_noChrome', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      for (final String forbidden in <String>['会员', '广告', '兔子', '全天', '促销']) {
+        expect(find.textContaining(forbidden), findsNothing);
+      }
+      expect(find.byType(PageHeader), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_hasNoAllDayStrip', (WidgetTester tester) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      expect(find.text('全天'), findsNothing);
+      expect(find.text('00:00'), findsOneWidget);
+      expect(find.text('23:00'), findsOneWidget);
+      // 没有单独的全天区容器；时间画布从 00:00 开始。
+      final Rect canvas = tester.getRect(
+        find.byKey(CalendarKeys.weekTimeCanvas),
+      );
+      final Rect ruler = tester.getRect(find.byKey(CalendarKeys.weekHourRuler));
+      expect(canvas.top, ruler.top);
+
+      await disposeCalendarPage(tester);
+    });
+  });
+
+  group('周视图初始滚动', () {
+    testWidgets('weekGrid_initialScroll_defaultsTo0700', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('a', '任务', at(day, 9, 15), end: at(day, 10, 45)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      expect(
+        weekOffset(tester),
+        closeTo(hourHeight(tester) * 7, 0.5),
+        reason: '没有更早可见片段时默认定位 07:00',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_initialScroll_usesVisibleSegment', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('early', '早班', at(day, 5, 30), end: at(day, 6)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      expect(
+        weekOffset(tester),
+        closeTo(hourHeight(tester) * 5, 0.5),
+        reason: '05:30 开始的可见片段应使初始视口对齐 05:00',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_initialScroll_clipsCrossWeekTask', (
+      WidgetTester tester,
+    ) async {
+      final DateTime monday = DateTime.utc(2026, 9, 14);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask(
+            'cross',
+            '跨周任务',
+            DateTime.utc(2026, 9, 11, 20),
+            end: at(monday, 9, 30),
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, monday);
+
+      expect(
+        weekOffset(tester),
+        0,
+        reason: '按裁剪到本周一 00:00 的片段定位，不使用周外原始 20:00',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+  });
+
+  group('周视图纵向滚动与页面翻周', () {
+    testWidgets('weekGrid_verticalScrollDoesNotChangeWeek', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      final List<DateTime> week = CalendarDateMath.weekDays(day);
+      final FakeCalendarRepository repository = FakeCalendarRepository(
+        <CalendarTask>[calendarTask('a', '任务', at(day, 9), end: at(day, 10))],
+      );
+      await pumpCalendarPage(
+        tester,
+        repository: repository,
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+      final int callsAfterOpen = repository.calls;
+      final double offsetBefore = weekOffset(tester);
+
+      await tester.drag(
+        find.byKey(CalendarKeys.weekTimeScroll),
+        const Offset(0, -300),
+      );
+      await settle(tester);
+
+      expect(weekOffset(tester), greaterThan(offsetBefore));
+      expect(repository.calls, callsAfterOpen, reason: '纵向滚动不重新读取日期范围');
+      for (final DateTime value in week) {
+        expect(find.byKey(CalendarKeys.weekDayHeader(value)), findsOneWidget);
+      }
+      expect(find.text(AppDate.month(monthStart)), findsNothing);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_scrollsToAllTasksWithoutStackedOverlap', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      final RecordingPageActions recorder = RecordingPageActions();
+      final List<CalendarTask> tasks = <CalendarTask>[
+        for (final int hour in <int>[9, 13, 18, 23])
+          calendarTask(
+            'h$hour',
+            '$hour 点任务',
+            at(day, hour),
+            end: at(day, hour, 30),
+            status: TaskStatus.ongoing,
+          ),
+      ];
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(tasks),
+        recorder: recorder,
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final List<Rect> before = <Rect>[
+        for (final CalendarTask task in tasks)
+          tester.getRect(find.byKey(CalendarKeys.weekSegment(task.id, day))),
+      ];
+      for (int i = 0; i < before.length; i++) {
+        for (int j = i + 1; j < before.length; j++) {
+          expect(before[i].overlaps(before[j]), isFalse);
+        }
+      }
+
+      final Finder late = find.byKey(CalendarKeys.weekSegment('h23', day));
+      expect(
+        tester.getRect(late).top,
+        greaterThan(
+          tester.getRect(find.byKey(CalendarKeys.weekTimeScroll)).bottom,
+        ),
+      );
+      for (int index = 0; index < 3; index++) {
+        await tester.drag(
+          find.byKey(CalendarKeys.weekTimeScroll),
+          const Offset(0, -1200),
+        );
+        await settle(tester);
+      }
+      final Rect viewport = tester.getRect(
+        find.byKey(CalendarKeys.weekTimeScroll),
+      );
+      final Rect lateRect = tester.getRect(late);
+      expect(lateRect.top, greaterThanOrEqualTo(viewport.top - 1));
+      expect(lateRect.bottom, lessThanOrEqualTo(viewport.bottom + 1));
+
+      await tester.tap(late);
+      await settle(tester);
+      expect(recorder.openedTaskIds, contains('h23'));
+
+      await disposeCalendarPage(tester);
+    });
+  });
+
+  group('任务块文字、语义与着色', () {
+    testWidgets('weekGrid_wrapsNameWithinBlockBounds', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      final String longTitle = List<String>.filled(10, '很长的任务名称').join();
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('long', longTitle, at(day, 10), end: at(day, 12)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final Finder block = find.byKey(CalendarKeys.weekSegment('long', day));
+      final Finder title = find
+          .descendant(of: block, matching: find.byType(Text))
+          .first;
+      final Text widget = tester.widget<Text>(title);
+      expect(widget.maxLines, greaterThan(1));
+      expect(widget.softWrap, isTrue);
+      expect(widget.overflow, TextOverflow.ellipsis);
+      expect(
+        find.descendant(of: block, matching: find.byType(OverflowText)),
+        findsNothing,
+      );
+      final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
+        title,
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
+
+      final Rect blockRect = tester.getRect(block);
+      final Rect textRect = tester.getRect(title);
+      expect(textRect.left, greaterThanOrEqualTo(blockRect.left - 0.5));
+      expect(textRect.right, lessThanOrEqualTo(blockRect.right + 0.5));
+      expect(textRect.top, greaterThanOrEqualTo(blockRect.top - 0.5));
+      expect(textRect.bottom, lessThanOrEqualTo(blockRect.bottom + 0.5));
+
+      final SemanticsHandle handle = tester.ensureSemantics();
+      final SemanticsNode semantics = tester.getSemantics(block);
+      expect(semantics.label, contains(longTitle));
+      handle.dispose();
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_wrapDoesNotMoveTimeGeometry', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      final String longTitle = List<String>.filled(10, '很长的任务名称').join();
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask('long', longTitle, at(day, 9, 15), end: at(day, 10, 45)),
+          calendarTask('short', '短任务', at(day, 9, 15), end: at(day, 10, 45)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final Rect long = tester.getRect(
+        find.byKey(CalendarKeys.weekSegment('long', day)),
+      );
+      final Rect short = tester.getRect(
+        find.byKey(CalendarKeys.weekSegment('short', day)),
+      );
+      expect(long.top, closeTo(short.top, 0.5));
+      expect(long.height, closeTo(short.height, 0.5));
+      expect(long.width, closeTo(short.width, 0.5));
+      expect(long.height, closeTo(hourHeight(tester) * 1.5, 1));
+      expect(long.left, isNot(short.left));
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekBlock_showsNameOnly_statusInSemantics', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      final RecordingPageActions recorder = RecordingPageActions();
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask(
+            'a',
+            '需求评审',
+            at(day, 9, 15),
+            end: at(day, 10, 45),
+            status: TaskStatus.pendingReview,
+          ),
+        ]),
+        recorder: recorder,
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final Finder block = find.byKey(CalendarKeys.weekSegment('a', day));
+      expect(
+        find.descendant(of: block, matching: find.text('需求评审')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('待审核'), findsNothing);
+      final SemanticsHandle handle = tester.ensureSemantics();
+      final SemanticsNode semantics = tester.getSemantics(block);
+      expect(semantics.label, contains('需求评审'));
+      expect(semantics.label, contains('待审核'));
+      expect(semantics.label, contains('2026.09.10 09:15'));
+      expect(semantics.label, contains('2026.09.10 10:45'));
+      handle.dispose();
+
+      await tester.tap(block);
+      await settle(tester);
+      expect(recorder.openedTaskIds, <String>['a']);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekBlock_usesLowSaturationTint', (WidgetTester tester) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask(
+            'a',
+            '任务',
+            at(day, 9),
+            end: at(day, 10),
+            status: TaskStatus.ongoing,
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+
+      final Finder block = find.byKey(CalendarKeys.weekSegment('a', day));
+      final DecoratedBox box = tester.widget<DecoratedBox>(
+        find.descendant(of: block, matching: find.byType(DecoratedBox)).first,
+      );
+      final BoxDecoration decoration = box.decoration as BoxDecoration;
+      expect(decoration.color, AppColors.light.taskTint(TaskStatus.ongoing));
+      expect(decoration.color, isNot(AppPalette.skyLight));
+      expect(decoration.border, isNotNull);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('taskTint_consistentAcrossCalendarViews', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          calendarTask(
+            'a',
+            '任务',
+            at(day, 9, 15),
+            end: at(day, 10, 45),
+            status: TaskStatus.ongoing,
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      final Color tint = AppColors.light.taskTint(TaskStatus.ongoing);
+      expect(
+        hasTint(tester, find.byKey(CalendarKeys.monthTaskBar('a', day)), tint),
+        isTrue,
+        reason: '月条使用同一低饱和状态色',
+      );
+
+      await openWeek(tester, day);
+      expect(
+        hasTint(tester, find.byKey(CalendarKeys.weekSegment('a', day)), tint),
+        isTrue,
+        reason: '周块使用同一低饱和状态色',
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.weekDayHeader(day)));
+      await settle(tester);
+      expect(
+        hasTint(tester, find.byKey(CalendarKeys.dayTaskItem('a')), tint),
+        isTrue,
+        reason: '日卡状态条使用同一低饱和状态色',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+  });
+
+  testWidgets('weekGrid_dateColumnOpensDay', (WidgetTester tester) async {
+    final DateTime day = dayIn(10);
+    await pumpCalendarPage(
+      tester,
+      repository: FakeCalendarRepository(<CalendarTask>[
+        calendarTask('a', '任务', at(day, 9), end: at(day, 10)),
+      ]),
+      recorder: RecordingPageActions(),
+      size: const Size(390, 844),
+    );
+    await openWeek(tester, day);
+
+    await tester.tap(find.byKey(CalendarKeys.weekDayColumn(day)));
+    await settle(tester);
+    expect(find.byKey(CalendarKeys.dayList), findsOneWidget);
+    expect(find.text(AppDate.day(day)), findsOneWidget);
+
+    await disposeCalendarPage(tester);
+  });
+
+  testWidgets('weekGrid_nonTopVerticalDragScrollsWithoutRefresh', (
+    WidgetTester tester,
+  ) async {
+    final DateTime day = dayIn(10);
+    final FakeCalendarRepository repository = FakeCalendarRepository(
+      <CalendarTask>[
+        calendarTask('early', '早班', at(day, 5, 30), end: at(day, 6, 15)),
+        calendarTask('later', '白天', at(day, 9, 15), end: at(day, 10, 45)),
+      ],
+    );
+    await pumpCalendarPage(
+      tester,
+      repository: repository,
+      recorder: RecordingPageActions(),
+      size: const Size(390, 844),
+    );
+    await openWeek(tester, day);
+    final int callsAfterOpen = repository.calls;
+
+    final SingleChildScrollView scroll = tester.widget<SingleChildScrollView>(
+      find.byKey(CalendarKeys.weekTimeScroll),
+    );
+    final double before = scroll.controller!.offset;
+    expect(before, greaterThan(0));
+
+    // 非顶部向下拖动：只回滚时间画布，不能触发刷新。
+    await tester.drag(
+      find.byKey(CalendarKeys.weekTimeScroll),
+      const Offset(0, 160),
+    );
+    await settle(tester);
+    expect(scroll.controller!.offset, lessThan(before));
+    expect(repository.calls, callsAfterOpen, reason: '非顶部的纵向拖动只滚动，不触发下拉刷新');
+
+    // 非顶部向上拖动：只继续滚动，不刷新、不翻周。
+    final double middle = scroll.controller!.offset;
+    await tester.drag(
+      find.byKey(CalendarKeys.weekTimeScroll),
+      const Offset(0, -120),
+    );
+    await settle(tester);
+    expect(scroll.controller!.offset, greaterThan(middle));
+    expect(repository.calls, callsAfterOpen);
+    expect(find.byKey(CalendarKeys.weekDayHeader(day)), findsOneWidget);
+
+    await disposeCalendarPage(tester);
+  });
+
+  testWidgets('weekGrid_pullToRefreshFromCanvasTop_refreshes', (
+    WidgetTester tester,
+  ) async {
+    final DateTime day = dayIn(10);
+    final FakeCalendarRepository repository = FakeCalendarRepository(
+      <CalendarTask>[
+        calendarTask('a', '任务', at(day, 9, 15), end: at(day, 10, 45)),
+      ],
+    );
+    await pumpCalendarPage(
+      tester,
+      repository: repository,
+      recorder: RecordingPageActions(),
+      size: const Size(390, 844),
+    );
+    await openWeek(tester, day);
+    final int callsBefore = repository.calls;
+
+    // 时间画布回到顶部后继续下拉，仍交给现有 PullToRefresh。
+    final SingleChildScrollView scroll = tester.widget<SingleChildScrollView>(
+      find.byKey(CalendarKeys.weekTimeScroll),
+    );
+    scroll.controller!.jumpTo(0);
+    await tester.pump();
+    await tester.drag(
+      find.byKey(CalendarKeys.weekTimeScroll),
+      const Offset(0, 220),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(
+      repository.calls,
+      greaterThan(callsBefore),
+      reason: '画布顶部继续下拉必须触发页面刷新，而不是被内层滚动吞掉',
+    );
+    expect(find.byKey(CalendarKeys.weekDayHeader(day)), findsOneWidget);
+
+    await disposeCalendarPage(tester);
+  });
+
+  testWidgets('weekGrid_initialScroll_doesNotReapplyOnRefresh', (
+    WidgetTester tester,
+  ) async {
+    final DateTime day = dayIn(10);
+    final FakeCalendarRepository repository = FakeCalendarRepository(
+      <CalendarTask>[
+        calendarTask('early', '早班', at(day, 5, 30), end: at(day, 6, 15)),
+      ],
+    );
+    await pumpCalendarPage(
+      tester,
+      repository: repository,
+      recorder: RecordingPageActions(),
+      size: const Size(390, 844),
+    );
+    await openWeek(tester, day);
+
+    final SingleChildScrollView scroll = tester.widget<SingleChildScrollView>(
+      find.byKey(CalendarKeys.weekTimeScroll),
+    );
+    scroll.controller!.jumpTo(hourHeight(tester) * 10);
+    await tester.pump();
+    final double before = scroll.controller!.offset;
+
+    final RefreshHost host =
+        tester.state(find.byType(PullToRefresh)) as RefreshHost;
+    await host.triggerRefresh();
+    await settle(tester);
+
+    expect(scroll.controller!.offset, closeTo(before, 0.5));
+    expect(
+      scroll.controller!.offset,
+      isNot(closeTo(hourHeight(tester) * 5, 1)),
+      reason: '刷新不得把初始滚动位置重新套用一次',
+    );
+
+    await disposeCalendarPage(tester);
+  });
+}

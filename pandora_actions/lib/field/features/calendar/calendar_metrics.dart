@@ -57,23 +57,47 @@ class CalendarMetrics {
 
   // ---- 周视图 -----------------------------------------------------------
 
-  /// 周视图日期轴高度（日号 20 + 星期 14，另留上下呼吸）。
+  /// 周视图日期轴高度（日号 + 星期，另留上下呼吸）。
   static double weekAxisHeight(BuildContext context) => _scaled(context, 56);
 
-  /// 周视图任务条高度 —— 足以看清单行任务名，不为多塞行而压扁。
-  static double weekBarHeight(BuildContext context) => _scaled(context, 36);
+  /// 小时时间画布每小时的高度（纵向滚动的基本单位）。
+  static double weekHourHeight(BuildContext context) => _scaled(context, 56);
 
-  /// 周视图任务条竖向间距。
-  static double weekBarGap(BuildContext context) => _scaled(context, 12);
+  /// 小时刻度文字与日期列之间的少量间距。
+  static double weekHourLabelGap(BuildContext context) => _scaled(context, 4);
 
-  /// 单个任务条 lane 的占位高度。
-  static double weekStackHeight(BuildContext context) =>
-      weekBarHeight(context) + weekBarGap(context);
+  /// 用实际字体/字号测量 `HH:mm` 的宽度，不靠固定 46dp 猜。
+  static double weekHourLabelWidth(BuildContext context) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: '00:00', style: AppTheme.text(context).dense),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final double width = painter.width;
+    painter.dispose();
+    return width;
+  }
 
-  /// 周视图是 7 列密集数据，沿用页面 16dp 边距；列宽约 51dp。
-  static const double weekContentPadding = AppSpace.fieldPage;
+  /// 左侧小时刻度 gutter 的宽度，与日期轴左侧空档共用。
+  ///
+  /// 实测文字宽度 + 少量间距 + 1dp 轮廓余量；时间画布与日期轴调用同一函数，
+  /// 因此七列横向几何严格对齐，且不会因固定值浪费窄屏列宽。
+  static double weekGutterWidth(BuildContext context) =>
+      weekHourLabelWidth(context) + weekHourLabelGap(context) + 1;
 
-  /// 任务条与日期列边界之间的内缩。
+  /// 短任务与零时长标记的最小可见/点击高度。
+  static double weekMinBlockHeight(BuildContext context) =>
+      _scaled(context, 30);
+
+  /// 最小可见高度换算成的分钟数；只用于高度例外，不改变真实起止。
+  static double weekMinBlockMinutes(BuildContext context) =>
+      weekMinBlockHeight(context) * 60 / weekHourHeight(context);
+
+  /// 周视图是 7 列密集数据，使用比普通页面更小的 8dp 边距，为日期列让宽。
+  static const double weekContentPadding = 8;
+
+  /// 任务块与日期列边界之间的内缩。
   static double weekBarInset(BuildContext context) => _scaled(context, 1);
 
   // ---- 日视图 -----------------------------------------------------------
@@ -147,14 +171,46 @@ class CalendarKeys {
   static Key weekDayHeader(DateTime day) =>
       ValueKey<String>('calendar-week-day-${AppDate.dayShort(day)}');
 
+  /// 周视图日期轴（固定，不随时间画布滚动）。
+  static const Key weekAxis = ValueKey<String>('calendar-week-axis');
+
+  /// 周视图二十四小时网格（含小时线与日期列线）。
+  static const Key weekGrid = ValueKey<String>('calendar-week-grid');
+
+  /// 左侧小时刻度。
+  static const Key weekHourRuler = ValueKey<String>('calendar-week-hour-ruler');
+
+  /// 唯一纵向滚动的小时时间画布。
+  static const Key weekTimeScroll = ValueKey<String>(
+    'calendar-week-time-scroll',
+  );
+
+  /// 时间画布内容（`00:00–24:00` 全量）。
+  static const Key weekTimeCanvas = ValueKey<String>(
+    'calendar-week-time-canvas',
+  );
+
   /// 周视图范围标题（完整日粒度日期）。
   static const Key weekRange = ValueKey<String>('calendar-week-range');
 
-  /// 周视图的一条任务条。
+  /// 周视图中的一个任务片段（跨天任务按日各有一个唯一 Key）。
+  static Key weekSegment(String taskId, DateTime day) => ValueKey<String>(
+    'calendar-week-segment-$taskId-${AppDate.dayShort(day)}',
+  );
+
+  /// 周视图任务片段的第一段（兼容旧测试：同任务只挂一次）。
   static Key weekBar(String taskId) =>
       ValueKey<String>('calendar-week-bar-$taskId');
 
-  /// 周视图任务条堆叠区。
+  /// 极窄重叠列放不下一个完整汉字时的静态省略/小标记。
+  static Key weekNarrowMarker(String taskId, DateTime day) =>
+      ValueKey<String>('calendar-week-narrow-$taskId-${AppDate.dayShort(day)}');
+
+  /// 周视图的一列日期（点击进入该日日视图）。
+  static Key weekDayColumn(DateTime day) =>
+      ValueKey<String>('calendar-week-column-${AppDate.dayShort(day)}');
+
+  /// 周视图任务区外框。
   static const Key weekStack = ValueKey<String>('calendar-week-stack');
 
   /// 周视图空状态。

@@ -238,7 +238,10 @@ class _DayTaskCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       hairline: false,
       clip: true,
-      semanticLabel: '${task.title}，状态${task.statusLabel}，打开任务详情',
+      semanticLabel:
+          '${task.title}，状态${task.statusLabel}，'
+          '开始 ${formatBusinessWallClock(task.start)}，'
+          '截止 ${formatBusinessWallClock(task.end)}，打开任务详情',
       child: Stack(
         children: <Widget>[
           Positioned(
@@ -264,10 +267,12 @@ class _DayTaskCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Expanded(
-                      child: OverflowText(
+                      // 日卡名称最多两行后省略；完整名称仍在语义与详情中。
+                      child: Text(
                         task.title,
                         style: text.body.copyWith(fontWeight: FontWeight.w600),
-                        onTap: () => onOpenTask(task.id),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: AppSpace.xs),

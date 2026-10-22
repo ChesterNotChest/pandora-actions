@@ -574,7 +574,9 @@ class _MonthTaskBar extends StatelessWidget {
     final String label =
         '${task.title}，状态${task.statusLabel}，'
         '${AppDate.day(segment.firstVisibleDay)} 至 '
-        '${AppDate.day(segment.lastVisibleDay)}';
+        '${AppDate.day(segment.lastVisibleDay)}，'
+        '开始 ${formatBusinessWallClock(task.start)}，'
+        '截止 ${formatBusinessWallClock(task.end)}';
 
     return Semantics(
       container: true,
@@ -598,11 +600,13 @@ class _MonthTaskBar extends StatelessWidget {
                 if (segment.continuesBefore)
                   PaperIcon(PaperGlyph.chevronLeft, size: 12, color: ink),
                 Expanded(
-                  child: OverflowText(
+                  // 月条名称静态单行省略：不自动滚动，也不接收横向拖动阅读。
+                  child: Text(
                     task.title,
                     style: text.dense.copyWith(color: ink),
-                    onTap: () => onOpenWeek(segment.weekStart),
-                    showEdgeHint: true,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (segment.continuesAfter)
