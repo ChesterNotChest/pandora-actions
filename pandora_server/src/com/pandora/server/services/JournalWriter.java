@@ -23,12 +23,15 @@ public class JournalWriter {
         validate(content, date);
         PermissionEvaluator.UserFact creator = users.find(creatorId).orElseThrow(BusinessException::notFound);
         access.require(actor, creator, PermissionOperation.edit);
-        // 写入前和取得日志行锁后均检查业务日期，跨午夜则回滚。
-        if (!date.equals(dates.today())) throw BusinessException.conflict();
+        // 写入前、行锁后及变更后复核窗口；跨零点且移出窗口时回滚。
+        requireEditable(date);
+        if (!date.equals(dates.today()) && journals.daily(creatorId, date)
+                .filter(j -> !j.isDisabled()).isEmpty()) throw BusinessException.conflict();
         Journal journal = journals.lockOrCreate(creatorId, date, content);
-        if (!date.equals(dates.today())) throw BusinessException.conflict();
+        requireEditable(date);
+        if (!date.equals(dates.today()) && journal.isDisabled()) throw BusinessException.conflict();
         journal.restore(content);
-        if (!date.equals(dates.today())) throw BusinessException.conflict();
+        requireEditable(date);
         return view(journal);
     }
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -36,6 +39,10 @@ public class JournalWriter {
         Journal existing = journals.find(id).orElseThrow(BusinessException::notFound);
         // 同一事务内调用保存逻辑，仍由外层代理提交。
         return save(actor, existing.getCreatorId(), existing.getDate(), content);
+    }
+    private void requireEditable(LocalDate date) {
+        LocalDate today = dates.today();
+        if (date.isAfter(today) || date.isBefore(today.minusDays(2))) throw BusinessException.conflict();
     }
     private static void validate(String content, LocalDate date) {
         if (content == null || content.isBlank()) throw BusinessException.invalid("content", "原文不能为空");

@@ -15,6 +15,51 @@ import 'support.dart';
 DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 
 void main() {
+  test('近三天改写按原 id 提交并保留报告失败的已保存结果', () async {
+    const draft = JournalDraft(body: '昨天修订');
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/journals/90');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body.keys.toList(), ['content']);
+      expect(
+        JournalContentCodec.decode(body['content'] as String).body,
+        '昨天修订',
+      );
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'error': {'code': 'AI_UPSTREAM_FAILED', 'message': '报告失败'},
+          'data': {
+            'saved': true,
+            'journal': {
+              'id': 90,
+              'creatorId': 42,
+              'date': '2026-10-17',
+              'content': body['content'],
+            },
+            'generation': {
+              'accepted': false,
+              'state': 'FAILED',
+              'code': 'AI_UPSTREAM_FAILED',
+              'message': '报告失败',
+            },
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = JournalApiRepository(api, clock: fixedClock);
+    final saved = await repo.rewriteJournal('90', draft);
+    expect(saved.entry.id, '90');
+    expect(saved.entry.businessDate, DateTime.utc(2026, 10, 17));
+    expect(saved.entry.isOwn, isTrue);
+    expect(saved.reportFailed, isTrue);
+  });
+
   test('journal 当天解码/历史 0 基分页/引用候选走真实路径与凭据', () async {
     const JournalDraft todayDraft = JournalDraft(
       body: '今天工作\n\n明天计划',
