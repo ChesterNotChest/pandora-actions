@@ -210,11 +210,7 @@ void main() {
       await controller.load('u-1');
 
       controller.replace(
-        testPersonnel(
-          id: 'u-1',
-          name: '张三丰',
-          birthday: DateTime(1982, 6, 6),
-        ),
+        testPersonnel(id: 'u-1', name: '张三丰', birthday: DateTime(1982, 6, 6)),
       );
 
       expect(controller.personnel?.name, '张三丰');

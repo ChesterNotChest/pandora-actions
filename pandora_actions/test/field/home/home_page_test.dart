@@ -89,9 +89,7 @@ void main() {
       );
     });
 
-    testWidgets('首页不再提供新建任务入口，传入动作也不渲染加号', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('首页不再提供新建任务入口，传入动作也不渲染加号', (WidgetTester tester) async {
       int created = 0;
       final FieldPageActions actions = FieldPageActions(
         openTaskDetail: (_) {},

@@ -87,10 +87,7 @@ void main() {
     await tester.tap(find.text('创建人员'));
     await pumpFrames(tester);
 
-    expect(
-      find.text('身份证号需为 18 位，前 17 位为数字，末位为数字或 X。'),
-      findsOneWidget,
-    );
+    expect(find.text('身份证号需为 18 位，前 17 位为数字，末位为数字或 X。'), findsOneWidget);
     expect(repository.createCallCount, 0);
   });
 

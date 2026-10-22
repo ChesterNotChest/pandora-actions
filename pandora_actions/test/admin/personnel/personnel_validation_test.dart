@@ -128,7 +128,10 @@ void main() {
 
     test('不晚于今天、不早于 1900-01-01', () {
       expect(
-        PersonnelValidation.validateBirthday(DateTime(1990, 1, 1), today: today),
+        PersonnelValidation.validateBirthday(
+          DateTime(1990, 1, 1),
+          today: today,
+        ),
         isNull,
       );
       expect(

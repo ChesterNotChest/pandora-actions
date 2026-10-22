@@ -241,11 +241,7 @@ void main() {
     expect(body['mbti'], '', reason: '清空 MBTI 必须发空串；null 会被后端当成保留');
     expect(body['idCard'], '', reason: '清空身份证号必须发空串；null 会被后端当成保留');
     expect(body['email'], '', reason: '清空邮箱必须发空串；null 会被后端当成保留');
-    expect(
-      body['birthday'],
-      isNull,
-      reason: '生日没有清除语义，也不能造 1900-01-01 哨兵',
-    );
+    expect(body['birthday'], isNull, reason: '生日没有清除语义，也不能造 1900-01-01 哨兵');
   });
 
   test('离职保留记录并返回 DISABLED；重置密码交付一次性凭据', () async {

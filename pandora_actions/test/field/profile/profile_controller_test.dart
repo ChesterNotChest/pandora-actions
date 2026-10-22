@@ -505,7 +505,9 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(email: 'zhangsanfeng@example.com'));
+      controller.updateDraft(
+        const ProfileDraft(email: 'zhangsanfeng@example.com'),
+      );
 
       final Future<bool> first = controller.saveProfile();
       final bool second = await controller.saveProfile();

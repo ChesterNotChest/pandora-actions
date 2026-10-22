@@ -156,9 +156,7 @@ void main() {
       expect(const ProfileDraft(email: '   ').isValid, isTrue);
       expect(const ProfileDraft(email: 'name@example.com').isValid, isTrue);
       expect(
-        const ProfileDraft(
-          email: 'first.last+tag@sub.example.cn',
-        ).isValid,
+        const ProfileDraft(email: 'first.last+tag@sub.example.cn').isValid,
         isTrue,
       );
 
@@ -191,27 +189,21 @@ void main() {
       expect(const ProfileDraft().isValid, isTrue);
       expect(ProfileDraft(birthday: today).validate(today: today), isEmpty);
       expect(
-        ProfileDraft(
-          birthday: DateTime(1990, 1, 1),
-        ).validate(today: today),
+        ProfileDraft(birthday: DateTime(1990, 1, 1)).validate(today: today),
         isEmpty,
       );
       expect(
-        ProfileDraft(
-          birthday: DateTime(2026, 10, 23),
-        ).validate(today: today)[ProfileField.birthday],
+        ProfileDraft(birthday: DateTime(2026, 10, 23))
+            .validate(today: today)[ProfileField.birthday],
         '生日不能晚于今天',
       );
       expect(
-        ProfileDraft(
-          birthday: DateTime(1899, 12, 31),
-        ).validate(today: today)[ProfileField.birthday],
+        ProfileDraft(birthday: DateTime(1899, 12, 31))
+            .validate(today: today)[ProfileField.birthday],
         '生日不能早于 1900-01-01',
       );
       expect(
-        ProfileDraft(
-          birthday: DateTime(1900, 1, 1),
-        ).validate(today: today),
+        ProfileDraft(birthday: DateTime(1900, 1, 1)).validate(today: today),
         isEmpty,
       );
     });
@@ -258,9 +250,18 @@ void main() {
         const ProfileDraft(mbti: 'IIII').validate()[ProfileField.mbti],
         'MBTI 请填写 16 型之一，如 INTJ',
       );
-      expect(const ProfileDraft(mbti: 'XXXX').validate()[ProfileField.mbti], isNotNull);
-      expect(const ProfileDraft(mbti: 'INT').validate()[ProfileField.mbti], isNotNull);
-      expect(const ProfileDraft(mbti: 'INTX').validate()[ProfileField.mbti], isNotNull);
+      expect(
+        const ProfileDraft(mbti: 'XXXX').validate()[ProfileField.mbti],
+        isNotNull,
+      );
+      expect(
+        const ProfileDraft(mbti: 'INT').validate()[ProfileField.mbti],
+        isNotNull,
+      );
+      expect(
+        const ProfileDraft(mbti: 'INTX').validate()[ProfileField.mbti],
+        isNotNull,
+      );
       // Q-97 已确认：MBTI 可空，非空时才要求 16 型。
       expect(const ProfileDraft(mbti: '').isValid, isTrue);
     });

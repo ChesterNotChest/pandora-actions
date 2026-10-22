@@ -347,8 +347,16 @@ class PersonnelDraft {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(username, name, idCard, email, birthday, position, phone, mbti);
+  int get hashCode => Object.hash(
+    username,
+    name,
+    idCard,
+    email,
+    birthday,
+    position,
+    phone,
+    mbti,
+  );
 
   @override
   String toString() =>

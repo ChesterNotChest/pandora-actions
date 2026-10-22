@@ -279,11 +279,7 @@ void main() {
         DateTime(1990, 1, 1),
         reason: '保存结果回读保留的原生日',
       );
-      expect(
-        form.values.birthday,
-        isNull,
-        reason: '表单只记录本次输入（留空），回读值不覆盖操作者输入',
-      );
+      expect(form.values.birthday, isNull, reason: '表单只记录本次输入（留空），回读值不覆盖操作者输入');
     });
 
     test('电话与 MBTI 留空保存：清除并回读未填写，不新增清空入口', () async {

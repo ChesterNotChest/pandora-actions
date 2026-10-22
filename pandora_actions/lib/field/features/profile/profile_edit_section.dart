@@ -27,7 +27,9 @@ class ProfileEditSection extends StatefulWidget {
   final VoidCallback onClose;
 
   static const Key emailFieldKey = ValueKey<String>('profile-field-email');
-  static const Key birthdayFieldKey = ValueKey<String>('profile-field-birthday');
+  static const Key birthdayFieldKey = ValueKey<String>(
+    'profile-field-birthday',
+  );
   static const Key phoneFieldKey = ValueKey<String>('profile-field-phone');
   static const Key mbtiFieldKey = ValueKey<String>('profile-field-mbti');
   static const Key saveButtonKey = ValueKey<String>('profile-save-button');

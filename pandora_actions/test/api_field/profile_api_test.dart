@@ -161,7 +161,12 @@ void main() {
       expect(body['phone'], '', reason: '电话清空必须发空串；null 会被后端当成保留');
       expect(body['mbti'], '', reason: 'MBTI 清空必须发空串；null 会被后端当成保留');
       return jsonResponse(
-        detailJson(email: null, birthday: '1990-01-01', phone: null, mbti: null),
+        detailJson(
+          email: null,
+          birthday: '1990-01-01',
+          phone: null,
+          mbti: null,
+        ),
       );
     });
     final api = await harness.build();

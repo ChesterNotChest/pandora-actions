@@ -848,11 +848,17 @@ void main() {
       await triggerRefresh(tester); // 在编辑页刷新：读取结果不得覆盖草稿
 
       expect(repo.readProfileCalls, 2);
-      expect(fieldText(tester, ProfileEditSection.emailFieldKey), 'zhangsanfeng@example.com');
+      expect(
+        fieldText(tester, ProfileEditSection.emailFieldKey),
+        'zhangsanfeng@example.com',
+      );
 
       await tapHeaderBack(tester);
       await openEdit(tester);
-      expect(fieldText(tester, ProfileEditSection.emailFieldKey), 'zhangsanfeng@example.com');
+      expect(
+        fieldText(tester, ProfileEditSection.emailFieldKey),
+        'zhangsanfeng@example.com',
+      );
     });
 
     testWidgets('放弃修改清掉草稿并回到概览', (tester) async {
