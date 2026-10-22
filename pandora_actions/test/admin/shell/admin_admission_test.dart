@@ -1,15 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/admin/shell/admin_auth_adapter.dart';
 import 'package:pandora_actions/admin/shell/admin_login_gate.dart';
 import 'package:pandora_actions/admin/shell/admin_nav_rail.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
+import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 
 import 'support/admin_shell_test_support.dart';
 
-/// 主规格「管理端登录须具备职位准入资格」的行为验证。
+/// 主规格「管理端登录不按职位拦截」的行为验证。
 void main() {
-  group('允许的职位', () {
+  group('管理端登录不按职位拦截', () {
     testWidgets('管理员、创始人、部门老总、团队长均可进入管理端工作区', (tester) async {
       const positions = <AdminPosition>[
         AdminPosition.administrator,
@@ -37,50 +40,58 @@ void main() {
         expect(find.text('职位：${position.label}'), findsOneWidget);
       }
     });
-  });
 
-  group('拒绝员工', () {
-    testWidgets('员工凭正确凭据不进入工作区并提示职位不能登录', (tester) async {
-      final session = FakeAdminSessionPort(
-        initial: AdminSessionSnapshot.deniedBy(
-          AdminDenialReason.notEligiblePosition,
-          principal: const AdminPrincipal(
-            userId: 'u-employee-1',
-            displayName: '员工丙',
-            position: AdminPosition.employee,
-          ),
-        ),
+    testWidgets('employeeCanEnterAdminWorkspace', (tester) async {
+      final session = admittedSession(
+        position: AdminPosition.employee,
+        displayName: '员工丙',
       );
 
       await pumpAdminApp(tester, session: session);
 
-      expect(find.byType(AdminWorkArea), findsNothing);
-      expect(find.byType(AdminNavRail), findsNothing);
-      expect(find.textContaining('当前职位不能登录管理端'), findsOneWidget);
-      // 不是“登录成功但没有权限”：没有工作区、没有导航、没有业务数据。
-      expect(find.text('测试页面：首页'), findsNothing);
+      // 服务端签发准入后，员工与其它职位一样进入工作区。
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      expect(find.byType(AdminNavRail), findsOneWidget);
+      expect(find.byType(AdminLoginGate), findsNothing);
+      expect(find.text('职位：员工'), findsOneWidget);
+      // 不出现按职位预设的固定拒绝。
+      expect(find.textContaining('当前职位不能登录管理端'), findsNothing);
+      expect(find.textContaining('职位不足'), findsNothing);
     });
 
-    testWidgets('员工直接访问深层地址仍停在登录页', (tester) async {
-      final session = FakeAdminSessionPort(
-        initial: AdminSessionSnapshot.deniedBy(
-          AdminDenialReason.notEligiblePosition,
-          principal: const AdminPrincipal(
-            userId: 'u-employee-1',
-            displayName: '员工丙',
-            position: AdminPosition.employee,
-          ),
-        ),
+    testWidgets('positionChangeDoesNotClearAdminSession', (tester) async {
+      final session = admittedSession(
+        position: AdminPosition.teamLead,
+        displayName: '队长丁',
       );
 
       await pumpAdminApp(
         tester,
         session: session,
-        initialLocation: AdminRoutes.organization,
+        initialLocation: AdminRoutes.personnel,
       );
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      expect(session.adminSessionActive, isTrue);
 
-      expect(find.text('测试页面：组织'), findsNothing);
-      expect(find.textContaining('当前职位不能登录管理端'), findsOneWidget);
+      // 职位变化只改变身份事实；服务端没有撤销管理端会话。
+      session.emit(
+        const AdminSessionSnapshot(
+          status: AdminAdmissionStatus.admitted,
+          principal: AdminPrincipal(
+            userId: 'u-admin-1',
+            displayName: '队长丁',
+            position: AdminPosition.employee,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      expect(find.byType(AdminLoginGate), findsNothing);
+      expect(find.text('队长丁 · 员工'), findsOneWidget);
+      expect(session.clearAdminSessionCalls, 0);
+      expect(session.adminSessionActive, isTrue);
+      expect(session.fieldSessionActive, isTrue);
     });
   });
 
@@ -157,8 +168,8 @@ void main() {
     });
   });
 
-  group('降级后退出管理端', () {
-    testWidgets('下一次管理端请求被拒后清除管理端登录态并返回登录页', (tester) async {
+  group('服务端拒绝准入后退出管理端', () {
+    testWidgets('服务端明确拒绝准入后清除管理端登录态并返回登录页', (tester) async {
       final session = admittedSession(
         position: AdminPosition.teamLead,
         displayName: '队长丁',
@@ -181,7 +192,7 @@ void main() {
       expect(find.byType(AdminWorkArea), findsNothing);
       expect(find.byType(AdminNavRail), findsNothing);
       expect(find.byType(AdminLoginGate), findsOneWidget);
-      expect(find.textContaining('当前职位已不能使用管理端'), findsOneWidget);
+      expect(find.textContaining('管理端会话已失效'), findsOneWidget);
       // 管理端登录态被清除一次；员工端会话不受影响。
       expect(session.clearAdminSessionCalls, 1);
       expect(session.adminSessionActive, isFalse);
@@ -212,7 +223,7 @@ void main() {
 
       expect(find.byType(AdminWorkArea), findsOneWidget);
       expect(find.byType(AdminLoginGate), findsNothing);
-      expect(find.textContaining('当前职位已不能使用管理端'), findsNothing);
+      expect(find.textContaining('管理端会话已失效'), findsNothing);
     });
 
     testWidgets('普通业务权限不足不触发退出管理端', (tester) async {
@@ -230,20 +241,55 @@ void main() {
   });
 
   group('管理端登录状态说明', () {
-    test('无资格时提示当前职位不能登录', () {
+    test('准入被服务端拒绝时不把原因归为职位', () {
       final snapshot = AdminSessionSnapshot.deniedBy(
         AdminDenialReason.notEligiblePosition,
       );
-      expect(adminLoginStatusMessage(snapshot, null), contains('当前职位不能登录管理端'));
+      final message = adminLoginStatusMessage(snapshot, null);
+      expect(message, contains('管理端登录未被接受'));
+      expect(message, contains('请重新登录'));
+      expect(message, isNot(contains('职位')));
     });
 
-    test('降级时提示重新登录', () {
+    test('服务端撤销会话时提示重新登录且不归因职位', () {
       final snapshot = AdminSessionSnapshot.deniedBy(
         AdminDenialReason.downgradedToEmployee,
       );
       final message = adminLoginStatusMessage(snapshot, null);
-      expect(message, contains('当前职位已不能使用管理端'));
+      expect(message, contains('管理端会话已失效'));
       expect(message, contains('请重新登录'));
+      expect(message, isNot(contains('职位')));
+    });
+
+    test('unknownWrongDisabled_showSameAuthFailure', () {
+      // 服务端对未知账号、错误密码与停用账号统一返回 UNAUTHENTICATED；
+      // 管理端只看到同一认证失败，不推断账号存在性或停用原因。
+      final states = <AuthSessionState>[
+        for (final _ in <String>['unknown', 'wrong-password', 'disabled'])
+          const AuthSessionState(
+            status: AuthStatus.signedOut,
+            failure: AppFailure(
+              FailureKind.unauthorized,
+              message: '登录信息无效或已过期',
+            ),
+          ),
+      ];
+
+      final snapshots = states.map(mapAdminSessionState).toList();
+      for (final snapshot in snapshots) {
+        expect(snapshot.status, AdminAdmissionStatus.unauthenticated);
+        expect(snapshot.isAdmitted, isFalse);
+        expect(snapshot.isDenied, isFalse);
+        expect(snapshot.principal, isNull);
+      }
+
+      final messages = snapshots
+          .map((snapshot) => adminLoginStatusMessage(snapshot, null))
+          .toSet();
+      expect(messages, hasLength(1));
+      expect(messages.single, isNot(contains('职位')));
+      expect(messages.single, isNot(contains('停用')));
+      expect(messages.single, isNot(contains('不存在')));
     });
 
     test('后端未连接时报告不可用而不是成功', () {
@@ -256,12 +302,12 @@ void main() {
     test('守卫记录的提示优先于端口说明', () {
       const notice = AdminAccessNotice(
         status: AdminAdmissionStatus.deniedDowngraded,
-        message: '已退出管理端：职位已变更。',
+        message: '已退出管理端：会话已失效。',
       );
       final snapshot = AdminSessionSnapshot.deniedBy(
         AdminDenialReason.downgradedToEmployee,
       );
-      expect(adminLoginStatusMessage(snapshot, notice), '已退出管理端：职位已变更。');
+      expect(adminLoginStatusMessage(snapshot, notice), '已退出管理端：会话已失效。');
     });
   });
 }

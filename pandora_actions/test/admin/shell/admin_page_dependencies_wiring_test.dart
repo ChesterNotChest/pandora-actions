@@ -7,7 +7,6 @@ import 'package:pandora_actions/admin/features/home/admin_home_models.dart';
 import 'package:pandora_actions/admin/features/home/admin_home_repository.dart';
 import 'package:pandora_actions/admin/features/organization/organization_repository.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_repository.dart';
-import 'package:pandora_actions/admin/features/task/task_repository.dart';
 import 'package:pandora_actions/admin/shell/admin_page_dependencies.dart';
 
 import 'support/admin_shell_test_support.dart';
@@ -20,7 +19,6 @@ class _DisposableDependencies extends AdminPageDependencies {
         personnel: const UnavailableAdminPersonnelRepository(),
         goals: const UnavailableAdminGoalRepository(),
         goalArchive: const UnavailableGoalArchiveRepository(),
-        tasks: const UnavailableAdminTaskRepository(),
       );
 
   final ValueNotifier<bool> disposed = ValueNotifier<bool>(false);
@@ -59,7 +57,6 @@ void main() {
       personnel: const UnavailableAdminPersonnelRepository(),
       goals: const UnavailableAdminGoalRepository(),
       goalArchive: const UnavailableGoalArchiveRepository(),
-      tasks: const UnavailableAdminTaskRepository(),
     );
 
     await tester.pumpWidget(

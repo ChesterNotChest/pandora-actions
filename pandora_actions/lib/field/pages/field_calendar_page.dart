@@ -11,11 +11,12 @@ import '../../core/ui/paper_ui.dart';
 import '../features/calendar/calendar_clock.dart';
 import '../features/calendar/calendar_controller.dart';
 import '../features/calendar/calendar_day_view.dart';
-import '../features/calendar/calendar_layout.dart';
+import '../features/calendar/calendar_metrics.dart';
 import '../features/calendar/calendar_month_picker.dart';
 import '../features/calendar/calendar_month_view.dart';
 import '../features/calendar/calendar_period_transition.dart';
 import '../features/calendar/calendar_repository.dart';
+import '../features/calendar/calendar_week_time_layout.dart';
 import '../features/calendar/calendar_week_view.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_visibility.dart';
@@ -691,9 +692,10 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           weekStart: controller.weekStart,
           today: controller.today,
           selectedDay: controller.selectedDay,
-          layout: CalendarTaskLayout.weekLayout(
+          layout: CalendarWeekTimeLayout.compute(
             weekStart: controller.weekStart,
             tasks: controller.rangeTasks,
+            minVisibleMinutes: CalendarMetrics.weekMinBlockMinutes(context),
           ),
           phase: controller.phase,
           failure: controller.failure,

@@ -93,27 +93,28 @@ void main() {
   ];
 
   List<CalendarTask> weekTasks() => <CalendarTask>[
-    ...weekV3Tasks(),
+    ...weekTimeV3Tasks(),
     calendarTask(
       'next-week-1',
       '发布窗口确认',
-      visualDate(2026, 10, 20),
-      end: visualDate(2026, 10, 22),
+      DateTime.utc(2026, 10, 20, 9),
+      end: DateTime.utc(2026, 10, 20, 10, 30),
       status: TaskStatus.ongoing,
       createdAt: visualDate(2026, 10, 10),
     ),
     calendarTask(
       'next-week-2',
       '复盘材料整理',
-      visualDate(2026, 10, 21),
+      DateTime.utc(2026, 10, 21, 14),
+      end: DateTime.utc(2026, 10, 21, 15),
       status: TaskStatus.pendingReview,
       createdAt: visualDate(2026, 10, 11),
     ),
     calendarTask(
       'next-week-3',
       '客户回访',
-      visualDate(2026, 10, 23),
-      end: visualDate(2026, 10, 24),
+      DateTime.utc(2026, 10, 23, 10),
+      end: DateTime.utc(2026, 10, 23, 11, 30),
       status: TaskStatus.rejected,
       createdAt: visualDate(2026, 10, 12),
     ),

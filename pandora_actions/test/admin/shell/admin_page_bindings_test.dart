@@ -53,13 +53,13 @@ void main() {
       expect(personnelPositionOf(AdminPosition.teamLead), isNotNull);
       expect(personnelPositionOf(AdminPosition.employee), isNotNull);
       expect(personnelPositionOf(null), isNull);
+    });
 
-      expect(taskPositionOf(AdminPosition.administrator), isNotNull);
-      expect(taskPositionOf(AdminPosition.founder), isNotNull);
-      expect(taskPositionOf(AdminPosition.departmentHead), isNotNull);
-      expect(taskPositionOf(AdminPosition.teamLead), isNotNull);
-      expect(taskPositionOf(AdminPosition.employee), isNotNull);
-      expect(taskPositionOf(null), isNull);
+    test('tasksRouteAndPageBindingsRemoved', () {
+      expect(AdminRoutes.businessPaths, isNot(contains('/tasks')));
+      expect(AdminPageBindings.production.forPath('/tasks'), isNull);
+      expect(AdminPageBindings.unbound.forPath('/tasks'), isNull);
+      expect(AdminRoutes.capabilities.containsKey('/tasks'), isFalse);
     });
 
     testWidgets('未绑定的业务路由显示通用不可用状态，不泄露交付细节', (tester) async {

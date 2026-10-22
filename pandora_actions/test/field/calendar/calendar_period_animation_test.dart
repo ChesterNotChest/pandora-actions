@@ -303,7 +303,9 @@ void main() {
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('从长任务名横向阅读起手不会翻页', (WidgetTester tester) async {
+  testWidgets('periodSwipe_taskTextReachesThreshold_flips', (
+    WidgetTester tester,
+  ) async {
     final DateTime day = DateTime(2026, 9, 15);
     const String longTitle = '这是一条非常长的任务名称，用于验证任务条自身横向阅读不会被页面翻页抢走';
     await pumpCalendarPage(
@@ -316,27 +318,17 @@ void main() {
 
     final Finder bar = find.byKey(CalendarKeys.monthTaskBar('long-title', day));
     expect(bar, findsOneWidget);
-    final Rect rect = tester.getRect(bar);
-    final TestGesture gesture = await tester.startGesture(
-      Offset(rect.left + 24, rect.center.dy),
-    );
-    // 第一次移动用于越过触摸 slop，第二次才是真实的横向拖动距离。
-    await gesture.moveBy(const Offset(-40, 0));
-    await gesture.moveBy(const Offset(-50, 0));
-    await gesture.up();
+    await tester.drag(bar, const Offset(-90, 0));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
 
-    expect(find.text(AppDate.month(september)), findsOneWidget);
-    expect(monthPage(october), findsNothing);
+    // 从任务名称起手达到阈值：由页面按当前粒度翻页，文字保持静止。
+    expect(find.text(AppDate.month(october)), findsOneWidget);
+    expect(monthPage(october), findsOneWidget);
+    expect(monthPage(september), findsNothing);
     expect(find.byType(CalendarMonthView), findsOneWidget);
-    final OverflowTextState overflow = tester.state<OverflowTextState>(
-      find.descendant(of: bar, matching: find.byType(OverflowText)),
-    );
-    expect(
-      overflow.scrollController.offset,
-      greaterThan(0),
-      reason: '长标题应优先由自身横向滚动消费手势',
-    );
+    expect(find.byType(OverflowText), findsNothing, reason: '日历文字不得自动滚动');
     expect(tester.takeException(), isNull);
     await disposeCalendarPage(tester);
   });
