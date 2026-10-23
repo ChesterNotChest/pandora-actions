@@ -721,7 +721,7 @@
       "CreateRequest": {
         "properties": {
           "birthday": {
-            "description": "生日，可空；yyyy-MM-dd，不晚于今天",
+            "description": "生日，可空；yyyy-MM-dd，不晚于今天；空串被拒绝",
             "format": "date",
             "type": "string"
           },
@@ -1525,7 +1525,7 @@
       "SelfUpdateRequest": {
         "properties": {
           "birthday": {
-            "description": "生日；缺省或 null 保留原值，不以空字符串清除",
+            "description": "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）",
             "format": "date",
             "type": "string"
           },
@@ -1918,7 +1918,7 @@
       "UpdateRequest": {
         "properties": {
           "birthday": {
-            "description": "生日；缺省或 null 保留原值，不以空字符串清除",
+            "description": "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）",
             "format": "date",
             "type": "string"
           },
@@ -5525,12 +5525,6 @@
       }
     }
   },
-  "servers": [
-    {
-      "description": "Generated server url",
-      "url": "http://localhost:8081"
-    }
-  ],
   "tags": [
     {
       "description": "部门组织单元的读取与维护",
