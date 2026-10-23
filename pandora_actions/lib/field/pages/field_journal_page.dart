@@ -3,6 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../features/annotations/annotation_repository.dart';
+import '../features/annotations/annotation_sections.dart';
+
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -45,6 +48,7 @@ class FieldJournalPage extends StatefulWidget {
     this.clock,
     this.businessTime,
     this.draftStore,
+    this.businessDate,
   });
 
   /// 日志读写数据端口（与历史列表、只读全文共享同一实例）。
@@ -62,6 +66,7 @@ class FieldJournalPage extends StatefulWidget {
   /// 本机草稿保存点；省略时取 [JournalDraftScope]，都没有则用进程内实现，
   /// 使未保存草稿能在页面被路由销毁重建后恢复（SPEC：从历史列表返回保留草稿）。
   final JournalDraftStore? draftStore;
+  final DateTime? businessDate;
 
   @override
   State<FieldJournalPage> createState() => _FieldJournalPageState();
@@ -113,6 +118,7 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
         businessTime: _businessTime,
         draftStore: draftStore,
         draftScopeKey: draftScopeKey,
+        targetDate: widget.businessDate,
       );
       _started = false;
     }
@@ -146,13 +152,21 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     final JournalEditorController editor = _editor!;
     return FieldPageFrame(
       key: const Key('field-journal-frame'),
-      // 当天日期是页眉的常驻业务上下文，与固定的「日志 / 个人十大任务」
-      // 切换动作在同一页眉内并置；正文不再重复日期。日期随编辑器打开的
-      // 业务日变化，跨日载入今天后与编辑器保持一致。
+      // 页眉只放当天日期的业务上下文；正文不重复日期。「个人十大任务」的
+      // 入口在**视图页眉**（`frontend--field-navigation`），日志页不再提供
+      // 翻转动作 —— 同一入口不出现在两个页面上。dev 新增的「查看下级日志」
+      // 入口仍留在日志页眉，它不改变面。
       header: PageHeader(
         key: const Key('journal-page-header'),
+        showBack: widget.businessDate != null,
+        onBack: widget.businessDate == null
+            ? null
+            : () => Navigator.of(context).pop(),
         contextWidget: _JournalHeaderDate(editor: editor),
-        actions: journalFaceHeaderActions(context),
+        actions: journalSubordinatesHeaderActions(
+          context,
+          () => _navigator.openSubordinates(context),
+        ),
       ),
       isVisible: _visible,
       onRefresh: () => editor.refresh(),
@@ -209,6 +223,21 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
                 onTap: () => _navigator.openHistory(context),
               ),
             ),
+            if (int.tryParse(editor.existingEntry?.id ?? '')
+                case final int id) ...<Widget>[
+              TargetTagSection(
+                key: ValueKey('editor-journal-tags-$id'),
+                refreshToken: editor.existingEntry,
+                type: AnnotationTarget.journal,
+                targetId: id,
+              ),
+              CommentSection(
+                key: ValueKey('editor-journal-comments-$id'),
+                refreshToken: editor.existingEntry,
+                type: AnnotationTarget.journal,
+                targetId: id,
+              ),
+            ],
           ],
         ),
       ),
@@ -240,17 +269,31 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
             height: cardExtent,
             child: JournalEditorCard(
               controller: editor,
-              onLoadToday: () => _confirmLoadToday(context, editor),
+              onLoadToday: widget.businessDate == null
+                  ? () => _confirmLoadToday(context, editor)
+                  : null,
             ),
           ),
           const SizedBox(height: AppSpace.md),
-          JournalReferenceSection(
-            references: editor.draft.references,
-            onRemove: editor.removeReference,
-            onOpenTask: (String taskId) =>
-                _navigator.openTaskDetail(context, taskId),
-            onPick: () => _pickReferences(context, editor),
-          ),
+          if (!editor.canEditReferences)
+            Column(
+              children: [
+                for (final ref in editor.draft.references)
+                  TextButton(
+                    onPressed: () =>
+                        _navigator.openTaskDetail(context, ref.taskId),
+                    child: Text(ref.title),
+                  ),
+              ],
+            )
+          else
+            JournalReferenceSection(
+              references: editor.draft.references,
+              onRemove: editor.removeReference,
+              onOpenTask: (String taskId) =>
+                  _navigator.openTaskDetail(context, taskId),
+              onPick: () => _pickReferences(context, editor),
+            ),
         ],
       ),
     );

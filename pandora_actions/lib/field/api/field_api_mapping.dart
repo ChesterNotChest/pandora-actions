@@ -3,7 +3,10 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
+import '../features/annotations/annotation_repository.dart';
 import 'field_api.dart';
+
+import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 
 /// 员工端 API 适配器的共享映射工具。
 ///
@@ -12,6 +15,36 @@ import 'field_api.dart';
 /// “不是 DTO”的条目静默过滤成空列表。
 class FieldApiMapping {
   const FieldApiMapping._();
+
+  /// 首个有效标签的颜色与名称，必须来自同一个 `TagView`。
+  ///
+  /// 颜色规则与既有 [firstTagHex] 一致：取标签列表第一项并要求合法十六进制
+  /// 颜色；名称取该项的 `content`，去除首尾空白后为空则返回 `null`。调用方
+  /// 不得分别读取颜色和名称，避免把第二个标签的名称配到第一个标签的颜色上。
+  static ({String colorHex, String? name})? firstTagColorAndName(
+    List<gen.TagView>? tags,
+  ) {
+    if (tags == null || tags.isEmpty) return null;
+    final gen.TagView tag = tags.first;
+    final String? hex = tag.colorTagHex;
+    if (hex == null || !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(hex)) {
+      throw AppFailure.malformedResponse(developerDetail: '首个标签缺少合法颜色');
+    }
+    return (colorHex: hex, name: cleanText(tag.content));
+  }
+
+  static List<TagLabel> tagLabels(List<gen.TagView>? tags) => [
+    for (final tag in tags ?? <gen.TagView>[])
+      if (tag.tagId != null &&
+          tag.content != null &&
+          RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(tag.colorTagHex ?? ''))
+        TagLabel(tag.tagId!, tag.content!, tag.colorTagHex!)
+      else
+        throw AppFailure.malformedResponse(developerDetail: '标签字段不完整'),
+  ];
+
+  static String? firstTagHex(List<gen.TagView>? tags) =>
+      firstTagColorAndName(tags)?.colorHex;
 
   /// 共享层当前用户 id。缺失或不是后端 64 位整数时明确失败，绝不把
   /// 0、1 或“当前用户”猜成某个账号。

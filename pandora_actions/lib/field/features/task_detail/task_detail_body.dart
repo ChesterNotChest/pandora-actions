@@ -11,6 +11,8 @@ import 'task_detail_models.dart';
 import 'task_detail_repository.dart';
 import 'task_detail_resubmit_form.dart';
 import 'task_detail_return.dart';
+import '../annotations/annotation_repository.dart';
+import '../annotations/annotation_sections.dart';
 
 /// 任务详情页主体（`field_task_detail_page.dart` 的实现层）。
 ///
@@ -317,6 +319,21 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         _timelineCard(context, view),
         if (view.availableActions.isNotEmpty) _actionsCard(context, view),
       ],
+      if (int.tryParse(view.id) case final int id) ...<Widget>[
+        TargetTagSection(
+          key: ValueKey('task-tags-$id'),
+          refreshToken: view,
+          onChanged: () => unawaited(_controller.refresh()),
+          type: AnnotationTarget.task,
+          targetId: id,
+        ),
+        CommentSection(
+          key: ValueKey('task-comments-$id'),
+          refreshToken: view,
+          type: AnnotationTarget.task,
+          targetId: id,
+        ),
+      ],
     ];
 
     return ListView(
@@ -340,6 +357,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   Widget _nameCard(BuildContext context, TaskDetailView view) {
     final AppTextStyles text = AppTheme.text(context);
     return PaperCard(
+      color: AppTheme.colors(context).tagTint(view.tagColorHex),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -425,12 +443,12 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const PaperSectionTitle('时间'),
-          _labelled(context, '开始时间', AppDate.day(view.startAt)),
+          _labelled(context, '开始时间', AppDate.dateTime(view.startAt)),
           const SizedBox(height: AppSpace.xxs),
-          _labelled(context, '截止时间', AppDate.day(view.deadline)),
+          _labelled(context, '截止时间', AppDate.dateTime(view.deadline)),
           if (view.completedAt != null) ...<Widget>[
             const SizedBox(height: AppSpace.xxs),
-            _labelled(context, '完成时间', AppDate.day(view.completedAt!)),
+            _labelled(context, '完成时间', AppDate.dateTime(view.completedAt!)),
           ],
         ],
       ),

@@ -52,6 +52,7 @@ public class TaskService {
     private final TaskUserService taskUserService;
     private final RelationLifecycleService relationLifecycle;
     private final BusinessTime time;
+    private final TagProjection tags;
 
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
@@ -59,7 +60,7 @@ public class TaskService {
                        TaskReviewPolicy reviewPolicy,
                        TaskUserService taskUserService,
                        RelationLifecycleService relationLifecycle,
-                       BusinessTime time) {
+                       BusinessTime time, TagProjection tags) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
@@ -67,6 +68,7 @@ public class TaskService {
         this.taskUserService = taskUserService;
         this.relationLifecycle = relationLifecycle;
         this.time = time;
+        this.tags = tags;
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -131,7 +133,7 @@ public class TaskService {
     /**
      * 集合读取：状态、关键词与日期交集在同一查询内 AND，分页与 total 同源。
      *
-     * <p>{@code keyword} 只匹配任务名称/详情；去除首尾空白后为空时不搜索。
+     * <p>{@code keyword} 匹配任务名称/详情或有效关联人的姓名/账号；空白时不搜索。
      * 日期区间为闭区间交集，两端必须成对出现。旧的三参数 {@link #list(long, Collection, int, int)}
      * 仅把两个新条件留空，既有调用方不受影响。
      *
@@ -140,12 +142,30 @@ public class TaskService {
      */
     @Transactional(readOnly = true)
     public PageResult<TaskSummaryResponse> list(long actorId,
-                                                  Collection<TaskStatus> statuses,
-                                                  String keyword,
-                                                  Instant rangeStart,
-                                                  Instant rangeEnd,
-                                                  int page,
-                                                  int size) {
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 Instant rangeStart,
+                                                 Instant rangeEnd,
+                                                 int page,
+                                                 int size) {
+        return list(actorId, statuses, keyword, rangeStart, rangeEnd, false, page, size);
+    }
+
+    /**
+     * 集合读取，可按「仅本人关联」再收窄。
+     *
+     * @param associatedOnly 为 true 时只保留当前操作者有效关联的任务（包括本人创建）；
+     *                       该条件与权限范围、状态、关键词、日期交集一并 AND
+     */
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 Instant rangeStart,
+                                                 Instant rangeEnd,
+                                                 boolean associatedOnly,
+                                                 int page,
+                                                 int size) {
         Paging.requireValid(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
@@ -168,14 +188,21 @@ public class TaskService {
         List<Long> creatorIds = scope.creatorIds().isEmpty() ? List.of(-1L) : scope.creatorIds();
         List<Long> associatedIds = scope.associatedUserIds().isEmpty()
                 ? List.of(-1L) : scope.associatedUserIds();
-        Page<TaskListRow> found = repository.findSummaryRowsFiltered(
-                boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
-                scope.unrestricted(), creatorIds, associatedIds, pageable);
+        List<Long> searchUserIds = normalizedKeyword == null ? List.of() : repository.findSearchPeople().stream()
+                .filter(person -> TaskKeywordMatcher.matches(person, normalizedKeyword))
+                .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
+        Page<TaskListRow> found = searchUserIds.isEmpty()
+                ? repository.findSummaryRowsFiltered(
+                    boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                    scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable)
+                : repository.findSummaryRowsWithPeopleFiltered(
+                    boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
+                    scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
 
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
                 .toList();
-        return PageResult.of(items, page, size, found.getTotalElements());
+        return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
 
     /** 单对象详情读取。 */
@@ -533,7 +560,7 @@ public class TaskService {
     }
 
     private TaskDetailResponse toDetail(Task task, long viewerId) {
-        return new TaskDetailResponse(
+        return tags.detail(new TaskDetailResponse(
                 task.getId(),
                 task.getName(),
                 task.getDetail(),
@@ -544,6 +571,6 @@ public class TaskService {
                 task.getEndTime(),
                 task.getCompletedTime(),
                 task.getCreatedTime(),
-                taskUserService.listAssigneeIds(task.getId()));
+                taskUserService.listAssigneeIds(task.getId())));
     }
 }

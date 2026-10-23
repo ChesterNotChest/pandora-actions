@@ -357,12 +357,13 @@ void main() {
     );
     expect(entry.bottom, lessThanOrEqualTo(nav.top + 0.5));
     expect(find.byType(PageHeader), findsOneWidget);
+    // 「个人十大任务」入口在视图页眉；日志页眉只有当天日期。
     expect(
       find.descendant(
         of: find.byType(PageHeader),
         matching: find.byTooltip('切换到个人十大任务'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.descendant(

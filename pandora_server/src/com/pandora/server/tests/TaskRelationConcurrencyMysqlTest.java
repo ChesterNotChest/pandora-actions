@@ -180,7 +180,7 @@ class TaskRelationConcurrencyMysqlTest {
             Future<?> position = pool.submit(() -> {
                 await(start);
                 users.update(new UserFact(admin, Role.ADMIN), employee,
-                        new UserDtos.UpdateRequest(null, null, "团队长", null, null));
+                        new UserDtos.UpdateRequest(null, null, null, null, "团队长", null, null));
                 return null;
             });
             start.countDown();
@@ -272,16 +272,13 @@ class TaskRelationConcurrencyMysqlTest {
     private void seedUsers() {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         admin = users.create(new UserFact(9_000_000L, Role.ADMIN),
-                        new UserDtos.CreateRequest("rel_admin_" + suffix, "并发管理员",
-                                30, "管理员", null, null))
+                        new UserDtos.CreateRequest("rel_admin_" + suffix, "并发管理员", null, null, null, "管理员", null, null))
                 .userId();
         employee = users.create(new UserFact(admin, Role.ADMIN),
-                        new UserDtos.CreateRequest("rel_emp_" + suffix, "并发员工",
-                                30, "员工", null, null))
+                        new UserDtos.CreateRequest("rel_emp_" + suffix, "并发员工", null, null, null, "员工", null, null))
                 .userId();
         teamLead = users.create(new UserFact(admin, Role.ADMIN),
-                        new UserDtos.CreateRequest("rel_lead_" + suffix, "并发团队长",
-                                30, "团队长", null, null))
+                        new UserDtos.CreateRequest("rel_lead_" + suffix, "并发团队长", null, null, null, "团队长", null, null))
                 .userId();
         identities.role(admin, Role.ADMIN);
         identities.role(employee, Role.EMPLOYEE);

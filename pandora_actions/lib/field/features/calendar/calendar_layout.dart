@@ -1,15 +1,12 @@
-/// 月视图连续段与周视图任务条的**纯布局计算**。
+/// 月视图连续段与日历排序的**纯布局计算**。
 ///
-/// 这里只算「呈现什么、放在哪一行、按什么顺序绘制」，不画界面，因此可以逐条单测：
+/// 周视图的小时时间网格在 `calendar_week_time_layout.dart`，本文件只保留：
 ///
 /// * 排序沿用 `backend--task`（① 进行中先于已关闭 ② 结束时间近者先
 ///   ③ 创建时间新者先 ④ 任务 id 兜底），页面不新增比较键、不使用已废除的优先级；
 /// * 月视图先按既有顺序取每天前 3 条可见任务，再把每条任务在同一周内**连续的
 ///   可见日期**合并成一个 segment；一个任务在一周内只有一根连续条，跨周才在
-///   周边界分段。周内最多 3 条 lane；超出 3 条的日期由省略号提示，不写 `+n`。
-/// * 周视图按稳定清单顺序为每条任务做 first-fit：扫描**全部已有行**，找到
-///   第一条与它不冲突的行才合行；全部已有行都冲突才新开一行。任务条绝不
-///   互相覆盖，重叠任务向下分到不同行，整个任务区可纵向滚动。
+///   周边界分段。周内最多 3 条 lane；超出 3 条的日期由 `+n` 计数提示。
 library;
 
 import 'package:flutter/foundation.dart';
@@ -35,10 +32,10 @@ class MonthCellSummary {
   /// 按既有顺序取前 [maxRows] 条。
   final List<CalendarTask> rows;
 
-  /// 该日未被显示的任务条数；`> 0` 时格内下方显示省略号提示。
+  /// 该日未被显示的任务条数；`> 0` 时格内下方显示 `+n` 计数。
   final int hiddenCount;
 
-  /// 是否还有未显示的任务（省略号提示的判据）。
+  /// 是否还有未显示的任务（`+n` 提示的判据）。
   bool get hasHidden => hiddenCount > 0;
 
   static MonthCellSummary empty(DateTime day) =>
@@ -106,14 +103,14 @@ class MonthBandSegment {
       'lane $lane, paint $paintIndex)';
 }
 
-/// 某一周的可见月条与省略号位置。
+/// 某一周的可见月条与计数提示位置。
 @immutable
 class MonthWeekBands {
   const MonthWeekBands({
     required this.weekIndex,
     required this.weekStart,
     required this.segments,
-    required this.hiddenHintDays,
+    required this.hiddenCounts,
     required this.laneCount,
   });
 
@@ -123,8 +120,11 @@ class MonthWeekBands {
   /// 绘制顺序（下层 → 上层）。
   final List<MonthBandSegment> segments;
 
-  /// 该周内仍被隐藏任务（总数 > 3）的日期，显示省略号并可进入所在周。
-  final Set<DateTime> hiddenHintDays;
+  /// 该周内仍被隐藏任务的日期 → 未显示条数，格内以 `+n` 提示并可进入所在周。
+  final Map<DateTime, int> hiddenCounts;
+
+  /// 出现过计数提示的日期集合，供测试与语义标注使用。
+  Set<DateTime> get hiddenHintDays => hiddenCounts.keys.toSet();
 
   /// 实际使用的 lane 数（≤ [MonthCellSummary.maxRows]）。
   final int laneCount;
@@ -132,7 +132,7 @@ class MonthWeekBands {
   @override
   String toString() =>
       'MonthWeekBands($weekIndex, ${segments.length} segments, '
-      'lanes: $laneCount, hints: ${hiddenHintDays.length})';
+      'lanes: $laneCount, hints: ${hiddenCounts.length})';
 }
 
 /// 整月连续条布局。
@@ -147,82 +147,6 @@ class MonthBandLayout {
 
   final List<MonthWeekBands> weeks;
   final List<MonthBandSegment> segments;
-}
-
-/// 周视图中的一条任务条。
-@immutable
-class WeekBar {
-  const WeekBar({
-    required this.task,
-    required this.startColumn,
-    required this.endColumn,
-    required this.row,
-    required this.paintIndex,
-    this.continuesBefore = false,
-    this.continuesAfter = false,
-  });
-
-  final CalendarTask task;
-
-  /// 起始列（0 = 周一，6 = 周日），已按本周裁剪。
-  final int startColumn;
-
-  /// 结束列（含）。
-  final int endColumn;
-
-  /// 合行后的行号（0 起）。同一行的条日期范围互不重叠。
-  final int row;
-
-  /// 稳定绘制序号（内部使用）。任务条不再互相覆盖，因此它不构成
-  /// 「谁盖住谁」的业务语义；保留该字段只为稳定渲染顺序与兼容。
-  final int paintIndex;
-
-  /// 周边界外的真实延续提示；不改变条的日期范围。
-  final bool continuesBefore;
-  final bool continuesAfter;
-
-  /// 覆盖的列数 —— 条的横向长度由它决定，不因放下名称而改变。
-  int get spanColumns => endColumn - startColumn + 1;
-
-  @override
-  String toString() =>
-      'WeekBar(${task.id}, col $startColumn..$endColumn, row $row, '
-      'paint: $paintIndex)';
-}
-
-/// 一周的任务条布局结果。
-@immutable
-class WeekBarLayout {
-  const WeekBarLayout({required this.bars, required this.rowCount});
-
-  static const WeekBarLayout empty = WeekBarLayout(
-    bars: <WeekBar>[],
-    rowCount: 0,
-  );
-
-  /// 按绘制顺序（下层 → 上层）排列的全部条。
-  final List<WeekBar> bars;
-
-  /// 实际需要的行数；由内容决定，不设固定上限。
-  final int rowCount;
-
-  /// 该行的条（按起始列从左到右）。
-  List<WeekBar> barsInRow(int row) {
-    final List<WeekBar> result = <WeekBar>[
-      for (final WeekBar bar in bars)
-        if (bar.row == row) bar,
-    ]..sort((WeekBar a, WeekBar b) => a.startColumn.compareTo(b.startColumn));
-    return List<WeekBar>.unmodifiable(result);
-  }
-
-  /// 任一行的最大跨度（供测试与调参用）。
-  int get maxSpanColumns =>
-      bars.isEmpty ? 0 : bars.map((WeekBar b) => b.spanColumns).reduce(_max);
-
-  static int _max(int a, int b) => a > b ? a : b;
-
-  @override
-  String toString() => 'WeekBarLayout(${bars.length} 条, $rowCount 行)';
 }
 
 /// 排序与布局的纯计算入口。
@@ -328,7 +252,7 @@ class CalendarTaskLayout {
   /// 1. 按既有排序得到每天覆盖的任务；每天只标记前 3 条为可见。
   /// 2. 每条任务在一周内把**连续可见日期**合并成 run；run 才是一根条。
   /// 3. 同一周的 run 按起始列、稳定序号做 3-lane first-fit，生成稳定的物理行位。
-  /// 4. 每天的覆盖数 > 3 时记录省略号位置；lane 不会被跨天条“虚构”到别的日期。
+  /// 4. 每天的覆盖数 > 3 时记录 `+n` 计数；lane 不会被跨天条“虚构”到别的日期。
   static MonthBandLayout monthBandLayout({
     required CalendarMonthGrid grid,
     required Iterable<CalendarTask> tasks,
@@ -452,7 +376,7 @@ class CalendarTaskLayout {
             lanes.add(<_MonthRawSegment>[]);
           } else {
             // 理论上每日可见数 ≤3，interval graph 的 3 色足够；若数据异常，
-            // 宁可如实把该段视为隐藏（并给当天省略号），也不叠到其他条上。
+            // 宁可如实把该段视为隐藏（并给当天 `+n` 计数），也不叠到其他条上。
             for (
               DateTime day = segment.firstVisibleDay;
               !day.isAfter(segment.lastVisibleDay);
@@ -494,17 +418,28 @@ class CalendarTaskLayout {
           ),
       ];
 
-      final Set<DateTime> hints = <DateTime>{
-        for (final DateTime day in weekDays)
-          if (hiddenDays.contains(day) || hiddenByLane.contains(day)) day,
-      };
+      // 未显示条数 = 当天覆盖的任务数 - 当天真正画出的条数。
+      // lane 溢出被降级为隐藏的条也计入，保证 `+n` 与「进入周视图能补看 n 条」一致。
+      final Map<DateTime, int> hiddenCounts = <DateTime, int>{};
+      for (final DateTime day in weekDays) {
+        if (!hiddenDays.contains(day) && !hiddenByLane.contains(day)) continue;
+        final int shown = placed
+            .where(
+              (_MonthRawSegment segment) =>
+                  !day.isBefore(segment.firstVisibleDay) &&
+                  !day.isAfter(segment.lastVisibleDay),
+            )
+            .length;
+        final int hidden = covering[day]!.length - shown;
+        if (hidden > 0) hiddenCounts[day] = hidden;
+      }
 
       weeks.add(
         MonthWeekBands(
           weekIndex: weekIndex,
           weekStart: weekStart,
           segments: List<MonthBandSegment>.unmodifiable(weekSegments),
-          hiddenHintDays: Set<DateTime>.unmodifiable(hints),
+          hiddenCounts: Map<DateTime, int>.unmodifiable(hiddenCounts),
           laneCount: lanes.length,
         ),
       );
@@ -516,95 +451,6 @@ class CalendarTaskLayout {
       segments: List<MonthBandSegment>.unmodifiable(allSegments),
     );
   }
-
-  /// 周视图任务条布局：first-fit 合行 + 重叠分行。
-  ///
-  /// 1. 按既有稳定清单顺序处理每条任务。
-  /// 2. first-fit 扫描**全部已有行**：第一条与该条日期范围不重叠的行即合入；
-  ///    找不到才新开一行（向下排布，行数由实际内容决定）。
-  /// 3. 同一行任务绝不重叠；整个任务区由视图提供纵向滚动。
-  /// 4. `paintIndex` 只是稳定渲染序号，不再表达上下遮盖层级。
-  static WeekBarLayout weekLayout({
-    required DateTime weekStart,
-    required List<CalendarTask> tasks,
-  }) {
-    final DateTime start = CalendarDateMath.dateOnly(weekStart);
-    final DateTime end = CalendarDateMath.addDays(
-      start,
-      CalendarDateMath.daysPerWeek - 1,
-    );
-    final List<CalendarTask> inWeek = tasksInRange(tasks, start, end);
-    if (inWeek.isEmpty) return WeekBarLayout.empty;
-
-    final List<_PackedBar> pending = <_PackedBar>[];
-    for (int order = 0; order < inWeek.length; order++) {
-      final CalendarTask task = inWeek[order];
-      final DateTime from = task.startDay.isBefore(start)
-          ? start
-          : task.startDay;
-      final DateTime to = task.endDay.isAfter(end) ? end : task.endDay;
-      pending.add(
-        _PackedBar(
-          task: task,
-          order: order,
-          startColumn: from.difference(start).inDays,
-          endColumn: to.difference(start).inDays,
-          continuesBefore: task.startDay.isBefore(start),
-          continuesAfter: task.endDay.isAfter(end),
-        ),
-      );
-    }
-
-    // first-fit 搜索全部已有行；全部冲突才新开一行。
-    final List<List<_PackedBar>> rows = <List<_PackedBar>>[];
-    for (final _PackedBar bar in pending) {
-      int target = -1;
-      for (int row = 0; row < rows.length; row++) {
-        final bool fits = rows[row].every(
-          (_PackedBar placed) => !_overlaps(placed, bar),
-        );
-        if (fits) {
-          target = row;
-          break;
-        }
-      }
-      if (target == -1) {
-        target = rows.length;
-        rows.add(<_PackedBar>[]);
-      }
-      bar.row = target;
-      rows[target].add(bar);
-    }
-
-    // 稳定展示顺序：按行、起始列、清单序；同一行也不重叠，绘制顺序无遮盖语义。
-    final List<_PackedBar> ordered = List<_PackedBar>.of(pending)
-      ..sort((_PackedBar a, _PackedBar b) {
-        final int byRow = a.row.compareTo(b.row);
-        if (byRow != 0) return byRow;
-        final int byStart = a.startColumn.compareTo(b.startColumn);
-        if (byStart != 0) return byStart;
-        return a.order.compareTo(b.order);
-      });
-
-    return WeekBarLayout(
-      bars: List<WeekBar>.unmodifiable(<WeekBar>[
-        for (int index = 0; index < ordered.length; index++)
-          WeekBar(
-            task: ordered[index].task,
-            startColumn: ordered[index].startColumn,
-            endColumn: ordered[index].endColumn,
-            row: ordered[index].row,
-            paintIndex: index,
-            continuesBefore: ordered[index].continuesBefore,
-            continuesAfter: ordered[index].continuesAfter,
-          ),
-      ]),
-      rowCount: rows.length,
-    );
-  }
-
-  static bool _overlaps(_PackedBar a, _PackedBar b) =>
-      a.endColumn >= b.startColumn && b.endColumn >= a.startColumn;
 }
 
 class _MonthRawSegment {
@@ -628,27 +474,6 @@ class _MonthRawSegment {
   final bool continuesBefore;
   final bool continuesAfter;
   int lane = 0;
-
-  int get spanColumns => endColumn - startColumn + 1;
-}
-
-class _PackedBar {
-  _PackedBar({
-    required this.task,
-    required this.order,
-    required this.startColumn,
-    required this.endColumn,
-    required this.continuesBefore,
-    required this.continuesAfter,
-  });
-
-  final CalendarTask task;
-  final int order;
-  final int startColumn;
-  final int endColumn;
-  final bool continuesBefore;
-  final bool continuesAfter;
-  int row = 0;
 
   int get spanColumns => endColumn - startColumn + 1;
 }

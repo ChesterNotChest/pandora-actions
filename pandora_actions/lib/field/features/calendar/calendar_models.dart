@@ -11,13 +11,25 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../annotations/annotation_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/task_status.dart';
+
+/// 完整业务墙钟标签：`YYYY.MM.DD HH:mm`。
+///
+/// 日历的语义与详情入口用它表达真实起止时刻，不把业务墙钟再做时区偏移。
+String formatBusinessWallClock(DateTime wall) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${AppDate.dayShort(wall)} '
+      '${two(wall.hour)}:${two(wall.minute)}';
+}
 
 /// 一条任务在日历中的呈现事实。
 @immutable
 class CalendarTask {
+  final List<TagLabel> tags;
   const CalendarTask({
+    this.tags = const [],
     required this.id,
     required this.title,
     required this.start,
@@ -30,18 +42,30 @@ class CalendarTask {
     this.assigneeNames = const <String>[],
     this.peopleLoaded = false,
     this.peopleReadFailed = false,
+    this.tagColorHex,
+    this.tagName,
   });
 
   /// 任务标识 —— 点击后按它打开完整详情。
   final String id;
+  final String? tagColorHex;
+
+  /// 与 [tagColorHex] 同一个首个有效标签的展示名称。
+  ///
+  /// 仅在 API 标签列表的第一项同时给出合法颜色时读取；无标签或该项没有
+  /// 可读名称时为 `null`。颜色与名称必须来自同一个标签，不得错配。
+  final String? tagName;
 
   /// 任务名称。
   final String title;
 
-  /// 开始时间（任务起）。
+  /// 开始时刻（任务起）：**业务墙钟**，`DateTime.utc` 承载业务时区的年月日时分。
+  ///
+  /// 由 API 绝对时刻经 `BusinessTime.parseInstant` 换算，含真实时分；不得再对
+  /// 它调用 `toLocal()` 或做第二次时区偏移。
   final DateTime start;
 
-  /// 结束时间（截止时间）。
+  /// 结束时刻（截止时间）：业务墙钟，语义同 [start]。
   final DateTime end;
 
   /// 识别出的四状态之一；后端给出无法识别的字面量时为 `null`（不猜测、不落默认态）。
@@ -133,6 +157,9 @@ class CalendarTask {
       other.creatorName == creatorName &&
       other.peopleLoaded == peopleLoaded &&
       other.peopleReadFailed == peopleReadFailed &&
+      other.tagColorHex == tagColorHex &&
+      other.tagName == tagName &&
+      listEquals(other.tags, tags) &&
       listEquals(other.assigneeNames, assigneeNames);
 
   @override
@@ -148,7 +175,10 @@ class CalendarTask {
     creatorName,
     peopleLoaded,
     peopleReadFailed,
+    tagColorHex,
+    tagName,
     Object.hashAll(assigneeNames),
+    Object.hashAll(tags),
   );
 
   @override

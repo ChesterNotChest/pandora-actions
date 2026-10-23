@@ -91,9 +91,11 @@ class TaskDetailView {
     required this.assignees,
     required this.viewerRole,
     this.completedAt,
+    this.tagColorHex,
   });
 
   final String id;
+  final String? tagColorHex;
   final String name;
 
   /// 真实四状态之一 —— 进度区域直接显示它，不换算百分比。
@@ -194,6 +196,7 @@ class TaskDetailView {
       creator: creator ?? this.creator,
       assignees: assignees ?? this.assignees,
       viewerRole: viewerRole ?? this.viewerRole,
+      tagColorHex: tagColorHex,
     );
   }
 
@@ -210,7 +213,8 @@ class TaskDetailView {
           other.completedAt == completedAt &&
           other.creator == creator &&
           listEquals(other.assignees, assignees) &&
-          other.viewerRole == viewerRole;
+          other.viewerRole == viewerRole &&
+          other.tagColorHex == tagColorHex;
 
   @override
   int get hashCode => Object.hash(
@@ -224,6 +228,7 @@ class TaskDetailView {
     creator,
     Object.hashAll(assignees),
     viewerRole,
+    tagColorHex,
   );
 
   @override

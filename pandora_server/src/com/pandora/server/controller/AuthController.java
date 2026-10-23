@@ -16,9 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 登录、当前会话校验与退出。
  *
- * <p>员工端与管理端登录入口分开，是因为准入规则不同：员工端只看凭据，
- * 管理端在凭据通过后再查当前职位。合用一个入口就无法在服务端区分
- * 「凭据错了」与「职位不够」，而这两种结果必须如实分开返回。
+ * <p>员工端与管理端登录入口分开，是为了签发不同的通道会话并保持凭据隔离；
+ * 两者共用同一套凭据、账号状态与失败频控校验，管理端不再按职位准入。
  *
  * <p>登录与退出不在任何过滤链中；身份由本模块签发，其余接口经共享
  * {@code CurrentActorPort} 取可信身份。
@@ -48,10 +47,10 @@ public class AuthController {
     }
 
     /**
-     * 管理端登录：凭据通过后校验当前职位准入。
+     * 管理端登录：凭据与账号状态通过后即签发管理端会话。
      *
-     * <p>员工以正确凭据调用返回带 {@code adminAdmission=DENIED} 标记的 403，
-     * 不是 401，也不是管理端成功结果。
+     * <p>任何有效职位都取得 {@code adminAdmission=GRANTED}；未知账号、错误密码
+     * 与停用账号仍返回统一 401，不泄露账号存在性或停用原因。
      */
     @PostMapping("/api/admin/auth/login")
     @Operation(operationId = "adminAuthLogin", summary = "管理端登录")
@@ -73,7 +72,7 @@ public class AuthController {
     }
 
     /**
-     * 校验管理端会话。每次请求都按用户<b>当前</b>职位重新核验准入。
+     * 校验管理端会话：只校验通道与会话，不按当前职位复核。
      */
     @GetMapping("/api/admin/auth/me")
     @Operation(operationId = "adminAuthMe", summary = "校验当前管理端会话")

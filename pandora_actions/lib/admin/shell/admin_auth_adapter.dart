@@ -9,8 +9,8 @@ import 'admin_session.dart';
 ///
 /// 关键约束（与 `frontend--client-entrypoints` 契约 §4 一致）：
 /// - 管理端准入结论**只来自后端**（[AdminAdmission]）：本适配器不按角色名、
-///   职位名或导航可见性推断准入；
-/// - 准入被拒（含降级）通过 [AuthSessionController.handleFailure] 上报，
+///   职位名或导航可见性推断准入，也不因职位变化自行清除会话；
+/// - 服务端明确拒绝准入通过 [AuthSessionController.handleFailure] 上报，
 ///   由共享会话控制器清除**管理端**本机会话；员工端存储键不受影响；
 /// - 状态不明（未恢复、正在登录）映射为 [AdminAdmissionStatus.checking]：
 ///   外壳不展示工作区，也不把它当成未登录而立刻跳转。

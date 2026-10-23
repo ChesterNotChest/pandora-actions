@@ -138,6 +138,8 @@ class HomeApiRepository implements FieldHomeRepository {
       );
     }
     return HomeTaskSummary(
+      tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
+      tags: FieldApiMapping.tagLabels(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'tasks[].id'),
       title: raw.name ?? '',
       status: status,
@@ -156,6 +158,7 @@ class HomeApiRepository implements FieldHomeRepository {
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     return HomeJournalSummary(
+      tags: FieldApiMapping.tagLabels(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'journals[].id'),
       businessDate: clock.time.parseDate(day, field: 'journals[].date'),
       text: decoded.body,

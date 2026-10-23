@@ -28,17 +28,29 @@ class FieldRoutes {
 
   /// 视图页（底部入口 2）—— 月/周/日三级视图归 `frontend--field-calendar`。
   static const String calendar = '/calendar';
+  static const String taskOverview = '/calendar/tasks';
+
+  /// 首页待审核入口复用既有总表，并预选待审核状态。
+  ///
+  /// 仍由 [taskOverview] 同一个页面/路由提供，查询参数只作为初始筛选；
+  /// 不新增审核队列或独立列表页。
+  static const String taskOverviewPendingReview =
+      '$taskOverview?status=PENDING_REVIEW';
 
   /// 日志页（底部入口 3）—— 当天编辑归 `frontend--field-journal`。
   static const String journal = '/journal';
 
   /// 日志入口的另一面 —— 个人十大任务，归 `frontend--field-personal-top-tasks`。
   ///
-  /// 与 [journal] 互为两面，由面根页眉中的切换动作切换；**不是**第六个顶层入口。
+  /// 与 [journal] 互为两面，由视图页眉入口与面根回落动作切栏/改面驱动；
+  /// 两个动作都不换路由，**不是**第六个顶层入口。该路径保留给深链/刷新。
   static const String journalPersonalTopTasks = '/journal/personal-top-tasks';
 
   /// 日志历史列表子视图（日期倒序、分页）。不预取：只有用户进入才读取。
   static const String journalHistory = '/journal/history';
+
+  /// 下级日志列表子视图（上级查看下级、不含本人）。与历史列表同栏、同为子路由。
+  static const String journalSubordinates = '/journal/subordinates';
 
   /// 日志只读全文子路由。历史列表与首页日志摘要共用它。
   static const String journalHistoryDetail = '/journal/history/:id';

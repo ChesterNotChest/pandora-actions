@@ -41,6 +41,34 @@
         },
         "type": "object"
       },
+      "ApiResponseBoolean": {
+        "properties": {
+          "data": {
+            "type": "boolean"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseCommentView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CommentView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseCompletionRateResponse": {
         "properties": {
           "data": {
@@ -219,6 +247,23 @@
         },
         "type": "object"
       },
+      "ApiResponseListTagView": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            },
+            "type": "array"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseListTaskSummaryResponse": {
         "properties": {
           "data": {
@@ -282,6 +327,20 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultCommentView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultCommentView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultDepartmentSummary": {
         "properties": {
           "data": {
@@ -310,6 +369,20 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultJournalScopeView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultJournalScopeView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultJournalView": {
         "properties": {
           "data": {
@@ -328,6 +401,20 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/PageResultSummary"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultTagView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultTagView"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -398,6 +485,20 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/SessionInfo"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseTagView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TagView"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -519,6 +620,56 @@
         },
         "type": "object"
       },
+      "CommentView": {
+        "properties": {
+          "authorName": {
+            "type": "string"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "commentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CommentWrite": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "targetId": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetType": {
+            "enum": [
+              "TASK",
+              "JOURNAL"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment",
+          "targetType"
+        ],
+        "type": "object"
+      },
       "CompletionRateResponse": {
         "properties": {
           "applicable": {
@@ -569,12 +720,20 @@
       },
       "CreateRequest": {
         "properties": {
-          "age": {
-            "description": "年龄，可空；提供时须为 0–150 的整数",
-            "format": "int32",
-            "maximum": 150,
-            "minimum": 0,
-            "type": "integer"
+          "birthday": {
+            "description": "生日，可空；yyyy-MM-dd，不晚于今天；空串被拒绝",
+            "format": "date",
+            "type": "string"
+          },
+          "email": {
+            "description": "邮箱，可空；须为单个 @ 的地址形状",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "idCard": {
+            "description": "身份证号，可空；18 位，末位可为 X",
+            "maxLength": 18,
+            "type": "string"
           },
           "mbti": {
             "description": "MBTI 十六型之一，可空",
@@ -678,9 +837,9 @@
       },
       "Detail": {
         "properties": {
-          "age": {
-            "format": "int32",
-            "type": "integer"
+          "birthday": {
+            "format": "date",
+            "type": "string"
           },
           "createdAt": {
             "format": "date-time",
@@ -691,6 +850,12 @@
               "$ref": "#/components/schemas/DepartmentSummary"
             },
             "type": "array"
+          },
+          "email": {
+            "type": "string"
+          },
+          "idCard": {
+            "type": "string"
           },
           "mbti": {
             "type": "string"
@@ -896,6 +1061,38 @@
         },
         "type": "object"
       },
+      "JournalScopeView": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "creatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "creatorName": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "positionName": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "JournalView": {
         "properties": {
           "content": {
@@ -912,6 +1109,12 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -968,6 +1171,32 @@
         },
         "type": "object"
       },
+      "PageResultCommentView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CommentView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageResultDepartmentSummary": {
         "properties": {
           "items": {
@@ -1020,6 +1249,32 @@
         },
         "type": "object"
       },
+      "PageResultJournalScopeView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalScopeView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageResultJournalView": {
         "properties": {
           "items": {
@@ -1051,6 +1306,32 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/Summary"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultTagView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TagView"
             },
             "type": "array"
           },
@@ -1249,12 +1530,15 @@
       },
       "SelfUpdateRequest": {
         "properties": {
-          "age": {
-            "description": "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除",
-            "format": "int32",
-            "maximum": 150,
-            "minimum": 0,
-            "type": "integer"
+          "birthday": {
+            "description": "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）",
+            "format": "date",
+            "type": "string"
+          },
+          "email": {
+            "description": "邮箱；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 128,
+            "type": "string"
           },
           "mbti": {
             "description": "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值",
@@ -1264,11 +1548,6 @@
           "phone": {
             "description": "电话号码；空串或纯空白清除，缺省或 null 保留原值",
             "maxLength": 32,
-            "type": "string"
-          },
-          "realName": {
-            "description": "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符",
-            "maxLength": 64,
             "type": "string"
           }
         },
@@ -1291,10 +1570,6 @@
       },
       "Summary": {
         "properties": {
-          "age": {
-            "format": "int32",
-            "type": "integer"
-          },
           "mbti": {
             "type": "string"
           },
@@ -1318,6 +1593,36 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "TagView": {
+        "properties": {
+          "colorTagHex": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "tagId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "TagWrite": {
+        "properties": {
+          "colorTagHex": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "colorTagHex",
+          "content"
+        ],
         "type": "object"
       },
       "TaskAssigneesRequest": {
@@ -1428,6 +1733,12 @@
               "CLOSED"
             ],
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1530,6 +1841,12 @@
               "CLOSED"
             ],
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1606,12 +1923,20 @@
       },
       "UpdateRequest": {
         "properties": {
-          "age": {
-            "description": "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除",
-            "format": "int32",
-            "maximum": 150,
-            "minimum": 0,
-            "type": "integer"
+          "birthday": {
+            "description": "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）",
+            "format": "date",
+            "type": "string"
+          },
+          "email": {
+            "description": "邮箱；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "idCard": {
+            "description": "身份证号；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 18,
+            "type": "string"
           },
           "mbti": {
             "description": "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值",
@@ -1931,6 +2256,154 @@
         ]
       }
     },
+    "/api/comments": {
+      "get": {
+        "operationId": "page_2",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TASK",
+                "JOURNAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultCommentView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "comment-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create_4",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommentView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "comment-controller"
+        ]
+      }
+    },
+    "/api/comments/{commentId}": {
+      "delete": {
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "commentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "comment-controller"
+        ]
+      }
+    },
     "/api/departments": {
       "get": {
         "operationId": "departmentList",
@@ -2193,7 +2666,7 @@
     },
     "/api/goals": {
       "get": {
-        "operationId": "page",
+        "operationId": "page_1",
         "parameters": [
           {
             "in": "header",
@@ -2253,7 +2726,7 @@
         ]
       },
       "post": {
-        "operationId": "create_2",
+        "operationId": "create_3",
         "parameters": [
           {
             "in": "header",
@@ -2474,7 +2947,7 @@
         ]
       },
       "put": {
-        "operationId": "edit_1",
+        "operationId": "edit_2",
         "parameters": [
           {
             "in": "header",
@@ -2571,7 +3044,7 @@
     },
     "/api/journals": {
       "get": {
-        "operationId": "page_1",
+        "operationId": "page_3",
         "parameters": [
           {
             "in": "header",
@@ -2793,6 +3266,82 @@
         ]
       }
     },
+    "/api/journals/subordinates": {
+      "get": {
+        "operationId": "subordinates",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creatorKeyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultJournalScopeView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "journal-controller"
+        ]
+      }
+    },
     "/api/journals/{id}": {
       "get": {
         "operationId": "get",
@@ -2987,6 +3536,400 @@
         ]
       }
     },
+    "/api/tags": {
+      "get": {
+        "operationId": "page",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultTagView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create_2",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTagView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      }
+    },
+    "/api/tags/{tagId}": {
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tagId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      },
+      "put": {
+        "operationId": "edit_1",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tagId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTagView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      }
+    },
+    "/api/targets/{targetType}/{targetId}/tag-editable": {
+      "get": {
+        "operationId": "editable",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TASK",
+                "JOURNAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseBoolean"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      }
+    },
+    "/api/targets/{targetType}/{targetId}/tags": {
+      "get": {
+        "operationId": "selected",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TASK",
+                "JOURNAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTagView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      }
+    },
+    "/api/targets/{targetType}/{targetId}/tags/{tagId}": {
+      "delete": {
+        "operationId": "remove",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TASK",
+                "JOURNAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tagId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTagView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      },
+      "put": {
+        "operationId": "add",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TASK",
+                "JOURNAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tagId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTagView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      }
+    },
     "/api/tasks": {
       "get": {
         "operationId": "list_1",
@@ -3038,6 +3981,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "associatedOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           },
           {

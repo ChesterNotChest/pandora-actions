@@ -182,19 +182,19 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
             onChanged: (String value) => controller.updateDraft(detail: value),
           ),
           const SizedBox(height: AppSpace.formRow),
-          PaperDateField(
+          PaperDateTimeField(
             key: const Key('task-resubmit-start'),
-            label: '开始时间',
-            date: draft.startAt,
+            label: '开始日期与时间',
+            dateTime: draft.startAt,
             enabled: !busy,
             errorText: errors[TaskDraftField.startAt],
             onChanged: (DateTime date) => _selectDate(start: true, date: date),
           ),
           const SizedBox(height: AppSpace.formRow),
-          PaperDateField(
+          PaperDateTimeField(
             key: const Key('task-resubmit-deadline'),
-            label: '截止时间',
-            date: draft.deadline,
+            label: '截止日期与时间',
+            dateTime: draft.deadline,
             enabled: !busy,
             errorText: errors[TaskDraftField.deadline],
             onChanged: (DateTime date) => _selectDate(start: false, date: date),

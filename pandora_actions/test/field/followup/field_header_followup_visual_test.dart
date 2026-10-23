@@ -76,36 +76,12 @@ void main() {
         expect(topAction.top, closeTo(24, 0.5), reason: 'SafeArea 顶部安全区保留');
         expect(topAction.height, 24, reason: '顶部留白为原 48 的一半');
 
-        final Rect visual = tester.getRect(
-          find.byKey(FieldHomePage.createTaskVisualKey),
-        );
-        expect(visual.size, const Size(24, 24));
-        expect(visual.top, greaterThanOrEqualTo(topAction.top - 0.5));
-        expect(visual.bottom, lessThanOrEqualTo(topAction.bottom + 0.5));
-
-        final Finder button = find.byTooltip('新建任务');
-        final Rect hit = tester.getRect(button);
-        expect(hit.width, greaterThanOrEqualTo(48));
-        expect(hit.height, greaterThanOrEqualTo(48));
-
+        // 首页新建入口已撤下：留白仍在，四区紧跟留白，且不再出现加号。
+        expect(find.byTooltip('新建任务'), findsNothing);
         final Rect grid = tester.getRect(find.byType(HomeFourGrid));
-        expect(
-          visual.bottom,
-          lessThanOrEqualTo(grid.top + 0.5),
-          reason: '圆形视觉不覆盖四区内容',
-        );
         expect(grid.top, closeTo(topAction.bottom, 1));
         expect(find.byType(HomeSectionCard), findsNWidgets(4));
-
-        for (final Offset point in <Offset>[
-          hit.topLeft + const Offset(2, 2),
-          hit.bottomRight - const Offset(2, 2),
-          hit.centerLeft + const Offset(2, 0),
-        ]) {
-          await tester.tapAt(point);
-          await tester.pump();
-        }
-        expect(created, 3, reason: '48px 命中区上下边缘均实际可点，而非仅布局尺寸为48');
+        expect(created, 0, reason: '首页不再触发新建任务');
 
         final String path = await captureHomeAuditPng(
           tester,
@@ -115,7 +91,9 @@ void main() {
         debugPrint('FIELD_HEADER_AUDIT $path');
       });
 
-      testWidgets('日志 $token：日期在真实页眉、与切换并置且不溢出', (WidgetTester tester) async {
+      testWidgets('日志 $token：日期在真实页眉且不溢出，不放「个人十大任务」入口', (
+        WidgetTester tester,
+      ) async {
         await _pumpJournalAudit(
           tester,
           viewport: viewport,
@@ -142,9 +120,12 @@ void main() {
         expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
 
         final Finder date = find.byKey(const Key('journal-header-date'));
-        final Finder toggle = find.byTooltip('切换到个人十大任务');
         expect(find.descendant(of: header, matching: date), findsOneWidget);
-        expect(find.descendant(of: header, matching: toggle), findsOneWidget);
+        expect(
+          find.descendant(of: header, matching: find.byTooltip('切换到个人十大任务')),
+          findsNothing,
+          reason: '入口在视图页眉，日志页眉不再提供',
+        );
         expect(
           find.descendant(
             of: find.byKey(const Key('journal-body')),
@@ -155,18 +136,10 @@ void main() {
         );
 
         final Rect dateRect = tester.getRect(date);
-        final Rect toggleRect = tester.getRect(toggle);
-        expect(dateRect.right, lessThanOrEqualTo(toggleRect.left));
-        expect(toggleRect.width, greaterThanOrEqualTo(48));
-        expect(toggleRect.height, greaterThanOrEqualTo(48));
         expect(dateRect.top, greaterThanOrEqualTo(tester.getRect(header).top));
         expect(
           dateRect.bottom,
           lessThanOrEqualTo(tester.getRect(header).bottom),
-        );
-        expect(
-          tester.getRect(toggle).bottom,
-          lessThanOrEqualTo(tester.getRect(header).bottom + 0.5),
         );
         expect(
           tester.getSize(find.byKey(const Key('journal-editor-area'))).height,

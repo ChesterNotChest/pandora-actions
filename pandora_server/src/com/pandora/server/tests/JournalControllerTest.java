@@ -3,7 +3,9 @@ package com.pandora.server.tests;
 import com.pandora.server.controller.JournalController;
 import com.pandora.server.requests.JournalSaveResult;
 import com.pandora.server.requests.JournalSaveResult.GenerationResult;
+import com.pandora.server.requests.JournalScopeView;
 import com.pandora.server.requests.JournalView;
+import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.JournalReader;
 import com.pandora.server.services.JournalService;
@@ -20,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -84,5 +87,23 @@ class JournalControllerTest {
                 .andExpect(jsonPath("$.data.generation.accepted").value(false))
                 .andExpect(jsonPath("$.data.generation.state").value("FAILED"))
                 .andExpect(jsonPath("$.data.generation.code").value("INTERNAL_ERROR"));
+    }
+
+    @Test
+    @DisplayName("下级日志列表：缺省日期与分页交给读取器，响应带创建人姓名与职位")
+    void subordinateListCarriesAuthorFacts() throws Exception {
+        when(permissions.currentActor("Bearer token")).thenReturn(actor);
+        when(journalReader.subordinates(actor, null, null, 0, 20)).thenReturn(new PageResult<>(
+                java.util.List.of(new JournalScopeView(88L, "下属原文", 12L, "张三", "员工", DAY, java.util.List.of())),
+                0, 20, 1, true));
+
+        mockMvc.perform(get("/api/journals/subordinates").header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].id").value(88))
+                .andExpect(jsonPath("$.data.items[0].creatorId").value(12))
+                .andExpect(jsonPath("$.data.items[0].creatorName").value("张三"))
+                .andExpect(jsonPath("$.data.items[0].positionName").value("员工"))
+                .andExpect(jsonPath("$.data.items[0].date").value("2026-10-20"))
+                .andExpect(jsonPath("$.data.total").value(1));
     }
 }

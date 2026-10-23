@@ -10,6 +10,7 @@ import '../domain/journal_entry.dart';
 import '../domain/journal_failure.dart';
 import '../domain/journal_page.dart';
 import '../domain/journal_repository.dart';
+import '../domain/journal_subordinate.dart';
 import '../domain/journal_task_ref.dart';
 import 'journal_content_codec.dart';
 
@@ -24,7 +25,11 @@ import 'journal_content_codec.dart';
 ///
 /// 共享 `BackendApi.invoke` 返回普通 JSON；这里逐层调用生成 DTO 的
 /// `fromJson`，任何形状错误都让读取失败而不是过滤成空。
-class JournalApiRepository implements JournalRepository {
+class JournalApiRepository
+    implements
+        JournalRepository,
+        JournalRewriteRepository,
+        JournalDateRepository {
   JournalApiRepository(
     this.api, {
     DateTime Function()? clock,
@@ -47,10 +52,12 @@ class JournalApiRepository implements JournalRepository {
   int get _creatorId => FieldApiMapping.requireUserId(api);
 
   @override
-  Future<JournalEntry?> loadTodayJournal() async {
+  Future<JournalEntry?> loadTodayJournal() => loadJournalForDate(_today);
+
+  @override
+  Future<JournalEntry?> loadJournalForDate(DateTime businessDate) async {
     try {
-      final DateTime today = _today;
-      final String date = time.dateToApi(today);
+      final String date = time.dateToApi(businessDate);
       final gen.PageResultJournalView page = await _page(
         creatorId: _creatorId,
         start: date,
@@ -118,16 +125,87 @@ class JournalApiRepository implements JournalRepository {
   }
 
   @override
-  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) async {
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
+    required int offset,
+    required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    try {
+      final int pageIndex = FieldApiMapping.pageOfOffset(offset, limit);
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiJournalsSubordinatesGet(
+          authorization: authorization,
+          creatorKeyword: creatorKeyword,
+          start: start == null ? null : time.dateToApi(start),
+          end: end == null ? null : time.dateToApi(end),
+          page: pageIndex,
+          size: limit,
+        ),
+      );
+      final Map<String, dynamic> data = FieldApiMapping.mapOf(
+        raw,
+        'journals/subordinates',
+      );
+      final List<gen.JournalScopeView> items =
+          FieldApiMapping.decodeItems<gen.JournalScopeView>(
+            data,
+            gen.JournalScopeView.fromJson,
+            'journals/subordinates',
+          );
+      return JournalPage<SubordinateJournalSummary>(
+        items: <SubordinateJournalSummary>[
+          for (final gen.JournalScopeView item in items) _subordinate(item),
+        ],
+        hasMore: !FieldApiMapping.lastOf(
+          data['last'],
+          'journals/subordinates.last',
+        ),
+        total: FieldApiMapping.intOrNull(data['total']),
+      );
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) =>
+      saveJournalForDate(_today, draft);
+
+  @override
+  Future<JournalSaveResult> saveJournalForDate(
+    DateTime date,
+    JournalDraft draft,
+  ) async {
     try {
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiJournalsDailyPut(
           authorization: authorization,
           body: gen.JournalWrite(
             creatorId: _creatorId,
-            date: _today,
+            date: date,
             content: JournalContentCodec.encode(draft),
           ),
+        ),
+      );
+      return _saveResult(raw);
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<JournalSaveResult> rewriteJournal(
+    String id,
+    JournalDraft draft,
+  ) async {
+    try {
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiJournalsIdPut(
+          authorization: authorization,
+          id: int.parse(id),
+          body: gen.GoalWrite(content: JournalContentCodec.encode(draft)),
         ),
       );
       return _saveResult(raw);
@@ -217,6 +295,7 @@ class JournalApiRepository implements JournalRepository {
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     return JournalEntry(
+      isOwn: raw.creatorId == _creatorId,
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: time.parseDate(date, field: 'journals[].date'),
       body: decoded.body,
@@ -234,9 +313,29 @@ class JournalApiRepository implements JournalRepository {
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     final String preview = decoded.body;
     return JournalSummary(
+      tags: FieldApiMapping.tagLabels(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: time.parseDate(date, field: 'journals[].date'),
       preview: preview,
+    );
+  }
+
+  /// 下级日志条目：姓名与职位由服务端给出，缺失时留空而不是编造。
+  SubordinateJournalSummary _subordinate(gen.JournalScopeView raw) {
+    final DateTime? date = raw.date;
+    if (date == null) {
+      throw AppFailure.malformedResponse(
+        developerDetail: '日志 ${raw.id} 缺少业务日期。',
+      );
+    }
+    final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
+    return SubordinateJournalSummary(
+      tags: FieldApiMapping.tagLabels(raw.tags),
+      id: FieldApiMapping.idOf(raw.id, 'journals/subordinates[].id'),
+      businessDate: time.parseDate(date, field: 'journals/subordinates[].date'),
+      creatorName: raw.creatorName ?? '',
+      positionName: raw.positionName ?? '',
+      preview: decoded.body,
     );
   }
 
@@ -352,6 +451,7 @@ extension on JournalEntry {
     required JournalReportState state,
     String? message,
   }) => JournalEntry(
+    isOwn: isOwn,
     id: id,
     businessDate: businessDate,
     body: body,

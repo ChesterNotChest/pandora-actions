@@ -6,7 +6,10 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 
+import '../../annotations/tag_labels.dart';
 import '../domain/journal_entry.dart';
+import '../domain/journal_day.dart';
+import '../../../pages/field_journal_page.dart';
 import '../domain/journal_repository.dart';
 import '../journal_navigator.dart';
 import '../journal_repository_scope.dart';
@@ -78,12 +81,42 @@ class _JournalHistoryPageState extends State<JournalHistoryPage> {
     super.dispose();
   }
 
+  Future<void> _openBackfill() async {
+    final DateTime today = JournalBusinessDay.businessDateOf(DateTime.now());
+    final DateTime? date = await showPaperDatePicker(
+      context: context,
+      initialDate: today,
+      firstDate: today.subtract(const Duration(days: 2)),
+      lastDate: today,
+      helpText: '选择日志日期',
+    );
+    if (!mounted || date == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => FieldJournalPage(
+          repository: _repository,
+          businessDate: JournalBusinessDay.dateOnly(date),
+        ),
+      ),
+    );
+    if (mounted) await _history!.refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final JournalHistoryController history = _history!;
     return FieldPageFrame(
       key: const Key('journal-history-frame'),
       header: PageHeader(
+        actions: [
+          if (_repository is JournalDateRepository)
+            HeaderAction(
+              glyph: PaperGlyph.plus,
+              semanticLabel: '补写日志',
+              tooltip: '补写日志',
+              onPressed: _openBackfill,
+            ),
+        ],
         showBack: true,
         onBack: () => _navigator.back(context),
       ),
@@ -191,6 +224,7 @@ class _JournalHistoryPageState extends State<JournalHistoryPage> {
                 ),
               ],
             ),
+            TagLabels(tags: summary.tags),
             if (preview != null && preview.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpace.xxs),
               OverflowText(

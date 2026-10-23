@@ -35,8 +35,8 @@ Future<void> pumpReadPage(
 }
 
 void main() {
-  group('只读全文', () {
-    testWidgets('展示单一正文与引用任务，不提供保存、修改或重写', (WidgetTester tester) async {
+  group('窗口外全文只读', () {
+    testWidgets('窗口外展示单一正文与引用任务，不提供修改入口', (WidgetTester tester) async {
       final FakeJournalRepository repository = FakeJournalRepository(
         todayEntry: sampleEntry(
           id: 'jrn-old',
@@ -53,7 +53,8 @@ void main() {
       expect(find.text('正文'), findsOneWidget);
       expect(find.text('引用任务'), findsOneWidget);
 
-      // 历史不可修改：没有保存、修改或重写入口，也没有可编辑输入框。
+      // 窗口外不可修改：没有保存、修改或重写入口，也没有可编辑输入框。
+      expect(find.text('修改日志'), findsNothing);
       expect(find.text('保存修改'), findsNothing);
       expect(find.text('保存日志'), findsNothing);
       expect(find.text('整篇重写'), findsNothing);
@@ -88,7 +89,7 @@ void main() {
       expect(navigator.calls, contains('back'));
     });
 
-    testWidgets('从首页进入今天的日志同样只读，不覆盖日志页编辑草稿', (WidgetTester tester) async {
+    testWidgets('未接入改写端口时不显示修改入口，不覆盖日志页编辑草稿', (WidgetTester tester) async {
       final RecordingJournalNavigator navigator = RecordingJournalNavigator();
       final FakeJournalRepository repository = FakeJournalRepository(
         todayEntry: sampleEntry(id: 'jrn-today', body: '今天的原文'),
@@ -103,9 +104,10 @@ void main() {
 
       expect(find.textContaining('这是今天的日志'), findsNothing);
       expect(find.text('今天的原文'), findsOneWidget);
+      expect(find.text('修改日志'), findsNothing);
       expect(find.text('保存修改'), findsNothing);
       expect(find.text('整篇重写'), findsNothing);
-      // 只读全文不写任何内容。
+      // 未接入改写端口时不写任何内容。
       expect(repository.saveCount, 0);
 
       final PageHeader header = tester.widget<PageHeader>(

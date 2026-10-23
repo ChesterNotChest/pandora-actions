@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../annotations/annotation_repository.dart';
 import 'journal_day.dart';
 import 'journal_draft.dart';
 import 'journal_task_ref.dart';
@@ -35,7 +36,11 @@ class JournalEntry {
     this.references = const <JournalTaskRef>[],
     this.reportState = JournalReportState.notRequested,
     this.reportMessage,
+    this.isOwn = false,
   });
+
+  /// 是否属于当前登录用户。
+  final bool isOwn;
 
   /// 日志标识（改写当天日志时保持不变，不产生第二条）。
   final String id;
@@ -76,7 +81,9 @@ class JournalEntry {
 /// `preview` 由服务端摘要投影给出；没有就不显示，不由页面推测或编造内容。
 @immutable
 class JournalSummary {
+  final List<TagLabel> tags;
   const JournalSummary({
+    this.tags = const [],
     required this.id,
     required this.businessDate,
     this.preview,

@@ -56,7 +56,7 @@ public interface TaskRepository extends Repository<Task, Long> {
     String FILTER = "FROM Task t WHERE t.disabled = false AND t.status IN :statuses";
 
     /**
-     * 关键词只匹配任务名称与详情，大小写不敏感、按字面子串处理。
+     * 关键词匹配名称、详情或有效关联人的姓名/账号，按字面子串处理。
      *
      * <p>用 {@code LOCATE(LOWER(...))} 而不是 LIKE：用户输入的 {@code %}/{@code _}
      * 不应变成通配符，也不需要额外拼接转义串。该条件与权限/状态/日期条件在同一条
@@ -64,13 +64,30 @@ public interface TaskRepository extends Repository<Task, Long> {
      */
     String KEYWORD_FILTER = " AND (:keyword IS NULL"
             + " OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0"
-            + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0)";
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0"
+            + " OR EXISTS (SELECT tu.id FROM TaskUser tu, User u"
+            + " WHERE tu.taskId = t.id AND tu.disabled = false AND u.id = tu.userId"
+            + " AND u.status = com.pandora.server.schema.AccountStatus.ENABLED"
+            + " AND (LOCATE(LOWER(:keyword), LOWER(u.realName)) > 0"
+            + " OR LOCATE(LOWER(:keyword), LOWER(u.username)) > 0)))";
 
     /** 闭区间交集：任务区间与请求区间有重叠，边界相等算相交。 */
     String RANGE_FILTER = " AND (:rangeStart IS NULL"
             + " OR (t.startTime <= :rangeEnd AND t.endTime >= :rangeStart))";
 
     String KEYWORD_RANGE_FILTER = KEYWORD_FILTER + RANGE_FILTER;
+
+    /**
+     * `associatedOnly` 为 true 时只保留「我是有效关联人」的任务。
+     *
+     * <p>在既有可见范围之上再收窄，因此不会扩大任何人能看到的集合；子查询按
+     * 当前操作者单独取关联，不复用可见范围的「自己或下级」集合，否则会把下属
+     * 参与的任务也算成「我参与」。
+     */
+    String ASSOCIATED_ONLY_FILTER = " AND (:associatedOnly = false"
+            + " OR (t.id IN "
+            + "(SELECT tu2.taskId FROM TaskUser tu2 WHERE tu2.userId = :actorId"
+            + " AND tu2.disabled = false)))";
 
     Task save(Task task);
 
@@ -279,11 +296,13 @@ public interface TaskRepository extends Repository<Task, Long> {
             + KEYWORD_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
-            + "AND tu.disabled = false)) " + ORDER_BY,
+            + "AND tu.disabled = false)) "
+            + ASSOCIATED_ONLY_FILTER + ORDER_BY,
             countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
-                    + "AND tu.disabled = false))")
+                    + "AND tu.disabled = false)) "
+                    + ASSOCIATED_ONLY_FILTER)
     Page<TaskListRow> findSummaryRowsFiltered(
             @Param("statuses") Collection<TaskStatus> statuses,
             @Param("firstStatus") TaskStatus firstStatus,
@@ -293,6 +312,52 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("associatedOnly") boolean associatedOnly,
+            @Param("actorId") Long actorId,
+            Pageable pageable);
+
+    String EXPANDED_KEYWORD_FILTER = " AND (:keyword IS NULL"
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0"
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0"
+            + " OR EXISTS (SELECT tu.id FROM TaskUser tu, User u"
+            + " WHERE tu.taskId = t.id AND tu.disabled = false AND u.id = tu.userId"
+            + " AND u.status = com.pandora.server.schema.AccountStatus.ENABLED"
+            + " AND (LOCATE(LOWER(:keyword), LOWER(u.realName)) > 0"
+            + " OR LOCATE(LOWER(:keyword), LOWER(u.username)) > 0"
+            + " OR u.id IN :searchUserIds)))";
+
+    /** 仅取启用且仍有有效任务关联的人员最小投影，禁止作为 API 响应。 */
+    @Query("SELECT DISTINCT new com.pandora.server.requests.TaskSearchPerson("
+            + "u.id, u.realName, u.username, u.phone) FROM User u"
+            + " WHERE u.status = com.pandora.server.schema.AccountStatus.ENABLED"
+            + " AND EXISTS (SELECT tu.id FROM TaskUser tu, Task t"
+            + " WHERE tu.userId = u.id AND tu.disabled = false AND tu.taskId = t.id AND t.disabled = false)")
+    java.util.List<com.pandora.server.requests.TaskSearchPerson> findSearchPeople();
+
+    @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
+            + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) "
+            + ASSOCIATED_ONLY_FILTER + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false)) "
+                    + ASSOCIATED_ONLY_FILTER)
+    Page<TaskListRow> findSummaryRowsWithPeopleFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("searchUserIds") Collection<Long> searchUserIds,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("associatedOnly") boolean associatedOnly,
+            @Param("actorId") Long actorId,
             Pageable pageable);
 
     /**

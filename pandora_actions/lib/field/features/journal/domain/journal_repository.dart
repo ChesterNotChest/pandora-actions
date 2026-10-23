@@ -4,6 +4,7 @@ import 'journal_draft.dart';
 import 'journal_entry.dart';
 import 'journal_failure.dart';
 import 'journal_page.dart';
+import 'journal_subordinate.dart';
 import 'journal_task_ref.dart';
 
 /// 日志的应用层数据端口（页面自有视图数据，**不是** API DTO，不序列化）。
@@ -13,7 +14,7 @@ import 'journal_task_ref.dart';
 ///
 /// 实现方（后续适配器）必须遵守：
 /// * 每人每天至多一条：`saveTodayJournal` 对当天已有记录做**更新**，不新建第二条；
-/// * 历史只读：不提供任何改写历史日志的方法；
+/// * 近三天已有日志改写通过 [JournalRewriteRepository] 按标识提交；
 /// * 业务日期以东八区服务端判据为准，客户端日期不作为写入判据；
 /// * 原文保存成功后报告生成失败，必须通过 [JournalSaveResult.reportState] 返回，
 ///   不得抛异常，也不得把保存结果改成失败；原文保存失败才抛 [JournalFailure]。
@@ -35,6 +36,18 @@ abstract interface class JournalRepository {
   Future<JournalPage<JournalSummary>> listJournalHistory({
     required int offset,
     required int limit,
+  });
+
+  /// 下级日志：可见范围内排除本人，按业务日期倒序、分页。
+  ///
+  /// 范围由服务端按日志查看准则（自己及下属）判定，客户端**不**自行推断下属，
+  /// 也不把本人日志补进结果。日期缺省为最近十个业务日。
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
+    required int offset,
+    required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
   });
 
   /// 保存当天日志：今天没有则新建、已有则更新同一条。
@@ -104,6 +117,17 @@ class UnavailableJournalRepository implements JournalRepository {
   }) => Future<JournalPage<JournalSummary>>.error(journalBackendUnavailable);
 
   @override
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
+    required int offset,
+    required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
+  }) => Future<JournalPage<SubordinateJournalSummary>>.error(
+    journalBackendUnavailable,
+  );
+
+  @override
   Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) =>
       Future<JournalSaveResult>.error(journalBackendUnavailable);
 
@@ -112,4 +136,18 @@ class UnavailableJournalRepository implements JournalRepository {
     required int offset,
     required int limit,
   }) => Future<JournalPage<JournalTaskRef>>.error(journalBackendUnavailable);
+}
+
+/// 按标识修改已有日志；日期与归属由服务端复核。
+abstract interface class JournalRewriteRepository {
+  Future<JournalSaveResult> rewriteJournal(String id, JournalDraft draft);
+}
+
+/// 近三天日志按指定业务日期读取与保存。
+abstract interface class JournalDateRepository {
+  Future<JournalEntry?> loadJournalForDate(DateTime date);
+  Future<JournalSaveResult> saveJournalForDate(
+    DateTime date,
+    JournalDraft draft,
+  );
 }

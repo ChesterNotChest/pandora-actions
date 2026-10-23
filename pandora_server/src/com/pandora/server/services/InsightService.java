@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -368,7 +369,10 @@ public class InsightService {
 
     private static String buildUserPrompt(User holder, LocalDate reportDate,
                                           ReportJournalContext.Context context, ReportContent existing) {
-        String age = holder.getAge() == null ? "未填写" : holder.getAge() + " 岁";
+        // 年龄不再单独存储：有生日时按报告日推算整天数，没有时如实写未填写。
+        String age = holder.getBirthday() == null
+                ? "未填写"
+                : Math.max(0, ChronoUnit.YEARS.between(holder.getBirthday(), reportDate)) + " 岁";
         String position = holder.getPosition() == null ? "未填写" : holder.getPosition().label();
         String mbti = holder.getMbti() == null || holder.getMbti().isBlank() ? "未填写" : holder.getMbti();
 

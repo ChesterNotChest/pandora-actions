@@ -101,7 +101,9 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
       id: 'u-new-$_idSeed',
       username: draft.username,
       name: draft.name,
-      age: draft.age,
+      idCard: draft.idCard,
+      email: draft.email,
+      birthday: draft.birthday,
       position: draft.position,
       phone: draft.phone,
       mbti: draft.mbti,
@@ -133,11 +135,13 @@ class FakePersonnelRepository implements AdminPersonnelRepository {
     if (index < 0) {
       throw const PersonnelFailure(PersonnelFailureKind.notFound);
     }
-    // 按 Q-117 的真实后端语义模拟：电话/MBTI 留空清除；年龄 null 保留原值。
-    // 不能把 draft.age == null 解释为清空，也不能回落成 0。
+    // 按真实后端语义模拟：电话/邮箱/MBTI 与身份证号留空清除；生日 null 保留原值。
+    // 不能把 draft.birthday == null 解释为清空，也不能回落成 1900-01-01。
     final Personnel updated = records[index].copyWith(
       name: draft.name,
-      age: draft.age,
+      idCard: draft.idCard,
+      email: draft.email,
+      birthday: draft.birthday,
       position: draft.position,
       phone: draft.phone,
       mbti: draft.mbti,
@@ -216,7 +220,9 @@ Personnel testPersonnel({
   String id = 'u-1',
   String username = '',
   String name = '张三',
-  int? age = 30,
+  String idCard = '110101199001011234',
+  String email = 'zhangsan@example.com',
+  DateTime? birthday,
   PositionName position = PositionName.staff,
   String phone = '010-1234 5678',
   MbtiType? mbti,
@@ -226,7 +232,9 @@ Personnel testPersonnel({
     id: id,
     username: username,
     name: name,
-    age: age,
+    idCard: idCard,
+    email: email,
+    birthday: birthday,
     position: position,
     phone: phone,
     mbti: mbti,

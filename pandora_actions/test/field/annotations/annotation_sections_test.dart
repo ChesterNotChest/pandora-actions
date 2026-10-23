@@ -1,0 +1,306 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_sections.dart';
+import 'package:pandora_actions/field/features/annotations/tag_labels.dart';
+
+class FakeAnnotations implements AnnotationRepository {
+  List<TargetComment> rows = [];
+  List<TagLabel> chosen = [];
+  bool canEdit = true, failRead = false, uncertainPublish = false;
+  int writes = 0, deletions = 0;
+  @override
+  Future<AnnotationPage<TargetComment>> comments(
+    AnnotationTarget type,
+    int id,
+    int page,
+  ) async {
+    if (failRead) throw AppFailure.network();
+    return AnnotationPage(rows, true);
+  }
+
+  @override
+  Future<TargetComment> publish(
+    AnnotationTarget type,
+    int id,
+    String body,
+  ) async {
+    writes++;
+    if (uncertainPublish) throw AppFailure.network();
+    final row = TargetComment(
+      id: 1,
+      body: body,
+      author: '本人',
+      createdAt: DateTime.utc(2026, 10, 22),
+      canDelete: true,
+    );
+    rows = [...rows, row];
+    return row;
+  }
+
+  @override
+  Future<void> deleteComment(int id) async {
+    deletions++;
+    rows = rows.where((c) => c.id != id).toList();
+  }
+
+  @override
+  Future<List<TagLabel>> selected(AnnotationTarget type, int id) async =>
+      chosen;
+  @override
+  Future<bool> editable(AnnotationTarget type, int id) async => canEdit;
+  @override
+  Future<AnnotationPage<TagLabel>> tags(int page) async => const AnnotationPage(
+    [TagLabel(1, 'A', '#112233'), TagLabel(2, 'B', '#445566')],
+    true,
+  );
+  @override
+  Future<List<TagLabel>> mark(
+    AnnotationTarget type,
+    int id,
+    int tag,
+    bool add,
+  ) async {
+    if (add) {
+      chosen = [...chosen, TagLabel(tag, tag == 1 ? 'A' : 'B', '#112233')];
+    } else {
+      chosen = chosen.where((t) => t.id != tag).toList();
+    }
+    return chosen;
+  }
+
+  @override
+  Future<TagLabel> saveTag(int? id, String name, String hex) async =>
+      TagLabel(id ?? 3, name, hex);
+  @override
+  Future<void> deleteTag(int id) async {}
+}
+
+class _PendingAnnotations extends FakeAnnotations {
+  final pending = Completer<TargetComment>();
+  @override
+  Future<TargetComment> publish(AnnotationTarget type, int id, String body) {
+    writes++;
+    return pending.future;
+  }
+}
+
+Widget host(Widget child) => MaterialApp(
+  home: Scaffold(body: SingleChildScrollView(child: child)),
+);
+
+void main() {
+  testWidgets('无标签只读日志显示暂无标签且没有编辑入口', (tester) async {
+    final repo = FakeAnnotations()..canEdit = false;
+    await tester.pumpWidget(
+      host(
+        TargetTagSection(
+          type: AnnotationTarget.journal,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('暂无标签'), findsOneWidget);
+    expect(find.text('选择标签'), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('超过旧2000上限的评论仍可正常发表', (tester) async {
+    final repo = FakeAnnotations();
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.task,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final body = List.filled(2001, 'a').join();
+    await tester.enterText(find.byType(TextField), body);
+    await tester.pump();
+    await tester.ensureVisible(find.text('发表评论'));
+    await tester.tap(find.text('发表评论'));
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(repo.rows.single.body, body);
+  });
+  testWidgets('提交在途禁止再次发表或编辑输入', (tester) async {
+    final repo = _PendingAnnotations();
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.task,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '只发送一次');
+    await tester.pump();
+    await tester.tap(find.text('发表评论'));
+    await tester.pump();
+    expect(repo.writes, 1);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, '提交中…'))
+          .onPressed,
+      isNull,
+    );
+    repo.pending.complete(
+      TargetComment(
+        id: 9,
+        body: '只发送一次',
+        author: '本人',
+        createdAt: DateTime.utc(2026),
+        canDelete: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(find.text('已发表'), findsOneWidget);
+  });
+  testWidgets('发布成功但刷新失败仍展示已发表，输入已清除且不自动重发', (tester) async {
+    final repo = FakeAnnotations();
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.task,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '保存评论');
+    await tester.pump();
+    repo.failRead = true;
+    await tester.tap(find.text('发表评论'));
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(find.text('已发表'), findsOneWidget);
+    expect(find.text('保存评论'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
+  testWidgets('结果未知保留输入并提示核对，不自动重发', (tester) async {
+    final repo = FakeAnnotations()..uncertainPublish = true;
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.journal,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '保留草稿');
+    await tester.pump();
+    await tester.tap(find.text('发表评论'));
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(find.text('发送结果未确认，请先刷新评论核对。'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '保留草稿',
+    );
+  });
+  testWidgets('他人评论没有删除入口', (tester) async {
+    final repo = FakeAnnotations()
+      ..rows = [
+        TargetComment(
+          id: 1,
+          body: '他人评论',
+          author: '同事',
+          createdAt: DateTime.utc(2026),
+          canDelete: false,
+        ),
+      ];
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.task,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('他人评论'), findsOneWidget);
+    expect(find.text('删除评论'), findsNothing);
+  });
+  testWidgets('无编辑资格时仅展示标签，保持服务端顺序', (tester) async {
+    final repo = FakeAnnotations()
+      ..canEdit = false
+      ..chosen = const [
+        TagLabel(2, 'B', '#445566'),
+        TagLabel(1, 'A', '#112233'),
+      ];
+    await tester.pumpWidget(
+      host(
+        TargetTagSection(
+          type: AnnotationTarget.journal,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('选择标签'), findsNothing);
+    final labels = tester
+        .widgetList<TagLabels>(find.byType(TagLabels))
+        .toList();
+    expect(labels.expand((label) => label.tags).map((tag) => tag.content), [
+      'B',
+      'A',
+    ]);
+    expect(find.byTooltip('移除标签 B'), findsNothing);
+    expect(find.byTooltip('移除标签 A'), findsNothing);
+  });
+  testWidgets('连续选择多标签，移除首个再添加时排在末尾', (tester) async {
+    final repo = FakeAnnotations();
+    await tester.pumpWidget(
+      host(
+        TargetTagSection(
+          type: AnnotationTarget.task,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> choose(String name) async {
+      await tester.tap(find.text('选择标签'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, name));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('A');
+    await choose('B');
+    expect(repo.chosen.map((t) => t.id), [1, 2]);
+    await tester.tap(find.byTooltip('移除标签 A'));
+    await tester.pumpAndSettle();
+    expect(repo.chosen.map((t) => t.id), [2]);
+    await choose('A');
+    final labels = tester
+        .widgetList<TagLabels>(find.byType(TagLabels))
+        .toList();
+    expect(labels.expand((label) => label.tags).map((tag) => tag.content), [
+      'B',
+      'A',
+    ]);
+    expect(repo.writes, 0);
+  });
+}

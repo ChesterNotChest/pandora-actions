@@ -12,9 +12,10 @@ import 'package:pandora_actions/field/navigation/journal_face.dart';
 /// widget 测试里返回 `null`，页面据此如实报告动作不可用（或注入测试替身），
 /// 不静默失败。
 ///
-/// **这里只放已经真实接线、且有调用方的动作**：构造参数全部必填，
-/// 不存在「默认值一调用就抛未实现」的占位动作——那种占位会让页面看起来有路可走，
-/// 实际一按就崩。
+/// **除可选的 [openTaskReviews] 外，这里只放已经真实接线、且有调用方的动作**：
+/// 必填参数不存在「默认值一调用就抛未实现」的占位动作——那种占位会让页面看起来
+/// 有路可走，实际一按就崩。[openTaskReviews] 由外壳在具备待审核入口时注入；
+/// 未注入时首页铃铛保持禁用，不绑定不存在或仅作占位的路由。
 ///
 /// 「我的」的修改信息 / 修改密码**不在**本类：它们是 `frontend--field-profile`
 /// 页面内部的分区（由该页自己切换呈现），同时已登记为可深链的真实路由
@@ -28,7 +29,13 @@ class FieldPageActions {
     required this.setJournalFace,
     required this.goToBranch,
     this.openTaskCreate,
+    this.openTaskReviews,
+    this.openJournalPersonalTopTasks,
   });
+
+  /// 打开待审核任务入口。由外壳在具备该入口时注入；未注入时首页铃铛禁用。
+  /// 本分支不绑定审核队列路由或后端接口。
+  final Future<void> Function()? openTaskReviews;
 
   /// 打开任务完整详情（`/task/:id`）。
   final void Function(String taskId) openTaskDetail;
@@ -41,6 +48,14 @@ class FieldPageActions {
 
   /// 切换日志入口的两个面；不重建另一面，保留其未保存内容。
   final void Function(JournalFace face) setJournalFace;
+
+  /// 打开「个人十大任务」面。
+  ///
+  /// 该面的**入口**在视图页眉：动作切换到日志栏并显示对应面，**不换路由**。
+  /// 日志栏仍保留同一个 [JournalFacesHost]，因此两面已填的草稿、滚动位置与
+  /// 已加载数据都留在原 State 中；十大任务编辑后切到日志再返回不会丢草稿。
+  /// 仅独立 widget 测试可省略。
+  final void Function()? openJournalPersonalTopTasks;
 
   /// 切换到某个底部栏。
   final void Function(FieldBranch branch) goToBranch;

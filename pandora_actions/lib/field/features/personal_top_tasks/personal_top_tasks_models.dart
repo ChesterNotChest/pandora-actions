@@ -20,10 +20,12 @@ class PersonalTopTaskSummary {
     required this.title,
     this.status,
     this.statusLabel,
+    this.tagColorHex,
   });
 
   /// 任务标识。详情跳转与顺序持久化都以它为准，不用标题代替。
   final String taskId;
+  final String? tagColorHex;
 
   /// 任务标题。展示、无障碍名称与详情跳转入口都用它。
   final String title;
@@ -59,11 +61,13 @@ class PersonalTopTaskSummary {
         other.taskId == taskId &&
         other.title == title &&
         other.status == status &&
-        other.statusLabel == statusLabel;
+        other.statusLabel == statusLabel &&
+        other.tagColorHex == tagColorHex;
   }
 
   @override
-  int get hashCode => Object.hash(taskId, title, status, statusLabel);
+  int get hashCode =>
+      Object.hash(taskId, title, status, statusLabel, tagColorHex);
 
   @override
   String toString() => 'PersonalTopTaskSummary($taskId, $title)';

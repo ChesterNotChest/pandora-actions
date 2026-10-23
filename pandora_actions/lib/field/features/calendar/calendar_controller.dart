@@ -262,7 +262,7 @@ class CalendarController extends ChangeNotifier {
     unawaited(ensureLoaded());
   }
 
-  /// 月视图点日期 / 省略号 / 任务行 → 进入该日期所在**周**（不直接进任务详情）。
+  /// 月视图点日期 / `+n` 提示 / 任务行 → 进入该日期所在**周**（不直接进任务详情）。
   void openWeekFor(DateTime day) {
     final DateTime value = CalendarDateMath.dateOnly(day);
     _weekStart = CalendarDateMath.startOfWeek(value);

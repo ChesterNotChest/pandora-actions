@@ -24,7 +24,7 @@ class FakeAdminSessionPort implements AdminSessionPort, AdminLogoutPort {
 
   final ValueNotifier<AdminSessionSnapshot> _snapshot;
 
-  /// 管理端登录态（本规格要求：降级时被清除）。
+  /// 管理端登录态（本规格要求：只在服务端拒绝准入时被清除）。
   bool adminSessionActive;
 
   /// 员工端会话（本规格要求：不因管理端降级而退出）。
@@ -121,7 +121,6 @@ AdminPageBindings shellTestBindings() {
     organization: (context, state) => const ShellTestPage(label: '测试页面：组织'),
     goals: (context, state) => const ShellTestPage(label: '测试页面：目标'),
     goalArchive: (context, state) => const ShellTestPage(label: '测试页面：归档目标'),
-    tasks: (context, state) => const ShellTestPage(label: '测试页面：任务'),
     system: (context, state) => const ShellTestPage(label: '测试页面：系统'),
   );
 }

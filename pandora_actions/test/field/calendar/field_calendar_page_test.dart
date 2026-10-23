@@ -131,10 +131,37 @@ void main() {
 
       await disposeCalendarPage(tester);
     });
+
+    testWidgets('点击相邻月份的日期格也进入该日期所在周', (WidgetTester tester) async {
+      // 2026-09 的网格从 8 月 31 日铺到 10 月 4 日，10 月 1 日属于「相邻月份日期格」。
+      final DateTime outside = dayIn(
+        monthStart,
+        1,
+      ).add(const Duration(days: 30));
+      final FakeCalendarRepository repository = FakeCalendarRepository();
+      await pumpCalendarPage(
+        tester,
+        repository: repository,
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(outside)));
+      await settle(tester);
+
+      final List<DateTime> week = CalendarDateMath.weekDays(outside);
+      expect(week.first, DateTime.utc(2026, 9, 28));
+      expect(week.last, DateTime.utc(2026, 10, 4));
+      for (final DateTime day in week) {
+        expect(find.byKey(CalendarKeys.weekDayHeader(day)), findsOneWidget);
+      }
+      expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);
+
+      await disposeCalendarPage(tester);
+    });
   });
 
   group('月格最多三个任务行并可进入所在周', () {
-    testWidgets('三条以内显示任务行且没有省略号提示', (WidgetTester tester) async {
+    testWidgets('三条以内显示任务行且没有 `+n` 提示', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       final FakeCalendarRepository repository = FakeCalendarRepository(
         <CalendarTask>[
@@ -158,7 +185,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('五条任务显示前三条与省略号提示，且不写 +n 计数', (WidgetTester tester) async {
+    testWidgets('五条任务显示前三条，并以 +2 提示未显示的条数', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       final FakeCalendarRepository repository = FakeCalendarRepository(
         <CalendarTask>[
@@ -180,13 +207,13 @@ void main() {
         expect(find.byKey(CalendarKeys.monthTaskRow(id, day)), findsNothing);
       }
       expect(find.byKey(CalendarKeys.hiddenHint(day)), findsOneWidget);
-      expect(find.text('+2'), findsNothing);
-      expect(find.textContaining('+'), findsNothing);
+      // 未显示的 2 条写成 +2，不再是省略号。
+      expect(find.text('+2'), findsOneWidget);
 
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('点击日期格、省略号与任务行都进入同一个周视图，任务行不直接进详情', (
+    testWidgets('点击日期格、`+n` 提示与任务行都进入同一个周视图，任务行不直接进详情', (
       WidgetTester tester,
     ) async {
       final DateTime day = dayIn(monthStart, 10);
@@ -429,89 +456,24 @@ void main() {
     });
   });
 
-  group('周视图：不重叠者合行、重叠者分层、条内名称可读', () {
-    testWidgets('互不重叠的两条排在同一行，按起始日期从左到右', (WidgetTester tester) async {
-      final DateTime day = dayIn(monthStart, 10);
-      final DateTime later = CalendarDateMath.addDays(day, 2);
-      final FakeCalendarRepository repository = FakeCalendarRepository(
-        <CalendarTask>[task('a', '先开始', day), task('b', '后开始', later)],
-      );
-      await pumpCalendarPage(
-        tester,
-        repository: repository,
-        recorder: RecordingPageActions(),
-      );
-
-      await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
-      await settle(tester);
-
-      final Rect first = tester.getRect(find.byKey(CalendarKeys.weekBar('a')));
-      final Rect second = tester.getRect(find.byKey(CalendarKeys.weekBar('b')));
-
-      expect(first.top, second.top, reason: '不重叠的条合并到同一行');
-      expect(first.left, lessThan(second.left), reason: '按起始日期从左到右');
-
-      await disposeCalendarPage(tester);
-    });
-
-    testWidgets('重叠的跨天条向下分行、绝不互相覆盖，条高与字号仍可读', (WidgetTester tester) async {
-      final DateTime day = dayIn(monthStart, 10);
-      final FakeCalendarRepository repository = FakeCalendarRepository(
-        <CalendarTask>[
-          task('long', '长任务', day, end: CalendarDateMath.addDays(day, 2)),
-          task(
-            'short',
-            '短任务',
-            CalendarDateMath.addDays(day, 1),
-            end: CalendarDateMath.addDays(day, 2),
-          ),
-        ],
-      );
-      await pumpCalendarPage(
-        tester,
-        repository: repository,
-        recorder: RecordingPageActions(),
-      );
-
-      await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
-      await settle(tester);
-
-      final Rect longBar = tester.getRect(
-        find.byKey(CalendarKeys.weekBar('long')),
-      );
-      final Rect shortBar = tester.getRect(
-        find.byKey(CalendarKeys.weekBar('short')),
-      );
-
-      // 重叠任务向下分到不同行，绝不叠加覆盖。
-      expect(shortBar.top, greaterThan(longBar.top));
-      expect(longBar.overlaps(shortBar), isFalse);
-      expect(longBar.height, greaterThanOrEqualTo(28));
-      expect(shortBar.height, greaterThanOrEqualTo(28));
-      // 横向长度只由覆盖日期决定：跨度大的条更长。
-      expect(longBar.width, greaterThan(shortBar.width));
-
-      // 条内只显示任务名称；状态不进条内文字。
-      final Text name = tester.widget<Text>(
-        find
-            .descendant(
-              of: find.byKey(CalendarKeys.weekBar('short')),
-              matching: find.text('短任务'),
-            )
-            .first,
-      );
-      expect(name.style?.fontSize, AppDims.denseSize);
-      expect(find.text('短任务 · 进行中'), findsNothing);
-
-      await disposeCalendarPage(tester);
-    });
-
-    testWidgets('任务条使用低饱和半透明底色与细边界，不是高饱和实心块', (WidgetTester tester) async {
+  group('周视图：按真实时刻定位且重叠并排', () {
+    testWidgets('同一天不重叠的两条复用横向位置，按真实时刻上下排列', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       await pumpCalendarPage(
         tester,
         repository: FakeCalendarRepository(<CalendarTask>[
-          task('a', '任务', day),
+          task(
+            'a',
+            '先开始',
+            DateTime.utc(day.year, day.month, day.day, 9),
+            end: DateTime.utc(day.year, day.month, day.day, 9, 30),
+          ),
+          task(
+            'b',
+            '后开始',
+            DateTime.utc(day.year, day.month, day.day, 10),
+            end: DateTime.utc(day.year, day.month, day.day, 10, 30),
+          ),
         ]),
         recorder: RecordingPageActions(),
       );
@@ -519,19 +481,284 @@ void main() {
       await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
       await settle(tester);
 
-      final DecoratedBox bar = tester.widget<DecoratedBox>(
+      final Rect first = tester.getRect(
+        find.byKey(CalendarKeys.weekSegment('a', day)),
+      );
+      final Rect second = tester.getRect(
+        find.byKey(CalendarKeys.weekSegment('b', day)),
+      );
+
+      expect(first.left, second.left, reason: '不重叠的任务复用同一横向位置');
+      expect(first.top, lessThan(second.top), reason: '按真实开始时刻从上到下');
+      expect(first.width, closeTo(second.width, 0.5));
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('重叠任务按真实冲突段显示 +2 全宽块，不与普通块并排', (WidgetTester tester) async {
+      final DateTime day = dayIn(monthStart, 10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          task(
+            'long',
+            '长任务',
+            DateTime.utc(day.year, day.month, day.day, 9),
+            end: DateTime.utc(day.year, day.month, day.day, 10, 30),
+          ),
+          task(
+            'short',
+            '短任务',
+            DateTime.utc(day.year, day.month, day.day, 9, 30),
+            end: DateTime.utc(day.year, day.month, day.day, 11),
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
+      await settle(tester);
+
+      final Finder marker = find.byKey(
+        CalendarKeys.weekOverlapBlock(day, 9 * 60 + 30),
+      );
+      expect(marker, findsOneWidget);
+      expect(
+        find.descendant(of: marker, matching: find.text('+2')),
+        findsOneWidget,
+      );
+      final Rect longBlock = tester.getRect(
+        find.byKey(CalendarKeys.weekTaskPiece('long', day, 9 * 60)),
+      );
+      final Rect shortBlock = tester.getRect(
+        find.byKey(CalendarKeys.weekTaskPiece('short', day, 10 * 60 + 30)),
+      );
+      final Rect markerRect = tester.getRect(marker);
+      final Rect column = tester.getRect(
+        find.byKey(CalendarKeys.weekDayColumn(day)),
+      );
+
+      expect(longBlock.width, closeTo(column.width - 1, 2));
+      expect(shortBlock.width, closeTo(column.width - 1, 2));
+      expect(markerRect.width, closeTo(column.width - 1, 2));
+      expect(longBlock.left, closeTo(markerRect.left, 0.5));
+      expect(shortBlock.left, closeTo(markerRect.left, 0.5));
+      expect(longBlock.height, closeTo(markerRect.height / 2, 0.5));
+      expect(longBlock.bottom, closeTo(markerRect.top, 0.5));
+      expect(markerRect.bottom, closeTo(shortBlock.top, 0.5));
+      expect(shortBlock.height, greaterThanOrEqualTo(28));
+
+      // 块内只显示任务名称；状态不进块内文字。
+      final Text name = tester.widget<Text>(
         find
             .descendant(
-              of: find.byKey(CalendarKeys.weekBar('a')),
+              of: find.byKey(
+                CalendarKeys.weekTaskPiece('short', day, 10 * 60 + 30),
+              ),
+              matching: find.text('短任务'),
+            )
+            .first,
+      );
+      expect(name.style?.fontSize, 12);
+      expect(find.text('短任务 · 进行中'), findsNothing);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('任务块使用低饱和半透明浅色矩形且无边框圆角', (WidgetTester tester) async {
+      final DateTime day = dayIn(monthStart, 10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          task(
+            'a',
+            '任务',
+            DateTime.utc(day.year, day.month, day.day, 9),
+            end: DateTime.utc(day.year, day.month, day.day, 10),
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
+      await settle(tester);
+
+      final DecoratedBox block = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byKey(CalendarKeys.weekSegment('a', day)),
               matching: find.byType(DecoratedBox),
             )
             .first,
       );
-      final BoxDecoration decoration = bar.decoration as BoxDecoration;
+      final BoxDecoration decoration = block.decoration as BoxDecoration;
 
       expect(decoration.color, AppColors.light.taskTint(TaskStatus.ongoing));
       expect(decoration.color, isNot(AppPalette.skyLight));
-      expect(decoration.border, isNotNull, reason: '重叠时仍能分辨上下两条');
+      expect(decoration.border, isNull, reason: '泳道块只用浅色矩形填充');
+      expect(decoration.borderRadius, isNull, reason: '泳道块不引用通用圆角');
+
+      await disposeCalendarPage(tester);
+    });
+  });
+
+  group('周视图：七列二十四小时时间网格', () {
+    testWidgets('weekGrid_positionsByBusinessMinute', (
+      WidgetTester tester,
+    ) async {
+      final DateTime day = dayIn(monthStart, 10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          task(
+            'early',
+            '九点开始',
+            DateTime.utc(2026, 9, 10, 9),
+            end: DateTime.utc(2026, 9, 10, 9, 10),
+          ),
+          task(
+            'offset',
+            '九点十五开始',
+            DateTime.utc(2026, 9, 10, 9, 15),
+            end: DateTime.utc(2026, 9, 10, 9, 45),
+          ),
+          task(
+            'later',
+            '十点开始',
+            DateTime.utc(2026, 9, 10, 10),
+            end: DateTime.utc(2026, 9, 10, 10, 30),
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
+      await settle(tester);
+
+      final Rect early = tester.getRect(
+        find.byKey(CalendarKeys.weekBar('early')),
+      );
+      final Rect offset = tester.getRect(
+        find.byKey(CalendarKeys.weekBar('offset')),
+      );
+      final Rect later = tester.getRect(
+        find.byKey(CalendarKeys.weekBar('later')),
+      );
+
+      final double oneHour = later.top - early.top;
+      final double quarterHour = offset.top - early.top;
+      expect(oneHour, greaterThan(0));
+      expect(
+        quarterHour,
+        closeTo(oneHour / 4, 1.5),
+        reason: '09:15 必须落在 09:00 与 10:00 之间四分之一处，而不是整点或整日吸附',
+      );
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_overlapUsesPlus2', (WidgetTester tester) async {
+      final DateTime day = dayIn(monthStart, 10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          task(
+            'first',
+            '第一段',
+            DateTime.utc(2026, 9, 10, 9),
+            end: DateTime.utc(2026, 9, 10, 10, 30),
+          ),
+          task(
+            'second',
+            '第二段',
+            DateTime.utc(2026, 9, 10, 9, 30),
+            end: DateTime.utc(2026, 9, 10, 11),
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
+      await settle(tester);
+
+      final Finder marker = find.byKey(
+        CalendarKeys.weekOverlapBlock(day, 9 * 60 + 30),
+      );
+      expect(marker, findsOneWidget);
+      expect(
+        find.descendant(of: marker, matching: find.text('+2')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(CalendarKeys.weekTaskPiece('first', day, 9 * 60)),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(CalendarKeys.weekTaskPiece('second', day, 10 * 60 + 30)),
+        findsOneWidget,
+      );
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_splitsCrossDayAtBusinessMidnight', (
+      WidgetTester tester,
+    ) async {
+      final DateTime monday = DateTime.utc(2026, 9, 14);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          task(
+            'cross',
+            '跨日任务',
+            DateTime.utc(2026, 9, 14, 20),
+            end: DateTime.utc(2026, 9, 15, 9, 30),
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(monday)));
+      await settle(tester);
+
+      expect(find.text('跨日任务'), findsNWidgets(2), reason: '跨日任务必须在周一、周二各画一个片段');
+      expect(find.byKey(CalendarKeys.weekBar('cross')), findsOneWidget);
+
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_endAtMidnight_hasNoNextDaySegment', (
+      WidgetTester tester,
+    ) async {
+      final DateTime monday = DateTime.utc(2026, 9, 14);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          task(
+            'night',
+            '午夜结束',
+            DateTime.utc(2026, 9, 14, 23),
+            end: DateTime.utc(2026, 9, 15),
+          ),
+        ]),
+        recorder: RecordingPageActions(),
+      );
+
+      await tester.tap(find.byKey(CalendarKeys.dayCell(monday)));
+      await settle(tester);
+
+      expect(find.text('午夜结束'), findsOneWidget);
+      final double columnWidth = tester
+          .getSize(find.byKey(CalendarKeys.weekDayHeader(monday)))
+          .width;
+      final double barWidth = tester
+          .getSize(find.byKey(CalendarKeys.weekBar('night')))
+          .width;
+      expect(
+        barWidth,
+        lessThanOrEqualTo(columnWidth * 1.15),
+        reason: '结束于午夜的片段只占周一列，不在周二生成零长度片段',
+      );
 
       await disposeCalendarPage(tester);
     });
@@ -574,12 +801,17 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('周视图不新增小时槽、具体时刻或全天区', (WidgetTester tester) async {
+    testWidgets('周视图使用二十四小时时间轴且无整日片段不显示全天区', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       await pumpCalendarPage(
         tester,
         repository: FakeCalendarRepository(<CalendarTask>[
-          task('a', '任务', day),
+          task(
+            'a',
+            '任务',
+            DateTime.utc(day.year, day.month, day.day, 9, 15),
+            end: DateTime.utc(day.year, day.month, day.day, 10, 45),
+          ),
         ]),
         recorder: RecordingPageActions(),
       );
@@ -587,14 +819,17 @@ void main() {
       await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
       await settle(tester);
 
-      for (final String forbidden in <String>[
-        '全天',
-        '00:00',
-        '09:00',
-        '12:00',
-      ]) {
-        expect(find.textContaining(forbidden), findsNothing);
+      expect(find.byKey(CalendarKeys.weekHourRuler), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekGrid), findsOneWidget);
+      expect(find.byKey(CalendarKeys.weekAllDayBand), findsNothing);
+      final Finder ruler = find.byKey(CalendarKeys.weekHourRuler);
+      for (final String hour in <String>['00', '09', '12', '23']) {
+        expect(
+          find.descendant(of: ruler, matching: find.text(hour)),
+          findsOneWidget,
+        );
       }
+      expect(find.textContaining('全天'), findsNothing);
 
       await disposeCalendarPage(tester);
     });
@@ -698,7 +933,12 @@ void main() {
       await pumpCalendarPage(
         tester,
         repository: FakeCalendarRepository(<CalendarTask>[
-          task('a', '周里的任务', day),
+          task(
+            'a',
+            '周里的任务',
+            DateTime.utc(day.year, day.month, day.day, 9),
+            end: DateTime.utc(day.year, day.month, day.day, 10),
+          ),
         ]),
         recorder: recorder,
       );

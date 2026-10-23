@@ -102,6 +102,7 @@ class PersonalTopTaskRow extends StatelessWidget {
       ],
     ];
     return PaperCard(
+      color: AppTheme.colors(context).tagTint(task.tagColorHex),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.sm,
         vertical: AppSpace.xxs,

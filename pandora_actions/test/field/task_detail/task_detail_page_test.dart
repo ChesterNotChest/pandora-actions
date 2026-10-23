@@ -22,12 +22,26 @@ Future<void> drainSnackBar(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _stepTimeWheel(WidgetTester tester, String part, int steps) async {
+  final rect = tester.getRect(find.byKey(Key('paper-date-time-picker-$part')));
+  for (int i = 0; i < steps.abs(); i++) {
+    await tester.tapAt(
+      Offset(rect.center.dx, steps > 0 ? rect.bottom - 4 : rect.top + 4),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
 Future<void> _chooseDay(WidgetTester tester, int day) async {
-  final Finder dialog = find.byType(DatePickerDialog);
+  final Finder dialog = find.byKey(const Key('paper-date-time-picker'));
   expect(dialog, findsOneWidget);
   final Finder dayCell = find.descendant(
     of: dialog,
-    matching: find.text('$day'),
+    matching: find.byKey(
+      Key(
+        'paper-date-time-picker-day-2026-09-${day.toString().padLeft(2, '0')}',
+      ),
+    ),
   );
   expect(dayCell, findsOneWidget);
   await tester.tap(dayCell);
@@ -42,7 +56,7 @@ Future<void> _openDateField(WidgetTester tester, Key key) async {
   await tester.pump();
   await tester.tap(field);
   await tester.pumpAndSettle();
-  final Finder dialog = find.byType(DatePickerDialog);
+  final Finder dialog = find.byKey(const Key('paper-date-time-picker'));
   expect(dialog, findsOneWidget);
   expect(
     find.descendant(of: dialog, matching: find.text('2026年9月')),
@@ -99,12 +113,93 @@ Future<void> pumpPage(
 }
 
 void main() {
+  for (final status in [TaskStatus.ongoing, TaskStatus.rejected]) {
+    testWidgets('编辑与重提可修改完整时分、取消保留原值 $status', (tester) async {
+      final repo = FakeTaskDetailRepository(
+        view: buildView(
+          status: status,
+          startAt: DateTime(2026, 9, 1, 9, 15),
+          deadline: DateTime(2026, 9, 1, 18, 45),
+        ),
+      );
+      await pumpPage(tester, repository: repo);
+      await tester.tap(
+        find.text(status == TaskStatus.rejected ? '修改并重新提交' : '编辑任务'),
+      );
+      await tester.pumpAndSettle();
+      await _openDateField(tester, const Key('task-resubmit-start'));
+      await _stepTimeWheel(tester, 'hour', 1);
+      await _stepTimeWheel(tester, 'minute', 1);
+      await tester.tap(find.byKey(const Key('paper-date-time-picker-cancel')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('task-resubmit-start')),
+          matching: find.text('2026.09.01 周二 09:15'),
+        ),
+        findsOneWidget,
+      );
+      await _openDateField(tester, const Key('task-resubmit-start'));
+      await _stepTimeWheel(tester, 'hour', 1);
+      await _stepTimeWheel(tester, 'minute', 1);
+      await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text('2026.09.01 周二 10:16'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('task-resubmit-deadline')),
+          matching: find.text('2026.09.01 周二 18:45'),
+        ),
+        findsOneWidget,
+      );
+      await _openDateField(tester, const Key('task-resubmit-deadline'));
+      await _stepTimeWheel(tester, 'hour', -1);
+      await _stepTimeWheel(tester, 'minute', -1);
+      await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, [
+        'load',
+        status == TaskStatus.rejected ? 'resubmit' : 'edit',
+      ]);
+      expect(repo.lastDraft!.startAt, DateTime(2026, 9, 1, 10, 16));
+      expect(repo.lastDraft!.deadline, DateTime(2026, 9, 1, 17, 44));
+      await drainSnackBar(tester);
+    });
+    testWidgets('编辑与重提按分钟拦截逆序 $status', (tester) async {
+      final repo = FakeTaskDetailRepository(
+        view: buildView(
+          status: status,
+          startAt: DateTime(2026, 9, 1, 10, 30),
+          deadline: DateTime(2026, 9, 1, 10, 30),
+        ),
+      );
+      await pumpPage(tester, repository: repo);
+      await tester.tap(
+        find.text(status == TaskStatus.rejected ? '修改并重新提交' : '编辑任务'),
+      );
+      await tester.pumpAndSettle();
+      await _openDateField(tester, const Key('task-resubmit-deadline'));
+      await _stepTimeWheel(tester, 'minute', -1);
+      await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+      expect(find.text('截止时间不能早于开始时间'), findsOneWidget);
+      expect(repo.calls, ['load']);
+    });
+  }
+
   group('可见属性（Requirement 1）', () {
     testWidgets('名称、进度、详情、关联人、截止时间在场；不出现优先级/紧急程度/职称/百分比', (
       WidgetTester tester,
     ) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
-        view: buildView(),
+        view: buildView(
+          startAt: DateTime(2026, 9, 1, 9, 30),
+          deadline: DateTime(2026, 9, 15, 18),
+        ),
       );
       await pumpPage(tester, repository: repository);
 
@@ -113,8 +208,10 @@ void main() {
       expect(find.text('把本季度所有任务的起止时间与关联人核对一遍。'), findsOneWidget);
       expect(find.text('李二'), findsOneWidget);
       expect(find.text('王三'), findsOneWidget);
-      expect(find.text('2026.09.15 周二'), findsOneWidget);
-      expect(find.text('2026.09.01 周二'), findsOneWidget);
+      // 时间精确到分钟：开始与截止都不只显示日期。
+      expect(find.text('2026.09.15 周二 18:00'), findsOneWidget);
+      expect(find.text('2026.09.01 周二 09:30'), findsOneWidget);
+      expect(find.text('2026.09.15 周二'), findsNothing, reason: '不再只显示日粒度');
 
       expect(find.textContaining('%'), findsNothing, reason: '进度不换算百分比');
       expect(find.textContaining('优先级'), findsNothing);
@@ -388,11 +485,17 @@ void main() {
       final Finder start = find.byKey(const Key('task-resubmit-start'));
       final Finder deadline = find.byKey(const Key('task-resubmit-deadline'));
       expect(
-        find.descendant(of: start, matching: find.text('2026.09.01 周二')),
+        find.descendant(
+          of: start,
+          matching: find.textContaining('2026.09.01 周二'),
+        ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: deadline, matching: find.text('2026.09.15 周二')),
+        find.descendant(
+          of: deadline,
+          matching: find.textContaining('2026.09.15 周二'),
+        ),
         findsOneWidget,
       );
 
@@ -408,20 +511,26 @@ void main() {
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(DatePickerDialog),
+          of: find.byKey(const Key('paper-date-time-picker')),
           matching: find.text('取消'),
         ),
       );
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: start, matching: find.text('2026.09.01 周二')),
+        find.descendant(
+          of: start,
+          matching: find.textContaining('2026.09.01 周二'),
+        ),
         findsOneWidget,
       );
 
       await _openDateField(tester, const Key('task-resubmit-start'));
       await _chooseDay(tester, 2);
       expect(
-        find.descendant(of: start, matching: find.text('2026.09.02 周三')),
+        find.descendant(
+          of: start,
+          matching: find.textContaining('2026.09.02 周三'),
+        ),
         findsOneWidget,
       );
 
@@ -449,7 +558,7 @@ void main() {
       await tester.enterText(fieldWithLabel('详情'), '补充了核对说明。');
       await _openDateField(tester, const Key('task-resubmit-deadline'));
       await _chooseDay(tester, 20);
-      expect(find.text('2026.09.20 周日'), findsWidgets);
+      expect(find.textContaining('2026.09.20 周日'), findsWidgets);
 
       await tester.tap(find.text('提交'));
       await tester.pumpAndSettle();
@@ -483,7 +592,7 @@ void main() {
       await tester.pump();
       await tester.tap(start);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(find.byKey(const Key('paper-date-time-picker')), findsNothing);
 
       gate.complete();
       await tester.pump(const Duration(milliseconds: 300));
@@ -656,14 +765,14 @@ void main() {
 
     await tester.tap(find.text('编辑任务'));
     await tester.pumpAndSettle();
-    expect(find.byType(PaperDateField), findsNWidgets(2));
+    expect(find.byType(PaperDateTimeField), findsNWidgets(2));
 
     await _openDateField(tester, const Key('task-resubmit-deadline'));
     await _chooseDay(tester, 16);
     expect(
       find.descendant(
         of: find.byKey(const Key('task-resubmit-deadline')),
-        matching: find.text('2026.09.16 周三'),
+        matching: find.textContaining('2026.09.16 周三'),
       ),
       findsOneWidget,
     );
@@ -676,6 +785,59 @@ void main() {
     expect(repository.lastDraft?.deadline, DateTime(2026, 9, 16));
     expect(find.text('进行中'), findsWidgets);
     await drainSnackBar(tester);
+  });
+
+  testWidgets('editAndResubmit_preserveStoredMinutes_whenOnlyDateChanges', (
+    WidgetTester tester,
+  ) async {
+    Future<void> assertDateOnlyEditKeepsMinutes({
+      required TaskStatus status,
+      required String entryLabel,
+      required String expectedCall,
+    }) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(
+          status: status,
+          startAt: DateTime(2026, 9, 1, 9, 15),
+          deadline: DateTime(2026, 9, 15, 18, 45),
+        ),
+      );
+      await pumpPage(tester, repository: repository);
+      await tester.tap(find.text(entryLabel));
+      await tester.pumpAndSettle();
+
+      // 一般编辑与重提复用创建时的整合日期时间弹窗。
+      expect(find.byType(PaperDateTimeField), findsNWidgets(2));
+
+      await _openDateField(tester, const Key('task-resubmit-start'));
+      await _chooseDay(tester, 2);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('task-resubmit-start')),
+          matching: find.textContaining('2026.09.02 周三'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('提交'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', expectedCall]);
+      expect(repository.lastDraft?.startAt, DateTime(2026, 9, 2, 9, 15));
+      expect(repository.lastDraft?.deadline, DateTime(2026, 9, 15, 18, 45));
+      await drainSnackBar(tester);
+    }
+
+    await assertDateOnlyEditKeepsMinutes(
+      status: TaskStatus.rejected,
+      entryLabel: '修改并重新提交',
+      expectedCall: 'resubmit',
+    );
+    await assertDateOnlyEditKeepsMinutes(
+      status: TaskStatus.ongoing,
+      entryLabel: '编辑任务',
+      expectedCall: 'edit',
+    );
   });
 
   group('终止（进行中 + 创建者）', () {
@@ -702,7 +864,8 @@ void main() {
       expect(repository.calls, <String>['load', 'terminate']);
       expect(find.text('已关闭'), findsWidgets);
       expect(find.text('完成时间'), findsOneWidget);
-      expect(find.text('2026.09.20 周日'), findsOneWidget);
+      // 完成时间与开始、截止同一格式，精确到时分。
+      expect(find.text('2026.09.20 周日 00:00'), findsOneWidget);
       await drainSnackBar(tester);
     });
 

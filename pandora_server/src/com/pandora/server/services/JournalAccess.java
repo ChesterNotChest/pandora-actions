@@ -6,6 +6,7 @@ import com.pandora.server.schema.*;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Component;
 import java.util.*;
+import java.time.LocalDate;
 
 @Component
 public class JournalAccess {
@@ -17,6 +18,15 @@ public class JournalAccess {
     public void require(UserFact actor, UserFact owner, PermissionOperation operation) {
         permissions.require(actor, operation, PermissionResource.jrnl,
                 PermissionEvaluator.ResourceFacts.ownedBy(owner));
+    }
+    public boolean can(UserFact actor, UserFact owner, PermissionOperation operation) {
+        return PermissionEvaluator.allows(actor,
+                permissions.criterion(actor.role(), operation, PermissionResource.jrnl),
+                PermissionEvaluator.ResourceFacts.ownedBy(owner));
+    }
+    /** 正文与标签共用同一业务日期窗口：今天及之前两天。 */
+    public static boolean withinEditWindow(LocalDate date, LocalDate today) {
+        return date != null && !date.isAfter(today) && !date.isBefore(today.minusDays(2));
     }
     public JournalRepository.Scope scope(UserFact actor) {
         PermissionCriterion criterion = permissions.criterion(actor.role(), PermissionOperation.view, PermissionResource.jrnl);

@@ -134,7 +134,12 @@ void main() {
         expect(tester.takeException(), isNull);
         final Finder header = find.byType(PageHeader);
         expect(header, findsOneWidget);
-        expect(tester.getSize(header).height, PageHeader.standardHeight + 24);
+        // 窄屏周页眉把总表入口放在 PageHeader 的独立动作行，避免周范围
+        // 与新建入口之外再挤入第二个 48px 触点而截断完整日期。
+        expect(
+          tester.getSize(header).height,
+          PageHeader.standardHeight + 24 + 48,
+        );
         final Finder range = find.byKey(CalendarKeys.weekRange);
         expect(range, findsOneWidget);
         expect(
@@ -164,6 +169,10 @@ void main() {
         expect(rangeRect.right, lessThanOrEqualTo(createRect.left + 0.5));
         expect(createRect.width, greaterThanOrEqualTo(48));
         expect(createRect.height, greaterThanOrEqualTo(48));
+        expect(
+          find.descendant(of: header, matching: find.byTooltip('授权任务总表')),
+          findsOneWidget,
+        );
         expect(find.byTooltip('返回上一页'), findsOneWidget);
 
         final String path = await _captureAudit(

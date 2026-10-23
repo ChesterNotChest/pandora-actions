@@ -10,7 +10,7 @@ import 'client_endpoint.dart';
 class RuntimeDefines {
   const RuntimeDefines._();
 
-  static const String _defaultVersion = '1.0.0+11';
+  static const String _defaultVersion = '1.0.1+15';
 
   /// 业务后端基地址；为空表示未配置（业务契约未就绪）。
   static const String apiBaseUrl = String.fromEnvironment(

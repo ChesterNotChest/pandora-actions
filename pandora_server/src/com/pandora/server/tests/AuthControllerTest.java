@@ -77,23 +77,32 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("员工以正确凭据登录管理端：403 带准入标记，不返回令牌")
-    void employeeAdminLoginIsForbiddenWithMarker() throws Exception {
-        givenUser("staff", Position.STAFF);
+    @DisplayName("员工以正确凭据登录管理端：签发管理端会话与准入通过")
+    void employeeAdminLoginIsGrantedWithoutPositionGate() throws Exception {
+        User user = givenUser("staff", Position.STAFF);
+        MockMvc mvc = mvc();
 
-        mvc().perform(post("/api/admin/auth/login")
+        String body = mvc.perform(post("/api/admin/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody("staff", PASSWORD)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
-                .andExpect(jsonPath("$.error.fields.adminAdmission").value("DENIED"))
-                .andExpect(jsonPath("$.data").doesNotExist());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.adminAdmission").value("GRANTED"))
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.user.userId").value(user.getId()))
+                .andExpect(jsonPath("$.data.user.position").value("员工"))
+                .andReturn().getResponse().getContentAsString();
+        String token = "Bearer " + JsonPath.read(body, "$.data.token");
+
+        mvc.perform(get("/api/admin/auth/me").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.adminAdmission").value("GRANTED"))
+                .andExpect(jsonPath("$.data.user.position").value("员工"));
     }
 
     @Test
-    @DisplayName("管理端登录成功并可按当前职位校验；降级后下一次管理端请求被拒")
-    void adminAdmissionIsRechecked() throws Exception {
+    @DisplayName("有效凭据不因职位而拒绝；职位变化后管理端会话仍有效")
+    void validEmployeeCredentialsReachAdminLoginWithoutPositionRejection() throws Exception {
         User user = givenUser("lead", Position.TEAM_LEAD);
         MockMvc mvc = mvc();
 
@@ -112,9 +121,34 @@ class AuthControllerTest {
         user.setPosition(Position.STAFF);
         users.save(user);
 
+        // 职位变化不单独使管理端会话失效；身份按当前事实返回。
         mvc.perform(get("/api/admin/auth/me").header("Authorization", token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.fields.adminAdmission").value("DENIED"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.adminAdmission").value("GRANTED"))
+                .andExpect(jsonPath("$.data.user.position").value("员工"));
+    }
+
+    @Test
+    @DisplayName("管理端登录的未知账号、错误密码与停用账号统一 401")
+    void adminLoginFailuresAreIndistinguishable() throws Exception {
+        User disabled = givenUser("disabled", Position.STAFF);
+        disabled.setStatus(AccountStatus.DISABLED);
+        users.save(disabled);
+        MockMvc mvc = mvc();
+
+        for (String[] attempt : new String[][]{
+                {"nobody", PASSWORD},
+                {"disabled", PASSWORD},
+                {"disabled", "wrong"}}) {
+            mvc.perform(post("/api/admin/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(loginBody(attempt[0], attempt[1])))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"))
+                    .andExpect(jsonPath("$.error.fields.adminAdmission").doesNotExist())
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
     }
 
     @Test

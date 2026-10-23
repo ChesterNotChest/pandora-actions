@@ -34,6 +34,13 @@ public record TaskDetailResponse(
         Instant endTime,
         Instant completedTime,
         Instant createdTime,
-        List<Long> assigneeIds
+        List<Long> assigneeIds,
+        List<TagView> tags
 ) {
+    public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
+                              long creatorId, Instant startTime, Instant endTime, Instant completedTime,
+                              Instant createdTime, List<Long> assigneeIds) {
+        this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
+                createdTime, assigneeIds, List.of());
+    }
 }

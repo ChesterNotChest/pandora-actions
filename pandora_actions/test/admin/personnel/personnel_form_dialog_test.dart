@@ -65,28 +65,33 @@ void main() {
     expect(find.textContaining('密码由系统生成'), findsOneWidget);
     expect(find.textContaining('最多 64'), findsOneWidget);
     expect(find.textContaining('最多 32'), findsOneWidget);
-    expect(find.textContaining('0–150'), findsOneWidget);
+    expect(find.textContaining('18 位'), findsOneWidget);
+    // 年龄已删除：它是生日的派生值，表单不再有该字段。
+    expect(find.byKey(const Key('personnel-form-age')), findsNothing);
 
-    // 空表单：姓名必填、职位必选；年龄与电话可留空（Q-97 已确认边界）。
+    // 空表单：姓名必填、职位必选；身份证号/邮箱/生日/电话可留空。
     await tester.tap(find.text('创建人员'));
     await pumpFrames(tester);
 
     expect(find.text('请填写姓名。'), findsOneWidget);
     expect(find.text('请选择职位。'), findsOneWidget);
-    expect(find.textContaining('年龄需为 0–150'), findsNothing);
+    expect(find.textContaining('18 位'), findsOneWidget);
     expect(find.textContaining('请填写电话号码'), findsNothing);
     expect(repository.createCallCount, 0);
 
-    // 只有填了非整数年龄才出现年龄错误。
-    await tester.enterText(find.byKey(const Key('personnel-form-age')), '二十八');
+    // 只有填了形状非法的身份证号才出现该字段错误。
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-idcard')),
+      '11010119900101123',
+    );
     await tester.tap(find.text('创建人员'));
     await pumpFrames(tester);
 
-    expect(find.text('年龄需为 0–150 的整数。'), findsOneWidget);
+    expect(find.text('身份证号需为 18 位，前 17 位为数字，末位为数字或 X。'), findsOneWidget);
     expect(repository.createCallCount, 0);
   });
 
-  testWidgets('姓名/电话/年龄边界错误就近显示且不提交', (WidgetTester tester) async {
+  testWidgets('姓名/电话/身份证号/邮箱边界错误就近显示且不提交', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 2200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -105,7 +110,14 @@ void main() {
       find.byKey(const Key('personnel-form-name')),
       List<String>.filled(65, '张').join(),
     );
-    await tester.enterText(find.byKey(const Key('personnel-form-age')), '151');
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-idcard')),
+      '11010119900101123',
+    );
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-email')),
+      'lisi@',
+    );
     await tester.enterText(
       find.byKey(const Key('personnel-form-phone')),
       List<String>.filled(33, '1').join(),
@@ -129,8 +141,15 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byKey(const Key('personnel-form-age')),
-        matching: find.text('年龄需为 0–150 的整数。'),
+        of: find.byKey(const Key('personnel-form-idcard')),
+        matching: find.text('身份证号需为 18 位，前 17 位为数字，末位为数字或 X。'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-email')),
+        matching: find.text('邮箱格式不正确，请填写如 name@example.com 的地址。'),
       ),
       findsOneWidget,
     );
@@ -144,7 +163,7 @@ void main() {
     final Personnel person = testPersonnel(
       id: 'u-1',
       name: '张三',
-      age: 30,
+      birthday: DateTime(1990, 1, 1),
       position: PositionName.departmentHead,
       phone: '+86 010-0001',
       mbti: MbtiType.entj,
@@ -155,7 +174,9 @@ void main() {
     // 字段原值已预填（EditableText 直接承载文本）。
     expect(find.text('张三'), findsOneWidget);
     expect(find.text('+86 010-0001'), findsOneWidget);
-    expect(find.text('30'), findsOneWidget);
+    expect(find.text('1990.01.01'), findsOneWidget);
+    expect(find.text('110101199001011234'), findsOneWidget);
+    expect(find.text('zhangsan@example.com'), findsOneWidget);
     expect(find.textContaining('密码由系统生成'), findsOneWidget);
 
     final Iterable<TextField> fields = tester.widgetList<TextField>(
@@ -195,7 +216,10 @@ void main() {
       'li-si',
     );
     await tester.enterText(find.byKey(const Key('personnel-form-name')), '李四');
-    await tester.enterText(find.byKey(const Key('personnel-form-age')), '28');
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-email')),
+      'lisi@example.com',
+    );
     await tester.enterText(
       find.byKey(const Key('personnel-form-phone')),
       '0000-1234',
@@ -213,7 +237,7 @@ void main() {
     expect(find.byKey(const Key('personnel-form-name')), findsOneWidget);
     // 服务端拒绝只回填字段错误，草稿保持不变，错误显示在电话字段内。
     expect(controller.values.name, '李四');
-    expect(controller.values.age, '28');
+    expect(controller.values.email, 'lisi@example.com');
     expect(controller.values.phone, '0000-1234');
     expect(
       find.descendant(

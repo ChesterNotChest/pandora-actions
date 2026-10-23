@@ -21,5 +21,4 @@ public class Journal {
     public LocalDate getDate() { return date; }
     public boolean isDisabled() { return disabled; }
     public void rewrite(String content) { this.content = content; }
-    public void restore(String content) { this.content = content; this.disabled = false; }
 }

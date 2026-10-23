@@ -3,6 +3,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_icon.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_history_page.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_subordinate_page.dart';
 import 'package:pandora_actions/field/features/profile/profile_section.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/pages/field_ai_page.dart';
@@ -43,6 +44,7 @@ typedef FieldPageBuilderWithId = Widget Function(
 /// const FieldCalendarPage({Key? key, FieldCalendarRepository? repository});
 /// const FieldJournalPage({Key? key, JournalRepository? repository, JournalNavigator? navigator, JournalClock? clock});
 /// const JournalHistoryPage({Key? key, JournalRepository? repository, JournalNavigator? navigator});
+/// const JournalSubordinatePage({Key? key, JournalRepository? repository, JournalNavigator? navigator});
 /// const JournalDetailPage({Key? key, required String id, JournalRepository? repository});
 /// const FieldPersonalTopTasksPage({Key? key, PersonalTopTasksRepository? repository, ValueChanged<String>? openTaskDetail});
 /// const FieldAiPage({Key? key, AiAnalysisRepository? repository, DateTime Function()? clock});
@@ -57,6 +59,7 @@ class FieldPageSlots {
     this.journal,
     this.personalTopTasks,
     this.journalHistory,
+    this.journalSubordinates,
     this.journalHistoryDetail,
     this.ai,
     this.profile,
@@ -78,6 +81,9 @@ class FieldPageSlots {
 
   /// 日志历史列表子视图。
   final FieldPageBuilder? journalHistory;
+
+  /// 下级日志列表子视图（上级查看下级，不含本人）。
+  final FieldPageBuilder? journalSubordinates;
 
   /// 日志只读全文；历史列表与首页摘要共用。
   final FieldPageBuilderWithId? journalHistoryDetail;
@@ -126,6 +132,10 @@ class FieldPageSlots {
   Widget buildJournalHistory(FieldPageContext context) =>
       journalHistory?.call(context) ??
       JournalHistoryPage(repository: context.journalRepository);
+
+  Widget buildJournalSubordinates(FieldPageContext context) =>
+      journalSubordinates?.call(context) ??
+      JournalSubordinatePage(repository: context.journalRepository);
 
   Widget buildJournalHistoryDetail(FieldPageContext context, String id) =>
       journalHistoryDetail?.call(context, id) ??

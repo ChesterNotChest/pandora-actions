@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -15,6 +16,16 @@ import java.util.List;
  * <p><b>任何形状里都没有口令</b> —— 不含明文、不含散列。唯一的例外是
  * 建立人员与管理员重置完成时的「一次性交付」，它是独立动作
  * （{@link InitialPasswordDelivered}），不是资料读取形状的一部分。
+ *
+ * <p><b>姓名与身份证号只出现在管理端形状里</b>：本人自助修改的
+ * {@link SelfUpdateRequest} 不含这两个字段，因此「仅管理员可改」是
+ * 契约层面的约束，不依赖前端隐藏。
+ *
+ * <p><b>未知字段严格性只作用于本文件的三个写入形状</b>
+ * （{@link CreateRequest}、{@link UpdateRequest}、{@link SelfUpdateRequest}），
+ * 由 {@code UserRequestJsonStrictness} 的按类型反序列化检查提供。
+ * 这不是全局 Jackson 配置：其他模块的请求 DTO 仍保留原有的未知字段兼容行为，
+ * 不因用户资料合同而收紧。
  */
 public final class UserDtos {
 
@@ -30,7 +41,9 @@ public final class UserDtos {
      *
      * @param username 登录名，唯一
      * @param realName 姓名
-     * @param age      年龄，可空
+     * @param idCard   身份证号，18 位，末位可为 X，可空
+     * @param email    邮箱，可空
+     * @param birthday 生日，可空
      * @param position 职位名（管理员 / 创始人 / 部门老总 / 团队长 / 员工）
      * @param phone    电话号码，按文本保存
      * @param mbti     MBTI 类型，十六型之一，可空
@@ -39,9 +52,13 @@ public final class UserDtos {
             String username,
             @Schema(maxLength = 64, description = "姓名，必填；trim 后最多 64 个 Unicode 字符")
             String realName,
-            @Schema(minimum = "0", maximum = "150", description = "年龄，可空；提供时须为 0–150 的整数")
-            @JsonDeserialize(using = StrictAgeDeserializer.class)
-            Integer age,
+            @Schema(maxLength = 18, description = "身份证号，可空；18 位，末位可为 X")
+            String idCard,
+            @Schema(maxLength = 128, description = "邮箱，可空；须为单个 @ 的地址形状")
+            String email,
+            @Schema(description = "生日，可空；yyyy-MM-dd，不晚于今天；空串被拒绝")
+            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
+            LocalDate birthday,
             String position,
             @Schema(maxLength = 32, description = "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符")
             String phone,
@@ -57,7 +74,9 @@ public final class UserDtos {
      * 「管理员以独立授权重置他人密码」）、不含归属（归属由关系模块负责）。
      *
      * @param realName 姓名
-     * @param age      年龄；缺省/null 保持原年龄
+     * @param idCard   身份证号；空串/空白清除，缺省/null 保持
+     * @param email    邮箱；空串/空白清除，缺省/null 保持
+     * @param birthday 生日；缺省/null 保持，无法用空串清除
      * @param position 职位名
      * @param phone    电话号码；空串/空白清除，缺省/null 保持
      * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
@@ -65,10 +84,13 @@ public final class UserDtos {
     public record UpdateRequest(
             @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
             String realName,
-            @Schema(minimum = "0", maximum = "150",
-                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
-            @JsonDeserialize(using = StrictAgeDeserializer.class)
-            Integer age,
+            @Schema(maxLength = 18, description = "身份证号；空串或纯空白清除，缺省或 null 保留原值")
+            String idCard,
+            @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
+            String email,
+            @Schema(description = "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）")
+            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
+            LocalDate birthday,
             String position,
             @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
@@ -80,21 +102,21 @@ public final class UserDtos {
     /**
      * 本人变更自己的资料。
      *
-     * <p>本人能改的比管理员少一档：<b>职位不在其中</b>。给自己升职这件事
-     * 不该由本人资料修改接口完成。
+     * <p>本人能改的比管理员少两档：<b>职位不在其中</b>，<b>姓名与身份证号
+     * 也不在其中</b>。前者的理由是「不该自己给自己升职」，后者的理由是
+     * 需求明确要求这两个字段只有管理员能改 —— 身份类信息不接受本人自陈。
      *
-     * @param realName 姓名
-     * @param age      年龄；缺省/null 保持原年龄
+     * @param email    邮箱；空串/空白清除，缺省/null 保持
+     * @param birthday 生日；缺省/null 保持
      * @param phone    电话号码；空串/空白清除，缺省/null 保持
      * @param mbti     MBTI 类型，十六型之一；空串/空白清除，缺省/null 保持
      */
     public record SelfUpdateRequest(
-            @Schema(maxLength = 64, description = "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符")
-            String realName,
-            @Schema(minimum = "0", maximum = "150",
-                    description = "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除")
-            @JsonDeserialize(using = StrictAgeDeserializer.class)
-            Integer age,
+            @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
+            String email,
+            @Schema(description = "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）")
+            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
+            LocalDate birthday,
             @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值")
@@ -106,12 +128,12 @@ public final class UserDtos {
      * 人员列表的摘要。
      *
      * <p>字段按人员管理场景挑：识别一个人、并在列表里选中他需要什么。
-     * 因此有登录名、姓名、职位、在岗状态与电话；不含时间戳与归属明细。
+     * 因此有登录名、姓名、职位、在岗状态与电话；不含时间戳与归属明细，
+     * 也不含身份证号这类敏感身份信息（只在详情里出现）。
      *
      * @param userId   用户 id，与详情一致
      * @param username 登录名
      * @param realName 姓名
-     * @param age      年龄
      * @param position 职位名
      * @param phone    电话号码
      * @param mbti     MBTI
@@ -121,7 +143,6 @@ public final class UserDtos {
             Long userId,
             String username,
             String realName,
-            Integer age,
             String position,
             String phone,
             String mbti,
@@ -132,13 +153,15 @@ public final class UserDtos {
     /**
      * 人员详情。
      *
-     * <p>比摘要多的是这一场景需要的说明性内容：记录何时建立、何时最后
-     * 变更。仍不含口令。
+     * <p>比摘要多的是这一场景需要的说明性内容：身份与联系字段（身份证号、
+     * 邮箱、生日），记录何时建立、何时最后变更。仍不含口令。
      *
      * @param userId    用户 id，与列表一致
      * @param username  登录名
      * @param realName  姓名
-     * @param age       年龄
+     * @param idCard    身份证号；未登记时为空
+     * @param email     邮箱；未登记时为空
+     * @param birthday  生日；未登记时为空
      * @param position  职位名
      * @param phone     电话号码
      * @param mbti      MBTI
@@ -152,7 +175,9 @@ public final class UserDtos {
             Long userId,
             String username,
             String realName,
-            Integer age,
+            String idCard,
+            String email,
+            LocalDate birthday,
             String position,
             String phone,
             String mbti,

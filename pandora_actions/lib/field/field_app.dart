@@ -1,9 +1,13 @@
+import 'features/task_overview/task_overview_page.dart';
+import 'features/task_overview/task_overview_repository.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/router/app_router.dart';
 import 'package:pandora_actions/core/runtime/runtime.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/api/field_backend_dependencies.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
@@ -86,6 +90,11 @@ class _FieldAppState extends State<FieldApp> {
   FieldBackendDependencies? _backendDependencies;
   FieldDataSources? _dataSources;
   RuntimeHandle? _runtime;
+
+  /// 日志栏自己的 Navigator。只用于在视图页眉进入个人十大任务前把该栏
+  /// 从历史/下级日志子路由弹回面根；不替换面根宿主，草稿仍留在原 State。
+  GlobalKey<NavigatorState> _journalBranchNavigatorKey =
+      GlobalKey<NavigatorState>(debugLabel: 'journal-branch');
 
   /// token + identity 的会话作用域。资料名称/职位刷新不改变它，因此普通
   /// 会话校验不会清掉页面草稿；退出、换人、重新登录会改变它。
@@ -204,6 +213,11 @@ class _FieldAppState extends State<FieldApp> {
   }
 
   GoRouter _buildRouter(AuthSessionController session) {
+    // 每次重建路由都换一把 key：旧路由树可能尚未卸载，复用同一把
+    // GlobalKey 会让新旧两个日志 Navigator 在同一帧争用。
+    _journalBranchNavigatorKey = GlobalKey<NavigatorState>(
+      debugLabel: 'journal-branch',
+    );
     final AuthRouteGuard guard = AuthRouteGuard(
       controller: session,
       // 员工端只需要认证；不得打开管理端准入开关（那会让员工端永远回登录页）。
@@ -232,6 +246,15 @@ class _FieldAppState extends State<FieldApp> {
         ),
 
         // ---- 根 Navigator 上的 overlay：压在外壳之上，pop 即回来源页 ----
+        GoRoute(
+          path: FieldRoutes.taskOverview,
+          builder: (context, state) => TaskOverviewPage(
+            repository:
+                _dataSources?.taskOverviewRepository ??
+                const UnavailableTaskOverviewRepository(),
+            initialStatuses: _initialTaskStatuses(state.uri),
+          ),
+        ),
         GoRoute(
           path: FieldRoutes.taskCreate,
           builder: (BuildContext context, GoRouterState state) =>
@@ -272,6 +295,7 @@ class _FieldAppState extends State<FieldApp> {
               ) => FieldShell(
                 navigationShell: navigationShell,
                 location: state.uri.toString(),
+                onResetJournalBranchToRoot: _resetJournalBranchToRoot,
               ),
           branches: <StatefulShellBranch>[
             // branch 0：主页
@@ -298,6 +322,7 @@ class _FieldAppState extends State<FieldApp> {
             ),
             // branch 2：日志入口（两个面 + 历史子路由）
             StatefulShellBranch(
+              navigatorKey: _journalBranchNavigatorKey,
               routes: <RouteBase>[
                 GoRoute(
                   path: FieldRoutes.journal,
@@ -313,10 +338,19 @@ class _FieldAppState extends State<FieldApp> {
                         _page(FieldRoutes.journalHistory),
                       ),
                     ),
+                    // 上级查看下级日志：与历史列表同栏子路由，不新增顶层入口。
+                    GoRoute(
+                      path: 'subordinates',
+                      builder: (context, state) => _branchPage(
+                        FieldBranch.journal,
+                        _page(FieldRoutes.journalSubordinates),
+                      ),
+                    ),
                   ],
                 ),
-                // 同一入口的另一面：先呈现个人十大任务；翻转只改面不换路由，
-                // 因此两面的草稿与位置都保留在本栏的同一个宿主里。
+                // 同一入口的另一面：保留给深链/刷新。视图页眉入口只切栏与面、
+                // 不换路由，因此不经过这条根路由；两条根路由共用外壳持有的
+                // 面控制器与同一个宿主语义，草稿不会因入口切换被销毁。
                 GoRoute(
                   path: FieldRoutes.journalPersonalTopTasks,
                   builder: (context, state) => _branchPage(
@@ -368,6 +402,31 @@ class _FieldAppState extends State<FieldApp> {
         ),
       ],
     );
+  }
+
+  /// 任务总表的初始状态查询。
+  ///
+  /// 无参数（视图页眉入口）保持既有全选；`status` 只接受既有四状态，未知值
+  /// 忽略，去重后没有已知状态时回退全选，绝不发送空状态请求。
+  static Set<TaskStatus> _initialTaskStatuses(Uri uri) {
+    final List<String> raw =
+        uri.queryParametersAll['status'] ?? const <String>[];
+    if (raw.isEmpty) return TaskStatus.values.toSet();
+    final Set<TaskStatus> parsed = <TaskStatus>{};
+    for (final String value in raw) {
+      final TaskStatus? status = TaskStatus.tryParse(value);
+      if (status != null) parsed.add(status);
+    }
+    return parsed.isEmpty ? TaskStatus.values.toSet() : parsed;
+  }
+
+  /// 把日志栏弹回面根。只弹该栏 Navigator 的子路由，不动根 Navigator
+  /// 上的详情，也不替换面根宿主；任务详情/日志只读全文因此仍能按原路返回。
+  void _resetJournalBranchToRoot() {
+    final NavigatorState? navigator = _journalBranchNavigatorKey.currentState;
+    if (navigator != null && navigator.canPop()) {
+      navigator.popUntil((Route<dynamic> route) => route.isFirst);
+    }
   }
 
   /// 日志入口两个面的宿主：同一入口、两面各自保活。

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
+import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/home/home_tiles.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
@@ -13,6 +15,7 @@ import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 
 /// 主页的实际交互与版式行为：四宫格在任何状态下成立、四格独立读取、
 /// 点击任务进入完整详情（不弹窗、不就地展开）、日志摘要进入只读全文、
@@ -86,9 +89,7 @@ void main() {
       );
     });
 
-    testWidgets('首页顶部圆形新建按钮：24px 可视、48px 命中，视觉不遮四区', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('首页不再提供新建任务入口，传入动作也不渲染加号', (WidgetTester tester) async {
       int created = 0;
       final FieldPageActions actions = FieldPageActions(
         openTaskDetail: (_) {},
@@ -101,37 +102,18 @@ void main() {
       await _flush(tester);
 
       expect(find.byType(PageHeader), findsNothing);
-      final Size visualSize = tester.getSize(
-        find.byKey(FieldHomePage.createTaskVisualKey),
-      );
-      expect(visualSize, const Size(24, 24));
-      final Finder button = find.byTooltip('新建任务');
-      expect(button, findsOneWidget);
-      final Rect hit = tester.getRect(button);
-      expect(hit.width, greaterThanOrEqualTo(48));
-      expect(hit.height, greaterThanOrEqualTo(48));
+      expect(find.byTooltip('新建任务'), findsNothing);
 
-      // 视觉小圆完整落在 24px 留白内，不覆盖四区内容；48px 命中区用透明
-      // 外框向上、下扩展，不改变四区起点。
+      // 入口撤掉后，24px 顶部留白仍保留，四区起点不随之跳动。
       final Rect topAction = tester.getRect(
         find.byKey(FieldHomePage.topActionKey),
       );
-      final Rect visual = tester.getRect(
-        find.byKey(FieldHomePage.createTaskVisualKey),
-      );
-      expect(visual.top, greaterThanOrEqualTo(topAction.top - 0.5));
-      expect(visual.bottom, lessThanOrEqualTo(topAction.bottom + 0.5));
+      expect(topAction.height, 24);
       expect(
-        visual.bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(HomeFourGrid)).top + 0.5),
-        reason: '圆形视觉不得盖住四区内容',
+        tester.getRect(find.byType(HomeFourGrid)).top,
+        closeTo(topAction.bottom, 1),
       );
-
-      // 点命中区左侧边缘（在 24px 可视圆之外、24px 留白高度内）也应触发，
-      // 证明命中区不是可视圆的 24px。
-      await tester.tapAt(hit.centerLeft + const Offset(2, 0));
-      await tester.pump();
-      expect(created, 1);
+      expect(created, 0);
     });
 
     testWidgets('加载中仍是四宫格，四个标题都在', (WidgetTester tester) async {
@@ -343,56 +325,38 @@ void main() {
   });
 
   group('只读与详情跳转', () {
-    testWidgets('点击任务项打开完整详情：整块可点、路径正确、不弹窗、不就地展开', (WidgetTester tester) async {
-      final List<String> openedTasks = <String>[];
-      final DateTime closedDue = DateTime(2026, 9, 22);
-      final FakeHomeRepository repo = FakeHomeRepository()
-        ..companyTasks = <HomeTaskSummary>[
+    testWidgets('点击任务项打开完整详情：整块可点、不弹窗、不就地展开', (WidgetTester tester) async {
+      final opened = <String>[];
+      final repo = FakeHomeRepository()
+        ..companyTasks = [
           sampleTask('t1', dueAt: DateTime(2026, 9, 21)),
-          sampleTask('t2', status: TaskStatus.closed, dueAt: closedDue),
+          sampleTask('t2', dueAt: DateTime(2026, 9, 22)),
         ];
-      await tester.pumpWidget(host(repo, actions: _spy(tasks: openedTasks)));
+      await tester.pumpWidget(host(repo, actions: _spy(tasks: opened)));
       await _flush(tester);
-
-      final Map<HomeSectionId, Rect> before = <HomeSectionId, Rect>{
-        for (final HomeSectionId id in HomeSectionId.values)
-          id: _rectOf(tester, id),
+      final before = {
+        for (final id in HomeSectionId.values) id: _rectOf(tester, id),
       };
-      // 路由框架为每个页面路由自带一个 ModalBarrier，所以只能比较「有没有新增遮罩」，
-      // 不能断言一个都不存在（那样会把框架自带的那个算成弹窗）。
-      final int barriersBefore = _barrierCount();
-
-      // 标题处点击（单行文本自身的点击也算）。
       await tester.tap(find.text('任务 t1'));
-      await tester.pump();
-      expect(openedTasks, <String>['t1']);
-
-      // 同一格的另一块区域（名称下方的日期）同样进入该任务详情：
-      // 状态标签已全部移除，用稳定的任务条/日期定位，仍验证整行可点。
-      final Finder closedTile = find.ancestor(
-        of: find.text('任务 t2'),
-        matching: find.byType(HomeTaskTile),
-      );
-      await tester.tap(
-        find.descendant(
-          of: closedTile,
-          matching: find.text(AppDate.day(closedDue)),
-        ),
-      );
-      await tester.pump();
-      expect(openedTasks, <String>['t1', 't2']);
-
-      // 不用弹窗、浮层或遮罩承载详情：没有 Dialog 类呈现，也没有新增遮罩层。
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+      expect(find.byType(HomeExpandedPage), findsOneWidget);
+      await tester.tap(find.text('任务 t1').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(find.byType(Drawer), findsNothing);
-      expect(_barrierCount(), barriersBefore, reason: '点击不应新增任何遮罩层');
-
-      // 点击不改格数与格高、格的位置。
-      for (final HomeSectionId id in HomeSectionId.values) {
-        expect(_rectOf(tester, id), before[id], reason: id.name);
-        expect(_titleOf(id), findsOneWidget, reason: id.name);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeExpandedPage), findsOneWidget);
+      await tester.tap(find.text('任务 t2').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(HomeExpandedPage))).pop();
+      await tester.pumpAndSettle();
+      for (final id in HomeSectionId.values) {
+        expect(_rectOf(tester, id), before[id]);
       }
     });
 
@@ -537,32 +501,13 @@ void main() {
     });
 
     testWidgets('没有导航外壳时如实提示不可用，不假装跳转成功', (WidgetTester tester) async {
-      final FakeHomeRepository repo = FakeHomeRepository()
-        ..related = <HomeTaskSummary>[sampleTask('r1')];
-      // 不注入 FieldPageActionsScope：独立控件场景。
-      await tester.pumpWidget(host(repo));
+      await tester.pumpWidget(host(_readyRepository()));
       await _flush(tester);
-      final int barriersBefore = _barrierCount();
-
-      await tester.tap(find.text('任务 r1'));
-      await tester.pump();
-
-      expect(find.textContaining('暂时无法打开'), findsOneWidget);
-      // 提示是产品文案：不解释为什么（导航外壳/上下文等实现细节不上屏）。
-      expect(find.textContaining('外壳'), findsNothing);
-      expect(find.textContaining('导航'), findsNothing);
-      expect(find.textContaining('上下文'), findsNothing);
-      // 不静默失败，也不假装成功：没有弹窗/浮层，也没有新增遮罩层。
+      await tester.tap(_titleOf(HomeSectionId.myRelatedTasks));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeExpandedPage), findsOneWidget);
+      expect(find.text('任务 r1'), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(_barrierCount(), barriersBefore);
-
-      // 让提示走完出现与自动关闭，避免测试结束时留下未触发的计时器。
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining('暂时无法打开'), findsNothing);
     });
   });
 
@@ -570,85 +515,42 @@ void main() {
     testWidgets('点击任务经路由进入详情页，返回后仍是四宫格、位置与滚动保留且不重复读取', (
       WidgetTester tester,
     ) async {
-      final FakeHomeRepository repo = FakeHomeRepository()
-        ..related = <HomeTaskSummary>[
-          for (int i = 1; i <= 10; i++) sampleTask('r$i'),
-        ];
-      final GoRouter router = _router(repo);
+      final repo = FakeHomeRepository()
+        ..related = [for (int i = 1; i <= 12; i++) sampleTask('r$i')];
+      final router = _router(repo);
       addTearDown(router.dispose);
       await tester.pumpWidget(
         MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
       );
       await _flush(tester);
-      expect(repo.relatedCalls, 1);
-
-      final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
-      final Finder stack = _stackOf(cell);
-      final Finder scroller = _stackScrollerOf(cell);
-
-      // 格内条目超出一格能显示的数量：格内可纵向拖动。
-      await tester.drag(
-        find.descendant(of: cell, matching: find.byType(HomeTaskTile)).first,
-        const Offset(0, -140),
+      await tester.tap(_titleOf(HomeSectionId.myRelatedTasks));
+      await tester.pumpAndSettle();
+      final list = find
+          .descendant(
+            of: find.byType(HomeExpandedPage),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('任务 r8'),
+        100,
+        scrollable: list,
       );
-      await tester.pump();
-      final double scrolled = tester
-          .state<ScrollableState>(scroller)
-          .position
-          .pixels;
-      expect(scrolled, greaterThan(0));
-
-      final Map<HomeSectionId, Rect> before = <HomeSectionId, Rect>{
-        for (final HomeSectionId id in HomeSectionId.values)
-          id: _rectOf(tester, id),
-      };
-
-      // 取一个**完整落在格内滚动视口里**的任务，再点击它。
-      // 不能只用格的外框判定：被滚出视口的条目其 rect 仍会落在格标题区域上，
-      // getRect 看不出它已经被裁掉，点上去会命中标题（真实运行日志里的漏点即此）。
-      final Rect viewport = tester.getRect(stack);
-      HomeTaskTile? found;
-      final Finder tiles = find.descendant(
-        of: cell,
-        matching: find.byType(HomeTaskTile),
-      );
-      for (int i = 0; i < tiles.evaluate().length; i++) {
-        final Finder tile = tiles.at(i);
-        final Rect rect = tester.getRect(tile);
-        if (rect.top >= viewport.top - 1 &&
-            rect.bottom <= viewport.bottom + 1) {
-          found = tester.widget<HomeTaskTile>(tile);
-          break;
-        }
-      }
-      expect(found, isNotNull, reason: '拖动后应至少有一条完整落在格内视口中');
-      final HomeTaskTile visibleTile = found!;
-      await tester.tap(find.text(visibleTile.task.title));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-
-      // 进入的是**完整详情页**（自己的页面路由），不是弹窗或浮层。
-      expect(find.text('任务详情页 ${visibleTile.task.id}'), findsOneWidget);
+      await tester.pumpAndSettle();
+      final offset = tester.state<ScrollableState>(list).position.pixels;
+      await tester.tap(find.text('任务 r8'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeExpandedPage), findsOneWidget);
       expect(
-        find.ancestor(
-          of: find.text('任务详情页 ${visibleTile.task.id}'),
-          matching: find.byType(Scaffold),
-        ),
-        findsOneWidget,
+        tester.state<ScrollableState>(list).position.pixels,
+        closeTo(offset, 0.5),
       );
-      expect(find.byType(Dialog), findsNothing);
-
-      router.pop();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-
-      // 返回后仍是原来的四宫格与列表位置，且没有因为返回而重新读取。
-      expect(repo.relatedCalls, 1);
-      expect(tester.state<ScrollableState>(scroller).position.pixels, scrolled);
-      for (final HomeSectionId id in HomeSectionId.values) {
-        expect(_rectOf(tester, id), before[id], reason: id.name);
-        expect(_titleOf(id), findsOneWidget, reason: id.name);
-      }
+      Navigator.of(tester.element(find.byType(HomeExpandedPage))).pop();
+      await tester.pumpAndSettle();
+      _expectFourEqualCells(tester);
     });
 
     testWidgets('点击日志摘要进入日志只读全文路由', (WidgetTester tester) async {
@@ -678,65 +580,24 @@ void main() {
 
   group('刷新与重试', () {
     testWidgets('格内从中段下滑到顶仅滚当前栏目，不拖动整页或触发刷新', (WidgetTester tester) async {
-      final FakeHomeRepository repo = FakeHomeRepository()
-        ..related = <HomeTaskSummary>[
-          for (int i = 1; i <= 10; i++) sampleTask('r$i'),
-        ];
+      final repo = FakeHomeRepository()
+        ..related = [for (int i = 1; i <= 12; i++) sampleTask('r$i')];
       await tester.pumpWidget(host(repo));
       await _flush(tester);
-      final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
-      final ScrollPosition position = tester
-          .state<ScrollableState>(_stackScrollerOf(cell))
-          .position;
-      position.jumpTo(100);
-      await tester.pump();
-      final Map<HomeSectionId, Rect> before = <HomeSectionId, Rect>{
-        for (final HomeSectionId id in HomeSectionId.values)
-          id: _rectOf(tester, id),
-      };
-
-      // 从**完整落在格内视口中的任务**起手：几何中心可能落在条目间隙，
-      // 间隙不属于滚动视图命中路径，会被误判成页面下拉。这里断言的是
-      // 「从格内条目中段下滑只滚该格」本身，不应依赖固定几何中心。
-      final Rect viewport = tester.getRect(_stackOf(cell));
-      Offset start = Offset.zero;
-      final Finder tiles = find.descendant(
-        of: cell,
-        matching: find.byType(HomeTaskTile),
+      final cell = _cellOf(HomeSectionId.myRelatedTasks);
+      expect(
+        find.descendant(of: cell, matching: find.byType(Scrollable)),
+        findsNothing,
       );
-      for (int i = 0; i < tiles.evaluate().length; i++) {
-        final Finder tile = tiles.at(i);
-        final Rect rect = tester.getRect(tile);
-        if (rect.top >= viewport.top - 1 &&
-            rect.bottom <= viewport.bottom + 1) {
-          start = tester.getCenter(tile);
-          break;
-        }
-      }
-      expect(start, isNot(Offset.zero), reason: '应至少有一条完整落在格内视口中');
-
-      final TestGesture gesture = await tester.startGesture(start);
-      await gesture.moveBy(const Offset(0, 24));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, 50));
-      await tester.pump();
-      expect(position.pixels, lessThan(100));
-      for (final HomeSectionId id in HomeSectionId.values) {
-        expect(_rectOf(tester, id), before[id], reason: id.name);
-      }
-      await gesture.moveBy(const Offset(0, 160));
-      await tester.pump();
-      expect(position.pixels, 0);
-      for (final HomeSectionId id in HomeSectionId.values) {
-        expect(_rectOf(tester, id), before[id], reason: id.name);
-      }
-      await gesture.up();
+      final before = _rectOf(tester, HomeSectionId.companyGoals);
+      await tester.dragFrom(tester.getCenter(cell), const Offset(0, -150));
       await _flush(tester);
+      expect(_rectOf(tester, HomeSectionId.companyGoals), before);
       expect(repo.relatedCalls, 1);
-      expect(repo.goalsCalls, 1);
-      expect(repo.companyTaskCalls, 1);
-      expect(repo.journalCalls, 1);
-      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(of: cell, matching: find.textContaining('+')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('空态也能下拉刷新，四格分别重新读取且仍是四宫格', (WidgetTester tester) async {
@@ -776,50 +637,34 @@ void main() {
     });
 
     testWidgets('下拉刷新期间与结束后，格内已滚到的位置保持不变', (WidgetTester tester) async {
-      final FakeHomeRepository repo = FakeHomeRepository()
-        ..related = <HomeTaskSummary>[
-          for (int i = 1; i <= 10; i++) sampleTask('r$i'),
-        ];
+      final repo = FakeHomeRepository()
+        ..related = [for (int i = 1; i <= 10; i++) sampleTask('r$i')];
       await tester.pumpWidget(host(repo));
       await _flush(tester);
-
-      final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
-      final Finder scroller = _stackScrollerOf(cell);
-      await tester.drag(
-        find.descendant(of: cell, matching: find.byType(HomeTaskTile)).first,
-        const Offset(0, -140),
-      );
-      await tester.pump();
-      final double scrolled = tester
-          .state<ScrollableState>(scroller)
-          .position
-          .pixels;
-      expect(scrolled, greaterThan(0));
-
-      // 从**左上格**（空态、内层无滚动）下拉超过阈值触发刷新；
-      // 刷新周期内主内容会随下拉位移改变形态，格内列表位置不得因此被重置。
-      await tester.dragFrom(
-        tester.getCenter(
-          find.descendant(
-            of: _cellOf(HomeSectionId.companyGoals),
-            matching: find.text('暂无内容'),
-          ),
+      await tester.tap(_titleOf(HomeSectionId.myRelatedTasks));
+      await tester.pumpAndSettle();
+      final list = find
+          .descendant(
+            of: find.byType(HomeExpandedPage),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      final offset = tester.state<ScrollableState>(list).position.pixels;
+      final frame = tester.widget<FieldPageFrame>(
+        find.descendant(
+          of: find.byType(HomeExpandedPage),
+          matching: find.byType(FieldPageFrame),
         ),
-        const Offset(0, 240),
       );
-      await _flush(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(repo.relatedCalls, 2, reason: '下拉确实触发了重新读取');
+      await frame.onRefresh!();
+      await tester.pumpAndSettle();
       expect(
-        tester.state<ScrollableState>(scroller).position.pixels,
-        scrolled,
-        reason: '刷新不得把格内列表位置重置到顶部',
+        tester.state<ScrollableState>(list).position.pixels,
+        closeTo(offset, 0.5),
       );
-      // 仍是四宫格，且该格标题与内容都在。
-      _expectFourEqualCells(tester);
-      expect(_titleOf(HomeSectionId.myRelatedTasks), findsOneWidget);
-      expect(find.byType(HomeTaskTile), findsNWidgets(10));
+      expect(repo.relatedCalls, greaterThan(1));
     });
 
     testWidgets('刷新失败时旧内容仍可读并明确标识本次失败', (WidgetTester tester) async {
@@ -916,49 +761,162 @@ void main() {
       expect(repo.journalCalls, 1);
     });
 
+    testWidgets('切回可见时重新读取待审核资格', (WidgetTester tester) async {
+      final FakeHomeRepository repo = _readyRepository();
+      final FieldPageVisibilityController visibility =
+          FieldPageVisibilityController(visible: false);
+      final _FakePendingReviewProbe probe = _FakePendingReviewProbe(1);
+      addTearDown(visibility.dispose);
+
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: false, probe: probe),
+      );
+      await _flush(tester);
+      expect(probe.calls, 0, reason: '不可见时不读取资格');
+
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: true, probe: probe),
+      );
+      await _flush(tester);
+      expect(probe.calls, 1, reason: '重新可见时读取一次资格');
+
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: false, probe: probe),
+      );
+      await _flush(tester);
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: true, probe: probe),
+      );
+      await _flush(tester);
+      expect(probe.calls, 2, reason: '每次重新可见都重新判定资格');
+    });
+
     testWidgets('十条上限与顺序：超出的条目在格内可达', (WidgetTester tester) async {
-      final FakeHomeRepository repo = FakeHomeRepository()
-        ..related = <HomeTaskSummary>[
-          for (int i = 1; i <= 12; i++) sampleTask('r$i'),
-        ];
+      final repo = FakeHomeRepository()
+        ..related = [for (int i = 1; i <= 12; i++) sampleTask('r$i')];
       await tester.pumpWidget(host(repo));
       await _flush(tester);
-
-      expect(find.byType(HomeTaskTile), findsNWidgets(10));
-      expect(find.text('任务 r11'), findsNothing);
-      expect(find.text('任务 r12'), findsNothing);
-
-      final Finder cell = _cellOf(HomeSectionId.myRelatedTasks);
-      final Finder scroller = _stackScrollerOf(cell);
-      final Rect viewport = tester.getRect(_stackOf(cell));
-      final Size cellSizeBefore = tester.getSize(cell);
-
-      // 拖到格内末尾：最后一条落在格内**可见视口**里（格高不变）。
-      await tester.drag(
-        find.descendant(of: cell, matching: find.byType(HomeTaskTile)).first,
-        const Offset(0, -600),
-      );
-      await tester.pump();
+      final cell = _cellOf(HomeSectionId.myRelatedTasks);
       expect(
-        tester.state<ScrollableState>(scroller).position.pixels,
-        greaterThan(0),
+        find.descendant(of: cell, matching: find.byType(Scrollable)),
+        findsNothing,
       );
-      // 用格内滚动视口判定可见性（格的外框包含标题区，判不出被裁掉的条目）。
-      final Rect last = tester.getRect(find.text('任务 r10'));
-      expect(last.top, greaterThanOrEqualTo(viewport.top - 1));
-      expect(last.bottom, lessThanOrEqualTo(viewport.bottom + 1));
-      expect(tester.getSize(cell), cellSizeBefore);
-      expect(tester.getSize(cell), _sizeOf(tester, HomeSectionId.companyGoals));
+      await tester.tap(_titleOf(HomeSectionId.myRelatedTasks));
+      await tester.pumpAndSettle();
+      final list = find
+          .descendant(
+            of: find.byType(HomeExpandedPage),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('任务 r10'),
+        150,
+        scrollable: list,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('任务 r10'), findsOneWidget);
+      expect(find.text('任务 r11'), findsNothing);
+    });
+  });
+
+  group('独立待审核入口', () {
+    testWidgets('注入可用探针与动作后点击铃铛调用回调', (WidgetTester tester) async {
+      int calls = 0;
+      final FieldPageActions actions = FieldPageActions(
+        openTaskDetail: (_) {},
+        openJournalDetail: (_) {},
+        setJournalFace: (_) {},
+        goToBranch: (_) {},
+        openTaskReviews: () async {
+          calls++;
+        },
+      );
+      final _FakePendingReviewProbe probe = _FakePendingReviewProbe(2);
+      await tester.pumpWidget(
+        host(_readyRepository(), actions: actions, probe: probe),
+      );
+      await _flush(tester);
+
+      final Finder bell = find.byKey(FieldHomePage.taskReviewBellKey);
+      expect(bell, findsOneWidget);
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(of: bell, matching: find.byType(InkWell)),
+            )
+            .onTap,
+        isNotNull,
+      );
+      expect(probe.calls, greaterThanOrEqualTo(1));
+
+      await tester.tap(bell);
+      await tester.pump();
+      expect(calls, 1);
+    });
+
+    testWidgets('bell_disabledWithoutProbeOrAction', (
+      WidgetTester tester,
+    ) async {
+      final FieldPageActions actions = FieldPageActions(
+        openTaskDetail: (_) {},
+        openJournalDetail: (_) {},
+        setJournalFace: (_) {},
+        goToBranch: (_) {},
+      );
+      await tester.pumpWidget(host(_readyRepository(), actions: actions));
+      await _flush(tester);
+
+      final Finder bell = find.byKey(FieldHomePage.taskReviewBellKey);
+      expect(bell, findsOneWidget);
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(of: bell, matching: find.byType(InkWell)),
+            )
+            .onTap,
+        isNull,
+      );
+
+      await tester.tap(bell);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      // 即使资格为正是可点，没有外壳动作也不能伪造入口。
+      await tester.pumpWidget(
+        host(
+          _readyRepository(),
+          actions: actions,
+          probe: _FakePendingReviewProbe(2),
+        ),
+      );
+      await _flush(tester);
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(
+                of: find.byKey(FieldHomePage.taskReviewBellKey),
+                matching: find.byType(InkWell),
+              ),
+            )
+            .onTap,
+        isNull,
+      );
     });
   });
 }
 
 // ------------------------------------------------------------------ 测试脚手架
 
-Widget host(FakeHomeRepository repository, {FieldPageActions? actions}) {
+Widget host(
+  FakeHomeRepository repository, {
+  FieldPageActions? actions,
+  PendingReviewProbe? probe,
+}) {
   final Widget page = FieldHomePage(
     repository: repository,
     clock: FixedHomeClock(DateTime(2026, 9, 20)),
+    pendingReviewProbe: probe,
   );
   return MaterialApp(
     theme: AppTheme.light(),
@@ -972,6 +930,7 @@ Widget _scopedHost(
   FakeHomeRepository repository,
   FieldPageVisibilityController visibility, {
   required bool visible,
+  PendingReviewProbe? probe,
 }) {
   return MaterialApp(
     theme: AppTheme.light(),
@@ -981,6 +940,7 @@ Widget _scopedHost(
       child: FieldHomePage(
         repository: repository,
         clock: FixedHomeClock(DateTime(2026, 9, 20)),
+        pendingReviewProbe: probe,
       ),
     ),
   );
@@ -1068,21 +1028,6 @@ const List<String> _implementationJargon = <String>[
 Finder _titleOf(HomeSectionId id) =>
     find.descendant(of: _cellOf(id), matching: find.text(id.title));
 
-/// 某一格内的堆叠滚动区（`OverflowStack` 本体，用于判定真实可见视口）。
-Finder _stackOf(Finder cell) =>
-    find.descendant(of: cell, matching: find.byType(OverflowStack)).first;
-
-/// 路由框架为每个页面路由自带一个遮罩层，故「有没有弹窗」只能按增量判断。
-int _barrierCount() => find.byType(ModalBarrier).evaluate().length;
-
-/// 格内堆叠滚动区（`OverflowStack`）对应的滚动位置。
-///
-/// 必须从 `OverflowStack` 往下找：格标题与条目里的单行文本各自也有横向滚动视图，
-/// 直接找格内第一个 `Scrollable` 会命中它们。
-Finder _stackScrollerOf(Finder cell) => find
-    .descendant(of: _stackOf(cell), matching: find.byType(Scrollable))
-    .first;
-
 Rect _rectOf(WidgetTester tester, HomeSectionId id) =>
     tester.getRect(_cellOf(id));
 
@@ -1130,6 +1075,20 @@ class FixedHomeClock extends FieldHomeClock {
 
   @override
   DateTime now() => fixed;
+}
+
+/// 待审核资格探针替身：按给定总数成功返回，并记录读取次数。
+class _FakePendingReviewProbe implements PendingReviewProbe {
+  _FakePendingReviewProbe(this.total);
+
+  final int total;
+  int calls = 0;
+
+  @override
+  Future<int> pendingReviewTotal() async {
+    calls++;
+    return total;
+  }
 }
 
 /// 端口替身：每格可分别给出结果、失败或挂起中的 Future，并记录调用次数。

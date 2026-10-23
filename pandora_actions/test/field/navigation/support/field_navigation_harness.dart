@@ -240,18 +240,23 @@ class FieldNavigationHarness {
     return page;
   }
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {bool nestedRouter = false}) async {
     _tester = tester;
     _pumped = true;
-    await tester.pumpWidget(
-      MaterialApp.router(
-        // 用生产同一份主题：导航外观与图标取色都来自它，
-        // 换成裸 ThemeData 就测不到真实外观。
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        routerConfig: router,
-      ),
-    );
+    final Widget app = nestedRouter
+        ? MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            home: Router.withConfig(config: router),
+          )
+        : MaterialApp.router(
+            // 用生产同一份主题：导航外观与图标取色都来自它，
+            // 换成裸 ThemeData 就测不到真实外观。
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            routerConfig: router,
+          );
+    await tester.pumpWidget(app);
     await settle(tester);
   }
 

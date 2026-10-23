@@ -116,8 +116,11 @@ class FrontendCredentialFlowMysqlTest {
         JsonNode staffLogin = ok(post("/api/auth/login"), Map.of(
                 "username", created.path("username").asText(), "password", staffPassword));
         String staff = "Bearer " + staffLogin.path("token").asText();
-        exchange(post("/api/admin/auth/login"), Map.of(
-                "username", created.path("username").asText(), "password", staffPassword), 403);
+        JsonNode staffAdminLogin = ok(post("/api/admin/auth/login"), Map.of(
+                "username", created.path("username").asText(), "password", staffPassword));
+        assertThat(staffAdminLogin.path("adminAdmission").asText()).isEqualTo("GRANTED");
+        String staffAdmin = "Bearer " + staffAdminLogin.path("token").asText();
+        ok(get("/api/admin/auth/me").header("Authorization", staffAdmin), null);
         assertThat(ok(get("/api/profile").header("Authorization", staff), null).path("userId").asLong()).isEqualTo(staffId);
 
         long departmentId = ok(post("/api/departments").header("Authorization", admin),

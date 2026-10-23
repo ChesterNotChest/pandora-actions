@@ -16,8 +16,9 @@ import 'calendar_status_strip.dart';
 /// 月视图 —— 整月七列网格 + **连续跨天任务条**。
 ///
 /// 契约（`frontend--field-calendar`）：
-/// * 默认视图；点击日期、省略号或任务条都进入该日期所在**周**，不直接进详情；
-/// * 每天按既有顺序最多 3 条可见任务；多于 3 条时格内显示省略号（不写 `+n`）；
+/// * 默认视图；点击日期、`+n` 提示或任务条都进入该日期所在**周**，不直接进详情；
+/// * 每天按既有顺序最多 3 条可见任务；多于 3 条时格内显示 `+n` 计数 ——
+///   省略号表达「文字被截断」，`+n` 才说清「还有几条」，两者不能互相顶替；
 /// * 跨天任务在同一周内只有一根连续条，跨周才在周边界分段，分段处显示续接
 ///   chevron；条内只显示任务名称，状态仍在语义与日视图中表达；
 /// * 年月标题与翻月动作在真实 [PageHeader] 中承载（[CalendarMonthHeader]），
@@ -57,7 +58,7 @@ class CalendarMonthView extends StatelessWidget {
   final CalendarFailure? failure;
   final bool truncated;
 
-  /// 点击日期 / 省略号 / 任务条 —— 统一进入对应周。
+  /// 点击日期 / `+n` 提示 / 任务条 —— 统一进入对应周。
   final ValueChanged<DateTime> onOpenWeek;
 
   final VoidCallback onRetry;
@@ -290,7 +291,7 @@ class _MonthBody extends StatelessWidget {
           0,
           constraints.maxHeight - AppSpace.xxs * 2,
         );
-        // 五周月优先把正文高度自然分配；只有低于「日号 + 3 lane + 省略号」
+        // 五周月优先把正文高度自然分配；只有低于「日号 + 3 lane + +n 提示行」
         // 的最小周高时，才让整张网格滚动。
         final double weekHeight = math.max(
           minWeekHeight,
@@ -369,7 +370,7 @@ class _MonthWeeks extends StatelessWidget {
                     weekIndex: week,
                     weekStart: grid.days[week * CalendarDateMath.daysPerWeek],
                     segments: const <MonthBandSegment>[],
-                    hiddenHintDays: const <DateTime>{},
+                    hiddenCounts: const <DateTime, int>{},
                     laneCount: 0,
                   ),
             month: grid.month,
@@ -412,7 +413,7 @@ class _MonthWeekRow extends StatelessWidget {
     final double barHeight = CalendarMetrics.monthBarHeight(context);
     final double topPadding = CalendarMetrics.monthWeekTopPadding(context);
     final double hintHeight = CalendarMetrics.monthHintRowHeight(context);
-    // 周行自然分配到的额外高度均分给 3 条 lane，日期/省略号仍贴周行顶部/底部；
+    // 周行自然分配到的额外高度均分给 3 条 lane，日期/+n 提示仍贴周行顶部/底部；
     // 不能低于最小 lane 高。滚动时 weekHeight 就是最小高，布局不变。
     final double computedLaneHeight =
         (weekHeight - topPadding - dateRow - hintHeight) /
@@ -444,7 +445,7 @@ class _MonthWeekRow extends StatelessWidget {
                           inMonth: CalendarDateMath.isSameMonth(day, month),
                           isToday: AppDate.isSameDay(day, today),
                           isSelected: AppDate.isSameDay(day, selectedDay),
-                          hasHidden: bands.hiddenHintDays.contains(day),
+                          hiddenCount: bands.hiddenCounts[day] ?? 0,
                           onOpenWeek: onOpenWeek,
                         ),
                       ),
@@ -475,14 +476,14 @@ class _MonthWeekRow extends StatelessWidget {
   }
 }
 
-/// 一个日期格：日号 + 今日/所选形状 +（有隐藏任务时）省略号。
+/// 一个日期格：日号 + 今日/所选形状 +（有隐藏任务时）`+n` 计数。
 class _MonthDayCell extends StatelessWidget {
   const _MonthDayCell({
     required this.day,
     required this.inMonth,
     required this.isToday,
     required this.isSelected,
-    required this.hasHidden,
+    required this.hiddenCount,
     required this.onOpenWeek,
   });
 
@@ -490,7 +491,9 @@ class _MonthDayCell extends StatelessWidget {
   final bool inMonth;
   final bool isToday;
   final bool isSelected;
-  final bool hasHidden;
+
+  /// 未显示的任务条数；0 表示当天任务已全部画出。
+  final int hiddenCount;
   final ValueChanged<DateTime> onOpenWeek;
 
   @override
@@ -502,13 +505,17 @@ class _MonthDayCell extends StatelessWidget {
 
     return Semantics(
       container: true,
+      button: true,
+      selected: isSelected,
       label: <String>[
         AppDate.day(day),
         if (isToday) '今天',
         if (isSelected) '所选日期',
-        if (hasHidden) '还有未显示的任务',
+        if (hiddenCount > 0) '还有 $hiddenCount 个任务未显示',
         '点击进入所在周',
       ].join('，'),
+      onTap: () => onOpenWeek(day),
+      excludeSemantics: true,
       child: GestureDetector(
         key: CalendarKeys.dayCell(day),
         behavior: HitTestBehavior.opaque,
@@ -525,9 +532,6 @@ class _MonthDayCell extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isToday ? colors.butter : null,
                     shape: BoxShape.circle,
-                    border: isSelected
-                        ? Border.all(color: colors.ink, width: AppStroke.hair)
-                        : null,
                   ),
                   child: Text(
                     '${day.day}',
@@ -545,8 +549,12 @@ class _MonthDayCell extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: hasHidden
-                    ? _MonthHiddenHint(day: day, onTap: onOpenWeek)
+                child: hiddenCount > 0
+                    ? _MonthHiddenHint(
+                        day: day,
+                        hiddenCount: hiddenCount,
+                        onTap: onOpenWeek,
+                      )
                     : const SizedBox(height: 0),
               ),
             ),
@@ -574,7 +582,9 @@ class _MonthTaskBar extends StatelessWidget {
     final String label =
         '${task.title}，状态${task.statusLabel}，'
         '${AppDate.day(segment.firstVisibleDay)} 至 '
-        '${AppDate.day(segment.lastVisibleDay)}';
+        '${AppDate.day(segment.lastVisibleDay)}，'
+        '开始 ${formatBusinessWallClock(task.start)}，'
+        '截止 ${formatBusinessWallClock(task.end)}';
 
     return Semantics(
       container: true,
@@ -598,11 +608,13 @@ class _MonthTaskBar extends StatelessWidget {
                 if (segment.continuesBefore)
                   PaperIcon(PaperGlyph.chevronLeft, size: 12, color: ink),
                 Expanded(
-                  child: OverflowText(
+                  // 月条名称静态单行省略：不自动滚动，也不接收横向拖动阅读。
+                  child: Text(
                     task.title,
                     style: text.dense.copyWith(color: ink),
-                    onTap: () => onOpenWeek(segment.weekStart),
-                    showEdgeHint: true,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (segment.continuesAfter)
@@ -616,20 +628,28 @@ class _MonthTaskBar extends StatelessWidget {
   }
 }
 
-/// 省略号提示：当天任务多于 3 条时出现；点击与日期格一致进入所在周。
+/// 计数提示：当天任务多于 3 条时出现，形如 `+2`；点击与日期格一致进入所在周。
+///
+/// 数字是**未显示的任务条数**，不是标题折行数；行高固定，出现与消失都不改变格高。
 class _MonthHiddenHint extends StatelessWidget {
-  const _MonthHiddenHint({required this.day, required this.onTap});
+  const _MonthHiddenHint({
+    required this.day,
+    required this.hiddenCount,
+    required this.onTap,
+  });
 
   final DateTime day;
+  final int hiddenCount;
   final ValueChanged<DateTime> onTap;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
 
     return Semantics(
       button: true,
-      label: '还有未显示的任务',
+      label: '还有 $hiddenCount 个任务未显示',
       hint: '进入所在周查看完整任务',
       child: GestureDetector(
         key: CalendarKeys.hiddenHint(day),
@@ -637,20 +657,12 @@ class _MonthHiddenHint extends StatelessWidget {
         onTap: () => onTap(day),
         child: SizedBox(
           height: CalendarMetrics.monthHintRowHeight(context),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              for (int index = 0; index < 3; index++)
-                Container(
-                  width: 3,
-                  height: 3,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: colors.inkMuted,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-            ],
+          child: Center(
+            child: Text(
+              '+$hiddenCount',
+              maxLines: 1,
+              style: text.dense.copyWith(color: colors.inkMuted, height: 1),
+            ),
           ),
         ),
       ),

@@ -29,7 +29,7 @@ class FieldTabRegistry {
     FieldTabDescriptor(
       branch: FieldBranch.journal,
       label: '日志',
-      tooltip: '日志（可翻转到个人十大任务）',
+      tooltip: '日志',
       glyph: PaperGlyph.journal,
     ),
     FieldTabDescriptor(

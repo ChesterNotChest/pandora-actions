@@ -1,8 +1,11 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository;
+import com.pandora.server.requests.TaskListRow;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.schema.TaskUser;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +44,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Sql(statements = {
+        "DROP TABLE IF EXISTS task_user",
+        "DROP TABLE IF EXISTS app_user",
         "DROP TABLE IF EXISTS task",
+        "CREATE TABLE app_user (user_id BIGINT PRIMARY KEY, real_name TEXT, username TEXT, status TEXT)",
         "CREATE TABLE task ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                 + "name VARCHAR(200) NOT NULL, detail TEXT, "
@@ -50,7 +56,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
                 + "created_time TIMESTAMP NOT NULL, "
-                + "disabled BOOLEAN NOT NULL DEFAULT 0)"
+                + "disabled BOOLEAN NOT NULL DEFAULT 0)",
+        "CREATE TABLE task_user ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, task_id BIGINT NOT NULL, "
+                + "user_id BIGINT NOT NULL, display_order INTEGER, "
+                + "disabled BOOLEAN NOT NULL DEFAULT 0, "
+                + "UNIQUE (task_id, user_id), UNIQUE (user_id, display_order))"
 })
 class TaskSearchSqliteTest {
 
@@ -65,6 +76,69 @@ class TaskSearchSqliteTest {
 
     @Autowired
     private TaskRepository repository;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test void expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet() {
+        jdbc.execute("ALTER TABLE app_user ADD COLUMN phone TEXT");
+        save("一", "正文", TaskStatus.IN_PROGRESS, at(1), at(2));
+        save("二", "正文", TaskStatus.IN_PROGRESS, at(2), at(3));
+        save("三", "正文", TaskStatus.CLOSED, at(1), at(3));
+        jdbc.update("INSERT INTO app_user VALUES (9,'顾言','guyanwork','ENABLED','13812345678')");
+        jdbc.update("INSERT INTO task_user(task_id,user_id,disabled) SELECT id,9,0 FROM task");
+        var matching = repository.findSearchPeople().stream()
+                .filter(p -> com.pandora.server.services.TaskKeywordMatcher.matches(p, "gy"))
+                .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
+        assertEquals(List.of(9L), matching);
+        var first = repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3), true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1));
+        var second = repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3), true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(1, 1));
+        assertEquals(2, first.getTotalElements());
+        assertFalse(first.isLast()); assertTrue(second.isLast());
+        assertFalse(first.getContent().get(0).id().equals(second.getContent().get(0).id()));
+        assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, null, null, false, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+        assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(10), at(11), true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+        jdbc.update("UPDATE app_user SET status='DISABLED'");
+        assertTrue(repository.findSearchPeople().isEmpty());
+        // Even stale candidate ids cannot bypass the query's active-user predicate.
+        assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, null, null, true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+    }
+
+    @Test
+    @DisplayName("关联人姓名账号模糊匹配，排除无效关系及停用人员，计数和分页一致")
+    void keywordMatchesActiveAssignees() {
+        save("包装任务", "打样", TaskStatus.IN_PROGRESS, at(1), at(2));
+        save("陈列任务", "制作", TaskStatus.IN_PROGRESS, at(1), at(3));
+        jdbc.update("INSERT INTO app_user VALUES (9,'林晓','Lin_Xiao','ENABLED')");
+        jdbc.update("INSERT INTO task_user(task_id,user_id,disabled) SELECT id,9,0 FROM task");
+        assertEquals(2, query("林", null, null, 0, 1).getTotalElements());
+        assertFalse(query("lin_", null, null, 0, 1).isLast());
+        assertTrue(query("LIN_", null, null, 1, 1).isLast());
+        assertEquals(2, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "林", null, null, true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1)).getTotalElements());
+        assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "林", null, null, false, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1)).getTotalElements(), "姓名命中不可扩大查看权限");
+        assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.CLOSED),
+                TaskStatus.IN_PROGRESS, "林", null, null, true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1)).getTotalElements(), "状态与关键词仍取交集");
+        jdbc.update("UPDATE task_user SET disabled=1 WHERE task_id=(SELECT id FROM task WHERE name='包装任务')");
+        assertEquals(1, query("林", null, null, 0, 10).getTotalElements());
+        jdbc.update("UPDATE app_user SET status='DISABLED'");
+        assertEquals(0, query("林", null, null, 0, 10).getTotalElements());
+    }
+
+    @Autowired
+    private TaskUserRepository taskUsers;
 
     @Test
     @DisplayName("关键词在名称/详情内 OR，大小写不敏感，%/_ 是字面量")
@@ -102,14 +176,60 @@ class TaskSearchSqliteTest {
                 .allMatch(task -> task.getStatus() == TaskStatus.IN_PROGRESS));
     }
 
+    @Test
+    @DisplayName("仅本人关联过滤真实执行：包含创建且关联，排除未通过状态与失效关联，total 同源")
+    void associatedOnlyFiltersCreatorStatusAndDisabledRelations() {
+        long actor = 1L;
+        Task own = save("我创建且被关联", "详情", TaskStatus.IN_PROGRESS, at(1), at(5));
+        Task creatorOnly = save("仅我创建", "详情", TaskStatus.IN_PROGRESS, at(1), at(6));
+        Task associated = save("我关联的进行中", "详情", TaskStatus.IN_PROGRESS, at(1), at(7), 2L);
+        Task pending = save("待审核", "详情", TaskStatus.PENDING_REVIEW, at(1), at(8), 2L);
+        Task rejected = save("已驳回", "详情", TaskStatus.REJECTED, at(1), at(9), 2L);
+        Task closed = save("我关联的已关闭", "详情", TaskStatus.CLOSED, at(1), at(10), 2L);
+        Task disabled = save("失效关联", "详情", TaskStatus.IN_PROGRESS, at(1), at(11), 2L);
+        save("未关联", "详情", TaskStatus.IN_PROGRESS, at(1), at(12), 2L);
+
+        link(own, actor);
+        link(associated, actor);
+        link(pending, actor);
+        link(rejected, actor);
+        link(closed, actor);
+        TaskUser disabledRelation = link(disabled, actor);
+        disabledRelation.disable();
+        taskUsers.save(disabledRelation);
+
+        Page<TaskListRow> page = repository.findSummaryRowsFiltered(
+                List.of(TaskStatus.IN_PROGRESS, TaskStatus.CLOSED),
+                TaskStatus.IN_PROGRESS, null, null, null,
+                true, List.of(-1L), List.of(-1L), true, actor, PageRequest.of(0, 10));
+
+        assertEquals(List.of(own.getId(), associated.getId(), closed.getId()),
+                page.getContent().stream().map(TaskListRow::id).toList(),
+                "保留本人有效关联且已通过审核的任务，包括本人创建");
+        assertEquals(3, page.getTotalElements(), "count 与取页使用同一谓词");
+        assertFalse(page.getContent().stream()
+                        .anyMatch(row -> row.id().equals(creatorOnly.getId())
+                                || row.id().equals(disabled.getId())),
+                "仅创建者身份与失效关联都不构成视图条目");
+    }
+
     private Page<Task> query(String keyword, Instant start, Instant end, int page, int size) {
         return repository.findSummariesFiltered(
                 List.of(TaskStatus.values()), keyword, start, end, PageRequest.of(page, size));
     }
 
-    private void save(String name, String detail, TaskStatus status,
+    private Task save(String name, String detail, TaskStatus status,
                       Instant start, Instant end) {
-        repository.save(Task.create(name, detail, 1L, start, end, status, at(1)));
+        return save(name, detail, status, start, end, 1L);
+    }
+
+    private Task save(String name, String detail, TaskStatus status,
+                      Instant start, Instant end, long creatorId) {
+        return repository.save(Task.create(name, detail, creatorId, start, end, status, at(1)));
+    }
+
+    private TaskUser link(Task task, long userId) {
+        return taskUsers.save(TaskUser.create(task.getId(), userId));
     }
 
     private static Instant at(int day) {

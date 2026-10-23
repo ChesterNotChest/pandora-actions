@@ -13,8 +13,9 @@
 /// - 下拉刷新 [PullToRefresh] / [RefreshController] / [RefreshState]；
 /// - 加载协调 [LoadCoordinator]（合并并发、超时、作废、草稿保留）；
 /// - 分页 [PagedListController] / [PagedListView]（按视口可见需求加载）；
-/// - 表单字段 [PaperTextField] / [PaperDateField] / [PaperDropdownField] /
-///   [PaperCheckboxField] / [PaperForm]；
+/// - 表单字段 [PaperTextField] / [PaperDateField] / [PaperDateTimeField] /
+///   [PaperOptionalDateField] /
+///   [PaperDropdownField] / [PaperCheckboxField] / [PaperForm]；
 /// - 手势仲裁 [resolveDragIntent] / [DragHandleGate] / [ReorderHandle]；
 /// - 页面内独立滚动边界 [IndependentScrollRegion]（下拉刷新据此整次让位）。
 library;
@@ -63,9 +64,17 @@ export 'paper_feedback.dart'
 export 'paper_date_field.dart'
     show
         PaperDateField,
+        PaperOptionalDateField,
         applySelectedDate,
         paperDatePickerLocale,
         showPaperDatePicker;
+export 'paper_date_time_field.dart'
+    show
+        PaperDateTimeField,
+        applySelectedDateTime,
+        kPaperDateTimeWheelHeight,
+        paperDateTimeText,
+        showPaperDateTimePicker;
 export 'paper_fields.dart'
     show
         PaperCheckboxField,

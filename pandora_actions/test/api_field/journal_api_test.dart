@@ -15,6 +15,111 @@ import 'support.dart';
 DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 
 void main() {
+  test('下级日志人员和日期筛选使用服务端参数而非当前页过滤', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/journals/subordinates');
+      expect(request.url.queryParameters['creatorKeyword'], '张三');
+      expect(request.url.queryParameters['start'], '2026-10-01');
+      expect(request.url.queryParameters['end'], '2026-10-23');
+      expect(request.url.queryParameters['page'], '1');
+      return jsonResponse({'items': [], 'total': 0, 'last': true});
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    await JournalApiRepository(api, clock: fixedClock).listSubordinateJournals(
+      offset: 20,
+      limit: 20,
+      creatorKeyword: '张三',
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 23),
+    );
+  });
+
+  test('补写按指定日期读取和保存，不替换成今天', () async {
+    final date = DateTime.utc(2026, 10, 16);
+    final harness = FieldApiTestHarness((request) async {
+      if (request.method == 'GET') {
+        expect(request.url.queryParameters['start'], '2026-10-16');
+        expect(request.url.queryParameters['end'], '2026-10-16');
+        return jsonResponse({
+          'items': [],
+          'last': true,
+          'total': 0,
+          'page': 0,
+          'size': 1,
+        });
+      }
+      expect(request.url.path, '/api/journals/daily');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['date'], '2026-10-16');
+      expect(body['creatorId'], 42);
+      return jsonResponse({
+        'saved': true,
+        'journal': {
+          'id': 91,
+          'creatorId': 42,
+          'date': body['date'],
+          'content': body['content'],
+        },
+        'generation': {'accepted': true, 'state': 'IN_PROGRESS'},
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = JournalApiRepository(api, clock: fixedClock);
+    expect(await repo.loadJournalForDate(date), isNull);
+    final result = await repo.saveJournalForDate(
+      date,
+      const JournalDraft(body: '补写'),
+    );
+    expect(result.entry.businessDate, date);
+  });
+
+  test('近三天改写按原 id 提交并保留报告失败的已保存结果', () async {
+    const draft = JournalDraft(body: '昨天修订');
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/journals/90');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body.keys.toList(), ['content']);
+      expect(
+        JournalContentCodec.decode(body['content'] as String).body,
+        '昨天修订',
+      );
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'error': {'code': 'AI_UPSTREAM_FAILED', 'message': '报告失败'},
+          'data': {
+            'saved': true,
+            'journal': {
+              'id': 90,
+              'creatorId': 42,
+              'date': '2026-10-17',
+              'content': body['content'],
+            },
+            'generation': {
+              'accepted': false,
+              'state': 'FAILED',
+              'code': 'AI_UPSTREAM_FAILED',
+              'message': '报告失败',
+            },
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = JournalApiRepository(api, clock: fixedClock);
+    final saved = await repo.rewriteJournal('90', draft);
+    expect(saved.entry.id, '90');
+    expect(saved.entry.businessDate, DateTime.utc(2026, 10, 17));
+    expect(saved.entry.isOwn, isTrue);
+    expect(saved.reportFailed, isTrue);
+  });
+
   test('journal 当天解码/历史 0 基分页/引用候选走真实路径与凭据', () async {
     const JournalDraft todayDraft = JournalDraft(
       body: '今天工作\n\n明天计划',
@@ -272,5 +377,73 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('journal 下级日志：走 /api/journals/subordinates，映射姓名、职位与摘要', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/journals/subordinates');
+      expect(request.url.queryParameters['page'], '1');
+      expect(request.url.queryParameters['size'], '20');
+      // 不带 creatorId：范围由服务端按日志查看准则判定。
+      expect(request.url.queryParameters.containsKey('creatorId'), isFalse);
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          <String, Object?>{
+            'id': 88,
+            'content': '下属原文',
+            'creatorId': 12,
+            'creatorName': '张三',
+            'tags': [
+              {'tagId': 9, 'content': '跟进', 'colorTagHex': '#112233'},
+            ],
+            'positionName': '员工',
+            'date': '2026-10-17',
+          },
+          <String, Object?>{
+            'id': 87,
+            'content': '',
+            'creatorId': 13,
+            'creatorName': '李四',
+            'positionName': '',
+            'date': '2026-10-16',
+          },
+        ],
+        'page': 1,
+        'size': 20,
+        'total': 22,
+        'last': false,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final JournalApiRepository repository = JournalApiRepository(
+      api,
+      clock: fixedClock,
+    );
+
+    final page = await repository.listSubordinateJournals(
+      offset: 20,
+      limit: 20,
+    );
+
+    expect(page.total, 22);
+    expect(page.hasMore, isTrue);
+    expect(page.items.first.id, '88');
+    expect(page.items.first.creatorName, '张三');
+    expect(page.items.first.authorLabel, '张三 · 员工');
+    expect(page.items.first.preview, '下属原文');
+    expect(page.items.first.businessDate, DateTime.utc(2026, 10, 17));
+    // 职位缺失时只显示姓名，不补占位符。
+    expect(page.items.last.authorLabel, '李四');
+    expect(
+      harness.requests.first.headers['Authorization'],
+      'Bearer test-token',
+    );
+    expect(page.items.first.tags.single.content, '跟进');
+    expect(page.items.first.tags.single.hex, '#112233');
+    expect(page.items.last.tags, isEmpty);
+    expect(harness.requests, hasLength(1));
   });
 }

@@ -5,8 +5,9 @@
 // 派生契约生成后再实现（见 `.cache/frontend-implementation/contracts/frontend--admin-personnel.md`）。
 //
 // 字段闭集取自 `backend--user`「用户记录职位联系信息与个人信息」：
-// 用户 id、姓名、年龄、职位名、电话号码、MBTI。本轮**没有职称字段**，
-// 部门与团队归属由关系表承载，不并入本页资料形状。
+// 用户 id、姓名、身份证号、邮箱、生日、职位名、电话号码、MBTI。本轮**没有职称字段**，
+// 部门与团队归属由关系表承载，不并入本页资料形状。年龄已删除：它是生日的派生值，
+// 两者同存必然漂移。
 
 import 'package:flutter/foundation.dart';
 
@@ -180,7 +181,9 @@ class Personnel {
     required this.id,
     required this.name,
     this.username = '',
-    this.age,
+    this.idCard = '',
+    this.email = '',
+    this.birthday,
     required this.position,
     required this.phone,
     this.mbti,
@@ -190,15 +193,22 @@ class Personnel {
   /// 用户 id。
   final String id;
 
-  /// 姓名。
+  /// 姓名 —— 身份字段，权限矩阵之外收紧为**仅管理员可改**。
   final String name;
 
   /// 登录名（新增人员时由管理员填写；服务端返回的稳定身份字段）。
   final String username;
 
-  /// 年龄；`null` 表示记录本身未填写。资料更新中的 `null` 表示保留原值，
-  /// 不是清除（Q-117）。
-  final int? age;
+  /// 身份证号 —— 身份字段，仅管理员可改。空串表示未登记；
+  /// 只在详情呈现，列表不展示。
+  final String idCard;
+
+  /// 邮箱；空串表示未登记。
+  final String email;
+
+  /// 生日；`null` 表示未登记。资料更新中的 `null` 表示保留原值，
+  /// 生日没有「清除」语义（与电话的空串清除不同）。
+  final DateTime? birthday;
 
   /// 职位名。
   final PositionName position;
@@ -220,7 +230,9 @@ class Personnel {
     String? id,
     String? name,
     String? username,
-    int? age,
+    String? idCard,
+    String? email,
+    DateTime? birthday,
     PositionName? position,
     String? phone,
     MbtiType? mbti,
@@ -231,9 +243,11 @@ class Personnel {
       id: id ?? this.id,
       name: name ?? this.name,
       username: username ?? this.username,
-      // 年龄没有清除语义（Q-117）：copyWith 的 null 一律表示保留原值，
-      // 不用 0 等哨兵代替未填写。
-      age: age ?? this.age,
+      idCard: idCard ?? this.idCard,
+      email: email ?? this.email,
+      // 生日没有清除语义：copyWith 的 null 一律表示保留原值，
+      // 不用 1900-01-01 等哨兵代替未填写。
+      birthday: birthday ?? this.birthday,
       position: position ?? this.position,
       phone: phone ?? this.phone,
       mbti: clearMbti ? null : (mbti ?? this.mbti),
@@ -248,7 +262,9 @@ class Personnel {
         other.id == id &&
         other.name == name &&
         other.username == username &&
-        other.age == age &&
+        other.idCard == idCard &&
+        other.email == email &&
+        other.birthday == birthday &&
         other.position == position &&
         other.phone == phone &&
         other.mbti == mbti &&
@@ -256,13 +272,26 @@ class Personnel {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, username, age, position, phone, mbti, status);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    username,
+    idCard,
+    email,
+    birthday,
+    position,
+    phone,
+    mbti,
+    status,
+  );
 
   @override
   String toString() =>
-      'Personnel($id, $name, $username, ${age ?? '未填写'}, ${position.label}, '
-      '$phone, '
+      'Personnel($id, $name, $username, '
+      '${idCard.isEmpty ? '未登记' : idCard}, '
+      '${email.isEmpty ? '未登记' : email}, '
+      '${birthday == null ? '未登记' : birthday.toString()}, '
+      '${position.label}, $phone, '
       '${mbti?.label ?? '未填写'}, ${status.label})';
 }
 
@@ -271,14 +300,17 @@ class Personnel {
 /// **没有密码字段**：`backend--user` 要求资料编辑不得接受或改写他人密码，
 /// 初始密码由系统生成、重置是独立授权动作。这里用类型保证页面无法提交密码。
 ///
-/// 年龄与电话都可空。Q-117 已确认：更新时电话空串表示清除，年龄留空/`null`
-/// 表示保留原年龄（不能清空，也不能用 `0` 当哨兵）；新增时二者为未填写。
+/// 身份证号、邮箱、生日、电话都可空。身份证号与邮箱以空串表示清除，生日
+/// `null` 表示保留原值（生日没有清除语义），电话空串表示清除；新增时四者
+/// 为未登记。
 @immutable
 class PersonnelDraft {
   const PersonnelDraft({
     this.username = '',
     required this.name,
-    this.age,
+    this.idCard = '',
+    this.email = '',
+    this.birthday,
     required this.position,
     required this.phone,
     this.mbti,
@@ -287,8 +319,15 @@ class PersonnelDraft {
   /// 登录名：新增时服务端必填；编辑时身份字段不可改写，适配器不会提交它。
   final String username;
 
+  /// 姓名与身份证号是身份字段：契约与管理端都只允许管理员改写。
   final String name;
-  final int? age;
+  final String idCard;
+
+  final String email;
+
+  /// 生日；`null` 表示未登记 / 保留原值。
+  final DateTime? birthday;
+
   final PositionName position;
   final String phone;
   final MbtiType? mbti;
@@ -299,19 +338,33 @@ class PersonnelDraft {
     return other is PersonnelDraft &&
         other.name == name &&
         other.username == username &&
-        other.age == age &&
+        other.idCard == idCard &&
+        other.email == email &&
+        other.birthday == birthday &&
         other.position == position &&
         other.phone == phone &&
         other.mbti == mbti;
   }
 
   @override
-  int get hashCode => Object.hash(username, name, age, position, phone, mbti);
+  int get hashCode => Object.hash(
+    username,
+    name,
+    idCard,
+    email,
+    birthday,
+    position,
+    phone,
+    mbti,
+  );
 
   @override
   String toString() =>
-      'PersonnelDraft($username, $name, ${age ?? '未填写'}, ${position.label}, '
-      '$phone, '
+      'PersonnelDraft($username, $name, '
+      '${idCard.isEmpty ? '未登记' : idCard}, '
+      '${email.isEmpty ? '未登记' : email}, '
+      '${birthday == null ? '未登记' : birthday.toString()}, '
+      '${position.label}, $phone, '
       '${mbti?.label ?? '未填写'})';
 }
 
@@ -540,7 +593,9 @@ class PersonnelAccess {
 enum PersonnelField {
   username('登录名'),
   name('姓名'),
-  age('年龄'),
+  idCard('身份证号'),
+  email('邮箱'),
+  birthday('生日'),
   position('职位'),
   phone('电话号码'),
   mbti('MBTI');

@@ -56,14 +56,8 @@ void main() {
 
           if (example.isHome) {
             _expectHomeCompactTop(tester, example);
-            if (example == _HeaderExample.homeAction) {
-              final Finder plus = find.byTooltip('新建任务');
-              final Rect hit = tester.getRect(plus);
-              // 命中区边缘在 24px 可视圆之外，仍必须可触发。
-              await tester.tapAt(hit.centerLeft + const Offset(2, 0));
-              await tester.pump();
-              expect(createTapped, isTrue);
-            }
+            // 首页不再渲染新建入口，传入回调也不应被触发。
+            expect(createTapped, isFalse);
           } else if (example == _HeaderExample.profileEmpty) {
             _expectProfileCompactTop(tester);
           } else {
@@ -141,7 +135,7 @@ void main() {
 }
 
 enum _HeaderExample {
-  homeAction('首页（无完整页眉 + 新建动作）', 'home-action', isProfile: false),
+  homeAction('首页（无完整页眉，外壳带新建回调也不出加号）', 'home-action', isProfile: false),
   homeEmpty('首页（无完整页眉 + 空动作留白）', 'home-empty', isProfile: false),
   profileEmpty('我的概览（24px 紧凑留白）', 'profile-empty', isProfile: true),
   profileEditBack('编辑子页（返回 + 姓名）', 'profile-edit-back', isProfile: true);
@@ -247,29 +241,13 @@ void _expectHomeCompactTop(WidgetTester tester, _HeaderExample example) {
     reason: '顶部只放圆形动作或留白，不造标题',
   );
 
-  if (example == _HeaderExample.homeAction) {
-    final Finder plus = find.byTooltip('新建任务');
-    expect(plus, findsOneWidget);
-    final Rect visual = tester.getRect(
-      find.byKey(FieldHomePage.createTaskVisualKey),
-    );
-    expect(visual.size, const Size(24, 24), reason: '可视小圆 24，完整落在留白内');
-    expect(visual.top, greaterThanOrEqualTo(topRect.top - 0.5));
-    expect(visual.bottom, lessThanOrEqualTo(topRect.bottom + 0.5));
-    final Rect hit = tester.getRect(plus);
-    expect(hit.width, greaterThanOrEqualTo(48), reason: '圆新建命中宽至少 48');
-    expect(hit.height, greaterThanOrEqualTo(48), reason: '圆新建命中高至少 48');
-    expect(hit.left, greaterThanOrEqualTo(topRect.left));
-    expect(hit.right, lessThanOrEqualTo(topRect.right + 0.5));
-  } else {
-    expect(find.byTooltip('新建任务'), findsNothing);
-    expect(find.byKey(FieldHomePage.createTaskVisualKey), findsNothing);
-    expect(
-      find.descendant(of: topAction, matching: find.byType(PaperIconButton)),
-      findsNothing,
-    );
-    expect(topRect.height, 24, reason: '无动作仍保留同一 24 空白');
-  }
+  // 首页不再提供新建入口：即便外壳动作里带了新建回调，也不应出现加号。
+  expect(find.byTooltip('新建任务'), findsNothing);
+  expect(
+    find.descendant(of: topAction, matching: find.byType(PaperIconButton)),
+    findsNothing,
+  );
+  expect(topRect.height, 24, reason: '无动作仍保留同一 24 空白');
 }
 
 const Key _boundaryKey = Key('header-audit-boundary');

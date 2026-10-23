@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_week_time_layout.dart';
 
 import 'support.dart';
 
@@ -10,6 +11,7 @@ Map<String, Object?> taskSummary(
   int id, {
   String start = '2026-10-01T01:00:00.000Z',
   String end = '2026-10-01T10:00:00.000Z',
+  List<Object?>? tags,
 }) => <String, Object?>{
   'id': id,
   'name': '任务 $id',
@@ -17,6 +19,7 @@ Map<String, Object?> taskSummary(
   'startTime': start,
   'endTime': end,
   'creatorId': 7,
+  'tags': ?tags,
 };
 
 http.Response taskPage({
@@ -36,7 +39,41 @@ http.Response taskPage({
 int queryInt(http.Request request, String name) =>
     int.parse(request.url.queryParameters[name]!);
 
+/// 视图页固定只读「我参与且已审核通过」的任务，两个条件都必须在请求上。
+void expectViewFilters(http.Request request) {
+  expect(request.url.queryParametersAll['status'], <String>[
+    'IN_PROGRESS',
+    'CLOSED',
+  ]);
+  expect(request.url.queryParameters['associatedOnly'], 'true');
+}
+
 void main() {
+  test('本人创建且本人关联的任务保留在日历结果中', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expectViewFilters(request);
+      return jsonResponse({
+        'items': [taskSummary(99)..['creatorId'] = 42],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final page = await CalendarApiRepository(api).readTasks(
+      CalendarQuery(
+        start: DateTime(2026, 10, 1),
+        end: DateTime(2026, 10, 2),
+        limit: 20,
+      ),
+    );
+    expect(page.tasks.single.id, '99');
+    expect(page.tasks.single.creatorId, '42');
+    expect(page.total, 1);
+  });
+
   test('服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页', () async {
     const Map<int, List<int>> serverPages = <int, List<int>>{
       0: <int>[1, 2],
@@ -47,6 +84,7 @@ void main() {
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-09-30T16:00:00.000Z',
@@ -110,11 +148,75 @@ void main() {
     );
   });
 
+  test('calendarApi_tagName_usesSameFirstTagAsColor', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            10,
+            tags: <Object?>[
+              <String, Object?>{
+                'colorTagHex': '#AABBCC',
+                'content': ' 研发 ',
+                'tagId': 11,
+              },
+              <String, Object?>{
+                'colorTagHex': '#112233',
+                'content': '运营',
+                'tagId': 12,
+              },
+            ],
+          ),
+        ],
+        'page': 0,
+        'size': 100,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarTaskPage page = await CalendarApiRepository(api).readTasks(
+      CalendarQuery(start: DateTime(2026, 10, 1), end: DateTime(2026, 10, 2)),
+    );
+
+    final CalendarTask task = page.tasks.single;
+    expect(task.tagColorHex, '#AABBCC');
+    expect(task.tagName, '研发');
+    expect(task.tagName, isNot('运营'), reason: '名称必须与颜色来自同一 TagView');
+    expect(harness.requests, hasLength(1), reason: '跨日摘要读取不补任务详情');
+  });
+
+  test('CalendarTask tagName participates in equality and hashCode', () {
+    final DateTime start = DateTime.utc(2026, 10, 1, 9);
+    final DateTime end = DateTime.utc(2026, 10, 1, 10);
+    CalendarTask task(String? tagName) => CalendarTask(
+      id: 'task-1',
+      title: '带标签的任务',
+      start: start,
+      end: end,
+      tagColorHex: '#AABBCC',
+      tagName: tagName,
+    );
+
+    final CalendarTask research = task('研发');
+    final CalendarTask same = task('研发');
+    final CalendarTask operations = task('运营');
+
+    expect(research, same);
+    expect(research.hashCode, same.hashCode);
+    expect(research, isNot(operations));
+  });
+
   test('limit 超过后端 100 时拆页读取，total 保留服务端过滤后总数', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-09-30T16:00:00.000Z',
@@ -224,6 +326,13 @@ void main() {
               2,
               start: '2026-10-19T07:00:00.000Z',
               end: '2026-10-19T10:00:00.000Z',
+              tags: <Object?>[
+                <String, Object?>{
+                  'colorTagHex': '#AABBCC',
+                  'content': ' 现场 ',
+                  'tagId': 11,
+                },
+              ],
             ),
           ],
           'page': 1,
@@ -262,6 +371,9 @@ void main() {
 
     expect(page.tasks.single.id, '2');
     expect(page.tasks.single.creatorName, '李维');
+    // 日视图 enrich 会重建 CalendarTask，标签颜色与名称必须一起复制。
+    expect(page.tasks.single.tagColorHex, '#AABBCC');
+    expect(page.tasks.single.tagName, '现场');
     expect(page.hasMore, isFalse);
     expect(page.total, 2);
     expect(
@@ -275,11 +387,158 @@ void main() {
     );
   });
 
+  test('calendarApi_keepsBusinessWallClockMinutes', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-10-21T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-22T15:59:59.999Z',
+      );
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            42,
+            start: '2026-10-22T01:00:00.000Z',
+            end: '2026-10-22T02:30:00.000Z',
+          ),
+        ],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime.utc(2026, 10, 22),
+        end: DateTime.utc(2026, 10, 22),
+        limit: 20,
+      ),
+    );
+
+    final CalendarTask task = page.tasks.single;
+    // +08:00 业务时区：UTC 01:00 → 墙钟 09:00，UTC 02:30 → 墙钟 10:30。
+    expect(task.start, DateTime.utc(2026, 10, 22, 9));
+    expect(task.end, DateTime.utc(2026, 10, 22, 10, 30));
+    expect(task.startDay, DateTime.utc(2026, 10, 22));
+    expect(task.endDay, DateTime.utc(2026, 10, 22));
+  });
+
+  test('calendarApi_utcFullDaysUseBusinessDayAllDayPartition', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
+      expect(
+        request.url.queryParameters['rangeStart'],
+        '2026-10-18T16:00:00.000Z',
+      );
+      expect(
+        request.url.queryParameters['rangeEnd'],
+        '2026-10-25T15:59:59.999Z',
+      );
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            43,
+            // +08:00 业务日：10.22 00:00 → 10.24 00:00，完整覆盖两个自然日。
+            start: '2026-10-21T16:00:00.000Z',
+            end: '2026-10-23T16:00:00.000Z',
+          ),
+        ],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(api);
+
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime.utc(2026, 10, 19),
+        end: DateTime.utc(2026, 10, 25),
+        limit: 20,
+      ),
+    );
+    final CalendarTask task = page.tasks.single;
+    expect(task.start, DateTime.utc(2026, 10, 22));
+    expect(task.end, DateTime.utc(2026, 10, 24));
+
+    final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
+      weekStart: DateTime.utc(2026, 10, 19),
+      tasks: <CalendarTask>[task],
+    );
+    expect(layout.segments, isEmpty, reason: '换算后的完整业务日只进全天区');
+    final WeekAllDaySegment allDay = layout.allDaySegments.single;
+    expect(allDay.startDayIndex, 3, reason: '周一为 0，10.22 周四是第 3 列');
+    expect(allDay.endDayIndex, 5);
+    expect(allDay.dayCount, 2);
+    expect(allDay.startDay, DateTime.utc(2026, 10, 22));
+    expect(allDay.endDayExclusive, DateTime.utc(2026, 10, 24));
+  });
+
+  test('calendarApi_missingTimeFailsWithoutPlaceholder', () async {
+    for (final Object? startTime in <Object?>[
+      null,
+      '2026-10-22T09:15:00', // 无显式偏移，不能按设备本地时区猜测
+    ]) {
+      final FieldApiTestHarness harness = FieldApiTestHarness(
+        (http.Request request) async => jsonResponse(<String, Object?>{
+          'items': <Object?>[
+            <String, Object?>{
+              'id': 7,
+              'name': '缺少或无法解析时刻的任务',
+              'status': 'IN_PROGRESS',
+              'startTime': startTime,
+              'endTime': '2026-10-22T02:30:00.000Z',
+              'creatorId': 7,
+            },
+          ],
+          'page': 0,
+          'size': 20,
+          'total': 1,
+          'last': true,
+        }),
+      );
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final CalendarApiRepository repository = CalendarApiRepository(api);
+
+      await expectLater(
+        repository.readTasks(
+          CalendarQuery(
+            start: DateTime.utc(2026, 10, 22),
+            end: DateTime.utc(2026, 10, 22),
+            limit: 20,
+          ),
+        ),
+        throwsA(isA<CalendarFailure>()),
+        reason: '缺失或无法解析时刻必须如实失败，不能为任务猜测位置',
+      );
+    }
+  });
+
   test('末毫秒任务进入范围：rangeEnd 精确到 23:59:59.999', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
       expect(request.url.path, '/api/tasks');
+      expectViewFilters(request);
       expect(
         request.url.queryParameters['rangeStart'],
         '2026-10-17T16:00:00.000Z',
@@ -317,7 +576,13 @@ void main() {
     );
 
     expect(page.tasks.single.id, '9');
-    expect(page.tasks.single.start, DateTime.utc(2026, 10, 19));
+    // 末毫秒任务保留业务墙钟时分（UTC 15:59:59.500 +08:00 = 23:59:59.500），
+    // 日期归属仍是 10.19；旧的“截到当天零点”断言已按新规格更新。
+    expect(
+      page.tasks.single.start,
+      DateTime.utc(2026, 10, 19, 23, 59, 59, 500),
+    );
+    expect(page.tasks.single.startDay, DateTime.utc(2026, 10, 19));
     expect(page.hasMore, isFalse);
     expect(
       harness.requests.where((http.Request r) => r.url.path == '/api/tasks/9'),

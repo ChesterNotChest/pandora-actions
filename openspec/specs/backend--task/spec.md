@@ -243,28 +243,27 @@
 - **THEN** 其中没有优先级，任务也不因任何优先级取值改变次序
 
 ### Requirement: 任务集合读取支持关键词过滤
-
-`GET /api/tasks` SHALL 接受可选 `keyword`，并继续接受重复 `status`、`page`（默认 0）与 `size`（默认 20，1–100）。`keyword` SHALL 先 `trim`；空串 SHALL 等价于不搜索。非空时 SHALL 作为**一个**关键词，对任务 `name` 与 `detail` 做 OR 匹配；匹配 SHALL 大小写不敏感、按字面量子串处理，`%` 与 `_` SHALL NOT 作为通配符。关键词 SHALL NOT 搜索创建人姓名、关联人姓名或其它字段。
+`GET /api/tasks` SHALL 接受可选 `keyword`，并继续接受重复 `status`、`page`（默认 0）与 `size`（默认 20，1–100）。`keyword` SHALL 先 trim；空串 SHALL 等价于不搜索。非空时 SHALL 作为一个关键词，对任务 name、detail 及有效关联人的 realName、username 做 OR 匹配，并包含「关联人扩展关键词匹配」的拼音、错字及电话结果；字面匹配 SHALL 大小写不敏感、按子串处理，`%` 与 `_` SHALL NOT 作为通配符。关联人匹配 SHALL 仅包含未移除的关联及启用账号，SHALL NOT 导致任务重复或绕过任务可见范围。创建人 SHALL NOT 单独成为搜索字段。
 
 #### Scenario: 关键词跨名称与详情 OR
-
 - **WHEN** 请求 `GET /api/tasks?keyword=alpha`
-- **THEN** 名称或详情包含 `alpha`（大小写不敏感）的任务都进入同一集合，同一任务命中两个字段只计一次
+- **THEN** 名称、详情或有效关联人姓名/账号包含 alpha 的任务进入同一集合，同一任务命中多个字段只计一次
 
 #### Scenario: 空关键词不搜索
-
-- **WHEN** 请求 `GET /api/tasks?keyword=%20%20`
+- **WHEN** keyword 只有空白
 - **THEN** 关键词按未提供处理，其它过滤条件照常生效
 
 #### Scenario: 百分号与下划线按字面量
-
-- **WHEN** 请求 `GET /api/tasks?keyword=%25` 或 `keyword=_`
-- **THEN** 只匹配名称或详情中真的含有 `%` 或 `_` 的任务，不把这两个字符当通配符
+- **WHEN** keyword 为 `%` 或 `_`
+- **THEN** 只匹配搜索字段中真的含有该字符的任务，不作为通配符
 
 #### Scenario: 不搜索创建人姓名
+- **WHEN** keyword 命中创建人姓名
+- **THEN** 仅当名称、详情或有效关联人姓名/账号包含该文本时命中，不因创建人身份本身命中
 
-- **WHEN** 请求 `GET /api/tasks?keyword=<创建人姓名>`
-- **THEN** 只有任务名称或详情本身包含该文本时才命中；创建人姓名不被搜索
+#### Scenario: 关联人命中仍须符合权限与状态
+- **WHEN** keyword 命中有效关联人姓名或账号
+- **THEN** 仅返回当前用户有权查看且符合状态、日期条件的未删除任务，total 和分页来自同一集合，停用账号和已移除关联不参与匹配
 
 ### Requirement: 任务集合读取支持时刻交集
 
@@ -409,6 +408,39 @@
 #### Scenario: 进度按状态呈现
 - **WHEN** 任务详情展示进度区域
 - **THEN** 展示真实任务状态及其文字含义，不生成进度百分比
+
+### Requirement: 任务集合读取支持仅本人关联的过滤
+
+`GET /api/tasks` SHALL 接受可选 `associatedOnly`（布尔，默认 `false`）。为 `true` 时，集合 SHALL 只包含当前操作者在 `task_user` 中存在有效关联（`disabled = false`）的任务，包括操作者本人创建且关联本人的任务；仅由本人创建但未关联本人的任务不纳入。该条件 SHALL 与权限范围、逻辑删除、`status`、`keyword` 及日期交集全部 AND，`count` 与取页 SHALL 使用同一谓词。
+
+`associatedOnly` SHALL NOT 扩大查看范围：既有的权限范围谓词继续生效，本参数只在其中再收窄。不提供该参数或传 `false` 时，集合 SHALL 保持本规格既有的「创建者 ∪ 有效关联人」行为不变。
+
+#### Scenario: 返回我有效关联的任务，包括本人创建
+
+- **WHEN** 请求 `GET /api/tasks?associatedOnly=true`，操作者既是任务 A 的创建者又被关联到任务 A，且被关联到任务 B
+- **THEN** 返回任务 A 和任务 B，不返回操作者仅凭创建者身份可见而未关联本人的任务
+
+#### Scenario: 关联关系失效后不再出现
+
+- **WHEN** 操作者与某任务的有效关联被置为失效，再次请求 `associatedOnly=true`
+- **THEN** 该任务不再进入集合，集合总数与分页同步减少
+
+#### Scenario: 与状态过滤同时生效
+
+- **WHEN** 请求同时给出 `associatedOnly=true` 与 `status=IN_PROGRESS&status=CLOSED`
+- **THEN** 只有我有效关联（包括本人创建）、且状态为进行中或已关闭的任务进入集合，待审核与已驳回任务即使存在有效关联也不出现
+
+#### Scenario: 不传参数时行为不变
+
+- **WHEN** 请求 `GET /api/tasks` 不提供 `associatedOnly`
+- **THEN** 集合仍按既有「创建者 ∪ 有效关联人」与权限范围返回，不因本参数新增收窄
+
+### Requirement: 关联人扩展关键词匹配
+任务集合搜索 SHALL 在已有字面匹配上增加有效关联人姓名无声调全拼和首字母子串、姓名及账号最多一个 Unicode 字符插入/删除/替换、电话字面子串。错字匹配 SHALL 仅用于至少两个字符且只含文字数字的关键词；单字与 `%`、`_` 保持字面匹配。不搜索身份证、邮箱、生日、MBTI，创建人仅在同时是有效关联人时参与。扩展结果 SHALL 与授权、状态、日期共同过滤后计数分页，失效关联及停用账号不参与。
+
+#### Scenario: 扩展匹配不改变授权分页
+- **WHEN** 拼音、首字母、错字或电话命中有效关联人
+- **THEN** 只返回当前用户可查看且符合状态日期的任务，数据和 total 使用相同集合
 
 ## Related Specifications
 

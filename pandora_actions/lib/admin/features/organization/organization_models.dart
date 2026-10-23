@@ -64,12 +64,8 @@ enum OrgPosition {
   bool get isAdminLevel =>
       this == OrgPosition.admin || this == OrgPosition.founder;
 
-  /// 管理端准入资格：管理员、创始人、部门老总、团队长（`backend--role-permission`）。
-  bool get canEnterAdminWorkspace =>
-      this == OrgPosition.admin ||
-      this == OrgPosition.founder ||
-      this == OrgPosition.departmentHead ||
-      this == OrgPosition.teamLeader;
+  /// 已知职位均可登录；资源权限仍由服务端矩阵判定，未知身份不作放行。
+  bool get canEnterAdminWorkspace => this != OrgPosition.unknown;
 
   /// 可被纳入部门或担任部门负责人的职位上限：管理员与创始人不可。
   bool get canBeDepartmentParticipant =>
