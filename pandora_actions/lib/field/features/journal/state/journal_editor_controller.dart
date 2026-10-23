@@ -406,6 +406,7 @@ class JournalEditorController extends ChangeNotifier {
         message: '当前状态不可保存，请先读取当天日志。',
       );
     }
+    _restoreHistoricalReferences();
     if (!isDirty) {
       // 直接调用 controller 也不能在“没有实际改动”时重复发写。
       return const JournalSubmitOutcome(
@@ -620,10 +621,24 @@ class JournalEditorController extends ChangeNotifier {
       _statusMessage = null;
       _lastSubmitStatus = null;
     }
+    _restoreHistoricalReferences();
     _phase = JournalEditorPhase.ready;
     _failureMessage = null;
     _applyReportState(entry);
     _safeNotify();
+  }
+
+  /// 历史日志只能改正文；恢复与提交共用此校正，覆盖编辑期间跨日。
+  void _restoreHistoricalReferences() {
+    if (canEditReferences) return;
+    final JournalDraft corrected = _draft.copyWith(
+      references: _baseline.references,
+    );
+    if (!_draft.hasSameContent(corrected)) {
+      _draft = corrected;
+      _persistDraft();
+      _safeNotify();
+    }
   }
 
   /// 复制一份草稿并固定引用列表，防止外部列表变化悄悄改写基线。

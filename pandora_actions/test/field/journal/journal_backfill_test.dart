@@ -141,6 +141,57 @@ void main() {
     expect(today.draft.body, isEmpty);
     today.dispose();
   });
+  for (final reopen in [true, false]) {
+    test(reopen ? '次日恢复草稿只恢复正文并固定原引用' : '编辑中跨日保存失败仍固定原引用并同步草稿', () async {
+      final date = journalTestBusinessDate;
+      final clock = TestJournalClock(journalTestInstant);
+      final repo = DateRepository();
+      repo.entries[date] = sampleEntry(references: [sampleTask('original')]);
+      repo.todayEntry = repo.entries[date];
+      final store = InMemoryJournalDraftStore();
+      JournalEditorController build({DateTime? target}) =>
+          JournalEditorController(
+            repository: repo,
+            clock: clock,
+            targetDate: target,
+            draftStore: store,
+          );
+      var controller = build(target: reopen ? null : date);
+      await controller.load();
+      controller.updateBody('未保存正文');
+      controller.setReferences([sampleTask('unsaved-reference')]);
+      expect(
+        store.read('anonymous', date)!.references.single.taskId,
+        'unsaved-reference',
+      );
+      clock.instant = journalTestInstant.add(const Duration(days: 1));
+      if (reopen) {
+        controller.dispose();
+        controller = build(target: date);
+        await controller.load();
+        expect(controller.draft.references.single.taskId, 'original');
+      }
+      expect(controller.canEditReferences, isFalse);
+      if (!reopen) {
+        repo.failSave = true;
+        expect((await controller.submit()).isSaved, isFalse);
+      }
+      expect(
+        store.read('anonymous', date)!.references.single.taskId,
+        'original',
+      );
+      expect(controller.draft.body, '未保存正文');
+      await controller.refresh();
+      expect(controller.draft.references.single.taskId, 'original');
+      repo.failSave = false;
+      expect((await controller.submit()).isSaved, isTrue);
+      expect(repo.entries[date]!.id, 'jrn-1');
+      expect(repo.entries[date]!.body, '未保存正文');
+      expect(repo.entries[date]!.references.single.taskId, 'original');
+      expect(store.read('anonymous', date), isNull);
+      controller.dispose();
+    });
+  }
   testWidgets('历史页补写入口打开日期选择器，范围仅三天', (tester) async {
     await tester.pumpWidget(
       journalTestHost(JournalHistoryPage(repository: DateRepository())),

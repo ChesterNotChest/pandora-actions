@@ -61,3 +61,13 @@
 - 不提供日志删除操作，移除该操作的恢复场景；评论与标签自身的操作不变。
 
 - 本地定向验证：日志前端及 API 测试 185 项通过；静态分析与规格校验结果见本次审核记录。
+
+## 2026-10-23 PR #38 历史引用草稿修复
+
+- 基线：`eb04d4890ae2843f362a21e8426797b2aada0bdd`，本次修复见后续提交。
+- `journal_backfill_test.dart::次日恢复草稿只恢复正文并固定原引用`：真实控制器当天通过本机保存点留下正文及引用改动，次日补写恢复仅保留正文；断言本机草稿、同一日志身份和最终保存的原引用。
+- `journal_backfill_test.dart::编辑中跨日保存失败仍固定原引用并同步草稿`：指定日期编辑器打开当天已有日志，修改后前进一天；提交失败、刷新及重试均保留正文和原引用。
+- Windows 本地执行 `flutter test --no-pub test/field/journal test/api_field/journal_api_test.dart`：187 项通过，0 失败；其中补写文件 7 项通过。
+- `openspec validate --all`：58 项通过，0 失败；`git diff --check` 通过。
+- 未执行全仓回归、生产 HTTP/数据库端到端、后端测试或部署；本次未采集覆盖率。
+- 静态分析：首次 `dart analyze` 的分析服务发生 Windows VM 崩溃；改用 `flutter analyze --no-pub lib/field/features/journal/state/journal_editor_controller.dart test/field/journal/journal_backfill_test.dart` 重跑通过，No issues found。
