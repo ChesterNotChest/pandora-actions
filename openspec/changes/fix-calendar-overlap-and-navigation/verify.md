@@ -16,6 +16,7 @@
 ### Evidence
 
 - 受测源：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`；远端 dev 同为 `2d664e9`。工作树仅 docs 改动，Dart 树与受测源一致。
+- 正式完整运行记录见 `.cache/fix-home-calendar-final-validation-report.md`：2479 passed / 0 failed / 0 skipped；日志路径已恢复为完整成功原始记录的拷贝。验证代理重复运行的第二次同样通过；第三次已取消，不计入通过或源码失败。498 个受测 Dart 文件哈希不变。
 - 最终全量 Flutter：
   - 命令：`flutter test --no-pub -r expanded`（workdir `pandora_actions`）
   - 结果：`+2479: All tests passed!`，EXIT CODE 0，0 failed，0 skip 标记
@@ -45,14 +46,14 @@
 ### Change Delivery
 
 - 源码提交范围：`b4f0c5f..2d664e9` 已推送 `fix/home-calendar-navigation` 和 `dev`。本记录随测试台账提交发布；文档收尾不改变已验证的 Dart 树。
-- APK：443 构建并行，**未生成/未部署新 APK**；用户已自行触发 Jenkins，未监控 Jenkins。5 项源码验收不等待 APK 产物。
-- 交付状态：**源码已推送 dev；文档随本记录提交，APK 独立构建中，尚未部署**。
+- APK：dev APK 已用独立工作树构建并验签，构建源码为 `2d664e9`，版本 `1.0.0-dev.20261023` / code `14`；与上一版 dev APK 签名相同。用户已自行触发 Jenkins，未监控 Jenkins；本地产物未上传或覆盖服务器分发指针。
+- 交付状态：**源码与验证文档已交付 dev；APK 已构建并提供本地文件，未上传部署服务器**。
 
 ### Warnings
 
 1. `AnnotationMysqlTest` 需要 `PANDORA_MYSQL_TEST=true` 与隔离 MySQL，本轮未运行；仅新增恒跑 `TagServiceTest`（3/3），不伪报数据库集成。后端 prod 未改权限矩阵。
 2. 全量计数采用进程最终输出 `2479 passed / 0 failed / 0 skipped`；本记录不将历史分目录计数冒充本轮结果。
-3. 新 APK 尚未构建/部署；443 并行构建，交付状态 pending。
+3. 新 APK 已构建、签名与旧版一致，SHA-256 `df1e307fbfa12a324ea3108fd9c0f24400e57eea48b3c4f9e816bad6d64b44b6`；仅交付本地文件，未上传服务器，未做真机安装验收。产物和签名记录见 `.cache/fix-home-calendar-apk-report.md`。
 4. `ProfileOverviewSection` 真实“我的”按钮 click 未单独驱动 widget 测试；共享 `openTagManagement` + 标签 scope 12 + 资料页 47 已通过，profile 台账保持“部分覆盖”，不将其表述为业务功能未完成。
 
 ## Overall Decision

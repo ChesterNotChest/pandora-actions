@@ -58,4 +58,4 @@
 
 - [x] 10.1 完成最终全量：`flutter test --no-pub -r expanded` → +2479 All tests passed, exit 0；`flutter analyze --no-pub` → No issues found!, exit 0；`dart format --output=none --set-exit-if-changed` → 38 files, 0 changed
 - [x] 10.2 已按最终真实结果更新 test-plan（73/73 green）与主/补充台账；verify.md 已按 instructions 生成
-- [x] 10.3 已完成范围/台账/证据核对；源码 2d664e9 已推 dev，本记录随验证文档提交，APK 独立构建中、未部署；未改已审 proposal/design/spec/review
+- [x] 10.3 已完成范围/台账/证据核对；源码 2d664e9 已推 dev，本记录随验证文档提交，APK code14 已构建并验签、提供本地产物，未上传部署；未改已审 proposal/design/spec/review
