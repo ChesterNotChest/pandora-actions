@@ -21,9 +21,10 @@ const double _kWheelFadeHeight = 10;
 /// 年份直选网格与六周月份日历保持同一内容高度。
 const double _kCalendarBodyHeight = 280;
 
-/// 创建任务所需的只读日期时间值格式：`YYYY.MM.DD 周X HH:mm`。
-String paperDateTimeText(DateTime value) =>
-    '${AppDate.day(value)} ${_two(value.hour)}:${_two(value.minute)}';
+/// 只读日期时间值格式：`YYYY.MM.DD 周X HH:mm`。
+///
+/// 新建任务入口与任务详情时间区共用同一格式，定义收敛在 [AppDate.dateTime]。
+String paperDateTimeText(DateTime value) => AppDate.dateTime(value);
 
 /// 把选中的日历日与 24 小时制小时、分钟组合回 [current]。
 ///

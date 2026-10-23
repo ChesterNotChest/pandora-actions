@@ -104,7 +104,10 @@ void main() {
       WidgetTester tester,
     ) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
-        view: buildView(),
+        view: buildView(
+          startAt: DateTime(2026, 9, 1, 9, 30),
+          deadline: DateTime(2026, 9, 15, 18),
+        ),
       );
       await pumpPage(tester, repository: repository);
 
@@ -113,8 +116,10 @@ void main() {
       expect(find.text('把本季度所有任务的起止时间与关联人核对一遍。'), findsOneWidget);
       expect(find.text('李二'), findsOneWidget);
       expect(find.text('王三'), findsOneWidget);
-      expect(find.text('2026.09.15 周二'), findsOneWidget);
-      expect(find.text('2026.09.01 周二'), findsOneWidget);
+      // 时间精确到分钟：开始与截止都不只显示日期。
+      expect(find.text('2026.09.15 周二 18:00'), findsOneWidget);
+      expect(find.text('2026.09.01 周二 09:30'), findsOneWidget);
+      expect(find.text('2026.09.15 周二'), findsNothing, reason: '不再只显示日粒度');
 
       expect(find.textContaining('%'), findsNothing, reason: '进度不换算百分比');
       expect(find.textContaining('优先级'), findsNothing);
@@ -756,7 +761,8 @@ void main() {
       expect(repository.calls, <String>['load', 'terminate']);
       expect(find.text('已关闭'), findsWidgets);
       expect(find.text('完成时间'), findsOneWidget);
-      expect(find.text('2026.09.20 周日'), findsOneWidget);
+      // 完成时间与开始、截止同一格式，精确到时分。
+      expect(find.text('2026.09.20 周日 00:00'), findsOneWidget);
       await drainSnackBar(tester);
     });
 
