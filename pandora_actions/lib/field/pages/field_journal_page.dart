@@ -149,15 +149,16 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
     final JournalEditorController editor = _editor!;
     return FieldPageFrame(
       key: const Key('field-journal-frame'),
-      // 当天日期是页眉的常驻业务上下文，与固定的「日志 / 个人十大任务」
-      // 切换动作在同一页眉内并置；正文不再重复日期。日期随编辑器打开的
-      // 业务日变化，跨日载入今天后与编辑器保持一致。
+      // 页眉只放当天日期的业务上下文；正文不重复日期。「个人十大任务」的
+      // 入口在**视图页眉**（`frontend--field-navigation`），日志页不再提供
+      // 翻转动作 —— 同一入口不出现在两个页面上。dev 新增的「查看下级日志」
+      // 入口仍留在日志页眉，它不改变面。
       header: PageHeader(
         key: const Key('journal-page-header'),
         contextWidget: _JournalHeaderDate(editor: editor),
-        actions: journalFaceHeaderActions(
+        actions: journalSubordinatesHeaderActions(
           context,
-          onOpenSubordinates: () => _navigator.openSubordinates(context),
+          () => _navigator.openSubordinates(context),
         ),
       ),
       isVisible: _visible,

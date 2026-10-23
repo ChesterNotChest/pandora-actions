@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../personnel_form_controller.dart';
@@ -167,7 +168,8 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     errorText: controller.fieldError(PersonnelField.birthday),
                     enabled: !submitting,
                     firstDate: PersonnelValidation.minBirthday,
-                    lastDate: DateTime.now(),
+                    // 上限取业务时区的今天：设备本地日可能比业务日早或晚一天。
+                    lastDate: BusinessTime.fromEnvironment().today(),
                     onChanged: controller.updateBirthday,
                   ),
                   const SizedBox(height: AppSpace.formRow),

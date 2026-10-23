@@ -19,7 +19,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -56,7 +59,7 @@ class UserServiceTest {
     void setUp() {
         userService = new UserService(repository, TestPermissions.forUsers(repository),
                 revokedUserIds::add, affiliationFacts, ignored -> {
-                }, departureRelations);
+                }, departureRelations, TestBusinessDate.configured());
     }
 
     private User givenUser(String username, Position position) {
@@ -591,7 +594,7 @@ class UserServiceTest {
         UserService denied = new UserService(repository,
                 TestPermissions.denyingUsers(repository), revokedUserIds::add, affiliationFacts,
                 ignored -> {
-                }, departureRelations);
+                }, departureRelations, TestBusinessDate.configured());
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> denied.list(actor(admin), 0, 20, null, "root"));
@@ -756,7 +759,7 @@ class UserServiceTest {
         FakeUserLifecycleLock locks = new FakeUserLifecycleLock();
         UserService lockedService = new UserService(repository,
                 TestPermissions.forUsers(repository), revokedUserIds::add, affiliationFacts, locks,
-                departureRelations);
+                departureRelations, TestBusinessDate.configured());
 
         lockedService.update(actor(admin), staff.getId(),
                 new UserDtos.UpdateRequest(null, null, null, null, "团队长", null, null));
@@ -990,7 +993,7 @@ class UserServiceTest {
                 },
                 new UserFactsAdapter(repository));
         return new UserService(repository, permissions, revokedUserIds::add,
-                affiliationFacts, ignored -> { }, departureRelations);
+                affiliationFacts, ignored -> { }, departureRelations, TestBusinessDate.configured());
     }
 
     private static RolePermission permission(String entity) {
@@ -1009,5 +1012,53 @@ class UserServiceTest {
         public String getPermissionEntityName() {
             return entity;
         }
+    }
+
+    @Test
+    @DisplayName("非管理员改身份证号：先判字段权限，已登记与未登记号码都返回 FORBIDDEN")
+    void nonAdminIdentityChangeForbidsBeforeUniquenessCheck() {
+        User staff = givenUser("staff", Position.STAFF);
+        User owner = givenUser("owner", Position.STAFF);
+        owner.setIdCard("110101199001011234");
+        repository.save(owner);
+
+        // 号码已被他人占用：若先查重，会返回 409，从而让人反推「这个号已登记」。
+        BusinessException used = assertThrows(BusinessException.class,
+                () -> userService.update(actor(staff), staff.getId(),
+                        new UserDtos.UpdateRequest(null, "110101199001011234", null, null, null, null, null)));
+        assertEquals("FORBIDDEN", used.code());
+
+        // 未登记的号码同样先被字段权限拦下，两种号码返回同一结果。
+        BusinessException unused = assertThrows(BusinessException.class,
+                () -> userService.update(actor(staff), staff.getId(),
+                        new UserDtos.UpdateRequest(null, "11010119920202123X", null, null, null, null, null)));
+        assertEquals("FORBIDDEN", unused.code());
+
+        assertNull(repository.findById(staff.getId()).orElseThrow().getIdCard());
+    }
+
+    @Test
+    @DisplayName("生日「今天」按业务时区判定：业务日领先 UTC 时仍接受业务当天")
+    void birthdayTodayUsesBusinessZone() {
+        User staff = givenUser("staff", Position.STAFF);
+
+        // 固定瞬时：UTC 当天的 17:30 → 默认 +08:00 已是次日，业务今天比 UTC 日大一天。
+        Instant utcEvening = LocalDate.now(ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant()
+                .plus(17, ChronoUnit.HOURS).plus(30, ChronoUnit.MINUTES);
+        var businessDate = TestBusinessDate.atInstant(utcEvening);
+        LocalDate businessToday = businessDate.today();
+        UserService crossDay = new UserService(repository, TestPermissions.forUsers(repository),
+                revokedUserIds::add, affiliationFacts, ignored -> {
+                }, departureRelations, businessDate);
+
+        UserDtos.Detail accepted = crossDay.updateSelf(actor(staff),
+                new UserDtos.SelfUpdateRequest(null, businessToday, null, null));
+        assertEquals(businessToday, accepted.birthday());
+
+        BusinessException future = assertThrows(BusinessException.class,
+                () -> crossDay.updateSelf(actor(staff),
+                        new UserDtos.SelfUpdateRequest(null, businessToday.plusDays(1), null, null)));
+        assertEquals("VALIDATION_FAILED", future.code());
+        assertTrue(future.fields().containsKey("birthday"));
     }
 }

@@ -91,7 +91,7 @@ void main() {
         debugPrint('FIELD_HEADER_AUDIT $path');
       });
 
-      testWidgets('日志 $token：日期在真实页眉、与切换并置且不溢出', (WidgetTester tester) async {
+      testWidgets('日志 $token：日期在真实页眉且不溢出，不放「个人十大任务」入口', (WidgetTester tester) async {
         await _pumpJournalAudit(
           tester,
           viewport: viewport,
@@ -118,9 +118,15 @@ void main() {
         expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
 
         final Finder date = find.byKey(const Key('journal-header-date'));
-        final Finder toggle = find.byTooltip('切换到个人十大任务');
         expect(find.descendant(of: header, matching: date), findsOneWidget);
-        expect(find.descendant(of: header, matching: toggle), findsOneWidget);
+        expect(
+          find.descendant(
+            of: header,
+            matching: find.byTooltip('切换到个人十大任务'),
+          ),
+          findsNothing,
+          reason: '入口在视图页眉，日志页眉不再提供',
+        );
         expect(
           find.descendant(
             of: find.byKey(const Key('journal-body')),
@@ -131,18 +137,10 @@ void main() {
         );
 
         final Rect dateRect = tester.getRect(date);
-        final Rect toggleRect = tester.getRect(toggle);
-        expect(dateRect.right, lessThanOrEqualTo(toggleRect.left));
-        expect(toggleRect.width, greaterThanOrEqualTo(48));
-        expect(toggleRect.height, greaterThanOrEqualTo(48));
         expect(dateRect.top, greaterThanOrEqualTo(tester.getRect(header).top));
         expect(
           dateRect.bottom,
           lessThanOrEqualTo(tester.getRect(header).bottom),
-        );
-        expect(
-          tester.getRect(toggle).bottom,
-          lessThanOrEqualTo(tester.getRect(header).bottom + 0.5),
         );
         expect(
           tester.getSize(find.byKey(const Key('journal-editor-area'))).height,

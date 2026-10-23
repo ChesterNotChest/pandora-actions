@@ -376,7 +376,10 @@ class FieldProfileController extends ChangeNotifier {
       _hasDraft = true;
     }
 
-    final Map<ProfileField, String> errors = _draft.validate();
+    // 生日的「不晚于今天」按控制器持有的业务时钟判定，与页面日期上限同源。
+    final Map<ProfileField, String> errors = _draft.validate(
+      today: _clock.now(),
+    );
     if (errors.isNotEmpty) {
       _draftErrors = errors;
       _savePhase = ProfileSubmitPhase.failed;

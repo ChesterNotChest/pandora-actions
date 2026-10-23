@@ -57,7 +57,7 @@ class UserControllerTest {
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
         UserService userService = new UserService(users, permissions, ignored -> {
         }, affiliationFacts, ignored -> {
-        }, new FakeUserDepartureRelations());
+        }, new FakeUserDepartureRelations(), TestBusinessDate.configured());
         RelationReadGate readGate = org.mockito.Mockito.mock(RelationReadGate.class);
         mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService, readGate))
                 .setControllerAdvice(new GlobalExceptionHandler())

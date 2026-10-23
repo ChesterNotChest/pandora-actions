@@ -1,6 +1,7 @@
 package com.pandora.server.requests;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,7 +50,8 @@ public final class UserDtos {
             String idCard,
             @Schema(maxLength = 128, description = "邮箱，可空；须为单个 @ 的地址形状")
             String email,
-            @Schema(description = "生日，可空；yyyy-MM-dd，不晚于今天")
+            @Schema(description = "生日，可空；yyyy-MM-dd，不晚于今天；空串被拒绝")
+            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
             LocalDate birthday,
             String position,
             @Schema(maxLength = 32, description = "电话号码，可空；trim 后最多 32 个字符，拒绝控制字符")
@@ -80,7 +82,8 @@ public final class UserDtos {
             String idCard,
             @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
             String email,
-            @Schema(description = "生日；缺省或 null 保留原值，不以空字符串清除")
+            @Schema(description = "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）")
+            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
             LocalDate birthday,
             String position,
             @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
@@ -105,7 +108,8 @@ public final class UserDtos {
     public record SelfUpdateRequest(
             @Schema(maxLength = 128, description = "邮箱；空串或纯空白清除，缺省或 null 保留原值")
             String email,
-            @Schema(description = "生日；缺省或 null 保留原值，不以空字符串清除")
+            @Schema(description = "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）")
+            @JsonDeserialize(using = StrictBirthdayDeserializer.class)
             LocalDate birthday,
             @Schema(maxLength = 32, description = "电话号码；空串或纯空白清除，缺省或 null 保留原值")
             String phone,

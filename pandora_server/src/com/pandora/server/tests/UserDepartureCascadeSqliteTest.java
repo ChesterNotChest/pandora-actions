@@ -746,7 +746,8 @@ class UserDepartureCascadeSqliteTest {
                             UserDepartureCascadeSqliteTest.this.userDepartments,
                             UserDepartureCascadeSqliteTest.this.userTeams,
                             org.mockito.Mockito.mock(TaskUserRepository.class),
-                            relationLifecycle));
+                            relationLifecycle),
+                    TestBusinessDate.configured());
         }
     }
 

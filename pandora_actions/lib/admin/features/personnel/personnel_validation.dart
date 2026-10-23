@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/time/business_time.dart';
+
 import 'personnel_models.dart';
 
 /// 字段级校验 —— 纯函数，表单控制器与测试共用同一套规则。
@@ -93,11 +95,13 @@ class PersonnelValidation {
   /// 生日：可留空；非空时不得晚于 [today]，不得早于 1900-01-01。
   ///
   /// 只比较日历日组件，不做时区换算：生日是日历日期，不是时刻。
-  /// [today] 供测试注入，生产默认取本机当天。
+  /// 「今天」取**业务时区**（`BUSINESS_ZONE`，默认 +08:00），不是设备本地日 ——
+  /// 设备与业务时区不同时，本地日会把业务当天误判成「未来」。
+  /// [today] 供测试注入。
   static String? validateBirthday(DateTime? value, {DateTime? today}) {
     if (value == null) return null;
     final DateTime date = DateTime(value.year, value.month, value.day);
-    final DateTime now = today ?? DateTime.now();
+    final DateTime now = today ?? BusinessTime.fromEnvironment().today();
     final DateTime limit = DateTime(now.year, now.month, now.day);
     if (date.isAfter(limit)) return _birthdayTooLate;
     if (date.isBefore(minBirthday)) return _birthdayTooEarly;

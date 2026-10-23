@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/time/business_time.dart';
 import '../../../core/ui/paper_ui.dart';
 import 'profile_controller.dart';
 import 'profile_models.dart';
@@ -243,7 +244,8 @@ class _ProfileEditSectionState extends State<ProfileEditSection> {
           errorText: errors[ProfileField.birthday],
           enabled: !saving,
           firstDate: ProfileDraft.minBirthday,
-          lastDate: DateTime.now(),
+          // 上限取业务时区的今天：设备本地日可能比业务日早或晚一天。
+          lastDate: BusinessTime.fromEnvironment().today(),
           onChanged: (DateTime? value) {
             if (value == null) return;
             setState(() => _birthday = value);

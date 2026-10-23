@@ -539,8 +539,19 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   /// 页眉上下文：月级年月选择/翻月、周级完整起止日期都放在真实 PageHeader；
   /// 日级以所选日期为上下文。正文不再另占一条日期栏。
   PageHeader _header(CalendarController controller) {
-    final VoidCallback? createTask = FieldPageActions.maybeOf(context)
-        ?.openTaskCreate;
+    final FieldPageActions? pageActions = FieldPageActions.maybeOf(context);
+    final VoidCallback? createTask = pageActions?.openTaskCreate;
+    final VoidCallback? personalTopTasks =
+        pageActions?.openJournalPersonalTopTasks;
+    // 「个人十大任务」的入口在视图页眉：按路由连栏带面一起切过去。
+    final HeaderAction? personalTop = personalTopTasks == null
+        ? null
+        : HeaderAction(
+            glyph: PaperGlyph.tasks,
+            semanticLabel: '个人十大任务',
+            tooltip: '个人十大任务',
+            onPressed: personalTopTasks,
+          );
     final HeaderAction overview = HeaderAction(
       glyph: PaperGlyph.list,
       semanticLabel: '授权任务总表',
@@ -555,7 +566,11 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
             tooltip: '新建任务',
             onPressed: createTask,
           );
-    final List<HeaderAction> actions = <HeaderAction>[overview, ?create];
+    final List<HeaderAction> actions = <HeaderAction>[
+      ?personalTop,
+      overview,
+      ?create,
+    ];
     Widget actionRow(List<HeaderAction> items) => SizedBox(
       height: 48,
       child: Row(
@@ -589,8 +604,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
       );
     }
     if (controller.level == CalendarLevel.week) {
-      // 窄屏周范围与新建入口保持同排；总表入口单独占页眉动作行，避免
-      // 第二个 48px 触点把完整起止日期挤成省略号。
+      // 窄屏周范围与新建入口保持同排；总表与「个人十大任务」入口单独占
+      // 页眉动作行，避免额外 48px 触点把完整起止日期挤成省略号。
       final bool stackOverview = MediaQuery.sizeOf(context).width < 440;
       return PageHeader(
         contextWidget: CalendarWeekRange(weekStart: controller.weekStart),
@@ -598,7 +613,9 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         onBack: () => controller.goBackOneLevel(),
         actions: stackOverview ? <HeaderAction>[?create] : actions,
         bottomHeight: stackOverview ? 48 : 0,
-        bottom: stackOverview ? actionRow(<HeaderAction>[overview]) : null,
+        bottom: stackOverview
+            ? actionRow(<HeaderAction>[?personalTop, overview])
+            : null,
       );
     }
     return PageHeader(

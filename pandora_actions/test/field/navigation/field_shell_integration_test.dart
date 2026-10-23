@@ -1,9 +1,12 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
+import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
@@ -14,20 +17,25 @@ import 'package:pandora_actions/field/pages/field_journal_page.dart';
 import 'package:pandora_actions/field/pages/field_personal_top_tasks_page.dart';
 import 'package:pandora_actions/field/pages/field_profile_page.dart';
 
+import '../journal/support/journal_test_support.dart'
+    show FakeJournalRepository, sampleEntry;
 import 'support/field_auth_harness.dart';
 
 /// 用**生产页面**（默认槽位）验证外壳对外承诺的集成行为。
 ///
 /// 这里的断言都是别的 owner 已经依赖的：
 /// * 每栏独立 Navigator：页面只挂一份、切栏不重建、未访问不构建；
-/// * 日志入口两个面：翻转不换路由，两面各自保活；
+/// * 日志入口两个面：按路由连栏带面一起切过去，地址栏与呈现一致，草稿可恢复；
 /// * 详情/只读全文压在外壳之上（根 Navigator），返回后来源栏原位；
 /// * 未登录一律停在登录页（没有「无会话即进工作区」的路径）。
 void main() {
-  Future<RuntimeHandle> pumpFieldApp(WidgetTester tester) async {
+  Future<RuntimeHandle> pumpFieldApp(
+    WidgetTester tester, {
+    FieldPageSlots? slots,
+  }) async {
     final runtime = await FieldAuthHarness.signedInRuntime();
     addTearDown(runtime.dispose);
-    await tester.pumpWidget(FieldAuthHarness.app(runtime));
+    await tester.pumpWidget(FieldAuthHarness.app(runtime, slots: slots));
     await pumpFrames(tester);
     return runtime;
   }
@@ -154,8 +162,8 @@ void main() {
     });
   });
 
-  group('日志入口两个面：同一入口、各自保活', () {
-    testWidgets('翻转不换路由，另一面首次翻到才构建', (tester) async {
+  group('日志入口两个面：入口在视图页眉、面状态随之切换', () {
+    testWidgets('从视图页眉进入另一面：栏与面一起切过去，地址栏一致', (tester) async {
       await pumpFieldApp(tester);
       await tester.tap(find.text('日志').hitTestable().first);
       await pumpFrames(tester);
@@ -167,54 +175,68 @@ void main() {
       expect(
         find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
         findsNothing,
-        reason: '还没翻过去的那一面不应构建',
+        reason: '还没进去过的那一面不应构建',
       );
 
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+      await tester.tap(find.byTooltip('个人十大任务'));
       await pumpFrames(tester);
 
       expect(
         find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
         findsOneWidget,
       );
+      expect(shell(tester).activeBranch, FieldBranch.journal);
+      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
       expect(
-        find.byType(FieldJournalPage, skipOffstage: false),
-        findsOneWidget,
-        reason: '日志面必须留在原处，草稿与位置都不能丢',
+        router(tester).state.uri.path,
+        FieldRoutes.journalPersonalTopTasks,
+        reason: '入口按路由切过去，地址栏与呈现的面一致',
       );
     });
 
-    testWidgets('反复翻转后两面的 State 都不重建', (tester) async {
-      await pumpFieldApp(tester);
+    testWidgets('切到另一面再切回：未保存草稿仍在', (tester) async {
+      // 草稿恢复走的是页面自己的数据端口 + 草稿保存点：这里给真实页面注入
+      // 替身，让它能进入可编辑状态并真正写出一份未保存草稿。
+      final InMemoryJournalDraftStore draftStore = InMemoryJournalDraftStore();
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '已有正文'),
+      );
+      await pumpFieldApp(
+        tester,
+        slots: FieldPageSlots(
+          journal: (FieldPageContext context) =>
+              FieldJournalPage(repository: repository, draftStore: draftStore),
+        ),
+      );
       await tester.tap(find.text('日志').hitTestable().first);
       await pumpFrames(tester);
 
-      final journalState = tester.state(
-        find.byType(FieldJournalPage, skipOffstage: false),
+      await tester.enterText(
+        find.byKey(const Key('journal-body-field')),
+        '入口切换前的草稿',
       );
-
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
       await pumpFrames(tester);
-      final topTasksState = tester.state(
+
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+      await tester.tap(find.byTooltip('个人十大任务'));
+      await pumpFrames(tester);
+      expect(
         find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
+        findsOneWidget,
       );
 
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
-      await pumpFrames(tester);
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      // 十大任务面仍保留一条回到日志的页眉动作。
+      await tester.tap(find.byTooltip('切换到日志'));
       await pumpFrames(tester);
 
+      expect(shell(tester).activeJournalFace, JournalFace.journal);
       expect(
-        tester.state(find.byType(FieldJournalPage, skipOffstage: false)),
-        same(journalState),
-        reason: '翻转只改可见面，不换路由，日志面 State 不得重建',
-      );
-      expect(
-        tester.state(
-          find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
-        ),
-        same(topTasksState),
-        reason: '个人十大任务面的未保存选择同样必须保留',
+        find.text('入口切换前的草稿'),
+        findsOneWidget,
+        reason: '未保存草稿由草稿保存点恢复，不因切换丢失',
       );
     });
   });
@@ -241,9 +263,9 @@ void main() {
     testWidgets('任务详情压在外壳之上，返回后来源栏与日志面原样保留', (tester) async {
       await pumpFieldApp(tester);
 
-      await tester.tap(find.text('日志').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await tester.tap(find.byTooltip('个人十大任务'));
       await pumpFrames(tester);
       expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
 

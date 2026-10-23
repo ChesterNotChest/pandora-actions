@@ -266,7 +266,8 @@ class ProfileDraft {
         birthdayValue.month,
         birthdayValue.day,
       );
-      final DateTime now = today ?? DateTime.now();
+      // 「今天」按业务时区取：设备本地日不等于业务日，跨日窗口会误拒业务当天。
+      final DateTime now = today ?? BusinessTime.fromEnvironment().today();
       final DateTime limit = DateTime(now.year, now.month, now.day);
       if (date.isAfter(limit)) {
         errors[ProfileField.birthday] = '生日不能晚于今天';

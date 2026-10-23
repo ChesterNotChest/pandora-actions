@@ -243,6 +243,12 @@ class FieldShellState extends State<FieldShell> {
             // 双面切换只改面，不换路由：另一面的草稿与位置必须保留。
             setJournalFace: _journalFace.show,
             goToBranch: _selectBranch,
+            // 视图页眉的「个人十大任务」入口：按路由连栏带面一起切过去，
+            // 地址栏与呈现的面因此一致（深链、刷新都落在同一面）。日志面若被
+            // 销毁重建，未保存草稿由 `JournalDraftStore` 恢复（见
+            // `frontend--field-journal`「从历史列表返回保留草稿」）。
+            openJournalPersonalTopTasks: () =>
+                context.go(FieldRoutes.journalPersonalTopTasks),
           ),
           child: Scaffold(
             // 页面自己提供 PageHeader；外壳不再用 Stack 叠加右下角悬浮控件。

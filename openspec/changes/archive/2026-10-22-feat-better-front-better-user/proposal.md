@@ -24,7 +24,7 @@
 
 **人员资料字段（`backend--user`）**
 
-- `app_user` 增 `id_card`、`email`、`birthday`，删 `age`（迁移 `V27__user_profile_fields.sql`）；三列可空，存量不回填、不写哨兵值。
+- `app_user` 增 `id_card`、`email`、`birthday`，删 `age`（迁移 `V30__user_profile_fields.sql`）；三列可空，存量不回填、不写哨兵值。
 - 身份证号按 18 位形状校验（末位可为 `X`，统一大写）；邮箱按单个 `@` 的地址形状校验；生日不得晚于今天、不得早于 1900-01-01。
 - 新增「姓名与身份证号仅管理员可改」：本人的自助形状 `SelfUpdateRequest` 不再包含这两个字段，管理端 `update` 对非管理员改这两个字段直接 `FORBIDDEN`。
 - 画像上下文的年龄改为按生日相对报告日推算，不再读取存储的年龄。
@@ -36,14 +36,14 @@
 
 ## Non-goals
 
-- 不做身份证号末位校验码的真伪判定（唯一约束已按需求加上，见 `V28`）。
+- 不做身份证号末位校验码的真伪判定（唯一约束已按需求加上，见 `V31`）。
 - 不改权限矩阵的七类资源与五个职位取值；「仅管理员可改」是矩阵之外的加严，写在 `backend--user`。
 - 不改日志页页眉结构：`journalFaceHeaderActions` 已提供「日志 / 个人十大任务」切换，本变更只做回归确认。
 - 不动认证、部门、团队、任务等其他模块的既有合同。
 
 ## Impact
 
-- 迁移：新增 `V27__user_profile_fields.sql`（`app_user` 加三列、删 `age`）。
+- 迁移：新增 `V30__user_profile_fields.sql`（`app_user` 加三列、删 `age`）。
 - 接口：`POST /api/users`、`PUT /api/users/{userId}`、`PUT /api/users/me`、`GET /api/users`、`GET /api/users/{userId}` 的字段集合变化；`openapi.json` 需重新导出。
 - 客户端：`openapi.swagger.dart` 需按新契约重新生成，人员模块的模型、表单、校验、列表与详情随之调整。
 - 测试：用户模块 109 项、日历与首页 272 项已按新行为改写。

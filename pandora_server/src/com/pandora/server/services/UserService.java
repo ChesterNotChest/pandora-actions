@@ -102,17 +102,20 @@ public class UserService {
     private final UserAffiliationFacts affiliationFacts;
     private final UserLifecycleLockPort lifecycleLock;
     private final UserDepartureRelationsPort departureRelations;
+    private final BusinessDate businessDate;
 
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
-                       UserDepartureRelationsPort departureRelations) {
+                       UserDepartureRelationsPort departureRelations,
+                       BusinessDate businessDate) {
         this.userRepository = userRepository;
         this.permissions = permissions;
         this.sessions = sessions;
         this.affiliationFacts = affiliationFacts;
         this.lifecycleLock = lifecycleLock;
         this.departureRelations = departureRelations;
+        this.businessDate = businessDate;
     }
 
     /**
@@ -273,16 +276,18 @@ public class UserService {
         String phone = request.phone() == null ? null : validatePhone(request.phone());
         String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
 
+        // 权限矩阵之外的加严：姓名与身份证号只有管理员能改。矩阵里 user 的 edit
+        // 对非管理员是「自己」，若不额外拦一道，本人就能自己改姓名与身份证号。
+        // 必须先判这条再查号码占用：否则非管理员换个号码就能用 409/403 的差别
+        // 反推某个身份证号是否已被登记，等于泄露了他人的身份信息。
+        if (actor.role() != Role.ADMIN && changesIdentity(target, request, realName, idCard)) {
+            throw BusinessException.forbidden();
+        }
+
         if (idCard != null && !idCard.equals(target.getIdCard())
                 && userRepository.existsByIdCard(idCard)) {
             // 一号一人：换成一个已被占用的号码同样是写入冲突。
             throw BusinessException.conflict();
-        }
-
-        // 权限矩阵之外的加严：姓名与身份证号只有管理员能改。矩阵里 user 的 edit
-        // 对非管理员是「自己」，若不额外拦一道，本人就能自己改姓名与身份证号。
-        if (actor.role() != Role.ADMIN && changesIdentity(target, request, realName, idCard)) {
-            throw BusinessException.forbidden();
         }
 
         if (wanted != null) {
@@ -592,16 +597,21 @@ public class UserService {
     }
 
     /**
-     * 校验生日：可空；不得晚于今天，也不得早于 1900-01-01。
+     * 校验生日：可空；不得晚于**业务今天**，也不得早于 1900-01-01。
+     *
+     * <p>「今天」取 {@link BusinessDate#today()} 而不是 {@code LocalDate.now()}：
+     * 容器的 JVM 时区固定 UTC，业务时区默认 `+08:00`，用 JVM 本地日会在业务日
+     * 00:00–07:59 之间把业务当天当成「未来」而拒绝。日期字段本身不带时区，
+     * 归属日必须由业务时区换算。
      *
      * <p>早于下界视为录入错误而不是「更早出生」，避免 {@code 0001-01-01} 这类
      * 明显误填进入画像；年龄由生日推算，因此这里不额外限制年龄上限。
      */
-    private static LocalDate validateBirthday(LocalDate birthday) {
+    private LocalDate validateBirthday(LocalDate birthday) {
         if (birthday == null) {
             return null;
         }
-        if (birthday.isAfter(LocalDate.now())) {
+        if (birthday.isAfter(businessDate.today())) {
             throw BusinessException.invalid("birthday", "生日不能晚于今天");
         }
         if (birthday.isBefore(MIN_BIRTHDAY)) {

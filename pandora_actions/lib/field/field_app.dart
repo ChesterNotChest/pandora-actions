@@ -336,8 +336,9 @@ class _FieldAppState extends State<FieldApp> {
                     ),
                   ],
                 ),
-                // 同一入口的另一面：先呈现个人十大任务；翻转只改面不换路由，
-                // 因此两面的草稿与位置都保留在本栏的同一个宿主里。
+                // 同一入口的另一面：先呈现个人十大任务。视图页眉的入口按路由
+                // 切到这里（地址栏与呈现的面一致）；面根页眉的翻转动作仍只改面
+                // 不换路由，因此同一宿主内的两面草稿与位置都保留。
                 GoRoute(
                   path: FieldRoutes.journalPersonalTopTasks,
                   builder: (context, state) => _branchPage(

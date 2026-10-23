@@ -30,6 +30,7 @@ class FieldPageActions {
     required this.goToBranch,
     this.openTaskCreate,
     this.openTaskReviews,
+    this.openJournalPersonalTopTasks,
   });
 
   /// 打开待审核任务入口。由外壳在具备该入口时注入；未注入时首页铃铛禁用。
@@ -47,6 +48,12 @@ class FieldPageActions {
 
   /// 切换日志入口的两个面；不重建另一面，保留其未保存内容。
   final void Function(JournalFace face) setJournalFace;
+
+  /// 打开「个人十大任务」面（`/journal/personal-top-tasks`）。
+  ///
+  /// 该面的**入口**在视图页眉：视图页不重建日志栏，只按路由把栏与面一起切过去，
+  /// 因此地址栏与呈现的面始终一致。仅独立 widget 测试可省略。
+  final void Function()? openJournalPersonalTopTasks;
 
   /// 切换到某个底部栏。
   final void Function(FieldBranch branch) goToBranch;

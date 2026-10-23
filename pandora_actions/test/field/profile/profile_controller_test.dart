@@ -863,8 +863,9 @@ void main() {
         repository: repo,
       );
 
-      final DateTime now = DateTime.now();
-      final DateTime today = DateTime(now.year, now.month, now.day);
+      // 「今天」取控制器时钟的业务今天（`fixedClock()` = 2026-02-15），
+      // 而不是设备本地日：生日上界按业务时区判定，两者在跨日窗口并不相等。
+      final DateTime today = DateTime(2026, 2, 15);
       final String email128 = '${'a' * 116}@example.com';
 
       controller.setVisible(true);
