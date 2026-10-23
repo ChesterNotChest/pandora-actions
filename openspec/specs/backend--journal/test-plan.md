@@ -16,10 +16,10 @@
 | 日志按下级范围提供只读列表 | 分页 total 与排序同源 | 部分覆盖 | [JournalControllerTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalControllerTest.java)::subordinateListCarriesAuthorFacts | 只验证单页响应；没有多页、日期倒序与 id 兜底的执行断言。 |
 | 日志读写采用日志资源权限 | 查看下级日志 | 待复核 | — | 既有 `hie` 权限行为未在本轮重审；新列表只复用 `JournalAccess.scope`。 |
 | 日志近三天可改写、窗口外只读 | 近三天重写 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::allowsAllThreeDaysAndKeepsOriginalIdentity<br>[JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites | 单元测试逐一走今天、昨天、前天，断言保留原 id/创建人/日期；MySQL 测试在最新 CI 报告 `Tests run: 9, Skipped: 9`，未执行，不能作为真实事务通过证据。 |
-| 日志近三天可改写、窗口外只读 | 窗口外不可编辑 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rejectsFutureOldMissingAndDeletedHistoryBeforeWriting | 断言 D-3、未来日期返回冲突，且在任何写入/恢复前拒绝。 |
-| 日志近三天可改写、窗口外只读 | 过去日期缺失或删除 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rejectsFutureOldMissingAndDeletedHistoryBeforeWriting<br>[JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::resubmitRestoresDeletedTodayWithSameIdentityAndGuards | 单元测试断言缺失/已删除的过去日期冲突且不调用 `lockOrCreate`；MySQL 相关用例在最新 CI 被跳过，不构成数据库层验证。 |
-| 日志近三天可改写、窗口外只读 | 跨日校验 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rechecksWindowAfterLockAcrossMidnight<br>::rejectsNewJournalCreatedAcrossMidnight<br>[JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::crossingMidnightDuringWriteRollsBackOriginal | 单元测试覆盖行锁后 D-2→D-3 越界回滚，以及今天新建在跨零点后仍位于三天窗口内但已不属于当前业务日时拒绝；MySQL 用例在最新 CI 被跳过，事务回滚仍未被真实数据库执行证明。 |
-| 日志 STATE_CONFLICT 映射 | 窗口外改写被拒且与不存在区分 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rejectsFutureOldMissingAndDeletedHistoryBeforeWriting | 窗口外日期返回业务冲突；不存在的日志 id 返回 not found，两类 code 不同。 |
+| 日志近三天可改写、窗口外只读 | 窗口外不可编辑 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rejectsFutureAndOldBeforeWriting | 断言 D-3、未来日期返回冲突，且在任何写入前拒绝。 |
+| 日志近三天可改写、窗口外只读 | 近三天缺失日志补写 | 已覆盖 | `JournalRecentEditTest::createsMissingJournalsForAllThreeDays` | 今天、昨天、前天缺失日志均可保存；MySQL 集成验证须单独启用。 |
+| 日志近三天可改写、窗口外只读 | 跨日校验 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rechecksWindowAfterLockAcrossMidnight<br>::allowsNewJournalAcrossMidnightWhileInWindow<br>[JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::crossingMidnightDuringWriteRollsBackOriginal | 单元测试覆盖行锁后 D-2→D-3 越界回滚，以及跨日仍在窗口内的新建成功；MySQL 用例在最新 CI 被跳过，事务回滚仍未被真实数据库执行证明。 |
+| 日志 STATE_CONFLICT 映射 | 窗口外改写被拒且与不存在区分 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rejectsFutureAndOldBeforeWriting | 窗口外日期返回业务冲突；不存在的日志 id 返回 not found，两类 code 不同。 |
 
 ## 最近验证
 
@@ -49,3 +49,9 @@
 - 命令与环境：`pandora_server/mvnw.cmd "-Dtest=TaskServiceTest,TaskApiTest,TaskRepositoryQueryContractTest,JournalControllerTest,TaskSearchSqliteTest" test`；其中 `JournalControllerTest` 3 通过、0 失败、0 跳过。`JournalMysqlTest` 在本轮默认环境未运行（`PANDORA_MYSQL_TEST` 未设置，CI 亦跳过）。
 - 结果：控制器映射用例通过；MySQL 用例的断言只按代码复核，未宣称本机通过。
 - 限制：真实 MySQL、多页/默认十日窗口、非法日期与无查看权路径未运行。
+
+## 2026-10-23 三日补写规则
+
+- `JournalRecentEditTest` 6 项与 `JournalControllerTest` 3 项通过。
+- 创建、补写、修改统一复核 [D-2,D]，行锁后及正文改写后复核窗口；窗口内跨日允许保存。
+- `JournalMysqlTest` 已同步补写及跨日边界断言，本地未启用测试数据库，9 项跳过，不作为真实数据库验证证据。

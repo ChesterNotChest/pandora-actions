@@ -19,7 +19,7 @@ import '../calendar_repository.dart';
 ///
 /// 视图只呈现「我参与且已审核通过」的任务，因此每次请求固定带上：
 /// - `status=IN_PROGRESS`、`status=CLOSED`：排除审核中与已驳回；
-/// - `associatedOnly=true`：我是有效关联人且不是创建者。
+/// - `associatedOnly=true`：我是有效关联人（包括本人创建）。
 class CalendarApiRepository implements FieldCalendarRepository {
   CalendarApiRepository(this.api, {BusinessTime? time})
     : time = time ?? BusinessTime.fromEnvironment();
