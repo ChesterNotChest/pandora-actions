@@ -143,7 +143,7 @@ class TaskSearchSqliteTest {
     }
 
     @Test
-    @DisplayName("仅本人关联过滤真实执行：排除创建者、未通过状态与失效关联，total 同源")
+    @DisplayName("仅本人关联过滤真实执行：包含创建且关联，排除未通过状态与失效关联，total 同源")
     void associatedOnlyFiltersCreatorStatusAndDisabledRelations() {
         long actor = 1L;
         Task own = save("我创建且被关联", "详情", TaskStatus.IN_PROGRESS, at(1), at(5));
@@ -169,15 +169,14 @@ class TaskSearchSqliteTest {
                 TaskStatus.IN_PROGRESS, null, null, null,
                 true, List.of(-1L), List.of(-1L), true, actor, PageRequest.of(0, 10));
 
-        assertEquals(List.of(associated.getId(), closed.getId()),
+        assertEquals(List.of(own.getId(), associated.getId(), closed.getId()),
                 page.getContent().stream().map(TaskListRow::id).toList(),
-                "只保留本人有效关联、非本人创建且已通过审核的任务");
-        assertEquals(2, page.getTotalElements(), "count 与取页使用同一谓词");
+                "保留本人有效关联且已通过审核的任务，包括本人创建");
+        assertEquals(3, page.getTotalElements(), "count 与取页使用同一谓词");
         assertFalse(page.getContent().stream()
-                        .anyMatch(row -> row.id().equals(own.getId())
-                                || row.id().equals(creatorOnly.getId())
+                        .anyMatch(row -> row.id().equals(creatorOnly.getId())
                                 || row.id().equals(disabled.getId())),
-                "创建者身份与失效关联都不构成视图条目");
+                "仅创建者身份与失效关联都不构成视图条目");
     }
 
     private Page<Task> query(String keyword, Instant start, Instant end, int page, int size) {

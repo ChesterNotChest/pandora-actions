@@ -26,7 +26,10 @@ import 'journal_content_codec.dart';
 /// 共享 `BackendApi.invoke` 返回普通 JSON；这里逐层调用生成 DTO 的
 /// `fromJson`，任何形状错误都让读取失败而不是过滤成空。
 class JournalApiRepository
-    implements JournalRepository, JournalRewriteRepository {
+    implements
+        JournalRepository,
+        JournalRewriteRepository,
+        JournalDateRepository {
   JournalApiRepository(
     this.api, {
     DateTime Function()? clock,
@@ -49,10 +52,12 @@ class JournalApiRepository
   int get _creatorId => FieldApiMapping.requireUserId(api);
 
   @override
-  Future<JournalEntry?> loadTodayJournal() async {
+  Future<JournalEntry?> loadTodayJournal() => loadJournalForDate(_today);
+
+  @override
+  Future<JournalEntry?> loadJournalForDate(DateTime businessDate) async {
     try {
-      final DateTime today = _today;
-      final String date = time.dateToApi(today);
+      final String date = time.dateToApi(businessDate);
       final gen.PageResultJournalView page = await _page(
         creatorId: _creatorId,
         start: date,
@@ -159,14 +164,21 @@ class JournalApiRepository
   }
 
   @override
-  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) async {
+  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) =>
+      saveJournalForDate(_today, draft);
+
+  @override
+  Future<JournalSaveResult> saveJournalForDate(
+    DateTime date,
+    JournalDraft draft,
+  ) async {
     try {
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiJournalsDailyPut(
           authorization: authorization,
           body: gen.JournalWrite(
             creatorId: _creatorId,
-            date: _today,
+            date: date,
             content: JournalContentCodec.encode(draft),
           ),
         ),

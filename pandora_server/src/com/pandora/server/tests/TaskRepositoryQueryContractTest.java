@@ -104,7 +104,7 @@ class TaskRepositoryQueryContractTest {
         assertNotNull(query, "摘要查询必须是显式 JPQL");
         for (String text : List.of(query.value(), query.countQuery())) {
             assertTrue(text.contains(":associatedOnly = false"), "默认不收窄：" + text);
-            assertTrue(text.contains("t.creatorId <> :actorId"), "排除本人创建：" + text);
+            assertFalse(text.contains("t.creatorId <> :actorId"), "不得排除创建且关联的本人任务：" + text);
             assertTrue(text.contains("tu2.userId = :actorId"), "只认本人关联：" + text);
             assertTrue(text.contains("tu2.disabled = false"), "只认有效关联：" + text);
             assertTrue(text.contains("t.creatorId IN :creatorIds"), "保留创建者可见范围：" + text);

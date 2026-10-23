@@ -49,6 +49,31 @@ void expectViewFilters(http.Request request) {
 }
 
 void main() {
+  test('本人创建且本人关联的任务保留在日历结果中', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expectViewFilters(request);
+      return jsonResponse({
+        'items': [taskSummary(99)..['creatorId'] = 42],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final page = await CalendarApiRepository(api).readTasks(
+      CalendarQuery(
+        start: DateTime(2026, 10, 1),
+        end: DateTime(2026, 10, 2),
+        limit: 20,
+      ),
+    );
+    expect(page.tasks.single.id, '99');
+    expect(page.tasks.single.creatorId, '42');
+    expect(page.total, 1);
+  });
+
   test('服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页', () async {
     const Map<int, List<int>> serverPages = <int, List<int>>{
       0: <int>[1, 2],

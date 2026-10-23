@@ -62,3 +62,22 @@
 - 命令与环境：Windows 10，Flutter 3.47.5，在 `pandora_actions` 下执行 `flutter test --no-pub -r expanded test/field/home test/field/journal/journal_read_page_test.dart test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_history_page_test.dart test/field/annotations test/api_field/annotation_api_test.dart test/api_field/journal_api_test.dart test/api_field/task_overview_api_test.dart test/field/task_overview`。
 - 结果：本次定向 Flutter 套件 202 项通过、0 失败、0 跳过；日志见 `E:/AI/pandora-actions/.cache/integrate-pr32-pr35-20261023/tag-targeted-flutter.log`。
 - 限制或尚未运行项：本台账不重复验证服务端 MySQL 事务窗口；最新 CI 未执行 MySQL 用例（`JournalMysqlTest` 报 `Tests run: 9, Skipped: 9`），不能由 backend 绿推导数据库验证。`JournalReadPage` 同时挂载修改入口与评论/标签区由代码路径保证，现有页面测试未注入评论/标签仓库做同屏断言，评论/标签行为由组件级测试覆盖。未运行全量 Flutter 套件。
+
+## 2026-10-23 三日补写规则
+
+- 缺失日志允许补写今天、昨天、前天；历史列表页增加补写入口，按目标日期读取并保存。
+- `journal_backfill_test.dart`：三日窗口、跨日仍在窗口内成功、越界/未来拒绝、按日期隔离草稿、失败保留输入、历史记录保留身份与引用，以及日期选择器和编辑页入口。
+- `journal_api_test.dart`：按指定业务日期读取和保存，不把补写日期替换为今天。
+- 不提供日志删除操作，移除该操作的恢复场景；评论与标签自身的操作不变。
+
+- 本地定向验证：日志前端及 API 测试 185 项通过；静态分析与规格校验结果见本次审核记录。
+
+## 2026-10-23 PR #38 历史引用草稿修复
+
+- 基线：`eb04d4890ae2843f362a21e8426797b2aada0bdd`，本次修复见后续提交。
+- `journal_backfill_test.dart::次日恢复草稿只恢复正文并固定原引用`：真实控制器当天通过本机保存点留下正文及引用改动，次日补写恢复仅保留正文；断言本机草稿、同一日志身份和最终保存的原引用。
+- `journal_backfill_test.dart::编辑中跨日保存失败仍固定原引用并同步草稿`：指定日期编辑器打开当天已有日志，修改后前进一天；提交失败、刷新及重试均保留正文和原引用。
+- Windows 本地执行 `flutter test --no-pub test/field/journal test/api_field/journal_api_test.dart`：187 项通过，0 失败；其中补写文件 7 项通过。
+- `openspec validate --all`：58 项通过，0 失败；`git diff --check` 通过。
+- 未执行全仓回归、生产 HTTP/数据库端到端、后端测试或部署；本次未采集覆盖率。
+- 静态分析：首次 `dart analyze` 的分析服务发生 Windows VM 崩溃；改用 `flutter analyze --no-pub lib/field/features/journal/state/journal_editor_controller.dart test/field/journal/journal_backfill_test.dart` 重跑通过，No issues found。
