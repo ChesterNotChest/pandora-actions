@@ -34,6 +34,17 @@
 | 今天的日志摘要 | 今天有日志 | 部分覆盖 | [home_controller_test.dart](../../../pandora_actions/test/field/home/home_controller_test.dart)::每格数据口径 右下只展示今天的一条日志，历史与未来都不补位<br>[home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 右下只展示今天的一条日志，历史不入格 | 首页只展示今天一条日志并进入全文；本页不承担编辑，近三天可修改由全文页测试覆盖，见 [frontend--field-journal test-plan](../frontend--field-journal/test-plan.md)。 |
 | 今天的日志摘要 | 跨天与刷新 | 已覆盖 | [home_controller_test.dart](../../../pandora_actions/test/field/home/home_controller_test.dart)::可见性 跨天后切回只强制重读右上/右下，左上/左下保持<br>[home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::刷新与重试 空态也能下拉刷新，四格分别重新读取且仍是四宫格 | 跨业务日切回按新「今天」重读右上/右下；手动刷新四格分别重读且保持四宫格。 |
 
+## 最近验证
+
+### 2026-10-23 PR34 重建定向验证（当前）
+
+- 时间：2026-10-23 18:30 +08:00（Asia/Shanghai，本地定向）。
+- 版本：`fix/rebuild-better-front-user` 工作树；前端修复 `9d4ada4`，主 spec 同步 `b38438b` 后。
+- 主 spec SHA256：`176189DB7FA41FB82A80301EACAADBBBE187A4348FA01B72B2B8FE8A2F24A0C7`。
+- 命令与环境：`flutter test --no-pub test/field/navigation test/field/personal_top_tasks test/field/journal test/field/home test/field/calendar test/api_field/profile_api_test.dart`；Windows 10，Flutter 3.47.5。
+- 结果：744 通过、0 失败、0 跳过；本能力文件包含在该批次内。
+- 限制：不是 home 单独全套；未运行真实后端端到端。
+
 ## 本轮实现证据（2026-10-23）
 
 - 主 spec SHA256：`c7b074ce8b0b01c0bb31bf1d67496aeda928cdcba06fef66142a1ec231e6d932`
@@ -44,7 +55,10 @@
 |---|---|---|---|---|
 | 首页独立待审核入口 | 有授权待审核任务时启用并进入带筛选总表 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核 | probe total>0 可点；进入总表 PENDING_REVIEW 初始筛选；不显示数量。 |
 | 首页独立待审核入口 | 无授权待审核任务时保持禁用 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::加载中、真实空结果、失败三种状态可区分且失败不当成 0 | total=0/空态禁用，语义为暂无而非失败；失败不当 0。 |
-| 首页独立待审核入口 | 注入回调后进入 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核 | 注入动作后点击进入，四宫格/新建原位。 |
+| 首页独立待审核入口 | 注入回调后进入 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核 | 注入动作后点击进入，四宫格/铃铛原位。 |
+| 首页顶部无完整页眉且不提供新建入口 | 首页不出现加号 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::首页不再提供新建任务入口，传入动作也不渲染加号 | 顶部无加号、无「新建任务」语义；24px 留白仍保留。 |
+| 首页顶部无完整页眉且不提供新建入口 | 外壳注入动作也不渲染 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::首页不再提供新建任务入口，传入动作也不渲染加号 | 注入 `openTaskCreate` 仍不渲染、不触发。 |
+| 首页顶部无完整页眉且不提供新建入口 | 四区起点不变 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::首页不再提供新建任务入口，传入动作也不渲染加号<br>::首屏四宫格保持固定位置与 24px 顶部留白 | 四区紧接 24px 留白，安全区不挤压四区。 |
 | 首页独立待审核入口 | 未注入回调时禁用 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::bell_disabledWithoutProbeOrAction | 实际在 home_page_test，不在 bell 文件。 |
 | 首页独立待审核入口 | 加载中与读取失败不伪装成空 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::加载中、真实空结果、失败三种状态可区分且失败不当成 0 | loading/failed 禁用；失败不显示暂无；刷新可重试。 |
 | 首页独立待审核入口 | 返回或刷新后重算资格 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::下拉刷新重算，旧请求迟到不能覆盖新结果 | 下拉刷新与总表返回重读；total 变 0 禁用。 |

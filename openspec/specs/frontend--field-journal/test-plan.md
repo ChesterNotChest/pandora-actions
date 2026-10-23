@@ -13,9 +13,10 @@
 | 上级查看下级日志列表 | 没有下级或下级无日志 | 已覆盖 | [journal_subordinate_page_test.dart](../../../pandora_actions/test/field/journal/journal_subordinate_page_test.dart)::没有可查看的下级日志时是空态，不是错误 | 空集合显示空态而非失败；替身不补本人日志。 |
 | 上级查看下级日志列表 | 返回保留草稿 | 未覆盖 | — | 没有从 `/journal/subordinates` 真实返回日志主页面并断言草稿、引用与滚动位置的用例。 |
 | 上级查看下级日志列表 | 读取失败 | 已覆盖 | [journal_subordinate_page_test.dart](../../../pandora_actions/test/field/journal/journal_subordinate_page_test.dart)::读取失败可重试，重试后显示列表 | 首次失败呈现可重试失败态，重试后成功；空集合不被当作失败。 |
-| 当天编辑与历史阅读分区 | 日期位于真实页眉且与切换并置 | 部分覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::日期只出现一次且实际位于页眉，正文只有一个输入区<br>[field_journal_face_header_test.dart](../../../pandora_actions/test/field/navigation/field_journal_face_header_test.dart)::日志面页眉增加「查看下级日志」，十大任务面不出现 | 断言入口存在、动作顺序与十大任务面隐藏；未断言入口命中区尺寸。 |
-| 当天编辑与历史阅读分区 | 窄屏或字号放大 | 部分覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::360/420 宽、1.3 字号：页眉日期与切换不溢出且都在页眉内 | 页面现在同时渲染新入口，测试会捕获溢出异常；但没有单独断言新入口的 48 逻辑像素命中区与可见性。 |
-| 当天编辑与历史阅读分区 | 日志面只显示日志 | 部分覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::页眉仍是共享 PageHeader，日期与固定切换动作并置，不放刷新入口<br>[field_journal_face_header_test.dart](../../../pandora_actions/test/field/navigation/field_journal_face_header_test.dart)::日志面页眉增加「查看下级日志」，十大任务面不出现 | 覆盖新入口与无刷新入口；未逐项断言正文不混入任务列表/历史摘要。 |
+| 日志页眉日期与动作 | 日期位于真实页眉 | 已覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::日期只出现一次且实际位于页眉，正文只有一个输入区<br>[field_journal_face_header_test.dart](../../../pandora_actions/test/field/navigation/field_journal_face_header_test.dart)::日志面根没有切换入口，十大任务面根只有一条回到日志的动作 | 断言日期唯一、入口只在十大任务面；未断言入口命中区尺寸。 |
+| 日志页眉日期与动作 | 窄屏或字号放大 | 已覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::360/420 宽、1.3 字号：页眉日期不溢出且仍在页眉内 | 页面在 360/420 宽与 1.3 字号下捕获溢出；未单独断言 48 逻辑像素命中区。 |
+| 日志页眉日期与动作 | 日志面只显示日志 | 已覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::页眉仍是共享 PageHeader：只有当天日期，不放刷新入口，也不放「个人十大任务」入口 | 页眉日期唯一、无刷新与个人十大任务入口；正文不混入任务列表由页面结构断言。 |
+| 当天编辑与历史阅读分区 | 从历史列表返回保留草稿 | 未覆盖 | — | 没有从 `/journal/history` 真实返回日志主页面并断言草稿、引用与滚动位置的用例。 |
 | 当天编辑与历史阅读分区 | 不新增底部顶层入口 | 未覆盖 | — | 没有对新增 `/journal/subordinates` 后底部导航仍为五个入口的直接断言。 |
 | 已保存日志提供独立评论区 | 窗口外历史正文只读但可以评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::他人评论没有删除入口<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖评论列表、发表与本人删除入口；**未**建立窗口外 `JournalReadPage` 注入评论仓库的页面集成断言，也未验证评论不重触发报告。 |
 | 已保存日志提供独立评论区 | 当天日志尚未保存 | 未覆盖 | — | 代码仅在 `existingEntry.id` 存在时挂载评论区，没有“本地草稿无 id 时评论区不请求/不提交”的定向测试。 |
@@ -26,6 +27,15 @@
 | 当天编辑与历史阅读分区 | 从首页阅读日志并返回 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 点击日志摘要进入只读全文（复用日志子路由动作）<br>::真实路由下的进入与返回 点击日志摘要进入日志只读全文路由<br>[journal_recent_edit_test.dart](../../../pandora_actions/test/field/journal/journal_recent_edit_test.dart)::今天可修改并保存 | 首页摘要复用全文路由并返回；全文页今天可修改。返回首页四宫格与位置由首页既有测试保护。 |
 
 ## 最近验证
+
+### 2026-10-23 PR34 重建定向验证（当前）
+
+- 时间：2026-10-23 18:30 +08:00（Asia/Shanghai，本地定向）。
+- 版本：`fix/rebuild-better-front-user` 工作树；前端修复 `9d4ada4`，主 spec 同步 `b38438b` 后。
+- 主 spec SHA256：`8506DA36E28D1647F026C0DF6D433D46F6095923368B03CB70C7CDBB208F6BDA`。
+- 命令与环境：`flutter test --no-pub test/field/navigation test/field/personal_top_tasks test/field/journal test/field/home test/field/calendar test/api_field/profile_api_test.dart`；Windows 10，Flutter 3.47.5。
+- 结果：744 通过、0 失败、0 跳过；本能力文件包含在该批次内。
+- 限制：不是 journal 单独全套；未运行真实后端端到端；`从历史列表返回保留草稿` 与底部入口数量仍是缺口。
 
 ### 2026-10-23 合并后定向验证（PR #35 × dev）
 

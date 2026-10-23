@@ -161,7 +161,7 @@ void main() {
   });
 
   group('月格最多三个任务行并可进入所在周', () {
-    testWidgets('三条以内显示任务行且没有省略号提示', (WidgetTester tester) async {
+    testWidgets('三条以内显示任务行且没有 `+n` 提示', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       final FakeCalendarRepository repository = FakeCalendarRepository(
         <CalendarTask>[
@@ -213,7 +213,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('点击日期格、省略号与任务行都进入同一个周视图，任务行不直接进详情', (
+    testWidgets('点击日期格、`+n` 提示与任务行都进入同一个周视图，任务行不直接进详情', (
       WidgetTester tester,
     ) async {
       final DateTime day = dayIn(monthStart, 10);

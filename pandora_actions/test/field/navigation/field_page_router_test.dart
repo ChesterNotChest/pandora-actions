@@ -232,7 +232,9 @@ void main() {
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
       await pumpFrames(tester);
 
-      // 入口在视图页眉：从视图页点过去，日志栏与面一起切过去。
+      // 先进入日志面让日志页真实构建，再从视图页眉切到另一面。
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
       await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
       await tester.tap(find.byTooltip('个人十大任务'));
@@ -242,16 +244,16 @@ void main() {
       expect(find.byType(FieldPageUnavailable), findsNothing);
       expect(
         find.byType(FieldJournalPage, skipOffstage: false),
-        findsNothing,
-        reason: '入口按路由换面：旧面随旧路由销毁，未保存草稿由草稿保存点恢复',
+        findsOneWidget,
+        reason: '入口只切栏改面，日志页仍在同一宿主里保活',
       );
       expect(
         GoRouter.of(tester.element(find.byType(FieldPersonalTopTasksPage)))
             .state
             .uri
             .path,
-        FieldRoutes.journalPersonalTopTasks,
-        reason: '地址栏落在十大任务面，与呈现一致',
+        FieldRoutes.journal,
+        reason: '入口不换路由，地址栏留在日志栏当前面根',
       );
     });
 

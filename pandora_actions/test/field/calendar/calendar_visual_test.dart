@@ -56,7 +56,7 @@ void main() {
   }
 
   group('月视图 · approved v3', () {
-    testWidgets('390×844 浅色：跨天一根连续条、跨周分段、隐藏省略号与形状标记', (
+    testWidgets('390×844 浅色：跨天一根连续条、跨周分段、`+n` 计数与形状标记', (
       WidgetTester tester,
     ) async {
       const Size size = Size(390, 844);

@@ -80,7 +80,7 @@ List<CalendarTask> weekCrossDayV3Tasks() => <CalendarTask>[
   ),
 ];
 
-/// 月视图基线：连续跨天条、跨周分段、每格最多 3 行 + 省略号。
+/// 月视图基线：连续跨天条、跨周分段、每格最多 3 行 + `+n` 计数。
 ///
 /// 2026.10 的 5 周网格：28-4 / 5-11 / 12-18 / 19-25 / 26-1。
 List<CalendarTask> monthV3Tasks() {

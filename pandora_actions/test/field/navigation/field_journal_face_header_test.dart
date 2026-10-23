@@ -70,7 +70,11 @@ void main() {
     await tester.tap(toJournal);
     await pumpFrames(tester);
 
-    expect(harness.router.state.uri.toString(), FieldRoutes.journal);
+    expect(
+      harness.router.state.uri.toString(),
+      FieldRoutes.journalPersonalTopTasks,
+      reason: '回落只改面，不换路由',
+    );
     expect(harness.shellState.activeJournalFace, JournalFace.journal);
     expect(find.textContaining('面:日志').hitTestable(), findsWidgets);
   });
@@ -96,7 +100,7 @@ void main() {
     expect(tester.getCenter(action), before);
   });
 
-  testWidgets('返回日志按路由换面：另一面在进入前不构建', (tester) async {
+  testWidgets('返回日志只改面，另一面在进入前不构建、进入后保活', (tester) async {
     final harness = FieldNavigationHarness(pageFor: pagesFor);
     addTearDown(harness.dispose);
     await harness.pump(tester);
@@ -115,9 +119,18 @@ void main() {
     await tester.tap(find.byTooltip('切换到日志'));
     await pumpFrames(tester);
 
-    expect(harness.router.state.uri.toString(), FieldRoutes.journal);
+    expect(
+      harness.router.state.uri.toString(),
+      FieldRoutes.journalPersonalTopTasks,
+      reason: '回落只改面，不换路由',
+    );
     expect(harness.shellState.activeJournalFace, JournalFace.journal);
     expect(harness.isPageMounted(FieldRoutes.journal), isTrue);
+    expect(
+      harness.isPageMounted(FieldRoutes.journalPersonalTopTasks),
+      isTrue,
+      reason: '十大任务面仍在同一宿主里保活',
+    );
     expect(find.textContaining('面:日志').hitTestable(), findsWidgets);
   });
 

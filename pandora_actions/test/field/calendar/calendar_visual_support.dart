@@ -257,7 +257,7 @@ List<CalendarTask> monthVisualTasks() {
   const TaskStatus rejected = TaskStatus.rejected;
   const TaskStatus closed = TaskStatus.closed;
   return <CalendarTask>[
-    // 6 周月的月初：同一格 5 条，触发省略号提示，同时覆盖四种状态。
+    // 6 周月的月初：同一格 5 条，触发 `+n` 提示，同时覆盖四种状态。
     calendarTask(
       'm-overflow-1',
       '完成 Q4 版本需求评审并同步各项目组排期',
