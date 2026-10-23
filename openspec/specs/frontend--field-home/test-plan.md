@@ -4,7 +4,7 @@
 
 本台账合并 `feat-tag-n-comment` 的四宫格固定预览、全屏展开入口、任务标签着色与溢出计数修改，以及 dev 的独立铃铛入口与日志全文（近三天可修改）增量；未涉及的既有四格读取状态保留原状。覆盖状态表示断言覆盖，运行结果单列。
 
-> 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景状态为“待运行”，未运行前不得视为已覆盖或通过。
+> 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景的真实证据见「本轮实现证据」，未运行的全项目 Flutter/analyze 仍待父侧整合。
 
 ## 当前场景映射
 
@@ -29,14 +29,33 @@
 | 公司目标条目使用仅描边圆角框 | 仅描边且无新入口 | 部分覆盖 | [home_visual_audit_test.dart](../../../pandora_actions/test/field/home/home_visual_audit_test.dart)::360x800 / 1.3 / light：目标圆角描边框截图 | 截图验证描边、`+n` 与固定高度；点击目标预览进入展开页的端到端断言未单独建立。 |
 | 四格分别呈现读取状态且不互相替代 | 单格失败与其他格成功 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::四格读取状态互不替代 一格失败、一格空、两格成功：四种呈现同时在场<br>::四格读取状态互不替代 单格重试只重读该格，其他格内容不变 | 失败格保留重试，其他格内容不变；重试只重读本格。 |
 | 四格分别呈现读取状态且不互相替代 | 空结果与失败可区分 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::四格读取状态互不替代 一格失败、一格空、两格成功：四种呈现同时在场 | 空态无可见重试，失败有说明与重试，两者不同文案。 |
-| 首页独立待审核入口 | 注入回调后进入 | 待运行 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::独立待审核入口 注入 openTaskReviews 后点击铃铛调用回调 | 断言铃铛存在、InkWell 可点击，点击恰好调用一次注入回调；未导航到不存在的专用审核页。 |
-| 首页独立待审核入口 | 未注入回调时禁用 | 待运行 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::独立待审核入口 未注入回调时铃铛保持可见但禁用 | 断言铃铛仍可见、onTap 为空，点击不抛异常、不显示假页面；未展示通知数字。 |
+| 首页独立待审核入口 | 注入回调后进入 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核 | bell core 53 通过；探针/总表预选在真实 FieldApp 路由。 |
+| 首页独立待审核入口 | 未注入回调时禁用 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::bell_disabledWithoutProbeOrAction | 实际测试在 home_page_test；bell 报告。 |
 | 今天的日志摘要 | 今天有日志 | 部分覆盖 | [home_controller_test.dart](../../../pandora_actions/test/field/home/home_controller_test.dart)::每格数据口径 右下只展示今天的一条日志，历史与未来都不补位<br>[home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 右下只展示今天的一条日志，历史不入格 | 首页只展示今天一条日志并进入全文；本页不承担编辑，近三天可修改由全文页测试覆盖，见 [frontend--field-journal test-plan](../frontend--field-journal/test-plan.md)。 |
 | 今天的日志摘要 | 跨天与刷新 | 已覆盖 | [home_controller_test.dart](../../../pandora_actions/test/field/home/home_controller_test.dart)::可见性 跨天后切回只强制重读右上/右下，左上/左下保持<br>[home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::刷新与重试 空态也能下拉刷新，四格分别重新读取且仍是四宫格 | 跨业务日切回按新「今天」重读右上/右下；手动刷新四格分别重读且保持四宫格。 |
 
-## 本轮变更（待运行）
+## 本轮实现证据（2026-10-23）
 
-首页待审核入口已改为服务端授权 `total` 探针驱动，新增加载/失败/空/可进入四态、返回/刷新/会话重读、竞态空态、只可见不赋权等场景；旧“注入/未注入”两行不再代表当前契约。逐场景测试映射待实现后补齐。
+- 主 spec SHA256：`c7b074ce8b0b01c0bb31bf1d67496aeda928cdcba06fef66142a1ec231e6d932`
+- 版本/证据：home worktree `fix/home-calendar-navigation`（`ecc9c46` + 未提交 home/bell/nav auth）；bell core **53 通过 / 0 失败**，nav/API **60 通过**，home/navigation **229 通过**；报告 `.cache/fix-home-review-bell-report.md`。
+- 旧历史 SHA256 只适用于当时版本。
+
+| Requirement | Scenario | 状态 | 测试位置与 nodeid | 证据/限制 |
+|---|---|---|---|---|
+| 首页独立待审核入口 | 有授权待审核任务时启用并进入带筛选总表 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核 | probe total>0 可点；进入总表 PENDING_REVIEW 初始筛选；不显示数量。 |
+| 首页独立待审核入口 | 无授权待审核任务时保持禁用 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::加载中、真实空结果、失败三种状态可区分且失败不当成 0 | total=0/空态禁用，语义为暂无而非失败；失败不当 0。 |
+| 首页独立待审核入口 | 注入回调后进入 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核 | 注入动作后点击进入，四宫格/新建原位。 |
+| 首页独立待审核入口 | 未注入回调时禁用 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::bell_disabledWithoutProbeOrAction | 实际在 home_page_test，不在 bell 文件。 |
+| 首页独立待审核入口 | 加载中与读取失败不伪装成空 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::加载中、真实空结果、失败三种状态可区分且失败不当成 0 | loading/failed 禁用；失败不显示暂无；刷新可重试。 |
+| 首页独立待审核入口 | 返回或刷新后重算资格 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::下拉刷新重算，旧请求迟到不能覆盖新结果 | 下拉刷新与总表返回重读；total 变 0 禁用。 |
+| 首页独立待审核入口 | 会话切换不继承旧资格 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::账号切换后旧账号迟到响应不能启用新账号铃铛 | 切换会话清旧状态；迟到响应不能启用新账号。 |
+| 首页独立待审核入口 | 资格与列表竞态为空仍显示空态 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::预选待审核后真实为空仍显示空态，失败可重试且保留筛选 | total>0 后列表空显示真实空态，不显示失败/成功审核。 |
+| 首页独立待审核入口 | 只可见不等于有审核资格 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::bell_visibleButNotReviewable_doesNotGrantReviewActions | 实际 pass。 |
+
+- 路径更正：`pendingPreset_visibleList_returnsHome`、`pendingPreset_unknownStatusFallsBackToAll` 实际在 `home_review_entry_test.dart`，不在 overview；`bell_disabledWithoutProbeOrAction` 在 `home_page_test.dart`。
+- 限制：未运行全项目 Flutter；真实后端未联调；bell 页面 401/403 UI 未逐状态复制。
+
+
 
 ## 最近验证
 
@@ -54,3 +73,10 @@
 - 基线：`home_expanded_navigation_test.dart` 在未修复工作树中两任务格均失败（详情不 current/不可见）。
 - 修复后：同一命令 **2 通过、0 失败**；`test/field/home` 现有四文件 **63 通过、0 失败**，含公司/个人任务两格、滚动位置保留与四格恢复。
 - 限制：未做真机触摸/系统返回；日志见 `.cache/fix-home-tile-task-navigation-test-after.log` 与 `.cache/fix-home-tile-task-navigation-home-tests.log`。
+
+
+## 最终整合验证（2026-10-23）
+
+- 受测源码：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`，包含本能力；此后文档提交不改变 Dart 树。
+- 完整前端：`flutter test --no-pub -r expanded`，2479 通过、0 失败、0 跳过；`flutter analyze --no-pub` 无问题；受影响 38 个 Dart 文件格式检查 0 changed。
+- 前述聚焦计数/历史 SHA 仅适用于各自标注的运行；最终范围与限制见 [verify.md](../../changes/fix-calendar-overlap-and-navigation/verify.md)。

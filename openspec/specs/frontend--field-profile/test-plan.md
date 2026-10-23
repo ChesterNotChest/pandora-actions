@@ -8,12 +8,26 @@
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
 |---|---|---|---|---|
-| 创始人的标签管理入口 | 创始人管理标签 | 未覆盖 | — | `ProfileOverviewSection` 仅在 `isTagFounder(positionName)` 时渲染“标签管理”，但本轮未新增/运行 profile 入口测试；`tag_management_test.dart` 只验证进入管理页后的权限，不验证“我的”页入口可见性与返回上下文。 |
+| 创始人的标签管理入口 | 创始人管理标签 | 部分覆盖 | [tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::根 Navigator 打开标签管理仍保留创始人依赖，不误报无权限<br>[field_profile_page_test.dart](../../../pandora_actions/test/field/profile/field_profile_page_test.dart)（47 项回归） | 共享 `openTagManagement` 路径与真实资料页回归已通过；真实 `ProfileOverviewSection` 入口可见性/返回上下文未单独断言，仍为缺口。 |
 
-## 最近验证
+## 第5项修复证据（2026-10-23）
+
+- 主 spec SHA256：`8813e5da4bec321c57ec1aecb9654d430edcc95a0f0c95e261b3c50c396b4e20`
+- 证据：`tag_management_test.dart` **12/12 通过**（含根 Navigator 依赖/管理员拒绝/A 退出 B 登录旧页不复活）；`field_profile_page_test.dart` **47/47 通过**（入口所在文件回归）。报告 `.cache/fix-founder-tag-permission-report.md`。
+- 说明：资料页入口调用已改为 `openTagManagement(context)`；测试覆盖共享入口函数与资料页回归，但尚未单独驱动真实 “我的” 页面点击入口并断言返回上下文的 widget 测试。
+- 旧历史 SHA256/运行记录只适用于修复前版本；当前主 spec 未改动。
+
+## 此前验证（历史，修复前）
 
 - 时间：2026-10-23（Asia/Shanghai）。
-- 主 spec SHA256：`8813e5da4bec321c57ec1aecb9654d430edcc95a0f0c95e261b3c50c396b4e20`。
+- 主 spec SHA256：`8813e5da4bec321c57ec1aecb9654d430edcc95a0f0c95e261b3c50c396b4e20`。（历史版本，仅适用于当时验证）
 - 本地未运行 `test/field/profile/field_profile_page_test.dart`；本轮定向的 296 项 Flutter 测试不包含本规格新增入口。
 - 初始远程 CI：`Regression` run [39786446084](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39786446084)（`e697052`）frontend job 成功；不能据此把上述未覆盖场景改成已覆盖。
 - 限制：入口可见性依赖会话职位名，未在真实登录/职位变更场景下验证。
+
+
+## 最终整合验证（2026-10-23）
+
+- 受测源码：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`，包含本能力；此后文档提交不改变 Dart 树。
+- 完整前端：`flutter test --no-pub -r expanded`，2479 通过、0 失败、0 跳过；`flutter analyze --no-pub` 无问题；受影响 38 个 Dart 文件格式检查 0 changed。
+- 前述聚焦计数/历史 SHA 仅适用于各自标注的运行；最终范围与限制见 [verify.md](../../changes/fix-calendar-overlap-and-navigation/verify.md)。
