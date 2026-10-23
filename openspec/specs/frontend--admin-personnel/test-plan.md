@@ -14,7 +14,7 @@
 | 身份字段对非管理员只读 | 管理员可编辑 | 已覆盖 | [admin_personnel_page_test.dart](../../../pandora_actions/test/admin/personnel/admin_personnel_page_test.dart)::管理员以列表看到人员、职位、电话、MBTI 与在职/已离职<br>[personnel_form_dialog_test.dart](../../../pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart)::姓名/电话/身份证号/邮箱边界错误就近显示且不提交 | 管理员表单可编辑并校验；未单独构造管理员改名/改身份证号的保存端到端。 |
 | 人员资料字段校验与错误反馈 | 身份证/邮箱/生日校验 | 已覆盖 | [personnel_form_controller_test.dart](../../../pandora_actions/test/admin/personnel/personnel_form_controller_test.dart)::身份证号形状非法时本地拦截<br>::姓名/电话/身份证号/邮箱/生日超出边界时本地拦截，不调用 repository<br>[personnel_form_dialog_test.dart](../../../pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart)::姓名/电话/身份证号/邮箱边界错误就近显示且不提交 | 本地校验与错误就近显示；未逐项跑未来生日等全部日期参数。 |
 | 人员资料可选字段以留空表达清除 | 生日留空保留原生日 | 已覆盖 | [admin_personnel_page_test.dart](../../../pandora_actions/test/admin/personnel/admin_personnel_page_test.dart)::留空电话/MBTI 清除，生日未改时回读保留的原生日 | 生日没有清除控件；未改动时按原值提交并回读，符合不可清空。 |
-| 人员资料文本字段按 Unicode 代码点限定边界 | 姓名/电话边界 | 已覆盖 | [personnel_validation_test.dart](../../../pandora_actions/test/admin/personnel/personnel_validation_test.dart)::姓名 64/65、电话 32/33 与控制字符边界 | 代码点边界由本地校验断言；未接真实后端。 |
+| 人员资料文本字段按 Unicode 代码点限定边界 | 姓名/电话边界 | 已覆盖 | [personnel_validation_test.dart](../../../pandora_actions/test/admin/personnel/personnel_validation_test.dart)::trim 后最多 64 个 Unicode 代码点<br>::trim 后最多 32 个 Unicode 代码点<br>::不允许换行与控制字符（单行结构检查） | 代码点边界由本地校验断言；未接真实后端。 |
 
 ## 最近验证
 

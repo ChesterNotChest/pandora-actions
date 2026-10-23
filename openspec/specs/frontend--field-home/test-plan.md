@@ -58,7 +58,7 @@
 | 首页独立待审核入口 | 注入回调后进入 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::授权总数>0：轻量探针启用铃铛，进入总表只预选待审核 | 注入动作后点击进入，四宫格/铃铛原位。 |
 | 首页顶部无完整页眉且不提供新建入口 | 首页不出现加号 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::首页不再提供新建任务入口，传入动作也不渲染加号 | 顶部无加号、无「新建任务」语义；24px 留白仍保留。 |
 | 首页顶部无完整页眉且不提供新建入口 | 外壳注入动作也不渲染 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::首页不再提供新建任务入口，传入动作也不渲染加号 | 注入 `openTaskCreate` 仍不渲染、不触发。 |
-| 首页顶部无完整页眉且不提供新建入口 | 四区起点不变 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::首页不再提供新建任务入口，传入动作也不渲染加号<br>::首屏四宫格保持固定位置与 24px 顶部留白 | 四区紧接 24px 留白，安全区不挤压四区。 |
+| 首页顶部无完整页眉且不提供新建入口 | 四区起点不变 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始<br>::首页不再提供新建任务入口，传入动作也不渲染加号 | 四区紧接 24px 留白，安全区不挤压四区。 |
 | 首页独立待审核入口 | 未注入回调时禁用 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::bell_disabledWithoutProbeOrAction | 实际在 home_page_test，不在 bell 文件。 |
 | 首页独立待审核入口 | 加载中与读取失败不伪装成空 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::加载中、真实空结果、失败三种状态可区分且失败不当成 0 | loading/failed 禁用；失败不显示暂无；刷新可重试。 |
 | 首页独立待审核入口 | 返回或刷新后重算资格 | 已覆盖 | [home_review_entry_test.dart](../../../pandora_actions/test/field/home/home_review_entry_test.dart)::下拉刷新重算，旧请求迟到不能覆盖新结果 | 下拉刷新与总表返回重读；total 变 0 禁用。 |
