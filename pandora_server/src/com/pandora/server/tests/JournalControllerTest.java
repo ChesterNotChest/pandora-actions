@@ -94,7 +94,7 @@ class JournalControllerTest {
     void subordinateListCarriesAuthorFacts() throws Exception {
         when(permissions.currentActor("Bearer token")).thenReturn(actor);
         when(journalReader.subordinates(actor, null, null, 0, 20)).thenReturn(new PageResult<>(
-                java.util.List.of(new JournalScopeView(88L, "下属原文", 12L, "张三", "员工", DAY)),
+                java.util.List.of(new JournalScopeView(88L, "下属原文", 12L, "张三", "员工", DAY, java.util.List.of())),
                 0, 20, 1, true));
 
         mockMvc.perform(get("/api/journals/subordinates").header("Authorization", "Bearer token"))

@@ -337,9 +337,9 @@ void main() {
       expect(a.visualStartMinute, a.startMinute);
       expect(a.visualEndMinute, greaterThan(a.endMinute));
       expect(
-        a.visualEndMinute > b.visualStartMinute,
+        a.visualEndMinute <= b.visualStartMinute,
         isTrue,
-        reason: '最小矩形视觉上可相交，但真实活动集合仍各只有一条',
+        reason: '最小绘制及命中矩形不得覆盖下一正时长块，真实活动集合仍各只有一条',
       );
     });
 
@@ -361,7 +361,7 @@ void main() {
         (WeekTaskBlock block) => block.task.id == 'b',
       );
       expect(a.endMinute, b.startMinute, reason: '真实端点相接');
-      expect(a.visualEndMinute > b.visualStartMinute, isTrue);
+      expect(a.visualEndMinute, b.visualStartMinute);
       expect(a.startMinute, 9 * 60);
       expect(b.startMinute, 9 * 60 + 1);
     });

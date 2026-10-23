@@ -86,13 +86,14 @@ public class JournalReader {
         List<JournalView> rows = keyword == null
                 ? journals.pageSubordinates(scope, actor.id(), from, to, Math.toIntExact(offset), size)
                 : journals.pageSubordinates(scope, actor.id(), from, to, keyword, Math.toIntExact(offset), size);
+        rows = tags.journals(rows);
         Map<Long, User> named = authors(rows);
         List<JournalScopeView> items = rows.stream()
                 .map(row -> new JournalScopeView(row.id(), row.content(), row.creatorId(),
                         named.containsKey(row.creatorId()) ? named.get(row.creatorId()).getRealName() : "",
                         named.containsKey(row.creatorId())
                                 ? named.get(row.creatorId()).getPosition().label() : "",
-                        row.date()))
+                        row.date(), row.tags()))
                 .toList();
         return new PageResult<>(items, page, size, total, ((long) page + 1) * size >= total);
     }

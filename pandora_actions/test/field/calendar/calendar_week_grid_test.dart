@@ -797,7 +797,67 @@ void main() {
   });
 
   group('周视图初始滚动', () {
-    testWidgets('weekGrid_initialScroll_defaultsTo0700', (
+    testWidgets(
+      'weekGrid_adjacentHalfHours_areVisibleAndIndependentlyClickable',
+      (tester) async {
+        final DateTime day = dayIn(10);
+        final RecordingPageActions recorder = RecordingPageActions();
+        await pumpCalendarPage(
+          tester,
+          repository: FakeCalendarRepository([
+            calendarTask('adj-a', '相邻甲', at(day, 9), end: at(day, 9, 30)),
+            calendarTask('adj-b', '相邻乙', at(day, 9, 30), end: at(day, 10)),
+          ]),
+          recorder: recorder,
+          size: const Size(390, 844),
+        );
+        await openWeek(tester, day);
+        final Finder first = find.byKey(
+          CalendarKeys.weekTaskPiece('adj-a', day, 540),
+        );
+        final Finder second = find.byKey(
+          CalendarKeys.weekTaskPiece('adj-b', day, 570),
+        );
+        expect(
+          tester.getRect(first).bottom,
+          lessThanOrEqualTo(tester.getRect(second).top),
+        );
+        expect(find.text('相邻甲'), findsOneWidget);
+        expect(find.text('相邻乙'), findsOneWidget);
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        await tester.tap(second);
+        await tester.pumpAndSettle();
+        expect(recorder.openedTaskIds, ['adj-a', 'adj-b']);
+        expect(tester.takeException(), isNull);
+        await disposeCalendarPage(tester);
+      },
+    );
+    testWidgets('weekGrid_initialScroll_defaultsTo0700_whenRangeIsSufficient', (
+      tester,
+    ) async {
+      final DateTime day = dayIn(10);
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository([
+          calendarTask('a', '任务', at(day, 9, 15), end: at(day, 10, 45)),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 600),
+      );
+      await openWeek(tester, day);
+      final ScrollPosition position = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(CalendarKeys.weekTimeScroll),
+          )
+          .controller!
+          .position;
+      expect(position.maxScrollExtent, greaterThan(hourHeight(tester) * 7));
+      expect(weekOffset(tester), closeTo(hourHeight(tester) * 7, 0.5));
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('weekGrid_initialScroll_clampsWhenRangeIsInsufficient', (
       WidgetTester tester,
     ) async {
       final DateTime day = dayIn(10);
@@ -811,22 +871,18 @@ void main() {
       );
       await openWeek(tester, day);
 
+      final double maximum = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(CalendarKeys.weekTimeScroll),
+          )
+          .controller!
+          .position
+          .maxScrollExtent;
+      expect(maximum, lessThan(hourHeight(tester) * 7));
       expect(
         weekOffset(tester),
-        closeTo(
-          (hourHeight(tester) * 7).clamp(
-            0.0,
-            tester
-                .widget<SingleChildScrollView>(
-                  find.byKey(CalendarKeys.weekTimeScroll),
-                )
-                .controller!
-                .position
-                .maxScrollExtent,
-          ),
-          0.5,
-        ),
-        reason: '没有更早可见片段时默认定位 07:00',
+        closeTo(maximum, 0.5),
+        reason: '滚动范围不足时停在最大合法偏移',
       );
 
       await disposeCalendarPage(tester);

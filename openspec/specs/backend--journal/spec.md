@@ -193,6 +193,12 @@
 - **WHEN** 用户设置人员关键词与有效日期范围
 - **THEN** 仅返回符合条件的可见非本人日志，total 与分页同源
 
+### Requirement: 下级日志摘要整页携带标签
+下级日志分页响应 SHALL 在授权、人员日期筛选及分页后，为整页 JournalScopeView 批量装配有序 tags；无标签返回空数组，不逐条查询。客户端 SHALL 直接使用摘要中的标签，不逐条发出标签请求；真实批量读取失败 SHALL 保留错误，不伪装为空标签。
+#### Scenario: 单次批量读取与错误边界
+- **WHEN** 一页可见下级日志包含有标签与无标签记录
+- **THEN** 服务端只对该页 id 进行一次批量标签查询，客户端只发出一次列表请求；批量查询失败时返回真实错误
+
 ## 边界与依赖
 
 用户身份和职位来自 `backend--user`，权限来自 `backend--role-permission`，已保存原文供 `backend--ai-report` 使用。全局逻辑删除及多公司预留引用 `standard--backend-data-model-common`；物理字段、实体和仓储拆分遵循 `standard--backend-data-access`。业务时区须由部署显式配置（默认 `+08:00`）并由服务端统一使用，客户端本地日期不作为写入判据。日志引用任务保留需求，本轮不新增或迁移其独立关系表。绿墙按业务日期聚合的读取口径由本规格负责，管理端首页 `frontend--admin-home` 只引用该读数，聚合与分页判据引用 `standard--api-read-pattern`，不在日志表另建统计表。

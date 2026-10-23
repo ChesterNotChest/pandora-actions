@@ -904,7 +904,10 @@ class _WeekTaskBlock extends StatelessWidget {
                           CalendarMetrics.weekLaneTitleFontSize,
                     ) *
                     (nameStyle.height ?? 1.25);
-                const double verticalPadding = 2;
+                final double verticalPadding = math.min(
+                  2,
+                  math.max(0, (constraints.maxHeight - lineHeight) / 2),
+                );
                 final int maxLines = lineHeight <= 0
                     ? 0
                     : ((constraints.maxHeight - verticalPadding * 2) /

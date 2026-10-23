@@ -342,13 +342,6 @@ void main() {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
-      if (request.url.path.endsWith('/87/tags')) return jsonResponse(null);
-      if (request.url.path == '/api/targets/JOURNAL/88/tags' ||
-          request.url.path == '/api/targets/journal/88/tags') {
-        return jsonResponse([
-          {'tagId': 9, 'content': '跟进', 'colorTagHex': '#112233'},
-        ]);
-      }
       expect(request.url.path, '/api/journals/subordinates');
       expect(request.url.queryParameters['page'], '1');
       expect(request.url.queryParameters['size'], '20');
@@ -361,6 +354,9 @@ void main() {
             'content': '下属原文',
             'creatorId': 12,
             'creatorName': '张三',
+            'tags': [
+              {'tagId': 9, 'content': '跟进', 'colorTagHex': '#112233'},
+            ],
             'positionName': '员工',
             'date': '2026-10-17',
           },
@@ -407,5 +403,6 @@ void main() {
     expect(page.items.first.tags.single.content, '跟进');
     expect(page.items.first.tags.single.hex, '#112233');
     expect(page.items.last.tags, isEmpty);
+    expect(harness.requests, hasLength(1));
   });
 }
