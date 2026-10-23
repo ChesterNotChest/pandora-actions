@@ -23,12 +23,13 @@
 | 翻页状态、快速连续与中断收束 | 快速连续与中途离开 | 已覆盖 | [calendar_period_animation_test.dart](../../../pandora_actions/test/field/calendar/calendar_period_animation_test.dart)::快速连续左滑三次仍逐次前进，落位后不残留中间页 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 翻页状态、快速连续与中断收束 | 纵向与标题手势不误翻 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::periodFlip_taskTextShortDrag_andVertical_doNotFlip | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 翻页状态、快速连续与中断收束 | 标题手势达到阈值仍翻页 | 已覆盖 | [calendar_period_animation_test.dart](../../../pandora_actions/test/field/calendar/calendar_period_animation_test.dart)::periodSwipe_taskTextReachesThreshold_flips | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 月格最多三个任务行并可进入所在周 | 三个任务行以内 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::三条以内显示任务行且没有省略号提示 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 月格最多三个任务行并可进入所在周 | 超过三个任务行 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::五条任务显示前三条与省略号提示，且不写 +n 计数 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 月格最多三个任务行并可进入所在周 | 省略号进入所在周 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::点击日期格、省略号与任务行都进入同一个周视图，任务行不直接进详情 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 月格最多三个任务行并可进入所在周 | 三个任务行以内 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::三条以内显示任务行且没有 `+n` 提示 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 月格最多三个任务行并可进入所在周 | 超过三个任务行 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::五条任务显示前三条，并以 +2 提示未显示的条数 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 月格最多三个任务行并可进入所在周 | `+n` 进入所在周 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::点击日期格、`+n` 提示与任务行都进入同一个周视图，任务行不直接进详情 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 月格最多三个任务行并可进入所在周 | 查看未显示任务 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::日视图可看到该日完整任务，包含月格中未显示的任务 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 月格最多三个任务行并可进入所在周 | 计数按任务而非文字行 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::计数按任务条目：超长标题仍是一条任务行 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 月格最多三个任务行并可进入所在周 | 长标题静态可读路径 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::monthBar_longTitle_staticEllipsis | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 月格最多三个任务行并可进入所在周 | 跨天条不重复计数 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::跨天条与当天任务共同占用覆盖数，隐藏计数不重复 | 布局层直接断言隐藏计数为 1；跨天条只计一次。 |
 | 月周任务条仅显示任务名称 | 月周名称与日状态 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::任务块使用低饱和半透明浅色矩形且无边框圆角<br>[calendar_visual_test.dart](../../../pandora_actions/test/field/calendar/calendar_visual_test.dart)::状态、起止与发起/接收层级完整 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 月周任务条仅显示任务名称 | 周时间块不省略状态语义 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekBlock_showsNameOnly_statusInSemantics | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 参考图只限定周视图主体结构 | 采用主体结构而不照搬内容 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_referenceStructure_noChrome | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
@@ -125,6 +126,15 @@
 
 
 ## 最近验证
+
+### 2026-10-23 PR34 重建定向验证（当前）
+
+- 时间：2026-10-23 18:30 +08:00（Asia/Shanghai，本地定向）。
+- 版本：`fix/rebuild-better-front-user` 工作树；前端修复 `9d4ada4`，主 spec 同步 `b38438b` 后。
+- 主 spec SHA256：`AD488B7E70403A1FD2ED415787DB91041C37FC7413BFC2128076CD682266ED0B`。
+- 命令与环境：`flutter test --no-pub test/field/navigation test/field/personal_top_tasks test/field/journal test/field/home test/field/calendar test/api_field/profile_api_test.dart`；Windows 10，Flutter 3.47.5。
+- 结果：744 通过、0 失败、0 跳过；本能力文件包含在该批次内。
+- 限制：不是 calendar 单独全套；未运行视觉基线重截或真实后端端到端。
 
 ### 2026-10-23 合并后定向验证（PR #35 × dev）
 

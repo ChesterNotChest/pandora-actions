@@ -3,28 +3,28 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 
-/// 日志入口两个面共用的**页眉切换动作**。
+/// 「个人十大任务」面根页眉的**回落动作**。
 ///
-/// 规格 `frontend--field-navigation` 要求切换控件固定在正常页眉区域内，
-/// 不再用右下角悬浮按钮覆盖正文。两个面根页面的 `PageHeader.actions` 都从这里
-/// 取同一份动作，保证图标、文案与切换语义不会在两面之间漂移：
+/// 入口方向只有一条：视图页眉的「个人十大任务」（`FieldPageActions` 里切栏
+/// 并改面）。日志页眉不再提供翻转动作，避免同一入口出现在两个页面上；
+/// 而个人十大任务面仍需要一条回到日志页的可见动作，它就落在这个面根的正常
+/// `PageHeader` 内：
 ///
 /// ```dart
 /// header: PageHeader(actions: journalFaceHeaderActions(context)),
 /// ```
 ///
-/// 图标表示**切换后将到达的面**：日志面显示任务清单，十大任务面显示日志本；
-/// tooltip 与无障碍名称同时给出「切换到个人十大任务」/「切换到日志」。
-/// 这里只构造 `HeaderAction`，不持有面状态 —— 状态仍由 `FieldShell` 持有，
-/// 通过 [FieldJournalFaceScope] 读取；因此不会引入第二套翻转状态，也不改变
-/// [JournalFacesHost] 的 `IndexedStack` 保活、懒加载与草稿保留。
+/// 图标表示**切换后将到达的面**：十大任务面显示日志本；tooltip 与无障碍名称
+/// 给出「切换到日志」。这里只构造 `HeaderAction`，不持有面状态 —— 状态仍由
+/// `FieldShell` 持有，通过 [FieldJournalFaceScope] 读取；因此不会引入第二套
+/// 翻转状态，也不会换路由销毁另一面。
 ///
 /// 返回空列表表示当前树上没有日志入口作用域（独立控件测试、无外壳页面），
 /// 页面无需为适配测试另写分支。
 ///
 /// [onOpenSubordinates] 给出时，日志面页眉额外出现「查看下级日志」入口
-/// （`frontend--field-journal` 的「上级查看下级日志列表」）。标题切换动作仍是
-/// 列表末位，保持固定切换位置不变；十大任务面不显示该入口。
+/// （`frontend--field-journal` 的「上级查看下级日志列表」）。十大任务面不显示
+/// 该入口，只保留回到日志的回落动作。
 List<HeaderAction> journalFaceHeaderActions(
   BuildContext context, {
   VoidCallback? onOpenSubordinates,
@@ -35,6 +35,24 @@ List<HeaderAction> journalFaceHeaderActions(
     onOpenSubordinates,
   );
   return <HeaderAction>[?subordinates, ?action];
+}
+
+/// 日志面页眉的**非翻转**动作：只保留「查看下级日志」。
+///
+/// 日志页眉不出现「切换到个人十大任务」—— 该入口只在视图页眉，以及十大任务
+/// 面根页眉的回落动作里；同一入口不出现在两个页面上。下级日志入口不换面，
+/// 仍留在日志页眉。
+List<HeaderAction> journalSubordinatesHeaderActions(
+  BuildContext context,
+  VoidCallback? onOpenSubordinates,
+) {
+  final HeaderAction? subordinates = journalSubordinatesHeaderAction(
+    context,
+    onOpenSubordinates,
+  );
+  return subordinates == null
+      ? const <HeaderAction>[]
+      : <HeaderAction>[subordinates];
 }
 
 /// 页眉「查看下级日志」动作；没有回调或不在日志面时返回 `null`。
@@ -60,25 +78,24 @@ HeaderAction? journalSubordinatesHeaderAction(
   );
 }
 
-/// 页眉切换动作；没有 [FieldJournalFaceScope] 时返回 `null`。
+/// 十大任务面根的回落动作：只有「切换到日志」一个方向。
 ///
-/// 文案与 [JournalFaceController.flipTooltip] 使用同一个
-/// [JournalFaceTooltip] 来源，动作与控制器不会各说一套。
+/// 日志面与没有作用域时返回 `null` —— 「个人十大任务」的入口只在视图页眉，
+/// 日志页眉不再提供翻转动作，同一入口不会出现在两个页面上。
+///
+/// 动作只改面、不换路由：从十大任务面回到日志后，十大任务页的 `State`
+/// 仍在同一 [JournalFacesHost] 里，未保存的名单与顺序不会因为回落而丢失。
 HeaderAction? journalFaceHeaderAction(BuildContext context) {
   final FieldJournalFaceScope? scope = FieldJournalFaceScope.maybeOf(context);
-  if (scope == null) {
+  if (scope == null || scope.face == JournalFace.journal) {
     return null;
   }
-  final JournalFace current = scope.face;
-  final JournalFace target = current == JournalFace.journal
-      ? JournalFace.personalTopTasks
-      : JournalFace.journal;
-  final String label = JournalFaceTooltip.forFace(current);
+  final String label = JournalFaceTooltip.forFace(scope.face);
   return HeaderAction(
-    glyph: journalFaceTargetGlyph(current),
+    glyph: journalFaceTargetGlyph(scope.face),
     semanticLabel: label,
     tooltip: label,
-    onPressed: () => scope.controller.show(target),
+    onPressed: () => scope.controller.show(JournalFace.journal),
   );
 }
 

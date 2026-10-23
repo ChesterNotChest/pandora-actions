@@ -2,9 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_validation.dart';
 
-/// 校验口径依据 Q-97 已确认边界：
+/// 校验口径依据 Q-97 已确认边界与服务端 `UserService`：
 /// 姓名必填、trim 后最多 64 个 Unicode 代码点；电话可空、trim 后最多 32 个代码点；
-/// 年龄可空、非空时为 0–150 的整数；MBTI 保持真实 16 型。
+/// 身份证号可空、非空时 18 位（末位可为 X）；邮箱可空、非空时单个 `@` 的地址形状；
+/// 生日可空、不晚于今天且不早于 1900-01-01；MBTI 保持真实 16 型。
 void main() {
   group('姓名', () {
     test('必填：trim 后为空被拒绝', () {
@@ -36,45 +37,131 @@ void main() {
     });
   });
 
-  group('年龄', () {
+  group('身份证号', () {
     test('可留空', () {
-      expect(PersonnelValidation.validateAge(''), isNull);
-      expect(PersonnelValidation.validateAge('   '), isNull);
-      expect(PersonnelValidation.parseAge(''), isNull);
+      expect(PersonnelValidation.validateIdCard(''), isNull);
+      expect(PersonnelValidation.validateIdCard('   '), isNull);
+      expect(PersonnelValidation.normalizeIdCard('  '), isEmpty);
     });
 
-    test('填写时必须是 0–150 的整数', () {
+    test('18 位、前 17 位数字、末位数字或 X', () {
+      expect(PersonnelValidation.validateIdCard('110101199001011234'), isNull);
+      expect(PersonnelValidation.validateIdCard('11010119900101123X'), isNull);
       for (final String invalid in <String>[
-        '三十',
-        '12.5',
-        '-1',
-        '+3',
-        '151',
-        '99999',
+        '11010119900101123', // 17 位
+        '1101011990010112345', // 19 位
+        '11010119900101123Y', // 末位非 X
+        '11010119900101123x ' /* 归一后合法，见下一项 */,
+        '11010119900101 234', // 中间空格
+        '11010119900101123４', // 全角数字
       ]) {
+        final String value = invalid.trim();
+        // 末尾小写 x 由归一处理为 X，其余均应被拒绝。
+        if (value.endsWith('x')) continue;
         expect(
-          PersonnelValidation.validateAge(invalid),
+          PersonnelValidation.validateIdCard(value),
           isNotNull,
-          reason: '$invalid 应被拒绝',
+          reason: '$value 应被拒绝',
         );
       }
-      for (final String valid in <String>['0', '30', '150']) {
+    });
+
+    test('末位小写 x 归一为大写 X 后合法', () {
+      expect(PersonnelValidation.validateIdCard('11010119900101123x'), isNull);
+      expect(
+        PersonnelValidation.normalizeIdCard(' 11010119900101123x '),
+        '11010119900101123X',
+      );
+    });
+  });
+
+  group('邮箱', () {
+    test('可留空', () {
+      expect(PersonnelValidation.validateEmail(''), isNull);
+      expect(PersonnelValidation.validateEmail('   '), isNull);
+    });
+
+    test('单个 @ 的地址形状', () {
+      for (final String valid in <String>[
+        'name@example.com',
+        'first.last+tag@sub.example.cn',
+      ]) {
         expect(
-          PersonnelValidation.validateAge(valid),
+          PersonnelValidation.validateEmail(valid),
           isNull,
           reason: '$valid 应通过',
         );
       }
+      for (final String invalid in <String>[
+        'abc@def', // 域名缺少点号
+        'abc@def.c', // 顶级域不足两位
+        'abc@@example.com',
+        'abc example.com',
+        ' @example.com',
+      ]) {
+        expect(
+          PersonnelValidation.validateEmail(invalid),
+          isNotNull,
+          reason: '$invalid 应被拒绝',
+        );
+      }
     });
 
-    test('解析边界并与 0 合法值保持一致', () {
-      expect(PersonnelValidation.parseAge('0'), 0);
-      expect(PersonnelValidation.parseAge('150'), 150);
-      expect(PersonnelValidation.parseAge('-1'), isNull);
-      expect(PersonnelValidation.parseAge('151'), isNull);
-      expect(PersonnelValidation.parseAge('99999'), isNull);
-      expect(PersonnelValidation.parseAge(' 42 '), 42);
-      expect(PersonnelValidation.parseAge('4a'), isNull);
+    test('长度上限 128', () {
+      final String exactly128 = '${'a' * 116}@example.com';
+      expect(exactly128.length, 128);
+      expect(PersonnelValidation.validateEmail(exactly128), isNull);
+      expect(
+        PersonnelValidation.validateEmail('a$exactly128'),
+        isNotNull,
+        reason: '超过 128 应被拒绝',
+      );
+    });
+  });
+
+  group('生日', () {
+    final DateTime today = DateTime(2026, 10, 22);
+
+    test('可留空', () {
+      expect(PersonnelValidation.validateBirthday(null, today: today), isNull);
+    });
+
+    test('不晚于今天、不早于 1900-01-01', () {
+      expect(
+        PersonnelValidation.validateBirthday(
+          DateTime(1990, 1, 1),
+          today: today,
+        ),
+        isNull,
+      );
+      expect(
+        PersonnelValidation.validateBirthday(today, today: today),
+        isNull,
+        reason: '当天是合法生日',
+      );
+      expect(
+        PersonnelValidation.validateBirthday(
+          DateTime(2026, 10, 23),
+          today: today,
+        ),
+        isNotNull,
+        reason: '未来日期应被拒绝',
+      );
+      expect(
+        PersonnelValidation.validateBirthday(
+          DateTime(1899, 12, 31),
+          today: today,
+        ),
+        isNotNull,
+        reason: '早于下界应被拒绝',
+      );
+      expect(
+        PersonnelValidation.validateBirthday(
+          DateTime(1900, 1, 1),
+          today: today,
+        ),
+        isNull,
+      );
     });
   });
 
@@ -146,17 +233,21 @@ void main() {
   });
 
   group('表单汇总校验', () {
-    test('姓名、电话与年龄边界错误汇总到对应字段', () {
+    test('姓名、身份证号、邮箱、生日与电话边界错误汇总到对应字段', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: List<String>.filled(65, '张').join(),
-            age: '151',
+            idCard: '11010119900101123',
+            email: 'abc@def',
+            birthday: DateTime(2999, 1, 1),
             position: PositionName.staff,
             phone: List<String>.filled(33, '1').join(),
           );
 
       expect(errors.keys, contains(PersonnelField.name));
-      expect(errors.keys, contains(PersonnelField.age));
+      expect(errors.keys, contains(PersonnelField.idCard));
+      expect(errors.keys, contains(PersonnelField.email));
+      expect(errors.keys, contains(PersonnelField.birthday));
       expect(errors.keys, contains(PersonnelField.phone));
     });
 
@@ -164,7 +255,9 @@ void main() {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: List<String>.filled(64, '张').join(),
-            age: '',
+            idCard: '',
+            email: '',
+            birthday: null,
             position: PositionName.staff,
             phone: List<String>.filled(32, '1').join(),
             mbti: MbtiType.intj,
@@ -176,7 +269,8 @@ void main() {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: '',
-            age: 'x',
+            idCard: 'x',
+            email: 'x',
             position: null,
             phone: '',
           );
@@ -184,7 +278,8 @@ void main() {
         errors.keys,
         containsAll(<PersonnelField>[
           PersonnelField.name,
-          PersonnelField.age,
+          PersonnelField.idCard,
+          PersonnelField.email,
           PersonnelField.position,
         ]),
       );
@@ -193,25 +288,35 @@ void main() {
         isFalse,
         reason: '电话留空不是错误',
       );
+      expect(
+        errors.containsKey(PersonnelField.birthday),
+        isFalse,
+        reason: '生日留空不是错误',
+      );
     });
 
-    test('姓名 + 职位 + 合法年龄（电话留空）时通过', () {
+    test('姓名 + 职位 + 合法新字段（电话留空）时通过', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: '张三',
-            age: '30',
+            idCard: '11010119900101123X',
+            email: 'zhangsan@example.com',
+            birthday: DateTime(1990, 1, 1),
             position: PositionName.staff,
             phone: '',
             mbti: MbtiType.intj,
+            today: DateTime(2026, 10, 22),
           );
       expect(errors, isEmpty);
     });
 
-    test('年龄与 MBTI 都留空时同样通过', () {
+    test('身份证号、邮箱与生日都留空时同样通过', () {
       final Map<PersonnelField, String> errors =
           PersonnelValidation.validateForm(
             name: '张三',
-            age: '',
+            idCard: '',
+            email: '',
+            birthday: null,
             position: PositionName.staff,
             phone: '',
           );

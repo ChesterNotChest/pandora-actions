@@ -720,12 +720,20 @@
       },
       "CreateRequest": {
         "properties": {
-          "age": {
-            "description": "年龄，可空；提供时须为 0–150 的整数",
-            "format": "int32",
-            "maximum": 150,
-            "minimum": 0,
-            "type": "integer"
+          "birthday": {
+            "description": "生日，可空；yyyy-MM-dd，不晚于今天；空串被拒绝",
+            "format": "date",
+            "type": "string"
+          },
+          "email": {
+            "description": "邮箱，可空；须为单个 @ 的地址形状",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "idCard": {
+            "description": "身份证号，可空；18 位，末位可为 X",
+            "maxLength": 18,
+            "type": "string"
           },
           "mbti": {
             "description": "MBTI 十六型之一，可空",
@@ -829,9 +837,9 @@
       },
       "Detail": {
         "properties": {
-          "age": {
-            "format": "int32",
-            "type": "integer"
+          "birthday": {
+            "format": "date",
+            "type": "string"
           },
           "createdAt": {
             "format": "date-time",
@@ -842,6 +850,12 @@
               "$ref": "#/components/schemas/DepartmentSummary"
             },
             "type": "array"
+          },
+          "email": {
+            "type": "string"
+          },
+          "idCard": {
+            "type": "string"
           },
           "mbti": {
             "type": "string"
@@ -1516,12 +1530,15 @@
       },
       "SelfUpdateRequest": {
         "properties": {
-          "age": {
-            "description": "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除",
-            "format": "int32",
-            "maximum": 150,
-            "minimum": 0,
-            "type": "integer"
+          "birthday": {
+            "description": "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）",
+            "format": "date",
+            "type": "string"
+          },
+          "email": {
+            "description": "邮箱；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 128,
+            "type": "string"
           },
           "mbti": {
             "description": "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值",
@@ -1531,11 +1548,6 @@
           "phone": {
             "description": "电话号码；空串或纯空白清除，缺省或 null 保留原值",
             "maxLength": 32,
-            "type": "string"
-          },
-          "realName": {
-            "description": "姓名；缺省或 null 保留原值，提供时 trim 后最多 64 个 Unicode 字符",
-            "maxLength": 64,
             "type": "string"
           }
         },
@@ -1558,10 +1570,6 @@
       },
       "Summary": {
         "properties": {
-          "age": {
-            "format": "int32",
-            "type": "integer"
-          },
           "mbti": {
             "type": "string"
           },
@@ -1915,12 +1923,20 @@
       },
       "UpdateRequest": {
         "properties": {
-          "age": {
-            "description": "年龄；缺省或 null 保留原年龄，不以空字符串或哨兵值清除",
-            "format": "int32",
-            "maximum": 150,
-            "minimum": 0,
-            "type": "integer"
+          "birthday": {
+            "description": "生日；缺省或 null 保留原值，空串被拒绝（不支持清空）",
+            "format": "date",
+            "type": "string"
+          },
+          "email": {
+            "description": "邮箱；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "idCard": {
+            "description": "身份证号；空串或纯空白清除，缺省或 null 保留原值",
+            "maxLength": 18,
+            "type": "string"
           },
           "mbti": {
             "description": "MBTI 十六型之一；空串或纯空白清除，缺省或 null 保留原值",

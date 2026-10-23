@@ -263,17 +263,20 @@ void main() {
       controller.beginEdit();
 
       expect(controller.hasDraft, isTrue);
-      expect(controller.draft.name, '张三');
+      expect(controller.draft.email, 'zhangsan@example.com');
+      expect(controller.draft.birthday, DateTime(1990, 1, 1));
       expect(controller.draftDirty, isFalse);
 
-      controller.updateDraft(controller.draft.copyWith(name: '张三丰'));
+      controller.updateDraft(
+        controller.draft.copyWith(email: 'zhangsanfeng@example.com'),
+      );
       expect(controller.draftDirty, isTrue);
 
-      repo.setUser(userZhang(name: '服务端改名'));
+      repo.setUser(userZhang(email: 'server@example.com'));
       await controller.load(refresh: true);
 
-      expect(controller.user?.name, '服务端改名');
-      expect(controller.draft.name, '张三丰');
+      expect(controller.user?.email, 'server@example.com');
+      expect(controller.draft.email, 'zhangsanfeng@example.com');
       expect(controller.hasDraft, isTrue);
       expect(controller.draftDirty, isTrue);
     });
@@ -286,12 +289,12 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '临时名字'));
+      controller.updateDraft(const ProfileDraft(email: 'temp@example.com'));
 
       controller.discardDraft();
 
       expect(controller.hasDraft, isFalse);
-      expect(controller.draft.name, '张三');
+      expect(controller.draft.email, 'zhangsan@example.com');
       expect(controller.draftDirty, isFalse);
     });
 
@@ -312,8 +315,8 @@ void main() {
       repo.profileGate!.complete();
       await settleAsync();
 
-      expect(controller.user?.name, '张三');
-      expect(controller.draft.name, '张三');
+      expect(controller.user?.email, 'zhangsan@example.com');
+      expect(controller.draft.email, 'zhangsan@example.com');
       expect(controller.draftDirty, isFalse);
     });
 
@@ -327,13 +330,13 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '张三丰'));
+      controller.updateDraft(const ProfileDraft(email: 'user@example.com'));
 
       repo.profileGate!.complete();
       await settleAsync();
 
       expect(controller.user?.name, '张三');
-      expect(controller.draft.name, '张三丰');
+      expect(controller.draft.email, 'user@example.com');
       expect(controller.hasDraft, isTrue);
     });
   });
@@ -349,9 +352,9 @@ void main() {
       await settleAsync();
       controller.beginEdit();
       controller.updateDraft(
-        const ProfileDraft(
-          name: ' 张三丰 ',
-          ageText: '31',
+        ProfileDraft(
+          email: ' zhangsanfeng@example.com ',
+          birthday: DateTime(1995, 5, 6),
           phone: '010-12345678',
           mbti: 'enfp',
         ),
@@ -361,18 +364,24 @@ void main() {
 
       expect(ok, isTrue);
       expect(repo.updateCalls, 1);
-      expect(repo.lastDraft?.name, ' 张三丰 ');
-      expect(controller.user?.name, '张三丰');
+      expect(repo.lastDraft?.email, ' zhangsanfeng@example.com ');
+      expect(repo.lastDraft?.birthday, DateTime(1995, 5, 6));
+      expect(controller.user?.email, 'zhangsanfeng@example.com');
+      expect(controller.user?.birthday, DateTime(1995, 5, 6));
       expect(controller.user?.mbti, 'ENFP');
       expect(controller.hasDraft, isFalse);
-      expect(controller.draft.name, '张三丰');
+      expect(controller.draft.email, 'zhangsanfeng@example.com');
       expect(controller.savePhase, ProfileSubmitPhase.succeeded);
       expect(controller.draftErrors, isEmpty);
     });
 
-    test('留空电话/MBTI 清除，年龄留空保留并回读服务端原值', () async {
+    test('留空电话/邮箱/MBTI 清除，生日 null 保留并回读服务端原值', () async {
       final FakeProfileRepository repo = FakeProfileRepository(
-        user: userZhang(age: 30, phone: '+86 138-0000-0000', mbti: 'INTJ'),
+        user: userZhang(
+          birthday: DateTime(1990, 1, 1),
+          phone: '+86 138-0000-0000',
+          mbti: 'INTJ',
+        ),
       );
       final FieldProfileController controller = controllerWith(
         repository: repo,
@@ -382,22 +391,25 @@ void main() {
       await settleAsync();
       controller.beginEdit();
       controller.updateDraft(
-        const ProfileDraft(name: '张三', ageText: '', phone: '', mbti: ''),
+        const ProfileDraft(email: '', phone: '', mbti: ''),
       );
       expect(controller.draftDirty, isTrue);
 
       final bool ok = await controller.saveProfile();
 
       expect(ok, isTrue);
-      // 请求形状：电话/MBTI 空文本（清除），年龄 null（保留）。
-      expect(repo.lastDraft?.age, isNull);
+      // 请求形状：电话/邮箱/MBTI 空文本（清除），生日 null（保留）。
+      expect(repo.lastDraft?.email, '');
+      expect(repo.lastDraft?.birthday, isNull);
       expect(repo.lastDraft?.phone, '');
       expect(repo.lastDraft?.mbti, '');
-      // 回读一致性：服务端保留 30，页面不把它说成已清空，也不显示 0。
-      expect(controller.user?.age, 30);
+      // 回读一致性：服务端保留生日，页面不把它说成已清空，也不显示哨兵日期。
+      expect(controller.user?.birthday, DateTime(1990, 1, 1));
+      expect(controller.user?.email, isNull);
       expect(controller.user?.phone, isNull);
       expect(controller.user?.mbti, isNull);
-      expect(controller.draft.ageText, '30');
+      expect(controller.draft.birthday, DateTime(1990, 1, 1));
+      expect(controller.draft.email, '');
       expect(controller.draft.phone, '');
       expect(controller.draft.mbti, '');
       expect(controller.draftDirty, isFalse);
@@ -413,13 +425,16 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '   '));
+      controller.updateDraft(const ProfileDraft(email: 'abc@def'));
 
       final bool ok = await controller.saveProfile();
 
       expect(ok, isFalse);
       expect(repo.updateCalls, 0);
-      expect(controller.draftErrors[ProfileField.name], '请填写姓名');
+      expect(
+        controller.draftErrors[ProfileField.email],
+        '邮箱请填写如 name@example.com 的地址',
+      );
       expect(controller.savePhase, ProfileSubmitPhase.failed);
       expect(controller.hasDraft, isTrue);
       expect(controller.user?.name, '张三');
@@ -439,7 +454,9 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '张三丰', phone: '138abc'));
+      controller.updateDraft(
+        const ProfileDraft(email: 'zhangsanfeng@example.com', phone: '138abc'),
+      );
 
       final bool ok = await controller.saveProfile();
 
@@ -447,7 +464,7 @@ void main() {
       expect(controller.savePhase, ProfileSubmitPhase.failed);
       expect(controller.saveError, isA<ProfileFailure>());
       expect(controller.draftErrors[ProfileField.phone], '号码格式不正确');
-      expect(controller.draft.name, '张三丰');
+      expect(controller.draft.email, 'zhangsanfeng@example.com');
       expect(controller.hasDraft, isTrue);
       expect(controller.user?.name, '张三');
     });
@@ -473,7 +490,7 @@ void main() {
       expect(controller.savePhase, ProfileSubmitPhase.failed);
       expect(controller.saveError, isA<ProfileFailure>());
       // 真正改动内容时才清掉旧的提交结果。
-      controller.updateDraft(draft.copyWith(name: '新名字'));
+      controller.updateDraft(draft.copyWith(email: 'new@example.com'));
       expect(controller.savePhase, ProfileSubmitPhase.idle);
       expect(controller.saveError, isNull);
     });
@@ -488,7 +505,9 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '张三丰'));
+      controller.updateDraft(
+        const ProfileDraft(email: 'zhangsanfeng@example.com'),
+      );
 
       final Future<bool> first = controller.saveProfile();
       final bool second = await controller.saveProfile();
@@ -690,7 +709,7 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '未保存草稿'));
+      controller.updateDraft(const ProfileDraft(email: 'draft@example.com'));
 
       final bool first = await controller.confirmLogout();
 
@@ -750,7 +769,7 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '未保存草稿'));
+      controller.updateDraft(const ProfileDraft(email: 'draft@example.com'));
 
       final bool done = await controller.confirmLogout();
 
@@ -823,8 +842,8 @@ void main() {
       controller.beginEdit();
       controller.updateDraft(
         ProfileDraft(
-          name: '张' * 65,
-          ageText: '151',
+          email: 'abc@def',
+          birthday: DateTime.now().add(const Duration(days: 2)),
           phone: '1' * 33,
           mbti: 'intj',
         ),
@@ -832,25 +851,30 @@ void main() {
 
       expect(await controller.saveProfile(), isFalse);
       expect(repo.updateCalls, 0);
-      expect(controller.draftErrors[ProfileField.name], contains('64'));
-      expect(controller.draftErrors[ProfileField.age], contains('0–150'));
+      expect(controller.draftErrors[ProfileField.email], contains('@'));
+      expect(controller.draftErrors[ProfileField.birthday], contains('晚于今天'));
       expect(controller.draftErrors[ProfileField.phone], contains('32'));
       expect(controller.hasDraft, isTrue);
     });
 
-    test('边界值本身允许保存：姓名 64、电话 32、年龄 150、MBTI 合法', () async {
+    test('边界值本身允许保存：邮箱 128、生日今天、电话 32、MBTI 合法', () async {
       final FakeProfileRepository repo = FakeProfileRepository();
       final FieldProfileController controller = controllerWith(
         repository: repo,
       );
+
+      // 「今天」取控制器时钟的业务今天（`fixedClock()` = 2026-02-15），
+      // 而不是设备本地日：生日上界按业务时区判定，两者在跨日窗口并不相等。
+      final DateTime today = DateTime(2026, 2, 15);
+      final String email128 = '${'a' * 116}@example.com';
 
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
       controller.updateDraft(
         ProfileDraft(
-          name: '张' * 64,
-          ageText: '150',
+          email: email128,
+          birthday: today,
           phone: '1' * 32,
           mbti: 'intj',
         ),
@@ -858,8 +882,8 @@ void main() {
 
       expect(await controller.saveProfile(), isTrue);
       expect(repo.updateCalls, 1);
-      expect(repo.lastDraft?.age, 150);
-      expect(repo.lastDraft?.name.runes.length, 64);
+      expect(repo.lastDraft?.email.length, 128);
+      expect(repo.lastDraft?.birthday, today);
       expect(repo.lastDraft?.phone.runes.length, 32);
     });
 
@@ -872,7 +896,7 @@ void main() {
       controller.setVisible(true);
       await settleAsync();
       controller.beginEdit();
-      controller.updateDraft(const ProfileDraft(name: '张三', mbti: 'IIII'));
+      controller.updateDraft(const ProfileDraft(mbti: 'IIII'));
 
       expect(await controller.saveProfile(), isFalse);
       expect(repo.updateCalls, 0);

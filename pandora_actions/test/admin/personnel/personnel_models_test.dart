@@ -92,20 +92,25 @@ void main() {
       const Personnel person = Personnel(
         id: 'u-1',
         name: '张三',
-        age: 30,
+        idCard: '11010119900101123X',
+        email: 'zhangsan@example.com',
         position: PositionName.staff,
         phone: '+86 010-0001',
       );
       expect(person.phone, '+86 010-0001');
       expect(person.phone.startsWith('+86 010'), isTrue);
+      expect(person.idCard, '11010119900101123X');
+      expect(person.email, 'zhangsan@example.com');
     });
 
-    test('没有职称字段；字段闭集为 id/姓名/年龄/职位/电话/MBTI/状态', () {
+    test('没有职称字段；字段闭集为 id/姓名/身份证号/邮箱/生日/职位/电话/MBTI/状态', () {
       // 编译期保证：构造函数只接受这些命名参数（新增必填字段会在此暴露）。
-      const Personnel person = Personnel(
+      final Personnel person = Personnel(
         id: 'u-2',
         name: '李四',
-        age: 28,
+        idCard: '110101199001011234',
+        email: 'lisi@example.com',
+        birthday: DateTime(1990, 1, 1),
         position: PositionName.teamLead,
         phone: '13800000000',
         mbti: MbtiType.isfj,
@@ -113,13 +118,18 @@ void main() {
       );
       expect(person.isDisabled, isTrue);
       expect(person.mbti, MbtiType.isfj);
+      expect(person.birthday, DateTime(1990, 1, 1));
+      // 年龄不再是字段：它是生日的派生值。
+      expect(person.toString().contains('年龄'), isFalse);
     });
 
     test('copyWith 可清空 MBTI 而不影响其他字段', () {
-      const Personnel person = Personnel(
+      final Personnel person = Personnel(
         id: 'u-3',
         name: '王五',
-        age: 41,
+        idCard: '110101199001011234',
+        email: 'wangwu@example.com',
+        birthday: DateTime(1985, 5, 20),
         position: PositionName.founder,
         phone: '010-9',
         mbti: MbtiType.entj,
@@ -128,26 +138,31 @@ void main() {
       expect(cleared.mbti, isNull);
       expect(cleared.name, person.name);
       expect(cleared.position, person.position);
+      expect(cleared.idCard, person.idCard);
+      expect(cleared.email, person.email);
+      expect(cleared.birthday, person.birthday);
     });
 
-    test('年龄可未填写；copyWith 的 null 保留原值，不把年龄解释为可清空', () {
-      const Personnel withoutAge = Personnel(
+    test('生日可未填写；copyWith 的 null 保留原值，不把生日解释为可清空', () {
+      const Personnel withoutBirthday = Personnel(
         id: 'u-4',
         name: '钱七',
         position: PositionName.staff,
         phone: '',
       );
-      expect(withoutAge.age, isNull);
-      expect(withoutAge.phone, isEmpty);
+      expect(withoutBirthday.birthday, isNull);
+      expect(withoutBirthday.idCard, isEmpty);
+      expect(withoutBirthday.email, isEmpty);
+      expect(withoutBirthday.phone, isEmpty);
 
-      final Personnel retained = const Personnel(
+      final Personnel retained = Personnel(
         id: 'u-5',
         name: '孙八',
-        age: 30,
+        birthday: DateTime(1990, 1, 1),
         position: PositionName.staff,
         phone: '010-1',
-      ).copyWith(age: null);
-      expect(retained.age, 30);
+      ).copyWith(birthday: null);
+      expect(retained.birthday, DateTime(1990, 1, 1));
     });
 
     test('相等性覆盖全部字段', () {
@@ -161,15 +176,20 @@ void main() {
 
   group('PersonnelDraft —— 写入形状不含密码', () {
     test('构造只接受资料字段', () {
-      const PersonnelDraft draft = PersonnelDraft(
+      final PersonnelDraft draft = PersonnelDraft(
         name: '赵六',
-        age: 22,
+        idCard: '110101199001011234',
+        email: 'zhaoliu@example.com',
+        birthday: DateTime(1998, 3, 2),
         position: PositionName.staff,
         phone: '0000-1111',
         mbti: MbtiType.intp,
       );
       expect(draft.phone, '0000-1111');
       expect(draft.mbti, MbtiType.intp);
+      expect(draft.idCard, '110101199001011234');
+      expect(draft.email, 'zhaoliu@example.com');
+      expect(draft.birthday, DateTime(1998, 3, 2));
     });
   });
 
@@ -332,7 +352,9 @@ void main() {
 Personnel testPerson({String id = 'u-1'}) => Personnel(
   id: id,
   name: '测试人员',
-  age: 30,
+  idCard: '110101199001011234',
+  email: 'test@example.com',
+  birthday: DateTime(1990, 1, 1),
   position: PositionName.staff,
   phone: '010-1',
 );

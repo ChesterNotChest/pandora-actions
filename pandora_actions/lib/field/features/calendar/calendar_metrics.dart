@@ -5,7 +5,7 @@
 /// 本文件不新增任何视觉基线取值。
 ///
 /// 月视图采用「固定周行高 + 连续跨天条」：一周行高由日号行、3 个任务 lane
-/// 与省略号行组成，不随任务条数变化；6 周月或大字号下由整张网格滚动。
+/// 与 `+n` 提示行组成，不随任务条数变化；6 周月或大字号下由整张网格滚动。
 library;
 
 import 'dart:math' as math;
@@ -43,11 +43,11 @@ class CalendarMetrics {
   /// 任务条高度（连续条、跨天同一条）。
   static double monthBarHeight(BuildContext context) => _scaled(context, 22);
 
-  /// 省略号提示行高度。
+  /// `+n` 提示行高度。
   static double monthHintRowHeight(BuildContext context) =>
       _scaled(context, 16);
 
-  /// 一周行总高：顶部留白 + 日号行 + 3 lane + 省略号行。
+  /// 一周行总高：顶部留白 + 日号行 + 3 lane + `+n` 提示行。
   static double monthWeekHeight(BuildContext context) =>
       monthWeekTopPadding(context) +
       monthDateRowHeight(context) +
@@ -224,7 +224,7 @@ class CalendarKeys {
   static Key monthTaskRow(String taskId, DateTime firstVisibleDay) =>
       monthTaskBar(taskId, firstVisibleDay);
 
-  /// 月格中的省略号提示（还有未显示的任务）。
+  /// 月格中的 `+n` 提示（还有未显示的任务）。
   static Key hiddenHint(DateTime day) =>
       ValueKey<String>('calendar-hidden-${AppDate.dayShort(day)}');
 

@@ -72,6 +72,182 @@ DateTime applySelectedDate(DateTime current, DateTime selected) {
   );
 }
 
+/// 可为空的日期字段：未填写时显示留空提示，点击后打开 Material 日期选择器。
+///
+/// 与 [PaperDateField] 的差别只有两点：值可以为 `null`（表示未登记），以及
+/// [clearable] 为真时可显式清回未填写。用于生日这类「可留空、也可能不允许
+/// 清除」的日期：清除语义由调用方按契约决定，控件不自行猜测。
+///
+/// - 只有确认选择才回调；取消、点遮罩或返回键都不改变原值；
+/// - 选择后按日粒度回传，不带时分秒；
+/// - [enabled] 为 `false` 时字段与实际点击都不可用（提交中）。
+class PaperOptionalDateField extends StatefulWidget {
+  const PaperOptionalDateField({
+    super.key,
+    required this.date,
+    required this.onChanged,
+    this.label,
+    this.helperText,
+    this.errorText,
+    this.enabled = true,
+    this.clearable = false,
+    this.placeholder = '未填写',
+    this.initialDate,
+    this.firstDate,
+    this.lastDate,
+  });
+
+  /// 当前日期；`null` 表示未填写。
+  final DateTime? date;
+
+  /// 确认选择后回传所选日期；清除时回传 `null`。
+  final ValueChanged<DateTime?> onChanged;
+
+  final String? label;
+  final String? helperText;
+  final String? errorText;
+  final bool enabled;
+
+  /// 是否提供「清除」动作。回调 `null` 表示清回未填写。
+  final bool clearable;
+
+  /// 未填写时显示的占位文字。
+  final String placeholder;
+
+  /// 未填写时日期选择器的初始定位日；默认 1990-01-01。
+  final DateTime? initialDate;
+
+  final DateTime? firstDate;
+  final DateTime? lastDate;
+
+  @override
+  State<PaperOptionalDateField> createState() => _PaperOptionalDateFieldState();
+}
+
+class _PaperOptionalDateFieldState extends State<PaperOptionalDateField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: _text(widget.date),
+  );
+
+  static String _text(DateTime? date) =>
+      date == null ? '' : AppDate.dayShort(date);
+
+  @override
+  void didUpdateWidget(PaperOptionalDateField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final String text = _text(widget.date);
+    if (_controller.text != text) _controller.text = text;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  static DateTime _pickerDate(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  Future<void> _openPicker() async {
+    if (!widget.enabled) return;
+    final DateTime initial = _pickerDate(
+      widget.date ?? widget.initialDate ?? DateTime(1990),
+    );
+    DateTime firstDate = _pickerDate(widget.firstDate ?? DateTime(1900));
+    DateTime lastDate = _pickerDate(widget.lastDate ?? DateTime.now());
+    if (initial.isBefore(firstDate)) firstDate = initial;
+    if (initial.isAfter(lastDate)) lastDate = initial;
+
+    final DateTime? picked = await showPaperDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: widget.label,
+    );
+    if (!mounted || !widget.enabled || picked == null) return;
+    final DateTime selected = DateTime(picked.year, picked.month, picked.day);
+    final DateTime? current = widget.date;
+    if (current != null &&
+        current.year == selected.year &&
+        current.month == selected.month &&
+        current.day == selected.day) {
+      return;
+    }
+    widget.onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final bool hasValue = widget.date != null;
+
+    return Semantics(
+      button: true,
+      enabled: widget.enabled,
+      child: TextFormField(
+        controller: _controller,
+        enabled: widget.enabled,
+        readOnly: true,
+        showCursor: false,
+        enableInteractiveSelection: false,
+        keyboardType: TextInputType.none,
+        style: text.body,
+        cursorColor: colors.ink,
+        onTap: widget.enabled
+            ? () {
+                unawaited(_openPicker());
+              }
+            : null,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: widget.placeholder,
+          helperText: widget.helperText,
+          helperMaxLines: 3,
+          errorText: widget.errorText,
+          errorMaxLines: 3,
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (widget.clearable && hasValue)
+                IconButton(
+                  key: const ValueKey<String>('paper-optional-date-clear'),
+                  tooltip: '清除日期',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.enabled
+                      ? () => widget.onChanged(null)
+                      : null,
+                  icon: PaperIcon(
+                    PaperGlyph.close,
+                    size: AppIconSize.action,
+                    color: colors.inkMuted,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: AppSpace.xs,
+                  right: AppSpace.sm,
+                ),
+                child: PaperIcon(
+                  PaperGlyph.calendar,
+                  color: widget.enabled
+                      ? colors.inkMuted
+                      : colors.inkMuted.withValues(alpha: 0.5),
+                ),
+              ),
+            ],
+          ),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 0,
+            minHeight: 0,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 只读日期字段：点击后打开 Material 日期选择器，不提供自由文本键盘。
 ///
 /// - 显示与交互都保持**日粒度**，字段名里的「时间」不新增时分秒；

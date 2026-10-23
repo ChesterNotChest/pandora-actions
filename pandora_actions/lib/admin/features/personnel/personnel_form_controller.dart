@@ -25,17 +25,21 @@ class PersonnelFormValues {
   const PersonnelFormValues({
     this.username = '',
     this.name = '',
-    this.age = '',
+    this.idCard = '',
+    this.email = '',
+    this.birthday,
     this.position,
     this.phone = '',
     this.mbti,
   });
 
-  /// 由既有记录回填（编辑模式）。年龄未填写时保持空输入。
+  /// 由既有记录回填（编辑模式）。生日未填写时保持空值。
   factory PersonnelFormValues.from(Personnel personnel) => PersonnelFormValues(
     username: personnel.username,
     name: personnel.name,
-    age: personnel.age?.toString() ?? '',
+    idCard: personnel.idCard,
+    email: personnel.email,
+    birthday: personnel.birthday,
     position: personnel.position,
     phone: personnel.phone,
     mbti: personnel.mbti,
@@ -43,7 +47,12 @@ class PersonnelFormValues {
 
   final String username;
   final String name;
-  final String age;
+  final String idCard;
+  final String email;
+
+  /// 生日；`null` 表示未登记（新增）或保留原值（编辑）。
+  final DateTime? birthday;
+
   final PositionName? position;
   final String phone;
   final MbtiType? mbti;
@@ -51,17 +60,23 @@ class PersonnelFormValues {
   PersonnelFormValues copyWith({
     String? username,
     String? name,
-    String? age,
+    String? idCard,
+    String? email,
+    DateTime? birthday,
     PositionName? position,
     bool clearPosition = false,
     String? phone,
     MbtiType? mbti,
     bool clearMbti = false,
+    bool clearBirthday = false,
   }) {
     return PersonnelFormValues(
       username: username ?? this.username,
       name: name ?? this.name,
-      age: age ?? this.age,
+      idCard: idCard ?? this.idCard,
+      email: email ?? this.email,
+      // 生日没有清除语义：清回空值表示「保存时保留原生日」。
+      birthday: clearBirthday ? null : (birthday ?? this.birthday),
       position: clearPosition ? null : (position ?? this.position),
       phone: phone ?? this.phone,
       mbti: clearMbti ? null : (mbti ?? this.mbti),
@@ -149,17 +164,35 @@ class PersonnelFormController extends ChangeNotifier {
   /// 是否允许提交（页面级权限事实）。
   bool get canSubmit => access.canManageOthers;
 
+  /// 是否可编辑姓名与身份证号 —— 权限矩阵之外只放行管理员。
+  ///
+  /// 判定依据是操作者是否为管理员（[PersonnelAccess.canManageOthers] 由职位派生），
+  /// **不是**「能否进入人员页」；非管理员看到的是只读文本，没有输入控件。
+  bool get canEditIdentity => access.canManageOthers;
+
   /// 变更登录名（仅新增时使用）。
   void updateUsername(String value) =>
       _update(_values.copyWith(username: value), PersonnelField.username);
 
-  /// 变更姓名。
+  /// 变更姓名（身份字段，仅管理员可改）。
   void updateName(String value) =>
       _update(_values.copyWith(name: value), PersonnelField.name);
 
-  /// 变更年龄输入。留空在变更时保留原值，在新增时表示未填写。
-  void updateAge(String value) =>
-      _update(_values.copyWith(age: value), PersonnelField.age);
+  /// 变更身份证号（身份字段，仅管理员可改）。留空表示清除登记。
+  void updateIdCard(String value) =>
+      _update(_values.copyWith(idCard: value), PersonnelField.idCard);
+
+  /// 变更邮箱。留空表示清除登记。
+  void updateEmail(String value) =>
+      _update(_values.copyWith(email: value), PersonnelField.email);
+
+  /// 变更生日。`null` 在编辑时保留原值，在新增时表示未登记。
+  void updateBirthday(DateTime? value) => _update(
+    value == null
+        ? _values.copyWith(clearBirthday: true)
+        : _values.copyWith(birthday: value),
+    PersonnelField.birthday,
+  );
 
   /// 变更职位。
   void updatePosition(PositionName? value) => _update(
@@ -185,7 +218,9 @@ class PersonnelFormController extends ChangeNotifier {
   bool validate() {
     final errors = PersonnelValidation.validateForm(
       name: _values.name,
-      age: _values.age,
+      idCard: _values.idCard,
+      email: _values.email,
+      birthday: _values.birthday,
       position: _values.position,
       phone: _values.phone,
       mbti: _values.mbti,
@@ -217,16 +252,17 @@ class PersonnelFormController extends ChangeNotifier {
     }
     if (!validate()) return null;
 
-    // 年龄可留空；变更时 null 由服务端保留原年龄（Q-117），新增时表示未填写。
-    // 职位是记录的身份事实，由 validate() 保证非空。
-    final int? age = PersonnelValidation.parseAge(_values.age);
+    // 身份证号与邮箱以空串表示清除；生日 null 由服务端保留原值，
+    // 新增时表示未登记。职位是记录的身份事实，由 validate() 保证非空。
     final PositionName? position = _values.position;
     if (position == null) return null;
 
     final PersonnelDraft draft = PersonnelDraft(
       username: isEditing ? '' : _values.username.trim(),
       name: _values.name.trim(),
-      age: age,
+      idCard: PersonnelValidation.normalizeIdCard(_values.idCard),
+      email: _values.email.trim(),
+      birthday: _values.birthday,
       position: position,
       phone: _values.phone.trim(),
       mbti: _values.mbti,

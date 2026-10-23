@@ -220,11 +220,11 @@ void main() {
       expect(activeBranchOf(tester), FieldBranch.journal);
       expect(find.text('日志来源').hitTestable(), findsWidgets);
 
-      // 翻转控件进入日志入口的另一面：同一个入口、同一个位置，只改面。
-      await tester.tap(
-        find.byTooltip(JournalFaceTooltip.forFace(JournalFace.journal)),
-      );
+      // 入口在视图页眉：切栏并改面，不换路由。
+      final BuildContext shellContext = tester.element(find.text('日志来源').first);
+      FieldPageActions.of(shellContext).openJournalPersonalTopTasks!();
       await tester.pumpAndSettle();
+      expect(currentLocation(tester), FieldRoutes.journal);
       expect(activeFaceOf(tester), JournalFace.personalTopTasks);
       expect(find.text('个人名单来源').hitTestable(), findsWidgets);
 
@@ -234,7 +234,7 @@ void main() {
       expect(
         currentLocation(tester),
         FieldRoutes.journal,
-        reason: '同一个日志入口，翻转不换路由',
+        reason: '返回来源页：路由与面都停在进入详情时的那一面',
       );
       expect(
         activeFaceOf(tester),

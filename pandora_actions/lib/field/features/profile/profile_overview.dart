@@ -164,7 +164,10 @@ class ProfileOverviewSection extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final ProfileUser? user = controller.user;
     final String phoneText = user?.phone?.trim() ?? '';
+    final String emailText = user?.email?.trim() ?? '';
+    final String idCardText = user?.idCard?.trim() ?? '';
     final String mbtiText = user?.mbti?.trim() ?? '';
+    final DateTime? birthday = user?.birthday;
 
     return PaperCard(
       child: _region(
@@ -219,8 +222,26 @@ class ProfileOverviewSection extends StatelessWidget {
               readOnly: true,
               readOnlyHint: '职位由管理员维护，本人不能修改',
             ),
-            ProfileInfoRow(label: '姓名', value: user?.name ?? ''),
-            ProfileInfoRow(label: '年龄', value: user?.age?.toString() ?? '未填写'),
+            ProfileInfoRow(
+              label: '姓名',
+              value: user?.name ?? '',
+              readOnly: true,
+              readOnlyHint: '姓名仅管理员可修改',
+            ),
+            ProfileInfoRow(
+              label: '身份证号',
+              value: idCardText.isEmpty ? '未填写' : idCardText,
+              readOnly: true,
+              readOnlyHint: '身份证号仅管理员可修改',
+            ),
+            ProfileInfoRow(
+              label: '邮箱',
+              value: emailText.isEmpty ? '未填写' : emailText,
+            ),
+            ProfileInfoRow(
+              label: '生日',
+              value: birthday == null ? '未填写' : AppDate.dayShort(birthday),
+            ),
             ProfileInfoRow(
               label: '电话号码',
               value: phoneText.isEmpty ? '未填写' : phoneText,

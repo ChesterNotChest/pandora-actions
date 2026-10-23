@@ -37,15 +37,16 @@ class ProfileApiRepository implements ProfileRepository {
   @override
   Future<ProfileUser> updateOwnProfile(ProfileDraft draft) async {
     try {
-      // Q-117 已确认：电话与 MBTI 以空串清除；年龄留空以 null 保留原值。
+      // 电话、邮箱与 MBTI 以空串清除；生日留空以 null 保留原值（生日没有
+      // 清除语义）。姓名与身份证号不在本人改资料形状里 —— 只有管理员能改。
       // 不能再用 cleanText/normalizedMbti 把留空转成 null —— 后端把 null 视为
       // 「不修改」，那样会让清空动作静默变成保留。
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiProfilePut(
           authorization: authorization,
           body: gen.SelfUpdateRequest(
-            realName: draft.name.trim(),
-            age: draft.age,
+            email: draft.email.trim(),
+            birthday: _dateOnly(draft.birthday),
             phone: draft.phone.trim(),
             mbti: draft.normalizedMbti ?? '',
           ),
@@ -146,12 +147,18 @@ class ProfileApiRepository implements ProfileRepository {
     return ProfileUser(
       id: '$userId',
       name: detail.realName ?? '',
-      age: detail.age,
+      idCard: FieldApiMapping.cleanText(detail.idCard),
+      email: FieldApiMapping.cleanText(detail.email),
+      birthday: _dateOnly(detail.birthday),
       positionName: FieldApiMapping.cleanText(detail.position),
       phone: FieldApiMapping.cleanText(detail.phone),
       mbti: FieldApiMapping.cleanText(detail.mbti),
     );
   }
+
+  /// 生日只有日历日语义：契约以 `yyyy-MM-dd` 传输，页面也只比较年月日。
+  static DateTime? _dateOnly(DateTime? value) =>
+      value == null ? null : DateTime(value.year, value.month, value.day);
 
   ProfileFailure _failure(Object error) {
     if (error is ProfileFailure) return error;
@@ -175,12 +182,9 @@ class ProfileApiRepository implements ProfileRepository {
               failure.fieldName!: failure.fieldUserMessage,
           };
     for (final MapEntry<String, String> entry in messages.entries) {
-      final String mapped = switch (entry.key) {
-        'realName' => 'name',
-        'currentPassword' || 'newPassword' || 'confirmPassword' => entry.key,
-        _ => entry.key,
-      };
-      fieldErrors[mapped] = entry.value;
+      // 本人可写字段与契约字段同名，不需要改名；`realName` / `idCard` 已没有
+      // 写路径，服务端即使提到它们也没有对应表单字段，按原键忽略。
+      fieldErrors[entry.key] = entry.value;
     }
     return ProfileFailure(
       kind,

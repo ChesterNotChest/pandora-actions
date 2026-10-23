@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/field_app.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
@@ -231,9 +232,12 @@ void main() {
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
       await pumpFrames(tester);
 
+      // 先进入日志面让日志页真实构建，再从视图页眉切到另一面。
       await tester.tap(find.text('日志').hitTestable().first);
       await pumpFrames(tester);
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+      await tester.tap(find.byTooltip('个人十大任务'));
       await pumpFrames(tester);
 
       expect(find.byType(FieldPersonalTopTasksPage), findsOneWidget);
@@ -241,7 +245,43 @@ void main() {
       expect(
         find.byType(FieldJournalPage, skipOffstage: false),
         findsOneWidget,
-        reason: '日志面被留在原处，草稿不丢',
+        reason: '入口只切栏改面，日志页仍在同一宿主里保活',
+      );
+      expect(
+        GoRouter.of(tester.element(find.byType(FieldPersonalTopTasksPage)))
+            .state
+            .uri
+            .path,
+        FieldRoutes.journal,
+        reason: '入口不换路由，地址栏留在日志栏当前面根',
+      );
+    });
+
+    testWidgets('「个人十大任务」入口只在视图页眉，日志页眉不再提供', (tester) async {
+      final runtime = await FieldAuthHarness.signedInRuntime();
+      addTearDown(runtime.dispose);
+
+      await tester.pumpWidget(FieldAuthHarness.app(runtime));
+      await pumpFrames(tester);
+
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
+      expect(
+        find.byTooltip(RegExp(r'^切换到')),
+        findsNothing,
+        reason: '日志页眉不再有翻转动作',
+      );
+      expect(find.byType(FieldJournalPage), findsOneWidget);
+
+      await tester.tap(find.text('视图').hitTestable().first);
+      await pumpFrames(tester);
+      expect(
+        find.descendant(
+          of: find.byType(PageHeader),
+          matching: find.byTooltip('个人十大任务'),
+        ),
+        findsOneWidget,
+        reason: '入口必须落在真实页眉，而不是浮动控件',
       );
     });
 

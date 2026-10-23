@@ -14,7 +14,7 @@ import 'package:pandora_actions/field/pages/field_journal_page.dart';
 import 'support/journal_test_support.dart';
 
 void main() {
-  testWidgets('页眉切换双面：草稿保活、从详情返回后仍在日志面', (tester) async {
+  testWidgets('两面保活：日志页眉不再有入口，从十大任务面切回后草稿仍在', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -25,9 +25,12 @@ void main() {
         references: <JournalTaskRef>[sampleTask('t1', title: '关联任务')],
       ),
     );
+    final JournalFaceController face = JournalFaceController();
+    addTearDown(face.dispose);
     final _FlipHarness harness = _FlipHarness(
       repository: repository,
       navigator: const PushingJournalNavigator(),
+      face: face,
     );
 
     await tester.pumpWidget(
@@ -35,13 +38,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final Finder toTop = find.byTooltip('切换到个人十大任务');
-    expect(toTop, findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(PageHeader), matching: toTop),
-      findsOneWidget,
-      reason: '切换必须在正常页眉，而不是右下角浮动控件',
-    );
+    // 入口已移到视图页眉：日志面根页眉不再提供「个人十大任务」动作。
+    expect(find.byTooltip('切换到个人十大任务'), findsNothing);
 
     await tester.enterText(
       find.byKey(const Key('journal-body-field')),
@@ -58,12 +56,15 @@ void main() {
     expect(find.text('跨面保留的草稿'), findsOneWidget);
     expect(find.byType(FieldJournalPage), findsOneWidget);
 
-    // 页眉动作切到另一面。
-    await tester.tap(find.byTooltip('切换到个人十大任务'));
+    // 视图页眉的入口在生产里由外壳按路由切面；这里直接驱动同一份面状态。
+    face.show(JournalFace.personalTopTasks);
     await tester.pumpAndSettle();
     expect(find.text('个人十大任务面'), findsOneWidget);
-    expect(find.byTooltip('切换到日志'), findsOneWidget);
-    expect(find.byTooltip('切换到个人十大任务'), findsNothing);
+    expect(
+      find.byTooltip('切换到日志'),
+      findsOneWidget,
+      reason: '十大任务面仍保留一条回到日志的页眉动作',
+    );
     expect(
       find.byType(FieldJournalPage, skipOffstage: false),
       findsOneWidget,
@@ -74,44 +75,35 @@ void main() {
     await tester.tap(find.byTooltip('切换到日志'));
     await tester.pumpAndSettle();
     expect(find.text('跨面保留的草稿'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(PageHeader),
-        matching: find.byTooltip('切换到个人十大任务'),
-      ),
-      findsOneWidget,
-    );
     expect(tester.takeException(), isNull);
   });
 }
 
 class _FlipHarness extends StatefulWidget {
-  const _FlipHarness({required this.repository, required this.navigator});
+  const _FlipHarness({
+    required this.repository,
+    required this.navigator,
+    required this.face,
+  });
 
   final FakeJournalRepository repository;
   final JournalNavigator navigator;
+  final JournalFaceController face;
 
   @override
   State<_FlipHarness> createState() => _FlipHarnessState();
 }
 
 class _FlipHarnessState extends State<_FlipHarness> {
-  final JournalFaceController _face = JournalFaceController();
   final InMemoryJournalDraftStore _draftStore = InMemoryJournalDraftStore();
-
-  @override
-  void dispose() {
-    _face.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _face,
+      animation: widget.face,
       builder: (BuildContext context, Widget? child) => FieldJournalFaceScope(
-        controller: _face,
-        face: _face.value,
+        controller: widget.face,
+        face: widget.face.value,
         child: JournalFacesHost(
           initialFace: JournalFace.journal,
           buildJournal: () => FieldJournalPage(
