@@ -220,11 +220,11 @@ void main() {
       expect(activeBranchOf(tester), FieldBranch.journal);
       expect(find.text('日志来源').hitTestable(), findsWidgets);
 
-      // 入口在视图页眉：按路由连栏带面一起切到十大任务面。
+      // 入口在视图页眉：切栏并改面，不换路由。
       final BuildContext shellContext = tester.element(find.text('日志来源').first);
       FieldPageActions.of(shellContext).openJournalPersonalTopTasks!();
       await tester.pumpAndSettle();
-      expect(currentLocation(tester), FieldRoutes.journalPersonalTopTasks);
+      expect(currentLocation(tester), FieldRoutes.journal);
       expect(activeFaceOf(tester), JournalFace.personalTopTasks);
       expect(find.text('个人名单来源').hitTestable(), findsWidgets);
 
@@ -233,7 +233,7 @@ void main() {
 
       expect(
         currentLocation(tester),
-        FieldRoutes.journalPersonalTopTasks,
+        FieldRoutes.journal,
         reason: '返回来源页：路由与面都停在进入详情时的那一面',
       );
       expect(
