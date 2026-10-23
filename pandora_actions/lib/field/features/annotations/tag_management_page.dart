@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/auth/auth_session_controller.dart';
+import 'package:pandora_actions/core/auth/session_gate.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -16,16 +18,86 @@ bool isTagFounder(String? position) =>
 /// 根 Navigator 的原生路由位于 FieldApp 的 [FieldPageDependenciesScope]
 /// 之外。这里在 push 前捕获当前依赖并显式包住路由，否则页面读不到会话职位，
 /// 创始人也会被误判成「不能管理标签」。
+///
+/// 原生路由还绕过了外壳的会话门与生命周期：退出或换账号时必须立即隐藏旧页，
+/// 并关闭这条根路由，不能让上一个账号的标签管理页在新会话下复活。
 Future<void> openTagManagement(BuildContext context) {
   final FieldPageDependencies dependencies = FieldPageDependencies.of(context);
+  final AuthSessionController? session = dependencies.sessionController;
   return Navigator.of(context, rootNavigator: true).push<void>(
     MaterialPageRoute(
-      builder: (_) => FieldPageDependenciesScope(
-        dependencies: dependencies,
-        child: const TagManagementPage(),
-      ),
+      builder: (_) {
+        final Widget page = FieldPageDependenciesScope(
+          dependencies: dependencies,
+          child: const TagManagementPage(),
+        );
+        return session == null
+            ? page
+            : _TagSessionBoundRoute(
+                controller: session,
+                child: SessionGate(controller: session, child: page),
+              );
+      },
     ),
   );
+}
+
+/// 根路由的会话边界：退出、会话失效或换账号时关闭当前 route。
+///
+/// 与员工端其他根路由的边界同义；标签 feature 不跨目录引用 home 的实现。
+class _TagSessionBoundRoute extends StatefulWidget {
+  const _TagSessionBoundRoute({required this.controller, required this.child});
+
+  final AuthSessionController controller;
+  final Widget child;
+
+  @override
+  State<_TagSessionBoundRoute> createState() => _TagSessionBoundRouteState();
+}
+
+class _TagSessionBoundRouteState extends State<_TagSessionBoundRoute> {
+  String? _initialUserId;
+  bool _scheduled = false;
+  bool _closing = false;
+
+  String? get _userId => widget.controller.state.session?.user.id;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialUserId = _userId;
+    widget.controller.addListener(_onSessionChanged);
+  }
+
+  void _onSessionChanged() {
+    if (!mounted || _scheduled) return;
+    final String? current = _userId;
+    if (current != null && current == _initialUserId) return;
+    // 先在同一次通知里撤掉旧内容，再在下一帧关闭 route。即使退出后立刻
+    // 换账号登录，旧账号的标签页也不会在新会话下短暂复活。
+    setState(() => _closing = true);
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final NavigatorState navigator = Navigator.of(
+        context,
+        rootNavigator: true,
+      );
+      if (navigator.canPop()) {
+        navigator.popUntil((route) => route.isFirst);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _closing ? const SizedBox.shrink() : widget.child;
 }
 
 class TagManagementPage extends StatefulWidget {

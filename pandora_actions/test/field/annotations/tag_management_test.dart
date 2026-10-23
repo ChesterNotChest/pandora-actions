@@ -6,10 +6,12 @@ import 'package:pandora_actions/core/auth/auth_session.dart';
 import 'package:pandora_actions/core/auth/session_user.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/runtime/client_endpoint.dart';
+import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/annotations/tag_management_page.dart';
 
+import '../../core/auth/fakes.dart';
 import 'annotation_sections_test.dart' show FakeAnnotations;
 
 class _ManagedAnnotations extends FakeAnnotations {
@@ -96,6 +98,28 @@ void main() {
       ),
     ),
   );
+
+  /// 真实会话控制器 + 根 Navigator：用于验证退出/换账号时旧 route 的边界。
+  Widget rootApp(RuntimeHandle handle) => RuntimeScope(
+    handle: handle,
+    child: MaterialApp(
+      home: ListenableBuilder(
+        listenable: handle.session,
+        builder: (BuildContext context, _) => FieldPageDependenciesScope(
+          dependencies: FieldPageDependencies.fromRuntime(
+            sessionController: handle.session,
+          ),
+          child: Builder(
+            builder: (BuildContext context) => TextButton(
+              onPressed: () => openTagManagement(context),
+              child: const Text('打开标签管理'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   testWidgets('创始人在App创建任意HEX标签并可编辑', (tester) async {
     final repo = _ManagedAnnotations();
     await tester.pumpWidget(host(repo, '创始人'));
@@ -354,5 +378,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('当前账号不能管理标签。'), findsOneWidget);
     expect(find.text('新建标签'), findsNothing);
+  });
+  testWidgets('A 创始人退出后 B 员工登录不复活旧标签管理页', (tester) async {
+    final repo = FakeAuthRepository(
+      session: fakeSession(
+        user: fakeUser(
+          id: 'A',
+          username: 'alice',
+          displayName: 'A 创始人',
+          positionName: '创始人',
+        ),
+      ),
+    );
+    final handle = fakeRuntimeHandle(
+      repository: repo,
+      store: FailingSessionStore(),
+    );
+    addTearDown(handle.dispose);
+    await handle.session.login(username: 'alice', password: 'secret');
+    expect(handle.session.isSignedIn, isTrue);
+
+    await tester.pumpWidget(rootApp(handle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('打开标签管理'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TagManagementPage), findsOneWidget);
+    expect(find.text('当前账号不能管理标签。'), findsNothing);
+
+    expect(await handle.session.logout(), isTrue);
+    // 退出后立刻登录 B：旧根 route 不能在新会话下取回 A 的捕获依赖。
+    repo.session = fakeSession(
+      user: fakeUser(
+        id: 'B',
+        username: 'bob',
+        displayName: 'B 员工',
+        positionName: '员工',
+      ),
+    );
+    await handle.session.login(username: 'bob', password: 'secret');
+    expect(handle.session.state.session?.user.username, 'bob');
+    await tester.pump();
+    expect(find.byType(TagManagementPage), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('打开标签管理'), findsOneWidget);
+    expect(find.byType(TagManagementPage), findsNothing);
+    expect(find.text('新建标签'), findsNothing);
+    expect(find.text('当前账号不能管理标签。'), findsNothing);
   });
 }
