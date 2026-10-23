@@ -7,16 +7,18 @@
 
 ## 2. 首页撤销新建入口
 
-- [x] 2.1 删除 `_HomeCreateButton`、`createTaskVisualKey` 与三个尺寸常量
+- [x] 2.1 删除 `_HomeCreateButton` 与 `createTaskVisualKey`；顶部动作尺寸常量保留给铃铛复用
 - [x] 2.2 保留 24px `topAction` 留白，四区起点不变
 - [x] 2.3 更新首页测试、页眉审计、跟进视觉测试
 - [x] 2.4 `flutter test test/field/home test/core/ui` 通过
 
-## 3. 日志页页眉入口确认
+## 3. 个人十大任务入口迁移
 
-- [x] 3.1 确认 `journalFaceHeaderActions` 已在页眉提供「日志 / 个人十大任务」切换，无需结构改动
-- [x] 3.2 回归 `test/field/followup/field_header_followup_visual_test.dart`
-- [x] 3.3 若视觉基线仍显示浮动入口，按基线重截（复核结论：无浮动入口，无需改动）
+- [x] 3.1 视图页眉新增「个人十大任务」入口：切到日志栏并改面，不换路由
+- [x] 3.2 日志页眉移除「个人十大任务」切换，只保留当天日期与「查看下级日志」
+- [x] 3.3 十大任务面根保留「切换到日志」回落动作；回落只改面、不换路由
+- [x] 3.4 补真实路由回归：编辑名单/顺序 -> 日志 -> 返回，以及跨底部栏、详情返回草稿仍在
+- [x] 3.5 回归 `test/field/followup/field_header_followup_visual_test.dart` 与导航集成测试
 
 ## 4. 用户表字段（后端）
 

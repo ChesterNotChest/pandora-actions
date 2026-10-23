@@ -28,9 +28,9 @@
 
 ### Requirement: 用户基础字段边界
 
-创建时姓名 SHALL 必填；更新时姓名缺省或 `null` SHALL 保持原值。姓名 trim 后按 Unicode 代码点计 SHALL 不超过 64。电话 MAY 为空，trim 后 SHALL 不超过 32 个 Unicode 字符，且 SHALL 拒绝控制字符；空串/空白清除、缺省/`null` 保持沿用既有可空合同。邮箱 MAY 为空，trim 后按 Unicode 代码点计 SHALL 不超过 128，且非空时 SHALL 符合地址形状。生日 MAY 为空，提供时 SHALL 落在 1900-01-01 与业务当天（按部署业务时区）之间；生日不受「空串清除」合同覆盖：空串或纯空白 SHALL 在读取请求体时返回 400 `VALIDATION_FAILED`，SHALL NOT 读成 `null`，也不得被当作清空。
+创建时姓名 SHALL 必填；更新时姓名缺省或 `null` SHALL 保持原值。姓名 trim 后按 Unicode 代码点计 SHALL 不超过 64。电话 MAY 为空，trim 后 SHALL 不超过 32 个 Unicode 字符，且 SHALL 拒绝控制字符；空串/空白清除、缺省/`null` 保持沿用既有可空合同。邮箱 MAY 为空，trim 后按 Unicode 代码点计 SHALL 不超过 128，且非空时 SHALL 符合地址形状。
 
-创建、管理员更新与本人更新 SHALL 在写库前完成上述校验；非法值 SHALL 返回 `VALIDATION_FAILED` 并定位字段，SHALL NOT 部分写入。OpenAPI 的 `maxLength` 元数据 SHALL 与这些边界一致，日期边界由服务层按业务时区判定。MBTI 十六型、口令最小规则、日志单正文与 Q117 留空语义不变。
+创建、管理员更新与本人更新 SHALL 在写库前完成上述校验；非法值 SHALL 返回 `VALIDATION_FAILED` 并定位字段，SHALL NOT 部分写入。OpenAPI 的 `maxLength` 元数据 SHALL 与这些边界一致。MBTI 十六型、口令最小规则、日志单正文与 Q117 留空语义不变。
 
 #### Scenario: 姓名 64/65 字符边界
 - **WHEN** 创建或更新提交 trim 后 64 个 Unicode 字符的姓名，再提交 65 个
@@ -44,6 +44,14 @@
 - **WHEN** 提交 128 个 Unicode 字符（含 `@` 地址形状）与 129 个字符的邮箱
 - **THEN** 128 个被接受；129 个返回 `VALIDATION_FAILED(email)`，原值不变
 
+#### Scenario: 非法更新不留半写
+- **WHEN** 更新请求中姓名、电话或邮箱有一项非法
+- **THEN** 本次请求的任何资料都不写入，原资料保持
+
+### Requirement: 生日字段边界
+
+生日 MAY 为空，提供时 SHALL 落在 1900-01-01 与业务当天（按部署业务时区）之间，由服务层按业务时区判定。生日不受「空串清除」合同覆盖：空串或纯空白 SHALL 在读取请求体时返回 400 `VALIDATION_FAILED`，SHALL NOT 读成 `null`，也不得被当作清空。生日边界同样在写库前校验，非法值不写入任何字段。
+
 #### Scenario: 生日不得在 JSON 读取时被改写
 - **WHEN** 提交 `2026-02-30` 这类不存在的日期
 - **THEN** 返回 HTTP 400 与 `VALIDATION_FAILED`，不把该值改写成相邻日期，也不写入本次请求的任何资料
@@ -52,13 +60,11 @@
 - **WHEN** 请求体提交 `"birthday": ""` 或纯空白
 - **THEN** 返回 HTTP 400 与 `VALIDATION_FAILED`，原生日保持，不读成 `null`、也不当作清空
 
-#### Scenario: 非法更新不留半写
-- **WHEN** 更新请求中姓名、电话或邮箱有一项非法
-- **THEN** 本次请求的任何资料都不写入，原资料保持
-
 ### Requirement: 请求体未知字段被拒绝
 
 用户新增与更新请求体 SHALL 拒绝未知字段：出现形状里没有的属性时 SHALL 返回 HTTP 400 与 `VALIDATION_FAILED`，SHALL NOT 静默忽略后照常写入其余字段。被拒绝的请求 SHALL NOT 写入任何资料。
+
+本条严格性 SHALL 只作用于用户新增、更新与自助三个请求 DTO，SHALL NOT 通过全局 Jackson 配置扩大到其他模块的请求 DTO；非用户接口原有的未知字段兼容行为保持不变。
 
 年龄已从用户形状删除；携带 `age` 的请求 SHALL 按未知字段拒绝，而不是忽略。自助更新形状不含姓名、身份证号与职位，携带这些字段同样 SHALL 被拒绝 —— 「仅管理员可改」既由形状保证，也由显式失败让调用方立刻发现用错了端点。
 
@@ -86,11 +92,11 @@
 
 #### Scenario: 本人资料提交不改变身份或职位
 - **WHEN** 本人请求体携带 `realName`、`idCard` 或 `position`
-- **THEN** 这些字段被忽略，不写任何身份或职位字段，四个可写字段仍照常生效
+- **THEN** 整单返回 HTTP 400 与 `VALIDATION_FAILED`，四个可写字段也不写入；不得忽略身份/职位字段后继续保存
 
 #### Scenario: 管理员本人资料入口同样受限
 - **WHEN** 管理员走本人的自助入口提交姓名或身份证号
-- **THEN** 同样不写入 —— 改身份字段只能走管理端更新接口
+- **THEN** 同样整单拒绝 —— 改身份字段只能走管理端更新接口
 
 ### Requirement: 本人资料更新不改变归属与密码
 
@@ -769,7 +775,7 @@
 | `FORBIDDEN` | 403 | 非管理员新增人员、办理离职或重置他人密码、越权修改资料或通过本人改密指定他人；目标不变 |
 | `UNAUTHENTICATED` | 401 | 当前密码核验失败或会话无效；不返回密码内容 |
 | `RATE_LIMITED` | 429 | 达到登录频控阈值或防护期内拒绝尝试；不改变账号状态或有效密码 |
-| `STATE_CONFLICT` | 409 | 已明确唯一键的写入冲突；不自行为未决基础信息新增唯一约束 |
+| `STATE_CONFLICT` | 409 | 已明确唯一键的写入冲突；身份证号已确认「一号一人」，为此新增唯一约束；其他未决基础信息不自行新增唯一约束 |
 | `INTERNAL_ERROR` | 500 | 持久化或事务失败，保留原有效密码与资料，不交付未提交的新密码 |
 
 #### Scenario: 重置失败不交付新密码
