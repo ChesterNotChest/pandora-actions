@@ -54,21 +54,18 @@ void main() {
       expect(find.text('面:日志').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('入口在视图页眉：从视图进入落在十大任务面', (tester) async {
+    testWidgets('入口在视图页眉：从视图进入落在十大任务面，且不换路由', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
       // 外壳把「个人十大任务」动作交给视图页眉；这里直接调用同一个动作，
-      // 断言它按路由连栏带面一起切过去。
+      // 断言它切栏并改面，而不是换路由销毁日志栏宿主。
       final BuildContext context = tester.element(find.text('视图').last);
       FieldPageActions.of(context).openJournalPersonalTopTasks!();
       await pumpFrames(tester);
 
-      expect(
-        harness.router.state.uri.toString(),
-        FieldRoutes.journalPersonalTopTasks,
-      );
+      expect(harness.router.state.uri.toString(), FieldRoutes.journal);
       expect(harness.shellState.activeBranch, FieldBranch.journal);
       expect(
         harness.shellState.activeJournalFace,
@@ -91,7 +88,7 @@ void main() {
       expect(find.byTooltip('切换到个人十大任务'), findsNothing);
     });
 
-    testWidgets('从十大任务面回到日志：按路由回落，地址栏一致', (tester) async {
+    testWidgets('从十大任务面回到日志：只改面不换路由，两面宿主都保活', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
@@ -106,13 +103,17 @@ void main() {
       await tester.tap(find.byTooltip('切换到日志'));
       await pumpFrames(tester);
 
-      expect(harness.router.state.uri.toString(), FieldRoutes.journal);
+      expect(
+        harness.router.state.uri.toString(),
+        FieldRoutes.journalPersonalTopTasks,
+        reason: '回落到日志面只改面，不换路由',
+      );
       expect(harness.shellState.activeJournalFace, JournalFace.journal);
       expect(find.text('面:日志').hitTestable(), findsOneWidget);
       expect(
         harness.isPageMounted(FieldRoutes.journalPersonalTopTasks),
-        isFalse,
-        reason: '回落按路由换面，旧面随旧路由销毁',
+        isTrue,
+        reason: '十大任务面的 State 仍在同一宿主里保活，草稿不会随回落销毁',
       );
     });
 
@@ -237,7 +238,12 @@ void main() {
       final BuildContext context = tester.element(find.text('面:日志'));
       FieldPageActions.of(context).openJournalPersonalTopTasks!();
       await pumpFrames(tester);
-      expect(harness.visiblePage(), FieldRoutes.journalPersonalTopTasks);
+      expect(harness.router.state.uri.toString(), FieldRoutes.journal);
+      expect(
+        harness.shellState.activeJournalFace,
+        JournalFace.personalTopTasks,
+      );
+      expect(find.text('面:个人十大任务').hitTestable(), findsOneWidget);
 
       // 两个面都只呈现各自的页面；员工端顶层入口仍恰好五个。
       expect(harness.shellState.widget.tabs.length, 5);

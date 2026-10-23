@@ -543,7 +543,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     final VoidCallback? createTask = pageActions?.openTaskCreate;
     final VoidCallback? personalTopTasks =
         pageActions?.openJournalPersonalTopTasks;
-    // 「个人十大任务」的入口在视图页眉：按路由连栏带面一起切过去。
+    // 「个人十大任务」的入口在视图页眉：切到日志栏并显示对应面，不换路由，
+    // 因此同一宿主里的两面草稿与位置都保留。
     final HeaderAction? personalTop = personalTopTasks == null
         ? null
         : HeaderAction(

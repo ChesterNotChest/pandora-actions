@@ -42,7 +42,8 @@ class FieldRoutes {
 
   /// 日志入口的另一面 —— 个人十大任务，归 `frontend--field-personal-top-tasks`。
   ///
-  /// 与 [journal] 互为两面，由面根页眉中的切换动作切换；**不是**第六个顶层入口。
+  /// 与 [journal] 互为两面，由视图页眉入口与面根回落动作切栏/改面驱动；
+  /// 两个动作都不换路由，**不是**第六个顶层入口。该路径保留给深链/刷新。
   static const String journalPersonalTopTasks = '/journal/personal-top-tasks';
 
   /// 日志历史列表子视图（日期倒序、分页）。不预取：只有用户进入才读取。

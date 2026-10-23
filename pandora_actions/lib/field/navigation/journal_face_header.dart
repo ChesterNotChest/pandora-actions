@@ -1,14 +1,12 @@
 import 'package:flutter/widgets.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
-import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 
 /// 「个人十大任务」面根页眉的**回落动作**。
 ///
-/// 入口方向只有一条：视图页眉的「个人十大任务」（`FieldPageActions` 里按路由
-/// 连栏带面切过去）。日志页眉不再提供翻转动作，避免同一入口出现在两个页面上；
+/// 入口方向只有一条：视图页眉的「个人十大任务」（`FieldPageActions` 里切栏
+/// 并改面）。日志页眉不再提供翻转动作，避免同一入口出现在两个页面上；
 /// 而个人十大任务面仍需要一条回到日志页的可见动作，它就落在这个面根的正常
 /// `PageHeader` 内：
 ///
@@ -19,7 +17,7 @@ import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 /// 图标表示**切换后将到达的面**：十大任务面显示日志本；tooltip 与无障碍名称
 /// 给出「切换到日志」。这里只构造 `HeaderAction`，不持有面状态 —— 状态仍由
 /// `FieldShell` 持有，通过 [FieldJournalFaceScope] 读取；因此不会引入第二套
-/// 翻转状态。
+/// 翻转状态，也不会换路由销毁另一面。
 ///
 /// 返回空列表表示当前树上没有日志入口作用域（独立控件测试、无外壳页面），
 /// 页面无需为适配测试另写分支。
@@ -85,26 +83,19 @@ HeaderAction? journalSubordinatesHeaderAction(
 /// 日志面与没有作用域时返回 `null` —— 「个人十大任务」的入口只在视图页眉，
 /// 日志页眉不再提供翻转动作，同一入口不会出现在两个页面上。
 ///
-/// 有 `GoRouter` 时按路由回到 `/journal`，让地址栏与呈现的面保持一致；
-/// 独立控件测试（没有路由器）退化为只改面，不引入第二条导航路径。
+/// 动作只改面、不换路由：从十大任务面回到日志后，十大任务页的 `State`
+/// 仍在同一 [JournalFacesHost] 里，未保存的名单与顺序不会因为回落而丢失。
 HeaderAction? journalFaceHeaderAction(BuildContext context) {
   final FieldJournalFaceScope? scope = FieldJournalFaceScope.maybeOf(context);
   if (scope == null || scope.face == JournalFace.journal) {
     return null;
   }
-  final GoRouter? router = GoRouter.maybeOf(context);
   final String label = JournalFaceTooltip.forFace(scope.face);
   return HeaderAction(
     glyph: journalFaceTargetGlyph(scope.face),
     semanticLabel: label,
     tooltip: label,
-    onPressed: () {
-      if (router != null) {
-        router.go(FieldRoutes.journal);
-      } else {
-        scope.controller.show(JournalFace.journal);
-      }
-    },
+    onPressed: () => scope.controller.show(JournalFace.journal),
   );
 }
 

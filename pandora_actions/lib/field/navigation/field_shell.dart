@@ -45,6 +45,7 @@ class FieldShell extends StatefulWidget {
     super.key,
     required this.navigationShell,
     required this.location,
+    this.onResetJournalBranchToRoot,
     this.tabs = FieldTabRegistry.descriptors,
   });
 
@@ -56,6 +57,11 @@ class FieldShell extends StatefulWidget {
   /// 只用来把「进了哪个日志面根」翻译成当前面。压在外壳之上的详情/只读全文
   /// 不会改变这一位置所表达的面根，因此从详情返回时日志面不会被重置。
   final String location;
+
+  /// 把日志栏的 Navigator 弹回面根，用于从视图页眉进入个人十大任务前
+  /// 先离开历史/下级日志等子路由。只弹子路由，不替换面根宿主，因此两面
+  /// 已填的草稿仍留在原 State 中。
+  final VoidCallback? onResetJournalBranchToRoot;
 
   /// 底部导航栏目表；默认即 [FieldTabRegistry.descriptors]。
   final List<FieldTabDescriptor> tabs;
@@ -101,6 +107,10 @@ class FieldShellState extends State<FieldShell> {
 
   /// 防止「按位置定面」时经由监听器再触发一次 `setState`。
   bool _syncingFace = false;
+
+  /// 视图页眉刚请求的面。进入日志栏时，位置同步必须让位给这次显式请求，
+  /// 否则 `/journal` 会把用户刚点的「个人十大任务」重置回日志面。
+  JournalFace? _requestedFace;
 
   /// 当前激活的栏：由分支容器的下标决定（详情压在外壳之上时也不变）。
   FieldBranch get activeBranch {
@@ -173,8 +183,11 @@ class FieldShellState extends State<FieldShell> {
     final bool firstEntry = !_everSyncedFace;
     final bool faceRootChanged = location != _lastFaceRoot;
     if (faceRootChanged && (_lastFaceRoot != null || firstEntry)) {
-      _setFace(FieldNavigationTarget.journalFaceOf(location));
+      _setFace(_requestedFace ?? FieldNavigationTarget.journalFaceOf(location));
     }
+    // 显式请求只在真正进入面根时生效一次；普通的面根重建/详情返回不会
+    // 再改写用户当前看到的面。
+    _requestedFace = null;
     _lastFaceRoot = location;
     _everSyncedFace = true;
   }
@@ -207,6 +220,23 @@ class FieldShellState extends State<FieldShell> {
     // 也不重复读取同一页。不传 initialLocation，避免把栏重置回根部而丢掉
     // 日志另一面尚未保存的选择与排序。
     widget.navigationShell.goBranch(index);
+  }
+
+  /// 视图页眉「个人十大任务」入口：切到日志栏并显示对应面。
+  ///
+  /// **不换路由**，只改面与栏：同一宿主里的两个面因此都保活，个人十大任务的
+  /// 未保存名单/顺序、滚动位置与已加载数据不会因入口切换被销毁。面由外壳
+  /// 持有的 [JournalFaceController] 驱动，和面根页眉的回落动作共用同一份状态。
+  void _openJournalPersonalTopTasks() {
+    // 日志栏可能停在历史/下级日志子路由；先弹回面根，否则 goBranch 回到的
+    // 仍是子页，用户看不到个人十大任务面。popUntil 不替换面根宿主。
+    widget.onResetJournalBranchToRoot?.call();
+    final bool enteringJournal = activeBranch != FieldBranch.journal;
+    _journalFace.show(JournalFace.personalTopTasks);
+    if (enteringJournal) {
+      _requestedFace = JournalFace.personalTopTasks;
+      _selectBranch(FieldBranch.journal);
+    }
   }
 
   @override
@@ -243,12 +273,8 @@ class FieldShellState extends State<FieldShell> {
             // 双面切换只改面，不换路由：另一面的草稿与位置必须保留。
             setJournalFace: _journalFace.show,
             goToBranch: _selectBranch,
-            // 视图页眉的「个人十大任务」入口：按路由连栏带面一起切过去，
-            // 地址栏与呈现的面因此一致（深链、刷新都落在同一面）。日志面若被
-            // 销毁重建，未保存草稿由 `JournalDraftStore` 恢复（见
-            // `frontend--field-journal`「从历史列表返回保留草稿」）。
-            openJournalPersonalTopTasks: () =>
-                context.go(FieldRoutes.journalPersonalTopTasks),
+            // 视图页眉的「个人十大任务」入口：切栏并改面，不换路由。
+            openJournalPersonalTopTasks: _openJournalPersonalTopTasks,
           ),
           child: Scaffold(
             // 页面自己提供 PageHeader；外壳不再用 Stack 叠加右下角悬浮控件。
