@@ -789,6 +789,43 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets(
+    'overlapPopover_tagNameSemantics_readsMappedNameWithoutFabrication',
+    (WidgetTester tester) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          CalendarTask(
+            id: 'a',
+            title: '带标签任务 A',
+            start: at(day, 9),
+            end: at(day, 14),
+            status: TaskStatus.ongoing,
+            tagColorHex: '#AABBCC',
+            tagName: ' 研发 ',
+          ),
+          taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.tap(find.byKey(overlapKey(day, 600)));
+      await settle(tester);
+
+      final SemanticsNode tagged = tester.getSemantics(
+        find.byKey(popoverItemKey('a')),
+      );
+      final SemanticsNode untagged = tester.getSemantics(
+        find.byKey(popoverItemKey('b')),
+      );
+      expect(tagged.label, contains('标签研发'), reason: '首个有效标签名称应进入任务行语义');
+      expect(untagged.label, isNot(contains('标签')), reason: '无映射标签名时不得虚构标签语义');
+      handle.dispose();
+    },
+  );
+
   testWidgets('weekGrid_zeroDurationMarkerStaysAtStart_semanticsClickable', (
     WidgetTester tester,
   ) async {

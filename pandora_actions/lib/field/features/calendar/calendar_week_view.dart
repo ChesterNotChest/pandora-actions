@@ -1329,10 +1329,17 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final Color accent = CalendarTaskTint.accent(context, task);
     final String range = _taskRange(task);
-    final String semantics =
-        '${task.title}，开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}，'
-        '截止 ${CalendarWeekTimeLayout.wallClockLabel(task.end)}，'
-        '状态${task.statusLabel}';
+    final List<String> semanticsParts = <String>[
+      task.title,
+      '开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}',
+      '截止 ${CalendarWeekTimeLayout.wallClockLabel(task.end)}',
+      '状态${task.statusLabel}',
+    ];
+    final String? tagName = task.tagName?.trim();
+    if (tagName != null && tagName.isNotEmpty) {
+      semanticsParts.add('标签$tagName');
+    }
+    final String semantics = semanticsParts.join('，');
 
     return Semantics(
       button: true,
