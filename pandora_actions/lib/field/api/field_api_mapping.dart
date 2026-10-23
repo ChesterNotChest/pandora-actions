@@ -3,6 +3,7 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
+import '../features/annotations/annotation_repository.dart';
 import 'field_api.dart';
 
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
@@ -31,6 +32,16 @@ class FieldApiMapping {
     }
     return (colorHex: hex, name: cleanText(tag.content));
   }
+
+  static List<TagLabel> tagLabels(List<gen.TagView>? tags) => [
+    for (final tag in tags ?? <gen.TagView>[])
+      if (tag.tagId != null &&
+          tag.content != null &&
+          RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(tag.colorTagHex ?? ''))
+        TagLabel(tag.tagId!, tag.content!, tag.colorTagHex!)
+      else
+        throw AppFailure.malformedResponse(developerDetail: '标签字段不完整'),
+  ];
 
   static String? firstTagHex(List<gen.TagView>? tags) =>
       firstTagColorAndName(tags)?.colorHex;

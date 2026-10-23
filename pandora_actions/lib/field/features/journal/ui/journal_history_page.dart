@@ -6,6 +6,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 
+import '../../annotations/tag_labels.dart';
 import '../domain/journal_entry.dart';
 import '../domain/journal_repository.dart';
 import '../journal_navigator.dart';
@@ -191,6 +192,7 @@ class _JournalHistoryPageState extends State<JournalHistoryPage> {
                 ),
               ],
             ),
+            TagLabels(tags: summary.tags),
             if (preview != null && preview.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpace.xxs),
               OverflowText(

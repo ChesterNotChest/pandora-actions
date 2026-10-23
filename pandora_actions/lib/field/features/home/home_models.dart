@@ -11,6 +11,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 
+import '../annotations/annotation_repository.dart';
 import '../../../core/ui/task_status.dart';
 
 /// 四格标识 —— 位置与标题的唯一来源（`frontend--field-home` 的固定表格）。
@@ -116,7 +117,9 @@ class HomeGoalSummary {
 /// 一条任务摘要（右上「公司十大任务」与左下「个人十大任务」共用）。
 @immutable
 class HomeTaskSummary {
+  final List<TagLabel> tags;
   const HomeTaskSummary({
+    this.tags = const [],
     required this.id,
     required this.title,
     required this.status,
@@ -144,10 +147,12 @@ class HomeTaskSummary {
       other.title == title &&
       other.status == status &&
       other.dueAt == dueAt &&
-      other.tagColorHex == tagColorHex;
+      other.tagColorHex == tagColorHex &&
+      listEquals(other.tags, tags);
 
   @override
-  int get hashCode => Object.hash(id, title, status, dueAt, tagColorHex);
+  int get hashCode =>
+      Object.hash(id, title, status, dueAt, tagColorHex, Object.hashAll(tags));
 
   @override
   String toString() => 'HomeTaskSummary($id, $title, ${status.label})';
@@ -160,7 +165,9 @@ class HomeTaskSummary {
 /// （`frontend--field-journal`）的只读全文承载。
 @immutable
 class HomeJournalSummary {
+  final List<TagLabel> tags;
   const HomeJournalSummary({
+    this.tags = const [],
     required this.id,
     required this.businessDate,
     required this.text,
@@ -180,10 +187,11 @@ class HomeJournalSummary {
       other is HomeJournalSummary &&
       other.id == id &&
       other.businessDate == businessDate &&
-      other.text == text;
+      other.text == text &&
+      listEquals(other.tags, tags);
 
   @override
-  int get hashCode => Object.hash(id, businessDate, text);
+  int get hashCode => Object.hash(id, businessDate, text, Object.hashAll(tags));
 
   @override
   String toString() =>

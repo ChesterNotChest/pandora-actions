@@ -96,7 +96,7 @@ class AnnotationApiRepository implements AnnotationRepository {
       ),
     );
     return FieldApiMapping.decodeList(
-      raw,
+      raw ?? const [],
       gen.TagView.fromJson,
       '已选标签',
     ).map(_tag).toList();
@@ -158,7 +158,7 @@ class AnnotationApiRepository implements AnnotationRepository {
             ),
           );
     return FieldApiMapping.decodeList(
-      raw,
+      raw ?? const [],
       gen.TagView.fromJson,
       '已选标签',
     ).map(_tag).toList();

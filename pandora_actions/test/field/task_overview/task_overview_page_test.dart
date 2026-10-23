@@ -81,6 +81,29 @@ class Repo implements TaskOverviewRepository {
 }
 
 void main() {
+  testWidgets('切换待审核入口到总表时恢复所有状态并清除旧搜索', (tester) async {
+    final repo = Repo()
+      ..read = (_) async => OverviewPage(
+        items: [pendingItem('1'), item('2')],
+        total: 2,
+        last: true,
+      );
+    Widget page(Set<TaskStatus>? statuses) => MaterialApp(
+      theme: AppTheme.light(),
+      home: TaskOverviewPage(repository: repo, initialStatuses: statuses),
+    );
+    await tester.pumpWidget(page({TaskStatus.pendingReview}));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '旧搜索');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(page(null));
+    await tester.pumpAndSettle();
+    expect(repo.statusCalls.last, TaskStatus.values.toSet());
+    expect(repo.keywords.last, '');
+    expect(find.byKey(const ValueKey('1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('2')), findsOneWidget);
+  });
   setUpAll(() async {
     final loader = FontLoader('NotoSansSC')
       ..addFont(rootBundle.load('assets/fonts/NotoSansSC-VF.ttf'));

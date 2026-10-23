@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../annotations/tag_labels.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
 import 'home_models.dart';
@@ -210,6 +211,7 @@ class _ExpandedTaskSummary extends StatelessWidget {
             ),
           ],
         ),
+        TagLabels(tags: task.tags),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
@@ -299,6 +301,7 @@ class HomeJournalTile extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpace.xxs),
                 Text(journal.text, style: text.dense, softWrap: true),
+                TagLabels(tags: journal.tags),
               ],
             ),
           ),

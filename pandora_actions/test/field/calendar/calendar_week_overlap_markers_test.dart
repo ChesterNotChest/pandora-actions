@@ -494,7 +494,7 @@ void main() {
     );
   });
 
-  testWidgets('外观参数：小时跨度 72，泳道与全天标题字号 12', (WidgetTester tester) async {
+  testWidgets('外观参数：小时跨度 36，泳道与全天标题字号 12', (WidgetTester tester) async {
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
@@ -518,8 +518,8 @@ void main() {
     );
     expect(
       CalendarMetrics.weekHourHeight(context),
-      72,
-      reason: '一小时纵向跨度按设计值压到 72',
+      36,
+      reason: '一小时纵向跨度按设计值压到 36',
     );
 
     final Finder laneTitle = find
@@ -1024,7 +1024,9 @@ void main() {
     final double hourHeight = CalendarMetrics.weekHourHeight(
       tester.element(find.byKey(CalendarKeys.weekTimeScroll)),
     );
-    scroll.controller!.jumpTo(hourHeight * 8);
+    scroll.controller!.jumpTo(
+      (hourHeight * 8).clamp(0.0, scroll.controller!.position.maxScrollExtent),
+    );
     await tester.pump();
     final double offsetBefore = scroll.controller!.offset;
 

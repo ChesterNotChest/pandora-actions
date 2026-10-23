@@ -1,10 +1,13 @@
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
+import '../annotations/annotation_repository.dart';
 import '../task_detail/task_detail_models.dart';
 
 class OverviewTask {
+  final List<TagLabel> tags;
   const OverviewTask({
+    this.tags = const [],
     required this.id,
     required this.name,
     required this.status,

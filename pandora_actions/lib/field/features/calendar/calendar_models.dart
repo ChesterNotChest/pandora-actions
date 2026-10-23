@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../annotations/annotation_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/task_status.dart';
 
@@ -26,7 +27,9 @@ String formatBusinessWallClock(DateTime wall) {
 /// 一条任务在日历中的呈现事实。
 @immutable
 class CalendarTask {
+  final List<TagLabel> tags;
   const CalendarTask({
+    this.tags = const [],
     required this.id,
     required this.title,
     required this.start,
@@ -156,6 +159,7 @@ class CalendarTask {
       other.peopleReadFailed == peopleReadFailed &&
       other.tagColorHex == tagColorHex &&
       other.tagName == tagName &&
+      listEquals(other.tags, tags) &&
       listEquals(other.assigneeNames, assigneeNames);
 
   @override
@@ -174,6 +178,7 @@ class CalendarTask {
     tagColorHex,
     tagName,
     Object.hashAll(assigneeNames),
+    Object.hashAll(tags),
   );
 
   @override

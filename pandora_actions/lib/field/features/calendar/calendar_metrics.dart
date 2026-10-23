@@ -64,9 +64,9 @@ class CalendarMetrics {
 
   /// 一小时泳道的纵向高度。
   ///
-  /// 设计定值 72：低于旧的 84、高于 56；1 小时仍能容纳短任务点击矩形与
-  /// 多行名称，24 小时画布高度为 1728。随 textScaler 缩放。
-  static double weekHourHeight(BuildContext context) => _scaled(context, 72);
+  /// 从 72 缩短为 36；24 小时画布高度为 864。随 textScaler 缩放，
+  /// 短任务点击区域仍由最小块高度及重叠布局共同保障。
+  static double weekHourHeight(BuildContext context) => _scaled(context, 36);
 
   /// 周视图泳道任务标题基线字号（设计定值，不改变全局 AppDims）。
   static const double weekLaneTitleFontSize = 12;

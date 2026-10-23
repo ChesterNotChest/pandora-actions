@@ -42,13 +42,7 @@ public class TagService {
     @Transactional(readOnly = true)
     public boolean editable(PermissionEvaluator.UserFact actor, TargetType type, long id) {
         targets.require(actor, type, id, false, false);
-        try {
-            targets.require(actor, type, id, true, false);
-            return true;
-        } catch (BusinessException failure) {
-            if (failure.status() == 403 || failure.status() == 409) return false;
-            throw failure;
-        }
+        return targets.canEdit(actor, type, id);
     }
     @Transactional(readOnly = true)
     public List<TagView> selected(PermissionEvaluator.UserFact actor, TargetType type, long id) {
@@ -65,6 +59,8 @@ public class TagService {
             long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);
             if (existing == null) tags.save(new TagTarget(tagId, type, id, order)); else existing.restore(order);
         } else if (!add && existing != null) existing.disable();
+        // 跨业务日或权限变化时仍按目标修改资格拒绝，事务回滚标记变更。
+        targets.require(actor, type, id, true, false);
         return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
     }
     private static BusinessException duplicate(org.springframework.dao.DataIntegrityViolationException failure) {

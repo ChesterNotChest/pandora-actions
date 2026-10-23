@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../annotations/tag_labels.dart';
 import '../../navigation/field_routes.dart';
 import 'task_overview_repository.dart';
 
@@ -45,6 +48,21 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
         ? TaskStatus.values.toSet()
         : Set<TaskStatus>.of(provided);
     scheduleMicrotask(_refresh);
+  }
+
+  @override
+  void didUpdateWidget(TaskOverviewPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.initialStatuses;
+    if (!setEquals(oldWidget.initialStatuses, next) ||
+        !identical(oldWidget.repository, widget.repository)) {
+      _searchTimer?.cancel();
+      _search.clear();
+      _selected
+        ..clear()
+        ..addAll(next == null || next.isEmpty ? TaskStatus.values : next);
+      unawaited(_refresh());
+    }
   }
 
   @override
@@ -227,6 +245,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     final detail = task.detail;
     final date = AppDate.day(task.deadline);
     return PaperCard(
+      color: AppTheme.colors(context)
+          .tagTint(task.tags.isEmpty ? null : task.tags.first.hex),
       padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -281,6 +301,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
                   ? '未填写'
                   : detail.detail,
             ),
+            TagLabels(tags: task.tags),
             if (task.detailError != null)
               Text('补充信息读取失败：${task.detailError}；可下拉刷新重试。'),
             Align(

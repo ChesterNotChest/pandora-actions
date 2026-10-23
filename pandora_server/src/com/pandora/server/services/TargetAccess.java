@@ -31,8 +31,25 @@ public class TargetAccess {
             if (journal == null || journal.isDisabled()) throw BusinessException.notFound();
             journals.require(actor, users.find(journal.getCreatorId()).orElseThrow(BusinessException::notFound),
                     edit ? PermissionOperation.edit : PermissionOperation.view);
-            if (edit && !journal.getDate().equals(dates.today())) throw BusinessException.conflict();
+            if (edit && !JournalAccess.withinEditWindow(journal.getDate(), dates.today())) {
+                throw BusinessException.conflict();
+            }
         }
+    }
+    public boolean canEdit(PermissionEvaluator.UserFact actor, TargetType type, long id) {
+        // View access is checked by the caller. Denial here is data, not an exception
+        // escaping a transactional permission service and marking the read rollback-only.
+        if (type == TargetType.TASK) {
+            Task task = load(Task.class, id, false);
+            if (task == null || task.isDisabled()) throw BusinessException.notFound();
+            return task.getStatus() != TaskStatus.CLOSED
+                    && tasks.canEdit(actor.id(), id, task.getCreatorId());
+        }
+        Journal journal = load(Journal.class, id, false);
+        if (journal == null || journal.isDisabled()) throw BusinessException.notFound();
+        return JournalAccess.withinEditWindow(journal.getDate(), dates.today()) && journals.can(actor,
+                users.find(journal.getCreatorId()).orElseThrow(BusinessException::notFound),
+                PermissionOperation.edit);
     }
     private <T> T load(Class<T> type, long id, boolean lock) {
         if (!lock) return em.find(type, id);

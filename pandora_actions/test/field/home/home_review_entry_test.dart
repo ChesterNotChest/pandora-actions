@@ -80,7 +80,9 @@ void main() {
       'status',
       'page',
       'size',
+      'associatedOnly',
     }, reason: '首次列表只带待审核，不附带日期、本人、下属或创建人限制');
+    expect(list.url.queryParameters['associatedOnly'], 'false');
     expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
     for (final TaskStatus other in TaskStatus.values.where(
       (TaskStatus status) => status != TaskStatus.pendingReview,

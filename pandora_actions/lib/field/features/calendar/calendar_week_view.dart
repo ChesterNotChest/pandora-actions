@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../annotations/tag_labels.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
 import 'calendar_controller.dart';
@@ -1380,6 +1381,7 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
                           height: 1.3,
                         ),
                       ),
+                      TagLabels(tags: task.tags),
                       const SizedBox(height: 2),
                       Text(
                         '$range · ${task.statusLabel}',

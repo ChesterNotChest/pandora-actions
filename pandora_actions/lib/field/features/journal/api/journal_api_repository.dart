@@ -5,6 +5,8 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
+import '../../annotations/annotation_repository.dart';
+import '../../annotations/api/annotation_api_repository.dart';
 import '../domain/journal_draft.dart';
 import '../domain/journal_entry.dart';
 import '../domain/journal_failure.dart';
@@ -145,7 +147,14 @@ class JournalApiRepository
           );
       return JournalPage<SubordinateJournalSummary>(
         items: <SubordinateJournalSummary>[
-          for (final gen.JournalScopeView item in items) _subordinate(item),
+          for (final gen.JournalScopeView item in items)
+            _subordinate(
+              item,
+              tags: await AnnotationApiRepository(api).selected(
+                AnnotationTarget.journal,
+                int.parse(FieldApiMapping.idOf(item.id, 'journal.id')),
+              ),
+            ),
         ],
         hasMore: !FieldApiMapping.lastOf(
           data['last'],
@@ -295,6 +304,7 @@ class JournalApiRepository
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     final String preview = decoded.body;
     return JournalSummary(
+      tags: FieldApiMapping.tagLabels(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: time.parseDate(date, field: 'journals[].date'),
       preview: preview,
@@ -302,7 +312,10 @@ class JournalApiRepository
   }
 
   /// 下级日志条目：姓名与职位由服务端给出，缺失时留空而不是编造。
-  SubordinateJournalSummary _subordinate(gen.JournalScopeView raw) {
+  SubordinateJournalSummary _subordinate(
+    gen.JournalScopeView raw, {
+    List<TagLabel> tags = const [],
+  }) {
     final DateTime? date = raw.date;
     if (date == null) {
       throw AppFailure.malformedResponse(
@@ -311,6 +324,7 @@ class JournalApiRepository
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     return SubordinateJournalSummary(
+      tags: tags,
       id: FieldApiMapping.idOf(raw.id, 'journals/subordinates[].id'),
       businessDate: time.parseDate(date, field: 'journals/subordinates[].date'),
       creatorName: raw.creatorName ?? '',

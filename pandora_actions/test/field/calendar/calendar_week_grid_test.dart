@@ -240,6 +240,13 @@ void main() {
         size: const Size(390, 844),
       );
       await openWeek(tester, day);
+      tester
+          .widget<SingleChildScrollView>(
+            find.byKey(CalendarKeys.weekTimeScroll),
+          )
+          .controller!
+          .jumpTo(0);
+      await tester.pump();
 
       final Rect axisBefore = tester.getRect(find.byKey(CalendarKeys.weekAxis));
       final Rect headerBefore = tester.getRect(
@@ -806,7 +813,19 @@ void main() {
 
       expect(
         weekOffset(tester),
-        closeTo(hourHeight(tester) * 7, 0.5),
+        closeTo(
+          (hourHeight(tester) * 7).clamp(
+            0.0,
+            tester
+                .widget<SingleChildScrollView>(
+                  find.byKey(CalendarKeys.weekTimeScroll),
+                )
+                .controller!
+                .position
+                .maxScrollExtent,
+          ),
+          0.5,
+        ),
         reason: '没有更早可见片段时默认定位 07:00',
       );
 
@@ -881,6 +900,13 @@ void main() {
         size: const Size(390, 844),
       );
       await openWeek(tester, day);
+      tester
+          .widget<SingleChildScrollView>(
+            find.byKey(CalendarKeys.weekTimeScroll),
+          )
+          .controller!
+          .jumpTo(0);
+      await tester.pump();
       final int callsAfterOpen = repository.calls;
       final double offsetBefore = weekOffset(tester);
 
@@ -922,6 +948,13 @@ void main() {
         size: const Size(390, 844),
       );
       await openWeek(tester, day);
+      tester
+          .widget<SingleChildScrollView>(
+            find.byKey(CalendarKeys.weekTimeScroll),
+          )
+          .controller!
+          .jumpTo(0);
+      await tester.pump();
 
       final List<Rect> before = <Rect>[
         for (final CalendarTask task in tasks)
@@ -1305,7 +1338,7 @@ void main() {
     final SingleChildScrollView scroll = tester.widget<SingleChildScrollView>(
       find.byKey(CalendarKeys.weekTimeScroll),
     );
-    scroll.controller!.jumpTo(hourHeight(tester) * 10);
+    scroll.controller!.jumpTo(scroll.controller!.position.maxScrollExtent / 2);
     await tester.pump();
     final double before = scroll.controller!.offset;
 

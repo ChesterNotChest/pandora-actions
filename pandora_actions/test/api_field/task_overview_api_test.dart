@@ -44,7 +44,11 @@ void main() {
     final harness = FieldApiTestHarness((request) async {
       expect(request.headers['authorization'], isNotEmpty);
       if (request.url.path == '/api/tasks') {
-        expect(request.url.queryParameters, {'page': '2', 'size': '20'});
+        expect(request.url.queryParameters, {
+          'page': '2',
+          'size': '20',
+          'associatedOnly': 'false',
+        });
         return jsonResponse({
           'items': [task(7), task(8)],
           'total': 42,
