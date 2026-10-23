@@ -245,6 +245,21 @@ void main() {
       expect(AppDate.month(DateTime(2027, 1, 1)), '2027.01');
     });
 
+    test('完整业务墙钟 YYYY.MM.DD 周X HH:mm，两位 24 小时制', () {
+      expect(
+        AppDate.dateTime(DateTime(2026, 9, 1, 14, 30)),
+        '2026.09.01 周二 14:30',
+      );
+      expect(
+        AppDate.dateTime(DateTime(2026, 9, 15, 0, 5)),
+        '2026.09.15 周二 00:05',
+      );
+      expect(
+        AppDate.dateTime(DateTime(2026, 9, 15, 23, 59)),
+        '2026.09.15 周二 23:59',
+      );
+    });
+
     test('不并存连字符或缺星期的第二套写法', () {
       final String day = AppDate.day(DateTime(2026, 9, 1));
       expect(day.contains('-'), isFalse);
