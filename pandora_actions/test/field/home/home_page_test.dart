@@ -14,6 +14,7 @@ import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 
 /// 主页的实际交互与版式行为：四宫格在任何状态下成立、四格独立读取、
 /// 点击任务进入完整详情（不弹窗、不就地展开）、日志摘要进入只读全文、
@@ -344,7 +345,7 @@ void main() {
   });
 
   group('只读与详情跳转', () {
-    testWidgets('点击任务项打开完整详情：整块可点、路径正确、不弹窗、不就地展开', (WidgetTester tester) async {
+    testWidgets('点击任务项打开完整详情：整块可点、不弹窗、不就地展开', (WidgetTester tester) async {
       final opened = <String>[];
       final repo = FakeHomeRepository()
         ..companyTasks = [
@@ -360,12 +361,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, isEmpty);
       expect(find.byType(HomeExpandedPage), findsOneWidget);
-      await tester.tap(find.text('任务 t1'));
-      await _flush(tester);
-      await tester.tap(find.text('任务 t2'));
-      await _flush(tester);
-      expect(opened, ['t1', 't2']);
+      await tester.tap(find.text('任务 t1').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeExpandedPage), findsOneWidget);
+      await tester.tap(find.text('任务 t2').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+      await tester.pumpAndSettle();
       Navigator.of(tester.element(find.byType(HomeExpandedPage))).pop();
       await tester.pumpAndSettle();
       for (final id in HomeSectionId.values) {
@@ -553,8 +560,8 @@ void main() {
       final offset = tester.state<ScrollableState>(list).position.pixels;
       await tester.tap(find.text('任务 r8'));
       await tester.pumpAndSettle();
-      expect(find.text('任务详情页 r8'), findsOneWidget);
-      router.pop();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
       await tester.pumpAndSettle();
       expect(find.byType(HomeExpandedPage), findsOneWidget);
       expect(

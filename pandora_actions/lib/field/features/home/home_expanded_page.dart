@@ -57,11 +57,16 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
     final deps = FieldPageDependencies.of(context);
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (context) => FieldTaskDetailPage(
-          taskId: task.id,
-          repository: deps.taskDetailRepository,
-          assigneeDirectory: deps.assigneeDirectory,
-          onBack: () => Navigator.of(context).pop(),
+        builder: (detailContext) => FieldPageDependenciesScope(
+          dependencies: deps,
+          // 详情同样压在外壳之外的根 Navigator 上；显式重放同一依赖，
+          // 保证详情内评论/标签等子树的 FieldPageDependencies.of 不丢。
+          child: FieldTaskDetailPage(
+            taskId: task.id,
+            repository: deps.taskDetailRepository,
+            assigneeDirectory: deps.assigneeDirectory,
+            onBack: () => Navigator.of(detailContext).pop(),
+          ),
         ),
       ),
     );

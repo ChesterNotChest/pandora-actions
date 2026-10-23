@@ -29,6 +29,7 @@ import '../features/home/home_repository.dart';
 import '../features/home/home_expanded_page.dart';
 import '../navigation/field_branch.dart';
 import '../navigation/field_page_actions.dart';
+import '../navigation/field_page_dependencies.dart';
 import '../navigation/field_page_visibility.dart';
 import '../navigation/journal_face.dart';
 
@@ -208,16 +209,29 @@ class _FieldHomePageState extends State<FieldHomePage> {
       _openJournal(_controller.recentJournals.items.single);
       return;
     }
+    // 展开页走 MaterialApp 根 Navigator 的原生路由；该路由在 FieldApp 的
+    // FieldPageDependenciesScope 之外。push 前捕获当前依赖并显式包住展开
+    // 路由，否则展开页内 FieldPageDependencies.of 只能拿到 none。
+    final FieldPageDependencies dependencies = FieldPageDependencies.of(
+      context,
+    );
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (_) => HomeExpandedPage(
-          section: section,
-          onOpenTask: _actions == null ? null : _openTask,
-          repository:
-              widget.repository ?? const UnconnectedFieldHomeRepository(),
-          clock:
-              widget.clock ??
-              FieldHomeClock.configured(time: widget.businessTime),
+        builder: (_) => FieldPageDependenciesScope(
+          dependencies: dependencies,
+          child: HomeExpandedPage(
+            section: section,
+            // 详情路由是 `FieldApp` 的根 GoRoute，而展开页本身是压在外壳之上的
+            // 原生根 Navigator 路由。若这里再走 `FieldPageActions.openTaskDetail`
+            // 的 `GoRouter.context.push`，根 GoRoute 会被插到原生展开路由下方，
+            // 详情因此被展开页永久遮住。展开页已有自己的根 Navigator 详情 push
+            // 回退链，生产路径统一交给它；不从外壳注入混用的 push。
+            repository:
+                widget.repository ?? const UnconnectedFieldHomeRepository(),
+            clock:
+                widget.clock ??
+                FieldHomeClock.configured(time: widget.businessTime),
+          ),
         ),
       ),
     );
