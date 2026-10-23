@@ -50,6 +50,11 @@
 - 结果：控制器映射用例通过；MySQL 用例的断言只按代码复核，未宣称本机通过。
 - 限制：真实 MySQL、多页/默认十日窗口、非法日期与无查看权路径未运行。
 
+## PR #37 批量标签回归（2026-10-23）
+
+新增整页有序 tags：`AnnotationMysqlTest::subordinateJournalTagsAreBatchedAndFailuresRemainVisible` 覆盖单次当前页查询、空页零查询与真实失败边界。
+执行结果见 `openspec/verification/2026-10-23-pr37-review-followup.md`，旧运行记录仅适用于历史版本。
+
 ## 2026-10-23 三日补写规则
 
 - `JournalRecentEditTest` 6 项与 `JournalControllerTest` 3 项通过。

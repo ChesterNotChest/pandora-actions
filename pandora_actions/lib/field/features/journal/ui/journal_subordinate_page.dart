@@ -4,8 +4,13 @@ import 'package:flutter/material.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
+
+import '../../../navigation/field_page_dependencies.dart';
+
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 
+import '../../annotations/tag_labels.dart';
 import '../domain/journal_repository.dart';
 import '../domain/journal_subordinate.dart';
 import '../journal_navigator.dart';
@@ -34,6 +39,9 @@ class JournalSubordinatePage extends StatefulWidget {
 }
 
 class _JournalSubordinatePageState extends State<JournalSubordinatePage> {
+  final _person = TextEditingController();
+  DateTime? _start, _end;
+  String? _filterError;
   final ScrollController _scrollController = ScrollController();
   late final JournalNavigator _navigator =
       widget.navigator ?? const RouteJournalNavigator();
@@ -72,6 +80,7 @@ class _JournalSubordinatePageState extends State<JournalSubordinatePage> {
 
   @override
   void dispose() {
+    _person.dispose();
     _scrollController.dispose();
     _list?.dispose();
     super.dispose();
@@ -88,13 +97,116 @@ class _JournalSubordinatePageState extends State<JournalSubordinatePage> {
       ),
       isVisible: _visible,
       onRefresh: () => list.refresh(),
-      child: ListenableBuilder(
-        listenable: list,
-        builder: (BuildContext context, Widget? child) =>
-            _buildBody(context, list),
+      child: Column(
+        children: [
+          _filters(context),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: list,
+              builder: (BuildContext context, Widget? child) =>
+                  _buildBody(context, list),
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  DateTime _today(BuildContext context) =>
+      (FieldPageDependencies.of(context).businessTime ??
+              BusinessTime.fromEnvironment())
+          .dateOfInstant(DateTime.now());
+
+  Future<void> _pickDate(bool start) async {
+    final today = _today(context);
+    final selected = await showPaperDatePicker(
+      context: context,
+      initialDate: (start ? _start : _end) ?? today,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(9999, 12, 31),
+      helpText: start ? '开始日期' : '结束日期',
+    );
+    if (selected != null && mounted) {
+      setState(() {
+        if (start) {
+          _start = selected;
+        } else {
+          _end = selected;
+        }
+        _filterError = null;
+      });
+    }
+  }
+
+  void _applyFilters() {
+    final today = _today(context);
+    final from = _start ?? today.subtract(const Duration(days: 9));
+    final to = _end ?? today;
+    if (DateTime.utc(
+      from.year,
+      from.month,
+      from.day,
+    ).isAfter(DateTime.utc(to.year, to.month, to.day))) {
+      setState(() => _filterError = '结束日期须不早于开始日期');
+      return;
+    }
+    setState(() => _filterError = null);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    unawaited(
+      _list!.setFilters(creatorKeyword: _person.text, start: _start, end: _end),
+    );
+  }
+
+  Widget _filters(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('subordinate-person-filter'),
+          controller: _person,
+          decoration: const InputDecoration(
+            labelText: '筛选人员',
+            hintText: '创建人姓名或账号',
+          ),
+          onSubmitted: (_) => _applyFilters(),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            OutlinedButton(
+              key: const Key('subordinate-start-filter'),
+              onPressed: () => _pickDate(true),
+              child: Text(_start == null ? '开始日期' : AppDate.day(_start!)),
+            ),
+            OutlinedButton(
+              key: const Key('subordinate-end-filter'),
+              onPressed: () => _pickDate(false),
+              child: Text(_end == null ? '结束日期' : AppDate.day(_end!)),
+            ),
+            FilledButton(onPressed: _applyFilters, child: const Text('应用筛选')),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _person.clear();
+                  _start = null;
+                  _end = null;
+                  _filterError = null;
+                });
+                _applyFilters();
+              },
+              child: const Text('重置筛选'),
+            ),
+          ],
+        ),
+        Text(_filterError ?? '默认最近十个业务日，不含本人日志'),
+      ],
+    ),
+  );
 
   Widget _buildBody(BuildContext context, JournalSubordinateController list) {
     if (!_visible && list.phase == JournalSubordinatePhase.loading) {
@@ -191,6 +303,7 @@ class _JournalSubordinatePageState extends State<JournalSubordinatePage> {
                 Text(AppDate.day(summary.businessDate), style: text.dense),
               ],
             ),
+            TagLabels(tags: summary.tags),
             if (preview != null && preview.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpace.xxs),
               OverflowText(

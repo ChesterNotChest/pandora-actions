@@ -1083,6 +1083,12 @@
           },
           "positionName": {
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -3287,6 +3293,14 @@
             "required": false,
             "schema": {
               "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "creatorKeyword",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           },

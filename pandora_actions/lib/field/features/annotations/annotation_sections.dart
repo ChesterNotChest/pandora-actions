@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
+import 'tag_labels.dart';
 import '../../navigation/field_page_dependencies.dart';
 import 'annotation_repository.dart';
 
@@ -301,6 +302,7 @@ class _TargetTagSectionState extends State<TargetTagSection> {
     setState(() {
       _busy = true;
       _editable = false;
+      _selected = [];
       _error = null;
     });
     try {
@@ -308,6 +310,8 @@ class _TargetTagSectionState extends State<TargetTagSection> {
         widget.type,
         widget.targetId,
       );
+      if (!mounted || generation != _generation) return;
+      setState(() => _selected = selected);
       final editable = await _repository!.editable(
         widget.type,
         widget.targetId,
@@ -320,7 +324,15 @@ class _TargetTagSectionState extends State<TargetTagSection> {
       }
     } catch (error) {
       if (mounted && generation == _generation) {
-        setState(() => _error = annotationFailure(error));
+        setState(() {
+          _error = annotationFailure(error);
+          if (error is AppFailure &&
+              (error.kind == FailureKind.unauthorized ||
+                  error.kind == FailureKind.forbidden ||
+                  error.kind == FailureKind.notFound)) {
+            _selected = [];
+          }
+        });
       }
     } finally {
       if (mounted && generation == _generation) setState(() => _busy = false);
@@ -377,19 +389,24 @@ class _TargetTagSectionState extends State<TargetTagSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('标签'),
+            if (!_busy && _error == null && _selected.isEmpty)
+              const Text('暂无标签'),
             Wrap(
               spacing: 8,
               children: [
                 for (final tag in _selected)
-                  InputChip(
-                    label: Text(tag.content),
-                    avatar: CircleAvatar(
-                      backgroundColor: tagColor(tag.hex),
-                      radius: 6,
-                    ),
-                    onDeleted: _editable && !_busy
-                        ? () => _mark(tag, false)
-                        : null,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Flexible(child: TagLabels(tags: [tag])),
+                      if (_editable)
+                        IconButton(
+                          tooltip: '移除标签 ${tag.content}',
+                          onPressed: _busy ? null : () => _mark(tag, false),
+                          icon: const Icon(Icons.close, size: 18),
+                        ),
+                    ],
                   ),
               ],
             ),

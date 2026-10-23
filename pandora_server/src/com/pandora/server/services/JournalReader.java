@@ -63,6 +63,11 @@ public class JournalReader {
     public PageResult<JournalScopeView> subordinates(PermissionEvaluator.UserFact actor,
                                                      LocalDate start, LocalDate end,
                                                      int page, int size) {
+        return subordinates(actor, start, end, null, page, size);
+    }
+    public PageResult<JournalScopeView> subordinates(PermissionEvaluator.UserFact actor,
+                                                     LocalDate start, LocalDate end, String creatorKeyword,
+                                                     int page, int size) {
         if (page < 0) throw BusinessException.invalid("page", "页码不能为负数");
         if (size < 1 || size > 100) throw BusinessException.invalid("size", "每页数量须为 1 至 100");
         LocalDate today = dates.today();
@@ -71,20 +76,24 @@ public class JournalReader {
         range(from, to);
 
         JournalRepository.Scope scope = access.scope(actor);
-        long total = journals.countSubordinates(scope, actor.id(), from, to);
+        String keyword = creatorKeyword == null || creatorKeyword.isBlank() ? null : creatorKeyword.strip();
+        long total = keyword == null ? journals.countSubordinates(scope, actor.id(), from, to)
+                : journals.countSubordinates(scope, actor.id(), from, to, keyword);
         long offset = (long) page * size;
         if (offset >= total) {
             return new PageResult<>(List.of(), page, size, total, true);
         }
-        List<JournalView> rows = journals.pageSubordinates(scope, actor.id(), from, to,
-                Math.toIntExact(offset), size);
+        List<JournalView> rows = keyword == null
+                ? journals.pageSubordinates(scope, actor.id(), from, to, Math.toIntExact(offset), size)
+                : journals.pageSubordinates(scope, actor.id(), from, to, keyword, Math.toIntExact(offset), size);
+        rows = tags.journals(rows);
         Map<Long, User> named = authors(rows);
         List<JournalScopeView> items = rows.stream()
                 .map(row -> new JournalScopeView(row.id(), row.content(), row.creatorId(),
                         named.containsKey(row.creatorId()) ? named.get(row.creatorId()).getRealName() : "",
                         named.containsKey(row.creatorId())
                                 ? named.get(row.creatorId()).getPosition().label() : "",
-                        row.date()))
+                        row.date(), row.tags()))
                 .toList();
         return new PageResult<>(items, page, size, total, ((long) page + 1) * size >= total);
     }

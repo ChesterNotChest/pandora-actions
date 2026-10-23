@@ -15,6 +15,7 @@ import java.time.LocalDate;
  * @param creatorName 创建人姓名
  * @param positionName 创建人职位名（中文）
  * @param date        业务日期
+ * @param tags        当前授权页批量装配的有序标签，无标签时为空列表
  */
 public record JournalScopeView(
         long id,
@@ -22,6 +23,7 @@ public record JournalScopeView(
         long creatorId,
         String creatorName,
         String positionName,
-        LocalDate date
+        LocalDate date,
+        java.util.List<TagView> tags
 ) {
 }

@@ -243,7 +243,7 @@
 - **THEN** 其中没有优先级，任务也不因任何优先级取值改变次序
 
 ### Requirement: 任务集合读取支持关键词过滤
-`GET /api/tasks` SHALL 接受可选 `keyword`，并继续接受重复 `status`、`page`（默认 0）与 `size`（默认 20，1–100）。`keyword` SHALL 先 trim；空串 SHALL 等价于不搜索。非空时 SHALL 作为一个关键词，对任务 name、detail 及有效关联人的 realName、username 做 OR 匹配；匹配 SHALL 大小写不敏感、按字面量子串处理，`%` 与 `_` SHALL NOT 作为通配符。关联人匹配 SHALL 仅包含未移除的关联及启用账号，SHALL NOT 导致任务重复或绕过任务可见范围。创建人 SHALL NOT 单独成为搜索字段。
+`GET /api/tasks` SHALL 接受可选 `keyword`，并继续接受重复 `status`、`page`（默认 0）与 `size`（默认 20，1–100）。`keyword` SHALL 先 trim；空串 SHALL 等价于不搜索。非空时 SHALL 作为一个关键词，对任务 name、detail 及有效关联人的 realName、username 做 OR 匹配，并包含「关联人扩展关键词匹配」的拼音、错字及电话结果；字面匹配 SHALL 大小写不敏感、按子串处理，`%` 与 `_` SHALL NOT 作为通配符。关联人匹配 SHALL 仅包含未移除的关联及启用账号，SHALL NOT 导致任务重复或绕过任务可见范围。创建人 SHALL NOT 单独成为搜索字段。
 
 #### Scenario: 关键词跨名称与详情 OR
 - **WHEN** 请求 `GET /api/tasks?keyword=alpha`
@@ -434,6 +434,13 @@
 
 - **WHEN** 请求 `GET /api/tasks` 不提供 `associatedOnly`
 - **THEN** 集合仍按既有「创建者 ∪ 有效关联人」与权限范围返回，不因本参数新增收窄
+
+### Requirement: 关联人扩展关键词匹配
+任务集合搜索 SHALL 在已有字面匹配上增加有效关联人姓名无声调全拼和首字母子串、姓名及账号最多一个 Unicode 字符插入/删除/替换、电话字面子串。错字匹配 SHALL 仅用于至少两个字符且只含文字数字的关键词；单字与 `%`、`_` 保持字面匹配。不搜索身份证、邮箱、生日、MBTI，创建人仅在同时是有效关联人时参与。扩展结果 SHALL 与授权、状态、日期共同过滤后计数分页，失效关联及停用账号不参与。
+
+#### Scenario: 扩展匹配不改变授权分页
+- **WHEN** 拼音、首字母、错字或电话命中有效关联人
+- **THEN** 只返回当前用户可查看且符合状态日期的任务，数据和 total 使用相同集合
 
 ## Related Specifications
 

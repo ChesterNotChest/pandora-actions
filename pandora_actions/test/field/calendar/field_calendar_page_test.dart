@@ -543,7 +543,9 @@ void main() {
       expect(markerRect.width, closeTo(column.width - 1, 2));
       expect(longBlock.left, closeTo(markerRect.left, 0.5));
       expect(shortBlock.left, closeTo(markerRect.left, 0.5));
-      expect(longBlock.height, greaterThanOrEqualTo(28));
+      expect(longBlock.height, closeTo(markerRect.height / 2, 0.5));
+      expect(longBlock.bottom, closeTo(markerRect.top, 0.5));
+      expect(markerRect.bottom, closeTo(shortBlock.top, 0.5));
       expect(shortBlock.height, greaterThanOrEqualTo(28));
 
       // 块内只显示任务名称；状态不进块内文字。

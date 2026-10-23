@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_sections.dart';
+import 'package:pandora_actions/field/features/annotations/tag_labels.dart';
 
 class FakeAnnotations implements AnnotationRepository {
   List<TargetComment> rows = [];
@@ -87,10 +88,28 @@ class _PendingAnnotations extends FakeAnnotations {
   }
 }
 
+Widget host(Widget child) => MaterialApp(
+  home: Scaffold(body: SingleChildScrollView(child: child)),
+);
+
 void main() {
-  Widget host(Widget child) => MaterialApp(
-    home: Scaffold(body: SingleChildScrollView(child: child)),
-  );
+  testWidgets('无标签只读日志显示暂无标签且没有编辑入口', (tester) async {
+    final repo = FakeAnnotations()..canEdit = false;
+    await tester.pumpWidget(
+      host(
+        TargetTagSection(
+          type: AnnotationTarget.journal,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('暂无标签'), findsOneWidget);
+    expect(find.text('选择标签'), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('超过旧2000上限的评论仍可正常发表', (tester) async {
     final repo = FakeAnnotations();
     await tester.pumpWidget(
@@ -239,9 +258,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('选择标签'), findsNothing);
-    final chips = tester.widgetList<InputChip>(find.byType(InputChip)).toList();
-    expect((chips[0].label as Text).data, 'B');
-    expect(chips.every((c) => c.onDeleted == null), isTrue);
+    final labels = tester
+        .widgetList<TagLabels>(find.byType(TagLabels))
+        .toList();
+    expect(labels.expand((label) => label.tags).map((tag) => tag.content), [
+      'B',
+      'A',
+    ]);
+    expect(find.byTooltip('移除标签 B'), findsNothing);
+    expect(find.byTooltip('移除标签 A'), findsNothing);
   });
   testWidgets('连续选择多标签，移除首个再添加时排在末尾', (tester) async {
     final repo = FakeAnnotations();
@@ -265,12 +290,17 @@ void main() {
     await choose('A');
     await choose('B');
     expect(repo.chosen.map((t) => t.id), [1, 2]);
-    tester.widget<InputChip>(find.byType(InputChip).first).onDeleted!();
+    await tester.tap(find.byTooltip('移除标签 A'));
     await tester.pumpAndSettle();
     expect(repo.chosen.map((t) => t.id), [2]);
     await choose('A');
-    final chips = tester.widgetList<InputChip>(find.byType(InputChip)).toList();
-    expect(chips.map((c) => (c.label as Text).data), ['B', 'A']);
+    final labels = tester
+        .widgetList<TagLabels>(find.byType(TagLabels))
+        .toList();
+    expect(labels.expand((label) => label.tags).map((tag) => tag.content), [
+      'B',
+      'A',
+    ]);
     expect(repo.writes, 0);
   });
 }

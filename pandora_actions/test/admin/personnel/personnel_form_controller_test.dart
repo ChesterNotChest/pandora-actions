@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_form_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import 'support/fake_personnel_repository.dart';
 
@@ -128,7 +129,9 @@ void main() {
       form.updatePhone(List<String>.filled(33, '1').join());
       form.updateIdCard('11010119900101123Y');
       form.updateEmail('lisi@');
-      form.updateBirthday(DateTime.now().add(const Duration(days: 1)));
+      form.updateBirthday(
+        BusinessTime.fromEnvironment().today().add(const Duration(days: 1)),
+      );
 
       expect(await form.submit(), isNull);
       expect(form.fieldError(PersonnelField.name), isNotNull);

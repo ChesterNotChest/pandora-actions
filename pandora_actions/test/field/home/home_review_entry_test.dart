@@ -80,7 +80,9 @@ void main() {
       'status',
       'page',
       'size',
+      'associatedOnly',
     }, reason: '首次列表只带待审核，不附带日期、本人、下属或创建人限制');
+    expect(list.url.queryParameters['associatedOnly'], 'false');
     expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
     for (final TaskStatus other in TaskStatus.values.where(
       (TaskStatus status) => status != TaskStatus.pendingReview,
@@ -240,7 +242,7 @@ void main() {
     await pumpFrames(tester, frames: 4);
     expect(find.byType(TaskOverviewPage), findsOneWidget);
     expect(find.text('待审核任务 71'), findsOneWidget);
-    expect(find.text('搜索任务名称、内容或关联人'), findsOneWidget);
+    expect(find.text('搜索任务、关联人姓名/账号/拼音/电话'), findsOneWidget);
     expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
 
     // 详情返回总表：总表按当前筛选重新读取，再返回首页时首页也重新探针。

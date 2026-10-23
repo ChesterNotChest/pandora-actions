@@ -4,6 +4,14 @@ enum AnnotationTarget { task, journal }
 
 class TagLabel {
   const TagLabel(this.id, this.content, this.hex);
+  @override
+  bool operator ==(Object other) =>
+      other is TagLabel &&
+      id == other.id &&
+      content == other.content &&
+      hex == other.hex;
+  @override
+  int get hashCode => Object.hash(id, content, hex);
   final int id;
   final String content;
   final String hex;

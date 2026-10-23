@@ -63,6 +63,11 @@
 - 结果：本次定向 Flutter 套件 202 项通过、0 失败、0 跳过；日志见 `E:/AI/pandora-actions/.cache/integrate-pr32-pr35-20261023/tag-targeted-flutter.log`。
 - 限制或尚未运行项：本台账不重复验证服务端 MySQL 事务窗口；最新 CI 未执行 MySQL 用例（`JournalMysqlTest` 报 `Tests run: 9, Skipped: 9`），不能由 backend 绿推导数据库验证。`JournalReadPage` 同时挂载修改入口与评论/标签区由代码路径保证，现有页面测试未注入评论/标签仓库做同屏断言，评论/标签行为由组件级测试覆盖。未运行全量 Flutter 套件。
 
+## PR #37 批量标签回归（2026-10-23）
+
+`journal_api_test.dart` 下级日志用例验证同页有/无标签均来自摘要，整页只发一次列表请求，不逐条读标签。
+执行结果见 `openspec/verification/2026-10-23-pr37-review-followup.md`，旧运行记录仅适用于历史版本。
+
 ## 2026-10-23 三日补写规则
 
 - 缺失日志允许补写今天、昨天、前天；历史列表页增加补写入口，按目标日期读取并保存。

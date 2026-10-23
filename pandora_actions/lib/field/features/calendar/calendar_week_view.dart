@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../annotations/tag_labels.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
 import 'calendar_controller.dart';
@@ -903,7 +904,10 @@ class _WeekTaskBlock extends StatelessWidget {
                           CalendarMetrics.weekLaneTitleFontSize,
                     ) *
                     (nameStyle.height ?? 1.25);
-                const double verticalPadding = 2;
+                final double verticalPadding = math.min(
+                  2,
+                  math.max(0, (constraints.maxHeight - lineHeight) / 2),
+                );
                 final int maxLines = lineHeight <= 0
                     ? 0
                     : ((constraints.maxHeight - verticalPadding * 2) /
@@ -1380,6 +1384,7 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
                           height: 1.3,
                         ),
                       ),
+                      TagLabels(tags: task.tags),
                       const SizedBox(height: 2),
                       Text(
                         '$range · ${task.statusLabel}',

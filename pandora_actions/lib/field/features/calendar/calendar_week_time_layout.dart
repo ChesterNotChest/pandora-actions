@@ -14,6 +14,8 @@
 /// * 初始滚动取本周裁剪后**源片段**的最早顶部，缺省 `07:00`。
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -646,11 +648,19 @@ class CalendarWeekTimeLayout {
         }
       }
 
-      for (final _BlockDraft draft in drafts) {
-        final _VisualSpan visual = _visualSpan(
-          _minutesOfMicros(draft.start),
-          _minutesOfMicros(draft.end),
-          minimum,
+      for (int index = 0; index < drafts.length; index++) {
+        final _BlockDraft draft = drafts[index];
+        final double start = _minutesOfMicros(draft.start);
+        final double end = _minutesOfMicros(draft.end);
+        final double nextStart = index + 1 < drafts.length
+            ? _minutesOfMicros(drafts[index + 1].start)
+            : WeekTimeLayout.minutesPerDay.toDouble();
+        // Keep the drawing and hit region inside the free space before the
+        // next real block. Minimum height must not obscure an adjacent task
+        // or aggregate; semantic time boundaries and +n counts stay intact.
+        final _VisualSpan visual = _VisualSpan(
+          start,
+          math.min(math.max(end, start + minimum), nextStart),
         );
         if (draft.isOverlap) {
           blocks.add(

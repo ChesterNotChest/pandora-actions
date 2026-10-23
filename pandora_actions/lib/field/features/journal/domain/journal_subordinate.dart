@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../annotations/annotation_repository.dart';
+
 /// 下级日志列表的一条记录。
 ///
 /// 与本人历史摘要的区别只在多出创建人姓名与职位名：这张列表要让人分清
@@ -9,7 +11,9 @@ import 'package:flutter/foundation.dart';
 /// 的响应映射到这里。
 @immutable
 class SubordinateJournalSummary {
+  final List<TagLabel> tags;
   const SubordinateJournalSummary({
+    this.tags = const [],
     required this.id,
     required this.businessDate,
     required this.creatorName,

@@ -1177,6 +1177,7 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param start
   ///@param end
+  ///@param creatorKeyword
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultJournalScopeView>>
@@ -1184,6 +1185,7 @@ abstract class Openapi extends ChopperService {
     String? authorization,
     String? start,
     String? end,
+    String? creatorKeyword,
     int? page,
     int? size,
   }) {
@@ -1196,6 +1198,7 @@ abstract class Openapi extends ChopperService {
       authorization: authorization?.toString(),
       start: start,
       end: end,
+      creatorKeyword: creatorKeyword,
       page: page,
       size: size,
     );
@@ -1205,6 +1208,7 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param start
   ///@param end
+  ///@param creatorKeyword
   ///@param page
   ///@param size
   @GET(path: '/api/journals/subordinates')
@@ -1213,6 +1217,7 @@ abstract class Openapi extends ChopperService {
     @Header('Authorization') String? authorization,
     @Query('start') String? start,
     @Query('end') String? end,
+    @Query('creatorKeyword') String? creatorKeyword,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -7885,6 +7890,7 @@ class JournalScopeView {
     this.date,
     this.id,
     this.positionName,
+    this.tags,
   });
 
   factory JournalScopeView.fromJson(Map<String, dynamic> json) =>
@@ -7905,6 +7911,8 @@ class JournalScopeView {
   final int? id;
   @JsonKey(name: 'positionName')
   final String? positionName;
+  @JsonKey(name: 'tags', defaultValue: <TagView>[])
+  final List<TagView>? tags;
   static const fromJsonFactory = _$JournalScopeViewFromJson;
 
   @override
@@ -7934,7 +7942,9 @@ class JournalScopeView {
                 const DeepCollectionEquality().equals(
                   other.positionName,
                   positionName,
-                )));
+                )) &&
+            (identical(other.tags, tags) ||
+                const DeepCollectionEquality().equals(other.tags, tags)));
   }
 
   @override
@@ -7948,6 +7958,7 @@ class JournalScopeView {
       const DeepCollectionEquality().hash(date) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(positionName) ^
+      const DeepCollectionEquality().hash(tags) ^
       runtimeType.hashCode;
 }
 
@@ -7959,6 +7970,7 @@ extension $JournalScopeViewExtension on JournalScopeView {
     DateTime? date,
     int? id,
     String? positionName,
+    List<TagView>? tags,
   }) {
     return JournalScopeView(
       content: content ?? this.content,
@@ -7967,6 +7979,7 @@ extension $JournalScopeViewExtension on JournalScopeView {
       date: date ?? this.date,
       id: id ?? this.id,
       positionName: positionName ?? this.positionName,
+      tags: tags ?? this.tags,
     );
   }
 
@@ -7977,6 +7990,7 @@ extension $JournalScopeViewExtension on JournalScopeView {
     Wrapped<DateTime?>? date,
     Wrapped<int?>? id,
     Wrapped<String?>? positionName,
+    Wrapped<List<TagView>?>? tags,
   }) {
     return JournalScopeView(
       content: (content != null ? content.value : this.content),
@@ -7987,6 +8001,7 @@ extension $JournalScopeViewExtension on JournalScopeView {
       positionName: (positionName != null
           ? positionName.value
           : this.positionName),
+      tags: (tags != null ? tags.value : this.tags),
     );
   }
 }

@@ -523,8 +523,8 @@ void main() {
         );
         expect(
           hourHeight / textScale,
-          closeTo(72, 0.01),
-          reason: '一小时泳道纵向高度采用设计值 72dp，随 textScaler 缩放',
+          closeTo(36, 0.01),
+          reason: '一小时泳道纵向高度采用设计值 36dp，随 textScaler 缩放',
         );
         await disposeCalendarPage(tester);
       }

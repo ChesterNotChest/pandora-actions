@@ -29,6 +29,7 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
           authorization: authorization,
           page: page,
           size: 20,
+          associatedOnly: false,
           keyword: keyword == null || keyword.trim().isEmpty
               ? null
               : keyword.trim(),
@@ -164,6 +165,7 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                 detailError = failure.userMessage;
               }
               return OverviewTask(
+                tags: FieldApiMapping.tagLabels(item.tags),
                 id: id,
                 name: detail?.name ?? item.name ?? '',
                 status: detail?.status ?? status,

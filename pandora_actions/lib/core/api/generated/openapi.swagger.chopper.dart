@@ -988,6 +988,7 @@ final class _$Openapi extends Openapi {
     String? authorization,
     String? start,
     String? end,
+    String? creatorKeyword,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1005,6 +1006,7 @@ final class _$Openapi extends Openapi {
     final Map<String, dynamic> $params = <String, dynamic>{
       'start': start,
       'end': end,
+      'creatorKeyword': creatorKeyword,
       'page': page,
       'size': size,
     };

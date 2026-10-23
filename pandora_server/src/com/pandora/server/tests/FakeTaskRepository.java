@@ -139,6 +139,17 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public List<com.pandora.server.requests.TaskSearchPerson> findSearchPeople() { return List.of(); }
+
+    @Override
+    public Page<TaskListRow> findSummaryRowsWithPeopleFiltered(Collection<TaskStatus> statuses,
+            TaskStatus firstStatus, String keyword, Collection<Long> searchUserIds,
+            Instant rangeStart, Instant rangeEnd, boolean unrestricted, Collection<Long> creatorIds,
+            Collection<Long> associatedUserIds, boolean associatedOnly, Long actorId, Pageable pageable) {
+        throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
+    }
+
+    @Override
     public Page<TaskListRow> findSummaryRowsFiltered(Collection<TaskStatus> statuses,
                                             TaskStatus firstStatus,
                                             String keyword,

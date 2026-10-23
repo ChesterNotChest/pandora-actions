@@ -41,6 +41,15 @@ jobs:
     name: backend
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      PANDORA_MYSQL_TEST: 'true'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: pandora_test
+      TEST_DB_NAME: pandora_test
+      TEST_MIGRATION_DB_NAME: pandora_test_case_migration
+      DB_USER: root
+      DB_PASSWORD: ''
     # 仓储查询测试要执行真实 SQL 并读 Flyway 迁移后的表结构，故准备独立测试库；
     # 库名与 OrganizationSummaryQueryTest 的默认值一致，不复用开发库或契约库。
     services:

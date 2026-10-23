@@ -39,7 +39,7 @@ public class JournalWriter {
     }
     private void requireEditable(LocalDate date) {
         LocalDate today = dates.today();
-        if (date.isAfter(today) || date.isBefore(today.minusDays(2))) throw BusinessException.conflict();
+        if (!JournalAccess.withinEditWindow(date, today)) throw BusinessException.conflict();
     }
     private static void validate(String content, LocalDate date) {
         if (content == null || content.isBlank()) throw BusinessException.invalid("content", "原文不能为空");

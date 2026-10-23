@@ -14,6 +14,36 @@ import 'calendar_test_support.dart';
 /// * 同一长任务可被多个不连续冲突段切开，中间普通块保留；
 /// * 端点、最小矩形、零时长与全天不伪造冲突计数。
 void main() {
+  test('adjacentHalfHourBlocks_doNotOverlapVisualOrHitRegions', () {
+    final DateTime day = DateTime.utc(2026, 9, 14);
+    final WeekTimeLayout result = CalendarWeekTimeLayout.compute(
+      weekStart: day,
+      minVisibleMinutes: 50,
+      tasks: [
+        calendarTask(
+          'a',
+          'A',
+          DateTime.utc(2026, 9, 14, 9),
+          end: DateTime.utc(2026, 9, 14, 9, 30),
+        ),
+        calendarTask(
+          'b',
+          'B',
+          DateTime.utc(2026, 9, 14, 9, 30),
+          end: DateTime.utc(2026, 9, 14, 10),
+        ),
+      ],
+    );
+    expect(result.overlapBlocks, isEmpty);
+    expect(result.blocks, hasLength(2));
+    expect(result.blocks.first.visualEndMinute, 570);
+    expect(
+      result.blocks.first.visualEndMinute,
+      lessThanOrEqualTo(result.blocks.last.visualStartMinute),
+    );
+    expect(result.blocks.first.startMinute, 540);
+    expect(result.blocks.last.startMinute, 570);
+  });
   final DateTime monday = DateTime.utc(2026, 9, 14);
   final DateTime tuesday = DateTime.utc(2026, 9, 15);
   final DateTime wednesday = DateTime.utc(2026, 9, 16);

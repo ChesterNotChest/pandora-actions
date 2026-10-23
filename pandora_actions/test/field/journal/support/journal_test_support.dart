@@ -205,6 +205,8 @@ class FakeJournalRepository implements JournalRepository {
   int todayLoadCount = 0;
   int saveCount = 0;
   int historyCallCount = 0;
+  final subordinateFilters =
+      <({String? creatorKeyword, DateTime? start, DateTime? end})>[];
   int subordinateCallCount = 0;
   int readCount = 0;
   int taskCallCount = 0;
@@ -284,21 +286,41 @@ class FakeJournalRepository implements JournalRepository {
   Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
     required int offset,
     required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
   }) async {
     subordinateCallCount++;
+    subordinateFilters.add((
+      creatorKeyword: creatorKeyword,
+      start: start,
+      end: end,
+    ));
     subordinateOffsets.add(offset);
     if (subordinateDelay > Duration.zero) {
       await Future<void>.delayed(subordinateDelay);
     }
     if (subordinateFailure != null) throw subordinateFailure!;
-    final int end = math.min(offset + limit, _subordinates.length);
-    final List<SubordinateJournalSummary> items = offset >= _subordinates.length
+    DateTime day(DateTime value) =>
+        DateTime.utc(value.year, value.month, value.day);
+    final keyword = creatorKeyword?.trim().toLowerCase() ?? '';
+    final filtered = _subordinates
+        .where(
+          (row) =>
+              (keyword.isEmpty ||
+                  row.creatorName.toLowerCase().contains(keyword)) &&
+              (start == null || !day(row.businessDate).isBefore(day(start))) &&
+              (end == null || !day(row.businessDate).isAfter(day(end))),
+        )
+        .toList();
+    final int pageEnd = math.min(offset + limit, filtered.length);
+    final List<SubordinateJournalSummary> items = offset >= filtered.length
         ? <SubordinateJournalSummary>[]
-        : _subordinates.sublist(offset, end);
+        : filtered.sublist(offset, pageEnd);
     return JournalPage<SubordinateJournalSummary>(
       items: items,
-      hasMore: end < _subordinates.length,
-      total: _subordinates.length,
+      hasMore: pageEnd < filtered.length,
+      total: filtered.length,
     );
   }
 

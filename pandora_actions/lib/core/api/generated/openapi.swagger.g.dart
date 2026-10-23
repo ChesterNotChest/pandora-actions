@@ -1209,6 +1209,11 @@ JournalScopeView _$JournalScopeViewFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['date'] as String),
       id: (json['id'] as num?)?.toInt(),
       positionName: json['positionName'] as String?,
+      tags:
+          (json['tags'] as List<dynamic>?)
+              ?.map((e) => TagView.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
     );
 
 Map<String, dynamic> _$JournalScopeViewToJson(JournalScopeView instance) =>
@@ -1219,6 +1224,7 @@ Map<String, dynamic> _$JournalScopeViewToJson(JournalScopeView instance) =>
       'date': _dateToJson(instance.date),
       'id': instance.id,
       'positionName': instance.positionName,
+      'tags': instance.tags?.map((e) => e.toJson()).toList(),
     };
 
 JournalView _$JournalViewFromJson(Map<String, dynamic> json) => JournalView(

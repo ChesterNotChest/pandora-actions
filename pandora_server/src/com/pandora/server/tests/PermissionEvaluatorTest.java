@@ -93,7 +93,7 @@ class PermissionEvaluatorTest {
     @Test
     void adminAdmissionAndCompanyConfigurationAreDistinct() {
         for (Role role : Role.values()) {
-            assertThat(PermissionEvaluator.canEnterAdmin(role)).isEqualTo(role != Role.EMPLOYEE);
+            assertThat(PermissionEvaluator.canEnterAdmin(role)).isTrue();
             assertThat(PermissionEvaluator.canConfigureCompanyTasks(role))
                     .isEqualTo(role == Role.ADMIN || role == Role.FOUNDER);
         }

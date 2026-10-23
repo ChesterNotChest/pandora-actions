@@ -128,12 +128,18 @@ class JournalApiRepository
   Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
     required int offset,
     required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
   }) async {
     try {
       final int pageIndex = FieldApiMapping.pageOfOffset(offset, limit);
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiJournalsSubordinatesGet(
           authorization: authorization,
+          creatorKeyword: creatorKeyword,
+          start: start == null ? null : time.dateToApi(start),
+          end: end == null ? null : time.dateToApi(end),
           page: pageIndex,
           size: limit,
         ),
@@ -307,6 +313,7 @@ class JournalApiRepository
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     final String preview = decoded.body;
     return JournalSummary(
+      tags: FieldApiMapping.tagLabels(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'journal.id'),
       businessDate: time.parseDate(date, field: 'journals[].date'),
       preview: preview,
@@ -323,6 +330,7 @@ class JournalApiRepository
     }
     final JournalDraft decoded = JournalContentCodec.decode(raw.content ?? '');
     return SubordinateJournalSummary(
+      tags: FieldApiMapping.tagLabels(raw.tags),
       id: FieldApiMapping.idOf(raw.id, 'journals/subordinates[].id'),
       businessDate: time.parseDate(date, field: 'journals/subordinates[].date'),
       creatorName: raw.creatorName ?? '',

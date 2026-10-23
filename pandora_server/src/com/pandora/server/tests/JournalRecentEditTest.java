@@ -29,7 +29,7 @@ class JournalRecentEditTest {
             LocalDate day = today.minusDays(age);
             Journal journal = spy(new Journal("原文", 1, day));
             when(journal.getId()).thenReturn(100L + age);
-                when(journals.lockOrCreate(1, day, "修改")).thenReturn(journal);
+            when(journals.lockOrCreate(1, day, "修改")).thenReturn(journal);
             var saved = writer.save(owner, 1, day, "修改");
             assertEquals(100L + age, saved.id());
             assertEquals(day, saved.date());

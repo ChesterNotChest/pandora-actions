@@ -43,7 +43,7 @@
 | 周视图使用七列日期泳道与二十四小时时间轴 | 时间轴不画满横向小时格线 | 已覆盖 | [calendar_week_reference_visual_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart)::weekReference_noHourGridLines_leaveCleanSwimlanes | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图使用七列日期泳道与二十四小时时间轴 | 空周仍保留泳道与刻度 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_emptyWeek_keepsGrid | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图使用七列日期泳道与二十四小时时间轴 | 纵向滚动不翻周 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_verticalScrollDoesNotChangeWeek | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 周视图使用七列日期泳道与二十四小时时间轴 | 小时泳道高度按可读性增大 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::外观参数：小时跨度 72，泳道与全天标题字号 12 | 491e2be 实际 72/12 外观用例 pass；历史聚焦运行见下；最终整合全量 2479 通过。 |
+| 周视图使用七列日期泳道与二十四小时时间轴 | 小时泳道高度为 36dp | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::外观参数：小时跨度 36，泳道与全天标题字号 12 | 当前为 36dp/h、12sp；最终验证见下方 PR #37 审阅收尾。 |
 | 周视图以固定全天区承载连续整日片段 | 首末不足整日与中间整日互斥分区 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_allDay_partialAndFullDaysAreMutuallyExclusive<br>[calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_allDayBand_connectsFullDays_andKeepsBoundaryDaysInLanes | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图以固定全天区承载连续整日片段 | 连续整日跨列连接 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_allDay_connectsConsecutiveDaysIntoOneBar<br>[calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_allDayBand_connectsFullDays_andKeepsBoundaryDaysInLanes | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图以固定全天区承载连续整日片段 | 两行容量在后续日期恢复 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_allDay_capacityRecoversWhenEarlierRunsEnd<br>[calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_allDayBand_fillsVacatedRowsAndKeepsRecoveredBarClickable<br>[calendar_week_reference_visual_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart)::weekReference_capture_allDayCapacityRecovery | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
@@ -52,7 +52,7 @@
 | 周视图以固定全天区承载连续整日片段 | 全天区与 +N 不随泳道滚动 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_allDayBand_staysFixedWhileTimelineScrolls<br>::weekGrid_allDayBand_hiddenRunAndCountStayFixedOnScroll | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图以固定全天区承载连续整日片段 | 无整日片段不占高 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_withoutFullDay_hasNoAllDayBand | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图以固定全天区承载连续整日片段 | UTC 时刻按业务日判断整日覆盖 | 已覆盖 | [calendar_api_test.dart](../../../pandora_actions/test/api_field/calendar_api_test.dart)::calendarApi_utcFullDaysUseBusinessDayAllDayPartition | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 周视图初始滚动取本周可见片段 | 默认定位到 07:00 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_initialScroll_defaultsTo0700 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 周视图初始滚动取本周可见片段 | 默认定位到 07:00 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_initialScroll_defaultsTo0700_whenRangeIsSufficient | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图初始滚动取本周可见片段 | 更早任务进入初始视口 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_initialScroll_usesVisibleSegment | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图初始滚动取本周可见片段 | 跨周任务按本周裁剪后的片段定位 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_initialScroll_clipsCrossWeekTask | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图初始滚动取本周可见片段 | 只有全天片段时不改变初始位置 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_allDay_ignoredByInitialScroll | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
@@ -84,7 +84,7 @@
 
 - 主 spec SHA256：`5c1b64d1e5eef3f450c0d02a57bf5cc9d64a84415369b2d7eaa0fa37e50c9114`
 - 版本/证据：calendar worktree commit `491e2be`（14 Dart/test 文件）；`flutter test --no-pub test/field/calendar` **251 通过 / 0 失败（当时聚焦版本；最终整合全量结果见末节）**，overlap 定向 **33 通过**，calendar API **17 通过**；报告 `.cache/fix-week-overlap-markers-report.md`。
-- 既有周视图/跨天/名称行已按 72dp/12sp/全宽模型修正并通过；不再沿用旧 84/并排断言。
+- 历史版本曾按 72dp/12sp/全宽模型修正并通过；当前为 36dp，结果见 PR #37 审阅收尾；不再沿用旧 84/并排断言。
 - 旧历史 SHA256 只适用于当时版本，不能作为本轮通过证据。
 
 | Requirement | Scenario | 状态 | 测试位置与 nodeid | 证据/限制 |
@@ -200,6 +200,18 @@
 - 受测源码：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`，包含本能力；此后文档提交不改变 Dart 树。
 - 完整前端：`flutter test --no-pub -r expanded`，2479 通过、0 失败、0 跳过；`flutter analyze --no-pub` 无问题；受影响 38 个 Dart 文件格式检查 0 changed。
 - 前述聚焦计数/历史 SHA 仅适用于各自标注的运行；最终范围与限制见 [verify.md](../../changes/fix-calendar-overlap-and-navigation/verify.md)。
+
+## PR #37 审阅收尾（2026-10-23）
+
+| 场景 | 具名测试 | 断言 |
+|---|---|---|
+| 相邻半小时短任务 | calendar_week_overlap_layout_test.dart::adjacentHalfHourBlocks_doNotOverlapVisualOrHitRegions | 真实时间不变；绘制及命中边界不相交，无虚假 +n |
+| 相邻半小时任务渲染与点击 | calendar_week_grid_test.dart::weekGrid_adjacentHalfHours_areVisibleAndIndependentlyClickable | 390×844 下矩形不覆盖，分别点击打开对应 id |
+| 滚动范围足够时精确 07:00 | calendar_week_grid_test.dart::weekGrid_initialScroll_defaultsTo0700_whenRangeIsSufficient | 先断言范围足够，再断言偏移精确等于 7×小时高度 |
+| 滚动范围不足时夹取 | calendar_week_grid_test.dart::weekGrid_initialScroll_clampsWhenRangeIsInsufficient | 先断言范围不足，再断言最大合法偏移 |
+
+- 当前主 spec SHA256：`16b22cb811eac73b9f08ce335fb710f76c3022296f014297a387583632f40af4`。
+- 本轮执行结果见 `openspec/verification/2026-10-23-pr37-review-followup.md`；先前运行记录仅代表对应历史版本。
 
 ## 2026-10-23 本人创建且关联的任务
 

@@ -129,7 +129,7 @@ class AnnotationMysqlTest {
         var owner = users.create(Role.ADMIN);
         var founder = users.create(Role.FOUNDER);
         long id = journal(owner);
-        jdbc.update("update journal set business_date=? where id=?", dates.today().minusDays(1), id);
+        jdbc.update("update journal set business_date=? where id=?", dates.today().minusDays(3), id);
         comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "历史可讨论"));
         var tag = tag(founder, "历史");
         code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
@@ -141,6 +141,41 @@ class AnnotationMysqlTest {
         comments.create(owner, new CommentWrite(TargetType.TASK, task, "终态仍可讨论"));
         code(409, () -> tags.mark(owner, TargetType.TASK, task, tag.tagId(), true));
         assertFalse(tags.editable(owner, TargetType.TASK, task));
+    }
+    @Test void recentJournalTagsFollowTheSameEditWindowAsContent() {
+        var owner = users.create(Role.ADMIN);
+        var founder = users.create(Role.FOUNDER);
+        long id = journal(owner);
+        var tag = tag(founder, "窗口一致");
+        for (int age = 0; age <= 2; age++) {
+            jdbc.update("update journal set business_date=? where id=?", dates.today().minusDays(age), id);
+            assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
+            assertEquals(1, tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true).size());
+            assertTrue(tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false).isEmpty());
+        }
+        for (LocalDate date : List.of(dates.today().minusDays(3), dates.today().plusDays(1))) {
+            jdbc.update("update journal set business_date=? where id=?", date, id);
+            assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
+            code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
+            assertTrue(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
+        }
+    }
+    @Test void viewPermissionNeverGrantsTagWritesOrBreaksEditableReads() {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        var leader = users.create(Role.TEAM_LEAD);
+        long journal = journal(owner);
+        var tag = tag(founder, "只读权限");
+        assertTrue(tags.selected(founder, TargetType.JOURNAL, journal).isEmpty());
+        assertFalse(tags.editable(founder, TargetType.JOURNAL, journal));
+        code(403, () -> tags.mark(founder, TargetType.JOURNAL, journal, tag.tagId(), true));
+        assertTrue(tags.selected(founder, TargetType.JOURNAL, journal).isEmpty());
+        long task = tasks.create(owner.id(), TaskFixture.createRequest("可看不可改", "正文",
+                LocalDateTime.of(2026,10,1,0,0), LocalDateTime.of(2026,11,1,0,0), List.of())).task().id();
+        assertTrue(tags.selected(leader, TargetType.TASK, task).isEmpty());
+        assertFalse(tags.editable(leader, TargetType.TASK, task));
+        code(403, () -> tags.mark(leader, TargetType.TASK, task, tag.tagId(), true));
+        code(403, () -> tags.mark(leader, TargetType.TASK, task, tag.tagId(), false));
     }
     @Test void definitionsAreFounderOnlyAndValidated() {
         var founder = users.create(Role.FOUNDER);
@@ -250,6 +285,41 @@ class AnnotationMysqlTest {
         org.mockito.Mockito.verify(tagRepository,org.mockito.Mockito.times(1)).forTargets(
                 org.mockito.ArgumentMatchers.eq(TargetType.TASK),
                 org.mockito.ArgumentMatchers.argThat(actual -> actual.size()==3 && actual.containsAll(ids)));
+    }
+    @Test void subordinateJournalTagsAreBatchedAndFailuresRemainVisible() {
+        var reader = users.create(Role.ADMIN); var founder = users.create(Role.FOUNDER);
+        var label = tag(founder, "下级批量");
+        String keyword = "sub-batch-" + UUID.randomUUID();
+        List<Long> ids = new ArrayList<>();
+        List<Long> authorIds = new ArrayList<>();
+        try {
+            for (int i = 0; i < 3; i++) {
+                var owner = users.create(Role.EMPLOYEE);
+                authorIds.add(owner.id());
+                jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name)"
+                        + " values (?,?,'fixture',?,'员工')", owner.id(), "batch" + owner.id(), keyword + i);
+                long id = journal(owner); ids.add(id);
+                if (i != 2) tags.mark(owner, TargetType.JOURNAL, id, label.tagId(), true);
+            }
+            org.mockito.Mockito.clearInvocations(tagRepository);
+            var page = journals.subordinates(reader, dates.today(), dates.today(), keyword, 0, 20);
+            assertEquals(3, page.items().size());
+            assertEquals(2, page.items().stream().filter(row -> row.tags().equals(List.of(label))).count());
+            assertEquals(1, page.items().stream().filter(row -> row.tags().isEmpty()).count());
+            org.mockito.Mockito.verify(tagRepository, org.mockito.Mockito.times(1)).forTargets(
+                    org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
+                    org.mockito.ArgumentMatchers.argThat(actual -> actual.size() == 3 && actual.containsAll(ids)));
+            org.mockito.Mockito.clearInvocations(tagRepository);
+            assertTrue(journals.subordinates(reader, dates.today(), dates.today(), keyword, 10, 20).items().isEmpty());
+            org.mockito.Mockito.verifyNoInteractions(tagRepository);
+            org.mockito.Mockito.doThrow(new org.springframework.dao.DataAccessResourceFailureException("batch unavailable"))
+                    .when(tagRepository).forTargets(org.mockito.ArgumentMatchers.eq(TargetType.JOURNAL),
+                            org.mockito.ArgumentMatchers.anyList());
+            assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,
+                    () -> journals.subordinates(reader, dates.today(), dates.today(), keyword, 0, 20));
+        } finally {
+            for (long id : authorIds) jdbc.update("delete from app_user where user_id=?", id);
+        }
     }
     @Test void deletingTagSerializesWithWaitingAttach() throws Exception {
         var founder = users.create(Role.FOUNDER); var owner = users.create(Role.EMPLOYEE);

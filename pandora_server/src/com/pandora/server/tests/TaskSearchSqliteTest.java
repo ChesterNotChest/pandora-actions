@@ -78,6 +78,40 @@ class TaskSearchSqliteTest {
     private TaskRepository repository;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
+    @Test void expandedPeopleSearchUsesTheSamePermissionStatusDateAndPageSet() {
+        jdbc.execute("ALTER TABLE app_user ADD COLUMN phone TEXT");
+        save("一", "正文", TaskStatus.IN_PROGRESS, at(1), at(2));
+        save("二", "正文", TaskStatus.IN_PROGRESS, at(2), at(3));
+        save("三", "正文", TaskStatus.CLOSED, at(1), at(3));
+        jdbc.update("INSERT INTO app_user VALUES (9,'顾言','guyanwork','ENABLED','13812345678')");
+        jdbc.update("INSERT INTO task_user(task_id,user_id,disabled) SELECT id,9,0 FROM task");
+        var matching = repository.findSearchPeople().stream()
+                .filter(p -> com.pandora.server.services.TaskKeywordMatcher.matches(p, "gy"))
+                .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
+        assertEquals(List.of(9L), matching);
+        var first = repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3), true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 1));
+        var second = repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3), true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(1, 1));
+        assertEquals(2, first.getTotalElements());
+        assertFalse(first.isLast()); assertTrue(second.isLast());
+        assertFalse(first.getContent().get(0).id().equals(second.getContent().get(0).id()));
+        assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, null, null, false, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+        assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(10), at(11), true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+        jdbc.update("UPDATE app_user SET status='DISABLED'");
+        assertTrue(repository.findSearchPeople().isEmpty());
+        // Even stale candidate ids cannot bypass the query's active-user predicate.
+        assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
+                TaskStatus.IN_PROGRESS, "gy", matching, null, null, true, List.of(-1L), List.of(-1L),
+                false, -1L, PageRequest.of(0, 20)).getTotalElements());
+    }
+
     @Test
     @DisplayName("关联人姓名账号模糊匹配，排除无效关系及停用人员，计数和分页一致")
     void keywordMatchesActiveAssignees() {

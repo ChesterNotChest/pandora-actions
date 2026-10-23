@@ -15,6 +15,26 @@ import 'support.dart';
 DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 
 void main() {
+  test('下级日志人员和日期筛选使用服务端参数而非当前页过滤', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/journals/subordinates');
+      expect(request.url.queryParameters['creatorKeyword'], '张三');
+      expect(request.url.queryParameters['start'], '2026-10-01');
+      expect(request.url.queryParameters['end'], '2026-10-23');
+      expect(request.url.queryParameters['page'], '1');
+      return jsonResponse({'items': [], 'total': 0, 'last': true});
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    await JournalApiRepository(api, clock: fixedClock).listSubordinateJournals(
+      offset: 20,
+      limit: 20,
+      creatorKeyword: '张三',
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 23),
+    );
+  });
+
   test('补写按指定日期读取和保存，不替换成今天', () async {
     final date = DateTime.utc(2026, 10, 16);
     final harness = FieldApiTestHarness((request) async {
@@ -375,6 +395,9 @@ void main() {
             'content': '下属原文',
             'creatorId': 12,
             'creatorName': '张三',
+            'tags': [
+              {'tagId': 9, 'content': '跟进', 'colorTagHex': '#112233'},
+            ],
             'positionName': '员工',
             'date': '2026-10-17',
           },
@@ -415,8 +438,12 @@ void main() {
     // 职位缺失时只显示姓名，不补占位符。
     expect(page.items.last.authorLabel, '李四');
     expect(
-      harness.requests.single.headers['Authorization'],
+      harness.requests.first.headers['Authorization'],
       'Bearer test-token',
     );
+    expect(page.items.first.tags.single.content, '跟进');
+    expect(page.items.first.tags.single.hex, '#112233');
+    expect(page.items.last.tags, isEmpty);
+    expect(harness.requests, hasLength(1));
   });
 }

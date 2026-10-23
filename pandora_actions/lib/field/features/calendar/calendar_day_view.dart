@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../annotations/tag_labels.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
 import 'calendar_controller.dart';
@@ -309,6 +310,7 @@ class _DayTaskCard extends StatelessWidget {
                     ],
                   ),
                 const SizedBox(height: AppSpace.xs),
+                TagLabels(tags: task.tags),
                 Text('开始 ${AppDate.day(task.startDay)}', style: text.dense),
                 const SizedBox(height: 2),
                 Text('截止 ${AppDate.day(task.endDay)}', style: text.dense),
