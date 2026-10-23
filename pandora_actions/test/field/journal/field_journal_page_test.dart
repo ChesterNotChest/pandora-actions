@@ -236,7 +236,9 @@ void main() {
       expect(find.text('正文'), findsOneWidget);
     });
 
-    testWidgets('页眉仍是共享 PageHeader：只有当天日期，不放刷新入口，也不放「个人十大任务」入口', (tester) async {
+    testWidgets('页眉仍是共享 PageHeader：只有当天日期，不放刷新入口，也不放「个人十大任务」入口', (
+      tester,
+    ) async {
       final JournalFaceController face = JournalFaceController();
       addTearDown(face.dispose);
       await pumpJournalScopedPage(
@@ -260,11 +262,7 @@ void main() {
         findsNothing,
         reason: '「个人十大任务」入口只在视图页眉',
       );
-      expect(
-        find.byTooltip('个人十大任务'),
-        findsNothing,
-        reason: '页眉里没有该入口的提示或命中区',
-      );
+      expect(find.byTooltip('个人十大任务'), findsNothing, reason: '页眉里没有该入口的提示或命中区');
       final Rect dateRect = tester.getRect(date);
       expect(dateRect.top, greaterThanOrEqualTo(tester.getRect(header).top));
       expect(dateRect.bottom, lessThanOrEqualTo(tester.getRect(header).bottom));

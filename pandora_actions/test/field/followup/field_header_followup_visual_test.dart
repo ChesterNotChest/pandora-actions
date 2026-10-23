@@ -91,7 +91,9 @@ void main() {
         debugPrint('FIELD_HEADER_AUDIT $path');
       });
 
-      testWidgets('日志 $token：日期在真实页眉且不溢出，不放「个人十大任务」入口', (WidgetTester tester) async {
+      testWidgets('日志 $token：日期在真实页眉且不溢出，不放「个人十大任务」入口', (
+        WidgetTester tester,
+      ) async {
         await _pumpJournalAudit(
           tester,
           viewport: viewport,
@@ -120,10 +122,7 @@ void main() {
         final Finder date = find.byKey(const Key('journal-header-date'));
         expect(find.descendant(of: header, matching: date), findsOneWidget);
         expect(
-          find.descendant(
-            of: header,
-            matching: find.byTooltip('切换到个人十大任务'),
-          ),
+          find.descendant(of: header, matching: find.byTooltip('切换到个人十大任务')),
           findsNothing,
           reason: '入口在视图页眉，日志页眉不再提供',
         );
