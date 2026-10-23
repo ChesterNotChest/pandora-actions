@@ -258,9 +258,7 @@ class ProfileOverviewSection extends StatelessWidget {
           ProfileActionRow(
             glyph: PaperGlyph.edit,
             label: '标签管理',
-            onTap: () => Navigator.of(context, rootNavigator: true).push<void>(
-              MaterialPageRoute(builder: (_) => const TagManagementPage()),
-            ),
+            onTap: () => openTagManagement(context),
           ),
         ],
       ],

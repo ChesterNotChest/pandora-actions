@@ -71,6 +71,31 @@ void main() {
       child: TagManagementPage(repository: repo),
     ),
   );
+
+  /// 与「我的」页相同：从作用域内的按钮打开根 Navigator 原生路由。
+  Widget launchHost(String role) => MaterialApp(
+    home: FieldPageDependenciesScope(
+      dependencies: FieldPageDependencies(
+        session: AuthSession(
+          endpoint: ClientEndpoint.field,
+          token: 'test',
+          issuedAt: DateTime.utc(2026),
+          user: SessionUser(
+            id: '1',
+            username: 'me',
+            displayName: '本人',
+            positionName: role,
+          ),
+        ),
+      ),
+      child: Builder(
+        builder: (BuildContext context) => TextButton(
+          onPressed: () => openTagManagement(context),
+          child: const Text('打开标签管理'),
+        ),
+      ),
+    ),
+  );
   testWidgets('创始人在App创建任意HEX标签并可编辑', (tester) async {
     final repo = _ManagedAnnotations();
     await tester.pumpWidget(host(repo, '创始人'));
@@ -315,5 +340,19 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(repo.definitions.last.hex, '#112233');
+  });
+  testWidgets('根 Navigator 打开标签管理仍保留创始人依赖，不误报无权限', (tester) async {
+    await tester.pumpWidget(launchHost('创始人'));
+    await tester.tap(find.text('打开标签管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('当前账号不能管理标签。'), findsNothing);
+    expect(find.text('标签服务暂不可用。'), findsOneWidget);
+  });
+  testWidgets('根 Navigator 打开标签管理不扩大权限：管理员仍被拒绝', (tester) async {
+    await tester.pumpWidget(launchHost('管理员'));
+    await tester.tap(find.text('打开标签管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('当前账号不能管理标签。'), findsOneWidget);
+    expect(find.text('新建标签'), findsNothing);
   });
 }

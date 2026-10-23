@@ -11,6 +11,23 @@ import 'tag_colors.dart';
 bool isTagFounder(String? position) =>
     position == 'FOUNDER' || position == '创始人';
 
+/// 打开标签管理页。
+///
+/// 根 Navigator 的原生路由位于 FieldApp 的 [FieldPageDependenciesScope]
+/// 之外。这里在 push 前捕获当前依赖并显式包住路由，否则页面读不到会话职位，
+/// 创始人也会被误判成「不能管理标签」。
+Future<void> openTagManagement(BuildContext context) {
+  final FieldPageDependencies dependencies = FieldPageDependencies.of(context);
+  return Navigator.of(context, rootNavigator: true).push<void>(
+    MaterialPageRoute(
+      builder: (_) => FieldPageDependenciesScope(
+        dependencies: dependencies,
+        child: const TagManagementPage(),
+      ),
+    ),
+  );
+}
+
 class TagManagementPage extends StatefulWidget {
   const TagManagementPage({super.key, this.repository});
   final AnnotationRepository? repository;
