@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/auth/auth_session_controller.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../../../core/auth/session_gate.dart';
 import '../../navigation/field_page_dependencies.dart';
 import '../../pages/field_task_detail_page.dart';
 import '../journal/ui/journal_read_page.dart';
@@ -55,19 +57,28 @@ class _HomeExpandedPageState extends State<HomeExpandedPage>
       return;
     }
     final deps = FieldPageDependencies.of(context);
+    final session = deps.sessionController;
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (detailContext) => FieldPageDependenciesScope(
-          dependencies: deps,
-          // 详情同样压在外壳之外的根 Navigator 上；显式重放同一依赖，
-          // 保证详情内评论/标签等子树的 FieldPageDependencies.of 不丢。
-          child: FieldTaskDetailPage(
+        builder: (detailContext) {
+          final page = FieldTaskDetailPage(
             taskId: task.id,
             repository: deps.taskDetailRepository,
             assigneeDirectory: deps.assigneeDirectory,
             onBack: () => Navigator.of(detailContext).pop(),
-          ),
-        ),
+          );
+          final Widget content = session == null
+              ? page
+              : SessionGate(controller: session, child: page);
+          return FieldPageDependenciesScope(
+            dependencies: deps,
+            // 详情同样压在外壳之外的根 Navigator 上；显式重放同一依赖、
+            // SessionGate 与用户变更时的 route 关闭边界。
+            child: session == null
+                ? content
+                : SessionBoundRoute(controller: session, child: content),
+          );
+        },
       ),
     );
     if (mounted) await _controller.retry(widget.section);
@@ -196,4 +207,60 @@ class _ExpandedRegion extends StatelessWidget {
             child: region,
           );
   }
+}
+
+/// 外层原生 route 的会话边界：用户在 route 打开期间退出或切换账号时，
+/// 关闭外层 route，不能只在 SessionGate 里换成登录页再让旧 child 复活。
+class SessionBoundRoute extends StatefulWidget {
+  const SessionBoundRoute({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+
+  final AuthSessionController controller;
+  final Widget child;
+
+  @override
+  State<SessionBoundRoute> createState() => _SessionBoundRouteState();
+}
+
+class _SessionBoundRouteState extends State<SessionBoundRoute> {
+  String? _initialUserId;
+  bool _scheduled = false;
+
+  String? get _userId => widget.controller.state.session?.user.id;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialUserId = _userId;
+    widget.controller.addListener(_onSessionChanged);
+  }
+
+  void _onSessionChanged() {
+    if (!mounted || _scheduled) return;
+    final String? current = _userId;
+    if (current != null && current == _initialUserId) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final NavigatorState navigator = Navigator.of(
+        context,
+        rootNavigator: true,
+      );
+      if (navigator.canPop()) {
+        navigator.popUntil((route) => route.isFirst);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

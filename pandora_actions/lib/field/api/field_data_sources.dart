@@ -5,8 +5,10 @@ import '../features/ai/api/ai_analysis_api_repository.dart';
 import '../features/calendar/api/calendar_api_repository.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/home/api/home_api_repository.dart';
+import '../features/home/api/pending_review_api_probe.dart';
 import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
+import '../features/home/pending_review_probe.dart';
 import '../features/journal/api/journal_api_repository.dart';
 import '../features/journal/domain/journal_repository.dart';
 import '../features/personal_top_tasks/api/personal_top_tasks_api_repository.dart';
@@ -38,6 +40,7 @@ class FieldDataSources {
     required this.aiRepository,
     required this.profileRepository,
     this.annotationRepository,
+    this.pendingReviewProbe = const UnavailablePendingReviewProbe(),
   });
 
   final TaskOverviewRepository? taskOverviewRepository;
@@ -50,6 +53,7 @@ class FieldDataSources {
   final AiAnalysisRepository aiRepository;
   final ProfileRepository profileRepository;
   final AnnotationRepository? annotationRepository;
+  final PendingReviewProbe pendingReviewProbe;
 
   /// 从共享后端边界构造全部员工端适配器。
   ///
@@ -83,6 +87,7 @@ class FieldDataSources {
       aiRepository: AiAnalysisApiRepository(api, time: businessTime),
       profileRepository: ProfileApiRepository(api),
       annotationRepository: AnnotationApiRepository(api),
+      pendingReviewProbe: PendingReviewApiProbe(api),
     );
   }
 }

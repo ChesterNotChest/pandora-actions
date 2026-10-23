@@ -14,21 +14,38 @@ class TaskOverviewPage extends StatefulWidget {
     super.key,
     required this.repository,
     this.onOpenTask,
+    this.initialStatuses,
   });
   final TaskOverviewRepository repository;
   final Future<void> Function(String)? onOpenTask;
+
+  /// 首次打开时的状态选择；省略或空集合按既有默认全选。
+  ///
+  /// 从首页待审核铃铛进入时只传 `{TaskStatus.pendingReview}`；用户仍可在页面
+  /// 继续切换标签，初始值不是不可更改的过滤器。
+  final Set<TaskStatus>? initialStatuses;
   @override
   State<TaskOverviewPage> createState() => _TaskOverviewPageState();
 }
 
 class _TaskOverviewPageState extends State<TaskOverviewPage> {
   final _items = <OverviewTask>[];
-  final _selected = TaskStatus.values.toSet();
+  late final Set<TaskStatus> _selected;
   bool _loading = false, _last = false, _loaded = false;
   int _next = 0, _generation = 0;
   String? _error;
   final _search = TextEditingController();
   Timer? _searchTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final Set<TaskStatus>? provided = widget.initialStatuses;
+    _selected = provided == null || provided.isEmpty
+        ? TaskStatus.values.toSet()
+        : Set<TaskStatus>.of(provided);
+    scheduleMicrotask(_refresh);
+  }
 
   @override
   void dispose() {
@@ -50,12 +67,6 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       const Duration(milliseconds: 300),
       () => unawaited(_refresh()),
     );
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    scheduleMicrotask(_refresh);
   }
 
   Future<void> _refresh() => _load(reset: true);

@@ -19,6 +19,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/auth/session_gate.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/time/business_time.dart';
 import '../../core/ui/paper_ui.dart';
@@ -27,6 +28,7 @@ import '../features/home/home_grid.dart';
 import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
 import '../features/home/home_expanded_page.dart';
+import '../features/home/pending_review_probe.dart';
 import '../navigation/field_branch.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_dependencies.dart';
@@ -43,6 +45,7 @@ class FieldHomePage extends StatefulWidget {
     this.repository,
     this.clock,
     this.businessTime,
+    this.pendingReviewProbe,
   });
 
   /// 顶部空白操作区的稳定标识（有/无新建动作都保留同一高度）。
@@ -67,6 +70,11 @@ class FieldHomePage extends StatefulWidget {
   /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
   final BusinessTime? businessTime;
 
+  /// 待审核资格探针；生产路径省略并从 [FieldPageDependencies] 读取。
+  ///
+  /// 显式参数只作为独立控件测试的接线点；资格仍只由探针的服务端 total 决定。
+  final PendingReviewProbe? pendingReviewProbe;
+
   @override
   State<FieldHomePage> createState() => _FieldHomePageState();
 }
@@ -77,6 +85,12 @@ class _FieldHomePageState extends State<FieldHomePage> {
   /// 导航动作（由员工端外壳提供）。独立控件测试里为 `null`：
   /// 此时点击任务/日志给出明确的不可用提示，而不是静默失败或假装跳转成功。
   FieldPageActions? _actions;
+
+  /// 当前待审核资格探针与最近一次读取状态。
+  PendingReviewProbe? _reviewProbe;
+  _TaskReviewStatus _reviewStatus = _TaskReviewStatus.loading;
+  int _reviewGeneration = 0;
+  bool? _lastVisible;
 
   /// 四格各自的滚动控制器 —— 由**页面**持有（在页面框架之上）。
   ///
@@ -164,6 +178,15 @@ class _FieldHomePageState extends State<FieldHomePage> {
         unawaited(_controller.loadAllIfNeeded());
       }
     }
+    if (!identical(oldWidget.pendingReviewProbe, widget.pendingReviewProbe)) {
+      _reviewProbe =
+          widget.pendingReviewProbe ?? _pendingReviewProbeFromDependencies();
+      _reviewStatus = _TaskReviewStatus.loading;
+      _reviewGeneration++;
+      if (FieldPageVisibilityScope.isPageVisible(context)) {
+        unawaited(_refreshPendingReview(notify: false));
+      }
+    }
   }
 
   FieldHomeController _buildController() => FieldHomeController(
@@ -175,17 +198,34 @@ class _FieldHomePageState extends State<FieldHomePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _actions = FieldPageActions.maybeOf(context);
+    final PendingReviewProbe probe =
+        widget.pendingReviewProbe ?? _pendingReviewProbeFromDependencies();
+    final bool probeChanged = !identical(probe, _reviewProbe);
+    _reviewProbe = probe;
 
     // 不可见时不发请求、不呈现常驻加载态；切回时按当前数据决定是否需要重新读取。
     final bool visible = FieldPageVisibilityScope.isPageVisible(context);
+    final bool becameVisible = visible && _lastVisible != true;
     _controller.setVisible(visible);
     if (visible) {
       unawaited(_controller.loadAllIfNeeded());
+      if (probeChanged || becameVisible) {
+        unawaited(_refreshPendingReview(notify: false));
+      }
+    } else if (_lastVisible == true) {
+      // 离开可见范围即作废在途探针；回来时重新读取，旧响应不得回写。
+      _reviewGeneration++;
     }
+    _lastVisible = visible;
   }
+
+  PendingReviewProbe _pendingReviewProbeFromDependencies() =>
+      FieldPageDependencies.of(context).pendingReviewProbe;
 
   @override
   void dispose() {
+    _reviewGeneration++;
+    _reviewProbe = null;
     for (final ScrollController controller in _cellScrollControllers.values) {
       controller.dispose();
     }
@@ -217,9 +257,8 @@ class _FieldHomePageState extends State<FieldHomePage> {
     );
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-        builder: (_) => FieldPageDependenciesScope(
-          dependencies: dependencies,
-          child: HomeExpandedPage(
+        builder: (_) {
+          final page = HomeExpandedPage(
             section: section,
             // 详情路由是 `FieldApp` 的根 GoRoute，而展开页本身是压在外壳之上的
             // 原生根 Navigator 路由。若这里再走 `FieldPageActions.openTaskDetail`
@@ -231,8 +270,20 @@ class _FieldHomePageState extends State<FieldHomePage> {
             clock:
                 widget.clock ??
                 FieldHomeClock.configured(time: widget.businessTime),
-          ),
-        ),
+          );
+          final session = dependencies.sessionController;
+          final Widget content = session == null
+              ? page
+              : SessionGate(controller: session, child: page);
+          return FieldPageDependenciesScope(
+            dependencies: dependencies,
+            // 原生根 route 在 FieldApp 的 SessionGate 之外；除了重放门，
+            // 还要在退出/换账号时关闭 route，避免 B 登录后旧 child 复活。
+            child: session == null
+                ? content
+                : SessionBoundRoute(controller: session, child: content),
+          );
+        },
       ),
     );
     if (mounted) await _controller.retry(section);
@@ -255,11 +306,71 @@ class _FieldHomePageState extends State<FieldHomePage> {
     actions.goToBranch(FieldBranch.journal);
   }
 
-  /// 待审核入口只调用外壳注入的动作；没有注入时入口保持禁用。
+  /// 待审核入口只在资格可用且外壳动作存在时可点。
   void _openTaskReviews() {
     final Future<void> Function()? open = _actions?.openTaskReviews;
     if (open == null) return;
-    unawaited(open());
+    unawaited(_openTaskReviewsAndRefresh(open));
+  }
+
+  Future<void> _openTaskReviewsAndRefresh(Future<void> Function() open) async {
+    try {
+      await open();
+    } catch (_) {
+      // 导航失败不伪造成功；回到首页后仍按最新授权总数重新判定。
+    } finally {
+      if (mounted) await _refreshPendingReview();
+    }
+  }
+
+  /// 下拉刷新同时更新四格与待审核资格；资格失败不改变四格状态。
+  Future<void> _refreshAll() async {
+    await Future.wait<void>(<Future<void>>[
+      _controller.refreshAll(),
+      _refreshPendingReview(),
+    ]);
+  }
+
+  /// 读取服务端授权范围内的待审核总数。
+  ///
+  /// 页面级 generation 丢弃迟到响应；失败、加载与真实 0 条保持三种不同状态。
+  Future<void> _refreshPendingReview({bool notify = true}) async {
+    final int generation = ++_reviewGeneration;
+    _applyReviewStatus(_TaskReviewStatus.loading, notify: notify);
+    final PendingReviewProbe? probe = _reviewProbe;
+    if (probe == null) {
+      _applyReviewStatus(_TaskReviewStatus.failed, notify: notify);
+      return;
+    }
+    try {
+      final int total = await probe.pendingReviewTotal();
+      if (!mounted || generation != _reviewGeneration) return;
+      _applyReviewStatus(
+        total > 0 ? _TaskReviewStatus.available : _TaskReviewStatus.empty,
+      );
+    } catch (_) {
+      if (!mounted || generation != _reviewGeneration) return;
+      _applyReviewStatus(_TaskReviewStatus.failed);
+    }
+  }
+
+  void _applyReviewStatus(_TaskReviewStatus status, {bool notify = true}) {
+    if (!mounted) return;
+    if (notify) {
+      setState(() => _reviewStatus = status);
+    } else {
+      _reviewStatus = status;
+    }
+  }
+
+  String get _taskReviewTooltip {
+    if (_actions?.openTaskReviews == null) return '待审核任务（暂不可用）';
+    return switch (_reviewStatus) {
+      _TaskReviewStatus.loading => '正在检查待审核任务',
+      _TaskReviewStatus.empty => '暂无待审核任务',
+      _TaskReviewStatus.failed => '待审核任务检查失败，可下拉刷新重试',
+      _TaskReviewStatus.available => '打开待审核任务',
+    };
   }
 
   /// 导航动作不可用时给一句普通用户能懂的话：不跳到别处，也不把本次点击当成已打开。
@@ -291,14 +402,16 @@ class _FieldHomePageState extends State<FieldHomePage> {
     // 把祖先标脏，触发 “setState() or markNeedsBuild() called during build”。
     // 放在框架内部后，通知只落在正在构建的那棵子树上，是框架允许的。
     final VoidCallback? createTask = _actions?.openTaskCreate;
-    final bool taskReviewEnabled = _actions?.openTaskReviews != null;
+    final bool taskReviewEnabled =
+        _actions?.openTaskReviews != null &&
+        _reviewStatus == _TaskReviewStatus.available;
     return FieldPageFrame(
       // 首页明确例外：不再渲染完整 PageHeader，顶部 24px 空白操作区由
       // 页面自己提供；安全区、下拉刷新、可见性与生命周期仍由框架承载。
       showAppBar: false,
       isVisible: visible,
       // 刷新只用共用下拉手势（阈值与反馈由 PullToRefresh 唯一定义）。
-      onRefresh: _controller.refreshAll,
+      onRefresh: _refreshAll,
       onVisibilityChanged: _controller.setVisible,
       // 顶部操作区已包含原 16px 顶部内边距与紧凑呼吸区，因此不再叠加
       // 顶部 padding；左右与底部仍沿用页面边距。
@@ -338,6 +451,8 @@ class _FieldHomePageState extends State<FieldHomePage> {
             right: createTask == null ? 0 : _homeActionHitSize,
             child: _HomeTaskReviewButton(
               onPressed: taskReviewEnabled ? _openTaskReviews : null,
+              tooltip: _taskReviewTooltip,
+              hint: _taskReviewTooltip,
             ),
           ),
           if (createTask != null)
@@ -433,12 +548,19 @@ class _HomeCreateButton extends StatelessWidget {
 
 /// 首页独立的待审核入口：24px 可视圆 + 48px 命中区。
 ///
-/// 只呈现图标与动作，不在入口上加载或展示数量、状态或队列内容。外壳注入
-/// `openTaskReviews` 时可点击；未注入时保持可见但禁用，不跳转、不伪造页面。
+/// 只呈现图标与动作，不在入口上加载或展示数量、状态或队列内容。只有外壳注入
+/// `openTaskReviews` 且服务端授权 total > 0 时可点击；加载、失败、暂无与未注入
+/// 动作时均保持可见但禁用，并用 tooltip/语义说明真实原因。
 class _HomeTaskReviewButton extends StatelessWidget {
-  const _HomeTaskReviewButton({required this.onPressed});
+  const _HomeTaskReviewButton({
+    required this.onPressed,
+    required this.tooltip,
+    required this.hint,
+  });
 
   final VoidCallback? onPressed;
+  final String tooltip;
+  final String hint;
 
   @override
   Widget build(BuildContext context) {
@@ -450,9 +572,9 @@ class _HomeTaskReviewButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: '待审核任务',
-      hint: enabled ? '打开待审核任务' : '当前不可用',
+      hint: hint,
       child: Tooltip(
-        message: enabled ? '待审核任务' : '待审核任务（暂不可用）',
+        message: tooltip,
         child: SizedBox(
           width: _homeActionHitSize,
           height: _homeActionHitSize,
@@ -496,6 +618,8 @@ class _HomeTaskReviewButton extends StatelessWidget {
     );
   }
 }
+
+enum _TaskReviewStatus { loading, empty, failed, available }
 
 /// 会「记住位置」的格内滚动控制器。
 ///
