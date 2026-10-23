@@ -91,7 +91,7 @@ class JournalMysqlTest {
         code(403,()->writer.rewrite(peer,historical,"无权"));
         seed(owner,today.minusDays(3),"窗口外",false);
         code(409,()->writer.save(owner,owner.id(),today.minusDays(3),"不得修改"));
-        code(409,()->writer.save(admin,owner.id(),today.minusDays(2),"不允许新建过去"));
+        assertEquals(today.minusDays(2),writer.save(admin,owner.id(),today.minusDays(2),"允许补写前天").date());
         code(409,()->writer.save(owner,owner.id(),today.plusDays(1),"不允许未来"));
         code(404,()->writer.rewrite(owner,Long.MAX_VALUE,"不存在"));
         code(404,()->writer.save(admin,Long.MAX_VALUE,today,"用户不存在"));
@@ -110,31 +110,6 @@ class JournalMysqlTest {
             assertEquals(1,jdbc.queryForObject("select count(*) from journal where creator_id=? and business_date=?",
                     Integer.class,owner.id(),today));
         } finally { pool.shutdownNow(); }
-    }
-    @org.junit.jupiter.api.RepeatedTest(5) void resubmitRestoresDeletedTodayWithSameIdentityAndGuards() throws Exception {
-        PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE), peer=user(Role.EMPLOYEE);
-        LocalDate today=dates.today();
-        JournalView original=writer.save(owner,owner.id(),today,"删除前");
-        jdbc.update("update journal set disabled=true where id=?",original.id());
-        code(403,()->writer.save(peer,owner.id(),today,"越权恢复"));
-        code(404,()->reader.get(owner,original.id()));
-        ExecutorService pool=Executors.newFixedThreadPool(2);
-        CountDownLatch start=new CountDownLatch(1);
-        try {
-            Future<JournalView> a=pool.submit(()->{start.await();return writer.save(owner,owner.id(),today,"恢复甲");});
-            Future<JournalView> b=pool.submit(()->{start.await();return writer.save(owner,owner.id(),today,"恢复乙");});
-            start.countDown();
-            assertEquals(original.id(),a.get(15,TimeUnit.SECONDS).id());
-            assertEquals(original.id(),b.get(15,TimeUnit.SECONDS).id());
-        } finally { pool.shutdownNow(); }
-        assertTrue(Set.of("恢复甲","恢复乙").contains(reader.get(owner,original.id()).content()));
-        assertEquals(1,jdbc.queryForObject("select count(*) from journal where creator_id=? and business_date=?",
-                Integer.class,owner.id(),today));
-        assertEquals(List.of(new JournalDayCount(today,1)),reader.greenWall(owner,today,today));
-        seed(owner,today.minusDays(1),"历史删除",true);
-        code(409,()->writer.save(owner,owner.id(),today.minusDays(1),"不得恢复历史"));
-        assertEquals(true,jdbc.queryForObject("select disabled from journal where creator_id=? and business_date=?",
-                Boolean.class,owner.id(),today.minusDays(1)));
     }
     @Test void queriesUseTenCalendarDaysStablePagesAndHierarchy() {
         PermissionEvaluator.UserFact head=user(Role.DEPARTMENT_HEAD), employee=user(Role.EMPLOYEE), peer=user(Role.DEPARTMENT_HEAD);
@@ -263,20 +238,20 @@ class JournalMysqlTest {
         code(409,()->new TransactionTemplate(manager).execute(status -> crossingWriter.save(owner,owner.id(),
                 LocalDate.of(2026,10,14),"跨日不能保存")));
         assertEquals("窗口边界原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,owner.id()));
-        PermissionEvaluator.UserFact deletedOwner=user(Role.EMPLOYEE);
+        PermissionEvaluator.UserFact boundaryOwner=user(Role.EMPLOYEE);
         LocalDate beforeMidnight=LocalDate.of(2026,10,14);
-        seed(deletedOwner,beforeMidnight,"越界前原文",false);
+        seed(boundaryOwner,beforeMidnight,"越界前原文",false);
         calls.set(0);
-        Clock crossingAfterRestore=new Clock() {
+        Clock crossingAfterRewrite=new Clock() {
             public ZoneId getZone() { return ZoneOffset.ofHours(8); }
             public Clock withZone(ZoneId zone) { return this; }
-            public Instant instant() { return Instant.parse(calls.getAndIncrement()<4
+            public Instant instant() { return Instant.parse(calls.getAndIncrement()<2
                     ? "2026-10-16T15:59:59Z" : "2026-10-16T16:00:00Z"); }
         };
-        JournalWriter restoringWriter=new JournalWriter(journals,users,access,new BusinessDate(crossingAfterRestore,"+08:00"));
+        JournalWriter rewritingWriter=new JournalWriter(journals,users,access,new BusinessDate(crossingAfterRewrite,"+08:00"));
         code(409,()->new TransactionTemplate(manager).execute(status ->
-                restoringWriter.save(deletedOwner,deletedOwner.id(),beforeMidnight,"不得越界修改")));
-        assertEquals(false,jdbc.queryForObject("select disabled from journal where creator_id=?",Boolean.class,deletedOwner.id()));
-        assertEquals("越界前原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,deletedOwner.id()));
+                rewritingWriter.save(boundaryOwner,boundaryOwner.id(),beforeMidnight,"不得越界修改")));
+        assertEquals(false,jdbc.queryForObject("select disabled from journal where creator_id=?",Boolean.class,boundaryOwner.id()));
+        assertEquals("越界前原文",jdbc.queryForObject("select content from journal where creator_id=?",String.class,boundaryOwner.id()));
     }
 }

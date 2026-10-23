@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | 视图呈现的内容为任务 | 某日的日视图内容 | 部分覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::只包含归属所选日期的任务，不含其它日期任务 | 断言任务卡只含所选日期；未单独断言日志不混入。 |
 | 视图呈现的内容为任务 | 只出现我参与且已通过的任务 | 部分覆盖 | [calendar_api_test.dart](../../../pandora_actions/test/api_field/calendar_api_test.dart)::服务端日期交集与按需分页：日粒度归一、offset 非对齐、total/last 判末页（每页都经 `expectViewFilters`）<br>[TaskServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskServiceTest.java)::associatedOnlyKeepsMyApprovedAssociations | 前端请求契约与后端服务过滤分层验证；没有真实后端 + 页面端到端。 |
-| 视图呈现的内容为任务 | 自己创建且自己也被关联 | 部分覆盖 | [TaskServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskServiceTest.java)::associatedOnlyKeepsMyApprovedAssociations<br>[TaskSearchSqliteTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java)::associatedOnlyFiltersCreatorStatusAndDisabledRelations | 服务层与 SQLite 实际执行排除创建者；页面没有单独构造该夹具。 |
+| 视图呈现的内容为任务 | 自己创建且自己也被关联 | 部分覆盖 | [TaskServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskServiceTest.java)::associatedOnlyKeepsMyApprovedAssociations<br>[TaskSearchSqliteTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java)::associatedOnlyFiltersCreatorStatusAndDisabledRelations | 服务层与 SQLite 实际执行包含本人创建且关联的任务；calendar_api_test.dart 验证客户端保留该任务。页面没有单独构造该夹具。 |
 | 视图呈现的内容为任务 | 审批通过后进入视图 | 未覆盖 | — | 没有“审核通过→刷新视图出现”的跨层用例；审核状态转换与视图过滤分别有测试。 |
 | 视图呈现的内容为任务 | 全部被过滤时保持空态 | 部分覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::该日没有任务时呈现空状态，不用其它日期任务或占位条目填充 | 只覆盖日视图；月/周空态未在本轮新增断言。 |
 | 横向滑动翻阅相邻日期范围 | 三种视图按各自粒度翻阅 | 已覆盖 | [calendar_period_swipe_test.dart](../../../pandora_actions/test/field/calendar/calendar_period_swipe_test.dart)::左右滑动翻月、翻周、翻日，保持层级并更新日期查询 | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
@@ -202,3 +202,9 @@
 
 - 当前主 spec SHA256：`16b22cb811eac73b9f08ce335fb710f76c3022296f014297a387583632f40af4`。
 - 本轮执行结果见 `openspec/verification/2026-10-23-pr37-review-followup.md`；先前运行记录仅代表对应历史版本。
+
+## 2026-10-23 本人创建且关联的任务
+
+- `associatedOnly=true` 只要求本人有效关联，不再排除本人创建；状态、权限范围、关键词与日期交集保持原筛选。
+- `TaskServiceTest::associatedOnlyKeepsMyApprovedAssociations` 与 `TaskSearchSqliteTest::associatedOnlyFiltersCreatorStatusAndDisabledRelations` 验证本人创建且关联的任务被包含，取页与总数一致；仅创建未关联、失效关联与未通过状态仍被排除。
+- `calendar_api_test.dart` 新增本人创建且关联任务的客户端保留断言，继续检查请求中的状态与关联过滤参数。

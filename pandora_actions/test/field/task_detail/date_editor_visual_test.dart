@@ -16,7 +16,7 @@ import 'fakes.dart';
 /// 紧凑整合日期时间弹窗的视觉与真实渲染证据。
 ///
 /// 截图只写入 `.cache/compact-picker-screenshots/`，使用生产页面、真实主题与
-/// 内嵌字体；同文件保留一般编辑/重提仍使用原日期选择器的回归截图。
+/// 内嵌字体；同文件保留一般编辑/重提复用整合日期时间选择器的回归截图。
 
 const Key _boundaryKey = Key('compact-picker-audit-boundary');
 const Key _pickerKey = Key('paper-date-time-picker');
@@ -278,9 +278,8 @@ void main() {
     await tester.tap(edit);
     await tester.pumpAndSettle();
 
-    // 一般编辑/重提仍保留既有只读日期控件与原时刻，不打开整合日期时间弹窗。
-    expect(find.byType(PaperDateTimeField), findsNothing);
-    expect(find.byType(PaperDateField), findsNWidgets(2));
+    // 一般编辑/重提复用创建时的整合日期时间弹窗。
+    expect(find.byType(PaperDateTimeField), findsNWidgets(2));
 
     final Finder start = find.byKey(const Key('task-resubmit-start'));
     await tester.scrollUntilVisible(
@@ -291,16 +290,13 @@ void main() {
     await tester.tap(start);
     await tester.pumpAndSettle();
     final Finder day20 = find.descendant(
-      of: find.byType(DatePickerDialog),
-      matching: find.text('20'),
+      of: find.byKey(_pickerKey),
+      matching: find.byKey(const Key('paper-date-time-picker-day-2026-09-20')),
     );
     await tester.tap(day20);
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(DatePickerDialog),
-        matching: find.text('确定'),
-      ),
+      find.descendant(of: find.byKey(_pickerKey), matching: find.text('确定')),
     );
     await tester.pumpAndSettle();
 

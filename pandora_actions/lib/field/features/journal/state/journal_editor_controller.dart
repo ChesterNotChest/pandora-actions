@@ -112,10 +112,18 @@ class JournalEditorController extends ChangeNotifier {
     BusinessTime? businessTime,
     this.draftStore,
     this.draftScopeKey = 'anonymous',
+    this.targetDate,
   }) : businessTime = businessTime ?? BusinessTime.fromEnvironment();
 
   /// 日志读写端口（页面注入；测试用替身，生产未连接时显式失败）。
   final JournalRepository repository;
+
+  /// 补写页固定的业务日期；主页面省略时使用今天。
+  final DateTime? targetDate;
+  DateTime get _loadDate => targetDate ?? currentBusinessDate;
+  Future<JournalEntry?> _loadJournal() => targetDate == null
+      ? repository.loadTodayJournal()
+      : (repository as JournalDateRepository).loadJournalForDate(targetDate!);
 
   /// 业务日时钟（UTC 瞬时来源）。
   final JournalClock clock;
@@ -189,7 +197,7 @@ class JournalEditorController extends ChangeNotifier {
   bool get isSubmitting => _submitting;
 
   /// 本页正在编辑的业务日（打开/读取时按东八区确定）。
-  DateTime get openBusinessDate => _openBusinessDate ?? currentBusinessDate;
+  DateTime get openBusinessDate => _openBusinessDate ?? _loadDate;
 
   /// 此刻的东八区业务日。
   DateTime get currentBusinessDate =>
@@ -198,7 +206,12 @@ class JournalEditorController extends ChangeNotifier {
   /// 是否已跨业务日界。
   bool get hasDayRolledOver =>
       _phase == JournalEditorPhase.dayRolledOver ||
-      !JournalBusinessDay.isSameDay(openBusinessDate, currentBusinessDate);
+      (targetDate == null
+          ? !JournalBusinessDay.isSameDay(openBusinessDate, currentBusinessDate)
+          : !JournalBusinessDay.isEditable(
+              openBusinessDate,
+              currentBusinessDate,
+            ));
 
   /// 是否可以提交：只有真实改动可保存；跨日、加载中、提交中都不允许。
   ///
@@ -243,7 +256,7 @@ class JournalEditorController extends ChangeNotifier {
     _failureMessage = null;
     _safeNotify();
     try {
-      final JournalEntry? entry = await repository.loadTodayJournal();
+      final JournalEntry? entry = await _loadJournal();
       if (_disposed || epoch != _readEpoch) return;
       _applyLoadedEntry(entry);
     } on JournalFailure catch (failure) {
@@ -276,7 +289,7 @@ class JournalEditorController extends ChangeNotifier {
     }
     _safeNotify();
     try {
-      final JournalEntry? entry = await repository.loadTodayJournal();
+      final JournalEntry? entry = await _loadJournal();
       if (_disposed || epoch != _readEpoch) return;
       _applyLoadedEntry(entry);
     } on JournalFailure catch (failure) {
@@ -315,8 +328,15 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// 已有历史日志保留原引用，补写新日志时允许选择引用。
+  bool get canEditReferences =>
+      targetDate == null ||
+      !hasExistingEntry ||
+      JournalBusinessDay.isSameDay(openBusinessDate, currentBusinessDate);
+
   /// 以选择结果整体替换引用任务（去重，保持选择顺序）。
   void setReferences(List<JournalTaskRef> references) {
+    if (!canEditReferences) return;
     final List<JournalTaskRef> deduped = <JournalTaskRef>[];
     final Set<String> seen = <String>{};
     for (final JournalTaskRef ref in references) {
@@ -386,6 +406,7 @@ class JournalEditorController extends ChangeNotifier {
         message: '当前状态不可保存，请先读取当天日志。',
       );
     }
+    _restoreHistoricalReferences();
     if (!isDirty) {
       // 直接调用 controller 也不能在“没有实际改动”时重复发写。
       return const JournalSubmitOutcome(
@@ -397,11 +418,13 @@ class JournalEditorController extends ChangeNotifier {
     // 前端不替服务端规定正文是否必填；任何输入（含空白）都原样提交。
     // 字段级拒绝由 _applySubmitFailure 如实反馈并保留草稿。
     final DateTime today = currentBusinessDate;
-    if (!JournalBusinessDay.isSameDay(openBusinessDate, today)) {
+    if (targetDate == null
+        ? !JournalBusinessDay.isSameDay(openBusinessDate, today)
+        : !JournalBusinessDay.isEditable(openBusinessDate, today)) {
       _phase = JournalEditorPhase.dayRolledOver;
-      _statusMessage =
-          '已跨过当天零点：当前编辑的仍是上一天的内容，这次保存会被拒绝。'
-          '请载入今天后重新填写。';
+      _statusMessage = targetDate == null
+          ? '已跨过当天零点：当前编辑的仍是上一天的内容，这次保存会被拒绝。请载入今天后重新填写。'
+          : '该日期已超出近三天的补写范围，输入内容已保留。';
       _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
       _safeNotify();
       return JournalSubmitOutcome(
@@ -424,9 +447,12 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
 
     try {
-      final JournalSaveResult result = await repository.saveTodayJournal(
-        submittedDraft,
-      );
+      final JournalSaveResult result = targetDate == null
+          ? await repository.saveTodayJournal(submittedDraft)
+          : await (repository as JournalDateRepository).saveJournalForDate(
+              openBusinessDate,
+              submittedDraft,
+            );
       if (_disposed) {
         return const JournalSubmitOutcome(
           JournalSubmitStatus.ignored,
@@ -543,7 +569,7 @@ class JournalEditorController extends ChangeNotifier {
 
   void _applyLoadedEntry(JournalEntry? entry) {
     final bool keepDraft = isDirty;
-    final DateTime today = currentBusinessDate;
+    final DateTime today = _loadDate;
     final DateTime? openDay = _openBusinessDate;
     final bool openDayRolledOver =
         openDay != null && !JournalBusinessDay.isSameDay(openDay, today);
@@ -595,10 +621,24 @@ class JournalEditorController extends ChangeNotifier {
       _statusMessage = null;
       _lastSubmitStatus = null;
     }
+    _restoreHistoricalReferences();
     _phase = JournalEditorPhase.ready;
     _failureMessage = null;
     _applyReportState(entry);
     _safeNotify();
+  }
+
+  /// 历史日志只能改正文；恢复与提交共用此校正，覆盖编辑期间跨日。
+  void _restoreHistoricalReferences() {
+    if (canEditReferences) return;
+    final JournalDraft corrected = _draft.copyWith(
+      references: _baseline.references,
+    );
+    if (!_draft.hasSameContent(corrected)) {
+      _draft = corrected;
+      _persistDraft();
+      _safeNotify();
+    }
   }
 
   /// 复制一份草稿并固定引用列表，防止外部列表变化悄悄改写基线。
@@ -619,7 +659,7 @@ class JournalEditorController extends ChangeNotifier {
   /// 只在首次读取或页面已锚定当前业务日时调用；跨日刷新不读取，避免把下一
   /// 业务日的本机草稿带进仍在编辑的旧业务日。昨天的草稿不会带进今天。
   JournalDraft? _readStoredDraft() =>
-      draftStore?.read(draftScopeKey, currentBusinessDate);
+      draftStore?.read(draftScopeKey, _loadDate);
 
   /// 清除某个业务日的本机草稿（保存成功后调用）。
   void _clearStoredDraft(DateTime businessDate) {

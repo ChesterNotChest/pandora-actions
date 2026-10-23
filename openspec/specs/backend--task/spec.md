@@ -411,14 +411,14 @@
 
 ### Requirement: 任务集合读取支持仅本人关联的过滤
 
-`GET /api/tasks` SHALL 接受可选 `associatedOnly`（布尔，默认 `false`）。为 `true` 时，集合 SHALL 只包含满足以下两条的任务：当前操作者在 `task_user` 中存在有效关联（`disabled = false`），且任务创建者不是当前操作者。该条件 SHALL 与权限范围、逻辑删除、`status`、`keyword` 及日期交集全部 AND，`count` 与取页 SHALL 使用同一谓词。
+`GET /api/tasks` SHALL 接受可选 `associatedOnly`（布尔，默认 `false`）。为 `true` 时，集合 SHALL 只包含当前操作者在 `task_user` 中存在有效关联（`disabled = false`）的任务，包括操作者本人创建且关联本人的任务；仅由本人创建但未关联本人的任务不纳入。该条件 SHALL 与权限范围、逻辑删除、`status`、`keyword` 及日期交集全部 AND，`count` 与取页 SHALL 使用同一谓词。
 
 `associatedOnly` SHALL NOT 扩大查看范围：既有的权限范围谓词继续生效，本参数只在其中再收窄。不提供该参数或传 `false` 时，集合 SHALL 保持本规格既有的「创建者 ∪ 有效关联人」行为不变。
 
-#### Scenario: 只返回我关联且不是我创建的任务
+#### Scenario: 返回我有效关联的任务，包括本人创建
 
 - **WHEN** 请求 `GET /api/tasks?associatedOnly=true`，操作者既是任务 A 的创建者又被关联到任务 A，且被关联到任务 B
-- **THEN** 只返回任务 B，不返回任务 A，也不返回操作者仅凭创建者身份可见的任务
+- **THEN** 返回任务 A 和任务 B，不返回操作者仅凭创建者身份可见而未关联本人的任务
 
 #### Scenario: 关联关系失效后不再出现
 
@@ -428,7 +428,7 @@
 #### Scenario: 与状态过滤同时生效
 
 - **WHEN** 请求同时给出 `associatedOnly=true` 与 `status=IN_PROGRESS&status=CLOSED`
-- **THEN** 只有我关联、不是我创建、且状态为进行中或已关闭的任务进入集合，待审核与已驳回任务即使存在有效关联也不出现
+- **THEN** 只有我有效关联（包括本人创建）、且状态为进行中或已关闭的任务进入集合，待审核与已驳回任务即使存在有效关联也不出现
 
 #### Scenario: 不传参数时行为不变
 
