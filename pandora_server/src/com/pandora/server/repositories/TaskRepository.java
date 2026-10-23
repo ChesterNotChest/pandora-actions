@@ -78,14 +78,14 @@ public interface TaskRepository extends Repository<Task, Long> {
     String KEYWORD_RANGE_FILTER = KEYWORD_FILTER + RANGE_FILTER;
 
     /**
-     * `associatedOnly` 为 true 时只保留「我是有效关联人且不是创建者」的任务。
+     * `associatedOnly` 为 true 时只保留「我是有效关联人」的任务。
      *
      * <p>在既有可见范围之上再收窄，因此不会扩大任何人能看到的集合；子查询按
      * 当前操作者单独取关联，不复用可见范围的「自己或下级」集合，否则会把下属
      * 参与的任务也算成「我参与」。
      */
     String ASSOCIATED_ONLY_FILTER = " AND (:associatedOnly = false"
-            + " OR (t.creatorId <> :actorId AND t.id IN "
+            + " OR (t.id IN "
             + "(SELECT tu2.taskId FROM TaskUser tu2 WHERE tu2.userId = :actorId"
             + " AND tu2.disabled = false)))";
 

@@ -154,7 +154,7 @@ public class TaskService {
     /**
      * 集合读取，可按「仅本人关联」再收窄。
      *
-     * @param associatedOnly 为 true 时只保留当前操作者有效关联、且创建者不是本人的任务；
+     * @param associatedOnly 为 true 时只保留当前操作者有效关联的任务（包括本人创建）；
      *                       该条件与权限范围、状态、关键词、日期交集一并 AND
      */
     @Transactional(readOnly = true)

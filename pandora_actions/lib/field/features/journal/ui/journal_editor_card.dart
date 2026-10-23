@@ -177,11 +177,12 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
       banners.add(
         JournalStatusBanner(
           tone: JournalBannerTone.danger,
-          message:
-              '已跨过当天零点：当前编辑的仍是 '
-              '${AppDate.day(controller.openBusinessDate)}，现在已是 '
-              '${AppDate.day(controller.currentBusinessDate)}。'
-              '这次保存会被拒绝，请载入今天后重新填写。',
+          message: controller.targetDate != null
+              ? '该日期已超出近三天的补写范围，输入内容已保留。'
+              : '已跨过当天零点：当前编辑的仍是 '
+                    '${AppDate.day(controller.openBusinessDate)}，现在已是 '
+                    '${AppDate.day(controller.currentBusinessDate)}。'
+                    '这次保存会被拒绝，请载入今天后重新填写。',
         ),
       );
       if (widget.onLoadToday != null) {

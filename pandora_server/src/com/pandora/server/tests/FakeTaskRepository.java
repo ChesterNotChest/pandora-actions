@@ -153,7 +153,7 @@ final class FakeTaskRepository implements TaskRepository {
         Collection<Long> taskIds = associatedUserIds.isEmpty()
                 ? List.of()
                 : associatedTaskIds.apply(associatedUserIds);
-        // 与生产 JPQL 的 ASSOCIATED_ONLY_FILTER 对应：本人有效关联 + 非本人创建。
+        // 与生产 JPQL 的 ASSOCIATED_ONLY_FILTER 对应：本人有效关联（包括本人创建）。
         Collection<Long> myAssociatedTaskIds = !associatedOnly || actorId == null
                 ? List.of()
                 : associatedTaskIds.apply(List.of(actorId));
@@ -162,8 +162,7 @@ final class FakeTaskRepository implements TaskRepository {
                 .filter(task -> statuses.contains(task.getStatus()))
                 .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
                 .filter(task -> !associatedOnly || actorId == null
-                        || (!actorId.equals(task.getCreatorId())
-                        && myAssociatedTaskIds.contains(task.getId())))
+                        || myAssociatedTaskIds.contains(task.getId()))
                 .filter(task -> matchesKeyword(task, keyword))
                 .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
                 .sorted(orderWith(firstStatus))

@@ -136,3 +136,12 @@ class UnavailableJournalRepository implements JournalRepository {
 abstract interface class JournalRewriteRepository {
   Future<JournalSaveResult> rewriteJournal(String id, JournalDraft draft);
 }
+
+/// 近三天日志按指定业务日期读取与保存。
+abstract interface class JournalDateRepository {
+  Future<JournalEntry?> loadJournalForDate(DateTime date);
+  Future<JournalSaveResult> saveJournalForDate(
+    DateTime date,
+    JournalDraft draft,
+  );
+}

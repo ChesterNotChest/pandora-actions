@@ -21,7 +21,7 @@ public class JournalRepository {
         return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date", Journal.class)
                 .setParameter("creator", creator).setParameter("date", date).getResultStream().findFirst();
     }
-    /** 唯一约束串行化并发首次提交；恢复和改写复用同一日志行。 */
+    /** 唯一约束串行化并发首次提交；改写复用同一日志行。 */
     public Journal lockOrCreate(long creator, LocalDate date, String content) {
         em.createNativeQuery("insert into journal(content,creator_id,business_date,disabled) values(:content,:creator,:date,false) "
                 + "on duplicate key update id=id")

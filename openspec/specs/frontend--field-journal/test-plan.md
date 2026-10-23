@@ -52,3 +52,12 @@
 - 命令与环境：Windows 10，Flutter 3.47.5，在 `pandora_actions` 下执行 `flutter test --no-pub -r expanded test/field/home test/field/journal/journal_read_page_test.dart test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_history_page_test.dart test/field/annotations test/api_field/annotation_api_test.dart test/api_field/journal_api_test.dart test/api_field/task_overview_api_test.dart test/field/task_overview`。
 - 结果：本次定向 Flutter 套件 202 项通过、0 失败、0 跳过；日志见 `E:/AI/pandora-actions/.cache/integrate-pr32-pr35-20261023/tag-targeted-flutter.log`。
 - 限制或尚未运行项：本台账不重复验证服务端 MySQL 事务窗口；最新 CI 未执行 MySQL 用例（`JournalMysqlTest` 报 `Tests run: 9, Skipped: 9`），不能由 backend 绿推导数据库验证。`JournalReadPage` 同时挂载修改入口与评论/标签区由代码路径保证，现有页面测试未注入评论/标签仓库做同屏断言，评论/标签行为由组件级测试覆盖。未运行全量 Flutter 套件。
+
+## 2026-10-23 三日补写规则
+
+- 缺失日志允许补写今天、昨天、前天；历史列表页增加补写入口，按目标日期读取并保存。
+- `journal_backfill_test.dart`：三日窗口、跨日仍在窗口内成功、越界/未来拒绝、按日期隔离草稿、失败保留输入、历史记录保留身份与引用，以及日期选择器和编辑页入口。
+- `journal_api_test.dart`：按指定业务日期读取和保存，不把补写日期替换为今天。
+- 不提供日志删除操作，移除该操作的恢复场景；评论与标签自身的操作不变。
+
+- 本地定向验证：日志前端及 API 测试 185 项通过；静态分析与规格校验结果见本次审核记录。

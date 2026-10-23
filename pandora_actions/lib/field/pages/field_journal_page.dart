@@ -48,6 +48,7 @@ class FieldJournalPage extends StatefulWidget {
     this.clock,
     this.businessTime,
     this.draftStore,
+    this.businessDate,
   });
 
   /// 日志读写数据端口（与历史列表、只读全文共享同一实例）。
@@ -65,6 +66,7 @@ class FieldJournalPage extends StatefulWidget {
   /// 本机草稿保存点；省略时取 [JournalDraftScope]，都没有则用进程内实现，
   /// 使未保存草稿能在页面被路由销毁重建后恢复（SPEC：从历史列表返回保留草稿）。
   final JournalDraftStore? draftStore;
+  final DateTime? businessDate;
 
   @override
   State<FieldJournalPage> createState() => _FieldJournalPageState();
@@ -116,6 +118,7 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
         businessTime: _businessTime,
         draftStore: draftStore,
         draftScopeKey: draftScopeKey,
+        targetDate: widget.businessDate,
       );
       _started = false;
     }
@@ -154,6 +157,10 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
       // 业务日变化，跨日载入今天后与编辑器保持一致。
       header: PageHeader(
         key: const Key('journal-page-header'),
+        showBack: widget.businessDate != null,
+        onBack: widget.businessDate == null
+            ? null
+            : () => Navigator.of(context).pop(),
         contextWidget: _JournalHeaderDate(editor: editor),
         actions: journalFaceHeaderActions(
           context,
@@ -261,17 +268,31 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
             height: cardExtent,
             child: JournalEditorCard(
               controller: editor,
-              onLoadToday: () => _confirmLoadToday(context, editor),
+              onLoadToday: widget.businessDate == null
+                  ? () => _confirmLoadToday(context, editor)
+                  : null,
             ),
           ),
           const SizedBox(height: AppSpace.md),
-          JournalReferenceSection(
-            references: editor.draft.references,
-            onRemove: editor.removeReference,
-            onOpenTask: (String taskId) =>
-                _navigator.openTaskDetail(context, taskId),
-            onPick: () => _pickReferences(context, editor),
-          ),
+          if (!editor.canEditReferences)
+            Column(
+              children: [
+                for (final ref in editor.draft.references)
+                  TextButton(
+                    onPressed: () =>
+                        _navigator.openTaskDetail(context, ref.taskId),
+                    child: Text(ref.title),
+                  ),
+              ],
+            )
+          else
+            JournalReferenceSection(
+              references: editor.draft.references,
+              onRemove: editor.removeReference,
+              onOpenTask: (String taskId) =>
+                  _navigator.openTaskDetail(context, taskId),
+              onPick: () => _pickReferences(context, editor),
+            ),
         ],
       ),
     );

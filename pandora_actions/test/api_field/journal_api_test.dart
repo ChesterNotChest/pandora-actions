@@ -15,6 +15,46 @@ import 'support.dart';
 DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 
 void main() {
+  test('补写按指定日期读取和保存，不替换成今天', () async {
+    final date = DateTime.utc(2026, 10, 16);
+    final harness = FieldApiTestHarness((request) async {
+      if (request.method == 'GET') {
+        expect(request.url.queryParameters['start'], '2026-10-16');
+        expect(request.url.queryParameters['end'], '2026-10-16');
+        return jsonResponse({
+          'items': [],
+          'last': true,
+          'total': 0,
+          'page': 0,
+          'size': 1,
+        });
+      }
+      expect(request.url.path, '/api/journals/daily');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['date'], '2026-10-16');
+      expect(body['creatorId'], 42);
+      return jsonResponse({
+        'saved': true,
+        'journal': {
+          'id': 91,
+          'creatorId': 42,
+          'date': body['date'],
+          'content': body['content'],
+        },
+        'generation': {'accepted': true, 'state': 'IN_PROGRESS'},
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = JournalApiRepository(api, clock: fixedClock);
+    expect(await repo.loadJournalForDate(date), isNull);
+    final result = await repo.saveJournalForDate(
+      date,
+      const JournalDraft(body: '补写'),
+    );
+    expect(result.entry.businessDate, date);
+  });
+
   test('近三天改写按原 id 提交并保留报告失败的已保存结果', () async {
     const draft = JournalDraft(body: '昨天修订');
     final harness = FieldApiTestHarness((request) async {

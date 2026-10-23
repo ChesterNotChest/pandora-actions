@@ -20,7 +20,7 @@
 | 整合日期时间弹窗的年份浏览 | 年份浏览后的日期与时分一次提交 | 已覆盖 | [paper_date_time_field_test.dart](../../../pandora_actions/test/core/ui/paper_date_time_field_test.dart)::paperDateTimeField_yearJump2026To2036_respectsBounds_andCancelKeepsValue | 重新跳至 2036、点 2036-03-20 后确定，才一次写回 2036-03-20 14:30。 |
 | 新建任务按业务时区提交完整时分 | 默认时刻跨业务日界 | 已覆盖 | [task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_defaultStartRoundsUp_toNextHalfHourAcrossDay | 已复核断言并运行；默认取整 30 分钟、跨日与 UTC 规则未变。 |
 | 新建任务按业务时区提交完整时分 | 分钟级逆序被拦下 | 已覆盖 | [task_create_page_test.dart](../../../pandora_actions/test/field/task_detail/task_create_page_test.dart)::newTask_rejectsReversedMinuteDeadline | 已复核断言并运行；分钟 1 分钟粒度可到 10:29，逆序不发请求。 |
-| 新建任务按业务时区提交完整时分 | 一般编辑与重提仍保留原时刻 | 已覆盖 | [task_detail_page_test.dart](../../../pandora_actions/test/field/task_detail/task_detail_page_test.dart)::editAndResubmit_preserveStoredMinutes_whenOnlyDateChanges | 已复核断言并运行；一般编辑/重提仍只有两个 PaperDateField，不出现 PaperDateTimeField，原 09:15/18:45 保留。 |
+| 新建任务按业务时区提交完整时分 | 一般编辑与重提支持完整时分 | 已覆盖 | [task_detail_page_test.dart](../../../pandora_actions/test/field/task_detail/task_detail_page_test.dart)::editAndResubmit_preserveStoredMinutes_whenOnlyDateChanges | 已复核断言并运行；一般编辑/重提复用两个 PaperDateTimeField；只改日期保留原 09:15/18:45，小时和分钟可明确修改。 |
 | 任务详情提供独立评论区 | 已关闭任务评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::他人评论没有删除入口<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖分页/本人删除入口/长评论；**未**在 `task_detail_page_test` 中注入 annotation repository 做“已关闭任务仍可评论”的页面集成断言。 |
 | 任务详情提供独立评论区 | 独立失败 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::发布成功但刷新失败仍展示已发表，输入已清除且不自动重发<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::结果未知保留输入并提示核对，不自动重发 | 评论组件独立失败/保留输入已断言；未在任务详情页同时保留任务草稿并验证评论失败横幅。 |
 | 任务详情支持多标签且独立保存标记 | 多标签保存 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::连续选择多标签，移除首个再添加时排在末尾<br>[tag_color_test.dart](../../../pandora_actions/test/field/annotations/tag_color_test.dart)::标签决定颜色，任务状态不再决定主体底色，极端HEX仍有文字对比 | 组件级顺序/首标签着色已覆盖；**未**在 task detail 页面断言标记保存不调用任务内容/重提接口（API 测试 `annotation_api_test.dart::标签资格与顺序来自服务端，标记不调用日志或任务保存` 只覆盖日志保存请求计数）。 |
@@ -65,3 +65,9 @@
 - 受测源码：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`，包含本能力；此后文档提交不改变 Dart 树。
 - 完整前端：`flutter test --no-pub -r expanded`，2479 通过、0 失败、0 跳过；`flutter analyze --no-pub` 无问题；受影响 38 个 Dart 文件格式检查 0 changed。
 - 前述聚焦计数/历史 SHA 仅适用于各自标注的运行；最终范围与限制见 [verify.md](../../changes/fix-calendar-overlap-and-navigation/verify.md)。
+
+## 2026-10-23 编辑与重提复用日期时间选择
+
+- 一般编辑、驳回重提的开始与截止字段复用创建时的 `PaperDateTimeField`，同一弹窗选择日期、小时和分钟。
+- `task_detail_page_test.dart` 新增两类状态的真实滚轮交互测试：修改开始和截止时分后提交、取消不改原值、修改开始不联动截止、分钟级逆序拦截。保留只改日期不丢时分和提交中禁用的回归。
+- 任务详情、创建、控制器、模型、共享选择器和 API 定向测试共 151 项通过；改动文件静态分析无问题。重提起止错误场景渲染截图已重新生成并检查。
