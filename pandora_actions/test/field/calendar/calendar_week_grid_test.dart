@@ -1019,24 +1019,33 @@ void main() {
         tester,
         repository: FakeCalendarRepository(<CalendarTask>[
           calendarTask('long', longTitle, at(day, 9, 15), end: at(day, 10, 45)),
-          calendarTask('short', '短任务', at(day, 9, 15), end: at(day, 10, 45)),
         ]),
         recorder: RecordingPageActions(),
         size: const Size(390, 844),
       );
       await openWeek(tester, day);
 
-      final Rect long = tester.getRect(
-        find.byKey(CalendarKeys.weekSegment('long', day)),
+      final Finder block = find.byKey(
+        CalendarKeys.weekTaskPiece('long', day, 9 * 60 + 15),
       );
-      final Rect short = tester.getRect(
-        find.byKey(CalendarKeys.weekSegment('short', day)),
+      expect(block, findsOneWidget);
+      final Rect longRect = tester.getRect(block);
+      final Rect column = tester.getRect(
+        find.byKey(CalendarKeys.weekDayColumn(day)),
       );
-      expect(long.top, closeTo(short.top, 0.5));
-      expect(long.height, closeTo(short.height, 0.5));
-      expect(long.width, closeTo(short.width, 0.5));
-      expect(long.height, closeTo(hourHeight(tester) * 1.5, 1));
-      expect(long.left, isNot(short.left));
+      final Finder title = find
+          .descendant(of: block, matching: find.byType(Text))
+          .first;
+      final Rect textRect = tester.getRect(title);
+
+      expect(longRect.width, closeTo(column.width - 1, 2));
+      expect(column.left, lessThanOrEqualTo(longRect.left + 0.5));
+      expect(longRect.right, lessThanOrEqualTo(column.right + 0.5));
+      expect(longRect.height, closeTo(hourHeight(tester) * 1.5, 1));
+      expect(textRect.left, greaterThanOrEqualTo(longRect.left - 0.5));
+      expect(textRect.right, lessThanOrEqualTo(longRect.right + 0.5));
+      expect(textRect.top, greaterThanOrEqualTo(longRect.top - 0.5));
+      expect(textRect.bottom, lessThanOrEqualTo(longRect.bottom + 0.5));
 
       await disposeCalendarPage(tester);
     });

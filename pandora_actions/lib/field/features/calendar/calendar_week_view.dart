@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
@@ -17,12 +18,14 @@ import 'calendar_week_time_layout.dart';
 ///
 /// 契约（`frontend--field-calendar`）：
 /// * 左侧显示 `00–23` 小时刻度，画布覆盖完整 24 小时，与右侧七个日期列及日期轴对齐；
-/// * 任务按业务墙钟分钟定位，跨日按 `00:00` 切段，同日重叠按最终矩形并排；
+/// * 任务按业务墙钟分钟定位，跨日按 `00:00` 切段；真实重叠按边界聚合成
+///   全宽 `+n`，不再横向并排；
 /// * 日期轴固定，时间画布是正文唯一的纵向滚动；不横向滚动；
 /// * 首次进入对齐 `07:00`，若本周裁剪后的可见片段更早，则对齐其顶部整点；
 /// * 空 / 加载 / 失败仍铺开七列与 24 小时网格，状态叠加而不替换结构；
-/// * 块内只显示任务名称，名称静态换行且末行省略；完整名称/状态/起止在语义中；
-/// * 点任务块进入任务详情，点日期列进入该日日视图。
+/// * 普通块内只显示任务名称，名称静态换行且末行省略；`+n` 块只显示计数与
+///   活动任务色标；完整名称/状态/起止在语义、浮窗与详情中；
+/// * 点普通任务块进入任务详情，点 `+n` 打开该段锚定浮窗，点日期列进入日视图。
 class CalendarWeekView extends StatefulWidget {
   const CalendarWeekView({
     super.key,
@@ -401,6 +404,8 @@ class _WeekAllDayBand extends StatelessWidget {
                                 softWrap: false,
                                 style: text.dense.copyWith(
                                   color: colors.ink,
+                                  fontSize:
+                                      CalendarMetrics.weekOverlapMarkerFontSize,
                                   fontWeight: FontWeight.w600,
                                   height: 1,
                                 ),
@@ -470,6 +475,7 @@ class _WeekAllDayBar extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: text.dense.copyWith(
                         color: colors.ink,
+                        fontSize: CalendarMetrics.weekAllDayTitleFontSize,
                         height: 1.2,
                       ),
                     ),
@@ -542,15 +548,6 @@ class _WeekDayHeader extends StatelessWidget {
               color: isToday ? colors.butter : null,
               borderRadius: AppRadius.fieldBorder,
             ),
-            foregroundDecoration: isSelected
-                ? BoxDecoration(
-                    borderRadius: AppRadius.fieldBorder,
-                    border: Border.all(
-                      color: colors.ink,
-                      width: AppStroke.hair,
-                    ),
-                  )
-                : null,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
@@ -675,6 +672,24 @@ class _WeekTimeCanvas extends StatelessWidget {
         final double dayWidth =
             (constraints.maxWidth - gutter) / CalendarDateMath.daysPerWeek;
 
+        Widget positioned(WeekRenderBlock block, Widget child) => Positioned(
+          left: gutter + block.dayIndex * dayWidth + inset,
+          top: block.visualStartMinute * pixelsPerMinute,
+          width: math.max(1, dayWidth - 2 * inset),
+          height: math.max(1, block.visualMinutes * pixelsPerMinute),
+          child: child,
+        );
+
+        final List<WeekTaskBlock> taskBlocks = <WeekTaskBlock>[
+          for (final WeekRenderBlock block in layout.blocks)
+            if (block is WeekTaskBlock && !block.zeroDuration) block,
+        ];
+        final List<WeekOverlapBlock> overlapBlocks = layout.overlapBlocks;
+        final List<WeekTaskBlock> zeroBlocks = <WeekTaskBlock>[
+          for (final WeekRenderBlock block in layout.blocks)
+            if (block is WeekTaskBlock && block.zeroDuration) block,
+        ];
+
         return Stack(
           clipBehavior: Clip.hardEdge,
           children: <Widget>[
@@ -715,26 +730,67 @@ class _WeekTimeCanvas extends StatelessWidget {
               height: hourHeight * 24,
               child: _HourRuler(hourHeight: hourHeight, color: colors.inkMuted),
             ),
-            for (final WeekTimeSegment segment in layout.segments)
-              Positioned(
-                left:
-                    gutter +
-                    segment.dayIndex * dayWidth +
-                    segment.leftFraction * dayWidth +
-                    inset,
-                top: segment.visualStartMinute * pixelsPerMinute,
-                width: math.max(
-                  1,
-                  segment.widthFraction * dayWidth - 2 * inset,
+            for (final WeekTaskBlock block in taskBlocks)
+              positioned(
+                block,
+                KeyedSubtree(
+                  key: CalendarKeys.weekTaskPiece(
+                    block.task.id,
+                    block.day,
+                    block.startMinute.round(),
+                  ),
+                  child: KeyedSubtree(
+                    key: firstSegmentOfTask.add(block.task.id)
+                        ? CalendarKeys.weekBar(block.task.id)
+                        : null,
+                    child: KeyedSubtree(
+                      key: block.isFirstPiece
+                          ? CalendarKeys.weekSegment(block.task.id, block.day)
+                          : null,
+                      child: _WeekTaskBlock(
+                        block: block,
+                        onOpenTask: onOpenTask,
+                      ),
+                    ),
+                  ),
                 ),
-                height: math.max(1, segment.visualMinutes * pixelsPerMinute),
-                child: KeyedSubtree(
-                  key: firstSegmentOfTask.add(segment.task.id)
-                      ? CalendarKeys.weekBar(segment.task.id)
-                      : null,
-                  child: _WeekTaskBlock(
-                    segment: segment,
-                    onOpenTask: onOpenTask,
+              ),
+            // 聚合块在普通块之后绘制，短任务的视觉最小矩形不会遮住 +n。
+            for (final WeekOverlapBlock block in overlapBlocks)
+              positioned(
+                block,
+                _WeekOverlapMarker(
+                  key: CalendarKeys.weekOverlapBlock(
+                    block.day,
+                    block.startMinute.round(),
+                  ),
+                  block: block,
+                  onOpenTask: onOpenTask,
+                ),
+              ),
+            // 零时长是点事实，不参与冲突；最后绘制以保持可点击/可聚焦。
+            for (final WeekTaskBlock block in zeroBlocks)
+              positioned(
+                block,
+                KeyedSubtree(
+                  key: CalendarKeys.weekTaskPiece(
+                    block.task.id,
+                    block.day,
+                    block.startMinute.round(),
+                  ),
+                  child: KeyedSubtree(
+                    key: firstSegmentOfTask.add(block.task.id)
+                        ? CalendarKeys.weekBar(block.task.id)
+                        : null,
+                    child: KeyedSubtree(
+                      key: block.isFirstPiece
+                          ? CalendarKeys.weekSegment(block.task.id, block.day)
+                          : null,
+                      child: _WeekTaskBlock(
+                        block: block,
+                        onOpenTask: onOpenTask,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -797,16 +853,16 @@ class _HourRuler extends StatelessWidget {
   }
 }
 
-/// 一个任务片段：浅色矩形泳道块 + 静态换行名称，无边框、无圆角。
+/// 一个全宽任务块：浅色矩形泳道块 + 静态换行名称，无边框、无圆角。
 class _WeekTaskBlock extends StatelessWidget {
-  const _WeekTaskBlock({required this.segment, required this.onOpenTask});
+  const _WeekTaskBlock({required this.block, required this.onOpenTask});
 
-  final WeekTimeSegment segment;
+  final WeekTaskBlock block;
   final ValueChanged<String> onOpenTask;
 
   @override
   Widget build(BuildContext context) {
-    final CalendarTask task = segment.task;
+    final CalendarTask task = block.task;
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final Color fill = CalendarTaskTint.fill(context, task);
@@ -814,9 +870,9 @@ class _WeekTaskBlock extends StatelessWidget {
         '${task.title}，状态${task.statusLabel}，'
         '开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}，'
         '截止 ${CalendarWeekTimeLayout.wallClockLabel(task.end)}'
-        '${segment.zeroDuration ? '，零时长' : ''}'
-        '${segment.continuesBefore ? '，从上一周延续' : ''}'
-        '${segment.continuesAfter ? '，延续到下一周' : ''}';
+        '${block.zeroDuration ? '，零时长' : ''}'
+        '${block.continuesBefore ? '，从上一周延续' : ''}'
+        '${block.continuesAfter ? '，延续到下一周' : ''}';
 
     return Semantics(
       container: true,
@@ -826,7 +882,6 @@ class _WeekTaskBlock extends StatelessWidget {
       onTap: () => onOpenTask(task.id),
       excludeSemantics: true,
       child: GestureDetector(
-        key: CalendarKeys.weekSegment(task.id, segment.day),
         behavior: HitTestBehavior.opaque,
         onTap: () => onOpenTask(task.id),
         child: DecoratedBox(
@@ -838,11 +893,14 @@ class _WeekTaskBlock extends StatelessWidget {
                 final double width = constraints.maxWidth;
                 final TextStyle nameStyle = text.dense.copyWith(
                   color: colors.ink,
+                  fontSize: CalendarMetrics.weekLaneTitleFontSize,
                   height: 1.25,
                 );
                 final double lineHeight =
-                    MediaQuery.textScalerOf(context)
-                        .scale(nameStyle.fontSize ?? AppDims.denseSize) *
+                    MediaQuery.textScalerOf(context).scale(
+                      nameStyle.fontSize ??
+                          CalendarMetrics.weekLaneTitleFontSize,
+                    ) *
                     (nameStyle.height ?? 1.25);
                 const double verticalPadding = 2;
                 final int maxLines = lineHeight <= 0
@@ -854,8 +912,8 @@ class _WeekTaskBlock extends StatelessWidget {
 
                 // 续接只用 2dp 边缘条，名称在续接侧让 3dp；不再把 10dp
                 // 箭头塞进文本行。其余块只留 1dp 内边距，宽度全给名称。
-                final double leftPadding = segment.continuesBefore ? 3.0 : 1.0;
-                final double rightPadding = segment.continuesAfter ? 3.0 : 1.0;
+                final double leftPadding = block.continuesBefore ? 3.0 : 1.0;
+                final double rightPadding = block.continuesAfter ? 3.0 : 1.0;
                 final double textWidth = (width - leftPadding - rightPadding)
                     .clamp(0.0, double.infinity)
                     .toDouble();
@@ -890,7 +948,7 @@ class _WeekTaskBlock extends StatelessWidget {
                   // 放不下一个完整汉字时（三列以上极端重叠），不画被裁半个字，
                   // 改用静态省略/小标记；完整名称仍在语义和详情中。
                   name = _NarrowTaskName(
-                    key: CalendarKeys.weekNarrowMarker(task.id, segment.day),
+                    key: CalendarKeys.weekNarrowMarker(task.id, block.day),
                     style: nameStyle,
                     showEllipsis: textWidth >= ellipsisWidth,
                     color: colors.inkMuted,
@@ -913,7 +971,7 @@ class _WeekTaskBlock extends StatelessWidget {
                       ),
                     ),
                     // 周边界续接贴在块边缘，不进入名称行，也不改变时间几何。
-                    if (segment.continuesBefore)
+                    if (block.continuesBefore)
                       Positioned(
                         left: 0,
                         top: 0,
@@ -921,7 +979,7 @@ class _WeekTaskBlock extends StatelessWidget {
                         width: 2,
                         child: ColoredBox(color: colors.inkMuted),
                       ),
-                    if (segment.continuesAfter)
+                    if (block.continuesAfter)
                       Positioned(
                         right: 0,
                         top: 0,
@@ -938,6 +996,418 @@ class _WeekTaskBlock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 全宽 `+n` 聚合块：中央计数 + 左侧逐任务标签色窄色标。
+///
+/// 点击打开锚定浮窗；浮窗关闭后焦点回到本块，滚动位置不重建。
+class _WeekOverlapMarker extends StatefulWidget {
+  const _WeekOverlapMarker({
+    super.key,
+    required this.block,
+    required this.onOpenTask,
+  });
+
+  final WeekOverlapBlock block;
+  final ValueChanged<String> onOpenTask;
+
+  @override
+  State<_WeekOverlapMarker> createState() => _WeekOverlapMarkerState();
+}
+
+class _WeekOverlapMarkerState extends State<_WeekOverlapMarker> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'week-overlap-marker');
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(BuildContext context) async {
+    _focusNode.requestFocus();
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final Rect anchor = box.localToGlobal(Offset.zero) & box.size;
+    final String? taskId = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: '关闭重叠任务列表',
+      barrierColor: Colors.black.withValues(alpha: 0.06),
+      transitionDuration: const Duration(milliseconds: 160),
+      pageBuilder:
+          (
+            BuildContext dialogContext,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) => FadeTransition(
+            opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+            child: _WeekOverlapPopoverHost(block: widget.block, anchor: anchor),
+          ),
+    );
+    if (!mounted) return;
+    _focusNode.requestFocus();
+    if (taskId != null) widget.onOpenTask(taskId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final WeekOverlapBlock block = widget.block;
+    final double tabWidth =
+        block.sources.length * CalendarMetrics.weekOverlapTabWidth;
+    final String label = '重叠任务，${block.timeRangeLabel}，${block.count} 条任务，打开列表';
+
+    return FocusableActionDetector(
+      focusNode: _focusNode,
+      onShowFocusHighlight: (bool value) {
+        if (_focused == value) return;
+        setState(() => _focused = value);
+      },
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (ActivateIntent intent) {
+            _open(context);
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        label: label,
+        hint: '打开该时间段的任务列表',
+        onTap: () => _open(context),
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _open(context),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.inkMuted.withValues(alpha: 0.18),
+              border: _focused
+                  ? Border.all(color: colors.focus, width: AppStroke.strong)
+                  : null,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: tabWidth,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (final WeekTimeSegment source in block.sources)
+                        SizedBox(
+                          width: CalendarMetrics.weekOverlapTabWidth,
+                          child: ColoredBox(
+                            color: CalendarTaskTint.accent(
+                              context,
+                              source.task,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.only(left: tabWidth + 2, right: 2),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        block.countLabel,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: text.dense.copyWith(
+                          color: colors.ink,
+                          fontSize: CalendarMetrics.weekOverlapMarkerFontSize,
+                          fontWeight: FontWeight.w600,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 浮窗锚定布局：优先上方，空间不足放下方，最后在安全区内夹取。
+class _WeekOverlapPopoverLayout extends SingleChildLayoutDelegate {
+  const _WeekOverlapPopoverLayout({required this.anchor, required this.safe});
+
+  final Rect anchor;
+  final EdgeInsets safe;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final double maxWidth = math.max(
+      1,
+      math.min(360, constraints.maxWidth - safe.horizontal),
+    );
+    final double maxHeight = math.max(1, constraints.maxHeight - safe.vertical);
+    return BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight);
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    const double gap = 8;
+    double top = anchor.top - childSize.height - gap;
+    if (top < safe.top) top = anchor.bottom + gap;
+    if (top + childSize.height > size.height - safe.bottom) {
+      top = size.height - safe.bottom - childSize.height;
+    }
+    if (top < safe.top) top = safe.top;
+
+    double left = anchor.center.dx - childSize.width / 2;
+    final double minLeft = safe.left;
+    final double maxLeft = math.max(
+      minLeft,
+      size.width - safe.right - childSize.width,
+    );
+    left = left.clamp(minLeft, maxLeft);
+    return Offset(left, top);
+  }
+
+  @override
+  bool shouldRelayout(_WeekOverlapPopoverLayout oldDelegate) =>
+      oldDelegate.anchor != anchor || oldDelegate.safe != safe;
+}
+
+class _WeekOverlapPopoverHost extends StatelessWidget {
+  const _WeekOverlapPopoverHost({required this.block, required this.anchor});
+
+  final WeekOverlapBlock block;
+  final Rect anchor;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData media = MediaQuery.of(context);
+    final EdgeInsets safe = EdgeInsets.fromLTRB(
+      math.max(12, media.padding.left),
+      math.max(12, media.padding.top),
+      math.max(12, media.padding.right),
+      math.max(12, media.padding.bottom),
+    );
+    return Material(
+      type: MaterialType.transparency,
+      child: CustomSingleChildLayout(
+        delegate: _WeekOverlapPopoverLayout(anchor: anchor, safe: safe),
+        child: _WeekOverlapPopoverCard(
+          block: block,
+          onClose: () => Navigator.of(context).pop(),
+          onSelect: (String taskId) => Navigator.of(context).pop(taskId),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekOverlapPopoverCard extends StatelessWidget {
+  const _WeekOverlapPopoverCard({
+    required this.block,
+    required this.onClose,
+    required this.onSelect,
+  });
+
+  final WeekOverlapBlock block;
+  final VoidCallback onClose;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final List<CalendarTask> tasks = block.tasks;
+
+    return Material(
+      key: CalendarKeys.weekOverlapPopover,
+      color: colors.surface,
+      elevation: 8,
+      shadowColor: colors.ink.withValues(alpha: 0.18),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: '重叠任务列表',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          '${block.timeRangeLabel} · ${block.count} 条任务',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.dense.copyWith(
+                            color: colors.ink,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '重叠任务',
+                          maxLines: 1,
+                          style: text.dense.copyWith(
+                            color: colors.inkMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: CalendarKeys.weekOverlapPopoverClose,
+                    tooltip: '关闭',
+                    autofocus: true,
+                    onPressed: onClose,
+                    icon: Icon(Icons.close, size: 20, color: colors.ink),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(
+              height: 1,
+              thickness: AppStroke.hair,
+              color: colors.hairline,
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                children: <Widget>[
+                  for (final CalendarTask task in tasks)
+                    _WeekOverlapPopoverItem(
+                      task: task,
+                      onTap: () => onSelect(task.id),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekOverlapPopoverItem extends StatelessWidget {
+  const _WeekOverlapPopoverItem({required this.task, required this.onTap});
+
+  final CalendarTask task;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    final Color accent = CalendarTaskTint.accent(context, task);
+    final String range = _taskRange(task);
+    final String semantics =
+        '${task.title}，开始 ${CalendarWeekTimeLayout.wallClockLabel(task.start)}，'
+        '截止 ${CalendarWeekTimeLayout.wallClockLabel(task.end)}，'
+        '状态${task.statusLabel}';
+
+    return Semantics(
+      button: true,
+      label: semantics,
+      hint: '打开任务详情',
+      excludeSemantics: true,
+      child: InkWell(
+        key: CalendarKeys.weekOverlapPopoverItem(task.id),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Container(
+                  width: 4,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        task.title,
+                        softWrap: true,
+                        style: text.body.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$range · ${task.statusLabel}',
+                        style: text.dense.copyWith(
+                          fontSize: 12,
+                          color: colors.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right, size: 20, color: colors.inkMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _taskRange(CalendarTask task) {
+  String clock(DateTime value) =>
+      '${value.hour.toString().padLeft(2, '0')}:'
+      '${value.minute.toString().padLeft(2, '0')}';
+  if (AppDate.isSameDay(task.start, task.end)) {
+    return '${clock(task.start)}–${clock(task.end)}';
+  }
+  return '${AppDate.dayShort(task.start)} ${clock(task.start)}'
+      '–${AppDate.dayShort(task.end)} ${clock(task.end)}';
 }
 
 /// 极窄重叠列的静态名称替代：能放下省略号就画 `…`，否则画一个小圆点。

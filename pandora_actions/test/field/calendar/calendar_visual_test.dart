@@ -443,18 +443,36 @@ void main() {
           reason: '09:15–10:45 按真实 90 分钟高度绘制',
         );
 
-        final Finder overlapA = find.byKey(
-          CalendarKeys.weekSegment('wt-overlap-a', visualDate(2026, 10, 14)),
+        final DateTime overlapDay = visualDate(2026, 10, 14);
+        final Finder marker = find.byKey(
+          CalendarKeys.weekOverlapBlock(overlapDay, 10 * 60),
         );
-        final Finder overlapB = find.byKey(
-          CalendarKeys.weekSegment('wt-overlap-b', visualDate(2026, 10, 14)),
+        expect(marker, findsOneWidget);
+        expect(
+          find.descendant(of: marker, matching: find.text('+2')),
+          findsOneWidget,
         );
-        expect(overlapA, findsOneWidget);
-        expect(overlapB, findsOneWidget);
-        final Rect overlapARect = tester.getRect(overlapA);
-        final Rect overlapBRect = tester.getRect(overlapB);
-        expect(overlapARect.overlaps(overlapBRect), isFalse);
-        expect(overlapARect.left, isNot(overlapBRect.left));
+        expect(
+          find.byKey(CalendarKeys.weekSegment('wt-overlap-b', overlapDay)),
+          findsNothing,
+          reason: '被完全覆盖的 B 只出现在 +2 浮窗名单中',
+        );
+        expect(
+          find.byKey(
+            CalendarKeys.weekTaskPiece('wt-overlap-a', overlapDay, 9 * 60 + 45),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(
+            CalendarKeys.weekTaskPiece(
+              'wt-overlap-a',
+              overlapDay,
+              10 * 60 + 45,
+            ),
+          ),
+          findsOneWidget,
+        );
 
         final Finder long = find.byKey(
           CalendarKeys.weekSegment('wt-long', visualDate(2026, 10, 15)),

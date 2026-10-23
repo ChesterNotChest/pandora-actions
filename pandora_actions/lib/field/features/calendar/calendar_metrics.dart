@@ -64,9 +64,21 @@ class CalendarMetrics {
 
   /// 一小时泳道的纵向高度。
   ///
-  /// 参考图的一小时跨度约为 80–90dp；这里取 84，足以容纳一块 45 分钟任务
-  /// 的 2–3 行名称，也让 30 分钟块保持可点击。不再使用旧的 56dp 紧凑值。
-  static double weekHourHeight(BuildContext context) => _scaled(context, 84);
+  /// 设计定值 72：低于旧的 84、高于 56；1 小时仍能容纳短任务点击矩形与
+  /// 多行名称，24 小时画布高度为 1728。随 textScaler 缩放。
+  static double weekHourHeight(BuildContext context) => _scaled(context, 72);
+
+  /// 周视图泳道任务标题基线字号（设计定值，不改变全局 AppDims）。
+  static const double weekLaneTitleFontSize = 12;
+
+  /// 周视图顶部固定全天横条标题基线字号。
+  static const double weekAllDayTitleFontSize = 12;
+
+  /// 周视图 `+n` 聚合块中央计数与全天 `+N` 提示字号。
+  static const double weekOverlapMarkerFontSize = 12;
+
+  /// `+n` 聚合块左侧单条任务色标宽度。
+  static const double weekOverlapTabWidth = 2;
 
   /// 小时刻度文字与日期列之间的少量间距。
   static double weekHourLabelGap(BuildContext context) => _scaled(context, 3);
@@ -242,9 +254,35 @@ class CalendarKeys {
   /// 周视图范围标题（完整日粒度日期）。
   static const Key weekRange = ValueKey<String>('calendar-week-range');
 
-  /// 周视图中的一个任务片段（跨天任务按日各有一个唯一 Key）。
+  /// 周视图中的一个任务片段（兼容旧测试：同任务只挂第一段）。
   static Key weekSegment(String taskId, DateTime day) => ValueKey<String>(
     'calendar-week-segment-$taskId-${AppDate.dayShort(day)}',
+  );
+
+  /// 周视图中的一个全宽普通块；同任务同日多段靠开始分钟区分。
+  static Key weekTaskPiece(String taskId, DateTime day, int startMinute) =>
+      ValueKey<String>(
+        'calendar-week-piece-$taskId-${AppDate.dayShort(day)}-$startMinute',
+      );
+
+  /// 周视图中的一个 `+n` 聚合块；用真实开始分钟稳定定位。
+  static Key weekOverlapBlock(DateTime day, int startMinute) =>
+      ValueKey<String>(
+        'calendar-week-overlap-${AppDate.dayShort(day)}-$startMinute',
+      );
+
+  /// 重叠段锚定浮窗根节点。
+  static const Key weekOverlapPopover = ValueKey<String>(
+    'calendar-week-overlap-popover',
+  );
+
+  /// 浮窗中的一条任务入口。
+  static Key weekOverlapPopoverItem(String taskId) =>
+      ValueKey<String>('calendar-week-overlap-item-$taskId');
+
+  /// 浮窗关闭动作。
+  static const Key weekOverlapPopoverClose = ValueKey<String>(
+    'calendar-week-overlap-popover-close',
   );
 
   /// 周视图任务片段的第一段（兼容旧测试：同任务只挂一次）。
@@ -306,6 +344,18 @@ class CalendarTaskTint {
   static Color fill(BuildContext context, CalendarTask task) {
     final AppColors colors = AppTheme.colors(context);
     return colors.tagTint(task.tagColorHex);
+  }
+
+  /// 冲突聚合块窄色标的可辨认颜色：优先使用标签原始 HEX；缺失时用弱化
+  /// 主文字色，不猜测标签名称，也不新增后端字段。
+  static Color accent(BuildContext context, CalendarTask task) {
+    final AppColors colors = AppTheme.colors(context);
+    final String? hex = task.tagColorHex;
+    if (hex != null && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)) {
+      final int? value = int.tryParse(hex.substring(1), radix: 16);
+      if (value != null) return Color(0xFF000000 | value);
+    }
+    return colors.inkMuted.withValues(alpha: 0.72);
   }
 
   static Color border(BuildContext context, CalendarTask task) {

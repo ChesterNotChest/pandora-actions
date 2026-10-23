@@ -525,9 +525,6 @@ class _MonthDayCell extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isToday ? colors.butter : null,
                     shape: BoxShape.circle,
-                    border: isSelected
-                        ? Border.all(color: colors.ink, width: AppStroke.hair)
-                        : null,
                   ),
                   child: Text(
                     '${day.day}',
