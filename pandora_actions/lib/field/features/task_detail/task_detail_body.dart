@@ -443,12 +443,12 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const PaperSectionTitle('时间'),
-          _labelled(context, '开始时间', AppDate.day(view.startAt)),
+          _labelled(context, '开始时间', AppDate.dateTime(view.startAt)),
           const SizedBox(height: AppSpace.xxs),
-          _labelled(context, '截止时间', AppDate.day(view.deadline)),
+          _labelled(context, '截止时间', AppDate.dateTime(view.deadline)),
           if (view.completedAt != null) ...<Widget>[
             const SizedBox(height: AppSpace.xxs),
-            _labelled(context, '完成时间', AppDate.day(view.completedAt!)),
+            _labelled(context, '完成时间', AppDate.dateTime(view.completedAt!)),
           ],
         ],
       ),

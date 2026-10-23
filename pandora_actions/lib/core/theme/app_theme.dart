@@ -398,6 +398,15 @@ class AppDate {
   static String day(DateTime date) =>
       '${dayShort(date)} ${weekdayLabel(date.weekday)}';
 
+  /// 完整业务墙钟统一格式：`YYYY.MM.DD 周X HH:mm`。例：`2026.09.01 周二 14:30`。
+  ///
+  /// 24 小时制、分钟粒度，只用年月日与时分组件；调用方负责先把 UTC 时刻
+  /// 换算成业务墙钟，本方法不做时区转换。
+  static String dateTime(DateTime value) =>
+      '${day(value)} ${_twoDigits(value.hour)}:${_twoDigits(value.minute)}';
+
+  static String _twoDigits(int value) => value.toString().padLeft(2, '0');
+
   /// 日粒度但不带星期：`YYYY.MM.DD`。紧凑表头仍推荐 [day]。
   static String dayShort(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}.'
