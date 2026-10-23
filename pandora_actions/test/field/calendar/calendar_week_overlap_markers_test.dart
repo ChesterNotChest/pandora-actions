@@ -248,6 +248,17 @@ void main() {
       find.descendant(of: find.byKey(popoverKey), matching: find.text('被覆盖 B')),
       findsOneWidget,
     );
+    final Material card = tester.widget<Material>(find.byKey(popoverKey));
+    expect(card.elevation, lessThanOrEqualTo(3));
+    final RoundedRectangleBorder cardShape =
+        card.shape! as RoundedRectangleBorder;
+    expect(cardShape.side.color, AppColors.light.hairline);
+    expect(cardShape.side.width, AppStroke.hair);
+    expect(
+      find.descendant(of: find.byKey(popoverKey), matching: find.text('重叠任务')),
+      findsNothing,
+      reason: '标题行下方不再重复副标题',
+    );
 
     final Rect markerRect = tester.getRect(marker);
     final Rect popoverRect = tester.getRect(find.byKey(popoverKey));

@@ -1034,7 +1034,7 @@ class _WeekOverlapMarkerState extends State<_WeekOverlapMarker> {
       context: context,
       barrierDismissible: true,
       barrierLabel: '关闭重叠任务列表',
-      barrierColor: Colors.black.withValues(alpha: 0.06),
+      barrierColor: Colors.black.withValues(alpha: 0.04),
       transitionDuration: const Duration(milliseconds: 160),
       pageBuilder:
           (
@@ -1238,10 +1238,12 @@ class _WeekOverlapPopoverCard extends StatelessWidget {
     return Material(
       key: CalendarKeys.weekOverlapPopover,
       color: colors.surface,
-      elevation: 8,
-      shadowColor: colors.ink.withValues(alpha: 0.18),
+      elevation: 1,
+      shadowColor: Colors.black.withValues(alpha: 0.14),
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.field),
+        side: BorderSide(color: colors.hairline, width: AppStroke.hair),
       ),
       clipBehavior: Clip.antiAlias,
       child: Semantics(
@@ -1270,14 +1272,6 @@ class _WeekOverlapPopoverCard extends StatelessWidget {
                             color: colors.ink,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          '重叠任务',
-                          maxLines: 1,
-                          style: text.dense.copyWith(
-                            color: colors.inkMuted,
-                            fontSize: 12,
                           ),
                         ),
                       ],
