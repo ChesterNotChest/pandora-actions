@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
-import com.pandora.server.controller.RequestJsonStrictness;
+import com.pandora.server.controller.UserRequestJsonStrictness;
+import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.requests.UserDtos;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,17 +19,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 用户请求体的反序列化合同：未知字段与生日空串都明确失败。
  *
  * <p>两条曾经在规格与实现之间漂移过（规格写「拒绝」、运行时静默忽略/读成
- * {@code null}）。现在规格写「拒绝」，这里用与生产同一份 customizer 建 mapper
- * 把行为钉住：多传字段或空串生日在读请求体时就失败，由
- * {@code GlobalExceptionHandler} 落成 400 {@code VALIDATION_FAILED}。
+ * {@code null}）。严格性由只针对三个用户写入形状的 deserializer modifier 提供，
+ * 不是全局 Jackson 开关；这里用与生产同一份配置钉住用户形状，同时验证
+ * 非用户请求仍保持宽容。
  */
 class UserRequestJsonContractTest {
 
-    private final JsonMapper json = strictMapper();
+    private final JsonMapper json = configuredMapper();
 
-    private static JsonMapper strictMapper() {
+    private static JsonMapper configuredMapper() {
         JsonMapper.Builder builder = JsonMapper.builder().findAndAddModules();
-        new RequestJsonStrictness().strictRequestJsonCustomizer().customize(builder);
+        UserRequestJsonStrictness.configure(builder);
         return builder.build();
     }
 
@@ -84,5 +85,16 @@ class UserRequestJsonContractTest {
         assertEquals(
                 LocalDate.of(1990, 1, 1),
                 json.readValue("{\"birthday\":\"1990-01-01\"}", UserDtos.UpdateRequest.class).birthday());
+    }
+
+    @Test
+    @DisplayName("非用户请求仍忽略未知字段：严格性没有扩大到全局")
+    void nonUserRequestsKeepUnknownFieldCompatibility() {
+        AuthDtos.LoginRequest login = json.readValue(
+                "{\"username\":\"zhangsan\",\"password\":\"secret\",\"unexpected\":true}",
+                AuthDtos.LoginRequest.class);
+
+        assertEquals("zhangsan", login.username());
+        assertEquals("secret", login.password());
     }
 }

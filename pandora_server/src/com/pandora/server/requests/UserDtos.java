@@ -20,6 +20,12 @@ import java.util.List;
  * <p><b>姓名与身份证号只出现在管理端形状里</b>：本人自助修改的
  * {@link SelfUpdateRequest} 不含这两个字段，因此「仅管理员可改」是
  * 契约层面的约束，不依赖前端隐藏。
+ *
+ * <p><b>未知字段严格性只作用于本文件的三个写入形状</b>
+ * （{@link CreateRequest}、{@link UpdateRequest}、{@link SelfUpdateRequest}），
+ * 由 {@code UserRequestJsonStrictness} 的按类型反序列化检查提供。
+ * 这不是全局 Jackson 配置：其他模块的请求 DTO 仍保留原有的未知字段兼容行为，
+ * 不因用户资料合同而收紧。
  */
 public final class UserDtos {
 

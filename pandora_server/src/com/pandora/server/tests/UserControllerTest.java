@@ -3,6 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.adapters.UserFactsAdapter;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.UserController;
+import com.pandora.server.controller.UserRequestJsonStrictness;
 import com.pandora.server.ports.CurrentActorPort;
 import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.TeamSummary;
@@ -18,8 +19,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Locale;
@@ -59,14 +62,17 @@ class UserControllerTest {
         }, affiliationFacts, ignored -> {
         }, new FakeUserDepartureRelations(), TestBusinessDate.configured());
         RelationReadGate readGate = org.mockito.Mockito.mock(RelationReadGate.class);
+        JsonMapper.Builder mapper = JsonMapper.builder().findAndAddModules();
+        UserRequestJsonStrictness.configure(mapper);
         mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService, readGate))
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     private String userJson(String username, String realName, String position, String mbti) {
         return "{\"username\":\"" + username + "\",\"realName\":\"" + realName
-                + "\",\"age\":28,\"position\":\"" + position + "\",\"phone\":null,\"mbti\":\""
+                + "\",\"position\":\"" + position + "\",\"phone\":null,\"mbti\":\""
                 + mbti + "\"}";
     }
 
@@ -82,6 +88,27 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.error.fields.mbti").exists());
 
         assertTrue(users.findByUsername("newbie").isEmpty());
+    }
+
+    @Test
+    @DisplayName("HTTP 用户请求携带形状外字段：整单 400 且不写入")
+    void unknownFieldsOnUserRequestsAreRejectedOverHttp() throws Exception {
+        mvc.perform(put("/api/users/" + target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"realName\":\"不应写入\",\"age\":28}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+
+        assertEquals("目标", users.findById(target.getId()).orElseThrow().getRealName());
+
+        mvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"unknown-field\",\"realName\":\"新人\","
+                                + "\"position\":\"员工\",\"id_card\":\"x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+
+        assertTrue(users.findByUsername("unknown-field").isEmpty());
     }
 
     @Test
