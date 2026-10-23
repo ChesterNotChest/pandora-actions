@@ -54,14 +54,11 @@ void main() {
       await tester.tap(find.byTooltip('切换到日志'));
       await tester.pump();
       expect(controller.value, JournalFace.journal);
-      expect(find.byTooltip('切换到个人十大任务'), findsOneWidget);
-      expect(
-        tester.widget<PageHeader>(find.byType(PageHeader)).actions.single.glyph,
-        PaperGlyph.tasks,
-      );
+      // 日志面不提供同一入口的翻转动作：入口只在视图页眉。
+      expect(find.byTooltip('切换到个人十大任务'), findsNothing);
     });
 
-    testWidgets('两个面各自在页眉切换，切换后保留另一面的列表状态', (WidgetTester tester) async {
+    testWidgets('十大任务面保留回到日志的页眉动作，切回后另一面状态仍在', (WidgetTester tester) async {
       final controller = JournalFaceController();
       addTearDown(controller.dispose);
       final repository = FakePersonalTopTasksRepository(saved: manyTasks(5));
@@ -97,10 +94,10 @@ void main() {
       await tester.pump(kAsyncSettle);
 
       expect(find.text('日志占位'), findsOneWidget);
-      expect(find.byTooltip('切换到个人十大任务'), findsOneWidget);
+      expect(find.byTooltip(RegExp(r'^切换到')), findsNothing);
 
-      // 从日志面的页眉动作切到个人十大任务面。
-      await tester.tap(find.byTooltip('切换到个人十大任务'));
+      // 日志面没有翻转动作，改由面内动作进入十大任务面（生产上来自视图页眉）。
+      await tester.tap(find.text('日志占位'));
       await tester.pump();
       await tester.pump(kAsyncSettle);
       expect(controller.value, JournalFace.personalTopTasks);

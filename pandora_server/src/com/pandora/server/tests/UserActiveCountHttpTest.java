@@ -59,7 +59,7 @@ class UserActiveCountHttpTest {
                 new MatrixRolePermissions(), actors, new UserFactsAdapter(users));
         UserService userService = new UserService(users, permissions, ignored -> { },
                 new FakeUserAffiliationFacts(), ignored -> { },
-                new FakeUserDepartureRelations());
+                new FakeUserDepartureRelations(), TestBusinessDate.configured());
         RelationReadGate readGate = org.mockito.Mockito.mock(RelationReadGate.class);
         mvc = MockMvcBuilders.standaloneSetup(
                         new UserController(permissions, userService, readGate))

@@ -9,8 +9,8 @@ import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 
 import 'support/field_navigation_harness.dart';
 
-/// 日志双面切换的导航专项回归：切换动作必须固定在各面根页面的正常页眉中，
-/// 不再有右下角悬浮控件；切换不换路由，两面保持 `IndexedStack` 保活。
+/// 日志入口方向的导航专项回归：入口只在视图页眉，日志面根不再有切换动作，
+/// 十大任务面根把「切换到日志」放在正常页眉内并按路由回落，没有悬浮控件。
 void main() {
   Widget facePage(
     BuildContext context,
@@ -32,7 +32,7 @@ void main() {
       case FieldRoutes.journal:
         return facePage(context, path, label: '面:日志', scrollable: true);
       case FieldRoutes.journalPersonalTopTasks:
-        return facePage(context, path, label: '面:个人十大任务');
+        return facePage(context, path, label: '面:个人十大任务', scrollable: true);
       case FieldRoutes.journalHistory:
         return facePage(context, path, label: '日志历史', showSwitch: false);
       default:
@@ -45,55 +45,47 @@ void main() {
     }
   }
 
-  testWidgets('切换动作位于正常页眉内，两面文案互指且没有第二个悬浮入口', (tester) async {
+  testWidgets('日志面根没有切换入口，十大任务面根只有一条回到日志的动作', (tester) async {
     final harness = FieldNavigationHarness(pageFor: pagesFor);
     addTearDown(harness.dispose);
     await harness.pump(tester);
     await harness.go(tester, FieldRoutes.journal);
 
+    // 日志页眉：入口只在视图页眉，日志面根不再提供任何双面切换动作。
     expect(find.byType(PageHeader), findsOneWidget);
-    final Finder toTop = find.byTooltip('切换到个人十大任务');
-    expect(toTop, findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(PageHeader), matching: toTop),
-      findsOneWidget,
-    );
-    expect(
-      find.byTooltip('切换到日志'),
-      findsNothing,
-      reason: '另一面的动作在不可见页面上，不应同时出现',
-    );
-
-    await tester.tap(toTop);
-    await pumpFrames(tester);
-
-    expect(harness.shellState.activeJournalFace, JournalFace.personalTopTasks);
-    expect(find.text('面:个人十大任务').hitTestable(), findsOneWidget);
-    expect(find.byTooltip('切换到日志'), findsOneWidget);
     expect(find.byTooltip('切换到个人十大任务'), findsNothing);
-    expect(find.byType(PageHeader), findsOneWidget);
+    expect(find.byTooltip('切换到日志'), findsNothing);
 
-    // 页眉动作就是唯一入口：如果外壳还叠加了右下角悬浮控件，这里会找到两份
-    // 同名 tooltip，或找到不在 PageHeader 内的切换控件。
-    await tester.tap(find.byTooltip('切换到日志'));
-    await pumpFrames(tester);
-    expect(harness.shellState.activeJournalFace, JournalFace.journal);
+    // 十大任务面根：唯一可见动作是回到日志，且必须落在正常页眉内。
+    await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
+    final Finder toJournal = find.byTooltip('切换到日志');
+    expect(toJournal, findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byType(PageHeader),
-        matching: find.byTooltip('切换到个人十大任务'),
-      ),
+      find.descendant(of: find.byType(PageHeader), matching: toJournal),
       findsOneWidget,
+      reason: '回落动作必须在页眉内，而不是覆盖正文的悬浮控件',
     );
+    expect(find.byTooltip('切换到个人十大任务'), findsNothing);
+
+    await tester.tap(toJournal);
+    await pumpFrames(tester);
+
+    expect(
+      harness.router.state.uri.toString(),
+      FieldRoutes.journalPersonalTopTasks,
+      reason: '回落只改面，不换路由',
+    );
+    expect(harness.shellState.activeJournalFace, JournalFace.journal);
+    expect(find.textContaining('面:日志').hitTestable(), findsWidgets);
   });
 
-  testWidgets('页面正文滚动时页眉动作位置不变', (tester) async {
+  testWidgets('页面正文滚动时页眉回落动作位置不变', (tester) async {
     final harness = FieldNavigationHarness(pageFor: pagesFor);
     addTearDown(harness.dispose);
     await harness.pump(tester);
-    await harness.go(tester, FieldRoutes.journal);
+    await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
 
-    final Finder action = find.byTooltip('切换到个人十大任务');
+    final Finder action = find.byTooltip('切换到日志');
     final Offset before = tester.getCenter(action);
     final Finder list = find.byKey(const Key('face-probe-scroll'));
     final ScrollController controller = tester
@@ -108,67 +100,53 @@ void main() {
     expect(tester.getCenter(action), before);
   });
 
-  testWidgets('切换不改路由、按需构建另一面，并保留原面 State 与滚动位置', (tester) async {
+  testWidgets('返回日志只改面，另一面在进入前不构建、进入后保活', (tester) async {
     final harness = FieldNavigationHarness(pageFor: pagesFor);
     addTearDown(harness.dispose);
     await harness.pump(tester);
-    await harness.go(tester, FieldRoutes.journal);
+    await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
 
-    final _FaceProbeState journalState = harness.probe<_FaceProbeState>(
-      FieldRoutes.journal,
-    );
     expect(
-      harness.isPageMounted(FieldRoutes.journalPersonalTopTasks),
+      harness.isPageMounted(FieldRoutes.journal),
       isFalse,
-      reason: '未翻到的面不应提前构建',
+      reason: '另一面按需构建，未进入前不应提前存在',
     );
-
-    final ScrollController controller = tester
-        .widget<ListView>(find.byKey(const Key('face-probe-scroll')))
-        .controller!;
-    await tester.drag(
-      find.byKey(const Key('face-probe-scroll')),
-      const Offset(0, -220),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    final double offset = controller.offset;
-    expect(offset, greaterThan(0));
-
-    await tester.tap(find.byTooltip('切换到个人十大任务'));
-    await pumpFrames(tester);
-
-    expect(harness.router.state.uri.toString(), FieldRoutes.journal);
-    expect(harness.isPageMounted(FieldRoutes.journalPersonalTopTasks), isTrue);
     expect(
-      harness.probe<_FaceProbeState>(FieldRoutes.journal),
-      same(journalState),
-      reason: '翻转只改可见面，日志面 State 不能重建',
+      harness.router.state.uri.toString(),
+      FieldRoutes.journalPersonalTopTasks,
     );
-    expect(journalState.scrollOffset, offset, reason: '日志面的滚动位置必须保留');
 
     await tester.tap(find.byTooltip('切换到日志'));
     await pumpFrames(tester);
 
-    expect(harness.router.state.uri.toString(), FieldRoutes.journal);
     expect(
-      harness.probe<_FaceProbeState>(FieldRoutes.journal),
-      same(journalState),
+      harness.router.state.uri.toString(),
+      FieldRoutes.journalPersonalTopTasks,
+      reason: '回落只改面，不换路由',
     );
-    expect(journalState.scrollOffset, offset);
+    expect(harness.shellState.activeJournalFace, JournalFace.journal);
+    expect(harness.isPageMounted(FieldRoutes.journal), isTrue);
+    expect(
+      harness.isPageMounted(FieldRoutes.journalPersonalTopTasks),
+      isTrue,
+      reason: '十大任务面仍在同一宿主里保活',
+    );
+    expect(find.textContaining('面:日志').hitTestable(), findsWidgets);
   });
 
-  testWidgets('进入日志子页后不显示双面切换动作', (tester) async {
+  testWidgets('进入日志子页后不显示任何双面切换动作', (tester) async {
     final harness = FieldNavigationHarness(pageFor: pagesFor);
     addTearDown(harness.dispose);
     await harness.pump(tester);
 
     await harness.go(tester, FieldRoutes.journal);
-    expect(find.byTooltip('切换到个人十大任务'), findsOneWidget);
+    expect(find.byTooltip(RegExp('^切换到')), findsNothing);
+
+    await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
+    expect(find.byTooltip('切换到日志'), findsOneWidget);
 
     await harness.go(tester, FieldRoutes.journalHistory);
-    expect(find.byTooltip('切换到个人十大任务'), findsNothing);
-    expect(find.byTooltip('切换到日志'), findsNothing);
+    expect(find.byTooltip(RegExp('^切换到')), findsNothing);
   });
 
   testWidgets('没有日志入口作用域时不生成页眉动作', (tester) async {
@@ -222,10 +200,7 @@ void main() {
     }
 
     await pumpFace(JournalFace.journal);
-    expect(onJournal.map((HeaderAction a) => a.tooltip), <String>[
-      '查看下级日志',
-      '切换到个人十大任务',
-    ]);
+    expect(onJournal.map((HeaderAction a) => a.tooltip), <String>['查看下级日志']);
     expect(onJournal.first.glyph, PaperGlyph.person);
     onJournal.first.onPressed!();
     expect(opened, 1);

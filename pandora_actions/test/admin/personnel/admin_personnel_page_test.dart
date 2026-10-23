@@ -68,11 +68,18 @@ void main() {
       .widgetList<SelectableText>(find.byType(SelectableText))
       .map((SelectableText widget) => widget.data ?? '');
 
+  /// 把目标字段滚到可见处：字段变多后表单会超出浮层高度。
+  Future<void> reveal(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await pumpFrames(tester, frames: 6);
+  }
+
   Future<void> fillCreateForm(
     WidgetTester tester, {
     String username = 'li-si',
     String name = '李四',
-    String age = '28',
+    String idCard = '110101199001011234',
+    String email = 'lisi@example.com',
     String phone = '0000-1234',
     String position = '团队长',
   }) async {
@@ -81,11 +88,20 @@ void main() {
       username,
     );
     await tester.enterText(find.byKey(const Key('personnel-form-name')), name);
-    await tester.enterText(find.byKey(const Key('personnel-form-age')), age);
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-idcard')),
+      idCard,
+    );
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-email')),
+      email,
+    );
+    await reveal(tester, find.byKey(const Key('personnel-form-phone')));
     await tester.enterText(
       find.byKey(const Key('personnel-form-phone')),
       phone,
     );
+    await reveal(tester, find.byKey(const Key('personnel-form-position')));
     await tester.tap(find.byKey(const Key('personnel-form-position')));
     await pumpFrames(tester);
     await tester.tap(find.text(position).last);
@@ -99,7 +115,6 @@ void main() {
           testPersonnel(
             id: 'u-1',
             name: '张三',
-            age: 30,
             position: PositionName.staff,
             phone: '010-0001',
             mbti: MbtiType.intj,
@@ -107,7 +122,6 @@ void main() {
           testPersonnel(
             id: 'u-2',
             name: '李四',
-            age: 45,
             position: PositionName.departmentHead,
             phone: '+86 020-0002',
             status: PersonnelStatus.disabled,
@@ -442,7 +456,6 @@ void main() {
           testPersonnel(
             id: 'u-1',
             name: '张三',
-            age: 30,
             position: PositionName.staff,
             phone: '+86 010-0001',
           ),
@@ -465,25 +478,28 @@ void main() {
         find.byKey(const Key('personnel-form-phone')),
         '+86 010-0002',
       );
-      await tester.enterText(find.byKey(const Key('personnel-form-age')), '31');
+      await tester.enterText(
+        find.byKey(const Key('personnel-form-email')),
+        'zhangsan@example.com',
+      );
       await tester.tap(find.text('保存'));
       await pumpFrames(tester);
 
       expect(repository.updateCallCount, 1);
       expect(repository.lastUpdateUserId, 'u-1');
       expect(repository.lastUpdateDraft!.phone, '+86 010-0002');
-      expect(repository.lastUpdateDraft!.age, 31);
+      expect(repository.lastUpdateDraft!.email, 'zhangsan@example.com');
       expect(find.text('资料已保存。'), findsOneWidget);
       expect(find.text('+86 010-0002'), findsWidgets);
     });
 
-    testWidgets('留空电话/MBTI 清除，年龄留空回读保留的原年龄', (WidgetTester tester) async {
+    testWidgets('留空电话/MBTI 清除，生日未改时回读保留的原生日', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[
           testPersonnel(
             id: 'u-1',
             name: '张三',
-            age: 30,
+            birthday: DateTime(1990, 1, 1),
             position: PositionName.staff,
             phone: '010-0001',
             mbti: MbtiType.intj,
@@ -497,8 +513,8 @@ void main() {
       await tester.tap(find.text('编辑资料'));
       await pumpFrames(tester);
 
-      await tester.enterText(find.byKey(const Key('personnel-form-age')), '');
       await tester.enterText(find.byKey(const Key('personnel-form-phone')), '');
+      await reveal(tester, find.byKey(const Key('personnel-form-mbti')));
       await tester.tap(find.byKey(const Key('personnel-form-mbti')));
       await pumpFrames(tester);
       await tester.tap(find.text('未填写').hitTestable().last);
@@ -507,12 +523,13 @@ void main() {
       await pumpFrames(tester);
 
       expect(repository.updateCallCount, 1);
-      expect(repository.lastUpdateDraft!.age, isNull);
       expect(repository.lastUpdateDraft!.phone, isEmpty);
       expect(repository.lastUpdateDraft!.mbti, isNull);
-      // 服务端保留原年龄，详情按保存响应回读 30；电话/MBTI 显示未填写。
+      // 生日没有被改动：请求带着原值，详情按保存响应回读同一天。
+      expect(repository.lastUpdateDraft!.birthday, DateTime(1990, 1, 1));
       expect(find.text('资料已保存。'), findsOneWidget);
-      expect(find.text('30'), findsWidgets);
+      expect(find.text('1990.01.01'), findsWidgets);
+      // 电话与 MBTI 显示未填写；生日有值，因此恰好两处。
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -520,7 +537,6 @@ void main() {
         ),
         findsNWidgets(2),
       );
-      expect(find.text('清空'), findsNothing);
     });
   });
 

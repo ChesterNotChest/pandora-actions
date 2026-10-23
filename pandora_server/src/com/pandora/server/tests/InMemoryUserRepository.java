@@ -79,6 +79,13 @@ class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public boolean existsByIdCard(String idCard) {
+        // 内存替身按仓储语义回答「这个号码是否已被占用」，不做形状校验。
+        return byId.values().stream()
+                .anyMatch(user -> idCard != null && idCard.equals(user.getIdCard()));
+    }
+
+    @Override
     public int lockById(long id) {
         // 内存替身没有数据库行锁；只按仓储语义回答影响行数。
         return byId.containsKey(id) ? 1 : 0;

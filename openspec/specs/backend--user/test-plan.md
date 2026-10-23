@@ -15,6 +15,21 @@
 | 防护不改变职位、权限矩阵与登录规则 | 防护不分职位 | 已覆盖 | [AuthServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/AuthServiceTest.java)::accountThresholdBlocksCorrectCredentials | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 首次登录与后续登录使用同一权限来源 | 员工首次登录 | 已覆盖 | [PermissionEvaluatorTest.java](../../../pandora_server/src/com/pandora/server/tests/PermissionEvaluatorTest.java)::employeeHierarchyDegeneratesToSelfForEveryRelationship | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 首次登录与后续登录使用同一权限来源 | 伪造客户端职位 | 已覆盖 | [AuthControllerTest.java](../../../pandora_server/src/com/pandora/server/tests/AuthControllerTest.java)::missingOrForgedCredentialsAreUnauthenticated | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 请求体未知字段被拒绝 | 自助更新携带身份字段 | 已覆盖 | [UserRequestJsonContractTest.java](../../../pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java)::unknownFieldsOnSelfUpdateAreRejected<br>[UserControllerTest.java](../../../pandora_server/src/com/pandora/server/tests/UserControllerTest.java)::unknownFieldsOnUserRequestsAreRejectedOverHttp | 用户 DTO 与 HTTP 都整单 400；HTTP 使用生产 JacksonJsonHttpMessageConverter + 本模块。 |
+| 请求体未知字段被拒绝 | 管理端更新携带已删除的年龄 | 已覆盖 | [UserRequestJsonContractTest.java](../../../pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java)::legacyAgeIsRejected<br>[UserControllerTest.java](../../../pandora_server/src/com/pandora/server/tests/UserControllerTest.java)::unknownFieldsOnUserRequestsAreRejectedOverHttp | 新增/更新 DTO 与 HTTP 更新都拒绝 age，且不写入。 |
+| 请求体未知字段被拒绝 | 拼错的字段名 | 部分覆盖 | [UserRequestJsonContractTest.java](../../../pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java)::unknownFieldsOnSelfUpdateAreRejected | 未知字段处理器按属性名统一拒绝；未单独构造 birthday/birthDay 的 HTTP 用例。 |
+| 请求体未知字段被拒绝 | 非用户请求保持兼容 | 已覆盖 | [UserRequestJsonContractTest.java](../../../pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java)::nonUserRequestsKeepUnknownFieldCompatibility | AuthDtos.LoginRequest 多传字段仍成功，证明严格性未全局扩大。 |
+| 生日字段边界 | 生日空串 | 已覆盖 | [UserRequestJsonContractTest.java](../../../pandora_server/src/com/pandora/server/tests/UserRequestJsonContractTest.java)::blankBirthdayIsRejected | 三个用户写入形状都拒绝空串/纯空白；HTTP 由同一 converter 承接。 |
+| 生日字段边界 | 生日不得在 JSON 读取时被改写 | 待复核 | — | 本轮未重跑 UserServiceTest/HTTP 非法日期用例；现有日期校验未在本次定向命令内。 |
+
+### 2026-10-23 PR34 重建定向验证（当前）
+
+- 时间：2026-10-23 18:26 +08:00（Asia/Shanghai）。
+- 版本：`fix/rebuild-better-front-user` 工作树；后端修复 `1f18792`，主 spec 同步 `b38438b` 后。
+- 主 spec SHA256：`4A17A60DB96F67ABB2C81D4C5B081F7DAD9440D851A43E14710EA617B92904BF`。
+- 命令与环境：`.\mvnw.cmd -B -ntp '-Dtest=UserRequestJsonContractTest,UserControllerTest' test`；Windows 10，JDK 21（release 17），standalone MockMvc。
+- 结果：14 通过、0 失败、0 跳过（UserControllerTest 9，UserRequestJsonContractTest 5）。
+- 限制：未跑真实 MySQL、独立测试库或全量后端；HTTP 用例是 standalone MockMvc，不是完整 Spring 上下文。
 
 ## 最近验证
 

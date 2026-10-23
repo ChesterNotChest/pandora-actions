@@ -9,6 +9,21 @@
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
 |---|---|---|---|---|
 | 创始人的标签管理入口 | 创始人管理标签 | 部分覆盖 | [tag_management_test.dart](../../../pandora_actions/test/field/annotations/tag_management_test.dart)::根 Navigator 打开标签管理仍保留创始人依赖，不误报无权限<br>[field_profile_page_test.dart](../../../pandora_actions/test/field/profile/field_profile_page_test.dart)（47 项回归） | 共享 `openTagManagement` 路径与真实资料页回归已通过；真实 `ProfileOverviewSection` 入口可见性/返回上下文未单独断言，仍为缺口。 |
+| 陈列个人信息 | 身份类字段只读 | 已覆盖 | [field_profile_page_test.dart](../../../pandora_actions/test/field/profile/field_profile_page_test.dart)::呈现头像标识与本人字段，用户标识与职位为只读且无职称字段 | 姓名与身份证号只有只读文本，读屏提示「仅管理员可修改」。 |
+| 本人资料表单仅四个可写字段 | 表单仅四个可写字段 | 已覆盖 | [field_profile_page_test.dart](../../../pandora_actions/test/field/profile/field_profile_page_test.dart)::入口进入表单：四个可写字段 + 身份字段与职位只读 + 子页页眉为本人上下文 | 邮箱/电话/MBTI 可写，姓名与身份证号只读；未单独断言提交体不含身份字段的 HTTP 请求。 |
+| 本人资料字段校验边界 | 生日边界 | 已覆盖 | [field_profile_page_test.dart](../../../pandora_actions/test/field/profile/field_profile_page_test.dart)::留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日 | 生日无效/越界由表单校验；未单独跑所有日期边界参数。 |
+| 可选资料字段的清除与保留 | 生日留空保留原生日 | 已覆盖 | [field_profile_page_test.dart](../../../pandora_actions/test/field/profile/field_profile_page_test.dart)::留空电话/邮箱/MBTI 清除，生日未改动时回读保留的原生日 | 生日没有清除入口，未改动时按原值提交并回读；符合不可清空合同。 |
+
+## 最近验证
+
+### 2026-10-23 PR34 重建定向验证（当前）
+
+- 时间：2026-10-23 18:29 +08:00（Asia/Shanghai，本地定向）。
+- 版本：`fix/rebuild-better-front-user` 工作树；前端修复 `9d4ada4`，主 spec 同步 `b38438b` 后。
+- 主 spec SHA256：`0DD85AE82CD64B7EA7502742F50187AB32DB4CFBA592E16E6127692882D00FB9`。
+- 命令与环境：`flutter test --no-pub test/admin/personnel test/api_admin/personnel test/field/profile test/core/ui`；Windows 10，Flutter 3.47.5。
+- 结果：517 通过、0 失败、0 跳过；本能力资料页测试包含在该批次内。
+- 限制：未运行真实后端端到端；未逐项重跑所有日期边界参数。
 
 ## 第5项修复证据（2026-10-23）
 

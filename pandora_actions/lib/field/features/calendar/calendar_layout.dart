@@ -6,7 +6,7 @@
 ///   ③ 创建时间新者先 ④ 任务 id 兜底），页面不新增比较键、不使用已废除的优先级；
 /// * 月视图先按既有顺序取每天前 3 条可见任务，再把每条任务在同一周内**连续的
 ///   可见日期**合并成一个 segment；一个任务在一周内只有一根连续条，跨周才在
-///   周边界分段。周内最多 3 条 lane；超出 3 条的日期由省略号提示，不写 `+n`。
+///   周边界分段。周内最多 3 条 lane；超出 3 条的日期由 `+n` 计数提示。
 library;
 
 import 'package:flutter/foundation.dart';
@@ -32,10 +32,10 @@ class MonthCellSummary {
   /// 按既有顺序取前 [maxRows] 条。
   final List<CalendarTask> rows;
 
-  /// 该日未被显示的任务条数；`> 0` 时格内下方显示省略号提示。
+  /// 该日未被显示的任务条数；`> 0` 时格内下方显示 `+n` 计数。
   final int hiddenCount;
 
-  /// 是否还有未显示的任务（省略号提示的判据）。
+  /// 是否还有未显示的任务（`+n` 提示的判据）。
   bool get hasHidden => hiddenCount > 0;
 
   static MonthCellSummary empty(DateTime day) =>
@@ -103,14 +103,14 @@ class MonthBandSegment {
       'lane $lane, paint $paintIndex)';
 }
 
-/// 某一周的可见月条与省略号位置。
+/// 某一周的可见月条与计数提示位置。
 @immutable
 class MonthWeekBands {
   const MonthWeekBands({
     required this.weekIndex,
     required this.weekStart,
     required this.segments,
-    required this.hiddenHintDays,
+    required this.hiddenCounts,
     required this.laneCount,
   });
 
@@ -120,8 +120,11 @@ class MonthWeekBands {
   /// 绘制顺序（下层 → 上层）。
   final List<MonthBandSegment> segments;
 
-  /// 该周内仍被隐藏任务（总数 > 3）的日期，显示省略号并可进入所在周。
-  final Set<DateTime> hiddenHintDays;
+  /// 该周内仍被隐藏任务的日期 → 未显示条数，格内以 `+n` 提示并可进入所在周。
+  final Map<DateTime, int> hiddenCounts;
+
+  /// 出现过计数提示的日期集合，供测试与语义标注使用。
+  Set<DateTime> get hiddenHintDays => hiddenCounts.keys.toSet();
 
   /// 实际使用的 lane 数（≤ [MonthCellSummary.maxRows]）。
   final int laneCount;
@@ -129,7 +132,7 @@ class MonthWeekBands {
   @override
   String toString() =>
       'MonthWeekBands($weekIndex, ${segments.length} segments, '
-      'lanes: $laneCount, hints: ${hiddenHintDays.length})';
+      'lanes: $laneCount, hints: ${hiddenCounts.length})';
 }
 
 /// 整月连续条布局。
@@ -249,7 +252,7 @@ class CalendarTaskLayout {
   /// 1. 按既有排序得到每天覆盖的任务；每天只标记前 3 条为可见。
   /// 2. 每条任务在一周内把**连续可见日期**合并成 run；run 才是一根条。
   /// 3. 同一周的 run 按起始列、稳定序号做 3-lane first-fit，生成稳定的物理行位。
-  /// 4. 每天的覆盖数 > 3 时记录省略号位置；lane 不会被跨天条“虚构”到别的日期。
+  /// 4. 每天的覆盖数 > 3 时记录 `+n` 计数；lane 不会被跨天条“虚构”到别的日期。
   static MonthBandLayout monthBandLayout({
     required CalendarMonthGrid grid,
     required Iterable<CalendarTask> tasks,
@@ -373,7 +376,7 @@ class CalendarTaskLayout {
             lanes.add(<_MonthRawSegment>[]);
           } else {
             // 理论上每日可见数 ≤3，interval graph 的 3 色足够；若数据异常，
-            // 宁可如实把该段视为隐藏（并给当天省略号），也不叠到其他条上。
+            // 宁可如实把该段视为隐藏（并给当天 `+n` 计数），也不叠到其他条上。
             for (
               DateTime day = segment.firstVisibleDay;
               !day.isAfter(segment.lastVisibleDay);
@@ -415,17 +418,28 @@ class CalendarTaskLayout {
           ),
       ];
 
-      final Set<DateTime> hints = <DateTime>{
-        for (final DateTime day in weekDays)
-          if (hiddenDays.contains(day) || hiddenByLane.contains(day)) day,
-      };
+      // 未显示条数 = 当天覆盖的任务数 - 当天真正画出的条数。
+      // lane 溢出被降级为隐藏的条也计入，保证 `+n` 与「进入周视图能补看 n 条」一致。
+      final Map<DateTime, int> hiddenCounts = <DateTime, int>{};
+      for (final DateTime day in weekDays) {
+        if (!hiddenDays.contains(day) && !hiddenByLane.contains(day)) continue;
+        final int shown = placed
+            .where(
+              (_MonthRawSegment segment) =>
+                  !day.isBefore(segment.firstVisibleDay) &&
+                  !day.isAfter(segment.lastVisibleDay),
+            )
+            .length;
+        final int hidden = covering[day]!.length - shown;
+        if (hidden > 0) hiddenCounts[day] = hidden;
+      }
 
       weeks.add(
         MonthWeekBands(
           weekIndex: weekIndex,
           weekStart: weekStart,
           segments: List<MonthBandSegment>.unmodifiable(weekSegments),
-          hiddenHintDays: Set<DateTime>.unmodifiable(hints),
+          hiddenCounts: Map<DateTime, int>.unmodifiable(hiddenCounts),
           laneCount: lanes.length,
         ),
       );

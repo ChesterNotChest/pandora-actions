@@ -918,7 +918,11 @@ Map<String, dynamic> _$CreateDepartmentRequestToJson(
 
 CreateRequest _$CreateRequestFromJson(Map<String, dynamic> json) =>
     CreateRequest(
-      age: (json['age'] as num?)?.toInt(),
+      birthday: json['birthday'] == null
+          ? null
+          : DateTime.parse(json['birthday'] as String),
+      email: json['email'] as String?,
+      idCard: json['idCard'] as String?,
       mbti: json['mbti'] as String?,
       phone: json['phone'] as String?,
       position: json['position'] as String?,
@@ -928,7 +932,9 @@ CreateRequest _$CreateRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$CreateRequestToJson(CreateRequest instance) =>
     <String, dynamic>{
-      'age': instance.age,
+      'birthday': _dateToJson(instance.birthday),
+      'email': instance.email,
+      'idCard': instance.idCard,
       'mbti': instance.mbti,
       'phone': instance.phone,
       'position': instance.position,
@@ -998,7 +1004,9 @@ Map<String, dynamic> _$DepartmentSummaryToJson(DepartmentSummary instance) =>
     };
 
 Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
-  age: (json['age'] as num?)?.toInt(),
+  birthday: json['birthday'] == null
+      ? null
+      : DateTime.parse(json['birthday'] as String),
   createdAt: json['createdAt'] == null
       ? null
       : DateTime.parse(json['createdAt'] as String),
@@ -1007,6 +1015,8 @@ Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
           ?.map((e) => DepartmentSummary.fromJson(e as Map<String, dynamic>))
           .toList() ??
       [],
+  email: json['email'] as String?,
+  idCard: json['idCard'] as String?,
   mbti: json['mbti'] as String?,
   phone: json['phone'] as String?,
   position: json['position'] as String?,
@@ -1025,9 +1035,11 @@ Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
 );
 
 Map<String, dynamic> _$DetailToJson(Detail instance) => <String, dynamic>{
-  'age': instance.age,
+  'birthday': _dateToJson(instance.birthday),
   'createdAt': instance.createdAt?.toIso8601String(),
   'departments': instance.departments?.map((e) => e.toJson()).toList(),
+  'email': instance.email,
+  'idCard': instance.idCard,
   'mbti': instance.mbti,
   'phone': instance.phone,
   'position': instance.position,
@@ -1610,18 +1622,20 @@ Map<String, dynamic> _$ReportViewToJson(ReportView instance) =>
 
 SelfUpdateRequest _$SelfUpdateRequestFromJson(Map<String, dynamic> json) =>
     SelfUpdateRequest(
-      age: (json['age'] as num?)?.toInt(),
+      birthday: json['birthday'] == null
+          ? null
+          : DateTime.parse(json['birthday'] as String),
+      email: json['email'] as String?,
       mbti: json['mbti'] as String?,
       phone: json['phone'] as String?,
-      realName: json['realName'] as String?,
     );
 
 Map<String, dynamic> _$SelfUpdateRequestToJson(SelfUpdateRequest instance) =>
     <String, dynamic>{
-      'age': instance.age,
+      'birthday': _dateToJson(instance.birthday),
+      'email': instance.email,
       'mbti': instance.mbti,
       'phone': instance.phone,
-      'realName': instance.realName,
     };
 
 SessionInfo _$SessionInfoFromJson(Map<String, dynamic> json) => SessionInfo(
@@ -1642,7 +1656,6 @@ Map<String, dynamic> _$SessionInfoToJson(SessionInfo instance) =>
     };
 
 Summary _$SummaryFromJson(Map<String, dynamic> json) => Summary(
-  age: (json['age'] as num?)?.toInt(),
   mbti: json['mbti'] as String?,
   phone: json['phone'] as String?,
   position: json['position'] as String?,
@@ -1653,7 +1666,6 @@ Summary _$SummaryFromJson(Map<String, dynamic> json) => Summary(
 );
 
 Map<String, dynamic> _$SummaryToJson(Summary instance) => <String, dynamic>{
-  'age': instance.age,
   'mbti': instance.mbti,
   'phone': instance.phone,
   'position': instance.position,
@@ -1904,7 +1916,11 @@ Map<String, dynamic> _$UpdateDepartmentRequestToJson(
 
 UpdateRequest _$UpdateRequestFromJson(Map<String, dynamic> json) =>
     UpdateRequest(
-      age: (json['age'] as num?)?.toInt(),
+      birthday: json['birthday'] == null
+          ? null
+          : DateTime.parse(json['birthday'] as String),
+      email: json['email'] as String?,
+      idCard: json['idCard'] as String?,
       mbti: json['mbti'] as String?,
       phone: json['phone'] as String?,
       position: json['position'] as String?,
@@ -1913,7 +1929,9 @@ UpdateRequest _$UpdateRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$UpdateRequestToJson(UpdateRequest instance) =>
     <String, dynamic>{
-      'age': instance.age,
+      'birthday': _dateToJson(instance.birthday),
+      'email': instance.email,
+      'idCard': instance.idCard,
       'mbti': instance.mbti,
       'phone': instance.phone,
       'position': instance.position,

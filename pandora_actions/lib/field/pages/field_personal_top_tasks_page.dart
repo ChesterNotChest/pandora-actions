@@ -18,8 +18,9 @@ import 'package:pandora_actions/field/navigation/journal_face_header.dart';
 
 /// 日志入口的另一面 —— 个人十大任务。
 ///
-/// 路由 `/journal/personal-top-tasks`（`FieldRoutes.journalPersonalTopTasks`），
-/// 与日志页由**正常页眉中**的切换动作互切（见 `journal_face_header.dart`）；
+/// 页面仍挂在日志栏的同一个两面宿主里；入口在**视图页眉**，回落动作在
+/// 本面页眉（见 `journal_face_header.dart`）。两者都只切栏/改面、不换路由，
+/// 因此本页编辑中的名单与顺序不会因切换到日志、切底部栏或进详情返回而丢失。
 /// 本页不渲染悬浮按钮，也不注册路由。
 ///
 /// 本页只做三件事：

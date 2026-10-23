@@ -199,7 +199,7 @@ void main() {
         ),
     ];
 
-    test('0、1、2、3 条都不显示省略号提示', () {
+    test('0、1、2、3 条都不显示 `+n` 提示', () {
       for (final int count in <int>[0, 1, 2, 3]) {
         final MonthCellSummary summary = CalendarTaskLayout.monthCell(
           day,
@@ -211,7 +211,7 @@ void main() {
       }
     });
 
-    test('5 条任务显示前 3 行 + 下方省略号提示，剩余 2 条不显示计数写法', () {
+    test('5 条任务显示前 3 行与隐藏计数 2，UI 由 `+n` 承接', () {
       final MonthCellSummary summary = CalendarTaskLayout.monthCell(
         day,
         tasks(5),
@@ -348,7 +348,7 @@ void main() {
       expect(segments[1].continuesBefore, isTrue);
     });
 
-    test('每天只取前 3 条可见；第 4 条只形成省略号，不给它虚构日期', () {
+    test('每天只取前 3 条可见；第 4 条计入隐藏计数，不给它虚构日期', () {
       final List<CalendarTask> tasks = <CalendarTask>[
         for (int index = 1; index <= 4; index++)
           calendarTask(
@@ -369,12 +369,43 @@ void main() {
       };
 
       expect(week.hiddenHintDays, contains(DateTime.utc(2026, 10, 15)));
+      expect(week.hiddenCounts[DateTime.utc(2026, 10, 15)], 1);
       expect(visible, isNot(contains('t4')));
       expect(
         week.segments.where((MonthBandSegment s) => s.task.id == 't4').isEmpty,
         isTrue,
       );
       expect(week.laneCount, lessThanOrEqualTo(MonthCellSummary.maxRows));
+    });
+
+    test('跨天条与当天任务共同占用覆盖数，隐藏计数不重复', () {
+      final DateTime day = DateTime.utc(2026, 10, 15);
+      final MonthBandLayout layout = CalendarTaskLayout.monthBandLayout(
+        grid: grid,
+        tasks: <CalendarTask>[
+          calendarTask(
+            'span',
+            '跨天',
+            DateTime.utc(2026, 10, 14),
+            end: DateTime.utc(2026, 10, 16),
+            status: TaskStatus.ongoing,
+            createdAt: DateTime.utc(2026, 9, 1),
+          ),
+          for (int index = 1; index <= 3; index++)
+            calendarTask(
+              't$index',
+              '任务$index',
+              day,
+              status: TaskStatus.ongoing,
+              createdAt: DateTime.utc(2026, 9, index + 1),
+            ),
+        ],
+      );
+      final MonthWeekBands week = layout.weeks[2];
+
+      // 当天覆盖 4 条（跨天条 + 3 条普通任务），实际画出 3 条；
+      // 跨天条只算一次，因此隐藏计数是 1，而不是把跨天条重复累加。
+      expect(week.hiddenCounts[day], 1);
     });
 
     test('同周 segment 按起始列 first-fit 到最多 3 lane，lane 内不重叠', () {
@@ -588,7 +619,7 @@ void main() {
       expect(segment.continuesAfter, isFalse);
     });
 
-    test('同日四条覆盖时只显示三行，第四条只记为省略号', () {
+    test('同日四条覆盖时只显示三行，隐藏计数记为 1', () {
       final CalendarTask single = calendarTask(
         'single',
         '单日',

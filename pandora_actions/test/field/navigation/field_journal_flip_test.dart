@@ -7,12 +7,13 @@ import 'package:pandora_actions/field/navigation/journal_face.dart';
 
 import 'support/field_navigation_harness.dart';
 
-/// 覆盖 `frontend--field-navigation` 的「日志页与个人十大任务面互为两面，
-/// 可翻转切换」Requirement 的全部 Scenario。
+/// 覆盖 `frontend--field-navigation`「日志入口的两个面与入口方向」Requirement
+/// 的全部 Scenario。
 ///
 /// 日志页与个人十大任务面的**内容**分别归 `frontend--field-journal` 与
-/// `frontend--field-personal-top-tasks`；这里只验证两面关系与翻转控件本身：
-/// 用两个内容不同的探测页代表两个面，翻转后必须换成另一个面。
+/// `frontend--field-personal-top-tasks`；这里只验证两面关系与入口方向：
+/// 入口在视图页眉（按路由换面），日志页眉没有入口，十大任务面根保留一条
+/// 回到日志的回落动作。
 void main() {
   /// 两个面用不同文字，确保断言的是「换了面」而不是「同一页被复用」。
   Widget twoFaces(BuildContext context, String path) {
@@ -37,7 +38,7 @@ void main() {
     }
   }
 
-  group('日志入口两面的翻转', () {
+  group('日志入口两面的入口方向', () {
     testWidgets('从底部导航进入日志入口时呈现两个面其中之一', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
@@ -53,52 +54,66 @@ void main() {
       expect(find.text('面:日志').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('点击页眉切换控件在两面之间切换', (tester) async {
+    testWidgets('入口在视图页眉：从视图进入落在十大任务面，且不换路由', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
-      await harness.tapTab(tester, '日志');
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      // 外壳把「个人十大任务」动作交给视图页眉；这里直接调用同一个动作，
+      // 断言它切栏并改面，而不是换路由销毁日志栏宿主。
+      final BuildContext context = tester.element(find.text('视图').last);
+      FieldPageActions.of(context).openJournalPersonalTopTasks!();
       await pumpFrames(tester);
 
+      expect(harness.router.state.uri.toString(), FieldRoutes.journal);
+      expect(harness.shellState.activeBranch, FieldBranch.journal);
       expect(
         harness.shellState.activeJournalFace,
         JournalFace.personalTopTasks,
       );
       expect(find.text('面:个人十大任务').hitTestable(), findsOneWidget);
       expect(find.text('面:日志').hitTestable(), findsNothing);
-
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
-      await pumpFrames(tester);
-      expect(harness.shellState.activeJournalFace, JournalFace.journal);
-      expect(find.text('面:日志').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('翻转不换路由：另一面的页面留在树里（草稿不丢）', (tester) async {
+    testWidgets('日志页眉没有切换入口，十大任务面只保留回到日志', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
-      await harness.go(tester, FieldRoutes.journal);
-      final journalState = harness.probe<BranchProbeState>('/journal');
+      await harness.tapTab(tester, '日志');
+      expect(find.byTooltip(RegExp(r'^切换到')), findsNothing);
+
+      await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
+      expect(find.byTooltip('切换到日志'), findsOneWidget);
+      expect(find.byTooltip('切换到个人十大任务'), findsNothing);
+    });
+
+    testWidgets('从十大任务面回到日志：只改面不换路由，两面宿主都保活', (tester) async {
+      final harness = FieldNavigationHarness(pageFor: twoFaces);
+      addTearDown(harness.dispose);
+      await harness.pump(tester);
+
+      await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
       expect(
-        harness.isPageMounted(FieldRoutes.journalPersonalTopTasks),
+        harness.isPageMounted(FieldRoutes.journal),
         isFalse,
-        reason: '还没翻过去的那一面不应构建',
+        reason: '未进入的日志面不应提前构建',
       );
 
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await tester.tap(find.byTooltip('切换到日志'));
       await pumpFrames(tester);
 
       expect(
+        harness.router.state.uri.toString(),
+        FieldRoutes.journalPersonalTopTasks,
+        reason: '回落到日志面只改面，不换路由',
+      );
+      expect(harness.shellState.activeJournalFace, JournalFace.journal);
+      expect(find.text('面:日志').hitTestable(), findsOneWidget);
+      expect(
         harness.isPageMounted(FieldRoutes.journalPersonalTopTasks),
         isTrue,
-      );
-      expect(
-        harness.probe<BranchProbeState>('/journal'),
-        same(journalState),
-        reason: '翻转只改可见面，日志面 State 不得重建',
+        reason: '十大任务面的 State 仍在同一宿主里保活，草稿不会随回落销毁',
       );
     });
 
@@ -107,20 +122,20 @@ void main() {
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
-      await harness.go(tester, FieldRoutes.journal);
+      await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
 
-      expect(find.byTooltip('切换到个人十大任务'), findsOneWidget);
+      expect(find.byTooltip('切换到日志'), findsOneWidget);
       expect(
         find.ancestor(
-          of: find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
+          of: find.byTooltip('切换到日志'),
           matching: find.byType(Semantics),
         ),
         findsWidgets,
       );
 
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      await tester.tap(find.byTooltip('切换到日志'));
       await pumpFrames(tester);
-      expect(find.byTooltip('切换到日志'), findsOneWidget);
+      expect(find.byTooltip(RegExp(r'^切换到')), findsNothing);
 
       expect(
         JournalFaceTooltip.forFace(JournalFace.journal),
@@ -136,23 +151,17 @@ void main() {
       );
     });
 
-    testWidgets('通过 FieldPageActions 翻转与直接点控件等价', (tester) async {
+    testWidgets('FieldPageActions 仍可把面重置为日志（首页写日志入口使用）', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
-      await harness.go(tester, FieldRoutes.journal);
+      await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
 
-      // 页面 owner 用同一动作翻转，不必自己拼路径、也不换路由。
-      final context = tester.element(
-        find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
-      );
-      FieldPageActions.of(context).setJournalFace(JournalFace.personalTopTasks);
+      final BuildContext context = tester.element(find.text('面:个人十大任务'));
+      FieldPageActions.of(context).setJournalFace(JournalFace.journal);
       await pumpFrames(tester);
 
-      expect(
-        harness.shellState.activeJournalFace,
-        JournalFace.personalTopTasks,
-      );
+      expect(harness.shellState.activeJournalFace, JournalFace.journal);
     });
 
     testWidgets('从个人十大任务面进任务详情再返回，仍在同一面', (tester) async {
@@ -192,14 +201,12 @@ void main() {
       );
     });
 
-    testWidgets('翻到另一面后切走再切回，仍停在那一面', (tester) async {
+    testWidgets('从十大任务面切走再切回，仍停在那一面', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
-      await harness.go(tester, FieldRoutes.journal);
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
-      await pumpFrames(tester);
+      await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
       expect(
         harness.shellState.activeJournalFace,
         JournalFace.personalTopTasks,
@@ -209,6 +216,10 @@ void main() {
       await harness.tapTab(tester, '视图');
       await harness.tapTab(tester, '日志');
 
+      expect(
+        harness.router.state.uri.toString(),
+        FieldRoutes.journalPersonalTopTasks,
+      );
       expect(
         harness.shellState.activeJournalFace,
         JournalFace.personalTopTasks,
@@ -224,9 +235,15 @@ void main() {
       await harness.go(tester, FieldRoutes.journal);
       expect(harness.visiblePage(), FieldRoutes.journal);
 
-      await tester.tap(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')));
+      final BuildContext context = tester.element(find.text('面:日志'));
+      FieldPageActions.of(context).openJournalPersonalTopTasks!();
       await pumpFrames(tester);
-      expect(harness.visiblePage(), FieldRoutes.journalPersonalTopTasks);
+      expect(harness.router.state.uri.toString(), FieldRoutes.journal);
+      expect(
+        harness.shellState.activeJournalFace,
+        JournalFace.personalTopTasks,
+      );
+      expect(find.text('面:个人十大任务').hitTestable(), findsOneWidget);
 
       // 两个面都只呈现各自的页面；员工端顶层入口仍恰好五个。
       expect(harness.shellState.widget.tabs.length, 5);
@@ -238,24 +255,25 @@ void main() {
       );
     });
 
-    testWidgets('翻转控件只在日志入口的两个面根出现，进入子页后隐藏', (tester) async {
+    testWidgets('回落动作只在十大任务面根出现，其它页面与子页都没有', (tester) async {
       final harness = FieldNavigationHarness(pageFor: twoFaces);
       addTearDown(harness.dispose);
       await harness.pump(tester);
 
-      await harness.go(tester, FieldRoutes.calendar);
-      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsNothing);
-
       await harness.go(tester, FieldRoutes.journal);
-      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsOneWidget);
+      expect(find.byTooltip(RegExp(r'^切换到')), findsNothing);
 
       await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
-      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsOneWidget);
+      expect(find.byTooltip('切换到日志'), findsOneWidget);
 
       // 日志子路由（历史列表）没有：子页里没有「翻转日志」这回事。
       await harness.go(tester, FieldRoutes.journalHistory);
-      expect(find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')), findsNothing);
-      expect(harness.shellState.activeBranch, FieldBranch.journal);
+      expect(find.byTooltip(RegExp(r'^切换到')), findsNothing);
+
+      // 其它栏也没有该入口。
+      await harness.go(tester, FieldRoutes.calendar);
+      expect(find.byTooltip(RegExp(r'^切换到')), findsNothing);
+      expect(harness.shellState.activeBranch, FieldBranch.calendar);
     });
   });
 }

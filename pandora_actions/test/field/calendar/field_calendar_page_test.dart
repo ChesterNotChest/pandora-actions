@@ -161,7 +161,7 @@ void main() {
   });
 
   group('月格最多三个任务行并可进入所在周', () {
-    testWidgets('三条以内显示任务行且没有省略号提示', (WidgetTester tester) async {
+    testWidgets('三条以内显示任务行且没有 `+n` 提示', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       final FakeCalendarRepository repository = FakeCalendarRepository(
         <CalendarTask>[
@@ -185,7 +185,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('五条任务显示前三条与省略号提示，且不写 +n 计数', (WidgetTester tester) async {
+    testWidgets('五条任务显示前三条，并以 +2 提示未显示的条数', (WidgetTester tester) async {
       final DateTime day = dayIn(monthStart, 10);
       final FakeCalendarRepository repository = FakeCalendarRepository(
         <CalendarTask>[
@@ -207,13 +207,13 @@ void main() {
         expect(find.byKey(CalendarKeys.monthTaskRow(id, day)), findsNothing);
       }
       expect(find.byKey(CalendarKeys.hiddenHint(day)), findsOneWidget);
-      expect(find.text('+2'), findsNothing);
-      expect(find.textContaining('+'), findsNothing);
+      // 未显示的 2 条写成 +2，不再是省略号。
+      expect(find.text('+2'), findsOneWidget);
 
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('点击日期格、省略号与任务行都进入同一个周视图，任务行不直接进详情', (
+    testWidgets('点击日期格、`+n` 提示与任务行都进入同一个周视图，任务行不直接进详情', (
       WidgetTester tester,
     ) async {
       final DateTime day = dayIn(monthStart, 10);

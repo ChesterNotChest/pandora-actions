@@ -236,7 +236,9 @@ void main() {
       expect(find.text('正文'), findsOneWidget);
     });
 
-    testWidgets('页眉仍是共享 PageHeader，日期与固定切换动作并置，不放刷新入口', (tester) async {
+    testWidgets('页眉仍是共享 PageHeader：只有当天日期，不放刷新入口，也不放「个人十大任务」入口', (
+      tester,
+    ) async {
       final JournalFaceController face = JournalFaceController();
       addTearDown(face.dispose);
       await pumpJournalScopedPage(
@@ -253,32 +255,21 @@ void main() {
       expect(PageHeader.exposesRefreshAction, isFalse);
 
       final Finder date = find.byKey(const Key('journal-header-date'));
-      final Finder toggle = find.byTooltip('切换到个人十大任务');
       expect(find.descendant(of: header, matching: date), findsOneWidget);
-      expect(find.descendant(of: header, matching: toggle), findsOneWidget);
+      // 入口已移到视图页眉：日志页眉不再提供翻转动作。
+      expect(
+        find.byTooltip('切换到个人十大任务'),
+        findsNothing,
+        reason: '「个人十大任务」入口只在视图页眉',
+      );
+      expect(find.byTooltip('个人十大任务'), findsNothing, reason: '页眉里没有该入口的提示或命中区');
       final Rect dateRect = tester.getRect(date);
-      final Rect toggleRect = tester.getRect(toggle);
-      expect(
-        dateRect.right,
-        lessThanOrEqualTo(toggleRect.left),
-        reason: '日期与切换动作同排并置，不互相覆盖',
-      );
-      expect(
-        toggleRect.width,
-        greaterThanOrEqualTo(48),
-        reason: '切换动作命中区至少 48',
-      );
-      expect(
-        toggleRect.height,
-        greaterThanOrEqualTo(48),
-        reason: '切换动作命中区至少 48',
-      );
       expect(dateRect.top, greaterThanOrEqualTo(tester.getRect(header).top));
       expect(dateRect.bottom, lessThanOrEqualTo(tester.getRect(header).bottom));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('360/420 宽、1.3 字号：页眉日期与切换不溢出且都在页眉内', (tester) async {
+    testWidgets('360/420 宽、1.3 字号：页眉日期不溢出且仍在页眉内', (tester) async {
       final JournalFaceController face = JournalFaceController();
       addTearDown(face.dispose);
       for (final double width in <double>[360, 420]) {
@@ -302,25 +293,17 @@ void main() {
           reason: '${width.toInt()} 宽保留状态栏安全区与标准页眉高度',
         );
         final Finder date = find.byKey(const Key('journal-header-date'));
-        final Finder toggle = find.byTooltip('切换到个人十大任务');
         expect(find.descendant(of: header, matching: date), findsOneWidget);
-        expect(find.descendant(of: header, matching: toggle), findsOneWidget);
+        expect(
+          find.byTooltip('切换到个人十大任务'),
+          findsNothing,
+          reason: '${width.toInt()} 宽日志页眉也不再提供入口',
+        );
         expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
         expect(date.hitTestable(), findsOneWidget);
-        expect(toggle.hitTestable(), findsOneWidget);
         expect(
-          tester.getRect(date).right,
-          lessThanOrEqualTo(tester.getRect(toggle).left),
-          reason: '${width.toInt()} 宽日期不得压到切换动作',
-        );
-        expect(
-          tester.getRect(toggle).bottom,
+          tester.getRect(date).bottom,
           lessThanOrEqualTo(tester.getRect(header).bottom + 0.5),
-        );
-        expect(
-          tester.getRect(toggle).height,
-          greaterThanOrEqualTo(48),
-          reason: '${width.toInt()} 宽切换命中区仍至少 48',
         );
       }
     });

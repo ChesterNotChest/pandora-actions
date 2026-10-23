@@ -46,7 +46,7 @@ class UserActiveCountTest {
 
     private UserService service(UserRepository repository, PermissionService permissions) {
         return new UserService(repository, permissions, ignored -> { },
-                affiliationFacts, ignored -> { }, departureRelations);
+                affiliationFacts, ignored -> { }, departureRelations, TestBusinessDate.configured());
     }
 
     private UserService service(UserRepository repository) {
