@@ -4,6 +4,8 @@
 
 本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与本轮运行结果。
 
+> 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景的真实证据见「本轮实现证据」，未运行的全项目 Flutter/analyze 仍待父侧整合。
+
 ## 当前场景映射
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
@@ -40,7 +42,7 @@
 | 周视图使用七列日期泳道与二十四小时时间轴 | 时间轴不画满横向小时格线 | 已覆盖 | [calendar_week_reference_visual_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart)::weekReference_noHourGridLines_leaveCleanSwimlanes | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图使用七列日期泳道与二十四小时时间轴 | 空周仍保留泳道与刻度 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_emptyWeek_keepsGrid | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图使用七列日期泳道与二十四小时时间轴 | 纵向滚动不翻周 | 已覆盖 | [calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_verticalScrollDoesNotChangeWeek | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 周视图使用七列日期泳道与二十四小时时间轴 | 小时泳道高度按可读性增大 | 已覆盖 | [calendar_week_reference_visual_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart)::weekReference_hourLaneHeight_matchesReference | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
+| 周视图使用七列日期泳道与二十四小时时间轴 | 小时泳道高度按可读性增大 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::外观参数：小时跨度 72，泳道与全天标题字号 12 | 491e2be 实际 72/12 外观用例 pass；历史聚焦运行见下；最终整合全量 2479 通过。 |
 | 周视图以固定全天区承载连续整日片段 | 首末不足整日与中间整日互斥分区 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_allDay_partialAndFullDaysAreMutuallyExclusive<br>[calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_allDayBand_connectsFullDays_andKeepsBoundaryDaysInLanes | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图以固定全天区承载连续整日片段 | 连续整日跨列连接 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_allDay_connectsConsecutiveDaysIntoOneBar<br>[calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_allDayBand_connectsFullDays_andKeepsBoundaryDaysInLanes | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图以固定全天区承载连续整日片段 | 两行容量在后续日期恢复 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_allDay_capacityRecoversWhenEarlierRunsEnd<br>[calendar_week_grid_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_grid_test.dart)::weekGrid_allDayBand_fillsVacatedRowsAndKeepsRecoveredBarClickable<br>[calendar_week_reference_visual_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_reference_visual_test.dart)::weekReference_capture_allDayCapacityRecovery | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
@@ -66,12 +68,6 @@
 | 周视图跨天任务按日切分 | 周边界续接 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_clipsToWeekAndMarksContinuation | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图跨天任务按日切分 | 结束于午夜不进入次日 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_endAtMidnight_hasNoNextDaySegment | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 周视图跨天任务按日切分 | 零时长任务可见 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_zeroDurationMarkerStaysAtStart | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 同日重叠任务并排显示 | 两个重叠任务并排 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_overlapsSideBySide | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 同日重叠任务并排显示 | 端点相接不并排 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_endpointTouchReusesLaneOnlyWhenRectsSeparate | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 同日重叠任务并排显示 | 三个重叠任务等分宽度 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_threeOverlapsEqualWidth | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 短任务与零时长最小可操作矩形 | 短任务提升高度仍不覆盖 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_minimumHitRect_staysSideBySide | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 短任务与零时长最小可操作矩形 | 一分钟端点相接仍按最终矩形并排 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_oneMinuteEndpoints_collideSideBySide | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
-| 短任务与零时长最小可操作矩形 | 日终短任务留在画布内 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_dayEndMinimumRect_clipsToCanvas | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 日历视图文本不自动滚动 | 月条长名称保持不动 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_monthBarStaysStatic | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 日历视图文本不自动滚动 | 周时间块长名称保持不动 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_weekBlockWrapsWithoutAutoScroll | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 日历视图文本不自动滚动 | 日卡名称最多两行 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_dayCardMaxTwoLines | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
@@ -83,13 +79,58 @@
 | 月格最多三个任务行并可进入所在周 | 超过三个任务行 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::同日四条覆盖时只显示三行，第四条只记为省略号<br>[field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::五条任务显示前三条与省略号提示，且不写 +n 计数 | 四条只显示三行并隐藏 1 条；页面级 5 条由既有用例覆盖。 |
 | 月周日三级视图与逐级返回 | 点击日期或剩余省略号 | 已覆盖 | [field_calendar_page_test.dart](../../../pandora_actions/test/field/calendar/field_calendar_page_test.dart)::点击相邻月份的日期格也进入该日期所在周 | 相邻月份日期格点击后进入该日期所在周；页面级断言周头与周视图结构。 |
 
+## 本轮实现证据（2026-10-23）
+
+- 主 spec SHA256：`5c1b64d1e5eef3f450c0d02a57bf5cc9d64a84415369b2d7eaa0fa37e50c9114`
+- 版本/证据：calendar worktree commit `491e2be`（14 Dart/test 文件）；`flutter test --no-pub test/field/calendar` **251 通过 / 0 失败（当时聚焦版本；最终整合全量结果见末节）**，overlap 定向 **33 通过**，calendar API **17 通过**；报告 `.cache/fix-week-overlap-markers-report.md`。
+- 既有周视图/跨天/名称行已按 72dp/12sp/全宽模型修正并通过；不再沿用旧 84/并排断言。
+- 旧历史 SHA256 只适用于当时版本，不能作为本轮通过证据。
+
+| Requirement | Scenario | 状态 | 测试位置与 nodeid | 证据/限制 |
+|---|---|---|---|---|
+| 同日重叠任务按真实边界分段 | 部分重叠只聚合交集 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::部分重叠只拆出冲突段，被完全覆盖的任务没有普通条 | 09–10/11–12 A 普通段，10–11 只 +2，B 无普通条。 |
+| 同日重叠任务按真实边界分段 | 真实端点相接不计重叠 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::端点相接不算重叠，两个任务都保留普通条 | 09–10 与 10–11 各自普通条，无 +2。 |
+| 重叠聚合计数与不吞并 | 完全重叠只显示 +2 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::完全相同的时段只保留聚合区段，不保留任一任务普通条 | 完全重叠只一个 +2，不保留普通条。 |
+| 重叠聚合计数与不吞并 | 一长任务多处独立 +2 且中间仍显示 A | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::多个分离冲突各自分段，不合并成一条长冲突 | 10–11/12–13 两个独立 +2，11–12 仍 A。 |
+| 重叠聚合计数与不吞并 | 起止变化时 +n 随区间准确改变 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::传递重叠按三个真实边界分段，不完全覆盖的尾段保留 | +2/+3/+2 随真实边界变化，不外包整段。 |
+| 重叠分段排除端点与全天对象 | 正常相交任务仍计入该段 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::weekOverlap_normalIntersection_counts | 实际 pass。 |
+| 重叠分段排除端点与全天对象 | 最小矩形与零时长不参与统计 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::零时长标记不参与重叠拆分，也不虚构时长 | 零时长不进正时长 active 集合、不增加 +n。 |
+| 重叠分段排除端点与全天对象 | 全天任务不参与泳道聚合 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::完整全天任务不参与下方冲突，也不因冲突被拆成普通条 | 完整整日只进全天区，不使 +n 加一。 |
+| 聚合块与相邻任务条的连续适配 | 聚合块与相邻块连续贴合 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::部分重叠：10:00 显示 +2，B 无普通条，标记占满泳道宽 | +2 与上下 A 普通条同宽、边界贴合。 |
+| 聚合块与相邻任务条的连续适配 | 窄屏色标仍可辨认 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::overlapBlock_narrowScale_showsColorTabs | 实际 pass。 |
+| 短任务与零时长最小矩形不参与重叠统计 | 短任务提升高度仍不覆盖 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_minimumHitRect_noOverlapCount | 真实起止不变、视觉扩高、不生成 +n、不横向并排。 |
+| 短任务与零时长最小矩形不参与重叠统计 | 一分钟端点相接不并排且语义可定位 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::weekGrid_oneMinuteEndpoints_notPlus2_semanticsLocatable | widget 实际在 markers 文件；纯布局另有布局断言。 |
+| 短任务与零时长最小矩形不参与重叠统计 | 日终短任务留在画布内 | 已覆盖 | [calendar_week_time_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_time_layout_test.dart)::weekGrid_dayEndMinimumRect_clipsToCanvas | 23:59 以 24:00 为底向上扩到最小高度。 |
+| 短任务与零时长最小矩形不参与重叠统计 | 零时长任务可见且语义完整 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::weekGrid_zeroDurationMarkerStaysAtStart_semanticsClickable | 纯布局 weekGrid_zeroDurationMarkerStaysAtStart + widget 语义/点击。 |
+| 重叠段浮窗锚定与尺寸 | 浮窗锚定且不遮挡所点聚合块 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::点击 +2 打开锚定浮窗，列出两条任务，点击行打开详情 | 浮窗锚定 + 安全区 + 不遮所点块；关闭后可再点。 |
+| 重叠段浮窗锚定与尺寸 | 窄屏与大字号边界不溢出 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::overlapPopover_narrowScale_staysInSafeArea | 360/390 + 1.3 靠近日终/屏幕边缘的浮窗完整可读、内部滚动。 |
+| 重叠段浮窗任务清单 | 打开浮窗列出此段确切任务 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::点击 +2 打开锚定浮窗，列出两条任务，点击行打开详情 | 只列本段 A/B，完整标题/真实起止/标签色，不混段外。 |
+| 重叠段浮窗任务清单 | 跨多个聚合段的任务保持真实起止与顺序 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::overlapPopover_crossSegmentTask_keepsRealStartEndOrderLongTitle | A 在 10–11/12–13 两个浮窗都显示 09–14；B/C 真实起止；顺序去重、长标题换行。 |
+| 重叠段浮窗任务清单 | 段外任务不进入浮窗 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::overlapPopover_excludesOutsideTasks | D 附近但不相交不出现，浮窗仍 3 条。 |
+| 重叠段浮窗交互与无障碍 | 点项进详情并返回保留滚动 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::overlapPopover_detailUsesFieldPageActionsAndRealDeps<br>[calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::浮窗任务行打开详情，返回后仍是周视图 | 真实 deps/详情 + 路由返回两项。 |
+| 重叠段浮窗交互与无障碍 | 浮窗详情复用依赖快照并显示真实内容 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::overlapPopover_detailUsesFieldPageActionsAndRealDeps | 实际 pass。 |
+| 重叠段浮窗交互与无障碍 | 关闭浮窗回到原泳道 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::点击浮窗外关闭并回到周视图，不误进日视图 | 遮罩/返回/关闭后日期、层级、滚动不变。 |
+| 重叠段浮窗交互与无障碍 | 读屏与键盘可操作 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::overlapPopover_a11y_focusSemantics48dp | +n 语义含时间段/任务数，浮窗焦点、项与关闭 48dp、关闭后焦点回 +n。 |
+| 周/月日期标记不以黑色轮廓表示选中 | 今天保留黄色提示 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::周视图去掉所选日黑色边框，今天仍为黄色，点击日期仍进日视图 | 今天 butter + 读屏“今天”；选中无 ink 边框。 |
+| 周/月日期标记不以黑色轮廓表示选中 | 选中日期没有黑色圈或框 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::月视图去掉所选日黑色圆圈，今天仍为黄色，点击日期仍进周 | 月格选中日无 ink 圆圈，selected 语义保留。 |
+| 周/月日期标记不以黑色轮廓表示选中 | 今天与选中同日不叠加轮廓 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::calendarDateMarker_todaySelected_noDoubleOutline | 今天=选中只有 butter + selected，无黑框/双圈。 |
+| 周/月日期标记不以黑色轮廓表示选中 | 日期点击与日视图不变 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::周视图去掉所选日黑色边框，今天仍为黄色，点击日期仍进日视图 | 点周日期仍进日视图；月/省略号路径由既有测试保留。 |
+| 周/月日期标记不以黑色轮廓表示选中 | 窄屏与大字号不因去轮廓而溢出 | 已覆盖 | [calendar_week_overlap_markers_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_markers_test.dart)::calendarDateMarker_narrowScale_noOverflow | 360/390 + 1.3 日号/星期分行、无裁切/重叠/横向溢出。 |
+| 周视图跨天任务按日切分 | 同日多段普通块 | 已覆盖 | [calendar_week_overlap_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_week_overlap_layout_test.dart)::weekGrid_sameDayMultiplePieces_withPlus2 | A 多个普通段与两个 +2 交替；491e2be pass。 |
+
+- 交叉证据：`同日多段普通块` 实际在 `calendar_week_overlap_layout_test.dart::weekGrid_sameDayMultiplePieces_withPlus2`；`一分钟端点` widget 实际在 `calendar_week_overlap_markers_test.dart`；浮窗详情复用 `FieldPageActions.openTaskDetail` + 真实 deps 由 `overlapPopover_detailUsesFieldPageActionsAndRealDeps` 覆盖。
+- 组合覆盖补充：普通块详情另由 `field_calendar_page_test.dart::点任务项进入完整详情（周视图与日视图一致）`；全天不参与另由 `calendar_week_overlap_markers_test.dart::全天任务不参与 +n 计数：A/B 冲突仍为 +2`；短任务/最小矩形另由 `calendar_week_time_layout_test.dart::weekGrid_minimumHitRect_noOverlapCount`。
+- 限制：calendar agent 尚有一轮微小样式返修（删重复副标题、细边/轻阴影），不改语义；全项目 Flutter/全 analyze 待父整合后执行；截图基线未入库。
+
+
+
 ## 最近验证
 
 ### 2026-10-23 合并后定向验证（PR #35 × dev）
 
 - 时间：2026-10-23 02:22 +08:00（本地定向，非全量）。
 - 版本：合并 `origin/dev@c849f803` 后的工作树；提交后见本分支 merge commit。
-- 主 spec SHA256：`3F744FC90ED0601F884A932F578745529C1CE5E1A0626069B331446D10FA0037`。
+- 主 spec SHA256：`3F744FC90ED0601F884A932F578745529C1CE5E1A0626069B331446D10FA0037`（历史版本，仅适用于当时验证）。
 - 运行：合并后执行 `flutter test --no-pub test/field/calendar test/api_field/calendar_api_test.dart test/field/journal test/field/navigation/field_journal_face_header_test.dart test/field/annotations test/api_field/journal_api_test.dart test/api_field/annotation_api_test.dart`；结果 454 通过、0 失败、0 跳过。日志：`.cache/integrate-pr32-pr35-20261023/view-frontend-targeted.log`。
 - 覆盖：本次运行覆盖本文件既有月视图边界与 `calendar_api_test` 每次任务列表请求的 `status=IN_PROGRESS,CLOSED` + `associatedOnly=true` 断言；dev #31 的授权任务总表入口断言保留在本台账下方既有记录，本批未重跑。
 - 限制：真实后端 + 页面端到端、审批通过后刷新出现、月/周空态仍未覆盖；后端 MySQL 未在本轮本地运行。
@@ -98,7 +139,7 @@
 
 - 时间：2026-10-23 +08:00（本地定向，非全量）。
 - 版本：基线 `1cda9d9` + 本轮审查修改（工作树；提交后见 PR head）。
-- 主 spec SHA256：`8BA1084939F73240BE8F522D09561601E4225DE31127D27B38D6FB6EDD26E042`。
+- 主 spec SHA256：`8BA1084939F73240BE8F522D09561601E4225DE31127D27B38D6FB6EDD26E042`（历史版本，仅适用于当时验证）。
 - 运行：`flutter test --no-pub test/field/calendar/calendar_layout_test.dart test/field/calendar/field_calendar_page_test.dart test/api_field/calendar_api_test.dart ...`（与日志定向同一命令）→ 7 个文件 114 通过、0 失败、0 跳过；后端 SQLite `TaskSearchSqliteTest` → 3 通过；`openspec validate --all --strict` → 49/49。
 - 覆盖：新增月视图跨月、跨年、2028 闰年、2021 恰好四周、同日四条覆盖与相邻月份日期格点击；`expectViewFilters` 在每次任务列表请求上断言 `status=IN_PROGRESS,CLOSED` 与 `associatedOnly=true`。
 - 限制：`视图呈现的内容为任务` 的页面级组合断言、审批通过后刷新出现、月/周空态未见独立用例；MySQL 未在本轮本地运行。
@@ -114,7 +155,7 @@
 
 - 时间：2026-10-23 +08:00。
 - 版本：`e43a8da` 加本轮工作区修复与测试；本台账与修复同批提交。
-- 主 spec SHA256：`779214c3fe10b65bd70e868c40c00cc96a5f8b4b527fcaeb951b6b4792b47b30`。
+- 主 spec SHA256：`779214c3fe10b65bd70e868c40c00cc96a5f8b4b527fcaeb951b6b4792b47b30`（历史版本，仅适用于当时验证）。
 - 命令与环境：Windows 10，Flutter 3.47.5，在 `pandora_actions` 下执行 `flutter test test/field/task_overview test/api_field/task_overview_api_test.dart test/field/home test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_read_page_test.dart test/api_field/journal_api_test.dart test/field/followup/field_header_followup_v2_visual_test.dart test/field/navigation/field_page_slots_api_injection_test.dart --no-pub --reporter expanded`。
 - 结果：定向套件 164 项通过、0 失败、0 跳过；覆盖 360/390/420 宽、1.3 字号、亮暗主题下周页眉完整周范围不截断、总表入口存在，以及月视图真实路由进入/返回保留日历 State。
 - 限制或尚未运行项：日视图入口与周/日点击进入总表未端到端覆盖；未运行全量 Flutter 套件。
@@ -132,7 +173,7 @@
 ### 此前验证（历史记录）
 
 - 时间：2026-10-22 +08:00；交付实现 `68d4f35`、`a07569b`、`88319b2`、`eb930f2`。
-- 主 spec SHA256：`a68443cb0307e851e26a8e1e3e9c7ba0fb1eeeead8a00b025000fada131d7a4a`。
+- 主 spec SHA256：`a68443cb0307e851e26a8e1e3e9c7ba0fb1eeeead8a00b025000fada131d7a4a`（历史版本，仅适用于当时验证）。
 - 前端：`flutter test --no-pub --reporter expanded` → 2316 通过、0 失败、0 跳过；进程内清空 HTTP(S) 代理，`NO_PROXY=localhost,127.0.0.1,::1`。
 - 后端对应认证/权限：`mvnw.cmd -q -Dtest=AuthServiceTest,AuthControllerTest,PermissionEvaluatorTest test` → 23 通过、0 失败、0 跳过。仅对应本轮后端行；不代表数据库或外部模型全套通过。
 - 构建：`flutter build web --no-pub -t lib/main_admin.dart --base-href=/admins/` 成功；静态分析无问题。
@@ -142,3 +183,10 @@
 ## 父代理最终回归（2026-10-22）
 
 本轮最终工作树统一执行 `flutter test --no-pub -r expanded`：2350 通过、0 失败、0 跳过；`flutter analyze --no-pub`：No issues found。此结果包含上述场景及既有保护；前文的局部运行范围保留作为实施记录。
+
+
+## 最终整合验证（2026-10-23）
+
+- 受测源码：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`，包含本能力；此后文档提交不改变 Dart 树。
+- 完整前端：`flutter test --no-pub -r expanded`，2479 通过、0 失败、0 跳过；`flutter analyze --no-pub` 无问题；受影响 38 个 Dart 文件格式检查 0 changed。
+- 前述聚焦计数/历史 SHA 仅适用于各自标注的运行；最终范围与限制见 [verify.md](../../changes/fix-calendar-overlap-and-navigation/verify.md)。

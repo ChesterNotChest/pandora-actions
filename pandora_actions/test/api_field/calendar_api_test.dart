@@ -11,6 +11,7 @@ Map<String, Object?> taskSummary(
   int id, {
   String start = '2026-10-01T01:00:00.000Z',
   String end = '2026-10-01T10:00:00.000Z',
+  List<Object?>? tags,
 }) => <String, Object?>{
   'id': id,
   'name': '任务 $id',
@@ -18,6 +19,7 @@ Map<String, Object?> taskSummary(
   'startTime': start,
   'endTime': end,
   'creatorId': 7,
+  'tags': ?tags,
 };
 
 http.Response taskPage({
@@ -119,6 +121,69 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('calendarApi_tagName_usesSameFirstTagAsColor', () async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          taskSummary(
+            10,
+            tags: <Object?>[
+              <String, Object?>{
+                'colorTagHex': '#AABBCC',
+                'content': ' 研发 ',
+                'tagId': 11,
+              },
+              <String, Object?>{
+                'colorTagHex': '#112233',
+                'content': '运营',
+                'tagId': 12,
+              },
+            ],
+          ),
+        ],
+        'page': 0,
+        'size': 100,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarTaskPage page = await CalendarApiRepository(api).readTasks(
+      CalendarQuery(start: DateTime(2026, 10, 1), end: DateTime(2026, 10, 2)),
+    );
+
+    final CalendarTask task = page.tasks.single;
+    expect(task.tagColorHex, '#AABBCC');
+    expect(task.tagName, '研发');
+    expect(task.tagName, isNot('运营'), reason: '名称必须与颜色来自同一 TagView');
+    expect(harness.requests, hasLength(1), reason: '跨日摘要读取不补任务详情');
+  });
+
+  test('CalendarTask tagName participates in equality and hashCode', () {
+    final DateTime start = DateTime.utc(2026, 10, 1, 9);
+    final DateTime end = DateTime.utc(2026, 10, 1, 10);
+    CalendarTask task(String? tagName) => CalendarTask(
+      id: 'task-1',
+      title: '带标签的任务',
+      start: start,
+      end: end,
+      tagColorHex: '#AABBCC',
+      tagName: tagName,
+    );
+
+    final CalendarTask research = task('研发');
+    final CalendarTask same = task('研发');
+    final CalendarTask operations = task('运营');
+
+    expect(research, same);
+    expect(research.hashCode, same.hashCode);
+    expect(research, isNot(operations));
   });
 
   test('limit 超过后端 100 时拆页读取，total 保留服务端过滤后总数', () async {
@@ -236,6 +301,13 @@ void main() {
               2,
               start: '2026-10-19T07:00:00.000Z',
               end: '2026-10-19T10:00:00.000Z',
+              tags: <Object?>[
+                <String, Object?>{
+                  'colorTagHex': '#AABBCC',
+                  'content': ' 现场 ',
+                  'tagId': 11,
+                },
+              ],
             ),
           ],
           'page': 1,
@@ -274,6 +346,9 @@ void main() {
 
     expect(page.tasks.single.id, '2');
     expect(page.tasks.single.creatorName, '李维');
+    // 日视图 enrich 会重建 CalendarTask，标签颜色与名称必须一起复制。
+    expect(page.tasks.single.tagColorHex, '#AABBCC');
+    expect(page.tasks.single.tagName, '现场');
     expect(page.hasMore, isFalse);
     expect(page.total, 2);
     expect(

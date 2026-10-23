@@ -685,7 +685,7 @@ void main() {
       expect(sundayRun.continuesAfter, isTrue);
     });
 
-    test('同日重叠任务按最终矩形并排，不互相覆盖', () {
+    test('同日重叠任务按真实边界聚合，不并排', () {
       final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
         weekStart: monday,
         tasks: <CalendarTask>[
@@ -706,19 +706,24 @@ void main() {
         ],
       );
 
-      expect(layout.segments, hasLength(2));
-      final WeekTimeSegment a = layout.segments.firstWhere(
-        (WeekTimeSegment segment) => segment.task.id == 'a',
+      expect(layout.overlapBlocks.single.count, 2);
+      expect(layout.overlapBlocks.single.startMinute, 9 * 60 + 30);
+      expect(layout.overlapBlocks.single.endMinute, 10 * 60 + 30);
+      final List<WeekTaskBlock> taskBlocks = layout.blocks
+          .whereType<WeekTaskBlock>()
+          .toList();
+      expect(taskBlocks, hasLength(2));
+      expect(
+        taskBlocks.every((WeekTaskBlock block) => block.isFirstPiece),
+        isTrue,
       );
-      final WeekTimeSegment b = layout.segments.firstWhere(
-        (WeekTimeSegment segment) => segment.task.id == 'b',
+      expect(
+        taskBlocks.every((WeekTaskBlock block) => block.isLastPiece),
+        isTrue,
       );
-      expect(a.lane, isNot(b.lane));
-      expect(a.laneCount, 2);
-      expect(b.laneCount, 2);
     });
 
-    test('同日不重叠任务复用同一横向位置，按真实时刻上下排列', () {
+    test('同日不重叠任务各保留全宽普通块，按真实时刻上下排列', () {
       final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
         weekStart: monday,
         tasks: <CalendarTask>[
@@ -739,20 +744,17 @@ void main() {
         ],
       );
 
-      final WeekTimeSegment early = layout.segmentOf(
-        'early',
-        DateTime.utc(2026, 9, 1),
-      )!;
-      final WeekTimeSegment late = layout.segmentOf(
-        'late',
-        DateTime.utc(2026, 9, 1),
-      )!;
-      expect(early.lane, late.lane);
-      expect(early.laneCount, 1);
+      expect(layout.overlapBlocks, isEmpty);
+      final WeekTaskBlock early = layout.blocks
+          .whereType<WeekTaskBlock>()
+          .singleWhere((WeekTaskBlock block) => block.task.id == 'early');
+      final WeekTaskBlock late = layout.blocks
+          .whereType<WeekTaskBlock>()
+          .singleWhere((WeekTaskBlock block) => block.task.id == 'late');
       expect(late.startMinute - early.startMinute, 60);
     });
 
-    test('同一时段按既有任务顺序稳定分配并排位置', () {
+    test('同一时段按既有任务顺序稳定排列聚合名单', () {
       final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
         weekStart: monday,
         tasks: <CalendarTask>[
@@ -783,20 +785,14 @@ void main() {
         ],
       );
 
-      final List<WeekTimeSegment> segments = layout.segments;
       expect(
-        segments.map((WeekTimeSegment segment) => segment.task.id),
+        layout.overlapBlocks.single.tasks
+            .map((CalendarTask task) => task.id)
+            .toList(),
         <String>['new', 'mid', 'old'],
       );
-      expect(segments.map((WeekTimeSegment segment) => segment.lane), <int>[
-        0,
-        1,
-        2,
-      ]);
-      expect(
-        segments.map((WeekTimeSegment segment) => segment.laneCount),
-        <int>[3, 3, 3],
-      );
+      expect(layout.overlapBlocks.single.count, 3);
+      expect(layout.blocks.whereType<WeekTaskBlock>(), isEmpty);
     });
   });
 }

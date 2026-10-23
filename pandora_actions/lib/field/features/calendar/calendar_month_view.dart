@@ -502,6 +502,8 @@ class _MonthDayCell extends StatelessWidget {
 
     return Semantics(
       container: true,
+      button: true,
+      selected: isSelected,
       label: <String>[
         AppDate.day(day),
         if (isToday) '今天',
@@ -509,6 +511,8 @@ class _MonthDayCell extends StatelessWidget {
         if (hasHidden) '还有未显示的任务',
         '点击进入所在周',
       ].join('，'),
+      onTap: () => onOpenWeek(day),
+      excludeSemantics: true,
       child: GestureDetector(
         key: CalendarKeys.dayCell(day),
         behavior: HitTestBehavior.opaque,
@@ -525,9 +529,6 @@ class _MonthDayCell extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isToday ? colors.butter : null,
                     shape: BoxShape.circle,
-                    border: isSelected
-                        ? Border.all(color: colors.ink, width: AppStroke.hair)
-                        : null,
                   ),
                   child: Text(
                     '${day.day}',

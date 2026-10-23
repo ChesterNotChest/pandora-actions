@@ -30,6 +30,13 @@ class FieldRoutes {
   static const String calendar = '/calendar';
   static const String taskOverview = '/calendar/tasks';
 
+  /// 首页待审核入口复用既有总表，并预选待审核状态。
+  ///
+  /// 仍由 [taskOverview] 同一个页面/路由提供，查询参数只作为初始筛选；
+  /// 不新增审核队列或独立列表页。
+  static const String taskOverviewPendingReview =
+      '$taskOverview?status=PENDING_REVIEW';
+
   /// 日志页（底部入口 3）—— 当天编辑归 `frontend--field-journal`。
   static const String journal = '/journal';
 

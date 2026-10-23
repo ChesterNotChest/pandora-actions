@@ -7,6 +7,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
+import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/home/home_tiles.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
@@ -14,6 +15,7 @@ import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 
 /// 主页的实际交互与版式行为：四宫格在任何状态下成立、四格独立读取、
 /// 点击任务进入完整详情（不弹窗、不就地展开）、日志摘要进入只读全文、
@@ -344,7 +346,7 @@ void main() {
   });
 
   group('只读与详情跳转', () {
-    testWidgets('点击任务项打开完整详情：整块可点、路径正确、不弹窗、不就地展开', (WidgetTester tester) async {
+    testWidgets('点击任务项打开完整详情：整块可点、不弹窗、不就地展开', (WidgetTester tester) async {
       final opened = <String>[];
       final repo = FakeHomeRepository()
         ..companyTasks = [
@@ -360,12 +362,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, isEmpty);
       expect(find.byType(HomeExpandedPage), findsOneWidget);
-      await tester.tap(find.text('任务 t1'));
-      await _flush(tester);
-      await tester.tap(find.text('任务 t2'));
-      await _flush(tester);
-      expect(opened, ['t1', 't2']);
+      await tester.tap(find.text('任务 t1').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeExpandedPage), findsOneWidget);
+      await tester.tap(find.text('任务 t2').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
+      await tester.pumpAndSettle();
       Navigator.of(tester.element(find.byType(HomeExpandedPage))).pop();
       await tester.pumpAndSettle();
       for (final id in HomeSectionId.values) {
@@ -553,8 +561,8 @@ void main() {
       final offset = tester.state<ScrollableState>(list).position.pixels;
       await tester.tap(find.text('任务 r8'));
       await tester.pumpAndSettle();
-      expect(find.text('任务详情页 r8'), findsOneWidget);
-      router.pop();
+      expect(find.byType(FieldTaskDetailPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(FieldTaskDetailPage))).pop();
       await tester.pumpAndSettle();
       expect(find.byType(HomeExpandedPage), findsOneWidget);
       expect(
@@ -774,6 +782,36 @@ void main() {
       expect(repo.journalCalls, 1);
     });
 
+    testWidgets('切回可见时重新读取待审核资格', (WidgetTester tester) async {
+      final FakeHomeRepository repo = _readyRepository();
+      final FieldPageVisibilityController visibility =
+          FieldPageVisibilityController(visible: false);
+      final _FakePendingReviewProbe probe = _FakePendingReviewProbe(1);
+      addTearDown(visibility.dispose);
+
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: false, probe: probe),
+      );
+      await _flush(tester);
+      expect(probe.calls, 0, reason: '不可见时不读取资格');
+
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: true, probe: probe),
+      );
+      await _flush(tester);
+      expect(probe.calls, 1, reason: '重新可见时读取一次资格');
+
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: false, probe: probe),
+      );
+      await _flush(tester);
+      await tester.pumpWidget(
+        _scopedHost(repo, visibility, visible: true, probe: probe),
+      );
+      await _flush(tester);
+      expect(probe.calls, 2, reason: '每次重新可见都重新判定资格');
+    });
+
     testWidgets('十条上限与顺序：超出的条目在格内可达', (WidgetTester tester) async {
       final repo = FakeHomeRepository()
         ..related = [for (int i = 1; i <= 12; i++) sampleTask('r$i')];
@@ -804,7 +842,7 @@ void main() {
   });
 
   group('独立待审核入口', () {
-    testWidgets('注入 openTaskReviews 后点击铃铛调用回调', (WidgetTester tester) async {
+    testWidgets('注入可用探针与动作后点击铃铛调用回调', (WidgetTester tester) async {
       int calls = 0;
       final FieldPageActions actions = FieldPageActions(
         openTaskDetail: (_) {},
@@ -815,7 +853,10 @@ void main() {
           calls++;
         },
       );
-      await tester.pumpWidget(host(_readyRepository(), actions: actions));
+      final _FakePendingReviewProbe probe = _FakePendingReviewProbe(2);
+      await tester.pumpWidget(
+        host(_readyRepository(), actions: actions, probe: probe),
+      );
       await _flush(tester);
 
       final Finder bell = find.byKey(FieldHomePage.taskReviewBellKey);
@@ -828,13 +869,16 @@ void main() {
             .onTap,
         isNotNull,
       );
+      expect(probe.calls, greaterThanOrEqualTo(1));
 
       await tester.tap(bell);
       await tester.pump();
       expect(calls, 1);
     });
 
-    testWidgets('未注入回调时铃铛保持可见但禁用', (WidgetTester tester) async {
+    testWidgets('bell_disabledWithoutProbeOrAction', (
+      WidgetTester tester,
+    ) async {
       final FieldPageActions actions = FieldPageActions(
         openTaskDetail: (_) {},
         openJournalDetail: (_) {},
@@ -858,16 +902,42 @@ void main() {
       await tester.tap(bell);
       await tester.pump();
       expect(tester.takeException(), isNull);
+
+      // 即使资格为正是可点，没有外壳动作也不能伪造入口。
+      await tester.pumpWidget(
+        host(
+          _readyRepository(),
+          actions: actions,
+          probe: _FakePendingReviewProbe(2),
+        ),
+      );
+      await _flush(tester);
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(
+                of: find.byKey(FieldHomePage.taskReviewBellKey),
+                matching: find.byType(InkWell),
+              ),
+            )
+            .onTap,
+        isNull,
+      );
     });
   });
 }
 
 // ------------------------------------------------------------------ 测试脚手架
 
-Widget host(FakeHomeRepository repository, {FieldPageActions? actions}) {
+Widget host(
+  FakeHomeRepository repository, {
+  FieldPageActions? actions,
+  PendingReviewProbe? probe,
+}) {
   final Widget page = FieldHomePage(
     repository: repository,
     clock: FixedHomeClock(DateTime(2026, 9, 20)),
+    pendingReviewProbe: probe,
   );
   return MaterialApp(
     theme: AppTheme.light(),
@@ -881,6 +951,7 @@ Widget _scopedHost(
   FakeHomeRepository repository,
   FieldPageVisibilityController visibility, {
   required bool visible,
+  PendingReviewProbe? probe,
 }) {
   return MaterialApp(
     theme: AppTheme.light(),
@@ -890,6 +961,7 @@ Widget _scopedHost(
       child: FieldHomePage(
         repository: repository,
         clock: FixedHomeClock(DateTime(2026, 9, 20)),
+        pendingReviewProbe: probe,
       ),
     ),
   );
@@ -1024,6 +1096,20 @@ class FixedHomeClock extends FieldHomeClock {
 
   @override
   DateTime now() => fixed;
+}
+
+/// 待审核资格探针替身：按给定总数成功返回，并记录读取次数。
+class _FakePendingReviewProbe implements PendingReviewProbe {
+  _FakePendingReviewProbe(this.total);
+
+  final int total;
+  int calls = 0;
+
+  @override
+  Future<int> pendingReviewTotal() async {
+    calls++;
+    return total;
+  }
 }
 
 /// 端口替身：每格可分别给出结果、失败或挂起中的 Future，并记录调用次数。

@@ -272,6 +272,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
             }
             return CalendarTask(
               tagColorHex: task.tagColorHex,
+              tagName: task.tagName,
               id: task.id,
               title: task.title,
               start: task.start,
@@ -302,8 +303,11 @@ class CalendarApiRepository implements FieldCalendarRepository {
         developerDetail: '任务 ${raw.id} 缺少起止时间；视图不能为它猜一个日期。',
       );
     }
+    final ({String colorHex, String? name})? firstTag =
+        FieldApiMapping.firstTagColorAndName(raw.tags);
     return CalendarTask(
-      tagColorHex: FieldApiMapping.firstTagHex(raw.tags),
+      tagColorHex: firstTag?.colorHex,
+      tagName: firstTag?.name,
       id: FieldApiMapping.idOf(raw.id, 'tasks[].id'),
       title: raw.name ?? '',
       // 保留完整业务墙钟（含时分），周时间网格据此按分钟定位；

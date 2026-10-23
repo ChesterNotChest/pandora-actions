@@ -7,6 +7,7 @@ import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/router/app_router.dart';
 import 'package:pandora_actions/core/runtime/runtime.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/api/field_backend_dependencies.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
@@ -241,6 +242,7 @@ class _FieldAppState extends State<FieldApp> {
             repository:
                 _dataSources?.taskOverviewRepository ??
                 const UnavailableTaskOverviewRepository(),
+            initialStatuses: _initialTaskStatuses(state.uri),
           ),
         ),
         GoRoute(
@@ -387,6 +389,22 @@ class _FieldAppState extends State<FieldApp> {
         ),
       ],
     );
+  }
+
+  /// 任务总表的初始状态查询。
+  ///
+  /// 无参数（视图页眉入口）保持既有全选；`status` 只接受既有四状态，未知值
+  /// 忽略，去重后没有已知状态时回退全选，绝不发送空状态请求。
+  static Set<TaskStatus> _initialTaskStatuses(Uri uri) {
+    final List<String> raw =
+        uri.queryParametersAll['status'] ?? const <String>[];
+    if (raw.isEmpty) return TaskStatus.values.toSet();
+    final Set<TaskStatus> parsed = <TaskStatus>{};
+    for (final String value in raw) {
+      final TaskStatus? status = TaskStatus.tryParse(value);
+      if (status != null) parsed.add(status);
+    }
+    return parsed.isEmpty ? TaskStatus.values.toSet() : parsed;
   }
 
   /// 日志入口两个面的宿主：同一入口、两面各自保活。

@@ -5,10 +5,13 @@
 /// * 时间一律使用业务墙钟（[BusinessTime.parseInstant] 的结果）；
 /// * 跨天任务在业务日 `00:00` 切成逐日片段，周前后裁剪到周一 / 周日边界；
 /// * 结束恰为某日 `00:00` 时不在该日产生正时长片段；
-/// * 零时长任务只在开始日产生一个位于开始时刻的最小标记；
-/// * 同一日期列内按**最终可见/命中矩形**做 first-fit 横向并排，不以纵向移位避碰；
+/// * `WeekTimeSegment` 是**源片段**（每任务每日最多一条正时长片段），零时长
+///   任务也保留为源片段；
+/// * 渲染块按真实半开区间边界扫描：活动任务 1 条 → [WeekTaskBlock]，2 条以上
+///   → [WeekOverlapBlock]（全宽 `+n`）；最小可见矩形不参与统计；
+/// * 同一任务可被多个不连续冲突段切开，普通块与聚合块交替；
 /// * 最终矩形限制在 `00:00–24:00` 内，靠近日终时以 `24:00` 为底边向上扩展；
-/// * 初始滚动取本周裁剪后可见片段的最早顶部，缺省 `07:00`。
+/// * 初始滚动取本周裁剪后**源片段**的最早顶部，缺省 `07:00`。
 library;
 
 import 'package:flutter/foundation.dart';
@@ -29,8 +32,6 @@ class WeekTimeSegment {
     required this.endMinute,
     required this.visualStartMinute,
     required this.visualEndMinute,
-    required this.lane,
-    required this.laneCount,
     required this.continuesBefore,
     required this.continuesAfter,
     required this.zeroDuration,
@@ -57,12 +58,6 @@ class WeekTimeSegment {
   /// 最小可见/命中高度例外后的底部分钟。
   final double visualEndMinute;
 
-  /// 同一天内 first-fit 到的横向列号（0 起）。
-  final int lane;
-
-  /// 所属重叠组按最大并排数等分后的横向列数。
-  final int laneCount;
-
   /// 周前已开始：只在周一列标注续接。
   final bool continuesBefore;
 
@@ -84,11 +79,18 @@ class WeekTimeSegment {
   /// 最终矩形是否因最小可操作高度而高于真实时长。
   bool get usesMinimumHeight => visualMinutes > durationMinutes + _epsilon;
 
-  /// 横向左边界占比（按重叠组等分）。
-  double get leftFraction => laneCount <= 0 ? 0 : lane / laneCount;
+  /// 兼容旧调用方：重叠不再横向并排，普通片段始终占满日期列。
+  @Deprecated('重叠改为 +n 聚合；所有普通块占满日期列')
+  int get lane => 0;
 
-  /// 横向宽度占比（按重叠组等分）。
-  double get widthFraction => laneCount <= 0 ? 1 : 1 / laneCount;
+  @Deprecated('重叠改为 +n 聚合；所有普通块占满日期列')
+  int get laneCount => 1;
+
+  @Deprecated('重叠改为 +n 聚合；所有普通块占满日期列')
+  double get leftFraction => 0;
+
+  @Deprecated('重叠改为 +n 聚合；所有普通块占满日期列')
+  double get widthFraction => 1;
 
   static const double _epsilon = 0.0001;
 
@@ -96,7 +98,114 @@ class WeekTimeSegment {
   String toString() =>
       'WeekTimeSegment(${task.id}, day $dayIndex, '
       '${startMinute.toStringAsFixed(1)}..${endMinute.toStringAsFixed(1)}, '
-      'lane $lane/$laneCount)';
+      '${zeroDuration ? 'zero' : 'positive'})';
+}
+
+/// 周视图的一个渲染块：普通条或 `+n` 聚合条。
+///
+/// 块时间使用真实半开区间边界；[visualStartMinute]/[visualEndMinute] 只表达
+/// 最小可见/点击高度例外，不参与重叠统计。
+sealed class WeekRenderBlock {
+  const WeekRenderBlock({
+    required this.day,
+    required this.dayIndex,
+    required this.startMinute,
+    required this.endMinute,
+    required this.visualStartMinute,
+    required this.visualEndMinute,
+    required this.order,
+  });
+
+  final DateTime day;
+  final int dayIndex;
+  final double startMinute;
+  final double endMinute;
+  final double visualStartMinute;
+  final double visualEndMinute;
+
+  /// 既有查询顺序中的稳定序号；聚合块取活动任务中的最小值。
+  final int order;
+
+  double get durationMinutes => endMinute - startMinute;
+  double get visualMinutes => visualEndMinute - visualStartMinute;
+  bool get usesMinimumHeight => visualMinutes > durationMinutes + 0.0001;
+
+  String get timeRangeLabel =>
+      '${_clock(startMinute)}–${_clock(endMinute == 1440 ? 1440 : endMinute)}';
+
+  static String _clock(double minute) {
+    final int total = minute.round().clamp(0, 1440);
+    final int hour = total ~/ 60;
+    final int value = total % 60;
+    return '${hour.toString().padLeft(2, '0')}:'
+        '${value.toString().padLeft(2, '0')}';
+  }
+}
+
+/// 单任务普通块：真实活动集合恰好只有一条任务。
+@immutable
+final class WeekTaskBlock extends WeekRenderBlock {
+  const WeekTaskBlock({
+    required super.day,
+    required super.dayIndex,
+    required super.startMinute,
+    required super.endMinute,
+    required super.visualStartMinute,
+    required super.visualEndMinute,
+    required super.order,
+    required this.source,
+    required this.isFirstPiece,
+    required this.isLastPiece,
+  });
+
+  final WeekTimeSegment source;
+  final bool isFirstPiece;
+  final bool isLastPiece;
+
+  CalendarTask get task => source.task;
+
+  bool get zeroDuration => source.zeroDuration;
+
+  /// 周边界续接只挂在当天第一/最后一个普通块，内部切段不重复画。
+  bool get continuesBefore => source.continuesBefore && isFirstPiece;
+  bool get continuesAfter => source.continuesAfter && isLastPiece;
+
+  @override
+  String toString() =>
+      'WeekTaskBlock(${task.id}, day $dayIndex, '
+      '${startMinute.toStringAsFixed(1)}..${endMinute.toStringAsFixed(1)})';
+}
+
+/// 重叠聚合块：真实活动任务至少两条，全宽显示 `+n`。
+@immutable
+final class WeekOverlapBlock extends WeekRenderBlock {
+  const WeekOverlapBlock({
+    required super.day,
+    required super.dayIndex,
+    required super.startMinute,
+    required super.endMinute,
+    required super.visualStartMinute,
+    required super.visualEndMinute,
+    required super.order,
+    required this.sources,
+  });
+
+  /// 活动任务源片段，按既有查询顺序稳定排列且每个任务只出现一次。
+  final List<WeekTimeSegment> sources;
+
+  int get count => sources.length;
+
+  List<CalendarTask> get tasks => List<CalendarTask>.unmodifiable(
+    sources.map((WeekTimeSegment source) => source.task),
+  );
+
+  String get countLabel => '+$count';
+
+  @override
+  String toString() =>
+      'WeekOverlapBlock(day $dayIndex, '
+      '${startMinute.toStringAsFixed(1)}..${endMinute.toStringAsFixed(1)}, '
+      '+$count)';
 }
 
 /// 周视图顶部固定「全天」区中的一个连续横条。
@@ -158,6 +267,7 @@ class WeekTimeLayout {
   const WeekTimeLayout({
     required this.weekStart,
     required this.segments,
+    required this.blocks,
     required this.initialScrollMinute,
     required this.allDaySegments,
     required this.allDayLaneCount,
@@ -176,8 +286,11 @@ class WeekTimeLayout {
   /// 周一（业务日历日）。
   final DateTime weekStart;
 
-  /// 下方时间轴中的逐日片段（按日期列、再按顶部分钟稳定排序）。
+  /// 下方时间轴的源片段（每任务每日最多一条；按日期列、顶部分钟稳定排序）。
   final List<WeekTimeSegment> segments;
+
+  /// 按真实边界切出的渲染块：普通块与 `+n` 聚合块交替。
+  final List<WeekRenderBlock> blocks;
 
   /// 顶部固定全天区中的连续可见整日横条；隐藏日只计入隐藏数量。
   final List<WeekAllDaySegment> allDaySegments;
@@ -193,10 +306,22 @@ class WeekTimeLayout {
 
   bool get isEmpty => segments.isEmpty && allDaySegments.isEmpty;
 
-  /// 某个日期列内的下方时间轴片段（按顶部分钟排序）。
+  /// 某个日期列内的下方时间轴源片段（按顶部分钟排序）。
   List<WeekTimeSegment> segmentsForDay(int dayIndex) => <WeekTimeSegment>[
     for (final WeekTimeSegment segment in segments)
       if (segment.dayIndex == dayIndex) segment,
+  ];
+
+  /// 某个日期列内的渲染块（按真实开始分钟稳定排序）。
+  List<WeekRenderBlock> blocksForDay(int dayIndex) => <WeekRenderBlock>[
+    for (final WeekRenderBlock block in blocks)
+      if (block.dayIndex == dayIndex) block,
+  ];
+
+  /// 所有 `+n` 聚合块，供测试与无障碍汇总。
+  List<WeekOverlapBlock> get overlapBlocks => <WeekOverlapBlock>[
+    for (final WeekRenderBlock block in blocks)
+      if (block is WeekOverlapBlock) block,
   ];
 
   /// 某任务的某个业务日片段；不存在时为 `null`。
@@ -211,6 +336,7 @@ class WeekTimeLayout {
   WeekTimeLayout copyWith({
     DateTime? weekStart,
     List<WeekTimeSegment>? segments,
+    List<WeekRenderBlock>? blocks,
     int? initialScrollMinute,
     List<WeekAllDaySegment>? allDaySegments,
     int? allDayLaneCount,
@@ -218,6 +344,7 @@ class WeekTimeLayout {
   }) => WeekTimeLayout(
     weekStart: weekStart ?? this.weekStart,
     segments: segments ?? this.segments,
+    blocks: blocks ?? this.blocks,
     initialScrollMinute: initialScrollMinute ?? this.initialScrollMinute,
     allDaySegments: allDaySegments ?? this.allDaySegments,
     allDayLaneCount: allDayLaneCount ?? this.allDayLaneCount,
@@ -227,7 +354,7 @@ class WeekTimeLayout {
   @override
   String toString() =>
       'WeekTimeLayout(${AppDate.dayShort(weekStart)}, '
-      '${segments.length} time segments, '
+      '${segments.length} source segments, ${blocks.length} render blocks, '
       '${allDaySegments.length} all-day runs, '
       'all-day lanes: $allDayLaneCount, '
       'hidden: $allDayHiddenCounts, initial: $initialScrollMinute)';
@@ -374,13 +501,12 @@ class CalendarWeekTimeLayout {
       }
     }
 
-    _assignLanes(raw);
     final _AllDayPackingResult allDay = _packAllDay(start, allDayRaw);
 
     raw.sort((_RawSegment a, _RawSegment b) {
       final int byDay = a.dayIndex.compareTo(b.dayIndex);
       if (byDay != 0) return byDay;
-      final int byStart = a.visualStartMinute.compareTo(b.visualStartMinute);
+      final int byStart = a.startMinute.compareTo(b.startMinute);
       if (byStart != 0) return byStart;
       return a.order.compareTo(b.order);
     });
@@ -395,8 +521,6 @@ class CalendarWeekTimeLayout {
           endMinute: segment.endMinute,
           visualStartMinute: segment.visualStartMinute,
           visualEndMinute: segment.visualEndMinute,
-          lane: segment.lane,
-          laneCount: segment.laneCount,
           continuesBefore: segment.continuesBefore,
           continuesAfter: segment.continuesAfter,
           zeroDuration: segment.zeroDuration,
@@ -404,15 +528,186 @@ class CalendarWeekTimeLayout {
         ),
     ];
 
+    final List<WeekRenderBlock> blocks = _buildBlocks(segments, minimum);
+
     return WeekTimeLayout(
       weekStart: start,
       segments: List<WeekTimeSegment>.unmodifiable(segments),
+      blocks: List<WeekRenderBlock>.unmodifiable(blocks),
       initialScrollMinute: initialScrollMinuteFor(segments),
       allDaySegments: allDay.segments,
       allDayLaneCount: allDay.laneCount,
       allDayHiddenCounts: allDay.hiddenCounts,
     );
   }
+
+  /// 按真实半开区间边界构造渲染块。
+  ///
+  /// 关键约束：
+  /// * 只用真实 `startMinute/endMinute`，最小可见矩形不参与；
+  /// * 零时长不进入正时长边界集合，单独保留点标记；
+  /// * 相邻区间只有活动任务集合完全相同才合并；不按传递连通组吞并；
+  /// * `+n` 的 n 是该段活动任务数，按既有查询顺序排列。
+  static List<WeekRenderBlock> _buildBlocks(
+    List<WeekTimeSegment> segments,
+    double minimum,
+  ) {
+    final List<WeekTaskBlock> zeroBlocks = <WeekTaskBlock>[];
+    final Map<int, List<WeekTimeSegment>> positiveByDay =
+        <int, List<WeekTimeSegment>>{};
+    for (final WeekTimeSegment segment in segments) {
+      if (segment.zeroDuration) {
+        zeroBlocks.add(
+          WeekTaskBlock(
+            day: segment.day,
+            dayIndex: segment.dayIndex,
+            startMinute: segment.startMinute,
+            endMinute: segment.endMinute,
+            visualStartMinute: segment.visualStartMinute,
+            visualEndMinute: segment.visualEndMinute,
+            order: segment.order,
+            source: segment,
+            isFirstPiece: true,
+            isLastPiece: true,
+          ),
+        );
+        continue;
+      }
+      positiveByDay
+          .putIfAbsent(segment.dayIndex, () => <WeekTimeSegment>[])
+          .add(segment);
+    }
+
+    final List<WeekRenderBlock> blocks = <WeekRenderBlock>[];
+    for (
+      int dayIndex = 0;
+      dayIndex < CalendarDateMath.daysPerWeek;
+      dayIndex++
+    ) {
+      final List<WeekTimeSegment> daySegments =
+          positiveByDay[dayIndex] ?? const <WeekTimeSegment>[];
+      if (daySegments.isEmpty) continue;
+
+      final Map<int, List<WeekTimeSegment>> starts =
+          <int, List<WeekTimeSegment>>{};
+      final Map<int, List<WeekTimeSegment>> ends =
+          <int, List<WeekTimeSegment>>{};
+      final Set<int> boundarySet = <int>{0, _dayMicros};
+      for (final WeekTimeSegment segment in daySegments) {
+        final int start = _microsOfMinute(segment.startMinute);
+        final int end = _microsOfMinute(segment.endMinute);
+        starts.putIfAbsent(start, () => <WeekTimeSegment>[]).add(segment);
+        ends.putIfAbsent(end, () => <WeekTimeSegment>[]).add(segment);
+        boundarySet.add(start);
+        boundarySet.add(end);
+      }
+      final List<int> boundaries = boundarySet.toList()..sort();
+
+      final Map<String, WeekTimeSegment> active = <String, WeekTimeSegment>{};
+      final List<_BlockDraft> drafts = <_BlockDraft>[];
+      for (int index = 0; index < boundaries.length - 1; index++) {
+        final int boundary = boundaries[index];
+        for (final WeekTimeSegment segment
+            in ends[boundary] ?? const <WeekTimeSegment>[]) {
+          active.remove(segment.task.id);
+        }
+        for (final WeekTimeSegment segment
+            in starts[boundary] ?? const <WeekTimeSegment>[]) {
+          active[segment.task.id] = segment;
+        }
+        final int next = boundaries[index + 1];
+        if (next <= boundary || active.isEmpty) continue;
+
+        final List<WeekTimeSegment> members = active.values.toList()
+          ..sort(
+            (WeekTimeSegment a, WeekTimeSegment b) =>
+                a.order.compareTo(b.order),
+          );
+        final bool sameAsLast =
+            drafts.isNotEmpty &&
+            drafts.last.end == boundary &&
+            drafts.last.sameMembers(members);
+        if (sameAsLast) {
+          drafts.last.end = next;
+        } else {
+          drafts.add(_BlockDraft(members: members, start: boundary, end: next));
+        }
+      }
+
+      // 普通块的首/末标记用于周边界续接：只在当天该任务第一个/最后一个
+      // 普通块显示，内部 `+n` 切段不重复画续接。
+      final Map<String, List<_BlockDraft>> normalByTask =
+          <String, List<_BlockDraft>>{};
+      for (final _BlockDraft draft in drafts) {
+        if (!draft.isOverlap) {
+          normalByTask
+              .putIfAbsent(draft.members.single.task.id, () => <_BlockDraft>[])
+              .add(draft);
+        }
+      }
+
+      for (final _BlockDraft draft in drafts) {
+        final _VisualSpan visual = _visualSpan(
+          _minutesOfMicros(draft.start),
+          _minutesOfMicros(draft.end),
+          minimum,
+        );
+        if (draft.isOverlap) {
+          blocks.add(
+            WeekOverlapBlock(
+              day: draft.members.first.day,
+              dayIndex: dayIndex,
+              startMinute: _minutesOfMicros(draft.start),
+              endMinute: _minutesOfMicros(draft.end),
+              visualStartMinute: visual.start,
+              visualEndMinute: visual.end,
+              order: draft.members
+                  .map((WeekTimeSegment s) => s.order)
+                  .reduce((int a, int b) => a < b ? a : b),
+              sources: List<WeekTimeSegment>.unmodifiable(draft.members),
+            ),
+          );
+          continue;
+        }
+        final WeekTimeSegment source = draft.members.single;
+        final List<_BlockDraft> taskPieces =
+            normalByTask[source.task.id] ?? const <_BlockDraft>[];
+        blocks.add(
+          WeekTaskBlock(
+            day: source.day,
+            dayIndex: dayIndex,
+            startMinute: _minutesOfMicros(draft.start),
+            endMinute: _minutesOfMicros(draft.end),
+            visualStartMinute: visual.start,
+            visualEndMinute: visual.end,
+            order: source.order,
+            source: source,
+            isFirstPiece: taskPieces.isNotEmpty && taskPieces.first == draft,
+            isLastPiece: taskPieces.isNotEmpty && taskPieces.last == draft,
+          ),
+        );
+      }
+    }
+
+    blocks.addAll(zeroBlocks);
+    blocks.sort((WeekRenderBlock a, WeekRenderBlock b) {
+      final int byDay = a.dayIndex.compareTo(b.dayIndex);
+      if (byDay != 0) return byDay;
+      final int byStart = a.startMinute.compareTo(b.startMinute);
+      if (byStart != 0) return byStart;
+      final int aZero = a is WeekTaskBlock && a.zeroDuration ? 1 : 0;
+      final int bZero = b is WeekTaskBlock && b.zeroDuration ? 1 : 0;
+      if (aZero != bZero) return aZero.compareTo(bZero);
+      return a.order.compareTo(b.order);
+    });
+    return blocks;
+  }
+
+  static const int _dayMicros = 24 * 60 * 60 * 1000000;
+
+  static int _microsOfMinute(double minute) => (minute * 60 * 1000000).round();
+
+  static double _minutesOfMicros(int micros) => micros / (60 * 1000000);
 
   /// 逐日分配最多两行可见全天条；保留前一天可见行以维持连接，空位由当日
   /// 隐藏候选按任务稳定顺序补入。完整整日但当天被挤出的任务不绘制横条，
@@ -542,83 +837,6 @@ class CalendarWeekTimeLayout {
     return _VisualSpan(startMinute, startMinute + minimum);
   }
 
-  /// 以**最终矩形**做同日 first-fit 横向并排；最后按重叠组最大并排数等分宽度。
-  ///
-  /// 横向列按既有 `CalendarTaskLayout` 查询顺序分配（design D3），不按开始时刻
-  /// 重排：开始更晚但查询顺序更靠前的任务先占左侧列。时间先后只用于重叠分组，
-  /// 分组与等分宽度仍由真实/最小矩形区间决定。
-  static void _assignLanes(List<_RawSegment> raw) {
-    for (
-      int dayIndex = 0;
-      dayIndex < CalendarDateMath.daysPerWeek;
-      dayIndex++
-    ) {
-      final List<_RawSegment> stableOrder = <_RawSegment>[
-        for (final _RawSegment segment in raw)
-          if (segment.dayIndex == dayIndex) segment,
-      ]..sort((_RawSegment a, _RawSegment b) => a.order.compareTo(b.order));
-      if (stableOrder.isEmpty) continue;
-
-      final List<List<_RawSegment>> lanes = <List<_RawSegment>>[];
-      for (final _RawSegment segment in stableOrder) {
-        int target = -1;
-        for (int lane = 0; lane < lanes.length; lane++) {
-          if (lanes[lane].every(
-            (_RawSegment placed) => !_overlaps(placed, segment),
-          )) {
-            target = lane;
-            break;
-          }
-        }
-        if (target == -1) {
-          target = lanes.length;
-          lanes.add(<_RawSegment>[]);
-        }
-        segment.lane = target;
-        lanes[target].add(segment);
-      }
-
-      // 传递相交的重叠组按时间排序识别；组内 lane 可能按查询顺序交错，
-      // 但最大并排数仍等于该组实际需要的横向列数。
-      final List<_RawSegment> timeOrder = List<_RawSegment>.of(stableOrder)
-        ..sort((_RawSegment a, _RawSegment b) {
-          final int byStart = a.visualStartMinute.compareTo(
-            b.visualStartMinute,
-          );
-          if (byStart != 0) return byStart;
-          final int byEnd = a.visualEndMinute.compareTo(b.visualEndMinute);
-          if (byEnd != 0) return byEnd;
-          return a.order.compareTo(b.order);
-        });
-
-      int index = 0;
-      while (index < timeOrder.length) {
-        double groupEnd = timeOrder[index].visualEndMinute;
-        int next = index + 1;
-        int maxLane = timeOrder[index].lane;
-        while (next < timeOrder.length &&
-            timeOrder[next].visualStartMinute < groupEnd) {
-          if (timeOrder[next].visualEndMinute > groupEnd) {
-            groupEnd = timeOrder[next].visualEndMinute;
-          }
-          if (timeOrder[next].lane > maxLane) {
-            maxLane = timeOrder[next].lane;
-          }
-          next += 1;
-        }
-        final int laneCount = maxLane + 1;
-        for (int member = index; member < next; member++) {
-          timeOrder[member].laneCount = laneCount;
-        }
-        index = next;
-      }
-    }
-  }
-
-  static bool _overlaps(_RawSegment a, _RawSegment b) =>
-      a.visualStartMinute < b.visualEndMinute &&
-      b.visualStartMinute < a.visualEndMinute;
-
   /// 业务墙钟相对当日 `00:00` 的分钟数（保留秒的小数部分）。
   static double minuteOfDay(DateTime wall) =>
       wall.hour * 60 +
@@ -653,7 +871,26 @@ class _VisualSpan {
   final double end;
 }
 
-/// 计算过程中的可变片段（lane/laneCount 在并排阶段写入）。
+/// 边界扫描中的可合并块草稿；成员顺序即查询顺序。
+class _BlockDraft {
+  _BlockDraft({required this.members, required this.start, required this.end});
+
+  final List<WeekTimeSegment> members;
+  final int start;
+  int end;
+
+  bool get isOverlap => members.length > 1;
+
+  bool sameMembers(List<WeekTimeSegment> other) {
+    if (members.length != other.length) return false;
+    for (int index = 0; index < members.length; index++) {
+      if (members[index].task.id != other[index].task.id) return false;
+    }
+    return true;
+  }
+}
+
+/// 计算过程中的可变片段。
 class _RawSegment {
   _RawSegment({
     required this.task,
@@ -680,9 +917,6 @@ class _RawSegment {
   final bool continuesAfter;
   final bool zeroDuration;
   final int order;
-
-  int lane = 0;
-  int laneCount = 1;
 }
 
 /// 计算过程中的原始全天片段；可见行按天写入 [visibleLanes]。

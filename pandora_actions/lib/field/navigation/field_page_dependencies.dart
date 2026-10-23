@@ -5,6 +5,7 @@ import 'package:pandora_actions/field/api/field_data_sources.dart';
 import 'package:pandora_actions/field/features/ai/ai_analysis_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
+import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_repository.dart';
 import 'package:pandora_actions/field/features/profile/profile_repository.dart';
@@ -47,6 +48,13 @@ class FieldPageDependencies {
   final BusinessTime? businessTime;
 
   FieldHomeRepository? get homeRepository => dataSources?.homeRepository;
+
+  /// 首页待审核入口的轻量资格探针。
+  ///
+  /// 未连接真实数据源时返回显式失败端口；它仍会走“失败但禁用”的呈现，
+  /// 不会被当成 0 条待审核。
+  PendingReviewProbe get pendingReviewProbe =>
+      dataSources?.pendingReviewProbe ?? const UnavailablePendingReviewProbe();
 
   FieldCalendarRepository? get calendarRepository =>
       dataSources?.calendarRepository;

@@ -45,6 +45,7 @@ CalendarTask calendarTask(
   String? creatorId,
   String? creatorName,
   List<String> assigneeNames = const <String>[],
+  String? tagColorHex,
 }) => CalendarTask(
   id: id,
   title: title,
@@ -56,6 +57,7 @@ CalendarTask calendarTask(
   creatorId: creatorId,
   creatorName: creatorName,
   assigneeNames: assigneeNames,
+  tagColorHex: tagColorHex,
 );
 
 /// 按日期范围返回预置任务的测试替身。

@@ -34,6 +34,20 @@ OverviewTask item(String id) => OverviewTask(
   ),
 );
 
+OverviewTask pendingItem(String id) {
+  final OverviewTask base = item(id);
+  return OverviewTask(
+    id: id,
+    name: '待审核任务 $id',
+    status: TaskStatus.pendingReview,
+    deadline: base.deadline,
+    detail: base.detail!.copyWith(
+      name: '待审核任务 $id',
+      status: TaskStatus.pendingReview,
+    ),
+  );
+}
+
 class Repo implements TaskOverviewRepository {
   final calls = <int>[];
   final keywords = <String?>[];
@@ -76,13 +90,118 @@ void main() {
     Repo repo, {
     Future<void> Function(String)? open,
     Key? boundary,
+    Set<TaskStatus>? initialStatuses,
   }) => MaterialApp(
     theme: AppTheme.light(),
     home: RepaintBoundary(
       key: boundary,
-      child: TaskOverviewPage(repository: repo, onOpenTask: open),
+      child: TaskOverviewPage(
+        repository: repo,
+        onOpenTask: open,
+        initialStatuses: initialStatuses,
+      ),
     ),
   );
+
+  testWidgets('pendingPreset_selectsOnlyPending_firstRequestPending', (
+    tester,
+  ) async {
+    final repo = Repo()
+      ..read = (_) async =>
+          OverviewPage(items: [pendingItem('p1')], total: 1, last: true);
+    await tester.pumpWidget(
+      host(repo, initialStatuses: <TaskStatus>{TaskStatus.pendingReview}),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repo.calls, <int>[0]);
+    expect(repo.statusCalls.single, <TaskStatus>{TaskStatus.pendingReview});
+    expect(repo.keywords.single, isEmpty);
+    expect(find.byKey(const ValueKey('p1')), findsOneWidget);
+    expect(
+      tester
+          .widget<FilterChip>(
+            find.byKey(const ValueKey('filter-pendingReview')),
+          )
+          .selected,
+      isTrue,
+    );
+    for (final TaskStatus status in TaskStatus.values.where(
+      (TaskStatus value) => value != TaskStatus.pendingReview,
+    )) {
+      expect(
+        tester
+            .widget<FilterChip>(find.byKey(ValueKey('filter-${status.name}')))
+            .selected,
+        isFalse,
+        reason: status.name,
+      );
+    }
+  });
+
+  testWidgets('pendingPreset_doesNotAddReviewActions', (tester) async {
+    final repo = Repo()
+      ..read = (_) async =>
+          OverviewPage(items: [pendingItem('p1')], total: 1, last: true);
+    await tester.pumpWidget(
+      host(repo, initialStatuses: <TaskStatus>{TaskStatus.pendingReview}),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('p1')), findsOneWidget);
+    expect(find.text('查看详情 →'), findsOneWidget);
+    for (final String forbidden in <String>[
+      '一键同意',
+      '一键驳回',
+      '审核队列',
+      '同意',
+      '驳回',
+    ]) {
+      expect(find.text(forbidden), findsNothing, reason: forbidden);
+    }
+  });
+
+  testWidgets('pendingPreset_failureRetryKeepsFilter', (tester) async {
+    var failed = false;
+    final repo = Repo()
+      ..read = (_) async {
+        if (!failed) {
+          failed = true;
+          throw AppFailure.network(message: '网络中断');
+        }
+        return OverviewPage(items: [pendingItem('p1')], total: 1, last: true);
+      };
+    await tester.pumpWidget(
+      host(repo, initialStatuses: <TaskStatus>{TaskStatus.pendingReview}),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('网络中断'), findsOneWidget);
+    expect(find.text('暂无符合筛选条件的任务。'), findsNothing);
+    expect(
+      tester
+          .widget<FilterChip>(
+            find.byKey(const ValueKey('filter-pendingReview')),
+          )
+          .selected,
+      isTrue,
+    );
+
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+
+    expect(repo.calls.last, 0);
+    expect(repo.statusCalls.last, <TaskStatus>{TaskStatus.pendingReview});
+    expect(
+      tester
+          .widget<FilterChip>(
+            find.byKey(const ValueKey('filter-pendingReview')),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(find.byKey(const ValueKey('p1')), findsOneWidget);
+  });
 
   testWidgets('卡片字段、窄屏长文本、详情返回刷新，并输出验收截图', (tester) async {
     tester.view.physicalSize = const Size(390, 1100);

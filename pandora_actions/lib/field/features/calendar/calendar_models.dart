@@ -40,11 +40,18 @@ class CalendarTask {
     this.peopleLoaded = false,
     this.peopleReadFailed = false,
     this.tagColorHex,
+    this.tagName,
   });
 
   /// 任务标识 —— 点击后按它打开完整详情。
   final String id;
   final String? tagColorHex;
+
+  /// 与 [tagColorHex] 同一个首个有效标签的展示名称。
+  ///
+  /// 仅在 API 标签列表的第一项同时给出合法颜色时读取；无标签或该项没有
+  /// 可读名称时为 `null`。颜色与名称必须来自同一个标签，不得错配。
+  final String? tagName;
 
   /// 任务名称。
   final String title;
@@ -148,6 +155,7 @@ class CalendarTask {
       other.peopleLoaded == peopleLoaded &&
       other.peopleReadFailed == peopleReadFailed &&
       other.tagColorHex == tagColorHex &&
+      other.tagName == tagName &&
       listEquals(other.assigneeNames, assigneeNames);
 
   @override
@@ -164,6 +172,7 @@ class CalendarTask {
     peopleLoaded,
     peopleReadFailed,
     tagColorHex,
+    tagName,
     Object.hashAll(assigneeNames),
   );
 
