@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:chopper/chopper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -387,9 +389,23 @@ void main() {
         todayContainer.decoration! as BoxDecoration;
     expect(todayDecoration.color, AppColors.light.butter);
 
-    await tester.tap(selectedHeader);
+    final SemanticsHandle handle = tester.ensureSemantics();
+    final SemanticsNode node = tester.getSemantics(selectedHeader);
+    expect(
+      node.getSemanticsData().flagsCollection.isSelected == Tristate.isTrue,
+      isTrue,
+      reason: 'selected 必须由语义 flag 表达',
+    );
+    expect(
+      node.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+      reason: '周日期头读屏必须可激活',
+    );
+    node.owner!.performAction(node.id, SemanticsAction.tap);
     await settle(tester);
     expect(find.byKey(CalendarKeys.dayList), findsOneWidget);
+    expect(find.byKey(CalendarKeys.weekStack), findsNothing);
+    handle.dispose();
   });
 
   testWidgets('月视图去掉所选日黑色圆圈，今天仍为黄色，点击日期仍进周', (WidgetTester tester) async {
@@ -426,9 +442,23 @@ void main() {
         todayContainer.decoration! as BoxDecoration;
     expect(todayDecoration.color, AppColors.light.butter);
 
-    await tester.tap(selectedCell);
+    final SemanticsHandle handle = tester.ensureSemantics();
+    final SemanticsNode node = tester.getSemantics(selectedCell);
+    expect(
+      node.getSemanticsData().flagsCollection.isSelected == Tristate.isTrue,
+      isTrue,
+      reason: '月日期格的所选日期必须由语义 flag 表达',
+    );
+    expect(
+      node.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+      reason: '月日期格读屏必须可激活',
+    );
+    node.owner!.performAction(node.id, SemanticsAction.tap);
     await settle(tester);
     expect(find.byKey(CalendarKeys.weekRange), findsOneWidget);
+    expect(find.byKey(CalendarKeys.monthGrid), findsNothing);
+    handle.dispose();
   });
 
   testWidgets('全天任务不参与 +n 计数：A/B 冲突仍为 +2', (WidgetTester tester) async {
@@ -710,13 +740,14 @@ void main() {
   testWidgets('overlapPopover_a11y_focusSemantics48dp', (
     WidgetTester tester,
   ) async {
+    final RecordingPageActions recorder = RecordingPageActions();
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
         taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
         taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
       ]),
-      recorder: RecordingPageActions(),
+      recorder: recorder,
       size: const Size(390, 844),
     );
     await openWeek(tester, day);
@@ -742,7 +773,19 @@ void main() {
       final SemanticsNode semantics = tester.getSemantics(item);
       expect(semantics.label, contains(id == 'a' ? '长任务 A' : '被覆盖 B'));
       expect(semantics.label, contains(id == 'a' ? '09:00' : '10:00'));
+      expect(
+        semantics.getSemanticsData().hasAction(SemanticsAction.tap),
+        isTrue,
+        reason: '浮窗任务行读屏必须可激活',
+      );
     }
+
+    final Finder itemA = find.byKey(popoverItemKey('a'));
+    final SemanticsNode node = tester.getSemantics(itemA);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await settle(tester);
+    expect(recorder.openedTaskIds, <String>['a'], reason: '语义 tap 只触发一次详情');
+    expect(find.byKey(popoverKey), findsNothing);
     handle.dispose();
   });
 

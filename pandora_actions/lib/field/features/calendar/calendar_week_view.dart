@@ -538,6 +538,7 @@ class _WeekDayHeader extends StatelessWidget {
         selected: isSelected,
         label: label,
         hint: '进入这一天的日视图',
+        onTap: onTap,
         excludeSemantics: true,
         child: GestureDetector(
           key: CalendarKeys.weekDayHeader(day),
@@ -1337,6 +1338,7 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
       button: true,
       label: semantics,
       hint: '打开任务详情',
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         key: CalendarKeys.weekOverlapPopoverItem(task.id),
