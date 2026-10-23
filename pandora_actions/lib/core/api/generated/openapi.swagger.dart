@@ -1177,6 +1177,7 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param start
   ///@param end
+  ///@param creatorKeyword
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultJournalScopeView>>
@@ -1184,6 +1185,7 @@ abstract class Openapi extends ChopperService {
     String? authorization,
     String? start,
     String? end,
+    String? creatorKeyword,
     int? page,
     int? size,
   }) {
@@ -1196,6 +1198,7 @@ abstract class Openapi extends ChopperService {
       authorization: authorization?.toString(),
       start: start,
       end: end,
+      creatorKeyword: creatorKeyword,
       page: page,
       size: size,
     );
@@ -1205,6 +1208,7 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param start
   ///@param end
+  ///@param creatorKeyword
   ///@param page
   ///@param size
   @GET(path: '/api/journals/subordinates')
@@ -1213,6 +1217,7 @@ abstract class Openapi extends ChopperService {
     @Header('Authorization') String? authorization,
     @Query('start') String? start,
     @Query('end') String? end,
+    @Query('creatorKeyword') String? creatorKeyword,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()

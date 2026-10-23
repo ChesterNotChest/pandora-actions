@@ -40,7 +40,30 @@ class JournalSubordinateController extends ChangeNotifier {
     _paged.addListener(_onPagedChanged);
   }
 
-  static const Object _query = 'journal-subordinates';
+  ({String? creatorKeyword, DateTime? start, DateTime? end}) _query = (
+    creatorKeyword: null,
+    start: null,
+    end: null,
+  );
+
+  Future<void> setFilters({
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    if (_disposed) return;
+    final clean = creatorKeyword?.trim();
+    final next = (
+      creatorKeyword: clean == null || clean.isEmpty ? null : clean,
+      start: start,
+      end: end,
+    );
+    if (next == _query) return refresh();
+    _query = next;
+    _loadedOnce = false;
+    _paged.changeQuery(_query);
+    await _paged.loadInitialIfNeeded();
+  }
 
   /// 日志读写端口（与日志页、历史列表共享同一实例）。
   final JournalRepository repository;
@@ -134,9 +157,16 @@ class JournalSubordinateController extends ChangeNotifier {
     int offset,
     int limit,
   ) async {
+    final query = _query;
     final JournalPage<SubordinateJournalSummary> page = await repository
-        .listSubordinateJournals(offset: offset, limit: limit);
-    _loadedOnce = true;
+        .listSubordinateJournals(
+          offset: offset,
+          limit: limit,
+          creatorKeyword: query.creatorKeyword,
+          start: query.start,
+          end: query.end,
+        );
+    if (query == _query) _loadedOnce = true;
     return PageResult<SubordinateJournalSummary>(
       items: page.items,
       hasMore: page.hasMore,

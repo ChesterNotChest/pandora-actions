@@ -3276,6 +3276,14 @@
           },
           {
             "in": "query",
+            "name": "creatorKeyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {

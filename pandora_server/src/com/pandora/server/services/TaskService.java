@@ -188,9 +188,16 @@ public class TaskService {
         List<Long> creatorIds = scope.creatorIds().isEmpty() ? List.of(-1L) : scope.creatorIds();
         List<Long> associatedIds = scope.associatedUserIds().isEmpty()
                 ? List.of(-1L) : scope.associatedUserIds();
-        Page<TaskListRow> found = repository.findSummaryRowsFiltered(
-                boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
-                scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
+        List<Long> searchUserIds = normalizedKeyword == null ? List.of() : repository.findSearchPeople().stream()
+                .filter(person -> TaskKeywordMatcher.matches(person, normalizedKeyword))
+                .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
+        Page<TaskListRow> found = searchUserIds.isEmpty()
+                ? repository.findSummaryRowsFiltered(
+                    boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                    scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable)
+                : repository.findSummaryRowsWithPeopleFiltered(
+                    boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
+                    scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
 
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))

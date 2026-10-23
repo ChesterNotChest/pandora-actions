@@ -189,7 +189,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
           child: TextField(
             controller: _search,
             decoration: InputDecoration(
-              hintText: '搜索任务名称、内容或关联人',
+              hintText: '搜索任务、关联人姓名/账号/拼音/电话',
               prefixIcon: const Padding(
                 padding: EdgeInsets.all(12),
                 child: PaperIcon(PaperGlyph.search, size: 20),

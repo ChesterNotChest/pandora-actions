@@ -316,6 +316,50 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("actorId") Long actorId,
             Pageable pageable);
 
+    String EXPANDED_KEYWORD_FILTER = " AND (:keyword IS NULL"
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0"
+            + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0"
+            + " OR EXISTS (SELECT tu.id FROM TaskUser tu, User u"
+            + " WHERE tu.taskId = t.id AND tu.disabled = false AND u.id = tu.userId"
+            + " AND u.status = com.pandora.server.schema.AccountStatus.ENABLED"
+            + " AND (LOCATE(LOWER(:keyword), LOWER(u.realName)) > 0"
+            + " OR LOCATE(LOWER(:keyword), LOWER(u.username)) > 0"
+            + " OR u.id IN :searchUserIds)))";
+
+    /** 仅取启用且仍有有效任务关联的人员最小投影，禁止作为 API 响应。 */
+    @Query("SELECT DISTINCT new com.pandora.server.requests.TaskSearchPerson("
+            + "u.id, u.realName, u.username, u.phone) FROM User u"
+            + " WHERE u.status = com.pandora.server.schema.AccountStatus.ENABLED"
+            + " AND EXISTS (SELECT tu.id FROM TaskUser tu, Task t"
+            + " WHERE tu.userId = u.id AND tu.disabled = false AND tu.taskId = t.id AND t.disabled = false)")
+    java.util.List<com.pandora.server.requests.TaskSearchPerson> findSearchPeople();
+
+    @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
+            + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) "
+            + ASSOCIATED_ONLY_FILTER + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false)) "
+                    + ASSOCIATED_ONLY_FILTER)
+    Page<TaskListRow> findSummaryRowsWithPeopleFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("searchUserIds") Collection<Long> searchUserIds,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("associatedOnly") boolean associatedOnly,
+            @Param("actorId") Long actorId,
+            Pageable pageable);
+
     /**
      * 完成率的分子：结束时间落在 {@code [from, to)} 内、且状态为给定值的任务数。
      *

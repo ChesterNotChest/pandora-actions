@@ -15,6 +15,25 @@ import 'support.dart';
 DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 
 void main() {
+  test('下级日志人员和日期筛选使用服务端参数而非当前页过滤', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/journals/subordinates');
+      expect(request.url.queryParameters['creatorKeyword'], '张三');
+      expect(request.url.queryParameters['start'], '2026-10-01');
+      expect(request.url.queryParameters['end'], '2026-10-23');
+      expect(request.url.queryParameters['page'], '1');
+      return jsonResponse({'items': [], 'total': 0, 'last': true});
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    await JournalApiRepository(api, clock: fixedClock).listSubordinateJournals(
+      offset: 20,
+      limit: 20,
+      creatorKeyword: '张三',
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 23),
+    );
+  });
   test('近三天改写按原 id 提交并保留报告失败的已保存结果', () async {
     const draft = JournalDraft(body: '昨天修订');
     final harness = FieldApiTestHarness((request) async {

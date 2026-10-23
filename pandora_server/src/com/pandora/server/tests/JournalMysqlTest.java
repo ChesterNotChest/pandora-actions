@@ -220,6 +220,35 @@ class JournalMysqlTest {
             jdbc.update("delete from app_user where user_id=?",member.id());
         }
     }
+    @Test void subordinatePersonAndDateFiltersKeepScopeSelfExclusionAndCounts() {
+        var lead = user(Role.TEAM_LEAD);
+        var member = user(Role.EMPLOYEE);
+        var boss = user(Role.DEPARTMENT_HEAD);
+        LocalDate today = dates.today();
+        String name = "筛选" + member.id();
+        for (var person : List.of(lead, member, boss)) {
+            jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name)"
+                    + " values (?,?,'fixture',?,'员工')", person.id(), "filter"+person.id(), name);
+        }
+        try {
+            seed(lead,today,"本人不可混入",false);
+            seed(boss,today,"上级不可越权",false);
+            seed(member,today,"今天",false);
+            seed(member,today.minusDays(1),"昨天",false);
+            var first = reader.subordinates(lead,today.minusDays(1),today,name,0,1);
+            assertEquals(2,first.total()); assertFalse(first.last());
+            assertEquals(member.id(),first.items().get(0).creatorId());
+            assertEquals(today,first.items().get(0).date());
+            var second = reader.subordinates(lead,today.minusDays(1),today,name,1,1);
+            assertTrue(second.last()); assertEquals(today.minusDays(1),second.items().get(0).date());
+            assertEquals(1,reader.subordinates(lead,today,today,"FILTER"+member.id(),0,20).total());
+            assertEquals(0,reader.subordinates(member,today.minusDays(1),today,name,0,20).total());
+            assertEquals(0,reader.subordinates(lead,today.minusDays(1),today,"%",0,20).total());
+            code(400,()->reader.subordinates(lead,today,today.minusDays(1),name,0,20));
+        } finally {
+            for (var person : List.of(lead,member,boss)) jdbc.update("delete from app_user where user_id=?",person.id());
+        }
+    }
     @Test void crossingMidnightDuringWriteRollsBackOriginal() {
         PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE);
         java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();

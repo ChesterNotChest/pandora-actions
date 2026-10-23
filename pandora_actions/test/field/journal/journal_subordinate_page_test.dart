@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_subordinate.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_page.dart';
+import 'package:pandora_actions/field/features/journal/state/journal_subordinate_controller.dart';
 import 'package:pandora_actions/field/features/journal/journal_navigator.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_subordinate_page.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
@@ -42,7 +46,81 @@ Future<void> pumpSubordinatePage(
   await tester.pumpAndSettle();
 }
 
+class _DelayedFilterRepository extends FakeJournalRepository {
+  final oldPage = Completer<JournalPage<SubordinateJournalSummary>>();
+  @override
+  Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
+    required int offset,
+    required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    if (creatorKeyword == null) return oldPage.future;
+    return JournalPage(
+      items: journalTestSubordinates(count: 1),
+      hasMore: false,
+      total: 1,
+    );
+  }
+}
+
 void main() {
+  testWidgets('320宽放大文字时筛选控件可换行且不溢出', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      journalTestHost(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 800),
+            textScaler: TextScaler.linear(1.6),
+          ),
+          child: JournalSubordinatePage(repository: FakeJournalRepository()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('应用筛选'), findsOneWidget);
+    expect(find.byKey(const Key('subordinate-start-filter')), findsOneWidget);
+    expect(find.byKey(const Key('subordinate-end-filter')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  test('切换筛选后旧请求不能覆盖新结果', () async {
+    final repo = _DelayedFilterRepository();
+    final list = JournalSubordinateController(repository: repo);
+    addTearDown(list.dispose);
+    list.setVisible(true);
+    final initial = list.loadInitialIfNeeded();
+    await list.setFilters(creatorKeyword: '新条件');
+    expect(list.items.length, 1);
+    repo.oldPage.complete(
+      const JournalPage(items: [], hasMore: false, total: 0),
+    );
+    await initial;
+    expect(list.items.length, 1);
+    expect(list.phase, JournalSubordinatePhase.ready);
+  });
+  testWidgets('空列表仍可按人员筛选并重置，条件从第一页生效', (tester) async {
+    final repo = FakeJournalRepository();
+    await pumpSubordinatePage(tester, repository: repo);
+    expect(find.text('暂无可查看的下级日志'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('subordinate-person-filter')),
+      ' 张三 ',
+    );
+    await tester.tap(find.text('应用筛选'));
+    await tester.pumpAndSettle();
+    expect(repo.subordinateFilters.last.creatorKeyword, '张三');
+    expect(repo.subordinateOffsets.last, 0);
+    await tester.tap(find.text('重置筛选'));
+    await tester.pumpAndSettle();
+    expect(repo.subordinateFilters.last.creatorKeyword, isNull);
+    expect(repo.subordinateFilters.last.start, isNull);
+    expect(repo.subordinateFilters.last.end, isNull);
+    expect(tester.takeException(), isNull);
+  });
   group('上级查看下级日志列表', () {
     testWidgets('进入后才读取，按日期倒序显示姓名、职位与摘要', (WidgetTester tester) async {
       final FakeJournalRepository repository = FakeJournalRepository(

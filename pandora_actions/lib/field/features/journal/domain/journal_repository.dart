@@ -45,6 +45,9 @@ abstract interface class JournalRepository {
   Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
     required int offset,
     required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
   });
 
   /// 保存当天日志：今天没有则新建、已有则更新同一条。
@@ -117,6 +120,9 @@ class UnavailableJournalRepository implements JournalRepository {
   Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
     required int offset,
     required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
   }) => Future<JournalPage<SubordinateJournalSummary>>.error(
     journalBackendUnavailable,
   );

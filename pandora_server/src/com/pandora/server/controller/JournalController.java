@@ -56,7 +56,11 @@ public class JournalController {
     public ApiResponse<PageResult<JournalScopeView>> subordinates(
             @RequestHeader(value="Authorization",required=false) String token,
             @RequestParam(required=false) LocalDate start,@RequestParam(required=false) LocalDate end,
+            @RequestParam(required=false) String creatorKeyword,
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        return ApiResponse.ok(reader.subordinates(permissions.currentActor(token),start,end,page,size));
+        var actor = permissions.currentActor(token);
+        return ApiResponse.ok(creatorKeyword == null
+                ? reader.subordinates(actor,start,end,page,size)
+                : reader.subordinates(actor,start,end,creatorKeyword,page,size));
     }
 }

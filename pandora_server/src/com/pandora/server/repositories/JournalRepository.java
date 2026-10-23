@@ -74,6 +74,20 @@ public class JournalRepository {
     public long countSubordinates(Scope scope, long actorId, LocalDate start, LocalDate end) {
         return query("select count(j)", Long.class, scope, null, start, end, actorId, "").getSingleResult();
     }
+    private static final String PERSON_FILTER = " and (:personKeyword is null or j.creatorId in"
+            + " (select u.id from User u where locate(lower(:personKeyword),lower(u.realName))>0"
+            + " or locate(lower(:personKeyword),lower(u.username))>0))";
+    public long countSubordinates(Scope scope, long actorId, LocalDate start, LocalDate end, String keyword) {
+        return query("select count(j)", Long.class, scope, null, start, end, actorId, PERSON_FILTER)
+                .setParameter("personKeyword", keyword).getSingleResult();
+    }
+    public List<JournalView> pageSubordinates(Scope scope, long actorId, LocalDate start, LocalDate end,
+                                              String keyword, int offset, int size) {
+        return query("select new com.pandora.server.requests.JournalView(j.id,j.content,j.creatorId,j.date)",
+                JournalView.class, scope, null, start, end, actorId,
+                PERSON_FILTER + " order by j.date desc,j.id desc")
+                .setParameter("personKeyword", keyword).setFirstResult(offset).setMaxResults(size).getResultList();
+    }
 
     /** 下级日志的一页：日期倒序，标识兜底。 */
     public List<JournalView> pageSubordinates(Scope scope, long actorId, LocalDate start, LocalDate end,

@@ -125,12 +125,18 @@ class JournalApiRepository
   Future<JournalPage<SubordinateJournalSummary>> listSubordinateJournals({
     required int offset,
     required int limit,
+    String? creatorKeyword,
+    DateTime? start,
+    DateTime? end,
   }) async {
     try {
       final int pageIndex = FieldApiMapping.pageOfOffset(offset, limit);
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiJournalsSubordinatesGet(
           authorization: authorization,
+          creatorKeyword: creatorKeyword,
+          start: start == null ? null : time.dateToApi(start),
+          end: end == null ? null : time.dateToApi(end),
           page: pageIndex,
           size: limit,
         ),

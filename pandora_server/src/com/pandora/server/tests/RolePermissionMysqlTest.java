@@ -24,6 +24,14 @@ class RolePermissionMysqlTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;
 
+    @Test void employeeWebAdmissionDoesNotGrantCompanyGoalWrites() {
+        var employee = new com.pandora.server.services.PermissionEvaluator.UserFact(1, Role.EMPLOYEE);
+        var failure = assertThrows(BusinessException.class, () -> permissions.require(employee,
+                PermissionOperation.edit, PermissionResource.goal,
+                com.pandora.server.services.PermissionEvaluator.ResourceFacts.ownedBy(employee)));
+        assertEquals(403, failure.status());
+    }
+
     @Test
     void defaultIdentityAdapterRejectsProtectedHttpEvenWithClaimedIdentity() throws Exception {
         for (String path : new String[]{"/api/goals", "/api/journals/1"}) {
