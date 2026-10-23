@@ -4,14 +4,16 @@
 
 本台账合并 `feat-tag-n-comment` 的四宫格固定预览、全屏展开入口、任务标签着色与溢出计数修改，以及 dev 的独立铃铛入口与日志全文（近三天可修改）增量；未涉及的既有四格读取状态保留原状。覆盖状态表示断言覆盖，运行结果单列。
 
+> 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景状态为“待运行”，未运行前不得视为已覆盖或通过。
+
 ## 当前场景映射
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
 |---|---|---|---|---|
 | 主页摘要允许详情阅读 | 日志摘要阅读 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 点击日志摘要进入只读全文（复用日志子路由动作）<br>[home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::真实路由下的进入与返回 点击日志摘要进入日志只读全文路由<br>[journal_recent_edit_test.dart](../../../pandora_actions/test/field/journal/journal_recent_edit_test.dart)::今天可修改并保存 | 首页摘要走既有 `openJournalDetail` 路由并返回；全文页对本人今天日志提供修改/保存。窗口外只读由 journal 台账的窗口用例覆盖。 |
 | 主页摘要允许详情阅读 | 新四格保持 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::四宫格版式 四格使用固定大标题与位置，不出现旧口径标题 | 四标题、位置和旧分类消失均有断言。 |
-| 主页只读，点击任务进入完整详情 | 点击任务进入详情 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 点击任务项打开完整详情：整块可点、路径正确、不弹窗、不就地展开<br>[home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::主页点击先进入展开列表，详情返回展开层再回四格 | 四格任务预览先打开 `HomeExpandedPage`，在展开列表点击才进入详情；返回路径为详情→展开→四格。 |
-| 主页只读，点击任务进入完整详情 | 不用弹窗呈现详情 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 点击任务项打开完整详情：整块可点、路径正确、不弹窗、不就地展开 | 断言不出现 `Dialog`，详情为独立页面。 |
+| 主页只读，点击任务进入完整详情 | 点击任务进入详情 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 点击任务项打开完整详情：整块可点、不弹窗、不就地展开<br>[home_expanded_navigation_test.dart](../../../pandora_actions/test/field/home/home_expanded_navigation_test.dart)::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表<br>[home_expanded_navigation_test.dart](../../../pandora_actions/test/field/home/home_expanded_navigation_test.dart)::HomeSectionId.myRelatedTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表 | 四格任务预览先打开 `HomeExpandedPage`；生产同构嵌套路由下再点任务，断言详情 `ModalRoute.isCurrent`、可命中，并保留展开列表滚动位置后逐级返回。旧简单路由用例只验证回调/页面存在，不能发现根 GoRoute 被原生展开路由遮盖。 |
+| 主页只读，点击任务进入完整详情 | 不用弹窗呈现详情 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 点击任务项打开完整详情：整块可点、不弹窗、不就地展开 | 断言不出现 `Dialog`，详情为独立页面。 |
 | 主页只读，点击任务进入完整详情 | 返回仍是四宫格 | 已覆盖 | [home_expansion_test.dart](../../../pandora_actions/test/field/home/home_expansion_test.dart)::主页点击先进入展开列表，详情返回展开层再回四格 | 连续返回后四格仍存在，未改格数/位置。 |
 | 主页只读，点击任务进入完整详情 | 主页上不可编辑 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 主页不提供编辑与「全部」入口 | 不出现编辑、保存、新增、删除入口。 |
 | 首页严格保持四宫格 | 任何状态下都是四宫格 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::四宫格版式 加载中仍是四宫格，四个标题都在<br>::四宫格版式 全部失败时四格原位显示失败与重试，其他格不被顶掉<br>::四宫格版式 小屏下仍是四宫格且四格等大 | 加载、失败、空态与小屏均断言四格等大；仅代表本地 widget 环境。 |
@@ -27,16 +29,28 @@
 | 公司目标条目使用仅描边圆角框 | 仅描边且无新入口 | 部分覆盖 | [home_visual_audit_test.dart](../../../pandora_actions/test/field/home/home_visual_audit_test.dart)::360x800 / 1.3 / light：目标圆角描边框截图 | 截图验证描边、`+n` 与固定高度；点击目标预览进入展开页的端到端断言未单独建立。 |
 | 四格分别呈现读取状态且不互相替代 | 单格失败与其他格成功 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::四格读取状态互不替代 一格失败、一格空、两格成功：四种呈现同时在场<br>::四格读取状态互不替代 单格重试只重读该格，其他格内容不变 | 失败格保留重试，其他格内容不变；重试只重读本格。 |
 | 四格分别呈现读取状态且不互相替代 | 空结果与失败可区分 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::四格读取状态互不替代 一格失败、一格空、两格成功：四种呈现同时在场 | 空态无可见重试，失败有说明与重试，两者不同文案。 |
-| 首页独立待审核入口 | 注入回调后进入 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::独立待审核入口 注入 openTaskReviews 后点击铃铛调用回调 | 断言铃铛存在、InkWell 可点击，点击恰好调用一次注入回调；未导航到不存在的专用审核页。 |
-| 首页独立待审核入口 | 未注入回调时禁用 | 已覆盖 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::独立待审核入口 未注入回调时铃铛保持可见但禁用 | 断言铃铛仍可见、onTap 为空，点击不抛异常、不显示假页面；未展示通知数字。 |
+| 首页独立待审核入口 | 注入回调后进入 | 待运行 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::独立待审核入口 注入 openTaskReviews 后点击铃铛调用回调 | 断言铃铛存在、InkWell 可点击，点击恰好调用一次注入回调；未导航到不存在的专用审核页。 |
+| 首页独立待审核入口 | 未注入回调时禁用 | 待运行 | [home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::独立待审核入口 未注入回调时铃铛保持可见但禁用 | 断言铃铛仍可见、onTap 为空，点击不抛异常、不显示假页面；未展示通知数字。 |
 | 今天的日志摘要 | 今天有日志 | 部分覆盖 | [home_controller_test.dart](../../../pandora_actions/test/field/home/home_controller_test.dart)::每格数据口径 右下只展示今天的一条日志，历史与未来都不补位<br>[home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::只读与详情跳转 右下只展示今天的一条日志，历史不入格 | 首页只展示今天一条日志并进入全文；本页不承担编辑，近三天可修改由全文页测试覆盖，见 [frontend--field-journal test-plan](../frontend--field-journal/test-plan.md)。 |
 | 今天的日志摘要 | 跨天与刷新 | 已覆盖 | [home_controller_test.dart](../../../pandora_actions/test/field/home/home_controller_test.dart)::可见性 跨天后切回只强制重读右上/右下，左上/左下保持<br>[home_page_test.dart](../../../pandora_actions/test/field/home/home_page_test.dart)::刷新与重试 空态也能下拉刷新，四格分别重新读取且仍是四宫格 | 跨业务日切回按新「今天」重读右上/右下；手动刷新四格分别重读且保持四宫格。 |
+
+## 本轮变更（待运行）
+
+首页待审核入口已改为服务端授权 `total` 探针驱动，新增加载/失败/空/可进入四态、返回/刷新/会话重读、竞态空态、只可见不赋权等场景；旧“注入/未注入”两行不再代表当前契约。逐场景测试映射待实现后补齐。
 
 ## 最近验证
 
 - 时间：2026-10-23（Asia/Shanghai）。
 - 版本：合并 `feat-tag-n-comment@74b967f` 与 `origin/dev@88f1b5e` 的工作树；合并提交见 git 历史。
-- 主 spec SHA256：`11f8cf95ab3c03ec405330277fd4a8895baf9dd9ea50c15dbc4d49c29c528cd5`。
+- 主 spec SHA256：`11f8cf95ab3c03ec405330277fd4a8895baf9dd9ea50c15dbc4d49c29c528cd5`（历史版本，仅适用于当时验证）。
 - 命令与环境：Windows 10，Flutter 3.47.5，在 `pandora_actions` 下执行 `flutter test --no-pub -r expanded test/field/home test/field/journal/journal_read_page_test.dart test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_history_page_test.dart test/field/annotations test/api_field/annotation_api_test.dart test/api_field/journal_api_test.dart test/api_field/task_overview_api_test.dart test/field/task_overview`。
 - 结果：本次定向 Flutter 套件 202 项通过、0 失败、0 跳过；日志见 `E:/AI/pandora-actions/.cache/integrate-pr32-pr35-20261023/tag-targeted-flutter.log`。
 - 限制：本地结果不替代真机触摸、系统读屏器、浅深主题真机截图或远程构建；未运行全量 Flutter，父代理统一做最终回归。服务端近三天窗口与 MySQL 事务边界由后端测试覆盖，本台账不重复。
+
+## 本修复增量（2026-10-23）
+
+- 主 spec SHA256：`951126c84c3db0ca4119111f6675674afc405ad62a347a9a361b7b6bab09bc8d`（历史版本，仅适用于当时验证）。
+- 修复：四格展开页不再使用外壳的 `GoRouter.context.push` 打开任务详情，统一使用展开页已有的根 Navigator 详情 push；返回顺序仍为详情→展开列表→首页。
+- 基线：`home_expanded_navigation_test.dart` 在未修复工作树中两任务格均失败（详情不 current/不可见）。
+- 修复后：同一命令 **2 通过、0 失败**；`test/field/home` 现有四文件 **63 通过、0 失败**，含公司/个人任务两格、滚动位置保留与四格恢复。
+- 限制：未做真机触摸/系统返回；日志见 `.cache/fix-home-tile-task-navigation-test-after.log` 与 `.cache/fix-home-tile-task-navigation-home-tests.log`。

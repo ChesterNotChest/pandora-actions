@@ -4,6 +4,8 @@
 
 本台账覆盖该新建 capability 的全部当前 Requirement/Scenario。覆盖状态只表示测试断言是否真实走到对应 WHEN/THEN；实际运行结果与范围限制见下方「最近验证」。
 
+> 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景状态为“待运行”，未运行前不得视为已覆盖或通过。
+
 ## 当前场景映射
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
@@ -21,11 +23,15 @@
 | 任务列表关键词搜索 | 输入并修改关键词 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::搜索防抖、分页重置、清空与迟到响应<br>::后续页沿用同一关键词与状态选择<br>[task_overview_api_test.dart](../../../pandora_actions/test/api_field/task_overview_api_test.dart)::多个状态以并集参数交给服务端分页，全灭不请求 | 防抖后提交 trim 关键词、旧响应不覆盖新结果、分页重置；后续页沿用同一关键词与状态；适配器断言关键词参数。 |
 | 任务列表关键词搜索 | 清空搜索 | 已覆盖 | [task_overview_page_test.dart](../../../pandora_actions/test/field/task_overview/task_overview_page_test.dart)::搜索防抖、分页重置、清空与迟到响应 | 清空后以空关键词从第一页重读，所有调用页均为 0。 |
 
+## 本轮变更（待运行）
+
+主 spec 新增待审核入口复用总表与初始 `PENDING_REVIEW` 筛选、无初始参数才全选、未知参数容错、预选空态/失败/返回等场景。当前台账尚无这些场景的测试映射，统一标 `待运行`，待实现后补齐。
+
 ## 最近验证
 
 - 时间：2026-10-23 +08:00。
 - 版本：`e43a8da` 加本轮工作区修复与测试；本台账与修复同批提交，未改写历史提交。
-- 主 spec SHA256：`fef0cd315cf0a63eb3e360fbbdc987cfdfcc452be00ee18a216d98e980482375`。
+- 主 spec SHA256：`fef0cd315cf0a63eb3e360fbbdc987cfdfcc452be00ee18a216d98e980482375`（历史版本，仅适用于当时验证）。
 - 命令与环境：Windows 10，Flutter 3.47.5（Dart 3.13.4），在 `pandora_actions` 下执行 `flutter test test/field/task_overview test/api_field/task_overview_api_test.dart test/field/home test/field/journal/journal_recent_edit_test.dart test/field/journal/journal_read_page_test.dart test/api_field/journal_api_test.dart test/field/followup/field_header_followup_v2_visual_test.dart test/field/navigation/field_page_slots_api_injection_test.dart --no-pub --reporter expanded`。
 - 结果：本轮定向 Flutter 套件 164 项通过、0 失败、0 跳过（`00:36 +164: All tests passed!`，含本 capability 与同批受影响页面）；全量 Flutter 套件未在本轮本地运行。定向命令日志：`.cache/pr-review-20261023/reports/logs/flutter-targeted-final.log`。
 - 限制或尚未运行项：未运行全量 Flutter 套件；前端由 CI 验证，但 CI 未执行 MySQL 用例（`PANDORA_MYSQL_TEST` 未设置），不能把 backend 绿作为真实数据库验证；周/日入口端到端导航和「全部详情 403 时整页表现」仍是缺口。
