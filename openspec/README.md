@@ -9,7 +9,7 @@
 | 规格 | 用途 |
 |---|---|
 | [backend--ai-report](specs/backend--ai-report/spec.md) | 定义 AI 分析报告这一张实体表的标识、内容与持有者，以用户和日期确定报告唯一粒度，并规定生成画像与建议所需的输入 |
-| [backend--comment](specs/backend--comment/spec.md) | 定义任务与个人日志共用的评论实体、目标类型、正文、作者、分页、发表和本人删除规则；评论可见范围继承目标资源，独立于原文、任务状态与报告生成 |
+| [backend--comment](specs/backend--comment/spec.md) | 定义任务与个人日志共用的评论实体、目标类型、正文、作者、分页、发表及所有评论不可删除规则；评论可见范围继承目标资源，独立于原文、任务状态与报告生成 |
 | [backend--department](specs/backend--department/spec.md) | 定义部门这一张实体表的标识、名称和负责人，以及创始人建立部门并任命负责人的行为 |
 | [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段、进行中/已归档两态状态及读取、编辑、归档合同；公司十大目标由独立有序配置选取并接入员工主页 |
 | [backend--journal](specs/backend--journal/spec.md) | 定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录 |

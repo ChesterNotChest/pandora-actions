@@ -4,6 +4,14 @@
 
 本台账为本轮增量：并入 PR #35 新增的下级日志入口/列表以及因此受影响的页眉场景，并合并 dev #31 的近三天已有日志修改、`feat-tag-n-comment` 的日志评论区与共享标签场景；未改动的当天编辑、引用选择、分页加载等既有行保留原有测试，不在此重复声明。覆盖状态表示断言覆盖，运行结果单列。
 
+## 2026-10-24 评论不可删除增量
+
+- 所有任务/日志评论（本人、他人及新发表）均无删除按钮、确认或客户端方法；canDelete已从模型和契约移除。
+- annotation_sections_test.dart 的task/journal参数化场景验证加载及发表后无删除入口；原“本人删除”覆盖已退役，不再作为当前合同。
+- 相关94项前端测试通过，包括评论、标签、任务详情页及日志全文页；并不把组件测试外推为窗口外日志/已关闭任务同屏评论的全部端到端覆盖。
+- 后端不可删除合同和真实MySQL22项通过；详见[本轮验证](../../changes/archive/2026-10-24-make-comments-append-only/verification.md)。
+
+
 ## 当前场景映射
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
@@ -18,7 +26,7 @@
 | 日志页眉日期与动作 | 日志面只显示日志 | 已覆盖 | [field_journal_page_test.dart](../../../pandora_actions/test/field/journal/field_journal_page_test.dart)::页眉仍是共享 PageHeader：只有当天日期，不放刷新入口，也不放「个人十大任务」入口 | 页眉日期唯一、无刷新与个人十大任务入口；正文不混入任务列表由页面结构断言。 |
 | 当天编辑与历史阅读分区 | 从历史列表返回保留草稿 | 未覆盖 | — | 没有从 `/journal/history` 真实返回日志主页面并断言草稿、引用与滚动位置的用例。 |
 | 当天编辑与历史阅读分区 | 不新增底部顶层入口 | 未覆盖 | — | 没有对新增 `/journal/subordinates` 后底部导航仍为五个入口的直接断言。 |
-| 已保存日志提供独立评论区 | 窗口外历史正文只读但可以评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::他人评论没有删除入口<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖评论列表、发表与本人删除入口；**未**建立窗口外 `JournalReadPage` 注入评论仓库的页面集成断言，也未验证评论不重触发报告。 |
+| 已保存日志提供独立评论区 | 窗口外历史正文只读但可以评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::task/journal本人及他人评论均无删除入口，新发表后仍不可删除<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖评论列表、发表与所有评论无删除入口；**未**建立窗口外 `JournalReadPage` 注入评论仓库的页面集成断言，也未验证评论不重触发报告。 |
 | 已保存日志提供独立评论区 | 当天日志尚未保存 | 未覆盖 | — | 代码仅在 `existingEntry.id` 存在时挂载评论区，没有“本地草稿无 id 时评论区不请求/不提交”的定向测试。 |
 | 日志支持共享多标签且不写入原文 | 日志标记与引用不同 | 部分覆盖 | [annotation_api_test.dart](../../../pandora_actions/test/api_field/annotation_api_test.dart)::标签资格与顺序来自服务端，标记不调用日志或任务保存<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::无编辑资格时仅展示标签，保持服务端顺序 | API 测试覆盖 TASK 标记路径与“不调用日志/任务保存”；组件测试覆盖 JOURNAL 只读顺序。**未**在真实 `FieldJournalPage` 中验证日志标签写入不增加引用、不改正文、不触发报告。 |
 | 近三天已有日志修改 | 历史正文修改 | 已覆盖 | [journal_recent_edit_test.dart](../../../pandora_actions/test/field/journal/journal_recent_edit_test.dart)::今天可修改并保存<br>::昨日可修改，失败保留输入，报告失败仍保存并保留引用<br>[journal_api_test.dart](../../../pandora_actions/test/api_field/journal_api_test.dart)::近三天改写按原 id 提交并保留报告失败的已保存结果 | 页面测试今天/昨天可编辑、预填正文、保存后退出编辑、失败保留输入、报告失败仍保存；API 测试 PUT 原 id、只提交 content、保留结构化引用并解析 `saved=true`/报告失败。服务端窗口边界见 [backend--journal test-plan](../backend--journal/test-plan.md)。 |
@@ -73,7 +81,7 @@
 - 缺失日志允许补写今天、昨天、前天；历史列表页增加补写入口，按目标日期读取并保存。
 - `journal_backfill_test.dart`：三日窗口、跨日仍在窗口内成功、越界/未来拒绝、按日期隔离草稿、失败保留输入、历史记录保留身份与引用，以及日期选择器和编辑页入口。
 - `journal_api_test.dart`：按指定业务日期读取和保存，不把补写日期替换为今天。
-- 不提供日志删除操作，移除该操作的恢复场景；评论与标签自身的操作不变。
+- 不提供日志删除操作，移除该操作的恢复场景；评论仅可读取和发表、不可删除；标签自身的既有操作不变。
 
 - 本地定向验证：日志前端及 API 测试 185 项通过；静态分析与规格校验结果见本次审核记录。
 

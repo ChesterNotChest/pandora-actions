@@ -11,6 +11,7 @@
 | 归档 | 范围与确认 |
 |---|---|
 | [improve-mobile-task-table](archive/2026-10-24-improve-mobile-task-table/verification.md) | 用户确认采用名字、标签、关联人三列表格及同行横向下拉筛选；标签和关联人前二及 +n，组合条件由服务端分页，相关 28 项测试通过 |
+| [make-comments-append-only](archive/2026-10-24-make-comments-append-only/verification.md) | 所有任务与日志评论不可删除，移除各层删除/停用能力与canDelete，契约重生成，后端22项与前端94项相关测试通过 |
 
 ## 2026-10-21 归档
 

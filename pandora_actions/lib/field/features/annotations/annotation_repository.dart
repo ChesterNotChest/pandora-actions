@@ -23,13 +23,11 @@ class TargetComment {
     required this.body,
     required this.author,
     required this.createdAt,
-    required this.canDelete,
   });
   final int id;
   final String body;
   final String author;
   final DateTime createdAt;
-  final bool canDelete;
 }
 
 class AnnotationPage<T> {
@@ -45,7 +43,6 @@ abstract interface class AnnotationRepository {
     int page,
   );
   Future<TargetComment> publish(AnnotationTarget type, int id, String body);
-  Future<void> deleteComment(int id);
   Future<AnnotationPage<TagLabel>> tags(int page);
   Future<List<TagLabel>> selected(AnnotationTarget type, int id);
   Future<bool> editable(AnnotationTarget type, int id);
