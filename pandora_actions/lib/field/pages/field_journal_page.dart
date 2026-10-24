@@ -1,10 +1,12 @@
 import 'dart:async';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../features/annotations/annotation_repository.dart';
 import '../features/annotations/annotation_sections.dart';
+import '../features/journal/ui/journal_calendar_page.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -19,29 +21,57 @@ import 'package:pandora_actions/field/features/journal/journal_repository_scope.
 import 'package:pandora_actions/field/features/journal/state/journal_editor_controller.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_date_bar.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_editor_card.dart';
-import 'package:pandora_actions/field/features/journal/ui/journal_history_entry.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_layout.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_reference_section.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_task_picker_page.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
-import 'package:pandora_actions/field/navigation/journal_face_header.dart';
 
-/// 员工端日志主页面（底部入口 3 的日志面，路由 `/journal`）。
-///
-/// 规格 `frontend--field-journal`：
-/// * 主页面**只**承载当天日志单一正文编辑区（v3 正文卡 + 外部引用 Tag 构成主要
-///   编辑空间）与首屏底部的「历史日志 · 查看全部」入口，不嵌入历史摘要列表、
-///   不混入任务列表；
-/// * 每人每天一条：进入时读取当天已有日志，保存更新同一条；
-/// * 支持手动引用任务（引用不依赖 AI 拆解）；
-/// * 历史列表与只读全文是**独立子路由**（`/journal/history`、`/journal/history/:id`），
-///   未进入不预取；本页不新增底部顶层入口。
-///
-/// 依赖注入：`repository` 省略时取 [JournalRepositoryScope]，都没有则使用
-/// [UnavailableJournalRepository] —— **显式失败**，不用示例数据或空结果伪装成功。
-class FieldJournalPage extends StatefulWidget {
+/// 日志入口：默认显示月历，指定业务日期时进入已有按日编辑器。
+class FieldJournalPage extends StatelessWidget {
   const FieldJournalPage({
+    super.key,
+    this.repository,
+    this.navigator,
+    this.clock,
+    this.businessTime,
+    this.draftStore,
+    this.businessDate,
+  });
+  final JournalRepository? repository;
+  final JournalNavigator? navigator;
+  final JournalClock? clock;
+  final BusinessTime? businessTime;
+  final JournalDraftStore? draftStore;
+  final DateTime? businessDate;
+
+  Widget _editor(BuildContext context, DateTime date) => JournalEditorPage(
+    repository: repository,
+    navigator: navigator,
+    clock: clock,
+    businessTime:
+        businessTime ?? FieldPageDependencies.of(context).businessTime,
+    draftStore: draftStore,
+    businessDate: date,
+  );
+
+  @override
+  Widget build(BuildContext context) => businessDate != null
+      ? _editor(context, businessDate!)
+      : JournalCalendarPage(
+          repository: repository,
+          navigator: navigator,
+          clock: clock,
+          businessTime: businessTime,
+          editorBuilder: (date) => _editor(context, date),
+        );
+}
+
+/// 按指定业务日期编辑日志，复用既有读写、引用和草稿规则。
+/// 月历页与历史补写入口共用；已保存记录仍保留同一 id。
+/// 本页面作为独立编辑页打开，不再承担月历或历史列表导航。
+class JournalEditorPage extends StatefulWidget {
+  const JournalEditorPage({
     super.key,
     this.repository,
     this.navigator,
@@ -69,10 +99,10 @@ class FieldJournalPage extends StatefulWidget {
   final DateTime? businessDate;
 
   @override
-  State<FieldJournalPage> createState() => _FieldJournalPageState();
+  State<JournalEditorPage> createState() => _JournalEditorPageState();
 }
 
-class _FieldJournalPageState extends State<FieldJournalPage> {
+class _JournalEditorPageState extends State<JournalEditorPage> {
   late final JournalNavigator _navigator =
       widget.navigator ?? const RouteJournalNavigator();
   late final JournalClock _clock = widget.clock ?? const SystemJournalClock();
@@ -163,10 +193,6 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
             ? null
             : () => Navigator.of(context).pop(),
         contextWidget: _JournalHeaderDate(editor: editor),
-        actions: journalSubordinatesHeaderActions(
-          context,
-          () => _navigator.openSubordinates(context),
-        ),
       ),
       isVisible: _visible,
       onRefresh: () => editor.refresh(),
@@ -215,13 +241,6 @@ class _FieldJournalPageState extends State<FieldJournalPage> {
               children: <Widget>[
                 _buildEditingRegion(context, editor, cardExtent),
               ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.sm),
-              child: JournalHistoryEntry(
-                key: const Key('journal-history-entry'),
-                onTap: () => _navigator.openHistory(context),
-              ),
             ),
             if (int.tryParse(editor.existingEntry?.id ?? '')
                 case final int id) ...<Widget>[

@@ -199,7 +199,7 @@ Future<GlobalKey> _pumpJournalShell(
         face: JournalFace.journal,
         child: FieldPageActionsScope(
           actions: actions,
-          child: FieldJournalPage(
+          child: JournalEditorPage(
             repository: repository,
             clock: TestJournalClock(journalTestInstant),
             draftStore: draftStore ?? InMemoryJournalDraftStore(),
@@ -330,7 +330,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
 
-  testWidgets('390×844 浅色：单一正文卡、引用 Tag、历史入口与保存勾', (tester) async {
+  testWidgets('390×844 浅色：独立编辑器的正文卡、引用 Tag 与保存勾', (tester) async {
     final GlobalKey shot = await _pumpJournalShell(
       tester,
       size: const Size(390, 844),
@@ -341,12 +341,9 @@ void main() {
     final Rect card = tester.getRect(
       find.byKey(const Key('journal-editor-area')),
     );
-    final Rect entry = tester.getRect(
-      find.byKey(const Key('journal-history-entry')),
-    );
     final Rect nav = tester.getRect(find.byType(NavigationBar));
     final BuildContext pageContext = tester.element(
-      find.byType(FieldJournalPage),
+      find.byType(JournalEditorPage),
     );
 
     expect(MediaQuery.of(pageContext).padding.top, 24);
@@ -355,7 +352,7 @@ void main() {
       card.height / body.height,
       closeTo(JournalLayout.bodyCardViewportFraction, 0.02),
     );
-    expect(entry.bottom, lessThanOrEqualTo(nav.top + 0.5));
+    expect(card.bottom, lessThanOrEqualTo(nav.top + 0.5));
     expect(find.byType(PageHeader), findsOneWidget);
     // 「个人十大任务」入口在视图页眉；日志页眉只有当天日期。
     expect(

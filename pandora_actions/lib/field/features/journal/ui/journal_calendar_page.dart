@@ -1,0 +1,684 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/auth/session_gate.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
+import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
+import 'package:pandora_actions/field/navigation/journal_face_header.dart';
+
+import '../domain/journal_day.dart';
+import '../domain/journal_draft_store.dart';
+import '../domain/journal_entry.dart';
+import '../domain/journal_failure.dart';
+import '../domain/journal_repository.dart';
+import '../journal_draft_scope.dart';
+import '../journal_navigator.dart';
+import '../journal_repository_scope.dart';
+
+/// 本人日志月历；已写标记只来自服务端已保存摘要。
+class JournalCalendarPage extends StatefulWidget {
+  const JournalCalendarPage({
+    super.key,
+    this.repository,
+    this.navigator,
+    this.clock,
+    this.businessTime,
+    required this.editorBuilder,
+  });
+
+  final JournalRepository? repository;
+  final JournalNavigator? navigator;
+  final JournalClock? clock;
+  final BusinessTime? businessTime;
+  final Widget Function(DateTime date) editorBuilder;
+
+  @override
+  State<JournalCalendarPage> createState() => _JournalCalendarPageState();
+}
+
+class _JournalCalendarPageState extends State<JournalCalendarPage>
+    with WidgetsBindingObserver {
+  JournalRepository? _repository;
+  late final JournalClock _clock = widget.clock ?? const SystemJournalClock();
+  late BusinessTime _time;
+  late DateTime _month;
+  DateTime? _selected;
+  DateTime? _observedToday;
+  Map<int, JournalSummary> _entries = {};
+  Map<DateTime, JournalSummary> _recentEntries = {};
+  bool _initialized = false;
+  bool _visible = true;
+  bool _loading = false;
+  bool _openingEditor = false;
+  String? _error;
+  int _generation = 0;
+  Timer? _dayTimer;
+  String? _accountId;
+
+  DateTime get _today => _time.dateOfInstant(_clock.now());
+  JournalNavigator get _navigator =>
+      widget.navigator ?? const RouteJournalNavigator();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _dayTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (!mounted || !_initialized || !_visible) return;
+      if (!JournalBusinessDay.isSameDay(_today, _observedToday!)) {
+        unawaited(_load());
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _time =
+        widget.businessTime ??
+        FieldPageDependencies.of(context).businessTime ??
+        BusinessTime.fromEnvironment();
+    if (!_initialized) {
+      final today = _today;
+      _month = DateTime.utc(today.year, today.month);
+      _observedToday = today;
+      _initialized = true;
+    }
+    final dependencies = FieldPageDependencies.of(context);
+    final repository =
+        widget.repository ??
+        JournalRepositoryScope.maybeOf(context) ??
+        dependencies.journalRepository ??
+        const UnavailableJournalRepository();
+    final visible = FieldPageVisibilityScope.isPageVisible(context);
+    final changed =
+        !identical(repository, _repository) ||
+        _accountId != dependencies.user?.id;
+    final reload = changed || (visible && !_visible);
+    if (changed) {
+      _entries = {};
+      _recentEntries = {};
+      _error = null;
+      _generation++;
+    }
+    _repository = repository;
+    _accountId = dependencies.user?.id;
+    _visible = visible;
+    if (visible && reload) scheduleMicrotask(_load);
+  }
+
+  @override
+  void didUpdateWidget(covariant JournalCalendarPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.repository, widget.repository)) {
+      _repository =
+          widget.repository ??
+          JournalRepositoryScope.maybeOf(context) ??
+          FieldPageDependencies.of(context).journalRepository ??
+          const UnavailableJournalRepository();
+      _generation++;
+      _entries = {};
+      _recentEntries = {};
+      _error = null;
+      if (_visible) scheduleMicrotask(_load);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _visible) {
+      setState(() => _observedToday = _today);
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    if (!mounted || !_visible) return;
+    final generation = ++_generation;
+    final month = _month;
+    setState(() {
+      _loading = true;
+      _error = null;
+      _observedToday = _today;
+    });
+    try {
+      final repository = _repository;
+      if (repository is! JournalMonthRepository) {
+        throw StateError('日志月历数据暂不可用。');
+      }
+      final today = _today;
+      final recentDates = List.generate(
+        3,
+        (index) => DateTime.utc(today.year, today.month, today.day - index),
+      );
+      final months = <DateTime>{
+        month,
+        for (final date in recentDates) DateTime.utc(date.year, date.month),
+      }.toList();
+      final batches = await Future.wait([
+        for (final requestedMonth in months)
+          (repository as JournalMonthRepository).loadJournalMonth(
+            requestedMonth,
+          ),
+      ]);
+      if (!mounted || generation != _generation || !_visible) return;
+      final rows = batches[months.indexOf(month)];
+      setState(() {
+        _entries = {
+          for (final row in rows)
+            if (row.businessDate.year == month.year &&
+                row.businessDate.month == month.month)
+              row.businessDate.day: row,
+        };
+        _recentEntries = {
+          for (final batch in batches)
+            for (final row in batch)
+              if (recentDates.any(
+                (date) => JournalBusinessDay.isSameDay(date, row.businessDate),
+              ))
+                DateTime.utc(
+                  row.businessDate.year,
+                  row.businessDate.month,
+                  row.businessDate.day,
+                ): row,
+        };
+      });
+    } catch (error) {
+      if (mounted && generation == _generation && _visible) {
+        setState(
+          () => _error = error is JournalFailure
+              ? error.message
+              : '日志月历读取失败，请重试。',
+        );
+      }
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  void _changeMonth(int offset) {
+    final next = DateTime.utc(_month.year, _month.month + offset);
+    if (next.year < 1000 || next.year > 9999) return;
+    setState(() {
+      _month = next;
+      _selected = null;
+      _entries = {};
+    });
+    unawaited(_load());
+  }
+
+  void _returnToCurrentMonth() {
+    final today = _today;
+    setState(() {
+      _month = DateTime.utc(today.year, today.month);
+      _selected = null;
+      _entries = {};
+    });
+    unawaited(_load());
+  }
+
+  Future<void> _openDate(DateTime date) async {
+    if (_loading || _error != null) return;
+    setState(() => _selected = date);
+    final entry = date.year == _month.year && date.month == _month.month
+        ? _entries[date.day]
+        : _recentEntries[DateTime.utc(date.year, date.month, date.day)];
+    if (entry != null) {
+      _navigator.openJournalRead(context, entry.id);
+      return;
+    }
+    if (!JournalBusinessDay.isEditable(date, _today)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('该日期没有日志，仅可补写今天、昨天和前天。')));
+      return;
+    }
+    await _openEditor(date);
+  }
+
+  Future<void> _createToday() async {
+    // 按日编辑器会重新读取今天已有记录；保存复用同一 id，不创建重复日志。
+    await _openEditor(_today);
+  }
+
+  Future<void> _openEditor(DateTime date) async {
+    if (_openingEditor || _repository is! JournalDateRepository) return;
+    setState(() => _openingEditor = true);
+    final dependencies = FieldPageDependencies.of(context);
+    final store =
+        JournalDraftScope.maybeOf(context) ?? InMemoryJournalDraftStore.shared;
+    final session = dependencies.sessionController;
+    final userId = dependencies.user?.id;
+    try {
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute(
+          builder: (routeContext) {
+            final page = FieldPageDependenciesScope(
+              dependencies: dependencies,
+              child: JournalRepositoryScope(
+                repository: _repository!,
+                child: JournalDraftScope(
+                  store: store,
+                  child: widget.editorBuilder(date),
+                ),
+              ),
+            );
+            if (session == null) return page;
+            return AnimatedBuilder(
+              animation: session,
+              builder: (context, _) {
+                if (session.state.session?.user.id != userId) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (routeContext.mounted) {
+                      Navigator.of(routeContext)
+                          .popUntil((route) => route.isFirst);
+                    }
+                  });
+                  return const SizedBox.shrink();
+                }
+                return SessionGate(controller: session, child: page);
+              },
+            );
+          },
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingEditor = false);
+    }
+    if (mounted && _visible) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    final today = _today;
+    final leading = _month.weekday - 1;
+    final count = DateTime.utc(_month.year, _month.month + 1, 0).day;
+    final cells = ((leading + count + 6) ~/ 7) * 7;
+    final currentMonth =
+        today.year == _month.year && today.month == _month.month;
+    return FieldPageFrame(
+      key: const Key('journal-calendar-frame'),
+      header: PageHeader(
+        key: const Key('journal-page-header'),
+        contextLabel: '日志',
+        actions: [
+          HeaderAction(
+            glyph: PaperGlyph.plus,
+            semanticLabel: '创建日志',
+            tooltip: '创建日志',
+            enabled: !_openingEditor && _repository is JournalDateRepository,
+            onPressed: _createToday,
+          ),
+          ...journalSubordinatesHeaderActions(
+            context,
+            () => _navigator.openSubordinates(context),
+          ),
+        ],
+      ),
+      isVisible: _visible,
+      onVisibilityChanged: (visible) {
+        final wasVisible = _visible;
+        _visible = visible;
+        if (visible && !wasVisible) unawaited(_load());
+      },
+      onRefresh: _load,
+      child: LayoutBuilder(
+        builder: (context, viewport) {
+          final text = Theme.of(context).textTheme;
+          double lineHeight(TextStyle? style) {
+            final painter = TextPainter(
+              text: TextSpan(text: '日志', style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout();
+            return math.max(
+              painter.height,
+              MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) *
+                  (style?.height ?? 1.4),
+            );
+          }
+
+          final bodyLine = lineHeight(text.bodyMedium?.copyWith(height: 1.4));
+          final badgeLine = lineHeight(text.labelMedium) + 4;
+          final recentMinimum = 3 * (16 + badgeLine + 12 + bodyLine * 2 + 16);
+          final fixedHeight =
+              AppSpace.fieldPage * 2 +
+              48 +
+              56 +
+              32 +
+              lineHeight(text.bodyMedium) +
+              (currentMonth ? 0 : 48) +
+              (_error == null ? 0 : 48) +
+              (_loading ? 4 : 0);
+          final calendarHeight = math.min(
+            viewport.maxHeight * .38,
+            math.max(0.0, viewport.maxHeight - fixedHeight - recentMinimum),
+          );
+          return SingleChildScrollView(
+            key: const PageStorageKey('journal-calendar-scroll'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpace.fieldPage),
+            child: SizedBox(
+              height: (viewport.maxHeight - AppSpace.fieldPage * 2).clamp(
+                0.0,
+                double.infinity,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: '上个月',
+                        onPressed: () => _changeMonth(-1),
+                        icon: const PaperIcon(PaperGlyph.chevronLeft),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            '${_month.year}年${_month.month}月',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '下个月',
+                        onPressed: () => _changeMonth(1),
+                        icon: const PaperIcon(PaperGlyph.chevronRight),
+                      ),
+                    ],
+                  ),
+                  if (!currentMonth)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _returnToCurrentMonth,
+                        child: const Text('回到本月'),
+                      ),
+                    ),
+                  if (_loading) const LinearProgressIndicator(),
+                  if (_error != null)
+                    SizedBox(
+                      height: 48,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Tooltip(
+                              message: _error!,
+                              child: Text(
+                                _error!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: colors.danger),
+                              ),
+                            ),
+                          ),
+                          TextButton(onPressed: _load, child: const Text('重试')),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: AppSpace.sm),
+                  Row(
+                    children: [
+                      for (final name in ['一', '二', '三', '四', '五', '六', '日'])
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              name,
+                              style: TextStyle(color: colors.inkMuted),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      mainAxisExtent: (calendarHeight / (cells / 7)).clamp(
+                        8.0,
+                        56.0,
+                      ),
+                      crossAxisCount: 7,
+                    ),
+                    itemCount: cells,
+                    itemBuilder: (context, index) {
+                      final number = index - leading + 1;
+                      if (number < 1 || number > count) {
+                        return const SizedBox.shrink();
+                      }
+                      final date = DateTime.utc(
+                        _month.year,
+                        _month.month,
+                        number,
+                      );
+                      final written = _entries.containsKey(number);
+                      final isToday = JournalBusinessDay.isSameDay(date, today);
+                      final selected =
+                          _selected != null &&
+                          JournalBusinessDay.isSameDay(date, _selected!);
+                      return Semantics(
+                        label:
+                            '${AppDate.day(date)}${isToday ? '，今天' : ''}，${written ? '已写日志' : '未写日志'}',
+                        selected: selected,
+                        button: true,
+                        child: Tooltip(
+                          message: written
+                              ? '查看当天日志'
+                              : JournalBusinessDay.isEditable(date, today)
+                              ? '填写当天日志'
+                              : '该日期没有日志',
+                          child: InkWell(
+                            key: ValueKey('journal-calendar-day-$number'),
+                            onTap: _loading || _error != null
+                                ? null
+                                : () => _openDate(date),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              margin: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: selected
+                                    ? Border.all(color: colors.focus, width: 2)
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: written ? colors.mint : null,
+                                  border: isToday
+                                      ? Border.all(
+                                          color: colors.ink,
+                                          width: 1.5,
+                                        )
+                                      : null,
+                                ),
+                                child: Text(
+                                  '$number',
+                                  style: TextStyle(
+                                    color: colors.ink,
+                                    fontWeight: written || isToday
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Center(
+                    child: OutlinedButton.icon(
+                      key: const Key('journal-history-button'),
+                      onPressed: () => _navigator.openHistory(context),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.ink,
+                        backgroundColor: colors.surface,
+                        side: BorderSide(color: colors.hairline),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                      icon: const PaperIcon(PaperGlyph.journal, size: 20),
+                      label: const Text('历史日志 · 查看全部'),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        for (var index = 0; index < 3; index++)
+                          Expanded(child: _recentDay(index)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _recentDay(int index) {
+    final today = _today;
+    final date = DateTime.utc(today.year, today.month, today.day - index);
+    final entry = _recentEntries[date];
+    final colors = AppTheme.colors(context);
+    final preview = _loading
+        ? '读取中…'
+        : _error != null
+        ? '读取失败，请重试'
+        : entry == null
+        ? '未提交日志'
+        : (entry.preview?.trim().isNotEmpty ?? false)
+        ? entry.preview!.trim()
+        : '已提交日志';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: index == 0
+            ? Color.alphaBlend(
+                colors.butter.withValues(alpha: .18),
+                colors.surface,
+              )
+            : colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.hairline.withValues(alpha: .12)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('journal-recent-day-$index'),
+          onTap: _loading || _error != null ? null : () => _openDate(date),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: LayoutBuilder(
+              builder: (context, available) {
+                final labelStyle = Theme.of(context).textTheme.labelMedium;
+                final painter = TextPainter(
+                  text: TextSpan(text: '今天', style: labelStyle),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  textDirection: Directionality.of(context),
+                )..layout();
+                final headerHeight = math.min(
+                  math.max(painter.height + 4, 16.0),
+                  math.max(0.0, available.maxHeight - 12),
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: headerHeight,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: index == 0
+                                  ? colors.butter
+                                  : colors.mint.withValues(alpha: .55),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              ['今天', '昨天', '前天'][index],
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${date.month}月${date.day}日',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(color: colors.inkMuted),
+                            ),
+                          ),
+                          const PaperIcon(PaperGlyph.chevronRight, size: 16),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final style = Theme.of(context).textTheme.bodyMedium!
+                              .copyWith(color: colors.inkMuted, height: 1.4);
+                          final lineHeight =
+                              MediaQuery.textScalerOf(context)
+                                  .scale(style.fontSize!) *
+                              1.4;
+                          return ClipRect(
+                            child: Text(
+                              preview,
+                              style: style,
+                              maxLines: (box.maxHeight / lineHeight)
+                                  .floor()
+                                  .clamp(1, 2),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    _dayTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+}

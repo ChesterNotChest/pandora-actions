@@ -86,3 +86,11 @@
 - `openspec validate --all`：58 项通过，0 失败；`git diff --check` 通过。
 - 未执行全仓回归、生产 HTTP/数据库端到端、后端测试或部署；本次未采集覆盖率。
 - 静态分析：首次 `dart analyze` 的分析服务发生 Windows VM 崩溃；改用 `flutter analyze --no-pub lib/field/features/journal/state/journal_editor_controller.dart test/field/journal/journal_backfill_test.dart` 重跑通过，No issues found。
+
+## 2026-10-24 月历与十二色变更（未验证）
+
+本轮按用户要求不运行测试。旧首页编辑布局、随机颜色及连续调色盘流程的历史断言不代表当前页面；新场景及待回归范围见 `openspec/changes/journal-month-calendar-and-fixed-tag-palette/implementation.md`。
+当前 spec SHA256：`97db13668027d5374066078504af789cca65820ec1d7d43a81016b6bc30c027c`。
+
+## 2026-10-25 自动化验证
+月历与近三天摘要：`test/field/journal/journal_calendar_page_test.dart`；月历API：`test/api_field/journal_api_test.dart`；独立编辑器既有保存/草稿/权限断言保留在原测试文件。

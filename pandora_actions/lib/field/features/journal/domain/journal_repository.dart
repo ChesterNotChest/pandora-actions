@@ -151,3 +151,8 @@ abstract interface class JournalDateRepository {
     JournalDraft draft,
   );
 }
+
+/// 本人日志月历的集合读取；只返回已保存的日志摘要。
+abstract interface class JournalMonthRepository {
+  Future<List<JournalSummary>> loadJournalMonth(DateTime month);
+}

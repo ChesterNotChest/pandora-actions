@@ -7,7 +7,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import '../../navigation/field_page_dependencies.dart';
 import 'annotation_repository.dart';
 import 'annotation_sections.dart';
-import 'tag_color_picker.dart';
+import 'tag_palette.dart';
 import 'tag_colors.dart';
 
 bool isTagFounder(String? position) =>
@@ -288,71 +288,14 @@ class _TagEditorState extends State<_TagEditor> {
   late final TextEditingController _name = TextEditingController(
     text: widget.tag?.content ?? '',
   );
-  String? _hex;
-  bool _generating = false;
-  String? _colorError;
-  int _colorGeneration = 0;
+  late String? _hex = widget.tag?.hex.toUpperCase();
   bool _busy = false;
   String? _error;
-  @override
-  void initState() {
-    super.initState();
-    _hex = widget.tag?.hex;
-    if (widget.tag == null) _generateColor();
-  }
-
-  Future<void> _generateColor() async {
-    final generation = ++_colorGeneration;
-    setState(() {
-      _generating = true;
-      _colorError = null;
-    });
-    try {
-      final existing = <String>{};
-      var page = 0;
-      while (true) {
-        final result = await widget.repository.tags(page++);
-        if (!mounted || generation != _colorGeneration) return;
-        existing.addAll(result.items.map((tag) => tag.hex));
-        if (result.last) break;
-      }
-      final color = TagColors.suggest(existing);
-      if (mounted && generation == _colorGeneration) {
-        setState(() => _hex = color);
-      }
-    } catch (error) {
-      if (mounted && generation == _colorGeneration) {
-        setState(() => _colorError = annotationFailure(error));
-      }
-    } finally {
-      if (mounted && generation == _colorGeneration) {
-        setState(() => _generating = false);
-      }
-    }
-  }
-
-  Future<void> _chooseColor() async {
-    final color = await showTagColorPicker(
-      context,
-      initialHex: _hex ?? '#80A8D0',
-      label: _name.text,
-    );
-    if (color != null && mounted) {
-      ++_colorGeneration;
-      setState(() {
-        _hex = color;
-        _generating = false;
-        _colorError = null;
-      });
-    }
-  }
 
   Future<void> _save() async {
     if (_busy || _hex == null) return;
-    if (_name.text.trim().isEmpty ||
-        _name.text.trim().length > 1000000 ||
-        TagColors.parse(_hex!) == null) {
-      setState(() => _error = '名称须为 1 至 1000000 字符，颜色采用 #RRGGBB。');
+    if (_name.text.trim().isEmpty || _name.text.trim().length > 1000000) {
+      setState(() => _error = '名称须为 1 至 1000000 字符。');
       return;
     }
     setState(() {
@@ -363,7 +306,7 @@ class _TagEditorState extends State<_TagEditor> {
       final saved = await widget.repository.saveTag(
         widget.tag?.id,
         _name.text.trim(),
-        _hex!.toUpperCase(),
+        _hex!,
       );
       if (mounted) Navigator.pop(context, saved);
     } catch (error) {
@@ -376,83 +319,139 @@ class _TagEditorState extends State<_TagEditor> {
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
-    final color = _hex == null ? colors.surface : TagColors.parse(_hex!)!;
+    final selectedColor = _hex == null ? null : TagColors.parse(_hex!);
+    final selectedName = tagPalette
+        .where((color) => color.hex == _hex)
+        .firstOrNull
+        ?.name;
     return AlertDialog(
       title: Text(widget.tag == null ? '新建标签' : '编辑标签'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _name,
-              enabled: !_busy,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: '标签名称',
-                counterText: '${_name.text.length}/1000000',
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              key: const Key('tag-open-palette'),
-              onPressed: _busy ? null : _chooseColor,
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.all(16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+      content: SizedBox(
+        width: 320,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _name,
+                enabled: !_busy,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: '标签名称',
+                  counterText: '${_name.text.length}/1000000',
                 ),
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: colors.ink.withValues(alpha: .2),
+              const SizedBox(height: AppSpace.md),
+              const Text('选择颜色'),
+              const SizedBox(height: AppSpace.sm),
+              GridView.builder(
+                key: const Key('tag-fixed-palette'),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  crossAxisSpacing: 4,
+                  mainAxisSpacing: 6,
+                  mainAxisExtent:
+                      52 + MediaQuery.textScalerOf(context).scale(12) * 1.4,
+                ),
+                itemCount: tagPalette.length,
+                itemBuilder: (context, index) {
+                  final color = tagPalette[index];
+                  final selected = color.hex == _hex;
+                  return Semantics(
+                    button: true,
+                    selected: selected,
+                    label: '${color.name}${selected ? '，已选择' : ''}',
+                    child: Tooltip(
+                      message: color.name,
+                      child: InkWell(
+                        key: ValueKey('tag-color-${color.hex}'),
+                        onTap: _busy
+                            ? null
+                            : () => setState(() => _hex = color.hex),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            color: selected
+                                ? colors.sky.withValues(alpha: .35)
+                                : null,
+                            border: Border.all(
+                              color: selected ? colors.ink : colors.hairline,
+                              width: selected ? 2 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: TagColors.parse(color.hex),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: selected
+                                    ? const Center(
+                                        child: Icon(
+                                          Icons.check,
+                                          size: 18,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                color.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('调整颜色'),
-                        Text(
-                          _hex ?? (_generating ? '正在生成颜色…' : '选择标签颜色'),
-                          key: const Key('tag-editor-hex'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
+                  );
+                },
+              ),
+              const SizedBox(height: AppSpace.md),
+              Container(
+                key: const Key('tag-color-preview'),
+                padding: const EdgeInsets.all(AppSpace.sm),
+                decoration: BoxDecoration(
+                  color:
+                      selectedColor?.withValues(alpha: .16) ?? colors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.hairline),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _name.text.trim().isEmpty ? '标签预览' : _name.text.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const PaperIcon(PaperGlyph.chevronRight, size: 18),
-                ],
+                    Text(
+                      _hex == null
+                          ? '请选择一种颜色'
+                          : selectedName ?? '当前颜色（选择色块后替换）',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (_generating)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: LinearProgressIndicator(),
-              ),
-            if (_colorError != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                '自动配色未完成，请重试或手动选择颜色。',
-                style: TextStyle(color: colors.danger),
-              ),
-              Text(_colorError!),
-              TextButton(
-                onPressed: _busy || _generating ? null : _generateColor,
-                child: const Text('重试自动配色'),
-              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpace.sm),
+                Text(_error!, style: TextStyle(color: colors.danger)),
+              ],
             ],
-            if (_error != null) Text(_error!),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -461,8 +460,16 @@ class _TagEditorState extends State<_TagEditor> {
           child: const Text('取消'),
         ),
         TextButton(
-          onPressed: _busy || _hex == null ? null : _save,
-          child: Text(_busy ? '保存中…' : '保存'),
+          onPressed: _busy || _hex == null || _name.text.trim().isEmpty
+              ? null
+              : _save,
+          child: Text(
+            _busy
+                ? '保存中…'
+                : widget.tag == null
+                ? '创建'
+                : '保存',
+          ),
         ),
       ],
     );
@@ -470,7 +477,6 @@ class _TagEditorState extends State<_TagEditor> {
 
   @override
   void dispose() {
-    _colorGeneration++;
     _name.dispose();
     super.dispose();
   }

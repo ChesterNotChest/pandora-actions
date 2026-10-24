@@ -218,3 +218,6 @@
 - `associatedOnly=true` 只要求本人有效关联，不再排除本人创建；状态、权限范围、关键词与日期交集保持原筛选。
 - `TaskServiceTest::associatedOnlyKeepsMyApprovedAssociations` 与 `TaskSearchSqliteTest::associatedOnlyFiltersCreatorStatusAndDisabledRelations` 验证本人创建且关联的任务被包含，取页与总数一致；仅创建未关联、失效关联与未通过状态仍被排除。
 - `calendar_api_test.dart` 新增本人创建且关联任务的客户端保留断言，继续检查请求中的状态与关联过滤参数。
+
+## 2026-10-24 人员查找入口（待验证）
+月、周、日页眉增加人员查找；窄屏分行动作行，返回保留日期与视图。用户要求暂不运行测试，历史页眉用例不代表当前新增入口已验证。见 `openspec/changes/shared-hierarchical-people-lookup/implementation.md`。

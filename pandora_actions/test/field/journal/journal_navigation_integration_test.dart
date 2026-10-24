@@ -165,6 +165,9 @@ void main() {
     await pumpShellRouter(tester, router);
     expect(currentLocation(router), FieldRoutes.journal);
 
+    await tester.tap(find.byTooltip('创建日志'));
+    await tester.pumpAndSettle();
+
     // 先留下一段未保存草稿。
     await tester.enterText(
       find.byKey(const Key('journal-body-field')),
@@ -236,7 +239,7 @@ void main() {
     await pumpShellRouter(tester, router);
 
     // 进历史列表：栏内子路由（go），仍在同一个外壳里。
-    await tester.tap(find.byKey(const Key('journal-history-entry')));
+    await tester.tap(find.byKey(const Key('journal-history-button')));
     await tester.pumpAndSettle();
     expect(currentLocation(router), FieldRoutes.journalHistory);
     expect(find.byType(FieldShell), findsOneWidget);

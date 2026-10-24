@@ -54,3 +54,11 @@
 - 受测源码：`2d664e96d0ba7dd2a2d6ea52907ab4a5cc278d80`，包含本能力；此后文档提交不改变 Dart 树。
 - 完整前端：`flutter test --no-pub -r expanded`，2479 通过、0 失败、0 跳过；`flutter analyze --no-pub` 无问题；受影响 38 个 Dart 文件格式检查 0 changed。
 - 前述聚焦计数/历史 SHA 仅适用于各自标注的运行；最终范围与限制见 [verify.md](../../changes/fix-calendar-overlap-and-navigation/verify.md)。
+
+## 2026-10-24 月历与十二色变更（未验证）
+
+本轮按用户要求不运行测试。旧首页编辑布局、随机颜色及连续调色盘流程的历史断言不代表当前页面；新场景及待回归范围见 `openspec/changes/journal-month-calendar-and-fixed-tag-palette/implementation.md`。
+当前 spec SHA256：`e50fc3b580515966135c86e522c0cdaee303cd321ad9aba0b0d0dcb77cf42962`。
+
+## 2026-10-25 自动化验证
+固定十二色、选色前禁用创建、无额外颜色请求、编辑旧色保留、允许同色、失败保留草稿和取消：`test/field/annotations/tag_management_test.dart`。
