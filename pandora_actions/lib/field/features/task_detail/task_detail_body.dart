@@ -443,9 +443,22 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const PaperSectionTitle('时间'),
-          _labelled(context, '开始时间', AppDate.dateTime(view.startAt)),
+          // 全天任务只呈现业务日，不显示时分；完成时间是真实发生的时刻，保持完整。
+          _labelled(
+            context,
+            '开始时间',
+            view.allDay
+                ? AppDate.day(view.startAt)
+                : AppDate.dateTime(view.startAt),
+          ),
           const SizedBox(height: AppSpace.xxs),
-          _labelled(context, '截止时间', AppDate.dateTime(view.deadline)),
+          _labelled(
+            context,
+            '截止时间',
+            view.allDay
+                ? AppDate.day(view.deadline)
+                : AppDate.dateTime(view.deadline),
+          ),
           if (view.completedAt != null) ...<Widget>[
             const SizedBox(height: AppSpace.xxs),
             _labelled(context, '完成时间', AppDate.dateTime(view.completedAt!)),

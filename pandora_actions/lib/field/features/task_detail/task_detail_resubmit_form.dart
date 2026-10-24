@@ -182,23 +182,49 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
             onChanged: (String value) => controller.updateDraft(detail: value),
           ),
           const SizedBox(height: AppSpace.formRow),
-          PaperDateTimeField(
-            key: const Key('task-resubmit-start'),
-            label: '开始日期与时间',
-            dateTime: draft.startAt,
-            enabled: !busy,
-            errorText: errors[TaskDraftField.startAt],
-            onChanged: (DateTime date) => _selectDate(start: true, date: date),
-          ),
-          const SizedBox(height: AppSpace.formRow),
-          PaperDateTimeField(
-            key: const Key('task-resubmit-deadline'),
-            label: '截止日期与时间',
-            dateTime: draft.deadline,
-            enabled: !busy,
-            errorText: errors[TaskDraftField.deadline],
-            onChanged: (DateTime date) => _selectDate(start: false, date: date),
-          ),
+          // 编辑与重提不提供「全天」开关（只在创建页可选），但全天任务必须
+          // 复用日期入口并保留标记：标记随草稿原值一起提交。
+          if (draft.allDay) ...<Widget>[
+            PaperDateField(
+              key: const Key('task-resubmit-start'),
+              label: '开始日期',
+              date: draft.startAt,
+              enabled: !busy,
+              errorText: errors[TaskDraftField.startAt],
+              onChanged: (DateTime date) =>
+                  _selectDate(start: true, date: date),
+            ),
+            const SizedBox(height: AppSpace.formRow),
+            PaperDateField(
+              key: const Key('task-resubmit-deadline'),
+              label: '截止日期',
+              date: draft.deadline,
+              enabled: !busy,
+              errorText: errors[TaskDraftField.deadline],
+              onChanged: (DateTime date) =>
+                  _selectDate(start: false, date: date),
+            ),
+          ] else ...<Widget>[
+            PaperDateTimeField(
+              key: const Key('task-resubmit-start'),
+              label: '开始日期与时间',
+              dateTime: draft.startAt,
+              enabled: !busy,
+              errorText: errors[TaskDraftField.startAt],
+              onChanged: (DateTime date) =>
+                  _selectDate(start: true, date: date),
+            ),
+            const SizedBox(height: AppSpace.formRow),
+            PaperDateTimeField(
+              key: const Key('task-resubmit-deadline'),
+              label: '截止日期与时间',
+              dateTime: draft.deadline,
+              enabled: !busy,
+              errorText: errors[TaskDraftField.deadline],
+              onChanged: (DateTime date) =>
+                  _selectDate(start: false, date: date),
+            ),
+          ],
           const SizedBox(height: AppSpace.md),
           Text('关联人', style: text.nav),
           const SizedBox(height: AppSpace.xs),

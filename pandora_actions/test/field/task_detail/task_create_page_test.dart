@@ -713,4 +713,152 @@ void main() {
     expect(repository.calls, contains('create'));
     expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 22, 10, 30));
   });
+
+  // ── 全天任务（feat-work-all-day） ─────────────────────────────
+
+  Future<void> toggleAllDay(WidgetTester tester) async {
+    final Finder field = find.byKey(const Key('task-create-all-day'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: field, matching: find.byType(Checkbox)));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openDateField(WidgetTester tester, Key key) async {
+    final Finder field = _field(key);
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: field, matching: find.byType(TextField)),
+    );
+    await tester.pumpAndSettle();
+    // 全天入口只开日粒度选择器，不再打开整合的日期时间弹窗。
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    expect(_dialog, findsNothing);
+  }
+
+  Future<void> chooseDateDay(WidgetTester tester, int day) async {
+    final Finder dialog = find.byType(DatePickerDialog);
+    final Finder cell = find.descendant(
+      of: dialog,
+      matching: find.text('$day'),
+    );
+    expect(cell, findsOneWidget);
+    await tester.tap(cell);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: dialog, matching: find.text('确定')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsNothing);
+  }
+
+  Future<FakeTaskDetailRepository> pumpCreatePage(WidgetTester tester) async {
+    _useTallViewport(tester);
+    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+      view: buildView(status: TaskStatus.ongoing),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: FieldTaskCreatePage(
+          repository: repository,
+          assigneeDirectory: FakeAssigneeDirectory(),
+          onBack: () {},
+          onCreated: (_) {},
+          initialDate: DateTime.utc(2026, 10, 22, 10, 0),
+        ),
+      ),
+    );
+    return repository;
+  }
+
+  testWidgets('全天任务：勾选后只显示日期，入口只开日期选择器', (tester) async {
+    await pumpCreatePage(tester);
+    await tester.enterText(find.byKey(const Key('task-create-name')), '全天任务');
+
+    await toggleAllDay(tester);
+
+    expect(find.byType(PaperDateField), findsNWidgets(2));
+    expect(find.byType(PaperDateTimeField), findsNothing);
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.10.22 周四'),
+      findsOneWidget,
+    );
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.10.22 周四'),
+      findsOneWidget,
+    );
+    // 不再出现时分。
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.10.22 周四 10:00'),
+      findsNothing,
+    );
+    expect(find.text('开始日期'), findsOneWidget);
+    expect(find.text('截止日期'), findsOneWidget);
+
+    await openDateField(tester, const Key('task-create-start'));
+  });
+
+  testWidgets('全天任务：勾选后提交带 allDay=true 且时刻与勾选前一致', (tester) async {
+    final FakeTaskDetailRepository repository = await pumpCreatePage(tester);
+    await tester.enterText(find.byKey(const Key('task-create-name')), '全天任务');
+
+    await toggleAllDay(tester);
+    await _submit(tester);
+
+    expect(repository.calls, contains('create'));
+    expect(repository.lastDraft?.allDay, isTrue);
+    // 时间戳不变：勾选只改入口与展示，不清零也不归整草稿。
+    expect(repository.lastDraft?.startAt, DateTime.utc(2026, 10, 22, 10, 0));
+    expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 22, 11, 0));
+  });
+
+  testWidgets('全天任务：勾选再取消后时间戳不变，提交 allDay=false', (tester) async {
+    final FakeTaskDetailRepository repository = await pumpCreatePage(tester);
+    await tester.enterText(find.byKey(const Key('task-create-name')), '改回非全天');
+
+    await toggleAllDay(tester);
+    await toggleAllDay(tester);
+
+    expect(find.byType(PaperDateTimeField), findsNWidgets(2));
+    expect(find.byType(PaperDateField), findsNothing);
+    expect(
+      _fieldValue(const Key('task-create-start'), '2026.10.22 周四 10:00'),
+      findsOneWidget,
+    );
+
+    await _submit(tester);
+
+    expect(repository.lastDraft?.allDay, isFalse);
+    expect(repository.lastDraft?.startAt, DateTime.utc(2026, 10, 22, 10, 0));
+    expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 22, 11, 0));
+  });
+
+  testWidgets('全天任务按日期校验：同日不同时分合法，结束日更早被拦', (tester) async {
+    final FakeTaskDetailRepository repository = await pumpCreatePage(tester);
+    await tester.enterText(find.byKey(const Key('task-create-name')), '全天校验');
+
+    await toggleAllDay(tester);
+
+    // 把截止日改到前一天：草稿保留 11:00，但按日期比较已构成逆序。
+    await openDateField(tester, const Key('task-create-deadline'));
+    await chooseDateDay(tester, 21);
+    expect(
+      _fieldValue(const Key('task-create-deadline'), '2026.10.21 周三'),
+      findsOneWidget,
+    );
+
+    await _submit(tester);
+    expect(find.text('截止日期不能早于开始日期'), findsOneWidget);
+    expect(repository.calls, isNot(contains('create')));
+
+    // 改回同一天：同日不同时分不算逆序，允许提交。
+    await openDateField(tester, const Key('task-create-deadline'));
+    await chooseDateDay(tester, 22);
+    expect(find.text('截止日期不能早于开始日期'), findsNothing);
+
+    await _submit(tester);
+    expect(repository.calls, contains('create'));
+    expect(repository.lastDraft?.allDay, isTrue);
+    expect(repository.lastDraft?.deadline, DateTime.utc(2026, 10, 22, 11, 0));
+  });
 }

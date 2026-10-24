@@ -787,6 +787,57 @@ void main() {
     await drainSnackBar(tester);
   });
 
+  testWidgets('全天任务：详情只显示日期，编辑复用日期入口并保留标记', (WidgetTester tester) async {
+    final DateTime start = DateTime(2026, 9, 1);
+    final DateTime deadline = DateTime(2026, 9, 15);
+    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+      view: buildView(
+        status: TaskStatus.ongoing,
+        allDay: true,
+        startAt: start,
+        deadline: deadline,
+      ),
+    );
+    await pumpPage(tester, repository: repository);
+
+    // 时间区按业务日呈现，不出现时分。
+    expect(find.text(AppDate.day(start)), findsOneWidget);
+    expect(find.text(AppDate.day(deadline)), findsOneWidget);
+    expect(find.text(AppDate.dateTime(start)), findsNothing);
+    expect(find.text(AppDate.dateTime(deadline)), findsNothing);
+
+    await tester.tap(find.text('编辑任务'));
+    await tester.pumpAndSettle();
+
+    // 全天任务复用日粒度入口，不再出现时分入口。
+    expect(find.byType(PaperDateField), findsNWidgets(2));
+    expect(find.byType(PaperDateTimeField), findsNothing);
+
+    final Finder deadlineField = find.byKey(
+      const Key('task-resubmit-deadline'),
+    );
+    await tester.ensureVisible(deadlineField);
+    await tester.pump();
+    await tester.tap(deadlineField);
+    await tester.pumpAndSettle();
+    final Finder dialog = find.byType(DatePickerDialog);
+    expect(dialog, findsOneWidget);
+    await tester.tap(find.descendant(of: dialog, matching: find.text('16')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: dialog, matching: find.text('确定')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('提交'));
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, <String>['load', 'edit']);
+    // 草稿原样带回全天标记，日期选择保留既有时分。
+    expect(repository.lastDraft?.allDay, isTrue);
+    expect(repository.lastDraft?.deadline, DateTime(2026, 9, 16));
+    expect(repository.view.allDay, isTrue);
+    await drainSnackBar(tester);
+  });
+
   testWidgets('editAndResubmit_preserveStoredMinutes_whenOnlyDateChanges', (
     WidgetTester tester,
   ) async {

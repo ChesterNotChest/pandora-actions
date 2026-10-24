@@ -1719,6 +1719,7 @@ Map<String, dynamic> _$TaskAssigneesRequestToJson(
 
 TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
     TaskCreateRequest(
+      allDay: json['allDay'] as bool? ?? false,
       assigneeUserIds:
           (json['assigneeUserIds'] as List<dynamic>?)
               ?.map((e) => (e as num).toInt())
@@ -1732,6 +1733,7 @@ TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
     <String, dynamic>{
+      'allDay': instance.allDay,
       'assigneeUserIds': instance.assigneeUserIds,
       'detail': instance.detail,
       'endTime': instance.endTime.toIso8601String(),
@@ -1741,6 +1743,7 @@ Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
 
 TaskDetailResponse _$TaskDetailResponseFromJson(Map<String, dynamic> json) =>
     TaskDetailResponse(
+      allDay: json['allDay'] as bool?,
       assigneeIds:
           (json['assigneeIds'] as List<dynamic>?)
               ?.map((e) => (e as num).toInt())
@@ -1773,6 +1776,7 @@ TaskDetailResponse _$TaskDetailResponseFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
     <String, dynamic>{
+      'allDay': instance.allDay,
       'assigneeIds': instance.assigneeIds,
       'completedTime': instance.completedTime?.toIso8601String(),
       'createdTime': instance.createdTime?.toIso8601String(),
@@ -1789,6 +1793,7 @@ Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
 
 TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
     TaskEditRequest(
+      allDay: json['allDay'] as bool?,
       detail: json['detail'] as String?,
       endTime: DateTime.parse(json['endTime'] as String),
       name: json['name'] as String,
@@ -1797,6 +1802,7 @@ TaskEditRequest _$TaskEditRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$TaskEditRequestToJson(TaskEditRequest instance) =>
     <String, dynamic>{
+      'allDay': instance.allDay,
       'detail': instance.detail,
       'endTime': instance.endTime.toIso8601String(),
       'name': instance.name,

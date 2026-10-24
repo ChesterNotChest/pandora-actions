@@ -69,6 +69,7 @@ class TaskDetailApiRepository
             startTime: time.toInstant(draft.startAt),
             endTime: time.toInstant(draft.deadline),
             assigneeUserIds: _idsOf(draft.assignees),
+            allDay: draft.allDay,
           ),
         ),
       );
@@ -105,6 +106,7 @@ class TaskDetailApiRepository
             detail: _detailOrNull(draft.detail),
             startTime: time.toInstant(draft.startAt),
             endTime: time.toInstant(draft.deadline),
+            allDay: draft.allDay,
           ),
         ),
       );
@@ -162,6 +164,7 @@ class TaskDetailApiRepository
             detail: _detailOrNull(draft.detail),
             startTime: time.toInstant(draft.startAt),
             endTime: time.toInstant(draft.deadline),
+            allDay: draft.allDay,
           ),
         ),
       );
@@ -418,6 +421,8 @@ class TaskDetailApiRepository
           ),
       ],
       viewerRole: role,
+      // 旧服务端不带该字段时按非全天处理，读取路径不因缺字段而失败。
+      allDay: raw.allDay ?? false,
     );
   }
 

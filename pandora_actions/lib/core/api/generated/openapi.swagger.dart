@@ -10109,6 +10109,7 @@ extension $TaskAssigneesRequestExtension on TaskAssigneesRequest {
 @JsonSerializable(explicitToJson: true)
 class TaskCreateRequest {
   const TaskCreateRequest({
+    this.allDay,
     this.assigneeUserIds,
     this.detail,
     required this.endTime,
@@ -10122,6 +10123,8 @@ class TaskCreateRequest {
   static const toJsonFactory = _$TaskCreateRequestToJson;
   Map<String, dynamic> toJson() => _$TaskCreateRequestToJson(this);
 
+  @JsonKey(name: 'allDay', defaultValue: false)
+  final bool? allDay;
   @JsonKey(name: 'assigneeUserIds', defaultValue: <int>[])
   final List<int>? assigneeUserIds;
   @JsonKey(name: 'detail')
@@ -10138,6 +10141,8 @@ class TaskCreateRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is TaskCreateRequest &&
+            (identical(other.allDay, allDay) ||
+                const DeepCollectionEquality().equals(other.allDay, allDay)) &&
             (identical(other.assigneeUserIds, assigneeUserIds) ||
                 const DeepCollectionEquality().equals(
                   other.assigneeUserIds,
@@ -10164,6 +10169,7 @@ class TaskCreateRequest {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(allDay) ^
       const DeepCollectionEquality().hash(assigneeUserIds) ^
       const DeepCollectionEquality().hash(detail) ^
       const DeepCollectionEquality().hash(endTime) ^
@@ -10174,6 +10180,7 @@ class TaskCreateRequest {
 
 extension $TaskCreateRequestExtension on TaskCreateRequest {
   TaskCreateRequest copyWith({
+    bool? allDay,
     List<int>? assigneeUserIds,
     String? detail,
     DateTime? endTime,
@@ -10181,6 +10188,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
     DateTime? startTime,
   }) {
     return TaskCreateRequest(
+      allDay: allDay ?? this.allDay,
       assigneeUserIds: assigneeUserIds ?? this.assigneeUserIds,
       detail: detail ?? this.detail,
       endTime: endTime ?? this.endTime,
@@ -10190,6 +10198,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
   }
 
   TaskCreateRequest copyWithWrapped({
+    Wrapped<bool?>? allDay,
     Wrapped<List<int>?>? assigneeUserIds,
     Wrapped<String?>? detail,
     Wrapped<DateTime>? endTime,
@@ -10197,6 +10206,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
     Wrapped<DateTime>? startTime,
   }) {
     return TaskCreateRequest(
+      allDay: (allDay != null ? allDay.value : this.allDay),
       assigneeUserIds: (assigneeUserIds != null
           ? assigneeUserIds.value
           : this.assigneeUserIds),
@@ -10211,6 +10221,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
 @JsonSerializable(explicitToJson: true)
 class TaskDetailResponse {
   const TaskDetailResponse({
+    this.allDay,
     this.assigneeIds,
     this.completedTime,
     this.createdTime,
@@ -10231,6 +10242,8 @@ class TaskDetailResponse {
   static const toJsonFactory = _$TaskDetailResponseToJson;
   Map<String, dynamic> toJson() => _$TaskDetailResponseToJson(this);
 
+  @JsonKey(name: 'allDay')
+  final bool? allDay;
   @JsonKey(name: 'assigneeIds', defaultValue: <int>[])
   final List<int>? assigneeIds;
   @JsonKey(name: 'completedTime')
@@ -10269,6 +10282,8 @@ class TaskDetailResponse {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is TaskDetailResponse &&
+            (identical(other.allDay, allDay) ||
+                const DeepCollectionEquality().equals(other.allDay, allDay)) &&
             (identical(other.assigneeIds, assigneeIds) ||
                 const DeepCollectionEquality().equals(
                   other.assigneeIds,
@@ -10318,6 +10333,7 @@ class TaskDetailResponse {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(allDay) ^
       const DeepCollectionEquality().hash(assigneeIds) ^
       const DeepCollectionEquality().hash(completedTime) ^
       const DeepCollectionEquality().hash(createdTime) ^
@@ -10335,6 +10351,7 @@ class TaskDetailResponse {
 
 extension $TaskDetailResponseExtension on TaskDetailResponse {
   TaskDetailResponse copyWith({
+    bool? allDay,
     List<int>? assigneeIds,
     DateTime? completedTime,
     DateTime? createdTime,
@@ -10349,6 +10366,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     List<TagView>? tags,
   }) {
     return TaskDetailResponse(
+      allDay: allDay ?? this.allDay,
       assigneeIds: assigneeIds ?? this.assigneeIds,
       completedTime: completedTime ?? this.completedTime,
       createdTime: createdTime ?? this.createdTime,
@@ -10365,6 +10383,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
   }
 
   TaskDetailResponse copyWithWrapped({
+    Wrapped<bool?>? allDay,
     Wrapped<List<int>?>? assigneeIds,
     Wrapped<DateTime?>? completedTime,
     Wrapped<DateTime?>? createdTime,
@@ -10379,6 +10398,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
     Wrapped<List<TagView>?>? tags,
   }) {
     return TaskDetailResponse(
+      allDay: (allDay != null ? allDay.value : this.allDay),
       assigneeIds: (assigneeIds != null ? assigneeIds.value : this.assigneeIds),
       completedTime: (completedTime != null
           ? completedTime.value
@@ -10400,6 +10420,7 @@ extension $TaskDetailResponseExtension on TaskDetailResponse {
 @JsonSerializable(explicitToJson: true)
 class TaskEditRequest {
   const TaskEditRequest({
+    this.allDay,
     this.detail,
     required this.endTime,
     required this.name,
@@ -10412,6 +10433,8 @@ class TaskEditRequest {
   static const toJsonFactory = _$TaskEditRequestToJson;
   Map<String, dynamic> toJson() => _$TaskEditRequestToJson(this);
 
+  @JsonKey(name: 'allDay')
+  final bool? allDay;
   @JsonKey(name: 'detail')
   final String? detail;
   @JsonKey(name: 'endTime')
@@ -10426,6 +10449,8 @@ class TaskEditRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is TaskEditRequest &&
+            (identical(other.allDay, allDay) ||
+                const DeepCollectionEquality().equals(other.allDay, allDay)) &&
             (identical(other.detail, detail) ||
                 const DeepCollectionEquality().equals(other.detail, detail)) &&
             (identical(other.endTime, endTime) ||
@@ -10447,6 +10472,7 @@ class TaskEditRequest {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(allDay) ^
       const DeepCollectionEquality().hash(detail) ^
       const DeepCollectionEquality().hash(endTime) ^
       const DeepCollectionEquality().hash(name) ^
@@ -10456,12 +10482,14 @@ class TaskEditRequest {
 
 extension $TaskEditRequestExtension on TaskEditRequest {
   TaskEditRequest copyWith({
+    bool? allDay,
     String? detail,
     DateTime? endTime,
     String? name,
     DateTime? startTime,
   }) {
     return TaskEditRequest(
+      allDay: allDay ?? this.allDay,
       detail: detail ?? this.detail,
       endTime: endTime ?? this.endTime,
       name: name ?? this.name,
@@ -10470,12 +10498,14 @@ extension $TaskEditRequestExtension on TaskEditRequest {
   }
 
   TaskEditRequest copyWithWrapped({
+    Wrapped<bool?>? allDay,
     Wrapped<String?>? detail,
     Wrapped<DateTime>? endTime,
     Wrapped<String>? name,
     Wrapped<DateTime>? startTime,
   }) {
     return TaskEditRequest(
+      allDay: (allDay != null ? allDay.value : this.allDay),
       detail: (detail != null ? detail.value : this.detail),
       endTime: (endTime != null ? endTime.value : this.endTime),
       name: (name != null ? name.value : this.name),

@@ -1642,6 +1642,11 @@
       },
       "TaskCreateRequest": {
         "properties": {
+          "allDay": {
+            "default": false,
+            "description": "是否全天任务；true 时前端不展示时分，读取按业务日覆盖整天。缺省为 false",
+            "type": "boolean"
+          },
           "assigneeUserIds": {
             "items": {
               "format": "int64",
@@ -1681,6 +1686,9 @@
       },
       "TaskDetailResponse": {
         "properties": {
+          "allDay": {
+            "type": "boolean"
+          },
           "assigneeIds": {
             "items": {
               "format": "int64",
@@ -1745,6 +1753,10 @@
       },
       "TaskEditRequest": {
         "properties": {
+          "allDay": {
+            "description": "是否全天任务；缺省或 null 保持原值，true/false 显式改写",
+            "type": "boolean"
+          },
           "detail": {
             "description": "任务详情；最多 20000 个 UTF-16 代码单元（Java String.length）",
             "maxLength": 20000,

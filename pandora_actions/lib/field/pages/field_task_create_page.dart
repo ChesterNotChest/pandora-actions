@@ -60,6 +60,9 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   String? _failureMessage;
   bool _submitting = false;
 
+  /// 是否全天任务：只切换入口控件与校验口径，不清零草稿中已有的时分。
+  bool _allDay = false;
+
   /// 默认开始：业务当前时刻向上取整到下一个 30 分钟边界。
   ///
   /// 已落在边界上（秒/毫秒/微秒均为 0）则保持原值。返回值用 `DateTime.utc`
@@ -155,6 +158,7 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
       startAt: _startAt,
       deadline: _deadline,
       assignees: List<TaskPerson>.unmodifiable(_assignees),
+      allDay: _allDay,
     );
     final Map<TaskDraftField, String> errors = draft.validate();
     if (errors.isNotEmpty) {
@@ -190,6 +194,18 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
         _submitting = false;
       });
     }
+  }
+
+  /// 切换全天：只改入口控件与校验口径，草稿中的时、分、秒原样保留。
+  void _toggleAllDay(bool? value) {
+    setState(() {
+      _allDay = value ?? false;
+      // 两种口径的错误文案不同，切换后清掉旧的起止错误，提交时重新校验。
+      _errors = Map<TaskDraftField, String>.of(_errors)
+        ..remove(TaskDraftField.startAt)
+        ..remove(TaskDraftField.deadline);
+      _failureMessage = null;
+    });
   }
 
   /// 同一个日期时间弹窗确认后一次写回日期与时分；开始变化不自动改写截止。
@@ -254,26 +270,57 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                     _failureMessage = null;
                   }),
                 ),
-                const SizedBox(height: AppSpace.formRow),
-                PaperDateTimeField(
-                  key: const Key('task-create-start'),
-                  label: '开始日期与时间',
-                  dateTime: _startAt,
+                const SizedBox(height: AppSpace.sm),
+                PaperCheckboxField(
+                  key: const Key('task-create-all-day'),
+                  value: _allDay,
+                  label: '全天任务',
+                  description: '勾选后起止只选日期；提交的时间戳不变，读取覆盖整天',
                   enabled: !_submitting,
-                  errorText: _errors[TaskDraftField.startAt],
-                  onChanged: (DateTime dateTime) =>
-                      _selectDateTime(start: true, dateTime: dateTime),
+                  onChanged: _toggleAllDay,
                 ),
                 const SizedBox(height: AppSpace.formRow),
-                PaperDateTimeField(
-                  key: const Key('task-create-deadline'),
-                  label: '截止日期与时间',
-                  dateTime: _deadline,
-                  enabled: !_submitting,
-                  errorText: _errors[TaskDraftField.deadline],
-                  onChanged: (DateTime dateTime) =>
-                      _selectDateTime(start: false, dateTime: dateTime),
-                ),
+                if (_allDay) ...<Widget>[
+                  PaperDateField(
+                    key: const Key('task-create-start'),
+                    label: '开始日期',
+                    date: _startAt,
+                    enabled: !_submitting,
+                    errorText: _errors[TaskDraftField.startAt],
+                    onChanged: (DateTime dateTime) =>
+                        _selectDateTime(start: true, dateTime: dateTime),
+                  ),
+                  const SizedBox(height: AppSpace.formRow),
+                  PaperDateField(
+                    key: const Key('task-create-deadline'),
+                    label: '截止日期',
+                    date: _deadline,
+                    enabled: !_submitting,
+                    errorText: _errors[TaskDraftField.deadline],
+                    onChanged: (DateTime dateTime) =>
+                        _selectDateTime(start: false, dateTime: dateTime),
+                  ),
+                ] else ...<Widget>[
+                  PaperDateTimeField(
+                    key: const Key('task-create-start'),
+                    label: '开始日期与时间',
+                    dateTime: _startAt,
+                    enabled: !_submitting,
+                    errorText: _errors[TaskDraftField.startAt],
+                    onChanged: (DateTime dateTime) =>
+                        _selectDateTime(start: true, dateTime: dateTime),
+                  ),
+                  const SizedBox(height: AppSpace.formRow),
+                  PaperDateTimeField(
+                    key: const Key('task-create-deadline'),
+                    label: '截止日期与时间',
+                    dateTime: _deadline,
+                    enabled: !_submitting,
+                    errorText: _errors[TaskDraftField.deadline],
+                    onChanged: (DateTime dateTime) =>
+                        _selectDateTime(start: false, dateTime: dateTime),
+                  ),
+                ],
                 const SizedBox(height: AppSpace.md),
                 Text('关联人', style: text.nav),
                 const SizedBox(height: AppSpace.xs),

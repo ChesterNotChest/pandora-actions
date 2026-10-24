@@ -92,11 +92,16 @@ class TaskDetailView {
     required this.viewerRole,
     this.completedAt,
     this.tagColorHex,
+    this.allDay = false,
   });
 
   final String id;
   final String? tagColorHex;
   final String name;
+
+  /// 是否全天任务。为 true 时起止时刻已由服务端按业务日归整覆盖整天，
+  /// 详情时间区只显示日期；完成时间仍是真实时刻，不受影响。
+  final bool allDay;
 
   /// 真实四状态之一 —— 进度区域直接显示它，不换算百分比。
   final TaskStatus status;
@@ -184,6 +189,7 @@ class TaskDetailView {
     TaskPerson? creator,
     List<TaskPerson>? assignees,
     TaskViewerRole? viewerRole,
+    bool? allDay,
   }) {
     return TaskDetailView(
       id: id ?? this.id,
@@ -197,6 +203,7 @@ class TaskDetailView {
       assignees: assignees ?? this.assignees,
       viewerRole: viewerRole ?? this.viewerRole,
       tagColorHex: tagColorHex,
+      allDay: allDay ?? this.allDay,
     );
   }
 
@@ -214,7 +221,8 @@ class TaskDetailView {
           other.creator == creator &&
           listEquals(other.assignees, assignees) &&
           other.viewerRole == viewerRole &&
-          other.tagColorHex == tagColorHex;
+          other.tagColorHex == tagColorHex &&
+          other.allDay == allDay;
 
   @override
   int get hashCode => Object.hash(
@@ -229,6 +237,7 @@ class TaskDetailView {
     Object.hashAll(assignees),
     viewerRole,
     tagColorHex,
+    allDay,
   );
 
   @override
@@ -251,6 +260,7 @@ class TaskDetailDraft {
     required this.startAt,
     required this.deadline,
     required this.assignees,
+    this.allDay = false,
   });
 
   factory TaskDetailDraft.fromView(TaskDetailView view) => TaskDetailDraft(
@@ -259,6 +269,7 @@ class TaskDetailDraft {
     startAt: view.startAt,
     deadline: view.deadline,
     assignees: List<TaskPerson>.unmodifiable(view.assignees),
+    allDay: view.allDay,
   );
 
   final String name;
@@ -267,12 +278,16 @@ class TaskDetailDraft {
   final DateTime deadline;
   final List<TaskPerson> assignees;
 
+  /// 是否全天任务。编辑与重提始终带回原值，避免旧入口静默摘掉标记。
+  final bool allDay;
+
   /// 名称、详情或起止时间是否变化 —— 只有这些字段触发已通过任务重审。
   bool hasKeyContentChangesComparedTo(TaskDetailView view) =>
       name.trim() != view.name.trim() ||
       detail.trim() != view.detail.trim() ||
       startAt != view.startAt ||
-      deadline != view.deadline;
+      deadline != view.deadline ||
+      allDay != view.allDay;
 
   /// 关联人是否变化（按人员集合比较，选择顺序不构成变化）。
   bool hasAssigneeChangesComparedTo(TaskDetailView view) {
@@ -301,6 +316,7 @@ class TaskDetailDraft {
     DateTime? startAt,
     DateTime? deadline,
     List<TaskPerson>? assignees,
+    bool? allDay,
   }) {
     return TaskDetailDraft(
       name: name ?? this.name,
@@ -308,6 +324,7 @@ class TaskDetailDraft {
       startAt: startAt ?? this.startAt,
       deadline: deadline ?? this.deadline,
       assignees: assignees ?? this.assignees,
+      allDay: allDay ?? this.allDay,
     );
   }
 
@@ -328,11 +345,19 @@ class TaskDetailDraft {
     if (detailOverflow != null) {
       errors[TaskDraftField.detail] = detailOverflow;
     }
-    if (deadline.isBefore(startAt)) {
-      errors[TaskDraftField.deadline] = '截止时间不能早于开始时间';
+    // 全天任务只表达「哪几天」：同一天内的时分先后不构成逆序，按日历日比较。
+    if (allDay
+        ? _dateOnly(deadline).isBefore(_dateOnly(startAt))
+        : deadline.isBefore(startAt)) {
+      errors[TaskDraftField.deadline] = allDay
+          ? '截止日期不能早于开始日期'
+          : '截止时间不能早于开始时间';
     }
     return errors;
   }
+
+  static DateTime _dateOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
 
   /// 解析日期文本（兼容既有调用；任务表单现已由 `PaperDateField` 选择日期）。
   ///
@@ -371,11 +396,18 @@ class TaskDetailDraft {
           other.detail == detail &&
           other.startAt == startAt &&
           other.deadline == deadline &&
-          listEquals(other.assignees, assignees);
+          listEquals(other.assignees, assignees) &&
+          other.allDay == allDay;
 
   @override
-  int get hashCode =>
-      Object.hash(name, detail, startAt, deadline, Object.hashAll(assignees));
+  int get hashCode => Object.hash(
+    name,
+    detail,
+    startAt,
+    deadline,
+    Object.hashAll(assignees),
+    allDay,
+  );
 }
 
 /// 详情页的来源入口。
