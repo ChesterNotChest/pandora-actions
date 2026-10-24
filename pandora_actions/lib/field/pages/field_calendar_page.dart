@@ -735,14 +735,18 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         },
         child: Semantics(
           // 月视图用上下翻月，周与日视图用左右翻页；语义动作与手势同向。
-          onScrollLeft:
-              _monthPaging ? null : () => controller.showAdjacentPeriod(forward: true),
-          onScrollRight:
-              _monthPaging ? null : () => controller.showAdjacentPeriod(forward: false),
-          onScrollUp:
-              _monthPaging ? () => controller.showAdjacentPeriod(forward: true) : null,
-          onScrollDown:
-              _monthPaging ? () => controller.showAdjacentPeriod(forward: false) : null,
+          onScrollLeft: _monthPaging
+              ? null
+              : () => controller.showAdjacentPeriod(forward: true),
+          onScrollRight: _monthPaging
+              ? null
+              : () => controller.showAdjacentPeriod(forward: false),
+          onScrollUp: _monthPaging
+              ? () => controller.showAdjacentPeriod(forward: true)
+              : null,
+          onScrollDown: _monthPaging
+              ? () => controller.showAdjacentPeriod(forward: false)
+              : null,
           child: GestureDetector(
             key: const Key('calendar-period-swipe'),
             behavior: HitTestBehavior.opaque,

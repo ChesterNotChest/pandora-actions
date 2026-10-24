@@ -94,8 +94,11 @@ void main() {
     final double newTop = pageTop(tester, monthPage(october));
     final double height = tester.getSize(find.byKey(swipeKey)).height;
     expect(oldTop, lessThan(0), reason: '旧月应向上滑出');
-    expect(oldTop + tester.getSize(monthPage(september)).height, greaterThan(0),
-        reason: '中间帧不应已经瞬切');
+    expect(
+      oldTop + tester.getSize(monthPage(september)).height,
+      greaterThan(0),
+      reason: '中间帧不应已经瞬切',
+    );
     expect(newTop, greaterThan(0), reason: '新月应从下方进入');
     expect(newTop, lessThan(height), reason: '新月应已经在视口内');
     expect(find.byType(CalendarMonthView), findsNWidgets(2));

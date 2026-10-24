@@ -109,8 +109,9 @@ class CalendarPeriodSlideDeck extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final double extent =
-            axis == Axis.vertical ? constraints.maxHeight : constraints.maxWidth;
+        final double extent = axis == Axis.vertical
+            ? constraints.maxHeight
+            : constraints.maxWidth;
         return IgnorePointer(
           ignoring: busy,
           child: SizedBox.expand(
