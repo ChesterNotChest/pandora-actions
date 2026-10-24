@@ -720,7 +720,9 @@ void main() {
     final Finder field = find.byKey(const Key('task-create-all-day'));
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: field, matching: find.byType(Checkbox)));
+    await tester.tap(
+      find.descendant(of: field, matching: find.byType(Checkbox)),
+    );
     await tester.pumpAndSettle();
   }
 
