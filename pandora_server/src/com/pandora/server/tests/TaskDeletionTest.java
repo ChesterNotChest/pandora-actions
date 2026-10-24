@@ -1,5 +1,6 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
@@ -40,6 +41,35 @@ class TaskDeletionTest {
     void missingTaskIsNotReportedAsSuccessfulDeletion() {
         assertEquals(ErrorCode.NOT_FOUND,
                 assertThrows(ApiException.class, () -> fixture.service.disable(管理员, 987654L)).getCode());
+    }
+
+    @Test
+    @DisplayName("待审核任务不能删除，状态与内容保持不变")
+    void pendingReviewTaskCannotBeDeleted() {
+        long id = fixture.service.create(员工, createRequest("待审待删除", at(1), at(5))).task().id();
+        var stored = fixture.repository.findByIdAndDisabledFalse(id).orElseThrow();
+        assertEquals(TaskStatus.PENDING_REVIEW, stored.getStatus());
+
+        ApiException error = assertThrows(ApiException.class, () -> fixture.service.disable(员工, id));
+
+        assertEquals(ErrorCode.STATE_CONFLICT, error.getCode());
+        assertFalse(stored.isDisabled());
+        assertEquals(TaskStatus.PENDING_REVIEW, fixture.service.detail(员工, id).status(),
+                "拒绝删除后任务仍可读取，状态不变");
+    }
+
+    @Test
+    @DisplayName("已驳回任务不能删除，需先修改并重新提交")
+    void rejectedTaskCannotBeDeleted() {
+        long id = fixture.service.create(员工, createRequest("驳回待删除", at(1), at(5))).task().id();
+        fixture.service.review(队长, id, ReviewDecision.REJECT);
+        var stored = fixture.repository.findByIdAndDisabledFalse(id).orElseThrow();
+        assertEquals(TaskStatus.REJECTED, stored.getStatus());
+
+        assertEquals(ErrorCode.STATE_CONFLICT,
+                assertThrows(ApiException.class, () -> fixture.service.disable(员工, id)).getCode());
+        assertFalse(stored.isDisabled());
+        assertEquals(TaskStatus.REJECTED, fixture.service.detail(员工, id).status());
     }
 
     @Test

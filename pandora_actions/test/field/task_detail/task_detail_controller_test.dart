@@ -407,7 +407,6 @@ void main() {
       expect(controller.view?.status, TaskStatus.pendingReview);
       expect(controller.availableActions, <TaskDetailAction>{
         TaskDetailAction.edit,
-        TaskDetailAction.delete,
       });
       controller.dispose();
     });

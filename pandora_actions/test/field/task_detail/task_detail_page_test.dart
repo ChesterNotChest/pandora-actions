@@ -903,6 +903,49 @@ void main() {
       expect(find.text('完成时间'), findsOneWidget);
     });
 
+    testWidgets('待审核与已驳回不提供删除入口，进行中与已关闭保留', (WidgetTester tester) async {
+      Future<void> pumpWithStatus(TaskStatus status) async {
+        final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+          view: buildView(status: status),
+        );
+        await pumpPage(tester, repository: repository);
+      }
+
+      await pumpWithStatus(TaskStatus.pendingReview);
+      expect(find.text('删除任务'), findsNothing, reason: '待审核不能绕过审核删除');
+      expect(find.text('编辑任务'), findsOneWidget);
+
+      await pumpWithStatus(TaskStatus.rejected);
+      expect(find.text('删除任务'), findsNothing, reason: '已驳回要先修改并重新提交');
+      expect(find.text('修改并重新提交'), findsOneWidget);
+
+      await pumpWithStatus(TaskStatus.ongoing);
+      expect(find.text('删除任务'), findsOneWidget);
+
+      await pumpWithStatus(TaskStatus.closed);
+      expect(find.text('删除任务'), findsOneWidget);
+    });
+
+    testWidgets('服务端状态冲突不把详情当作已删除', (WidgetTester tester) async {
+      final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+        view: buildView(status: TaskStatus.ongoing),
+      );
+      repository.failAction['delete'] = const TaskDetailFailure(
+        TaskDetailFailureKind.stateConflict,
+        message: '待审核与已驳回的任务不能删除',
+      );
+      await pumpPage(tester, repository: repository);
+
+      await tester.tap(find.text('删除任务'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除'));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, <String>['load', 'delete']);
+      expect(find.text('整理季度任务台账'), findsOneWidget, reason: '冲突时保留详情，不离开页面');
+      await drainSnackBar(tester);
+    });
+
     testWidgets('删除确认只说明用户后果，不解释逻辑删除或服务端记录', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.closed),

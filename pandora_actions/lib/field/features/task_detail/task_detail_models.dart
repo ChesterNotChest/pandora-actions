@@ -134,6 +134,8 @@ class TaskDetailView {
   /// * 审核只作用于待审核，且只有严格上级有资格；
   /// * 修改并重新提交只属于已驳回任务的创建者；
   /// * 终止只属于进行中任务的创建者；
+  /// * 删除只在任务已离开审核流转时提供：待审核与已驳回都没有删除入口，
+  ///   服务端同样以状态冲突拒绝，前端不另开长按或列表滑删之类的旁路。
   /// * 已关闭任务不再编辑、重提、审核或终止，创建者仅保留逻辑删除。
   Set<TaskDetailAction> get availableActions {
     switch (status) {
@@ -145,17 +147,11 @@ class TaskDetailView {
           };
         }
         return isCreator
-            ? const <TaskDetailAction>{
-                TaskDetailAction.edit,
-                TaskDetailAction.delete,
-              }
+            ? const <TaskDetailAction>{TaskDetailAction.edit}
             : const <TaskDetailAction>{};
       case TaskStatus.rejected:
         return isCreator
-            ? const <TaskDetailAction>{
-                TaskDetailAction.editAndResubmit,
-                TaskDetailAction.delete,
-              }
+            ? const <TaskDetailAction>{TaskDetailAction.editAndResubmit}
             : const <TaskDetailAction>{};
       case TaskStatus.ongoing:
         return isCreator

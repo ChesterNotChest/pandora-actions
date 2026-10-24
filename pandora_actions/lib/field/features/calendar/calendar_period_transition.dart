@@ -69,11 +69,12 @@ class CalendarPeriodFrameView {
   final Widget child;
 }
 
-/// 把若干整页内容排成一条横向轨道。
+/// 把若干整页内容排成一条轨道。
 ///
+/// * 月视图的轨道是纵向的（上下翻月），周与日视图仍是横向；
 /// * 每页自带纸面底色，滑动时不会透出上一页的文字或任务条；
 /// * 只有当前页接收指针与语义，动画中的旧页/新页不会误触，也不会被读屏当作重复内容；
-/// * 页眉在所有情况下都不在这个组件里，因此不会跟着正文横飞。
+/// * 页眉在所有情况下都不在这个组件里，因此不会跟着正文飞。
 class CalendarPeriodSlideDeck extends StatelessWidget {
   const CalendarPeriodSlideDeck({
     super.key,
@@ -81,7 +82,11 @@ class CalendarPeriodSlideDeck extends StatelessWidget {
     required this.activeSlot,
     required this.busy,
     required this.pages,
+    this.axis = Axis.horizontal,
   });
+
+  /// 轨道的排布方向：纵向用于月视图翻月，横向用于周与日视图翻页。
+  final Axis axis;
 
   /// 当前视口中心对应的轨道坐标（可为小数）。
   final double position;
@@ -104,7 +109,8 @@ class CalendarPeriodSlideDeck extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final double width = constraints.maxWidth;
+        final double extent =
+            axis == Axis.vertical ? constraints.maxHeight : constraints.maxWidth;
         return IgnorePointer(
           ignoring: busy,
           child: SizedBox.expand(
@@ -117,7 +123,9 @@ class CalendarPeriodSlideDeck extends StatelessWidget {
                   for (final CalendarPeriodFrameView page in sorted)
                     Positioned.fill(
                       child: Transform.translate(
-                        offset: Offset((page.slot - position) * width, 0),
+                        offset: axis == Axis.vertical
+                            ? Offset(0, (page.slot - position) * extent)
+                            : Offset((page.slot - position) * extent, 0),
                         child: ExcludeSemantics(
                           excluding: busy || page.slot != activeSlot,
                           child: RepaintBoundary(
