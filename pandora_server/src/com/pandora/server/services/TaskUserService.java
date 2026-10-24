@@ -228,7 +228,7 @@ public class TaskUserService {
     public List<TaskSummaryResponse> homeTopTen(long actorId) {
         Page<Task> found = assignedTasks(actorId, PageRequest.of(0, PERSONAL_TOP_LIMIT));
         return tags.summaries(found.getContent().stream()
-                .map(task -> TaskSummaryResponse.of(task, actorId))
+                .map(task -> summary(task, actorId))
                 .toList());
     }
 
@@ -267,7 +267,7 @@ public class TaskUserService {
                     actorId, scope.creatorIds(), from, limit);
         }
         return tags.summaries(found.stream()
-                .map(task -> TaskSummaryResponse.of(task, actorId))
+                .map(task -> summary(task, actorId))
                 .toList());
     }
 
@@ -282,7 +282,7 @@ public class TaskUserService {
         Paging.requireValid(page, size);
         Page<Task> found = assignedTasks(actorId, PageRequest.of(page, size));
         List<TaskSummaryResponse> items = found.getContent().stream()
-                .map(task -> TaskSummaryResponse.of(task, actorId))
+                .map(task -> summary(task, actorId))
                 .toList();
         return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
@@ -309,9 +309,20 @@ public class TaskUserService {
                 continue;
             }
             entries.add(new PersonalTopTaskResponse(
-                    relation.getDisplayOrder(), TaskSummaryResponse.of(task, actorId)));
+                    relation.getDisplayOrder(), summary(task, actorId)));
         }
         return tags.personal(entries);
+    }
+
+    /**
+     * 摘要装配：全天任务先按业务日归整起止，再交给共享工厂。
+     *
+     * <p>本模块的四处摘要读取都走这里，避免各处各自判断全天标记。
+     */
+    private TaskSummaryResponse summary(Task task, long viewerId) {
+        TaskTimes times = TaskTimes.of(
+                task.getStartTime(), task.getEndTime(), task.isAllDay(), time);
+        return TaskSummaryResponse.of(task, viewerId, times.startTime(), times.endTime());
     }
 
     /**

@@ -47,13 +47,31 @@ public record TaskSummaryResponse(
      * 两处各写一遍 `creatorId == viewerId` 后，来源的判定就有了两个版本。
      */
     public static TaskSummaryResponse of(TaskListRow task, long viewerId) {
+        return of(task, viewerId, task.startTime(), task.endTime());
+    }
+
+    /**
+     * 从投影装配摘要，时刻由调用方给出。
+     *
+     * <p>读取路径必须用这个重载：全天任务的时刻要在装配前按业务日归整
+     * （{@code TaskTimes}），摘要形状本身不带全天标记 —— 列表与日历按归整后的
+     * 时刻即可正确呈现。
+     */
+    public static TaskSummaryResponse of(TaskListRow task, long viewerId,
+                                         Instant startTime, Instant endTime) {
         return new TaskSummaryResponse(task.id(), task.name(), task.status(),
                 task.creatorId() != null && task.creatorId() == viewerId
                         ? TaskSource.PERSONAL : TaskSource.COMPANY,
-                task.creatorId(), task.startTime(), task.endTime(), task.createdTime());
+                task.creatorId(), startTime, endTime, task.createdTime());
     }
 
     public static TaskSummaryResponse of(Task task, long viewerId) {
         return of(TaskListRow.of(task), viewerId);
+    }
+
+    /** 实体装配 + 显式时刻；读取路径用它传入按全天标记归整后的起止。 */
+    public static TaskSummaryResponse of(Task task, long viewerId,
+                                         Instant startTime, Instant endTime) {
+        return of(TaskListRow.of(task), viewerId, startTime, endTime);
     }
 }

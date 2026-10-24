@@ -81,6 +81,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "start_time TIMESTAMP NOT NULL, end_time TIMESTAMP NOT NULL, "
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
+                + "all_day BOOLEAN NOT NULL DEFAULT 0, "
                 + "created_time TIMESTAMP NOT NULL, "
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)",
         "CREATE TABLE task_user ("

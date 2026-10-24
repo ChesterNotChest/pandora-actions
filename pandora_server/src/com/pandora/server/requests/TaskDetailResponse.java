@@ -35,12 +35,29 @@ public record TaskDetailResponse(
         Instant completedTime,
         Instant createdTime,
         List<Long> assigneeIds,
-        List<TagView> tags
+        List<TagView> tags,
+
+        /**
+         * 是否全天任务。
+         *
+         * <p>为 {@code true} 时，{@code startTime} / {@code endTime} 已按业务日
+         * 归整为覆盖整天的值（开始日 00:00:00.000、结束日 23:59:59.999）；
+         * 客户端据此隐藏时分。存储中的原始时刻不受影响。
+         */
+        boolean allDay
 ) {
     public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
                               long creatorId, Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds) {
         this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
-                createdTime, assigneeIds, List.of());
+                createdTime, assigneeIds, List.of(), false);
+    }
+
+    /** 兼容已有测试与装配：不带全天标记、但已带标签。 */
+    public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
+                              long creatorId, Instant startTime, Instant endTime, Instant completedTime,
+                              Instant createdTime, List<Long> assigneeIds, List<TagView> tags) {
+        this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
+                createdTime, assigneeIds, tags, false);
     }
 }

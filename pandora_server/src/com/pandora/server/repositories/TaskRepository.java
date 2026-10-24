@@ -292,7 +292,7 @@ public interface TaskRepository extends Repository<Task, Long> {
      * {@code associatedUserIds} 由调用方补上不存在的标识，避免发出空集合的 {@code IN}。
      */
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
-            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
             + KEYWORD_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
@@ -335,7 +335,7 @@ public interface TaskRepository extends Repository<Task, Long> {
     java.util.List<com.pandora.server.requests.TaskSearchPerson> findSearchPeople();
 
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
-            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
             + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "

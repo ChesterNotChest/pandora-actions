@@ -134,6 +134,24 @@ final class TaskFixture {
                 OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET));
     }
 
+    /** 创建请求（带全天标记）；业务时区墙钟按 +08:00 换成绝对时刻。 */
+    static TaskCreateRequest createRequest(String name, LocalDateTime start, LocalDateTime end,
+                                           boolean allDay) {
+        return new TaskCreateRequest(name, "详情",
+                OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                null, allDay);
+    }
+
+    /** 编辑请求（三态全天标记）：{@code null} 表示不改写。 */
+    static TaskEditRequest editRequest(String name, LocalDateTime start, LocalDateTime end,
+                                       Boolean allDay) {
+        return new TaskEditRequest(name, "详情",
+                OffsetDateTime.ofInstant(start.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                OffsetDateTime.ofInstant(end.toInstant(BUSINESS_OFFSET), BUSINESS_OFFSET),
+                allDay);
+    }
+
     static TaskCreateRequest createRequest(String name,
                                            String detail,
                                            Instant start,
