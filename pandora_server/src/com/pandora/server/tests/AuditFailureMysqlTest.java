@@ -136,6 +136,12 @@ class AuditFailureMysqlTest {
                 + "where action_code=? and success=false order by id desc limit 1", action.name());
     }
 
+    private Map<String, Object> failureRow(AuditAction action, long targetId) {
+        return jdbc.queryForMap("select * from business_audit_log where action_code=? "
+                + "and target_id=? and success=false order by id desc limit 1",
+                action.name(), targetId);
+    }
+
     @Test void permissionValidationConflictAndServerFailuresAppendAfterRollback() {
         var founder = user(Role.FOUNDER);
         var employee = user(Role.EMPLOYEE);
@@ -245,6 +251,31 @@ class AuditFailureMysqlTest {
                 + "where action_code='TAG_CREATE' and success=false order by id desc limit 1");
         assertNull(failure.get("target_id"), "已生成 id 后回滚不得伪造目标 id");
         assertEquals("INTERNAL_ERROR", failure.get("error_code"));
+    }
+
+    @Test void rewriteExistingJournalFailureCarriesUpdateIdentityForTodayAndHistory() {
+        var employee = user(Role.EMPLOYEE);
+        var peer = user(Role.EMPLOYEE);
+        var today = dates.today();
+        long todayJournal = journalWriter.save(employee, employee.id(), today, "今日正文").id();
+        long historyJournal = journalWriter.save(employee, employee.id(), today.minusDays(1),
+                "历史正文").id();
+
+        var todayFailure = assertThrows(com.pandora.server.services.BusinessException.class,
+                () -> journalWriter.rewrite(peer, todayJournal, "越权今日"));
+        assertEquals(403, todayFailure.status());
+        assertFalse(todayFailure.getMessage().contains("今日正文"));
+        Map<String, Object> todayRow = failureRow(AuditAction.JOURNAL_UPDATE, todayJournal);
+        assertEquals("FORBIDDEN", todayRow.get("error_code"));
+        assertEquals(todayJournal, ((Number) todayRow.get("target_id")).longValue());
+
+        var historyFailure = assertThrows(com.pandora.server.services.BusinessException.class,
+                () -> journalWriter.rewrite(peer, historyJournal, "越权历史"));
+        assertEquals(403, historyFailure.status());
+        assertFalse(historyFailure.getMessage().contains("历史正文"));
+        Map<String, Object> historyRow = failureRow(AuditAction.JOURNAL_UPDATE, historyJournal);
+        assertEquals("FORBIDDEN", historyRow.get("error_code"));
+        assertEquals(historyJournal, ((Number) historyRow.get("target_id")).longValue());
     }
 
     @Test void failureAuditFailurePreservesOriginalHttpError() {

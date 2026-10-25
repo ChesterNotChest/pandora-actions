@@ -14,6 +14,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.pandora.server.requests.CommentWrite;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.TargetType;
+import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.CommentService;
+import com.pandora.server.services.JournalWriter;
+
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,6 +31,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -53,6 +63,9 @@ class AuditLogApiTest {
     @Autowired MockMvc mvc;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired JournalWriter journalWriter;
+    @Autowired CommentService commentService;
+    @Autowired BusinessDate dates;
 
     private final AtomicLong targetIds = new AtomicLong(500_000);
 
@@ -285,6 +298,35 @@ class AuditLogApiTest {
                 .andExpect(jsonPath("$.data.items[0].details", hasSize(1)))
                 .andExpect(jsonPath("$.data.items[0].details[0].key").value("title"))
                 .andExpect(jsonPath("$.data.items[0].detailsTruncated").value(false));
+    }
+
+    @Test void journalAndCommentSummaryRedactsFormattedPiiInApiResponse() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String samples = "联系 138-0013-8000 / +8613800138000；"
+                + "证件 110101 19900101 1234。保留摘要";
+        try {
+            long journal = journalWriter.save(admin, admin.id(), dates.today(), samples).id();
+            commentService.create(admin, new CommentWrite(
+                    TargetType.JOURNAL, journal, samples + " 评论"));
+
+            String response = mvc.perform(get("/api/audit-logs")
+                            .header("Authorization", users.authorization(admin))
+                            .param("actorKeyword", "测试用户" + admin.id()))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+            assertTrue(response.contains("[已脱敏]"));
+            assertTrue(response.contains("保留摘要"));
+            assertFalse(response.contains("138-0013-8000"));
+            assertFalse(response.contains("+8613800138000"));
+            assertFalse(response.contains("110101 19900101 1234"));
+            assertFalse(response.contains("13800138000"));
+        } finally {
+            TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
+            jdbc.update("delete from comment where creator_id=?", admin.id());
+            jdbc.update("delete from journal where creator_id=?", admin.id());
+            jdbc.update("delete from business_audit_log where actor_user_id=?", admin.id());
+        }
     }
 
     @Test void audtHasNoWriteResource() throws Exception {

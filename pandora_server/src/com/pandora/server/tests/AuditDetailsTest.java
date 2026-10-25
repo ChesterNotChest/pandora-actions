@@ -42,6 +42,29 @@ class AuditDetailsTest {
         assertTrue(nonScalar.truncated());
     }
 
+    @Test void redactsFormattedPiiBeforeSummaryTruncation() {
+        AuditDetails formatted = AuditDetails.of("contentSummary",
+                "联系 138-0013-8000 / +8613800138000；证件 110101 19900101 1234。保留摘要");
+        String summary = (String) formatted.entries().get(0).value();
+        assertTrue(summary.contains("[已脱敏]"));
+        assertTrue(summary.contains("保留摘要"));
+        assertFalse(summary.contains("138-0013-8000"));
+        assertFalse(summary.contains("+8613800138000"));
+        assertFalse(summary.contains("110101 19900101 1234"));
+        assertFalse(summary.contains("13800138000"));
+
+        String prefix = "前".repeat(70);
+        AuditDetails boundary = AuditDetails.of("contentSummary",
+                prefix + " 联系 138-0013-8000 尾部");
+        String cut = (String) boundary.entries().get(0).value();
+        assertEquals(80, cut.codePointCount(0, cut.length()));
+        assertTrue(cut.startsWith(prefix));
+        assertTrue(cut.contains("[已脱敏]"));
+        assertFalse(cut.contains("138"));
+        assertTrue(boundary.truncated());
+        assertTrue(boundary.entries().get(0).truncated());
+    }
+
     @Test void encodedJsonStaysWithinBoundedSizeAndDropsTail() {
         AuditDetails details = AuditDetails.empty();
         for (int i = 0; i < 12; i++) {

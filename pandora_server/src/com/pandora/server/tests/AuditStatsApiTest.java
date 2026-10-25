@@ -2,6 +2,7 @@ package com.pandora.server.tests;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import com.pandora.server.repositories.BusinessAuditLogRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Clock;
@@ -24,6 +26,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +54,7 @@ class AuditStatsApiTest {
     @Autowired MockMvc mvc;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
+    @MockitoSpyBean BusinessAuditLogRepository repository;
 
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
     private final AtomicLong targets = new AtomicLong(800_000);
@@ -94,16 +100,50 @@ class AuditStatsApiTest {
                 .andExpect(jsonPath("$.data.total").value(2))
                 .andExpect(jsonPath("$.data.succeeded").value(1))
                 .andExpect(jsonPath("$.data.failed").value(1))
-                .andExpect(jsonPath("$.data.days", hasSize(364)));
+                .andExpect(jsonPath("$.data.days", hasSize(364)))
+                .andExpect(jsonPath("$.data.days[358].date").value("2026-10-27"))
+                .andExpect(jsonPath("$.data.days[358].success").value(1))
+                .andExpect(jsonPath("$.data.days[358].failed").value(0))
+                .andExpect(jsonPath("$.data.days[358].total").value(1))
+                .andExpect(jsonPath("$.data.days[359].date").value("2026-10-28"))
+                .andExpect(jsonPath("$.data.days[359].success").value(0))
+                .andExpect(jsonPath("$.data.days[359].failed").value(1))
+                .andExpect(jsonPath("$.data.days[359].total").value(1));
 
         mvc.perform(get("/api/audit-logs").header("Authorization", auth)
                         .param("start", "2026-10-01").param("end", "2026-10-31")
                         .param("success", "false").param("page", "0").param("size", "20"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].success").value(false));
 
+        // 列表过滤后 total=1，但 52 周固定窗口仍为 total=2；两者不混用。
         mvc.perform(get("/api/audit-logs/stats").header("Authorization", auth))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(2));
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.days[359].failed").value(1))
+                .andExpect(jsonPath("$.data.days[359].total").value(1));
+    }
+
+    @Test void statsFailureIsNotZeroFilled() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        fixtureUsers.add(admin.id());
+        doThrow(new IllegalStateException("aggregate down"))
+                .when(repository).countDailyByBusinessDate(any(), any(), any());
+        try {
+            mvc.perform(get("/api/audit-logs/stats")
+                            .header("Authorization", users.authorization(admin)))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
+                    .andExpect(jsonPath("$.data").isEmpty())
+                    .andExpect(jsonPath("$.data.total").doesNotExist())
+                    .andExpect(jsonPath("$.data.days").doesNotExist());
+        } finally {
+            doCallRealMethod().when(repository)
+                    .countDailyByBusinessDate(any(), any(), any());
+        }
     }
 
     @Test void statsRequiresAdminAndHidesTotals() throws Exception {

@@ -33,8 +33,11 @@ public final class AuditDetails {
     /** 内容摘要键使用更短的 80 字符上限；正文不得以通用长值形式落表。 */
     public static final int MAX_SUMMARY_LENGTH = 80;
 
-    private static final Pattern ID_CARD = Pattern.compile("\\d{17}[0-9Xx]");
-    private static final Pattern MOBILE = Pattern.compile("(?<!\\d)1[3-9]\\d{9}(?!\\d)");
+    // 允许常见分组空格/短横线：6-8-4 的 18 位证件；国家码 + 空格/短横线的手机号。
+    private static final Pattern ID_CARD = Pattern.compile(
+            "(?<!\\d)\\d{6}[\\s-]?\\d{8}[\\s-]?\\d{3}[\\dXx](?!\\d)");
+    private static final Pattern MOBILE = Pattern.compile(
+            "(?<!\\d)(?:\\+?86[\\s-]?)?1[3-9](?:[\\s-]?\\d){9}(?!\\d)");
     private static final Pattern EMAIL = Pattern.compile(
             "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final String MASK = "[已脱敏]";

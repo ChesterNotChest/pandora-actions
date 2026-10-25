@@ -90,8 +90,21 @@ public class JournalWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public JournalView save(PermissionEvaluator.UserFact actor, long creatorId,
                             LocalDate date, String content, List<Long> initialTagIds) {
-        boolean[] existingFlag = {false};
-        Long[] targetId = {null};
+        return saveInternal(actor, creatorId, date, content, initialTagIds, null);
+    }
+
+    /**
+     * 共用写入实现。
+     *
+     * <p>{@code knownExistingId} 只由 {@link #rewrite} 传入：那里已经按 id 读取过现有
+     * 日志，失败审计需要沿用它的 UPDATE 意图和真实目标 id，但不能为了审计再查一次
+     * 敏感正文。日更/首次补写入口传 null，首次缺失仍按 CREATE/BACKFILL 记录。
+     */
+    private JournalView saveInternal(PermissionEvaluator.UserFact actor, long creatorId,
+                                     LocalDate date, String content, List<Long> initialTagIds,
+                                     Long knownExistingId) {
+        boolean[] existingFlag = {knownExistingId != null};
+        Long[] targetId = {knownExistingId};
         try {
             validate(content, date);
             PermissionEvaluator.UserFact creator = users.find(creatorId)
@@ -138,7 +151,9 @@ public class JournalWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public JournalView rewrite(PermissionEvaluator.UserFact actor, long id, String content) {
         Journal existing = journals.find(id).orElseThrow(BusinessException::notFound);
-        return save(actor, existing.getCreatorId(), existing.getDate(), content, null);
+        // 已按 id 读到现有行：把它作为失败审计的 UPDATE 身份传入，不再查第二遍正文。
+        return saveInternal(actor, existing.getCreatorId(), existing.getDate(), content, null,
+                existing.getId());
     }
 
     private JournalView update(PermissionEvaluator.UserFact actor, Journal journal,
