@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 
+import '../../annotations/annotation_repository.dart';
 import '../domain/journal_day.dart';
 import '../domain/journal_draft.dart';
 import '../domain/journal_draft_store.dart';
@@ -40,6 +41,12 @@ enum JournalSubmitStatus {
 
   /// 服务端拒绝本次原文（字段级文字如实反馈，草稿保留）。
   validationFailed,
+
+  /// 补写缺失历史日志前需要用户明确确认；本次未发起写入。
+  confirmationRequired,
+
+  /// 补写时服务端已有该日期日志；页面已改为读取先成功的原文。
+  conflict,
 
   /// 已跨业务日界，未发起写入。
   dayRolledOver,
@@ -113,17 +120,24 @@ class JournalEditorController extends ChangeNotifier {
     this.draftStore,
     this.draftScopeKey = 'anonymous',
     this.targetDate,
-  }) : businessTime = businessTime ?? BusinessTime.fromEnvironment();
+  }) : businessTime = businessTime ?? BusinessTime.fromEnvironment(),
+       _activeTargetDate = targetDate;
 
   /// 日志读写端口（页面注入；测试用替身，生产未连接时显式失败）。
   final JournalRepository repository;
 
   /// 补写页固定的业务日期；主页面省略时使用今天。
   final DateTime? targetDate;
-  DateTime get _loadDate => targetDate ?? currentBusinessDate;
-  Future<JournalEntry?> _loadJournal() => targetDate == null
+
+  /// 当前会话实际绑定的目标日；今天页「载入今天」后会清空。
+  DateTime? _activeTargetDate;
+
+  DateTime get _loadDate => _activeTargetDate ?? currentBusinessDate;
+  Future<JournalEntry?> _loadJournal() => _activeTargetDate == null
       ? repository.loadTodayJournal()
-      : (repository as JournalDateRepository).loadJournalForDate(targetDate!);
+      : (repository as JournalDateRepository).loadJournalForDate(
+          _activeTargetDate!,
+        );
 
   /// 业务日时钟（UTC 瞬时来源）。
   final JournalClock clock;
@@ -140,6 +154,14 @@ class JournalEditorController extends ChangeNotifier {
   JournalEditorPhase _phase = JournalEditorPhase.loading;
   JournalEntry? _existingEntry;
   JournalDraft _draft = JournalDraft.empty;
+
+  /// 创建表单选择的初始标签；仅首次创建时随日志原子提交。
+  List<TagLabel> _initialTags = const <TagLabel>[];
+
+  /// 本页打开时目标日是否就是当时的业务今天。
+  ///
+  /// 今天编辑器跨日后不得静默降级成补写；历史补写页则按新的窗口复核。
+  bool _openedAsToday = true;
 
   /// 当前编辑业务日最近一次成功读取或保存的正文与引用。
   ///
@@ -168,11 +190,45 @@ class JournalEditorController extends ChangeNotifier {
   /// 今天是否已有日志（据此决定「保存修改」而不是新建第二条）。
   bool get hasExistingEntry => _existingEntry != null;
 
+  /// 本页是否按「今天编辑器」打开。
+  ///
+  /// 今天页跨日后仍为 true：保存必须被拒绝并提示载入今天，不能被悄悄当成
+  /// 历史补写。按指定历史日期打开的页面为 false。
+  bool get openedAsToday => _openedAsToday;
+
+  /// 当前是否在编辑历史日期的已有日志（只读）。
+  bool get isReadOnly => !_openedAsToday && hasExistingEntry;
+
+  /// 当前是否是历史缺失日期的补写表单。
+  bool get isBackfill => !_openedAsToday && !hasExistingEntry;
+
+  /// 补写表单是否仍处于 D-1/D-2 窗口。
+  bool get canBackfill =>
+      isBackfill &&
+      JournalBusinessDay.canBackfill(openBusinessDate, currentBusinessDate);
+
+  /// 创建表单是否允许选择初始标签（只有确实会创建时才出现）。
+  bool get canChooseInitialTags =>
+      _phase == JournalEditorPhase.ready &&
+      !_submitting &&
+      !hasExistingEntry &&
+      !isReadOnly &&
+      !hasDayRolledOver &&
+      (openedAsToday || canBackfill);
+
+  /// 当前选择的初始标签（按首次选择顺序去重）。
+  List<TagLabel> get initialTags => _initialTags;
+
   /// 当前草稿。
   JournalDraft get draft => _draft;
 
   /// 是否存在未保存修改（由内容推导：改回原样即视为已保存状态）。
-  bool get isDirty => !_draft.hasSameContent(_baseline);
+  ///
+  /// 创建表单新选的初始标签也是尚未提交的修改；已有日志的更新不提供该入口，
+  /// 因此不会把旧标签误当成 dirty。
+  bool get isDirty =>
+      !_draft.hasSameContent(_baseline) ||
+      (!hasExistingEntry && _initialTags.isNotEmpty);
 
   /// 字段级错误文字（保存校验失败时就地显示）。
   Map<JournalField, String> get fieldErrors => _fieldErrors;
@@ -203,22 +259,32 @@ class JournalEditorController extends ChangeNotifier {
   DateTime get currentBusinessDate =>
       JournalBusinessDay.businessDateOf(clock.now(), time: businessTime);
 
-  /// 是否已跨业务日界。
-  bool get hasDayRolledOver =>
-      _phase == JournalEditorPhase.dayRolledOver ||
-      (targetDate == null
-          ? !JournalBusinessDay.isSameDay(openBusinessDate, currentBusinessDate)
-          : !JournalBusinessDay.isEditable(
-              openBusinessDate,
-              currentBusinessDate,
-            ));
+  /// 是否已跨业务日界（或历史日期已离开补写窗口）。
+  ///
+  /// 今天页跨日后永远视为已跨日，即使目标日刚好进入 D-1/D-2 也不降级为补写；
+  /// 历史补写页只有目标日仍处于 D-2 至 D 且缺失时才继续允许。
+  bool get hasDayRolledOver {
+    if (_phase == JournalEditorPhase.dayRolledOver) return true;
+    if (_openedAsToday) {
+      return !JournalBusinessDay.isSameDay(
+        openBusinessDate,
+        currentBusinessDate,
+      );
+    }
+    if (isReadOnly) return false;
+    return !JournalBusinessDay.canBackfill(
+      openBusinessDate,
+      currentBusinessDate,
+    );
+  }
 
-  /// 是否可以提交：只有真实改动可保存；跨日、加载中、提交中都不允许。
+  /// 是否可以提交：只有真实改动可保存；跨日、只读、加载中、提交中都不允许。
   ///
   /// 只改变草稿再改回原文时 [isDirty] 会回到 false，保存按钮随之禁用。
   bool get canSubmit =>
       _phase == JournalEditorPhase.ready &&
       !_submitting &&
+      !isReadOnly &&
       isDirty &&
       !hasDayRolledOver;
 
@@ -236,7 +302,11 @@ class JournalEditorController extends ChangeNotifier {
   ///
   /// 页面已不再暴露独立的“整篇重写”动作；正文改写通过编辑正文后保存完成。
   bool get canRewrite =>
-      _phase == JournalEditorPhase.ready && !_submitting && hasExistingEntry;
+      _phase == JournalEditorPhase.ready &&
+      !_submitting &&
+      hasExistingEntry &&
+      !isReadOnly &&
+      openedAsToday;
 
   /// 主按钮文案：今天已有日志是「保存修改」，否则是「保存日志」。
   String get submitLabel => hasExistingEntry ? '保存修改' : '保存日志';
@@ -328,11 +398,35 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
   }
 
-  /// 已有历史日志保留原引用，补写新日志时允许选择引用。
-  bool get canEditReferences =>
-      targetDate == null ||
-      !hasExistingEntry ||
-      JournalBusinessDay.isSameDay(openBusinessDate, currentBusinessDate);
+  /// 以选择结果整体替换初始标签（按首次出现去重，保持选择顺序）。
+  ///
+  /// 只影响本机待提交草稿，不创建/改名/改色/删除任何标签定义。
+  void setInitialTags(List<TagLabel> tags) {
+    if (!canChooseInitialTags) return;
+    final List<TagLabel> deduped = <TagLabel>[];
+    final Set<int> seen = <int>{};
+    for (final TagLabel tag in tags) {
+      if (seen.add(tag.id)) deduped.add(tag);
+    }
+    if (listEquals(deduped, _initialTags)) return;
+    _initialTags = List<TagLabel>.unmodifiable(deduped);
+    _clearFieldError(JournalField.initialTags);
+    _statusMessage = null;
+    _safeNotify();
+  }
+
+  /// 移除一个尚未提交的初始标签。
+  void removeInitialTag(int tagId) {
+    if (!canChooseInitialTags) return;
+    if (!_initialTags.any((TagLabel tag) => tag.id == tagId)) return;
+    _initialTags = List<TagLabel>.unmodifiable(
+      _initialTags.where((TagLabel tag) => tag.id != tagId),
+    );
+    _safeNotify();
+  }
+
+  /// 历史已有日志保留原引用；补写新日志与今天日志允许选择引用。
+  bool get canEditReferences => !isReadOnly;
 
   /// 以选择结果整体替换引用任务（去重，保持选择顺序）。
   void setReferences(List<JournalTaskRef> references) {
@@ -392,8 +486,11 @@ class JournalEditorController extends ChangeNotifier {
     return true;
   }
 
-  /// 保存当天日志（新建或更新同一条）。
-  Future<JournalSubmitOutcome> submit() async {
+  /// 保存日志（今天新建/更新，或已确认的 D-1/D-2 首次补写）。
+  ///
+  /// [backfillConfirmed] 只由页面在用户确认“补写成功后不可再编辑”后传入；
+  /// 服务端从不接收该确认，它只是客户端交互门。
+  Future<JournalSubmitOutcome> submit({bool backfillConfirmed = false}) async {
     if (_submitting) {
       return const JournalSubmitOutcome(
         JournalSubmitStatus.ignored,
@@ -403,7 +500,13 @@ class JournalEditorController extends ChangeNotifier {
     if (_phase != JournalEditorPhase.ready) {
       return const JournalSubmitOutcome(
         JournalSubmitStatus.ignored,
-        message: '当前状态不可保存，请先读取当天日志。',
+        message: '当前状态不可保存，请先读取日志。',
+      );
+    }
+    if (isReadOnly) {
+      return const JournalSubmitOutcome(
+        JournalSubmitStatus.ignored,
+        message: '该日期已有日志，只能阅读。',
       );
     }
     _restoreHistoricalReferences();
@@ -418,19 +521,37 @@ class JournalEditorController extends ChangeNotifier {
     // 前端不替服务端规定正文是否必填；任何输入（含空白）都原样提交。
     // 字段级拒绝由 _applySubmitFailure 如实反馈并保留草稿。
     final DateTime today = currentBusinessDate;
-    if (targetDate == null
-        ? !JournalBusinessDay.isSameDay(openBusinessDate, today)
-        : !JournalBusinessDay.isEditable(openBusinessDate, today)) {
-      _phase = JournalEditorPhase.dayRolledOver;
-      _statusMessage = targetDate == null
-          ? '已跨过当天零点：当前编辑的仍是上一天的内容，这次保存会被拒绝。请载入今天后重新填写。'
-          : '该日期已超出近三天的补写范围，输入内容已保留。';
-      _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
-      _safeNotify();
-      return JournalSubmitOutcome(
-        JournalSubmitStatus.dayRolledOver,
-        message: _statusMessage,
-      );
+    if (_openedAsToday) {
+      if (!JournalBusinessDay.isSameDay(openBusinessDate, today)) {
+        _phase = JournalEditorPhase.dayRolledOver;
+        _statusMessage = '已跨过当天零点：当前编辑的仍是上一天的内容，这次保存会被拒绝。请载入今天后重新填写。';
+        _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
+        _safeNotify();
+        return JournalSubmitOutcome(
+          JournalSubmitStatus.dayRolledOver,
+          message: _statusMessage,
+        );
+      }
+    } else {
+      if (!JournalBusinessDay.canBackfill(openBusinessDate, today)) {
+        _phase = JournalEditorPhase.dayRolledOver;
+        _statusMessage = '该日期已超出补写范围（仅限昨天、前天），输入内容已保留。';
+        _lastSubmitStatus = JournalSubmitStatus.dayRolledOver;
+        _safeNotify();
+        return JournalSubmitOutcome(
+          JournalSubmitStatus.dayRolledOver,
+          message: _statusMessage,
+        );
+      }
+      if (!backfillConfirmed) {
+        _lastSubmitStatus = JournalSubmitStatus.confirmationRequired;
+        _statusMessage = '补写成功后不可再编辑，请先确认。';
+        _safeNotify();
+        return JournalSubmitOutcome(
+          JournalSubmitStatus.confirmationRequired,
+          message: _statusMessage,
+        );
+      }
     }
 
     // 保存请求期间不锁输入：捕获提交瞬间的不可变快照，返回后只把它当作
@@ -439,6 +560,11 @@ class JournalEditorController extends ChangeNotifier {
       body: _draft.body,
       references: List<JournalTaskRef>.unmodifiable(_draft.references),
     );
+    final List<int>? submittedInitialTagIds = hasExistingEntry
+        ? null
+        : _initialTags.isEmpty
+        ? null
+        : _initialTags.map((TagLabel tag) => tag.id).toList(growable: false);
 
     _submitting = true;
     _fieldErrors = const <JournalField, String>{};
@@ -447,11 +573,15 @@ class JournalEditorController extends ChangeNotifier {
     _safeNotify();
 
     try {
-      final JournalSaveResult result = targetDate == null
-          ? await repository.saveTodayJournal(submittedDraft)
+      final JournalSaveResult result = _activeTargetDate == null
+          ? await repository.saveTodayJournal(
+              submittedDraft,
+              initialTagIds: submittedInitialTagIds,
+            )
           : await (repository as JournalDateRepository).saveJournalForDate(
               openBusinessDate,
               submittedDraft,
+              initialTagIds: submittedInitialTagIds,
             );
       if (_disposed) {
         return const JournalSubmitOutcome(
@@ -460,11 +590,13 @@ class JournalEditorController extends ChangeNotifier {
         );
       }
       final bool editedDuringSubmit = !_draft.hasSameContent(submittedDraft);
+      final bool backfillJustSaved = !_openedAsToday;
       _existingEntry = result.entry;
       _baseline = _freezeDraft(result.entry.toDraft());
       _openBusinessDate = result.entry.businessDate;
       _phase = JournalEditorPhase.ready;
       _failureMessage = null;
+      _initialTags = const <TagLabel>[];
       if (!editedDuringSubmit) {
         _draft = result.entry.toDraft();
         _clearStoredDraft(result.entry.businessDate);
@@ -474,7 +606,11 @@ class JournalEditorController extends ChangeNotifier {
         _persistDraft();
       }
       _applyReportState(result.entry);
-      _statusMessage = editedDuringSubmit ? '本次保存已生效，但仍有未保存修改。' : '日志已保存。';
+      _statusMessage = editedDuringSubmit
+          ? '本次保存已生效，但仍有未保存修改。'
+          : backfillJustSaved
+          ? '补写成功，已保存且不可再编辑。'
+          : '日志已保存。';
       if (result.reportGenerating) {
         _lastSubmitStatus = JournalSubmitStatus.reportGenerating;
         _reportMessage =
@@ -501,6 +637,18 @@ class JournalEditorController extends ChangeNotifier {
           message: failure.message,
         );
       }
+      if (failure.kind == JournalFailureKind.dayChanged &&
+          !_openedAsToday &&
+          !hasExistingEntry) {
+        // 并发补写：服务端已有先成功的日志。读取先成功原文并立即只读，
+        // 绝不让本页正文/引用/初始标签覆盖它。
+        await _reloadAfterBackfillConflict(failure);
+        return JournalSubmitOutcome(
+          JournalSubmitStatus.conflict,
+          entry: _existingEntry,
+          message: _statusMessage,
+        );
+      }
       return _applySubmitFailure(failure);
     } catch (error) {
       if (_disposed) {
@@ -521,6 +669,44 @@ class JournalEditorController extends ChangeNotifier {
     }
   }
 
+  /// 补写冲突后读取先成功的日志；失败时保留本页草稿并如实提示。
+  Future<void> _reloadAfterBackfillConflict(JournalFailure conflict) async {
+    final int epoch = ++_readEpoch;
+    try {
+      final JournalEntry? entry = await _loadJournal();
+      if (_disposed || epoch != _readEpoch) return;
+      if (entry == null) {
+        _statusMessage = '该日期已有日志，但重新读取未返回内容，请重试。';
+        _lastSubmitStatus = JournalSubmitStatus.conflict;
+        _safeNotify();
+        return;
+      }
+      _existingEntry = entry;
+      _draft = entry.toDraft();
+      _baseline = _freezeDraft(entry.toDraft());
+      _openBusinessDate = entry.businessDate;
+      _initialTags = const <TagLabel>[];
+      _fieldErrors = const <JournalField, String>{};
+      _phase = JournalEditorPhase.ready;
+      _failureMessage = null;
+      _statusMessage = '该日期已有先保存的日志，已载入先成功的原文并转为只读。';
+      _lastSubmitStatus = JournalSubmitStatus.conflict;
+      _clearStoredDraft(entry.businessDate);
+      _applyReportState(entry);
+      _safeNotify();
+    } on JournalFailure catch (failure) {
+      if (_disposed || epoch != _readEpoch) return;
+      _statusMessage = '该日期已有日志；读取先成功原文失败：${failure.message}';
+      _lastSubmitStatus = JournalSubmitStatus.conflict;
+      _safeNotify();
+    } catch (error) {
+      if (_disposed || epoch != _readEpoch) return;
+      _statusMessage = '该日期已有日志；读取先成功原文失败：${journalErrorMessage(error)}';
+      _lastSubmitStatus = JournalSubmitStatus.conflict;
+      _safeNotify();
+    }
+  }
+
   /// 跨日后的恢复入口：按新的业务日重新读取。
   ///
   /// 调用方必须先向用户确认：上一个业务日的未保存内容无法保存（服务端按写入时的
@@ -531,6 +717,9 @@ class JournalEditorController extends ChangeNotifier {
     _draft = JournalDraft.empty;
     _baseline = JournalDraft.empty;
     _existingEntry = null;
+    _initialTags = const <TagLabel>[];
+    _activeTargetDate = null;
+    _openedAsToday = true;
     _fieldErrors = const <JournalField, String>{};
     _statusMessage = null;
     _reportMessage = null;
@@ -570,6 +759,14 @@ class JournalEditorController extends ChangeNotifier {
   void _applyLoadedEntry(JournalEntry? entry) {
     final bool keepDraft = isDirty;
     final DateTime today = _loadDate;
+    // 「打开时是不是今天」只在首次读取时确定：指定今天日期的编辑页仍是今天
+    // 编辑器，跨日后必须拒绝而不是静默转为补写；指定 D-1/D-2 的编辑页仍按
+    // 补写窗口复核。
+    if (_openBusinessDate == null) {
+      _openedAsToday =
+          _activeTargetDate == null ||
+          JournalBusinessDay.isSameDay(_activeTargetDate!, currentBusinessDate);
+    }
     final DateTime? openDay = _openBusinessDate;
     final bool openDayRolledOver =
         openDay != null && !JournalBusinessDay.isSameDay(openDay, today);
@@ -592,6 +789,10 @@ class JournalEditorController extends ChangeNotifier {
     // 本机草稿只能由显式 startNewBusinessDay 读取，不能借刷新隐式带回。
     final JournalDraft? stored = openDayRolledOver ? null : _readStoredDraft();
     _existingEntry = entry;
+    if (entry != null) {
+      // 已存在日志没有“初始标签”创建入口；普通标签由既有标签区按当天规则处理。
+      _initialTags = const <TagLabel>[];
+    }
     if (stored != null && !stored.hasSameContent(serverDraft)) {
       // 本机还有未保存草稿（页面可能刚被路由销毁重建）：恢复它而不是丢弃，
       // 让「从历史列表返回保留草稿」成立，并如实说明它尚未保存到服务端。

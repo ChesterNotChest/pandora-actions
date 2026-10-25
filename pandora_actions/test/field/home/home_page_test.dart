@@ -459,6 +459,38 @@ void main() {
       expect(branch, FieldBranch.journal);
     });
 
+    testWidgets('todaySummaryOpensFullTextWithTodayOnlyEdit', (
+      WidgetTester tester,
+    ) async {
+      final List<String> openedJournals = <String>[];
+      final FakeHomeRepository repo = FakeHomeRepository()
+        ..journals = <HomeJournalSummary>[
+          sampleJournal('today', DateTime(2026, 9, 20)),
+          sampleJournal('yesterday', DateTime(2026, 9, 19)),
+        ];
+      await tester.pumpWidget(
+        host(repo, actions: _spy(journals: openedJournals)),
+      );
+      await _flush(tester);
+
+      expect(find.text('today 的日志原文'), findsOneWidget);
+      expect(find.text('yesterday 的日志原文'), findsNothing);
+      await tester.tap(find.text('today 的日志原文'));
+      await tester.pump();
+      expect(openedJournals, <String>['today']);
+      // 首页本身没有编辑入口；今天全文的编辑资格由全文页按日期决定。
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('missingTodayJournalShowsFriendlyEmptyWithoutRetry', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(host(FakeHomeRepository()));
+      await _flush(tester);
+      expect(find.text('今天还没有写日志'), findsOneWidget);
+      expect(find.text('重新读取'), findsNothing);
+    });
+
     testWidgets('右下只展示今天的一条日志，历史不入格', (WidgetTester tester) async {
       final List<String> openedJournals = <String>[];
       final FakeHomeRepository repo = FakeHomeRepository()

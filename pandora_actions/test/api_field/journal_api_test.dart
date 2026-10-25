@@ -8,6 +8,7 @@ import 'package:pandora_actions/field/features/journal/api/journal_content_codec
 import 'package:pandora_actions/field/features/journal/domain/journal_draft.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.dart';
 
 import 'support.dart';
@@ -484,5 +485,102 @@ void main() {
     expect(page.items.first.tags.single.hex, '#112233');
     expect(page.items.last.tags, isEmpty);
     expect(harness.requests, hasLength(1));
+  });
+
+  test('targetMonthUsesCreatorIdAndPropagates403', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/journals');
+      expect(request.url.queryParameters['creatorId'], '77');
+      expect(request.url.queryParameters['start'], '2026-10-01');
+      expect(request.url.queryParameters['end'], '2026-10-31');
+      expect(request.url.queryParameters['page'], '0');
+      expect(request.url.queryParameters['size'], '100');
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[
+          <String, Object?>{
+            'id': 501,
+            'creatorId': 77,
+            'date': '2026-10-22',
+            'content': '目标人员日志',
+          },
+        ],
+        'page': 0,
+        'size': 100,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final JournalApiRepository repository = JournalApiRepository(
+      api,
+      clock: fixedClock,
+    );
+
+    final List<JournalSummary> rows = await repository
+        .loadJournalMonthForPerson(DateTime.utc(2026, 10), '77');
+    expect(rows.single.id, '501');
+    expect(rows.single.businessDate, DateTime.utc(2026, 10, 22));
+    expect(harness.requests.single.url.queryParameters['creatorId'], '77');
+
+    // 服务端拒绝原样映射为权限失败；不得回退读本人。
+    final denied = FieldApiTestHarness(
+      (http.Request request) async =>
+          errorResponse(403, code: 'FORBIDDEN', message: '无权查看该员工日志'),
+    );
+    final deniedApi = await denied.build();
+    addTearDown(denied.dispose);
+    await expectLater(
+      JournalApiRepository(
+        deniedApi,
+        clock: fixedClock,
+      ).loadJournalMonthForPerson(DateTime.utc(2026, 10), '77'),
+      throwsA(
+        isA<JournalFailure>().having(
+          (JournalFailure failure) => failure.kind,
+          'kind',
+          JournalFailureKind.permissionDenied,
+        ),
+      ),
+    );
+    expect(
+      denied.requests.single.url.queryParameters['creatorId'],
+      '77',
+      reason: '403 请求也只能带目标 creatorId，不能回退成本人',
+    );
+  });
+
+  test('initialTagIds 只随一次创建请求原子提交，更新请求不携带', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/journals/daily');
+      final Map<String, dynamic> body =
+          jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['creatorId'], 42);
+      expect(body['date'], '2026-10-18');
+      expect(body['initialTagIds'], <int>[7, 9, 7]);
+      return jsonResponse(<String, Object?>{
+        'saved': true,
+        'journal': <String, Object?>{
+          'id': 92,
+          'creatorId': 42,
+          'date': body['date'],
+          'content': body['content'],
+        },
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final JournalApiRepository repository = JournalApiRepository(
+      api,
+      clock: fixedClock,
+    );
+
+    final JournalSaveResult result = await repository.saveTodayJournal(
+      const JournalDraft(body: '带初始标签'),
+      initialTagIds: <int>[7, 9, 7],
+    );
+    expect(result.entry.id, '92');
+    expect(harness.requests, hasLength(1), reason: '不得先存日志再调普通标签接口');
   });
 }

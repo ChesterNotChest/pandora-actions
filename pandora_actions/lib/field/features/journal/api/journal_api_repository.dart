@@ -5,6 +5,7 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
+import '../../../api/field_api_raw.dart';
 import '../domain/journal_draft.dart';
 import '../domain/journal_entry.dart';
 import '../domain/journal_failure.dart';
@@ -30,7 +31,8 @@ class JournalApiRepository
         JournalRepository,
         JournalRewriteRepository,
         JournalDateRepository,
-        JournalMonthRepository {
+        JournalMonthRepository,
+        JournalMonthForPersonRepository {
   JournalApiRepository(
     this.api, {
     DateTime Function()? clock,
@@ -56,10 +58,32 @@ class JournalApiRepository
   Future<JournalEntry?> loadTodayJournal() => loadJournalForDate(_today);
 
   @override
-  Future<List<JournalSummary>> loadJournalMonth(DateTime month) async {
+  Future<List<JournalSummary>> loadJournalMonth(DateTime month) =>
+      _loadMonth(month, creatorId: _creatorId, developerLabel: '本人日志月历');
+
+  /// 目标人员日志月历：显式使用目标 `creatorId`，绝不回退到本人。
+  @override
+  Future<List<JournalSummary>> loadJournalMonthForPerson(
+    DateTime month,
+    String creatorId,
+  ) async {
+    final int? id = int.tryParse(creatorId);
+    if (id == null || id <= 0) {
+      throw AppFailure.malformedResponse(
+        developerDetail: '目标人员 id 不是正整数，不能读取日志月历。',
+      );
+    }
+    return _loadMonth(month, creatorId: id, developerLabel: '目标人员日志月历');
+  }
+
+  Future<List<JournalSummary>> _loadMonth(
+    DateTime month, {
+    required int creatorId,
+    required String developerLabel,
+  }) async {
     try {
       final result = await _page(
-        creatorId: _creatorId,
+        creatorId: creatorId,
         start: time.dateToApi(DateTime.utc(month.year, month.month)),
         end: time.dateToApi(DateTime.utc(month.year, month.month + 1, 0)),
         page: 0,
@@ -67,7 +91,9 @@ class JournalApiRepository
       );
       // 每人每天至多一条，整月最多 31 条；不可静默丢弃异常分页结果。
       if (!FieldApiMapping.lastOf(result.last, 'journals.month.last')) {
-        throw AppFailure.malformedResponse(developerDetail: '本人日志月历响应超过单月容量。');
+        throw AppFailure.malformedResponse(
+          developerDetail: '$developerLabel响应超过单月容量。',
+        );
       }
       return [
         for (final item in result.items ?? <gen.JournalView>[]) _summary(item),
@@ -193,25 +219,41 @@ class JournalApiRepository
   }
 
   @override
-  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) =>
-      saveJournalForDate(_today, draft);
+  Future<JournalSaveResult> saveTodayJournal(
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  }) => saveJournalForDate(_today, draft, initialTagIds: initialTagIds);
 
   @override
   Future<JournalSaveResult> saveJournalForDate(
     DateTime date,
-    JournalDraft draft,
-  ) async {
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  }) async {
     try {
-      final Object? raw = await api.invoke(
-        (client, authorization) => client.apiJournalsDailyPut(
-          authorization: authorization,
-          body: gen.JournalWrite(
-            creatorId: _creatorId,
-            date: date,
-            content: JournalContentCodec.encode(draft),
+      final Object? raw;
+      if (initialTagIds == null || initialTagIds.isEmpty) {
+        // 旧/更新调用省略初始标签：继续使用生成客户端，不携带该字段。
+        raw = await api.invoke(
+          (client, authorization) => client.apiJournalsDailyPut(
+            authorization: authorization,
+            body: gen.JournalWrite(
+              creatorId: _creatorId,
+              date: date,
+              content: JournalContentCodec.encode(draft),
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        // 生成客户端尚未包含 initialTagIds；契约已定，先走共享 invoke 的
+        // 临时真实 PUT，不手改生成文件，也不先存日志再调用普通标签接口。
+        raw = await api.rawPutJson('/api/journals/daily', <String, dynamic>{
+          'creatorId': _creatorId,
+          'date': time.dateToApi(date),
+          'content': JournalContentCodec.encode(draft),
+          'initialTagIds': initialTagIds,
+        });
+      }
       return _saveResult(raw);
     } catch (error) {
       throw _failure(error);
@@ -458,6 +500,8 @@ class JournalApiRepository
         case 'content':
         case 'body':
           fieldMessages[JournalField.body] = entry.value;
+        case 'initialTagIds':
+          fieldMessages[JournalField.initialTags] = entry.value;
       }
     }
     return JournalFailure(

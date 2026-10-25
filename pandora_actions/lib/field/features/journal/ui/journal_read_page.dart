@@ -5,24 +5,25 @@ import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
+import 'package:pandora_actions/field/pages/field_journal_page.dart';
 
 import '../domain/journal_day.dart';
 import '../domain/journal_entry.dart';
-import '../domain/journal_failure.dart';
 import '../domain/journal_repository.dart';
 import '../domain/journal_task_ref.dart';
 import '../journal_navigator.dart';
 import '../journal_repository_scope.dart';
 import '../state/journal_read_controller.dart';
-import 'journal_status_banner.dart';
+import 'journal_read_widgets.dart';
 import '../../annotations/annotation_repository.dart';
 import '../../annotations/annotation_sections.dart';
 
 /// 日志全文（`/journal/history/:id`）。
 ///
-/// 规格「当天编辑与历史阅读分区」：历史列表进入全文、首页日志摘要复用同一视图；
-/// 本人的近三天日志可修改，窗口之外只读。
+/// 历史列表进入全文、首页日志摘要复用同一视图；只有本人的**今天**日志可修改，
+/// D-1/D-2 及更早历史（包括刚补写成功的日志）与他人日志只读。
 /// 返回时回到进入前的来源页面（首页/历史列表），不会覆盖日志编辑区的未保存内容。
 class JournalReadPage extends StatefulWidget {
   const JournalReadPage({
@@ -33,6 +34,7 @@ class JournalReadPage extends StatefulWidget {
     this.clock,
     this.businessTime,
     this.pageTitle,
+    this.annotationRepository,
   });
 
   /// 与 `JournalDetailPage({required String id})` 等价的命名构造。
@@ -44,6 +46,7 @@ class JournalReadPage extends StatefulWidget {
     this.clock,
     this.businessTime,
     this.pageTitle,
+    this.annotationRepository,
   }) : journalId = id;
 
   /// 目标日志标识。
@@ -52,6 +55,9 @@ class JournalReadPage extends StatefulWidget {
 
   /// 日志数据端口；null 时取 [JournalRepositoryScope]，都没有则显式失败。
   final JournalRepository? repository;
+
+  /// 评论/标签附属端口；省略时从运行时数据源解析。
+  final AnnotationRepository? annotationRepository;
 
   /// 导航出口；null 时使用 go_router 真实路由。
   final JournalNavigator? navigator;
@@ -73,16 +79,28 @@ class _JournalReadPageState extends State<JournalReadPage> {
   late final BusinessTime _businessTime =
       widget.businessTime ?? BusinessTime.fromEnvironment();
 
+  DateTime get _today =>
+      JournalBusinessDay.businessDateOf(_clock.now(), time: _businessTime);
+
+  /// 只有本人且目标业务日为今天才显示正文/普通标签编辑入口。
+  ///
+  /// 历史日志（包括刚补写成功的日志）与他人的日志只读；评论仍按查看资格。
+  bool _canEditEntry(JournalEntry entry) =>
+      entry.isOwn &&
+      JournalBusinessDay.isToday(entry.businessDate, _today) &&
+      _repository is JournalDateRepository;
+
+  AnnotationRepository? get _annotations =>
+      widget.annotationRepository ??
+      FieldPageDependencies.of(context).dataSources?.annotationRepository;
+
   JournalRepository? _repository;
   JournalReadController? _read;
   String? _journalId;
-  bool _editing = false;
-  bool _saving = false;
-  String? _editMessage;
-  final TextEditingController _worked = TextEditingController();
   bool _visible = true;
   bool _started = false;
   bool _needsReload = false;
+  bool _openingEditor = false;
 
   @override
   void didChangeDependencies() {
@@ -126,7 +144,6 @@ class _JournalReadPageState extends State<JournalReadPage> {
   @override
   void dispose() {
     _read?.dispose();
-    _worked.dispose();
     super.dispose();
   }
 
@@ -148,9 +165,7 @@ class _JournalReadPageState extends State<JournalReadPage> {
             onBack: () => _navigator.back(context),
           ),
           isVisible: _visible,
-          onRefresh: () async {
-            if (!_editing) await read.refresh();
-          },
+          onRefresh: () => read.refresh(),
           child: _buildBody(context, read),
         );
       },
@@ -190,50 +205,37 @@ class _JournalReadPageState extends State<JournalReadPage> {
     }
   }
 
-  Future<void> _save(JournalEntry entry) async {
-    if (_saving) return;
-    if (!JournalBusinessDay.isEditable(
-      entry.businessDate,
-      JournalBusinessDay.businessDateOf(
-        _clock.now(),
-        time: widget.businessTime,
-      ),
-    )) {
-      setState(() {
-        _editMessage = '该日志已超出近三天的修改范围，输入内容已保留。';
-      });
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _editMessage = null;
-    });
+  /// 从全文进入**同一个完整按日编辑页**（与日志入口直接进入的旧编辑器一致）。
+  ///
+  /// 全文页不再内联编辑卡片；编辑/补写、初始标签、草稿、保存和确认都不变。
+  Future<void> _openEditor(JournalEntry entry) async {
+    if (_openingEditor || !_canEditEntry(entry)) return;
+    final JournalRepository? repository = _repository;
+    if (repository is! JournalDateRepository) return;
+    _openingEditor = true;
+    final FieldPageDependencies dependencies = FieldPageDependencies.of(
+      context,
+    );
     try {
-      final JournalSaveResult result =
-          await (_repository as JournalRewriteRepository).rewriteJournal(
-            entry.id,
-            entry.toDraft().copyWith(body: _worked.text),
-          );
-      if (!mounted) return;
-      setState(() {
-        _editing = false;
-        _editMessage = result.reportFailed
-            ? '日志已保存；${result.reportMessage ?? "AI 报告暂时无法生成。"}'
-            : '日志已保存。';
-      });
-      await _read!.refresh();
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _editMessage = error is JournalFailure ? error.message : '保存失败，请重试。';
-      });
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute(
+          builder: (_) => FieldPageDependenciesScope(
+            dependencies: dependencies,
+            child: JournalEditorPage(
+              repository: repository,
+              navigator: _navigator,
+              clock: _clock,
+              businessTime: _businessTime,
+              businessDate: entry.businessDate,
+              annotationRepository: _annotations,
+            ),
+          ),
+        ),
+      );
     } finally {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-        });
-      }
+      _openingEditor = false;
     }
+    if (mounted) await _read?.refresh();
   }
 
   Widget _buildEntry(BuildContext context, JournalEntry entry) {
@@ -241,71 +243,35 @@ class _JournalReadPageState extends State<JournalReadPage> {
       key: const Key('journal-read-body'),
       padding: const EdgeInsets.all(AppSpace.fieldPage),
       children: <Widget>[
-        if (!_editing &&
-            entry.isOwn &&
-            _repository is JournalRewriteRepository &&
-            JournalBusinessDay.isEditable(
-              entry.businessDate,
-              JournalBusinessDay.businessDateOf(
-                _clock.now(),
-                time: widget.businessTime,
-              ),
-            ))
+        if (_canEditEntry(entry))
           TextButton(
-            onPressed: () => setState(() {
-              _worked.text = entry.body;
-              _editing = true;
-              _editMessage = null;
-            }),
+            key: const Key('journal-read-edit-button'),
+            onPressed: _openingEditor ? null : () => _openEditor(entry),
             child: const Text('修改日志'),
           ),
-        if (_editMessage != null)
-          JournalStatusBanner(
-            message: _editMessage!,
-            tone: JournalBannerTone.info,
-          ),
-        if (_editing) ...<Widget>[
-          TextField(
-            controller: _worked,
-            enabled: !_saving,
-            minLines: 3,
-            maxLines: null,
-            decoration: const InputDecoration(labelText: '日志正文'),
-          ),
-          TextButton(
-            onPressed: _saving ? null : () => _save(entry),
-            child: Text(_saving ? '正在保存…' : '保存修改'),
-          ),
-          TextButton(
-            onPressed: _saving
-                ? null
-                : () => setState(() {
-                    _editing = false;
-                    _editMessage = null;
-                  }),
-            child: const Text('取消修改'),
-          ),
-        ] else
-          _ReadBodyCard(body: entry.body),
+        JournalReadBodyCard(body: entry.body),
         if (int.tryParse(entry.id) case final int id) ...<Widget>[
           TargetTagSection(
             key: ValueKey('journal-tags-$id'),
             refreshToken: entry,
             type: AnnotationTarget.journal,
             targetId: id,
+            repository: _annotations,
+            allowEditing: _canEditEntry(entry),
           ),
           CommentSection(
             key: ValueKey('journal-comments-$id'),
             refreshToken: entry,
             type: AnnotationTarget.journal,
             targetId: id,
+            repository: _annotations,
           ),
         ],
         if (entry.references.isNotEmpty) ...<Widget>[
           const SizedBox(height: AppSpace.md),
           const PaperSectionTitle('引用任务'),
           ...entry.references.map(
-            (JournalTaskRef reference) => _ReadReferenceRow(
+            (JournalTaskRef reference) => JournalReadReferenceRow(
               reference: reference,
               onOpenTask: () =>
                   _navigator.openTaskDetail(context, reference.taskId),
@@ -314,78 +280,9 @@ class _JournalReadPageState extends State<JournalReadPage> {
         ],
         if (entry.hasReportFailure) ...<Widget>[
           const SizedBox(height: AppSpace.md),
-          JournalStatusBanner(
-            tone: JournalBannerTone.warning,
-            glyph: PaperGlyph.ai,
-            message:
-                'AI 报告暂时无法生成：'
-                '${entry.reportMessage ?? '未提供失败说明'}。'
-                '日志原文已保存。',
-          ),
+          JournalReadReportBanner(entry: entry),
         ],
       ],
-    );
-  }
-}
-
-class _ReadBodyCard extends StatelessWidget {
-  const _ReadBodyCard({required this.body});
-
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    return PaperCard(
-      key: const Key('journal-read-body-card'),
-      hairline: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text('正文', style: text.dense),
-          const SizedBox(height: AppSpace.xs),
-          ReadOnlyText(
-            // 原文不 trim：空白也是用户输入的一部分；只在字符为空时如实提示。
-            body.isEmpty ? '（正文为空）' : body,
-            style: text.body,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReadReferenceRow extends StatelessWidget {
-  const _ReadReferenceRow({required this.reference, this.onOpenTask});
-
-  final JournalTaskRef reference;
-  final VoidCallback? onOpenTask;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles text = AppTheme.text(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onOpenTask,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: OverflowText(
-                reference.title,
-                style: text.body,
-                semanticsLabel: '引用任务 ${reference.title}',
-              ),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            if (reference.status != null)
-              TaskStatusChip(status: reference.status!)
-            else
-              Text(reference.statusLabel, style: text.dense),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -402,6 +299,7 @@ class JournalDetailPage extends StatelessWidget {
     this.navigator,
     this.clock,
     this.businessTime,
+    this.annotationRepository,
   });
 
   /// 目标日志标识。
@@ -419,6 +317,9 @@ class JournalDetailPage extends StatelessWidget {
   /// 业务时区；省略时读取构建配置。
   final BusinessTime? businessTime;
 
+  /// 评论/标签附属端口。
+  final AnnotationRepository? annotationRepository;
+
   @override
   Widget build(BuildContext context) => JournalReadPage(
     journalId: id,
@@ -426,5 +327,6 @@ class JournalDetailPage extends StatelessWidget {
     navigator: navigator,
     clock: clock,
     businessTime: businessTime,
+    annotationRepository: annotationRepository,
   );
 }

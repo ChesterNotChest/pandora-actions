@@ -7,7 +7,8 @@ import 'journal_task_ref.dart';
 /// 日志只有一份“正文”（后端唯一 `content`）；这里保留一个字段枚举，仅用于
 /// 服务端校验失败时的文字定位与无障碍标签，不参与序列化。
 enum JournalField {
-  body('正文');
+  body('正文'),
+  initialTags('初始标签');
 
   const JournalField(this.label);
 

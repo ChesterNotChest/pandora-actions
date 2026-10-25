@@ -27,7 +27,7 @@ enum JournalReadPhase {
 /// 日志全文控制器。
 ///
 /// 全文同时服务历史列表与首页日志摘要（`frontend--field-home` 复用本视图）。
-/// 本控制器只负责读取；本人近三天日志的修改由页面在读取结果之上经
+/// 本控制器只负责读取；本人今天日志的修改由页面在读取结果之上经
 /// `JournalRewriteRepository` 提交，不把写状态混入读取阶段。
 class JournalReadController extends ChangeNotifier {
   JournalReadController({

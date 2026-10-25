@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_day.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
@@ -49,6 +50,7 @@ JournalEntry sampleEntry({
   List<JournalTaskRef> references = const <JournalTaskRef>[],
   JournalReportState reportState = JournalReportState.notRequested,
   String? reportMessage,
+  bool isOwn = false,
 }) {
   final String resolvedBody = body ?? _legacyTestBody(worked, plan);
   return JournalEntry(
@@ -58,6 +60,7 @@ JournalEntry sampleEntry({
     references: references,
     reportState: reportState,
     reportMessage: reportMessage,
+    isOwn: isOwn,
   );
 }
 
@@ -218,6 +221,7 @@ class FakeJournalRepository
   final List<int> subordinateOffsets = <int>[];
   final List<int> taskOffsets = <int>[];
   final List<JournalDraft> savedDrafts = <JournalDraft>[];
+  final List<List<int>?> savedInitialTagIds = <List<int>?>[];
 
   int _sequence = 0;
 
@@ -276,10 +280,11 @@ class FakeJournalRepository
   @override
   Future<JournalSaveResult> saveJournalForDate(
     DateTime date,
-    JournalDraft draft,
-  ) {
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  }) {
     businessDate = date;
-    return saveTodayJournal(draft);
+    return saveTodayJournal(draft, initialTagIds: initialTagIds);
   }
 
   @override
@@ -374,8 +379,12 @@ class FakeJournalRepository
   }
 
   @override
-  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) async {
+  Future<JournalSaveResult> saveTodayJournal(
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  }) async {
     saveCount++;
+    savedInitialTagIds.add(initialTagIds);
     if (saveGate != null) await saveGate!.future;
     if (saveDelay > Duration.zero) {
       await Future<void>.delayed(saveDelay);
@@ -420,6 +429,74 @@ class FakeJournalRepository
       total: _tasks.length,
     );
   }
+}
+
+/// 初始标签/只读标签区的测试替身。
+///
+/// 只提供服务端目录与既有选择；不创建/改名/改色/删除标签定义。
+class FakeAnnotationRepository implements AnnotationRepository {
+  FakeAnnotationRepository({
+    List<TagLabel>? catalog,
+    bool editable = true,
+    List<TagLabel>? selected,
+  }) : catalog =
+           catalog ??
+           <TagLabel>[
+             const TagLabel(1, '研发', '#AABBCC'),
+             const TagLabel(2, '运营', '#CCBBAA'),
+           ],
+       canEdit = editable,
+       selectedTags = selected ?? <TagLabel>[];
+
+  final List<TagLabel> catalog;
+  final List<TagLabel> selectedTags;
+  bool canEdit;
+  int tagPageCalls = 0;
+
+  @override
+  Future<AnnotationPage<TagLabel>> tags(int page) async {
+    tagPageCalls++;
+    return AnnotationPage<TagLabel>(
+      page == 0 ? catalog : const <TagLabel>[],
+      true,
+    );
+  }
+
+  @override
+  Future<List<TagLabel>> selected(AnnotationTarget type, int id) async =>
+      selectedTags;
+
+  @override
+  Future<bool> editable(AnnotationTarget type, int id) async => canEdit;
+
+  @override
+  Future<List<TagLabel>> mark(
+    AnnotationTarget type,
+    int id,
+    int tag,
+    bool add,
+  ) async => selectedTags;
+
+  @override
+  Future<AnnotationPage<TargetComment>> comments(
+    AnnotationTarget type,
+    int id,
+    int page,
+  ) async => const AnnotationPage<TargetComment>(<TargetComment>[], true);
+
+  @override
+  Future<TargetComment> publish(AnnotationTarget type, int id, String body) =>
+      throw UnsupportedError('测试不发表评论');
+
+  @override
+  Future<void> deleteComment(int id) async {}
+
+  @override
+  Future<TagLabel> saveTag(int? id, String name, String hex) =>
+      throw UnsupportedError('测试不保存标签定义');
+
+  @override
+  Future<void> deleteTag(int id) async {}
 }
 
 /// 记录型导航替身：断言「点了什么、去了哪里」，不搭真实路由。

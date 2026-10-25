@@ -19,6 +19,7 @@ import '../domain/journal_repository.dart';
 import '../journal_draft_scope.dart';
 import '../journal_navigator.dart';
 import '../journal_repository_scope.dart';
+import 'journal_day_marker.dart';
 
 /// 本人日志月历；已写标记只来自服务端已保存摘要。
 class JournalCalendarPage extends StatefulWidget {
@@ -242,7 +243,8 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
       await _load();
       return;
     }
-    if (!JournalBusinessDay.isEditable(date, _today)) {
+    if (!JournalBusinessDay.isToday(date, _today) &&
+        !JournalBusinessDay.canBackfill(date, _today)) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('该日期没有日志，仅可补写今天、昨天和前天。')));
       return;
@@ -476,6 +478,10 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                       );
                       final written = _entries.containsKey(number);
                       final isToday = JournalBusinessDay.isSameDay(date, today);
+                      final canBackfill = JournalBusinessDay.canBackfill(
+                        date,
+                        today,
+                      );
                       final selected =
                           _selected != null &&
                           JournalBusinessDay.isSameDay(date, _selected!);
@@ -487,8 +493,10 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                         child: Tooltip(
                           message: written
                               ? '查看当天日志'
-                              : JournalBusinessDay.isEditable(date, today)
-                              ? '填写当天日志'
+                              : isToday
+                              ? '填写今天的日志'
+                              : canBackfill
+                              ? '补写当天日志（确认后不可再编辑）'
                               : '该日期没有日志',
                           child: InkWell(
                             key: ValueKey('journal-calendar-day-$number'),
@@ -505,29 +513,12 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                                     : null,
                               ),
                               alignment: Alignment.center,
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: written ? colors.mint : null,
-                                  border: isToday
-                                      ? Border.all(
-                                          color: colors.ink,
-                                          width: 1.5,
-                                        )
-                                      : null,
-                                ),
-                                child: Text(
-                                  '$number',
-                                  style: TextStyle(
-                                    color: colors.ink,
-                                    fontWeight: written || isToday
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                  ),
-                                ),
+                              child: JournalDayMarker(
+                                key: ValueKey('journal-day-marker-$number'),
+                                day: date,
+                                hasJournal: written,
+                                isToday: isToday,
+                                diameter: 36,
                               ),
                             ),
                           ),
