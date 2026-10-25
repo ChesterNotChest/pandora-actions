@@ -23,61 +23,39 @@ jobs:
 
   specs:
     name: specs
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
-      - run: npm install --global @fission-ai/openspec@1.14.1
-      - run: python scripts/ci/run_checks.py specs
-      - run: python scripts/ci/run_checks.py infrastructure
+      - name: Verify preinstalled specs toolchain
+        run: |
+          set -eu
+          node --version | grep -Eq '^v22\.'
+          python3 --version
+          openspec --version | grep -q '1.14.1'
+      - run: python3 scripts/ci/run_checks.py specs
+      - run: python3 scripts/ci/run_checks.py infrastructure
 
   backend:
     name: backend
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 20
-    env:
-      PANDORA_MYSQL_TEST: 'true'
-      DB_HOST: 127.0.0.1
-      DB_PORT: '3306'
-      DB_NAME: pandora_test
-      TEST_DB_NAME: pandora_test
-      TEST_MIGRATION_DB_NAME: pandora_test_case_migration
-      DB_USER: root
-      DB_PASSWORD: ''
-    # 仓储查询测试要执行真实 SQL 并读 Flyway 迁移后的表结构，故准备独立测试库；
-    # 库名与 OrganizationSummaryQueryTest 的默认值一致，不复用开发库或契约库。
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: pandora_test
-          MYSQL_ROOT_HOST: '%'
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping --silent"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=24
+    # 仓储查询测试要执行真�?SQL 并读 Flyway 迁移后的表结构，故准备独立测试库�?
+    # 该库由容器内原生 MySQL 提供，库�?账号均以 pandora_test_ 开头，不复用开发库或契约库�?
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-          cache-dependency-path: pandora_server/pom.xml
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
-      - run: python scripts/ci/run_checks.py backend
+      - name: Load isolated runner MySQL settings
+        run: bash scripts/ci/runner_mysql_env.sh backend "$GITHUB_ENV"
+      - name: Reset isolated runner test schemas
+        run: bash scripts/ci/runner_mysql_reset.sh backend
+      - name: Verify isolated runner MySQL grants
+        run: bash scripts/ci/runner_mysql_preflight.sh backend
+      - name: Verify preinstalled backend toolchain
+        run: |
+          set -eu
+          java -version 2>&1 | awk -F'"' '/version/ {print $2}' | grep -Eq '^17\.'
+          python3 --version
+      - run: python3 scripts/ci/run_checks.py backend
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -91,20 +69,17 @@ jobs:
 
   frontend:
     name: frontend
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          flutter-version: '3.47.5'
-          channel: stable
-          cache: true
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
-      - run: python scripts/ci/run_checks.py frontend
-      - run: python scripts/ci/run_checks.py frontend-build
+      - name: Verify preinstalled Flutter toolchain
+        run: |
+          set -eu
+          flutter --version | grep -q 'Flutter 3.47.5'
+          python3 --version
+      - run: python3 scripts/ci/run_checks.py frontend
+      - run: python3 scripts/ci/run_checks.py frontend-build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -117,45 +92,23 @@ jobs:
 
   contract:
     name: contract
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 25
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: pandora_ci
-          MYSQL_ROOT_HOST: '%'
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping --silent"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=24
-    env:
-      CI_DB_HOST: 127.0.0.1
-      CI_DB_PORT: '3306'
-      CI_DB_NAME: pandora_ci
-      CI_DB_USER: root
-      CI_DB_PASSWORD: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-          cache-dependency-path: pandora_server/pom.xml
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          flutter-version: '3.47.5'
-          channel: stable
-          cache: true
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
-      - run: python scripts/ci/run_checks.py contract
+      - name: Load isolated runner MySQL settings
+        run: bash scripts/ci/runner_mysql_env.sh contract "$GITHUB_ENV"
+      - name: Reset isolated runner contract schema
+        run: bash scripts/ci/runner_mysql_reset.sh contract
+      - name: Verify isolated runner MySQL grants
+        run: bash scripts/ci/runner_mysql_preflight.sh contract
+      - name: Verify preinstalled contract toolchain
+        run: |
+          set -eu
+          java -version 2>&1 | awk -F'"' '/version/ {print $2}' | grep -Eq '^17\.'
+          flutter --version | grep -q 'Flutter 3.47.5'
+          python3 --version
+      - run: python3 scripts/ci/run_checks.py contract
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -170,7 +123,7 @@ jobs:
     name: quality-gate
     if: always()
     needs: [specs, backend, frontend, contract]
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 2
     steps:
       - name: Require every regression job to succeed
