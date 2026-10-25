@@ -138,15 +138,23 @@ public class DepartmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentDetail createDepartment(CreateDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        if (actor.role() != Role.ADMIN && actor.role() != Role.FOUNDER) {
-            throw BusinessException.forbidden();
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_CREATE, null,
+                AuditDetails.of("name", request.deptName()));
+        try {
+            if (actor.role() != Role.ADMIN && actor.role() != Role.FOUNDER) {
+                throw BusinessException.forbidden();
+            }
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.dept, noFacts());
+            lockLeaderBeforeAppointment(request.leaderId());
+            Long leaderId = requireExistingLeader(request.leaderId());
+            Department created = departmentRepository.save(new Department(request.deptName().trim(), leaderId));
+            audit.record(actor.id(), AuditAction.DEPARTMENT_CREATE, created.getDeptId().longValue(),
+                    AuditDetails.of("name", created.getDeptName()));
+            return toDetail(created);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept, noFacts());
-        lockLeaderBeforeAppointment(request.leaderId());
-        Long leaderId = requireExistingLeader(request.leaderId());
-        Department created = departmentRepository.save(new Department(request.deptName().trim(), leaderId));
-        audit.record(actor.id(), AuditAction.DEPARTMENT_CREATE, created.getDeptId().longValue());
-        return toDetail(created);
     }
 
     /**
@@ -158,18 +166,27 @@ public class DepartmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentDetail updateDepartment(Integer deptId, UpdateDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        boolean unconditional = requireDepartmentUpdateBase(actor);
-        // 字段与基准授权已完成；先锁被任命用户，再锁部门，禁止反向锁序。
-        lockLeaderBeforeAppointment(request.leaderId());
-        Department department = lockDepartmentForWrite(deptId, unconditional);
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
-                ownedBy(department.getLeaderId()));
-        Long leaderId = requireExistingLeader(request.leaderId());
-        department.setDeptName(request.deptName().trim());
-        department.setLeaderId(leaderId);
-        DepartmentDetail saved = toDetail(departmentRepository.save(department));
-        audit.record(actor.id(), AuditAction.DEPARTMENT_UPDATE, deptId.longValue());
-        return saved;
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_UPDATE,
+                deptId == null ? null : deptId.longValue(),
+                AuditDetails.of("name", request.deptName()));
+        try {
+            boolean unconditional = requireDepartmentUpdateBase(actor);
+            // 字段与基准授权已完成；先锁被任命用户，再锁部门，禁止反向锁序。
+            lockLeaderBeforeAppointment(request.leaderId());
+            Department department = lockDepartmentForWrite(deptId, unconditional);
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                    ownedBy(department.getLeaderId()));
+            Long leaderId = requireExistingLeader(request.leaderId());
+            department.setDeptName(request.deptName().trim());
+            department.setLeaderId(leaderId);
+            DepartmentDetail saved = toDetail(departmentRepository.save(department));
+            audit.record(actor.id(), AuditAction.DEPARTMENT_UPDATE, deptId.longValue(),
+                    AuditDetails.of("name", department.getDeptName()));
+            return saved;
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
 
     /**
@@ -182,19 +199,29 @@ public class DepartmentService {
     @Transactional
     public void deleteDepartment(Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        boolean unconditional = requireDepartmentUpdateBase(actor);
-        Department department = lockDepartmentForWrite(deptId, unconditional);
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
-                ownedBy(department.getLeaderId()));
-        department.setStatus(RecordStatus.DISABLED);
-        departmentRepository.save(department);
-        List<Team> teams = teamRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
-        for (Team team : teams) {
-            team.setStatus(RecordStatus.DISABLED);
-            teamRepository.save(team);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_DISABLE,
+                deptId == null ? null : deptId.longValue(),
+                AuditDetails.of("status", "DISABLED"));
+        try {
+            boolean unconditional = requireDepartmentUpdateBase(actor);
+            Department department = lockDepartmentForWrite(deptId, unconditional);
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                    ownedBy(department.getLeaderId()));
+            department.setStatus(RecordStatus.DISABLED);
+            departmentRepository.save(department);
+            List<Team> teams = teamRepository.findByDeptIdAndStatus(deptId, RecordStatus.ENABLED);
+            for (Team team : teams) {
+                team.setStatus(RecordStatus.DISABLED);
+                teamRepository.save(team);
+            }
+            relationLifecycle.disableTeamRelationsForDepartment(deptId);
+            audit.record(actor.id(), AuditAction.DEPARTMENT_DISABLE, deptId.longValue(),
+                    AuditDetails.of("name", department.getDeptName())
+                            .add("status", "DISABLED"));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        relationLifecycle.disableTeamRelationsForDepartment(deptId);
-        audit.record(actor.id(), AuditAction.DEPARTMENT_DISABLE, deptId.longValue());
     }
 
     /**

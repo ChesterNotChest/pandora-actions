@@ -113,8 +113,12 @@ class JournalUserDisableConcurrencyMysqlTest {
                     "被停用创建人不得再写日志");
             assertEquals(0, jdbc.queryForObject(
                     "select count(*) from business_audit_log where actor_user_id=? "
-                            + "and action_code='JOURNAL_CREATE'", Long.class, ownerId),
-                    "未成功的日志写入不得产生 JOURNAL_CREATE 审计");
+                            + "and action_code='JOURNAL_CREATE' and success=true", Long.class, ownerId),
+                    "未成功的日志写入不得产生成功 JOURNAL_CREATE 审计");
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from business_audit_log where actor_user_id=? "
+                            + "and action_code='JOURNAL_CREATE' and success=false", Long.class, ownerId),
+                    "回滚后的已认证写入应留下失败审计");
         } finally {
             lifecycleLock.release();
             pool.shutdownNow();

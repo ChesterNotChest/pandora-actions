@@ -159,15 +159,23 @@ class AuditTrailMysqlTest {
         return jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
     }
 
+    private long failureRows() {
+        return jdbc.queryForObject("select count(*) from business_audit_log where success=false",
+                Long.class);
+    }
+
     private Map<String, Object> event(AuditAction action, Long targetId) {
-        return jdbc.queryForMap("select * from business_audit_log where action_code=? and target_id=? "
-                + "order by id desc limit 1", action.name(), targetId);
+        return jdbc.queryForMap("select * from business_audit_log where action_code=? "
+                + "and target_id=? and success=true order by id desc limit 1",
+                action.name(), targetId);
     }
 
     private void assertEvent(AuditAction action, long targetId, Long actorId) {
         Map<String, Object> row = event(action, targetId);
         assertEquals(actorId, ((Number) row.get("actor_user_id")).longValue(),
                 action + " 的操作者");
+        assertEquals(Boolean.TRUE, row.get("success"), action + " 的成功标志");
+        assertNotNull(row.get("details"), action + " 的结构化详情");
     }
 
     private long count(AuditAction action, Long targetId) {
@@ -416,30 +424,42 @@ class AuditTrailMysqlTest {
         assertEquals(journal, ((Number) commentCreate.get("related_id")).longValue());
     }
 
+    // 方法名保留已审 test-plan 的 locator；断言语义已按新合同改为“失败必须落库”。
     @Test void validationAndBusiness500FailuresDoNotAppend() {
         var founder = user(Role.FOUNDER);
         var employee = user(Role.EMPLOYEE);
-        long before = totalRows();
+        var peer = user(Role.EMPLOYEE);
+        long before = failureRows();
 
         assertThrows(RuntimeException.class,
                 () -> tagService.create(founder, new TagWrite("", "#000000")));
-        long journal = journalWriter.save(employee, employee.id(), dates.today(), "失败边界").id();
-        var peer = user(Role.EMPLOYEE);
+        journalWriter.save(employee, employee.id(), dates.today(), "失败边界");
         assertThrows(RuntimeException.class,
                 () -> journalWriter.save(peer, employee.id(), dates.today(), "无权"));
         journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "昨天");
         long historical = jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",
                 Long.class, employee.id(), dates.today().minusDays(1));
-        long conflictBefore = totalRows();
         assertThrows(RuntimeException.class,
                 () -> journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "历史改写"));
 
-        doThrow(new IllegalStateException("tag store down")).when(tagRepository).save(any(com.pandora.server.schema.Tag.class));
-        assertThrows(org.springframework.dao.InvalidDataAccessApiUsageException.class,
-                () -> tagService.create(founder, new TagWrite("500-" + unique.incrementAndGet(), "#000000")));
+        doThrow(new IllegalStateException("tag store down"))
+                .when(tagRepository).save(any(com.pandora.server.schema.Tag.class));
+        try {
+            assertThrows(org.springframework.dao.InvalidDataAccessApiUsageException.class,
+                    () -> tagService.create(founder,
+                            new TagWrite("500-" + unique.incrementAndGet(), "#000000")));
+        } finally {
+            org.mockito.Mockito.doCallRealMethod()
+                    .when(tagRepository).save(any(com.pandora.server.schema.Tag.class));
+        }
 
-        assertEquals(conflictBefore, totalRows(), "400/403/409 与业务 500 不产生审计");
-        assertEquals(0, count(AuditAction.JOURNAL_UPDATE, historical));
-        assertTrue(before < totalRows(), "成功写入仍留下审计行");
+        assertEquals(before + 4, failureRows(),
+                "400/403/409 与业务 500 各产生一条失败审计");
+        assertTrue(count(AuditAction.JOURNAL_UPDATE, historical) > 0);
+        Map<String, Object> conflict = jdbc.queryForMap("select * from business_audit_log "
+                + "where action_code='JOURNAL_UPDATE' and target_id=? and success=false "
+                + "order by id desc limit 1", historical);
+        assertEquals("STATE_CONFLICT", conflict.get("error_code"));
+        assertTrue(before < failureRows(), "失败记录已追加");
     }
 }

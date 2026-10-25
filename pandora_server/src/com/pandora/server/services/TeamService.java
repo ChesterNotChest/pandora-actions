@@ -136,24 +136,32 @@ public class TeamService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TeamDetail createTeam(CreateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        if (request.deptId() == null) {
-            throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
-                    Map.of("deptId", "所属部门不能为空"));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_CREATE, null,
+                AuditDetails.of("name", request.teamName()));
+        try {
+            if (request.deptId() == null) {
+                throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
+                        Map.of("deptId", "所属部门不能为空"));
+            }
+            // 基准资格不依赖目标：团队长/员工在读取部门之前就被拒绝。
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.team, noFacts());
+            boolean unconditional = actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER;
+            // 任命负责人时先锁目标用户，再锁部门；无负责人时不产生用户锁。
+            lockLeaderBeforeAppointment(request.leaderId());
+            Department department = lockDepartmentForWrite(request.deptId(), unconditional);
+            if (!isWithinOrganizationBoundary(actor, department)) {
+                throw BusinessException.forbidden();
+            }
+            Long leaderId = requireExistingLeader(request.leaderId());
+            requireLeaderBelongsToDepartment(leaderId, department.getDeptId());
+            Team created = teamRepository.save(new Team(request.teamName().trim(), department.getDeptId(), leaderId));
+            audit.record(actor.id(), AuditAction.TEAM_CREATE, created.getTeamId().longValue(),
+                    AuditDetails.of("name", created.getTeamName()));
+            return toDetail(created);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        // 基准资格不依赖目标：团队长/员工在读取部门之前就被拒绝。
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.team, noFacts());
-        boolean unconditional = actor.role() == Role.ADMIN || actor.role() == Role.FOUNDER;
-        // 任命负责人时先锁目标用户，再锁部门；无负责人时不产生用户锁。
-        lockLeaderBeforeAppointment(request.leaderId());
-        Department department = lockDepartmentForWrite(request.deptId(), unconditional);
-        if (!isWithinOrganizationBoundary(actor, department)) {
-            throw BusinessException.forbidden();
-        }
-        Long leaderId = requireExistingLeader(request.leaderId());
-        requireLeaderBelongsToDepartment(leaderId, department.getDeptId());
-        Team created = teamRepository.save(new Team(request.teamName().trim(), department.getDeptId(), leaderId));
-        audit.record(actor.id(), AuditAction.TEAM_CREATE, created.getTeamId().longValue());
-        return toDetail(created);
     }
 
     /**
@@ -169,40 +177,49 @@ public class TeamService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TeamDetail updateTeam(Integer teamId, UpdateTeamRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        if (request.departmentSpecified()) {
-            throw BusinessException.forbidden();
-        }
-        if (teamId == null) {
-            throw new BusinessException("NOT_FOUND", 404, "团队不存在");
-        }
-        boolean unconditional = requireTeamUpdateBase(actor);
-        // 先锁请求中出现的负责人用户，再进入部门锁；Team 实体仍在锁后首次载入。
-        lockLeaderBeforeAppointment(request.leaderId());
-        // 锁语句本身按 teamId 子查询取当前部门，是事务内首次数据库写；Team 实体
-        // 必须在锁之后首次载入，不能先查实体再靠“重读”碰一级缓存。
-        if (departmentService.lockDepartmentOfTeam(teamId) == 0) {
-            throw targetDependentNotFound(unconditional);
-        }
-        Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
-                .orElseThrow(() -> targetDependentNotFound(unconditional));
-        Team team = requireEnabledTeamForWrite(teamId, unconditional);
-        Department department = departmentService.findEnabledDepartment(deptId)
-                .orElseThrow(() -> targetDependentNotFound(unconditional));
-        requireTeamUpdatePermission(actor, team, department);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_UPDATE,
+                teamId == null ? null : teamId.longValue(),
+                AuditDetails.of("name", request.teamName()));
+        try {
+            if (request.departmentSpecified()) {
+                throw BusinessException.forbidden();
+            }
+            if (teamId == null) {
+                throw new BusinessException("NOT_FOUND", 404, "团队不存在");
+            }
+            boolean unconditional = requireTeamUpdateBase(actor);
+            // 先锁请求中出现的负责人用户，再进入部门锁；Team 实体仍在锁后首次载入。
+            lockLeaderBeforeAppointment(request.leaderId());
+            // 锁语句本身按 teamId 子查询取当前部门，是事务内首次数据库写；Team 实体
+            // 必须在锁之后首次载入，不能先查实体再靠“重读”碰一级缓存。
+            if (departmentService.lockDepartmentOfTeam(teamId) == 0) {
+                throw targetDependentNotFound(unconditional);
+            }
+            Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
+                    .orElseThrow(() -> targetDependentNotFound(unconditional));
+            Team team = requireEnabledTeamForWrite(teamId, unconditional);
+            Department department = departmentService.findEnabledDepartment(deptId)
+                    .orElseThrow(() -> targetDependentNotFound(unconditional));
+            requireTeamUpdatePermission(actor, team, department);
 
-        boolean leaderChanged = !Objects.equals(request.leaderId(), team.getLeaderId());
-        if (actor.role() == Role.TEAM_LEAD && leaderChanged) {
-            throw BusinessException.forbidden();
+            boolean leaderChanged = !Objects.equals(request.leaderId(), team.getLeaderId());
+            if (actor.role() == Role.TEAM_LEAD && leaderChanged) {
+                throw BusinessException.forbidden();
+            }
+            if (leaderChanged) {
+                Long leaderId = requireExistingLeader(request.leaderId());
+                requireLeaderBelongsToDepartment(leaderId, team.getDeptId());
+                team.setLeaderId(leaderId);
+            }
+            team.setTeamName(request.teamName().trim());
+            TeamDetail saved = toDetail(teamRepository.save(team));
+            audit.record(actor.id(), AuditAction.TEAM_UPDATE, teamId.longValue(),
+                    AuditDetails.of("name", team.getTeamName()));
+            return saved;
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        if (leaderChanged) {
-            Long leaderId = requireExistingLeader(request.leaderId());
-            requireLeaderBelongsToDepartment(leaderId, team.getDeptId());
-            team.setLeaderId(leaderId);
-        }
-        team.setTeamName(request.teamName().trim());
-        TeamDetail saved = toDetail(teamRepository.save(team));
-        audit.record(actor.id(), AuditAction.TEAM_UPDATE, teamId.longValue());
-        return saved;
     }
 
     /**
@@ -215,18 +232,27 @@ public class TeamService {
     @Transactional
     public void deleteTeam(Integer teamId) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
-                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "团队不存在"));
-        Department department = departmentService.lockEnabledDepartment(deptId);
-        Team team = requireEnabledTeam(teamId);
-        if (!Objects.equals(team.getDeptId(), deptId)) {
-            throw new BusinessException("NOT_FOUND", 404, "团队不存在");
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TEAM_DISABLE,
+                teamId == null ? null : teamId.longValue(),
+                AuditDetails.of("status", "DISABLED"));
+        try {
+            Integer deptId = teamRepository.findDeptIdByTeamIdAndStatus(teamId, RecordStatus.ENABLED)
+                    .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "团队不存在"));
+            Department department = departmentService.lockEnabledDepartment(deptId);
+            Team team = requireEnabledTeam(teamId);
+            if (!Objects.equals(team.getDeptId(), deptId)) {
+                throw new BusinessException("NOT_FOUND", 404, "团队不存在");
+            }
+            requireTeamMaintenance(actor, team, department);
+            team.setStatus(RecordStatus.DISABLED);
+            teamRepository.save(team);
+            relationLifecycle.disableTeamRelationsForTeam(teamId);
+            audit.record(actor.id(), AuditAction.TEAM_DISABLE, teamId.longValue(),
+                    AuditDetails.of("name", team.getTeamName()).add("status", "DISABLED"));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        requireTeamMaintenance(actor, team, department);
-        team.setStatus(RecordStatus.DISABLED);
-        teamRepository.save(team);
-        relationLifecycle.disableTeamRelationsForTeam(teamId);
-        audit.record(actor.id(), AuditAction.TEAM_DISABLE, teamId.longValue());
     }
 
     /**

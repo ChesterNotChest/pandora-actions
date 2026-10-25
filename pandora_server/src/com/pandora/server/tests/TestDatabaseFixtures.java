@@ -51,7 +51,7 @@ final class TestDatabaseFixtures {
         jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
                         + "values (?,?,'placeholder',?,?) "
                         + "on duplicate key update real_name=values(real_name), "
-                        + "position_name=values(position_name)",
+                        + "position_name=values(position_name), status='ENABLED'",
                 userId, username, realName, position);
     }
 

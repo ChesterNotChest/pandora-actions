@@ -344,39 +344,48 @@ public class TaskUserService {
     @Transactional
     public List<PersonalTopTaskResponse> replacePersonalTop(
             long actorId, List<PersonalTopTasksRequest.Entry> entries) {
-        List<PersonalTopTasksRequest.Entry> requested =
-                entries == null ? List.of() : List.copyOf(entries);
-        validatePersonalTop(requested);
-
-        for (PersonalTopTasksRequest.Entry entry : requested) {
-            TaskUser relation = repository.findByTaskIdAndUserId(entry.taskId(), actorId)
-                    .filter(candidate -> !candidate.isDisabled())
-                    .orElseThrow(ApiException::assignmentNotFound);
-            Task task = taskRepository.findByIdAndDisabledFalse(entry.taskId())
-                    .orElseThrow(ApiException::assignmentNotFound);
-            if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
-                throw ApiException.forbidden();
-            }
-        }
-
+        int requestedCount = entries == null ? 0 : entries.size();
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE,
+                actorId, AuditDetails.of("taskCount", requestedCount));
         try {
-            // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
-            // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
-            repository.clearDisplayOrders(actorId);
+            List<PersonalTopTasksRequest.Entry> requested =
+                    entries == null ? List.of() : List.copyOf(entries);
+            validatePersonalTop(requested);
+
             for (PersonalTopTasksRequest.Entry entry : requested) {
-                int updated = repository.setDisplayOrder(
-                        entry.taskId(), actorId, entry.displayOrder());
-                if (updated == 0) {
-                    // 关系在读取与写入之间失效：整次提交失败，原名单保持。
-                    throw ApiException.stateConflict("名单已被其他操作改动，本次提交未生效");
+                TaskUser relation = repository.findByTaskIdAndUserId(entry.taskId(), actorId)
+                        .filter(candidate -> !candidate.isDisabled())
+                        .orElseThrow(ApiException::assignmentNotFound);
+                Task task = taskRepository.findByIdAndDisabledFalse(entry.taskId())
+                        .orElseThrow(ApiException::assignmentNotFound);
+                if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+                    throw ApiException.forbidden();
                 }
             }
-        } catch (DataIntegrityViolationException ex) {
-            throw ApiException.stateConflict("展示顺序冲突，名单未改变");
+
+            try {
+                // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
+                // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
+                repository.clearDisplayOrders(actorId);
+                for (PersonalTopTasksRequest.Entry entry : requested) {
+                    int updated = repository.setDisplayOrder(
+                            entry.taskId(), actorId, entry.displayOrder());
+                    if (updated == 0) {
+                        // 关系在读取与写入之间失效：整次提交失败，原名单保持。
+                        throw ApiException.stateConflict("名单已被其他操作改动，本次提交未生效");
+                    }
+                }
+            } catch (DataIntegrityViolationException ex) {
+                throw ApiException.stateConflict("展示顺序冲突，名单未改变");
+            }
+            List<PersonalTopTaskResponse> result = personalTop(actorId);
+            audit.record(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE, actorId,
+                    AuditDetails.of("taskCount", requested.size()));
+            return result;
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        List<PersonalTopTaskResponse> result = personalTop(actorId);
-        audit.record(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE, actorId);
-        return result;
     }
 
     // ── 内部 ─────────────────────────────────────────────────────

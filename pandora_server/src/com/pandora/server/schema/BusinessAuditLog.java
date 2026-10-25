@@ -15,10 +15,12 @@ import java.time.Instant;
  * 只追加的业务操作审计行。
  *
  * <p>字段是安全白名单：发生时刻、操作者 id/姓名/职位快照、固定动作码、
- * 目标/关联类型与标识。没有请求体、正文、密码、字段差异或自由文本元数据。
+ * 目标/关联类型与标识、成功标志、失败安全码/原因，以及逐动作白名单生成的结构化
+ * 详情。没有请求体、正文、密码、字段差异或自由文本元数据。
  *
- * <p>本实体没有修改方法，仓储也不提供更新或删除入口。名称与职位是写入时的
- * 快照，后续用户资料变化不会回写历史行。
+ * <p>成功行的 {@code targetId} 必须指向真实业务对象；创建失败时该列为空，
+ * 即使事务里曾生成过自增 id 也不回填。本实体没有修改方法，仓储也不提供更新或
+ * 删除入口。
  */
 @Entity
 @Table(name = "business_audit_log")
@@ -58,6 +60,21 @@ public class BusinessAuditLog {
     @Column(name = "related_id", updatable = false)
     private Long relatedId;
 
+    @Column(name = "success", nullable = false, updatable = false)
+    private boolean success;
+
+    @Column(name = "error_code", updatable = false, length = 64)
+    private String errorCode;
+
+    @Column(name = "error_reason", updatable = false, length = 255)
+    private String errorReason;
+
+    @Column(name = "details", updatable = false, columnDefinition = "TEXT")
+    private String details;
+
+    @Column(name = "details_truncated", nullable = false, updatable = false)
+    private boolean detailsTruncated;
+
     protected BusinessAuditLog() {
         // JPA 需要无参构造；业务代码只走带参构造。
     }
@@ -70,7 +87,12 @@ public class BusinessAuditLog {
                             AuditTargetType targetType,
                             Long targetId,
                             AuditRelatedType relatedType,
-                            Long relatedId) {
+                            Long relatedId,
+                            boolean success,
+                            String errorCode,
+                            String errorReason,
+                            String details,
+                            boolean detailsTruncated) {
         this.occurredAt = occurredAt;
         this.actorUserId = actorUserId;
         this.actorName = actorName;
@@ -80,6 +102,11 @@ public class BusinessAuditLog {
         this.targetId = targetId;
         this.relatedType = relatedType;
         this.relatedId = relatedId;
+        this.success = success;
+        this.errorCode = errorCode;
+        this.errorReason = errorReason;
+        this.details = details;
+        this.detailsTruncated = detailsTruncated;
     }
 
     public Long getId() { return id; }
@@ -92,4 +119,9 @@ public class BusinessAuditLog {
     public Long getTargetId() { return targetId; }
     public AuditRelatedType getRelatedType() { return relatedType; }
     public Long getRelatedId() { return relatedId; }
+    public boolean isSuccess() { return success; }
+    public String getErrorCode() { return errorCode; }
+    public String getErrorReason() { return errorReason; }
+    public String getDetails() { return details; }
+    public boolean isDetailsTruncated() { return detailsTruncated; }
 }

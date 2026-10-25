@@ -2,6 +2,7 @@ package com.pandora.server.controller;
 
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.AuditLogItem;
+import com.pandora.server.requests.AuditStatsResponse;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.PermissionService;
@@ -38,13 +39,14 @@ public class AuditLogController {
     /**
      * 读取系统日志。
      *
-     * @param start       业务日期起点；与 end 成对，缺省为最近七个业务日
-     * @param end         业务日期终点；与 start 成对
+     * @param start        业务日期起点；与 end 成对，缺省为最近七个业务日
+     * @param end          业务日期终点；与 start 成对
      * @param actorKeyword 操作者姓名快照的字面不区分大小写子串
-     * @param action      固定动作码
-     * @param targetType  目标类型
-     * @param page        页码，从 0 起
-     * @param size        每页条数，1–100
+     * @param action       固定动作码
+     * @param targetType   目标类型
+     * @param success      结果筛选；缺省返回全部
+     * @param page         页码，从 0 起
+     * @param size         每页条数，1–100
      */
     @GetMapping
     @Operation(summary = "读取系统日志", operationId = "auditLogList")
@@ -60,6 +62,8 @@ public class AuditLogController {
             @RequestParam(required = false) String action,
             @Parameter(description = "目标类型")
             @RequestParam(required = false) String targetType,
+            @Parameter(description = "结果筛选；true 只看成功，false 只看失败，缺省全部")
+            @RequestParam(required = false) Boolean success,
             @Parameter(description = "页码从 0 起，默认 0",
                     schema = @Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"))
             @RequestParam(defaultValue = "0") int page,
@@ -68,6 +72,18 @@ public class AuditLogController {
                             maximum = "100", defaultValue = "20"))
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(auditLogs.page(permissions.currentActor(token),
-                start, end, actorKeyword, action, targetType, page, size));
+                start, end, actorKeyword, action, targetType, success, page, size));
+    }
+
+    /**
+     * 最近 52 周操作结果统计。
+     *
+     * <p>只按管理员权限与固定业务窗口返回聚合计数；不接受列表筛选、页码或页大小。
+     */
+    @GetMapping("/stats")
+    @Operation(summary = "最近52周操作结果统计", operationId = "auditLogStats")
+    public ApiResponse<AuditStatsResponse> stats(
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        return ApiResponse.ok(auditLogs.stats(permissions.currentActor(token)));
     }
 }

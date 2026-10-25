@@ -90,30 +90,46 @@ public class JournalWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public JournalView save(PermissionEvaluator.UserFact actor, long creatorId,
                             LocalDate date, String content, List<Long> initialTagIds) {
-        validate(content, date);
-        PermissionEvaluator.UserFact creator = users.find(creatorId)
-                .orElseThrow(BusinessException::notFound);
-        // 初始标签不参与授权：日志创建/写入资格必须先满足。
-        access.require(actor, creator, PermissionOperation.edit);
-        requireInitialWindow(date);
+        boolean[] existingFlag = {false};
+        Long[] targetId = {null};
+        try {
+            validate(content, date);
+            PermissionEvaluator.UserFact creator = users.find(creatorId)
+                    .orElseThrow(BusinessException::notFound);
+            // 初始标签不参与授权：日志创建/写入资格必须先满足。
+            access.require(actor, creator, PermissionOperation.edit);
+            requireInitialWindow(date);
 
-        lifecycleLock.lock(creatorId);
-        // 等待用户锁期间，创建人可能被停用/改职位；这里用绕过一级缓存的当前读，
-        // 不能只重复 find（JPA 可能仍返回锁前加载的旧 entity）。
-        PermissionEvaluator.UserFact lockedCreator = users.findFresh(creatorId)
-                .orElseThrow(BusinessException::notFound);
-        PermissionEvaluator.UserFact lockedActor = users.findFresh(actor.id())
-                .orElseThrow(() -> new BusinessException("UNAUTHENTICATED", 401,
-                        "身份验证失败，请重新登录"));
-        access.require(lockedActor, lockedCreator, PermissionOperation.edit);
-        // 日期窗口检查在锁后授权之后；等锁期间跨出窗口时同样拒绝。
-        requireInitialWindow(date);
+            lifecycleLock.lock(creatorId);
+            // 等待用户锁期间，创建人可能被停用/改职位；这里用绕过一级缓存的当前读，
+            // 不能只重复 find（JPA 可能仍返回锁前加载的旧 entity）。
+            PermissionEvaluator.UserFact lockedCreator = users.findFresh(creatorId)
+                    .orElseThrow(BusinessException::notFound);
+            PermissionEvaluator.UserFact lockedActor = users.findFresh(actor.id())
+                    .orElseThrow(() -> new BusinessException("UNAUTHENTICATED", 401,
+                            "身份验证失败，请重新登录"));
+            access.require(lockedActor, lockedCreator, PermissionOperation.edit);
+            // 日期窗口检查在锁后授权之后；等锁期间跨出窗口时同样拒绝。
+            requireInitialWindow(date);
 
-        Journal existing = journals.lockDaily(creatorId, date).orElse(null);
-        if (existing != null) {
-            return update(actor, existing, date, content, initialTagIds);
+            Journal existing = journals.lockDaily(creatorId, date).orElse(null);
+            if (existing != null) {
+                existingFlag[0] = true;
+                targetId[0] = existing.getId();
+                return update(actor, existing, date, content, initialTagIds);
+            }
+            return create(actor, creatorId, date, content, initialTagIds);
+        } catch (RuntimeException ex) {
+            // 更新已存在的今日日志失败时动作码为 UPDATE；创建/补写失败时目标 id
+            // 保持为空，绝不把事务里生成后又会回滚的 id 写进审计。
+            AuditAction action = existingFlag[0]
+                    ? AuditAction.JOURNAL_UPDATE
+                    : failureAction(date);
+            audit.failure(AuditEvent.failure(actor.id(), action, targetId[0],
+                    AuditDetails.of("businessDate", date == null ? null : date.toString())
+                            .add("contentSummary", content)), ex);
+            throw ex;
         }
-        return create(actor, creatorId, date, content, initialTagIds);
     }
 
     /**
@@ -138,8 +154,11 @@ public class JournalWriter {
         journal.rewrite(content);
         // 正文/引用与当前业务日同源；跨过业务日界时事务整体回滚。
         requireToday(date);
-        audit.record(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId());
-        registerCommitCheck(() -> requireToday(date));
+        AuditDetails details = AuditDetails.of("businessDate", date.toString())
+                .add("contentSummary", content);
+        audit.record(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), details);
+        registerCommitCheck(() -> requireToday(date),
+                AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, journal.getId(), details));
         return viewWithTags(journal);
     }
 
@@ -168,9 +187,24 @@ public class JournalWriter {
         AuditAction action = JournalAccess.isToday(date, dates.today())
                 ? AuditAction.JOURNAL_CREATE
                 : AuditAction.JOURNAL_BACKFILL;
-        audit.record(actor.id(), action, journal.getId());
-        registerCommitCheck(() -> requireCreateWindow(date));
+        AuditDetails details = AuditDetails.of("businessDate", date.toString())
+                .add("contentSummary", content)
+                .add("initialTagCount", selected.size());
+        audit.record(actor.id(), action, journal.getId(), details);
+        // 创建事务若在提交前跨出窗口而回滚，目标 id 也随之失效，失败记录不得伪造它。
+        registerCommitCheck(() -> requireCreateWindow(date),
+                AuditEvent.failure(actor.id(), action, null, details));
         return viewWithTags(journal);
+    }
+
+    /** 失败时尚未读取记录：按目标日期选择创建或补写动作，不猜更新。 */
+    private AuditAction failureAction(LocalDate date) {
+        if (date == null) {
+            return AuditAction.JOURNAL_CREATE;
+        }
+        return JournalAccess.isToday(date, dates.today())
+                ? AuditAction.JOURNAL_CREATE
+                : AuditAction.JOURNAL_BACKFILL;
     }
 
     private void requireInitialWindow(LocalDate date) {
@@ -194,14 +228,21 @@ public class JournalWriter {
      * 在事务真正提交前再复核一次业务日状态。跨日发生在最后一次显式检查与提交之间时，
      * 整次写入仍回滚，不会把更新降级为补写或写出窗口外的新日志。
      */
-    private static void registerCommitCheck(Runnable check) {
+    private void registerCommitCheck(Runnable check, AuditEvent failure) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void beforeCommit(boolean readOnly) {
-                check.run();
+                try {
+                    check.run();
+                } catch (RuntimeException ex) {
+                    // 提交前跨日复核失败也属于已认证业务写失败；先登记失败意图，
+                    // 原异常继续抛出以回滚业务。
+                    audit.failure(failure, ex);
+                    throw ex;
+                }
             }
         });
     }

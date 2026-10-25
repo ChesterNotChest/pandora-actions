@@ -1,0 +1,323 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.requests.CommentWrite;
+import com.pandora.server.requests.CreateDepartmentRequest;
+import com.pandora.server.requests.TagWrite;
+import com.pandora.server.requests.UserDtos;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.Role;
+import com.pandora.server.schema.TargetType;
+import com.pandora.server.services.AuditAppender;
+import com.pandora.server.services.AuditFailureWriter;
+import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.CommentService;
+import com.pandora.server.services.DepartmentService;
+import com.pandora.server.services.GoalService;
+import com.pandora.server.services.JournalWriter;
+import com.pandora.server.services.TaskService;
+import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TagService;
+import com.pandora.server.services.TeamService;
+import com.pandora.server.services.UserService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static com.pandora.server.tests.TaskFixture.at;
+import static com.pandora.server.tests.TaskFixture.createRequest;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
+
+/**
+ * 已认证业务写失败的审计落库：原业务回滚、失败独立事务、原错误保留、单终态与
+ * 稳定安全码。成功审计失败仍回滚业务，且失败记录不伪造创建目标 id。
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@Import({ModuleTestConfiguration.class, AuditFailureMysqlTest.FixedClockConfig.class})
+@EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
+class AuditFailureMysqlTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfig {
+        @Bean @Primary
+        Clock failureFixedClock() {
+            return Clock.fixed(Instant.parse("2026-10-22T02:00:00Z"), ZoneOffset.UTC);
+        }
+    }
+
+    @Autowired ModuleTestConfiguration.TestUsers users;
+    @Autowired UserService userService;
+    @Autowired DepartmentService departmentService;
+    @Autowired TeamService teamService;
+    @Autowired GoalService goalService;
+    @Autowired TaskService taskService;
+    @Autowired TagService tagService;
+    @Autowired JournalWriter journalWriter;
+    @Autowired CommentService commentService;
+    @Autowired BusinessDate dates;
+    @Autowired JdbcTemplate jdbc;
+
+    @MockitoSpyBean TagRepository tagRepository;
+    @MockitoSpyBean AuditAppender auditAppender;
+    @MockitoSpyBean AuditFailureWriter failureWriter;
+    @MockitoSpyBean TaskUserService taskUserServiceSpy;
+
+    private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
+
+    private com.pandora.server.services.PermissionEvaluator.UserFact user(Role role) {
+        var user = users.create(role);
+        TestDatabaseFixtures.upsertUser(jdbc, user.id(),
+                "failure-" + user.id() + "-" + UUID.randomUUID().toString().substring(0, 8),
+                "失败测试" + user.id(), positionLabel(role));
+        fixtureUsers.add(user.id());
+        return user;
+    }
+
+    private static String positionLabel(Role role) {
+        return switch (role) {
+            case ADMIN -> "管理员";
+            case FOUNDER -> "创始人";
+            case DEPARTMENT_HEAD -> "部门老总";
+            case TEAM_LEAD -> "团队长";
+            case EMPLOYEE -> "员工";
+        };
+    }
+
+    @AfterEach
+    void cleanup() {
+        users.clearActor();
+        if (fixtureUsers.isEmpty()) {
+            return;
+        }
+        TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
+        String placeholders = String.join(",", java.util.Collections.nCopies(fixtureUsers.size(), "?"));
+        Object[] ids = fixtureUsers.toArray();
+        jdbc.update("delete from task_user where user_id in (" + placeholders + ")", ids);
+        jdbc.update("delete from task_user where task_id in "
+                + "(select id from task where creator_id in (" + placeholders + "))", ids);
+        jdbc.update("delete from task where creator_id in (" + placeholders + ")", ids);
+        jdbc.update("delete from journal where creator_id in (" + placeholders + ")", ids);
+        jdbc.update("delete from business_audit_log where actor_user_id in (" + placeholders + ")", ids);
+        jdbc.update("delete from app_user where user_id in (" + placeholders + ")", ids);
+        fixtureUsers.clear();
+    }
+
+    private long count(AuditAction action, boolean success) {
+        return jdbc.queryForObject("select count(*) from business_audit_log "
+                + "where action_code=? and success=?", Long.class, action.name(), success);
+    }
+
+    private Map<String, Object> row(AuditAction action) {
+        return jdbc.queryForMap("select * from business_audit_log "
+                + "where action_code=? and success=false order by id desc limit 1", action.name());
+    }
+
+    @Test void permissionValidationConflictAndServerFailuresAppendAfterRollback() {
+        var founder = user(Role.FOUNDER);
+        var employee = user(Role.EMPLOYEE);
+        var peer = user(Role.EMPLOYEE);
+        long tagFailuresBefore = count(AuditAction.TAG_CREATE, false);
+
+        assertThrows(RuntimeException.class,
+                () -> journalWriter.save(peer, employee.id(), dates.today(), "无权写入"));
+        Map<String, Object> forbidden = row(AuditAction.JOURNAL_CREATE);
+        assertEquals("FORBIDDEN", forbidden.get("error_code"));
+        assertNull(forbidden.get("target_id"), "创建失败不伪造目标 id");
+
+        assertThrows(RuntimeException.class,
+                () -> tagService.create(founder, new TagWrite("失败标签", "#000")));
+        Map<String, Object> validation = row(AuditAction.TAG_CREATE);
+        assertEquals("VALIDATION_FAILED", validation.get("error_code"));
+
+        String duplicate = "重复标签-" + UUID.randomUUID();
+        tagService.create(founder, new TagWrite(duplicate, "#123456"));
+        assertThrows(RuntimeException.class,
+                () -> tagService.create(founder, new TagWrite(duplicate, "#123456")));
+        assertEquals("STATE_CONFLICT", row(AuditAction.TAG_CREATE).get("error_code"));
+
+        doThrow(new IllegalStateException("tag store down"))
+                .when(tagRepository).save(any());
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> tagService.create(founder,
+                            new TagWrite("服务失败-" + UUID.randomUUID(), "#654321")));
+        } finally {
+            doCallRealMethod().when(tagRepository).save(any());
+        }
+        Map<String, Object> server = row(AuditAction.TAG_CREATE);
+        assertEquals("INTERNAL_ERROR", server.get("error_code"));
+        assertFalse(String.valueOf(server.get("error_reason")).contains("tag store down"));
+        assertFalse(String.valueOf(server.get("error_reason")).contains("Exception"));
+        assertEquals(tagFailuresBefore + 3, count(AuditAction.TAG_CREATE, false));
+    }
+
+    @Test void unauthenticatedRequestsDoNotForgeActor() {
+        var employee = user(Role.EMPLOYEE);
+        long before = count(AuditAction.OWN_PASSWORD_CHANGE, false);
+        assertThrows(RuntimeException.class,
+                () -> userService.changeOwnPassword(employee, "wrong", "NewPassw0rd!"));
+        assertEquals(before, count(AuditAction.OWN_PASSWORD_CHANGE, false),
+                "401 不是已认证业务写失败，不产生失败审计");
+    }
+
+    @Test void failureReasonsAreStableAndSafe() {
+        var founder = user(Role.FOUNDER);
+        var employee = user(Role.EMPLOYEE);
+        var peer = user(Role.EMPLOYEE);
+
+        assertThrows(RuntimeException.class,
+                () -> journalWriter.save(peer, employee.id(), dates.today(), "无权写入"));
+        Map<String, Object> forbidden = row(AuditAction.JOURNAL_CREATE);
+        assertEquals("FORBIDDEN", forbidden.get("error_code"));
+        assertEquals("无权限执行此操作", forbidden.get("error_reason"));
+        assertFalse(String.valueOf(forbidden.get("error_reason")).contains("Exception"));
+        assertFalse(String.valueOf(forbidden.get("error_reason")).contains("SQL"));
+
+        assertThrows(RuntimeException.class,
+                () -> tagService.create(founder, new TagWrite("失败标签", "#000")));
+        Map<String, Object> validation = row(AuditAction.TAG_CREATE);
+        assertEquals("VALIDATION_FAILED", validation.get("error_code"));
+        assertEquals("请求参数校验失败", validation.get("error_reason"));
+    }
+
+    @Test void failedCreateUsesNullTargetIdWithoutFabrication() {
+        var admin = user(Role.ADMIN);
+        var existing = userService.create(admin, new UserDtos.CreateRequest(
+                "failure-user-" + UUID.randomUUID(), "失败用户", null, null, null,
+                "员工", null, null));
+        fixtureUsers.add(existing.userId());
+        long before = count(AuditAction.USER_CREATE, false);
+        assertThrows(RuntimeException.class,
+                () -> userService.create(admin, new UserDtos.CreateRequest(
+                        existing.username(), "重复", null, null, null, "员工", null, null)));
+        assertEquals(before + 1, count(AuditAction.USER_CREATE, false));
+        assertNull(row(AuditAction.USER_CREATE).get("target_id"),
+                "生成 id 前失败的目标为空");
+
+        assertThrows(RuntimeException.class,
+                () -> userService.create(admin, new UserDtos.CreateRequest(
+                        "", "无效", null, null, null, "员工", null, null)));
+        assertEquals(before + 2, count(AuditAction.USER_CREATE, false));
+        assertNull(row(AuditAction.USER_CREATE).get("target_id"));
+    }
+
+    @Test void failureAuditUsesIndependentTransactionAfterRollback() {
+        var founder = user(Role.FOUNDER);
+        String name = "审计失败回滚-" + UUID.randomUUID();
+        doThrow(new IllegalStateException("success audit down"))
+                .when(auditAppender).appendSuccess(anyLong(), eq(AuditAction.TAG_CREATE),
+                        any(), any(), any(), any(), any());
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> tagService.create(founder, new TagWrite(name, "#112233")));
+        } finally {
+            doCallRealMethod().when(auditAppender).appendSuccess(anyLong(), eq(AuditAction.TAG_CREATE),
+                    any(), any(), any(), any(), any());
+        }
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from tag where content=?", Long.class, name));
+        Map<String, Object> failure = jdbc.queryForMap("select * from business_audit_log "
+                + "where action_code='TAG_CREATE' and success=false order by id desc limit 1");
+        assertNull(failure.get("target_id"), "已生成 id 后回滚不得伪造目标 id");
+        assertEquals("INTERNAL_ERROR", failure.get("error_code"));
+    }
+
+    @Test void failureAuditFailurePreservesOriginalHttpError() {
+        var founder = user(Role.FOUNDER);
+        doThrow(new IllegalStateException("failure audit down"))
+                .when(failureWriter).write(any());
+        try {
+            RuntimeException failure = assertThrows(RuntimeException.class,
+                    () -> tagService.create(founder, new TagWrite("", "#000000")));
+            assertEquals(400, ((com.pandora.server.services.BusinessException) failure).status());
+        } finally {
+            doCallRealMethod().when(failureWriter).write(any());
+        }
+    }
+
+    @Test void oneRequestHasSingleTerminalAudit() {
+        var admin = user(Role.ADMIN);
+        var employee = user(Role.EMPLOYEE);
+        long successBefore = count(AuditAction.TASK_CREATE, true);
+        long failureBefore = count(AuditAction.TASK_CREATE, false);
+        doThrow(new IllegalStateException("assignee write down"))
+                .when(taskUserServiceSpy).assignForNewTask(anyLong(), any());
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> taskService.create(admin.id(),
+                            createRequest("单终态-" + UUID.randomUUID(), "详情", at(1), at(5),
+                                    List.of(employee.id()))));
+        } finally {
+            doCallRealMethod().when(taskUserServiceSpy).assignForNewTask(anyLong(), any());
+        }
+        assertEquals(successBefore, count(AuditAction.TASK_CREATE, true));
+        assertEquals(failureBefore + 1, count(AuditAction.TASK_CREATE, false));
+        assertNull(row(AuditAction.TASK_CREATE).get("target_id"));
+    }
+
+    @Test void failureActionsUseStableCodesAcrossFamilies() {
+        var admin = user(Role.ADMIN);
+        var employee = user(Role.EMPLOYEE);
+        users.actAs(employee);
+
+        assertThrows(RuntimeException.class,
+                () -> userService.update(employee, admin.id(),
+                        new UserDtos.UpdateRequest(null, null, null, null, null, null, null)));
+        assertThrows(RuntimeException.class,
+                () -> departmentService.createDepartment(new CreateDepartmentRequest(
+                        "失败部门-" + UUID.randomUUID(), null)));
+        assertThrows(RuntimeException.class,
+                () -> teamService.createTeam(new com.pandora.server.requests.CreateTeamRequest(
+                        "失败团队-" + UUID.randomUUID(), 1, null)));
+        assertThrows(RuntimeException.class,
+                () -> goalService.create(employee, "失败目标"));
+        assertThrows(RuntimeException.class,
+                () -> tagService.create(employee, new TagWrite("失败标签", "#123456")));
+        assertThrows(RuntimeException.class,
+                () -> journalWriter.save(employee, admin.id(), dates.today(), "越权日志"));
+        long journal = journalWriter.save(admin, admin.id(), dates.today(), "评论目标").id();
+        assertThrows(RuntimeException.class,
+                () -> commentService.create(employee,
+                        new CommentWrite(TargetType.JOURNAL, journal, "越权评论")));
+        assertThrows(RuntimeException.class,
+                () -> taskService.create(employee.id(), createRequest(
+                        "失败任务", "详情", at(1), at(5), List.of(Long.MAX_VALUE))));
+
+        for (AuditAction action : List.of(
+                AuditAction.USER_UPDATE, AuditAction.DEPARTMENT_CREATE, AuditAction.TEAM_CREATE,
+                AuditAction.GOAL_CREATE, AuditAction.TAG_CREATE, AuditAction.JOURNAL_CREATE,
+                AuditAction.COMMENT_CREATE, AuditAction.TASK_CREATE)) {
+            Map<String, Object> row = row(action);
+            assertNotNull(row.get("error_code"), action + " 必须有稳定错误码");
+            assertNotNull(row.get("details"), action + " 必须有可用详情");
+        }
+        assertEquals("FORBIDDEN", row(AuditAction.USER_UPDATE).get("error_code"));
+        assertEquals("FORBIDDEN", row(AuditAction.TAG_CREATE).get("error_code"));
+        assertEquals("FORBIDDEN", row(AuditAction.GOAL_CREATE).get("error_code"));
+        assertEquals("FORBIDDEN", row(AuditAction.COMMENT_CREATE).get("error_code"));
+    }
+}

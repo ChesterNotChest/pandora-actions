@@ -33,8 +33,9 @@ import static com.pandora.server.tests.TaskFixture.createRequest;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 审计表与查询响应只保存安全白名单；业务请求中的密码、身份证、正文、评论、标签名
- * 与请求体不得进入系统日志。
+ * 审计表与查询响应只保存安全白名单；密码、身份证、电话、邮箱、原始请求/响应、
+ * 字段前后差异与完整日志/评论正文不得进入系统日志。任务标题、标签名与有界内容
+ * 摘要属于允许的业务字段。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -57,44 +58,72 @@ class AuditRedactionTest {
         var admin = users.create(Role.ADMIN);
         var founder = users.create(Role.FOUNDER);
         String secret = "SECRET-" + UUID.randomUUID();
-        String idCard = "110101199001011234";
-        var tag = tagService.create(founder, new TagWrite("标签名-" + secret, "#ABCDEF"));
-        long journal = journalWriter.save(admin, admin.id(), dates.today(), "日志正文-" + secret).id();
-        var task = taskService.create(admin.id(), createRequest("任务名-" + secret, "任务详情-" + secret,
-                at(1), at(5), java.util.List.of())).task();
-        var comment = commentService.create(admin,
-                new CommentWrite(TargetType.JOURNAL, journal, "评论正文-" + secret));
-        var created = userService.create(admin, new UserDtos.CreateRequest(
-                "redact-" + UUID.randomUUID(), "姓名-" + secret, idCard,
-                "mail-" + UUID.randomUUID() + "@example.com", null, "员工", "13900001111", null));
+        String idCard = "1101011990" + String.format("%08d",
+                Math.abs(UUID.randomUUID().getLeastSignificantBits() % 100_000_000L));
+        String phone = "13900001111";
+        String email = "redact-" + UUID.randomUUID() + "@example.com";
+        String longJournal = "前".repeat(140) + secret;
+        String longComment = "评".repeat(140) + secret;
 
-        // 只检查本测试操作者产生的行；不扫描全表，也不依赖测试类执行顺序/历史残留。
+        var created = userService.create(admin, new UserDtos.CreateRequest(
+                "redact-" + UUID.randomUUID(), "姓名-" + UUID.randomUUID(), idCard,
+                email, null, "员工", phone, null));
+        tagService.create(founder, new TagWrite("标签名-" + UUID.randomUUID(), "#ABCDEF"));
+        long journal = journalWriter.save(admin, admin.id(), dates.today(), longJournal).id();
+        taskService.create(admin.id(), createRequest("任务名-" + UUID.randomUUID(),
+                "任务详情-" + secret, at(1), at(5), List.of())).task();
+        commentService.create(admin, new CommentWrite(TargetType.JOURNAL, journal, longComment));
+
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select * from business_audit_log where actor_user_id in (?,?)",
                 admin.id(), founder.id());
         assertFalse(rows.isEmpty(), "本测试应产生审计行");
         String persisted = rows.toString();
-        assertFalse(persisted.contains(secret), "审计表不得保存正文/名称/评论/标签名");
+        assertFalse(persisted.contains(secret), "审计表不得保存完整日志/评论正文");
         assertFalse(persisted.contains(idCard), "审计表不得保存身份证号");
-        assertFalse(persisted.contains("13900001111"), "审计表不得保存电话号码");
+        assertFalse(persisted.contains(phone), "审计表不得保存电话号码");
+        assertFalse(persisted.contains(email), "审计表不得保存邮箱");
         assertFalse(persisted.contains(created.initialPassword()), "审计表不得保存初始密码");
-        assertNotNull(tag);
-        assertNotNull(task);
-        assertNotNull(comment);
+        assertFalse(persisted.contains("before"));
+        assertFalse(persisted.contains("after"));
 
         Set<String> columns = Set.copyOf(jdbc.queryForList(
                 "select column_name from information_schema.columns "
                         + "where table_schema=database() and table_name='business_audit_log'",
                 String.class));
         assertEquals(Set.of("id", "occurred_at", "actor_user_id", "actor_name", "actor_position",
-                "action_code", "target_type", "target_id", "related_type", "related_id"), columns);
+                "action_code", "target_type", "target_id", "related_type", "related_id",
+                "success", "error_code", "error_reason", "details", "details_truncated"), columns);
 
         PageResult<AuditLogItem> page = auditLogService.page(admin, null, null,
                 "测试用户" + admin.id(), null, null, 0, 100);
         String response = json.writeValueAsString(page);
         assertFalse(response.contains(secret));
         assertFalse(response.contains(idCard));
-        assertFalse(response.contains("13900001111"));
+        assertFalse(response.contains(phone));
+        assertFalse(response.contains(email));
         assertFalse(response.contains(created.initialPassword()));
+    }
+
+    @Test void detailsOmitSecretsAndRawPayload() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        var target = userService.create(admin, new UserDtos.CreateRequest(
+                "mask-" + UUID.randomUUID(), "脱敏目标", null, null, null,
+                "员工", null, null));
+        String email = "mask-" + UUID.randomUUID() + "@example.com";
+        String phone = "13800138000";
+        userService.update(admin, target.userId(), new UserDtos.UpdateRequest(
+                null, null, email, null, null, phone, null));
+        String persisted = jdbc.queryForObject(
+                "select details from business_audit_log where action_code='USER_UPDATE' "
+                        + "and target_id=? order by id desc limit 1", String.class, target.userId());
+        assertNotNull(persisted);
+        assertFalse(persisted.contains(phone));
+        assertFalse(persisted.contains(email));
+        assertFalse(persisted.contains("password"));
+        assertFalse(persisted.contains("token"));
+        assertFalse(persisted.contains("before"));
+        assertFalse(persisted.contains("after"));
+        assertTrue(persisted.contains("changedFields"));
     }
 }

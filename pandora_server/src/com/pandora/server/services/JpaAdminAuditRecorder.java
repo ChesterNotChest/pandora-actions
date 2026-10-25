@@ -1,90 +1,147 @@
 package com.pandora.server.services;
 
-import com.pandora.server.ports.AuditActorFactsPort;
-import com.pandora.server.repositories.BusinessAuditLogRepository;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.AuditRelatedType;
 import com.pandora.server.schema.AuditTargetType;
-import com.pandora.server.schema.BusinessAuditLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 系统日志的数据库追加实现。
  *
- * <p>必须在业务写事务内调用；追加使用当前事务并在返回前 flush，使约束/连接失败
- * 立即冒泡并回滚业务，而不是等到业务响应发出后才失败。本实现只做追加，
- * 不提供查询、修改或删除。
+ * <p>成功追加使用当前业务事务并在返回前 flush，使约束/连接失败立即冒泡并回滚
+ * 业务。失败追加不在 catch 里直接落库：先登记事务完成回调，只有原事务确认回滚后，
+ * 才由 {@link AuditFailureWriter} 用 REQUIRES_NEW 独立事务写入。失败审计自身异常
+ * 只写诊断日志，原始业务错误原样返回。
+ *
+ * <p>同一事务内只登记一次失败意图，避免复合写入的嵌套 catch 产生双终态。
  */
 @Component
 public class JpaAdminAuditRecorder implements AdminAuditRecorder {
 
-    private final BusinessAuditLogRepository logs;
-    private final AuditActorFactsPort actors;
-    private final BusinessTime time;
+    private static final Logger log = LoggerFactory.getLogger(JpaAdminAuditRecorder.class);
 
-    public JpaAdminAuditRecorder(BusinessAuditLogRepository logs,
-                                 AuditActorFactsPort actors,
-                                 BusinessTime time) {
-        this.logs = logs;
-        this.actors = actors;
-        this.time = time;
+    /** 事务级去重键：一次业务事务最多一条失败审计。 */
+    private static final Object FAILURE_KEY = new Object();
+
+    private final AuditAppender appender;
+    private final AuditFailureWriter failureWriter;
+
+    public JpaAdminAuditRecorder(AuditAppender appender, AuditFailureWriter failureWriter) {
+        this.appender = appender;
+        this.failureWriter = failureWriter;
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(long actorId,
-                       AuditAction action,
-                       AuditTargetType targetType,
-                       Long targetId,
-                       AuditRelatedType relatedType,
-                       Long relatedId) {
-        validate(action, targetType, targetId, relatedType, relatedId);
-        AuditActorFactsPort.Snapshot actor = actors.find(actorId)
-                .orElseThrow(() -> new IllegalStateException("审计操作者不存在: " + actorId));
-        BusinessAuditLog entry = new BusinessAuditLog(
-                BusinessTime.truncateToMillis(time.now()),
-                actorId,
-                actor.name(),
-                actor.position(),
-                action,
-                targetType,
-                targetId,
-                relatedType,
-                relatedId);
-        logs.save(entry);
+    public void record(long actorId, AuditAction action, AuditTargetType targetType,
+                       Long targetId, AuditRelatedType relatedType, Long relatedId,
+                       AuditDetails details) {
+        appender.appendSuccess(actorId, action, targetType, targetId,
+                relatedType, relatedId, details);
     }
 
-    private static void validate(AuditAction action,
-                                 AuditTargetType targetType,
-                                 Long targetId,
-                                 AuditRelatedType relatedType,
-                                 Long relatedId) {
-        if (action == null || targetType == null) {
-            throw new IllegalArgumentException("审计动作与目标类型不能为空");
+    @Override
+    public void failure(AuditEvent event, RuntimeException cause) {
+        if (event == null || cause == null) {
+            return;
         }
-        if (!action.targetTypes().contains(targetType)) {
-            throw new IllegalArgumentException("动作 " + action + " 不接受目标类型 " + targetType);
+        String code = errorCode(cause);
+        if ("UNAUTHENTICATED".equals(code)) {
+            // 未认证/凭据失效不是“已认证业务写失败”，也不得伪造操作者。
+            return;
         }
-        if (action.targetRequired() && (targetId == null || targetId <= 0)) {
-            throw new IllegalArgumentException("动作 " + action + " 必须带正数目标标识");
+        AuditEvent failed = event.withError(code, errorReason(code));
+        try {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                if (TransactionSynchronizationManager.hasResource(FAILURE_KEY)) {
+                    return;
+                }
+                TransactionSynchronizationManager.bindResource(FAILURE_KEY, Boolean.TRUE);
+                TransactionSynchronizationManager.registerSynchronization(
+                        new TransactionSynchronization() {
+                            @Override
+                            public void afterCompletion(int status) {
+                                TransactionSynchronizationManager
+                                        .unbindResourceIfPossible(FAILURE_KEY);
+                                if (status != TransactionSynchronization.STATUS_COMMITTED) {
+                                    writeSafely(failed);
+                                }
+                            }
+                        });
+                return;
+            }
+            if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+                // 直接构造服务实例的测试/非事务调用：没有待回滚事务，可以立即独立写入。
+                writeSafely(failed);
+                return;
+            }
+            // 事务存在但同步被禁用：无法保证“回滚后写入”，宁可不写审计，也不在
+            // 即将回滚的事务里留下错误终态。
+            log.warn("失败审计未登记：事务同步未启用, action={}", event.action());
+        } catch (RuntimeException auditFailure) {
+            log.error("失败审计登记异常, action={}, code={}", event.action(), code, auditFailure);
         }
-        if (targetId != null && targetId <= 0) {
-            throw new IllegalArgumentException("审计目标标识必须为正数");
+    }
+
+    private void writeSafely(AuditEvent event) {
+        try {
+            failureWriter.write(event);
+        } catch (RuntimeException auditFailure) {
+            // 审计系统自身故障不能覆盖原始 400/403/409/500。
+            log.error("失败审计写入异常, action={}, code={}",
+                    event.action(), event.errorCode(), auditFailure);
         }
-        boolean relatedExpected = !action.relatedTypes().isEmpty();
-        if (relatedExpected != (relatedType != null)) {
-            throw new IllegalArgumentException("动作 " + action + " 的关联类型与声明不一致");
+    }
+
+    /**
+     * 把业务异常映射为稳定安全码。
+     *
+     * <p>不把异常类名、SQL、堆栈或 message 放进 error_code/error_reason；未知异常
+     * 一律收敛到 INTERNAL_ERROR。
+     */
+    static String errorCode(RuntimeException cause) {
+        if (cause instanceof BusinessException business) {
+            return normalize(business.code());
         }
-        if (relatedType != null && !action.relatedTypes().contains(relatedType)) {
-            throw new IllegalArgumentException("动作 " + action + " 不接受关联类型 " + relatedType);
+        if (cause instanceof ApiException api) {
+            return normalize(api.getCode().name());
         }
-        if ((relatedType == null) != (relatedId == null)) {
-            throw new IllegalArgumentException("审计关联类型与关联标识必须成对");
+        if (cause instanceof ConcurrencyFailureException) {
+            return "STATE_CONFLICT";
         }
-        if (relatedId != null && relatedId <= 0) {
-            throw new IllegalArgumentException("审计关联标识必须为正数");
+        if (cause instanceof IllegalArgumentException) {
+            return "VALIDATION_FAILED";
         }
+        return "INTERNAL_ERROR";
+    }
+
+    private static String normalize(String code) {
+        if (code == null) {
+            return "INTERNAL_ERROR";
+        }
+        return switch (code) {
+            case "FORBIDDEN", "VALIDATION_FAILED", "STATE_CONFLICT", "NOT_FOUND",
+                 "RATE_LIMITED", "AI_UPSTREAM_FAILED", "INTERNAL_ERROR", "UNAUTHENTICATED" -> code;
+            default -> "INTERNAL_ERROR";
+        };
+    }
+
+    private static String errorReason(String code) {
+        return switch (code) {
+            case "FORBIDDEN" -> "无权限执行此操作";
+            case "VALIDATION_FAILED" -> "请求参数校验失败";
+            case "STATE_CONFLICT" -> "当前状态不允许此操作";
+            case "NOT_FOUND" -> "请求的资源不存在";
+            case "RATE_LIMITED" -> "请求过于频繁";
+            case "AI_UPSTREAM_FAILED" -> "上游服务不可用";
+            default -> "服务内部错误";
+        };
     }
 }

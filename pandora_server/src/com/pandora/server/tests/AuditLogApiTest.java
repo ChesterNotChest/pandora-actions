@@ -65,6 +65,17 @@ class AuditLogApiTest {
                 targetType, targetId, relatedType, relatedId);
     }
 
+    private void failedRow(Instant at, long actorId, String actorName, String action,
+                           String targetType, Long targetId, String errorCode,
+                           String errorReason, String details) {
+        jdbc.update("insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
+                        + "actor_position,action_code,target_type,target_id,success,error_code,"
+                        + "error_reason,details,details_truncated) "
+                        + "values(?,?,?,'员工',?,?,?,false,?,?,?,false)",
+                LocalDateTime.ofInstant(at, ZoneOffset.UTC), actorId, actorName, action,
+                targetType, targetId, errorCode, errorReason, details);
+    }
+
     private long count(String keyword) {
         return jdbc.queryForObject("select count(*) from business_audit_log where actor_name like ?",
                 Long.class, "%" + keyword + "%");
@@ -110,6 +121,15 @@ class AuditLogApiTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.data").isEmpty());
         }
+    }
+
+    @Test void statsRequiresAdminAndHidesTotals() throws Exception {
+        var founder = users.create(com.pandora.server.schema.Role.FOUNDER);
+        mvc.perform(get("/api/audit-logs/stats")
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.data").isEmpty());
     }
 
     @Test void invalidDateRangeAndUnknownFilterReturn400() throws Exception {
@@ -219,6 +239,52 @@ class AuditLogApiTest {
                 .andExpect(jsonPath("$.data.items[0].comment").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].password").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].metadata").doesNotExist());
+    }
+
+    @Test void successFilterSeparatesSucceededAndFailed() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String name = "结果筛选-" + admin.id();
+        row(Instant.parse("2026-10-22T01:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        failedRow(Instant.parse("2026-10-22T01:01:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), "VALIDATION_FAILED",
+                "请求参数校验失败", "[{\"key\":\"name\",\"value\":\"无效\",\"truncated\":false}]");
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name).param("success", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].success").value(true));
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name).param("success", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].success").value(false))
+                .andExpect(jsonPath("$.data.items[0].errorCode").value("VALIDATION_FAILED"));
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2));
+    }
+
+    @Test void responseIncludesStableIdResultAndDetails() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String name = "详情响应-" + admin.id();
+        failedRow(Instant.parse("2026-10-22T01:02:03Z"), admin.id(), name,
+                "TASK_UPDATE", "TASK", targetIds.incrementAndGet(), "STATE_CONFLICT",
+                "当前状态不允许此操作",
+                "[{\"key\":\"title\",\"value\":\"任务\",\"truncated\":false}]");
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].id").isNumber())
+                .andExpect(jsonPath("$.data.items[0].success").value(false))
+                .andExpect(jsonPath("$.data.items[0].errorCode").value("STATE_CONFLICT"))
+                .andExpect(jsonPath("$.data.items[0].errorReason").exists())
+                .andExpect(jsonPath("$.data.items[0].details", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].details[0].key").value("title"))
+                .andExpect(jsonPath("$.data.items[0].detailsTruncated").value(false));
     }
 
     @Test void audtHasNoWriteResource() throws Exception {

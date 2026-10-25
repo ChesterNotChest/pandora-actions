@@ -39,27 +39,52 @@ public class CommentService {
     }
     @Transactional
     public CommentView create(PermissionEvaluator.UserFact actor, CommentWrite request) {
-        String body = request.comment() == null ? "" : request.comment().strip();
-        if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");
-        targets.require(actor, request.targetType(), request.targetId(), false, true);
-        Comment comment = comments.save(new Comment(body, request.targetType(), request.targetId(), actor.id(), time.now()));
-        audit.record(actor.id(), AuditAction.COMMENT_CREATE,
-                AuditTargetType.COMMENT, comment.getId(),
-                relatedType(request.targetType()), request.targetId());
-        return view(comment, actor.id(), comments.authorNames(List.of(actor.id())));
+        AuditEvent failure = request == null || request.targetId() == null
+                ? AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
+                        AuditTargetType.COMMENT, null, null, null,
+                        AuditDetails.of("contentSummary",
+                                request == null ? null : request.comment()))
+                : AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
+                        AuditTargetType.COMMENT, null,
+                        relatedType(request.targetType()), request.targetId(),
+                        AuditDetails.of("contentSummary", request.comment()));
+        try {
+            String body = request.comment() == null ? "" : request.comment().strip();
+            if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");
+            targets.require(actor, request.targetType(), request.targetId(), false, true);
+            Comment comment = comments.save(new Comment(body, request.targetType(), request.targetId(), actor.id(), time.now()));
+            audit.record(actor.id(), AuditAction.COMMENT_CREATE,
+                    AuditTargetType.COMMENT, comment.getId(),
+                    relatedType(request.targetType()), request.targetId(),
+                    AuditDetails.of("contentSummary", body));
+            return view(comment, actor.id(), comments.authorNames(List.of(actor.id())));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
     @Transactional
     public void delete(PermissionEvaluator.UserFact actor, long id) {
-        Comment initial = comments.find(id).orElseThrow(BusinessException::notFound);
-        // 所有写操作均先目标再评论，避免与目标生命周期产生相反锁序。
-        targets.require(actor, initial.getTargetType(), initial.getTargetId(), false, true);
-        Comment comment = comments.lock(id);
-        if (comment == null) throw BusinessException.notFound();
-        if (comment.getCreatorId() != actor.id()) throw BusinessException.forbidden();
-        comment.disable();
-        audit.record(actor.id(), AuditAction.COMMENT_DELETE,
-                AuditTargetType.COMMENT, comment.getId(),
-                relatedType(comment.getTargetType()), comment.getTargetId());
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.COMMENT_DELETE,
+                AuditTargetType.COMMENT, id, null, null,
+                AuditDetails.of("commentId", id));
+        try {
+            Comment initial = comments.find(id).orElseThrow(BusinessException::notFound);
+            // 所有写操作均先目标再评论，避免与目标生命周期产生相反锁序。
+            targets.require(actor, initial.getTargetType(), initial.getTargetId(), false, true);
+            Comment comment = comments.lock(id);
+            if (comment == null) throw BusinessException.notFound();
+            if (comment.getCreatorId() != actor.id()) throw BusinessException.forbidden();
+            comment.disable();
+            audit.record(actor.id(), AuditAction.COMMENT_DELETE,
+                    AuditTargetType.COMMENT, comment.getId(),
+                    relatedType(comment.getTargetType()), comment.getTargetId(),
+                    AuditDetails.of("commentId", comment.getId())
+                            .add("contentSummary", initial.getComment()));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
     private static AuditRelatedType relatedType(TargetType type) {
         return switch (type) {
