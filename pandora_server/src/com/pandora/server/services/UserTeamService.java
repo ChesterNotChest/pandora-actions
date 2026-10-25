@@ -6,6 +6,8 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamRelationResponse;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.AuditRelatedType;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.UserTeam;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
@@ -13,6 +15,7 @@ import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserTeamPermission.BaseAccess;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +59,10 @@ public class UserTeamService {
     private final PermissionService permissions;
     private final UserLifecycleLockPort userLifecycleLock;
 
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public UserTeamService(UserTeamRepository repository,
                            OrganizationFacts organizationFacts,
                            UserTeamPermission permission,
@@ -63,6 +70,19 @@ public class UserTeamService {
                            UserDepartmentService userDepartments,
                            PermissionService permissions,
                            UserLifecycleLockPort userLifecycleLock) {
+        this(repository, organizationFacts, permission, departments, userDepartments, permissions,
+                userLifecycleLock, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public UserTeamService(UserTeamRepository repository,
+                           OrganizationFacts organizationFacts,
+                           UserTeamPermission permission,
+                           DepartmentService departments,
+                           UserDepartmentService userDepartments,
+                           PermissionService permissions,
+                           UserLifecycleLockPort userLifecycleLock,
+                           AdminAuditRecorder audit) {
         this.repository = repository;
         this.organizationFacts = organizationFacts;
         this.permission = permission;
@@ -70,6 +90,7 @@ public class UserTeamService {
         this.userDepartments = userDepartments;
         this.permissions = permissions;
         this.userLifecycleLock = userLifecycleLock;
+        this.audit = audit;
     }
 
     // ── 维护 ─────────────────────────────────────────────────────
@@ -114,6 +135,8 @@ public class UserTeamService {
         // 一条 upsert 完成新增或复活：并发重复提交不会撞唯一键冒成 500，
         // 重复提交按规格保持成功幂等。
         repository.upsert(userId, teamId);
+        audit.record(actorId, AuditAction.TEAM_MEMBER_ADD,
+                (long) teamId, AuditRelatedType.USER, userId);
         return new UserTeamRelationResponse(userId, teamId);
     }
 
@@ -134,6 +157,8 @@ public class UserTeamService {
         if (removed == 0) {
             throw ApiException.userTeamRelationNotFound();
         }
+        audit.record(actorId, AuditAction.TEAM_MEMBER_REMOVE,
+                (long) teamId, AuditRelatedType.USER, userId);
     }
 
     // ── 读取 ─────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.requests.UserListRow;
 import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Position;
@@ -18,6 +19,7 @@ import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,12 +105,26 @@ public class UserService {
     private final UserLifecycleLockPort lifecycleLock;
     private final UserDepartureRelationsPort departureRelations;
     private final BusinessDate businessDate;
+    private final AdminAuditRecorder audit;
 
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
                        UserDepartureRelationsPort departureRelations,
                        BusinessDate businessDate) {
+        this(userRepository, permissions, sessions, affiliationFacts, lifecycleLock,
+                departureRelations, businessDate, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public UserService(UserRepository userRepository, PermissionService permissions,
+                       SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
+                       UserLifecycleLockPort lifecycleLock,
+                       UserDepartureRelationsPort departureRelations,
+                       BusinessDate businessDate,
+                       AdminAuditRecorder audit) {
         this.userRepository = userRepository;
         this.permissions = permissions;
         this.sessions = sessions;
@@ -116,6 +132,7 @@ public class UserService {
         this.lifecycleLock = lifecycleLock;
         this.departureRelations = departureRelations;
         this.businessDate = businessDate;
+        this.audit = audit;
     }
 
     /**
@@ -228,6 +245,7 @@ public class UserService {
         String initialPassword = PasswordPolicy.generateInitial();
         // 明文只交到这里为止：仓储入口负责散列，之后再也读不出来。
         User saved = userRepository.saveWithPassword(user, initialPassword);
+        audit.record(actor.id(), AuditAction.USER_CREATE, saved.getId());
         return new UserDtos.InitialPasswordDelivered(saved.getId(), saved.getUsername(), initialPassword);
     }
 
@@ -317,6 +335,7 @@ public class UserService {
             // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
             departureRelations.reconcileViewRelationsAfterPositionChange(userId);
         }
+        audit.record(actor.id(), AuditAction.USER_UPDATE, userId);
         return saved;
     }
 
@@ -354,7 +373,9 @@ public class UserService {
         if (request.mbti() != null) {
             target.setMbti(mbti);
         }
-        return toDetail(userRepository.save(target));
+        UserDtos.Detail saved = toDetail(userRepository.save(target));
+        audit.record(actor.id(), AuditAction.PROFILE_UPDATE, actor.id());
+        return saved;
     }
 
     /**
@@ -384,6 +405,7 @@ public class UserService {
         // 仍在同一事务内，用户行锁由本用例持有到提交/回滚；组织侧只做清理事实。
         departureRelations.cascadeDeparture(target.getId());
         sessions.revokeAllOf(target.getId());
+        audit.record(actor.id(), AuditAction.USER_DISABLE, target.getId());
     }
 
     /**
@@ -426,6 +448,7 @@ public class UserService {
         // 不经手散列：明文只交给仓储的入口。
         userRepository.saveWithPassword(target, newPassword);
         sessions.revokeAllOf(target.getId());
+        audit.record(actor.id(), AuditAction.OWN_PASSWORD_CHANGE, actor.id());
     }
 
     /**
@@ -445,6 +468,7 @@ public class UserService {
         userRepository.saveWithPassword(target, newPassword);
         // 管理员接管账号后，旧口令留下的会话没有理由继续通行。
         sessions.revokeAllOf(target.getId());
+        audit.record(actor.id(), AuditAction.USER_PASSWORD_RESET, target.getId());
         return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
     }
 

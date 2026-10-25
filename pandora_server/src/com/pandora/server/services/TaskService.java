@@ -11,11 +11,13 @@ import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,7 +55,10 @@ public class TaskService {
     private final RelationLifecycleService relationLifecycle;
     private final BusinessTime time;
     private final TagProjection tags;
+    private final AdminAuditRecorder audit;
 
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
                        TaskActorFacts actorFacts,
@@ -61,6 +66,19 @@ public class TaskService {
                        TaskUserService taskUserService,
                        RelationLifecycleService relationLifecycle,
                        BusinessTime time, TagProjection tags) {
+        this(repository, permission, actorFacts, reviewPolicy, taskUserService, relationLifecycle,
+                time, tags, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public TaskService(TaskRepository repository,
+                       TaskPermission permission,
+                       TaskActorFacts actorFacts,
+                       TaskReviewPolicy reviewPolicy,
+                       TaskUserService taskUserService,
+                       RelationLifecycleService relationLifecycle,
+                       BusinessTime time, TagProjection tags,
+                       AdminAuditRecorder audit) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
@@ -69,6 +87,7 @@ public class TaskService {
         this.relationLifecycle = relationLifecycle;
         this.time = time;
         this.tags = tags;
+        this.audit = audit;
     }
 
     // ── 创建 ─────────────────────────────────────────────────────
@@ -107,6 +126,7 @@ public class TaskService {
                 time.now());
         Task saved = repository.save(created);
         taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
+        audit.record(actorId, AuditAction.TASK_CREATE, saved.getId());
         // 审核范围只看创建者职位，不查询系统里是否存在更高的实际账号。
         // notice 字段为响应形状保留，该路径不再生成缺审核人提示。
         return new TaskSubmissionResponse(toDetail(saved, actorId), null);
@@ -166,9 +186,46 @@ public class TaskService {
                                                  boolean associatedOnly,
                                                  int page,
                                                  int size) {
+        return list(actorId, statuses, keyword, rangeStart, rangeEnd, associatedOnly, null, page, size);
+    }
+
+    /**
+     * 集合读取，可再按目标人员的有效关联收窄。
+     *
+     * <p>目标人员由服务端重新校验：本人或管理员放行，其他职位只在严格下级时放行；
+     * 目标不存在/停用返回 404。人员级放行之后仍 AND 查看者原有任务范围、状态、
+     * 关键词、日期与逻辑删除条件，并用同一谓词产出 total。
+     *
+     * @param associatedUserId 目标人员；与 {@code associatedOnly} 互斥
+     */
+    @Transactional(readOnly = true)
+    public PageResult<TaskSummaryResponse> list(long actorId,
+                                                 Collection<TaskStatus> statuses,
+                                                 String keyword,
+                                                 Instant rangeStart,
+                                                 Instant rangeEnd,
+                                                 boolean associatedOnly,
+                                                 Long associatedUserId,
+                                                 int page,
+                                                 int size) {
+        if (associatedUserId != null && associatedOnly) {
+            throw ApiException.validation("请求参数校验失败", Map.of(
+                    "associatedUserId", "associatedUserId 不能与 associatedOnly=true 同时使用",
+                    "associatedOnly", "associatedOnly 不能与 associatedUserId 同时使用"));
+        }
         Paging.requireValid(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
+
+        if (associatedUserId != null) {
+            // 目标缺席/停用与“无权查看”必须区分：前者 404，后者 403。
+            if (actorFacts.findUserFact(associatedUserId).isEmpty()) {
+                throw ApiException.userNotFound();
+            }
+            if (!permission.canViewPersonCalendar(actorId, associatedUserId)) {
+                throw ApiException.forbidden();
+            }
+        }
 
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values())
@@ -191,13 +248,24 @@ public class TaskService {
         List<Long> searchUserIds = normalizedKeyword == null ? List.of() : repository.findSearchPeople().stream()
                 .filter(person -> TaskKeywordMatcher.matches(person, normalizedKeyword))
                 .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
-        Page<TaskListRow> found = searchUserIds.isEmpty()
-                ? repository.findSummaryRowsFiltered(
-                    boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
-                    scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable)
-                : repository.findSummaryRowsWithPeopleFiltered(
-                    boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
-                    scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
+        Page<TaskListRow> found;
+        if (associatedUserId == null) {
+            found = searchUserIds.isEmpty()
+                    ? repository.findSummaryRowsFiltered(
+                        boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable)
+                    : repository.findSummaryRowsWithPeopleFiltered(
+                        boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
+                        scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
+        } else {
+            found = searchUserIds.isEmpty()
+                    ? repository.findSummaryRowsForTargetFiltered(
+                        boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                        scope.unrestricted(), creatorIds, associatedIds, associatedUserId, pageable)
+                    : repository.findSummaryRowsWithPeopleForTargetFiltered(
+                        boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
+                        scope.unrestricted(), creatorIds, associatedIds, associatedUserId, pageable);
+        }
 
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(task -> TaskSummaryResponse.of(task, actorId))
@@ -229,7 +297,9 @@ public class TaskService {
         // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
         // 若整组替换把自己移出关联，查看权限会随关联消失；此时再判查看会把这次
         // 合法的写入连同响应一起回滚成 403。
-        return toDetail(requireTask(taskId), actorId);
+        Task task = requireTask(taskId);
+        audit.record(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId);
+        return toDetail(task, actorId);
     }
 
     /**
@@ -279,6 +349,7 @@ public class TaskService {
         if (updated == 0) {
             throw ApiException.stateConflict("任务已被其他审核人处理，未覆盖已完成的决定");
         }
+        audit.record(actorId, AuditAction.TASK_REVIEW, taskId);
         return detail(actorId, taskId);
     }
 
@@ -298,6 +369,7 @@ public class TaskService {
         repository.save(task);
         // 删除不是“读时过滤”：同一事务内停用关系并释放个人名单顺序槽。
         relationLifecycle.disableTaskRelationsForTask(taskId);
+        audit.record(actorId, AuditAction.TASK_DISABLE, taskId);
     }
 
     // ── 修改 ─────────────────────────────────────────────────────
@@ -341,7 +413,9 @@ public class TaskService {
         }
 
         // notice 字段为响应形状保留；关键内容变更的重判不再依赖实际上级账号。
-        return new TaskSubmissionResponse(detail(actorId, taskId), null);
+        TaskDetailResponse savedDetail = detail(actorId, taskId);
+        audit.record(actorId, AuditAction.TASK_UPDATE, taskId);
+        return new TaskSubmissionResponse(savedDetail, null);
     }
 
     /**
@@ -381,7 +455,9 @@ public class TaskService {
         }
 
         // notice 字段为响应形状保留；重新提交不再依赖实际上级账号。
-        return new TaskSubmissionResponse(detail(actorId, taskId), null);
+        TaskDetailResponse savedDetail = detail(actorId, taskId);
+        audit.record(actorId, AuditAction.TASK_RESUBMIT, taskId);
+        return new TaskSubmissionResponse(savedDetail, null);
     }
 
     // ── 终止 ─────────────────────────────────────────────────────
@@ -405,6 +481,7 @@ public class TaskService {
         if (updated == 0) {
             throw ApiException.stateConflict("任务状态已变化，终止未生效");
         }
+        audit.record(actorId, AuditAction.TASK_TERMINATE, taskId);
         return detail(actorId, taskId);
     }
 

@@ -89,6 +89,15 @@ public interface TaskRepository extends Repository<Task, Long> {
             + "(SELECT tu2.taskId FROM TaskUser tu2 WHERE tu2.userId = :actorId"
             + " AND tu2.disabled = false)))";
 
+    /**
+     * 目标人员过滤：只保留该用户存在有效 {@code task_user} 关联的任务。
+     *
+     * <p>它是额外 AND 条件，必须与查看者原有范围、状态、关键词与日期一起落到同一条
+     * JPQL；不能取回后再筛，否则分页与 total 会错位。
+     */
+    String TARGET_USER_FILTER = " AND t.id IN (SELECT tuTarget.taskId FROM TaskUser tuTarget"
+            + " WHERE tuTarget.userId = :targetUserId AND tuTarget.disabled = false)";
+
     Task save(Task task);
 
     /** 按标识读取未逻辑删除的任务。已逻辑删除的记录不再可见。 */
@@ -316,6 +325,36 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("actorId") Long actorId,
             Pageable pageable);
 
+    /**
+     * 目标人员视图：查看者范围 AND 目标用户的有效关联，再 AND 关键词/日期。
+     *
+     * <p>与 {@link #findSummaryRowsFiltered} 共用同一批过滤片段与排序；目标用户条件
+     * 只收窄集合，不扩大查看者范围。{@code countQuery} 使用同一谓词。
+     */
+    @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
+            + KEYWORD_RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) "
+            + TARGET_USER_FILTER + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false)) "
+                    + TARGET_USER_FILTER)
+    Page<TaskListRow> findSummaryRowsForTargetFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("targetUserId") Long targetUserId,
+            Pageable pageable);
+
     String EXPANDED_KEYWORD_FILTER = " AND (:keyword IS NULL"
             + " OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0"
             + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0"
@@ -358,6 +397,32 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
             @Param("associatedOnly") boolean associatedOnly,
             @Param("actorId") Long actorId,
+            Pageable pageable);
+
+    /** 目标人员视图 + 人员关键词过滤；可见范围与目标关联仍在同一条 JPQL 内 AND。 */
+    @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
+            + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) "
+            + TARGET_USER_FILTER + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false)) "
+                    + TARGET_USER_FILTER)
+    Page<TaskListRow> findSummaryRowsWithPeopleForTargetFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("searchUserIds") Collection<Long> searchUserIds,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("targetUserId") Long targetUserId,
             Pageable pageable);
 
     /**

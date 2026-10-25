@@ -9,6 +9,7 @@ import com.pandora.server.requests.TeamDetail;
 import com.pandora.server.requests.TeamSummary;
 import com.pandora.server.requests.UpdateTeamRequest;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -20,6 +21,7 @@ import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +61,10 @@ public class TeamService {
 
     private final RelationLifecycleService relationLifecycle;
 
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public TeamService(TeamRepository teamRepository,
                        DepartmentService departmentService,
                        UserDepartmentService userDepartmentService,
@@ -67,6 +73,20 @@ public class TeamService {
                        CurrentOperatorProvider currentOperatorProvider,
                        UserLifecycleLockPort userLifecycleLock,
                        RelationLifecycleService relationLifecycle) {
+        this(teamRepository, departmentService, userDepartmentService, userFacts, permissions,
+                currentOperatorProvider, userLifecycleLock, relationLifecycle, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public TeamService(TeamRepository teamRepository,
+                       DepartmentService departmentService,
+                       UserDepartmentService userDepartmentService,
+                       UserFacts userFacts,
+                       PermissionService permissions,
+                       CurrentOperatorProvider currentOperatorProvider,
+                       UserLifecycleLockPort userLifecycleLock,
+                       RelationLifecycleService relationLifecycle,
+                       AdminAuditRecorder audit) {
         this.teamRepository = teamRepository;
         this.departmentService = departmentService;
         this.userDepartmentService = userDepartmentService;
@@ -75,6 +95,7 @@ public class TeamService {
         this.currentOperatorProvider = currentOperatorProvider;
         this.userLifecycleLock = userLifecycleLock;
         this.relationLifecycle = relationLifecycle;
+        this.audit = audit;
     }
 
     /**
@@ -131,6 +152,7 @@ public class TeamService {
         Long leaderId = requireExistingLeader(request.leaderId());
         requireLeaderBelongsToDepartment(leaderId, department.getDeptId());
         Team created = teamRepository.save(new Team(request.teamName().trim(), department.getDeptId(), leaderId));
+        audit.record(actor.id(), AuditAction.TEAM_CREATE, created.getTeamId().longValue());
         return toDetail(created);
     }
 
@@ -178,7 +200,9 @@ public class TeamService {
             team.setLeaderId(leaderId);
         }
         team.setTeamName(request.teamName().trim());
-        return toDetail(teamRepository.save(team));
+        TeamDetail saved = toDetail(teamRepository.save(team));
+        audit.record(actor.id(), AuditAction.TEAM_UPDATE, teamId.longValue());
+        return saved;
     }
 
     /**
@@ -202,6 +226,7 @@ public class TeamService {
         team.setStatus(RecordStatus.DISABLED);
         teamRepository.save(team);
         relationLifecycle.disableTeamRelationsForTeam(teamId);
+        audit.record(actor.id(), AuditAction.TEAM_DISABLE, teamId.longValue());
     }
 
     /**

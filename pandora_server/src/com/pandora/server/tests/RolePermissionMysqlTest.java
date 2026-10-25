@@ -43,16 +43,16 @@ class RolePermissionMysqlTest {
     }
 
     @Test
-    void authoritativeMatrixHasExactlySeventyActiveCells() {
-        String[] resources = {"task", "jrnl", "user", "dept", "airp", "team", "goal"};
+    void authoritativeMatrixHasExactlySeventyFiveActiveCellsAndReadOnlyAuditResource() {
+        String[] resources = {"task", "jrnl", "user", "dept", "airp", "team", "goal", "audt"};
         String[][] expected = {
-                {"mng mng", "mng mng", "mng mng", "mng mng", "mng stp", "mng mng", "mng mng"},
-                {"hie mng", "hie slf", "mng slf", "mng mng", "hie stp", "mng mng", "mng mng"},
-                {"hie hie", "hie slf", "mng slf", "mng crt", "slf stp", "mng mng", "mng stp"},
-                {"hie crt", "hie slf", "mng slf", "mng stp", "slf stp", "mng crt", "mng stp"},
-                {"hie crt", "hie slf", "mng slf", "mng stp", "slf stp", "mng stp", "mng stp"}
+                {"mng mng", "mng mng", "mng mng", "mng mng", "mng stp", "mng mng", "mng mng", "mng stp"},
+                {"hie mng", "hie slf", "mng slf", "mng mng", "hie stp", "mng mng", "mng mng", "stp stp"},
+                {"hie hie", "hie slf", "mng slf", "mng crt", "slf stp", "mng mng", "mng stp", "stp stp"},
+                {"hie crt", "hie slf", "mng slf", "mng stp", "slf stp", "mng crt", "mng stp", "stp stp"},
+                {"hie crt", "hie slf", "mng slf", "mng stp", "slf stp", "mng stp", "mng stp", "stp stp"}
         };
-        assertEquals(70, jdbc.queryForObject("select count(*) from role_permission where disabled = false", Integer.class));
+        assertEquals(75, jdbc.queryForObject("select count(*) from role_permission where disabled = false", Integer.class));
         for (Role role : Role.values()) {
             for (int i = 0; i < resources.length; i++) {
                 String[] pair = expected[role.ordinal()][i].split(" ");

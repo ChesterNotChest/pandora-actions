@@ -10,6 +10,7 @@ import com.pandora.server.requests.DepartmentSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UpdateDepartmentRequest;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -21,6 +22,7 @@ import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -60,6 +62,10 @@ public class DepartmentService {
 
     private final RelationLifecycleService relationLifecycle;
 
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public DepartmentService(DepartmentRepository departmentRepository,
                              TeamRepository teamRepository,
                              UserFacts userFacts,
@@ -68,6 +74,20 @@ public class DepartmentService {
                              UserLifecycleLockPort userLifecycleLock,
                              EntityManager entityManager,
                              RelationLifecycleService relationLifecycle) {
+        this(departmentRepository, teamRepository, userFacts, permissions, currentOperatorProvider,
+                userLifecycleLock, entityManager, relationLifecycle, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public DepartmentService(DepartmentRepository departmentRepository,
+                             TeamRepository teamRepository,
+                             UserFacts userFacts,
+                             PermissionService permissions,
+                             CurrentOperatorProvider currentOperatorProvider,
+                             UserLifecycleLockPort userLifecycleLock,
+                             EntityManager entityManager,
+                             RelationLifecycleService relationLifecycle,
+                             AdminAuditRecorder audit) {
         this.departmentRepository = departmentRepository;
         this.teamRepository = teamRepository;
         this.userFacts = userFacts;
@@ -76,6 +96,7 @@ public class DepartmentService {
         this.userLifecycleLock = userLifecycleLock;
         this.entityManager = entityManager;
         this.relationLifecycle = relationLifecycle;
+        this.audit = audit;
     }
 
     /**
@@ -124,6 +145,7 @@ public class DepartmentService {
         lockLeaderBeforeAppointment(request.leaderId());
         Long leaderId = requireExistingLeader(request.leaderId());
         Department created = departmentRepository.save(new Department(request.deptName().trim(), leaderId));
+        audit.record(actor.id(), AuditAction.DEPARTMENT_CREATE, created.getDeptId().longValue());
         return toDetail(created);
     }
 
@@ -145,7 +167,9 @@ public class DepartmentService {
         Long leaderId = requireExistingLeader(request.leaderId());
         department.setDeptName(request.deptName().trim());
         department.setLeaderId(leaderId);
-        return toDetail(departmentRepository.save(department));
+        DepartmentDetail saved = toDetail(departmentRepository.save(department));
+        audit.record(actor.id(), AuditAction.DEPARTMENT_UPDATE, deptId.longValue());
+        return saved;
     }
 
     /**
@@ -170,6 +194,7 @@ public class DepartmentService {
             teamRepository.save(team);
         }
         relationLifecycle.disableTeamRelationsForDepartment(deptId);
+        audit.record(actor.id(), AuditAction.DEPARTMENT_DISABLE, deptId.longValue());
     }
 
     /**

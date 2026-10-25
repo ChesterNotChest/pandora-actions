@@ -11,12 +11,14 @@ import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,13 +69,28 @@ public class TaskUserService {
     private final BusinessTime time;
     private final UserLifecycleLockPort userLifecycleLock;
     private final TagProjection tags;
+    private final AdminAuditRecorder audit;
 
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public TaskUserService(TaskUserRepository repository,
                            TaskRepository taskRepository,
                            TaskPermission taskPermission,
                            OrganizationFacts organizationFacts,
                            BusinessTime time,
                            UserLifecycleLockPort userLifecycleLock, TagProjection tags) {
+        this(repository, taskRepository, taskPermission, organizationFacts, time,
+                userLifecycleLock, tags, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public TaskUserService(TaskUserRepository repository,
+                           TaskRepository taskRepository,
+                           TaskPermission taskPermission,
+                           OrganizationFacts organizationFacts,
+                           BusinessTime time,
+                           UserLifecycleLockPort userLifecycleLock, TagProjection tags,
+                           AdminAuditRecorder audit) {
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.taskPermission = taskPermission;
@@ -81,6 +98,7 @@ public class TaskUserService {
         this.time = time;
         this.userLifecycleLock = userLifecycleLock;
         this.tags = tags;
+        this.audit = audit;
     }
 
     // ── 关联人 ───────────────────────────────────────────────────
@@ -356,7 +374,9 @@ public class TaskUserService {
         } catch (DataIntegrityViolationException ex) {
             throw ApiException.stateConflict("展示顺序冲突，名单未改变");
         }
-        return personalTop(actorId);
+        List<PersonalTopTaskResponse> result = personalTop(actorId);
+        audit.record(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE, actorId);
+        return result;
     }
 
     // ── 内部 ─────────────────────────────────────────────────────

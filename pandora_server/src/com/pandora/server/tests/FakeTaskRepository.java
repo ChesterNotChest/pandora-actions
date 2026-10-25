@@ -150,6 +150,43 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public Page<TaskListRow> findSummaryRowsWithPeopleForTargetFiltered(Collection<TaskStatus> statuses,
+            TaskStatus firstStatus, String keyword, Collection<Long> searchUserIds,
+            Instant rangeStart, Instant rangeEnd, boolean unrestricted, Collection<Long> creatorIds,
+            Collection<Long> associatedUserIds, Long targetUserId, Pageable pageable) {
+        throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
+    }
+
+    @Override
+    public Page<TaskListRow> findSummaryRowsForTargetFiltered(Collection<TaskStatus> statuses,
+                                            TaskStatus firstStatus,
+                                            String keyword,
+                                            Instant rangeStart,
+                                            Instant rangeEnd,
+                                            boolean unrestricted,
+                                            Collection<Long> creatorIds,
+                                            Collection<Long> associatedUserIds,
+                                            Long targetUserId,
+                                            Pageable pageable) {
+        Collection<Long> taskIds = associatedUserIds.isEmpty()
+                ? List.of()
+                : associatedTaskIds.apply(associatedUserIds);
+        Collection<Long> targetTaskIds = targetUserId == null
+                ? List.of()
+                : associatedTaskIds.apply(List.of(targetUserId));
+        List<Task> selected = store.values().stream()
+                .filter(task -> !task.isDisabled())
+                .filter(task -> statuses.contains(task.getStatus()))
+                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
+                .filter(task -> targetTaskIds.contains(task.getId()))
+                .filter(task -> matchesKeyword(task, keyword))
+                .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
+                .sorted(orderWith(firstStatus))
+                .toList();
+        return toPage(selected, pageable).map(TaskListRow::of);
+    }
+
+    @Override
     public Page<TaskListRow> findSummaryRowsFiltered(Collection<TaskStatus> statuses,
                                             TaskStatus firstStatus,
                                             String keyword,

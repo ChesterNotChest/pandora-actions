@@ -3,6 +3,7 @@ package com.pandora.server.services;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
@@ -11,7 +12,19 @@ import java.util.*;
 public class TagService {
     private final TagRepository tags;
     private final TargetAccess targets;
-    public TagService(TagRepository tags, TargetAccess targets) { this.tags = tags; this.targets = targets; }
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
+    public TagService(TagRepository tags, TargetAccess targets) {
+        this(tags, targets, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public TagService(TagRepository tags, TargetAccess targets, AdminAuditRecorder audit) {
+        this.tags = tags; this.targets = targets; this.audit = audit;
+    }
+
     @Transactional(readOnly = true)
     public PageResult<TagView> page(int page, int size) {
         CommentService.pagination(page, size);
@@ -22,8 +35,15 @@ public class TagService {
     @Transactional
     public TagView create(PermissionEvaluator.UserFact actor, TagWrite request) {
         founder(actor); TagWrite clean = validate(request);
-        try { return TagView.of(tags.save(new Tag(clean.content(), clean.colorTagHex()))); }
-        catch (org.springframework.dao.DataIntegrityViolationException failure) { throw duplicate(failure); }
+        TagView created;
+        try {
+            created = TagView.of(tags.save(new Tag(clean.content(), clean.colorTagHex())));
+        } catch (org.springframework.dao.DataIntegrityViolationException failure) {
+            throw duplicate(failure);
+        }
+        // 审计不在唯一键捕获范围内：审计失败必须冒泡并回滚业务，不能被误映射成标签重名。
+        audit.record(actor.id(), AuditAction.TAG_CREATE, created.tagId());
+        return created;
     }
     @Transactional
     public TagView edit(PermissionEvaluator.UserFact actor, long id, TagWrite request) {
@@ -32,12 +52,14 @@ public class TagService {
         tag.edit(clean.content(), clean.colorTagHex());
         try { tags.flush(); }
         catch (org.springframework.dao.DataIntegrityViolationException failure) { throw duplicate(failure); }
+        audit.record(actor.id(), AuditAction.TAG_UPDATE, id);
         return TagView.of(tag);
     }
     @Transactional
     public void delete(PermissionEvaluator.UserFact actor, long id) {
         founder(actor); Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
         tag.disable(); tags.disableRelations(id);
+        audit.record(actor.id(), AuditAction.TAG_DISABLE, id);
     }
     @Transactional(readOnly = true)
     public boolean editable(PermissionEvaluator.UserFact actor, TargetType type, long id) {
@@ -58,10 +80,20 @@ public class TagService {
         if (add && (existing == null || existing.isDisabled())) {
             long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);
             if (existing == null) tags.save(new TagTarget(tagId, type, id, order)); else existing.restore(order);
-        } else if (!add && existing != null) existing.disable();
+        } else if (!add && existing != null) {
+            existing.disable();
+        }
         // 跨业务日或权限变化时仍按目标修改资格拒绝，事务回滚标记变更。
         targets.require(actor, type, id, true, false);
+        AuditAction action = add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE;
+        audit.record(actor.id(), action, auditTarget(type), id, AuditRelatedType.TAG, tagId);
         return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
+    }
+    private static AuditTargetType auditTarget(TargetType type) {
+        return switch (type) {
+            case TASK -> AuditTargetType.TASK;
+            case JOURNAL -> AuditTargetType.JOURNAL;
+        };
     }
     private static BusinessException duplicate(org.springframework.dao.DataIntegrityViolationException failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {

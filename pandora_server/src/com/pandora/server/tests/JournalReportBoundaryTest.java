@@ -25,6 +25,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -110,5 +111,32 @@ class JournalReportBoundaryTest {
         assertFalse(rejected.generation().accepted());
         assertEquals("FAILED", rejected.generation().state());
         assertEquals("队列拒绝仍保存", reader.get(owner, rejected.journal().id()).content());
+    }
+
+    @Test
+    void reportFailureKeepsSavedBodyAndStatus() {
+        UserFact owner = users.create(Role.EMPLOYEE);
+        JournalService boundary = new JournalService(writer, saved -> {
+            throw new IllegalStateException("模型不可用");
+        });
+        JournalSaveResult result = boundary.save(owner, owner.id(), dates.today(), "报告失败但原文保留");
+        assertTrue(result.saved());
+        assertFalse(result.generation().accepted());
+        assertEquals(GenerationResult.FAILED, result.generation().state());
+        assertEquals("报告失败但原文保留", reader.get(owner, result.journal().id()).content());
+    }
+
+    @Test
+    void failedJournalWriteDoesNotSubmitReport() {
+        UserFact owner = users.create(Role.EMPLOYEE);
+        java.util.concurrent.atomic.AtomicInteger submissions = new java.util.concurrent.atomic.AtomicInteger();
+        JournalService boundary = new JournalService(writer, saved -> {
+            submissions.incrementAndGet();
+            return new GenerationResult(true, GenerationResult.IN_PROGRESS, null, null);
+        });
+        assertThrows(com.pandora.server.services.BusinessException.class,
+                () -> boundary.save(owner, owner.id(), dates.today(), "无效初始标签",
+                        java.util.List.of(Long.MAX_VALUE)));
+        assertEquals(0, submissions.get(), "写入失败不得投递报告");
     }
 }

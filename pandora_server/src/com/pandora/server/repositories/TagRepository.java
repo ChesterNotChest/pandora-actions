@@ -30,6 +30,12 @@ public class TagRepository {
         return em.createQuery("select t from Tag t where t.disabled=false order by t.id", Tag.class)
                 .setFirstResult(offset).setMaxResults(size).getResultStream().map(TagView::of).toList();
     }
+    /** 按标识读取仍有效的标签，供日志创建时校验初始标签；不创建标签。 */
+    public List<Tag> findEnabledByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        return em.createQuery("select t from Tag t where t.id in :ids and t.disabled=false", Tag.class)
+                .setParameter("ids", ids).getResultList();
+    }
     public List<TagTarget> lockRelations(TargetType type, long targetId) {
         return em.createQuery("select r from TagTarget r where r.targetType=:type and r.targetId=:id order by r.selectionOrder,r.id", TagTarget.class)
                 .setParameter("type", type).setParameter("id", targetId)

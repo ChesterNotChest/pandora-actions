@@ -1,0 +1,248 @@
+package com.pandora.server.tests;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 系统日志读取合同：仅管理员、日期成对/最长 31 日、筛选分页同源、最小字段与只读。
+ *
+ * <p>使用固定 UTC 毫秒时钟，当前业务日为 2026-10-22（+08:00）。
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import({ModuleTestConfiguration.class, AuditLogApiTest.FixedClockConfig.class})
+@EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
+class AuditLogApiTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfig {
+        @Bean @Primary
+        Clock auditLogFixedClock() {
+            return Clock.fixed(Instant.parse("2026-10-22T02:00:00Z"), ZoneOffset.UTC);
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired ModuleTestConfiguration.TestUsers users;
+    @Autowired JdbcTemplate jdbc;
+
+    private final AtomicLong targetIds = new AtomicLong(500_000);
+
+    private void row(Instant at, long actorId, String actorName, String action,
+                     String targetType, Long targetId, String relatedType, Long relatedId) {
+        jdbc.update("insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
+                        + "actor_position,action_code,target_type,target_id,related_type,related_id) "
+                        + "values(?,?,?,'员工',?,?,?,?,?)",
+                LocalDateTime.ofInstant(at, ZoneOffset.UTC), actorId, actorName, action,
+                targetType, targetId, relatedType, relatedId);
+    }
+
+    private long count(String keyword) {
+        return jdbc.queryForObject("select count(*) from business_audit_log where actor_name like ?",
+                Long.class, "%" + keyword + "%");
+    }
+
+    private long countAll() {
+        return jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
+    }
+
+    @Test void adminUsesMngViewAudt() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String name = "管理员筛选-" + admin.id();
+        row(Instant.parse("2026-10-22T01:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].action").value("TAG_CREATE"))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(20));
+    }
+
+    @Test void nonAdminGetsForbiddenWithoutTotal() throws Exception {
+        var founder = users.create(com.pandora.server.schema.Role.FOUNDER);
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(founder)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.data").isEmpty())
+                .andExpect(jsonPath("$.data.total").doesNotExist());
+    }
+
+    @Test void founderAndOtherRolesDeniedByAudt() throws Exception {
+        for (var role : new com.pandora.server.schema.Role[]{
+                com.pandora.server.schema.Role.FOUNDER,
+                com.pandora.server.schema.Role.DEPARTMENT_HEAD,
+                com.pandora.server.schema.Role.TEAM_LEAD,
+                com.pandora.server.schema.Role.EMPLOYEE}) {
+            var actor = users.create(role);
+            mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(actor)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.data").isEmpty());
+        }
+    }
+
+    @Test void invalidDateRangeAndUnknownFilterReturn400() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String auth = users.authorization(admin);
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth)
+                        .param("start", "2026-10-20"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.start").exists());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth)
+                        .param("start", "2026-10-21").param("end", "2026-10-20"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth)
+                        .param("start", "2026-09-01").param("end", "2026-10-22"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth)
+                        .param("action", "NOT_AN_ACTION"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.action").exists());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth)
+                        .param("targetType", "NOT_A_TARGET"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.targetType").exists());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth).param("size", "0"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/audit-logs").header("Authorization", auth).param("page", "-1"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void defaultRangeIsCurrentAndPreviousSixBusinessDays() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String name = "默认范围-" + admin.id();
+        row(Instant.parse("2026-10-22T01:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        row(Instant.parse("2026-10-16T01:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        row(Instant.parse("2026-10-15T01:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        row(Instant.parse("2026-10-23T01:00:00Z"), admin.id(), name,
+                "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2));
+    }
+
+    @Test void filtersAndPaginationUseSameSet() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String name = "分页-" + admin.id();
+        for (int i = 0; i < 3; i++) {
+            row(Instant.parse("2026-10-22T01:0" + i + ":00Z"), admin.id(), name,
+                    "TAG_CREATE", "TAG", targetIds.incrementAndGet(), null, null);
+        }
+        row(Instant.parse("2026-10-22T01:05:00Z"), admin.id(), name,
+                "TAG_UPDATE", "TAG", targetIds.incrementAndGet(), null, null);
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name)
+                        .param("action", "TAG_CREATE")
+                        .param("targetType", "TAG")
+                        .param("start", "2026-10-22")
+                        .param("end", "2026-10-22")
+                        .param("page", "0").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items", hasSize(2)))
+                .andExpect(jsonPath("$.data.last").value(false))
+                .andExpect(jsonPath("$.data.items[0].occurredAt").value("2026-10-22T01:02:00.000Z"))
+                .andExpect(jsonPath("$.data.items[1].occurredAt").value("2026-10-22T01:01:00.000Z"));
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name)
+                        .param("action", "TAG_CREATE")
+                        .param("targetType", "TAG")
+                        .param("start", "2026-10-22")
+                        .param("end", "2026-10-22")
+                        .param("page", "1").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.last").value(true))
+                .andExpect(jsonPath("$.data.items[0].occurredAt").value("2026-10-22T01:00:00.000Z"));
+    }
+
+    @Test void responseFieldsAreMinimalAllowlistWithRelated() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String name = "字段-" + admin.id();
+        long target = targetIds.incrementAndGet();
+        row(Instant.parse("2026-10-22T01:02:03Z"), admin.id(), name,
+                "TAG_TARGET_ADD", "JOURNAL", target, "TAG", targetIds.incrementAndGet());
+
+        mvc.perform(get("/api/audit-logs").header("Authorization", users.authorization(admin))
+                        .param("actorKeyword", name))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].occurredAt").value("2026-10-22T01:02:03.000Z"))
+                .andExpect(jsonPath("$.data.items[0].actorUserId").value(admin.id()))
+                .andExpect(jsonPath("$.data.items[0].actorName").value(name))
+                .andExpect(jsonPath("$.data.items[0].actorPosition").value("员工"))
+                .andExpect(jsonPath("$.data.items[0].action").value("TAG_TARGET_ADD"))
+                .andExpect(jsonPath("$.data.items[0].targetType").value("JOURNAL"))
+                .andExpect(jsonPath("$.data.items[0].targetId").value(target))
+                .andExpect(jsonPath("$.data.items[0].relatedType").value("TAG"))
+                .andExpect(jsonPath("$.data.items[0].relatedId").isNumber())
+                .andExpect(jsonPath("$.data.items[0].content").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].comment").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].password").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].metadata").doesNotExist());
+    }
+
+    @Test void audtHasNoWriteResource() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String auth = users.authorization(admin);
+        long before = countAll();
+        mvc.perform(post("/api/audit-logs").header("Authorization", auth))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(put("/api/audit-logs").header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(delete("/api/audit-logs").header("Authorization", auth))
+                .andExpect(status().isMethodNotAllowed());
+        assertEquals(before, countAll());
+    }
+
+    @Test void noMutationEndpointIsExposed() throws Exception {
+        var admin = users.create(com.pandora.server.schema.Role.ADMIN);
+        String auth = users.authorization(admin);
+        long before = countAll();
+        mvc.perform(put("/api/audit-logs/1").header("Authorization", auth))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/audit-logs/1").header("Authorization", auth))
+                .andExpect(status().isNotFound());
+        assertEquals(before, countAll());
+    }
+}

@@ -5,6 +5,8 @@ import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.requests.CreateUserDepartmentRequest;
 import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.AuditRelatedType;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -14,6 +16,7 @@ import com.pandora.server.schema.UserDepartment;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +54,10 @@ public class UserDepartmentService {
 
     private final UserLifecycleLockPort userLifecycleLock;
 
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public UserDepartmentService(UserDepartmentRepository userDepartmentRepository,
                                  DepartmentService departmentService,
                                  TeamMemberFacts teamMemberFacts,
@@ -58,6 +65,19 @@ public class UserDepartmentService {
                                  PermissionService permissions,
                                  CurrentOperatorProvider currentOperatorProvider,
                                  UserLifecycleLockPort userLifecycleLock) {
+        this(userDepartmentRepository, departmentService, teamMemberFacts, userFacts, permissions,
+                currentOperatorProvider, userLifecycleLock, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public UserDepartmentService(UserDepartmentRepository userDepartmentRepository,
+                                 DepartmentService departmentService,
+                                 TeamMemberFacts teamMemberFacts,
+                                 UserFacts userFacts,
+                                 PermissionService permissions,
+                                 CurrentOperatorProvider currentOperatorProvider,
+                                 UserLifecycleLockPort userLifecycleLock,
+                                 AdminAuditRecorder audit) {
         this.userDepartmentRepository = userDepartmentRepository;
         this.departmentService = departmentService;
         this.teamMemberFacts = teamMemberFacts;
@@ -65,6 +85,7 @@ public class UserDepartmentService {
         this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
         this.userLifecycleLock = userLifecycleLock;
+        this.audit = audit;
     }
 
     /**
@@ -119,6 +140,9 @@ public class UserDepartmentService {
             throw BusinessException.invalid("userId", "目标用户职位高于部门层级");
         }
         userDepartmentRepository.upsertEnabled(request.userId(), request.deptId());
+        audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_ADD,
+                request.deptId().longValue(),
+                AuditRelatedType.USER, request.userId());
         return new UserDepartmentEntry(request.userId(), request.deptId());
     }
 
@@ -145,11 +169,15 @@ public class UserDepartmentService {
         }
         Optional<UserDepartment> existing = userDepartmentRepository.findByUserIdAndDeptId(userId, deptId);
         if (existing.isEmpty() || existing.get().getStatus() == RecordStatus.DISABLED) {
+            audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
+                    deptId.longValue(), AuditRelatedType.USER, userId);
             return;
         }
         UserDepartment relation = existing.get();
         relation.setStatus(RecordStatus.DISABLED);
         userDepartmentRepository.save(relation);
+        audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
+                deptId.longValue(), AuditRelatedType.USER, userId);
     }
 
     /**
