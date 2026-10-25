@@ -550,7 +550,8 @@ void main() {
     );
   });
 
-  test('initialTagIds 只随一次创建请求原子提交，更新请求不携带', () async {
+  test('initialTagIds 只随首次创建原子提交，普通更新不误带或清空', () async {
+    final List<Map<String, dynamic>> bodies = <Map<String, dynamic>>[];
     final harness = FieldApiTestHarness((request) async {
       expect(request.method, 'PUT');
       expect(request.url.path, '/api/journals/daily');
@@ -558,7 +559,7 @@ void main() {
           jsonDecode(request.body) as Map<String, dynamic>;
       expect(body['creatorId'], 42);
       expect(body['date'], '2026-10-18');
-      expect(body['initialTagIds'], <int>[7, 9, 7]);
+      bodies.add(body);
       return jsonResponse(<String, Object?>{
         'saved': true,
         'journal': <String, Object?>{
@@ -576,11 +577,28 @@ void main() {
       clock: fixedClock,
     );
 
-    final JournalSaveResult result = await repository.saveTodayJournal(
+    final JournalSaveResult created = await repository.saveTodayJournal(
       const JournalDraft(body: '带初始标签'),
       initialTagIds: <int>[7, 9, 7],
     );
-    expect(result.entry.id, '92');
-    expect(harness.requests, hasLength(1), reason: '不得先存日志再调普通标签接口');
+    expect(created.entry.id, '92');
+    expect(bodies.single['initialTagIds'], <int>[7, 9, 7]);
+
+    // 普通更新省略 initialTagIds：生成 DTO 会带 null；不是上一轮标签列表。
+    await repository.saveTodayJournal(const JournalDraft(body: '普通更新'));
+    expect(bodies, hasLength(2));
+    expect(bodies[1]['initialTagIds'], anyOf(isNull, isEmpty));
+    expect(bodies[1]['initialTagIds'], isNot(equals(<int>[7, 9, 7])));
+
+    // 显式空数组同样不写标签；空标签语义不能被上一轮标签污染。
+    await repository.saveTodayJournal(
+      const JournalDraft(body: '显式空标签更新'),
+      initialTagIds: const <int>[],
+    );
+    expect(bodies, hasLength(3));
+    expect(bodies[2]['initialTagIds'], isEmpty);
+    expect(bodies[2]['initialTagIds'], isNot(equals(<int>[7, 9, 7])));
+
+    expect(harness.requests, hasLength(3), reason: '每次只发一次日志保存，不调普通标签接口');
   });
 }

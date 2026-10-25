@@ -5,7 +5,6 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
-import '../../../api/field_api_raw.dart';
 import '../domain/journal_draft.dart';
 import '../domain/journal_entry.dart';
 import '../domain/journal_failure.dart';
@@ -231,29 +230,19 @@ class JournalApiRepository
     List<int>? initialTagIds,
   }) async {
     try {
-      final Object? raw;
-      if (initialTagIds == null || initialTagIds.isEmpty) {
-        // 旧/更新调用省略初始标签：继续使用生成客户端，不携带该字段。
-        raw = await api.invoke(
-          (client, authorization) => client.apiJournalsDailyPut(
-            authorization: authorization,
-            body: gen.JournalWrite(
-              creatorId: _creatorId,
-              date: date,
-              content: JournalContentCodec.encode(draft),
-            ),
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiJournalsDailyPut(
+          authorization: authorization,
+          body: gen.JournalWrite(
+            creatorId: _creatorId,
+            date: date,
+            content: JournalContentCodec.encode(draft),
+            // 初始标签只在上层确认“创建”时传入；更新调用传 null/空，
+            // 由服务端按首次创建语义处理，原样保留，不在这里补写或清空。
+            initialTagIds: initialTagIds,
           ),
-        );
-      } else {
-        // 生成客户端尚未包含 initialTagIds；契约已定，先走共享 invoke 的
-        // 临时真实 PUT，不手改生成文件，也不先存日志再调用普通标签接口。
-        raw = await api.rawPutJson('/api/journals/daily', <String, dynamic>{
-          'creatorId': _creatorId,
-          'date': time.dateToApi(date),
-          'content': JournalContentCodec.encode(draft),
-          'initialTagIds': initialTagIds,
-        });
-      }
+        ),
+      );
       return _saveResult(raw);
     } catch (error) {
       throw _failure(error);
