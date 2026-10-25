@@ -15,48 +15,155 @@
 | 日志按下级范围提供只读列表 | 无查看权 | 未覆盖 | — | 当前 `jrnl` 查看矩阵没有任何职位配置为 `stp`；没有可构造的拒绝路径测试。 |
 | 日志按下级范围提供只读列表 | 分页 total 与排序同源 | 部分覆盖 | [JournalControllerTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalControllerTest.java)::subordinateListCarriesAuthorFacts | 只验证单页响应；没有多页、日期倒序与 id 兜底的执行断言。 |
 | 日志读写采用日志资源权限 | 查看下级日志 | 待复核 | — | 既有 `hie` 权限行为未在本轮重审；新列表只复用 `JournalAccess.scope`。 |
-| 日志近三天可改写、窗口外只读 | 近三天重写 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::allowsAllThreeDaysAndKeepsOriginalIdentity<br>[JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::rewritePreservesIdentityAndRejectsHistoricalAndUnauthorizedWrites | 单元测试逐一走今天、昨天、前天，断言保留原 id/创建人/日期；MySQL 测试在最新 CI 报告 `Tests run: 9, Skipped: 9`，未执行，不能作为真实事务通过证据。 |
-| 日志近三天可改写、窗口外只读 | 窗口外不可编辑 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rejectsFutureAndOldBeforeWriting | 断言 D-3、未来日期返回冲突，且在任何写入前拒绝。 |
-| 日志近三天可改写、窗口外只读 | 近三天缺失日志补写 | 已覆盖 | `JournalRecentEditTest::createsMissingJournalsForAllThreeDays` | 今天、昨天、前天缺失日志均可保存；MySQL 集成验证须单独启用。 |
-| 日志近三天可改写、窗口外只读 | 跨日校验 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rechecksWindowAfterLockAcrossMidnight<br>::allowsNewJournalAcrossMidnightWhileInWindow<br>[JournalMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalMysqlTest.java)::crossingMidnightDuringWriteRollsBackOriginal | 单元测试覆盖行锁后 D-2→D-3 越界回滚，以及跨日仍在窗口内的新建成功；MySQL 用例在最新 CI 被跳过，事务回滚仍未被真实数据库执行证明。 |
-| 日志 STATE_CONFLICT 映射 | 窗口外改写被拒且与不存在区分 | 已覆盖 | [JournalRecentEditTest.java](../../../pandora_server/src/com/pandora/server/tests/JournalRecentEditTest.java)::rejectsFutureAndOldBeforeWriting | 窗口外日期返回业务冲突；不存在的日志 id 返回 not found，两类 code 不同。 |
 
-## 最近验证
+## Current Mapping
 
-### 2026-10-23 合并后定向验证（PR #35 × dev）
+### Requirement: 日志业务异常按统一错误族映射
 
-- 时间：2026-10-23 02:22 +08:00（本地定向，非全量）。
-- 版本：合并 `origin/dev@c849f803` 后的工作树；提交后见本分支 merge commit。
-- 主 spec SHA256：`BB0D18D9D6491B13AD9F8CE41B0F9C46E6B0EA793B149B1C4BAC5006F820873C`。
-- 命令与环境：合并后执行 `pandora_server/mvnw.cmd "-Dtest=TaskServiceTest,TaskApiTest,TaskRepositoryQueryContractTest,JournalControllerTest,TaskSearchSqliteTest,JournalRecentEditTest" test`；Java 17，SQLite 内存库；生产 MySQL 未连接。
-- 结果：本规格相关 `JournalControllerTest` 3 通过、`JournalRecentEditTest` 4 通过；同命令 6 个类合计 84 通过、0 失败、0 跳过。`JournalMysqlTest` 默认环境仍未运行。日志：`.cache/integrate-pr32-pr35-20261023/view-backend-targeted.log`。
-- 限制：真实 MySQL、多页/默认十日窗口、非法日期与无查看权路径未运行。
+#### Scenario: 日志失败按操作条件映射
 
-### 2026-10-23 dev #31 既有验证
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::mapsValidationAuthNotFoundConflictAndInternalFamilies
+- Assertion scope: 各失败返回对应 code/HTTP，字段错误可定位，FORBIDDEN 不枚举日志，冲突不改原文。
 
-- 时间：2026-10-23 +08:00。
-- 版本：`7ee24bc` 及本轮文档修正；本台账随文档修正提交，不改历史作者或归档。
-- 主 spec SHA256：`4e50eb8a2b009be19c4259f57e4c9b41d46d9c3fa16a402e2dad5346ba9e640a`（#31 合并前内容）。
-- 命令与环境：Windows 10，Java 17.0.11，在 `pandora_server` 下执行 `.\mvnw.cmd -q '-Dtest=JournalRecentEditTest,TaskSearchSqliteTest' test`；`JournalRecentEditTest` 为 Mockito 纯单元测试，不连接数据库。
-- 结果：`JournalRecentEditTest` 4 项通过、0 失败、0 跳过（Surefire；同命令中 `TaskSearchSqliteTest` 3 项通过）；最新 CI 的 `JournalMysqlTest` 报告 **`Tests run: 9, Skipped: 9`**（`PANDORA_MYSQL_TEST` 未设置），并未执行；因此 backend 绿不能作为 MySQL 方言或真实事务通过证据。CI 报告证据：`.cache/pr-review-20261023/reports/logs/backend-reports-39819128385/pandora_server/target/surefire-reports/com.pandora.server.tests.JournalMysqlTest.txt`。
-- 限制或尚未运行项：未运行全量后端套件；MySQL 方言与真实事务在本轮本地和最新 CI 均未执行（CI 跳过）；未追踪 Jenkins。
+#### Scenario: 窗口外改写被拒且与不存在区分
 
-### 2026-10-23 PR #35 既有验证
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::outsideWindowConflictVersusMissingNotFound
+- Assertion scope: D-3 改写 409，不存在 404，code 不同且不泄露无权内容。
 
-- 时间：2026-10-23 00:47 +08:00（本地定向，非全量）。
-- 版本：基线 `1cda9d9` + 本轮审查修改（工作树；提交后见 PR head）。
-- 主 spec SHA256：`81A0896C49B474C64C27826A17B2F9C7B924A5CA12F76A5A06BE9F2D8276AF08`（#35 合并前内容）。
-- 命令与环境：`pandora_server/mvnw.cmd "-Dtest=TaskServiceTest,TaskApiTest,TaskRepositoryQueryContractTest,JournalControllerTest,TaskSearchSqliteTest" test`；其中 `JournalControllerTest` 3 通过、0 失败、0 跳过。`JournalMysqlTest` 在本轮默认环境未运行（`PANDORA_MYSQL_TEST` 未设置，CI 亦跳过）。
-- 结果：控制器映射用例通过；MySQL 用例的断言只按代码复核，未宣称本机通过。
-- 限制：真实 MySQL、多页/默认十日窗口、非法日期与无查看权路径未运行。
+#### Scenario: 历史日志改写被拒且与不存在区分
 
-## PR #37 批量标签回归（2026-10-23）
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalErrorMappingApiTest.java::existingHistoricalLogConflictVersusMissingNotFound
+- Assertion scope: D-1/D-2 已存在 409 保留原文；不存在 id 404。
 
-新增整页有序 tags：`AnnotationMysqlTest::subordinateJournalTagsAreBatchedAndFailuresRemainVisible` 覆盖单次当前页查询、空页零查询与真实失败边界。
-执行结果见 `openspec/verification/2026-10-23-pr37-review-followup.md`，旧运行记录仅适用于历史版本。
+#### Scenario: 当天重写是成功而非冲突
 
-## 2026-10-23 三日补写规则
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::todayRewriteSucceedsAndKeepsSingleRow
+- Assertion scope: 今天再次保存成功，id 不变，库中一条。
 
-- `JournalRecentEditTest` 6 项与 `JournalControllerTest` 3 项通过。
-- 创建、补写、修改统一复核 [D-2,D]，行锁后及正文改写后复核窗口；窗口内跨日允许保存。
-- `JournalMysqlTest` 已同步补写及跨日边界断言，本地未启用测试数据库，9 项跳过，不作为真实数据库验证证据。
+#### Scenario: 报告失败不改变原文保存结果
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalReportBoundaryTest.java::reportFailureKeepsSavedBodyAndStatus
+- Assertion scope: saved=true，报告 FAILED，原文可读，保存结果不回滚。
+
+#### Scenario: 原文保存失败不触发报告
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalReportBoundaryTest.java::failedJournalWriteDoesNotSubmitReport
+- Assertion scope: 权限/日期/标签/存储失败无成功响应，报告投递计数 0。
+
+### Requirement: 日志补写窗口与仅当天编辑
+
+#### Scenario: 今天新建或更新
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::todayCreateAndUpdateReuseSameRow
+- Assertion scope: 今天缺失新建，已有时更新同 id/创建人/日期；不产生第二行。
+
+#### Scenario: 补写昨天或前天
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::backfillYesterdayAndDayBeforeCreatesOnceThenReadOnly
+- Assertion scope: D-1/D-2 缺失各创建一条；创建后立即用同一请求再提交返回 409，原文、id、日期不变。
+
+#### Scenario: 补写成功后再次提交
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::backfilledHistoryIsImmediatelyImmutable
+- Assertion scope: 补写后再次提交（含管理员）返回 409，正文/引用/标签不变，不触发新报告。
+
+#### Scenario: 已有历史日志只读
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::existingHistoricalJournalCannotBeRewrittenOrTagged
+- Assertion scope: daily 与按 id 重写均 409；普通标签接口资格 false/写入 409，原文和标签保持。
+
+#### Scenario: 窗口外与未来日期
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWritePolicyMysqlTest.java::rejectsOutsideWindowAndFuture
+- Assertion scope: D-3、更早、D+1 均 409，不写入、不覆盖、不投递报告。
+
+### Requirement: 补写创建的并发唯一与跨日复核
+
+#### Scenario: 两个并发首次补写
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWriteConcurrencyMysqlTest.java::concurrentMissingBackfillHasOneWinner
+- Assertion scope: 两并发不同正文最多一个成功；库中一条，失败 409，首份正文/标签不被覆盖。
+
+#### Scenario: 新建期间跨日但仍在补写窗口
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalCrossDayPolicyTest.java::createAcrossMidnightInsideBackfillWindowCommits
+- Assertion scope: D-1 补写跨日成为 D-2，仍在窗口时成功一次，保存后只读。
+
+#### Scenario: 新建期间跨出补写窗口
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalCrossDayPolicyTest.java::createAcrossMidnightOutsideWindowRollsBack
+- Assertion scope: 目标早于新 D-2 时事务回滚，无记录，返回 409。
+
+#### Scenario: 更新期间跨日
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalCrossDayPolicyTest.java::updateAcrossMidnightRollsBackAndKeepsOriginal
+- Assertion scope: 今天更新跨日后回滚，原正文保留，返回 409，不降级为补写。
+
+### Requirement: 日志附属写入与评论边界
+
+#### Scenario: 补写后的标签入口
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::backfilledJournalNormalTagEditsRejected
+- Assertion scope: 刚补写历史日志 tag-editable=false，普通增删 409，标签关系不变。
+
+#### Scenario: 历史日志评论
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalJournalCommentsRemainAvailable
+- Assertion scope: 有查看权者可读/发表/删本人评论；正文、引用、标签不变。
+
+### Requirement: 日志创建可原子设置初始标签
+
+#### Scenario: 创建时带初始标签
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::createWithInitialTagsIsAtomicAndOrdered
+  - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::founderAndEmployeeCanSelectExistingTagsOnOwnCreate
+- Assertion scope: 今天/历史创建成功时日志、正文、引用、按序标签关系同事务出现；重复 id 首次去重；创始与非创始都可为自己创建的日志选择现有有效标签；历史随后普通标签写入 409。
+- Coverage note: 当前标签目录对所有已登录用户开放，没有私有标签 ACL；因此不设“标签存在但仅部分用户可选”的额外分支，只验证有效标签存在性和日志创建权限。
+
+#### Scenario: 无效初始标签整体回滚
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::invalidOrDisabledInitialTagRollsBack
+- Assertion scope: 不存在/停用标签返回 400(initialTagIds)，日志、标签关系、报告均不写入。
+
+#### Scenario: 更新传入初始标签
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::updateWithNonEmptyInitialTagsConflicts
+- Assertion scope: 已存在日志收到非空 initialTagIds 返回 409，正文/引用/既有标签不变。
+
+#### Scenario: 旧客户端不误清标签
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::omittedInitialTagsPreserveExistingTags
+- Assertion scope: 更新省略或空数组时今天正文/引用成功，既有标签顺序不变，不清空。
+
+#### Scenario: 并发补写不写标签覆盖
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalWriteConcurrencyMysqlTest.java::concurrentBackfillDoesNotOverwriteTags
+- Assertion scope: 两并发补写携带不同初始标签，只有胜者标签写入；败者 409，不追加/替换关系。
+
+#### Scenario: 初始标签不绕过日志创建权限
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/JournalInitialTagMysqlTest.java::initialTagsCannotBypassJournalCreatePermission
+- Assertion scope: 无目标日志创建/写入资格的用户携带合法 initialTagIds 仍返回 403，不写日志、不写标签关系、不投递报告。

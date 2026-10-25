@@ -20,37 +20,108 @@
 | 任务集合读取支持关键词过滤 | 不搜索创建人姓名 | 已覆盖 | [TaskServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskServiceTest.java)::集合读取：不搜索创建人姓名 | 以创建人姓名搜索返回 0；关联人搜索另行覆盖，创建人不单独成为字段。 |
 | 任务集合读取支持关键词过滤 | 关联人命中仍须符合权限与状态 | 已覆盖 | [TaskSearchSqliteTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java)::关联人姓名账号模糊匹配，排除无效关系及停用人员，计数和分页一致<br>[TaskServiceTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskServiceTest.java)::集合读取：关键词搜索仍受查看范围约束 | SQLite 断言姓名/账号、大小写、分页 total/last、失效关联与停用账号、状态交集，以及受限查看分支不因姓名命中扩大范围；Service 断言关键词仍受查看范围约束。SQLite 结果不冒充 MySQL 方言验证。 |
 
-## 最近验证
+## Current Mapping
 
-### 2026-10-23 合并后定向验证（PR #35 × dev）
+### Requirement: 任务集合按目标人员有效关联过滤
 
-- 时间：2026-10-23 02:22 +08:00（本地定向，非全量）。
-- 版本：合并 `origin/dev@c849f803` 后的工作树；提交后见本分支 merge commit。
-- 主 spec SHA256：`194ACC4D97138DEEF73A795EAE3656051B1C186DCA2D711851BC67706007B526`。
-- 命令与环境：`pandora_server/mvnw.cmd "-Dtest=TaskServiceTest,TaskApiTest,TaskRepositoryQueryContractTest,JournalControllerTest,TaskSearchSqliteTest,JournalRecentEditTest" test`；Java 17，SQLite 内存库；生产 MySQL 未连接。
-- 结果：6 个类合计 84 通过、0 失败、0 跳过；本规格相关 `TaskServiceTest` 44、`TaskApiTest` 23、`TaskRepositoryQueryContractTest` 6、`TaskSearchSqliteTest` 4（含 `associatedOnly` 与关键词关联人两组）。日志：`.cache/integrate-pr32-pr35-20261023/view-backend-targeted.log`。
-- 限制：合并后定向运行覆盖 `associatedOnly` 与关键词的既有断言；`associatedOnly` 与关键词/日期三者同时执行的组合仍无独立用例，保留「部分覆盖」。MySQL 方言、真实 HTTP 与全量后端套件未在本轮本地运行。
+#### Scenario: 上级查看目标人员的月任务
 
-### 2026-10-23 dev #31 既有验证
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonMysqlTest.java::supervisorReadsTargetMonthlyTasks
+- Assertion scope: 只返回目标有效关联且查看者可见任务；状态/日期/排序/total/分页同源。
 
-- 时间：2026-10-23 +08:00。
-- 版本：`e43a8da` 加本轮工作区修复与测试；本台账与修复同批提交。
-- 主 spec SHA256：`8b1b942d80e095e57093147343c6e814de1a3318603415ccfe3b272c797f0c2f`（#31 合并前内容）。
-- 命令与环境：Windows 10，Java 17.0.11，在 `pandora_server` 下执行 `.\mvnw.cmd -q '-Dtest=TaskSearchSqliteTest' test` 与 `.\mvnw.cmd -q '-Dtest=TaskServiceTest' test`；SQLite 使用类内内存库，不连接开发库或远端。
-- 结果：`TaskSearchSqliteTest` 3 项通过、0 失败、0 跳过；`TaskServiceTest` 43 项通过、0 失败、0 跳过。未运行全量后端套件；最新 CI 未设置 `PANDORA_MYSQL_TEST`，MySQL 相关用例被跳过，因此 backend 绿不能作为 MySQL 方言验证。日志：`.cache/pr-review-20261023/reports/logs/backend-targeted-1.log`、`.cache/pr-review-20261023/reports/logs/backend-taskservice.log`。
-- 限制或尚未运行项：本台账只证明关键词相关场景；未运行 MySQL 方言、真实 HTTP 与全量后端套件；CI 的 MySQL 用例为跳过，不是通过。
+#### Scenario: 未关联的任务不混入
 
-### 2026-10-23 PR #35 既有验证
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonMysqlTest.java::creatorWithoutAssignmentIsExcluded
+- Assertion scope: 目标创建但未关联不出现；另一有效关联任务出现。
 
-- 时间：2026-10-23 00:47 +08:00（本地定向，非全量）。
-- 版本：基线 `1cda9d9` + 本轮审查修改（工作树；提交后见 PR head）。
-- 主 spec SHA256：`F3B5E3D8C01A5124ADC02F7165073EEFCB6400BA10A791AE0A525883A11FFBE0`（#35 合并前内容）。
-- 命令与环境：`pandora_server/mvnw.cmd "-Dtest=TaskServiceTest,TaskApiTest,TaskRepositoryQueryContractTest,JournalControllerTest,TaskSearchSqliteTest" test`；Java 17，SQLite 内存库；生产 MySQL 未连接。
-- 结果：定向套件 79 通过、0 失败、0 跳过（`TaskSearchSqliteTest` 3、`TaskServiceTest` 44、`TaskApiTest` 与 `TaskRepositoryQueryContractTest`、`JournalControllerTest` 3）；见 `reports/view-backend-targeted.log`。
-- 限制：MySQL 方言用例未在本轮本地运行；`JournalMysqlTest` 等需 `PANDORA_MYSQL_TEST=true` 且不属本规格。未运行全量后端。
+#### Scenario: 目标人员无任务
 
-## 2026-10-23 本人创建且关联的任务
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::targetWithNoTasksReturnsEmptyPage
+- Assertion scope: 成功空 items、total=0、last=true，不补他人任务。
 
-- `associatedOnly=true` 只要求本人有效关联，不再排除本人创建；状态、权限范围、关键词与日期交集保持原筛选。
-- `TaskServiceTest::associatedOnlyKeepsMyApprovedAssociations` 与 `TaskSearchSqliteTest::associatedOnlyFiltersCreatorStatusAndDisabledRelations` 验证本人创建且关联的任务被包含，取页与总数一致；仅创建未关联、失效关联与未通过状态仍被排除。
-- `calendar_api_test.dart` 新增本人创建且关联任务的客户端保留断言，继续检查请求中的状态与关联过滤参数。
+#### Scenario: 参数冲突
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::associatedUserAndAssociatedOnlyConflict
+- Assertion scope: 同时传 400，任务查询不执行。
+
+#### Scenario: 旧调用不变
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskApiTest.java::existingListQueriesWithoutTargetRemainUnchanged
+- Assertion scope: 无目标参数时既有状态/日期/权限/分页/排序不变。
+
+### Requirement: 目标人员任务的人员级授权
+
+#### Scenario: 本人目标允许
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::selfTargetIsAllowed
+- Assertion scope: 任意已认证用户 target=自己返回 200，只含本人有效关联任务；不被同级规则误拒。
+
+#### Scenario: 管理员读取他人目标
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonMysqlTest.java::adminTargetIsAllowedAndCountMatchesPage
+- Assertion scope: 管理员 mng 读取下属目标返回 200；只含目标有效关联任务，count/total 与 TaskViewScope 取页同源、分页稳定。
+
+#### Scenario: 除本人外的同级或更高职位人员
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::peerOrHigherOtherTargetIsForbidden
+- Assertion scope: 非管理员指定除本人外同级/更高 403；人员目录可见不放过。
+
+#### Scenario: 目标不存在或停用
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::missingOrDisabledTargetIsNotFound
+- Assertion scope: 不存在或非在职 404，不返回空集合冒充成功。
+
+### Requirement: 目标员工月概览与任务计数
+
+#### Scenario: 上级读取目标概览
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::supervisorReadsOverviewCountsAndAllowedProfileFields
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::omittedMonthUsesCurrentBusinessMonth
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewMysqlTest.java::countsTargetEffectiveAssociationsWithinViewerScopeAndMonth
+- Assertion scope: 200 返回姓名/电话/邮箱、month、completed/executable/applicable；计数只来自目标有效关联且查看者可见、截止日在该月的任务；不传 month 时固定业务时钟下按当前业务月查询；不返回 ratePercent。
+
+#### Scenario: 目标不存在或停用
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::missingOrDisabledTargetIsNotFound
+- Assertion scope: 404，不返回资料或计数。
+
+#### Scenario: 无权查看目标
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::unauthorizedTargetIsForbidden
+- Assertion scope: `canViewPersonCalendar` 不通过时 403；人员目录/资料可见不替代授权。
+
+#### Scenario: 非法月份
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::invalidMonthIsValidationFailed
+- Assertion scope: 非 `YYYY-MM` 返回 `VALIDATION_FAILED`，不读取统计。
+
+#### Scenario: 计数口径与目标关联
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewMysqlTest.java::countsOnlyTargetEffectiveAssociationsWithinViewerScope
+- Assertion scope: 同月已关闭/进行中/待审核/已驳回/仅他人关联夹具；completed 只计已关闭，executable 只计进行中+已关闭，待审核/已驳回/未关联目标不进入。
+
+#### Scenario: 零分母与最小响应
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::zeroDenominatorAndNoRatePercent
+- Assertion scope: completed=0、executable=0、applicable=false；不返回 0% 或 ratePercent。
+
+#### Scenario: 响应字段最小化
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::responseOnlyAllowedFieldsNoIdCardBirthdayMbti
+- Assertion scope: 响应只有姓名/电话/邮箱、month、completed/executable/applicable；不含身份证号/生日/MBTI/其他资料/ratePercent。

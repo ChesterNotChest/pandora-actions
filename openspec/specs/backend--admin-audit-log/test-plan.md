@@ -1,0 +1,225 @@
+# backend--admin-audit-log Test Plan
+
+Spec: [spec.md](spec.md)
+
+## Current Mapping
+
+### Requirement: 系统日志记录成功与失败的业务写入
+
+#### Scenario: 不同职位和入口的成功写入
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::actorSnapshotAndOccurredAtRemainHistorical
+- Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；新增断言 success=true 且 details 为可用详情。
+
+#### Scenario: 已认证失败写入产生失败记录
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::permissionValidationConflictAndServerFailuresAppendAfterRollback
+- Assertion scope: 已认证用户触发 403/400/409/500 时，原业务不提交，失败审计在原事务回滚后以独立事务追加一条 success=false，带稳定错误族/原因与可用详情；原 HTTP 状态不变。
+
+#### Scenario: 读取不产生系统日志
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::readsDoNotAppend
+- Assertion scope: 读取任务、日志、标签、评论、人员、审计、系统信息后表行数不变。
+
+#### Scenario: 登录、未认证与自动 AI 不产生系统日志
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::loginFailureAndAiRetryDoNotAppend
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::unauthenticatedRequestsDoNotForgeActor
+- Assertion scope: 登录/登出、未认证请求、AI 生成/重试不新增审计，也不伪造系统用户；登录失败不产生业务写失败记录。
+
+#### Scenario: 创建失败不伪造目标 id
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failedCreateUsesNullTargetIdWithoutFabrication
+- Assertion scope: 创建类写入在生成 id 前失败时 target_id 为 NULL，不写 0/负数；成功创建带真实新 id。
+
+### Requirement: 成功同事务、失败回滚后独立事务
+
+#### Scenario: 审计写入失败
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditAtomicityMysqlTest.java::auditFailureRollsBackBusinessChange
+- Assertion scope: 强制成功审计追加抛错时业务写入回滚并返回内部失败，库中无业务变更和成功审计。
+
+#### Scenario: 失败记录独立事务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureAuditUsesIndependentTransactionAfterRollback
+- Assertion scope: 原业务事务回滚完成后才写失败审计，使用独立事务；失败审计失败时业务仍保持回滚，不出现同一事务内写失败记录。
+
+#### Scenario: 失败审计不可用不覆盖原错误
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureAuditFailurePreservesOriginalHttpError
+- Assertion scope: 失败审计自身抛错时客户端仍收到原 400/403/409/500，不收到审计错误或成功；不新增成功记录。
+
+#### Scenario: 一次请求一个终态
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::oneRequestHasSingleTerminalAudit
+- Assertion scope: 复合写入/嵌套服务只追加一条与最终结果一致的审计，不重复写成功和失败。
+
+#### Scenario: 审计不可编辑
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::noMutationEndpointIsExposed
+- Assertion scope: 只有查询入口；修改/删除/恢复/清空不可达或返回 404/405，审计行不变。
+
+### Requirement: 动作覆盖现有业务写接口
+
+#### Scenario: 个人与组织写入
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::profileOrganizationGoalActionsUseFixedCodes
+- Assertion scope: 个人资料/本人密码、人员生命周期、部门/团队、部门成员/团队成员、目标与目标首页写入各一条固定动作；成员动作目标组织 + 关联用户；新增断言白名单详情与失败动作。
+
+#### Scenario: 任务与个人偏好写入
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::taskAndPersonalPreferenceActions
+- Assertion scope: 任务创建/编辑/逻辑删除/审核/重提/终止/关联人替换及个人十大顺序各记录固定动作，目标为任务或用户；详情只含有界标题/状态/计数/摘要，不保存完整名单或正文。
+- Coverage note: 现有测试未检查详情白名单与失败路径。
+
+#### Scenario: 日志写入
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::journalActionsUseCreateUpdateBackfill
+- Assertion scope: 今天新建→JOURNAL_CREATE，今天更新→JOURNAL_UPDATE，D-1/D-2 补写→JOURNAL_BACKFILL，目标为日志 id；详情带业务日与有界内容摘要；初始标签不额外拆事件。
+
+#### Scenario: 标签与评论写入
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::tagAndCommentActionsUseRelatedTargets
+- Assertion scope: 标签 CRUD、标签关系增删、评论发表/删除各有固定动作；关系事件带关联标签，评论事件带所属任务/日志；详情只保存有界名称/摘要，不保存完整正文。
+
+#### Scenario: 权限拒绝、校验、冲突与服务错误均产生失败动作
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureActionsUseStableCodesAcrossFamilies
+- Assertion scope: 人员/组织/目标/任务/日志/标签/评论各动作族分别触发 403/400/409/500，均按固定动作码追加失败记录，错误族稳定，不写成功记录。
+
+### Requirement: 系统日志查询仅管理员可读并稳定分页
+
+#### Scenario: 管理员按条件查询
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::filtersAndPaginationUseSameSet
+- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情。
+
+#### Scenario: 按结果筛选
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::successFilterSeparatesSucceededAndFailed
+- Assertion scope: `success` 缺省返回全部，true 只返回成功，false 只返回失败；不出现重复 onlyFailed 语义。
+
+#### Scenario: 响应包含稳定记录 id 与结果
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndDetails
+- Assertion scope: 每条带稳定非空 id；成功记录 success=true、失败字段为空；失败记录 success=false、errorCode/errorReason 非空；details 为结构化列表，detailsTruncated 明确。
+
+#### Scenario: 非管理员查询
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::nonAdminGetsForbiddenWithoutTotal
+- Assertion scope: 创始及其他职位均 403，响应不含 items、total 或目标信息。
+
+#### Scenario: 非法日期范围
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::invalidDateRangeAndUnknownFilterReturn400
+- Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400，不执行无边界查询。
+
+#### Scenario: 默认范围
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::defaultRangeIsCurrentAndPreviousSixBusinessDays
+- Assertion scope: 未传日期时覆盖当前业务日及此前六个业务日，边界按业务时区换算。
+
+### Requirement: 系统日志内容包含结构化详情且保持安全
+
+#### Scenario: 查询响应字段
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseFieldsAreMinimalAllowlistWithRelated
+- Assertion scope: 返回 id、时刻、actor id/姓名/职位、动作、目标类型/id、按需关联、success、失败时 errorCode/errorReason、details/detailsTruncated；不含被禁止字段。
+
+#### Scenario: 结构化详情包含有意义的改动内容
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsMysqlTest.java::perActionDetailsIncludeChangedFieldsWithoutBeforeAfter
+- Assertion scope: 任务更新/人员资料更新/日志补写等代表动作的 details 含目标、修改字段或新值/内容摘要，不是仅动作+目标 id；不出现 before/after 或字段前后差异。
+
+#### Scenario: 详情截断
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsTest.java::capsAndTruncationMarkers
+- Assertion scope: 超过条目数/单值/体积上限时按上限截断并标记 truncated，保留明确提示；不静默丢弃，不保存完整长正文。
+
+#### Scenario: 不保存原始载荷与敏感字段
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
+  - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::detailsOmitSecretsAndRawPayload
+- Assertion scope: 密码/初始密码/token/会话凭据/身份证号/电话/日志评论全文/原始请求响应/前后差异/堆栈均不进入表、详情或查询响应；白名单短字段可保留。
+
+#### Scenario: 失败原因安全
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureReasonsAreStableAndSafe
+- Assertion scope: 403/400/409/500 的 errorCode/errorReason 使用稳定安全码与文案，不含 SQL、堆栈、凭据或内部异常原文。
+
+#### Scenario: 运维输出不替代审计
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::auditReadDoesNotUseStdout
+- Assertion scope: 查询只读审计表，stdout 内容变化不影响查询结果或行数。
+
+### Requirement: 系统日志提供最近52周按业务日聚合统计
+
+#### Scenario: 最近52周窗口含本周
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::windowIs52WeeksMondayToSundayIncludingCurrentWeek
+- Assertion scope: 业务日 2026-10-28 时 windowStart=2025-11-03、windowEnd=2026-11-01、days=364；含本周，未来日期 future=true 且计数 0。
+
+#### Scenario: 按业务日聚合跨UTC日界
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::bucketsByBusinessDateAcrossUtcMidnight
+- Assertion scope: occurred_at 2026-08-16T16:30:00Z 在 +08:00 归入 8/17 桶；成功/失败分别计数，不按 UTC 日分桶。
+
+#### Scenario: 空日归零且总量同源
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::zeroFillsAllDaysAndTotalsEqualDailySums
+- Assertion scope: days 364 条升序，空日 success/failed/total=0；total/succeeded/failed 等于 days 求和，不另做总数查询。
+
+#### Scenario: 窗口边界半开
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::windowBoundaryUsesBusinessTimeInclusiveExclusive
+- Assertion scope: windowStart 00:00 计入、windowEnd+1 00:00 不计入；窗口外记录不进入 days/total。
+
+#### Scenario: 列表筛选不改变统计范围
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditStatsApiTest.java::statsIgnoresListFiltersAndPage
+- Assertion scope: 列表日期/操作者/动作/目标/结果/页码/页大小不改变 stats 固定 52 周窗口；墙总量与列表筛选总数分别返回/标注。
+
+#### Scenario: 非管理员查询统计
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::statsRequiresAdminAndHidesTotals
+- Assertion scope: 创始/部门老总/团队长/员工 403，不返回 days、total 或任何统计。
+
+#### Scenario: 统计查询失败不冒充空
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditStatsApiTest.java::statsFailureIsNotZeroFilled
+- Assertion scope: 聚合/查询失败返回稳定内部失败，不返回全零 200；不读 stdout，不把失败伪装成空墙。
