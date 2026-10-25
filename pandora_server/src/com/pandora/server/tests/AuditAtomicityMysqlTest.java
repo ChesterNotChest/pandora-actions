@@ -38,7 +38,7 @@ class AuditAtomicityMysqlTest {
         String name = "原子标签-" + UUID.randomUUID();
         doThrow(new IllegalStateException("审计存储不可用")).when(auditLogs).save(any());
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(org.springframework.dao.InvalidDataAccessApiUsageException.class,
                 () -> tags.create(founder, new TagWrite(name, "#123456")));
 
         assertEquals(0, jdbc.queryForObject(

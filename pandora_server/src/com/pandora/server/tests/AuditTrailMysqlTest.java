@@ -122,9 +122,8 @@ class AuditTrailMysqlTest {
      * 同时这让审计 actor 快照走真实列而不是测试 fallback。
      */
     private void persistUser(long id, Role role) {
-        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
-                        + "values (?,?,'placeholder',?,?)",
-                id, "audit-" + id + "-" + UUID.randomUUID().toString().substring(0, 8),
+        TestDatabaseFixtures.upsertUser(jdbc, id,
+                "audit-" + id + "-" + UUID.randomUUID().toString().substring(0, 8),
                 "审计测试" + id, positionLabel(role));
         fixtureUsers.add(id);
     }
@@ -436,7 +435,7 @@ class AuditTrailMysqlTest {
                 () -> journalWriter.save(employee, employee.id(), dates.today().minusDays(1), "历史改写"));
 
         doThrow(new IllegalStateException("tag store down")).when(tagRepository).save(any(com.pandora.server.schema.Tag.class));
-        assertThrows(IllegalStateException.class,
+        assertThrows(org.springframework.dao.InvalidDataAccessApiUsageException.class,
                 () -> tagService.create(founder, new TagWrite("500-" + unique.incrementAndGet(), "#000000")));
 
         assertEquals(conflictBefore, totalRows(), "400/403/409 与业务 500 不产生审计");

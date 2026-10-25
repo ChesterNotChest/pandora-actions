@@ -58,6 +58,13 @@ class OrganizationBusinessIntegrationTest {
     @MockitoBean TeamMembershipPort membership;
 
     @BeforeEach void prepare() {
+        TestDatabaseFixtures.upsertUser(db, 1L, "ci-org-1", "组织管理员", "管理员");
+        TestDatabaseFixtures.upsertUser(db, 2L, "ci-org-2", "组织创始人", "创始人");
+        TestDatabaseFixtures.upsertUser(db, 3L, "ci-org-3", "组织老总", "部门老总");
+        TestDatabaseFixtures.upsertUser(db, 4L, "ci-org-4", "组织队长", "团队长");
+        TestDatabaseFixtures.upsertUser(db, 5L, "ci-org-5", "组织员工五", "员工");
+        TestDatabaseFixtures.upsertUser(db, 6L, "ci-org-6", "组织员工六", "员工");
+        TestDatabaseFixtures.upsertUser(db, 7L, "ci-org-7", "组织老总七", "部门老总");
         db.update("DELETE FROM user_department");
         db.update("DELETE FROM team");
         db.update("DELETE FROM department");

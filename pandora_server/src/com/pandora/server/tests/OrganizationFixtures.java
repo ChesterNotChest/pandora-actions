@@ -28,8 +28,20 @@ final class OrganizationFixtures {
         return department;
     }
 
+    /** 模拟 JPA save 回填自增主键；审计记录目标 id 需要保存后的实体带 id。 */
+    static Department savedDepartment(Department department, int deptId) {
+        ReflectionTestUtils.setField(department, "deptId", deptId);
+        return department;
+    }
+
     static Team team(int teamId, String teamName, int deptId, Long leaderId) {
         Team team = new Team(teamName, deptId, leaderId);
+        ReflectionTestUtils.setField(team, "teamId", teamId);
+        return team;
+    }
+
+    /** 模拟 JPA save 回填自增主键；审计记录目标 id 需要保存后的实体带 id。 */
+    static Team savedTeam(Team team, int teamId) {
         ReflectionTestUtils.setField(team, "teamId", teamId);
         return team;
     }

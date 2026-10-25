@@ -52,9 +52,8 @@ class TaskTargetPersonMysqlTest {
     }
 
     private void persistUser(long id, Role role) {
-        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
-                        + "values (?,?,'placeholder',?,?)",
-                id, "tgt-" + id + "-" + UUID.randomUUID().toString().substring(0, 8),
+        TestDatabaseFixtures.upsertUser(jdbc, id,
+                "tgt-" + id + "-" + UUID.randomUUID().toString().substring(0, 8),
                 "目标测试" + id, positionLabel(role));
         fixtureUsers.add(id);
     }

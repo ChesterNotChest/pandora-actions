@@ -37,6 +37,7 @@ class JournalRecentEditTest {
 
     void setup() {
         when(users.find(1)).thenReturn(Optional.of(owner));
+        when(users.findFresh(1)).thenReturn(Optional.of(owner));
         when(dates.today()).thenReturn(today);
         doAnswer(invocation -> {
             Journal journal = invocation.getArgument(0);

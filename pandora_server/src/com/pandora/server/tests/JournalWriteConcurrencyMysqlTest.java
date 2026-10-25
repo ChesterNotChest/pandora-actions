@@ -61,9 +61,9 @@ class JournalWriteConcurrencyMysqlTest {
     }
 
     private void persistUser(long id) {
-        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
-                        + "values (?,?,'placeholder','并发用户','员工')",
-                id, "journal-concurrency-" + id + "-" + suffix.incrementAndGet());
+        TestDatabaseFixtures.upsertUser(jdbc, id,
+                "journal-concurrency-" + id + "-" + suffix.incrementAndGet(),
+                "并发用户", "员工");
     }
 
     private TagView tag(String name) {
