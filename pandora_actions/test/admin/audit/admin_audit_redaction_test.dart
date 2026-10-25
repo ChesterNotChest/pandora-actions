@@ -27,6 +27,17 @@ Map<String, Object?> _sensitiveRowJson() => <String, Object?>{
   'targetId': 42,
   'relatedType': null,
   'relatedId': null,
+  'success': true,
+  'errorCode': null,
+  'errorReason': null,
+  'details': <Object?>[
+    <String, Object?>{
+      'key': 'credentialReset',
+      'value': true,
+      'truncated': false,
+    },
+  ],
+  'detailsTruncated': false,
   // 以下字段即使后端误带，也不得进入模型或页面。
   'newPassword': 'New-Pass-9911',
   'initialPassword': 'Init-Pass-7711',
@@ -52,6 +63,13 @@ BackendAdminAuditRepository _repositoryWithRow(Map<String, Object?> row) {
     baseUrl: Uri.parse('http://backend.test'),
     authorization: () => 'Bearer test-token',
     httpClient: MockClient((http.Request request) async {
+      if (request.url.path == BackendAdminAuditRepository.statsPath) {
+        return http.Response(
+          jsonEncode(auditStatsJson()),
+          200,
+          headers: _jsonHeaders,
+        );
+      }
       return http.Response(
         jsonEncode(<String, Object?>{
           'success': true,
@@ -92,6 +110,14 @@ void main() {
       findsOneWidget,
     );
 
+    // 详情显示安全布尔，但不出现任何凭据。
+    await tester.tap(
+      find.byKey(const ValueKey<String>('audit-detail-toggle-21')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('凭据已重置（credentialReset）'), findsOneWidget);
+    expect(find.text('true'), findsOneWidget);
+
     for (final String secret in <String>[
       'New-Pass-9911',
       'Init-Pass-7711',
@@ -103,7 +129,6 @@ void main() {
       '新密码',
       '初始密码',
       '密码提示',
-      '凭据',
     ]) {
       expect(
         find.textContaining(secret),
@@ -121,6 +146,10 @@ void main() {
     );
     addTearDown(repository.close);
     await pumpAuditPage(tester, repository: repository);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('audit-detail-toggle-21')),
+    );
+    await tester.pumpAndSettle();
 
     final List<String> visibleTexts = tester
         .widgetList<Text>(find.byType(Text))
@@ -176,7 +205,11 @@ void main() {
       );
     }
 
-    // 页面没有“展开/详情”入口，敏感字段没有藏身之处。
+    // 展开后才是详情；详情/复制是只读能力，不是敏感载荷入口。
+    expect(
+      find.byKey(const ValueKey<String>('audit-detail-panel-21')),
+      findsOneWidget,
+    );
     expect(find.byType(ExpansionTile), findsNothing);
     expect(
       find.byWidgetPredicate((Widget widget) => widget is PopupMenuButton),
@@ -203,7 +236,57 @@ void main() {
     expect(entry.actionLabel, '重置人员密码');
     expect(entry.targetId, '42');
     expect(entry.relatedTypeCode, isNull);
+    expect(entry.success, isTrue);
+    expect(entry.errorCode, isNull);
+    expect(entry.errorReason, isNull);
+    expect(entry.details.single.key, 'credentialReset');
+    expect(entry.details.single.value, 'true');
     expect(entry.toString(), isNot(contains('secret')));
     expect(entry.toString(), isNot(contains('Pass')));
+  });
+
+  testWidgets('failedCreateNullTargetIdIsSafeAndNotMalformed', (
+    WidgetTester tester,
+  ) async {
+    final BackendAdminAuditRepository repository = _repositoryWithRow(
+      <String, Object?>{
+        'id': 22,
+        'occurredAt': '2026-10-25T02:20:00.000Z',
+        'actorUserId': 7,
+        'actorName': '管理员甲',
+        'actorPosition': '管理员',
+        'action': 'USER_CREATE',
+        'targetType': 'USER',
+        'targetId': null,
+        'relatedType': null,
+        'relatedId': null,
+        'success': false,
+        'errorCode': 'VALIDATION_FAILED',
+        'errorReason': '提交内容未通过校验',
+        'details': <Object?>[
+          <String, Object?>{
+            'key': 'changedFields',
+            'value': 'username',
+            'truncated': false,
+          },
+        ],
+        'detailsTruncated': false,
+      },
+    );
+    addTearDown(repository.close);
+    await pumpAuditPage(tester, repository: repository);
+
+    expect(find.text('失败'), findsWidgets);
+    expect(find.text('目标：人员'), findsOneWidget);
+    expect(find.textContaining('#null'), findsNothing);
+    expect(find.textContaining('#0'), findsNothing);
+    expect(find.text(AuditTexts.errorTitle), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('audit-detail-toggle-22')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('VALIDATION_FAILED'), findsOneWidget);
+    expect(find.text('提交内容未通过校验'), findsOneWidget);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/audit/audit_models.dart';
 import 'package:pandora_actions/admin/features/audit/audit_repository.dart';
+import 'package:pandora_actions/admin/features/audit/audit_stats_models.dart';
 import 'package:pandora_actions/admin/pages/admin_audit_page.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -9,15 +10,20 @@ import 'package:pandora_actions/core/time/business_time.dart';
 /// 固定业务时刻：UTC 2026-10-25 04:00，即东八区 2026-10-25 12:00。
 DateTime auditClock() => DateTime.utc(2026, 10, 25, 4);
 
+/// 统计测试常用业务日：2026-10-28（周三），窗口含未来四天。
+DateTime auditStatsAsOf() => DateTime.utc(2026, 10, 28);
+
 const BusinessTime auditBusinessTime = BusinessTime.defaults;
 
-/// 测试替身：记录每次查询，可注入响应或挂起 Future。
+/// 测试替身：记录每次查询，可注入列表/统计响应或挂起 Future。
 class FakeAdminAuditRepository implements AdminAuditRepository {
-  FakeAdminAuditRepository({this.handler});
+  FakeAdminAuditRepository({this.handler, this.statsHandler});
 
   Future<AuditPage> Function(AuditQuery query)? handler;
+  Future<AuditStats> Function()? statsHandler;
 
   final List<AuditQuery> queries = <AuditQuery>[];
+  int statsCalls = 0;
   bool closed = false;
 
   int get callCount => queries.length;
@@ -38,6 +44,14 @@ class FakeAdminAuditRepository implements AdminAuditRepository {
         last: true,
       ),
     );
+  }
+
+  @override
+  Future<AuditStats> fetchStats() {
+    statsCalls += 1;
+    final Future<AuditStats> Function()? route = statsHandler;
+    if (route != null) return route();
+    return Future<AuditStats>.value(auditZeroStats());
   }
 
   @override
@@ -62,10 +76,113 @@ AuditPage auditPageOf(
   );
 }
 
+/// 全零统计窗口；默认业务日 2026-10-25（周日），窗口 2025-10-20..2026-10-25。
+AuditStats auditZeroStats({DateTime? asOf}) {
+  final DateTime anchor = asOf ?? auditClockBusinessDate();
+  final DateTime monday = anchor.subtract(
+    Duration(days: anchor.weekday - DateTime.monday),
+  );
+  final DateTime windowStart = monday.subtract(
+    const Duration(days: 7 * (AuditStats.windowWeeks - 1)),
+  );
+  final DateTime windowEnd = monday.add(const Duration(days: 6));
+  final List<AuditDayCount> days = <AuditDayCount>[
+    for (int index = 0; index < AuditStats.windowDays; index++)
+      AuditDayCount(
+        date: windowStart.add(Duration(days: index)),
+        success: 0,
+        failed: 0,
+        total: 0,
+        future: windowStart.add(Duration(days: index)).isAfter(anchor),
+      ),
+  ];
+  return AuditStats(
+    windowStart: windowStart,
+    windowEnd: windowEnd,
+    asOf: anchor,
+    total: 0,
+    succeeded: 0,
+    failed: 0,
+    days: List<AuditDayCount>.unmodifiable(days),
+  );
+}
+
+/// 用指定日期的计数构造统计；未指定的日期为 0。
+AuditStats auditStatsWith(
+  Map<String, ({int success, int failed})> counts, {
+  DateTime? asOf,
+}) {
+  final AuditStats zero = auditZeroStats(asOf: asOf);
+  final List<AuditDayCount> days = <AuditDayCount>[];
+  int total = 0;
+  int succeeded = 0;
+  int failed = 0;
+  for (final AuditDayCount day in zero.days) {
+    final ({int success, int failed})? count =
+        counts[AuditStats.dateKey(day.date)];
+    final int daySuccess = count?.success ?? 0;
+    final int dayFailed = count?.failed ?? 0;
+    total += daySuccess + dayFailed;
+    succeeded += daySuccess;
+    failed += dayFailed;
+    days.add(
+      AuditDayCount(
+        date: day.date,
+        success: daySuccess,
+        failed: dayFailed,
+        total: daySuccess + dayFailed,
+        future: day.future,
+      ),
+    );
+  }
+  return AuditStats(
+    windowStart: zero.windowStart,
+    windowEnd: zero.windowEnd,
+    asOf: zero.asOf,
+    total: total,
+    succeeded: succeeded,
+    failed: failed,
+    days: List<AuditDayCount>.unmodifiable(days),
+  );
+}
+
+DateTime auditClockBusinessDate() =>
+    auditBusinessTime.dateOfInstant(auditClock());
+
+/// 供真实 HTTP mock 使用的全零统计响应 JSON。
+Map<String, Object?> auditStatsJson({DateTime? asOf}) {
+  final AuditStats stats = auditZeroStats(asOf: asOf);
+  return <String, Object?>{
+    'success': true,
+    'data': <String, Object?>{
+      'windowStart': AuditStats.dateKey(stats.windowStart),
+      'windowEnd': AuditStats.dateKey(stats.windowEnd),
+      'asOf': AuditStats.dateKey(stats.asOf),
+      'total': stats.total,
+      'succeeded': stats.succeeded,
+      'failed': stats.failed,
+      'days': <Object?>[
+        for (final AuditDayCount day in stats.days)
+          <String, Object?>{
+            'date': AuditStats.dateKey(day.date),
+            'success': day.success,
+            'failed': day.failed,
+            'total': day.total,
+            'future': day.future,
+          },
+      ],
+    },
+    'error': null,
+  };
+}
+
 AuditEntry passwordResetEntry({
   String id = '1',
   String actorName = '管理员甲',
   String actorPosition = '管理员',
+  bool success = true,
+  String? errorCode,
+  String? errorReason,
 }) {
   return AuditEntry(
     id: id,
@@ -76,6 +193,12 @@ AuditEntry passwordResetEntry({
     actionCode: AuditAction.userPasswordReset.code,
     targetTypeCode: AuditTargetType.user.code,
     targetId: '42',
+    success: success,
+    errorCode: errorCode,
+    errorReason: errorReason,
+    details: const <AuditDetail>[
+      AuditDetail(key: 'credentialReset', value: 'true'),
+    ],
   );
 }
 
@@ -90,6 +213,7 @@ AuditEntry membershipEntry() => AuditEntry(
   targetId: '5',
   relatedTypeCode: AuditRelatedType.user.code,
   relatedId: '42',
+  details: const <AuditDetail>[AuditDetail(key: 'memberRole', value: '成员')],
 );
 
 AuditEntry tagRelationEntry() => AuditEntry(
@@ -103,6 +227,7 @@ AuditEntry tagRelationEntry() => AuditEntry(
   targetId: '9',
   relatedTypeCode: AuditRelatedType.tag.code,
   relatedId: '3',
+  details: const <AuditDetail>[AuditDetail(key: 'tagName', value: '重点客户')],
 );
 
 AuditEntry commentEntry() => AuditEntry(
@@ -116,6 +241,58 @@ AuditEntry commentEntry() => AuditEntry(
   targetId: '11',
   relatedTypeCode: AuditRelatedType.journal.code,
   relatedId: '8',
+  details: const <AuditDetail>[
+    AuditDetail(key: 'contentSummary', value: '确认了本周的进度'),
+  ],
+);
+
+/// 失败创建：服务端尚无业务 id，targetId 必须保持 null，页面只显示目标类型。
+AuditEntry failedCreateEntry() => AuditEntry(
+  id: '5',
+  occurredAt: DateTime.utc(2026, 10, 24, 8, 10),
+  actorUserId: '7',
+  actorName: '管理员甲',
+  actorPosition: '管理员',
+  actionCode: AuditAction.userCreate.code,
+  targetTypeCode: AuditTargetType.user.code,
+  targetId: null,
+  success: false,
+  errorCode: 'VALIDATION_FAILED',
+  errorReason: '提交内容未通过校验',
+  details: const <AuditDetail>[
+    AuditDetail(key: 'changedFields', value: 'username'),
+  ],
+);
+
+AuditEntry taskUpdateEntry() => AuditEntry(
+  id: '6',
+  occurredAt: DateTime.utc(2026, 10, 23, 7, 20),
+  actorUserId: '7',
+  actorName: '管理员甲',
+  actorPosition: '管理员',
+  actionCode: AuditAction.taskUpdate.code,
+  targetTypeCode: AuditTargetType.task.code,
+  targetId: '9',
+  details: const <AuditDetail>[
+    AuditDetail(key: 'title', value: '完成季度复盘'),
+    AuditDetail(key: 'status', value: '进行中'),
+    AuditDetail(key: 'changedFields', value: 'title,status'),
+  ],
+);
+
+AuditEntry truncatedEntry() => AuditEntry(
+  id: '7',
+  occurredAt: DateTime.utc(2026, 10, 22, 5, 50),
+  actorUserId: '9',
+  actorName: '员工丙',
+  actorPosition: '员工',
+  actionCode: AuditAction.journalUpdate.code,
+  targetTypeCode: AuditTargetType.journal.code,
+  targetId: '8',
+  details: const <AuditDetail>[
+    AuditDetail(key: 'contentSummary', value: '这是被截断前的摘要', truncated: true),
+  ],
+  detailsTruncated: true,
 );
 
 Widget auditPageHarness({

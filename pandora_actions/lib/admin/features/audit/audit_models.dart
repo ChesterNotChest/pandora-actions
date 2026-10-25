@@ -138,11 +138,99 @@ enum AuditRelatedType {
   }
 }
 
+/// 系统日志结果筛选。
+///
+/// 服务端以可选布尔 `success` 表达；全部结果时省略该参数。前端不增加
+/// `onlyFailed` 之类的重复语义。
+enum AuditResultFilter {
+  all('全部', null),
+  success('成功', true),
+  failure('失败', false);
+
+  const AuditResultFilter(this.label, this.success);
+
+  final String label;
+
+  /// `null` 表示全部；否则为发送给服务端的 `success` 值。
+  final bool? success;
+
+  static AuditResultFilter tryParse(Object? raw) {
+    if (raw is AuditResultFilter) return raw;
+    final String text = raw?.toString().trim() ?? '';
+    for (final AuditResultFilter value in values) {
+      if (value.name == text || value.label == text) return value;
+    }
+    return all;
+  }
+}
+
+/// 一条安全结构化详情。
+///
+/// 服务端只允许短字符串、数字或布尔值；前端再次限制 key 与长度，避免把
+/// 未知自由文本元数据带进详情或复制文本。
+@immutable
+class AuditDetail {
+  const AuditDetail({
+    required this.key,
+    required this.value,
+    this.truncated = false,
+  });
+
+  final String key;
+  final String value;
+  final bool truncated;
+
+  String get displayValue => truncated ? '$value（已截断）' : value;
+
+  String get copyLine => '$key：$displayValue';
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuditDetail &&
+      other.key == key &&
+      other.value == value &&
+      other.truncated == truncated;
+
+  @override
+  int get hashCode => Object.hash(key, value, truncated);
+
+  @override
+  String toString() => 'AuditDetail($key)';
+}
+
+/// 前端只展示这些由已审设计明确列出的详情键。
+///
+/// 服务端仍负责逐动作白名单；这里是第二道展示/复制边界，未知 key 不进模型。
+const Set<String> auditDetailDisplayKeys = <String>{
+  'changedFields',
+  'username',
+  'credentialReset',
+  'name',
+  'status',
+  'memberRole',
+  'title',
+  'sectionKeys',
+  'itemCount',
+  'dueDate',
+  'assigneeCount',
+  'addedCount',
+  'removedCount',
+  'businessDate',
+  'contentSummary',
+  'referenceCount',
+  'initialTagCount',
+  'color',
+  'tagName',
+  'commentId',
+  'taskCount',
+  'changedOrder',
+};
+
 /// 一条系统日志的页面视图模型。
 ///
-/// 这是**页面自有模型**，字段闭集与已审 spec 一致：发生时刻、操作者
-/// id/姓名/职位快照、动作码、目标类型/id、可空关联类型/id。没有、也不允许
-/// 出现密码、token、身份证号、电话、正文、请求体、字段差异或自由文本元数据。
+/// 这是**页面自有模型**，字段闭集与已审 spec 一致：稳定 id、发生时刻、操作者
+/// 快照、动作、目标/关联、结果、安全失败原因、结构化详情与截断标志。没有、也不
+/// 允许出现密码、token、身份证号、电话、正文、请求体、前后差异或自由文本元数据。
 @immutable
 class AuditEntry {
   const AuditEntry({
@@ -156,6 +244,11 @@ class AuditEntry {
     this.targetId,
     this.relatedTypeCode,
     this.relatedId,
+    this.success = true,
+    this.errorCode,
+    this.errorReason,
+    this.details = const <AuditDetail>[],
+    this.detailsTruncated = false,
   });
 
   /// 审计记录 id（服务端稳定标识，仅用于列表 key 与排重）。
@@ -176,6 +269,25 @@ class AuditEntry {
   final String? relatedTypeCode;
   final String? relatedId;
 
+  /// 业务写入是否成功；成功/失败都必须展示文字语义。
+  final bool success;
+
+  /// 失败时的稳定安全码；成功记录应为空。
+  final String? errorCode;
+
+  /// 失败时的安全原因；成功记录应为空。
+  final String? errorReason;
+
+  /// 服务端白名单结构化详情（已在前端二次限制 key 与长度）。
+  final List<AuditDetail> details;
+
+  /// 服务端是否已截断详情。
+  final bool detailsTruncated;
+
+  bool get isFailure => !success;
+
+  String get resultLabel => success ? '成功' : '失败';
+
   /// 操作者显示名：姓名缺失时退回真实 id，不编造姓名。
   String get actorDisplayName {
     final String name = actorName.trim();
@@ -192,7 +304,7 @@ class AuditEntry {
 
   String get targetTypeLabel => AuditTargetType.labelOf(targetTypeCode);
 
-  /// 目标显示值，例如「人员 #42」；GOAL_HOME 允许没有 id。
+  /// 目标显示值，例如「人员 #42」；GOAL_HOME 与创建失败允许没有 id。
   String get targetLabel {
     final String id = targetId?.trim() ?? '';
     return id.isEmpty ? targetTypeLabel : '$targetTypeLabel #$id';
@@ -219,7 +331,12 @@ class AuditEntry {
       other.targetTypeCode == targetTypeCode &&
       other.targetId == targetId &&
       other.relatedTypeCode == relatedTypeCode &&
-      other.relatedId == relatedId;
+      other.relatedId == relatedId &&
+      other.success == success &&
+      other.errorCode == errorCode &&
+      other.errorReason == errorReason &&
+      other.detailsTruncated == detailsTruncated &&
+      _sameDetails(other.details, details);
 
   @override
   int get hashCode => Object.hash(
@@ -233,11 +350,26 @@ class AuditEntry {
     targetId,
     relatedTypeCode,
     relatedId,
+    success,
+    errorCode,
+    errorReason,
+    detailsTruncated,
+    details.length,
   );
+
+  static bool _sameDetails(List<AuditDetail> a, List<AuditDetail> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
   String toString() =>
-      'AuditEntry($id, ${actionCode.trim()}, ${targetTypeCode.trim()})';
+      'AuditEntry($id, ${actionCode.trim()}, ${targetTypeCode.trim()}, '
+      '${success ? 'success' : 'failure'})';
 }
 
 /// 系统日志筛选草稿。
@@ -252,6 +384,7 @@ class AuditFilters {
     this.keyword = '',
     this.action,
     this.targetType,
+    this.result = AuditResultFilter.all,
   });
 
   final DateTime? start;
@@ -259,6 +392,7 @@ class AuditFilters {
   final String keyword;
   final AuditAction? action;
   final AuditTargetType? targetType;
+  final AuditResultFilter result;
 
   String get normalizedKeyword => keyword.trim();
 
@@ -268,6 +402,7 @@ class AuditFilters {
     keyword: normalizedKeyword,
     action: action,
     targetType: targetType,
+    result: result,
   );
 
   static DateTime _dateOnly(DateTime value) =>
@@ -280,17 +415,19 @@ class AuditFilters {
       other.end == end &&
       other.normalizedKeyword == normalizedKeyword &&
       other.action == action &&
-      other.targetType == targetType;
+      other.targetType == targetType &&
+      other.result == result;
 
   @override
   int get hashCode =>
-      Object.hash(start, end, normalizedKeyword, action, targetType);
+      Object.hash(start, end, normalizedKeyword, action, targetType, result);
 
   @override
   String toString() =>
       'AuditFilters(${start?.toIso8601String()}, ${end?.toIso8601String()}, '
       'keyword: ${normalizedKeyword.isEmpty ? '-' : 'present'}, '
-      'action: ${action?.code ?? '-'}, target: ${targetType?.code ?? '-'})';
+      'action: ${action?.code ?? '-'}, target: ${targetType?.code ?? '-'}, '
+      'result: ${result.name})';
 }
 
 /// 一次系统日志分页查询。
@@ -307,12 +444,18 @@ class AuditQuery {
   static const int defaultPageSize = 20;
   static const int maxPageSize = 100;
 
+  /// 页面只允许这三档；服务端仍接受 1–100。
+  static const List<int> pageSizeOptions = <int>[20, 50, 100];
+
   final AuditFilters filters;
   final int page;
   final int size;
 
   AuditQuery withPage(int page) =>
       AuditQuery(filters: filters, page: page, size: size);
+
+  AuditQuery withSize(int size) =>
+      AuditQuery(filters: filters, page: 0, size: size);
 
   @override
   bool operator ==(Object other) =>

@@ -8,10 +8,11 @@ import '../audit_controller.dart';
 import '../audit_models.dart';
 import '../audit_texts.dart';
 
-/// 系统日志筛选区：日期区间、操作者姓名、动作与目标类型。
+/// 系统日志筛选区：日期区间、操作者姓名、动作、目标类型、结果与页大小。
 ///
 /// 按钮不复用自身的提交中状态，因为快速切换筛选必须随时可用；控制器用请求
-/// 代际丢弃旧响应，页面不靠禁用输入来避免竞态。
+/// 代际丢弃旧响应，页面不靠禁用输入来避免竞态。除页大小切换外，修改筛选都
+/// 必须显式“应用筛选”，不变成选择即查。
 class AuditFilterBar extends StatefulWidget {
   const AuditFilterBar({super.key, required this.controller});
 
@@ -20,6 +21,8 @@ class AuditFilterBar extends StatefulWidget {
   static const Key keywordKey = ValueKey<String>('audit-actor-keyword');
   static const Key actionKey = ValueKey<String>('audit-action-filter');
   static const Key targetTypeKey = ValueKey<String>('audit-target-type-filter');
+  static const Key resultKey = ValueKey<String>('audit-result-filter');
+  static const Key pageSizeKey = ValueKey<String>('audit-page-size');
   static const Key applyKey = ValueKey<String>('audit-apply');
   static const Key resetKey = ValueKey<String>('audit-reset');
 
@@ -80,10 +83,10 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
             builder: (BuildContext context, BoxConstraints constraints) {
               const double gap = AppSpace.sm;
               final double width = constraints.maxWidth;
-              final int columns = width >= 980
-                  ? 5
+              final int columns = width >= 1180
+                  ? 7
                   : width >= 720
-                  ? 3
+                  ? 4
                   : width >= 480
                   ? 2
                   : 1;
@@ -184,6 +187,43 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
                               ? null
                               : AuditTargetType.tryParse(value),
                         );
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: PaperDropdownField<String>(
+                      key: AuditFilterBar.resultKey,
+                      label: AuditTexts.resultFilterLabel,
+                      value: _controller.draftResult.name,
+                      items: <PaperDropdownItem<String>>[
+                        for (final AuditResultFilter result
+                            in AuditResultFilter.values)
+                          PaperDropdownItem<String>(
+                            value: result.name,
+                            label: result.label,
+                          ),
+                      ],
+                      onChanged: (String? value) {
+                        _controller.setResult(
+                          AuditResultFilter.tryParse(value),
+                        );
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: PaperDropdownField<int>(
+                      key: AuditFilterBar.pageSizeKey,
+                      label: AuditTexts.pageSizeLabel,
+                      value: _controller.pageSize,
+                      items: <PaperDropdownItem<int>>[
+                        for (final int size in AuditController.pageSizeOptions)
+                          PaperDropdownItem<int>(value: size, label: '$size'),
+                      ],
+                      onChanged: (int? value) {
+                        if (value == null) return;
+                        unawaited(_controller.setPageSize(value));
                       },
                     ),
                   ),

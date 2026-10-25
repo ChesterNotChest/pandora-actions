@@ -9,8 +9,10 @@ import '../../core/ui/paper_ui.dart';
 import '../features/audit/audit_controller.dart';
 import '../features/audit/audit_models.dart';
 import '../features/audit/audit_repository.dart';
+import '../features/audit/audit_stats_controller.dart';
 import '../features/audit/audit_texts.dart';
 import '../features/audit/widgets/audit_filter_bar.dart';
+import '../features/audit/widgets/audit_stats_panel.dart';
 import '../features/audit/widgets/audit_table.dart';
 import '../shell/admin_session.dart';
 
@@ -56,14 +58,18 @@ class AdminAuditPage extends StatefulWidget {
 
 class _AdminAuditPageState extends State<AdminAuditPage> {
   late AuditController _controller;
+  late AuditStatsController _statsController;
   AuditFailure? _reportedAdmissionDenial;
 
   @override
   void initState() {
     super.initState();
     _controller = _createController();
+    _statsController = _createStatsController();
     _controller.addListener(_onControllerChanged);
+    _statsController.addListener(_onControllerChanged);
     unawaited(_controller.loadInitial());
+    unawaited(_statsController.load());
   }
 
   @override
@@ -76,16 +82,23 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
       return;
     }
     _controller.removeListener(_onControllerChanged);
+    _statsController.removeListener(_onControllerChanged);
     _controller.dispose();
+    _statsController.dispose();
     _controller = _createController();
+    _statsController = _createStatsController();
     _controller.addListener(_onControllerChanged);
+    _statsController.addListener(_onControllerChanged);
     unawaited(_controller.loadInitial());
+    unawaited(_statsController.load());
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onControllerChanged);
+    _statsController.removeListener(_onControllerChanged);
     _controller.dispose();
+    _statsController.dispose();
     super.dispose();
   }
 
@@ -96,22 +109,30 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     pageSize: widget.pageSize,
   );
 
+  AuditStatsController _createStatsController() =>
+      AuditStatsController(repository: widget.repository);
+
   /// 服务端明确拒绝管理端准入时交给外壳统一处理；普通业务 403 不退出登录。
   void _onControllerChanged() {
-    final AuditFailure? failure = _controller.failure;
-    if (failure == null ||
-        failure.kind != AuditFailureKind.admissionDenied ||
-        identical(failure, _reportedAdmissionDenial)) {
+    for (final AuditFailure? failure in <AuditFailure?>[
+      _controller.failure,
+      _statsController.failure,
+    ]) {
+      if (failure == null ||
+          failure.kind != AuditFailureKind.admissionDenied ||
+          identical(failure, _reportedAdmissionDenial)) {
+        continue;
+      }
+      _reportedAdmissionDenial = failure;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AdminSessionScope.reportAdmissionDenied(
+          context,
+          AdminDenialReason.downgradedToEmployee,
+        );
+      });
       return;
     }
-    _reportedAdmissionDenial = failure;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      AdminSessionScope.reportAdmissionDenied(
-        context,
-        AdminDenialReason.downgradedToEmployee,
-      );
-    });
   }
 
   bool get _canGoBack {
@@ -161,7 +182,10 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
             ),
             Expanded(
               child: ListenableBuilder(
-                listenable: _controller,
+                listenable: Listenable.merge(<Listenable>[
+                  _controller,
+                  _statsController,
+                ]),
                 builder: (BuildContext context, Widget? child) =>
                     _buildBody(context),
               ),
@@ -173,13 +197,15 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
   }
 
   Widget _buildBody(BuildContext context) {
-    if (_controller.isDenied) {
+    if (_controller.isDenied || _statsController.isDenied) {
       return _buildDenied(context);
     }
     return ListView(
       key: AdminAuditPage.listKey,
       padding: const EdgeInsets.only(top: AppSpace.xs, bottom: AppSpace.lg),
       children: <Widget>[
+        AuditStatsPanel(controller: _statsController, onRetry: _retryStats),
+        const SizedBox(height: AppSpace.md),
         AuditFilterBar(controller: _controller),
         const SizedBox(height: AppSpace.md),
         if (_controller.phase == AuditPagePhase.ready) ...<Widget>[
@@ -247,7 +273,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
         ),
         const SizedBox(width: AppSpace.sm),
         Text(
-          '第 ${_controller.page + 1} 页',
+          AuditTexts.pageLabel(_controller.page),
           style: styles.dense.copyWith(color: colors.inkMuted),
         ),
         const SizedBox(width: AppSpace.sm),
@@ -263,7 +289,9 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
   }
 
   Widget _buildDenied(BuildContext context) {
-    final AuditFailure? failure = _controller.failure;
+    final AuditFailure? failure = _controller.isDenied
+        ? _controller.failure
+        : _statsController.failure;
     final AuditFailureKind kind = failure?.kind ?? AuditFailureKind.forbidden;
     return AsyncRegion(
       phase: AsyncPhase.denied,
@@ -282,6 +310,10 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
 
   void _retry() {
     unawaited(_controller.retry());
+  }
+
+  void _retryStats() {
+    unawaited(_statsController.retry());
   }
 
   void _previousPage() {

@@ -24,12 +24,13 @@ class AuditController extends ChangeNotifier {
     required this.repository,
     BusinessTime? businessTime,
     DateTime Function()? clock,
-    this.pageSize = AuditQuery.defaultPageSize,
+    int pageSize = AuditQuery.defaultPageSize,
   }) : businessTime = businessTime ?? BusinessTime.fromEnvironment(),
        _clock = clock ?? DateTime.now,
+       _pageSize = pageSize,
        assert(
-         pageSize >= 1 && pageSize <= AuditQuery.maxPageSize,
-         'pageSize 必须在 1..100',
+         AuditQuery.pageSizeOptions.contains(pageSize),
+         'pageSize 必须是 20/50/100',
        ) {
     final AuditFilters defaults = _defaultFilters();
     _draft = defaults;
@@ -38,15 +39,16 @@ class AuditController extends ChangeNotifier {
 
   static const int maxRangeDays = 31;
   static const int defaultRangeDays = 7;
+  static const List<int> pageSizeOptions = AuditQuery.pageSizeOptions;
 
   final AdminAuditRepository repository;
   final BusinessTime businessTime;
-  final int pageSize;
 
   final DateTime Function() _clock;
 
   late AuditFilters _draft;
   late AuditFilters _applied;
+  int _pageSize;
   List<AuditEntry> _items = const <AuditEntry>[];
   AuditPagePhase _phase = AuditPagePhase.idle;
   int _page = 0;
@@ -74,6 +76,11 @@ class AuditController extends ChangeNotifier {
   AuditAction? get draftAction => _draft.action;
 
   AuditTargetType? get draftTargetType => _draft.targetType;
+
+  AuditResultFilter get draftResult => _draft.result;
+
+  /// 当前页大小（20/50/100），重置筛选不会改变它。
+  int get pageSize => _pageSize;
 
   List<AuditEntry> get items => _items;
 
@@ -173,6 +180,7 @@ class AuditController extends ChangeNotifier {
       keyword: _draft.keyword,
       action: _draft.action,
       targetType: _draft.targetType,
+      result: _draft.result,
     );
     _startDateError = null;
     _safeNotify();
@@ -186,6 +194,7 @@ class AuditController extends ChangeNotifier {
       keyword: _draft.keyword,
       action: _draft.action,
       targetType: _draft.targetType,
+      result: _draft.result,
     );
     _endDateError = null;
     _safeNotify();
@@ -199,6 +208,7 @@ class AuditController extends ChangeNotifier {
       keyword: value,
       action: _draft.action,
       targetType: _draft.targetType,
+      result: _draft.result,
     );
     _safeNotify();
   }
@@ -211,6 +221,7 @@ class AuditController extends ChangeNotifier {
       keyword: _draft.keyword,
       action: action,
       targetType: _draft.targetType,
+      result: _draft.result,
     );
     _safeNotify();
   }
@@ -223,8 +234,32 @@ class AuditController extends ChangeNotifier {
       keyword: _draft.keyword,
       action: _draft.action,
       targetType: targetType,
+      result: _draft.result,
     );
     _safeNotify();
+  }
+
+  void setResult(AuditResultFilter result) {
+    if (_disposed) return;
+    _draft = AuditFilters(
+      start: _draft.start,
+      end: _draft.end,
+      keyword: _draft.keyword,
+      action: _draft.action,
+      targetType: _draft.targetType,
+      result: result,
+    );
+    _safeNotify();
+  }
+
+  /// 切换页大小：保留已应用筛选，从第一页重新读取；重置筛选不会调用它。
+  Future<void> setPageSize(int size) async {
+    if (_disposed || !pageSizeOptions.contains(size) || size == _pageSize) {
+      return;
+    }
+    _pageSize = size;
+    _page = 0;
+    await _load(page: 0);
   }
 
   @override
@@ -276,6 +311,7 @@ class AuditController extends ChangeNotifier {
       keyword: raw.normalizedKeyword,
       action: raw.action,
       targetType: raw.targetType,
+      result: raw.result,
     );
   }
 
@@ -292,7 +328,7 @@ class AuditController extends ChangeNotifier {
 
     try {
       final AuditPage result = await repository.fetch(
-        AuditQuery(filters: _applied, page: page, size: pageSize),
+        AuditQuery(filters: _applied, page: page, size: _pageSize),
       );
       if (_disposed || generation != _generation) return;
       _items = List<AuditEntry>.unmodifiable(result.items);

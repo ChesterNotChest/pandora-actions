@@ -342,10 +342,18 @@ Widget _systemPage(BuildContext context, GoRouterState state) =>
 Widget _auditPage(BuildContext context, GoRouterState state) {
   final dependencies = AdminPageDependenciesScope.maybeOf(context);
   final runtime = RuntimeScope.maybeOf(context);
-  return AdminAuditPage(
-    repository: dependencies?.audit ?? const UnavailableAdminAuditRepository(),
-    businessTime: runtime?.businessTime,
-    onBack: () => context.go(AdminRoutes.home),
+  return AdminSessionConsumer(
+    builder: (BuildContext context, AdminSessionSnapshot snapshot) {
+      return AdminAuditPage(
+        key: ValueKey<String>(
+          'admin-audit-${_sessionFactsKey(snapshot) ?? 'checking'}',
+        ),
+        repository:
+            dependencies?.audit ?? const UnavailableAdminAuditRepository(),
+        businessTime: runtime?.businessTime,
+        onBack: () => context.go(AdminRoutes.home),
+      );
+    },
   );
 }
 

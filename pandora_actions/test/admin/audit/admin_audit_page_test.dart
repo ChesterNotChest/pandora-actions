@@ -165,6 +165,9 @@ void main() {
       AuditTexts.nextPageLabel,
       AuditTexts.retryLabel,
       AuditTexts.returnHomeLabel,
+      AuditTexts.detailToggle,
+      AuditTexts.detailCollapse,
+      AuditTexts.copyLabel,
     };
     final Set<String> buttonLabels = tester
         .widgetList<PaperButton>(find.byType(PaperButton))
@@ -264,6 +267,74 @@ void main() {
     expect(find.text('添加部门成员'), findsOneWidget);
     expect(find.text('添加标签'), findsOneWidget);
     expect(find.text('发表评论'), findsOneWidget);
+  });
+
+  testWidgets('resultColumnAndActionIconKeepTextSemantics', (
+    WidgetTester tester,
+  ) async {
+    final FakeAdminAuditRepository repository = FakeAdminAuditRepository(
+      handler: (AuditQuery query) => Future<AuditPage>.value(
+        auditPageOf(<AuditEntry>[
+          passwordResetEntry(),
+          failedCreateEntry(),
+          taskUpdateEntry(),
+        ]),
+      ),
+    );
+    await pumpAuditPage(tester, repository: repository);
+
+    expect(find.text(AuditTexts.resultColumn), findsWidgets);
+    expect(find.text('成功'), findsWidgets);
+    expect(find.text('失败'), findsWidgets);
+    expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
+    expect(find.byIcon(Icons.error_outline), findsWidgets);
+    // 动作文字仍存在，图标不是唯一语义。
+    expect(find.text('重置人员密码'), findsOneWidget);
+    expect(find.text('新增人员'), findsOneWidget);
+    expect(find.text('修改任务'), findsOneWidget);
+    expect(find.byIcon(Icons.person_outline), findsWidgets);
+    expect(find.byIcon(Icons.task_alt), findsWidgets);
+  });
+
+  testWidgets('pageSizeSelectorOffers20_50_100', (WidgetTester tester) async {
+    final FakeAdminAuditRepository repository = FakeAdminAuditRepository();
+    await pumpAuditPage(tester, repository: repository);
+
+    final PaperDropdownField<int> selector = tester
+        .widget<PaperDropdownField<int>>(
+          find.byKey(AuditFilterBar.pageSizeKey),
+        );
+    expect(
+      selector.items.map((PaperDropdownItem<int> item) => item.value),
+      <int>[20, 50, 100],
+    );
+
+    selector.onChanged(50);
+    await tester.pumpAndSettle();
+    expect(repository.lastQuery.page, 0);
+    expect(repository.lastQuery.size, 50);
+  });
+
+  testWidgets('compactFiltersKeepExplicitApply', (WidgetTester tester) async {
+    final FakeAdminAuditRepository repository = FakeAdminAuditRepository();
+    await pumpAuditPage(tester, repository: repository);
+
+    final double top = tester
+        .getTopLeft(find.byKey(AuditFilterBar.startDateKey))
+        .dy;
+    for (final Key key in <Key>[
+      AuditFilterBar.endDateKey,
+      AuditFilterBar.keywordKey,
+      AuditFilterBar.actionKey,
+      AuditFilterBar.targetTypeKey,
+      AuditFilterBar.resultKey,
+      AuditFilterBar.pageSizeKey,
+    ]) {
+      expect(find.byKey(key), findsOneWidget);
+      expect(tester.getTopLeft(find.byKey(key)).dy, top);
+    }
+    expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
+    expect(find.byKey(AuditFilterBar.resetKey), findsOneWidget);
   });
 
   testWidgets('goalHomeWithoutTargetIdShowsTypeWithoutFabricatedId', (

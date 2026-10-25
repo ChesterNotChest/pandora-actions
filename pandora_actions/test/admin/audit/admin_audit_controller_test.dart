@@ -20,6 +20,9 @@ Map<String, Object?> _itemJson({
   Object? targetId = '42',
   String? relatedType,
   Object? relatedId,
+  bool success = true,
+  String? errorCode,
+  String? errorReason,
 }) => <String, Object?>{
   'id': id,
   'occurredAt': occurredAt,
@@ -31,6 +34,17 @@ Map<String, Object?> _itemJson({
   'targetId': targetId,
   'relatedType': relatedType,
   'relatedId': relatedId,
+  'success': success,
+  'errorCode': errorCode,
+  'errorReason': errorReason,
+  'details': <Object?>[
+    <String, Object?>{
+      'key': 'credentialReset',
+      'value': true,
+      'truncated': false,
+    },
+  ],
+  'detailsTruncated': false,
 };
 
 http.Response _pageResponse(
@@ -39,6 +53,7 @@ http.Response _pageResponse(
   bool last = false,
 }) {
   final int page = int.parse(request.url.queryParameters['page'] ?? '0');
+  final int size = int.parse(request.url.queryParameters['size'] ?? '20');
   return http.Response(
     jsonEncode(<String, Object?>{
       'success': true,
@@ -55,7 +70,7 @@ http.Response _pageResponse(
           ),
         ],
         'page': page,
-        'size': 20,
+        'size': size,
         'total': total,
         'last': last,
       },
@@ -66,6 +81,44 @@ http.Response _pageResponse(
       'content-type': 'application/json; charset=utf-8',
     },
   );
+}
+
+String _dateText(DateTime date) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${date.year.toString().padLeft(4, '0')}-'
+      '${two(date.month)}-${two(date.day)}';
+}
+
+Map<String, Object?> _statsResponseJson() {
+  final DateTime start = DateTime.utc(2025, 11, 3);
+  final DateTime asOf = DateTime.utc(2026, 10, 28);
+  final DateTime countDate = DateTime.utc(2026, 8, 17);
+  return <String, Object?>{
+    'success': true,
+    'data': <String, Object?>{
+      'windowStart': _dateText(start),
+      'windowEnd': _dateText(start.add(const Duration(days: 363))),
+      'asOf': _dateText(asOf),
+      'total': 3,
+      'succeeded': 2,
+      'failed': 1,
+      'days': <Object?>[
+        for (int index = 0; index < 364; index++)
+          () {
+            final DateTime date = start.add(Duration(days: index));
+            final bool counted = date == countDate;
+            return <String, Object?>{
+              'date': _dateText(date),
+              'success': counted ? 2 : 0,
+              'failed': counted ? 1 : 0,
+              'total': counted ? 3 : 0,
+              'future': date.isAfter(asOf),
+            };
+          }(),
+      ],
+    },
+    'error': null,
+  };
 }
 
 void main() {
@@ -96,7 +149,8 @@ void main() {
       ..setEndDate(DateTime.utc(2026, 10, 3))
       ..setKeyword('  张三  ')
       ..setAction(AuditAction.userPasswordReset)
-      ..setTargetType(AuditTargetType.user);
+      ..setTargetType(AuditTargetType.user)
+      ..setResult(AuditResultFilter.success);
 
     expect(await controller.applyFilters(), isTrue);
     expect(requests, hasLength(1));
@@ -107,12 +161,15 @@ void main() {
     expect(first.queryParameters['actorKeyword'], '张三');
     expect(first.queryParameters['action'], 'USER_PASSWORD_RESET');
     expect(first.queryParameters['targetType'], 'USER');
+    expect(first.queryParameters['success'], 'true');
     expect(first.queryParameters['page'], '0');
     expect(first.queryParameters['size'], '20');
     expect(requests.first.headers['Authorization'], 'Bearer test-token');
     expect(controller.page, 0);
     expect(controller.total, 2);
     expect(controller.items, hasLength(2));
+    expect(controller.items.first.success, isTrue);
+    expect(controller.items.first.details.single.key, 'credentialReset');
 
     await controller.nextPage();
     expect(requests, hasLength(2));
@@ -122,6 +179,7 @@ void main() {
     expect(second.queryParameters['actorKeyword'], '张三');
     expect(second.queryParameters['action'], 'USER_PASSWORD_RESET');
     expect(second.queryParameters['targetType'], 'USER');
+    expect(second.queryParameters['success'], 'true');
     expect(second.queryParameters['page'], '1');
     expect(second.queryParameters['size'], '20');
     expect(controller.page, 1);
@@ -136,6 +194,97 @@ void main() {
     // 已是末页：继续请求下一页不得发出重复请求。
     await controller.nextPage();
     expect(requests, hasLength(2));
+  });
+
+  test('resultFilterMapsToOptionalSuccessAndResetsPage', () async {
+    final List<http.Request> requests = <http.Request>[];
+    final http.Client client = MockClient((http.Request request) async {
+      requests.add(request);
+      return _pageResponse(request);
+    });
+    final BackendAdminAuditRepository repository = BackendAdminAuditRepository(
+      baseUrl: Uri.parse('http://backend.test'),
+      authorization: () => 'Bearer test-token',
+      httpClient: client,
+    );
+    final AuditController controller = AuditController(
+      repository: repository,
+      businessTime: BusinessTime.defaults,
+      clock: auditClock,
+    );
+    addTearDown(controller.dispose);
+    addTearDown(repository.close);
+
+    controller
+      ..setStartDate(DateTime.utc(2026, 10, 1))
+      ..setEndDate(DateTime.utc(2026, 10, 3))
+      ..setKeyword('张三');
+
+    expect(await controller.applyFilters(), isTrue);
+    expect(requests.last.url.queryParameters.containsKey('success'), isFalse);
+
+    controller.setResult(AuditResultFilter.success);
+    expect(await controller.applyFilters(), isTrue);
+    final Uri successRequest = requests.last.url;
+    expect(successRequest.queryParameters['success'], 'true');
+    expect(successRequest.queryParameters['page'], '0');
+    expect(successRequest.queryParameters['actorKeyword'], '张三');
+
+    controller.setResult(AuditResultFilter.failure);
+    expect(await controller.applyFilters(), isTrue);
+    final Uri failureRequest = requests.last.url;
+    expect(failureRequest.queryParameters['success'], 'false');
+    expect(failureRequest.queryParameters['page'], '0');
+    expect(failureRequest.queryParameters['actorKeyword'], '张三');
+    expect(requests, hasLength(3));
+    expect(
+      requests.expand((http.Request r) => r.url.queryParameters.keys),
+      isNot(contains('onlyFailed')),
+    );
+  });
+
+  test('pageSizeChangeKeepsFiltersAndRequestsFirstPage', () async {
+    final List<http.Request> requests = <http.Request>[];
+    final http.Client client = MockClient((http.Request request) async {
+      requests.add(request);
+      return _pageResponse(request, last: false);
+    });
+    final BackendAdminAuditRepository repository = BackendAdminAuditRepository(
+      baseUrl: Uri.parse('http://backend.test'),
+      authorization: () => 'Bearer test-token',
+      httpClient: client,
+    );
+    final AuditController controller = AuditController(
+      repository: repository,
+      businessTime: BusinessTime.defaults,
+      clock: auditClock,
+    );
+    addTearDown(controller.dispose);
+    addTearDown(repository.close);
+
+    controller
+      ..setStartDate(DateTime.utc(2026, 10, 1))
+      ..setEndDate(DateTime.utc(2026, 10, 3))
+      ..setKeyword('张三');
+    expect(await controller.applyFilters(), isTrue);
+    expect(requests.last.url.queryParameters['size'], '20');
+
+    await controller.setPageSize(50);
+    final Uri resized = requests.last.url;
+    expect(resized.queryParameters['size'], '50');
+    expect(resized.queryParameters['page'], '0');
+    expect(resized.queryParameters['start'], '2026-10-01');
+    expect(resized.queryParameters['end'], '2026-10-03');
+    expect(resized.queryParameters['actorKeyword'], '张三');
+
+    await controller.nextPage();
+    expect(requests.last.url.queryParameters['size'], '50');
+    expect(requests.last.url.queryParameters['page'], '1');
+
+    await controller.resetFilters();
+    expect(requests.last.url.queryParameters['size'], '50');
+    expect(requests.last.url.queryParameters['page'], '0');
+    expect(controller.pageSize, 50);
   });
 
   test('rejectsPartialReversedOrOver31DayRange', () async {
@@ -190,7 +339,9 @@ void main() {
       ..setEndDate(DateTime.utc(2026, 8, 20))
       ..setKeyword('李四')
       ..setAction(AuditAction.taskCreate)
-      ..setTargetType(AuditTargetType.task);
+      ..setTargetType(AuditTargetType.task)
+      ..setResult(AuditResultFilter.failure);
+    await controller.setPageSize(50);
 
     await controller.resetFilters();
 
@@ -199,14 +350,18 @@ void main() {
     expect(controller.draftKeyword, isEmpty);
     expect(controller.draftAction, isNull);
     expect(controller.draftTargetType, isNull);
-    expect(repository.queries, hasLength(1));
+    expect(controller.draftResult, AuditResultFilter.all);
+    expect(controller.pageSize, 50);
+    expect(repository.queries, hasLength(2));
     final AuditQuery query = repository.lastQuery;
     expect(query.page, 0);
+    expect(query.size, 50);
     expect(query.filters.start, DateTime.utc(2026, 10, 19));
     expect(query.filters.end, DateTime.utc(2026, 10, 25));
     expect(query.filters.normalizedKeyword, isEmpty);
     expect(query.filters.action, isNull);
     expect(query.filters.targetType, isNull);
+    expect(query.filters.result, AuditResultFilter.all);
   });
 
   test('staleResponseCannotOverwriteCurrentFilter', () async {
@@ -310,5 +465,44 @@ void main() {
             ),
       ),
     );
+  });
+
+  test('fetchStatsUsesIndependentEndpointAndParsesFixedWindow', () async {
+    final List<http.Request> requests = <http.Request>[];
+    final http.Client client = MockClient((http.Request request) async {
+      requests.add(request);
+      return http.Response(
+        jsonEncode(_statsResponseJson()),
+        200,
+        headers: const <String, String>{
+          'content-type': 'application/json; charset=utf-8',
+        },
+      );
+    });
+    final BackendAdminAuditRepository repository = BackendAdminAuditRepository(
+      baseUrl: Uri.parse('http://backend.test'),
+      authorization: () => 'Bearer test-token',
+      httpClient: client,
+    );
+    addTearDown(repository.close);
+
+    final stats = await repository.fetchStats();
+    expect(requests, hasLength(1));
+    expect(requests.single.url.path, '/api/audit-logs/stats');
+    expect(requests.single.url.query, isEmpty);
+    expect(stats.windowStart, DateTime.utc(2025, 11, 3));
+    expect(stats.windowEnd, DateTime.utc(2026, 11, 1));
+    expect(stats.asOf, DateTime.utc(2026, 10, 28));
+    expect(stats.days, hasLength(364));
+    expect(stats.total, 3);
+    expect(stats.succeeded, 2);
+    expect(stats.failed, 1);
+    final day = stats.days.firstWhere(
+      (value) => value.date == DateTime.utc(2026, 8, 17),
+    );
+    expect(day.success, 2);
+    expect(day.failed, 1);
+    expect(day.total, 3);
+    expect(day.future, isFalse);
   });
 }
