@@ -20,9 +20,10 @@ import 'journal_layout.dart';
 
 /// 下级日志列表子视图（`/journal/subordinates`）。
 ///
-/// 规格「上级查看下级日志列表」：从日志页页眉进入，按业务日期倒序列出**下级**
-/// 日志（不含本人），点条目进入既有只读全文；不提供修改、重写或保存，也不新增
-/// 底部顶层入口。范围由服务端按日志查看准则判定，客户端不推断下属。
+/// 规格「上级查看下级日志列表」：保留为日志栏内子路由/深链入口，按业务日期
+/// 倒序列出**下级**日志（不含本人），点条目进入既有只读全文；不提供修改、重写
+/// 或保存，也不新增底部顶层入口。范围由服务端按日志查看准则判定，客户端不推断
+/// 下属；月历页眉不再提供快捷跳转。
 ///
 /// 只有被导航进来才构建，构造时才创建控制器并读取首批，日志主页面不预取。
 class JournalSubordinatePage extends StatefulWidget {
@@ -276,7 +277,7 @@ class _JournalSubordinatePageState extends State<JournalSubordinatePage> {
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: PaperCard(
         key: ValueKey<String>('journal-subordinate-item-${summary.id}'),
-        onTap: () => _navigator.openJournalRead(context, summary.id),
+        onTap: () => unawaited(_navigator.openJournalRead(context, summary.id)),
         padding: const EdgeInsets.all(AppSpace.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

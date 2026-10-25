@@ -15,6 +15,45 @@ import 'support.dart';
 DateTime fixedClock() => DateTime.utc(2026, 10, 18, 1);
 
 void main() {
+  test('月历请求只限本人及该月，返回可用于摘要的原文', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/journals');
+      expect(request.url.queryParameters, containsPair('creatorId', '42'));
+      expect(request.url.queryParameters, containsPair('start', '2026-02-01'));
+      expect(request.url.queryParameters, containsPair('end', '2026-02-28'));
+      expect(request.url.queryParameters, containsPair('size', '100'));
+      return jsonResponse({
+        'items': [
+          {'id': 7, 'creatorId': 42, 'date': '2026-02-28', 'content': '月末日志正文'},
+        ],
+        'last': true,
+        'total': 1,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final rows = await JournalApiRepository(
+      api,
+      clock: fixedClock,
+    ).loadJournalMonth(DateTime.utc(2026, 2));
+    expect(rows.single.preview, '月末日志正文');
+    expect(rows.single.businessDate, DateTime.utc(2026, 2, 28));
+  });
+  test('月历响应未结束分页或读取失败不能冒充空日志', () async {
+    final harness = FieldApiTestHarness(
+      (request) async => jsonResponse({'items': [], 'last': false}),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    await expectLater(
+      JournalApiRepository(
+        api,
+        clock: fixedClock,
+      ).loadJournalMonth(DateTime.utc(2026, 10)),
+      throwsA(isA<JournalFailure>()),
+    );
+  });
+
   test('下级日志人员和日期筛选使用服务端参数而非当前页过滤', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.url.path, '/api/journals/subordinates');
