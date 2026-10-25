@@ -12,6 +12,7 @@ import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.PersonCalendarService;
 import com.pandora.server.services.TaskPermission;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
@@ -26,7 +27,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -135,6 +139,35 @@ class TaskTargetOverviewApiTest {
         String json = JsonMapper.builder().build().writeValueAsString(result);
         assertFalse(json.contains("ratePercent"));
         assertFalse(json.contains("0%"));
+    }
+
+    @Test void omittedMonthUsesCurrentBusinessMonth() {
+        allowed();
+        counts(0, 0);
+        clearInvocations(tasks);
+        // UTC 仍是 2026-09-30，业务时区 +08:00 已是 2026-10-01；默认月必须是 2026-10。
+        Clock boundaryClock = Clock.fixed(
+                Instant.parse("2026-09-30T16:30:00Z"), ZoneOffset.UTC);
+        PersonCalendarService boundaryService = new PersonCalendarService(
+                users, tasks, permission,
+                new BusinessTime(boundaryClock, ZoneOffset.ofHours(8)));
+
+        PersonCalendarOverview omitted = boundaryService.overview(ACTOR, TARGET, null);
+        PersonCalendarOverview blank = boundaryService.overview(ACTOR, TARGET, "   ");
+        assertEquals("2026-10", omitted.month());
+        assertEquals("2026-10", blank.month());
+
+        ArgumentCaptor<Instant> from = ArgumentCaptor.forClass(Instant.class);
+        ArgumentCaptor<Instant> to = ArgumentCaptor.forClass(Instant.class);
+        verify(tasks, times(4)).countTargetTasksInWindow(anyCollection(),
+                eq(Long.valueOf(TARGET)), from.capture(), to.capture(),
+                anyBoolean(), anyCollection(), anyCollection());
+        assertEquals(Instant.parse("2026-09-30T16:00:00Z"), from.getAllValues().get(0));
+        assertEquals(Instant.parse("2026-10-31T16:00:00Z"), to.getAllValues().get(0));
+        assertTrue(from.getAllValues().stream()
+                .allMatch(value -> value.equals(Instant.parse("2026-09-30T16:00:00Z"))));
+        assertTrue(to.getAllValues().stream()
+                .allMatch(value -> value.equals(Instant.parse("2026-10-31T16:00:00Z"))));
     }
 
     @Test void responseOnlyAllowedFieldsNoIdCardBirthdayMbti() throws Exception {
