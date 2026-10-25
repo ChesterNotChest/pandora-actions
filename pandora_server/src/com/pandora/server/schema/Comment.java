@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
+@org.hibernate.annotations.Immutable
 @Table(name = "comment")
 public class Comment {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -15,7 +16,8 @@ public class Comment {
     @Column(name = "creator_id", nullable = false, updatable = false) private long creatorId;
     @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
     private Instant createdAt;
-    @Column(nullable = false) private boolean disabled;
+    // 历史删除标记只用于排除已删除的旧记录，不提供任何写入或恢复方法。
+    @Column(name = "disabled", nullable = false, updatable = false) private boolean legacyDisabled;
     protected Comment() { }
     public Comment(String comment, TargetType type, long targetId, long creatorId, Instant createdAt) {
         this.comment = comment; this.targetType = type; this.targetId = targetId;
@@ -27,6 +29,4 @@ public class Comment {
     public long getTargetId() { return targetId; }
     public long getCreatorId() { return creatorId; }
     public Instant getCreatedAt() { return createdAt; }
-    public boolean isDisabled() { return disabled; }
-    public void disable() { disabled = true; }
 }

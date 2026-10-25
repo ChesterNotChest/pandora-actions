@@ -6,6 +6,13 @@
 
 当前无活动 change。本轮五项已核对并归档；其中任务关联物理外键已追加 V26，并通过 3 项迁移、5 项组合 MySQL 测试及后端编译。
 
+## 2026-10-24 归档
+
+| 归档 | 范围与确认 |
+|---|---|
+| [improve-mobile-task-table](archive/2026-10-24-improve-mobile-task-table/verification.md) | 用户确认采用名字、标签、关联人三列表格及同行横向下拉筛选；标签和关联人前二及 +n，组合条件由服务端分页，相关 28 项测试通过 |
+| [make-comments-append-only](archive/2026-10-24-make-comments-append-only/verification.md) | 所有任务与日志评论不可删除，移除各层删除/停用能力与canDelete，契约重生成，后端22项与前端94项相关测试通过 |
+
 ## 2026-10-21 归档
 
 逐项核对当前代码、主规格及已有验证记录后归档。旧任务的退役与移交明确记入各自 `archive-review.md`，不将移交、共用页面或历史测试记录改写为本轮新增验证。

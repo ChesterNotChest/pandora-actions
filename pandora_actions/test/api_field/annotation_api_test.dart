@@ -16,7 +16,6 @@ void main() {
         'authorName': '本人',
         'creatorId': 42,
         'createdAt': '2026-10-22T00:00:00.000Z',
-        'canDelete': true,
       };
       if (request.method == 'POST') {
         final body = jsonDecode(request.body) as Map;
@@ -35,10 +34,7 @@ void main() {
     });
     addTearDown(harness.dispose);
     final repo = AnnotationApiRepository(await harness.build());
-    expect(
-      (await repo.publish(AnnotationTarget.journal, 8, '正文')).canDelete,
-      isTrue,
-    );
+    expect((await repo.publish(AnnotationTarget.journal, 8, '正文')).body, '正文');
     final page = await repo.comments(AnnotationTarget.journal, 8, 0);
     expect(page.last, isTrue);
     expect(page.items.single.body, '正文');
