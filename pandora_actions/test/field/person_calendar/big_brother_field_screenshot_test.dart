@@ -327,7 +327,7 @@ void main() {
       'employee-month-dark-360x800-1.3.png',
     );
     await tester.scrollUntilVisible(
-      find.byKey(const Key('person-overview-grid')),
+      find.byKey(const Key('person-contact-completion-card')),
       300,
       scrollable: find
           .descendant(

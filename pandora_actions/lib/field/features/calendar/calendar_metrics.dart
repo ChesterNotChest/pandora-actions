@@ -57,6 +57,36 @@ class CalendarMetrics {
   /// 连续条在日期列内的左右内缩：条跨列时保持一个整体轮廓。
   static double monthBarInset(BuildContext context) => _scaled(context, 1);
 
+  // ---- 目标人员详情 compact 月视图（仅目标页显式启用） ----------------
+
+  static const double compactMonthPagePadding = 6;
+  static const double compactMonthTaskFontSize = 11;
+  static const double compactMonthDateFontSize = 11;
+  static const double compactMonthWeekdayFontSize = 10;
+  static const double compactMonthHintFontSize = 10;
+
+  static double compactMonthWeekTopPadding(BuildContext context) =>
+      _scaled(context, 2);
+
+  static double compactMonthDateRowHeight(BuildContext context) =>
+      _scaled(context, 22);
+
+  static double compactMonthLaneHeight(BuildContext context) =>
+      _scaled(context, 18);
+
+  static double compactMonthBarHeight(BuildContext context) =>
+      _scaled(context, 18);
+
+  static double compactMonthHintRowHeight(BuildContext context) =>
+      _scaled(context, 10);
+
+  /// 2 + 22 + 3×18 + 10 = 88dp（1.0 字号）。
+  static double compactMonthWeekHeight(BuildContext context) =>
+      compactMonthWeekTopPadding(context) +
+      compactMonthDateRowHeight(context) +
+      monthLaneCount * compactMonthLaneHeight(context) +
+      compactMonthHintRowHeight(context);
+
   // ---- 周视图 -----------------------------------------------------------
 
   /// 周视图日期轴高度（日号 + 星期，另留上下呼吸）。
@@ -180,6 +210,9 @@ class CalendarKeys {
   /// 月视图整月网格。
   static const Key monthGrid = ValueKey<String>('calendar-month-grid');
 
+  static Key monthWeekRow(int week) =>
+      ValueKey<String>('calendar-month-week-$week');
+
   /// 状态条（加载 / 失败 / 未全部载入）。
   static const Key statusStrip = ValueKey<String>('calendar-status-strip');
 
@@ -235,6 +268,9 @@ class CalendarKeys {
   /// 周视图的一个日期表头。
   static Key weekDayHeader(DateTime day) =>
       ValueKey<String>('calendar-week-day-${AppDate.dayShort(day)}');
+
+  static Key weekDayJournal(DateTime day) =>
+      ValueKey<String>('calendar-week-journal-${AppDate.dayShort(day)}');
 
   /// 周视图日期轴（固定，不随时间画布滚动）。
   static const Key weekAxis = ValueKey<String>('calendar-week-axis');

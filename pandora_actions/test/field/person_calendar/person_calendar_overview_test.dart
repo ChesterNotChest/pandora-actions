@@ -35,7 +35,10 @@ void main() {
 
     expect(overview.calls.single.personId, '77');
     expect(overview.calls.single.month, DateTime.utc(2026, 10));
-    expect(find.text('张三'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('person-detail-name'))).data,
+      '张三',
+    );
     expect(find.text('13900000000'), findsOneWidget);
     expect(find.text('zhangsan@example.com'), findsOneWidget);
     expect(find.text('67%'), findsOneWidget);
@@ -55,8 +58,32 @@ void main() {
       ),
     );
 
-    expect(find.text('深链员工'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('person-detail-name'))).data,
+      '深链员工',
+    );
     expect(find.text('13800000000'), findsOneWidget);
+    expect(find.textContaining('身份证'), findsNothing);
+    expect(find.textContaining('生日'), findsNothing);
+    expect(find.textContaining('MBTI'), findsNothing);
+  });
+
+  testWidgets('identityUsesLookupPositionWithoutFullPersonOrAccount', (
+    tester,
+  ) async {
+    await pumpPersonCalendar(
+      tester,
+      tasks: targetTasks(),
+      journals: FakePersonJournalRepository(),
+      person: targetPerson,
+      overview: FakePersonOverviewRepository(),
+    );
+    expect(find.byKey(const Key('person-detail-identity')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('person-detail-position'))).data,
+      '员工',
+    );
+    expect(find.text('zhangsan'), findsNothing);
     expect(find.textContaining('身份证'), findsNothing);
     expect(find.textContaining('生日'), findsNothing);
     expect(find.textContaining('MBTI'), findsNothing);
@@ -73,17 +100,11 @@ void main() {
     );
 
     for (final String key in <String>[
-      'person-overview-name',
-      'person-overview-phone',
-      'person-overview-email',
+      'person-detail-name',
+      'person-contact-phone',
+      'person-contact-email',
     ]) {
-      expect(
-        find.descendant(
-          of: find.byKey(ValueKey(key)),
-          matching: find.text('—'),
-        ),
-        findsOneWidget,
-      );
+      expect(tester.widget<Text>(find.byKey(ValueKey(key))).data, '—');
     }
     expect(find.text('33%'), findsOneWidget);
   });
@@ -100,7 +121,10 @@ void main() {
 
     expect(find.text('员工视图读取失败'), findsOneWidget);
     expect(find.textContaining('读取失败'), findsWidgets);
-    expect(find.byKey(const Key('person-overview-grid')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
     expect(
       find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
       findsNothing,

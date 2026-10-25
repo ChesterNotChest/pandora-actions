@@ -45,7 +45,10 @@ void main() {
       find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
       findsNothing,
     );
-    expect(find.byKey(const Key('person-overview-grid')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -70,7 +73,10 @@ void main() {
     );
 
     expect(find.text('没有访问权限'), findsOneWidget);
-    expect(find.byKey(const Key('person-overview-grid')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
     expect(find.byType(JournalDayMarker), findsNothing);
     expect(
       find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
@@ -133,7 +139,43 @@ void main() {
     expect(find.text('概览姓名'), findsNothing);
     expect(find.text('13911112222'), findsNothing);
     expect(find.text('overview@example.com'), findsNothing);
-    expect(find.byKey(const Key('person-overview-grid')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('task403ClearsLookupIdentityAndOverview', (tester) async {
+    final FakeCalendarRepository tasks = manyTasks()
+      ..failure = const CalendarFailure(
+        CalendarFailureKind.denied,
+        '无权查看该员工任务',
+      );
+    await pumpPersonCalendar(
+      tester,
+      tasks: tasks,
+      journals: FakePersonJournalRepository(
+        months: <DateTime, List<JournalSummary>>{
+          DateTime.utc(2026, 10): <JournalSummary>[
+            targetJournal('j-15', targetToday),
+          ],
+        },
+      ),
+      overview: FakePersonOverviewRepository(
+        overview: sampleOverview(name: '概览姓名'),
+      ),
+      person: targetPerson,
+      onOpenJournal: (_) {},
+    );
+    expect(find.text('没有访问权限'), findsOneWidget);
+    expect(find.byKey(const Key('person-detail-identity')), findsNothing);
+    expect(find.text('概览姓名'), findsNothing);
+    expect(find.text('张三'), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
+    expect(find.byType(JournalDayMarker), findsNothing);
   });
 
   testWidgets('task200Log403DiscardsTasksAndPlusN', (tester) async {
@@ -158,7 +200,10 @@ void main() {
     );
     expect(find.byKey(CalendarKeys.hiddenHint(targetToday)), findsNothing);
     expect(find.byType(JournalDayMarker), findsNothing);
-    expect(find.byKey(const Key('person-overview-grid')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
     expect(tasks.calls, greaterThan(0));
   });
 
@@ -186,6 +231,9 @@ void main() {
       find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
       findsNothing,
     );
-    expect(find.byKey(const Key('person-overview-grid')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
   });
 }

@@ -84,7 +84,7 @@ void main() {
     expect(find.byType(CalendarMonthView), findsOneWidget);
   });
 
-  testWidgets('businessWallClockDrivesMonthAndToday', (tester) async {
+  testWidgets('businessWallClockDrivesDayWeekMonthAndToday', (tester) async {
     // UTC 2026-10-14 17:00 = 业务时区（默认 +08:00）2026-10-15 01:00。
     final CalendarClock businessClock = CalendarClock(
       now: () => DateTime.utc(2026, 10, 14, 17),

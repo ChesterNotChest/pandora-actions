@@ -150,6 +150,7 @@ Future<void> pumpPersonCalendar(
           textScaler: TextScaler.linear(scale),
         ),
         child: FieldPersonCalendarPage(
+          key: UniqueKey(),
           personId: personId,
           person: person,
           calendarRepository: tasks,
@@ -209,10 +210,13 @@ Finder expectMonthTaskBarPresent(
   );
 
   final SemanticsHandle semantics = tester.ensureSemantics();
-  addTearDown(semantics.dispose);
-  final SemanticsNode node = tester.getSemantics(bar);
-  expect(node.label, contains(task.title), reason: 'Semantics 必须保留完整任务标题');
-  expect(node.label, contains(task.statusLabel));
-  expect(node.label, contains(AppDate.day(firstVisibleDay)));
+  try {
+    final SemanticsNode node = tester.getSemantics(bar);
+    expect(node.label, contains(task.title), reason: 'Semantics 必须保留完整任务标题');
+    expect(node.label, contains(task.statusLabel));
+    expect(node.label, contains(AppDate.day(firstVisibleDay)));
+  } finally {
+    semantics.dispose();
+  }
   return bar;
 }

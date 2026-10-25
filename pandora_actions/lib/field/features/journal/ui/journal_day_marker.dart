@@ -16,6 +16,7 @@ class JournalDayMarker extends StatelessWidget {
     required this.isToday,
     this.inMonth = true,
     this.diameter = 28,
+    this.fontSize,
   });
 
   /// 业务日期（只使用 day 字段显示日号）。
@@ -32,6 +33,9 @@ class JournalDayMarker extends StatelessWidget {
 
   /// 标记圆形直径；日志首页 36，共享月视图使用月视图日号行高。
   final double diameter;
+
+  /// 目标详情 compact 月/周可显式传 11dp；null 保持原 body 字号。
+  final double? fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +58,8 @@ class JournalDayMarker extends StatelessWidget {
             textAlign: TextAlign.center,
             style: text.body.copyWith(
               color: inMonth ? colors.ink : colors.inkMuted,
+              fontSize: fontSize,
+              height: fontSize == null ? null : 1,
               fontWeight: hasJournal || isToday || inMonth
                   ? FontWeight.w600
                   : FontWeight.w400,

@@ -21,17 +21,14 @@ AiTaskMonthStats aiStats({required int closed, required int ongoing}) =>
     );
 
 void main() {
-  void expectCompletionCard(String text) {
+  void expectCompletionCard(WidgetTester tester, String text) {
     expect(
-      find.descendant(
-        of: find.byKey(const Key('person-overview-completion')),
-        matching: find.text(text),
-      ),
-      findsOneWidget,
+      tester.widget<Text>(find.byKey(const Key('person-contact-rate'))).data,
+      text,
     );
   }
 
-  testWidgets('completionRateUsesSelectedMonthOverviewCounts', (tester) async {
+  testWidgets('completionRateUsesAnchorMonthOverviewCounts', (tester) async {
     await pumpPersonCalendar(
       tester,
       tasks: targetTasks(),
@@ -40,7 +37,7 @@ void main() {
         overview: sampleOverview(completed: 1, executable: 3),
       ),
     );
-    expectCompletionCard('33%');
+    expectCompletionCard(tester, '33%');
     expect(find.text('33.3%'), findsNothing);
 
     await pumpPersonCalendar(
@@ -51,7 +48,7 @@ void main() {
         overview: sampleOverview(completed: 2, executable: 3),
       ),
     );
-    expectCompletionCard('67%');
+    expectCompletionCard(tester, '67%');
     expect(find.text('66.7%'), findsNothing);
   });
 
@@ -66,7 +63,7 @@ void main() {
         overview: sampleOverview(completed: 0, executable: 0),
       ),
     );
-    expectCompletionCard('暂无可统计任务');
+    expectCompletionCard(tester, '暂无可统计任务');
     expect(find.text('0%'), findsNothing);
   });
 
@@ -83,11 +80,11 @@ void main() {
       journals: FakePersonJournalRepository(),
       overview: overview,
     );
-    expectCompletionCard('33%');
+    expectCompletionCard(tester, '33%');
     await tester.tap(find.byKey(CalendarKeys.previousMonth));
     await tester.pumpAndSettle();
     expect(overview.calls.last.month, DateTime.utc(2026, 9));
-    expectCompletionCard('67%');
+    expectCompletionCard(tester, '67%');
   });
 
   testWidgets('doesNotCallCompanyCompletionRateOrComputeFromPaginatedTasks', (
@@ -113,6 +110,41 @@ void main() {
     expect(sampleOverview(completed: 2, executable: 3).completionPercent, 67);
   });
 
+  testWidgets('statsMonthFollowsCalendarAnchor', (tester) async {
+    final FakePersonOverviewRepository overview =
+        FakePersonOverviewRepository();
+    await pumpPersonCalendar(
+      tester,
+      tasks: targetTasks(),
+      journals: FakePersonJournalRepository(),
+      overview: overview,
+    );
+    await tester.tap(find.byKey(CalendarKeys.previousMonth));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 9, 30))),
+    );
+    await tester.tap(
+      find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 9, 30))),
+    );
+    await tester.pumpAndSettle();
+    expect(overview.calls.last.month, DateTime.utc(2026, 9));
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('person-calendar-mode-week')),
+    );
+    await tester.pumpAndSettle();
+    expect(overview.calls.last.month, DateTime.utc(2026, 9));
+    await tester.tap(
+      find.byKey(const ValueKey<String>('person-calendar-mode-day')),
+    );
+    await tester.pumpAndSettle();
+    expect(overview.calls.last.month, DateTime.utc(2026, 9));
+    await tester.tap(find.byKey(CalendarKeys.nextMonth));
+    await tester.pumpAndSettle();
+    expect(overview.calls.last.month, DateTime.utc(2026, 10));
+  });
+
   testWidgets('targetCountsMatchAiFormula', (tester) async {
     final AiTaskMonthStats ai = aiStats(closed: 2, ongoing: 1);
     final PersonCalendarOverview target = sampleOverview(
@@ -130,11 +162,8 @@ void main() {
       overview: FakePersonOverviewRepository(overview: target),
     );
     expect(
-      find.descendant(
-        of: find.byKey(const Key('person-overview-completion')),
-        matching: find.text('${ai.completionPercent}%'),
-      ),
-      findsOneWidget,
+      tester.widget<Text>(find.byKey(const Key('person-contact-rate'))).data,
+      '${ai.completionPercent}%',
     );
   });
 }

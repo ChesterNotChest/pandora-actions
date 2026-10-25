@@ -60,7 +60,15 @@ void main() {
     expect(find.text('+2'), findsOneWidget);
     await tester.tap(find.byKey(CalendarKeys.hiddenHint(manyDay)));
     await tester.pumpAndSettle();
-    expect(find.text('多任务 1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(
+          const ValueKey<String>('person-calendar-day-task-t-many-1'),
+        ),
+        matching: find.text('多任务 1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
 

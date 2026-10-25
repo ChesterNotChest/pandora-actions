@@ -49,12 +49,15 @@ class CalendarMonthView extends StatelessWidget {
     required this.failure,
     required this.truncated,
     this.onOpenWeek,
+    this.onSelectDay,
     this.onOpenTask,
     this.onOpenDayTasks,
     required this.onRetry,
     this.dayDecorator,
     this.hasJournalDay,
     this.onOpenJournalDay,
+    this.focusDay,
+    this.compact = false,
   });
 
   /// 可选日号装饰；仅目标员工视图使用。
@@ -67,6 +70,12 @@ class CalendarMonthView extends StatelessWidget {
 
   /// 打开目标日志既有全文；null 时不渲染可点击日志日号。
   final ValueChanged<DateTime>? onOpenJournalDay;
+
+  /// 目标页固定视口首次显示时将包含该日的周滚到可见区；null 保持原位置。
+  final DateTime? focusDay;
+
+  /// 目标人员详情的紧凑月：11dp 任务字、88dp 周行、3 lane；默认关闭。
+  final bool compact;
 
   /// 显示月份（当月 1 日）。
   final DateTime month;
@@ -92,6 +101,9 @@ class CalendarMonthView extends StatelessWidget {
   /// 目标员工月视图不传该回调，因此日期格不再是可点击的周入口。
   final ValueChanged<DateTime>? onOpenWeek;
 
+  /// 目标员工月视图：点击日期格只更新 selectedDay，不切换视图。
+  final ValueChanged<DateTime>? onSelectDay;
+
   /// 目标员工月视图：任务条直接打开既有任务详情。null 时任务条走
   /// [onOpenWeek]（本人原行为）。
   final ValueChanged<String>? onOpenTask;
@@ -107,9 +119,10 @@ class CalendarMonthView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const _WeekdayHeader(),
+        _WeekdayHeader(compact: compact),
         Expanded(
           child: _MonthBody(
+            compact: compact,
             grid: grid,
             bands: bands,
             today: today,
@@ -118,12 +131,14 @@ class CalendarMonthView extends StatelessWidget {
             failure: failure,
             truncated: truncated,
             onOpenWeek: onOpenWeek,
+            onSelectDay: onSelectDay,
             onOpenTask: onOpenTask,
             onOpenDayTasks: onOpenDayTasks,
             onRetry: onRetry,
             dayDecorator: dayDecorator,
             hasJournalDay: hasJournalDay,
             onOpenJournalDay: onOpenJournalDay,
+            focusDay: focusDay,
           ),
         ),
       ],
@@ -258,7 +273,9 @@ class CalendarMonthHeader extends StatelessWidget {
 
 /// 星期表头 —— 周一起始，使用单字标签与七列严格对齐。
 class _WeekdayHeader extends StatelessWidget {
-  const _WeekdayHeader();
+  const _WeekdayHeader({required this.compact});
+
+  final bool compact;
 
   static const List<String> _shortLabels = <String>[
     '一',
@@ -276,9 +293,11 @@ class _WeekdayHeader extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: CalendarMetrics.monthPagePadding,
-        vertical: AppSpace.xxs,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact
+            ? CalendarMetrics.compactMonthPagePadding
+            : CalendarMetrics.monthPagePadding,
+        vertical: compact ? 2 : AppSpace.xxs,
       ),
       child: Row(
         children: <Widget>[
@@ -287,7 +306,13 @@ class _WeekdayHeader extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: text.nav.copyWith(color: colors.inkMuted),
+                style: text.nav.copyWith(
+                  color: colors.inkMuted,
+                  fontSize: compact
+                      ? CalendarMetrics.compactMonthWeekdayFontSize
+                      : null,
+                  height: compact ? 1 : null,
+                ),
                 maxLines: 1,
               ),
             ),
@@ -300,6 +325,7 @@ class _WeekdayHeader extends StatelessWidget {
 /// 月网格区域：整月固定周行高；只有 6 周月/大字号放不下时才滚动整张网格。
 class _MonthBody extends StatelessWidget {
   const _MonthBody({
+    required this.compact,
     required this.grid,
     required this.bands,
     required this.today,
@@ -308,14 +334,17 @@ class _MonthBody extends StatelessWidget {
     required this.failure,
     required this.truncated,
     required this.onOpenWeek,
+    required this.onSelectDay,
     required this.onOpenTask,
     required this.onOpenDayTasks,
     required this.onRetry,
     required this.dayDecorator,
     required this.hasJournalDay,
     required this.onOpenJournalDay,
+    required this.focusDay,
   });
 
+  final bool compact;
   final CalendarMonthGrid grid;
   final MonthBandLayout bands;
   final DateTime today;
@@ -324,26 +353,32 @@ class _MonthBody extends StatelessWidget {
   final CalendarFailure? failure;
   final bool truncated;
   final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<DateTime>? onSelectDay;
   final ValueChanged<String>? onOpenTask;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final VoidCallback onRetry;
   final CalendarMonthDayDecorator? dayDecorator;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
+  final DateTime? focusDay;
 
   @override
   Widget build(BuildContext context) {
-    final EdgeInsets padding = const EdgeInsets.symmetric(
-      horizontal: CalendarMetrics.monthPagePadding,
-      vertical: AppSpace.xxs,
+    final EdgeInsets padding = EdgeInsets.symmetric(
+      horizontal: compact
+          ? CalendarMetrics.compactMonthPagePadding
+          : CalendarMetrics.monthPagePadding,
+      vertical: compact ? 1 : AppSpace.xxs,
     );
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final double minWeekHeight = CalendarMetrics.monthWeekHeight(context);
+        final double minWeekHeight = compact
+            ? CalendarMetrics.compactMonthWeekHeight(context)
+            : CalendarMetrics.monthWeekHeight(context);
         final double available = math.max(
           0,
-          constraints.maxHeight - AppSpace.xxs * 2,
+          constraints.maxHeight - (compact ? 2 : AppSpace.xxs * 2),
         );
         // 五周月优先把正文高度自然分配；只有低于「日号 + 3 lane + +n 提示行」
         // 的最小周高时，才让整张网格滚动。
@@ -352,13 +387,21 @@ class _MonthBody extends StatelessWidget {
           available / grid.weekCount,
         );
         final bool overflows = weekHeight * grid.weekCount > available + 0.5;
+        final int focusIndex = focusDay == null
+            ? -1
+            : grid.days.indexWhere(
+                (DateTime day) => CalendarDateMath.isSameDay(day, focusDay!),
+              );
+        final int focusWeek = focusIndex < 0 ? -1 : focusIndex ~/ 7;
         final Widget weeks = _MonthWeeks(
+          compact: compact,
           grid: grid,
           bands: bands,
           today: today,
           selectedDay: selectedDay,
           weekHeight: weekHeight,
           onOpenWeek: onOpenWeek,
+          onSelectDay: onSelectDay,
           onOpenTask: onOpenTask,
           onOpenDayTasks: onOpenDayTasks,
           dayDecorator: dayDecorator,
@@ -369,8 +412,13 @@ class _MonthBody extends StatelessWidget {
         return Stack(
           children: <Widget>[
             Positioned.fill(
-              child: overflows
-                  ? SingleChildScrollView(padding: padding, child: weeks)
+              child: overflows || focusWeek >= 0
+                  ? _MonthScrollBody(
+                      focusWeek: focusWeek,
+                      weekHeight: weekHeight,
+                      padding: padding,
+                      child: weeks,
+                    )
                   : Padding(padding: padding, child: weeks),
             ),
             Positioned(
@@ -393,15 +441,81 @@ class _MonthBody extends StatelessWidget {
   }
 }
 
+class _MonthScrollBody extends StatefulWidget {
+  const _MonthScrollBody({
+    required this.focusWeek,
+    required this.weekHeight,
+    required this.padding,
+    required this.child,
+  });
+
+  final int focusWeek;
+  final double weekHeight;
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  State<_MonthScrollBody> createState() => _MonthScrollBodyState();
+}
+
+class _MonthScrollBodyState extends State<_MonthScrollBody> {
+  final ScrollController _controller = ScrollController();
+  bool _scheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(_MonthScrollBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusWeek != widget.focusWeek ||
+        oldWidget.weekHeight != widget.weekHeight) {
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!mounted || !_controller.hasClients || widget.focusWeek < 0) return;
+      final int topWeek = math.max(0, widget.focusWeek);
+      final double target = topWeek * widget.weekHeight;
+      _controller.jumpTo(
+        math.min(math.max(target, 0), _controller.position.maxScrollExtent),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    controller: _controller,
+    padding: widget.padding,
+    child: widget.child,
+  );
+}
+
 /// 整月七列周行；横向分隔线只在周边界，不画每格竖框。
 class _MonthWeeks extends StatelessWidget {
   const _MonthWeeks({
+    required this.compact,
     required this.grid,
     required this.bands,
     required this.today,
     required this.selectedDay,
     required this.weekHeight,
     required this.onOpenWeek,
+    required this.onSelectDay,
     required this.onOpenTask,
     required this.onOpenDayTasks,
     required this.dayDecorator,
@@ -409,12 +523,14 @@ class _MonthWeeks extends StatelessWidget {
     required this.onOpenJournalDay,
   });
 
+  final bool compact;
   final CalendarMonthGrid grid;
   final MonthBandLayout bands;
   final DateTime today;
   final DateTime selectedDay;
   final double weekHeight;
   final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<DateTime>? onSelectDay;
   final ValueChanged<String>? onOpenTask;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final CalendarMonthDayDecorator? dayDecorator;
@@ -428,6 +544,7 @@ class _MonthWeeks extends StatelessWidget {
       children: <Widget>[
         for (int week = 0; week < grid.weekCount; week++)
           _MonthWeekRow(
+            compact: compact,
             week: week,
             days: grid.days.sublist(
               week * CalendarDateMath.daysPerWeek,
@@ -447,6 +564,7 @@ class _MonthWeeks extends StatelessWidget {
             selectedDay: selectedDay,
             weekHeight: weekHeight,
             onOpenWeek: onOpenWeek,
+            onSelectDay: onSelectDay,
             onOpenTask: onOpenTask,
             onOpenDayTasks: onOpenDayTasks,
             dayDecorator: dayDecorator,
@@ -460,6 +578,7 @@ class _MonthWeeks extends StatelessWidget {
 
 class _MonthWeekRow extends StatelessWidget {
   const _MonthWeekRow({
+    required this.compact,
     required this.week,
     required this.days,
     required this.bands,
@@ -468,6 +587,7 @@ class _MonthWeekRow extends StatelessWidget {
     required this.selectedDay,
     required this.weekHeight,
     required this.onOpenWeek,
+    required this.onSelectDay,
     required this.onOpenTask,
     required this.onOpenDayTasks,
     required this.dayDecorator,
@@ -475,6 +595,7 @@ class _MonthWeekRow extends StatelessWidget {
     required this.onOpenJournalDay,
   });
 
+  final bool compact;
   final int week;
   final List<DateTime> days;
   final MonthWeekBands bands;
@@ -483,6 +604,7 @@ class _MonthWeekRow extends StatelessWidget {
   final DateTime selectedDay;
   final double weekHeight;
   final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<DateTime>? onSelectDay;
   final ValueChanged<String>? onOpenTask;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final CalendarMonthDayDecorator? dayDecorator;
@@ -492,11 +614,21 @@ class _MonthWeekRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
-    final double dateRow = CalendarMetrics.monthDateRowHeight(context);
-    final double minLaneHeight = CalendarMetrics.monthLaneHeight(context);
-    final double barHeight = CalendarMetrics.monthBarHeight(context);
-    final double topPadding = CalendarMetrics.monthWeekTopPadding(context);
-    final double hintHeight = CalendarMetrics.monthHintRowHeight(context);
+    final double dateRow = compact
+        ? CalendarMetrics.compactMonthDateRowHeight(context)
+        : CalendarMetrics.monthDateRowHeight(context);
+    final double minLaneHeight = compact
+        ? CalendarMetrics.compactMonthLaneHeight(context)
+        : CalendarMetrics.monthLaneHeight(context);
+    final double barHeight = compact
+        ? CalendarMetrics.compactMonthBarHeight(context)
+        : CalendarMetrics.monthBarHeight(context);
+    final double topPadding = compact
+        ? CalendarMetrics.compactMonthWeekTopPadding(context)
+        : CalendarMetrics.monthWeekTopPadding(context);
+    final double hintHeight = compact
+        ? CalendarMetrics.compactMonthHintRowHeight(context)
+        : CalendarMetrics.monthHintRowHeight(context);
     // 周行自然分配到的额外高度均分给 3 条 lane，日期/+n 提示仍贴周行顶部/底部；
     // 不能低于最小 lane 高。滚动时 weekHeight 就是最小高，布局不变。
     final double computedLaneHeight =
@@ -507,6 +639,7 @@ class _MonthWeekRow extends StatelessWidget {
     final double inset = CalendarMetrics.monthBarInset(context);
 
     return SizedBox(
+      key: CalendarKeys.monthWeekRow(week),
       height: weekHeight,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -531,10 +664,12 @@ class _MonthWeekRow extends StatelessWidget {
                           isSelected: AppDate.isSameDay(day, selectedDay),
                           hiddenCount: bands.hiddenCounts[day] ?? 0,
                           onOpenWeek: onOpenWeek,
+                          onSelectDay: onSelectDay,
                           onOpenDayTasks: onOpenDayTasks,
                           dayDecorator: dayDecorator,
                           hasJournalDay: hasJournalDay,
                           onOpenJournalDay: onOpenJournalDay,
+                          compact: compact,
                         ),
                       ),
                   ],
@@ -554,6 +689,7 @@ class _MonthWeekRow extends StatelessWidget {
                       segment: segment,
                       onOpenWeek: onOpenWeek,
                       onOpenTask: onOpenTask,
+                      compact: compact,
                     ),
                   ),
               ],
@@ -578,10 +714,12 @@ class _MonthDayCell extends StatelessWidget {
     required this.isSelected,
     required this.hiddenCount,
     required this.onOpenWeek,
+    required this.onSelectDay,
     required this.onOpenDayTasks,
     required this.dayDecorator,
     required this.hasJournalDay,
     required this.onOpenJournalDay,
+    required this.compact,
   });
 
   final DateTime day;
@@ -592,16 +730,29 @@ class _MonthDayCell extends StatelessWidget {
   /// 未显示的任务条数；0 表示当天任务已全部画出。
   final int hiddenCount;
   final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<DateTime>? onSelectDay;
   final ValueChanged<DateTime>? onOpenDayTasks;
   final CalendarMonthDayDecorator? dayDecorator;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final double dateRow = CalendarMetrics.monthDateRowHeight(context);
-    final double topPadding = CalendarMetrics.monthWeekTopPadding(context);
+    final double dateRow = compact
+        ? CalendarMetrics.compactMonthDateRowHeight(context)
+        : CalendarMetrics.monthDateRowHeight(context);
+    final double topPadding = compact
+        ? CalendarMetrics.compactMonthWeekTopPadding(context)
+        : CalendarMetrics.monthWeekTopPadding(context);
     final bool canOpenWeek = onOpenWeek != null;
+    final bool canSelect = !canOpenWeek && onSelectDay != null;
+    final bool cellActionable = canOpenWeek || canSelect;
+    final VoidCallback? cellAction = canOpenWeek
+        ? () => onOpenWeek!(day)
+        : canSelect
+        ? () => onSelectDay!(day)
+        : null;
     final bool hasJournal = hasJournalDay?.call(day) ?? false;
     final bool hasJournalAction =
         hasJournal && onOpenJournalDay != null && hasJournalDay != null;
@@ -618,6 +769,7 @@ class _MonthDayCell extends StatelessWidget {
       if (hasJournal) '已写日志',
       if (hiddenCount > 0) '还有 $hiddenCount 个任务未显示',
       if (canOpenWeek) '点击进入所在周',
+      if (canSelect) '点击选择这一天',
     ].join('，');
 
     final Widget content = Column(
@@ -635,6 +787,7 @@ class _MonthDayCell extends StatelessWidget {
                     hiddenCount: hiddenCount,
                     onOpenWeek: onOpenWeek,
                     onOpenDayTasks: onOpenDayTasks,
+                    compact: compact,
                   )
                 : const SizedBox(height: 0),
           ),
@@ -642,11 +795,11 @@ class _MonthDayCell extends StatelessWidget {
       ],
     );
 
-    if (canOpenWeek) {
+    if (cellActionable) {
       final Widget cell = GestureDetector(
         key: CalendarKeys.dayCell(day),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onOpenWeek!(day),
+        onTap: cellAction,
         child: content,
       );
       if (!hasJournalAction) {
@@ -655,7 +808,8 @@ class _MonthDayCell extends StatelessWidget {
           button: true,
           selected: isSelected,
           label: cellLabel,
-          onTap: () => onOpenWeek!(day),
+          hint: canOpenWeek ? '进入所在周' : '选择这一天',
+          onTap: cellAction,
           excludeSemantics: true,
           child: cell,
         );
@@ -668,7 +822,8 @@ class _MonthDayCell extends StatelessWidget {
               button: true,
               selected: isSelected,
               label: cellLabel,
-              onTap: () => onOpenWeek!(day),
+              hint: canOpenWeek ? '进入所在周' : '选择这一天',
+              onTap: cellAction,
               excludeSemantics: true,
               child: cell,
             ),
@@ -759,6 +914,8 @@ class _MonthDayCell extends StatelessWidget {
         '${day.day}',
         style: text.body.copyWith(
           color: inMonth ? colors.ink : colors.inkMuted,
+          fontSize: compact ? CalendarMetrics.compactMonthDateFontSize : null,
+          height: compact ? 1 : null,
           fontWeight: inMonth || isToday || isSelected
               ? FontWeight.w600
               : FontWeight.w400,
@@ -775,11 +932,13 @@ class _MonthTaskBar extends StatelessWidget {
     required this.segment,
     required this.onOpenWeek,
     required this.onOpenTask,
+    required this.compact,
   });
 
   final MonthBandSegment segment;
   final ValueChanged<DateTime>? onOpenWeek;
   final ValueChanged<String>? onOpenTask;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -822,20 +981,34 @@ class _MonthTaskBar extends StatelessWidget {
             borderRadius: AppRadius.chipBorder,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 4),
             child: Row(
               children: <Widget>[
                 if (segment.continuesBefore)
-                  PaperIcon(PaperGlyph.chevronLeft, size: 12, color: ink),
+                  PaperIcon(
+                    PaperGlyph.chevronLeft,
+                    size: compact ? 9 : 12,
+                    color: ink,
+                  ),
                 Expanded(
                   // 月条名称静态单行省略：不自动滚动，也不接收横向拖动阅读。
                   child: _MonthTaskLabel(
                     title: task.title,
-                    style: text.dense.copyWith(color: ink),
+                    style: text.dense.copyWith(
+                      color: ink,
+                      fontSize: compact
+                          ? CalendarMetrics.compactMonthTaskFontSize
+                          : null,
+                      height: compact ? 1 : null,
+                    ),
                   ),
                 ),
                 if (segment.continuesAfter)
-                  PaperIcon(PaperGlyph.chevronRight, size: 12, color: ink),
+                  PaperIcon(
+                    PaperGlyph.chevronRight,
+                    size: compact ? 9 : 12,
+                    color: ink,
+                  ),
               ],
             ),
           ),
@@ -862,6 +1035,17 @@ class _MonthTaskLabel extends StatelessWidget {
       builder: (BuildContext context, BoxConstraints constraints) {
         final TextDirection direction = Directionality.of(context);
         final TextScaler scaler = MediaQuery.textScalerOf(context);
+        // 常规字号保留原生单行 ellipsis（既有文本合同）；高倍率/极窄条使用
+        // 下方实测前缀省略，避免 Flutter 在本项目字体上画出空白的省略处。
+        if (scaler.scale(12) <= 12.6) {
+          return Text(
+            title,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          );
+        }
 
         TextPainter measure(String value) => TextPainter(
           text: TextSpan(text: value, style: style),
@@ -920,12 +1104,14 @@ class _MonthHiddenHint extends StatelessWidget {
     required this.hiddenCount,
     required this.onOpenWeek,
     required this.onOpenDayTasks,
+    required this.compact,
   });
 
   final DateTime day;
   final int hiddenCount;
   final ValueChanged<DateTime>? onOpenWeek;
   final ValueChanged<DateTime>? onOpenDayTasks;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -952,12 +1138,20 @@ class _MonthHiddenHint extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          height: CalendarMetrics.monthHintRowHeight(context),
+          height: compact
+              ? CalendarMetrics.compactMonthHintRowHeight(context)
+              : CalendarMetrics.monthHintRowHeight(context),
           child: Center(
             child: Text(
               '+$hiddenCount',
               maxLines: 1,
-              style: text.dense.copyWith(color: colors.inkMuted, height: 1),
+              style: text.dense.copyWith(
+                color: colors.inkMuted,
+                height: 1,
+                fontSize: compact
+                    ? CalendarMetrics.compactMonthHintFontSize
+                    : null,
+              ),
             ),
           ),
         ),

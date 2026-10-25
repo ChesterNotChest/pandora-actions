@@ -106,8 +106,14 @@ void main() {
     await tester.tap(find.text('张三'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('person-overview-grid')), findsOneWidget);
-    expect(find.text('张三'), findsOneWidget);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('person-detail-name'))).data,
+      '张三',
+    );
     expect(find.byType(PeopleLookupPage), findsNothing);
 
     await tester.tap(find.byTooltip('返回上一页'));
@@ -177,8 +183,14 @@ void main() {
     );
     await tester.tap(find.text('打开员工视图'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('person-overview-grid')), findsOneWidget);
-    expect(find.text('张三'), findsOneWidget);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('person-detail-name'))).data,
+      '张三',
+    );
     expectMonthTaskBarPresent(
       tester,
       task: taskWithId(tasks, 't-1'),
@@ -188,7 +200,10 @@ void main() {
     await runtime.session.logout();
     await tester.pumpAndSettle();
     expect(runtime.session.state.session, isNull);
-    expect(find.byKey(const Key('person-overview-grid')), findsNothing);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
     expect(find.text('张三'), findsNothing);
     expect(
       find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
