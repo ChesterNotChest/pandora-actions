@@ -459,4 +459,71 @@ void main() {
       );
     });
   });
+
+  group('闭区间日末的全天判定', () {
+    // 后端把全天任务归整到结束日 23:59:59.999；判据必须与这个闭区间对齐，
+    // 否则真实的全天任务会被当成「不足整日」落到下方时间轴。
+    final DateTime lastMilli = DateTime.utc(2026, 9, 16, 23, 59, 59, 999);
+
+    test('weekGrid_allDay_singleDayEndingAtLastMillisecond', () {
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask(
+          'day',
+          '单日全天',
+          at(0, 0),
+          end: DateTime.utc(2026, 9, 14, 23, 59, 59, 999),
+        ),
+      ]);
+
+      final WeekAllDaySegment run = layout.allDaySegments.single;
+      expect(run.startDayIndex, 0);
+      expect(run.endDayIndex, 1);
+      expect(run.dayCount, 1);
+      expect(layout.segmentOf('day', day(0)), isNull);
+      expect(layout.allDayLaneCount, 1);
+      expect(layout.segments, isEmpty);
+    });
+
+    test('weekGrid_allDay_crossDayLastDayEndingAtLastMillisecond', () {
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask('span', '跨日全天', at(0, 0), end: lastMilli),
+      ]);
+
+      final WeekAllDaySegment run = layout.allDaySegments.single;
+      expect(run.startDayIndex, 0);
+      expect(run.endDayIndex, 3);
+      expect(run.dayCount, 3);
+      for (int index = 0; index < 3; index++) {
+        expect(
+          layout.segmentOf('span', day(index)),
+          isNull,
+          reason: '第 $index 天是完整业务日，不得再进入下方时间轴',
+        );
+      }
+      expect(layout.segments, isEmpty);
+    });
+
+    test('weekGrid_allDay_crossWeekLastDayEndingAtLastMillisecond', () {
+      // 周五 18:00 → 下周一 23:59:59.999：周五首段留在时间轴，
+      // 周六与周日完整覆盖进顶部全天区，并向下一周延续。
+      final WeekTimeLayout layout = layoutFor(<CalendarTask>[
+        calendarTask(
+          'week',
+          '跨周全天',
+          at(4, 18),
+          end: DateTime.utc(2026, 9, 21, 23, 59, 59, 999),
+        ),
+      ]);
+
+      final WeekTimeSegment friday = layout.segmentOf('week', day(4))!;
+      expect(friday.startMinute, 18 * 60);
+      expect(friday.endMinute, 24 * 60);
+      final WeekAllDaySegment run = layout.allDaySegments.single;
+      expect(run.startDayIndex, 5);
+      expect(run.endDayIndex, 7);
+      expect(run.continuesAfter, isTrue);
+      expect(layout.segmentOf('week', day(5)), isNull);
+      expect(layout.segmentOf('week', day(6)), isNull);
+    });
+  });
 }
