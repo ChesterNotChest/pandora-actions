@@ -8,7 +8,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: const Scaffold(
+        home: Scaffold(
           body: Center(
             child: JournalDayMarker(
               day: DateTime(2026, 10, 5),

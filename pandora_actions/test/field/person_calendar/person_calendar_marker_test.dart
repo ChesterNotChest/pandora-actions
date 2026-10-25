@@ -8,6 +8,7 @@ import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 
+import '../calendar/calendar_test_support.dart';
 import 'support/person_calendar_support.dart';
 
 JournalDayMarker markerFor(WidgetTester tester, int day) =>
