@@ -53,7 +53,13 @@ void main() {
     expect(find.text(AuditTexts.detailBusinessTime), findsOneWidget);
     expect(find.text(AuditTexts.detailUtcTime), findsOneWidget);
     expect(find.text('2026-10-23T07:20:00.000Z'), findsOneWidget);
-    expect(find.text(AuditTexts.detailResult), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('audit-detail-panel-6')),
+        matching: find.text(AuditTexts.detailResult),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('标题（title）'), findsOneWidget);
     expect(find.text('完成季度复盘'), findsOneWidget);
     expect(find.text('修改字段（changedFields）'), findsOneWidget);
@@ -99,7 +105,10 @@ void main() {
       find.byKey(const ValueKey<String>('audit-detail-toggle-6')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey<String>('audit-copy-6')));
+    final Finder copy = find.byKey(const ValueKey<String>('audit-copy-6'));
+    await tester.ensureVisible(copy);
+    await tester.pumpAndSettle();
+    await tester.tap(copy);
     await tester.pumpAndSettle();
 
     final MethodCall clipboard = calls.lastWhere(

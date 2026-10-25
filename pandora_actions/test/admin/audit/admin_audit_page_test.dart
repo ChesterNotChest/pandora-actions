@@ -399,6 +399,16 @@ void main() {
     expect(find.text('系统日志'), findsOneWidget);
     expect(find.byKey(AuditFilterBar.startDateKey), findsOneWidget);
     expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('目标：部门 #5'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(AdminAuditPage.listKey),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('目标：部门 #5'), findsOneWidget);
     expect(find.text('关联：标签 #3'), findsOneWidget);
   });

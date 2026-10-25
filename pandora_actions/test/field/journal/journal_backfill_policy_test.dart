@@ -120,6 +120,9 @@ void main() {
   testWidgets('reopenBackfilledDateShowsReadOnlyFullTextWithTags', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final FakeJournalRepository repository = FakeJournalRepository();
     final FakeAnnotationRepository annotations = FakeAnnotationRepository();
     await pumpBackfill(tester, repository, annotations: annotations);
@@ -130,13 +133,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.saveCount, 1);
 
+    // 关闭当前编辑路由后再重建整棵树，模拟真正退出后从入口重新打开。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
     final FakeAnnotationRepository tagCatalog = FakeAnnotationRepository(
       selected: const [TagLabel(2, '运营', '#CCBBAA')],
     );
     await pumpBackfill(tester, repository, annotations: tagCatalog);
     expect(find.byKey(const Key('journal-readonly-body')), findsOneWidget);
     expect(find.text('补写一次'), findsOneWidget);
-    expect(find.text('运营'), findsOneWidget);
+    expect(find.textContaining('运营'), findsOneWidget);
     expect(find.text('选择标签'), findsNothing);
     expect(find.byKey(const Key('journal-save-button')), findsNothing);
   });

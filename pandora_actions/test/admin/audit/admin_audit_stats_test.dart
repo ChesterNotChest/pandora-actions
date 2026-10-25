@@ -198,7 +198,7 @@ void main() {
       ),
       statsHandler: () async =>
           auditStatsWith(<String, ({int success, int failed})>{
-            '2026-09-21': (success: 500, failed: 0),
+            '2026-09-21': (success: 499, failed: 1),
           }, asOf: auditStatsAsOf()),
     );
     await _pumpWithStats(tester, repository: repository);

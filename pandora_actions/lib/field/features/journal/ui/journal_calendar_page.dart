@@ -225,6 +225,16 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     unawaited(_load());
   }
 
+  /// Overlay routes (read/editor) hide the calendar via `TickerMode`; the
+  /// visibility callback can still report `false` on the first frame after the
+  /// route pops. The calendar underneath is current again, so reload it
+  /// directly instead of dropping the return refresh.
+  Future<void> _reloadAfterOverlay() async {
+    if (!mounted) return;
+    if (!_visible) setState(() => _visible = true);
+    await _load();
+  }
+
   Future<void> _openDate(DateTime date) async {
     if (_loading || _error != null) return;
     setState(() => _selected = date);
@@ -235,12 +245,11 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
       final DateTime openedMonth = _month;
       await _navigator.openJournalRead(context, entry.id);
       if (!mounted ||
-          !_visible ||
           _month.year != openedMonth.year ||
           _month.month != openedMonth.month) {
         return;
       }
-      await _load();
+      await _reloadAfterOverlay();
       return;
     }
     if (!JournalBusinessDay.isToday(date, _today) &&
@@ -303,7 +312,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     } finally {
       if (mounted) setState(() => _openingEditor = false);
     }
-    if (mounted && _visible) await _load();
+    if (mounted) await _reloadAfterOverlay();
   }
 
   @override

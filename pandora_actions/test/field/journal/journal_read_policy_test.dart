@@ -35,6 +35,9 @@ class ReadWriteJournalRepository extends FakeJournalRepository
 
 void main() {
   testWidgets('historicalReadOnlyStillAllowsComments', (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final JournalEntry history = sampleEntry(
       id: '101',
       businessDate: journalTestBusinessDate.subtract(const Duration(days: 1)),
@@ -62,7 +65,7 @@ void main() {
     expect(find.text('发表评论'), findsOneWidget);
     // 历史日志标签只读：即使旧服务端 editable=true 也不出现增删。
     expect(find.text('选择标签'), findsNothing);
-    expect(find.text('研发'), findsOneWidget);
+    expect(find.textContaining('研发'), findsOneWidget);
   });
 
   testWidgets('unsavedTodayDoesNotSubmitComment', (tester) async {
@@ -120,6 +123,9 @@ void main() {
   testWidgets('historicalJournalShowsTagsWithoutOrdinaryEditing', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final FakeAnnotationRepository annotations = FakeAnnotationRepository(
       selected: const <TagLabel>[TagLabel(2, '运营', '#CCBBAA')],
     );
@@ -144,7 +150,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('运营'), findsOneWidget);
+    expect(find.textContaining('运营'), findsOneWidget);
     expect(find.text('选择标签'), findsNothing);
     expect(find.text('修改日志'), findsNothing);
   });

@@ -186,6 +186,8 @@ void main() {
     expect(find.byType(JournalEditorPage), findsOneWidget);
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pumpAndSettle();
+    expect(find.byType(JournalEditorPage), findsNothing);
+    await tester.pump();
     expect(repository.monthReads.length, greaterThan(firstReadCount));
     expect(find.text('2026年10月'), findsOneWidget);
     expect(selectedCell(), findsOneWidget);
