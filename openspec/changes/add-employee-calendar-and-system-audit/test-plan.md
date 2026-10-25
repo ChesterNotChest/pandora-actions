@@ -1,6 +1,6 @@
 # Test Plan
 
-> 规划状态：以下全部是待实现、待创建或待确认的测试映射，全部未执行。`[ ]` 只表示映射尚未确认，不代表失败或通过。`feat-find-my-man` 的人员查找与日志月历已通过正常 merge 进入基线；相关定位按当前工作树与已 sync 主 sidecar 记录，本阶段不运行实现测试。员工视图已按最新决定改为“日/周/月切换 + 2×2 信息区”，旧月-only/无周日测试需改写，见对应段。
+> 规划状态：以下全部是待实现、待创建或待确认的测试映射，全部未执行。`[ ]` 只表示映射尚未确认，不代表失败或通过。`feat-find-my-man` 的人员查找与日志月历已通过正常 merge 进入基线；相关定位按当前工作树与已 sync 主 sidecar 记录，本阶段不运行实现测试。员工视图已按最新决定改为“日/周/月切换 + 单张横向联系/完成率卡 + 358×396 日历 + 本月日志列表”，旧月-only/无周日断言需改写，见对应段。
 >
 > 审计合同已按用户决策扩充为成功+失败、结构化详情、结果筛选、独立失败事务与最近 52 周操作结果热力图。现有 backend/admin 审计代码和测试仍是旧合同（只记成功、最小字段、失败不落库、页面不展开详情、无墙）；审计段中保留的真实旧测试名只表示“待改写/待扩展”，新增测试名标 `[ ]` 并注明待新增。`[X]` 不是执行，`[ ]` 也不是失败。
 
@@ -968,7 +968,7 @@
 
 ## frontend--field-person-calendar
 
-> 本段按最新日/周/月人员详情改写：身份姓名/可选职位与 2×2 在日历区外并先于 358×396dp 有界日历；月任务月历+日志 marker、周任务泳道+日志日轴、日日志区+日任务列表；区内滚动/外层滚动。旧 `不进入周日视图` 与新需求直接矛盾，已由 `日周月切换`/`周任务泳道与日志日轴`/`日视图今日日志区`/`日视图任务列表` 替代；其余未冲突旧 scenario 名称与映射尽量保留。旧月-only 周/日断言需改写，新增测试均 `[ ]`。
+> 本段按已批准 SVG 图稿改写：身份头（姓名+可选职位）+ 单张横向电话/邮箱/完成率卡（390×844/1.0 基线 358×112；360×800/1.3 最小高 112 可自然增高不裁字）+ 358×396 日历卡 + 下方 selectedDay 所属月日志列表。月 3 lane/约 11px/88px、默认内滚至 selectedDay 且 390×844/1.0 至少 3 个完整周；周 7 日轴+全天+09:00–13:00 真实时轴；日摘要+至少 3 个紧凑任务行；禁止 FittedBox/强制 textScale1/缩字/减 lane。视觉对照 fixture 固定林知远、员工、13800002026、zhiyuan.lin@pandora.example、21/24=88%、彩色 tag、任务时间，390×844/1.0 与 360×800/1.3 各截图；mapping 只写断言，不写运行结果。旧 `不进入周日视图` 与新需求直接矛盾，已由日周月场景替代。
 
 ### Requirement: 目标员工视图的入口与人员契约
 
@@ -987,23 +987,24 @@
   - [ ] pandora_actions/test/field/person_calendar/field_routes_test.dart::targetViewIsRootOverlayNotSixthTab
 - Assertion scope: 底部仍五入口；目标路由在根覆盖层，返回不切栏。
 
-### Requirement: 目标资料、2×2 信息区与数据授权
+### Requirement: 目标资料、横向联系卡与数据授权
 
 #### Scenario: 有权查看下属
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::authorizedTargetShowsCallbackSummaryMarkersAndTasks
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::authorizedTargetShowsOverviewNamePhoneEmailAndCompletion
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::identityUsesLookupPositionWithoutFullPersonOrAccount
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
   - [ ] pandora_actions/test/api_field/journal_api_test.dart::targetMonthUsesCreatorIdAndPropagates403
-  - [ ] pandora_actions/test/api_field/calendar_api_test.dart::targetTasksUseAssociatedUserIdAndPropagate403
-- Assertion scope: 概览返回并显示姓名/电话/邮箱与锚点月完成率；身份职位只来自 LookupPerson.position；当前日/周/月视图 marker/任务按目标数据呈现；数据层实际发送 target creatorId/associatedUserId/窗口/month，失败原样传递；不请求完整 person、不显示账号/身份证号/生日/MBTI。
-- Coverage note: 旧 `authorizedTargetShowsCallbackSummaryMarkersAndTasks` 只断言回调摘要/月历，需改写为 2×2/概览与当前视图；旧“不请求完整人员详情”对新目标页仍成立，但需补“职位可用摘要”。
+  - [ ] pandora_actions/test/api_field/calendar_api_test.dart::targetTasksUseAssociatedUserIdAndPropagates403
+- Assertion scope: 概览返回并显示姓名/电话/邮箱与锚点月完成率；身份职位只来自 LookupPerson.position；资料卡为单张横向卡、无姓名重复；当前日/周/月视图 marker/任务按目标数据呈现；数据层实际发送 target creatorId/associatedUserId/窗口/month，失败原样传递；不请求完整 person、不显示账号/身份证号/生日/MBTI。
+- Coverage note: 旧 `authorizedTargetShowsCallbackSummaryMarkersAndTasks` 只断言回调摘要/月历，需改写为单卡/概览与当前视图；旧“不请求完整人员详情”对新目标页仍成立，但需补“职位可用摘要”。
 
 #### Scenario: 只有人员目录可见
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::directoryVisibilityAloneYieldsFullPageDenied
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::profileVisibilityAloneDoesNotAuthorizeOverviewOrTargetData
-- Assertion scope: 资料/人员目录可见但目标日志/任务/完成率无权时整页无权限，不显示 marker、任务、2×2、条数或部分数据。
+- Assertion scope: 资料/人员目录可见但目标日志/任务/完成率无权时整页无权限，不显示 marker、任务、资料卡、条数或部分数据。
 
 #### Scenario: 日志成功而任务被拒
 - Test/check:
@@ -1021,18 +1022,20 @@
 #### Scenario: 深链没有姓名摘要
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::deeplinkLoadsOverviewNamePhoneEmailWithoutIdCardBirthday
-- Assertion scope: 无 LookupPerson 时仍通过目标概览读取姓名/电话/邮箱并显示 2×2；无职位摘要不显示职位；不请求完整人员详情，不读取账号/身份证号/生日/MBTI，日/周/月数据与完成率仍按 id 与目标授权读取。
+- Assertion scope: 无 LookupPerson 时仍通过目标概览读取姓名/电话/邮箱；姓名放身份头，姓名缺失时身份头姓名位 `—`；电话/邮箱放单张横向卡，缺失时卡对应项 `—`，卡内无姓名项；无职位摘要不显示职位；不请求完整人员详情，不读取账号/身份证号/生日/MBTI，日/周/月数据与完成率仍按 id 与目标授权读取。
 - Coverage note: 旧 `deeplinkNeutralHeaderWithoutUserDetailRequest` 断言“不请求人员详情”，与最新允许姓名/电话/邮箱/职位摘要冲突，必须改写；仍保留“不请求完整 person/不显示账号”。
 
 #### Scenario: 资料字段缺失
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::nullProfileFieldsShowDashWithoutWideningAuth
-- Assertion scope: 概览返回空姓名/电话/邮箱时对应 2×2 项显示 `—`，不伪造；目标授权不放宽，其他允许字段与完成率照常。
+- Assertion scope: 概览返回空姓名时身份头姓名位显示 `—`；空电话/邮箱时资料卡对应项显示 `—`，卡内仍无姓名项；不伪造；目标授权不放宽，其他允许字段与完成率照常。
 
-#### Scenario: 2×2 信息区
+#### Scenario: 横向联系与完成率卡
 - Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::overviewGridShowsFourLabeledValues
-- Assertion scope: 人员详情为主：姓名/电话/邮箱/锚点月完成率四格位于日历区外并先于有界日历区，各有稳定标签与值；无身份证号/生日/MBTI。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::horizontalContactCompletionCardMatchesApprovedGeometryAt390And360Text130
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+- Assertion scope: 单张横向卡 390×844/1.0 内容宽 358、高 112；360×800/1.3 内容宽约 328、最小高 112 可自然增高不裁字；左列电话/邮箱（缺值 `—`、长邮箱可折行/省略且有可读全文语义），右列 `2026年10月 · 完成率` 标签、88%、21/24、80×4 进度线；无重复姓名/四格拼卡；无账号/身份证号/生日/MBTI；资料缺失真实，不造 0%；1.3 下邮箱完整语义可达。
+- Coverage note: `horizontalContactCompletionCardMatchesApprovedGeometryAt390And360Text130` 为 planned，测试/断言尚未创建；`overviewGridShowsFourLabeledValues` 是旧四格定位，不能作为本 Scenario 的现有覆盖，后续实现时删除/改写。新截图测试仍须改 fixture（见 N1），当前 mapping 不是已执行/已通过。
 
 #### Scenario: 会话切换
 - Test/check:
@@ -1044,7 +1047,7 @@
 #### Scenario: 完成率按所选月
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::completionRateUsesAnchorMonthOverviewCounts
-- Assertion scope: 目标页用概览的 completed/executable 按共享整数规则显示，2×2 月份与日历锚点月一致；不混入其他月份，不使用 ratePercent。
+- Assertion scope: 目标页用概览的 completed/executable 按共享整数规则显示，资料卡月份与日历锚点月一致；不混入其他月份，不使用 ratePercent。
 
 #### Scenario: 缺值如实
 - Test/check:
@@ -1068,7 +1071,7 @@
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::aiAndTargetShow33And67ForSameFixture
   - [ ] pandora_actions/test/field/ai/ai_objective_stats_test.dart::oneThirdRoundsTo33AndTwoThirdsTo67
   - [ ] pandora_actions/test/field/ai/completion_percent_test.dart::sharedIntegerRuleRoundsToNearestInt
-- Assertion scope: 同一夹具下 completed/executable 为 1/3 与 2/3，AI 与目标 2×2 都显示 33% 与 67%，不显示 33.3%/66.7%；两页调用同一 completionPercent 整数函数。
+- Assertion scope: 同一夹具下 completed/executable 为 1/3 与 2/3，AI 与目标资料卡都显示 33% 与 67%，不显示 33.3%/66.7%；两页调用同一 completionPercent 整数函数。
 
 #### Scenario: 与 AI 分析同源
 - Test/check:
@@ -1079,7 +1082,7 @@
 #### Scenario: 完成率月份归属
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::statsMonthFollowsCalendarAnchor
-- Assertion scope: 月视图 2026-10、周视图周一起始 2026-09-28、日视图 2026-10-01 时，2×2 分别显示 2026-10、2026-09、2026-10 的完成率与月份标签；跨月周按周一月份，不混入另一月计数。
+- Assertion scope: 月视图 2026-10、周视图周一起始 2026-09-28、日视图 2026-10-01 时，资料卡分别显示 2026-10、2026-09、2026-10 的完成率与月份标签；跨月周按周一月份，不混入另一月计数。
 
 ### Requirement: 共享日志 marker 与日周月任务布局
 
@@ -1125,13 +1128,22 @@
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::crossDayBandsAndPlusNMatchOwnView
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::monthTaskBarOpensExistingDetail
-- Assertion scope: 月视图保留本人任务颜色、跨天连续条、三行上限、排序与 `+n`；点击任务条直接进入既有详情。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::compactMonthCardKeeps3Lanes11TaskSize88RowAndThreeFullWeeks
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::sixWeekMonthUsesSameBoundedCardAndScroll
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
+- Assertion scope: 390×844/1.0 月卡宽 358、高 396，360×800/1.3 月卡用可用宽（约 328）×396；3 lane、任务字约 11px、周行约 88px；默认内滚至 selectedDay 附近且至少 3 个完整周日期+任务可见；6 周月（2026-08）只改滚动、不缩字/不减 lane；保留任务颜色/跨天/三行/`+n`，任务条进既有详情。
+- Coverage note: `compactMonthCardKeeps3Lanes11TaskSize88RowAndThreeFullWeeks` 为 planned，尚未创建；`sixWeekMonthUsesSameBoundedCardAndScroll` 现有定位需扩展 3 lane/11px/88px/不缩字断言，当前 mapping 不代表已覆盖；截图测试仍须改 fixture（见 N1），不写运行结果。
 
 #### Scenario: 周任务泳道与日志日轴
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekReusesOwnSwimlanesAndJournalDayAxis
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekDayNumberOpensJournalFullText
-- Assertion scope: 周视图复用本人周任务泳道/任务点击，保持 3 lane；日历区默认 358×396dp、任务在区内滚动，不铺满整页/长周小时画布；周日期轴日号用共享日志填充/今天边框；点有日志日号先更新 selectedDay 并优先打开全文，空日号或日期轴其余区域更新 selectedDay 并进日视图；2×2 在区外。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekOverlapUsesExistingAlgorithmPlusN
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
+- Assertion scope: 周卡 390×844/1.0 宽 358、高 396，360×800/1.3 用可用宽（约 328）×396；7 日日期轴+全天跨天条+真实时轴（图稿约 09:00–13:00）+3 lane；重叠沿既有算法用 `+N` 聚合，不引入新算法/不横向挤压；复用任务数据/权限/导航，不铺满整页/长周小时画布；日期轴共享 marker/今天边框；有日志日号优先全文、空日号进日；单张资料卡在区外。
+- Coverage note: `weekOverlapUsesExistingAlgorithmPlusN` 为 planned，尚未创建；现有周测试只覆盖泳道/日志日号，未覆盖重叠聚合；截图测试仍须改 fixture（见 N1）。
 
 #### Scenario: 日视图今日日志区
 - Test/check:
@@ -1141,7 +1153,9 @@
 #### Scenario: 日视图任务列表
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_day_log_test.dart::dayViewReusesOriginalDayTaskList
-- Assertion scope: 日志区下方复用原日任务列表/点击/分页，任务在 358×396dp 有界日历区内滚动；不新建员工专用日任务布局，2×2 在日历区外。
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
+- Assertion scope: 日卡 358×396，顶部日志摘要约 96 高（已记录/查看全文或真实未记录），下方紧凑任务行；常规 fixture 至少 3 项可读，更大字号卡内滚动；复用任务数据/权限/导航/点击/分页；单张资料卡在区外。
 
 #### Scenario: 目标员工的任务集合
 - Test/check:
@@ -1163,7 +1177,16 @@
 #### Scenario: +n 简单任务列表
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::plusNOpensSimpleTaskListNotDayOrWeekView
-- Assertion scope: 月/周视图 `+n` 打开该日简单任务列表，不显示日历日/周网格或新导航；列表项进入既有任务详情；日视图用完整日任务列表。
+- Assertion scope: 月/周视图 `+n` 打开该日简单任务列表，不显示日历日/周网格或新导航；列表项进入既有任务详情；日视图用紧凑日任务行。
+
+#### Scenario: 本月日志列表
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_month_journal_test.dart::selectedDayMonthListAndMondayStatsKeepSeparateLabels
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_month_journal_test.dart::monthJournalListOpensReadOnlyFullTextAndUsesCachedSummaries
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_month_journal_test.dart::monthJournalListCountsUniqueSavedBusinessDatesAndDoesNotRequestNewApi
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::logOrTaskFailureOrTargetValidationFailureShowsWholePageRetry
+- Assertion scope: selectedDay 2026-10-01、周周一 2026-09-28 时，资料卡标签 `2026年9月 · 完成率` 与列表标题 `2026年10月 · 日志` 同时存在且不混月；列表按 selectedDay 所属月从已装两月缓存取摘要；`N 天` 为已保存日志业务日期去重数（非自然日数）；有/空列表真实，点击进既有只读全文；不新增 API/请求、不编辑/补写；三源初始失败复用整页清空测试。
+- Coverage note: `person_calendar_month_journal_test.dart` 及其三个列表测试为 planned，尚未创建；现有三源失败测试只覆盖初始整页清空，不覆盖列表；当前 mapping 不是已执行/已通过，未来实现时补测试。
 
 ### Requirement: 本人视图不变而目标交互与状态如实呈现
 
@@ -1173,13 +1196,13 @@
   - [ ] pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfWeekViewRemainsReachable
   - [ ] pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfDayViewRemainsReachable
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::selfPersonDetailShowsOverviewAndMarkers
-- Assertion scope: 既有 `/calendar` 正常本人任务页的月视图仍 butter、无日志 marker/目标 2×2，周/日仍可进入且保持原布局；`/people/:selfId/calendar` 自己的人员详情仍按目标详情显示身份/2×2/日历，不因 personId 是本人而隐藏。
+- Assertion scope: 既有 `/calendar` 正常本人任务页的月视图仍 butter、无日志 marker/目标资料卡，周/日仍可进入且保持原大字号 metrics；`/people/:selfId/calendar` 自己的人员详情仍按目标详情显示身份/横向资料卡/358×396 日历/本月日志列表，不因 personId 是本人而隐藏。
 - Coverage note: 旧 `selfViewKeepsButterTodayAndNoJournalDecorator` 单测未证明三层，需拆分/扩展后再复用；新增 self 人员详情断言区分两条路径。
 
 #### Scenario: 目标视图的浏览上下文
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::targetContextPersistsAcrossMonthWeekDayAndBack
-- Assertion scope: 日/周/月切换与翻月/翻周/翻日时目标人不变；切换模式不改 selectedDay，翻月同日夹月底、翻周±7、翻日±1；任务/日志按 selectedDay 对应窗口读取，2×2 按锚点月显示；从任务详情返回保留当前视图/selectedDay。
+- Assertion scope: 日/周/月切换与翻月/翻周/翻日时目标人不变；切换模式不改 selectedDay，翻月同日夹月底、翻周±7、翻日±1；任务/日志按 selectedDay 对应窗口读取，资料卡按锚点月显示；从任务详情返回保留当前视图/selectedDay。
 
 #### Scenario: 日周月切换
 - Test/check:
@@ -1188,8 +1211,12 @@
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_selected_day_test.dart::switchesModeWithoutChangingSelectedDayAndWeekStatsUseMondayMonth
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::personDetailFirstWith358x396BoundedCalendarAndInternalScroll
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::responsiveLayoutAt360x800Text130And390x844KeepsReadable
-- Assertion scope: selectedDay 2026-09-30 时月=2026-09、周=2026-09-28–10-04（2×2 统计 2026-09）、日=2026-09-30（统计 2026-09）；切换模式不改 selectedDay；月日期格点击只更新 selectedDay、不自动切视图；翻月同日夹月底、翻周±7、翻日±1；周日期轴空日号点 10-01 后 selectedDay/日统计月为 2026-10，有日志日号优先全文；2×2 在日历区外并先于 358×396dp 有界日历；360×800/1.3 与 390×844/1.0 下日期/小时行沿共享 metrics 可读、无 overflow、3 lane 不变、不缩字体，内部 content>viewport 且可滚动，外层整页滚动可到达 2×2。
-- Coverage note: 旧 `不进入周日视图` 及其 `dateCellDoesNotOpenWeekOrDay`、`targetMonthHasNoWeekOrDayControls` 与新需求直接矛盾，作废并由本场景/周-日场景替代；旧 `monthDateTaskAndPlusNStillOpenWeek`、`weekDateOpensDayAndTaskOpensExistingDetail` 可改写复用。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::modeSwitchKeepsInfoAndJournalListOutsideCardStable
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
+  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
+- Assertion scope: selectedDay 2026-09-30 时月=2026-09、周=2026-09-28–10-04（资料卡统计 2026-09）、日=2026-09-30（统计 2026-09）；切换模式不改 selectedDay；月日期格点击只更新 selectedDay、不自动切视图；翻月同日夹月底、翻周±7、翻日±1；周日期轴空日号点 10-01 后 selectedDay/日统计月为 2026-10，有日志日号优先全文；单张资料卡 390×844/1.0 基线宽 358/高 112、360×800/1.3 可用宽约 328/最小高 112 可自然增高不裁字，在日历区外，日历卡 390 下 358×396/360 下可用宽×396；同一 fixture 切换日/周/月前后卡外资料卡/日志列表屏幕位置不变；390×844/1.0 至少 3 个完整周、月 3 lane/任务字约 11px/周行约 88px；周 7 日轴+全天+09:00–13:00 时轴，重叠沿既有算法 `+N`；日常规 fixture 至少 3 项；360×800/1.3 与 390×844/1.0 日期/小时行沿共享 metrics 可读、无 overflow、不缩字/不减 lane/不 FittedBox/不强制 textScale1，内部可滚动且外层可达资料卡/日志列表；fixture 固定林知远/13800002026/zhiyuan.lin@pandora.example/21-24=88%。
+- Coverage note: `modeSwitchKeepsInfoAndJournalListOutsideCardStable` 为 planned，尚未创建；`不进入周日视图` 及其 `dateCellDoesNotOpenWeekOrDay`、`targetMonthHasNoWeekOrDayControls` 作废；`monthDateTaskAndPlusNStillOpenWeek`、`weekDateOpensDayAndTaskOpensExistingDetail` 可改写；旧四格/重复姓名断言必须替换为单卡/无重复姓名；截图测试仍须改 fixture（见 N1）。
 
 #### Scenario: 查询窗口按视图
 - Test/check:
@@ -1199,17 +1226,17 @@
 #### Scenario: 日志跨月装载
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_log_month_cache_test.dart::weekSpanningMonthsLoadsBothAndCaches
-- Assertion scope: 包含 selectedDay 的跨月周装载覆盖的两个月 marker 并缓存；日/月按 selectedDay 所属月装载，不逐日请求，不遗漏跨月日期，已缓存月份不重复请求。
+- Assertion scope: 包含 selectedDay 的跨月周装载覆盖的两个月 marker 并缓存；日/月按 selectedDay 所属月装载，不逐日请求，不遗漏跨月日期，已缓存月份不重复请求；下方日志列表从已装两月选 selectedDay 所属月并显示列表月份标签（与周完成率周一统计月可不同）。
 
 #### Scenario: 空月份
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::emptyMonthKeepsFullGridWithoutFakeData
-- Assertion scope: 月视图完整，无假 marker/任务；2×2 资料仍可用，完成率“暂无可统计任务”。
+- Assertion scope: 月视图完整，无假 marker/任务；资料卡仍可用，完成率“暂无可统计任务”。
 
 #### Scenario: 空日与空周
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::emptyDayAndWeekKeepTrueEmptyState
-- Assertion scope: 空日/空周如实空态，不伪造 marker、任务条或日志摘要；2×2 按锚点月显示。
+- Assertion scope: 空日/空周如实空态，不伪造 marker、任务条或日志摘要；资料卡按锚点月显示。
 
 #### Scenario: 读取失败
 - Test/check:
