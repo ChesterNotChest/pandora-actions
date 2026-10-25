@@ -202,7 +202,7 @@ class _JournalHistoryPageState extends State<JournalHistoryPage> {
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: PaperCard(
         key: ValueKey<String>('journal-history-item-${summary.id}'),
-        onTap: () => _navigator.openJournalRead(context, summary.id),
+        onTap: () => unawaited(_navigator.openJournalRead(context, summary.id)),
         padding: const EdgeInsets.all(AppSpace.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

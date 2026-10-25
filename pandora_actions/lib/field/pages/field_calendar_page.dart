@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+
+import '../navigation/field_page_dependencies.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../navigation/field_routes.dart';
@@ -540,6 +545,21 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   /// 日级以所选日期为上下文。正文不再另占一条日期栏。
   PageHeader _header(CalendarController controller) {
     final FieldPageActions? pageActions = FieldPageActions.maybeOf(context);
+    final dependencies = FieldPageDependencies.of(context);
+    final HeaderAction people = HeaderAction(
+      glyph: PaperGlyph.person,
+      semanticLabel: '人员查找',
+      tooltip: '人员查找',
+      onPressed: () => unawaited(
+        openPeopleLookup(
+          context,
+          repository:
+              dependencies.dataSources?.peopleLookupRepository ??
+              const UnavailablePeopleLookupRepository(),
+          sessionController: dependencies.sessionController,
+        ),
+      ),
+    );
     final VoidCallback? createTask = pageActions?.openTaskCreate;
     final VoidCallback? personalTopTasks =
         pageActions?.openJournalPersonalTopTasks;
@@ -568,6 +588,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
             onPressed: createTask,
           );
     final List<HeaderAction> actions = <HeaderAction>[
+      people,
       ?personalTop,
       overview,
       ?create,
@@ -588,7 +609,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
       ),
     );
     if (controller.level == CalendarLevel.month) {
-      final bool stackActions = MediaQuery.sizeOf(context).width < 440;
+      final bool stackActions = MediaQuery.sizeOf(context).width < 520;
       return PageHeader(
         contextWidget: CalendarMonthHeader(
           month: controller.visibleMonth,
@@ -607,7 +628,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     if (controller.level == CalendarLevel.week) {
       // 窄屏周范围与新建入口保持同排；总表与「个人十大任务」入口单独占
       // 页眉动作行，避免额外 48px 触点把完整起止日期挤成省略号。
-      final bool stackOverview = MediaQuery.sizeOf(context).width < 440;
+      final bool stackOverview = MediaQuery.sizeOf(context).width < 520;
       return PageHeader(
         contextWidget: CalendarWeekRange(weekStart: controller.weekStart),
         showBack: true,
@@ -615,10 +636,11 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         actions: stackOverview ? <HeaderAction>[?create] : actions,
         bottomHeight: stackOverview ? 48 : 0,
         bottom: stackOverview
-            ? actionRow(<HeaderAction>[?personalTop, overview])
+            ? actionRow(<HeaderAction>[people, ?personalTop, overview])
             : null,
       );
     }
+    final bool stackDayActions = MediaQuery.sizeOf(context).width < 520;
     return PageHeader(
       contextWidget: Padding(
         // 与 PageHeader 的文字上下文保持同一左对齐与右侧留白。
@@ -639,7 +661,11 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
       ),
       showBack: true,
       onBack: () => controller.goBackOneLevel(),
-      actions: actions,
+      actions: stackDayActions ? <HeaderAction>[?create] : actions,
+      bottomHeight: stackDayActions ? 48 : 0,
+      bottom: stackDayActions
+          ? actionRow(<HeaderAction>[people, ?personalTop, overview])
+          : null,
     );
   }
 

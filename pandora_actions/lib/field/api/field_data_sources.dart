@@ -1,4 +1,6 @@
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repository.dart';
 
 import '../features/ai/ai_analysis_repository.dart';
 import '../features/ai/api/ai_analysis_api_repository.dart';
@@ -40,6 +42,7 @@ class FieldDataSources {
     required this.aiRepository,
     required this.profileRepository,
     this.annotationRepository,
+    this.peopleLookupRepository,
     this.pendingReviewProbe = const UnavailablePendingReviewProbe(),
   });
 
@@ -53,6 +56,7 @@ class FieldDataSources {
   final AiAnalysisRepository aiRepository;
   final ProfileRepository profileRepository;
   final AnnotationRepository? annotationRepository;
+  final PeopleLookupRepository? peopleLookupRepository;
   final PendingReviewProbe pendingReviewProbe;
 
   /// 从共享后端边界构造全部员工端适配器。
@@ -87,6 +91,10 @@ class FieldDataSources {
       aiRepository: AiAnalysisApiRepository(api, time: businessTime),
       profileRepository: ProfileApiRepository(api),
       annotationRepository: AnnotationApiRepository(api),
+      peopleLookupRepository: PeopleLookupApiRepository(
+        api.invoke,
+        currentUserId: () => api.currentUserId,
+      ),
       pendingReviewProbe: PendingReviewApiProbe(api),
     );
   }

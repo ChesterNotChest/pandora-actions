@@ -191,7 +191,7 @@ Future<void> _pumpJournalAudit(
         setJournalFace: (_) {},
         goToBranch: (_) {},
       ),
-      child: FieldJournalPage(
+      child: JournalEditorPage(
         repository: repository,
         clock: TestJournalClock(journalTestInstant),
         draftStore: InMemoryJournalDraftStore(),
