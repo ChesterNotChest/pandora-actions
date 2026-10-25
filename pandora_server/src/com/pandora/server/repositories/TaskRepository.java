@@ -78,6 +78,24 @@ public interface TaskRepository extends Repository<Task, Long> {
     String KEYWORD_RANGE_FILTER = KEYWORD_FILTER + RANGE_FILTER;
 
     /**
+     * 日期相交判据（含全天任务）。
+     *
+     * <p>非全天任务按绝对时刻闭区间相交。全天任务库里存的是原始时刻，对外呈现却按业务日
+     * 覆盖整天：若仍比较原始时刻，原始 {@code 18:00–09:00} 的全天任务查「当天 12:00」会漏掉。
+     * 因此把请求区间外扩成两个业务日边界参数 —— {@code rangeDayStart} 为 rangeStart 当日
+     * {@code 00:00}，{@code rangeDayEndExclusive} 为 rangeEnd 次日 {@code 00:00} ——
+     * 全天任务只要原始起止落在其中，就与归整后的整日区间相交。
+     *
+     * <p>数据页与 {@code countQuery} 复用同一段判据，分页与 {@code total} 不会错位。
+     */
+    String ALL_DAY_RANGE_FILTER = " AND (:rangeStart IS NULL"
+            + " OR (t.allDay = false AND t.startTime <= :rangeEnd AND t.endTime >= :rangeStart)"
+            + " OR (t.allDay = true AND t.startTime < :rangeDayEndExclusive"
+            + " AND t.endTime >= :rangeDayStart))";
+
+    String KEYWORD_ALL_DAY_RANGE_FILTER = KEYWORD_FILTER + ALL_DAY_RANGE_FILTER;
+
+    /**
      * `associatedOnly` 为 true 时只保留「我是有效关联人」的任务。
      *
      * <p>在既有可见范围之上再收窄，因此不会扩大任何人能看到的集合；子查询按
@@ -293,12 +311,12 @@ public interface TaskRepository extends Repository<Task, Long> {
      */
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
             + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
-            + KEYWORD_RANGE_FILTER
+            + KEYWORD_ALL_DAY_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
             + ASSOCIATED_ONLY_FILTER + ORDER_BY,
-            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
@@ -309,6 +327,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("keyword") String keyword,
             @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
@@ -336,12 +356,12 @@ public interface TaskRepository extends Repository<Task, Long> {
 
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
             + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
-            + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
             + ASSOCIATED_ONLY_FILTER + ORDER_BY,
-            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
@@ -353,6 +373,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("searchUserIds") Collection<Long> searchUserIds,
             @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,

@@ -97,6 +97,7 @@ class TaskRepositoryQueryContractTest {
     void associatedOnlyFilterNarrowsVisibilityInSql() throws Exception {
         Method method = TaskRepository.class.getMethod("findSummaryRowsFiltered",
                 Collection.class, TaskStatus.class, String.class, Instant.class, Instant.class,
+                Instant.class, Instant.class,
                 boolean.class, Collection.class, Collection.class, boolean.class, Long.class,
                 Pageable.class);
         Query query = method.getAnnotation(Query.class);
@@ -112,6 +113,14 @@ class TaskRepositoryQueryContractTest {
         }
         assertTrue(query.value().contains("t.endTime ASC"), "保留既有排序");
         assertTrue(query.value().contains("t.id ASC"), "保留 id 兜底");
+        for (String text : List.of(query.value(), query.countQuery())) {
+            assertTrue(text.contains("t.allDay = true AND t.startTime < :rangeDayEndExclusive"),
+                    "全天任务按业务日边界过滤：" + text);
+            assertTrue(text.contains("AND t.endTime >= :rangeDayStart"),
+                    "全天任务日界下端与 count 同一谓词：" + text);
+            assertTrue(text.contains("t.allDay = false AND t.startTime <= :rangeEnd"),
+                    "非全天任务仍按原时刻闭区间：" + text);
+        }
     }
 
     @Test

@@ -6,10 +6,12 @@ import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
@@ -63,6 +65,18 @@ public class BusinessTime {
     /** 业务时区某一天 00:00 对应的 UTC 瞬时。 */
     public Instant startOfDay(LocalDate date) {
         return date.atStartOfDay(zone).toInstant();
+    }
+
+    /**
+     * 保留 {@code timeSource} 在业务时区的时分秒毫秒，改用 {@code dateSource} 的业务日期。
+     *
+     * <p>全天任务详情只返回归整后的整日边界，编辑表单据此回传；若把回传值直接写库，
+     * 库里原本的时分就会被清零。全天任务的时分不可编辑，写入时以库内原值为准。
+     */
+    public Instant withTimeOfDayFrom(Instant dateSource, Instant timeSource) {
+        ZonedDateTime date = dateSource.atZone(zone);
+        LocalTime timeOfDay = timeSource.atZone(zone).toLocalTime();
+        return date.toLocalDate().atTime(timeOfDay).atZone(zone).toInstant();
     }
 
     /** 业务时区某月 1 日 00:00 对应的 UTC 瞬时。 */

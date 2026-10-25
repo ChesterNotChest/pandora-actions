@@ -166,6 +166,12 @@ final class TaskFixture {
                 start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET));
     }
 
+    /** 编辑请求（绝对时刻 + 三态全天标记）。 */
+    static TaskEditRequest editRequest(String name, Instant start, Instant end, Boolean allDay) {
+        return new TaskEditRequest(name, "详情",
+                start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET), allDay);
+    }
+
     /** 固定时钟当月内的一天，用于构造确定的起止时间。 */
     static LocalDateTime at(int day) {
         return LocalDateTime.of(2026, 10, day, 9, 0);

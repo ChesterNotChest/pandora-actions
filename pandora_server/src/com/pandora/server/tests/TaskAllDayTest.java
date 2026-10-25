@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -116,6 +117,48 @@ class TaskAllDayTest {
                         true)));
         assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
         assertEquals("截止日期不能早于开始日期", failure.getFields().get("endTime"));
+    }
+
+    @Test
+    @DisplayName("只改名称：详情回传的归整边界不覆盖库内原始时分")
+    void editingTextOnlyKeepsRawInstants() {
+        TaskDetailResponse created = fixture.service.create(
+                TaskFixture.管理员,
+                TaskFixture.createRequest("全天任务",
+                        LocalDateTime.of(2026, 10, 24, 14, 30),
+                        LocalDateTime.of(2026, 10, 24, 15, 30),
+                        true)).task();
+
+        // 前端草稿取自详情（已归整整天），只改名称后把起止原样回传。
+        fixture.service.edit(TaskFixture.管理员, created.id(),
+                TaskFixture.editRequest("只改名字", created.startTime(), created.endTime(), true));
+
+        Task stored = fixture.repository.findByIdAndDisabledFalse(created.id()).orElseThrow();
+        assertEquals(utc("2026-10-24T06:30:00Z"), stored.getStartTime(),
+                "写回时必须沿用库内时分，不能把 00:00 落库");
+        assertEquals(utc("2026-10-24T07:30:00Z"), stored.getEndTime());
+    }
+
+    @Test
+    @DisplayName("改日期：保留库内时分，只替换业务日期")
+    void editingDateKeepsStoredMinutes() {
+        TaskDetailResponse created = fixture.service.create(
+                TaskFixture.管理员,
+                TaskFixture.createRequest("全天任务",
+                        LocalDateTime.of(2026, 10, 24, 14, 30),
+                        LocalDateTime.of(2026, 10, 24, 15, 30),
+                        true)).task();
+
+        Instant newStart = LocalDateTime.of(2026, 10, 26, 0, 0)
+                .toInstant(ZoneOffset.ofHours(8));
+        Instant newEnd = LocalDateTime.of(2026, 10, 26, 23, 59, 59, 999_000_000)
+                .toInstant(ZoneOffset.ofHours(8));
+        fixture.service.edit(TaskFixture.管理员, created.id(),
+                TaskFixture.editRequest("改到后天", newStart, newEnd, true));
+
+        Task stored = fixture.repository.findByIdAndDisabledFalse(created.id()).orElseThrow();
+        assertEquals(utc("2026-10-26T06:30:00Z"), stored.getStartTime());
+        assertEquals(utc("2026-10-26T07:30:00Z"), stored.getEndTime());
     }
 
     @Test
