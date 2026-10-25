@@ -36,7 +36,7 @@ class ReadWriteJournalRepository extends FakeJournalRepository
 void main() {
   testWidgets('historicalReadOnlyStillAllowsComments', (tester) async {
     final JournalEntry history = sampleEntry(
-      id: 'history-1',
+      id: '101',
       businessDate: journalTestBusinessDate.subtract(const Duration(days: 1)),
       body: '历史正文',
     );
@@ -47,7 +47,7 @@ void main() {
     await tester.pumpWidget(
       journalTestHost(
         JournalReadPage(
-          journalId: 'history-1',
+          journalId: '101',
           repository: FakeJournalRepository(entries: <JournalEntry>[history]),
           clock: TestJournalClock(journalTestInstant),
           annotationRepository: annotations,
@@ -89,7 +89,7 @@ void main() {
     );
     final ReadWriteJournalRepository repository = ReadWriteJournalRepository(
       JournalEntry(
-        id: 'today-1',
+        id: '102',
         businessDate: journalTestBusinessDate,
         body: '正文保持不变',
         isOwn: true,
@@ -98,7 +98,7 @@ void main() {
     await tester.pumpWidget(
       journalTestHost(
         JournalReadPage(
-          journalId: 'today-1',
+          journalId: '102',
           repository: repository,
           clock: TestJournalClock(journalTestInstant),
           annotationRepository: annotations,
@@ -126,11 +126,11 @@ void main() {
     await tester.pumpWidget(
       journalTestHost(
         JournalReadPage(
-          journalId: 'history-2',
+          journalId: '103',
           repository: FakeJournalRepository(
             entries: <JournalEntry>[
               sampleEntry(
-                id: 'history-2',
+                id: '103',
                 businessDate: journalTestBusinessDate.subtract(
                   const Duration(days: 2),
                 ),

@@ -108,7 +108,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-23')));
     await tester.pumpAndSettle();
     expect(find.byType(JournalEditorPage), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('返回上一页'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-22')));

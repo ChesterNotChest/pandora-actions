@@ -393,7 +393,8 @@ class FakeJournalRepository
     savedDrafts.add(draft);
     final JournalEntry? existing = _today;
     final JournalEntry entry = JournalEntry(
-      id: existing?.id ?? 'jrn-new-${++_sequence}',
+      // 生产 journal id 是正整数字符串；annotation target 需要 int。
+      id: existing?.id ?? '${1000 + ++_sequence}',
       businessDate:
           existing?.businessDate ?? businessDate ?? journalTestBusinessDate,
       // 原文按提交原样落库：测试替身也不 trim、不改写，以免掩盖「原文不 trim」的要求。

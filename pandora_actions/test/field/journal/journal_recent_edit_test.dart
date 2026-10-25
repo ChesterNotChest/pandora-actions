@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_day.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
@@ -27,6 +28,7 @@ Future<void> pumpRead(
 }
 
 void main() {
+  setUp(InMemoryJournalDraftStore.shared.clearAll);
   test('自然日窗口：只有今天可编辑，昨天/前天只可补写缺失', () {
     final DateTime today = DateTime(2026, 1, 1);
     for (int age = -1; age <= 4; age++) {

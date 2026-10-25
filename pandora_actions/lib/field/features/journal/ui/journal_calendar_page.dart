@@ -254,6 +254,8 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
 
   Future<void> _createToday() async {
     // 按日编辑器会重新读取今天已有记录；保存复用同一 id，不创建重复日志。
+    if (_openingEditor || _repository is! JournalDateRepository) return;
+    setState(() => _selected = _today);
     await _openEditor(_today);
   }
 

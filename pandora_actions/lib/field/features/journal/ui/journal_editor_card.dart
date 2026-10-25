@@ -214,8 +214,11 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
         ),
       );
     }
+    final bool dayRolloverStatus =
+        controller.hasDayRolledOver &&
+        controller.lastSubmitStatus == JournalSubmitStatus.dayRolledOver;
     final String? status = controller.statusMessage;
-    if (status != null) {
+    if (status != null && !dayRolloverStatus) {
       banners.add(
         JournalStatusBanner(
           message: status,
