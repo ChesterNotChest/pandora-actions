@@ -22,14 +22,16 @@
 
 ## 3. 系统操作审计与管理系统日志页
 
-- [ ] 3.1 新增只追加 `business_audit_log` Flyway 迁移，含 `occurred_at`、actor id/姓名/职位快照、action_code、target/related type+id 与稳定索引；无编辑/删除入口。验收：迁移可重放，实体/仓储一表一文件，schema/target id 约束测试通过。
-- [ ] 3.2 实现强类型 `AdminAuditRecorder`：从认证身份写入姓名/职位快照和已知 UTC 毫秒时间，审计与业务同事务，追加失败使业务回滚。验收：`backend--admin-audit-log` / 系统日志与业务变更同一事务且只追加 / 审计写入失败、审计不可编辑；跑 `AuditAtomicityMysqlTest,AuditTrailMysqlTest::actorSnapshotAndOccurredAtRemainHistorical`。
-- [ ] 3.3 接入个人资料/本人密码、人员创建/修改/停用/密码重置、部门/团队创建/修改/停用及部门成员/团队成员增删、目标与目标首页配置动作；一次成功请求恰好一条并带正确目标/关联。验收：`backend--admin-audit-log` / 动作覆盖现有业务写接口 / 个人与组织写入；跑 `AuditTrailMysqlTest::profileOrganizationGoalActionsUseFixedCodes`。
-- [ ] 3.4 接入任务创建/编辑/逻辑删除/审核/重提/终止/关联人替换/个人十大顺序、日志创建/更新/补写、标签及标签关系、评论动作；不把 journal 初始标签拆成额外事件，不保存正文/名单/标签名/评论内容。验收：同 Requirement 的 / 任务与个人偏好写入、日志写入、标签与评论写入；跑 `AuditTrailMysqlTest::taskAndPersonalPreferenceActions,journalActionsUseCreateUpdateBackfill,tagAndCommentActionsUseRelatedTargets`。
-- [ ] 3.5 实现 `GET /api/audit-logs` 的 `audt` 权限、日期成对/最多 31 日、actorKeyword/action/targetType 过滤、稳定分页和关联字段响应；非管理员 403 且不泄露总数。验收：`backend--admin-audit-log` / 系统日志查询仅管理员可读并稳定分页、系统日志内容保持最小化 / 管理员按条件查询、非管理员查询、非法日期范围、默认范围、查询响应字段；跑 `AuditLogApiTest`。
-- [ ] 3.6 新增管理端“系统日志”导航与 `/audit` 只读页面，显示时刻、操作者、动作、目标及 `related_type/related_id`，实现日期/人员/动作/目标筛选、分页、空/失败/拒绝态；不展示密码/token/身份证/电话/正文/请求体/差异，不提供编辑/删除/导出。验收：`frontend--admin-operation-audit` 全部 Requirement/Scenario，重点 / 展示关联目标、展示一条密码重置日志、列表无敏感载荷；跑 `admin_audit_page_test,admin_audit_controller_test,admin_audit_redaction_test,admin_nav_test`。
-- [ ] 3.7 更新审计读取 OpenAPI 和共享客户端；验收：契约与生成客户端同步，后端 `AuditLogApiTest` 的响应字段与前端 DTO 一致。
-- [ ] 3.8 补审计失败与脱敏回归：400 校验失败、业务 500、403/409、登录和 AI 重试不产生审计；审计追加失败与业务失败分开；历史姓名/职位快照和已知 UTC 时间可查询；管理页不显示敏感载荷。验收：`AuditTrailMysqlTest::validationAndBusiness500FailuresDoNotAppend,loginFailureAndAiRetryDoNotAppend`、`AuditRedactionTest` 和页面脱敏测试。
+- [ ] 3.1 新增/扩充只追加 `business_audit_log` Flyway 迁移：`occurred_at`、actor 快照、action_code、target/related、`success/error_code/error_reason/details/details_truncated`；创建失败 target_id 可空，稳定索引；无编辑/删除入口。验收：迁移可重放，schema/target id 约束测试通过。
+- [ ] 3.2 实现强类型 `AdminAuditRecorder` 成功/失败双入口：成功同事务、追加失败使业务回滚；失败在原业务回滚后 `REQUIRES_NEW` 写入，失败审计自身失败不覆盖原 400/403/409/500；一次请求一个终态；actor 快照/UTC 毫秒保持。验收：`backend--admin-audit-log` / 系统日志记录成功与失败、成功同事务/失败独立事务 / 审计写入失败、失败记录独立事务、失败审计不可用不覆盖原错误、一次请求一个终态；跑 `AuditAtomicityMysqlTest,AuditFailureMysqlTest`。
+- [ ] 3.3 接入个人资料/本人密码、人员创建/修改/停用/密码重置、部门/团队及成员增删、目标与目标首页配置动作；成功/失败共用固定动作码，详情走统一 builder/白名单。验收：`backend--admin-audit-log` / 动作覆盖现有业务写接口 / 个人与组织写入、权限拒绝校验冲突与服务错误均产生失败动作；跑 `AuditTrailMysqlTest,AuditFailureMysqlTest,AuditDetailsMysqlTest`。
+- [ ] 3.4 接入任务创建/编辑/逻辑删除/审核/重提/终止/关联人替换/个人十大顺序、日志创建/更新/补写、标签及标签关系、评论动作；详情只保存有界标题/状态/计数/摘要，不保存完整名单/正文；初始标签不拆事件。验收：同 Requirement 的 / 任务与个人偏好写入、日志写入、标签与评论写入；跑 `AuditTrailMysqlTest,AuditDetailsMysqlTest,AuditRedactionTest`。
+- [ ] 3.5 实现 `GET /api/audit-logs`：`audt` 权限、日期成对/最多 31 日、actorKeyword/action/targetType/`success` 过滤、稳定分页；响应含稳定 id/result/error/details，无 ratePercent；非管理员 403 不泄露总数。验收：`backend--admin-audit-log` / 系统日志查询仅管理员可读并稳定分页、内容包含结构化详情且保持安全 / 管理员按条件查询、按结果筛选、响应包含稳定记录 id 与结果、非管理员查询、非法日期范围、默认范围、查询响应字段；跑 `AuditLogApiTest,AuditStatsApiTest`。
+- [ ] 3.6 管理端“系统日志”页面：结果列/结果筛选、失败原因、动作图标/语义色、行展开/抽屉结构化详情、脱敏复制、20/50/100 与紧凑筛选；不展示前后差异/原始载荷/完整长正文，不提供编辑/删除/导出。验收：`frontend--admin-operation-audit` / 筛选分页、列表结果与安全详情各 Scenario；跑 `admin_audit_page_test,admin_audit_controller_test,admin_audit_detail_test,admin_audit_redaction_test`。
+- [ ] 3.7 更新审计读取 OpenAPI 和共享客户端（id/result/error/details/success 过滤）；验收：契约与生成客户端同步，后端响应字段与前端 DTO 一致。
+- [ ] 3.8 补审计失败/脱敏回归：已认证 403/400/409/500 失败落库、独立事务、原错误保留；未认证/登录/AI 不落库；成功/失败共用动作；详情有效且无敏感字段；旧“失败不落库/禁展开”测试必须改写。验收：`backend--admin-audit-log` 失败与内容安全 Scenario；跑 `AuditFailureMysqlTest,AuditDetailsMysqlTest,AuditRedactionTest`。
+- [ ] 3.9 实现 `GET /api/audit-logs/stats`：管理员 `audt`；最近 52 周 364 个业务日（周一起、含本周）；SQL 按 `BusinessTime` 业务日聚合成功/失败；total/succeeded/failed 由 daily 求和同源；days 升序、空日归零、future 标记、窗口半开；列表筛选/分页不影响；空返回全零、失败不伪装空。验收：`backend--admin-audit-log` / 最近52周聚合统计各 Scenario；跑 `AuditStatsMysqlTest,AuditStatsApiTest,AuditLogApiTest::statsRequiresAdminAndHidesTotals`。
+- [ ] 3.10 Web 管理端热力图：筛选/列表上方 52 列×7 行，周一含本周、月份/周一三五标签、未来不渲染；空灰/成功绿四级/失败红四级/混合斜线，图例/tooltip/读屏；墙汇总与列表筛选总数分开；宽屏并排、窄 Web 横向滚动；加载/全零/失败重试/403 无权限，不静默绿墙；无 APP 入口。验收：`frontend--admin-operation-audit` / 最近52周热力图、加载失败权限状态各 Scenario；跑 `admin_audit_stats_test`。
 
 ## 4. 正常合流后的日志前端、首页与展开页
 
@@ -47,10 +49,10 @@
 
 - [x] 5.1 验证前置条件并记录：当前 dev fork 起点未改写，正常 merge 已完成，owner 两个 active change 已 sync/archive，未来头部存在，strict 仍 valid（两条依赖 INFO 消失或按实际说明）；未满足前不进入共享回调/员工视图接线。
 - [ ] 5.2 在共享人员查找增加可选 `onPersonTap`（`openPeopleLookup` 透传）：无回调保持只读、无假按钮/无障碍文案；有回调只把 `LookupPerson` 交给宿主，不作为授权。验收：`frontend--people-lookup` / 共享人员层级查找 / 未提供人员点击回调、提供人员点击回调、回调不是授权范围；跑 `people_lookup_page_test`。
-- [ ] 5.3 从远端日志首页抽取共享 `JournalDayMarker`，给共享月视图增加可选日期 decorator/log 动作：目标页有日志填充、今天边框、选中可辨，本人视图保持 butter/无 marker；无真实回调不渲染伪点击。验收：`frontend--field-person-calendar` / 日号日志标记可打开既有全文并按原资格、本人视图不变 / 有日志的日期、今天无日志、今天有日志、无日志回调、草稿不冒充日志、本人视图保持原样；跑 `person_calendar_marker_test,field_calendar_page_test`。
-- [ ] 5.4 增加目标数据端口：日志月读取带目标 `creatorId`，任务读取带 `associatedUserId`；目标页面复用现有月/周/日控制器与视图，不复制任务布局；日志 200/任务 403 和反向单侧拒绝均整页丢弃。验收：`frontend--field-person-calendar` / 目标身份摘要与月份由服务端授权、目标视图复用现有月周日与任务布局 / 只有人员目录可见、日志成功而任务被拒、任务成功而日志被拒、目标员工的任务集合；跑 `person_calendar_permission_test,person_calendar_task_parity_test,journal_api_test,calendar_api_test`。
-- [ ] 5.5 接目标视图路由与交互：月日期/任务条/`+n` 进周，周进日，周/日任务进既有详情；日志数字打开既有全文（本人今天保留原编辑资格，历史已有/非本人只读），overview 无直接编辑；补选中视觉、“回到本月”仅非本月、快速切换与空/失败/会话切换。验收：`frontend--field-person-calendar` 的入口、日志标记、完整查看路径、本人视图和状态 Requirements；跑 `person_calendar_flow_test,person_calendar_page_test,person_calendar_navigation_test,field_routes_test`。
-- [ ] 5.6 跑第 5 组前端测试和契约检查，确认没有复制第二套任务布局、没有全局职位禁令、没有未审的 test-plan 变更；结果记录到现有日志。
+- [ ] 5.3 完成共享 `JournalDayMarker`：日志首页与目标月历同一控件，已保存日志浅绿填充、今天描边；删除 marker 内选中内环/`innerInset`/focus 第二圈，选中仅由日期格/读屏语义表达，避免截字/双圈；本人视图保持 butter/无 marker，无真实日志回调不渲染伪点击。验收：`frontend--field-person-calendar` / 共享日志 marker 与月历任务布局 / 有日志的日期、今天无日志、今天有日志、选中不叠加内环、无日志回调、草稿不冒充日志、本人视图保持原样；跑 `person_calendar_marker_test,journal_day_marker_test,field_calendar_page_test`。
+- [ ] 5.4 增加目标资料/月计数概览与目标数据：新增 `GET /api/people/{personId}/calendar-overview?month=YYYY-MM`，以 `canViewPersonCalendar` 授权，只返回姓名/电话/邮箱、month、completed/executable/applicable，不返回 ratePercent；服务端按目标有效关联+查看者范围+截止月聚合计数（closed、ongoing+closed、pending/rejected 排除），不在服务端算/舍入百分比，不用公司全局 rate；日志月带目标 `creatorId`，任务带 `associatedUserId`。目标页与 AI 页共用 completionPercent 整数函数显示（1/3=33%、2/3=67%、0 分母暂无可统计任务），不前端遍历分页任务。日志/任务/概览单侧 403 整页丢弃。验收：`backend--task` 目标员工月概览与任务计数、`frontend--field-person-calendar` 目标资料/2×2、目标月完成率与 AI 分析同源；跑 `person_calendar_permission_test,person_calendar_overview_test,person_calendar_completion_test,journal_api_test,calendar_api_test,TaskTargetOverviewApiTest,TaskTargetOverviewMysqlTest,ai_objective_stats_test,completion_percent_test`。
+- [ ] 5.5 接目标视图路由与月历交互：目标页只组装月历+2×2 信息区，不实例化周/日视图或层级切换；任务条直接进既有详情，`+n` 打开该日简单任务列表（行内继续进既有详情），日期格不进入周/日；日志数字打开既有全文（本人今天保留原编辑资格，历史/非本人只读），概览无直接编辑；月份切换/回到本月、2×2 完成率随月、无选中内环、快速切换与空/失败/会话切换。验收：`frontend--field-person-calendar` 的入口、目标资料/2×2 信息区与数据授权、目标月完成率与 AI 分析同源、共享日志 marker 与月历任务布局、本人视图和状态 Requirements；跑 `person_calendar_flow_test,person_calendar_page_test,person_calendar_navigation_test,person_calendar_completion_test,field_routes_test`。
+- [ ] 5.6 跑第 5 组前端/后端契约测试和静态检查，确认目标页没有周/日视图或导航、没有复制第二套任务布局、没有前端分页自算/公司全局完成率、没有全局职位禁令、没有未审的 test-plan 变更；结果记录到现有日志。
 
 ## 6. 实现后验收
 

@@ -1,34 +1,68 @@
 # Test Plan
 
-> 规划状态：以下全部是待实现、待创建或待确认的测试映射，全部未执行。`[ ]` 只表示映射尚未确认，不代表失败或通过。当前分支没有 `feat-find-my-man` 的人员查找组件和日志月历，相关行按未来合流后的基线计划；本阶段不运行实现测试。
+> 规划状态：以下全部是待实现、待创建或待确认的测试映射，全部未执行。`[ ]` 只表示映射尚未确认，不代表失败或通过。`feat-find-my-man` 的人员查找与日志月历已通过正常 merge 进入基线；相关定位按当前工作树与已 sync 主 sidecar 记录，本阶段不运行实现测试。员工视图已按最新决定改为“月历 + 2×2 信息区”，旧周/日路径测试需改写，见对应段。
+>
+> 审计合同已按用户决策扩充为成功+失败、结构化详情、结果筛选、独立失败事务与最近 52 周操作结果热力图。现有 backend/admin 审计代码和测试仍是旧合同（只记成功、最小字段、失败不落库、页面不展开详情、无墙）；审计段中保留的真实旧测试名只表示“待改写/待扩展”，新增测试名标 `[ ]` 并注明待新增。`[X]` 不是执行，`[ ]` 也不是失败。
 
 ## backend--admin-audit-log
 
-### Requirement: 系统日志只记录已提交的系统业务写入
+> 审计合同已扩充为成功+失败、结构化详情、结果筛选与独立失败事务。现有 `AuditTrailMysqlTest`/`AuditLogApiTest`/`AuditRedactionTest` 仍是旧合同（只记成功、最小字段、失败不落库、详情不展开）；下文中保留真实旧测试名只表示“待改写/待扩展”，不是已满足新合同。新增测试名标 `[ ]` 并注明待新增。
+
+### Requirement: 系统日志记录成功与失败的业务写入
 
 #### Scenario: 不同职位和入口的成功写入
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::actorSnapshotAndOccurredAtRemainHistorical
-- Assertion scope: 各入口写入只产生一条记录，操作者为真实认证身份；写入后修改操作者姓名/职位，旧审计仍保存旧快照；注入已知 UTC 毫秒时钟后，表中 occurred_at 与已知时刻一致。
+- Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；新增断言 success=true 且 details 为可用详情。
+- Coverage note: 现有测试只覆盖旧成功最小字段，需扩展 success/details 断言，不能直接当作新合同通过。
+
+#### Scenario: 已认证失败写入产生失败记录
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::permissionValidationConflictAndServerFailuresAppendAfterRollback
+- Assertion scope: 已认证用户触发 403/400/409/500 时，原业务不提交，失败审计在原事务回滚后以独立事务追加一条 success=false，带稳定错误族/原因与可用详情；原 HTTP 状态不变。
+- Coverage note: 待新增。现有 `AuditTrailMysqlTest::validationAndBusiness500FailuresDoNotAppend` 是旧合同，断言失败不落库，必须改写为失败落库断言，不能继续作为新合同覆盖。
 
 #### Scenario: 读取不产生系统日志
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::readsDoNotAppend
 - Assertion scope: 读取任务、日志、标签、评论、人员、审计、系统信息后表行数不变。
 
-#### Scenario: 登录、失败与自动 AI 不产生系统日志
+#### Scenario: 登录、未认证与自动 AI 不产生系统日志
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::loginFailureAndAiRetryDoNotAppend
-  - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::validationAndBusiness500FailuresDoNotAppend
-- Assertion scope: 登录/登出、403/409、400 校验失败、业务写入 500 失败、AI 生成/重试均不新增审计；400/500 业务失败不产生记录，区别于“审计追加失败导致业务回滚”。
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::unauthenticatedRequestsDoNotForgeActor
+- Assertion scope: 登录/登出、未认证请求、AI 生成/重试不新增审计，也不伪造系统用户；登录失败不产生业务写失败记录。
+- Coverage note: 旧测试的登录/AI 部分仍可复用；`validationAndBusiness500FailuresDoNotAppend` 已被新失败合同取代。
 
-### Requirement: 系统日志与业务变更同一事务且只追加
+#### Scenario: 创建失败不伪造目标 id
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failedCreateUsesNullTargetIdWithoutFabrication
+- Assertion scope: 创建类写入在生成 id 前失败时 target_id 为 NULL，不写 0/负数；成功创建带真实新 id。
+- Coverage note: 待新增；旧 `AuditAction.targetRequired` 只覆盖成功路径，需要为失败创建允许空目标 id。
+
+### Requirement: 成功同事务、失败回滚后独立事务
 
 #### Scenario: 审计写入失败
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditAtomicityMysqlTest.java::auditFailureRollsBackBusinessChange
-- Assertion scope: 强制审计追加抛错时业务写入回滚并返回失败，库中无业务变更和审计记录。
+- Assertion scope: 强制成功审计追加抛错时业务写入回滚并返回内部失败，库中无业务变更和成功审计。
+
+#### Scenario: 失败记录独立事务
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureAuditUsesIndependentTransactionAfterRollback
+- Assertion scope: 原业务事务回滚完成后才写失败审计，使用独立事务；失败审计失败时业务仍保持回滚，不出现同一事务内写失败记录。
+- Coverage note: 待新增；现有 `AuditAtomicityMysqlTest` 只覆盖成功审计失败回滚，不覆盖失败路径的事务顺序。
+
+#### Scenario: 失败审计不可用不覆盖原错误
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureAuditFailurePreservesOriginalHttpError
+- Assertion scope: 失败审计自身抛错时客户端仍收到原 400/403/409/500，不收到审计错误或成功；不新增成功记录。
+
+#### Scenario: 一次请求一个终态
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::oneRequestHasSingleTerminalAudit
+- Assertion scope: 复合写入/嵌套服务只追加一条与最终结果一致的审计，不重复写成功和失败。
 
 #### Scenario: 审计不可编辑
 - Test/check:
@@ -40,29 +74,50 @@
 #### Scenario: 个人与组织写入
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::profileOrganizationGoalActionsUseFixedCodes
-- Assertion scope: 个人资料/本人密码、人员生命周期、部门/团队、部门成员/团队成员、目标与目标首页写入各一条固定动作；成员动作目标组织 + 关联用户。
+- Assertion scope: 个人资料/本人密码、人员生命周期、部门/团队、部门成员/团队成员、目标与目标首页写入各一条固定动作；成员动作目标组织 + 关联用户；新增断言白名单详情与失败动作。
+- Coverage note: 现有测试只覆盖动作/目标，需补详情与失败覆盖。
 
 #### Scenario: 任务与个人偏好写入
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::taskAndPersonalPreferenceActions
-- Assertion scope: 任务创建/编辑/逻辑删除/审核/重提/终止/关联人替换及个人十大顺序各记录固定动作，目标为任务或用户，不保存任务正文/名单。
+- Assertion scope: 任务创建/编辑/逻辑删除/审核/重提/终止/关联人替换及个人十大顺序各记录固定动作，目标为任务或用户；详情只含有界标题/状态/计数/摘要，不保存完整名单或正文。
+- Coverage note: 现有测试未检查详情白名单与失败路径。
 
 #### Scenario: 日志写入
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::journalActionsUseCreateUpdateBackfill
-- Assertion scope: 今天新建→JOURNAL_CREATE，今天更新→JOURNAL_UPDATE，D-1/D-2 补写→JOURNAL_BACKFILL，目标为日志 id；初始标签不额外拆事件。
+- Assertion scope: 今天新建→JOURNAL_CREATE，今天更新→JOURNAL_UPDATE，D-1/D-2 补写→JOURNAL_BACKFILL，目标为日志 id；详情带业务日与有界内容摘要；初始标签不额外拆事件。
 
 #### Scenario: 标签与评论写入
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::tagAndCommentActionsUseRelatedTargets
-- Assertion scope: 标签 CRUD、标签关系增删、评论发表/删除各有固定动作；关系事件带关联标签，评论事件带所属任务/日志，不保存名称或正文。
+- Assertion scope: 标签 CRUD、标签关系增删、评论发表/删除各有固定动作；关系事件带关联标签，评论事件带所属任务/日志；详情只保存有界名称/摘要，不保存完整正文。
+
+#### Scenario: 权限拒绝、校验、冲突与服务错误均产生失败动作
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureActionsUseStableCodesAcrossFamilies
+- Assertion scope: 人员/组织/目标/任务/日志/标签/评论各动作族分别触发 403/400/409/500，均按固定动作码追加失败记录，错误族稳定，不写成功记录。
+- Coverage note: 待新增；现有 `AuditTrailMysqlTest::validationAndBusiness500FailuresDoNotAppend` 是旧合同，必须替换。
 
 ### Requirement: 系统日志查询仅管理员可读并稳定分页
 
 #### Scenario: 管理员按条件查询
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::filtersAndPaginationUseSameSet
-- Assertion scope: 日期、操作者关键词、动作、目标类型 AND 生效；items/total/last 同源，稳定排序无重漏。
+- Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情。
+- Coverage note: 现有测试需扩展 `success` 过滤与 id/success/details 响应断言。
+
+#### Scenario: 按结果筛选
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::successFilterSeparatesSucceededAndFailed
+- Assertion scope: `success` 缺省返回全部，true 只返回成功，false 只返回失败；不出现重复 onlyFailed 语义。
+- Coverage note: 待新增。
+
+#### Scenario: 响应包含稳定记录 id 与结果
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndDetails
+- Assertion scope: 每条带稳定非空 id；成功记录 success=true、失败字段为空；失败记录 success=false、errorCode/errorReason 非空；details 为结构化列表，detailsTruncated 明确。
+- Coverage note: 待新增；旧 `responseFieldsAreMinimalAllowlistWithRelated` 只断言旧最小字段。
 
 #### Scenario: 非管理员查询
 - Test/check:
@@ -79,22 +134,80 @@
   - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::defaultRangeIsCurrentAndPreviousSixBusinessDays
 - Assertion scope: 未传日期时覆盖当前业务日及此前六个业务日，边界按业务时区换算。
 
-### Requirement: 系统日志内容保持最小化
+### Requirement: 系统日志内容包含结构化详情且保持安全
 
 #### Scenario: 查询响应字段
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseFieldsAreMinimalAllowlistWithRelated
-- Assertion scope: 只返回时刻、actor id/姓名/职位、动作、目标类型/id、按需关联类型/id；无正文、名称或元数据。
+- Assertion scope: 返回 id、时刻、actor id/姓名/职位、动作、目标类型/id、按需关联、success、失败时 errorCode/errorReason、details/detailsTruncated；不含被禁止字段。
+- Coverage note: 现有测试只断言旧最小字段，需扩展新字段与详情断言。
 
-#### Scenario: 不保存原始载荷
+#### Scenario: 结构化详情包含有意义的改动内容
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditDetailsMysqlTest.java::perActionDetailsIncludeChangedFieldsWithoutBeforeAfter
+- Assertion scope: 任务更新/人员资料更新/日志补写等代表动作的 details 含目标、修改字段或新值/内容摘要，不是仅动作+目标 id；不出现 before/after 或字段前后差异。
+- Coverage note: 待新增；现有 `AuditTrailMysqlTest` 只检查动作/目标，不检查详情内容。
+
+#### Scenario: 详情截断
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditDetailsTest.java::capsAndTruncationMarkers
+- Assertion scope: 超过条目数/单值/体积上限时按上限截断并标记 truncated，保留明确提示；不静默丢弃，不保存完整长正文。
+- Coverage note: 待新增；需要集中详情构造器与 guard 的单元测试。
+
+#### Scenario: 不保存原始载荷与敏感字段
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
-- Assertion scope: 密码/初始密码/token/身份证号/电话/日志任务评论标签正文/请求体/前后值/堆栈均不进入表和查询响应。
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::detailsOmitSecretsAndRawPayload
+- Assertion scope: 密码/初始密码/token/会话凭据/身份证号/电话/日志评论全文/原始请求响应/前后差异/堆栈均不进入表、详情或查询响应；白名单短字段可保留。
+- Coverage note: 旧测试可能把“无 detail/无展开”当作安全断言，需改写为“有白名单详情但无敏感字段/原始载荷”。
+
+#### Scenario: 失败原因安全
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureReasonsAreStableAndSafe
+- Assertion scope: 403/400/409/500 的 errorCode/errorReason 使用稳定安全码与文案，不含 SQL、堆栈、凭据或内部异常原文。
+- Coverage note: 待新增；旧测试只检查“失败不落库”。
 
 #### Scenario: 运维输出不替代审计
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::auditReadDoesNotUseStdout
 - Assertion scope: 查询只读审计表，stdout 内容变化不影响查询结果或行数。
+
+### Requirement: 系统日志提供最近52周按业务日聚合统计
+
+#### Scenario: 最近52周窗口含本周
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::windowIs52WeeksMondayToSundayIncludingCurrentWeek
+- Assertion scope: 业务日 2026-10-28 时 windowStart=2025-11-03、windowEnd=2026-11-01、days=364；含本周，未来日期 future=true 且计数 0。
+
+#### Scenario: 按业务日聚合跨UTC日界
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::bucketsByBusinessDateAcrossUtcMidnight
+- Assertion scope: occurred_at 2026-08-16T16:30:00Z 在 +08:00 归入 8/17 桶；成功/失败分别计数，不按 UTC 日分桶。
+
+#### Scenario: 空日归零且总量同源
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::zeroFillsAllDaysAndTotalsEqualDailySums
+- Assertion scope: days 364 条升序，空日 success/failed/total=0；total/succeeded/failed 等于 days 求和，不另做总数查询。
+
+#### Scenario: 窗口边界半开
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditStatsMysqlTest.java::windowBoundaryUsesBusinessTimeInclusiveExclusive
+- Assertion scope: windowStart 00:00 计入、windowEnd+1 00:00 不计入；窗口外记录不进入 days/total。
+
+#### Scenario: 列表筛选不改变统计范围
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditStatsApiTest.java::statsIgnoresListFiltersAndPage
+- Assertion scope: 列表日期/操作者/动作/目标/结果/页码/页大小不改变 stats 固定 52 周窗口；墙总量与列表筛选总数分别返回/标注。
+
+#### Scenario: 非管理员查询统计
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::statsRequiresAdminAndHidesTotals
+- Assertion scope: 创始/部门老总/团队长/员工 403，不返回 days、total 或任何统计。
+
+#### Scenario: 统计查询失败不冒充空
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/AuditStatsApiTest.java::statsFailureIsNotZeroFilled
+- Assertion scope: 聚合/查询失败返回稳定内部失败，不返回全零 200；不读 stdout，不把失败伪装成空墙。
 
 ## backend--journal
 
@@ -342,7 +455,48 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetPersonApiTest.java::missingOrDisabledTargetIsNotFound
 - Assertion scope: 不存在或非在职 404，不返回空集合冒充成功。
 
+### Requirement: 目标员工月概览与任务计数
+
+#### Scenario: 上级读取目标概览
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::supervisorReadsOverviewCountsAndAllowedProfileFields
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewMysqlTest.java::countsTargetEffectiveAssociationsWithinViewerScopeAndMonth
+- Assertion scope: 200 返回姓名/电话/邮箱、month、completed/executable/applicable；计数只来自目标有效关联且查看者可见、截止日在该月的任务；不返回 ratePercent。
+- Coverage note: 待新增；现有 TaskTargetPerson 测试只覆盖任务列表，不覆盖概览计数。
+
+#### Scenario: 目标不存在或停用
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::missingOrDisabledTargetIsNotFound
+- Assertion scope: 404，不返回资料或计数。
+
+#### Scenario: 无权查看目标
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::unauthorizedTargetIsForbidden
+- Assertion scope: `canViewPersonCalendar` 不通过时 403；人员目录/资料可见不替代授权。
+
+#### Scenario: 非法月份
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::invalidMonthIsValidationFailed
+- Assertion scope: 非 `YYYY-MM` 返回 `VALIDATION_FAILED`，不读取统计。
+
+#### Scenario: 计数口径与目标关联
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewMysqlTest.java::countsOnlyTargetEffectiveAssociationsWithinViewerScope
+- Assertion scope: 同月已关闭/进行中/待审核/已驳回/仅他人关联夹具；completed 只计已关闭，executable 只计进行中+已关闭，待审核/已驳回/未关联目标不进入。
+
+#### Scenario: 零分母与最小响应
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::zeroDenominatorAndNoRatePercent
+- Assertion scope: completed=0、executable=0、applicable=false；不返回 0% 或 ratePercent。
+
+#### Scenario: 响应字段最小化
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::responseOnlyAllowedFieldsNoIdCardBirthdayMbti
+- Assertion scope: 响应只有姓名/电话/邮箱、month、completed/executable/applicable；不含身份证号/生日/MBTI/其他资料/ratePercent。
+
 ## frontend--admin-operation-audit
+
+> 现有 `admin_audit_*` 测试是旧合同（无结果/详情/页大小；redaction 测试还禁止展开）。下文中保留真实旧测试名只表示“待改写/待扩展”，不是已满足新合同；新增测试名标 `[ ]` 并注明待新增。
 
 ### Requirement: 管理端提供只读系统日志入口
 
@@ -351,6 +505,7 @@
   - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::adminRouteShowsSystemLogListNotRuntimeFacts
   - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsSystemLogAndSystemInfo
 - Assertion scope: `/audit` 显示“系统日志”和筛选/列表，不含平台/构建/渲染器；系统分组同时有系统信息与系统日志。
+- Coverage note: 入口/导航断言可复用；页面新增结果/详情/页大小后需扩展，不改变只读/拒绝语义。
 
 #### Scenario: 非管理员被拒绝
 - Test/check:
@@ -360,7 +515,13 @@
 #### Scenario: 页面只读
 - Test/check:
   - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::systemLogPageHasNoEditDeleteClearOrExportActions
-- Assertion scope: 页面无编辑、删除、清空、导出动作，数据不能客户端改写。
+- Assertion scope: 页面无编辑、删除、清空、导出动作，数据不能客户端改写；展开/复制是只读，不是写入动作。
+
+#### Scenario: 仅 Web 管理端提供入口
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsSystemLogAndSystemInfo
+- Assertion scope: Web 管理端仅在管理员导航出现“系统日志”；APP 不新增审计页面/入口，员工端原日历与日志补写入口不变。
+- Coverage note: 现有 admin 导航测试只覆盖 Web 管理端入口；APP 入口缺失是客户端范围约束，不新增 APP 测试，也不改员工端业务。
 
 ### Requirement: 系统日志筛选与分页使用服务端结果
 
@@ -368,6 +529,7 @@
 - Test/check:
   - [ ] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::applyFiltersThenPageKeepsConditions
 - Assertion scope: 应用后第一页读取，翻页携带同条件，按服务端顺序展示，不重复页。
+- Coverage note: 现有测试未含结果筛选；需扩展 `success` 条件与页大小保持断言。
 
 #### Scenario: 非法日期区间
 - Test/check:
@@ -377,7 +539,27 @@
 #### Scenario: 重置筛选
 - Test/check:
   - [ ] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::resetRestoresSevenDaysAndAllFilters
-- Assertion scope: 恢复最近七个业务日、空关键词、全部动作/目标，从第一页读取。
+- Assertion scope: 恢复最近七个业务日、空关键词、全部动作/目标/结果，从第一页读取。
+- Coverage note: 需增加“重置不改变当前页大小”断言。
+
+#### Scenario: 按结果筛选
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::resultFilterMapsToOptionalSuccessAndResetsPage
+- Assertion scope: 全部省略 `success`，成功发送 `success=true`，失败发送 `success=false`；应用结果筛选回第一页并保留其他条件。
+- Coverage note: 待新增；不得增加重复 onlyFailed 参数/控件。
+
+#### Scenario: 切换每页条数
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::pageSizeChangeKeepsFiltersAndRequestsFirstPage
+  - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::pageSizeSelectorOffers20_50_100
+- Assertion scope: 切换 20/50/100 时保留筛选、请求 `page=0`、新 size 生效，后续翻页沿用，末页仍由服务端 `last` 判定。
+- Coverage note: 待新增；现有 `pageSize` 是构造期固定值，需要提升为可变查询状态。
+
+#### Scenario: 紧凑筛选保留应用语义
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::compactFiltersKeepExplicitApply
+- Assertion scope: 宽屏筛选压缩为单行/自然换行，仍保留“应用筛选/重置”，不变成选择即查；窄屏不裁掉筛选字段。
+- Coverage note: 待新增布局断言；不需要新查询语义。
 
 ### Requirement: 系统日志页面呈现真实加载空态与失败态
 
@@ -394,24 +576,116 @@
 #### Scenario: 快速切换筛选
 - Test/check:
   - [ ] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::staleResponseCannotOverwriteCurrentFilter
-- Assertion scope: 旧响应不覆盖当前筛选、分页位置和结果。
+- Assertion scope: 旧响应不覆盖当前筛选、分页位置和结果；结果/页大小切换沿用同一 generation 保护。
 
-### Requirement: 系统日志列表仅显示最小安全字段
+### Requirement: 系统日志列表显示结果并提供安全详情
 
 #### Scenario: 展示一条密码重置日志
 - Test/check:
   - [ ] pandora_actions/test/admin/audit/admin_audit_redaction_test.dart::passwordResetRowShowsNoSecret
-- Assertion scope: 只显示操作者、USER_PASSWORD_RESET、目标人员 id、时刻；无新密码/提示/凭据。
+- Assertion scope: 只显示操作者、USER_PASSWORD_RESET、目标人员 id、结果与时刻；详情只显示 credentialReset 等安全布尔，无新密码/提示/凭据。
+- Coverage note: 现有测试需扩展详情安全断言。
 
 #### Scenario: 展示关联目标
 - Test/check:
   - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::relatedTypeAndIdAreRenderedForMembershipTagAndComment
-- Assertion scope: 部门/团队成员、标签关系、评论记录分别显示 related_type/related_id；不显示成员姓名、标签名或评论正文。
+- Assertion scope: 部门/团队成员、标签关系、评论记录分别显示 related_type/related_id；详情可有界显示白名单标签名/摘要，但不内联成员 PII 或评论全文。
+
+#### Scenario: 失败记录显示结果与原因
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::failureRowShowsSafeCodeAndReason
+- Assertion scope: 列表显示失败结果；展开详情显示稳定 errorCode/安全 errorReason 与可用详情，不显示 SQL/堆栈/内部异常原文。
+- Coverage note: 待新增；旧页面测试只覆盖成功记录。
+
+#### Scenario: 动作图标与结果列保留文字语义
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::resultColumnAndActionIconKeepTextSemantics
+- Assertion scope: 成功/失败结果列可见；动作有图标/语义色但文字名称仍存在，颜色不是唯一语义。
+- Coverage note: 待新增；动作图标/结果列是呈现层，不新增权限或查询参数。
+
+#### Scenario: 展开安全详情
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::expandedDetailShowsStructuredFieldsWithoutDiffOrRaw
+- Assertion scope: 展开显示操作者快照、动作、目标/关联、业务时间与 UTC 毫秒、结果、白名单详情（修改字段/新值/内容摘要）；不出现 before/after、原始请求/响应或完整长正文。
+- Coverage note: 待新增；旧 `listAndExpandSurfacesHaveNoSensitiveFields` 断言“无展开入口”，是旧合同，必须改写。
+
+#### Scenario: 复制脱敏记录
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::copyProducesRedactedStructuredText
+- Assertion scope: 复制得到脱敏后的结构化文本，含字段名与安全值；不含原始 JSON/请求/响应、密码/token/证件/电话或完整长正文。
+- Coverage note: 待新增；不得复制 raw body 或前后差异。
 
 #### Scenario: 列表无敏感载荷
 - Test/check:
   - [ ] pandora_actions/test/admin/audit/admin_audit_redaction_test.dart::listAndExpandSurfacesHaveNoSensitiveFields
-- Assertion scope: 列表/展开无正文、身份证、电话、请求体、差异、自由文本元数据。
+- Assertion scope: 列表与展开详情无密码、token、证件、电话、原始请求/响应、前后差异、完整长正文或自由文本载荷；结构化详情只显示白名单字段与截断提示。
+- Coverage note: 旧测试把“无展开”当安全断言，需改为“允许展开但展开后仍无敏感字段/原始载荷”。
+
+#### Scenario: 详情截断提示
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::truncationMarkerIsVisible
+- Assertion scope: 服务端 `detailsTruncated`/entry `truncated` 为真时页面显示明确截断提示，不把截断内容伪装成完整记录。
+- Coverage note: 待新增。
+
+### Requirement: 系统日志页面提供最近52周操作结果热力图
+
+#### Scenario: 52周网格与标签
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::renders52WeeksWithMonthAndWeekdayLabels
+- Assertion scope: 52 列×7 行、周一开始含本周；月份标签与周一/三/五标签存在；未来日期不渲染格子。
+
+#### Scenario: 颜色分级与空/失败/混合
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::mapsSuccessFailureEmptyAndMixedCellStyles
+- Assertion scope: 空日 #f0f0f0；成功绿四级、失败红四级；同日成功+失败为红/绿斜线；级别按当日计数/最大值分四档；失败/空日不显示绿色。
+
+#### Scenario: tooltip 与读屏语义
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::tooltipAndSemanticsExposeCounts
+- Assertion scope: tooltip/读屏包含业务日期、成功数、失败数、总数、状态；图例为无操作/成功/失败/好坏参半；不出现“服务器存活/运行状态”措辞。
+
+#### Scenario: 宽屏布局与窄 Web 滚动
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::wideLayoutKeepsWallAndSummarySideBySide
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::narrowWebScrollsWallWithoutShrinkingCells
+- Assertion scope: 宽屏墙与汇总并排；窄 Web 墙横向滚动，格子尺寸不压缩/不换行，图例仍可读。
+
+#### Scenario: 汇总与列表总数分开
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::wallTotalsAre52WeekAndSeparateFromListTotal
+- Assertion scope: 墙汇总标注最近52周总操作/成功/失败；列表总数标注当前筛选范围；墙不随列表筛选/分页改变。
+
+#### Scenario: 日格不联动列表
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::dayCellDoesNotChangeListFilters
+- Assertion scope: 点击日格不改变列表筛选/页码、不导航；日格仅展示与 tooltip/读屏。
+
+### Requirement: 热力图加载、失败与权限状态
+
+#### Scenario: 加载中不显示绿墙
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::loadingUsesNeutralSkeletonNotGreenWall
+- Assertion scope: 统计加载显示中性骨架/占位，不显示绿/红日格或旧墙。
+
+#### Scenario: 全零空统计
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::zeroWindowShowsGrayWallAndZeroTotals
+- Assertion scope: 52 周全零显示全灰墙与 0 汇总，不显示错误/无权限，不伪造绿色格。
+
+#### Scenario: 统计失败可重试不静默绿墙
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::statsFailureShowsRetryAndNoWall
+- Assertion scope: 统计超时/500 显示可重试错误，不显示绿墙/旧墙；列表已加载结果不被清空或伪造。
+
+#### Scenario: 统计403无权限
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::statsForbiddenDeniesPageAndClearsWall
+- Assertion scope: stats 403 进入无权限态并清空旧墙/旧总数；不显示空墙或绿墙。
+
+#### Scenario: 统计与列表独立状态
+- Test/check:
+  - [ ] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::statsFailureKeepsListStateAndViceVersa
+- Assertion scope: 列表成功/统计失败、统计成功/列表失败分别如实呈现；统计失败不改列表，列表失败不伪造统计；APP 不新增审计入口。
 
 ## frontend--field-home
 
@@ -693,7 +967,9 @@
 
 ## frontend--field-person-calendar
 
-### Requirement: 目标员工视图的入口与最小人员契约
+> 本段已按最新员工视图决定改写：目标页只保留月历 + 2×2 信息区，不提供周/日视图或导航。现有 `person_calendar_*` 测试中依赖周/日路径或旧“只读摘要/不请求人员详情”的用例需改写或替换；旧 locator 只作为待改写记录保留，不是新合同覆盖。
+
+### Requirement: 目标员工视图的入口与人员契约
 
 #### Scenario: 从人员行进入目标视图
 - Test/check:
@@ -710,41 +986,94 @@
   - [ ] pandora_actions/test/field/person_calendar/field_routes_test.dart::targetViewIsRootOverlayNotSixthTab
 - Assertion scope: 底部仍五入口；目标路由在根覆盖层，返回不切栏。
 
-### Requirement: 目标身份摘要与月份由服务端授权
+### Requirement: 目标资料、2×2 信息区与数据授权
 
 #### Scenario: 有权查看下属
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::authorizedTargetShowsCallbackSummaryMarkersAndTasks
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::authorizedTargetShowsOverviewNamePhoneEmailAndCompletion
   - [ ] pandora_actions/test/api_field/journal_api_test.dart::targetMonthUsesCreatorIdAndPropagates403
   - [ ] pandora_actions/test/api_field/calendar_api_test.dart::targetTasksUseAssociatedUserIdAndPropagate403
-- Assertion scope: 页面用回调姓名/职位，不请求完整人员详情；数据层实际发送 target creatorId/associatedUserId，失败原样传递。
+- Assertion scope: 概览返回并显示姓名/电话/邮箱与所选月完成率；月历 marker/任务条按目标数据呈现；数据层实际发送 target creatorId/associatedUserId/month，失败原样传递；不请求身份证号/生日/MBTI。
+- Coverage note: 旧 `authorizedTargetShowsCallbackSummaryMarkersAndTasks` 只断言回调摘要，需改写为 2×2/概览；旧“不请求完整人员详情”的断言不再适用。
 
 #### Scenario: 只有人员目录可见
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::directoryVisibilityAloneYieldsFullPageDenied
-- Assertion scope: 日志/任务均无权时整页无权限，不显示 marker、任务名、条数或部分数据。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::profileVisibilityAloneDoesNotAuthorizeOverviewOrTargetData
+- Assertion scope: 资料/人员目录可见但目标日志/任务/完成率无权时整页无权限，不显示 marker、任务名、2×2、条数或部分数据。
 
 #### Scenario: 日志成功而任务被拒
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::log200Task403DiscardsLogMarkers
-- Assertion scope: 日志 200、任务 403 时整页无权限，已取得的日志日期标记全部丢弃，不保留任务区/计数。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::overview200Task403DiscardsOverviewProfile
+- Assertion scope: 日志 200、概览 200（含姓名/电话/邮箱夹具）、任务 403 时整页无权限；日志日期标记与概览资料全部丢弃，不保留任务区/信息区/计数。
+- Coverage note: 旧测试只丢弃 markers，需补“概览资料也丢弃”的显式夹具。
 
 #### Scenario: 任务成功而日志被拒
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::task200Log403DiscardsTasksAndPlusN
-- Assertion scope: 任务 200、日志 403 时整页无权限，任务条、日期和 `+n` 全部丢弃。
+- Assertion scope: 任务 200、日志 403 时整页无权限，任务条、日期、`+n` 与概览资料全部丢弃。
 
 #### Scenario: 深链没有姓名摘要
 - Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::deeplinkNeutralHeaderWithoutUserDetailRequest
-- Assertion scope: 无 LookupPerson 时页眉中性“员工视图”，不调用完整人员详情，仍按 id 读月数据。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::deeplinkLoadsOverviewNamePhoneEmailWithoutIdCardBirthday
+- Assertion scope: 无 LookupPerson 时仍通过目标概览读取姓名/电话/邮箱并显示 2×2；不读取身份证号/生日/MBTI，月数据/完成率仍按 id 与目标授权读取。
+- Coverage note: 旧 `deeplinkNeutralHeaderWithoutUserDetailRequest` 断言“不请求人员详情”，与最新允许姓名/电话/邮箱冲突，必须改写。
+
+#### Scenario: 资料字段缺失
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::nullProfileFieldsShowDashWithoutWideningAuth
+- Assertion scope: 概览返回空姓名/电话/邮箱时对应 2×2 项显示 `—`，不伪造；目标授权不放宽，其他允许字段与完成率照常。
+
+#### Scenario: 2×2 信息区
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::overviewGridShowsFourLabeledValues
+- Assertion scope: 月历下方固定姓名/电话/邮箱/所选月完成率四格，各有稳定标签与值；无身份证号/生日/MBTI。
 
 #### Scenario: 会话切换
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_flow_test.dart::sessionChangeClosesAndClearsTargetData
-- Assertion scope: 退出/失效/换账号关闭页面，目标摘要、markers、任务、错误清空，新账号不复用缓存。
+- Assertion scope: 退出/失效/换账号关闭页面，概览资料、markers、任务、完成率、错误清空，新账号不复用缓存。
 
-### Requirement: 日号日志标记可打开既有全文并按原资格
+### Requirement: 目标月完成率与 AI 分析同源
+
+#### Scenario: 完成率按所选月
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::completionRateUsesSelectedMonthOverviewCounts
+- Assertion scope: 目标页用概览的 completed/executable 按共享整数规则显示，月份与月历可见月一致；不混入其他月份，不使用 ratePercent。
+
+#### Scenario: 缺值如实
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::zeroDenominatorShowsNoStatableTasksNotZeroPercent
+- Assertion scope: 概览 applicable=false、completed=0、executable=0；页面显示“暂无可统计任务”，不显示 0%，不使用 ratePercent。
+
+#### Scenario: 切换月份
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::staleMonthResponseCannotOverwriteCurrentMonth
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::monthSwitchRequestsOverviewCountsAndDropsStale
+- Assertion scope: 切月请求新概览计数；旧月份响应后到不覆盖当前月份完成率、marker 或任务条。
+
+#### Scenario: 不用公司全局或本地分页
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::doesNotCallCompanyCompletionRateOrComputeFromPaginatedTasks
+  - [ ] pandora_actions/test/api_field/person_calendar_overview_api_test.dart::overviewUsesTargetMonthCountsNotCompanyRateOrRatePercent
+- Assertion scope: 页面只调用目标概览/计数；不调用公司全局 `completion-rate`，不遍历分页任务计算分子/分母，不使用服务端 ratePercent。
+
+#### Scenario: 三分之一与三分之二显示一致
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::aiAndTargetShow33And67ForSameFixture
+  - [ ] pandora_actions/test/field/ai/ai_objective_stats_test.dart::oneThirdRoundsTo33AndTwoThirdsTo67
+  - [ ] pandora_actions/test/field/ai/completion_percent_test.dart::sharedIntegerRuleRoundsToNearestInt
+- Assertion scope: 同一夹具下 completed/executable 为 1/3 与 2/3，AI 与目标 2×2 都显示 33% 与 67%，不显示 33.3%/66.7%；两页调用同一 completionPercent 整数函数。
+
+#### Scenario: 与 AI 分析同源
+- Test/check:
+  - [ ] pandora_actions/test/field/ai/ai_objective_stats_test.dart::分子只计已关闭，分母为进行中 + 已关闭，待审核与已驳回不计入
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_completion_test.dart::targetCountsMatchAiFormula
+- Assertion scope: 同一任务夹具下，目标概览计数与 AI 本人任务统计使用相同截止月份、closed 分子、ongoing+closed 分母，pending/rejected 排除；测试比较计数与显示值。
+
+### Requirement: 共享日志 marker 与月历任务布局
 
 #### Scenario: 有日志的日期
 - Test/check:
@@ -759,81 +1088,97 @@
 #### Scenario: 今天无日志
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::todayWithoutLogHasBorderNoJournalAction
-- Assertion scope: 不填充、显示今天边框；日期格仍走原有周路径，无日志动作/语义。
+- Assertion scope: 不填充、显示今天边框；不出现日志动作，页面保持月历展示（不再进入周）。
 
 #### Scenario: 今天有日志
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::todayWithLogHasFillBorderAndTwoRealActions
-- Assertion scope: 同时显示填充与边框；日志数字动作与日期格周动作各自可访问，不互相顶替。
+- Assertion scope: 同时显示填充与边框；日志数字动作与月历展示各自有准确语义。
+
+#### Scenario: 选中不叠加内环
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::selectedMarkerHasNoInnerRingOrClipping
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::targetUsesSharedJournalDayMarkerWidget
+  - [ ] pandora_actions/test/field/journal/journal_day_marker_test.dart::markerOnlyDrawsFillAndTodayBorder
+- Assertion scope: 目标页用 `find.byType(JournalDayMarker)` 证明共用同一 widget；选中且同时有日志/今天时日号只显示浅绿填充/今天描边，无内环/缩放/第二圈；数字完整不截断，选中由日期格/读屏语义表达。
+- Coverage note: 待新增/改写；旧 marker 当前确有 `innerInset`/focus 内环，必须删除；目标与日志首页测试都要断言 `JournalDayMarker` 类型。
 
 #### Scenario: 无日志回调
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::missingJournalCallbackLeavesNoFakeButtonOrSemantics
-- Assertion scope: 无真实全文回调时不渲染可点击日志数字，不保留“查看日志”读屏承诺；任务/日期真实路径保留。
+- Assertion scope: 无真实全文回调时不渲染可点击日志数字，不保留“查看日志”读屏承诺；任务/月历真实路径保留。
 
 #### Scenario: 草稿不冒充日志
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::draftOrFailureDoesNotFillDay
 - Assertion scope: 仅有草稿或日志读取失败不显示已写 marker，也不把失败当未写成功。
 
-### Requirement: 目标视图复用现有月周日与任务布局
-
-#### Scenario: 月视图查看路径
+#### Scenario: 月历任务条
 - Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::monthDateTaskAndPlusNStillOpenWeek
-- Assertion scope: 日期格、任务条、`+n` 均进入所在周；日志数字独立动作按 marker 条处理。
-
-#### Scenario: 周与日查看路径
-- Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::weekDateOpensDayAndTaskOpensExistingDetail
-- Assertion scope: 周点日进入日；周/日点任务进入既有详情；目标 scope 任务集一致。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::crossDayBandsAndPlusNMatchOwnView
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::monthTaskBarOpensExistingDetail
+- Assertion scope: 月历保留本人任务颜色、跨天连续条、三行上限、排序与 `+n`；点击任务条直接进入既有详情，不进入周/日。
 
 #### Scenario: 目标员工的任务集合
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::targetOnlyActiveClosedAssignedAcrossLevels
-- Assertion scope: 待审核/已驳回/仅创建未关联不进入历/周/日；有效关联 IN_PROGRESS/CLOSED 进入。
-
-#### Scenario: 跨天与三行上限
-- Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::crossDayBandsAndPlusNMatchOwnView
-- Assertion scope: 连续跨天条、三行上限、`+n` 计数与本人视图同一布局/口径，不新增规则。
+- Assertion scope: 待审核/已驳回/仅创建未关联不进入月历；有效关联 IN_PROGRESS/CLOSED 进入。
+- Coverage note: 旧测试名含 `AcrossLevels`，需改写为月历-only；集合口径不变。
 
 #### Scenario: 业务时区边界
 - Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::businessWallClockDrivesDayWeekAndToday
-- Assertion scope: UTC 时刻按配置时区换算，日/周归属、跨日切分和今天标记不随设备本地时区改变。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::businessWallClockDrivesMonthAndToday
+- Assertion scope: UTC 时刻按配置时区换算，月归属、跨日切分和今天描边不随设备本地时区改变。
+- Coverage note: 旧 `businessWallClockDrivesDayWeekAndToday` 含周/日断言，需改写为月-only。
 
 #### Scenario: 任务详情权限不扩大
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::taskDetailUsesOriginalPermissionsOnly
-- Assertion scope: 打开详情走原任务权限，允许/拒绝与既有详情一致，未新增全局职位禁令；拒绝时显示既有权限态。
+- Assertion scope: 从任务条/`+n` 列表打开详情走原任务权限，允许/拒绝与既有详情一致，未新增全局职位禁令。
+
+#### Scenario: +n 简单任务列表
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::plusNOpensSimpleTaskListNotDayOrWeekView
+- Assertion scope: `+n` 打开该日简单任务列表，不显示日历日/周网格或周/日导航；列表项进入既有任务详情。
+
+#### Scenario: 不进入周日视图
+- Test/check:
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::dateCellDoesNotOpenWeekOrDay
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::targetMonthHasNoWeekOrDayControls
+- Assertion scope: 点击日期格停留月历；无周/日视图、层级切换、左右滑换层或周日导航控件。
+- Coverage note: 旧 `monthDateTaskAndPlusNStillOpenWeek`、`weekDateOpensDayAndTaskOpensExistingDetail` 断言周/日路径，已废弃，必须替换。
 
 ### Requirement: 本人视图不变而目标交互与状态如实呈现
 
 #### Scenario: 本人视图保持原样
 - Test/check:
-  - [ ] pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfViewKeepsButterTodayAndNoJournalDecorator
-- Assertion scope: 本人月视图 today 仍 butter，无日志 marker、无目标动作；月/周/日布局与原查看路径不变。
+  - [ ] pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfMonthViewKeepsButterTodayAndNoJournalDecorator
+  - [ ] pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfWeekViewRemainsReachable
+  - [ ] pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfDayViewRemainsReachable
+- Assertion scope: 月视图今天仍 butter、无日志 marker/目标 2×2；周视图与日视图仍可进入且保持原布局/交互，三条测试分别覆盖三种层级。
+- Coverage note: 旧 `selfViewKeepsButterTodayAndNoJournalDecorator` 单测未证明月/周/日三层，需拆分或扩展后再复用。
 
 #### Scenario: 目标视图的浏览上下文
 - Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::targetContextPersistsAcrossMonthWeekDayAndBack
-- Assertion scope: 切月/周/日目标人不变，任务查询带当前目标/范围；返回月保留所选日期并显示可辨认选中视觉；“回到本月”仅在非当前月出现，当前月不占位。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::targetContextPersistsAcrossMonthAndBack
+- Assertion scope: 切月目标人不变，任务/完成率使用当前月份；无周/日层级/切换控件；从任务详情返回保留当前月。
+- Coverage note: 旧 `targetContextPersistsAcrossMonthWeekDayAndBack` 含周/日路径，必须改写为月-only。
 
 #### Scenario: 空月份
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::emptyMonthKeepsFullGridWithoutFakeData
-- Assertion scope: 月历完整，无假 marker/任务条，无空态破坏网格。
+- Assertion scope: 月历完整，无假 marker/任务条；2×2 资料仍可用，完成率“暂无可统计任务”。
 
 #### Scenario: 读取失败
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::logOrTaskFailureOrTargetValidationFailureShowsWholePageRetry
-- Assertion scope: 日志/任务失败或目标校验失败显示整页可重试失败，不保留旧月份部分数据；重试使用当前人员/月份。
+  - [ ] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::overviewFailureShowsWholePageRetryNotDashOnly
+- Assertion scope: 日志/任务/概览失败或目标校验失败显示整页可重试失败/无权限，不保留旧月份部分数据；重试使用当前人员/月份。
 
 #### Scenario: 快速切换月份
 - Test/check:
   - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::staleMonthResponseCannotOverwriteCurrentMonth
-- Assertion scope: 旧请求后到不覆盖当前月份的 marker/任务条/选中状态。
+- Assertion scope: 旧请求后到不覆盖当前月份的 marker/任务条/完成率/选中状态。
 
 ## frontend--people-lookup
 

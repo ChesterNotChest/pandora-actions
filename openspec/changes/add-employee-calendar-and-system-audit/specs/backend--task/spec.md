@@ -41,3 +41,34 @@
 #### Scenario: 目标不存在或停用
 - **WHEN** `associatedUserId` 指向不存在或非在职用户
 - **THEN** 返回 `NOT_FOUND`，不返回任务集合
+
+### Requirement: 目标员工月概览与任务计数
+服务端 SHALL 提供 `GET /api/people/{personId}/calendar-overview?month=YYYY-MM`，仅用于目标员工月概览。接口 SHALL 以 `canViewPersonCalendar` 校验查看者与目标人员；目标不存在/停用返回 `NOT_FOUND`，无权返回 `FORBIDDEN`，未认证 401。`month` 必须为合法 `YYYY-MM`，缺省当前业务月。响应 SHALL 只包含 `userId`、姓名、电话、邮箱、`month`、`completed`、`executable`、`applicable`；不得返回身份证号、生日、MBTI、`ratePercent` 或其他资料。计数 SHALL 以截止时间落在该业务月、目标人员有效关联且查看者本来可见的任务为集合：`completed` 为已关闭，`executable` 为进行中+已关闭，待审核/已驳回排除；`applicable=executable>0`。SHALL NOT 使用公司全局 completion-rate，SHALL NOT 在服务端计算/舍入百分比。
+
+#### Scenario: 上级读取目标概览
+- **WHEN** 有权查看目标员工的下属读取某月的 calendar-overview
+- **THEN** 返回姓名/电话/邮箱、月份和 completed/executable/applicable 计数；计数只来自目标有效关联且查看者可见的任务，不返回 ratePercent
+
+#### Scenario: 目标不存在或停用
+- **WHEN** calendar-overview 的 personId 指向不存在或非在职用户
+- **THEN** 返回 `NOT_FOUND`，不返回资料或计数
+
+#### Scenario: 无权查看目标
+- **WHEN** 查看者不能通过 `canViewPersonCalendar` 授权目标人员
+- **THEN** 返回 `FORBIDDEN`，不返回资料或计数；人员目录/资料可见不能替代该授权
+
+#### Scenario: 非法月份
+- **WHEN** month 不是合法 `YYYY-MM`
+- **THEN** 返回 `VALIDATION_FAILED`，不读取统计
+
+#### Scenario: 计数口径与目标关联
+- **WHEN** 目标人员同月存在有效关联的已关闭、进行中、待审核、已驳回任务，以及仅他人关联的任务
+- **THEN** completed 只计已关闭；executable 只计进行中+已关闭；待审核、已驳回、未关联目标的任务均不进入计数
+
+#### Scenario: 零分母与最小响应
+- **WHEN** 目标人员该月没有进行中或已关闭任务
+- **THEN** completed=0、executable=0、applicable=false；响应仍只有允许的姓名/电话/邮箱与计数字段，不返回 0% 或 ratePercent
+
+#### Scenario: 响应字段最小化
+- **WHEN** 管理员或授权上级读取概览
+- **THEN** 响应不包含身份证号、生日、MBTI、其他人员资料或 ratePercent；只返回姓名/电话/邮箱、月份与 completed/executable/applicable
