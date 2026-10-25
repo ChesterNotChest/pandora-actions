@@ -160,13 +160,14 @@ class AuditFailureMysqlTest {
         assertEquals("STATE_CONFLICT", row(AuditAction.TAG_CREATE).get("error_code"));
 
         doThrow(new IllegalStateException("tag store down"))
-                .when(tagRepository).save(any());
+                .when(tagRepository).save(any(com.pandora.server.schema.Tag.class));
         try {
             assertThrows(RuntimeException.class,
                     () -> tagService.create(founder,
                             new TagWrite("服务失败-" + UUID.randomUUID(), "#654321")));
         } finally {
-            doCallRealMethod().when(tagRepository).save(any());
+            doCallRealMethod().when(tagRepository)
+                    .save(any(com.pandora.server.schema.Tag.class));
         }
         Map<String, Object> server = row(AuditAction.TAG_CREATE);
         assertEquals("INTERNAL_ERROR", server.get("error_code"));

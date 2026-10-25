@@ -39,11 +39,10 @@ public class CommentService {
     }
     @Transactional
     public CommentView create(PermissionEvaluator.UserFact actor, CommentWrite request) {
-        AuditEvent failure = request == null || request.targetId() == null
+        AuditEvent failure = request == null
                 ? AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
                         AuditTargetType.COMMENT, null, null, null,
-                        AuditDetails.of("contentSummary",
-                                request == null ? null : request.comment()))
+                        AuditDetails.of("contentSummary", null))
                 : AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
                         AuditTargetType.COMMENT, null,
                         relatedType(request.targetType()), request.targetId(),

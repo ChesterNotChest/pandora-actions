@@ -267,6 +267,30 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public long countTargetTasksInWindow(Collection<TaskStatus> statuses,
+                                         Long targetUserId,
+                                         Instant from,
+                                         Instant to,
+                                         boolean unrestricted,
+                                         Collection<Long> creatorIds,
+                                         Collection<Long> associatedUserIds) {
+        if (targetUserId == null) {
+            return 0;
+        }
+        Collection<Long> targetTaskIds = associatedTaskIds.apply(List.of(targetUserId));
+        Collection<Long> viewerTaskIds = associatedUserIds == null || associatedUserIds.isEmpty()
+                ? List.of()
+                : associatedTaskIds.apply(associatedUserIds);
+        return store.values().stream()
+                .filter(task -> !task.isDisabled())
+                .filter(task -> statuses.contains(task.getStatus()))
+                .filter(task -> !task.getEndTime().isBefore(from) && task.getEndTime().isBefore(to))
+                .filter(task -> targetTaskIds.contains(task.getId()))
+                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, viewerTaskIds))
+                .count();
+    }
+
+    @Override
     public int updateStatusIfCurrent(Long id,
                                      TaskStatus expected,
                                      TaskStatus target,

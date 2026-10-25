@@ -59,7 +59,8 @@ class TaskTargetOverviewApiTest {
     }
 
     private void allowed() {
-        when(users.findById(TARGET)).thenReturn(Optional.of(target(AccountStatus.ENABLED)));
+        User user = target(AccountStatus.ENABLED);
+        when(users.findById(TARGET)).thenReturn(Optional.of(user));
         when(permission.canViewPersonCalendar(ACTOR, TARGET)).thenReturn(true);
         when(permission.viewScope(ACTOR)).thenReturn(new TaskPermission.TaskViewScope(
                 false, true, List.of(ACTOR), List.of(ACTOR)));
@@ -100,14 +101,16 @@ class TaskTargetOverviewApiTest {
                 assertThrows(ApiException.class,
                         () -> service.overview(ACTOR, TARGET, "2026-10")).getCode());
 
-        when(users.findById(TARGET)).thenReturn(Optional.of(target(AccountStatus.DISABLED)));
+        User disabled = target(AccountStatus.DISABLED);
+        when(users.findById(TARGET)).thenReturn(Optional.of(disabled));
         assertEquals(ErrorCode.NOT_FOUND,
                 assertThrows(ApiException.class,
                         () -> service.overview(ACTOR, TARGET, "2026-10")).getCode());
     }
 
     @Test void unauthorizedTargetIsForbidden() {
-        when(users.findById(TARGET)).thenReturn(Optional.of(target(AccountStatus.ENABLED)));
+        User user = target(AccountStatus.ENABLED);
+        when(users.findById(TARGET)).thenReturn(Optional.of(user));
         when(permission.canViewPersonCalendar(ACTOR, TARGET)).thenReturn(false);
         assertEquals(ErrorCode.FORBIDDEN,
                 assertThrows(ApiException.class,
