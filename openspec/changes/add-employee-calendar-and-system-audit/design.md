@@ -214,6 +214,7 @@
 - 对方两个 active change（`shared-hierarchical-people-lookup`、`journal-month-calendar-and-fixed-tag-palette`）由目标 owner 完成 sync/archive；之后确认 `frontend--people-lookup` 和远端 `日志首页使用本人月历` 等 MODIFIED 头存在，重跑 strict。
 - 独立的后端日志/任务/审计和大部分前端测试可先行；不偷偷合入对方分支，不把对方未实现的组件当已存在。
 - 当前 strict 的两条 INFO 表示未来主规格尚不存在，保留其真实含义：本 change 现在不能 sync/archive，只能用未来合流后的基线复审。
+- 依赖完成记录（2026-10-25）：`origin/dev` 的 `788f035`（PR #43）已正常 merge 为 `758bf8c`；`frontend--people-lookup` 与 `日志首页使用本人月历` 的 MODIFIED 主规格头已存在。原 `日志的新增与历史查询` MODIFIED 头已迁到现存 `日志按月查看历史`，不恢复旧首页入口。以上合流前快照保留历史原意；本次只按新基线补齐遗漏场景与 #43 合同，不改合流策略。
 
 ## Risks / Trade-offs
 

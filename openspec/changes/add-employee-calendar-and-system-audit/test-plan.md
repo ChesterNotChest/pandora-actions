@@ -611,52 +611,44 @@
   - [ ] pandora_actions/test/field/journal/journal_read_policy_test.dart::historicalJournalShowsTagsWithoutOrdinaryEditing
 - Assertion scope: D-1/D-2 只展示原有标签，无普通增删入口，初始标签仍可见。
 
-### Requirement: 日志的新增与历史查询
+### Requirement: 日志按月查看历史
 
 #### Scenario: 新增
 - Test/check:
+  - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::输入新正文并保存：同一条生效，成功后保存勾禁用
   - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::newTodayJournalAppearsOnlyTodayEditable
-- Assertion scope: 今天新建进入历史；只有当天可再次修改同一条。
+- Assertion scope: 保存新正文后同一记录生效、保存勾禁用；计划断言新日志出现在对应月份月历/历史且仅当天可再编辑。
+- Coverage note: 现有测试未断言新记录出现在对应月份月历；`[ ]` 计划用例尚未创建。
 
-#### Scenario: 查询历史
+#### Scenario: 按月查看历史
 - Test/check:
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::cross-month recent summaries are deduplicated and independent of browsing month
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::older month response cannot replace current month
+- Assertion scope: 切换月份读取当前月并去重，旧响应不覆盖；摘要可进入阅读。
+- Coverage note: 未单独点击“已写日期格”验证返回保留月份；该路径由阅读返回用例部分覆盖。
+
+#### Scenario: 月历首页无查看全部
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::journal calendar has no history view all and still browses months
+- Assertion scope: 月历首页无 `journal-history-button`/“历史日志 · 查看全部”；切换月份和回到本月仍可用；历史列表读取次数为 0。
+
+#### Scenario: 历史列表直接访问
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_navigation_integration_test.dart::历史列表进只读全文再返回：来源仍是历史列表，分页与滚动位置保留
+  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::空结果呈现真实空态，不填占位条目
+  - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::首取失败：如实失败并可重试成功
+  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyPagesToEndWithoutDuplicates
+  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyEmptyFailureAndEndAreDistinct
   - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyOpensReadOnlyFullText
-- Assertion scope: 所有历史可打开只读全文，无修改/普通标签编辑。
-
-#### Scenario: 查看全部进入历史列表
-- Test/check:
-  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyEntryOpensDedicatedList
-- Assertion scope: 从首页进入独立历史列表，按日期倒序分页。
+- Assertion scope: 通过 `/journal/history` 直接路由进入列表；分页、滚动、空态、失败和全文返回路径保持；历史条目只读，今天全文路由保留原编辑资格。
+- Coverage note: 分页到末尾、空/失败/结束三态和只读全文的既有计划用例尚未创建；今天全文路由保留编辑资格未在历史列表用例中断言；未单独验证“深链 + 失败/结束”的所有组合。
 
 #### Scenario: 未进入不预取历史
 - Test/check:
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::journal calendar has no history view all and still browses months
   - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::homeDoesNotPrefetchHistory
-- Assertion scope: 停留首页不请求历史、不显示加载态。
-
-#### Scenario: 历史摘要日期格式
-- Test/check:
-  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyDateFormatIsYmdWeekday
-- Assertion scope: 每条按 `YYYY.MM.DD 周X`，星期与业务日一致。
-
-#### Scenario: 历史多于一屏
-- Test/check:
-  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyPagesToEndWithoutDuplicates
-- Assertion scope: 滚动末尾继续加载，可到全部历史，不重复请求同页。
-
-#### Scenario: 历史列表的空、失败与结束
-- Test/check:
-  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyEmptyFailureAndEndAreDistinct
-- Assertion scope: 空、可重试失败、结束三态分开，不互替。
-
-#### Scenario: 不提供搜索筛选统计
-- Test/check:
-  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::historyHasNoSearchFilterOrStats
-- Assertion scope: 无搜索、筛选、统计控件。
-
-#### Scenario: 报告失败仍可查询原文
-- Test/check:
-  - [ ] pandora_actions/test/field/journal/journal_history_page_test.dart::reportFailureStillShowsSavedHistory
-- Assertion scope: 报告失败提示与原文分离，历史仍可只读打开。
+- Assertion scope: 月历首页 `historyCallCount==0`，切换月份后仍为 0，不呈现历史列表加载态。
+- Coverage note: 现有实际用例已覆盖不预取；`[ ]` 计划用例尚未创建。
 
 ### Requirement: 日志首页使用本人月历
 
@@ -669,6 +661,18 @@
 - Test/check:
   - [ ] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::emptyOutsideWindowHasNoCreate
 - Assertion scope: 窗口外/未来空日期无创建，无写请求。
+
+#### Scenario: 六周小屏日期行可读且可滚动
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏
+- Assertion scope: 360×800/1.3 六周月份日期行高度 >=48dp 且高于 1.0 普通屏，七列宽度均分（不要求 48dp 宽）；正文可滚动，PageHeader/底部导航固定，3 条摘要保留。
+- Coverage note: 未单独断言日期文本为单行；该 THEN 片段仍缺直接断言。
+
+#### Scenario: 普通屏保持一屏
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日格最低高度随字号增大，六周小屏滚动且普通屏一屏
+- Assertion scope: 430×932/1.0 五周 `maxScrollExtent<=0.1`，3 条摘要 hit-testable，底部导航贴底且页面无异常。
+- Coverage note: 未单独断言 PageHeader 的固定位置；由该用例的普通屏一屏断言间接覆盖。
 
 #### Scenario: 月历标记
 - Test/check:
@@ -839,6 +843,19 @@
 - Test/check:
   - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
 - Assertion scope: 部门“全部人员”仍含未加入团队直属成员，层级和去重不变。
+
+#### Scenario: 其他人员
+- Test/check:
+  - [ ] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
+- Assertion scope: 计划断言根层其他人员只出现管理员、创始人及无有效部门关系人员；部门关系读取失败显示可重试错误，不返回错误的无部门集合。
+- Coverage note: 当前测试源码没有该具名用例；现有 API 测试只确认根层存在“其他人员”入口，未进入该层。保持 pending。
+
+#### Scenario: 多组织与同页去重
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::逐级进入返回、限定候选去重、最底层点击人员不执行操作
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重
+- Assertion scope: 页面测试确认同一列表重复 id 只显示一行、候选范围过滤、人员行点击不新增请求；API 测试确认成员摘要重复 `userId` 合并、`allowedPersonIds` 收窄候选。
+- Coverage note: 同一人跨组织/团队的真实归属展示仍缺用例；同页去重已覆盖。
 
 #### Scenario: 未提供人员点击回调
 - Test/check:

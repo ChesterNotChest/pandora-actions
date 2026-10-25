@@ -35,7 +35,7 @@
 
 > 前置：`origin/feat-find-my-man` 先合入 `dev`，保留本分支从当前最新 dev 开出的起点，只做正常 `dev -> 本分支 merge` 并解决冲突；不 rebase、不重建、不改历史。共享人员回调/marker/员工视图不在本组，见第 5 组。
 
-- [ ] 4.1 完成正常 merge 后核对远端 `frontend--field-journal` 的月历首页、选中日期、返回刷新、键盘/小屏/字号、不新增底部入口等现有交互仍在，记录冲突解决和基线测试结果；不得借编辑窗口改动删掉这些交互。
+- [x] 4.1 完成正常 merge 后核对远端 `frontend--field-journal` 的月历首页、选中日期、返回刷新、键盘/小屏/字号、不新增底部入口等现有交互仍在，记录冲突解决和基线测试结果；不得借编辑窗口改动删掉这些交互。
 - [ ] 4.2 把前端窗口拆成 `isToday`/`canBackfill`，改造全文修改、补写确认与跨日、月历/历史/近三天摘要、保存按钮和初始标签表单；历史补写成功立即只读，首页摘要按今天/D-1/D-2 状态分支。验收：`frontend--field-journal` / 补写确认与成功后只读、补写与当天编辑的跨日规则、日志创建选择初始标签、月历首页与按日编辑分区、首页近三天摘要按日期状态打开；跑 `journal_backfill_policy_test,journal_cross_day_policy_test,journal_initial_tags_test,journal_calendar_policy_test`。
 - [ ] 4.3 更新首页右下“今天的日志”和全屏展开页：只允许今天本人正文/普通标签编辑，历史或他人只读；保留四宫格、跨天刷新、展开返回、评论独立。验收：`frontend--field-home` 三个受影响 Requirement 及 `frontend--field-home-expanded` 两个受影响 Requirement；跑 `home_page_test,home_controller_test,home_density_test,home_expansion_test,home_expanded_navigation_test` 的对应场景。
 - [ ] 4.4 核对日志首页月历选中状态、今天边框、日志填充、近三天摘要和“不新增底部入口”；验收：`frontend--field-journal` / 日志首页使用本人月历、不新增底部顶层入口、月历标记、窗口外空日期；跑 `journal_calendar_policy_test,field_shell_integration_test`。
@@ -45,7 +45,7 @@
 
 > 前置：第 4 组正常 merge 已完成；`shared-hierarchical-people-lookup`、`journal-month-calendar-and-fixed-tag-palette` 由目标 owner 完成 sync/archive，确认 `frontend--people-lookup` 与远端“日志首页使用本人月历”等 MODIFIED 头存在并重跑 strict。
 
-- [ ] 5.1 验证前置条件并记录：当前 dev fork 起点未改写，正常 merge 已完成，owner 两个 active change 已 sync/archive，未来头部存在，strict 仍 valid（两条依赖 INFO 消失或按实际说明）；未满足前不进入共享回调/员工视图接线。
+- [x] 5.1 验证前置条件并记录：当前 dev fork 起点未改写，正常 merge 已完成，owner 两个 active change 已 sync/archive，未来头部存在，strict 仍 valid（两条依赖 INFO 消失或按实际说明）；未满足前不进入共享回调/员工视图接线。
 - [ ] 5.2 在共享人员查找增加可选 `onPersonTap`（`openPeopleLookup` 透传）：无回调保持只读、无假按钮/无障碍文案；有回调只把 `LookupPerson` 交给宿主，不作为授权。验收：`frontend--people-lookup` / 共享人员层级查找 / 未提供人员点击回调、提供人员点击回调、回调不是授权范围；跑 `people_lookup_page_test`。
 - [ ] 5.3 从远端日志首页抽取共享 `JournalDayMarker`，给共享月视图增加可选日期 decorator/log 动作：目标页有日志填充、今天边框、选中可辨，本人视图保持 butter/无 marker；无真实回调不渲染伪点击。验收：`frontend--field-person-calendar` / 日号日志标记可打开既有全文并按原资格、本人视图不变 / 有日志的日期、今天无日志、今天有日志、无日志回调、草稿不冒充日志、本人视图保持原样；跑 `person_calendar_marker_test,field_calendar_page_test`。
 - [ ] 5.4 增加目标数据端口：日志月读取带目标 `creatorId`，任务读取带 `associatedUserId`；目标页面复用现有月/周/日控制器与视图，不复制任务布局；日志 200/任务 403 和反向单侧拒绝均整页丢弃。验收：`frontend--field-person-calendar` / 目标身份摘要与月份由服务端授权、目标视图复用现有月周日与任务布局 / 只有人员目录可见、日志成功而任务被拒、任务成功而日志被拒、目标员工的任务集合；跑 `person_calendar_permission_test,person_calendar_task_parity_test,journal_api_test,calendar_api_test`。
