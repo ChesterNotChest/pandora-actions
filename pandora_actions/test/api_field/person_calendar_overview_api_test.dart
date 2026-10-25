@@ -7,7 +7,7 @@ import 'package:pandora_actions/field/features/person_calendar/person_calendar_o
 import 'support.dart';
 
 void main() {
-  test('overviewUsesTargetMonthCountsAndPropagates403', () async {
+  test('overviewUsesTargetMonthCountsNotCompanyRateOrRatePercent', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
@@ -24,6 +24,8 @@ void main() {
         'completed': 1,
         'executable': 3,
         'applicable': true,
+        // 服务端若返回 ratePercent，页面也不得消费它；完成率必须由计数计算。
+        'ratePercent': 99,
       });
     });
     final api = await harness.build();
@@ -42,6 +44,20 @@ void main() {
     expect(overview.applicable, isTrue);
     expect(overview.completionPercent, 33);
     expect(harness.requests, hasLength(1));
+    expect(
+      harness.requests.every(
+        (http.Request request) =>
+            request.url.path == '/api/people/77/calendar-overview' &&
+            request.url.queryParameters['month'] == '2026-10',
+      ),
+      isTrue,
+    );
+    expect(
+      harness.requests.where(
+        (http.Request request) => request.url.path.contains('completion-rate'),
+      ),
+      isEmpty,
+    );
 
     final FieldApiTestHarness denied = FieldApiTestHarness(
       (http.Request request) async =>

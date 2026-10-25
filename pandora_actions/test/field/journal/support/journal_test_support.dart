@@ -235,6 +235,14 @@ class FakeJournalRepository
     }
   }
 
+  /// 模拟服务端在保存成功后返回的最新历史摘要（仅测试夹具使用）。
+  void addHistorySummary(JournalSummary summary) {
+    _history.removeWhere(
+      (JournalSummary existing) => existing.id == summary.id,
+    );
+    _history.insert(0, summary);
+  }
+
   /// 存储里的日志条数（断言「每人每天一条」用）。
   int get storedEntryCount => _byId.length;
 

@@ -82,6 +82,55 @@ void main() {
     expect(selectedCell(), findsOneWidget);
   });
 
+  testWidgets('savedDateFillTodayBorderSelectedState', (tester) async {
+    final RecordingJournalNavigator navigator = RecordingJournalNavigator();
+    await pumpPolicy(
+      tester,
+      FakeJournalRepository(
+        entries: <JournalEntry>[
+          sampleEntry(id: 'today', businessDate: policyToday, body: '今天已保存'),
+          sampleEntry(
+            id: 'daybefore',
+            businessDate: policyDayBefore,
+            body: '前天已保存',
+          ),
+        ],
+      ),
+      navigator: navigator,
+    );
+
+    expect(marker(tester, 25).hasJournal, isTrue);
+    expect(marker(tester, 25).isToday, isTrue);
+    expect(marker(tester, 23).hasJournal, isTrue);
+    expect(marker(tester, 23).isToday, isFalse);
+    expect(marker(tester, 24).hasJournal, isFalse);
+    expect(marker(tester, 24).isToday, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-23')));
+    await tester.pumpAndSettle();
+    expect(selectedCell(), findsOneWidget);
+    expect(marker(tester, 25).isToday, isTrue);
+    expect(navigator.calls, contains('read:daybefore'));
+
+    // 今天无日志时仍显示今天边框；已有日志日继续填充。
+    await pumpPolicy(
+      tester,
+      FakeJournalRepository(
+        entries: <JournalEntry>[
+          sampleEntry(
+            id: 'written',
+            businessDate: policyDayBefore,
+            body: '已保存',
+          ),
+        ],
+      ),
+      navigator: navigator,
+    );
+    expect(marker(tester, 25).hasJournal, isFalse);
+    expect(marker(tester, 25).isToday, isTrue);
+    expect(marker(tester, 23).hasJournal, isTrue);
+  });
+
   testWidgets('dateTapFollowsTodayBackfillReadOnlyBranches', (tester) async {
     final RecordingJournalNavigator navigator = RecordingJournalNavigator();
     await pumpPolicy(
@@ -115,6 +164,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(JournalEditorPage), findsNothing);
     expect(find.textContaining('仅可补写今天、昨天和前天'), findsOneWidget);
+  });
+
+  testWidgets('dateTapFollowsTodayBackfillReadOnlyAndRefresh', (tester) async {
+    final RecordingJournalNavigator navigator = RecordingJournalNavigator();
+    final FakeJournalRepository repository = FakeJournalRepository(
+      entries: <JournalEntry>[
+        sampleEntry(
+          id: 'daybefore',
+          businessDate: policyDayBefore,
+          body: '前天已有',
+        ),
+      ],
+    );
+    await pumpPolicy(tester, repository, navigator: navigator);
+    expect(find.text('2026年10月'), findsOneWidget);
+
+    final int firstReadCount = repository.monthReads.length;
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-25')));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEditorPage), findsOneWidget);
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    expect(repository.monthReads.length, greaterThan(firstReadCount));
+    expect(find.text('2026年10月'), findsOneWidget);
+    expect(selectedCell(), findsOneWidget);
+
+    final int secondReadCount = repository.monthReads.length;
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-24')));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEditorPage), findsOneWidget);
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    expect(repository.monthReads.length, greaterThan(secondReadCount));
+    expect(find.text('2026年10月'), findsOneWidget);
+    expect(selectedCell(), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-23')));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEditorPage), findsNothing);
+    expect(navigator.calls, contains('read:daybefore'));
+    expect(selectedCell(), findsOneWidget);
+
+    // 另一半分支：今天/昨天已有进入阅读，前天缺失进入补写。
+    final FakeJournalRepository existingRepo = FakeJournalRepository(
+      entries: <JournalEntry>[
+        sampleEntry(id: 'today', businessDate: policyToday, body: '今天已有'),
+        sampleEntry(
+          id: 'yesterday',
+          businessDate: policyYesterday,
+          body: '昨天已有',
+        ),
+      ],
+    );
+    await pumpPolicy(tester, existingRepo, navigator: navigator);
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-25')));
+    await tester.pumpAndSettle();
+    expect(navigator.calls, contains('read:today'));
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-24')));
+    await tester.pumpAndSettle();
+    expect(navigator.calls, contains('read:yesterday'));
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-23')));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEditorPage), findsOneWidget);
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    expect(selectedCell(), findsOneWidget);
   });
 
   testWidgets('emptyOutsideWindowHasNoCreate', (tester) async {
