@@ -9,7 +9,9 @@ import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
 
+import '../people_entry_support.dart';
 import 'calendar_test_support.dart';
 
 void main() {
@@ -46,6 +48,66 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
   }
+
+  testWidgets('视图正式入口人员查找打开PeopleLookupPage，返回保留日期视图；退出/换账号关闭且不显示旧数据', (
+    tester,
+  ) async {
+    final PeopleEntryFixture fixture = await peopleEntryFixture();
+    await pumpCalendarPage(
+      tester,
+      repository: FakeCalendarRepository(),
+      recorder: RecordingPageActions(),
+      dependencies: fixture.dependencies,
+    );
+
+    final Finder people = find.byTooltip('人员查找');
+    final Finder peoplePage = find.byType(PeopleLookupPage);
+    expect(people, findsOneWidget);
+
+    Future<void> openAndReturn() async {
+      await tester.tap(people);
+      await tester.pumpAndSettle();
+      expect(peoplePage, findsOneWidget);
+      expect(
+        tester.widget<PeopleLookupPage>(peoplePage).repository,
+        same(fixture.repository),
+      );
+      expect(find.text('研发部'), findsOneWidget);
+      await tester.tap(
+        find.descendant(of: peoplePage, matching: find.byTooltip('返回上一页')),
+      );
+      await tester.pumpAndSettle();
+      expect(peoplePage, findsNothing);
+    }
+
+    // 月视图入口。
+    await openAndReturn();
+    expect(find.text(AppDate.month(monthStart)), findsOneWidget);
+
+    // 周视图入口。
+    final DateTime day = dayIn(monthStart, 10);
+    await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);
+    await openAndReturn();
+    expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);
+
+    // 日视图入口；在人员页打开期间退出，原页面关闭且旧数据不可见。
+    await tester.tap(find.byKey(CalendarKeys.weekDayHeader(day)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(CalendarKeys.dayEmpty), findsOneWidget);
+    await tester.tap(find.byTooltip('人员查找'));
+    await tester.pumpAndSettle();
+    expect(peoplePage, findsOneWidget);
+    expect(await fixture.session.logout(), isTrue);
+    await tester.pumpAndSettle();
+    expect(peoplePage, findsNothing);
+    expect(find.text('研发部'), findsNothing);
+    expect(fixture.repository.invalidations, greaterThan(0));
+    expect(find.byKey(CalendarKeys.dayEmpty), findsOneWidget);
+
+    await disposeCalendarPage(tester);
+  });
 
   group('默认进入月视图 / 月视图的样子', () {
     testWidgets('打开视图页面呈现月视图：月份标题 + 星期表头 + 整月七列网格', (

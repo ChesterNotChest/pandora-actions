@@ -138,7 +138,11 @@ List<SubordinateJournalSummary> journalTestSubordinates({
 ///
 /// 默认按真实语义工作：每人每天一条（同一天保存更新同一条，不新建），
 /// 历史分页按 offset/limit 切片并由数据长度给出 `hasMore`。
-class FakeJournalRepository implements JournalRepository {
+class FakeJournalRepository
+    implements
+        JournalRepository,
+        JournalMonthRepository,
+        JournalDateRepository {
   FakeJournalRepository({
     JournalEntry? todayEntry,
     List<JournalEntry>? entries,
@@ -232,6 +236,51 @@ class FakeJournalRepository implements JournalRepository {
 
   /// 存储里全部的日志。
   List<JournalEntry> get storedEntries => _byId.values.toList(growable: false);
+
+  final monthReads = <DateTime>[];
+  Future<List<JournalSummary>> Function(DateTime month)? monthHook;
+  @override
+  Future<List<JournalSummary>> loadJournalMonth(DateTime month) async {
+    monthReads.add(month);
+    if (monthHook != null) return monthHook!(month);
+    if (historyFailure != null) throw historyFailure!;
+    final result = <String, JournalSummary>{
+      for (final entry in _history) entry.id: entry,
+      for (final entry in _byId.values)
+        entry.id: JournalSummary(
+          id: entry.id,
+          businessDate: entry.businessDate,
+          preview: entry.body,
+        ),
+    };
+    return result.values
+        .where(
+          (entry) =>
+              entry.businessDate.year == month.year &&
+              entry.businessDate.month == month.month,
+        )
+        .toList();
+  }
+
+  @override
+  Future<JournalEntry?> loadJournalForDate(DateTime date) async {
+    todayLoadCount++;
+    if (todayFailure != null) throw todayFailure!;
+    if (loadDelay > Duration.zero) await Future<void>.delayed(loadDelay);
+    for (final entry in _byId.values) {
+      if (JournalBusinessDay.isSameDay(entry.businessDate, date)) return entry;
+    }
+    return null;
+  }
+
+  @override
+  Future<JournalSaveResult> saveJournalForDate(
+    DateTime date,
+    JournalDraft draft,
+  ) {
+    businessDate = date;
+    return saveTodayJournal(draft);
+  }
 
   @override
   Future<JournalEntry?> loadTodayJournal() async {
@@ -381,8 +430,10 @@ class RecordingJournalNavigator implements JournalNavigator {
   void openHistory(BuildContext context) => calls.add('history');
 
   @override
-  void openJournalRead(BuildContext context, String journalId) =>
-      calls.add('read:$journalId');
+  Future<void> openJournalRead(BuildContext context, String journalId) {
+    calls.add('read:$journalId');
+    return Future<void>.value();
+  }
 
   @override
   void openSubordinates(BuildContext context) => calls.add('subordinates');
@@ -424,15 +475,13 @@ class PushingJournalNavigator implements JournalNavigator {
   }
 
   @override
-  void openJournalRead(BuildContext context, String journalId) {
-    Navigator.of(context)
-        .push<void>(
-          MaterialPageRoute<void>(
-            builder: (BuildContext context) =>
-                Scaffold(body: Center(child: Text('只读全文 $journalId（测试）'))),
-          ),
-        )
-        .ignore();
+  Future<void> openJournalRead(BuildContext context, String journalId) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            Scaffold(body: Center(child: Text('只读全文 $journalId（测试）'))),
+      ),
+    );
   }
 
   @override

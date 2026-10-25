@@ -55,6 +55,7 @@ void main() {
     expect(find.byType(PageHeader), findsOneWidget);
     expect(find.byTooltip('切换到个人十大任务'), findsNothing);
     expect(find.byTooltip('切换到日志'), findsNothing);
+    expect(find.byTooltip('查看下级日志'), findsNothing);
 
     // 十大任务面根：唯一可见动作是回到日志，且必须落在正常页眉内。
     await harness.go(tester, FieldRoutes.journalPersonalTopTasks);
@@ -165,8 +166,7 @@ void main() {
     expect(actions, isEmpty);
   });
 
-  testWidgets('日志面页眉增加「查看下级日志」，十大任务面不出现', (tester) async {
-    int opened = 0;
+  testWidgets('日志面 helper 不再产生下级快捷动作，任务面只有回到日志', (tester) async {
     late List<HeaderAction> onJournal;
     late List<HeaderAction> onTopTasks;
 
@@ -184,7 +184,6 @@ void main() {
               builder: (BuildContext context) {
                 final List<HeaderAction> actions = journalFaceHeaderActions(
                   context,
-                  onOpenSubordinates: () => opened++,
                 );
                 if (face == JournalFace.journal) {
                   onJournal = actions;
@@ -200,13 +199,11 @@ void main() {
     }
 
     await pumpFace(JournalFace.journal);
-    expect(onJournal.map((HeaderAction a) => a.tooltip), <String>['查看下级日志']);
-    expect(onJournal.first.glyph, PaperGlyph.person);
-    onJournal.first.onPressed!();
-    expect(opened, 1);
+    expect(onJournal, isEmpty);
 
     await pumpFace(JournalFace.personalTopTasks);
     expect(onTopTasks.map((HeaderAction a) => a.tooltip), <String>['切换到日志']);
+    expect(onTopTasks.single.glyph, PaperGlyph.journal);
   });
 }
 
