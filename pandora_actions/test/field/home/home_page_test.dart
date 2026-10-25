@@ -9,6 +9,10 @@ import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/home/home_tiles.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
+import 'package:pandora_actions/field/features/journal/journal_draft_scope.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
@@ -16,6 +20,16 @@ import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
+
+import '../journal/support/journal_test_support.dart'
+    show
+        FakeAnnotationRepository,
+        FakeJournalRepository,
+        PushingJournalNavigator,
+        TestJournalClock,
+        journalTestBusinessDate,
+        journalTestInstant,
+        sampleEntry;
 
 /// 主页的实际交互与版式行为：四宫格在任何状态下成立、四格独立读取、
 /// 点击任务进入完整详情（不弹窗、不就地展开）、日志摘要进入只读全文、
@@ -52,6 +66,40 @@ void main() {
 
       // 旧的来源 / 优先级 / 重要紧急分类不再出现。
       for (final String legacy in <String>['来源', '优先级', '重要紧急', '重要', '紧急']) {
+        expect(find.textContaining(legacy), findsNothing, reason: legacy);
+      }
+    });
+
+    testWidgets('fourQuadrantTitlesAndPositionsRemain', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(host(_readyRepository()));
+      await _flush(tester);
+
+      for (final HomeSectionId id in HomeSectionId.values) {
+        expect(_titleOf(id), findsOneWidget, reason: id.name);
+      }
+      expect(
+        _rectOf(tester, HomeSectionId.companyGoals).left,
+        lessThan(_rectOf(tester, HomeSectionId.companyTasks).left),
+      );
+      expect(
+        _rectOf(tester, HomeSectionId.companyGoals).top,
+        _rectOf(tester, HomeSectionId.companyTasks).top,
+      );
+      expect(
+        _rectOf(tester, HomeSectionId.myRelatedTasks).top,
+        greaterThan(_rectOf(tester, HomeSectionId.companyGoals).top),
+      );
+      expect(
+        _rectOf(tester, HomeSectionId.recentJournals).left,
+        greaterThan(_rectOf(tester, HomeSectionId.myRelatedTasks).left),
+      );
+      expect(find.text('目标 g1'), findsOneWidget);
+      expect(find.text('任务 t1'), findsOneWidget);
+      expect(find.text('任务 r1'), findsOneWidget);
+      expect(find.text('j1 的日志原文'), findsOneWidget);
+      for (final String legacy in <String>['来源', '优先级', '重要紧急']) {
         expect(find.textContaining(legacy), findsNothing, reason: legacy);
       }
     });
@@ -480,6 +528,120 @@ void main() {
       expect(openedJournals, <String>['today']);
       // 首页本身没有编辑入口；今天全文的编辑资格由全文页按日期决定。
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('summaryReadKeepsDraftAndLimitsEditToToday', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(900, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final GlobalKey<NavigatorState> navigatorKey =
+          GlobalKey<NavigatorState>();
+      final InMemoryJournalDraftStore draftStore = InMemoryJournalDraftStore();
+      final FakeJournalRepository journalRepository = FakeJournalRepository(
+        todayEntry: sampleEntry(
+          id: 'today',
+          businessDate: journalTestBusinessDate,
+          body: '今天全文',
+          isOwn: true,
+        ),
+        entries: <JournalEntry>[
+          sampleEntry(
+            id: 'history',
+            businessDate: journalTestBusinessDate.subtract(
+              const Duration(days: 1),
+            ),
+            body: '历史全文',
+            isOwn: true,
+          ),
+        ],
+      );
+      final FakeAnnotationRepository annotations = FakeAnnotationRepository();
+      final FakeHomeRepository homeRepository = FakeHomeRepository()
+        ..journals = <HomeJournalSummary>[
+          sampleJournal('today', DateTime(2026, 9, 1)),
+        ];
+
+      MaterialPageRoute<void> readRoute(String id) => MaterialPageRoute<void>(
+        builder: (_) => JournalReadPage(
+          journalId: id,
+          repository: journalRepository,
+          clock: TestJournalClock(journalTestInstant),
+          navigator: const PushingJournalNavigator(),
+          annotationRepository: annotations,
+        ),
+      );
+
+      await tester.pumpWidget(
+        JournalDraftScope(
+          store: draftStore,
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            navigatorKey: navigatorKey,
+            home: FieldPageActionsScope(
+              actions: FieldPageActions(
+                openTaskDetail: (_) {},
+                openJournalDetail: (String id) {
+                  navigatorKey.currentState!.push<void>(readRoute(id)).ignore();
+                },
+                setJournalFace: (_) {},
+                goToBranch: (_) {},
+              ),
+              child: FieldHomePage(
+                repository: homeRepository,
+                clock: FixedHomeClock(DateTime(2026, 9, 1)),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _flush(tester);
+
+      expect(find.text('today 的日志原文'), findsOneWidget);
+      final Finder summaryTile = find.ancestor(
+        of: find.text('today 的日志原文'),
+        matching: find.byType(HomeJournalTile),
+      );
+      expect(summaryTile, findsOneWidget);
+      await tester.ensureVisible(summaryTile);
+      await tester.tap(
+        find.descendant(of: summaryTile, matching: find.byType(InkWell)).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalReadPage), findsOneWidget);
+      expect(find.text('修改日志'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('journal-read-edit-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('journal-body-field')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('journal-body-field')),
+        '未保存草稿',
+      );
+      await tester.pump();
+      expect(draftStore.entryCount, 1);
+
+      await tester.tap(find.byTooltip('返回上一页'));
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalReadPage), findsOneWidget);
+      await tester.tap(find.byTooltip('返回上一页'));
+      await tester.pumpAndSettle();
+      expect(find.text('公司十大任务'), findsOneWidget);
+      expect(
+        draftStore.read('anonymous', journalTestBusinessDate)?.body,
+        '未保存草稿',
+      );
+
+      navigatorKey.currentState!.push<void>(readRoute('history')).ignore();
+      await tester.pumpAndSettle();
+      expect(find.text('历史全文'), findsOneWidget);
+      expect(find.text('修改日志'), findsNothing);
+      expect(
+        draftStore.read('anonymous', journalTestBusinessDate)?.body,
+        '未保存草稿',
+      );
     });
 
     testWidgets('missingTodayJournalShowsFriendlyEmptyWithoutRetry', (

@@ -80,6 +80,91 @@ class DirectoryFake implements PeopleLookupRepository {
   }
 }
 
+class DirectMemberDirectoryFake extends DirectoryFake {
+  @override
+  Future<List<PeopleLookupRow>> load(
+    PeopleLookupLocation location, {
+    required String keyword,
+    required PeopleLookupScope scope,
+  }) async {
+    queries.add('${location.key}/$keyword');
+    if (this.fail) throw StateError('failed');
+    if (location.level == PeopleLookupLevel.root) {
+      return const <PeopleLookupRow>[
+        PeopleLookupRow.group(
+          label: '研发部',
+          destination: PeopleLookupLocation(
+            level: PeopleLookupLevel.department,
+            id: 'd1',
+            label: '研发部',
+          ),
+        ),
+      ];
+    }
+    if (location.level == PeopleLookupLevel.department) {
+      return const <PeopleLookupRow>[
+        PeopleLookupRow.group(
+          label: '部门全部人员',
+          destination: PeopleLookupLocation(
+            level: PeopleLookupLevel.departmentPeople,
+            id: 'd1',
+            label: '研发部 · 全部人员',
+          ),
+        ),
+        PeopleLookupRow.group(
+          label: '研发组',
+          destination: PeopleLookupLocation(
+            level: PeopleLookupLevel.team,
+            id: 't1',
+            label: '研发组',
+          ),
+        ),
+      ];
+    }
+    if (location.level == PeopleLookupLevel.departmentPeople) {
+      return <PeopleLookupRow>[
+        PeopleLookupRow.person(
+          const LookupPerson(
+            id: '101',
+            name: '直属成员',
+            username: 'direct',
+            position: '员工',
+          ),
+        ),
+        PeopleLookupRow.person(
+          const LookupPerson(
+            id: '202',
+            name: '团队成员',
+            username: 'team',
+            position: '员工',
+          ),
+        ),
+        PeopleLookupRow.person(
+          const LookupPerson(
+            id: '101',
+            name: '直属成员',
+            username: 'direct',
+            position: '员工',
+          ),
+        ),
+      ];
+    }
+    if (location.level == PeopleLookupLevel.team) {
+      return <PeopleLookupRow>[
+        PeopleLookupRow.person(
+          const LookupPerson(
+            id: '202',
+            name: '团队成员',
+            username: 'team',
+            position: '员工',
+          ),
+        ),
+      ];
+    }
+    return const <PeopleLookupRow>[];
+  }
+}
+
 Future<void> pumpDirectory(
   WidgetTester tester,
   DirectoryFake repo, {
@@ -107,6 +192,28 @@ Future<void> openPersonLevel(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('departmentDirectMembersRemainVisible', (tester) async {
+    final DirectMemberDirectoryFake repo = DirectMemberDirectoryFake();
+    await pumpDirectory(tester, repo);
+
+    await tester.tap(find.text('研发部'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('部门全部人员'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('直属成员'), findsOneWidget);
+    expect(find.text('团队成员'), findsOneWidget);
+    expect(find.byType(ListTile), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('研发组'));
+    await tester.pumpAndSettle();
+    expect(find.text('团队成员'), findsOneWidget);
+    expect(find.text('直属成员'), findsNothing);
+    expect(find.byType(ListTile), findsOneWidget);
+  });
+
   testWidgets('逐级进入返回、限定候选去重、最底层点击人员不执行操作', (tester) async {
     final repo = DirectoryFake();
     await pumpDirectory(
