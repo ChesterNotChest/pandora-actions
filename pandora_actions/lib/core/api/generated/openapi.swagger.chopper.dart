@@ -146,6 +146,87 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultAuditLogItem>> _apiAuditLogsGet({
+    String? authorization,
+    String? start,
+    String? end,
+    String? actorKeyword,
+    String? action,
+    String? targetType,
+    bool? success,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '读取系统日志',
+      operationId: 'auditLogList',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["系统日志"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/audit-logs');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'start': start,
+      'end': end,
+      'actorKeyword': actorKeyword,
+      'action': action,
+      'targetType': targetType,
+      'success': success,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultAuditLogItem,
+      ApiResponsePageResultAuditLogItem
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseAuditStatsResponse>> _apiAuditLogsStatsGet({
+    String? authorization,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '最近52周操作结果统计',
+      operationId: 'auditLogStats',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["系统日志"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/audit-logs/stats');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseAuditStatsResponse, ApiResponseAuditStatsResponse>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseLoginResult>> _apiAuthLoginPost({
     required LoginRequest? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1094,6 +1175,42 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePersonCalendarOverview>>
+  _apiPeoplePersonIdCalendarOverviewGet({
+    String? authorization,
+    required int? personId,
+    String? month,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '目标员工月概览',
+      operationId: 'personCalendarOverview',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["人员概览"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/people/${personId}/calendar-overview');
+    final Map<String, dynamic> $params = <String, dynamic>{'month': month};
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePersonCalendarOverview,
+      ApiResponsePersonCalendarOverview
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseDetail>> _apiProfileGet({
     String? authorization,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1459,6 +1576,7 @@ final class _$Openapi extends Openapi {
     String? rangeStart,
     String? rangeEnd,
     bool? associatedOnly,
+    int? associatedUserId,
     int? page,
     int? size,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1479,6 +1597,7 @@ final class _$Openapi extends Openapi {
       'rangeStart': rangeStart,
       'rangeEnd': rangeEnd,
       'associatedOnly': associatedOnly,
+      'associatedUserId': associatedUserId,
       'page': page,
       'size': size,
     };

@@ -190,6 +190,111 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///读取系统日志
+  ///@param Authorization
+  ///@param start 业务日期起点 YYYY-MM-DD；与 end 成对
+  ///@param end 业务日期终点 YYYY-MM-DD；与 start 成对
+  ///@param actorKeyword 操作者姓名快照关键词
+  ///@param action 固定动作码
+  ///@param targetType 目标类型
+  ///@param success 结果筛选；true 只看成功，false 只看失败，缺省全部
+  ///@param page 页码从 0 起，默认 0
+  ///@param size 每页条数，默认 20，范围 1–100
+  Future<chopper.Response<ApiResponsePageResultAuditLogItem>> apiAuditLogsGet({
+    String? authorization,
+    String? start,
+    String? end,
+    String? actorKeyword,
+    String? action,
+    String? targetType,
+    bool? success,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePageResultAuditLogItem,
+      () => ApiResponsePageResultAuditLogItem.fromJsonFactory,
+    );
+
+    return _apiAuditLogsGet(
+      authorization: authorization?.toString(),
+      start: start,
+      end: end,
+      actorKeyword: actorKeyword,
+      action: action,
+      targetType: targetType,
+      success: success,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///读取系统日志
+  ///@param Authorization
+  ///@param start 业务日期起点 YYYY-MM-DD；与 end 成对
+  ///@param end 业务日期终点 YYYY-MM-DD；与 start 成对
+  ///@param actorKeyword 操作者姓名快照关键词
+  ///@param action 固定动作码
+  ///@param targetType 目标类型
+  ///@param success 结果筛选；true 只看成功，false 只看失败，缺省全部
+  ///@param page 页码从 0 起，默认 0
+  ///@param size 每页条数，默认 20，范围 1–100
+  @GET(path: '/api/audit-logs')
+  Future<chopper.Response<ApiResponsePageResultAuditLogItem>> _apiAuditLogsGet({
+    @Header('Authorization') String? authorization,
+    @Query('start') String? start,
+    @Query('end') String? end,
+    @Query('actorKeyword') String? actorKeyword,
+    @Query('action') String? action,
+    @Query('targetType') String? targetType,
+    @Query('success') bool? success,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '读取系统日志',
+      operationId: 'auditLogList',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["系统日志"],
+      deprecated: false,
+    ),
+  });
+
+  ///最近52周操作结果统计
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseAuditStatsResponse>> apiAuditLogsStatsGet({
+    String? authorization,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseAuditStatsResponse,
+      () => ApiResponseAuditStatsResponse.fromJsonFactory,
+    );
+
+    return _apiAuditLogsStatsGet(authorization: authorization?.toString());
+  }
+
+  ///最近52周操作结果统计
+  ///@param Authorization
+  @GET(path: '/api/audit-logs/stats')
+  Future<chopper.Response<ApiResponseAuditStatsResponse>>
+  _apiAuditLogsStatsGet({
+    @Header('Authorization') String? authorization,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '最近52周操作结果统计',
+      operationId: 'auditLogStats',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["系统日志"],
+      deprecated: false,
+    ),
+  });
+
   ///员工端登录
   Future<chopper.Response<ApiResponseLoginResult>> apiAuthLoginPost({
     required LoginRequest? body,
@@ -1309,6 +1414,51 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///目标员工月概览
+  ///@param Authorization
+  ///@param personId
+  ///@param month 业务月 YYYY-MM；缺省当前业务月
+  Future<chopper.Response<ApiResponsePersonCalendarOverview>>
+  apiPeoplePersonIdCalendarOverviewGet({
+    String? authorization,
+    required int? personId,
+    String? month,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponsePersonCalendarOverview,
+      () => ApiResponsePersonCalendarOverview.fromJsonFactory,
+    );
+
+    return _apiPeoplePersonIdCalendarOverviewGet(
+      authorization: authorization?.toString(),
+      personId: personId,
+      month: month,
+    );
+  }
+
+  ///目标员工月概览
+  ///@param Authorization
+  ///@param personId
+  ///@param month 业务月 YYYY-MM；缺省当前业务月
+  @GET(path: '/api/people/{personId}/calendar-overview')
+  Future<chopper.Response<ApiResponsePersonCalendarOverview>>
+  _apiPeoplePersonIdCalendarOverviewGet({
+    @Header('Authorization') String? authorization,
+    @Path('personId') required int? personId,
+    @Query('month') String? month,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '目标员工月概览',
+      operationId: 'personCalendarOverview',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["人员概览"],
+      deprecated: false,
+    ),
+  });
+
   ///
   ///@param Authorization
   Future<chopper.Response<ApiResponseDetail>> apiProfileGet({
@@ -1767,6 +1917,7 @@ abstract class Openapi extends ChopperService {
   ///@param rangeStart
   ///@param rangeEnd
   ///@param associatedOnly
+  ///@param associatedUserId
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
@@ -1777,6 +1928,7 @@ abstract class Openapi extends ChopperService {
     String? rangeStart,
     String? rangeEnd,
     bool? associatedOnly,
+    int? associatedUserId,
     int? page,
     int? size,
   }) {
@@ -1792,6 +1944,7 @@ abstract class Openapi extends ChopperService {
       rangeStart: rangeStart,
       rangeEnd: rangeEnd,
       associatedOnly: associatedOnly,
+      associatedUserId: associatedUserId,
       page: page,
       size: size,
     );
@@ -1804,6 +1957,7 @@ abstract class Openapi extends ChopperService {
   ///@param rangeStart
   ///@param rangeEnd
   ///@param associatedOnly
+  ///@param associatedUserId
   ///@param page
   ///@param size
   @GET(path: '/api/tasks')
@@ -1815,6 +1969,7 @@ abstract class Openapi extends ChopperService {
     @Query('rangeStart') String? rangeStart,
     @Query('rangeEnd') String? rangeEnd,
     @Query('associatedOnly') bool? associatedOnly,
+    @Query('associatedUserId') int? associatedUserId,
     @Query('page') int? page,
     @Query('size') int? size,
     @chopper.Tag()
@@ -3391,6 +3546,74 @@ extension $ApiResponseActiveCountExtension on ApiResponseActiveCount {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseAuditStatsResponse {
+  const ApiResponseAuditStatsResponse({this.data, this.error, this.success});
+
+  factory ApiResponseAuditStatsResponse.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseAuditStatsResponseFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseAuditStatsResponseToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseAuditStatsResponseToJson(this);
+
+  @JsonKey(name: 'data')
+  final AuditStatsResponse? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseAuditStatsResponseFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseAuditStatsResponse &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseAuditStatsResponseExtension
+    on ApiResponseAuditStatsResponse {
+  ApiResponseAuditStatsResponse copyWith({
+    AuditStatsResponse? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseAuditStatsResponse(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseAuditStatsResponse copyWithWrapped({
+    Wrapped<AuditStatsResponse?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseAuditStatsResponse(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseBoolean {
   const ApiResponseBoolean({this.data, this.error, this.success});
 
@@ -4690,6 +4913,80 @@ extension $ApiResponseLongExtension on ApiResponseLong {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultAuditLogItem {
+  const ApiResponsePageResultAuditLogItem({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultAuditLogItem.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultAuditLogItemFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePageResultAuditLogItemToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultAuditLogItemToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultAuditLogItem? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePageResultAuditLogItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultAuditLogItem &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultAuditLogItemExtension
+    on ApiResponsePageResultAuditLogItem {
+  ApiResponsePageResultAuditLogItem copyWith({
+    PageResultAuditLogItem? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultAuditLogItem(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultAuditLogItem copyWithWrapped({
+    Wrapped<PageResultAuditLogItem?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultAuditLogItem(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponsePageResultCommentView {
   const ApiResponsePageResultCommentView({this.data, this.error, this.success});
 
@@ -5405,6 +5702,80 @@ extension $ApiResponsePageResultUserTeamRelationResponseExtension
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponsePersonCalendarOverview {
+  const ApiResponsePersonCalendarOverview({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePersonCalendarOverview.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePersonCalendarOverviewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponsePersonCalendarOverviewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePersonCalendarOverviewToJson(this);
+
+  @JsonKey(name: 'data')
+  final PersonCalendarOverview? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponsePersonCalendarOverviewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePersonCalendarOverview &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePersonCalendarOverviewExtension
+    on ApiResponsePersonCalendarOverview {
+  ApiResponsePersonCalendarOverview copyWith({
+    PersonCalendarOverview? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePersonCalendarOverview(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePersonCalendarOverview copyWithWrapped({
+    Wrapped<PersonCalendarOverview?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePersonCalendarOverview(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseReportReadResult {
   const ApiResponseReportReadResult({this.data, this.error, this.success});
 
@@ -6011,6 +6382,532 @@ extension $ApiResponseVoidExtension on ApiResponseVoid {
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AuditDayStat {
+  const AuditDayStat({
+    this.date,
+    this.failed,
+    this.future,
+    this.success,
+    this.total,
+  });
+
+  factory AuditDayStat.fromJson(Map<String, dynamic> json) =>
+      _$AuditDayStatFromJson(json);
+
+  static const toJsonFactory = _$AuditDayStatToJson;
+  Map<String, dynamic> toJson() => _$AuditDayStatToJson(this);
+
+  @JsonKey(name: 'date', toJson: _dateToJson)
+  final DateTime? date;
+  @JsonKey(name: 'failed')
+  final int? failed;
+  @JsonKey(name: 'future')
+  final bool? future;
+  @JsonKey(name: 'success')
+  final int? success;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$AuditDayStatFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AuditDayStat &&
+            (identical(other.date, date) ||
+                const DeepCollectionEquality().equals(other.date, date)) &&
+            (identical(other.failed, failed) ||
+                const DeepCollectionEquality().equals(other.failed, failed)) &&
+            (identical(other.future, future) ||
+                const DeepCollectionEquality().equals(other.future, future)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(
+                  other.success,
+                  success,
+                )) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(date) ^
+      const DeepCollectionEquality().hash(failed) ^
+      const DeepCollectionEquality().hash(future) ^
+      const DeepCollectionEquality().hash(success) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $AuditDayStatExtension on AuditDayStat {
+  AuditDayStat copyWith({
+    DateTime? date,
+    int? failed,
+    bool? future,
+    int? success,
+    int? total,
+  }) {
+    return AuditDayStat(
+      date: date ?? this.date,
+      failed: failed ?? this.failed,
+      future: future ?? this.future,
+      success: success ?? this.success,
+      total: total ?? this.total,
+    );
+  }
+
+  AuditDayStat copyWithWrapped({
+    Wrapped<DateTime?>? date,
+    Wrapped<int?>? failed,
+    Wrapped<bool?>? future,
+    Wrapped<int?>? success,
+    Wrapped<int?>? total,
+  }) {
+    return AuditDayStat(
+      date: (date != null ? date.value : this.date),
+      failed: (failed != null ? failed.value : this.failed),
+      future: (future != null ? future.value : this.future),
+      success: (success != null ? success.value : this.success),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AuditDetail {
+  const AuditDetail({this.key, this.truncated, this.value});
+
+  factory AuditDetail.fromJson(Map<String, dynamic> json) =>
+      _$AuditDetailFromJson(json);
+
+  static const toJsonFactory = _$AuditDetailToJson;
+  Map<String, dynamic> toJson() => _$AuditDetailToJson(this);
+
+  @JsonKey(name: 'key')
+  final String? key;
+  @JsonKey(name: 'truncated')
+  final bool? truncated;
+  @JsonKey(name: 'value')
+  final dynamic value;
+  static const fromJsonFactory = _$AuditDetailFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AuditDetail &&
+            (identical(other.key, key) ||
+                const DeepCollectionEquality().equals(other.key, key)) &&
+            (identical(other.truncated, truncated) ||
+                const DeepCollectionEquality().equals(
+                  other.truncated,
+                  truncated,
+                )) &&
+            (identical(other.value, value) ||
+                const DeepCollectionEquality().equals(other.value, value)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(key) ^
+      const DeepCollectionEquality().hash(truncated) ^
+      const DeepCollectionEquality().hash(value) ^
+      runtimeType.hashCode;
+}
+
+extension $AuditDetailExtension on AuditDetail {
+  AuditDetail copyWith({String? key, bool? truncated, dynamic value}) {
+    return AuditDetail(
+      key: key ?? this.key,
+      truncated: truncated ?? this.truncated,
+      value: value ?? this.value,
+    );
+  }
+
+  AuditDetail copyWithWrapped({
+    Wrapped<String?>? key,
+    Wrapped<bool?>? truncated,
+    Wrapped<dynamic>? value,
+  }) {
+    return AuditDetail(
+      key: (key != null ? key.value : this.key),
+      truncated: (truncated != null ? truncated.value : this.truncated),
+      value: (value != null ? value.value : this.value),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AuditLogItem {
+  const AuditLogItem({
+    this.action,
+    this.actorName,
+    this.actorPosition,
+    this.actorUserId,
+    this.details,
+    this.detailsTruncated,
+    this.errorCode,
+    this.errorReason,
+    this.id,
+    this.occurredAt,
+    this.relatedId,
+    this.relatedType,
+    this.success,
+    this.targetId,
+    this.targetType,
+  });
+
+  factory AuditLogItem.fromJson(Map<String, dynamic> json) =>
+      _$AuditLogItemFromJson(json);
+
+  static const toJsonFactory = _$AuditLogItemToJson;
+  Map<String, dynamic> toJson() => _$AuditLogItemToJson(this);
+
+  @JsonKey(
+    name: 'action',
+    toJson: auditLogItemActionNullableToJson,
+    fromJson: auditLogItemActionNullableFromJson,
+  )
+  final enums.AuditLogItemAction? action;
+  @JsonKey(name: 'actorName')
+  final String? actorName;
+  @JsonKey(name: 'actorPosition')
+  final String? actorPosition;
+  @JsonKey(name: 'actorUserId')
+  final int? actorUserId;
+  @JsonKey(name: 'details', defaultValue: <AuditDetail>[])
+  final List<AuditDetail>? details;
+  @JsonKey(name: 'detailsTruncated')
+  final bool? detailsTruncated;
+  @JsonKey(name: 'errorCode')
+  final String? errorCode;
+  @JsonKey(name: 'errorReason')
+  final String? errorReason;
+  @JsonKey(name: 'id')
+  final int? id;
+  @JsonKey(name: 'occurredAt')
+  final DateTime? occurredAt;
+  @JsonKey(name: 'relatedId')
+  final int? relatedId;
+  @JsonKey(
+    name: 'relatedType',
+    toJson: auditLogItemRelatedTypeNullableToJson,
+    fromJson: auditLogItemRelatedTypeNullableFromJson,
+  )
+  final enums.AuditLogItemRelatedType? relatedType;
+  @JsonKey(name: 'success')
+  final bool? success;
+  @JsonKey(name: 'targetId')
+  final int? targetId;
+  @JsonKey(
+    name: 'targetType',
+    toJson: auditLogItemTargetTypeNullableToJson,
+    fromJson: auditLogItemTargetTypeNullableFromJson,
+  )
+  final enums.AuditLogItemTargetType? targetType;
+  static const fromJsonFactory = _$AuditLogItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AuditLogItem &&
+            (identical(other.action, action) ||
+                const DeepCollectionEquality().equals(other.action, action)) &&
+            (identical(other.actorName, actorName) ||
+                const DeepCollectionEquality().equals(
+                  other.actorName,
+                  actorName,
+                )) &&
+            (identical(other.actorPosition, actorPosition) ||
+                const DeepCollectionEquality().equals(
+                  other.actorPosition,
+                  actorPosition,
+                )) &&
+            (identical(other.actorUserId, actorUserId) ||
+                const DeepCollectionEquality().equals(
+                  other.actorUserId,
+                  actorUserId,
+                )) &&
+            (identical(other.details, details) ||
+                const DeepCollectionEquality().equals(
+                  other.details,
+                  details,
+                )) &&
+            (identical(other.detailsTruncated, detailsTruncated) ||
+                const DeepCollectionEquality().equals(
+                  other.detailsTruncated,
+                  detailsTruncated,
+                )) &&
+            (identical(other.errorCode, errorCode) ||
+                const DeepCollectionEquality().equals(
+                  other.errorCode,
+                  errorCode,
+                )) &&
+            (identical(other.errorReason, errorReason) ||
+                const DeepCollectionEquality().equals(
+                  other.errorReason,
+                  errorReason,
+                )) &&
+            (identical(other.id, id) ||
+                const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.occurredAt, occurredAt) ||
+                const DeepCollectionEquality().equals(
+                  other.occurredAt,
+                  occurredAt,
+                )) &&
+            (identical(other.relatedId, relatedId) ||
+                const DeepCollectionEquality().equals(
+                  other.relatedId,
+                  relatedId,
+                )) &&
+            (identical(other.relatedType, relatedType) ||
+                const DeepCollectionEquality().equals(
+                  other.relatedType,
+                  relatedType,
+                )) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(
+                  other.success,
+                  success,
+                )) &&
+            (identical(other.targetId, targetId) ||
+                const DeepCollectionEquality().equals(
+                  other.targetId,
+                  targetId,
+                )) &&
+            (identical(other.targetType, targetType) ||
+                const DeepCollectionEquality().equals(
+                  other.targetType,
+                  targetType,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(action) ^
+      const DeepCollectionEquality().hash(actorName) ^
+      const DeepCollectionEquality().hash(actorPosition) ^
+      const DeepCollectionEquality().hash(actorUserId) ^
+      const DeepCollectionEquality().hash(details) ^
+      const DeepCollectionEquality().hash(detailsTruncated) ^
+      const DeepCollectionEquality().hash(errorCode) ^
+      const DeepCollectionEquality().hash(errorReason) ^
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(occurredAt) ^
+      const DeepCollectionEquality().hash(relatedId) ^
+      const DeepCollectionEquality().hash(relatedType) ^
+      const DeepCollectionEquality().hash(success) ^
+      const DeepCollectionEquality().hash(targetId) ^
+      const DeepCollectionEquality().hash(targetType) ^
+      runtimeType.hashCode;
+}
+
+extension $AuditLogItemExtension on AuditLogItem {
+  AuditLogItem copyWith({
+    enums.AuditLogItemAction? action,
+    String? actorName,
+    String? actorPosition,
+    int? actorUserId,
+    List<AuditDetail>? details,
+    bool? detailsTruncated,
+    String? errorCode,
+    String? errorReason,
+    int? id,
+    DateTime? occurredAt,
+    int? relatedId,
+    enums.AuditLogItemRelatedType? relatedType,
+    bool? success,
+    int? targetId,
+    enums.AuditLogItemTargetType? targetType,
+  }) {
+    return AuditLogItem(
+      action: action ?? this.action,
+      actorName: actorName ?? this.actorName,
+      actorPosition: actorPosition ?? this.actorPosition,
+      actorUserId: actorUserId ?? this.actorUserId,
+      details: details ?? this.details,
+      detailsTruncated: detailsTruncated ?? this.detailsTruncated,
+      errorCode: errorCode ?? this.errorCode,
+      errorReason: errorReason ?? this.errorReason,
+      id: id ?? this.id,
+      occurredAt: occurredAt ?? this.occurredAt,
+      relatedId: relatedId ?? this.relatedId,
+      relatedType: relatedType ?? this.relatedType,
+      success: success ?? this.success,
+      targetId: targetId ?? this.targetId,
+      targetType: targetType ?? this.targetType,
+    );
+  }
+
+  AuditLogItem copyWithWrapped({
+    Wrapped<enums.AuditLogItemAction?>? action,
+    Wrapped<String?>? actorName,
+    Wrapped<String?>? actorPosition,
+    Wrapped<int?>? actorUserId,
+    Wrapped<List<AuditDetail>?>? details,
+    Wrapped<bool?>? detailsTruncated,
+    Wrapped<String?>? errorCode,
+    Wrapped<String?>? errorReason,
+    Wrapped<int?>? id,
+    Wrapped<DateTime?>? occurredAt,
+    Wrapped<int?>? relatedId,
+    Wrapped<enums.AuditLogItemRelatedType?>? relatedType,
+    Wrapped<bool?>? success,
+    Wrapped<int?>? targetId,
+    Wrapped<enums.AuditLogItemTargetType?>? targetType,
+  }) {
+    return AuditLogItem(
+      action: (action != null ? action.value : this.action),
+      actorName: (actorName != null ? actorName.value : this.actorName),
+      actorPosition: (actorPosition != null
+          ? actorPosition.value
+          : this.actorPosition),
+      actorUserId: (actorUserId != null ? actorUserId.value : this.actorUserId),
+      details: (details != null ? details.value : this.details),
+      detailsTruncated: (detailsTruncated != null
+          ? detailsTruncated.value
+          : this.detailsTruncated),
+      errorCode: (errorCode != null ? errorCode.value : this.errorCode),
+      errorReason: (errorReason != null ? errorReason.value : this.errorReason),
+      id: (id != null ? id.value : this.id),
+      occurredAt: (occurredAt != null ? occurredAt.value : this.occurredAt),
+      relatedId: (relatedId != null ? relatedId.value : this.relatedId),
+      relatedType: (relatedType != null ? relatedType.value : this.relatedType),
+      success: (success != null ? success.value : this.success),
+      targetId: (targetId != null ? targetId.value : this.targetId),
+      targetType: (targetType != null ? targetType.value : this.targetType),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AuditStatsResponse {
+  const AuditStatsResponse({
+    this.asOf,
+    this.days,
+    this.failed,
+    this.succeeded,
+    this.total,
+    this.windowEnd,
+    this.windowStart,
+  });
+
+  factory AuditStatsResponse.fromJson(Map<String, dynamic> json) =>
+      _$AuditStatsResponseFromJson(json);
+
+  static const toJsonFactory = _$AuditStatsResponseToJson;
+  Map<String, dynamic> toJson() => _$AuditStatsResponseToJson(this);
+
+  @JsonKey(name: 'asOf', toJson: _dateToJson)
+  final DateTime? asOf;
+  @JsonKey(name: 'days', defaultValue: <AuditDayStat>[])
+  final List<AuditDayStat>? days;
+  @JsonKey(name: 'failed')
+  final int? failed;
+  @JsonKey(name: 'succeeded')
+  final int? succeeded;
+  @JsonKey(name: 'total')
+  final int? total;
+  @JsonKey(name: 'windowEnd', toJson: _dateToJson)
+  final DateTime? windowEnd;
+  @JsonKey(name: 'windowStart', toJson: _dateToJson)
+  final DateTime? windowStart;
+  static const fromJsonFactory = _$AuditStatsResponseFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AuditStatsResponse &&
+            (identical(other.asOf, asOf) ||
+                const DeepCollectionEquality().equals(other.asOf, asOf)) &&
+            (identical(other.days, days) ||
+                const DeepCollectionEquality().equals(other.days, days)) &&
+            (identical(other.failed, failed) ||
+                const DeepCollectionEquality().equals(other.failed, failed)) &&
+            (identical(other.succeeded, succeeded) ||
+                const DeepCollectionEquality().equals(
+                  other.succeeded,
+                  succeeded,
+                )) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)) &&
+            (identical(other.windowEnd, windowEnd) ||
+                const DeepCollectionEquality().equals(
+                  other.windowEnd,
+                  windowEnd,
+                )) &&
+            (identical(other.windowStart, windowStart) ||
+                const DeepCollectionEquality().equals(
+                  other.windowStart,
+                  windowStart,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(asOf) ^
+      const DeepCollectionEquality().hash(days) ^
+      const DeepCollectionEquality().hash(failed) ^
+      const DeepCollectionEquality().hash(succeeded) ^
+      const DeepCollectionEquality().hash(total) ^
+      const DeepCollectionEquality().hash(windowEnd) ^
+      const DeepCollectionEquality().hash(windowStart) ^
+      runtimeType.hashCode;
+}
+
+extension $AuditStatsResponseExtension on AuditStatsResponse {
+  AuditStatsResponse copyWith({
+    DateTime? asOf,
+    List<AuditDayStat>? days,
+    int? failed,
+    int? succeeded,
+    int? total,
+    DateTime? windowEnd,
+    DateTime? windowStart,
+  }) {
+    return AuditStatsResponse(
+      asOf: asOf ?? this.asOf,
+      days: days ?? this.days,
+      failed: failed ?? this.failed,
+      succeeded: succeeded ?? this.succeeded,
+      total: total ?? this.total,
+      windowEnd: windowEnd ?? this.windowEnd,
+      windowStart: windowStart ?? this.windowStart,
+    );
+  }
+
+  AuditStatsResponse copyWithWrapped({
+    Wrapped<DateTime?>? asOf,
+    Wrapped<List<AuditDayStat>?>? days,
+    Wrapped<int?>? failed,
+    Wrapped<int?>? succeeded,
+    Wrapped<int?>? total,
+    Wrapped<DateTime?>? windowEnd,
+    Wrapped<DateTime?>? windowStart,
+  }) {
+    return AuditStatsResponse(
+      asOf: (asOf != null ? asOf.value : this.asOf),
+      days: (days != null ? days.value : this.days),
+      failed: (failed != null ? failed.value : this.failed),
+      succeeded: (succeeded != null ? succeeded.value : this.succeeded),
+      total: (total != null ? total.value : this.total),
+      windowEnd: (windowEnd != null ? windowEnd.value : this.windowEnd),
+      windowStart: (windowStart != null ? windowStart.value : this.windowStart),
     );
   }
 }
@@ -8109,6 +9006,7 @@ class JournalWrite {
     required this.content,
     required this.creatorId,
     required this.date,
+    this.initialTagIds,
   });
 
   factory JournalWrite.fromJson(Map<String, dynamic> json) =>
@@ -8123,6 +9021,8 @@ class JournalWrite {
   final int creatorId;
   @JsonKey(name: 'date', toJson: _dateToJson)
   final DateTime date;
+  @JsonKey(name: 'initialTagIds', defaultValue: <int>[])
+  final List<int>? initialTagIds;
   static const fromJsonFactory = _$JournalWriteFromJson;
 
   @override
@@ -8140,7 +9040,12 @@ class JournalWrite {
                   creatorId,
                 )) &&
             (identical(other.date, date) ||
-                const DeepCollectionEquality().equals(other.date, date)));
+                const DeepCollectionEquality().equals(other.date, date)) &&
+            (identical(other.initialTagIds, initialTagIds) ||
+                const DeepCollectionEquality().equals(
+                  other.initialTagIds,
+                  initialTagIds,
+                )));
   }
 
   @override
@@ -8151,15 +9056,22 @@ class JournalWrite {
       const DeepCollectionEquality().hash(content) ^
       const DeepCollectionEquality().hash(creatorId) ^
       const DeepCollectionEquality().hash(date) ^
+      const DeepCollectionEquality().hash(initialTagIds) ^
       runtimeType.hashCode;
 }
 
 extension $JournalWriteExtension on JournalWrite {
-  JournalWrite copyWith({String? content, int? creatorId, DateTime? date}) {
+  JournalWrite copyWith({
+    String? content,
+    int? creatorId,
+    DateTime? date,
+    List<int>? initialTagIds,
+  }) {
     return JournalWrite(
       content: content ?? this.content,
       creatorId: creatorId ?? this.creatorId,
       date: date ?? this.date,
+      initialTagIds: initialTagIds ?? this.initialTagIds,
     );
   }
 
@@ -8167,11 +9079,15 @@ extension $JournalWriteExtension on JournalWrite {
     Wrapped<String>? content,
     Wrapped<int>? creatorId,
     Wrapped<DateTime>? date,
+    Wrapped<List<int>?>? initialTagIds,
   }) {
     return JournalWrite(
       content: (content != null ? content.value : this.content),
       creatorId: (creatorId != null ? creatorId.value : this.creatorId),
       date: (date != null ? date.value : this.date),
+      initialTagIds: (initialTagIds != null
+          ? initialTagIds.value
+          : this.initialTagIds),
     );
   }
 }
@@ -8322,6 +9238,97 @@ extension $LoginResultExtension on LoginResult {
       expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
       token: (token != null ? token.value : this.token),
       user: (user != null ? user.value : this.user),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultAuditLogItem {
+  const PageResultAuditLogItem({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultAuditLogItem.fromJson(Map<String, dynamic> json) =>
+      _$PageResultAuditLogItemFromJson(json);
+
+  static const toJsonFactory = _$PageResultAuditLogItemToJson;
+  Map<String, dynamic> toJson() => _$PageResultAuditLogItemToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <AuditLogItem>[])
+  final List<AuditLogItem>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultAuditLogItemFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultAuditLogItem &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultAuditLogItemExtension on PageResultAuditLogItem {
+  PageResultAuditLogItem copyWith({
+    List<AuditLogItem>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultAuditLogItem(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultAuditLogItem copyWithWrapped({
+    Wrapped<List<AuditLogItem>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultAuditLogItem(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
     );
   }
 }
@@ -9236,6 +10243,136 @@ extension $PageResultUserTeamRelationResponseExtension
       page: (page != null ? page.value : this.page),
       size: (size != null ? size.value : this.size),
       total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PersonCalendarOverview {
+  const PersonCalendarOverview({
+    this.applicable,
+    this.completed,
+    this.email,
+    this.executable,
+    this.month,
+    this.name,
+    this.phone,
+    this.userId,
+  });
+
+  factory PersonCalendarOverview.fromJson(Map<String, dynamic> json) =>
+      _$PersonCalendarOverviewFromJson(json);
+
+  static const toJsonFactory = _$PersonCalendarOverviewToJson;
+  Map<String, dynamic> toJson() => _$PersonCalendarOverviewToJson(this);
+
+  @JsonKey(name: 'applicable')
+  final bool? applicable;
+  @JsonKey(name: 'completed')
+  final int? completed;
+  @JsonKey(name: 'email')
+  final String? email;
+  @JsonKey(name: 'executable')
+  final int? executable;
+  @JsonKey(name: 'month')
+  final String? month;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'phone')
+  final String? phone;
+  @JsonKey(name: 'userId')
+  final int? userId;
+  static const fromJsonFactory = _$PersonCalendarOverviewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PersonCalendarOverview &&
+            (identical(other.applicable, applicable) ||
+                const DeepCollectionEquality().equals(
+                  other.applicable,
+                  applicable,
+                )) &&
+            (identical(other.completed, completed) ||
+                const DeepCollectionEquality().equals(
+                  other.completed,
+                  completed,
+                )) &&
+            (identical(other.email, email) ||
+                const DeepCollectionEquality().equals(other.email, email)) &&
+            (identical(other.executable, executable) ||
+                const DeepCollectionEquality().equals(
+                  other.executable,
+                  executable,
+                )) &&
+            (identical(other.month, month) ||
+                const DeepCollectionEquality().equals(other.month, month)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.phone, phone) ||
+                const DeepCollectionEquality().equals(other.phone, phone)) &&
+            (identical(other.userId, userId) ||
+                const DeepCollectionEquality().equals(other.userId, userId)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(applicable) ^
+      const DeepCollectionEquality().hash(completed) ^
+      const DeepCollectionEquality().hash(email) ^
+      const DeepCollectionEquality().hash(executable) ^
+      const DeepCollectionEquality().hash(month) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(phone) ^
+      const DeepCollectionEquality().hash(userId) ^
+      runtimeType.hashCode;
+}
+
+extension $PersonCalendarOverviewExtension on PersonCalendarOverview {
+  PersonCalendarOverview copyWith({
+    bool? applicable,
+    int? completed,
+    String? email,
+    int? executable,
+    String? month,
+    String? name,
+    String? phone,
+    int? userId,
+  }) {
+    return PersonCalendarOverview(
+      applicable: applicable ?? this.applicable,
+      completed: completed ?? this.completed,
+      email: email ?? this.email,
+      executable: executable ?? this.executable,
+      month: month ?? this.month,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      userId: userId ?? this.userId,
+    );
+  }
+
+  PersonCalendarOverview copyWithWrapped({
+    Wrapped<bool?>? applicable,
+    Wrapped<int?>? completed,
+    Wrapped<String?>? email,
+    Wrapped<int?>? executable,
+    Wrapped<String?>? month,
+    Wrapped<String?>? name,
+    Wrapped<String?>? phone,
+    Wrapped<int?>? userId,
+  }) {
+    return PersonCalendarOverview(
+      applicable: (applicable != null ? applicable.value : this.applicable),
+      completed: (completed != null ? completed.value : this.completed),
+      email: (email != null ? email.value : this.email),
+      executable: (executable != null ? executable.value : this.executable),
+      month: (month != null ? month.value : this.month),
+      name: (name != null ? name.value : this.name),
+      phone: (phone != null ? phone.value : this.phone),
+      userId: (userId != null ? userId.value : this.userId),
     );
   }
 }
@@ -11351,6 +12488,239 @@ extension $UserTeamRelationResponseExtension on UserTeamRelationResponse {
       userId: (userId != null ? userId.value : this.userId),
     );
   }
+}
+
+String? auditLogItemActionNullableToJson(
+  enums.AuditLogItemAction? auditLogItemAction,
+) {
+  return auditLogItemAction?.value;
+}
+
+String? auditLogItemActionToJson(enums.AuditLogItemAction auditLogItemAction) {
+  return auditLogItemAction.value;
+}
+
+enums.AuditLogItemAction auditLogItemActionFromJson(
+  Object? auditLogItemAction, [
+  enums.AuditLogItemAction? defaultValue,
+]) {
+  return enums.AuditLogItemAction.values.firstWhereOrNull(
+        (e) => e.value == auditLogItemAction,
+      ) ??
+      defaultValue ??
+      enums.AuditLogItemAction.swaggerGeneratedUnknown;
+}
+
+enums.AuditLogItemAction? auditLogItemActionNullableFromJson(
+  Object? auditLogItemAction, [
+  enums.AuditLogItemAction? defaultValue,
+]) {
+  if (auditLogItemAction == null) {
+    return null;
+  }
+  return enums.AuditLogItemAction.values.firstWhereOrNull(
+        (e) => e.value == auditLogItemAction,
+      ) ??
+      defaultValue;
+}
+
+String auditLogItemActionExplodedListToJson(
+  List<enums.AuditLogItemAction>? auditLogItemAction,
+) {
+  return auditLogItemAction?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> auditLogItemActionListToJson(
+  List<enums.AuditLogItemAction>? auditLogItemAction,
+) {
+  if (auditLogItemAction == null) {
+    return [];
+  }
+
+  return auditLogItemAction.map((e) => e.value!).toList();
+}
+
+List<enums.AuditLogItemAction> auditLogItemActionListFromJson(
+  List? auditLogItemAction, [
+  List<enums.AuditLogItemAction>? defaultValue,
+]) {
+  if (auditLogItemAction == null) {
+    return defaultValue ?? [];
+  }
+
+  return auditLogItemAction
+      .map((e) => auditLogItemActionFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.AuditLogItemAction>? auditLogItemActionNullableListFromJson(
+  List? auditLogItemAction, [
+  List<enums.AuditLogItemAction>? defaultValue,
+]) {
+  if (auditLogItemAction == null) {
+    return defaultValue;
+  }
+
+  return auditLogItemAction
+      .map((e) => auditLogItemActionFromJson(e.toString()))
+      .toList();
+}
+
+String? auditLogItemRelatedTypeNullableToJson(
+  enums.AuditLogItemRelatedType? auditLogItemRelatedType,
+) {
+  return auditLogItemRelatedType?.value;
+}
+
+String? auditLogItemRelatedTypeToJson(
+  enums.AuditLogItemRelatedType auditLogItemRelatedType,
+) {
+  return auditLogItemRelatedType.value;
+}
+
+enums.AuditLogItemRelatedType auditLogItemRelatedTypeFromJson(
+  Object? auditLogItemRelatedType, [
+  enums.AuditLogItemRelatedType? defaultValue,
+]) {
+  return enums.AuditLogItemRelatedType.values.firstWhereOrNull(
+        (e) => e.value == auditLogItemRelatedType,
+      ) ??
+      defaultValue ??
+      enums.AuditLogItemRelatedType.swaggerGeneratedUnknown;
+}
+
+enums.AuditLogItemRelatedType? auditLogItemRelatedTypeNullableFromJson(
+  Object? auditLogItemRelatedType, [
+  enums.AuditLogItemRelatedType? defaultValue,
+]) {
+  if (auditLogItemRelatedType == null) {
+    return null;
+  }
+  return enums.AuditLogItemRelatedType.values.firstWhereOrNull(
+        (e) => e.value == auditLogItemRelatedType,
+      ) ??
+      defaultValue;
+}
+
+String auditLogItemRelatedTypeExplodedListToJson(
+  List<enums.AuditLogItemRelatedType>? auditLogItemRelatedType,
+) {
+  return auditLogItemRelatedType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> auditLogItemRelatedTypeListToJson(
+  List<enums.AuditLogItemRelatedType>? auditLogItemRelatedType,
+) {
+  if (auditLogItemRelatedType == null) {
+    return [];
+  }
+
+  return auditLogItemRelatedType.map((e) => e.value!).toList();
+}
+
+List<enums.AuditLogItemRelatedType> auditLogItemRelatedTypeListFromJson(
+  List? auditLogItemRelatedType, [
+  List<enums.AuditLogItemRelatedType>? defaultValue,
+]) {
+  if (auditLogItemRelatedType == null) {
+    return defaultValue ?? [];
+  }
+
+  return auditLogItemRelatedType
+      .map((e) => auditLogItemRelatedTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.AuditLogItemRelatedType>?
+auditLogItemRelatedTypeNullableListFromJson(
+  List? auditLogItemRelatedType, [
+  List<enums.AuditLogItemRelatedType>? defaultValue,
+]) {
+  if (auditLogItemRelatedType == null) {
+    return defaultValue;
+  }
+
+  return auditLogItemRelatedType
+      .map((e) => auditLogItemRelatedTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? auditLogItemTargetTypeNullableToJson(
+  enums.AuditLogItemTargetType? auditLogItemTargetType,
+) {
+  return auditLogItemTargetType?.value;
+}
+
+String? auditLogItemTargetTypeToJson(
+  enums.AuditLogItemTargetType auditLogItemTargetType,
+) {
+  return auditLogItemTargetType.value;
+}
+
+enums.AuditLogItemTargetType auditLogItemTargetTypeFromJson(
+  Object? auditLogItemTargetType, [
+  enums.AuditLogItemTargetType? defaultValue,
+]) {
+  return enums.AuditLogItemTargetType.values.firstWhereOrNull(
+        (e) => e.value == auditLogItemTargetType,
+      ) ??
+      defaultValue ??
+      enums.AuditLogItemTargetType.swaggerGeneratedUnknown;
+}
+
+enums.AuditLogItemTargetType? auditLogItemTargetTypeNullableFromJson(
+  Object? auditLogItemTargetType, [
+  enums.AuditLogItemTargetType? defaultValue,
+]) {
+  if (auditLogItemTargetType == null) {
+    return null;
+  }
+  return enums.AuditLogItemTargetType.values.firstWhereOrNull(
+        (e) => e.value == auditLogItemTargetType,
+      ) ??
+      defaultValue;
+}
+
+String auditLogItemTargetTypeExplodedListToJson(
+  List<enums.AuditLogItemTargetType>? auditLogItemTargetType,
+) {
+  return auditLogItemTargetType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> auditLogItemTargetTypeListToJson(
+  List<enums.AuditLogItemTargetType>? auditLogItemTargetType,
+) {
+  if (auditLogItemTargetType == null) {
+    return [];
+  }
+
+  return auditLogItemTargetType.map((e) => e.value!).toList();
+}
+
+List<enums.AuditLogItemTargetType> auditLogItemTargetTypeListFromJson(
+  List? auditLogItemTargetType, [
+  List<enums.AuditLogItemTargetType>? defaultValue,
+]) {
+  if (auditLogItemTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return auditLogItemTargetType
+      .map((e) => auditLogItemTargetTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.AuditLogItemTargetType>? auditLogItemTargetTypeNullableListFromJson(
+  List? auditLogItemTargetType, [
+  List<enums.AuditLogItemTargetType>? defaultValue,
+]) {
+  if (auditLogItemTargetType == null) {
+    return defaultValue;
+  }
+
+  return auditLogItemTargetType
+      .map((e) => auditLogItemTargetTypeFromJson(e.toString()))
+      .toList();
 }
 
 String? commentWriteTargetTypeNullableToJson(

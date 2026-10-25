@@ -4,6 +4,140 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:collection/collection.dart';
 
+enum AuditLogItemAction {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('PROFILE_UPDATE')
+  profileUpdate('PROFILE_UPDATE'),
+  @JsonValue('OWN_PASSWORD_CHANGE')
+  ownPasswordChange('OWN_PASSWORD_CHANGE'),
+  @JsonValue('USER_CREATE')
+  userCreate('USER_CREATE'),
+  @JsonValue('USER_UPDATE')
+  userUpdate('USER_UPDATE'),
+  @JsonValue('USER_DISABLE')
+  userDisable('USER_DISABLE'),
+  @JsonValue('USER_PASSWORD_RESET')
+  userPasswordReset('USER_PASSWORD_RESET'),
+  @JsonValue('DEPARTMENT_CREATE')
+  departmentCreate('DEPARTMENT_CREATE'),
+  @JsonValue('DEPARTMENT_UPDATE')
+  departmentUpdate('DEPARTMENT_UPDATE'),
+  @JsonValue('DEPARTMENT_DISABLE')
+  departmentDisable('DEPARTMENT_DISABLE'),
+  @JsonValue('DEPARTMENT_MEMBER_ADD')
+  departmentMemberAdd('DEPARTMENT_MEMBER_ADD'),
+  @JsonValue('DEPARTMENT_MEMBER_REMOVE')
+  departmentMemberRemove('DEPARTMENT_MEMBER_REMOVE'),
+  @JsonValue('TEAM_CREATE')
+  teamCreate('TEAM_CREATE'),
+  @JsonValue('TEAM_UPDATE')
+  teamUpdate('TEAM_UPDATE'),
+  @JsonValue('TEAM_DISABLE')
+  teamDisable('TEAM_DISABLE'),
+  @JsonValue('TEAM_MEMBER_ADD')
+  teamMemberAdd('TEAM_MEMBER_ADD'),
+  @JsonValue('TEAM_MEMBER_REMOVE')
+  teamMemberRemove('TEAM_MEMBER_REMOVE'),
+  @JsonValue('GOAL_CREATE')
+  goalCreate('GOAL_CREATE'),
+  @JsonValue('GOAL_UPDATE')
+  goalUpdate('GOAL_UPDATE'),
+  @JsonValue('GOAL_ARCHIVE')
+  goalArchive('GOAL_ARCHIVE'),
+  @JsonValue('GOAL_DISABLE')
+  goalDisable('GOAL_DISABLE'),
+  @JsonValue('GOAL_HOME_UPDATE')
+  goalHomeUpdate('GOAL_HOME_UPDATE'),
+  @JsonValue('TASK_CREATE')
+  taskCreate('TASK_CREATE'),
+  @JsonValue('TASK_UPDATE')
+  taskUpdate('TASK_UPDATE'),
+  @JsonValue('TASK_DISABLE')
+  taskDisable('TASK_DISABLE'),
+  @JsonValue('TASK_REVIEW')
+  taskReview('TASK_REVIEW'),
+  @JsonValue('TASK_RESUBMIT')
+  taskResubmit('TASK_RESUBMIT'),
+  @JsonValue('TASK_TERMINATE')
+  taskTerminate('TASK_TERMINATE'),
+  @JsonValue('TASK_ASSIGNEES_REPLACE')
+  taskAssigneesReplace('TASK_ASSIGNEES_REPLACE'),
+  @JsonValue('PERSONAL_TOP_TASKS_UPDATE')
+  personalTopTasksUpdate('PERSONAL_TOP_TASKS_UPDATE'),
+  @JsonValue('JOURNAL_CREATE')
+  journalCreate('JOURNAL_CREATE'),
+  @JsonValue('JOURNAL_UPDATE')
+  journalUpdate('JOURNAL_UPDATE'),
+  @JsonValue('JOURNAL_BACKFILL')
+  journalBackfill('JOURNAL_BACKFILL'),
+  @JsonValue('TAG_CREATE')
+  tagCreate('TAG_CREATE'),
+  @JsonValue('TAG_UPDATE')
+  tagUpdate('TAG_UPDATE'),
+  @JsonValue('TAG_DISABLE')
+  tagDisable('TAG_DISABLE'),
+  @JsonValue('TAG_TARGET_ADD')
+  tagTargetAdd('TAG_TARGET_ADD'),
+  @JsonValue('TAG_TARGET_REMOVE')
+  tagTargetRemove('TAG_TARGET_REMOVE'),
+  @JsonValue('COMMENT_CREATE')
+  commentCreate('COMMENT_CREATE'),
+  @JsonValue('COMMENT_DELETE')
+  commentDelete('COMMENT_DELETE');
+
+  final String? value;
+
+  const AuditLogItemAction(this.value);
+}
+
+enum AuditLogItemRelatedType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('USER')
+  user('USER'),
+  @JsonValue('TAG')
+  tag('TAG'),
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const AuditLogItemRelatedType(this.value);
+}
+
+enum AuditLogItemTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('USER')
+  user('USER'),
+  @JsonValue('DEPARTMENT')
+  department('DEPARTMENT'),
+  @JsonValue('TEAM')
+  team('TEAM'),
+  @JsonValue('GOAL')
+  goal('GOAL'),
+  @JsonValue('GOAL_HOME')
+  goalHome('GOAL_HOME'),
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL'),
+  @JsonValue('TAG')
+  tag('TAG'),
+  @JsonValue('COMMENT')
+  comment('COMMENT');
+
+  final String? value;
+
+  const AuditLogItemTargetType(this.value);
+}
+
 enum CommentWriteTargetType {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),

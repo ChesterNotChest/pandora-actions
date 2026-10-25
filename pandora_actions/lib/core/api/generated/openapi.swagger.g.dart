@@ -44,6 +44,26 @@ Map<String, dynamic> _$ApiResponseActiveCountToJson(
   'success': instance.success,
 };
 
+ApiResponseAuditStatsResponse _$ApiResponseAuditStatsResponseFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseAuditStatsResponse(
+  data: json['data'] == null
+      ? null
+      : AuditStatsResponse.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseAuditStatsResponseToJson(
+  ApiResponseAuditStatsResponse instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseBoolean _$ApiResponseBooleanFromJson(Map<String, dynamic> json) =>
     ApiResponseBoolean(
       data: json['data'] as bool?,
@@ -429,6 +449,26 @@ Map<String, dynamic> _$ApiResponseLongToJson(ApiResponseLong instance) =>
       'success': instance.success,
     };
 
+ApiResponsePageResultAuditLogItem _$ApiResponsePageResultAuditLogItemFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultAuditLogItem(
+  data: json['data'] == null
+      ? null
+      : PageResultAuditLogItem.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultAuditLogItemToJson(
+  ApiResponsePageResultAuditLogItem instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponsePageResultCommentView _$ApiResponsePageResultCommentViewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponsePageResultCommentView(
@@ -638,6 +678,26 @@ Map<String, dynamic> _$ApiResponsePageResultUserTeamRelationResponseToJson(
   'success': instance.success,
 };
 
+ApiResponsePersonCalendarOverview _$ApiResponsePersonCalendarOverviewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePersonCalendarOverview(
+  data: json['data'] == null
+      ? null
+      : PersonCalendarOverview.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePersonCalendarOverviewToJson(
+  ApiResponsePersonCalendarOverview instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseReportReadResult _$ApiResponseReportReadResultFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseReportReadResult(
@@ -812,6 +872,112 @@ Map<String, dynamic> _$ApiResponseVoidToJson(ApiResponseVoid instance) =>
       'data': instance.data,
       'error': instance.error?.toJson(),
       'success': instance.success,
+    };
+
+AuditDayStat _$AuditDayStatFromJson(Map<String, dynamic> json) => AuditDayStat(
+  date: json['date'] == null ? null : DateTime.parse(json['date'] as String),
+  failed: (json['failed'] as num?)?.toInt(),
+  future: json['future'] as bool?,
+  success: (json['success'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$AuditDayStatToJson(AuditDayStat instance) =>
+    <String, dynamic>{
+      'date': _dateToJson(instance.date),
+      'failed': instance.failed,
+      'future': instance.future,
+      'success': instance.success,
+      'total': instance.total,
+    };
+
+AuditDetail _$AuditDetailFromJson(Map<String, dynamic> json) => AuditDetail(
+  key: json['key'] as String?,
+  truncated: json['truncated'] as bool?,
+  value: json['value'],
+);
+
+Map<String, dynamic> _$AuditDetailToJson(AuditDetail instance) =>
+    <String, dynamic>{
+      'key': instance.key,
+      'truncated': instance.truncated,
+      'value': instance.value,
+    };
+
+AuditLogItem _$AuditLogItemFromJson(Map<String, dynamic> json) => AuditLogItem(
+  action: auditLogItemActionNullableFromJson(json['action']),
+  actorName: json['actorName'] as String?,
+  actorPosition: json['actorPosition'] as String?,
+  actorUserId: (json['actorUserId'] as num?)?.toInt(),
+  details:
+      (json['details'] as List<dynamic>?)
+          ?.map((e) => AuditDetail.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  detailsTruncated: json['detailsTruncated'] as bool?,
+  errorCode: json['errorCode'] as String?,
+  errorReason: json['errorReason'] as String?,
+  id: (json['id'] as num?)?.toInt(),
+  occurredAt: json['occurredAt'] == null
+      ? null
+      : DateTime.parse(json['occurredAt'] as String),
+  relatedId: (json['relatedId'] as num?)?.toInt(),
+  relatedType: auditLogItemRelatedTypeNullableFromJson(json['relatedType']),
+  success: json['success'] as bool?,
+  targetId: (json['targetId'] as num?)?.toInt(),
+  targetType: auditLogItemTargetTypeNullableFromJson(json['targetType']),
+);
+
+Map<String, dynamic> _$AuditLogItemToJson(
+  AuditLogItem instance,
+) => <String, dynamic>{
+  'action': auditLogItemActionNullableToJson(instance.action),
+  'actorName': instance.actorName,
+  'actorPosition': instance.actorPosition,
+  'actorUserId': instance.actorUserId,
+  'details': instance.details?.map((e) => e.toJson()).toList(),
+  'detailsTruncated': instance.detailsTruncated,
+  'errorCode': instance.errorCode,
+  'errorReason': instance.errorReason,
+  'id': instance.id,
+  'occurredAt': instance.occurredAt?.toIso8601String(),
+  'relatedId': instance.relatedId,
+  'relatedType': auditLogItemRelatedTypeNullableToJson(instance.relatedType),
+  'success': instance.success,
+  'targetId': instance.targetId,
+  'targetType': auditLogItemTargetTypeNullableToJson(instance.targetType),
+};
+
+AuditStatsResponse _$AuditStatsResponseFromJson(Map<String, dynamic> json) =>
+    AuditStatsResponse(
+      asOf: json['asOf'] == null
+          ? null
+          : DateTime.parse(json['asOf'] as String),
+      days:
+          (json['days'] as List<dynamic>?)
+              ?.map((e) => AuditDayStat.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      failed: (json['failed'] as num?)?.toInt(),
+      succeeded: (json['succeeded'] as num?)?.toInt(),
+      total: (json['total'] as num?)?.toInt(),
+      windowEnd: json['windowEnd'] == null
+          ? null
+          : DateTime.parse(json['windowEnd'] as String),
+      windowStart: json['windowStart'] == null
+          ? null
+          : DateTime.parse(json['windowStart'] as String),
+    );
+
+Map<String, dynamic> _$AuditStatsResponseToJson(AuditStatsResponse instance) =>
+    <String, dynamic>{
+      'asOf': _dateToJson(instance.asOf),
+      'days': instance.days?.map((e) => e.toJson()).toList(),
+      'failed': instance.failed,
+      'succeeded': instance.succeeded,
+      'total': instance.total,
+      'windowEnd': _dateToJson(instance.windowEnd),
+      'windowStart': _dateToJson(instance.windowStart),
     };
 
 AuthUser _$AuthUserFromJson(Map<String, dynamic> json) => AuthUser(
@@ -1252,6 +1418,11 @@ JournalWrite _$JournalWriteFromJson(Map<String, dynamic> json) => JournalWrite(
   content: json['content'] as String,
   creatorId: (json['creatorId'] as num).toInt(),
   date: DateTime.parse(json['date'] as String),
+  initialTagIds:
+      (json['initialTagIds'] as List<dynamic>?)
+          ?.map((e) => (e as num).toInt())
+          .toList() ??
+      [],
 );
 
 Map<String, dynamic> _$JournalWriteToJson(JournalWrite instance) =>
@@ -1259,6 +1430,7 @@ Map<String, dynamic> _$JournalWriteToJson(JournalWrite instance) =>
       'content': instance.content,
       'creatorId': instance.creatorId,
       'date': _dateToJson(instance.date),
+      'initialTagIds': instance.initialTagIds,
     };
 
 LoginRequest _$LoginRequestFromJson(Map<String, dynamic> json) => LoginRequest(
@@ -1290,6 +1462,30 @@ Map<String, dynamic> _$LoginResultToJson(LoginResult instance) =>
       'token': instance.token,
       'user': instance.user?.toJson(),
     };
+
+PageResultAuditLogItem _$PageResultAuditLogItemFromJson(
+  Map<String, dynamic> json,
+) => PageResultAuditLogItem(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => AuditLogItem.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultAuditLogItemToJson(
+  PageResultAuditLogItem instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
 
 PageResultCommentView _$PageResultCommentViewFromJson(
   Map<String, dynamic> json,
@@ -1525,6 +1721,32 @@ Map<String, dynamic> _$PageResultUserTeamRelationResponseToJson(
   'page': instance.page,
   'size': instance.size,
   'total': instance.total,
+};
+
+PersonCalendarOverview _$PersonCalendarOverviewFromJson(
+  Map<String, dynamic> json,
+) => PersonCalendarOverview(
+  applicable: json['applicable'] as bool?,
+  completed: (json['completed'] as num?)?.toInt(),
+  email: json['email'] as String?,
+  executable: (json['executable'] as num?)?.toInt(),
+  month: json['month'] as String?,
+  name: json['name'] as String?,
+  phone: json['phone'] as String?,
+  userId: (json['userId'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PersonCalendarOverviewToJson(
+  PersonCalendarOverview instance,
+) => <String, dynamic>{
+  'applicable': instance.applicable,
+  'completed': instance.completed,
+  'email': instance.email,
+  'executable': instance.executable,
+  'month': instance.month,
+  'name': instance.name,
+  'phone': instance.phone,
+  'userId': instance.userId,
 };
 
 PersonalTopTaskResponse _$PersonalTopTaskResponseFromJson(
