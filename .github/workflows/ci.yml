@@ -40,8 +40,8 @@ jobs:
     name: backend
     runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 20
-    # 仓储查询测试要执行真�?SQL 并读 Flyway 迁移后的表结构，故准备独立测试库�?
-    # 该库由容器内原生 MySQL 提供，库�?账号均以 pandora_test_ 开头，不复用开发库或契约库�?
+    # Isolated native MySQL test schemas; never use business databases.
+    # Isolated native MySQL test schemas; never use business databases.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Load isolated runner MySQL settings
