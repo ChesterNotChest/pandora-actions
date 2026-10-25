@@ -37,7 +37,7 @@ Future<void> pumpJournalPage(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     journalTestHost(
-      FieldJournalPage(
+      JournalEditorPage(
         repository: repository,
         navigator: navigator,
         clock: clock ?? TestJournalClock(journalTestInstant),
@@ -71,7 +71,7 @@ Future<void> pumpJournalScopedPage(
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
 
-  Widget page = FieldJournalPage(
+  Widget page = JournalEditorPage(
     repository: repository,
     clock: clock ?? TestJournalClock(journalTestInstant),
     draftStore: draftStore ?? InMemoryJournalDraftStore(),
@@ -146,7 +146,7 @@ Future<void> tapSave(WidgetTester tester) async {
 
 void main() {
   group('当天编辑主页面', () {
-    testWidgets('正文卡占主要编辑空间，引用与历史入口在首屏，无历史摘要', (tester) async {
+    testWidgets('独立编辑页保留正文引用与保存，不显示月历历史入口', (tester) async {
       final FakeJournalRepository repository = FakeJournalRepository(
         todayEntry: sampleEntry(
           body: '正文内容',
@@ -169,12 +169,7 @@ void main() {
         closeTo(JournalLayout.bodyCardViewportFraction, 0.02),
       );
 
-      final Rect body = tester.getRect(find.byKey(const Key('journal-body')));
-      final Rect entry = tester.getRect(
-        find.byKey(const Key('journal-history-entry')),
-      );
-      expect(entry.bottom, lessThanOrEqualTo(body.bottom + 0.5));
-      expect(find.text('历史日志 · 查看全部'), findsOneWidget);
+      expect(find.text('历史日志 · 查看全部'), findsNothing);
       expect(find.byKey(const Key('journal-history-list')), findsNothing);
       expect(find.text('已引用任务'), findsOneWidget);
       expect(repository.historyCallCount, 0);
@@ -518,7 +513,7 @@ void main() {
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(journalTestHost(const FieldJournalPage()));
+      await tester.pumpWidget(journalTestHost(const JournalEditorPage()));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('暂时无法读取'), findsWidgets);
@@ -1060,7 +1055,7 @@ void main() {
             builder: (BuildContext context) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: const TextScaler.linear(1.6)),
-              child: Scaffold(body: FieldJournalPage(repository: repository)),
+              child: Scaffold(body: JournalEditorPage(repository: repository)),
             ),
           ),
         ),
@@ -1077,32 +1072,6 @@ void main() {
       );
       expect(saveButton().hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('页眉的下级日志入口', () {
-    testWidgets('日志页页眉出现「查看下级日志」，点击进入下级列表', (tester) async {
-      final RecordingJournalNavigator navigator = RecordingJournalNavigator();
-      await pumpJournalPage(
-        tester,
-        repository: FakeJournalRepository(todayEntry: sampleEntry()),
-        navigator: navigator,
-      );
-
-      final Finder entry = find.byTooltip('查看下级日志');
-      expect(entry, findsOneWidget);
-      expect(
-        find.descendant(of: find.byType(PageHeader), matching: entry),
-        findsOneWidget,
-        reason: '入口在真实页眉内，不叠加悬浮按钮',
-      );
-
-      await tester.tap(entry);
-      await tester.pump();
-
-      expect(navigator.calls, contains('subordinates'));
-      // 入口只跳转，不改当天的编辑状态。
-      expect(bodyField(), findsOneWidget);
     });
   });
 }

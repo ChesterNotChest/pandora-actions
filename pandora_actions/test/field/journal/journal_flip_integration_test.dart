@@ -54,7 +54,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
     expect(find.text('跨面保留的草稿'), findsOneWidget);
-    expect(find.byType(FieldJournalPage), findsOneWidget);
+    expect(find.byType(JournalEditorPage), findsOneWidget);
 
     // 视图页眉的入口在生产里由外壳按路由切面；这里直接驱动同一份面状态。
     face.show(JournalFace.personalTopTasks);
@@ -66,7 +66,7 @@ void main() {
       reason: '十大任务面仍保留一条回到日志的页眉动作',
     );
     expect(
-      find.byType(FieldJournalPage, skipOffstage: false),
+      find.byType(JournalEditorPage, skipOffstage: false),
       findsOneWidget,
       reason: '切换不重建、不销毁日志面',
     );
@@ -106,7 +106,7 @@ class _FlipHarnessState extends State<_FlipHarness> {
         face: widget.face.value,
         child: JournalFacesHost(
           initialFace: JournalFace.journal,
-          buildJournal: () => FieldJournalPage(
+          buildJournal: () => JournalEditorPage(
             repository: widget.repository,
             navigator: widget.navigator,
             clock: TestJournalClock(journalTestInstant),
