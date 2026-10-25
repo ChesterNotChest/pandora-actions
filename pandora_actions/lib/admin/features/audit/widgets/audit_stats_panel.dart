@@ -149,7 +149,7 @@ class AuditResultWall extends StatelessWidget {
   static const double cellSize = 11;
   static const double gap = 3;
   static const double pitch = cellSize + gap;
-  static const double weekdayColumnWidth = 16;
+  static const double weekdayColumnWidth = 32;
   static const double monthRowHeight = 14;
 
   final AuditStats stats;

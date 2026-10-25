@@ -74,7 +74,7 @@ void main() {
     expect(cell('2026-09-22').color, AuditWallCellStyle.empty);
     for (int index = 0; index < 4; index++) {
       expect(
-        cell('2026-09-0${7 + index}').color,
+        cell('2026-09-${(7 + index).toString().padLeft(2, '0')}').color,
         AuditWallCellStyle.successColors[index],
       );
       expect(

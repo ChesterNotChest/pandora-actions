@@ -147,12 +147,12 @@ enum AuditResultFilter {
   success('成功', true),
   failure('失败', false);
 
-  const AuditResultFilter(this.label, this.success);
+  const AuditResultFilter(this.label, this.successValue);
 
   final String label;
 
   /// `null` 表示全部；否则为发送给服务端的 `success` 值。
-  final bool? success;
+  final bool? successValue;
 
   static AuditResultFilter tryParse(Object? raw) {
     if (raw is AuditResultFilter) return raw;

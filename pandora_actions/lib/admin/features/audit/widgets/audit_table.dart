@@ -191,25 +191,25 @@ class _WideAuditRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SizedBox(
-            width: AuditTable._timeWidth,
+            width: _AuditTableState._timeWidth,
             child: Text(
               AppDate.dateTime(businessTime.parseInstant(entry.occurredAt)),
               style: styles.dense,
             ),
           ),
           SizedBox(
-            width: AuditTable._actorWidth,
+            width: _AuditTableState._actorWidth,
             child: _ActorBlock(entry: entry),
           ),
           SizedBox(
-            width: AuditTable._actionWidth,
+            width: _AuditTableState._actionWidth,
             child: Align(
               alignment: Alignment.topLeft,
               child: _ActionTag(entry: entry),
             ),
           ),
           SizedBox(
-            width: AuditTable._resultWidth,
+            width: _AuditTableState._resultWidth,
             child: Align(
               alignment: Alignment.topLeft,
               child: _ResultTag(success: entry.success),
@@ -219,7 +219,7 @@ class _WideAuditRow extends StatelessWidget {
             child: _TargetBlock(entry: entry, styles: styles),
           ),
           SizedBox(
-            width: AuditTable._detailWidth,
+            width: _AuditTableState._detailWidth,
             child: Align(
               alignment: Alignment.topRight,
               child: _DetailToggle(

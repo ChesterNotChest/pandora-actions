@@ -74,8 +74,8 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
         'actorKeyword': filters.normalizedKeyword,
       if (filters.action != null) 'action': filters.action!.code,
       if (filters.targetType != null) 'targetType': filters.targetType!.code,
-      if (filters.result.success != null)
-        'success': filters.result.success! ? 'true' : 'false',
+      if (filters.result.successValue != null)
+        'success': filters.result.successValue! ? 'true' : 'false',
       'page': query.page.toString(),
       'size': query.size.toString(),
     };
