@@ -1,196 +1,182 @@
 import 'dart:async';
-import 'dart:convert';
 
+import 'package:chopper/chopper.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../../core/api/transport_client.dart';
+import '../../../../core/api/backend_api.dart';
+import '../../../../core/api/generated/openapi.swagger.dart' as generated;
 import '../../../../core/errors/app_failure.dart';
+import '../../api/admin_api.dart';
+import '../../api/admin_api_context.dart' show asJsonMap;
 import '../audit_models.dart';
 import '../audit_repository.dart';
 import '../audit_stats_models.dart';
 
-/// 真实系统日志读取适配器。
+/// 系统日志读取适配器。
 ///
-/// 生成客户端尚未包含审计端点，且本轮禁止手改生成物，因此这里使用共享的
-/// 传输客户端 [createTransportClient] 发真实 HTTP；响应仍按统一
-/// `ApiResponse` 包络解析。parent 统一生成 OpenAPI/Dart 后，只需替换本文件的
-/// 请求层，页面、控制器与模型不需要变化。
+/// 生产通过 [BackendAdminAuditRepository.shared] 使用管理端共享的 [AdminApi]
+/// （同一个 `BackendApi`/generated client/会话凭据）；测试仍可通过 `http.Client`
+/// 构造共享 `BackendApi`，从而继续断言真实 generated 请求的路径、查询参数与
+/// Authorization 头。这里不手写端点、不复制凭据、不解析原始 JSON。
 ///
-/// 安全边界：只解析已审白名单字段；`details` 只接受已审 key 与短字符串/数字/
-/// 布尔，未知字段、未知详情 key、前后差异或原始载荷一律不进入模型或界面。
+/// 安全边界：只转换已审白名单字段；`details` 继续按 key/长度过滤，未知字段、
+/// 原始载荷或任意自由文本不会进入页面模型。
 class BackendAdminAuditRepository implements AdminAuditRepository {
-  BackendAdminAuditRepository({
-    required this.baseUrl,
-    required this.authorization,
+  /// 测试兼容入口：用注入的 http.Client 构造共享 [BackendApi] + generated client。
+  factory BackendAdminAuditRepository({
+    required Uri baseUrl,
+    required String? Function() authorization,
     http.Client? httpClient,
-    this.requestTimeout = const Duration(seconds: 30),
-    this.onAuthFailure,
-  }) : _client = httpClient ?? createTransportClient(),
-       _ownsClient = httpClient == null;
+    Duration requestTimeout = const Duration(seconds: 30),
+  }) {
+    final BackendApi backend = BackendApi(
+      baseUrl: baseUrl,
+      token: authorization,
+      httpClient: httpClient,
+      requestTimeout: requestTimeout,
+    );
+    return BackendAdminAuditRepository._(
+      _BackendApiAdminApi(backend),
+      requestTimeout,
+      backend,
+    );
+  }
 
-  static const String path = '/api/audit-logs';
-  static const String statsPath = '/api/audit-logs/stats';
+  /// 生产入口：复用管理端上下文中同一 `BackendApi`/generated client/session。
+  BackendAdminAuditRepository.shared({
+    required AdminApi api,
+    Duration requestTimeout = const Duration(seconds: 30),
+  }) : this._(api, requestTimeout, null);
 
-  final Uri baseUrl;
+  BackendAdminAuditRepository._(
+    this._api,
+    this.requestTimeout,
+    this._ownedBackend,
+  );
 
-  /// 当前共享请求层的 `Authorization` 头；可为 null（交由服务端 401）。
-  final String? Function() authorization;
-
+  final AdminApi _api;
   final Duration requestTimeout;
-
-  /// 401/准入被拒时交给会话层处理；普通 403 不清理登录态。
-  final void Function(AppFailure failure, String? usedAuthorization)?
-  onAuthFailure;
-
-  final http.Client _client;
-  final bool _ownsClient;
+  final BackendApi? _ownedBackend;
 
   @override
   Future<AuditPage> fetch(AuditQuery query) async {
     _validateQuery(query);
-    final Map<String, dynamic> data = await _getData(_endpoint(query));
-    return _page(data, query);
+    final dynamic data = await _invoke(
+      (generated.Openapi client, String? authorization) =>
+          client.apiAuditLogsGet(
+            authorization: authorization,
+            start: _businessDate(query.filters.start),
+            end: _businessDate(query.filters.end),
+            actorKeyword: query.filters.normalizedKeyword.isEmpty
+                ? null
+                : query.filters.normalizedKeyword,
+            action: query.filters.action?.code,
+            targetType: query.filters.targetType?.code,
+            success: query.filters.result.successValue,
+            page: query.page,
+            size: query.size,
+          ),
+    );
+    try {
+      final generated.PageResultAuditLogItem result =
+          generated.PageResultAuditLogItem.fromJson(asJsonMap(data));
+      return _page(result, query);
+    } on AuditFailure {
+      rethrow;
+    } on Object {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
   }
 
   @override
   Future<AuditStats> fetchStats() async {
-    final Map<String, dynamic> data = await _getData(
-      baseUrl.resolve(statsPath),
+    final dynamic data = await _invoke(
+      (generated.Openapi client, String? authorization) =>
+          client.apiAuditLogsStatsGet(authorization: authorization),
     );
-    return _stats(data);
+    try {
+      final generated.AuditStatsResponse response =
+          generated.AuditStatsResponse.fromJson(asJsonMap(data));
+      return _stats(response);
+    } on AuditFailure {
+      rethrow;
+    } on Object {
+      throw _malformed('服务返回的统计窗口无法识别，请稍后重试。');
+    }
   }
 
   @override
   void close() {
-    if (_ownsClient) _client.close();
+    _ownedBackend?.close();
   }
 
-  Uri _endpoint(AuditQuery query) {
-    final AuditFilters filters = query.filters;
-    final Map<String, String> params = <String, String>{
-      if (filters.start != null) 'start': _businessDate(filters.start!),
-      if (filters.end != null) 'end': _businessDate(filters.end!),
-      if (filters.normalizedKeyword.isNotEmpty)
-        'actorKeyword': filters.normalizedKeyword,
-      if (filters.action != null) 'action': filters.action!.code,
-      if (filters.targetType != null) 'targetType': filters.targetType!.code,
-      if (filters.result.successValue != null)
-        'success': filters.result.successValue! ? 'true' : 'false',
-      'page': query.page.toString(),
-      'size': query.size.toString(),
-    };
-    return baseUrl
-        .resolve(path)
-        .replace(queryParameters: params.isEmpty ? null : params);
-  }
-
-  Map<String, String> _headers(String? usedAuthorization) {
-    return <String, String>{
-      'Accept': 'application/json',
-      if (usedAuthorization != null && usedAuthorization.trim().isNotEmpty)
-        'Authorization': usedAuthorization,
-    };
-  }
-
-  /// 执行一次 GET 并拆出统一包络里的 `data`。
-  ///
-  /// 列表与统计共用同一套超时、认证失败、HTTP 状态和包络错误映射，避免两处
-  /// 口径漂移。
-  Future<Map<String, dynamic>> _getData(Uri uri) async {
-    final String? usedAuthorization = authorization();
-    final http.Response response;
+  Future<dynamic> _invoke(
+    Future<Response<dynamic>> Function(
+      generated.Openapi client,
+      String? authorization,
+    )
+    request,
+  ) async {
     try {
-      response = await _client
-          .get(uri, headers: _headers(usedAuthorization))
-          .timeout(requestTimeout);
-    } on TimeoutException catch (error, stackTrace) {
-      final AppFailure failure = AppFailure.timeout(
-        message: '读取系统日志超时，请稍后重试。',
-        cause: error,
-        stackTrace: stackTrace,
-      );
-      throw AuditFailure(
+      return await _api.invoke(request).timeout(requestTimeout);
+    } on AppFailure catch (failure) {
+      throw _fromAppFailure(failure);
+    } on TimeoutException {
+      throw const AuditFailure(
         AuditFailureKind.timeout,
-        message: failure.userMessage,
+        message: '读取系统日志超时，请稍后重试。',
       );
     } on Object catch (error, stackTrace) {
-      final AppFailure failure = AppFailure.from(error, stackTrace);
-      final AuditFailureKind kind = switch (failure.kind) {
-        FailureKind.timeout => AuditFailureKind.timeout,
-        FailureKind.network => AuditFailureKind.network,
-        FailureKind.unauthorized => AuditFailureKind.unauthenticated,
-        FailureKind.admissionDenied => AuditFailureKind.admissionDenied,
-        FailureKind.forbidden => AuditFailureKind.forbidden,
-        FailureKind.validation => AuditFailureKind.validation,
-        FailureKind.malformedResponse => AuditFailureKind.malformedResponse,
-        _ => AuditFailureKind.unknown,
-      };
-      throw AuditFailure(kind, message: failure.userMessage);
+      throw _fromAppFailure(AppFailure.from(error, stackTrace));
     }
+  }
 
-    Map<String, dynamic>? envelope;
-    try {
-      final Object? decoded = jsonDecode(response.body);
-      if (decoded is Map) {
-        envelope = <String, dynamic>{
-          for (final MapEntry<dynamic, dynamic> entry in decoded.entries)
-            entry.key.toString(): entry.value,
-        };
-      }
-    } on FormatException {
-      envelope = null;
-    }
-
-    final int status = response.statusCode;
-    if (status < 200 || status >= 300) {
-      throw _failureForHttp(status, envelope, usedAuthorization);
-    }
-    if (envelope == null) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    if (envelope['success'] != true) {
-      throw _failureForEnvelope(envelope, usedAuthorization, status: status);
-    }
-    final Object? data = envelope['data'];
-    if (data is! Map) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    return <String, dynamic>{
-      for (final MapEntry<dynamic, dynamic> entry in data.entries)
-        entry.key.toString(): entry.value,
+  AuditFailure _fromAppFailure(AppFailure failure) {
+    return switch (failure.kind) {
+      FailureKind.timeout => const AuditFailure(
+        AuditFailureKind.timeout,
+        message: '读取系统日志超时，请稍后重试。',
+      ),
+      FailureKind.network => AuditFailure(
+        AuditFailureKind.network,
+        message: failure.userMessage,
+      ),
+      FailureKind.unauthorized => const AuditFailure(
+        AuditFailureKind.unauthenticated,
+      ),
+      FailureKind.admissionDenied => const AuditFailure(
+        AuditFailureKind.admissionDenied,
+      ),
+      FailureKind.forbidden => const AuditFailure(AuditFailureKind.forbidden),
+      FailureKind.validation => const AuditFailure(AuditFailureKind.validation),
+      FailureKind.malformedResponse => const AuditFailure(
+        AuditFailureKind.malformedResponse,
+      ),
+      FailureKind.server => const AuditFailure(AuditFailureKind.server),
+      _ => const AuditFailure(AuditFailureKind.unknown),
     };
   }
 
-  AuditPage _page(Map<String, dynamic> page, AuditQuery query) {
-    final Object? rawItems = page['items'];
-    if (rawItems is! List) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    final int responsePage = _requiredInt(page['page']);
-    final int responseSize = _requiredInt(page['size']);
-    final int total = _requiredInt(page['total']);
-    final bool last = _requiredBool(page['last']);
-    if (responsePage != query.page || responseSize != query.size) {
+  AuditPage _page(generated.PageResultAuditLogItem result, AuditQuery query) {
+    final int responsePage = _requiredInt(result.page);
+    final int responseSize = _requiredInt(result.size);
+    final int total = _requiredInt(result.total);
+    final bool last = _requiredBool(result.last);
+    if (responsePage != query.page ||
+        responseSize != query.size ||
+        responsePage < 0 ||
+        responseSize < 1 ||
+        total < 0) {
       throw _malformed('服务返回的分页信息与请求不一致，请稍后重试。');
     }
-    if (responsePage < 0 || responseSize < 1 || total < 0) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
+    final List<generated.AuditLogItem> rawItems =
+        result.items ?? const <generated.AuditLogItem>[];
     if (rawItems.length > responseSize) {
       throw _malformed('服务返回的数据无法识别，请稍后重试。');
     }
-    final List<AuditEntry> items = <AuditEntry>[];
-    for (final Object? raw in rawItems) {
-      if (raw is! Map) {
-        throw _malformed('服务返回的数据无法识别，请稍后重试。');
-      }
-      items.add(
-        _entry(<String, dynamic>{
-          for (final MapEntry<dynamic, dynamic> entry in raw.entries)
-            entry.key.toString(): entry.value,
-        }),
-      );
-    }
+    final List<AuditEntry> items = <AuditEntry>[
+      for (final generated.AuditLogItem item in rawItems) _entry(item),
+    ];
     return AuditPage(
       items: List<AuditEntry>.unmodifiable(items),
       page: responsePage,
@@ -200,16 +186,81 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     );
   }
 
-  AuditStats _stats(Map<String, dynamic> data) {
-    final DateTime windowStart = _businessDateValue(data['windowStart']);
-    final DateTime windowEnd = _businessDateValue(data['windowEnd']);
-    final DateTime asOf = _businessDateValue(data['asOf']);
-    final int total = _requiredInt(data['total']);
-    final int succeeded = _requiredInt(data['succeeded']);
-    final int failed = _requiredInt(data['failed']);
-    final Object? rawDays = data['days'];
-    if (rawDays is! List ||
-        rawDays.length != AuditStats.windowDays ||
+  AuditEntry _entry(generated.AuditLogItem item) {
+    final String id = _requiredId(item.id);
+    final String actorUserId = _requiredId(item.actorUserId);
+    final String action = _requiredCode(item.action?.value);
+    final String targetType = _requiredCode(item.targetType?.value);
+    final bool success = _requiredBool(item.success);
+    final String? targetId = _optionalId(item.targetId);
+    if (targetId == null &&
+        success &&
+        targetType.trim() != AuditTargetType.goalHome.code) {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
+    final String? relatedType = _optionalString(item.relatedType?.value);
+    final String? relatedId = _optionalId(item.relatedId);
+    if ((relatedType == null) != (relatedId == null)) {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
+    final List<AuditDetail> details = _details(item.details);
+    final bool detailsTruncated =
+        (item.detailsTruncated ?? false) ||
+        (item.details?.length ?? 0) > 12 ||
+        details.any((AuditDetail detail) => detail.truncated);
+    return AuditEntry(
+      id: id,
+      occurredAt: _requiredInstant(item.occurredAt),
+      actorUserId: actorUserId,
+      actorName: _optionalString(item.actorName) ?? '',
+      actorPosition: _optionalString(item.actorPosition) ?? '',
+      actionCode: action,
+      targetTypeCode: targetType,
+      targetId: targetId,
+      relatedTypeCode: relatedType,
+      relatedId: relatedId,
+      success: success,
+      errorCode: success ? null : _optionalString(item.errorCode),
+      errorReason: success ? null : _optionalString(item.errorReason),
+      details: details,
+      detailsTruncated: detailsTruncated,
+    );
+  }
+
+  List<AuditDetail> _details(List<generated.AuditDetail>? rawDetails) {
+    if (rawDetails == null || rawDetails.isEmpty) {
+      return const <AuditDetail>[];
+    }
+    final List<AuditDetail> details = <AuditDetail>[];
+    for (final generated.AuditDetail raw in rawDetails) {
+      final String? key = _optionalString(raw.key);
+      if (key == null || !auditDetailDisplayKeys.contains(key)) continue;
+      final String? value = _detailValue(raw.value);
+      if (value == null) continue;
+      final bool serverTruncated = raw.truncated ?? false;
+      final String capped = _capDetailValue(value);
+      details.add(
+        AuditDetail(
+          key: key,
+          value: capped,
+          truncated: serverTruncated || capped.length != value.length,
+        ),
+      );
+      if (details.length >= 12) break;
+    }
+    return List<AuditDetail>.unmodifiable(details);
+  }
+
+  AuditStats _stats(generated.AuditStatsResponse response) {
+    final DateTime windowStart = _requiredBusinessDate(response.windowStart);
+    final DateTime windowEnd = _requiredBusinessDate(response.windowEnd);
+    final DateTime asOf = _requiredBusinessDate(response.asOf);
+    final int total = _requiredInt(response.total);
+    final int succeeded = _requiredInt(response.succeeded);
+    final int failed = _requiredInt(response.failed);
+    final List<generated.AuditDayStat> rawDays =
+        response.days ?? const <generated.AuditDayStat>[];
+    if (rawDays.length != AuditStats.windowDays ||
         windowStart.weekday != DateTime.monday ||
         windowEnd.weekday != DateTime.sunday ||
         windowEnd.difference(windowStart).inDays != AuditStats.windowDays - 1 ||
@@ -223,20 +274,13 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     int totalSum = 0;
     final List<AuditDayCount> days = <AuditDayCount>[];
     for (int index = 0; index < rawDays.length; index++) {
-      final Object? raw = rawDays[index];
-      if (raw is! Map) {
-        throw _malformed('服务返回的统计窗口无法识别，请稍后重试。');
-      }
-      final Map<String, dynamic> day = <String, dynamic>{
-        for (final MapEntry<dynamic, dynamic> entry in raw.entries)
-          entry.key.toString(): entry.value,
-      };
+      final generated.AuditDayStat raw = rawDays[index];
       final DateTime expected = windowStart.add(Duration(days: index));
-      final DateTime date = _businessDateValue(day['date']);
-      final int daySuccess = _requiredInt(day['success']);
-      final int dayFailed = _requiredInt(day['failed']);
-      final int dayTotal = _requiredInt(day['total']);
-      final bool future = _requiredBool(day['future']);
+      final DateTime date = _requiredBusinessDate(raw.date);
+      final int daySuccess = _requiredInt(raw.success);
+      final int dayFailed = _requiredInt(raw.failed);
+      final int dayTotal = _requiredInt(raw.total);
+      final bool future = _requiredBool(raw.future);
       if (date != expected ||
           daySuccess < 0 ||
           dayFailed < 0 ||
@@ -271,156 +315,6 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     );
   }
 
-  AuditFailure _failureForHttp(
-    int status,
-    Map<String, dynamic>? envelope,
-    String? usedAuthorization,
-  ) {
-    final String? code = _errorString(envelope, 'code');
-    final Map<String, String> fields = _errorFields(envelope);
-    final bool adminDenied =
-        fields['adminAdmission']?.toUpperCase() == 'DENIED';
-    if (status == 401 || code == 'UNAUTHENTICATED') {
-      _reportAuthFailure(
-        AppFailure.unauthorized(
-          code: code,
-          message: '登录状态已失效，请重新登录。',
-          statusCode: status,
-        ),
-        usedAuthorization,
-      );
-      return const AuditFailure(
-        AuditFailureKind.unauthenticated,
-        message: '登录状态已失效，请重新登录。',
-      );
-    }
-    if (status == 403 || code == 'FORBIDDEN') {
-      if (adminDenied) {
-        _reportAuthFailure(
-          AppFailure.admissionDenied(
-            code: code,
-            statusCode: status,
-            message: '当前账号暂时无法使用管理端。',
-          ),
-          usedAuthorization,
-        );
-        return const AuditFailure(
-          AuditFailureKind.admissionDenied,
-          message: '当前账号暂时无法使用管理端。',
-        );
-      }
-      return const AuditFailure(
-        AuditFailureKind.forbidden,
-        message: '当前账号没有查看系统日志的权限。',
-      );
-    }
-    if (status == 400 || status == 422 || code == 'VALIDATION_FAILED') {
-      return const AuditFailure(
-        AuditFailureKind.validation,
-        message: '筛选条件未通过校验。',
-      );
-    }
-    if (status >= 500 || code == 'INTERNAL_ERROR') {
-      return const AuditFailure(
-        AuditFailureKind.server,
-        message: '服务暂时不可用，请稍后重试。',
-      );
-    }
-    return const AuditFailure(
-      AuditFailureKind.unknown,
-      message: '读取系统日志失败，请稍后重试。',
-    );
-  }
-
-  AuditFailure _failureForEnvelope(
-    Map<String, dynamic>? envelope,
-    String? usedAuthorization, {
-    required int status,
-  }) {
-    // 统一包络在 2xx 下也可能表示失败；按同一稳定错误族分类。
-    return _failureForHttp(status, envelope, usedAuthorization);
-  }
-
-  void _reportAuthFailure(AppFailure failure, String? usedAuthorization) {
-    final callback = onAuthFailure;
-    if (callback == null) return;
-    callback(failure, usedAuthorization);
-  }
-
-  AuditEntry _entry(Map<String, dynamic> raw) {
-    final String id = _requiredId(raw['id']);
-    final String occurredAtText = _requiredString(raw['occurredAt']);
-    final String actorUserId = _requiredId(
-      _firstPresent(raw, const <String>['actorUserId', 'actorId']),
-    );
-    final String action = _requiredString(
-      _firstPresent(raw, const <String>['action', 'actionCode']),
-    );
-    final String targetType = _requiredString(raw['targetType']);
-    final bool success = _requiredBool(raw['success']);
-    final String? targetId = _optionalId(raw['targetId']);
-    if (targetId == null &&
-        success &&
-        targetType.trim() != AuditTargetType.goalHome.code) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    final String? relatedType = _optionalString(raw['relatedType']);
-    final String? relatedId = _optionalId(raw['relatedId']);
-    if ((relatedType == null) != (relatedId == null)) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    final List<AuditDetail> details = _details(raw);
-    final Object? rawDetails = raw['details'];
-    final bool detailsOverCap = rawDetails is List && rawDetails.length > 12;
-    final bool detailsTruncated =
-        (_optionalBool(raw['detailsTruncated']) ?? false) ||
-        details.any((AuditDetail detail) => detail.truncated) ||
-        detailsOverCap;
-    return AuditEntry(
-      id: id,
-      occurredAt: _instant(occurredAtText),
-      actorUserId: actorUserId,
-      actorName: _optionalString(raw['actorName']) ?? '',
-      actorPosition: _optionalString(raw['actorPosition']) ?? '',
-      actionCode: action,
-      targetTypeCode: targetType,
-      targetId: targetId,
-      relatedTypeCode: relatedType,
-      relatedId: relatedId,
-      success: success,
-      errorCode: success ? null : _optionalString(raw['errorCode']),
-      errorReason: success ? null : _optionalString(raw['errorReason']),
-      details: details,
-      detailsTruncated: detailsTruncated,
-    );
-  }
-
-  List<AuditDetail> _details(Map<String, dynamic> raw) {
-    final Object? rawDetails = raw['details'];
-    if (rawDetails == null) return const <AuditDetail>[];
-    if (rawDetails is! List) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    final List<AuditDetail> details = <AuditDetail>[];
-    for (final Object? rawDetail in rawDetails) {
-      if (rawDetail is! Map) continue;
-      final Map<String, dynamic> detail = <String, dynamic>{
-        for (final MapEntry<dynamic, dynamic> entry in rawDetail.entries)
-          entry.key.toString(): entry.value,
-      };
-      final String? key = _optionalString(detail['key']);
-      if (key == null || !auditDetailDisplayKeys.contains(key)) continue;
-      final String? value = _detailValue(detail['value']);
-      if (value == null) continue;
-      final bool serverTruncated = _optionalBool(detail['truncated']) ?? false;
-      final String capped = _capDetailValue(value);
-      final bool truncated = serverTruncated || capped.length != value.length;
-      details.add(AuditDetail(key: key, value: capped, truncated: truncated));
-      if (details.length >= 12) break;
-    }
-    return List<AuditDetail>.unmodifiable(details);
-  }
-
   static String? _detailValue(Object? value) {
     if (value == null) return null;
     if (value is bool) return value ? 'true' : 'false';
@@ -437,141 +331,69 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     return String.fromCharCodes(value.runes.take(120));
   }
 
-  static Object? _firstPresent(Map<String, dynamic> raw, List<String> keys) {
-    for (final String key in keys) {
-      final Object? value = raw[key];
-      if (value != null) return value;
-    }
-    return null;
-  }
-
-  static Map<String, String> _errorFields(Map<String, dynamic>? envelope) {
-    final Object? error = envelope?['error'];
-    if (error is! Map) return const <String, String>{};
-    final Object? fields = error['fields'];
-    if (fields is! Map) return const <String, String>{};
-    return <String, String>{
-      for (final MapEntry<dynamic, dynamic> entry in fields.entries)
-        if (entry.value != null) entry.key.toString(): entry.value.toString(),
-    };
-  }
-
-  static String? _errorString(Map<String, dynamic>? envelope, String key) {
-    final Object? error = envelope?['error'];
-    if (error is! Map) return null;
-    final Object? value = error[key];
-    return value?.toString();
-  }
-
-  static String _requiredId(Object? value) {
-    final String? id = _optionalId(value);
-    if (id == null) throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    return id;
-  }
-
-  static String? _optionalId(Object? value) {
-    if (value == null) return null;
-    if (value is int) return value > 0 ? '$value' : null;
-    if (value is num) {
-      if (value <= 0 || value != value.toInt()) return null;
-      return '${value.toInt()}';
-    }
-    final String text = value.toString().trim();
-    if (text.isEmpty) return null;
-    final int? parsed = int.tryParse(text);
-    if (parsed != null) return parsed > 0 ? '$parsed' : null;
-    return text;
-  }
-
-  static String _requiredString(Object? value) {
-    final String? text = _optionalString(value);
-    if (text == null) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    return text;
-  }
-
-  static String? _optionalString(Object? value) {
-    if (value == null) return null;
-    if (value is! String) {
-      return value.toString().trim().isEmpty ? null : value.toString().trim();
-    }
-    final String text = value.trim();
-    return text.isEmpty ? null : text;
-  }
-
-  static int _requiredInt(Object? value) {
-    if (value is int) return value;
-    if (value is num && value == value.toInt()) return value.toInt();
-    if (value is String) {
-      final int? parsed = int.tryParse(value.trim());
-      if (parsed != null) return parsed;
-    }
-    throw _malformed('服务返回的数据无法识别，请稍后重试。');
-  }
-
-  static bool _requiredBool(Object? value) {
-    if (value is bool) return value;
-    final String? text = _optionalString(value);
-    if (text == 'true') return true;
-    if (text == 'false') return false;
-    throw _malformed('服务返回的数据无法识别，请稍后重试。');
-  }
-
-  static bool? _optionalBool(Object? value) {
-    if (value == null) return null;
-    if (value is bool) return value;
-    final String? text = _optionalString(value);
-    if (text == 'true') return true;
-    if (text == 'false') return false;
-    return null;
-  }
-
-  static AuditFailure _malformed(String message) =>
-      AuditFailure(AuditFailureKind.malformedResponse, message: message);
-
-  static final RegExp _instantPattern = RegExp(
-    r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$',
-  );
-
-  static DateTime _instant(String raw) {
-    if (!_instantPattern.hasMatch(raw)) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    final DateTime? parsed = DateTime.tryParse(raw);
-    if (parsed == null) {
-      throw _malformed('服务返回的数据无法识别，请稍后重试。');
-    }
-    return parsed.toUtc();
-  }
-
-  static final RegExp _businessDatePattern = RegExp(
-    r'^(\d{4})-(\d{2})-(\d{2})$',
-  );
-
-  static DateTime _businessDateValue(Object? raw) {
-    if (raw is! String) {
-      throw _malformed('服务返回的统计窗口无法识别，请稍后重试。');
-    }
-    final RegExpMatch? match = _businessDatePattern.firstMatch(raw.trim());
-    if (match == null) {
-      throw _malformed('服务返回的统计窗口无法识别，请稍后重试。');
-    }
-    final int year = int.parse(match.group(1)!);
-    final int month = int.parse(match.group(2)!);
-    final int day = int.parse(match.group(3)!);
-    final DateTime date = DateTime.utc(year, month, day);
-    if (date.year != year || date.month != month || date.day != day) {
-      throw _malformed('服务返回的统计窗口无法识别，请稍后重试。');
-    }
-    return date;
-  }
-
-  static String _businessDate(DateTime date) {
+  static String? _businessDate(DateTime? date) {
+    if (date == null) return null;
     String two(int value) => value.toString().padLeft(2, '0');
     return '${date.year.toString().padLeft(4, '0')}-'
         '${two(date.month)}-${two(date.day)}';
   }
+
+  static String _requiredId(int? value) {
+    if (value == null || value <= 0) {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
+    return '$value';
+  }
+
+  static String? _optionalId(int? value) {
+    if (value == null || value <= 0) return null;
+    return '$value';
+  }
+
+  static String _requiredCode(String? value) {
+    final String? code = _optionalString(value);
+    if (code == null) {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
+    return code;
+  }
+
+  static String? _optionalString(Object? value) {
+    if (value == null) return null;
+    final String text = value.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  static int _requiredInt(int? value) {
+    if (value == null) {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
+    return value;
+  }
+
+  static bool _requiredBool(bool? value) {
+    if (value == null) {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
+    return value;
+  }
+
+  static DateTime _requiredInstant(DateTime? value) {
+    if (value == null || !value.isUtc) {
+      throw _malformed('服务返回的数据无法识别，请稍后重试。');
+    }
+    return value.toUtc();
+  }
+
+  static DateTime _requiredBusinessDate(DateTime? value) {
+    if (value == null) {
+      throw _malformed('服务返回的统计窗口无法识别，请稍后重试。');
+    }
+    return DateTime.utc(value.year, value.month, value.day);
+  }
+
+  static AuditFailure _malformed(String message) =>
+      AuditFailure(AuditFailureKind.malformedResponse, message: message);
 
   static void _validateQuery(AuditQuery query) {
     if (query.page < 0 ||
@@ -599,5 +421,24 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
   }
 
   @override
-  String toString() => 'BackendAdminAuditRepository(${baseUrl.resolve(path)})';
+  String toString() => 'BackendAdminAuditRepository(generated client)';
+}
+
+/// 测试/兼容入口把注入的共享 [BackendApi] 适配为 [AdminApi]。
+class _BackendApiAdminApi implements AdminApi {
+  const _BackendApiAdminApi(this._backend);
+
+  final BackendApi _backend;
+
+  @override
+  String? get authorization => _backend.authorization;
+
+  @override
+  Future<dynamic> invoke(
+    Future<Response<dynamic>> Function(
+      generated.Openapi client,
+      String? authorization,
+    )
+    request,
+  ) => _backend.invoke(request);
 }

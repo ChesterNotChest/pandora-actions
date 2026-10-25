@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:chopper/chopper.dart';
 
 import '../../core/api/backend_api.dart';
 import '../../core/api/generated/client_index.dart';
-import '../../core/errors/app_failure.dart';
 import '../../core/runtime/runtime_scope.dart';
 import '../features/api/admin_api.dart';
 import '../features/api/admin_api_context.dart';
@@ -49,18 +46,8 @@ class AdminBackendDependencies {
         cacheKey: currentUserId,
         businessTime: runtime.businessTime,
       );
-      final auditRepository = BackendAdminAuditRepository(
-        baseUrl: activeBackend.baseUrl,
-        authorization: () => activeBackend.authorization,
-        onAuthFailure: (AppFailure failure, String? usedAuthorization) {
-          final String? current = activeBackend.authorization;
-          if (current == null ||
-              usedAuthorization == null ||
-              current != usedAuthorization) {
-            return;
-          }
-          unawaited(runtime.session.handleFailure(failure));
-        },
+      final auditRepository = BackendAdminAuditRepository.shared(
+        api: context.api,
       );
       audit = auditRepository;
       return _RuntimeDependencies(

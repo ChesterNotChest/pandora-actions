@@ -13,13 +13,13 @@ import 'package:pandora_actions/core/time/business_time.dart';
 import 'audit_test_support.dart';
 
 Map<String, Object?> _itemJson({
-  required String id,
+  required int id,
   String occurredAt = '2026-10-25T02:15:00.000Z',
   String action = 'USER_PASSWORD_RESET',
   String targetType = 'USER',
-  Object? targetId = '42',
+  int? targetId = 42,
   String? relatedType,
-  Object? relatedId,
+  int? relatedId,
   bool success = true,
   String? errorCode,
   String? errorReason,
@@ -59,14 +59,14 @@ http.Response _pageResponse(
       'success': true,
       'data': <String, Object?>{
         'items': <Object?>[
-          _itemJson(id: '${page + 1}'),
+          _itemJson(id: page + 1),
           _itemJson(
-            id: '${page + 10}',
+            id: page + 10,
             action: 'DEPARTMENT_MEMBER_ADD',
             targetType: 'DEPARTMENT',
-            targetId: '5',
+            targetId: 5,
             relatedType: 'USER',
-            relatedId: '42',
+            relatedId: 42,
           ),
         ],
         'page': page,

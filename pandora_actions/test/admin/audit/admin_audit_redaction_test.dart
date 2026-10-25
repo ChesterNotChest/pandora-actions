@@ -63,7 +63,7 @@ BackendAdminAuditRepository _repositoryWithRow(Map<String, Object?> row) {
     baseUrl: Uri.parse('http://backend.test'),
     authorization: () => 'Bearer test-token',
     httpClient: MockClient((http.Request request) async {
-      if (request.url.path == BackendAdminAuditRepository.statsPath) {
+      if (request.url.path == '/api/audit-logs/stats') {
         return http.Response(
           jsonEncode(auditStatsJson()),
           200,
