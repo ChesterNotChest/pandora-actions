@@ -4,8 +4,6 @@
 
 ## backend--admin-audit-log
 
-> 审计合同已扩充为成功+失败、结构化详情、结果筛选与独立失败事务。现有 `AuditTrailMysqlTest`/`AuditLogApiTest`/`AuditRedactionTest` 仍是旧合同（只记成功、最小字段、失败不落库、详情不展开）；下文中保留真实旧测试名只表示“待改写/待扩展”，不是已满足新合同。新增测试名标 `[ ]` 并注明待新增。
-
 ### Requirement: 系统日志记录成功与失败的业务写入
 
 #### Scenario: 不同职位和入口的成功写入
@@ -13,13 +11,11 @@
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::actorSnapshotAndOccurredAtRemainHistorical
 - Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；新增断言 success=true 且 details 为可用详情。
-- Coverage note: 现有测试只覆盖旧成功最小字段，需扩展 success/details 断言，不能直接当作新合同通过。
 
 #### Scenario: 已认证失败写入产生失败记录
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::permissionValidationConflictAndServerFailuresAppendAfterRollback
 - Assertion scope: 已认证用户触发 403/400/409/500 时，原业务不提交，失败审计在原事务回滚后以独立事务追加一条 success=false，带稳定错误族/原因与可用详情；原 HTTP 状态不变。
-- Coverage note: 待新增。现有 `AuditTrailMysqlTest::validationAndBusiness500FailuresDoNotAppend` 是旧合同，断言失败不落库，必须改写为失败落库断言，不能继续作为新合同覆盖。
 
 #### Scenario: 读取不产生系统日志
 - Test/check:
@@ -31,13 +27,11 @@
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::loginFailureAndAiRetryDoNotAppend
   - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::unauthenticatedRequestsDoNotForgeActor
 - Assertion scope: 登录/登出、未认证请求、AI 生成/重试不新增审计，也不伪造系统用户；登录失败不产生业务写失败记录。
-- Coverage note: 旧测试的登录/AI 部分仍可复用；`validationAndBusiness500FailuresDoNotAppend` 已被新失败合同取代。
 
 #### Scenario: 创建失败不伪造目标 id
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failedCreateUsesNullTargetIdWithoutFabrication
 - Assertion scope: 创建类写入在生成 id 前失败时 target_id 为 NULL，不写 0/负数；成功创建带真实新 id。
-- Coverage note: 待新增；旧 `AuditAction.targetRequired` 只覆盖成功路径，需要为失败创建允许空目标 id。
 
 ### Requirement: 成功同事务、失败回滚后独立事务
 
@@ -50,7 +44,6 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureAuditUsesIndependentTransactionAfterRollback
 - Assertion scope: 原业务事务回滚完成后才写失败审计，使用独立事务；失败审计失败时业务仍保持回滚，不出现同一事务内写失败记录。
-- Coverage note: 待新增；现有 `AuditAtomicityMysqlTest` 只覆盖成功审计失败回滚，不覆盖失败路径的事务顺序。
 
 #### Scenario: 失败审计不可用不覆盖原错误
 - Test/check:
@@ -73,7 +66,6 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::profileOrganizationGoalActionsUseFixedCodes
 - Assertion scope: 个人资料/本人密码、人员生命周期、部门/团队、部门成员/团队成员、目标与目标首页写入各一条固定动作；成员动作目标组织 + 关联用户；新增断言白名单详情与失败动作。
-- Coverage note: 现有测试只覆盖动作/目标，需补详情与失败覆盖。
 
 #### Scenario: 任务与个人偏好写入
 - Test/check:
@@ -95,7 +87,6 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureActionsUseStableCodesAcrossFamilies
 - Assertion scope: 人员/组织/目标/任务/日志/标签/评论各动作族分别触发 403/400/409/500，均按固定动作码追加失败记录，错误族稳定，不写成功记录。
-- Coverage note: 待新增；现有 `AuditTrailMysqlTest::validationAndBusiness500FailuresDoNotAppend` 是旧合同，必须替换。
 
 ### Requirement: 系统日志查询仅管理员可读并稳定分页
 
@@ -103,19 +94,16 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::filtersAndPaginationUseSameSet
 - Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情。
-- Coverage note: 现有测试需扩展 `success` 过滤与 id/success/details 响应断言。
 
 #### Scenario: 按结果筛选
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::successFilterSeparatesSucceededAndFailed
 - Assertion scope: `success` 缺省返回全部，true 只返回成功，false 只返回失败；不出现重复 onlyFailed 语义。
-- Coverage note: 待新增。
 
 #### Scenario: 响应包含稳定记录 id 与结果
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseIncludesStableIdResultAndDetails
 - Assertion scope: 每条带稳定非空 id；成功记录 success=true、失败字段为空；失败记录 success=false、errorCode/errorReason 非空；details 为结构化列表，detailsTruncated 明确。
-- Coverage note: 待新增；旧 `responseFieldsAreMinimalAllowlistWithRelated` 只断言旧最小字段。
 
 #### Scenario: 非管理员查询
 - Test/check:
@@ -138,32 +126,27 @@
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::responseFieldsAreMinimalAllowlistWithRelated
 - Assertion scope: 返回 id、时刻、actor id/姓名/职位、动作、目标类型/id、按需关联、success、失败时 errorCode/errorReason、details/detailsTruncated；不含被禁止字段。
-- Coverage note: 现有测试只断言旧最小字段，需扩展新字段与详情断言。
 
 #### Scenario: 结构化详情包含有意义的改动内容
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsMysqlTest.java::perActionDetailsIncludeChangedFieldsWithoutBeforeAfter
 - Assertion scope: 任务更新/人员资料更新/日志补写等代表动作的 details 含目标、修改字段或新值/内容摘要，不是仅动作+目标 id；不出现 before/after 或字段前后差异。
-- Coverage note: 待新增；现有 `AuditTrailMysqlTest` 只检查动作/目标，不检查详情内容。
 
 #### Scenario: 详情截断
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditDetailsTest.java::capsAndTruncationMarkers
 - Assertion scope: 超过条目数/单值/体积上限时按上限截断并标记 truncated，保留明确提示；不静默丢弃，不保存完整长正文。
-- Coverage note: 待新增；需要集中详情构造器与 guard 的单元测试。
 
 #### Scenario: 不保存原始载荷与敏感字段
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
   - [X] pandora_server/src/com/pandora/server/tests/AuditRedactionTest.java::detailsOmitSecretsAndRawPayload
 - Assertion scope: 密码/初始密码/token/会话凭据/身份证号/电话/日志评论全文/原始请求响应/前后差异/堆栈均不进入表、详情或查询响应；白名单短字段可保留。
-- Coverage note: 旧测试可能把“无 detail/无展开”当作安全断言，需改写为“有白名单详情但无敏感字段/原始载荷”。
 
 #### Scenario: 失败原因安全
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditFailureMysqlTest.java::failureReasonsAreStableAndSafe
 - Assertion scope: 403/400/409/500 的 errorCode/errorReason 使用稳定安全码与文案，不含 SQL、堆栈、凭据或内部异常原文。
-- Coverage note: 待新增；旧测试只检查“失败不落库”。
 
 #### Scenario: 运维输出不替代审计
 - Test/check:
@@ -461,7 +444,6 @@
   - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewApiTest.java::omittedMonthUsesCurrentBusinessMonth
   - [X] pandora_server/src/com/pandora/server/tests/TaskTargetOverviewMysqlTest.java::countsTargetEffectiveAssociationsWithinViewerScopeAndMonth
 - Assertion scope: 200 返回姓名/电话/邮箱、month、completed/executable/applicable；计数只来自目标有效关联且查看者可见、截止日在该月的任务；不传 month 时固定业务时钟下按当前业务月查询；不返回 ratePercent。
-- Coverage note: 待新增；现有 TaskTargetPerson 测试只覆盖任务列表，不覆盖概览计数及 month 缺省。
 
 #### Scenario: 目标不存在或停用
 - Test/check:
@@ -495,8 +477,6 @@
 
 ## frontend--admin-operation-audit
 
-> 现有 `admin_audit_*` 测试是旧合同（无结果/详情/页大小；redaction 测试还禁止展开）。下文中保留真实旧测试名只表示“待改写/待扩展”，不是已满足新合同；新增测试名标 `[ ]` 并注明待新增。
-
 ### Requirement: 管理端提供只读系统日志入口
 
 #### Scenario: 管理员打开系统日志
@@ -504,7 +484,6 @@
   - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::adminRouteShowsSystemLogListNotRuntimeFacts
   - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::systemGroupContainsSystemLogAndSystemInfo
 - Assertion scope: `/audit` 显示“系统日志”和筛选/列表，不含平台/构建/渲染器；系统分组同时有系统信息与系统日志。
-- Coverage note: 入口/导航断言可复用；页面新增结果/详情/页大小后需扩展，不改变只读/拒绝语义。
 
 #### Scenario: 非管理员被拒绝
 - Test/check:
@@ -528,7 +507,6 @@
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::applyFiltersThenPageKeepsConditions
 - Assertion scope: 应用后第一页读取，翻页携带同条件，按服务端顺序展示，不重复页。
-- Coverage note: 现有测试未含结果筛选；需扩展 `success` 条件与页大小保持断言。
 
 #### Scenario: 非法日期区间
 - Test/check:
@@ -539,26 +517,22 @@
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::resetRestoresSevenDaysAndAllFilters
 - Assertion scope: 恢复最近七个业务日、空关键词、全部动作/目标/结果，从第一页读取。
-- Coverage note: 需增加“重置不改变当前页大小”断言。
 
 #### Scenario: 按结果筛选
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::resultFilterMapsToOptionalSuccessAndResetsPage
 - Assertion scope: 全部省略 `success`，成功发送 `success=true`，失败发送 `success=false`；应用结果筛选回第一页并保留其他条件。
-- Coverage note: 待新增；不得增加重复 onlyFailed 参数/控件。
 
 #### Scenario: 切换每页条数
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::pageSizeChangeKeepsFiltersAndRequestsFirstPage
   - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::pageSizeSelectorOffers20_50_100
 - Assertion scope: 切换 20/50/100 时保留筛选、请求 `page=0`、新 size 生效，后续翻页沿用，末页仍由服务端 `last` 判定。
-- Coverage note: 待新增；现有 `pageSize` 是构造期固定值，需要提升为可变查询状态。
 
 #### Scenario: 紧凑筛选保留应用语义
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::compactFiltersKeepExplicitApply
 - Assertion scope: 宽屏筛选压缩为单行/自然换行，仍保留“应用筛选/重置”，不变成选择即查；窄屏不裁掉筛选字段。
-- Coverage note: 待新增布局断言；不需要新查询语义。
 
 ### Requirement: 系统日志页面呈现真实加载空态与失败态
 
@@ -583,7 +557,6 @@
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_redaction_test.dart::passwordResetRowShowsNoSecret
 - Assertion scope: 只显示操作者、USER_PASSWORD_RESET、目标人员 id、结果与时刻；详情只显示 credentialReset 等安全布尔，无新密码/提示/凭据。
-- Coverage note: 现有测试需扩展详情安全断言。
 
 #### Scenario: 展示关联目标
 - Test/check:
@@ -594,37 +567,31 @@
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::failureRowShowsSafeCodeAndReason
 - Assertion scope: 列表显示失败结果；展开详情显示稳定 errorCode/安全 errorReason 与可用详情，不显示 SQL/堆栈/内部异常原文。
-- Coverage note: 待新增；旧页面测试只覆盖成功记录。
 
 #### Scenario: 动作图标与结果列保留文字语义
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::resultColumnAndActionIconKeepTextSemantics
 - Assertion scope: 成功/失败结果列可见；动作有图标/语义色但文字名称仍存在，颜色不是唯一语义。
-- Coverage note: 待新增；动作图标/结果列是呈现层，不新增权限或查询参数。
 
 #### Scenario: 展开安全详情
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::expandedDetailShowsStructuredFieldsWithoutDiffOrRaw
 - Assertion scope: 展开显示操作者快照、动作、目标/关联、业务时间与 UTC 毫秒、结果、白名单详情（修改字段/新值/内容摘要）；不出现 before/after、原始请求/响应或完整长正文。
-- Coverage note: 待新增；旧 `listAndExpandSurfacesHaveNoSensitiveFields` 断言“无展开入口”，是旧合同，必须改写。
 
 #### Scenario: 复制脱敏记录
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::copyProducesRedactedStructuredText
 - Assertion scope: 复制得到脱敏后的结构化文本，含字段名与安全值；不含原始 JSON/请求/响应、密码/token/证件/电话或完整长正文。
-- Coverage note: 待新增；不得复制 raw body 或前后差异。
 
 #### Scenario: 列表无敏感载荷
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_redaction_test.dart::listAndExpandSurfacesHaveNoSensitiveFields
 - Assertion scope: 列表与展开详情无密码、token、证件、电话、原始请求/响应、前后差异、完整长正文或自由文本载荷；结构化详情只显示白名单字段与截断提示。
-- Coverage note: 旧测试把“无展开”当安全断言，需改为“允许展开但展开后仍无敏感字段/原始载荷”。
 
 #### Scenario: 详情截断提示
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::truncationMarkerIsVisible
 - Assertion scope: 服务端 `detailsTruncated`/entry `truncated` 为真时页面显示明确截断提示，不把截断内容伪装成完整记录。
-- Coverage note: 待新增。
 
 ### Requirement: 系统日志页面提供最近52周操作结果热力图
 
@@ -709,29 +676,29 @@
 
 #### Scenario: 日志摘要阅读
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_page_test.dart::summaryReadKeepsDraftAndLimitsEditToToday
+  - [X] pandora_actions/test/field/home/home_page_test.dart::summaryReadKeepsDraftAndLimitsEditToToday
 - Assertion scope: 进入全屏今天全文；只有今天可修改，历史无修改入口；返回四宫格不覆盖日志页草稿。
 
 #### Scenario: 新四格保持
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_page_test.dart::fourQuadrantTitlesAndPositionsRemain
+  - [X] pandora_actions/test/field/home/home_page_test.dart::fourQuadrantTitlesAndPositionsRemain
 - Assertion scope: 四标题、位置、取数口径不变，不恢复旧分类。
 
 ### Requirement: 首页内容密度与自然换行
 
 #### Scenario: 长标题与长正文
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_density_test.dart::longTextShowsPreviewAndExactOverflow
+  - [X] pandora_actions/test/field/home/home_density_test.dart::longTextShowsPreviewAndExactOverflow
 - Assertion scope: 四格只显示适量预览和准确溢出提示，全文在展开层可达，不格内滚动。
 
 #### Scenario: 日期
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_density_test.dart::taskDateFullyVisibleWithoutOverlap
+  - [X] pandora_actions/test/field/home/home_density_test.dart::taskDateFullyVisibleWithoutOverlap
 - Assertion scope: 日期完整显示，计数/标题不覆盖日期。
 
 #### Scenario: 四区同时可见
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_narrow_layout_test.dart::fourAreasRemainTwoByTwoAcrossStates
+  - [X] pandora_actions/test/field/home/home_narrow_layout_test.dart::fourAreasRemainTwoByTwoAcrossStates
 - Assertion scope: 两行两列保持，预览/溢出重算，不改变其他格位置。
 
 ## frontend--field-home-expanded
@@ -740,19 +707,19 @@
 
 #### Scenario: 十条仍是十条
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_expansion_test.dart::personalTopTasksRemainTenNotAll
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::personalTopTasksRemainTenNotAll
 - Assertion scope: 只显示原查询前十条，可纵向查看，不扩展为全部任务。
 
 #### Scenario: 目标与日志阅读
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_expansion_test.dart::todayLogEditableHistoryReadOnlyInExpanded
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::todayLogEditableHistoryReadOnlyInExpanded
 - Assertion scope: 目标全文可读；今天日志按当天规则可修改，历史/他人只读；不新增编辑入口或历史列表。
 
 ### Requirement: 展开层只复用已实现的附属操作
 
 #### Scenario: 附属能力独立
 - Test/check:
-  - [ ] pandora_actions/test/field/home/home_expansion_test.dart::commentsIndependentAndOnlyTodayTagsEditable
+  - [X] pandora_actions/test/field/home/home_expansion_test.dart::commentsIndependentAndOnlyTodayTagsEditable
 - Assertion scope: 评论按查看权开放；仅今天日志可增删标签，历史只读；正文只读不封评论；无虚假入口。
 
 ## frontend--field-journal
@@ -891,7 +858,7 @@
   - [X] pandora_actions/test/field/journal/field_journal_page_test.dart::输入新正文并保存：同一条生效，成功后保存勾禁用
   - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::newTodayJournalAppearsOnlyTodayEditable
 - Assertion scope: 保存新正文后同一记录生效、保存勾禁用；计划断言新日志出现在对应月份月历/历史且仅当天可再编辑。
-- Coverage note: 现有测试未断言新记录出现在对应月份月历；`[ ]` 计划用例尚未创建。
+- Coverage note: 现有测试未断言新记录出现在对应月份月历。
 
 #### Scenario: 按月查看历史
 - Test/check:
@@ -914,14 +881,13 @@
   - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::historyEmptyFailureAndEndAreDistinct
   - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::historyOpensReadOnlyFullText
 - Assertion scope: 通过 `/journal/history` 直接路由进入列表；分页、滚动、空态、失败和全文返回路径保持；历史条目只读，今天全文路由保留原编辑资格。
-- Coverage note: 分页到末尾、空/失败/结束三态和只读全文的既有计划用例尚未创建；今天全文路由保留编辑资格未在历史列表用例中断言；未单独验证“深链 + 失败/结束”的所有组合。
+- Coverage note: 今天全文路由保留编辑资格未在历史列表用例中断言；未单独验证“深链 + 失败/结束”的所有组合。
 
 #### Scenario: 未进入不预取历史
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::journal calendar has no history view all and still browses months
   - [X] pandora_actions/test/field/journal/journal_history_page_test.dart::homeDoesNotPrefetchHistory
 - Assertion scope: 月历首页 `historyCallCount==0`，切换月份后仍为 0，不呈现历史列表加载态。
-- Coverage note: 现有实际用例已覆盖不预取；`[ ]` 计划用例尚未创建。
 
 ### Requirement: 日志首页使用本人月历
 
@@ -992,11 +958,10 @@
   - [X] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::authorizedTargetShowsCallbackSummaryMarkersAndTasks
   - [X] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::authorizedTargetShowsOverviewNamePhoneEmailAndCompletion
   - [X] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::identityUsesLookupPositionWithoutFullPersonOrAccount
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
   - [X] pandora_actions/test/api_field/journal_api_test.dart::targetMonthUsesCreatorIdAndPropagates403
-  - [X] pandora_actions/test/api_field/calendar_api_test.dart::targetTasksUseAssociatedUserIdAndPropagates403
+  - [X] pandora_actions/test/api_field/calendar_api_test.dart::targetTasksUseAssociatedUserIdAndPropagate403
 - Assertion scope: 概览返回并显示姓名/电话/邮箱与锚点月完成率；身份职位只来自 LookupPerson.position；资料卡为单张横向卡、无姓名重复；当前日/周/月视图 marker/任务按目标数据呈现；数据层实际发送 target creatorId/associatedUserId/窗口/month，失败原样传递；不请求完整 person、不显示账号/身份证号/生日/MBTI。
-- Coverage note: 旧 `authorizedTargetShowsCallbackSummaryMarkersAndTasks` 只断言回调摘要/月历，需改写为单卡/概览与当前视图；旧“不请求完整人员详情”对新目标页仍成立，但需补“职位可用摘要”。
 
 #### Scenario: 只有人员目录可见
 - Test/check:
@@ -1010,7 +975,6 @@
   - [X] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::overview200Task403DiscardsOverviewProfile
   - [X] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::task403ClearsLookupIdentityAndOverview
 - Assertion scope: 日志 200、概览 200（含姓名/电话/邮箱夹具）、LookupPerson 含姓名/职位、任务 403 时整页无权限；日志标记、当前视图任务、概览资料与 LookupPerson 身份/职位全部丢弃，不残留部分已授权摘要。
-- Coverage note: 旧测试只丢弃 markers，需补“概览资料也丢弃”的显式夹具。
 
 #### Scenario: 任务成功而日志被拒
 - Test/check:
@@ -1021,7 +985,6 @@
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_overview_test.dart::deeplinkLoadsOverviewNamePhoneEmailWithoutIdCardBirthday
 - Assertion scope: 无 LookupPerson 时仍通过目标概览读取姓名/电话/邮箱；姓名放身份头，姓名缺失时身份头姓名位 `—`；电话/邮箱放单张横向卡，缺失时卡对应项 `—`，卡内无姓名项；无职位摘要不显示职位；不请求完整人员详情，不读取账号/身份证号/生日/MBTI，日/周/月数据与完成率仍按 id 与目标授权读取。
-- Coverage note: 旧 `deeplinkNeutralHeaderWithoutUserDetailRequest` 断言“不请求人员详情”，与最新允许姓名/电话/邮箱/职位摘要冲突，必须改写；仍保留“不请求完整 person/不显示账号”。
 
 #### Scenario: 资料字段缺失
 - Test/check:
@@ -1030,10 +993,9 @@
 
 #### Scenario: 横向联系与完成率卡
 - Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::horizontalContactCompletionCardMatchesApprovedGeometryAt390And360Text130
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::horizontalContactCompletionCardMatchesApprovedGeometryAt390And360Text130
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
 - Assertion scope: 单张横向卡 390×844/1.0 内容宽 358、高 112；360×800/1.3 内容宽约 328、最小高 112 可自然增高不裁字；左列电话/邮箱（缺值 `—`、长邮箱可折行/省略且有可读全文语义），右列 `2026年10月 · 完成率` 标签、88%、21/24、80×4 进度线；无重复姓名/四格拼卡；无账号/身份证号/生日/MBTI；资料缺失真实，不造 0%；1.3 下邮箱完整语义可达。
-- Coverage note: `horizontalContactCompletionCardMatchesApprovedGeometryAt390And360Text130` 为 planned，测试/断言尚未创建；`overviewGridShowsFourLabeledValues` 是旧四格定位，不能作为本 Scenario 的现有覆盖，后续实现时删除/改写。新截图测试仍须改 fixture（见 N1），当前 mapping 不是已执行/已通过。
 
 #### Scenario: 会话切换
 - Test/check:
@@ -1110,7 +1072,6 @@
   - [X] pandora_actions/test/field/person_calendar/person_calendar_marker_test.dart::targetUsesSharedJournalDayMarkerWidget
   - [X] pandora_actions/test/field/journal/journal_day_marker_test.dart::markerOnlyDrawsFillAndTodayBorder
 - Assertion scope: 目标页用 `find.byType(JournalDayMarker)` 证明共用同一 widget；选中且同时有日志/今天时日号只显示浅绿填充/今天描边，无内环/缩放/第二圈；数字完整不截断，选中由日期格/日期轴/读屏语义表达。
-- Coverage note: 旧 marker 当前确有 `innerInset`/focus 内环，必须删除；目标与日志首页测试都要断言 `JournalDayMarker` 类型。
 
 #### Scenario: 无日志回调
 - Test/check:
@@ -1127,21 +1088,19 @@
   - [X] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::crossDayBandsAndPlusNMatchOwnView
   - [X] pandora_actions/test/field/person_calendar/person_calendar_navigation_test.dart::monthTaskBarOpensExistingDetail
   - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::compactMonthCardKeeps3Lanes11TaskSize88RowAndThreeFullWeeks
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::sixWeekMonthUsesSameBoundedCardAndScroll
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::sixWeekMonthUsesSameBoundedCardAndScroll
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
 - Assertion scope: 390×844/1.0 月卡宽 358、高 396，360×800/1.3 月卡用可用宽（约 328）×396；3 lane、任务字约 11px、周行约 88px；默认内滚至 selectedDay 附近且至少 3 个完整周日期+任务可见；6 周月（2026-08）只改滚动、不缩字/不减 lane；保留任务颜色/跨天/三行/`+n`，任务条进既有详情。
-- Coverage note: `compactMonthCardKeeps3Lanes11TaskSize88RowAndThreeFullWeeks` 为 planned，尚未创建；`sixWeekMonthUsesSameBoundedCardAndScroll` 现有定位需扩展 3 lane/11px/88px/不缩字断言，当前 mapping 不代表已覆盖；截图测试仍须改 fixture（见 N1），不写运行结果。
 
 #### Scenario: 周任务泳道与日志日轴
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekReusesOwnSwimlanesAndJournalDayAxis
   - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekDayNumberOpensJournalFullText
   - [X] pandora_actions/test/field/person_calendar/person_calendar_week_test.dart::weekOverlapUsesExistingAlgorithmPlusN
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
 - Assertion scope: 周卡 390×844/1.0 宽 358、高 396，360×800/1.3 用可用宽（约 328）×396；7 日日期轴+全天跨天条+真实时轴（图稿约 09:00–13:00）+3 lane；重叠沿既有算法用 `+N` 聚合，不引入新算法/不横向挤压；复用任务数据/权限/导航，不铺满整页/长周小时画布；日期轴共享 marker/今天边框；有日志日号优先全文、空日号进日；单张资料卡在区外。
-- Coverage note: `weekOverlapUsesExistingAlgorithmPlusN` 为 planned，尚未创建；现有周测试只覆盖泳道/日志日号，未覆盖重叠聚合；截图测试仍须改 fixture（见 N1）。
 
 #### Scenario: 日视图今日日志区
 - Test/check:
@@ -1151,21 +1110,19 @@
 #### Scenario: 日视图任务列表
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_day_log_test.dart::dayViewReusesOriginalDayTaskList
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
 - Assertion scope: 日卡 358×396，顶部日志摘要约 96 高（已记录/查看全文或真实未记录），下方紧凑任务行；常规 fixture 至少 3 项可读，更大字号卡内滚动；复用任务数据/权限/导航/点击/分页；单张资料卡在区外。
 
 #### Scenario: 目标员工的任务集合
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::targetOnlyActiveClosedAssignedAcrossLevels
 - Assertion scope: 待审核/已驳回/仅创建未关联不进入日/周/月视图；有效关联 IN_PROGRESS/CLOSED 进入。
-- Coverage note: 旧测试名含 `AcrossLevels`，现在正好覆盖日/周/月；保留名称，断言扩展到三视图。
 
 #### Scenario: 业务时区边界
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_task_parity_test.dart::businessWallClockDrivesDayWeekMonthAndToday
 - Assertion scope: UTC 时刻按配置时区换算，日/周/月范围、日归属、跨天切分和今天描边不随设备本地时区改变。
-- Coverage note: 旧 `businessWallClockDrivesMonthAndToday` 仅月/今天，需扩展为日/周/月/今天。
 
 #### Scenario: 任务详情权限不扩大
 - Test/check:
@@ -1184,7 +1141,6 @@
   - [X] pandora_actions/test/field/person_calendar/person_calendar_month_journal_test.dart::monthJournalListCountsUniqueSavedBusinessDatesAndDoesNotRequestNewApi
   - [X] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::logOrTaskFailureOrTargetValidationFailureShowsWholePageRetry
 - Assertion scope: selectedDay 2026-10-01、周周一 2026-09-28 时，资料卡标签 `2026年9月 · 完成率` 与列表标题 `2026年10月 · 日志` 同时存在且不混月；列表按 selectedDay 所属月从已装两月缓存取摘要；`N 天` 为已保存日志业务日期去重数（非自然日数）；有/空列表真实，点击进既有只读全文；不新增 API/请求、不编辑/补写；三源初始失败复用整页清空测试。
-- Coverage note: `person_calendar_month_journal_test.dart` 及其三个列表测试为 planned，尚未创建；现有三源失败测试只覆盖初始整页清空，不覆盖列表；当前 mapping 不是已执行/已通过，未来实现时补测试。
 
 ### Requirement: 本人视图不变而目标交互与状态如实呈现
 
@@ -1195,7 +1151,6 @@
   - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::selfDayViewRemainsReachable
   - [X] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::selfPersonDetailShowsOverviewAndMarkers
 - Assertion scope: 既有 `/calendar` 正常本人任务页的月视图仍 butter、无日志 marker/目标资料卡，周/日仍可进入且保持原大字号 metrics；`/people/:selfId/calendar` 自己的人员详情仍按目标详情显示身份/横向资料卡/358×396 日历/本月日志列表，不因 personId 是本人而隐藏。
-- Coverage note: 旧 `selfViewKeepsButterTodayAndNoJournalDecorator` 单测未证明三层，需拆分/扩展后再复用；新增 self 人员详情断言区分两条路径。
 
 #### Scenario: 目标视图的浏览上下文
 - Test/check:
@@ -1205,16 +1160,15 @@
 #### Scenario: 日周月切换
 - Test/check:
   - [X] pandora_actions/test/field/person_calendar/person_calendar_view_switch_test.dart::switchesDayWeekMonthAndKeepsTargetAnchorAndGrid
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_selected_day_test.dart::selectedDayAnchorDefaultsToBusinessTodayAndClampsMonth
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_selected_day_test.dart::selectedDayAnchorDefaultsToBusinessTodayAndClampsMonth
   - [X] pandora_actions/test/field/person_calendar/person_calendar_selected_day_test.dart::switchesModeWithoutChangingSelectedDayAndWeekStatsUseMondayMonth
   - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::personDetailFirstWith358x396BoundedCalendarAndInternalScroll
   - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::responsiveLayoutAt360x800Text130And390x844KeepsReadable
   - [X] pandora_actions/test/field/person_calendar/person_calendar_layout_test.dart::modeSwitchKeepsInfoAndJournalListOutsideCardStable
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
-  - [ ] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month week day 390 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail month 360 text130 png
+  - [X] pandora_actions/test/field/person_calendar/big_brother_person_detail_screenshot_test.dart::person detail six week month png
 - Assertion scope: selectedDay 2026-09-30 时月=2026-09、周=2026-09-28–10-04（资料卡统计 2026-09）、日=2026-09-30（统计 2026-09）；切换模式不改 selectedDay；月日期格点击只更新 selectedDay、不自动切视图；翻月同日夹月底、翻周±7、翻日±1；周日期轴空日号点 10-01 后 selectedDay/日统计月为 2026-10，有日志日号优先全文；单张资料卡 390×844/1.0 基线宽 358/高 112、360×800/1.3 可用宽约 328/最小高 112 可自然增高不裁字，在日历区外，日历卡 390 下 358×396/360 下可用宽×396；同一 fixture 切换日/周/月前后卡外资料卡/日志列表屏幕位置不变；390×844/1.0 至少 3 个完整周、月 3 lane/任务字约 11px/周行约 88px；周 7 日轴+全天+09:00–13:00 时轴，重叠沿既有算法 `+N`；日常规 fixture 至少 3 项；360×800/1.3 与 390×844/1.0 日期/小时行沿共享 metrics 可读、无 overflow、不缩字/不减 lane/不 FittedBox/不强制 textScale1，内部可滚动且外层可达资料卡/日志列表；fixture 固定林知远/13800002026/zhiyuan.lin@pandora.example/21-24=88%。
-- Coverage note: `modeSwitchKeepsInfoAndJournalListOutsideCardStable` 为 planned，尚未创建；`不进入周日视图` 及其 `dateCellDoesNotOpenWeekOrDay`、`targetMonthHasNoWeekOrDayControls` 作废；`monthDateTaskAndPlusNStillOpenWeek`、`weekDateOpensDayAndTaskOpensExistingDetail` 可改写；旧四格/重复姓名断言必须替换为单卡/无重复姓名；截图测试仍须改 fixture（见 N1）。
 
 #### Scenario: 查询窗口按视图
 - Test/check:
@@ -1256,7 +1210,7 @@
 
 #### Scenario: 快速切换日与周
 - Test/check:
-  - [ ] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::staleDayWeekResponsesCannotOverwriteCurrentView
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_page_test.dart::staleDayWeekResponsesCannotOverwriteCurrentView
 - Assertion scope: 连续切换日/周或跨月周且旧请求后到，不覆盖当前视图 marker/任务/日志摘要/完成率；锚点与统计月份保持当前选择。
 
 
@@ -1266,14 +1220,14 @@
 
 #### Scenario: 部门直属成员
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
 - Assertion scope: 部门“全部人员”仍含未加入团队直属成员，层级和去重不变。
 
 #### Scenario: 其他人员
 - Test/check:
-  - [ ] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
 - Assertion scope: 计划断言根层其他人员只出现管理员、创始人及无有效部门关系人员；部门关系读取失败显示可重试错误，不返回错误的无部门集合。
-- Coverage note: 当前测试源码没有该具名用例；现有 API 测试只确认根层存在“其他人员”入口，未进入该层。保持 pending。
+
 
 #### Scenario: 多组织与同页去重
 - Test/check:

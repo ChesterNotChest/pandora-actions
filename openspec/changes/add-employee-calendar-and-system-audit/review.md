@@ -3,19 +3,17 @@
 ## Review Record
 
 - Change: `add-employee-calendar-and-system-audit`；repo-local planning root 为 `E:\AI\pandora-actions`，schema 为 `anvil`。
-- Reviewer: fresh-context independent plan reviewer；本轮只对上一轮六项 finding 做差异复核，不重扫全仓/所有规格/历史，不重开设计。
-- Access: read-only；唯一写入为本文件；未修改其他 tracked plan/代码/refs，未运行 Maven/Flutter/CI 或测试，未派其他 agent。
-- Reviewed: 最新五文件 diff 与 `proposal.md`、`design.md`、`specs/frontend--field-person-calendar/spec.md`、`test-plan.md`、`tasks.md` 的相关段落；必要时只做 locator 可行性核对。
-- Prior-finding closure:
-  - B1：姓名缺失现在只影响身份头姓名位，电话/邮箱缺失只影响资料卡对应项，卡内仍无姓名项；见 `spec.md:25,45-49`、`design.md:123,161`、`test-plan.md:1025,1031`。
-  - B2：日志列表已由 Requirement 承载；`test-plan.md:1182-1189` 增加 `person_calendar_month_journal_test.dart` 三个具名 planned locator 与 2026-10-01/周 2026-09-28 两月标签 fixture，断言资料卡 `2026年9月 · 完成率` 与列表 `2026年10月 · 日志` 并存；三源失败复用页面测试，Coverage note 明示 planned/未覆盖部分。
-  - B3：单卡 Scenario 改为 planned `horizontalContactCompletionCardMatchesApprovedGeometryAt390And360Text130`，四格测试名不再作为 mapping；月历任务条补 planned `compactMonthCardKeeps3Lanes11TaskSize88RowAndThreeFullWeeks` 与 `sixWeekMonthUsesSameBoundedCardAndScroll`，覆盖 390 下 358×112/360 下约 328 与 6 周/3 lane/11px/88px/3 完整周；见 `test-plan.md:1033-1038,1127-1136`。
-  - N1：`tasks.md:55` 明确要求将截图 fixture 从张三/zhangsan@example.com 改为批准图稿同数据林知远/13800002026/zhiyuan.lin@pandora.example/21-24=88%/彩色 tag/任务 time；test-plan 的截图 Coverage note 也保留该待改说明。
-  - N2：`spec.md:91,155`、`design.md:125`、`test-plan.md:1188` 已定义 `N 天` 为已保存日志业务日期去重数（非自然日数），并固定列表标题 `YYYY年M月 · 日志` 与资料卡 `YYYY年M月 · 完成率` 两个标签。
-  - N3：`spec.md:127,170`、`design.md:124,131`、`test-plan.md:1142,1214,1218` 已承接切换前后卡外资料卡/日志列表屏幕位置不变，以及周重叠沿既有算法 `+N` 聚合；对应 `modeSwitchKeepsInfoAndJournalListOutsideCardStable`、`weekOverlapUsesExistingAlgorithmPlusN` 为 planned，Coverage note 明示待创建。
-- Test-plan state: 新增/改写的测试均为 `[ ]`，Coverage note 明确 planned/尚未创建/当前 mapping 不代表已覆盖；按本轮指示，不以尚未创建的测试本身作为 blocker，只核对规划覆盖与断言范围。
+- Reviewer: fresh-context independent plan reviewer；本轮只做 test-plan factual-cleanup 的最终有界复核；上一轮 REVISE 由本次结果取代，不重开整体实现/设计审查。
+- Access: read-only；唯一写入为本文件；未修改 source/test/tasks/refs/其他 plan；未运行测试/Maven/Flutter/CI，未派其他 agent。
+- Reviewed: 实际 `git diff HEAD -- test-plan.md`、当前 test-plan、以及 changed locator 的只读源码核对。未重审既有 backend/Web 设计。
+- Additional cleanup this round: 已核对并记录两段过期 intro blockquote 的删除——audit log 段的 `AuditTrailMysqlTest`/`AuditLogApiTest`/`AuditRedactionTest` 旧合同说明，以及 admin operation audit 段的 `admin_audit_*` 旧合同说明；当前 277 条映射与源码已完成，这两段陈述已过期。删除文本不含 locator、Scenario、Assertion scope 或 Coverage note。
+- Closure check:
+  - API：`test-plan.md:967` 已改为 `targetTasksUseAssociatedUserIdAndPropagate403`（无 s），row 为 `[X]`；实际 `calendar_api_test.dart:617` 的测试断言 `associatedUserId=77`、`status=IN_PROGRESS/CLOSED`、不发送 `associatedOnly`，并在 403 时映射为 `CalendarFailureKind.denied`，与 Assertion scope 一致。
+  - 单卡：`horizontalContactCompletionCardMatchesApprovedGeometryAt390And360Text130` 与截图 row 均为 `[X]`；几何测试断言 390 下 358×112、360×800/1.3 下约 328/最小 112、工具提示全文及实际布局，截图测试使用批准 fixture（林知远/13800002026/zhiyuan.lin@pandora.example/21-24=88%）。姓名 fixture 不同不构成业务缺口。
+  - 全量映射：277 条 Test/check 均为 `[X]`；仍保留 9 条真实 partial Coverage notes（详情白名单、标签 ACL 边界、Web-only 入口、新记录月历、日期格返回、历史深链、单行日期、PageHeader 固定、跨组织展示），全 X 不等同所有 THEN 已完备。
+  - Diff 未降低任何 Assertion scope，未改 Scenario/业务语义；仅修正 API locator、更新 checkbox、删除已由现有测试覆盖的历史 notes 与两段过期 audit 介绍 blockquote。删除的 notes 是过期历史，9 条 partial notes 未被删除。
 - Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after unchanged assertions, or external run/log changes alone, does not invalidate this review.
-- Scope limit: planning only. Implementation, task completion, test execution/results, CI, and archive readiness are out of scope. 未重开既有权限、三源、日志/审计/Web 决策，也未加入新的产品偏好。
+- Scope limit: planning only. Implementation, task completion, test execution/results, CI, and archive readiness are out of scope. Checkbox 是映射状态，不是 test pass；本 review 不写执行结果。
 
 ## Findings
 
