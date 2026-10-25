@@ -278,6 +278,34 @@ class AuditFailureMysqlTest {
         assertEquals(historyJournal, ((Number) historyRow.get("target_id")).longValue());
     }
 
+    @Test void dailyExistingFailureUsesUpdateButMissingCreateKeepsNullTarget() {
+        var employee = user(Role.EMPLOYEE);
+        var peer = user(Role.EMPLOYEE);
+        var newcomer = user(Role.EMPLOYEE);
+        long existing = journalWriter.save(employee, employee.id(), dates.today(), "已有正文").id();
+
+        var forbidden = assertThrows(com.pandora.server.services.BusinessException.class,
+                () -> journalWriter.save(peer, employee.id(), dates.today(), "无权"));
+        assertEquals(403, forbidden.status());
+        assertFalse(forbidden.getMessage().contains("已有正文"));
+        Map<String, Object> updateRow = failureRow(AuditAction.JOURNAL_UPDATE, existing);
+        assertEquals("FORBIDDEN", updateRow.get("error_code"));
+        assertEquals(existing, ((Number) updateRow.get("target_id")).longValue());
+
+        var invalid = assertThrows(com.pandora.server.services.BusinessException.class,
+                () -> journalWriter.save(employee, employee.id(), dates.today(), "   "));
+        assertEquals(400, invalid.status());
+        Map<String, Object> invalidRow = failureRow(AuditAction.JOURNAL_UPDATE, existing);
+        assertEquals("VALIDATION_FAILED", invalidRow.get("error_code"));
+        assertEquals(existing, ((Number) invalidRow.get("target_id")).longValue());
+
+        assertThrows(com.pandora.server.services.BusinessException.class,
+                () -> journalWriter.save(peer, newcomer.id(), dates.today(), "无权创建"));
+        Map<String, Object> createRow = row(AuditAction.JOURNAL_CREATE);
+        assertEquals("FORBIDDEN", createRow.get("error_code"));
+        assertNull(createRow.get("target_id"));
+    }
+
     @Test void failureAuditFailurePreservesOriginalHttpError() {
         var founder = user(Role.FOUNDER);
         doThrow(new IllegalStateException("failure audit down"))

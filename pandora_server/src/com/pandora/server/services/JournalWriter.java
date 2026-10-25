@@ -106,6 +106,19 @@ public class JournalWriter {
         boolean[] existingFlag = {knownExistingId != null};
         Long[] targetId = {knownExistingId};
         try {
+            // 仅用于失败审计意图：无正文身份事实先于 validate/access，已存在行
+            // 即使被 403 或参数校验拒绝也记 UPDATE + 真实 id；不参与授权。
+            if (knownExistingId == null && date != null) {
+                try {
+                    Long existingId = journals.findDailyIdentity(creatorId, date).orElse(null);
+                    if (existingId != null) {
+                        existingFlag[0] = true;
+                        targetId[0] = existingId;
+                    }
+                } catch (RuntimeException ignored) {
+                    // 审计身份预读失败不能改变原业务错误或授权结论。
+                }
+            }
             validate(content, date);
             PermissionEvaluator.UserFact creator = users.find(creatorId)
                     .orElseThrow(BusinessException::notFound);

@@ -38,8 +38,10 @@ public final class AuditDetails {
             "(?<!\\d)\\d{6}[\\s-]?\\d{8}[\\s-]?\\d{3}[\\dXx](?!\\d)");
     private static final Pattern MOBILE = Pattern.compile(
             "(?<!\\d)(?:\\+?86[\\s-]?)?1[3-9](?:[\\s-]?\\d){9}(?!\\d)");
-    private static final Pattern EMAIL = Pattern.compile(
-            "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    private static final int MAX_EMAIL_LOCAL = 64;
+    private static final int MAX_EMAIL_DOMAIN = 255;
+    /** 合法 DNS 单 label 上限；域名总长已由 255 上限约束，脱敏不另加更窄限制。 */
+    private static final int MAX_EMAIL_TLD = 63;
     private static final String MASK = "[已脱敏]";
 
     private static final Set<String> FORBIDDEN_KEYS = Set.of(
@@ -198,7 +200,99 @@ public final class AuditDetails {
         }
         text = ID_CARD.matcher(text).replaceAll(MASK);
         text = MOBILE.matcher(text).replaceAll(MASK);
-        text = EMAIL.matcher(text).replaceAll(MASK);
+        text = maskEmails(text);
         return text;
+    }
+
+    /**
+     * 线性邮箱脱敏。
+     *
+     * <p>不使用无界 {@code .+@.+} 正则：在 100 万字符且没有 {@code @} 的标签/摘要上，
+     * 每个起点回退会退化为平方级。这里从每个 {@code @} 向左/右最多检查局部段和域名
+     * 上限，正常邮箱一次性替换，长无 @ 文本只做一次 indexOf 扫描。
+     */
+    private static String maskEmails(String text) {
+        int length = text.length();
+        StringBuilder out = new StringBuilder(length);
+        int index = 0;
+        while (index < length) {
+            int at = text.indexOf('@', index);
+            if (at < 0) {
+                out.append(text, index, length);
+                break;
+            }
+            int start = at;
+            int localSteps = 0;
+            while (start > 0 && localSteps < MAX_EMAIL_LOCAL
+                    && isEmailLocal(text.charAt(start - 1))) {
+                start--;
+                localSteps++;
+            }
+            boolean leftBounded = start >= index
+                    && (start == 0 || !isEmailLocal(text.charAt(start - 1)));
+            int end = at + 1;
+            int domainSteps = 0;
+            while (end < length && domainSteps < MAX_EMAIL_DOMAIN
+                    && isEmailDomain(text.charAt(end))) {
+                end++;
+                domainSteps++;
+            }
+            // 域名后的句点/短横线不属于 TLD，留给后续文本，不能因此丢掉整个邮箱。
+            int domainEnd = end;
+            while (domainEnd > at + 1
+                    && (text.charAt(domainEnd - 1) == '.' || text.charAt(domainEnd - 1) == '-')) {
+                domainEnd--;
+            }
+            boolean domainBounded = end >= length || !isEmailDomain(text.charAt(end));
+            boolean valid = leftBounded && domainBounded && start < at
+                    && validEmailDomain(text, at + 1, domainEnd);
+            if (valid) {
+                out.append(text, index, start).append(MASK);
+                index = domainEnd;
+            } else {
+                out.append(text, index, at + 1);
+                index = at + 1;
+            }
+        }
+        return out.toString();
+    }
+
+    private static boolean validEmailDomain(String text, int start, int end) {
+        if (end <= start) {
+            return false;
+        }
+        // 只在本域名 [start,end) 内逆向找 dot；无 dot 的长前缀不能被每个 @ 重扫。
+        int dot = -1;
+        for (int i = end - 1; i >= start; i--) {
+            if (text.charAt(i) == '.') {
+                dot = i;
+                break;
+            }
+        }
+        if (dot <= start || dot >= end - 1) {
+            return false;
+        }
+        int tldLength = end - dot - 1;
+        if (tldLength < 2 || tldLength > MAX_EMAIL_TLD) {
+            return false;
+        }
+        for (int i = dot + 1; i < end; i++) {
+            char c = text.charAt(i);
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isEmailLocal(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c == '.' || c == '_'
+                || c == '%' || c == '+' || c == '-';
+    }
+
+    private static boolean isEmailDomain(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c == '.' || c == '-';
     }
 }

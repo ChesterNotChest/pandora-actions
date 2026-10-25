@@ -21,6 +21,19 @@ public class JournalRepository {
         return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date", Journal.class)
                 .setParameter("creator", creator).setParameter("date", date).getResultStream().findFirst();
     }
+
+    /**
+     * 只取每日日志的稳定身份，不加载正文。
+     *
+     * <p>供写入前的失败审计意图识别使用：已存在时失败应记 UPDATE 和真实 id；
+     * 该查询不加锁、不返回内容，不参与授权，也不改变用户锁/日志锁顺序。
+     */
+    public Optional<Long> findDailyIdentity(long creator, LocalDate date) {
+        return em.createQuery("select j.id from Journal j where j.creatorId=:creator and j.date=:date",
+                        Long.class)
+                .setParameter("creator", creator).setParameter("date", date)
+                .getResultStream().findFirst();
+    }
     /**
      * 用数据库当前读锁定某人某业务日的日志行，返回锁后状态。
      *

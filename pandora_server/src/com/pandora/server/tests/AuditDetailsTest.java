@@ -5,6 +5,8 @@ import com.pandora.server.services.AuditDetails;
 import com.pandora.server.services.AuditDetailsCodec;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -44,7 +46,8 @@ class AuditDetailsTest {
 
     @Test void redactsFormattedPiiBeforeSummaryTruncation() {
         AuditDetails formatted = AuditDetails.of("contentSummary",
-                "联系 138-0013-8000 / +8613800138000；证件 110101 19900101 1234。保留摘要");
+                "联系 138-0013-8000 / +8613800138000；证件 110101 19900101 1234。"
+                        + "保留摘要 user@example.com");
         String summary = (String) formatted.entries().get(0).value();
         assertTrue(summary.contains("[已脱敏]"));
         assertTrue(summary.contains("保留摘要"));
@@ -52,6 +55,11 @@ class AuditDetailsTest {
         assertFalse(summary.contains("+8613800138000"));
         assertFalse(summary.contains("110101 19900101 1234"));
         assertFalse(summary.contains("13800138000"));
+        assertFalse(summary.contains("user@example.com"));
+
+        AuditDetails longTld = AuditDetails.of("contentSummary",
+                "user@example." + "a".repeat(30));
+        assertEquals("[已脱敏]", longTld.entries().get(0).value());
 
         String prefix = "前".repeat(70);
         AuditDetails boundary = AuditDetails.of("contentSummary",
@@ -63,6 +71,53 @@ class AuditDetailsTest {
         assertFalse(cut.contains("138"));
         assertTrue(boundary.truncated());
         assertTrue(boundary.entries().get(0).truncated());
+    }
+
+    @Test void longTextRedactionStaysLinearAndPiiStillMasked() {
+        String annotationLike = "a".repeat(1_000_001);
+        String withoutAt = "x".repeat(2_000_000);
+        String atAndDot = "a".repeat(1_000_000) + "@" + "b".repeat(1_000_000)
+                + "." + "c".repeat(1_000);
+        String repeatedAAt = "a@".repeat(500_000);
+        String repeatedAtA = "@a".repeat(500_000);
+        String formattedPii = "前".repeat(70)
+                + " 联系 138-0013-8000 / +8613800138000；证件 110101 19900101 1234 尾部";
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            AuditDetails details = AuditDetails.of("name", annotationLike);
+            assertEquals(120, ((String) details.entries().get(0).value())
+                    .codePointCount(0, ((String) details.entries().get(0).value()).length()));
+        });
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            AuditDetails details = AuditDetails.of("name", withoutAt);
+            assertEquals(120, ((String) details.entries().get(0).value())
+                    .codePointCount(0, ((String) details.entries().get(0).value()).length()));
+        });
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            AuditDetails details = AuditDetails.of("name", atAndDot);
+            assertEquals(120, ((String) details.entries().get(0).value())
+                    .codePointCount(0, ((String) details.entries().get(0).value()).length()));
+        });
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            AuditDetails details = AuditDetails.of("name", repeatedAAt);
+            assertEquals(120, ((String) details.entries().get(0).value())
+                    .codePointCount(0, ((String) details.entries().get(0).value()).length()));
+        });
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            AuditDetails details = AuditDetails.of("name", repeatedAtA);
+            assertEquals(120, ((String) details.entries().get(0).value())
+                    .codePointCount(0, ((String) details.entries().get(0).value()).length()));
+        });
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            AuditDetails details = AuditDetails.of("contentSummary", formattedPii);
+            String summary = (String) details.entries().get(0).value();
+            assertEquals(80, summary.codePointCount(0, summary.length()));
+            assertTrue(summary.contains("[已脱敏]"));
+            assertFalse(summary.contains("138-0013-8000"));
+            assertFalse(summary.contains("+8613800138000"));
+            assertFalse(summary.contains("110101 19900101 1234"));
+            assertTrue(details.truncated());
+        });
     }
 
     @Test void encodedJsonStaysWithinBoundedSizeAndDropsTail() {
