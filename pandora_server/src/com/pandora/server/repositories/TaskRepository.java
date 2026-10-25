@@ -446,6 +446,28 @@ public interface TaskRepository extends Repository<Task, Long> {
                                  @Param("to") Instant to);
 
     /**
+     * 目标员工在指定月份内的任务计数。
+     *
+     * <p>集合必须同时满足三件事：目标人员存在有效 {@code task_user} 关联；查看者
+     * 原有任务可见范围；截止时间落在业务月半开区间内。计数与列表查询使用同一组
+     * 关联/可见范围谓词，不按创建人推断关联，也不使用公司全局完成率。
+     */
+    @Query("SELECT COUNT(t) FROM Task t WHERE t.disabled = false AND t.status IN :statuses "
+            + "AND t.endTime >= :from AND t.endTime < :to "
+            + "AND EXISTS (SELECT tu.id FROM TaskUser tu WHERE tu.taskId = t.id "
+            + "AND tu.userId = :targetUserId AND tu.disabled = false) "
+            + "AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu2.taskId FROM TaskUser tu2 WHERE tu2.userId IN :associatedUserIds "
+            + "AND tu2.disabled = false))")
+    long countTargetTasksInWindow(@Param("statuses") Collection<TaskStatus> statuses,
+                                  @Param("targetUserId") Long targetUserId,
+                                  @Param("from") Instant from,
+                                  @Param("to") Instant to,
+                                  @Param("unrestricted") boolean unrestricted,
+                                  @Param("creatorIds") Collection<Long> creatorIds,
+                                  @Param("associatedUserIds") Collection<Long> associatedUserIds);
+
+    /**
      * 条件状态转换：<b>仅当任务仍处于 {@code expected} 时才改为 {@code target}</b>，
      * 返回受影响行数。
      *
