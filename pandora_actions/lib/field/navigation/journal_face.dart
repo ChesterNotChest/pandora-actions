@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 /// 切换动作互切：日志页归 `frontend--field-journal`，个人十大任务面归
 /// `frontend--field-personal-top-tasks`。本规格只约束**两面关系与切换控件**。
 enum JournalFace {
-  /// 日志页：当天编辑 + 底部「历史日志 · 查看全部」入口。
+  /// 日志页：本人月历 + 近三天摘要；历史入口只在保留路由/深链中。
   journal,
 
   /// 个人十大任务面。

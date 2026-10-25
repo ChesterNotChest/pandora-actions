@@ -29,7 +29,8 @@ class JournalApiRepository
     implements
         JournalRepository,
         JournalRewriteRepository,
-        JournalDateRepository {
+        JournalDateRepository,
+        JournalMonthRepository {
   JournalApiRepository(
     this.api, {
     DateTime Function()? clock,
@@ -53,6 +54,28 @@ class JournalApiRepository
 
   @override
   Future<JournalEntry?> loadTodayJournal() => loadJournalForDate(_today);
+
+  @override
+  Future<List<JournalSummary>> loadJournalMonth(DateTime month) async {
+    try {
+      final result = await _page(
+        creatorId: _creatorId,
+        start: time.dateToApi(DateTime.utc(month.year, month.month)),
+        end: time.dateToApi(DateTime.utc(month.year, month.month + 1, 0)),
+        page: 0,
+        size: 100,
+      );
+      // 每人每天至多一条，整月最多 31 条；不可静默丢弃异常分页结果。
+      if (!FieldApiMapping.lastOf(result.last, 'journals.month.last')) {
+        throw AppFailure.malformedResponse(developerDetail: '本人日志月历响应超过单月容量。');
+      }
+      return [
+        for (final item in result.items ?? <gen.JournalView>[]) _summary(item),
+      ];
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
 
   @override
   Future<JournalEntry?> loadJournalForDate(DateTime businessDate) async {
