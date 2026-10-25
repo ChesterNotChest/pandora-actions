@@ -14,7 +14,7 @@ concurrency:
 jobs:
   pr-format:
     name: pr-format
-    runs-on: [self-hosted, linux, x64, pandora-ci]
+    runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 5
     steps:
       # Use the reviewed base checker; PR text is read only as event JSON data.
