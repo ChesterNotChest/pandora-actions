@@ -84,13 +84,25 @@ Future<void> pumpDirectory(
   WidgetTester tester,
   DirectoryFake repo, {
   PeopleLookupScope scope = PeopleLookupScope.directory,
+  ValueChanged<LookupPerson>? onPersonTap,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light(),
-      home: PeopleLookupPage(repository: repo, scope: scope),
+      home: PeopleLookupPage(
+        repository: repo,
+        scope: scope,
+        onPersonTap: onPersonTap,
+      ),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+Future<void> openPersonLevel(WidgetTester tester) async {
+  await tester.tap(find.text('研发部'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('研发组'));
   await tester.pumpAndSettle();
 }
 
@@ -119,6 +131,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('研发部'), findsOneWidget);
   });
+  testWidgets('withoutOnPersonTapPersonRowsRemainReadOnlyNoFakeSemantics', (
+    tester,
+  ) async {
+    final repo = DirectoryFake();
+    await pumpDirectory(tester, repo);
+    await openPersonLevel(tester);
+    final Finder row = find.ancestor(
+      of: find.text('张三'),
+      matching: find.byType(ListTile),
+    );
+    expect(tester.widget<ListTile>(row).onTap, isNull);
+    expect(find.byTooltip('查看人员'), findsNothing);
+    final int requests = repo.queries.length;
+    await tester.tap(find.text('张三'));
+    await tester.pumpAndSettle();
+    expect(repo.queries.length, requests);
+    // 部门/团队逐级导航仍正常。
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    expect(find.text('研发组'), findsOneWidget);
+  });
+
+  testWidgets('withoutCallbackPersonRowsHaveNoFakeTargetEntry', (tester) async {
+    final repo = DirectoryFake();
+    await pumpDirectory(tester, repo);
+    await openPersonLevel(tester);
+    final Finder row = find.ancestor(
+      of: find.text('张三'),
+      matching: find.byType(ListTile),
+    );
+    expect(tester.widget<ListTile>(row).onTap, isNull);
+    expect(find.byTooltip('打开员工视图'), findsNothing);
+  });
+
+  testWidgets('onPersonTapFiresOnceWithLookupPerson', (tester) async {
+    final repo = DirectoryFake();
+    final List<LookupPerson> tapped = <LookupPerson>[];
+    await pumpDirectory(tester, repo, onPersonTap: tapped.add);
+    await openPersonLevel(tester);
+    final int requests = repo.queries.length;
+
+    await tester.tap(find.text('张三'));
+    await tester.pumpAndSettle();
+    expect(tapped, hasLength(1));
+    expect(tapped.single.id, '1');
+    expect(tapped.single.name, '张三');
+    expect(tapped.single.username, 'zhangsan');
+    expect(tapped.single.position, '员工');
+    // 不弹选择结果、不提交组织变更，查找仍留在原层级。
+    expect(repo.queries.length, requests);
+    expect(find.text('张三'), findsOneWidget);
+  });
+
+  testWidgets('allowedPersonIdsOnlyNarrowsCandidatesNotAuthorizes', (
+    tester,
+  ) async {
+    final repo = DirectoryFake();
+    final List<LookupPerson> tapped = <LookupPerson>[];
+    await pumpDirectory(
+      tester,
+      repo,
+      scope: const PeopleLookupScope(key: 'limited', allowedPersonIds: {'1'}),
+      onPersonTap: tapped.add,
+    );
+    await openPersonLevel(tester);
+    expect(find.text('张三'), findsOneWidget);
+    expect(find.text('李四'), findsNothing);
+    await tester.tap(find.text('张三'));
+    await tester.pumpAndSettle();
+    // 回调只拿到人员摘要，不携带任何授权结论；目标数据仍由服务端授权。
+    expect(tapped.single.id, '1');
+  });
+
   testWidgets('迟到搜索响应不能覆盖新查询，失败不冒充空结果并可重试', (tester) async {
     final repo = DirectoryFake();
     final pending = Completer<List<PeopleLookupRow>>();

@@ -213,6 +213,10 @@ class CalendarKeys {
   static Key dayCell(DateTime day) =>
       ValueKey<String>('calendar-cell-${AppDate.dayShort(day)}');
 
+  /// 目标员工月视图中作为独立动作的日志日号。
+  static Key journalDay(DateTime day) =>
+      ValueKey<String>('calendar-journal-day-${AppDate.dayShort(day)}');
+
   /// 一条连续月任务条。键取该 segment 的首个可见日期，
   /// 同一条跨周任务在不同周各有独立 segment，不会按天碎片化。
   static Key monthTaskBar(String taskId, DateTime firstVisibleDay) =>

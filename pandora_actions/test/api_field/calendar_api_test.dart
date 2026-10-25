@@ -614,6 +614,81 @@ void main() {
     );
   });
 
+  test('targetTasksUseAssociatedUserIdAndPropagates403', () async {
+    Map<String, Object?>? seen;
+    final FieldApiTestHarness harness = FieldApiTestHarness((
+      http.Request request,
+    ) async {
+      expect(request.url.path, '/api/tasks');
+      expect(request.url.queryParameters['associatedUserId'], '77');
+      expect(
+        request.url.queryParametersAll.containsKey('associatedOnly'),
+        isFalse,
+        reason: 'associationUserId 与 associatedOnly=true 互斥，同时发送会 400',
+      );
+      expect(request.url.queryParametersAll['status'], <String>[
+        'IN_PROGRESS',
+        'CLOSED',
+      ]);
+      seen = request.url.queryParameters;
+      return jsonResponse(<String, Object?>{
+        'items': <Object?>[taskSummary(31)],
+        'page': 0,
+        'size': 20,
+        'total': 1,
+        'last': true,
+      });
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final CalendarApiRepository repository = CalendarApiRepository(
+      api,
+      personScopeId: '77',
+    );
+    final CalendarTaskPage page = await repository.readTasks(
+      CalendarQuery(
+        start: DateTime.utc(2026, 10, 1),
+        end: DateTime.utc(2026, 10, 31),
+        limit: 20,
+      ),
+    );
+    expect(page.tasks.single.id, '31');
+    expect(seen?['associatedUserId'], '77');
+
+    final FieldApiTestHarness denied = FieldApiTestHarness(
+      (http.Request request) async =>
+          errorResponse(403, code: 'FORBIDDEN', message: '无权查看该员工任务'),
+    );
+    final deniedApi = await denied.build();
+    addTearDown(denied.dispose);
+    await expectLater(
+      CalendarApiRepository(deniedApi, personScopeId: '77').readTasks(
+        CalendarQuery(
+          start: DateTime.utc(2026, 10, 1),
+          end: DateTime.utc(2026, 10, 31),
+          limit: 20,
+        ),
+      ),
+      throwsA(
+        isA<CalendarFailure>().having(
+          (CalendarFailure failure) => failure.kind,
+          'kind',
+          CalendarFailureKind.denied,
+        ),
+      ),
+    );
+    expect(
+      denied.requests.single.url.queryParameters['associatedUserId'],
+      '77',
+    );
+    expect(
+      denied.requests.single.url.queryParametersAll.containsKey(
+        'associatedOnly',
+      ),
+      isFalse,
+    );
+  });
+
   test('非法 offset/limit 明确失败且不发请求，不伪造空页', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness(
       (http.Request request) async => fail('非法分页不应发请求'),

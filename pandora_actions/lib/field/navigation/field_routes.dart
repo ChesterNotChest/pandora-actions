@@ -67,11 +67,21 @@ class FieldRoutes {
   /// 我的页的页内分区：修改本人密码。
   static const String profilePassword = '/profile/password';
 
+  /// 目标员工日历覆盖层（`/people/:personId/calendar`）。
+  ///
+  /// 不是第六个底部入口：它是根 Navigator 上的 overlay；从人员查找进入，
+  /// 返回后仍回到原查找层级。深链没有姓名摘要时页眉使用中性「员工视图」。
+  static const String personCalendar = '/people/:personId/calendar';
+
   /// 任务完整详情，归 `frontend--field-task-detail`。不是顶层页。
   static const String taskDetail = '/task/:id';
 
   /// 新建任务。必须排在参数路由之前注册，避免被 `:id` 吞掉。
   static const String taskCreate = '/task/new';
+
+  /// 目标员工日历的具体路径。
+  static String personCalendarPath(String personId) =>
+      '/people/${Uri.encodeComponent(personId)}/calendar';
 
   /// 任务详情的具体路径，供主页、个人十大任务面等处的标题点击使用。
   static String taskDetailPath(String taskId) => '/task/$taskId';

@@ -7,6 +7,7 @@ import 'package:pandora_actions/field/features/calendar/calendar_repository.dart
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/pending_review_probe.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
+import 'package:pandora_actions/field/features/person_calendar/person_calendar_overview.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_repository.dart';
 import 'package:pandora_actions/field/features/profile/profile_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
@@ -59,7 +60,19 @@ class FieldPageDependencies {
   FieldCalendarRepository? get calendarRepository =>
       dataSources?.calendarRepository;
 
+  /// 目标员工的只读任务读取（必须由调用方传入人员 id）。
+  FieldCalendarRepository? personCalendarRepository(String personId) =>
+      dataSources?.personCalendarRepository?.call(personId);
+
   JournalRepository? get journalRepository => dataSources?.journalRepository;
+
+  /// 目标员工日志月历读取；未连接真实适配器时为 null。
+  JournalMonthForPersonRepository? get personJournalMonthRepository =>
+      dataSources?.personJournalMonthRepository;
+
+  /// 目标员工月概览读取；未连接真实适配器时为 null。
+  PersonCalendarOverviewRepository? get personCalendarOverviewRepository =>
+      dataSources?.personCalendarOverviewRepository;
 
   PersonalTopTasksRepository? get personalTopTasksRepository =>
       dataSources?.personalTopTasksRepository;

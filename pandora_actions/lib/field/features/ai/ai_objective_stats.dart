@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
 import 'ai_analysis_models.dart';
+import 'completion_percent.dart' as completion;
 
 import 'package:pandora_actions/core/time/business_time.dart';
 
@@ -59,10 +60,8 @@ class AiTaskMonthStats {
   bool get hasStatableTasks => denominator > 0;
 
   /// 完成率百分比；分母为 0 时为 `null`（不显示 `0%`）。
-  int? get completionPercent {
-    if (!hasStatableTasks) return null;
-    return ((closed * 100) / denominator).round();
-  }
+  int? get completionPercent =>
+      completion.completionPercent(closed, denominator);
 
   /// 完成率比值；分母为 0 时为 `null`。
   double? get completionRatio => hasStatableTasks ? closed / denominator : null;

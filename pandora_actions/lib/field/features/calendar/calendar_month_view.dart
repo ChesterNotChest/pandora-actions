@@ -13,6 +13,19 @@ import 'calendar_period_transition.dart';
 import 'calendar_repository.dart';
 import 'calendar_status_strip.dart';
 
+/// 月视图日期格的可选日号装饰。
+///
+/// 只替换日号圆点本身，不改变日期格点击进入所在周的路径；调用方必须同时
+/// 提供 [CalendarMonthView.hasJournalDay] 与 [CalendarMonthView.onOpenJournalDay]
+/// 才会把日号变成独立的日志全文动作。
+typedef CalendarMonthDayDecorator = Widget Function(
+  BuildContext context, {
+  required DateTime day,
+  required bool inMonth,
+  required bool isToday,
+  required bool isSelected,
+});
+
 /// 月视图 —— 整月七列网格 + **连续跨天任务条**。
 ///
 /// 契约（`frontend--field-calendar`）：
@@ -35,9 +48,25 @@ class CalendarMonthView extends StatelessWidget {
     required this.phase,
     required this.failure,
     required this.truncated,
-    required this.onOpenWeek,
+    this.onOpenWeek,
+    this.onOpenTask,
+    this.onOpenDayTasks,
     required this.onRetry,
+    this.dayDecorator,
+    this.hasJournalDay,
+    this.onOpenJournalDay,
   });
+
+  /// 可选日号装饰；仅目标员工视图使用。
+  final CalendarMonthDayDecorator? dayDecorator;
+
+  /// 某业务日是否存在**已保存**日志。
+  ///
+  /// 只有该谓词为 true 且提供了 [onOpenJournalDay] 时，日号才会成为独立动作。
+  final bool Function(DateTime day)? hasJournalDay;
+
+  /// 打开目标日志既有全文；null 时不渲染可点击日志日号。
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   /// 显示月份（当月 1 日）。
   final DateTime month;
@@ -58,8 +87,18 @@ class CalendarMonthView extends StatelessWidget {
   final CalendarFailure? failure;
   final bool truncated;
 
-  /// 点击日期 / `+n` 提示 / 任务条 —— 统一进入对应周。
-  final ValueChanged<DateTime> onOpenWeek;
+  /// 本人月视图：点击日期 / `+n` / 任务条进入对应周。
+  ///
+  /// 目标员工月视图不传该回调，因此日期格不再是可点击的周入口。
+  final ValueChanged<DateTime>? onOpenWeek;
+
+  /// 目标员工月视图：任务条直接打开既有任务详情。null 时任务条走
+  /// [onOpenWeek]（本人原行为）。
+  final ValueChanged<String>? onOpenTask;
+
+  /// 目标员工月视图：`+n` 打开该日简单任务列表。null 时 `+n` 走
+  /// [onOpenWeek]（本人原行为）。
+  final ValueChanged<DateTime>? onOpenDayTasks;
 
   final VoidCallback onRetry;
 
@@ -79,7 +118,12 @@ class CalendarMonthView extends StatelessWidget {
             failure: failure,
             truncated: truncated,
             onOpenWeek: onOpenWeek,
+            onOpenTask: onOpenTask,
+            onOpenDayTasks: onOpenDayTasks,
             onRetry: onRetry,
+            dayDecorator: dayDecorator,
+            hasJournalDay: hasJournalDay,
+            onOpenJournalDay: onOpenJournalDay,
           ),
         ),
       ],
@@ -264,7 +308,12 @@ class _MonthBody extends StatelessWidget {
     required this.failure,
     required this.truncated,
     required this.onOpenWeek,
+    required this.onOpenTask,
+    required this.onOpenDayTasks,
     required this.onRetry,
+    required this.dayDecorator,
+    required this.hasJournalDay,
+    required this.onOpenJournalDay,
   });
 
   final CalendarMonthGrid grid;
@@ -274,8 +323,13 @@ class _MonthBody extends StatelessWidget {
   final CalendarPagePhase phase;
   final CalendarFailure? failure;
   final bool truncated;
-  final ValueChanged<DateTime> onOpenWeek;
+  final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<String>? onOpenTask;
+  final ValueChanged<DateTime>? onOpenDayTasks;
   final VoidCallback onRetry;
+  final CalendarMonthDayDecorator? dayDecorator;
+  final bool Function(DateTime day)? hasJournalDay;
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   @override
   Widget build(BuildContext context) {
@@ -305,6 +359,11 @@ class _MonthBody extends StatelessWidget {
           selectedDay: selectedDay,
           weekHeight: weekHeight,
           onOpenWeek: onOpenWeek,
+          onOpenTask: onOpenTask,
+          onOpenDayTasks: onOpenDayTasks,
+          dayDecorator: dayDecorator,
+          hasJournalDay: hasJournalDay,
+          onOpenJournalDay: onOpenJournalDay,
         );
 
         return Stack(
@@ -343,6 +402,11 @@ class _MonthWeeks extends StatelessWidget {
     required this.selectedDay,
     required this.weekHeight,
     required this.onOpenWeek,
+    required this.onOpenTask,
+    required this.onOpenDayTasks,
+    required this.dayDecorator,
+    required this.hasJournalDay,
+    required this.onOpenJournalDay,
   });
 
   final CalendarMonthGrid grid;
@@ -350,7 +414,12 @@ class _MonthWeeks extends StatelessWidget {
   final DateTime today;
   final DateTime selectedDay;
   final double weekHeight;
-  final ValueChanged<DateTime> onOpenWeek;
+  final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<String>? onOpenTask;
+  final ValueChanged<DateTime>? onOpenDayTasks;
+  final CalendarMonthDayDecorator? dayDecorator;
+  final bool Function(DateTime day)? hasJournalDay;
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   @override
   Widget build(BuildContext context) {
@@ -378,6 +447,11 @@ class _MonthWeeks extends StatelessWidget {
             selectedDay: selectedDay,
             weekHeight: weekHeight,
             onOpenWeek: onOpenWeek,
+            onOpenTask: onOpenTask,
+            onOpenDayTasks: onOpenDayTasks,
+            dayDecorator: dayDecorator,
+            hasJournalDay: hasJournalDay,
+            onOpenJournalDay: onOpenJournalDay,
           ),
       ],
     );
@@ -394,6 +468,11 @@ class _MonthWeekRow extends StatelessWidget {
     required this.selectedDay,
     required this.weekHeight,
     required this.onOpenWeek,
+    required this.onOpenTask,
+    required this.onOpenDayTasks,
+    required this.dayDecorator,
+    required this.hasJournalDay,
+    required this.onOpenJournalDay,
   });
 
   final int week;
@@ -403,7 +482,12 @@ class _MonthWeekRow extends StatelessWidget {
   final DateTime today;
   final DateTime selectedDay;
   final double weekHeight;
-  final ValueChanged<DateTime> onOpenWeek;
+  final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<String>? onOpenTask;
+  final ValueChanged<DateTime>? onOpenDayTasks;
+  final CalendarMonthDayDecorator? dayDecorator;
+  final bool Function(DateTime day)? hasJournalDay;
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   @override
   Widget build(BuildContext context) {
@@ -447,6 +531,10 @@ class _MonthWeekRow extends StatelessWidget {
                           isSelected: AppDate.isSameDay(day, selectedDay),
                           hiddenCount: bands.hiddenCounts[day] ?? 0,
                           onOpenWeek: onOpenWeek,
+                          onOpenDayTasks: onOpenDayTasks,
+                          dayDecorator: dayDecorator,
+                          hasJournalDay: hasJournalDay,
+                          onOpenJournalDay: onOpenJournalDay,
                         ),
                       ),
                   ],
@@ -465,6 +553,7 @@ class _MonthWeekRow extends StatelessWidget {
                     child: _MonthTaskBar(
                       segment: segment,
                       onOpenWeek: onOpenWeek,
+                      onOpenTask: onOpenTask,
                     ),
                   ),
               ],
@@ -477,6 +566,10 @@ class _MonthWeekRow extends StatelessWidget {
 }
 
 /// 一个日期格：日号 + 今日/所选形状 +（有隐藏任务时）`+n` 计数。
+///
+/// 只有「该日有已保存日志」且存在真实全文回调时，才把日号拆成独立的
+/// Semantics/点击动作；日期格其余区域仍进入所在周。没有真实回调时保持原来的
+/// 整格单一动作，不产生 no-op 或虚假“查看日志”语义。
 class _MonthDayCell extends StatelessWidget {
   const _MonthDayCell({
     required this.day,
@@ -485,6 +578,10 @@ class _MonthDayCell extends StatelessWidget {
     required this.isSelected,
     required this.hiddenCount,
     required this.onOpenWeek,
+    required this.onOpenDayTasks,
+    required this.dayDecorator,
+    required this.hasJournalDay,
+    required this.onOpenJournalDay,
   });
 
   final DateTime day;
@@ -494,72 +591,179 @@ class _MonthDayCell extends StatelessWidget {
 
   /// 未显示的任务条数；0 表示当天任务已全部画出。
   final int hiddenCount;
-  final ValueChanged<DateTime> onOpenWeek;
+  final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<DateTime>? onOpenDayTasks;
+  final CalendarMonthDayDecorator? dayDecorator;
+  final bool Function(DateTime day)? hasJournalDay;
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   @override
   Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
     final double dateRow = CalendarMetrics.monthDateRowHeight(context);
-    final double circle = dateRow;
+    final double topPadding = CalendarMetrics.monthWeekTopPadding(context);
+    final bool canOpenWeek = onOpenWeek != null;
+    final bool hasJournal = hasJournalDay?.call(day) ?? false;
+    final bool hasJournalAction =
+        hasJournal && onOpenJournalDay != null && hasJournalDay != null;
+    final Widget marker = _marker(context, dateRow);
+    // 目标月历没有日期格点击；marker 的数字不进入整格语义，避免重复朗读。
+    final Widget visibleMarker = canOpenWeek
+        ? marker
+        : ExcludeSemantics(child: marker);
 
-    return Semantics(
-      container: true,
-      button: true,
-      selected: isSelected,
-      label: <String>[
-        AppDate.day(day),
-        if (isToday) '今天',
-        if (isSelected) '所选日期',
-        if (hiddenCount > 0) '还有 $hiddenCount 个任务未显示',
-        '点击进入所在周',
-      ].join('，'),
-      onTap: () => onOpenWeek(day),
-      excludeSemantics: true,
-      child: GestureDetector(
+    final String cellLabel = <String>[
+      AppDate.day(day),
+      if (isToday) '今天',
+      if (isSelected) '所选日期',
+      if (hasJournal) '已写日志',
+      if (hiddenCount > 0) '还有 $hiddenCount 个任务未显示',
+      if (canOpenWeek) '点击进入所在周',
+    ].join('，');
+
+    final Widget content = Column(
+      children: <Widget>[
+        SizedBox(
+          height: topPadding + dateRow,
+          child: hasJournalAction ? null : Center(child: visibleMarker),
+        ),
+        Expanded(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: hiddenCount > 0
+                ? _MonthHiddenHint(
+                    day: day,
+                    hiddenCount: hiddenCount,
+                    onOpenWeek: onOpenWeek,
+                    onOpenDayTasks: onOpenDayTasks,
+                  )
+                : const SizedBox(height: 0),
+          ),
+        ),
+      ],
+    );
+
+    if (canOpenWeek) {
+      final Widget cell = GestureDetector(
         key: CalendarKeys.dayCell(day),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onOpenWeek(day),
-        child: Column(
-          children: <Widget>[
-            SizedBox(
-              height: CalendarMetrics.monthWeekTopPadding(context) + dateRow,
-              child: Center(
-                child: Container(
-                  width: circle,
-                  height: circle,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isToday ? colors.butter : null,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '${day.day}',
-                    style: text.body.copyWith(
-                      color: inMonth ? colors.ink : colors.inkMuted,
-                      fontWeight: inMonth || isToday || isSelected
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                    ),
-                    maxLines: 1,
-                  ),
-                ),
-              ),
+        onTap: () => onOpenWeek!(day),
+        child: content,
+      );
+      if (!hasJournalAction) {
+        return Semantics(
+          container: true,
+          button: true,
+          selected: isSelected,
+          label: cellLabel,
+          onTap: () => onOpenWeek!(day),
+          excludeSemantics: true,
+          child: cell,
+        );
+      }
+      return Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: Semantics(
+              container: true,
+              button: true,
+              selected: isSelected,
+              label: cellLabel,
+              onTap: () => onOpenWeek!(day),
+              excludeSemantics: true,
+              child: cell,
             ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: hiddenCount > 0
-                    ? _MonthHiddenHint(
-                        day: day,
-                        hiddenCount: hiddenCount,
-                        onTap: onOpenWeek,
-                      )
-                    : const SizedBox(height: 0),
-              ),
-            ),
-          ],
+          ),
+          _journalMarkerAction(context, dateRow, topPadding, marker),
+        ],
+      );
+    }
+
+    if (!hasJournalAction) {
+      // 目标月历：日期格只读展示；`+n` 自己保留真实动作。
+      return Semantics(
+        container: true,
+        selected: isSelected,
+        label: cellLabel,
+        child: content,
+      );
+    }
+
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          child: Semantics(
+            container: true,
+            selected: isSelected,
+            label: cellLabel,
+            child: content,
+          ),
         ),
+        _journalMarkerAction(context, dateRow, topPadding, marker),
+      ],
+    );
+  }
+
+  Widget _journalMarkerAction(
+    BuildContext context,
+    double dateRow,
+    double topPadding,
+    Widget marker,
+  ) => Positioned(
+    top: topPadding,
+    left: 0,
+    right: 0,
+    child: Center(
+      child: SizedBox(
+        height: dateRow,
+        child: Semantics(
+          container: true,
+          button: true,
+          label:
+              '${AppDate.day(day)}'
+              '${isToday ? '，今天' : ''}，已写日志，打开日志全文',
+          onTap: () => onOpenJournalDay!(day),
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: CalendarKeys.journalDay(day),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onOpenJournalDay!(day),
+            child: marker,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _marker(BuildContext context, double dateRow) {
+    final CalendarMonthDayDecorator? decorator = dayDecorator;
+    if (decorator != null) {
+      return decorator(
+        context,
+        day: day,
+        inMonth: inMonth,
+        isToday: isToday,
+        isSelected: isSelected,
+      );
+    }
+    final AppColors colors = AppTheme.colors(context);
+    final AppTextStyles text = AppTheme.text(context);
+    return Container(
+      width: dateRow,
+      height: dateRow,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: isToday ? colors.butter : null,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        '${day.day}',
+        style: text.body.copyWith(
+          color: inMonth ? colors.ink : colors.inkMuted,
+          fontWeight: inMonth || isToday || isSelected
+              ? FontWeight.w600
+              : FontWeight.w400,
+        ),
+        maxLines: 1,
       ),
     );
   }
@@ -567,10 +771,15 @@ class _MonthDayCell extends StatelessWidget {
 
 /// 连续跨天任务条：周内一根，标题单行；跨周边界用 chevron 表达续接。
 class _MonthTaskBar extends StatelessWidget {
-  const _MonthTaskBar({required this.segment, required this.onOpenWeek});
+  const _MonthTaskBar({
+    required this.segment,
+    required this.onOpenWeek,
+    required this.onOpenTask,
+  });
 
   final MonthBandSegment segment;
-  final ValueChanged<DateTime> onOpenWeek;
+  final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<String>? onOpenTask;
 
   @override
   Widget build(BuildContext context) {
@@ -585,17 +794,28 @@ class _MonthTaskBar extends StatelessWidget {
         '${AppDate.day(segment.lastVisibleDay)}，'
         '开始 ${formatBusinessWallClock(task.start)}，'
         '截止 ${formatBusinessWallClock(task.end)}';
+    final ValueChanged<String>? taskAction = onOpenTask;
+    final ValueChanged<DateTime>? weekAction = onOpenWeek;
+    final VoidCallback? onTap = taskAction != null
+        ? () => taskAction(task.id)
+        : weekAction != null
+        ? () => weekAction(segment.weekStart)
+        : null;
 
     return Semantics(
       container: true,
-      button: true,
+      button: onTap != null,
       label: label,
-      hint: '进入所在周',
+      hint: onTap == null
+          ? null
+          : taskAction != null
+          ? '打开任务详情'
+          : '进入所在周',
       excludeSemantics: true,
       child: GestureDetector(
         key: CalendarKeys.monthTaskBar(task.id, segment.firstVisibleDay),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onOpenWeek(segment.weekStart),
+        onTap: onTap,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: fill,
@@ -609,12 +829,9 @@ class _MonthTaskBar extends StatelessWidget {
                   PaperIcon(PaperGlyph.chevronLeft, size: 12, color: ink),
                 Expanded(
                   // 月条名称静态单行省略：不自动滚动，也不接收横向拖动阅读。
-                  child: Text(
-                    task.title,
+                  child: _MonthTaskLabel(
+                    title: task.title,
                     style: text.dense.copyWith(color: ink),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (segment.continuesAfter)
@@ -628,6 +845,72 @@ class _MonthTaskBar extends StatelessWidget {
   }
 }
 
+/// 月条标题的静态单行省略。
+///
+/// Flutter 原生 ellipsis 在「一列窄条 + 大字号」时可能连省略号都不画；这里
+/// 先按真实字体/用户字号测量，保证至少画出 `…`，能放下前缀时画「前缀…」。
+/// 完整标题仍由外层 Semantics 提供。
+class _MonthTaskLabel extends StatelessWidget {
+  const _MonthTaskLabel({required this.title, required this.style});
+
+  final String title;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final TextDirection direction = Directionality.of(context);
+        final TextScaler scaler = MediaQuery.textScalerOf(context);
+
+        TextPainter measure(String value) => TextPainter(
+          text: TextSpan(text: value, style: style),
+          maxLines: 1,
+          textDirection: direction,
+          textScaler: scaler,
+        )..layout();
+
+        final double maxWidth = constraints.maxWidth - 0.5;
+        final TextPainter full = measure(title);
+        if (maxWidth <= 0 || full.width <= maxWidth) {
+          full.dispose();
+          return Text(
+            title,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.clip,
+            style: style,
+          );
+        }
+        full.dispose();
+
+        final TextPainter ellipsis = measure('…');
+        final double ellipsisWidth = ellipsis.width;
+        ellipsis.dispose();
+
+        String prefix = '';
+        final StringBuffer candidate = StringBuffer();
+        for (final int rune in title.runes) {
+          candidate.writeCharCode(rune);
+          final TextPainter measured = measure(candidate.toString());
+          final bool fits = measured.width + ellipsisWidth <= maxWidth;
+          measured.dispose();
+          if (!fits) break;
+          prefix = candidate.toString();
+        }
+
+        return Text(
+          prefix.isEmpty ? '…' : '$prefix…',
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: style,
+        );
+      },
+    );
+  }
+}
+
 /// 计数提示：当天任务多于 3 条时出现，形如 `+2`；点击与日期格一致进入所在周。
 ///
 /// 数字是**未显示的任务条数**，不是标题折行数；行高固定，出现与消失都不改变格高。
@@ -635,26 +918,39 @@ class _MonthHiddenHint extends StatelessWidget {
   const _MonthHiddenHint({
     required this.day,
     required this.hiddenCount,
-    required this.onTap,
+    required this.onOpenWeek,
+    required this.onOpenDayTasks,
   });
 
   final DateTime day;
   final int hiddenCount;
-  final ValueChanged<DateTime> onTap;
+  final ValueChanged<DateTime>? onOpenWeek;
+  final ValueChanged<DateTime>? onOpenDayTasks;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final ValueChanged<DateTime>? dayTasks = onOpenDayTasks;
+    final ValueChanged<DateTime>? week = onOpenWeek;
+    final VoidCallback? onTap = dayTasks != null
+        ? () => dayTasks(day)
+        : week != null
+        ? () => week(day)
+        : null;
 
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: '还有 $hiddenCount 个任务未显示',
-      hint: '进入所在周查看完整任务',
+      hint: onTap == null
+          ? null
+          : dayTasks != null
+          ? '查看当天任务列表'
+          : '进入所在周查看完整任务',
       child: GestureDetector(
         key: CalendarKeys.hiddenHint(day),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onTap(day),
+        onTap: onTap,
         child: SizedBox(
           height: CalendarMetrics.monthHintRowHeight(context),
           child: Center(
