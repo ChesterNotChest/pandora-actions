@@ -31,9 +31,10 @@ void main() {
         ],
       },
     );
+    final FakeCalendarRepository tasks = targetTasks();
     await pumpPersonCalendar(
       tester,
-      tasks: targetTasks(),
+      tasks: tasks,
       journals: journals,
       onOpenJournal: (_) {},
     );
@@ -44,7 +45,11 @@ void main() {
     expect(find.text('zhangsan@example.com'), findsOneWidget);
     expect(find.text('33%'), findsOneWidget);
     expect(markerFor(tester, 22).hasJournal, isTrue);
-    expect(find.text('目标员工任务'), findsOneWidget);
+    expectMonthTaskBarPresent(
+      tester,
+      task: tasks.tasks.single,
+      firstVisibleDay: targetToday,
+    );
     expect(journals.calls.single.creatorId, '77');
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
@@ -82,6 +87,11 @@ void main() {
       overview: overview,
       onOpenJournal: (_) {},
     );
+    expectMonthTaskBarPresent(
+      tester,
+      task: tasks.tasks.single,
+      firstVisibleDay: targetToday,
+    );
 
     await tester.tap(find.byKey(CalendarKeys.previousMonth));
     await tester.pumpAndSettle();
@@ -100,6 +110,11 @@ void main() {
     expect(find.text('2026.10'), findsOneWidget);
     expect(overview.calls.last.month, DateTime.utc(2026, 10));
     expect(find.byKey(CalendarKeys.backToCurrentMonth), findsNothing);
+    expectMonthTaskBarPresent(
+      tester,
+      task: tasks.tasks.single,
+      firstVisibleDay: targetToday,
+    );
   });
 
   testWidgets('emptyMonthKeepsFullGridWithoutFakeData', (tester) async {
@@ -122,7 +137,10 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
   });
 
   testWidgets('logOrTaskFailureOrTargetValidationFailureShowsWholePageRetry', (
@@ -131,30 +149,42 @@ void main() {
     final FakePersonJournalRepository journals = FakePersonJournalRepository(
       failure: const JournalFailure(JournalFailureKind.unexpected, '日志月历读取失败'),
     );
+    final FakeCalendarRepository tasks = targetTasks();
     await pumpPersonCalendar(
       tester,
-      tasks: targetTasks(),
+      tasks: tasks,
       journals: journals,
       onOpenJournal: (_) {},
     );
     expect(find.text('员工视图读取失败'), findsOneWidget);
     expect(find.textContaining('日志月历读取失败'), findsOneWidget);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
 
     journals.failure = null;
     await tester.tap(find.text('重新读取'));
     await tester.pumpAndSettle();
-    expect(find.text('目标员工任务'), findsOneWidget);
+    expectMonthTaskBarPresent(
+      tester,
+      task: tasks.tasks.single,
+      firstVisibleDay: targetToday,
+    );
     expect(find.text('员工视图读取失败'), findsNothing);
 
-    final FakeCalendarRepository tasks = targetTasks()
+    final FakeCalendarRepository failedTasks = targetTasks()
       ..failure = const CalendarFailure(CalendarFailureKind.unknown, '任务读取失败');
     await pumpPersonCalendar(
       tester,
-      tasks: tasks,
+      tasks: failedTasks,
       journals: FakePersonJournalRepository(),
     );
     expect(find.text('员工视图读取失败'), findsOneWidget);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
     expect(find.byType(JournalDayMarker), findsNothing);
     expect(find.byKey(const Key('person-overview-grid')), findsNothing);
   });

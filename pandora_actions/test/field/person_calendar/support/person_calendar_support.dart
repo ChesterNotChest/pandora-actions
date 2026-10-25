@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_clock.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
@@ -177,3 +178,41 @@ FakeCalendarRepository targetTasks() => FakeCalendarRepository(<CalendarTask>[
     tagColorHex: '#AABBCC',
   ),
 ]);
+
+CalendarTask taskWithId(FakeCalendarRepository repository, String id) =>
+    repository.tasks.firstWhere((CalendarTask task) => task.id == id);
+
+/// 目标月条按真实渲染宽度可能只显示「前缀…」。标题完整性必须从 Semantics 读，
+/// 不能把 find.text(完整标题) 当成任务是否存在的前置条件。
+Finder expectMonthTaskBarPresent(
+  WidgetTester tester, {
+  required CalendarTask task,
+  required DateTime firstVisibleDay,
+}) {
+  final Finder bar = find.byKey(
+    CalendarKeys.monthTaskBar(task.id, firstVisibleDay),
+  );
+  expect(bar, findsOneWidget, reason: '任务 ${task.id} 应在 $firstVisibleDay 的月条上');
+
+  final Finder decorations = find.descendant(
+    of: bar,
+    matching: find.byType(DecoratedBox),
+  );
+  expect(decorations, findsWidgets);
+  final BoxDecoration decoration =
+      tester.widget<DecoratedBox>(decorations.first).decoration
+          as BoxDecoration;
+  expect(
+    decoration.color,
+    CalendarTaskTint.fill(tester.element(bar), task),
+    reason: '任务 ${task.id} 应使用其标签色',
+  );
+
+  final SemanticsHandle semantics = tester.ensureSemantics();
+  addTearDown(semantics.dispose);
+  final SemanticsNode node = tester.getSemantics(bar);
+  expect(node.label, contains(task.title), reason: 'Semantics 必须保留完整任务标题');
+  expect(node.label, contains(task.statusLabel));
+  expect(node.label, contains(AppDate.day(firstVisibleDay)));
+  return bar;
+}

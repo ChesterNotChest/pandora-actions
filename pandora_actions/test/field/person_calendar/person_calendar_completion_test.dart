@@ -21,6 +21,16 @@ AiTaskMonthStats aiStats({required int closed, required int ongoing}) =>
     );
 
 void main() {
+  void expectCompletionCard(String text) {
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('person-overview-completion')),
+        matching: find.text(text),
+      ),
+      findsOneWidget,
+    );
+  }
+
   testWidgets('completionRateUsesSelectedMonthOverviewCounts', (tester) async {
     await pumpPersonCalendar(
       tester,
@@ -30,7 +40,7 @@ void main() {
         overview: sampleOverview(completed: 1, executable: 3),
       ),
     );
-    expect(find.text('33%'), findsOneWidget);
+    expectCompletionCard('33%');
     expect(find.text('33.3%'), findsNothing);
 
     await pumpPersonCalendar(
@@ -41,7 +51,7 @@ void main() {
         overview: sampleOverview(completed: 2, executable: 3),
       ),
     );
-    expect(find.text('67%'), findsOneWidget);
+    expectCompletionCard('67%');
     expect(find.text('66.7%'), findsNothing);
   });
 
@@ -56,7 +66,7 @@ void main() {
         overview: sampleOverview(completed: 0, executable: 0),
       ),
     );
-    expect(find.text('暂无可统计任务'), findsOneWidget);
+    expectCompletionCard('暂无可统计任务');
     expect(find.text('0%'), findsNothing);
   });
 
@@ -73,11 +83,11 @@ void main() {
       journals: FakePersonJournalRepository(),
       overview: overview,
     );
-    expect(find.text('33%'), findsOneWidget);
+    expectCompletionCard('33%');
     await tester.tap(find.byKey(CalendarKeys.previousMonth));
     await tester.pumpAndSettle();
     expect(overview.calls.last.month, DateTime.utc(2026, 9));
-    expect(find.text('67%'), findsOneWidget);
+    expectCompletionCard('67%');
   });
 
   testWidgets('doesNotCallCompanyCompletionRateOrComputeFromPaginatedTasks', (
@@ -112,5 +122,19 @@ void main() {
     expect(target.completed, 2);
     expect(target.executable, ai.denominator);
     expect(target.completionPercent, ai.completionPercent);
+
+    await pumpPersonCalendar(
+      tester,
+      tasks: targetTasks(),
+      journals: FakePersonJournalRepository(),
+      overview: FakePersonOverviewRepository(overview: target),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('person-overview-completion')),
+        matching: find.text('${ai.completionPercent}%'),
+      ),
+      findsOneWidget,
+    );
   });
 }

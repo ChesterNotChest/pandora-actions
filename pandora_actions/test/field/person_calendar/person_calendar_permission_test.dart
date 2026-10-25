@@ -41,7 +41,10 @@ void main() {
 
     expect(find.text('没有访问权限'), findsOneWidget);
     expect(find.byType(JournalDayMarker), findsNothing);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
     expect(find.byKey(const Key('person-overview-grid')), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -69,7 +72,10 @@ void main() {
     expect(find.text('没有访问权限'), findsOneWidget);
     expect(find.byKey(const Key('person-overview-grid')), findsNothing);
     expect(find.byType(JournalDayMarker), findsNothing);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
   });
 
   testWidgets('log200Task403DiscardsLogMarkers', (tester) async {
@@ -96,7 +102,10 @@ void main() {
     expect(find.text('没有访问权限'), findsOneWidget);
     expect(find.byType(JournalDayMarker), findsNothing);
     expect(find.textContaining('不应泄漏的日志摘要'), findsNothing);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
     expect(find.text('张三'), findsNothing);
     expect(journals.calls.single.creatorId, '77');
   });
@@ -143,7 +152,10 @@ void main() {
     );
 
     expect(find.text('没有访问权限'), findsOneWidget);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
     expect(find.byKey(CalendarKeys.hiddenHint(targetToday)), findsNothing);
     expect(find.byType(JournalDayMarker), findsNothing);
     expect(find.byKey(const Key('person-overview-grid')), findsNothing);
@@ -170,7 +182,10 @@ void main() {
     );
     expect(find.text('没有访问权限'), findsOneWidget);
     expect(find.byType(JournalDayMarker), findsNothing);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
     expect(find.byKey(const Key('person-overview-grid')), findsNothing);
   });
 }

@@ -13,11 +13,17 @@ import 'support/person_calendar_support.dart';
 void main() {
   testWidgets('monthTaskBarOpensExistingDetail', (tester) async {
     final List<String> opened = <String>[];
+    final FakeCalendarRepository tasks = targetTasks();
     await pumpPersonCalendar(
       tester,
-      tasks: targetTasks(),
+      tasks: tasks,
       journals: FakePersonJournalRepository(),
       onOpenTask: opened.add,
+    );
+    expectMonthTaskBarPresent(
+      tester,
+      task: tasks.tasks.single,
+      firstVisibleDay: targetToday,
     );
     await tester.tap(find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)));
     await tester.pumpAndSettle();
@@ -45,7 +51,13 @@ void main() {
       onOpenTask: opened.add,
     );
 
+    expectMonthTaskBarPresent(
+      tester,
+      task: taskWithId(tasks, 't-many-1'),
+      firstVisibleDay: manyDay,
+    );
     expect(find.byKey(CalendarKeys.hiddenHint(manyDay)), findsOneWidget);
+    expect(find.text('+2'), findsOneWidget);
     await tester.tap(find.byKey(CalendarKeys.hiddenHint(manyDay)));
     await tester.pumpAndSettle();
     expect(find.text('多任务 1'), findsOneWidget);
@@ -70,6 +82,8 @@ void main() {
     expect(find.byType(CalendarMonthView), findsOneWidget);
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
+    expect(find.byKey(CalendarKeys.weekAxis), findsNothing);
+    expect(find.byKey(CalendarKeys.dayList), findsNothing);
   });
 
   testWidgets('targetMonthHasNoWeekOrDayControls', (tester) async {
@@ -81,6 +95,8 @@ void main() {
     expect(find.byType(CalendarMonthView), findsOneWidget);
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
+    expect(find.byKey(CalendarKeys.weekAxis), findsNothing);
+    expect(find.byKey(CalendarKeys.dayList), findsNothing);
     expect(find.text('周一'), findsNothing, reason: '没有周视图日期轴');
   });
 
@@ -94,6 +110,11 @@ void main() {
       tasks: tasks,
       journals: FakePersonJournalRepository(),
       onOpenTask: opened.add,
+    );
+    expectMonthTaskBarPresent(
+      tester,
+      task: tasks.tasks.single,
+      firstVisibleDay: targetToday,
     );
     await tester.tap(
       find.byKey(CalendarKeys.monthTaskBar('closed-1', targetToday)),

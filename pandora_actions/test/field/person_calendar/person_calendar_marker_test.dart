@@ -70,9 +70,11 @@ void main() {
 
   testWidgets('todayWithLogHasFillBorderAndTwoRealActions', (tester) async {
     final List<String> opened = <String>[];
+    final List<String> openedTasks = <String>[];
+    final FakeCalendarRepository tasks = targetTasks();
     await pumpPersonCalendar(
       tester,
-      tasks: targetTasks(),
+      tasks: tasks,
       journals: FakePersonJournalRepository(
         months: <DateTime, List<JournalSummary>>{
           DateTime.utc(2026, 10): <JournalSummary>[
@@ -81,14 +83,24 @@ void main() {
         },
       ),
       onOpenJournal: opened.add,
+      onOpenTask: openedTasks.add,
     );
     final JournalDayMarker marker = markerFor(tester, 15);
     expect(marker.hasJournal, isTrue);
     expect(marker.isToday, isTrue);
     expect(find.byKey(CalendarKeys.journalDay(targetToday)), findsOneWidget);
+    expectMonthTaskBarPresent(
+      tester,
+      task: tasks.tasks.single,
+      firstVisibleDay: targetToday,
+    );
     await tester.tap(find.byKey(CalendarKeys.journalDay(targetToday)));
     await tester.pumpAndSettle();
     expect(opened, <String>['j-15']);
+
+    await tester.tap(find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)));
+    await tester.pumpAndSettle();
+    expect(openedTasks, <String>['t-1']);
   });
 
   testWidgets('selectedMarkerHasNoInnerRingOrClipping', (tester) async {
@@ -179,6 +191,9 @@ void main() {
     );
     expect(find.byKey(const Key('person-calendar-state')), findsOneWidget);
     expect(find.byType(JournalDayMarker), findsNothing);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
   });
 }

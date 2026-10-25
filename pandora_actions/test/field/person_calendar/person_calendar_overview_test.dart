@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 
@@ -100,6 +101,9 @@ void main() {
     expect(find.text('员工视图读取失败'), findsOneWidget);
     expect(find.textContaining('读取失败'), findsWidgets);
     expect(find.byKey(const Key('person-overview-grid')), findsNothing);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
   });
 }

@@ -179,14 +179,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('person-overview-grid')), findsOneWidget);
     expect(find.text('张三'), findsOneWidget);
-    expect(find.textContaining('目标员工任务'), findsOneWidget);
+    expectMonthTaskBarPresent(
+      tester,
+      task: taskWithId(tasks, 't-1'),
+      firstVisibleDay: targetToday,
+    );
 
     await runtime.session.logout();
     await tester.pumpAndSettle();
     expect(runtime.session.state.session, isNull);
     expect(find.byKey(const Key('person-overview-grid')), findsNothing);
     expect(find.text('张三'), findsNothing);
-    expect(find.textContaining('目标员工任务'), findsNothing);
+    expect(
+      find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
+      findsNothing,
+    );
     expect(find.text('打开员工视图'), findsOneWidget);
   });
 

@@ -36,8 +36,16 @@ void main() {
     );
 
     expect(find.byType(CalendarMonthView), findsOneWidget);
-    expect(find.text('进行中的目标任务'), findsOneWidget);
-    expect(find.text('已关闭的目标任务'), findsOneWidget);
+    expectMonthTaskBarPresent(
+      tester,
+      task: taskWithId(tasks, 'ongoing-1'),
+      firstVisibleDay: DateTime.utc(2026, 10, 22),
+    );
+    expectMonthTaskBarPresent(
+      tester,
+      task: taskWithId(tasks, 'closed-1'),
+      firstVisibleDay: DateTime.utc(2026, 10, 23),
+    );
   });
 
   testWidgets('crossDayBandsAndPlusNMatchOwnView', (tester) async {
@@ -64,11 +72,10 @@ void main() {
       onOpenTask: (_) {},
     );
 
-    expect(
-      find.byKey(
-        CalendarKeys.monthTaskBar('span-1', DateTime.utc(2026, 10, 19)),
-      ),
-      findsOneWidget,
+    expectMonthTaskBarPresent(
+      tester,
+      task: taskWithId(tasks, 'span-1'),
+      firstVisibleDay: DateTime.utc(2026, 10, 19),
     );
     expect(
       find.byKey(CalendarKeys.hiddenHint(DateTime.utc(2026, 10, 22))),
@@ -98,7 +105,11 @@ void main() {
       clock: businessClock,
     );
 
-    expect(find.text('业务日任务'), findsOneWidget);
+    expectMonthTaskBarPresent(
+      tester,
+      task: taskWithId(tasks, 'business-day'),
+      firstVisibleDay: DateTime.utc(2026, 10, 15),
+    );
     expect(
       tester
           .widget<JournalDayMarker>(
