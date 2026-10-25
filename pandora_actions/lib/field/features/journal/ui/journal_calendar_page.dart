@@ -8,7 +8,8 @@ import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
-import 'package:pandora_actions/field/navigation/journal_face_header.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
+import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
 import '../domain/journal_day.dart';
 import '../domain/journal_draft_store.dart';
@@ -230,7 +231,15 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
         ? _entries[date.day]
         : _recentEntries[DateTime.utc(date.year, date.month, date.day)];
     if (entry != null) {
-      _navigator.openJournalRead(context, entry.id);
+      final DateTime openedMonth = _month;
+      await _navigator.openJournalRead(context, entry.id);
+      if (!mounted ||
+          !_visible ||
+          _month.year != openedMonth.year ||
+          _month.month != openedMonth.month) {
+        return;
+      }
+      await _load();
       return;
     }
     if (!JournalBusinessDay.isEditable(date, _today)) {
@@ -296,6 +305,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
+    final dependencies = FieldPageDependencies.of(context);
     final today = _today;
     final leading = _month.weekday - 1;
     final count = DateTime.utc(_month.year, _month.month + 1, 0).day;
@@ -315,9 +325,19 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
             enabled: !_openingEditor && _repository is JournalDateRepository,
             onPressed: _createToday,
           ),
-          ...journalSubordinatesHeaderActions(
-            context,
-            () => _navigator.openSubordinates(context),
+          HeaderAction(
+            glyph: PaperGlyph.person,
+            semanticLabel: '人员查找',
+            tooltip: '人员查找',
+            onPressed: () => unawaited(
+              openPeopleLookup(
+                context,
+                repository:
+                    dependencies.dataSources?.peopleLookupRepository ??
+                    const UnavailablePeopleLookupRepository(),
+                sessionController: dependencies.sessionController,
+              ),
+            ),
           ),
         ],
       ),
@@ -346,30 +366,28 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
 
           final bodyLine = lineHeight(text.bodyMedium?.copyWith(height: 1.4));
           final badgeLine = lineHeight(text.labelMedium) + 4;
-          final recentMinimum = 3 * (16 + badgeLine + 12 + bodyLine * 2 + 16);
-          final fixedHeight =
-              AppSpace.fieldPage * 2 +
-              48 +
-              56 +
-              32 +
-              lineHeight(text.bodyMedium) +
-              (currentMonth ? 0 : 48) +
-              (_error == null ? 0 : 48) +
-              (_loading ? 4 : 0);
-          final calendarHeight = math.min(
-            viewport.maxHeight * .38,
-            math.max(0.0, viewport.maxHeight - fixedHeight - recentMinimum),
+          // 日期行按实际文字尺度增长：基准视觉圆点为 36dp，额外留 12dp
+          // 呼吸/触点空间；最小值不低于 48dp。七列宽度仍由网格均分。
+          final double dateCellHeight = math.max(
+            48.0,
+            MediaQuery.textScalerOf(context).scale(36) + 12,
+          );
+          // 三条摘要始终保留；每张卡按标题、12dp 间距、两行正文与外边距
+          // 计算自然最小高度，不再用 Expanded 把它们挤进固定剩余空间。
+          final double recentCardHeight =
+              16 + badgeLine + 12 + bodyLine * 2 + 16 + 8;
+          final double availableHeight = math.max(
+            0.0,
+            viewport.maxHeight - AppSpace.fieldPage * 2,
           );
           return SingleChildScrollView(
             key: const PageStorageKey('journal-calendar-scroll'),
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(AppSpace.fieldPage),
-            child: SizedBox(
-              height: (viewport.maxHeight - AppSpace.fieldPage * 2).clamp(
-                0.0,
-                double.infinity,
-              ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: availableHeight),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
@@ -442,10 +460,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      mainAxisExtent: (calendarHeight / (cells / 7)).clamp(
-                        8.0,
-                        56.0,
-                      ),
+                      mainAxisExtent: dateCellHeight,
                       crossAxisCount: 7,
                     ),
                     itemCount: cells,
@@ -521,33 +536,11 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                     },
                   ),
                   const SizedBox(height: AppSpace.sm),
-                  Center(
-                    child: OutlinedButton.icon(
-                      key: const Key('journal-history-button'),
-                      onPressed: () => _navigator.openHistory(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: colors.ink,
-                        backgroundColor: colors.surface,
-                        side: BorderSide(color: colors.hairline),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 14,
-                        ),
-                        shape: const StadiumBorder(),
-                      ),
-                      icon: const PaperIcon(PaperGlyph.journal, size: 20),
-                      label: const Text('历史日志 · 查看全部'),
+                  for (var index = 0; index < 3; index++)
+                    SizedBox(
+                      height: recentCardHeight,
+                      child: _recentDay(index),
                     ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        for (var index = 0; index < 3; index++)
-                          Expanded(child: _recentDay(index)),
-                      ],
-                    ),
-                  ),
                   const SizedBox(height: AppSpace.sm),
                 ],
               ),

@@ -163,6 +163,8 @@ class _TagManagementPageState extends State<TagManagementPage> {
   Future<void> _edit([TagLabel? tag]) async {
     final saved = await showDialog<TagLabel>(
       context: context,
+      // 保存中由 _TagEditor 的 PopScope 同时阻断系统返回；遮罩也不能关闭。
+      barrierDismissible: false,
       builder: (context) => _TagEditor(repository: _repository!, tag: tag),
     );
     if (saved != null && mounted && _allowed) {
@@ -324,154 +326,157 @@ class _TagEditorState extends State<_TagEditor> {
         .where((color) => color.hex == _hex)
         .firstOrNull
         ?.name;
-    return AlertDialog(
-      title: Text(widget.tag == null ? '新建标签' : '编辑标签'),
-      content: SizedBox(
-        width: 320,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _name,
-                enabled: !_busy,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: '标签名称',
-                  counterText: '${_name.text.length}/1000000',
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(widget.tag == null ? '新建标签' : '编辑标签'),
+        content: SizedBox(
+          width: 320,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _name,
+                  enabled: !_busy,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: '标签名称',
+                    counterText: '${_name.text.length}/1000000',
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpace.md),
-              const Text('选择颜色'),
-              const SizedBox(height: AppSpace.sm),
-              GridView.builder(
-                key: const Key('tag-fixed-palette'),
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  crossAxisSpacing: 4,
-                  mainAxisSpacing: 6,
-                  mainAxisExtent:
-                      52 + MediaQuery.textScalerOf(context).scale(12) * 1.4,
-                ),
-                itemCount: tagPalette.length,
-                itemBuilder: (context, index) {
-                  final color = tagPalette[index];
-                  final selected = color.hex == _hex;
-                  return Semantics(
-                    button: true,
-                    selected: selected,
-                    label: '${color.name}${selected ? '，已选择' : ''}',
-                    child: Tooltip(
-                      message: color.name,
-                      child: InkWell(
-                        key: ValueKey('tag-color-${color.hex}'),
-                        onTap: _busy
-                            ? null
-                            : () => setState(() => _hex = color.hex),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            color: selected
-                                ? colors.sky.withValues(alpha: .35)
-                                : null,
-                            border: Border.all(
-                              color: selected ? colors.ink : colors.hairline,
-                              width: selected ? 2 : 1,
+                const SizedBox(height: AppSpace.md),
+                const Text('选择颜色'),
+                const SizedBox(height: AppSpace.sm),
+                GridView.builder(
+                  key: const Key('tag-fixed-palette'),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    crossAxisSpacing: 4,
+                    mainAxisSpacing: 6,
+                    mainAxisExtent:
+                        52 + MediaQuery.textScalerOf(context).scale(12) * 1.4,
+                  ),
+                  itemCount: tagPalette.length,
+                  itemBuilder: (context, index) {
+                    final color = tagPalette[index];
+                    final selected = color.hex == _hex;
+                    return Semantics(
+                      button: true,
+                      selected: selected,
+                      label: '${color.name}${selected ? '，已选择' : ''}',
+                      child: Tooltip(
+                        message: color.name,
+                        child: InkWell(
+                          key: ValueKey('tag-color-${color.hex}'),
+                          onTap: _busy
+                              ? null
+                              : () => setState(() => _hex = color.hex),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              color: selected
+                                  ? colors.sky.withValues(alpha: .35)
+                                  : null,
+                              border: Border.all(
+                                color: selected ? colors.ink : colors.hairline,
+                                width: selected ? 2 : 1,
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: TagColors.parse(color.hex),
-                                  shape: BoxShape.circle,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: TagColors.parse(color.hex),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: selected
+                                      ? const Center(
+                                          child: Icon(
+                                            Icons.check,
+                                            size: 18,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : null,
                                 ),
-                                child: selected
-                                    ? const Center(
-                                        child: Icon(
-                                          Icons.check,
-                                          size: 18,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : null,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                color.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  color.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpace.md),
-              Container(
-                key: const Key('tag-color-preview'),
-                padding: const EdgeInsets.all(AppSpace.sm),
-                decoration: BoxDecoration(
-                  color:
-                      selectedColor?.withValues(alpha: .16) ?? colors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.hairline),
+                    );
+                  },
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _name.text.trim().isEmpty ? '标签预览' : _name.text.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      _hex == null
-                          ? '请选择一种颜色'
-                          : selectedName ?? '当前颜色（选择色块后替换）',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                const SizedBox(height: AppSpace.md),
+                Container(
+                  key: const Key('tag-color-preview'),
+                  padding: const EdgeInsets.all(AppSpace.sm),
+                  decoration: BoxDecoration(
+                    color:
+                        selectedColor?.withValues(alpha: .16) ?? colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.hairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _name.text.trim().isEmpty ? '标签预览' : _name.text.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        _hex == null
+                            ? '请选择一种颜色'
+                            : selectedName ?? '当前颜色（选择色块后替换）',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: AppSpace.sm),
-                Text(_error!, style: TextStyle(color: colors.danger)),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Text(_error!, style: TextStyle(color: colors.danger)),
+                ],
               ],
-            ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: _busy || _hex == null || _name.text.trim().isEmpty
+                ? null
+                : _save,
+            child: Text(
+              _busy
+                  ? '保存中…'
+                  : widget.tag == null
+                  ? '创建'
+                  : '保存',
+            ),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('取消'),
-        ),
-        TextButton(
-          onPressed: _busy || _hex == null || _name.text.trim().isEmpty
-              ? null
-              : _save,
-          child: Text(
-            _busy
-                ? '保存中…'
-                : widget.tag == null
-                ? '创建'
-                : '保存',
-          ),
-        ),
-      ],
     );
   }
 

@@ -16,6 +16,7 @@ import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
@@ -134,6 +135,7 @@ Future<void> pumpCalendarPage(
   double textScale = 1,
   Size size = const Size(500, 1400),
   DateTime? businessToday,
+  FieldPageDependencies? dependencies,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -149,6 +151,9 @@ Future<void> pumpCalendarPage(
   );
   if (recorder != null) {
     page = FieldPageActionsScope(actions: recorder.actions, child: page);
+  }
+  if (dependencies != null) {
+    page = FieldPageDependenciesScope(dependencies: dependencies, child: page);
   }
   page = FieldPageScope(
     controller: visibility,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/auth/auth_session.dart';
@@ -15,6 +17,8 @@ import 'annotation_sections_test.dart' show FakeAnnotations;
 class _ManagedAnnotations extends FakeAnnotations {
   List<TagLabel> definitions = const [TagLabel(1, '已有标签', '#112233')];
   bool failSave = false;
+  Completer<void>? saveGate;
+  int saveCalls = 0;
   int deletes = 0;
   final reads = <int>[];
   Future<AnnotationPage<TagLabel>> Function(int page, int call)? readHook;
@@ -28,6 +32,9 @@ class _ManagedAnnotations extends FakeAnnotations {
 
   @override
   Future<TagLabel> saveTag(int? id, String name, String hex) async {
+    saveCalls++;
+    final Completer<void>? gate = saveGate;
+    if (gate != null) await gate.future;
     if (failSave) throw AppFailure.network();
     final saved = TagLabel(id ?? 2, name, hex);
     definitions = [...definitions.where((t) => t.id != saved.id), saved];
@@ -355,5 +362,98 @@ void main() {
     expect(find.byType(TagManagementPage), findsNothing);
     expect(find.text('新建标签'), findsNothing);
     expect(find.text('当前账号不能管理标签。'), findsNothing);
+  });
+
+  testWidgets('保存中点击遮罩或系统返回不关闭，Completer完成后成功只生效一次并刷新父列表', (tester) async {
+    final repo = _ManagedAnnotations();
+    final gate = Completer<void>();
+    repo.saveGate = gate;
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('新建标签'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '待保存标签');
+    await choose(tester, '#D86A6A');
+    await tester.tap(find.text('创建'));
+    await tester.pump();
+
+    expect(repo.saveCalls, 1);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('保存中…'), findsOneWidget);
+
+    // 遮罩不可关闭。
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    // 系统返回也不可关闭。
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    // 保存中按钮禁用，重复点击不产生第二次请求。
+    await tester.tap(find.text('保存中…'), warnIfMissed: false);
+    await tester.pump();
+    expect(repo.saveCalls, 1);
+
+    repo.saveGate = null;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('待保存标签'), findsOneWidget);
+    expect(repo.saveCalls, 1);
+  });
+
+  testWidgets('保存中阻断重复提交，失败保留表单和错误可重试，空闲取消不提交', (tester) async {
+    final repo = _ManagedAnnotations()
+      ..failSave = true
+      ..saveGate = Completer<void>();
+    final gate = repo.saveGate!;
+    await tester.pumpWidget(host(repo, '创始人'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('新建标签'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '失败后重试');
+    await choose(tester, '#68A883');
+    await tester.tap(find.text('创建'));
+    await tester.pump();
+
+    expect(repo.saveCalls, 1);
+    await tester.tap(find.text('保存中…'), warnIfMissed: false);
+    await tester.pump();
+    expect(repo.saveCalls, 1);
+
+    repo.saveGate = null;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
+      '失败后重试',
+    );
+    expect(find.text('绿色'), findsWidgets);
+    expect(find.textContaining('网络不可达'), findsOneWidget);
+    expect(repo.saveCalls, 1);
+
+    // 失败后可以重试；成功后只关闭一次并刷新列表。
+    repo.failSave = false;
+    await tester.tap(find.text('创建'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('失败后重试'), findsOneWidget);
+    expect(repo.saveCalls, 2);
+
+    // 空闲取消只关闭弹窗，不调用保存。
+    await tester.tap(find.text('新建标签'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '取消不保存');
+    await choose(tester, '#648BC4');
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(repo.saveCalls, 2);
+    expect(repo.definitions.where((t) => t.content == '取消不保存'), isEmpty);
   });
 }

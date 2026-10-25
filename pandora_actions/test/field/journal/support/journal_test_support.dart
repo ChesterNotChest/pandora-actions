@@ -430,8 +430,10 @@ class RecordingJournalNavigator implements JournalNavigator {
   void openHistory(BuildContext context) => calls.add('history');
 
   @override
-  void openJournalRead(BuildContext context, String journalId) =>
-      calls.add('read:$journalId');
+  Future<void> openJournalRead(BuildContext context, String journalId) {
+    calls.add('read:$journalId');
+    return Future<void>.value();
+  }
 
   @override
   void openSubordinates(BuildContext context) => calls.add('subordinates');
@@ -473,15 +475,13 @@ class PushingJournalNavigator implements JournalNavigator {
   }
 
   @override
-  void openJournalRead(BuildContext context, String journalId) {
-    Navigator.of(context)
-        .push<void>(
-          MaterialPageRoute<void>(
-            builder: (BuildContext context) =>
-                Scaffold(body: Center(child: Text('只读全文 $journalId（测试）'))),
-          ),
-        )
-        .ignore();
+  Future<void> openJournalRead(BuildContext context, String journalId) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            Scaffold(body: Center(child: Text('只读全文 $journalId（测试）'))),
+      ),
+    );
   }
 
   @override

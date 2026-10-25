@@ -29,7 +29,9 @@ abstract interface class JournalNavigator {
   /// 只读全文是**根 Navigator 上的 overlay**（`field-navigation` 契约）：必须
   /// `push` 压在外壳之上，`pop` 即回来源，且**不替换来源栈** —— 否则来源页的
   /// 草稿、分页与滚动位置会随来源路由一起被销毁。
-  void openJournalRead(BuildContext context, String journalId);
+  ///
+  /// 返回的 Future 在 overlay 被弹出时完成，供月历在阅读/修改返回后刷新摘要。
+  Future<void> openJournalRead(BuildContext context, String journalId);
 
   /// 进入任务的完整详情页（引用关系保留在原任务上）。
   ///
@@ -61,13 +63,10 @@ class RouteJournalNavigator implements JournalNavigator {
   }
 
   @override
-  void openJournalRead(BuildContext context, String journalId) {
-    _openOverlay(
-      context,
-      path: FieldRoutes.journalDetailPath(journalId),
-      fromShellActions: (FieldPageActions actions) =>
-          actions.openJournalDetail(journalId),
-    );
+  Future<void> openJournalRead(BuildContext context, String journalId) async {
+    // 直接返回 go_router 的 push Future；阅读页弹出时调用方才能刷新月历。
+    // 与外壳公布的 openJournalDetail 使用同一路径和同一根 Navigator overlay。
+    await context.push(FieldRoutes.journalDetailPath(journalId));
   }
 
   @override
@@ -80,7 +79,7 @@ class RouteJournalNavigator implements JournalNavigator {
     );
   }
 
-  /// 打开「压在外壳之上」的根 Navigator 路由。
+  /// 打开「压在外壳之上」的任务详情根 Navigator 路由。
   ///
   /// 外壳在时优先用外壳公布的动作（`field-navigation` 里就是 `push`，与路由表保持
   /// 同一处真相）；没有外壳（独立控件测试 / 嵌入用法）时退回 `push` 同一路径。

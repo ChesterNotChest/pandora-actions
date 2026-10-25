@@ -238,8 +238,8 @@ void main() {
 
     await pumpShellRouter(tester, router);
 
-    // 进历史列表：栏内子路由（go），仍在同一个外壳里。
-    await tester.tap(find.byKey(const Key('journal-history-button')));
+    // 月历首页不再有历史按钮；历史列表保留为可直达的栏内子路由。
+    router.go(FieldRoutes.journalHistory);
     await tester.pumpAndSettle();
     expect(currentLocation(router), FieldRoutes.journalHistory);
     expect(find.byType(FieldShell), findsOneWidget);
