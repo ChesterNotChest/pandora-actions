@@ -35,7 +35,7 @@ void main() {
       expect(work.contains(pageRect.topLeft), isTrue);
     });
 
-    testWidgets('六条业务路由都渲染在同一个外壳里', (tester) async {
+    testWidgets('七条业务路由都渲染在同一个外壳里', (tester) async {
       const expected = <String, String>{
         AdminRoutes.home: '测试页面：首页',
         AdminRoutes.personnel: '测试页面：人员',
@@ -43,6 +43,7 @@ void main() {
         AdminRoutes.goals: '测试页面：目标',
         AdminRoutes.goalArchive: '测试页面：归档目标',
         AdminRoutes.system: '测试页面：系统',
+        AdminRoutes.audit: '测试页面：系统日志',
       };
 
       for (final entry in expected.entries) {
