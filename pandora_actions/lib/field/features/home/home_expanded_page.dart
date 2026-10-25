@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:pandora_actions/core/auth/auth_session_controller.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../../../core/auth/session_gate.dart';
 import '../../navigation/field_page_dependencies.dart';
+import '../../navigation/session_bound_route.dart';
 import '../../pages/field_task_detail_page.dart';
 import '../journal/ui/journal_read_page.dart';
 import 'home_controller.dart';
@@ -207,60 +207,4 @@ class _ExpandedRegion extends StatelessWidget {
             child: region,
           );
   }
-}
-
-/// 外层原生 route 的会话边界：用户在 route 打开期间退出或切换账号时，
-/// 关闭外层 route，不能只在 SessionGate 里换成登录页再让旧 child 复活。
-class SessionBoundRoute extends StatefulWidget {
-  const SessionBoundRoute({
-    super.key,
-    required this.controller,
-    required this.child,
-  });
-
-  final AuthSessionController controller;
-  final Widget child;
-
-  @override
-  State<SessionBoundRoute> createState() => _SessionBoundRouteState();
-}
-
-class _SessionBoundRouteState extends State<SessionBoundRoute> {
-  String? _initialUserId;
-  bool _scheduled = false;
-
-  String? get _userId => widget.controller.state.session?.user.id;
-
-  @override
-  void initState() {
-    super.initState();
-    _initialUserId = _userId;
-    widget.controller.addListener(_onSessionChanged);
-  }
-
-  void _onSessionChanged() {
-    if (!mounted || _scheduled) return;
-    final String? current = _userId;
-    if (current != null && current == _initialUserId) return;
-    _scheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final NavigatorState navigator = Navigator.of(
-        context,
-        rootNavigator: true,
-      );
-      if (navigator.canPop()) {
-        navigator.popUntil((route) => route.isFirst);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_onSessionChanged);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

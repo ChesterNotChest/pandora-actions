@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:pandora_actions/core/auth/auth_session_controller.dart';
+import 'package:pandora_actions/core/auth/session_gate.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
+import 'package:pandora_actions/field/navigation/session_bound_route.dart';
 import 'package:pandora_actions/field/pages/field_journal_page.dart';
 
 import '../domain/journal_day.dart';
@@ -216,20 +219,29 @@ class _JournalReadPageState extends State<JournalReadPage> {
     final FieldPageDependencies dependencies = FieldPageDependencies.of(
       context,
     );
+    final AuthSessionController? session = dependencies.sessionController;
     try {
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
-          builder: (_) => FieldPageDependenciesScope(
-            dependencies: dependencies,
-            child: JournalEditorPage(
+          builder: (_) {
+            final page = JournalEditorPage(
               repository: repository,
               navigator: _navigator,
               clock: _clock,
               businessTime: _businessTime,
               businessDate: entry.businessDate,
               annotationRepository: _annotations,
-            ),
-          ),
+            );
+            final Widget content = session == null
+                ? page
+                : SessionGate(controller: session, child: page);
+            return FieldPageDependenciesScope(
+              dependencies: dependencies,
+              child: session == null
+                  ? content
+                  : SessionBoundRoute(controller: session, child: content),
+            );
+          },
         ),
       );
     } finally {
