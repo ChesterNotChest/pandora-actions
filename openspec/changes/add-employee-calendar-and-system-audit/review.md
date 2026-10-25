@@ -2,27 +2,31 @@
 
 ## Review Record
 
-- Change: `add-employee-calendar-and-system-audit`
-- Reviewer: fresh-context independent plan reviewer；本轮复核 B1/B2/B3 闭环、员工视图/审计增量可实施性与受影响合同一致性，未参与作者修订，未派其他 agent。
-- Access: read-only；本文件是唯一的 change 目录 review 写入；按用户要求另写内部完整结果，未修改计划、源码、refs、commit、主规格或任务。
-- Reviewed plan: `proposal.md`、`design.md`、`specs/backend--task/spec.md`、`specs/backend--admin-audit-log/spec.md`、`specs/frontend--admin-operation-audit/spec.md`、`specs/frontend--field-person-calendar/spec.md`、`test-plan.md`、`tasks.md`；用现有 `ai_objective_stats.dart`、`CompletionRateResponse.java`、`backend_audit_repository.dart` 只读核对跨端边界。原 journal/backend task/人员基础业务未重审。
-- Employee view verdict: **APPROVE**。目标概览已进入 `backend--task`（7 Scenario），返回允许的 userId/姓名/电话/邮箱/month 与 `completed/executable/applicable` 计数，不返回 `ratePercent`；AI/目标共用整数 `completionPercent`，1/3=33%、2/3=67%、0 分母“暂无可统计任务”，并有同夹具测试映射。月历-only、2×2、任务条/+n、共享 marker、无周/日、资料仅姓名/电话/邮箱、全有或全无授权均已对齐。
-- Audit increment verdict: **APPROVE**。两个 audit delta 已补齐 `GET /api/audit-logs/stats` 7 Scenario 与 52 周热力图 11 Scenario；窗口/364 日含本周/BusinessTime 半开/按日 DB 聚合/零填/筛选隔离/失败红成功绿混合/权限错误态均有 specs 与 test-plan 映射。原 details/失败安全方案保留：成功同事务、失败回滚后独立 tx、单终态、白名单详情、稳定安全错误、`audt` 权限与脱敏边界；新 stats/wall 只输出聚合计数，不暴露明细/PII。
-- Overall verdict: **APPROVE**。
-- Prior review inheritance: 上一轮 REVISE 的 B1/B2/B3 已逐项闭环；原 journal/backend task/人员基础业务未变合同继承原 APPROVE，本轮不重开。
-- Dependency/validation snapshot: 当前工作树 HEAD `d3f056d`；`openspec validate add-employee-calendar-and-system-audit --type change --strict --json --no-interactive` 为 `valid=true`、`issues=[]`；`git diff --check b65300e -- openspec/changes/add-employee-calendar-and-system-audit` 退出码 0。test-plan 为 203 Scenario / 239 Test/check（12 `[X]`、227 `[ ]`），全部 Scenario 有 Test/check 与 Assertion scope；`[X]` 仍仅是原 journal/people lookup 的 map，新增员工/审计测试全部 pending。未运行 Flutter/Java/build/CI/回归，未执行测试。
-- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note。仅在断言未变时重算 checkbox，或外部运行/日志变化，不使本审查失效。
-- Scope limit: planning only；实现、tasks 完成度、测试执行、CI 和 archive readiness 不在本审查范围。未变 journal/backend task/人员基础业务不重审。
+- Change: `add-employee-calendar-and-system-audit`；repo-local planning root 为 `E:\AI\pandora-actions`，schema 为 `anvil`。
+- Reviewer: fresh-context independent plan reviewer；未参与规划；只读计划与必要源码/测试定位作可行性核对，未派其他 agent。
+- Access: read-only；唯一写入为本文件；未修改 proposal/specs/design/test-plan/tasks/源码/tests/主规格/refs，未运行本地回归、CI 或测试。
+- Reviewed plan: `proposal.md`、`design.md`、`test-plan.md`、`tasks.md`、`specs/frontend--field-person-calendar/spec.md`；并核对必要的 `specs/backend--task/spec.md`、`specs/frontend--people-lookup/spec.md` 与共享 marker 交接。原 journal/审计原始规格按用户要求不重开。
+- Prior-finding closure:
+  - B1：`proposal.md:25`、`test-plan.md:971`、`specs/frontend--field-person-calendar/spec.md:53` 已统一为 2×2“日历区外并先于”有界日历，未再发现“下方 2×2”残留。
+  - B2：`design.md:122`、`specs/frontend--field-person-calendar/spec.md:154/162/166`、`test-plan.md:1181-1191` 已定义单一 `selectedDay`：首次默认 businessToday，月显示其月、周包含它、日显示它，切换不改；翻月同日夹月底、翻周 ±7、翻日 ±1；2026-09-30 跨月示例同时锁定周统计月与点 10-01 后的 selectedDay/统计月。
+  - B3：`design.md:150`、`specs/frontend--field-person-calendar/spec.md:154/184-190`、`test-plan.md:1214-1225` 已区分首次/切换目标/切换窗口的初始三源 all-or-nothing、同窗口分页 500 保留已授权内容并重试、同窗口刷新 500 不冒充空/成功，以及分页 403 全页清空。
+  - B4：`specs/frontend--field-person-calendar/spec.md:25/29/45/53`、`design.md:137/152`、`test-plan.md:996/999/1024-1029` 已把资料限定为姓名/电话/邮箱 + 可选 `LookupPerson.position`；不请求完整 person、不显示账号/身份证号/生日/MBTI；`task403ClearsLookupIdentityAndOverview` 覆盖身份/职位在 403 后也清空。该范围按父级澄清，不视为阻塞。
+  - B5：`design.md:120`、`specs/frontend--field-person-calendar/spec.md:91/166`、`test-plan.md:1189-1191` 已固定 358×396dp 基线语义、周 3 lane、textScale 不缩字体、内部滚动与外层滚动，并给出 360×800/1.3 与 390×844/1.0 布局测试。用户已批准 SVG 设计；本轮只核对计划一致性，不扩大设计审查。
+- Structural snapshot: 44 个员工 Scenario、全计划 212 个 Scenario、258 条 Test/check；所有 Scenario 均有 mapping，未发现缺失/多余/零 mapping 场景。以下不把 mapping/locator 存在当作通过。
+- Prior review: 旧 `review.md` 对 `d3f056d` 的肯定结论不覆盖本轮日/周/月修订；上一轮 REVISE 的 B1-B5 已按本轮文件闭环，本次 verdict 取代上一轮，不继承旧结论。
+- Old-contradiction check: 新 employee spec 未把“不进入周日视图”保留为有效要求；`test-plan.md` 只把它作为作废说明引用。
+- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after unchanged assertions, or external run/log changes alone, does not invalidate this review.
+- Scope limit: planning only. Implementation, task completion, test execution/results, CI, and archive readiness are out of scope. 原 journal/审计原始规格未重开；未对用户已批准的 358×396 SVG 设计另提要求。
 
 ## Findings
 
 ### Blocking
 
-None.
+- None.
 
 ### Non-blocking
 
-- `specs/backend--admin-audit-log/spec.md:28-30` 允许创建失败 `targetId=null`；现有前端解析器 `pandora_actions/lib/admin/features/audit/api/backend_audit_repository.dart:305-314` 仍把非 GOAL_HOME 的 null target 判为 malformed，且 `test-plan.md:38-42` 只有后端 null-target 测试。建议实现时补一个 `success=false, targetId=null` 的前端失败行夹具，断言只显示目标类型、不伪造 id、不报 malformed；并把后端 `failedCreateUsesNullTargetIdWithoutFabrication` 扩到“已生成 id 后回滚”的创建失败。该边界可在实现中闭合，不阻止本轮计划批准。
+- None.
 
 ## Verdict
 
