@@ -211,7 +211,7 @@ void main() {
         tester,
         slots: FieldPageSlots(
           journal: (FieldPageContext context) =>
-              FieldJournalPage(repository: repository, draftStore: draftStore),
+              JournalEditorPage(repository: repository, draftStore: draftStore),
         ),
       );
       await tester.tap(find.text('日志').hitTestable().first);

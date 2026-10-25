@@ -226,3 +226,14 @@
 - `calendar_period_swipe_test.dart::短纵向拖动回弹不翻月，横向滑动也不翻月`：未达阈值回弹，横向手势不再翻月。
 - `calendar_period_animation_test.dart`：上/下滑中间帧分别断言旧页向上/向下、新页自下方/上方进入，页眉矩形不变；`calendar_period_release_continuity_test.dart` 断言跟手续接与减少动画的纵向落位。
 - 运行：`flutter test test/field/calendar` → 256 通过、0 失败。6 周月格内滚动用例（`calendar_visual_test.dart` 360×800 1.3）保持通过；格内可滚动时纵向手势先给格内（见 QUESTIONS `feat-u-shall-not-DELETE-2`）。
+
+## Current Mapping: 视图页眉提供人员查找入口
+
+### Requirement: 视图页眉提供人员查找入口
+
+#### Scenario: 从视图查找人员后返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::视图正式入口人员查找打开PeopleLookupPage，返回保留日期视图；退出/换账号关闭且不显示旧数据
+- Assertion scope: 月、周、日页眉都能打开共享 `PeopleLookupPage`，返回后保留原日期和视图；页面打开期间 logout 会关闭人员页、旧数据不可见并 invalidate repository；不产生人员选择或写请求。
+- Coverage note: 测试中的“换账号”只实际执行 logout，A→B 换账号分支未单独覆盖；视图页眉入口已由该用例覆盖。

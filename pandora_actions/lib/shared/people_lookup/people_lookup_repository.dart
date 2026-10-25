@@ -1,0 +1,92 @@
+import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+
+enum PeopleLookupLevel { root, department, departmentPeople, team, other }
+
+@immutable
+class PeopleLookupLocation {
+  const PeopleLookupLocation.root()
+    : level = PeopleLookupLevel.root,
+      id = '',
+      label = '人员查找';
+  const PeopleLookupLocation({
+    required this.level,
+    required this.id,
+    required this.label,
+  });
+  final PeopleLookupLevel level;
+  final String id;
+  final String label;
+  String get key => '${level.name}:$id';
+}
+
+/// 只用于进一步收窄结果，不能替代数据源的服务端授权。
+@immutable
+class PeopleLookupScope {
+  const PeopleLookupScope({required this.key, this.allowedPersonIds});
+  static const directory = PeopleLookupScope(key: 'directory');
+  final String key;
+  final Set<String>? allowedPersonIds;
+  bool allows(String id) => allowedPersonIds?.contains(id) ?? true;
+}
+
+@immutable
+class LookupPerson {
+  const LookupPerson({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.position,
+  });
+  final String id;
+  final String name;
+  final String username;
+  final String position;
+}
+
+@immutable
+class PeopleLookupRow {
+  const PeopleLookupRow.group({
+    required this.label,
+    this.subtitle = '',
+    required this.destination,
+  }) : person = null;
+  PeopleLookupRow.person(LookupPerson value)
+    : label = value.name,
+      subtitle = [
+        value.position,
+        value.username,
+      ].where((part) => part.isNotEmpty).join(' · '),
+      person = value,
+      destination = null;
+  final String label;
+  final String subtitle;
+  final LookupPerson? person;
+  final PeopleLookupLocation? destination;
+  String get key => person == null ? destination!.key : 'person:${person!.id}';
+}
+
+/// 各业务可以注入自己的授权候选数据源；本轮只读浏览，不定义选人结果。
+abstract interface class PeopleLookupRepository {
+  Future<List<PeopleLookupRow>> load(
+    PeopleLookupLocation location, {
+    required String keyword,
+    required PeopleLookupScope scope,
+  });
+  void invalidate();
+}
+
+class UnavailablePeopleLookupRepository implements PeopleLookupRepository {
+  const UnavailablePeopleLookupRepository();
+  @override
+  Future<List<PeopleLookupRow>> load(
+    PeopleLookupLocation location, {
+    required String keyword,
+    required PeopleLookupScope scope,
+  }) async {
+    throw AppFailure.backendUnavailable();
+  }
+
+  @override
+  void invalidate() {}
+}
