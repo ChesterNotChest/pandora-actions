@@ -475,44 +475,6 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
-  ///
-  ///@param Authorization
-  ///@param commentId
-  Future<chopper.Response<ApiResponseVoid>> apiCommentsCommentIdDelete({
-    String? authorization,
-    required int? commentId,
-  }) {
-    generatedMapping.putIfAbsent(
-      ApiResponseVoid,
-      () => ApiResponseVoid.fromJsonFactory,
-    );
-
-    return _apiCommentsCommentIdDelete(
-      authorization: authorization?.toString(),
-      commentId: commentId,
-    );
-  }
-
-  ///
-  ///@param Authorization
-  ///@param commentId
-  @DELETE(path: '/api/comments/{commentId}')
-  Future<chopper.Response<ApiResponseVoid>> _apiCommentsCommentIdDelete({
-    @Header('Authorization') String? authorization,
-    @Path('commentId') required int? commentId,
-    @chopper.Tag()
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'delete_1',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["comment-controller"],
-      deprecated: false,
-    ),
-  });
-
   ///分页读取部门集合
   ///@param Authorization
   ///@param name
@@ -7067,7 +7029,6 @@ extension $ChangePasswordRequestExtension on ChangePasswordRequest {
 class CommentView {
   const CommentView({
     this.authorName,
-    this.canDelete,
     this.comment,
     this.commentId,
     this.createdAt,
@@ -7082,8 +7043,6 @@ class CommentView {
 
   @JsonKey(name: 'authorName')
   final String? authorName;
-  @JsonKey(name: 'canDelete')
-  final bool? canDelete;
   @JsonKey(name: 'comment')
   final String? comment;
   @JsonKey(name: 'commentId')
@@ -7102,11 +7061,6 @@ class CommentView {
                 const DeepCollectionEquality().equals(
                   other.authorName,
                   authorName,
-                )) &&
-            (identical(other.canDelete, canDelete) ||
-                const DeepCollectionEquality().equals(
-                  other.canDelete,
-                  canDelete,
                 )) &&
             (identical(other.comment, comment) ||
                 const DeepCollectionEquality().equals(
@@ -7136,7 +7090,6 @@ class CommentView {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(authorName) ^
-      const DeepCollectionEquality().hash(canDelete) ^
       const DeepCollectionEquality().hash(comment) ^
       const DeepCollectionEquality().hash(commentId) ^
       const DeepCollectionEquality().hash(createdAt) ^
@@ -7147,7 +7100,6 @@ class CommentView {
 extension $CommentViewExtension on CommentView {
   CommentView copyWith({
     String? authorName,
-    bool? canDelete,
     String? comment,
     int? commentId,
     DateTime? createdAt,
@@ -7155,7 +7107,6 @@ extension $CommentViewExtension on CommentView {
   }) {
     return CommentView(
       authorName: authorName ?? this.authorName,
-      canDelete: canDelete ?? this.canDelete,
       comment: comment ?? this.comment,
       commentId: commentId ?? this.commentId,
       createdAt: createdAt ?? this.createdAt,
@@ -7165,7 +7116,6 @@ extension $CommentViewExtension on CommentView {
 
   CommentView copyWithWrapped({
     Wrapped<String?>? authorName,
-    Wrapped<bool?>? canDelete,
     Wrapped<String?>? comment,
     Wrapped<int?>? commentId,
     Wrapped<DateTime?>? createdAt,
@@ -7173,7 +7123,6 @@ extension $CommentViewExtension on CommentView {
   }) {
     return CommentView(
       authorName: (authorName != null ? authorName.value : this.authorName),
-      canDelete: (canDelete != null ? canDelete.value : this.canDelete),
       comment: (comment != null ? comment.value : this.comment),
       commentId: (commentId != null ? commentId.value : this.commentId),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),

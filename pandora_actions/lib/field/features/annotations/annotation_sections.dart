@@ -124,40 +124,6 @@ class _CommentSectionState extends State<CommentSection> {
     }
   }
 
-  Future<void> _delete(TargetComment comment) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除这条评论？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted || _writing) return;
-    setState(() => _writing = true);
-    try {
-      await _repository!.deleteComment(comment.id);
-      if (!mounted) return;
-      setState(() {
-        _items.removeWhere((c) => c.id == comment.id);
-        if (_posted?.id == comment.id) _posted = null;
-      });
-      await _load(reset: true);
-    } catch (error) {
-      if (mounted) setState(() => _error = annotationFailure(error));
-    } finally {
-      if (mounted) setState(() => _writing = false);
-    }
-  }
-
   Widget _comment(TargetComment c) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Column(
@@ -167,11 +133,6 @@ class _CommentSectionState extends State<CommentSection> {
           '${c.author} · ${MaterialLocalizations.of(context).formatShortDate(c.createdAt.toLocal())}',
         ),
         SelectableText(c.body),
-        if (c.canDelete)
-          TextButton(
-            onPressed: _writing ? null : () => _delete(c),
-            child: const Text('删除评论'),
-          ),
       ],
     ),
   );

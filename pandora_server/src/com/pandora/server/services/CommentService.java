@@ -34,7 +34,7 @@ public class CommentService {
         long offset = (long) page * size;
         List<Comment> rows = offset >= count ? List.of() : comments.page(type, id, Math.toIntExact(offset), size);
         Map<Long, String> names = comments.authorNames(rows.stream().map(Comment::getCreatorId).distinct().toList());
-        return new PageResult<>(rows.stream().map(c -> view(c, actor.id(), names)).toList(), page, size,
+        return new PageResult<>(rows.stream().map(c -> view(c, names)).toList(), page, size,
                 count, offset + size >= count);
     }
     @Transactional
@@ -56,30 +56,7 @@ public class CommentService {
                     AuditTargetType.COMMENT, comment.getId(),
                     relatedType(request.targetType()), request.targetId(),
                     AuditDetails.of("contentSummary", body));
-            return view(comment, actor.id(), comments.authorNames(List.of(actor.id())));
-        } catch (RuntimeException ex) {
-            audit.failure(failure, ex);
-            throw ex;
-        }
-    }
-    @Transactional
-    public void delete(PermissionEvaluator.UserFact actor, long id) {
-        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.COMMENT_DELETE,
-                AuditTargetType.COMMENT, id, null, null,
-                AuditDetails.of("commentId", id));
-        try {
-            Comment initial = comments.find(id).orElseThrow(BusinessException::notFound);
-            // 所有写操作均先目标再评论，避免与目标生命周期产生相反锁序。
-            targets.require(actor, initial.getTargetType(), initial.getTargetId(), false, true);
-            Comment comment = comments.lock(id);
-            if (comment == null) throw BusinessException.notFound();
-            if (comment.getCreatorId() != actor.id()) throw BusinessException.forbidden();
-            comment.disable();
-            audit.record(actor.id(), AuditAction.COMMENT_DELETE,
-                    AuditTargetType.COMMENT, comment.getId(),
-                    relatedType(comment.getTargetType()), comment.getTargetId(),
-                    AuditDetails.of("commentId", comment.getId())
-                            .add("contentSummary", initial.getComment()));
+            return view(comment, comments.authorNames(List.of(actor.id())));
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);
             throw ex;
@@ -91,9 +68,9 @@ public class CommentService {
             case JOURNAL -> AuditRelatedType.JOURNAL;
         };
     }
-    private static CommentView view(Comment c, long actor, Map<Long, String> names) {
+    private static CommentView view(Comment c, Map<Long, String> names) {
         return new CommentView(c.getId(), c.getComment(), c.getCreatorId(),
-                names.getOrDefault(c.getCreatorId(), "用户"), c.getCreatedAt(), c.getCreatorId() == actor);
+                names.getOrDefault(c.getCreatorId(), "用户"), c.getCreatedAt());
     }
     public static void pagination(int page, int size) {
         if (page < 0 || size < 1 || size > 100) throw BusinessException.invalid("page", "页码须非负，每页数量须为 1 至 100");

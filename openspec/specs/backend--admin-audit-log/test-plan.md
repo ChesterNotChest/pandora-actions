@@ -95,7 +95,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AuditTrailMysqlTest.java::tagAndCommentActionsUseRelatedTargets
-- Assertion scope: 标签 CRUD、标签关系增删、评论发表/删除各有固定动作；关系事件带关联标签，评论事件带所属任务/日志；详情只保存有界名称/摘要，不保存完整正文。
+- Assertion scope: 标签 CRUD、标签关系增删、评论发表各有固定动作；关系事件带关联标签，评论事件带所属任务/日志；详情只保存有界名称/摘要，不保存完整正文。
 
 #### Scenario: 权限拒绝、校验、冲突与服务错误均产生失败动作
 

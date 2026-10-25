@@ -854,9 +854,6 @@
           "authorName": {
             "type": "string"
           },
-          "canDelete": {
-            "type": "boolean"
-          },
           "comment": {
             "type": "string"
           },
@@ -2790,45 +2787,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseCommentView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "comment-controller"
-        ]
-      }
-    },
-    "/api/comments/{commentId}": {
-      "delete": {
-        "operationId": "delete_1",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "commentId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
                 }
               }
             },

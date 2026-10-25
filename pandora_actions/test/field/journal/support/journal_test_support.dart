@@ -498,9 +498,6 @@ class FakeAnnotationRepository implements AnnotationRepository {
       throw UnsupportedError('测试不发表评论');
 
   @override
-  Future<void> deleteComment(int id) async {}
-
-  @override
   Future<TagLabel> saveTag(int? id, String name, String hex) =>
       throw UnsupportedError('测试不保存标签定义');
 

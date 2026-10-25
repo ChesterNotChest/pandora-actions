@@ -1010,7 +1010,6 @@ Map<String, dynamic> _$ChangePasswordRequestToJson(
 
 CommentView _$CommentViewFromJson(Map<String, dynamic> json) => CommentView(
   authorName: json['authorName'] as String?,
-  canDelete: json['canDelete'] as bool?,
   comment: json['comment'] as String?,
   commentId: (json['commentId'] as num?)?.toInt(),
   createdAt: json['createdAt'] == null
@@ -1022,7 +1021,6 @@ CommentView _$CommentViewFromJson(Map<String, dynamic> json) => CommentView(
 Map<String, dynamic> _$CommentViewToJson(CommentView instance) =>
     <String, dynamic>{
       'authorName': instance.authorName,
-      'canDelete': instance.canDelete,
       'comment': instance.comment,
       'commentId': instance.commentId,
       'createdAt': instance.createdAt?.toIso8601String(),

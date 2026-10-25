@@ -388,35 +388,6 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponseVoid>> _apiCommentsCommentIdDelete({
-    String? authorization,
-    required int? commentId,
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'delete_1',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["comment-controller"],
-      deprecated: false,
-    ),
-  }) {
-    final Uri $url = Uri.parse('/api/comments/${commentId}');
-    final Map<String, String> $headers = {
-      if (authorization != null) 'Authorization': authorization,
-    };
-    final Request $request = Request(
-      'DELETE',
-      $url,
-      client.baseUrl,
-      headers: $headers,
-      tag: swaggerMetaData,
-    );
-    return client.send<ApiResponseVoid, ApiResponseVoid>($request);
-  }
-
-  @override
   Future<Response<ApiResponsePageResultDepartmentSummary>> _apiDepartmentsGet({
     String? authorization,
     String? name,

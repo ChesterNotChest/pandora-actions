@@ -4,10 +4,20 @@ Spec: [spec.md](spec.md)
 
 本台账为本轮增量映射。未受本轮影响的历史行保留为旧映射；受影响 Requirement 已改为标准 mapping-only，移除旧手工入口/历史入口行及运行结果台账。`[X]` 仅表示当前测试源码中的定位和断言已核对，不表示执行通过。
 
+## 2026-10-24 评论不可删除增量
+
+- 所有任务/日志评论（本人、他人及新发表）均无删除按钮、确认或客户端方法；canDelete已从模型和契约移除。
+- annotation_sections_test.dart 的task/journal参数化场景验证加载及发表后无删除入口；原“本人删除”覆盖已退役，不再作为当前合同。
+- 相关94项前端测试通过，包括评论、标签、任务详情页及日志全文页；并不把组件测试外推为窗口外日志/已关闭任务同屏评论的全部端到端覆盖。
+- 后端不可删除合同和真实MySQL22项通过；详见[本轮验证](../../changes/archive/2026-10-24-make-comments-append-only/verification.md)。
+
+
 ## 当前场景映射
 
 | Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid/参数 | 验证范围或缺口 |
 |---|---|---|---|---|
+| 已保存日志提供独立评论区 | 窗口外历史正文只读但可以评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::task/journal本人及他人评论均无删除入口，新发表后仍不可删除<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖评论列表、发表与所有评论无删除入口；**未**建立窗口外 `JournalReadPage` 注入评论仓库的页面集成断言，也未验证评论不重触发报告。 |
+| 日志支持共享多标签且不写入原文 | 日志标记与引用不同 | 部分覆盖 | [annotation_api_test.dart](../../../pandora_actions/test/api_field/annotation_api_test.dart)::标签资格与顺序来自服务端，标记不调用日志或任务保存<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::无编辑资格时仅展示标签，保持服务端顺序 | API 测试覆盖 TASK 标记路径与“不调用日志/任务保存”；组件测试覆盖 JOURNAL 只读顺序。**未**在真实 `FieldJournalPage` 中验证日志标签写入不增加引用、不改正文、不触发报告。 |
 
 ## 本轮同步映射（mapping-only）
 
@@ -15,11 +25,10 @@ Spec: [spec.md](spec.md)
 
 #### Scenario: 近三天含未提交日期
 
-- Test/check:
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写
-  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::calendar fits Size(390.0, 844.0) Brightness.light 1.3 error=false
-- Assertion scope: 近三天卡片显示日期/正文，正文最多两行、日期与正文间距 >=12dp；布局矩阵在 390/1.3 下确认摘要与页眉/底部导航可共存。
-- Coverage note: 该矩阵是单一参数实例；未单独断言所有 360/390/430 × 浅深色组合的摘要位置。
+- 缺失日志允许补写今天、昨天、前天；历史列表页增加补写入口，按目标日期读取并保存。
+- `journal_backfill_test.dart`：三日窗口、跨日仍在窗口内成功、越界/未来拒绝、按日期隔离草稿、失败保留输入、历史记录保留身份与引用，以及日期选择器和编辑页入口。
+- `journal_api_test.dart`：按指定业务日期读取和保存，不把补写日期替换为今天。
+- 不提供日志删除操作，移除该操作的恢复场景；评论仅可读取和发表、不可删除；标签自身的既有操作不变。
 
 #### Scenario: 月初查看之前月份
 
@@ -113,7 +122,13 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_read_policy_test.dart::historicalReadOnlyStillAllowsComments
-- Assertion scope: 历史日志可读/发表/删本人评论；正文、引用、标签无编辑入口；不重触发报告。
+- Assertion scope: 历史日志可读、可发表评论，但无删除入口；正文、引用、标签无编辑入口；不重触发报告。
+
+#### Scenario: 所有日志评论不可删除
+
+- Test/check:
+  - [X] pandora_actions/test/field/annotations/annotation_sections_test.dart::task/journal本人及他人评论均无删除入口，新发表后仍不可删除
+- Assertion scope: 本人、他人及新发表评论均无删除菜单/确认/客户端删除方法；旧接口、逻辑删除和兼容回退不可用。
 
 #### Scenario: 当天日志尚未保存
 

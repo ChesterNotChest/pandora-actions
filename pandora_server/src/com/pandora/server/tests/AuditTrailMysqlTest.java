@@ -403,7 +403,6 @@ class AuditTrailMysqlTest {
         tagService.mark(employee, TargetType.JOURNAL, journal, tag.tagId(), false);
         var comment = commentService.create(employee,
                 new CommentWrite(TargetType.JOURNAL, journal, "评论正文"));
-        commentService.delete(employee, comment.commentId());
         tagService.delete(founder, tag.tagId());
 
         assertEvent(AuditAction.TAG_CREATE, tag.tagId(), founder.id());
@@ -412,7 +411,6 @@ class AuditTrailMysqlTest {
         assertEvent(AuditAction.TAG_TARGET_REMOVE, journal, employee.id());
         assertEvent(AuditAction.TAG_DISABLE, tag.tagId(), founder.id());
         assertEvent(AuditAction.COMMENT_CREATE, comment.commentId(), employee.id());
-        assertEvent(AuditAction.COMMENT_DELETE, comment.commentId(), employee.id());
         Map<String, Object> add = jdbc.queryForMap("select * from business_audit_log "
                 + "where action_code='TAG_TARGET_ADD' and target_id=? order by id desc limit 1", journal);
         assertEquals("TAG", add.get("related_type"));

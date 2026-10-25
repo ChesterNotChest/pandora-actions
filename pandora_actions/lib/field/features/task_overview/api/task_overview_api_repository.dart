@@ -8,10 +8,10 @@ import '../../../api/field_api_mapping.dart';
 import '../../task_detail/task_detail_models.dart';
 import '../task_overview_repository.dart';
 
-/// No date or creator restriction. Selected statuses form a union; authorization,
-/// filtering and pagination belong to GET /api/tasks.
+/// 默认不限制日期与关联范围；显式筛选条件由服务端在授权集合上组合后分页。
 class TaskOverviewApiRepository implements TaskOverviewRepository {
-  TaskOverviewApiRepository(this.api, this.time);
+  TaskOverviewApiRepository(this.api, this.time, {this.clock});
+  final DateTime Function()? clock;
   final FieldApi api;
   final BusinessTime time;
   @override
@@ -19,17 +19,36 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
     int page, {
     Set<TaskStatus>? statuses,
     String? keyword,
+    bool associatedOnly = false,
+    OverviewPeriod period = OverviewPeriod.all,
   }) async {
     if (statuses != null && statuses.isEmpty) {
       return const OverviewPage(items: [], total: 0, last: true);
     }
+    final today = time.today(clock);
+    final DateTime? start = switch (period) {
+      OverviewPeriod.all => null,
+      OverviewPeriod.today => today,
+      OverviewPeriod.thisWeek => today.subtract(
+        Duration(days: today.weekday - 1),
+      ),
+      OverviewPeriod.thisMonth => DateTime.utc(today.year, today.month),
+    };
+    final DateTime? end = switch (period) {
+      OverviewPeriod.all => null,
+      OverviewPeriod.today => today,
+      OverviewPeriod.thisWeek => start!.add(const Duration(days: 6)),
+      OverviewPeriod.thisMonth => DateTime.utc(today.year, today.month + 1, 0),
+    };
     try {
       final raw = await api.invoke(
         (client, authorization) => client.apiTasksGet(
           authorization: authorization,
           page: page,
           size: 20,
-          associatedOnly: false,
+          associatedOnly: associatedOnly,
+          rangeStart: start == null ? null : time.businessDayStartToApi(start),
+          rangeEnd: end == null ? null : time.businessDayEndToApi(end),
           keyword: keyword == null || keyword.trim().isEmpty
               ? null
               : keyword.trim(),
