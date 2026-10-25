@@ -1,16 +1,15 @@
+import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
-import '../../../api/field_api_raw.dart';
 import '../../calendar/calendar_repository.dart';
 import '../person_calendar_overview.dart';
 
 /// 目标员工月概览的真实适配器。
 ///
-/// 生成客户端当前尚未包含该 endpoint；在契约生成前经共享 `FieldApi.invoke`
-/// 发真实 GET。路径与查询参数固定为
+/// 经共享 `FieldApi.invoke` 调用已生成的
 /// `GET /api/people/{personId}/calendar-overview?month=YYYY-MM`，不读公司
 /// completion-rate，不遍历分页任务。
 class PersonCalendarOverviewApiRepository
@@ -33,30 +32,39 @@ class PersonCalendarOverviewApiRepository
           developerDetail: '目标人员 id 不是正整数，不能读取月概览。',
         );
       }
-      final Map<String, dynamic> data = await api.rawGetMap(
-        '/api/people/$id/calendar-overview',
-        query: <String, dynamic>{'month': _monthKey(month)},
+      final Object? raw = await api.invoke(
+        (client, authorization) => client.apiPeoplePersonIdCalendarOverviewGet(
+          authorization: authorization,
+          personId: id,
+          month: time.yearMonthToApi(month),
+        ),
       );
+      final gen.PersonCalendarOverview data =
+          FieldApiMapping.decode<gen.PersonCalendarOverview>(
+            raw,
+            gen.PersonCalendarOverview.fromJson,
+            'people/{personId}/calendar-overview',
+          );
       return _overview(data);
     } catch (error) {
       throw _failure(error);
     }
   }
 
-  PersonCalendarOverview _overview(Map<String, dynamic> data) {
-    final Object? rawUserId = data['userId'];
-    final String? userId = rawUserId?.toString();
-    final Object? rawMonth = data['month'];
-    final DateTime? month = rawMonth is String ? _parseMonth(rawMonth) : null;
-    final int? completed = _intOf(data['completed'], 'completed');
-    final int? executable = _intOf(data['executable'], 'executable');
-    final Object? applicable = data['applicable'];
+  PersonCalendarOverview _overview(gen.PersonCalendarOverview data) {
+    final String? userId = data.userId?.toString();
+    final DateTime? month = data.month == null
+        ? null
+        : _parseMonth(data.month!);
+    final int? completed = _nonNegative(data.completed, 'completed');
+    final int? executable = _nonNegative(data.executable, 'executable');
+    final bool? applicable = data.applicable;
     if (userId == null ||
         userId.isEmpty ||
         month == null ||
         completed == null ||
         executable == null ||
-        applicable is! bool) {
+        applicable == null) {
       throw AppFailure.malformedResponse(
         developerDetail:
             'calendar-overview 缺少 userId/month/completed/'
@@ -69,37 +77,21 @@ class PersonCalendarOverviewApiRepository
       completed: completed,
       executable: executable,
       applicable: applicable,
-      name: _textOf(data['name']),
-      phone: _textOf(data['phone']),
-      email: _textOf(data['email']),
+      name: FieldApiMapping.cleanText(data.name),
+      phone: FieldApiMapping.cleanText(data.phone),
+      email: FieldApiMapping.cleanText(data.email),
     );
   }
 
-  static int? _intOf(Object? value, String field) {
-    if (value is int && value >= 0) return value;
-    if (value is num && value >= 0 && value == value.roundToDouble()) {
-      return value.toInt();
-    }
+  static int? _nonNegative(int? value, String field) {
     if (value == null) return null;
-    throw AppFailure.malformedResponse(
-      developerDetail: 'calendar-overview.$field 不是非负整数。',
-    );
-  }
-
-  static String? _textOf(Object? value) {
-    if (value == null) return null;
-    if (value is! String) {
+    if (value < 0) {
       throw AppFailure.malformedResponse(
-        developerDetail: 'calendar-overview 资料字段不是字符串或 null。',
+        developerDetail: 'calendar-overview.$field 不是非负整数。',
       );
     }
-    final String text = value.trim();
-    return text.isEmpty ? null : text;
+    return value;
   }
-
-  static String _monthKey(DateTime month) =>
-      '${month.year.toString().padLeft(4, '0')}-'
-      '${month.month.toString().padLeft(2, '0')}';
 
   static DateTime? _parseMonth(String raw) {
     final RegExpMatch? match = RegExp(r'^(\d{4})-(\d{2})$')

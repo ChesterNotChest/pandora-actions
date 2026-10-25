@@ -619,6 +619,7 @@ void main() {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
+      expect(request.headers['Authorization'], 'Bearer test-token');
       expect(request.url.path, '/api/tasks');
       expect(request.url.queryParameters['associatedUserId'], '77');
       expect(

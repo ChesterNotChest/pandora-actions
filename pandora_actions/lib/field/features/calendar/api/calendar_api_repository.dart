@@ -7,7 +7,6 @@ import 'package:pandora_actions/core/ui/task_status.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
-import '../../../api/field_api_raw.dart';
 import '../calendar_models.dart';
 import '../calendar_repository.dart';
 
@@ -32,8 +31,9 @@ class CalendarApiRepository implements FieldCalendarRepository {
 
   /// 目标员工视图：只读取与该人员有有效关联的任务。
   ///
-  /// 非空时请求带 `associatedUserId`，且**不得**再带 `associatedOnly=true`
-  /// （后端将两者视为互斥参数并返回 400）。为空时保持本人视图原行为。
+  /// 非空时经生成客户端请求带 `associatedUserId`，且**不得**再带
+  /// `associatedOnly=true`（后端将两者视为互斥参数并返回 400）。
+  /// 为空时保持本人视图原行为。
   final String? personScopeId;
 
   /// 后端单页上限；超过时由本适配器拆成连续多页，绝不请求非法 size。
@@ -145,26 +145,22 @@ class CalendarApiRepository implements FieldCalendarRepository {
     required String rangeEnd,
   }) async {
     final String? personId = personScopeId;
-    if (personId != null) {
-      // 生成客户端尚未包含 associatedUserId：经共享 invoke 发真实 GET，
-      // 只带目标人员关联，不与 associatedOnly 同时出现。
-      return api.rawGetMap(
-        '/api/tasks',
-        query: <String, dynamic>{
-          'status': _viewStatuses,
-          'associatedUserId': personId,
-          'rangeStart': rangeStart,
-          'rangeEnd': rangeEnd,
-          'page': page,
-          'size': size,
-        },
+    final int? associatedUserId = personId == null
+        ? null
+        : int.tryParse(personId);
+    if (personId != null &&
+        (associatedUserId == null || associatedUserId <= 0)) {
+      throw AppFailure.malformedResponse(
+        developerDetail: '目标人员 id 不是正整数，不能读取关联任务。',
       );
     }
     final Object? raw = await api.invoke(
       (client, authorization) => client.apiTasksGet(
         authorization: authorization,
         status: _viewStatuses,
-        associatedOnly: true,
+        // 目标视图只带 associatedUserId，互斥的 associatedOnly 保持 null。
+        associatedOnly: associatedUserId == null ? true : null,
+        associatedUserId: associatedUserId,
         page: page,
         size: size,
         rangeStart: rangeStart,

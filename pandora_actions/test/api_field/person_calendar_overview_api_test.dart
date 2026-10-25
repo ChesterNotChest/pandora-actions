@@ -12,6 +12,7 @@ void main() {
       http.Request request,
     ) async {
       expect(request.method, 'GET');
+      expect(request.headers['Authorization'], 'Bearer test-token');
       expect(request.url.path, '/api/people/77/calendar-overview');
       expect(request.url.queryParameters['month'], '2026-10');
       return jsonResponse(<String, Object?>{
