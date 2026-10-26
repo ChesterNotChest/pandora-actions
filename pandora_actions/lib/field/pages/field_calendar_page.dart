@@ -108,9 +108,17 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   double? _pendingMotionStart;
 
   double _viewportWidth = 0;
+  double _viewportHeight = 0;
   double _horizontalTravel = 0;
+  double _verticalTravel = 0;
   double _dragPixels = 0;
   double _dragReturnFrom = 0;
+
+  /// 月视图以整页上下滑动翻月；周与日视图仍是左右滑动。
+  ///
+  /// 方向由视图类型决定，而不是由手势位移决定：同一个正文面不会同时接受
+  /// 两个方向的翻页手势，避免横向与纵向争夺同一次拖动。
+  bool get _monthPaging => _controller.level == CalendarLevel.month;
 
   @override
   void initState() {
@@ -196,10 +204,13 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         (1 - CalendarPeriodMotion.curve.transform(_dragReturnAnimation.value));
   }
 
-  double get _visualPosition {
-    final double width = _viewportWidth > 0 ? _viewportWidth : 1;
-    return _position - _visualDragOffset / width;
+  /// 跟手位移换算成轨道位置：月视图按正文高度、周与日视图按正文宽度。
+  double get _pagingExtent {
+    final double extent = _monthPaging ? _viewportHeight : _viewportWidth;
+    return extent > 0 ? extent : 1;
   }
+
+  double get _visualPosition => _position - _visualDragOffset / _pagingExtent;
 
   bool get _motionBusy =>
       _dragging ||
@@ -443,6 +454,52 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   void _finishHorizontalDrag(DragEndDetails details) {
     final double travel = _horizontalTravel;
     _horizontalTravel = 0;
+    _finishPagingDrag(
+      travel: travel,
+      velocity: details.primaryVelocity ?? 0,
+      extent: _viewportWidth,
+    );
+  }
+
+  void _startVerticalDrag(DragStartDetails details) {
+    if (!(_scopeVisible && _frameVisible)) return;
+    _verticalTravel = 0;
+    _dragReturnAnimation.stop();
+    _dragReturnFrom = 0;
+    setState(() {
+      _dragging = true;
+      _dragPixels = 0;
+    });
+  }
+
+  void _updateVerticalDrag(DragUpdateDetails details) {
+    if (!(_scopeVisible && _frameVisible) || !_dragging) return;
+    final double delta = details.primaryDelta ?? 0;
+    _verticalTravel += delta;
+    if (_reduceMotion) return;
+    final double extent = _viewportHeight > 0 ? _viewportHeight : 1;
+    final double limit = extent * CalendarPeriodMotion.maxDragFraction;
+    final double next = _verticalTravel.clamp(-limit, limit);
+    if (next == _dragPixels) return;
+    setState(() => _dragPixels = next);
+  }
+
+  void _finishVerticalDrag(DragEndDetails details) {
+    final double travel = _verticalTravel;
+    _verticalTravel = 0;
+    _finishPagingDrag(
+      travel: travel,
+      velocity: details.primaryVelocity ?? 0,
+      extent: _viewportHeight,
+    );
+  }
+
+  /// 横向与纵向共用的翻页收束：阈值、跟手冻结与落位逻辑只有一份。
+  void _finishPagingDrag({
+    required double travel,
+    required double velocity,
+    required double extent,
+  }) {
     if (!mounted) return;
     if (!(_scopeVisible && _frameVisible)) {
       _dragging = false;
@@ -450,8 +507,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
       return;
     }
 
-    // 短促横滑或足够距离的拖动才翻页，轻触和纵向滚动不改变日期。
-    final double velocity = details.primaryVelocity ?? 0;
+    // 短促滑动或足够距离的拖动才翻页，轻触与反向手势不改变日期。
     final bool commit =
         travel.abs() >= CalendarPeriodMotion.swipeCommitDistance ||
         (travel.abs() >= CalendarPeriodMotion.swipeInertiaDistance &&
@@ -465,8 +521,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     final String before = _periodSignature(_controller);
     if (!_reduceMotion) {
       // 直接由位置与手指位移算出抬起帧，不再依赖 _dragging 的瞬时值。
-      final double width = _viewportWidth > 0 ? _viewportWidth : 1;
-      final double releaseVisual = _position - _dragPixels / width;
+      final double viewport = extent > 0 ? extent : 1;
+      final double releaseVisual = _position - _dragPixels / viewport;
       _pendingMotionStart = releaseVisual;
       // 先冻结在抬起时的视觉位置；新页在下一帧从同一位置接入。
       _positionFrom = releaseVisual;
@@ -491,6 +547,13 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   void _cancelHorizontalDrag() {
     _horizontalTravel = 0;
+    if (!_dragging) return;
+    _dragging = false;
+    _settleDragBack();
+  }
+
+  void _cancelVerticalDrag() {
+    _verticalTravel = 0;
     if (!_dragging) return;
     _dragging = false;
     _settleDragBack();
@@ -697,15 +760,30 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           _syncVisibility();
         },
         child: Semantics(
-          onScrollLeft: () => controller.showAdjacentPeriod(forward: true),
-          onScrollRight: () => controller.showAdjacentPeriod(forward: false),
+          // 月视图用上下翻月，周与日视图用左右翻页；语义动作与手势同向。
+          onScrollLeft: _monthPaging
+              ? null
+              : () => controller.showAdjacentPeriod(forward: true),
+          onScrollRight: _monthPaging
+              ? null
+              : () => controller.showAdjacentPeriod(forward: false),
+          onScrollUp: _monthPaging
+              ? () => controller.showAdjacentPeriod(forward: true)
+              : null,
+          onScrollDown: _monthPaging
+              ? () => controller.showAdjacentPeriod(forward: false)
+              : null,
           child: GestureDetector(
             key: const Key('calendar-period-swipe'),
             behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: _startHorizontalDrag,
-            onHorizontalDragUpdate: _updateHorizontalDrag,
-            onHorizontalDragEnd: _finishHorizontalDrag,
-            onHorizontalDragCancel: _cancelHorizontalDrag,
+            onHorizontalDragStart: _monthPaging ? null : _startHorizontalDrag,
+            onHorizontalDragUpdate: _monthPaging ? null : _updateHorizontalDrag,
+            onHorizontalDragEnd: _monthPaging ? null : _finishHorizontalDrag,
+            onHorizontalDragCancel: _monthPaging ? null : _cancelHorizontalDrag,
+            onVerticalDragStart: _monthPaging ? _startVerticalDrag : null,
+            onVerticalDragUpdate: _monthPaging ? _updateVerticalDrag : null,
+            onVerticalDragEnd: _monthPaging ? _finishVerticalDrag : null,
+            onVerticalDragCancel: _monthPaging ? _cancelVerticalDrag : null,
             child: ColoredBox(
               // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
               // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
@@ -723,6 +801,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         _viewportWidth = constraints.maxWidth;
+        _viewportHeight = constraints.maxHeight;
         return AnimatedBuilder(
           animation: _deckListenable,
           builder: (BuildContext context, Widget? child) {
@@ -730,6 +809,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
               position: _visualPosition,
               activeSlot: _activeSlot,
               busy: _motionBusy,
+              axis: _monthPaging ? Axis.vertical : Axis.horizontal,
               pages: pages,
             );
           },

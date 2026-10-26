@@ -9,7 +9,16 @@ import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'calendar_test_support.dart';
 
 void main() {
+  /// 页面相对正文视口顶部的纵向位置：落位时为 0。
+  double pageTop(WidgetTester tester, Finder page) =>
+      tester.getRect(page).top -
+      tester.getRect(find.byKey(const Key('calendar-period-swipe'))).top;
+
   testWidgets('翻页中页面被覆盖后立即返回，目标页已落位且无残留旧页', (tester) async {
+    // 月视图整页纵向翻月：视口取高屏，避免 6 周月在格内先吃掉纵向手势。
+    tester.view.physicalSize = const Size(500, 1340);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final visibility = FieldPageVisibilityController(visible: true);
     addTearDown(visibility.dispose);
     await tester.pumpWidget(
@@ -32,18 +41,18 @@ void main() {
     await tester.pump();
     await tester.drag(
       find.byKey(const Key('calendar-period-swipe')),
-      const Offset(-160, 0),
+      const Offset(0, -160),
     );
     await tester.pump();
     final target = find.byKey(
       CalendarPeriodKeys.page(CalendarLevel.month, DateTime(2026, 10)),
     );
-    expect(tester.getTopLeft(target).dx, greaterThan(0));
+    expect(pageTop(tester, target), greaterThan(0));
     visibility.markHidden();
     await tester.pump();
     visibility.markVisible();
     await tester.pump();
-    expect(tester.getTopLeft(target).dx, closeTo(0, 1));
+    expect(pageTop(tester, target), closeTo(0, 1));
     expect(
       find.byKey(
         CalendarPeriodKeys.page(CalendarLevel.month, DateTime(2026, 9)),
@@ -54,6 +63,9 @@ void main() {
   });
 
   testWidgets('动画途中开启减少动画立即落位，不保留滑行中间帧', (tester) async {
+    tester.view.physicalSize = const Size(500, 1340);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final setting = ValueNotifier<bool>(false);
     addTearDown(setting.dispose);
     await tester.pumpWidget(
@@ -75,17 +87,17 @@ void main() {
     await tester.pump();
     await tester.drag(
       find.byKey(const Key('calendar-period-swipe')),
-      const Offset(-160, 0),
+      const Offset(0, -160),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final target = find.byKey(
       CalendarPeriodKeys.page(CalendarLevel.month, DateTime(2026, 10)),
     );
-    expect(tester.getTopLeft(target).dx, greaterThan(0));
+    expect(pageTop(tester, target), greaterThan(0));
     setting.value = true;
     await tester.pump();
-    expect(tester.getTopLeft(target).dx, closeTo(0, 1));
+    expect(pageTop(tester, target), closeTo(0, 1));
     expect(
       find.text(AppDate.month(DateTime(2026, 9))),
       findsNothing,
@@ -108,16 +120,16 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byKey(const Key('calendar-period-swipe'))),
     );
-    await gesture.moveBy(const Offset(-30, 0));
+    await gesture.moveBy(const Offset(0, -30));
     await tester.pump();
-    await gesture.moveBy(const Offset(-90, 0));
+    await gesture.moveBy(const Offset(0, -90));
     await tester.pump();
-    final double beforeRelease = tester.getTopLeft(oldPage).dx;
+    final double beforeRelease = pageTop(tester, oldPage);
     expect(beforeRelease, lessThan(-50));
     await gesture.up();
     await tester.pump();
     expect(
-      tester.getTopLeft(oldPage).dx,
+      pageTop(tester, oldPage),
       closeTo(beforeRelease, 1),
       reason: '跟手位移必须在抬手后同一帧继续，不能先归零再启动滑入',
     );

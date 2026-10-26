@@ -3,6 +3,7 @@ package com.pandora.server.tests;
 import com.pandora.server.adapters.UserLifecycleLockAdapter;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.requests.TaskCreateRequest;
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.ApiException;
@@ -199,6 +200,8 @@ class TaskRelationConcurrencyMysqlTest {
     void replaceAssigneesAndTaskDeletionDoNotDeadlock() throws Exception {
         seedUsers();
         long taskId = createTask(employee, List.of(employee));
+        // 待审核任务不允许删除：先通过审核，让本用例只测并发死锁而不测状态门槛。
+        tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);

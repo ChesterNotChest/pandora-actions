@@ -385,6 +385,9 @@ public class TaskService {
      *
      * <p>已关闭任务是生命周期终点，但仍可逻辑删除；终态约束只禁止内容、关联与
      * 状态被改写，不扩大成禁止删除。
+     *
+     * <p><b>状态门槛</b>：待审核与已驳回仍在审核流转中，删除会绕开审核链路，
+     * 因此一律拒绝并给出状态冲突。先判权再判状态，避免无权用户借错误码探测任务。
      */
     @Transactional
     public void disable(long actorId, long taskId) {
@@ -394,6 +397,10 @@ public class TaskService {
             Task task = requireTaskForUpdate(taskId);
             if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
                 throw ApiException.forbidden();
+            }
+            if (task.getStatus() == TaskStatus.PENDING_REVIEW
+                    || task.getStatus() == TaskStatus.REJECTED) {
+                throw ApiException.stateConflict("??????????????");
             }
             task.disable();
             repository.save(task);
