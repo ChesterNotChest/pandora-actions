@@ -191,9 +191,14 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
     _PersonCalendarMode.day => CalendarLevel.day,
   };
 
-  String get _windowKey =>
-      '${_mode.name}:${AppDate.dayShort(_selectedDay)}:'
-      '${AppDate.month(_anchorMonth)}';
+  String get _windowKey {
+    final DateTime start = switch (_mode) {
+      _PersonCalendarMode.month => _anchorMonth,
+      _PersonCalendarMode.week => _weekStart,
+      _PersonCalendarMode.day => _selectedDay,
+    };
+    return '${_mode.name}:${start.toIso8601String()}';
+  }
 
   List<DateTime> get _requiredLogMonths {
     if (_mode == _PersonCalendarMode.week) {
