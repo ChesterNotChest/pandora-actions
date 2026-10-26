@@ -101,12 +101,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('左右滑动翻月、翻周、翻日，保持层级并更新日期查询', (tester) async {
+  /// 月视图按纵向手势翻月，周与日视图仍用 [swipe] 的横向拖动。
+  Future<void> swipeMonth(WidgetTester tester, double y) async {
+    await tester.drag(find.byKey(swipeKey), Offset(0, y));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('上下滑动翻月、左右滑动翻周与翻日，保持层级并更新日期查询', (tester) async {
     final repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);
-    await swipe(tester, -160);
+    await swipeMonth(tester, -160);
     expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsOneWidget);
-    await swipe(tester, 160);
+    await swipeMonth(tester, 160);
     expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
 
     await tester.tap(
@@ -139,23 +146,42 @@ void main() {
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('短横拖和纵向下拉不翻月，纵向刷新仍可用', (tester) async {
+  testWidgets('连续上滑跨年继续翻月，没有可翻阅上限', (tester) async {
+    final repository = FakeCalendarRepository();
+    await pumpCalendarPage(tester, repository: repository);
+
+    // 2026-09 起连续上滑 4 次：10、11、12 月，再到 2027-01。
+    for (int index = 0; index < 4; index++) {
+      await swipeMonth(tester, -160);
+    }
+
+    expect(find.text(AppDate.month(DateTime.utc(2027, 1))), findsOneWidget);
+    expect(repository.lastQuery.start, DateTime.utc(2026, 12, 28));
+    expect(tester.takeException(), isNull);
+    await disposeCalendarPage(tester);
+  });
+
+  testWidgets('短纵向拖动回弹不翻月，横向滑动也不翻月', (tester) async {
     final repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);
     final gesture = await tester.startGesture(
       tester.getCenter(find.byKey(swipeKey)),
     );
     await gesture.moveBy(
-      const Offset(-25, 0),
+      const Offset(0, -25),
       timeStamp: const Duration(milliseconds: 400),
     );
     await gesture.up(timeStamp: const Duration(milliseconds: 800));
     await tester.pump();
     expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
-    await tester.drag(find.byKey(swipeKey), const Offset(0, 180));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
+
+    // 月视图不再用左右滑动翻月。
+    await tester.drag(find.byKey(swipeKey), const Offset(-200, 0));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
-    expect(repository.calls, greaterThan(1));
+    expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsNothing);
     expect(tester.takeException(), isNull);
     await disposeCalendarPage(tester);
   });

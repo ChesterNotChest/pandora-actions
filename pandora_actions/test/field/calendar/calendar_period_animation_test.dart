@@ -45,6 +45,17 @@ void main() {
     if (elapsed > Duration.zero) await tester.pump(elapsed);
   }
 
+  /// 月视图按纵向手势翻月；周与日视图仍用 [swipeOnce] 的横向拖动。
+  Future<void> swipeMonth(
+    WidgetTester tester,
+    double dy, {
+    Duration elapsed = const Duration(milliseconds: 100),
+  }) async {
+    await tester.drag(find.byKey(swipeKey), Offset(0, dy));
+    await tester.pump();
+    if (elapsed > Duration.zero) await tester.pump(elapsed);
+  }
+
   Future<void> openWeek(WidgetTester tester, DateTime day) async {
     await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
     await settle(tester);
@@ -58,6 +69,10 @@ void main() {
     expect(find.byType(CalendarDayView), findsOneWidget);
   }
 
+  /// 页面相对正文视口顶部的纵向位置：落位时为 0，不把页眉高度算进断言。
+  double pageTop(WidgetTester tester, Finder page) =>
+      tester.getRect(page).top - tester.getRect(find.byKey(swipeKey)).top;
+
   Finder monthPage(DateTime month) =>
       find.byKey(CalendarPeriodKeys.page(CalendarLevel.month, month));
   Finder weekPage(DateTime weekStart) =>
@@ -65,26 +80,30 @@ void main() {
   Finder dayPage(DateTime day) =>
       find.byKey(CalendarPeriodKeys.page(CalendarLevel.day, day));
 
-  testWidgets('月视图左滑：中间帧旧页向左、新页从右滑入，页眉固定不动', (WidgetTester tester) async {
+  testWidgets('月视图上滑：中间帧旧页向上、下月自下方滑入，页眉固定不动', (WidgetTester tester) async {
     await pumpCalendarPage(tester, repository: FakeCalendarRepository());
     final Rect headerBefore = tester.getRect(find.byType(PageHeader));
     expect(monthPage(september), findsOneWidget);
     expect(monthPage(october), findsNothing);
 
-    await swipeOnce(tester, -170);
+    await swipeMonth(tester, -170);
 
     expect(monthPage(september), findsOneWidget);
     expect(monthPage(october), findsOneWidget);
-    final Rect oldRect = tester.getRect(monthPage(september));
-    final Rect newRect = tester.getRect(monthPage(october));
-    final double width = tester.getSize(find.byKey(swipeKey)).width;
-    expect(oldRect.left, lessThan(0), reason: '旧月应向左滑出');
-    expect(oldRect.right, greaterThan(0), reason: '中间帧不应已经瞬切');
-    expect(newRect.left, greaterThan(0), reason: '新月应从右侧进入');
-    expect(newRect.left, lessThan(width), reason: '新月应已经在视口内');
+    final double oldTop = pageTop(tester, monthPage(september));
+    final double newTop = pageTop(tester, monthPage(october));
+    final double height = tester.getSize(find.byKey(swipeKey)).height;
+    expect(oldTop, lessThan(0), reason: '旧月应向上滑出');
+    expect(
+      oldTop + tester.getSize(monthPage(september)).height,
+      greaterThan(0),
+      reason: '中间帧不应已经瞬切',
+    );
+    expect(newTop, greaterThan(0), reason: '新月应从下方进入');
+    expect(newTop, lessThan(height), reason: '新月应已经在视口内');
     expect(find.byType(CalendarMonthView), findsNWidgets(2));
     expect(tester.getRect(find.byType(PageHeader)), headerBefore);
-    // 新月份文字在真实页眉内出现，但页眉容器不随正文横移。
+    // 新月份文字在真实页眉内出现，但页眉容器不随正文纵向位移。
     expect(find.text(AppDate.month(october)), findsOneWidget);
     expect(find.text(AppDate.month(september)), findsOneWidget);
 
@@ -101,27 +120,28 @@ void main() {
     expect(monthPage(september), findsNothing);
     expect(monthPage(october), findsOneWidget);
     expect(find.byType(CalendarMonthView), findsOneWidget);
-    expect(tester.getRect(monthPage(october)).left, moreOrLessEquals(0));
+    expect(pageTop(tester, monthPage(october)), moreOrLessEquals(0));
     expect(find.text(AppDate.month(october)), findsOneWidget);
     expect(tester.getRect(find.byType(PageHeader)), headerBefore);
     expect(tester.takeException(), isNull);
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('月视图右滑：中间帧旧页向右、上月从左侧进入', (WidgetTester tester) async {
+  testWidgets('月视图下滑：中间帧旧页向下、上月从上方进入', (WidgetTester tester) async {
     await pumpCalendarPage(tester, repository: FakeCalendarRepository());
     final Rect headerBefore = tester.getRect(find.byType(PageHeader));
 
-    await swipeOnce(tester, 170);
+    await swipeMonth(tester, 170);
 
-    final Rect oldRect = tester.getRect(monthPage(september));
-    final Rect previousRect = tester.getRect(monthPage(august));
-    expect(oldRect.left, greaterThan(0), reason: '旧月应向右滑出');
+    final double oldTop = pageTop(tester, monthPage(september));
+    final double previousTop = pageTop(tester, monthPage(august));
+    final double height = tester.getSize(find.byKey(swipeKey)).height;
+    expect(oldTop, greaterThan(0), reason: '旧月应向下滑出');
     expect(
-      previousRect.right,
-      lessThan(tester.getSize(find.byKey(swipeKey)).width),
+      previousTop + tester.getSize(monthPage(august)).height,
+      lessThan(height),
     );
-    expect(previousRect.left, lessThan(0), reason: '上月应从左侧进入');
+    expect(previousTop, lessThan(0), reason: '上月应从上方进入');
     expect(find.byType(CalendarMonthView), findsNWidgets(2));
     expect(tester.getRect(find.byType(PageHeader)), headerBefore);
 
@@ -190,12 +210,12 @@ void main() {
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('快速连续左滑三次仍逐次前进，落位后不残留中间页', (WidgetTester tester) async {
+  testWidgets('快速连续上滑三次仍逐次前进，落位后不残留中间页', (WidgetTester tester) async {
     final FakeCalendarRepository repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);
 
     for (int index = 0; index < 3; index++) {
-      await tester.drag(find.byKey(swipeKey), const Offset(-170, 0));
+      await tester.drag(find.byKey(swipeKey), const Offset(0, -170));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 40));
     }
@@ -220,10 +240,10 @@ void main() {
   testWidgets('快速前进后立即后退，落位回当前月且无重复页', (WidgetTester tester) async {
     await pumpCalendarPage(tester, repository: FakeCalendarRepository());
 
-    await tester.drag(find.byKey(swipeKey), const Offset(-170, 0));
+    await tester.drag(find.byKey(swipeKey), const Offset(0, -170));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    await tester.drag(find.byKey(swipeKey), const Offset(170, 0));
+    await tester.drag(find.byKey(swipeKey), const Offset(0, 170));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -254,7 +274,7 @@ void main() {
 
   testWidgets('翻页中途卸载页面：动画随控制器一起结束，无异常', (WidgetTester tester) async {
     await pumpCalendarPage(tester, repository: FakeCalendarRepository());
-    await swipeOnce(tester, -170);
+    await swipeMonth(tester, -170);
     expect(find.byType(CalendarMonthView), findsNWidgets(2));
 
     await disposeCalendarPage(tester);
@@ -271,13 +291,13 @@ void main() {
       disableAnimations: true,
     );
 
-    await tester.drag(find.byKey(swipeKey), const Offset(-170, 0));
+    await tester.drag(find.byKey(swipeKey), const Offset(0, -170));
     await tester.pump();
 
     expect(monthPage(october), findsOneWidget);
     expect(monthPage(september), findsNothing);
     expect(find.byType(CalendarMonthView), findsOneWidget);
-    expect(tester.getRect(monthPage(october)).left, moreOrLessEquals(0));
+    expect(pageTop(tester, monthPage(october)), moreOrLessEquals(0));
     expect(find.text(AppDate.month(october)), findsOneWidget);
     expect(find.text(AppDate.month(september)), findsNothing);
 
@@ -288,15 +308,18 @@ void main() {
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('纵向下拉不翻页；页眉与日期上下文保持不变', (WidgetTester tester) async {
+  testWidgets('横向左右滑动不再翻月；页眉与日期上下文保持不变', (WidgetTester tester) async {
     await pumpCalendarPage(tester, repository: FakeCalendarRepository());
     final Rect headerBefore = tester.getRect(find.byType(PageHeader));
 
-    await tester.drag(find.byKey(swipeKey), const Offset(0, 220));
+    await tester.drag(find.byKey(swipeKey), const Offset(-220, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.drag(find.byKey(swipeKey), const Offset(220, 0));
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text(AppDate.month(september)), findsOneWidget);
     expect(monthPage(october), findsNothing);
+    expect(monthPage(august), findsNothing);
     expect(find.byType(CalendarMonthView), findsOneWidget);
     expect(tester.getRect(find.byType(PageHeader)), headerBefore);
     expect(tester.takeException(), isNull);
@@ -318,7 +341,7 @@ void main() {
 
     final Finder bar = find.byKey(CalendarKeys.monthTaskBar('long-title', day));
     expect(bar, findsOneWidget);
-    await tester.drag(bar, const Offset(-90, 0));
+    await tester.drag(bar, const Offset(0, -90));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
@@ -379,10 +402,10 @@ void main() {
     await tester.pump();
 
     repository.gate = Completer<void>();
-    await swipeOnce(tester, -170);
+    await swipeMonth(tester, -170);
 
     expect(monthPage(october), findsOneWidget);
-    expect(tester.getRect(monthPage(october)).left, greaterThan(0));
+    expect(pageTop(tester, monthPage(october)), greaterThan(0));
     expect(find.text('正在读取本月任务…'), findsOneWidget);
     expect(find.text('十月任务'), findsNothing);
 
@@ -404,10 +427,10 @@ void main() {
     await tester.pump();
 
     repository.failure = StateError('boom');
-    await swipeOnce(tester, -170);
+    await swipeMonth(tester, -170);
 
     expect(monthPage(october), findsOneWidget);
-    expect(tester.getRect(monthPage(october)).left, greaterThan(0));
+    expect(pageTop(tester, monthPage(october)), greaterThan(0));
     expect(find.text('读取失败，请重试'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 400));
