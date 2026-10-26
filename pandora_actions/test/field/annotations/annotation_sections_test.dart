@@ -86,6 +86,99 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
+  testWidgets('日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留', (tester) async {
+    final repo = FakeAnnotations()..uncertainPublish = true;
+    repo.rows = [
+      TargetComment(
+        id: 1,
+        body: '第一条',
+        author: '甲',
+        createdAt: DateTime.utc(2026),
+      ),
+      TargetComment(
+        id: 2,
+        body: '第二条',
+        author: '乙',
+        createdAt: DateTime.utc(2026),
+      ),
+    ];
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.journal,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('评论区'), findsOneWidget);
+    expect(find.text('发表评论'), findsNothing);
+    expect(find.byTooltip('刷新评论'), findsOneWidget);
+    expect(find.byType(Divider), findsOneWidget);
+    final input = find.byKey(const Key('journal-comment-input'));
+    await tester.enterText(input, '评论草稿');
+    await tester.pump();
+    expect(find.text('4/1000000'), findsOneWidget);
+    final publish = find.widgetWithText(TextButton, '发表');
+    await tester.ensureVisible(publish);
+    expect(
+      tester.getRect(find.text('4/1000000')).center.dy,
+      closeTo(tester.getRect(publish).center.dy, 1),
+    );
+    await tester.tap(publish);
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(tester.widget<TextField>(input).controller!.text, '评论草稿');
+    expect(find.text('发送结果未确认，请先刷新评论核对。'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('日志标签等宽两列，添加入口仍遵循权限且选择可用', (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = FakeAnnotations()
+      ..chosen = const [
+        TagLabel(1, 'A', '#112233'),
+        TagLabel(2, 'B', '#445566'),
+      ];
+    await tester.pumpWidget(
+      host(
+        TargetTagSection(
+          type: AnnotationTarget.journal,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final a = tester.getRect(find.byKey(const ValueKey('journal-tag-1')));
+    final b = tester.getRect(find.byKey(const ValueKey('journal-tag-2')));
+    expect(a.width, b.width);
+    final available = tester
+        .getSize(
+          find.descendant(
+            of: find.byType(TargetTagSection),
+            matching: find.byType(Wrap),
+          ),
+        )
+        .width;
+    expect(a.width + b.width + 8, closeTo(available, 1));
+    final tagA = tester.getTopLeft(find.text('A'));
+    final tagB = tester.getTopLeft(find.text('B'));
+    expect(tagA.dy, tagB.dy);
+    expect(tagB.dx - tagA.dx, closeTo(a.width + 8, 1));
+    expect(find.byTooltip('添加标签'), findsOneWidget);
+    await tester.tap(find.byTooltip('添加标签'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择标签'), findsOneWidget);
+    expect(
+      tester.widget<ListTile>(find.widgetWithText(ListTile, 'A')).enabled,
+      isFalse,
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('无标签只读日志显示暂无标签且没有编辑入口', (tester) async {
     final repo = FakeAnnotations()..canEdit = false;
     await tester.pumpWidget(
@@ -199,7 +292,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '保留草稿');
     await tester.pump();
-    await tester.tap(find.text('发表评论'));
+    await tester.tap(find.text('发表'));
     await tester.pumpAndSettle();
     expect(repo.writes, 1);
     expect(find.text('发送结果未确认，请先刷新评论核对。'), findsOneWidget);
@@ -233,9 +326,13 @@ void main() {
       expect(find.text('他人评论'), findsOneWidget);
       expect(find.textContaining('删除'), findsNothing);
       await tester.enterText(find.byType(TextField), '新发表的评论');
-      await tester.ensureVisible(find.text('发表评论'));
+      await tester.ensureVisible(
+        find.text(type == AnnotationTarget.journal ? '发表' : '发表评论'),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('发表评论'));
+      await tester.tap(
+        find.text(type == AnnotationTarget.journal ? '发表' : '发表评论'),
+      );
       await tester.pumpAndSettle();
       expect(repo.writes, 1);
       expect(find.text('新发表的评论'), findsWidgets);
@@ -260,13 +357,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('选择标签'), findsNothing);
-    final labels = tester
-        .widgetList<TagLabels>(find.byType(TagLabels))
-        .toList();
-    expect(labels.expand((label) => label.tags).map((tag) => tag.content), [
-      'B',
-      'A',
-    ]);
+    expect(
+      tester.getTopLeft(find.text('B')).dx,
+      lessThan(tester.getTopLeft(find.text('A')).dx),
+    );
+    expect(find.byTooltip('添加标签'), findsNothing);
     expect(find.byTooltip('移除标签 B'), findsNothing);
     expect(find.byTooltip('移除标签 A'), findsNothing);
   });

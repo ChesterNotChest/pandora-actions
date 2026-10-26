@@ -186,3 +186,16 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/field/journal/journal_calendar_page_test.dart::阅读返回后迟到响应在切换月份或页面卸载时不更新
 - Assertion scope: 阅读 Future 未完成时月历不刷新；完成后仅当前页面/月份刷新摘要并保留选中。迟到响应/卸载保护尚未有具名断言。
 - Coverage note: 第二个 `[ ]` 用例仍 pending；实现有 mounted/月份检查，但未作为执行证据。
+
+## 2026-10-26 日志布局审阅映射
+
+以下为测试源码映射，执行结果见 `docs/validation/journal-layout-20261026.md`。
+
+| Requirement | Scenario / 行为 | Test/check | 范围 |
+|---|---|---|---|
+| 正文右上角文字保存仅在变动时启用 | 保存圆形入口与变动状态（保留原场景标识，实际为文字保存） | `field_journal_page_test.dart`::保存勾的启用与保存结果；`journal_visual_golden_test.dart`::390×844 浅色：无取消入口，文字保存位于正文右上方 | 变动、改回原样、保存互斥、失败保留、报告状态；保存位置与底部留白。旧圆形及取消入口断言已按审阅移除，控制器基线恢复测试仍保留。 |
+| 当天编辑与历史阅读分区 | 返回保留月份与草稿 | `journal_calendar_page_test.dart`::cross-month recent summaries are deduplicated and independent of browsing month | 近三天已有日志直接进入按日编辑器；返回月历恢复可见并刷新，跨月数据去重；窗口外继续走阅读 Future。 |
+| 日志页眉日期与动作 | 二级页面单行日期页眉 | `field_journal_page_test.dart`::独立编辑页保留正文引用与保存，不显示月历历史入口；本轮实际 Flutter 页面截图 | 返回键与日期同一行，不显示日志月历文字。截图使用本地样例，不代表后端联调。 |
+| 日志支持共享多标签且不写入原文 | 两列胶囊与添加资格 | `annotation_sections_test.dart`::日志标签等宽两列，添加入口仍遵循权限且选择可用；::无编辑资格时仅展示标签，保持服务端顺序 | 两列等宽填满一行、右侧加号与选择入口；无权限时隐藏增删，服务端选择顺序保留。 |
+| 已保存日志提供独立评论区 | 标题、刷新图标、细分隔线和内嵌发表框 | `annotation_sections_test.dart`::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留 | 空新发表状态不崩溃，列表与输入同卡；字数与发表同行；失败保留草稿，无自动重发；任务目标仍保留原布局。 |
+| 日志首页使用本人月历 | 普通屏保持一屏、窗口外空日期 | `journal_calendar_page_test.dart`::日格最低高度随字号增大，六周小屏滚动且普通屏一屏；::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写 | 56dp 网格摘要间距下保留三卡，按实际内边距核算高度；空日期提示不允许创建。居中位置另有实际截图。 |

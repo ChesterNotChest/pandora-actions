@@ -117,21 +117,6 @@ Finder saveButton() => find.byKey(const Key('journal-save-button'));
 
 Finder cancelButton() => find.byKey(const Key('journal-cancel-changes-button'));
 
-Finder cancelPill() => find.byKey(const Key('journal-cancel-changes-pill'));
-
-JournalCompactActionButton cancelWidget(WidgetTester tester) =>
-    tester.widget<JournalCompactActionButton>(cancelButton());
-
-Future<void> openCancelDialog(WidgetTester tester) async {
-  await tester.tap(cancelButton());
-  await pumpRouteFrames(tester);
-}
-
-Future<void> confirmCancelDialog(WidgetTester tester) async {
-  await tester.tap(find.text('放弃修改'));
-  await pumpRouteFrames(tester);
-}
-
 Future<void> pumpRouteFrames(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 150));
@@ -164,21 +149,16 @@ void main() {
           .height;
 
       expect(bodyHeight, greaterThan(300));
-      expect(
-        editorHeight / bodyHeight,
-        closeTo(JournalLayout.bodyCardViewportFraction, 0.02),
-      );
+      expect(editorHeight, greaterThan(100));
+      expect(editorHeight, lessThan(bodyHeight));
 
       expect(find.text('历史日志 · 查看全部'), findsNothing);
       expect(find.byKey(const Key('journal-history-list')), findsNothing);
       expect(find.text('已引用任务'), findsOneWidget);
       expect(repository.historyCallCount, 0);
 
-      // 保存是清楚的圆形勾（36dp 视觉、48dp 命中），不是透明常态图标。
-      expect(
-        tester.getSize(find.byKey(const Key('journal-save-circle'))).width,
-        36,
-      );
+      expect(find.text('保存'), findsOneWidget);
+      expect(find.byKey(const Key('journal-save-circle')), findsNothing);
       expect(tester.getSize(saveButton()).width, greaterThanOrEqualTo(48));
       expect(tester.getSize(saveButton()).height, greaterThanOrEqualTo(48));
 
@@ -323,13 +303,9 @@ void main() {
       );
       await pumpJournalPage(tester, repository: repository);
 
-      final PaperIconButton initialButton = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
-      expect(initialButton.semanticLabel, '保存日志');
+      final JournalCompactActionButton initialButton = tester
+          .widget<JournalCompactActionButton>(saveButton());
+      expect(initialButton.label, '保存');
       expect(initialButton.onPressed, isNull);
       expect(repository.saveCount, 0);
 
@@ -339,23 +315,15 @@ void main() {
 
       await tester.enterText(bodyField(), '修改后的正文');
       await tester.pump();
-      final PaperIconButton enabledButton = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
+      final JournalCompactActionButton enabledButton = tester
+          .widget<JournalCompactActionButton>(saveButton());
       expect(enabledButton.onPressed, isNotNull);
       expect(enabledButton.tooltip, '保存日志');
 
       await tester.enterText(bodyField(), '已保存正文');
       await tester.pump();
-      final PaperIconButton revertedButton = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
+      final JournalCompactActionButton revertedButton = tester
+          .widget<JournalCompactActionButton>(saveButton());
       expect(revertedButton.onPressed, isNull);
       await tester.tap(saveButton());
       await pumpRouteFrames(tester);
@@ -375,12 +343,8 @@ void main() {
       expect(repository.todayEntry?.body, '完成日志页\n补齐测试');
       expect(find.text('日志已保存。'), findsOneWidget);
 
-      final PaperIconButton savedButton = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
+      final JournalCompactActionButton savedButton = tester
+          .widget<JournalCompactActionButton>(saveButton());
       expect(savedButton.onPressed, isNull);
       await tester.tap(saveButton());
       await pumpRouteFrames(tester);
@@ -397,7 +361,7 @@ void main() {
 
       await tester.tap(saveButton());
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(find.text('保存中…'), findsOneWidget);
       await tester.tap(saveButton(), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 200));
       await pumpRouteFrames(tester);
@@ -418,7 +382,7 @@ void main() {
       await tester.tap(saveButton());
       await tester.pump();
       expect(repository.saveCount, 1);
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(find.text('保存中…'), findsOneWidget);
 
       // 等待期间输入并未被禁用。
       await tester.enterText(bodyField(), '保存期间继续输入的正文');
@@ -431,12 +395,8 @@ void main() {
       expect(repository.todayEntry?.body, '提交时的正文');
       expect(find.text('保存期间继续输入的正文'), findsOneWidget);
       expect(find.textContaining('仍有未保存修改'), findsOneWidget);
-      final PaperIconButton save = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
+      final JournalCompactActionButton save = tester
+          .widget<JournalCompactActionButton>(saveButton());
       expect(save.onPressed, isNotNull);
     });
 
@@ -456,12 +416,8 @@ void main() {
       expect(repository.saveCount, 1);
       expect(find.text('请检查正文内容'), findsOneWidget);
       expect(find.text('我写的内容'), findsOneWidget);
-      final PaperIconButton button = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
+      final JournalCompactActionButton button = tester
+          .widget<JournalCompactActionButton>(saveButton());
       expect(button.onPressed, isNotNull);
     });
 
@@ -496,12 +452,8 @@ void main() {
       expect(find.textContaining('AI 报告正在生成'), findsOneWidget);
       expect(find.text('完成日志页\n等待报告'), findsOneWidget);
       expect(repository.storedEntryCount, 1);
-      final PaperIconButton savedButton = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
+      final JournalCompactActionButton savedButton = tester
+          .widget<JournalCompactActionButton>(saveButton());
       expect(savedButton.onPressed, isNull);
       await tester.tap(saveButton(), warnIfMissed: false);
       await pumpRouteFrames(tester);
@@ -536,167 +488,95 @@ void main() {
     });
   });
 
-  group('取消变更', () {
-    testWidgets('无改动禁用；确认后正文与引用一起回到基线且不挤占正文', (tester) async {
-      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
-      final FakeJournalRepository repository = FakeJournalRepository(
+  group('移除取消入口后保存与草稿保持有效', () {
+    testWidgets('无取消按钮；编辑正文与引用可保存同一记录', (tester) async {
+      final store = InMemoryJournalDraftStore();
+      final repository = FakeJournalRepository(
         todayEntry: sampleEntry(
           body: '已保存正文',
-          references: <JournalTaskRef>[sampleTask('t1'), sampleTask('t2')],
+          references: [sampleTask('t1'), sampleTask('t2')],
         ),
       );
       await pumpJournalPage(tester, repository: repository, draftStore: store);
-
-      expect(cancelButton(), findsOneWidget);
-      expect(find.text('取消变更'), findsOneWidget);
-      expect(
-        tester.getSize(cancelPill()).height,
-        closeTo(32, 2.5),
-        reason: '取消变更使用与引用入口一致的紧凑次要胶囊',
+      expect(cancelButton(), findsNothing);
+      await tester.enterText(bodyField(), '新正文');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('journal-reference-remove-t2')),
       );
-      expect(
-        tester.getSize(cancelButton()).height,
-        greaterThanOrEqualTo(48),
-        reason: '视觉精简但命中区仍至少 48',
-      );
-      expect(cancelWidget(tester).onPressed, isNull);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('journal-editor-card')),
-          matching: cancelButton(),
-        ),
-        findsOneWidget,
-      );
-
-      await tester.enterText(bodyField(), '未保存正文');
       await tester.tap(
         find.byKey(const ValueKey<String>('journal-reference-remove-t2')),
       );
       await tester.pump();
-      expect(cancelWidget(tester).onPressed, isNotNull);
       expect(store.entryCount, 1);
-
-      final Rect bodyRect = tester.getRect(bodyField());
-      final Rect cancelRect = tester.getRect(cancelButton());
-      expect(
-        bodyRect.bottom,
-        lessThanOrEqualTo(cancelRect.top + 0.5),
-        reason: '取消变更位于正文下方动作行，不遮挡或挤占正文',
-      );
-      expect(
-        tester.getSize(find.byKey(const Key('journal-save-circle'))).width,
-        36,
-        reason: '圆形保存入口保持原样',
-      );
-
-      // 先取消确认：草稿、引用与本机保存点都不变。
-      await openCancelDialog(tester);
-      expect(find.text('取消变更？'), findsOneWidget);
-      await tester.tap(find.text('取消'));
-      await pumpRouteFrames(tester);
-      expect(find.text('未保存正文'), findsOneWidget);
-      expect(find.byKey(const Key('journal-reference-t2')), findsNothing);
-      expect(store.entryCount, 1);
-      expect(cancelWidget(tester).onPressed, isNotNull);
-
-      // 确认放弃：正文与引用一起恢复，保存勾重新灰显，且不写服务端。
-      await openCancelDialog(tester);
-      await confirmCancelDialog(tester);
-
-      expect(find.text('已保存正文'), findsOneWidget);
-      expect(find.text('未保存正文'), findsNothing);
-      expect(find.byKey(const Key('journal-reference-t1')), findsOneWidget);
-      expect(find.byKey(const Key('journal-reference-t2')), findsOneWidget);
+      expect(cancelButton(), findsNothing);
+      expect(find.text('新正文'), findsOneWidget);
+      await tester.ensureVisible(saveButton());
+      await tapSave(tester);
+      expect(repository.saveCount, 1);
+      expect(repository.todayEntry?.body, '新正文');
+      expect(repository.todayEntry?.references.map((t) => t.taskId), ['t1']);
       expect(store.entryCount, 0);
-      expect(repository.saveCount, 0);
-      expect(cancelWidget(tester).onPressed, isNull);
-      final PaperIconButton save = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
-      expect(save.onPressed, isNull);
-      expect(tester.takeException(), isNull);
     });
-
-    testWidgets('保存中取消变更禁用且不打断保存；保存后可取消新草稿', (tester) async {
-      final Completer<void> gate = Completer<void>();
-      final FakeJournalRepository repository = FakeJournalRepository(
-        saveGate: gate,
-      );
+    testWidgets('保存中无取消入口且不重复提交；保存后的新草稿仍保留', (tester) async {
+      final gate = Completer<void>();
+      final repository = FakeJournalRepository(saveGate: gate);
       await pumpJournalPage(tester, repository: repository);
       await tester.enterText(bodyField(), '提交中的正文');
       await tester.pump();
-
       await tester.tap(saveButton());
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
-      expect(cancelWidget(tester).onPressed, isNull);
-      await tester.tap(cancelButton());
-      await pumpRouteFrames(tester);
-      expect(find.text('取消变更？'), findsNothing);
-      expect(find.text('提交中的正文'), findsOneWidget);
-
+      expect(find.text('保存中…'), findsOneWidget);
+      expect(cancelButton(), findsNothing);
+      await tester.tap(saveButton());
+      expect(repository.saveCount, 1);
       gate.complete();
       await pumpRouteFrames(tester);
-      expect(repository.saveCount, 1);
       expect(repository.todayEntry?.body, '提交中的正文');
-      expect(cancelWidget(tester).onPressed, isNull);
-
       await tester.enterText(bodyField(), '保存后的新草稿');
       await tester.pump();
-      expect(cancelWidget(tester).onPressed, isNotNull);
-      await openCancelDialog(tester);
-      await confirmCancelDialog(tester);
-      expect(find.text('提交中的正文'), findsOneWidget);
-      expect(find.text('保存后的新草稿'), findsNothing);
+      expect(find.text('保存后的新草稿'), findsOneWidget);
+      expect(cancelButton(), findsNothing);
       expect(repository.saveCount, 1);
     });
-
-    testWidgets('保存失败后取消变更：正文与引用恢复，本机草稿同步清除', (tester) async {
-      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
-      final FakeJournalRepository repository = FakeJournalRepository(
+    testWidgets('保存失败保留正文与引用草稿，重新打开仍可继续', (tester) async {
+      final store = InMemoryJournalDraftStore();
+      final repository = FakeJournalRepository(
         todayEntry: sampleEntry(
           body: '已保存正文',
-          references: <JournalTaskRef>[sampleTask('t1'), sampleTask('t2')],
+          references: [sampleTask('t1'), sampleTask('t2')],
         ),
         saveFailure: journalBackendUnavailable,
       );
       await pumpJournalPage(tester, repository: repository, draftStore: store);
       await tester.enterText(bodyField(), '保存失败的草稿');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('journal-reference-remove-t1')),
+      );
       await tester.tap(
         find.byKey(const ValueKey<String>('journal-reference-remove-t1')),
       );
       await tester.pump();
+      await tester.ensureVisible(saveButton());
       await tapSave(tester);
-
       expect(repository.saveCount, 1);
-      expect(find.text('保存失败的草稿'), findsOneWidget);
       expect(store.entryCount, 1);
-      expect(cancelWidget(tester).onPressed, isNotNull);
-
-      await openCancelDialog(tester);
-      await confirmCancelDialog(tester);
-
-      expect(find.text('已保存正文'), findsOneWidget);
-      expect(find.text('保存失败的草稿'), findsNothing);
-      expect(find.byKey(const Key('journal-reference-t1')), findsOneWidget);
+      expect(cancelButton(), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpJournalPage(tester, repository: repository, draftStore: store);
+      expect(find.text('保存失败的草稿'), findsOneWidget);
+      expect(find.byKey(const Key('journal-reference-t1')), findsNothing);
       expect(find.byKey(const Key('journal-reference-t2')), findsOneWidget);
-      expect(store.entryCount, 0);
       expect(repository.saveCount, 1);
-      expect(cancelWidget(tester).onPressed, isNull);
     });
-
-    testWidgets('跨日时取消变更恢复上一业务日基线，不清另一业务日草稿', (tester) async {
-      final TestJournalClock clock = TestJournalClock(journalTestInstant);
-      final InMemoryJournalDraftStore store = InMemoryJournalDraftStore();
+    testWidgets('跨日仍保留原业务日和另一业务日草稿，不提供取消入口', (tester) async {
+      final clock = TestJournalClock(journalTestInstant);
+      final store = InMemoryJournalDraftStore();
       store.write(
         'anonymous',
         journalNextBusinessDate,
         const JournalDraft(body: '今天的草稿'),
       );
-      final FakeJournalRepository repository = FakeJournalRepository(
+      final repository = FakeJournalRepository(
         todayEntry: sampleEntry(body: '昨天正文'),
       );
       await pumpJournalPage(
@@ -705,28 +585,13 @@ void main() {
         clock: clock,
         draftStore: store,
       );
-
       clock.instant = journalTestInstant.add(const Duration(hours: 16));
       await tester.enterText(bodyField(), '昨天补充');
       await tester.pump();
       expect(find.textContaining('已跨过当天零点'), findsWidgets);
-      expect(cancelWidget(tester).onPressed, isNotNull);
-
-      await openCancelDialog(tester);
-      await confirmCancelDialog(tester);
-
-      expect(find.text('昨天正文'), findsOneWidget);
-      expect(find.text('昨天补充'), findsNothing);
-      expect(
-        store.read('anonymous', journalTestBusinessDate),
-        isNull,
-        reason: '只清除当前编辑业务日的草稿',
-      );
-      expect(
-        store.read('anonymous', journalNextBusinessDate)?.body,
-        '今天的草稿',
-        reason: '不误清另一业务日的本机草稿',
-      );
+      expect(cancelButton(), findsNothing);
+      expect(store.read('anonymous', journalTestBusinessDate)?.body, '昨天补充');
+      expect(store.read('anonymous', journalNextBusinessDate)?.body, '今天的草稿');
       expect(find.text(journalTestBusinessDateLabel), findsOneWidget);
       expect(repository.saveCount, 0);
     });
@@ -1023,12 +888,8 @@ void main() {
       await tester.enterText(bodyField(), '昨天的补充');
       await tester.pump();
 
-      final PaperIconButton button = tester.widget<PaperIconButton>(
-        find.descendant(
-          of: saveButton(),
-          matching: find.byType(PaperIconButton),
-        ),
-      );
+      final JournalCompactActionButton button = tester
+          .widget<JournalCompactActionButton>(saveButton());
       expect(button.onPressed, isNull);
       expect(button.tooltip, '已跨日，当前不可保存');
 

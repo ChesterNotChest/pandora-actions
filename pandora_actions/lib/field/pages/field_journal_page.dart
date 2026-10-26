@@ -215,10 +215,6 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
         constraints.maxHeight.isFinite && constraints.maxHeight > 0
         ? constraints.maxHeight
         : JournalLayout.fallbackExtent;
-    final double cardExtent = math.max(
-      JournalLayout.minEditorExtent,
-      available * JournalLayout.bodyCardViewportFraction,
-    );
     const EdgeInsets pagePadding = EdgeInsets.fromLTRB(
       AppSpace.fieldPage,
       AppSpace.xs,
@@ -234,13 +230,10 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                _buildEditingRegion(context, editor, cardExtent),
-              ],
+              children: <Widget>[_buildEditingRegion(context, editor)],
             ),
             if (int.tryParse(editor.existingEntry?.id ?? '')
                 case final int id) ...<Widget>[
@@ -250,6 +243,7 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
                 type: AnnotationTarget.journal,
                 targetId: id,
               ),
+              const SizedBox(height: AppSpace.md),
               CommentSection(
                 key: ValueKey('editor-journal-comments-$id'),
                 refreshToken: editor.existingEntry,
@@ -263,12 +257,10 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
     );
   }
 
-  /// 正文卡 + 卡外引用 Tag 区。正文卡固定高度，保证保存/重写始终在卡片底部；
-  /// 引用 Tag 区有最大高度并可区内滚动，引用再多也不会把正文和操作挤走。
+  /// 正文完整展开，卡外引用区沿用既有按日编辑限制。
   Widget _buildEditingRegion(
     BuildContext context,
     JournalEditorController editor,
-    double cardExtent,
   ) {
     if (!_visible && editor.phase == JournalEditorPhase.loading) {
       // 不在可见范围且还没有数据：不请求，也不呈现加载态。
@@ -283,9 +275,8 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
+          KeyedSubtree(
             key: const Key('journal-editor-area'),
-            height: cardExtent,
             child: JournalEditorCard(
               controller: editor,
               onLoadToday: widget.businessDate == null

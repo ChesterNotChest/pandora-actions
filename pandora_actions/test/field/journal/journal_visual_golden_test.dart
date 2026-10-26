@@ -9,7 +9,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.dart';
-import 'package:pandora_actions/field/features/journal/ui/journal_layout.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_compact_action_button.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_reference_section.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_task_picker_page.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
@@ -348,9 +348,11 @@ void main() {
 
     expect(MediaQuery.of(pageContext).padding.top, 24);
     expect(nav.height, 64);
+    expect(card.height, lessThan(body.height));
     expect(
-      card.height / body.height,
-      closeTo(JournalLayout.bodyCardViewportFraction, 0.02),
+      card.bottom -
+          tester.getRect(find.byKey(const Key('journal-body-field'))).bottom,
+      greaterThan(40),
     );
     expect(card.bottom, lessThanOrEqualTo(nav.top + 0.5));
     expect(find.byType(PageHeader), findsOneWidget);
@@ -379,13 +381,9 @@ void main() {
     expect(find.byType(JournalReferenceTag), findsNWidgets(2));
     expect(tester.getSize(_saveControl()).width, greaterThanOrEqualTo(48));
     expect(tester.getSize(_saveControl()).height, greaterThanOrEqualTo(48));
-    final PaperIconButton save = tester.widget<PaperIconButton>(
-      find.descendant(
-        of: _saveControl(),
-        matching: find.byType(PaperIconButton),
-      ),
-    );
-    expect(save.semanticLabel, '保存日志');
+    final JournalCompactActionButton save = tester
+        .widget<JournalCompactActionButton>(_saveControl());
+    expect(save.label, '保存');
     expect(save.onPressed, isNull);
     expect(tester.takeException(), isNull);
 
@@ -457,12 +455,8 @@ void main() {
     await tester.pump();
     expect(find.text('正文'), findsOneWidget);
     expect(find.byType(JournalReferenceTag), findsNWidgets(2));
-    final PaperIconButton save = tester.widget<PaperIconButton>(
-      find.descendant(
-        of: _saveControl(),
-        matching: find.byType(PaperIconButton),
-      ),
-    );
+    final JournalCompactActionButton save = tester
+        .widget<JournalCompactActionButton>(_saveControl());
     expect(save.onPressed, isNotNull);
     await tester.pump(const Duration(milliseconds: 120));
     await _scrollPageToBottom(tester);
@@ -523,51 +517,32 @@ void main() {
     await _capture(tester, shot, 'journal_390x844_dark.png');
   });
 
-  testWidgets('390×844 浅色：取消变更与 dirty 保存勾同处动作行', (tester) async {
-    final GlobalKey shot = await _pumpJournalShell(
+  testWidgets('390×844 浅色：无取消入口，文字保存位于正文右上方', (tester) async {
+    final shot = await _pumpJournalShell(
       tester,
       size: const Size(390, 844),
       brightness: Brightness.light,
     );
     await tester.enterText(
       find.byKey(const Key('journal-body-field')),
-      '本次联调补充：取消变更应恢复最近保存的正文和引用。',
+      '联调补充正文',
     );
-    await tester.pump(const Duration(milliseconds: 40));
-    // 让保存勾的 90ms 启用过渡走完，截图才是用户实际看到的深色圆圈。
-    await tester.pump(const Duration(milliseconds: 120));
-
-    final Finder cancel = find.byKey(
-      const Key('journal-cancel-changes-button'),
-    );
-    expect(cancel, findsOneWidget);
-    expect(find.text('取消变更'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 150));
     expect(
-      tester
-          .getSize(find.byKey(const Key('journal-cancel-changes-pill')))
-          .height,
-      closeTo(32, 2.5),
+      find.byKey(const Key('journal-cancel-changes-button')),
+      findsNothing,
     );
-    expect(tester.getSize(cancel).height, greaterThanOrEqualTo(48));
+    expect(find.text('取消变更'), findsNothing);
+    expect(find.text('保存'), findsOneWidget);
+    final save = tester.widget<JournalCompactActionButton>(_saveControl());
+    expect(save.onPressed, isNotNull);
     expect(
-      tester.getRect(find.byKey(const Key('journal-body-field'))).bottom,
-      lessThanOrEqualTo(tester.getRect(cancel).top + 0.5),
-    );
-    final PaperIconButton save = tester.widget<PaperIconButton>(
-      find.descendant(
-        of: _saveControl(),
-        matching: find.byType(PaperIconButton),
+      tester.getRect(_saveControl()).bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(const Key('journal-body-field'))).top,
       ),
     );
-    expect(save.onPressed, isNotNull, reason: '有未保存改动时圆形保存勾可点');
-    expect(find.textContaining('恢复为最近读取'), findsNothing);
     expect(tester.takeException(), isNull);
-
-    await _capture(
-      tester,
-      shot,
-      'journal_390x844_cancel_changes.png',
-      directory: '.cache/ui-audit/followup-20261019/journal',
-    );
+    await _capture(tester, shot, 'journal_390x844_text_save.png');
   });
 }
