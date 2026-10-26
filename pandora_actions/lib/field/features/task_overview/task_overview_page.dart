@@ -38,7 +38,10 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
   int _next = 0, _generation = 0;
   String? _error;
   final _search = TextEditingController();
+  final _scroll = ScrollController();
   Timer? _searchTimer;
+  bool _associatedOnly = false;
+  OverviewPeriod _period = OverviewPeriod.all;
 
   @override
   void initState() {
@@ -58,6 +61,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
         !identical(oldWidget.repository, widget.repository)) {
       _searchTimer?.cancel();
       _search.clear();
+      _associatedOnly = false;
+      _period = OverviewPeriod.all;
       _selected
         ..clear()
         ..addAll(next == null || next.isEmpty ? TaskStatus.values : next);
@@ -69,6 +74,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
   void dispose() {
     _searchTimer?.cancel();
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -110,6 +116,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
               page,
               statuses: Set.of(_selected),
               keyword: _search.text.trim(),
+              associatedOnly: _associatedOnly,
+              period: _period,
             );
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -140,6 +148,22 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     if (mounted) await _refresh();
   }
 
+  void _filterChanged(VoidCallback update) {
+    _searchTimer?.cancel();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(update);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    unawaited(_refresh());
+  }
+
+  String get _statusLabel => _selected.length == TaskStatus.values.length
+      ? '全部状态'
+      : _selected.isEmpty
+      ? '未选状态'
+      : _selected.length == 1
+      ? _selected.single.label
+      : '${_selected.length}种状态';
+
   @override
   Widget build(BuildContext context) => FieldPageFrame(
     header: PageHeader(
@@ -147,82 +171,119 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
       showBack: true,
       onBack: () =>
           context.canPop() ? context.pop() : context.go(FieldRoutes.calendar),
-      bottomHeight: 56,
-      bottom: SizedBox(
-        height: 56,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            children: [
-              for (final status in TaskStatus.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    key: ValueKey('filter-${status.name}'),
-                    label: Text(status.label),
-                    selected: _selected.contains(status),
-                    onSelected: (selected) {
-                      setState(() {
-                        if (selected) {
-                          _selected.add(status);
-                        } else {
-                          _selected.remove(status);
-                        }
-                      });
-                      unawaited(_refresh());
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     ),
     onRefresh: _refresh,
     child: ListView(
+      controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: TextField(
-            controller: _search,
-            decoration: InputDecoration(
-              hintText: '搜索任务、关联人姓名/账号/拼音/电话',
-              prefixIcon: const Padding(
-                padding: EdgeInsets.all(12),
-                child: PaperIcon(PaperGlyph.search, size: 20),
-              ),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: '清空搜索',
-                      icon: const PaperIcon(PaperGlyph.close, size: 20),
-                      onPressed: () {
-                        _search.clear();
-                        _searchChanged('');
-                      },
-                    ),
+        TextField(
+          controller: _search,
+          decoration: InputDecoration(
+            hintText: '搜索任务、关联人姓名/账号/拼音/电话',
+            prefixIcon: const Padding(
+              padding: EdgeInsets.all(12),
+              child: PaperIcon(PaperGlyph.search, size: 20),
             ),
-            onChanged: _searchChanged,
-            onSubmitted: (_) {
-              _searchTimer?.cancel();
-              unawaited(_refresh());
-            },
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: '清空搜索',
+                    icon: const PaperIcon(PaperGlyph.close, size: 20),
+                    onPressed: () {
+                      _search.clear();
+                      _searchChanged('');
+                    },
+                  ),
+          ),
+          onChanged: _searchChanged,
+          onSubmitted: (_) {
+            _searchTimer?.cancel();
+            unawaited(_refresh());
+          },
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          key: const ValueKey('filter-strip'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 8,
+            children: [
+              PopupMenuButton<TaskStatus>(
+                key: const ValueKey('status-dropdown'),
+                tooltip: '选择任务状态',
+                onSelected: (status) => _filterChanged(() {
+                  if (!_selected.remove(status)) _selected.add(status);
+                }),
+                itemBuilder: (_) => [
+                  for (final status in TaskStatus.values)
+                    CheckedPopupMenuItem(
+                      value: status,
+                      checked: _selected.contains(status),
+                      key: ValueKey('filter-${status.name}'),
+                      child: Text(status.label),
+                    ),
+                ],
+                child: _filterLabel('状态', _statusLabel),
+              ),
+              PopupMenuButton<bool>(
+                key: const ValueKey('scope-dropdown'),
+                tooltip: '选择关联范围',
+                onSelected: (value) =>
+                    _filterChanged(() => _associatedOnly = value),
+                itemBuilder: (_) => [
+                  CheckedPopupMenuItem(
+                    value: false,
+                    checked: !_associatedOnly,
+                    child: const Text('全部可见'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: true,
+                    checked: _associatedOnly,
+                    child: const Text('与我关联'),
+                  ),
+                ],
+                child: _filterLabel('范围', _associatedOnly ? '与我关联' : '全部可见'),
+              ),
+              PopupMenuButton<OverviewPeriod>(
+                key: const ValueKey('period-dropdown'),
+                tooltip: '选择任务活动时间',
+                onSelected: (value) => _filterChanged(() => _period = value),
+                itemBuilder: (_) => [
+                  for (final period in OverviewPeriod.values)
+                    CheckedPopupMenuItem(
+                      value: period,
+                      checked: _period == period,
+                      child: Text(period.label),
+                    ),
+                ],
+                child: _filterLabel('时间', _period.label),
+              ),
+              TextButton(
+                onPressed: () => _filterChanged(() {
+                  _search.clear();
+                  _selected
+                    ..clear()
+                    ..addAll(TaskStatus.values);
+                  _associatedOnly = false;
+                  _period = OverviewPeriod.all;
+                }),
+                child: const Text('重置筛选'),
+              ),
+            ],
           ),
         ),
-        for (final task in _items.where(
-          (task) => _selected.contains(task.status),
-        ))
-          Padding(
-            key: ValueKey(task.id),
-            padding: const EdgeInsets.only(bottom: 16),
-            child: _card(task),
+        if (_period != OverviewPeriod.all)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('时间按任务起止日期与所选时段重叠筛选'),
           ),
+        const SizedBox(height: 12),
+        _table(),
         if (_loaded && _items.isEmpty && _last && _error == null)
           Padding(
-            padding: const EdgeInsets.all(32),
+            padding: const EdgeInsets.all(24),
             child: Text(_selected.isEmpty ? '请选择要展示的任务状态。' : '暂无符合筛选条件的任务。'),
           ),
         if (_error != null) ...[
@@ -241,91 +302,125 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     ),
   );
 
-  Widget _card(OverviewTask task) {
-    final detail = task.detail;
-    final date = AppDate.day(task.deadline);
-    return PaperCard(
-      color: AppTheme.colors(context)
-          .tagTint(task.tags.isEmpty ? null : task.tags.first.hex),
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _filterLabel(String category, String value) => Container(
+    constraints: const BoxConstraints(minHeight: 48),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      border: Border.all(color: Theme.of(context).dividerColor),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$category · $value',
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
+        const SizedBox(width: 8),
+        const PaperIcon(PaperGlyph.chevronDown, size: 16),
+      ],
+    ),
+  );
+
+  Widget _table() => Table(
+    columnWidths: const {
+      0: FlexColumnWidth(1.5),
+      1: FlexColumnWidth(1.1),
+      2: FlexColumnWidth(1),
+    },
+    defaultVerticalAlignment: TableCellVerticalAlignment.top,
+    border: TableBorder.all(color: Theme.of(context).dividerColor, width: 0.5),
+    children: [
+      TableRow(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        ),
+        children: [
+          for (final label in ['名字', '标签', '关联人'])
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+            ),
+        ],
+      ),
+      for (final task in _items.where(
+        (task) => _selected.contains(task.status),
+      ))
+        TableRow(
+          decoration: BoxDecoration(
+            color: AppTheme.colors(context)
+                .tagTint(task.tags.isEmpty ? null : task.tags.first.hex),
+          ),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    task.name,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(7),
-                    color: TaskColor.tint(
-                      AppTheme.colors(context),
-                      task.status,
+            InkWell(
+              key: ValueKey(task.id),
+              onTap: () => _open(task),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: '查看任务详情',
+                      child: Text(
+                        task.name,
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
                     ),
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                  ),
-                  child: Text(
-                    task.status.label,
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
+                    if (task.detailError != null)
+                      Text(
+                        '补充信息读取失败：${task.detailError}；可下拉刷新重试。',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ),
-            const Divider(height: 28),
-            _field('日期', date),
-            _field(
-              '关联人',
-              detail == null
-                  ? '读取未完成'
-                  : detail.assignees.isEmpty
-                  ? '未设置'
-                  : detail.assignees.map((p) => p.name).join('、'),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (task.tags.isEmpty)
+                    const Text('未设置')
+                  else
+                    TagLabels(tags: task.tags.take(2).toList()),
+                  if (task.tags.length > 2) _more(task.tags.length - 2, '标签'),
+                ],
+              ),
             ),
-            _field(
-              '任务内容',
-              detail == null
-                  ? '读取未完成'
-                  : detail.detail.trim().isEmpty
-                  ? '未填写'
-                  : detail.detail,
-            ),
-            TagLabels(tags: task.tags),
-            if (task.detailError != null)
-              Text('补充信息读取失败：${task.detailError}；可下拉刷新重试。'),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => _open(task),
-                child: const Text('查看详情 →'),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (task.detail == null)
+                    const Text('读取未完成')
+                  else if (task.detail!.assignees.isEmpty)
+                    const Text('未设置')
+                  else ...[
+                    for (final person in task.detail!.assignees.take(2))
+                      Text(person.name),
+                    if (task.detail!.assignees.length > 2)
+                      _more(task.detail!.assignees.length - 2, '关联人'),
+                  ],
+                ],
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
+    ],
+  );
 
-  Widget _field(String label, String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(width: 12),
-        Expanded(child: Text(value)),
-      ],
+  Widget _more(int count, String field) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Semantics(
+      label: '另有$count个$field，点击任务名字查看详情',
+      child: Text('+$count', style: Theme.of(context).textTheme.labelMedium),
     ),
   );
 }

@@ -62,13 +62,6 @@ class AnnotationApiRepository implements AnnotationRepository {
   }
 
   @override
-  Future<void> deleteComment(int id) async {
-    await api.invoke(
-      (c, a) => c.apiCommentsCommentIdDelete(authorization: a, commentId: id),
-    );
-  }
-
-  @override
   Future<AnnotationPage<TagLabel>> tags(int page) async {
     final raw = await api.invoke(
       (c, a) => c.apiTagsGet(authorization: a, page: page, size: 20),
@@ -198,8 +191,7 @@ class AnnotationApiRepository implements AnnotationRepository {
     if (value.commentId == null ||
         value.comment == null ||
         value.authorName == null ||
-        value.createdAt == null ||
-        value.canDelete == null) {
+        value.createdAt == null) {
       throw AppFailure.malformedResponse(developerDetail: '评论字段缺失');
     }
     return TargetComment(
@@ -207,7 +199,6 @@ class AnnotationApiRepository implements AnnotationRepository {
       body: value.comment!,
       author: value.authorName!,
       createdAt: value.createdAt!,
-      canDelete: value.canDelete!,
     );
   }
 }
