@@ -79,21 +79,34 @@ class AnnotationMysqlTest {
             assertEquals(1, jdbc.queryForObject("select count(*) from tag where content=? and disabled=false", Integer.class, name));
         } finally { pool.shutdownNow(); }
     }
-    @Test void commentsOnlyAuthorMayDeleteEvenForAdministratorsAndFounders() {
+    @Test void commentsRemainReadableAndHaveNoDeletionEndpointForAnyRole() throws Exception {
         var owner = users.create(Role.EMPLOYEE);
         var admin = users.create(Role.ADMIN);
         var founder = users.create(Role.FOUNDER);
         long id = journal(owner);
         var saved = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "  文本 <script>纯文本</script>  "));
         assertEquals(owner.id(), saved.creatorId());
-        assertTrue(saved.canDelete());
         assertEquals("文本 <script>纯文本</script>", saved.comment());
-        code(403, () -> comments.delete(admin, saved.commentId()));
-        code(403, () -> comments.delete(founder, saved.commentId()));
-        assertFalse(comments.page(admin, TargetType.JOURNAL, id, 0, 20).items().get(0).canDelete());
-        comments.delete(owner, saved.commentId());
-        comments.delete(owner, saved.commentId());
-        assertEquals(0, comments.page(owner, TargetType.JOURNAL, id, 0, 20).total());
+        for (var actor : List.of(owner, admin, founder)) {
+            http.perform(delete("/api/comments/" + saved.commentId())
+                    .header("Authorization", users.authorization(actor)))
+                    .andExpect(status().isNotFound());
+            assertEquals(1, comments.page(actor, TargetType.JOURNAL, id, 0, 20).total());
+        }
+        http.perform(get("/api/comments").header("Authorization", users.authorization(owner))
+                .param("targetType", "JOURNAL").param("targetId", "" + id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].canDelete").doesNotExist());
+        assertEquals(false, jdbc.queryForObject("select disabled from comment where comment_id=?", Boolean.class, saved.commentId()));
+    }
+    @Test void legacyDeletedCommentsRemainHiddenWithoutADeletionOrRestoreMethod() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        jdbc.update("insert into comment (comment, target_type, target_id, creator_id, created_at, disabled) values (?, 'JOURNAL', ?, ?, current_timestamp(3), true)",
+                "旧版已经删除的评论", id, owner.id());
+        var created = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "新评论"));
+        var page = comments.page(owner, TargetType.JOURNAL, id, 0, 20);
+        assertEquals(1, page.total());
+        assertEquals(created.commentId(), page.items().get(0).commentId());
     }
     @Test void commentInputAndPermissionAndStablePagination() {
         var owner = users.create(Role.EMPLOYEE);

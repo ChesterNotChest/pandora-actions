@@ -9,7 +9,7 @@
 | 规格 | 用途 |
 |---|---|
 | [backend--ai-report](specs/backend--ai-report/spec.md) | 定义 AI 分析报告这一张实体表的标识、内容与持有者，以用户和日期确定报告唯一粒度，并规定生成画像与建议所需的输入 |
-| [backend--comment](specs/backend--comment/spec.md) | 定义任务与个人日志共用的评论实体、目标类型、正文、作者、分页、发表和本人删除规则；评论可见范围继承目标资源，独立于原文、任务状态与报告生成 |
+| [backend--comment](specs/backend--comment/spec.md) | 定义任务与个人日志共用的评论实体、目标类型、正文、作者、分页、发表及所有评论不可删除规则；评论可见范围继承目标资源，独立于原文、任务状态与报告生成 |
 | [backend--department](specs/backend--department/spec.md) | 定义部门这一张实体表的标识、名称和负责人，以及创始人建立部门并任命负责人的行为 |
 | [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段、进行中/已归档两态状态及读取、编辑、归档合同；公司十大目标由独立有序配置选取并接入员工主页 |
 | [backend--journal](specs/backend--journal/spec.md) | 定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录 |
@@ -40,7 +40,7 @@
 | [frontend--field-personal-top-tasks](specs/frontend--field-personal-top-tasks/spec.md) | 日志入口翻转的另一面：本人从有效关联任务中自选最多十条并持久保存展示顺序，标题进入既有完整详情页；不承接全任务浏览、过滤或创建 |
 | [frontend--field-profile](specs/frontend--field-profile/spec.md) | 我的页面保留个人信息与修改入口、确认退出登录，活跃度与工作量按当前自然月真实数据统计；取消职称和晋升通道 |
 | [frontend--field-tag-management](specs/frontend--field-tag-management/spec.md) | 定义 App 内供创始人维护共享标签的独立页面及颜色编辑流程：真实持久化的创建、改名、改色和删除；其他用户通过任务与日志选择标签，不显示不可执行的管理入口 |
-| [frontend--field-task-overview](specs/frontend--field-task-overview/spec.md) | 视图页眉进入的授权任务总表，保留卡片、分页、状态筛选与名称、内容、关联人搜索 |
+| [frontend--field-task-overview](specs/frontend--field-task-overview/spec.md) | 视图页眉进入的授权任务三列表格（名字、标签、关联人），后两列最多两个及 +n；分类下拉同行横滑，组合状态、范围、时间与关键词服务端分页 |
 | [frontend--field-task-detail](specs/frontend--field-task-detail/spec.md) | 独立任务详情页面呈现名称、详情、关联人、截止时间及真实四状态，进度直接显示真实状态，不换算百分比；不恢复日志条、职称或已废除的任务优先级与紧急程度，任务审核与终止遵循后端合同 |
 | [procedure--ci-pipeline](specs/procedure--ci-pipeline/spec.md) | 流水线怎么跑：编译在流水线完成而部署目标不承担编译、客户端产物先于服务端打包、镜像在部署目标构建、凭据不落版本库，以及任一阶段失败即阻断后续 |
 | [procedure--prototype-workflow](specs/procedure--prototype-workflow/spec.md) | 每次需求修改后检查规格对齐并将未决问题登记到 QUESTIONS.md；原型这一整套做法：规格与未决问题只留在 master、代码单向流向原型分支、原型按正式内容构建并连真实后端、员工端 APK 由本机构建而持续集成只覆盖服务端与管理端 Web、不审不查的豁免只到原型为止，以及它在未决问题清零后如何结束 |
