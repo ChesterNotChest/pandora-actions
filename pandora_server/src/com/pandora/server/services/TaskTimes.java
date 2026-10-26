@@ -30,7 +30,8 @@ public record TaskTimes(Instant startTime, Instant endTime) {
             return new TaskTimes(startTime, endTime);
         }
         Instant start = time.startOfDay(time.dateOf(startTime));
-        Instant end = time.startOfDay(time.dateOf(endTime).plusDays(1)).minusMillis(1);
+        // 与写入排序键共用同一换算，避免展示与排序口径漂移。
+        Instant end = time.effectiveEnd(endTime, true);
         return new TaskTimes(start, end);
     }
 }

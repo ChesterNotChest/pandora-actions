@@ -107,6 +107,7 @@ public class TaskService {
                 initialStatus,
                 time.now(),
                 allDay);
+        created.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
         Task saved = repository.save(created);
         taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
         // 审核范围只看创建者职位，不查询系统里是否存在更高的实际账号。
@@ -352,6 +353,7 @@ public class TaskService {
                 startTime,
                 endTime,
                 allDay);
+        task.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
         repository.save(task);
 
         if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS) {
@@ -395,6 +397,7 @@ public class TaskService {
                 startTime,
                 endTime,
                 allDay);
+        task.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
         repository.save(task);
 
         boolean needsReview = reviewPolicy.requiresReview(actorFacts, task.getCreatorId());

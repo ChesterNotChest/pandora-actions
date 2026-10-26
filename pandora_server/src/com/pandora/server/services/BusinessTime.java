@@ -79,6 +79,18 @@ public class BusinessTime {
         return date.toLocalDate().atTime(timeOfDay).atZone(zone).toInstant();
     }
 
+    /**
+     * 任务对外呈现的截止时刻：全天任务取结束业务日的最后一毫秒，其余原样。
+     *
+     * <p>同一口径同时用于读取装配与排序键写入，避免「展示按整日、排序按原始时刻」。
+     */
+    public Instant effectiveEnd(Instant endTime, boolean allDay) {
+        if (!allDay) {
+            return endTime;
+        }
+        return startOfDay(dateOf(endTime).plusDays(1)).minusMillis(1);
+    }
+
     /** 业务时区某月 1 日 00:00 对应的 UTC 瞬时。 */
     public Instant startOfMonth(YearMonth month) {
         return month.atDay(1).atStartOfDay(zone).toInstant();

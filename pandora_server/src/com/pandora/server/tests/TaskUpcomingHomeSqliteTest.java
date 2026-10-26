@@ -76,6 +76,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
                 + "all_day BOOLEAN NOT NULL DEFAULT 0, "
+                + "effective_end_time TIMESTAMP NOT NULL, "
                 + "created_time TIMESTAMP NOT NULL, "
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)",
         "CREATE TABLE task_user ("
@@ -177,9 +178,9 @@ class TaskUpcomingHomeSqliteTest {
         assertTrue(where >= 0 && where < orderBy && orderBy < limit,
                 "过滤、排序、limit 必须按此顺序出现在同一条 SQL：" + sql);
         String ordering = lower.substring(orderBy);
-        assertTrue(ordering.contains("end_time"), "截止时间参与排序：" + sql);
+        assertTrue(ordering.contains("effective_end_time"), "对外截止时间参与排序：" + sql);
         assertTrue(ordering.contains("id"), "任务 id 稳定兜底：" + sql);
-        assertFalse(ordering.contains("end_time desc") || ordering.contains("id desc"),
+        assertFalse(ordering.contains("effective_end_time desc") || ordering.contains("id desc"),
                 "两个排序键都是升序（SQLite 省略 ASC 即升序）：" + sql);
         assertFalse(ordering.contains("status"), "状态不参与本场景排序：" + sql);
         assertTrue(lower.contains("task_user"), "关联子查询在 SQL 内：" + sql);
@@ -197,6 +198,36 @@ class TaskUpcomingHomeSqliteTest {
         SqlCaptureStatementInspector.clear();
 
         assertEquals(List.of(assigned.getId()), summaryIds(service.upcomingHome(EMPLOYEE)));
+    }
+
+    @Test
+    @DisplayName("SQLite 真实 SQL：首页按对外截止排序，全天任务取业务日末尾")
+    void upcomingHomeOrdersByEffectiveDeadline() {
+        Task allDay = allDayTask(TEAM_LEAD,
+                LocalDateTime.of(2026, 10, 16, 8, 0),
+                LocalDateTime.of(2026, 10, 16, 9, 0),
+                LocalDateTime.of(2026, 10, 15, 9, 0));
+        Task normal = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 10, 0));
+        assign(allDay, TEAM_LEAD);
+        assign(normal, TEAM_LEAD);
+        flushAndClear();
+
+        assertEquals(List.of(normal.getId(), allDay.getId()),
+                summaryIds(service.upcomingHome(TEAM_LEAD)),
+                "普通任务 10:00 截止早于全天任务当日 23:59:59.999");
+    }
+
+    private Task allDayTask(long creatorId,
+                            LocalDateTime start,
+                            LocalDateTime end,
+                            LocalDateTime createdTime) {
+        ZoneOffset zone = ZoneOffset.ofHours(8);
+        Task task = Task.create("全天-" + end, "详情", creatorId,
+                start.toInstant(zone), end.toInstant(zone),
+                TaskStatus.IN_PROGRESS, createdTime.toInstant(zone), true);
+        task.applyEffectiveEndTime(
+                end.toLocalDate().plusDays(1).atStartOfDay().toInstant(zone).minusMillis(1));
+        return tasks.save(task);
     }
 
     private Task task(long creatorId, LocalDateTime endTime) {

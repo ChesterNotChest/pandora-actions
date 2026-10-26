@@ -44,12 +44,13 @@ public interface TaskRepository extends Repository<Task, Long> {
      * <p>写成常量而不是各抄一遍：排序是<b>一条</b>要求（依次比较四项），
      * 抄成两份后必然各自漂移，而漂移只会在两处结果不一致时才被发现。
      *
-     * <p>四项键：① 进行中先于已关闭；② 结束时间近者先；③ 创建时间新者先；
+     * <p>四项键：① 进行中先于已关闭；② 对外截止时刻近者先（全天任务取结束业务日
+     * 末尾，见 V33 的 {@code effective_end_time}）；③ 创建时间新者先；
      * ④ 任务 id 兜底。第 ④ 项只用于让同一输入两次查询得到同一顺序，
      * <b>不是新的业务优先级</b>；排序不含优先级概念（该概念与字段已废除）。
      */
     String ORDER_BY = "ORDER BY CASE WHEN t.status = :firstStatus THEN 0 ELSE 1 END ASC, "
-            + "t.endTime ASC, "
+            + "t.effectiveEndTime ASC, "
             + "t.createdTime DESC, "
             + "t.id ASC";
 

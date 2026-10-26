@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -174,6 +175,28 @@ class TaskAllDayTest {
         assertFalse(detail.allDay());
         assertEquals(utc("2026-10-24T01:00:00Z"), detail.startTime());
         assertEquals(utc("2026-10-24T02:00:00Z"), detail.endTime());
+    }
+
+    @Test
+    @DisplayName("列表按对外截止排序：同日普通任务早于全天任务")
+    void listOrdersByEffectiveDeadline() {
+        fixture.service.create(TaskFixture.管理员,
+                TaskFixture.createRequest("全天 A",
+                        LocalDateTime.of(2026, 10, 25, 8, 0),
+                        LocalDateTime.of(2026, 10, 25, 9, 0),
+                        true));
+        fixture.service.create(TaskFixture.管理员,
+                TaskFixture.createRequest("普通 B",
+                        LocalDateTime.of(2026, 10, 25, 8, 0),
+                        LocalDateTime.of(2026, 10, 25, 10, 0),
+                        false));
+
+        List<TaskSummaryResponse> items = fixture.service.list(
+                TaskFixture.管理员, null, 0, 20).items();
+
+        assertEquals(List.of("普通 B", "全天 A"),
+                items.stream().map(TaskSummaryResponse::name).toList(),
+                "全天任务的对外截止是当日 23:59:59.999，应排在 10:00 截止的普通任务之后");
     }
 
     @Test

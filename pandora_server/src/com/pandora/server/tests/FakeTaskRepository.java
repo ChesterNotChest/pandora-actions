@@ -373,7 +373,8 @@ final class FakeTaskRepository implements TaskRepository {
     static Comparator<Task> orderWith(TaskStatus firstStatus) {
         return Comparator
                 .comparingInt((Task task) -> task.getStatus() == firstStatus ? 0 : 1)
-                .thenComparing(Task::getEndTime)
+                // 与 SQL 一致：按对外截止排序，全天任务用业务日末尾。
+                .thenComparing(Task::getEffectiveEndTime)
                 .thenComparing(Task::getCreatedTime, Comparator.reverseOrder())
                 .thenComparing(Task::getId);
     }

@@ -54,6 +54,16 @@ public class Task {
     @Column(name = "end_time", nullable = false, columnDefinition = "DATETIME(3)")
     private Instant endTime;
 
+    /**
+     * 对外截止时刻的排序键（{@code V33__task_effective_end_time.sql}）。
+     *
+     * <p>全天任务为结束业务日 {@code 23:59:59.999}，其余等于 {@link #endTime}。
+     * 列表、首页与个人关联都在 SQL 内排序与分页，排序发生在读取装配之前，因此
+     * 「对外截止」必须落在可比较的列上，不能取回后再按装配值重排。
+     */
+    @Column(name = "effective_end_time", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant effectiveEndTime;
+
     @Column(name = "completed_time", columnDefinition = "DATETIME(3)")
     private Instant completedTime;
 
@@ -90,6 +100,8 @@ public class Task {
         this.creatorId = creatorId;
         this.startTime = startTime;
         this.endTime = endTime;
+        // 默认与原始截止一致；服务层在 allDay 时改写为业务日末尾。
+        this.effectiveEndTime = endTime;
         this.status = status;
         this.createdTime = createdTime;
         this.allDay = allDay;
@@ -126,6 +138,16 @@ public class Task {
         this.detail = detail;
         this.startTime = startTime;
         this.endTime = endTime;
+        // 先按非全天对齐；服务层随后用业务日末尾覆盖全天任务。
+        this.effectiveEndTime = endTime;
+    }
+
+    /**
+     * 写入对外截止排序键。只应由服务层按业务时区换算后调用，
+     * 避免实体自己去猜时区。
+     */
+    public void applyEffectiveEndTime(Instant value) {
+        this.effectiveEndTime = value;
     }
 
     /** 修改名称、详情、起止时间与全天标记。状态变更不走这里。 */
@@ -161,6 +183,11 @@ public class Task {
 
     public Instant getEndTime() {
         return endTime;
+    }
+
+    /** 排序用的对外截止时刻；读取响应用的起止仍由读取装配换算。 */
+    public Instant getEffectiveEndTime() {
+        return effectiveEndTime;
     }
 
     public Instant getCompletedTime() {

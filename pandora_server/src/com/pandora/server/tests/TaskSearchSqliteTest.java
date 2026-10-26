@@ -56,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
                 + "all_day BOOLEAN NOT NULL DEFAULT 0, "
+                + "effective_end_time TIMESTAMP NOT NULL, "
                 + "created_time TIMESTAMP NOT NULL, "
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)",
         "CREATE TABLE task_user ("
@@ -262,9 +263,71 @@ class TaskSearchSqliteTest {
                 "全天任务不得越界到次日");
     }
 
+    @Test
+    @DisplayName("混合全天与普通任务按对外截止排序，跨页顺序一致")
+    void ordersByEffectiveDeadlineAcrossPages() {
+        Task allDay = saveAllDay("全天 A",
+                LocalDateTime.of(2026, 10, 25, 8, 0).toInstant(ZoneOffset.ofHours(8)),
+                LocalDateTime.of(2026, 10, 25, 9, 0).toInstant(ZoneOffset.ofHours(8)),
+                at(1));
+        Task normal = save("普通 B", "详情", TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 25, 8, 0).toInstant(ZoneOffset.ofHours(8)),
+                LocalDateTime.of(2026, 10, 25, 10, 0).toInstant(ZoneOffset.ofHours(8)));
+
+        Page<TaskListRow> first = rowsPage(0, 1);
+        Page<TaskListRow> second = rowsPage(1, 1);
+
+        assertEquals(List.of(normal.getId()), ids(first),
+                "普通任务 10:00 截止早于全天任务当日 23:59:59.999");
+        assertEquals(List.of(allDay.getId()), ids(second), "分页后顺序保持一致");
+        assertEquals(2, first.getTotalElements());
+        assertTrue(first.hasNext(), "首页还有下一页");
+        assertTrue(second.isLast(), "第二页是最后一页");
+    }
+
+    @Test
+    @DisplayName("同日全天任务有效截止相同，按创建时间与 id 兜底而非隐藏时分")
+    void allDayTiesFallBackToCreatedTimeAndId() {
+        Instant start = LocalDateTime.of(2026, 10, 25, 8, 0).toInstant(ZoneOffset.ofHours(8));
+        Instant laterRaw = LocalDateTime.of(2026, 10, 25, 9, 0).toInstant(ZoneOffset.ofHours(8));
+        Instant earlierRaw = LocalDateTime.of(2026, 10, 25, 8, 30).toInstant(ZoneOffset.ofHours(8));
+
+        Task older = saveAllDay("全天旧", start, laterRaw, at(1));
+        Task newer = saveAllDay("全天新", start, earlierRaw, at(2));
+
+        assertEquals(List.of(newer.getId(), older.getId()), ids(rowsPage(0, 10)),
+                "有效截止相同，创建时间新者先");
+
+        Task firstById = saveAllDay("全天同刻一", start, laterRaw, at(3));
+        Task secondById = saveAllDay("全天同刻二", start, earlierRaw, at(3));
+
+        List<Long> sameCreated = ids(rowsPage(0, 10));
+        assertTrue(sameCreated.indexOf(firstById.getId()) < sameCreated.indexOf(secondById.getId()),
+                "创建时间相同则 id 升序，与隐藏的原始时分无关");
+    }
+
     private Task save(String name, String detail, TaskStatus status,
                       Instant start, Instant end) {
         return save(name, detail, status, start, end, 1L);
+    }
+
+    /** 全天任务的排序键取结束业务日 23:59:59.999，与服务层写入保持一致。 */
+    private Task saveAllDay(String name, Instant start, Instant end, Instant createdTime) {
+        Task task = Task.create(name, "详情", 1L, start, end,
+                TaskStatus.IN_PROGRESS, createdTime, true);
+        task.applyEffectiveEndTime(businessDayStart(end).plusSeconds(86_400).minusMillis(1));
+        return repository.save(task);
+    }
+
+    private Page<TaskListRow> rowsPage(int page, int size) {
+        return repository.findSummaryRowsFiltered(
+                List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS, null,
+                null, null, null, null,
+                true, List.of(-1L), List.of(-1L), false, -1L, PageRequest.of(page, size));
+    }
+
+    private static List<Long> ids(Page<TaskListRow> page) {
+        return page.getContent().stream().map(TaskListRow::id).toList();
     }
 
     private Task save(String name, String detail, TaskStatus status,
