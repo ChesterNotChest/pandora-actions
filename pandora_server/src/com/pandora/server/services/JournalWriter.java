@@ -163,8 +163,17 @@ public class JournalWriter {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public JournalView rewrite(PermissionEvaluator.UserFact actor, long id, String content) {
-        Journal existing = journals.find(id).orElseThrow(BusinessException::notFound);
+        final Journal existing;
+        try {
+            existing = journals.find(id).orElseThrow(BusinessException::notFound);
+        } catch (RuntimeException ex) {
+            // 首次查找也属于已认证 UPDATE；仅使用请求已知信息，不为审计补读正文。
+            audit.failure(AuditEvent.failure(actor.id(), AuditAction.JOURNAL_UPDATE, id,
+                    AuditDetails.of("contentSummary", content)), ex);
+            throw ex;
+        }
         // 已按 id 读到现有行：把它作为失败审计的 UPDATE 身份传入，不再查第二遍正文。
+        // 共用写入自行处理失败；不要包进上述 catch，避免同一错误重复登记。
         return saveInternal(actor, existing.getCreatorId(), existing.getDate(), content, null,
                 existing.getId());
     }

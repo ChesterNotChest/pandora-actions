@@ -1,6 +1,7 @@
 package com.pandora.server.tests;
 
 import com.pandora.server.repositories.TagRepository;
+import com.pandora.server.repositories.JournalRepository;
 import com.pandora.server.requests.CommentWrite;
 import com.pandora.server.requests.CreateDepartmentRequest;
 import com.pandora.server.requests.TagWrite;
@@ -49,6 +50,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 
 /**
@@ -82,6 +84,7 @@ class AuditFailureMysqlTest {
     @Autowired JdbcTemplate jdbc;
 
     @MockitoSpyBean TagRepository tagRepository;
+    @MockitoSpyBean JournalRepository journalRepository;
     @MockitoSpyBean AuditAppender auditAppender;
     @MockitoSpyBean AuditFailureWriter failureWriter;
     @MockitoSpyBean TaskUserService taskUserServiceSpy;
@@ -276,6 +279,53 @@ class AuditFailureMysqlTest {
         Map<String, Object> historyRow = failureRow(AuditAction.JOURNAL_UPDATE, historyJournal);
         assertEquals("FORBIDDEN", historyRow.get("error_code"));
         assertEquals(historyJournal, ((Number) historyRow.get("target_id")).longValue());
+    }
+
+    @Test void rewriteMissingInitialLookupPersistsOneUpdateFailure() {
+        var employee = user(Role.EMPLOYEE);
+        long missingId = jdbc.queryForObject("select coalesce(max(id), 0) + 1000000 from journal", Long.class);
+
+        var error = assertThrows(com.pandora.server.services.BusinessException.class,
+                () -> journalWriter.rewrite(employee, missingId, "不存在的日志更新"));
+
+        assertEquals(404, error.status());
+        assertEquals(1L, jdbc.queryForObject("select count(*) from business_audit_log "
+                        + "where actor_user_id=? and action_code='JOURNAL_UPDATE' and target_id=?",
+                Long.class, employee.id(), missingId));
+        Map<String, Object> row = failureRow(AuditAction.JOURNAL_UPDATE, missingId);
+        assertEquals("NOT_FOUND", row.get("error_code"));
+        assertEquals(Boolean.FALSE, row.get("success"));
+        assertEquals(0L, jdbc.queryForObject("select count(*) from journal where id=?", Long.class, missingId));
+    }
+
+    @Test void rewriteInitialLookupErrorRollsBackBeforeOneIndependentFailure() {
+        var employee = user(Role.EMPLOYEE);
+        long id = journalWriter.save(employee, employee.id(), dates.today(), "原始正文").id();
+        RuntimeException original = new IllegalStateException("private database diagnosis");
+        doAnswer(invocation -> {
+            // 在真实 rewrite 事务内写入哨兵，再模拟首查异常；审计必须在该写入回滚后仍可见。
+            jdbc.update("update journal set content=? where id=?", "应回滚的正文", id);
+            throw original;
+        }).when(journalRepository).find(id);
+        try {
+            RuntimeException propagated = assertThrows(RuntimeException.class,
+                    () -> journalWriter.rewrite(employee, id, "请求更新"));
+            // @Repository 事务代理会包装仓储实现抛出的运行时异常；这里核对包装仍原样
+            // 携带首查异常，避免把审计写入失败或其他新错误误当成原业务错误。
+            assertSame(original, propagated.getCause());
+            assertEquals(original.getMessage(), propagated.getMessage());
+        } finally {
+            doCallRealMethod().when(journalRepository).find(id);
+        }
+
+        assertEquals("原始正文", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+        assertEquals(1L, jdbc.queryForObject("select count(*) from business_audit_log "
+                        + "where actor_user_id=? and action_code='JOURNAL_UPDATE' and target_id=?",
+                Long.class, employee.id(), id));
+        Map<String, Object> row = failureRow(AuditAction.JOURNAL_UPDATE, id);
+        assertEquals("INTERNAL_ERROR", row.get("error_code"));
+        assertEquals(Boolean.FALSE, row.get("success"));
+        assertFalse(String.valueOf(row.get("error_reason")).contains("private database diagnosis"));
     }
 
     @Test void dailyExistingFailureUsesUpdateButMissingCreateKeepsNullTarget() {

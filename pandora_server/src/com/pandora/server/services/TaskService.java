@@ -400,7 +400,7 @@ public class TaskService {
             }
             if (task.getStatus() == TaskStatus.PENDING_REVIEW
                     || task.getStatus() == TaskStatus.REJECTED) {
-                throw ApiException.stateConflict("??????????????");
+                throw ApiException.stateConflict("待审核与已驳回的任务不能删除");
             }
             task.disable();
             repository.save(task);
