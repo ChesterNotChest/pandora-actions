@@ -73,3 +73,9 @@
 - 本地定向命令：`flutter test --no-pub -r expanded test/field/annotations test/api_field/annotation_api_test.dart test/field/home test/field/journal/field_journal_page_test.dart test/field/task_detail/task_detail_page_test.dart test/core/theme/app_theme_test.dart test/core/ui/design_language_coverage_test.dart` → 296 通过、0 失败（日志：`.cache/pr-review-20261023/reports/tag-targeted-flutter.log`）。
 - 初始远程 CI：`Regression` run [39786446084](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39786446084)（`e697052`）frontend job 成功；最终 head CI 以 PR 页面为准。
 - 限制：本轮未运行全量 Flutter，未做浅深主题、系统字号与读屏器真机验收；既有历史运行记录仅代表当时版本。
+
+## 2026-10-24 月视图纵向手势例外
+
+- 月视图正文纵向手势用于翻月，周与日视图横向手势用于翻周、翻日，同一控件不争同一方向。
+- 覆盖：`calendar_period_swipe_test.dart` 的月视图翻月与横向不翻月两条；`calendar_text_gesture_test.dart` 的月条纵向起手达到阈值仍翻月、短纵向与横向不翻月；`calendar_visual_test.dart` 的 1.3 字号 6 周月格内滚动仍可达。
+- 运行：`flutter test test/field/calendar` → 256 通过。

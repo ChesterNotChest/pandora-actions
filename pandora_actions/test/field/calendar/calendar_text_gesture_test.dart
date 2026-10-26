@@ -253,25 +253,25 @@ void main() {
           .first;
       final Rect textBefore = tester.getRect(title);
 
-      // 未达到 48 的短横拖：不翻页、文字不动。
+      // 未达到 48 的短纵向拖动：不翻页、文字不动。
       final TestGesture shortDrag = await tester.startGesture(
         Offset(barRect.left + 20, barRect.center.dy),
       );
-      await shortDrag.moveBy(const Offset(-20, 0));
+      await shortDrag.moveBy(const Offset(0, -20));
       await shortDrag.up();
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
       expect(tester.getRect(title), textBefore);
 
-      // 达到阈值的横拖：翻月，文字仍不在自身坐标系里移动。
-      await tester.drag(bar, const Offset(-70, 0));
+      // 达到阈值的纵向拖动：翻月，文字仍不在自身坐标系里移动。
+      await tester.drag(bar, const Offset(0, -70));
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsOneWidget);
 
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('calendarText_doesNotConsumePageHorizontalSwipe', (
+    testWidgets('calendarText_doesNotConsumePageSwipe', (
       WidgetTester tester,
     ) async {
       await pumpCalendarPage(
@@ -282,10 +282,10 @@ void main() {
       );
       final SemanticsHandle handle = tester.ensureSemantics();
 
-      // 月条上达到阈值 → 翻月。
+      // 月条上纵向达到阈值 → 翻月。
       await tester.drag(
         find.byKey(CalendarKeys.monthTaskBar('long', day)),
-        const Offset(-70, 0),
+        const Offset(0, -70),
       );
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsOneWidget);
@@ -327,7 +327,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('periodFlip_taskTextShortDrag_andVertical_doNotFlip', (
+    testWidgets('periodFlip_taskTextShortDrag_andCrossAxisDrag_doNotFlip', (
       WidgetTester tester,
     ) async {
       await pumpCalendarPage(
@@ -339,15 +339,15 @@ void main() {
       final Finder bar = find.byKey(CalendarKeys.monthTaskBar('long', day));
       final Rect rect = tester.getRect(bar);
 
-      // 短横拖。
+      // 短纵向拖动。
       final TestGesture shortDrag = await tester.startGesture(rect.center);
-      await shortDrag.moveBy(const Offset(-20, 0));
+      await shortDrag.moveBy(const Offset(0, -20));
       await shortDrag.up();
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
 
-      // 纵向下拉：只走刷新，不翻页。
-      await tester.drag(bar, const Offset(0, 160));
+      // 横向拖动：月视图不再用左右滑动翻月。
+      await tester.drag(bar, const Offset(160, 0));
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
       expect(find.byType(OverflowText), findsNothing);
