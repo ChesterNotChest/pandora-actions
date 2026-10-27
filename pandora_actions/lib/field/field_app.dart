@@ -10,6 +10,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/api/field_backend_dependencies.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
+import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_branch_visibility.dart';
@@ -283,6 +284,22 @@ class _FieldAppState extends State<FieldApp> {
           builder: (BuildContext context, GoRouterState state) => _page(
             FieldRoutes.journalDetailPath(state.pathParameters['id'] ?? ''),
           ),
+        ),
+        // 目标员工视图是根 Navigator 上的覆盖层，不是第六个底部入口；深链
+        // 没有人员查找摘要，页眉由页面显示中性「员工视图」。
+        GoRoute(
+          path: FieldRoutes.personCalendar,
+          builder: (BuildContext context, GoRouterState state) =>
+              FieldPersonCalendarPage(
+                personId: state.pathParameters['personId'] ?? '',
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(FieldRoutes.calendar);
+                  }
+                },
+              ),
         ),
 
         // ---- 五个顶层入口：每个栏一个独立 Navigator ----

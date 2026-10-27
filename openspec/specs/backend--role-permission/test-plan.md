@@ -16,20 +16,44 @@
 | 评论授权不授予高职位代删 | 本人评论 | 已覆盖 | [AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::commentsOnlyAuthorMayDeleteEvenForAdministratorsAndFounders | 管理员、创始人和普通可见用户均不能删除他人评论；作者重复删除成功。 |
 | 标签定义管理与目标标记分别授权 | 管理与选择分离 | 已覆盖 | [AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::definitionsAreFounderOnlyAndValidated<br>[AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java)::targetResponsesIncludeFreshOrderedTags | 非创始人（含管理员）定义管理 403；管理员创建者可为进行中任务增标签；历史/关闭任务写入 409。 |
 
-## 最近验证
+## Current Mapping
 
-- 时间：2026-10-22 +08:00；交付实现 `68d4f35`、`a07569b`、`88319b2`、`eb930f2`。
-- 主 spec SHA256：`f3b29461e38781c925d14a55086fbb1bcc0430f094f09536ac4e24a3e2e51298`。
-- 前端：`flutter test --no-pub --reporter expanded` → 2316 通过、0 失败、0 跳过；进程内清空 HTTP(S) 代理，`NO_PROXY=localhost,127.0.0.1,::1`。
-- 后端对应认证/权限：`mvnw.cmd -q -Dtest=AuthServiceTest,AuthControllerTest,PermissionEvaluatorTest test` → 23 通过、0 失败、0 跳过。仅对应本轮后端行；不代表数据库或外部模型全套通过。
-- 构建：`flutter build web --no-pub -t lib/main_admin.dart --base-href=/admins/` 成功；静态分析无问题。
-- 后端全套真实 MySQL：`mvnw.cmd test`，`PANDORA_MYSQL_TEST=true`、`AI_REAL_MODEL_TEST=false` → 778 项中 777 通过、0 失败/错误、1 外部模型人工验收跳过；隔离库与账号已清理。
-- 范围：本轮只更新上述变化场景；未受影响的既有条目与有效历史记录保留。完整验证及限制见 [verify.md](../../changes/refine-calendar-time-admin-scope/verify.md)。
+### Requirement: 资源后缀覆盖八类资源
 
-## 本分支增量验证（feat-tag-n-comment）
+#### Scenario: 后缀取值
 
-- 时间：2026-10-23（Asia/Shanghai）。
-- 主 spec SHA256：`5c610b4e124420ab11a7cfd2be2f28cf1ae341c7ee13350030dfefcd43cd89ea`。
-- 评论/标签授权实现未改动既有矩阵；对应测试 [AnnotationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java) 的断言映射已审阅，但 CI 未设置 `PANDORA_MYSQL_TEST=true`，run [39819113716](https://github.com/ChesterNotChest/pandora-actions/actions/runs/39819113716)（`3583196`）的 surefire 报告显示 `AnnotationMysqlTest` `tests=16, skipped=16`。最近运行状态为**未运行/跳过**。
-- CI backend job 成功不等于 `AnnotationMysqlTest` 执行；该 job 使用 `mysql:8.4` 服务，但条件变量未设置。
-- 本轮本地未启动隔离 MySQL，未运行这些条件测试；前文的既有验证记录保留为历史实施证据，不代表本分支新增场景。
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/PermissionMatrixSeedTest.java::parsesEightResourceSuffixes
+- Assertion scope: 八个后缀均可解析，audt 仅用于审计读取。
+
+#### Scenario: 既有后缀含义不变
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/PermissionMatrixSeedTest.java::existingResourceMeaningsUnchanged
+- Assertion scope: 原七类资源解析/种子不变。
+
+#### Scenario: 审计后缀可解析
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/PermissionMatrixSeedTest.java::auditSuffixParsesAndSeedsAdminOnly
+- Assertion scope: mng:view:audt 为管理员放行，其他四职位 stp。
+
+### Requirement: 操作审计资源只读且仅管理员可查看
+
+#### Scenario: 管理员读取审计
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::adminUsesMngViewAudt
+- Assertion scope: 管理员通过 mng:view:audt 读取；接口日期/分页约束仍执行。
+
+#### Scenario: 非管理员被拒
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::founderAndOtherRolesDeniedByAudt
+- Assertion scope: 创始、老总、队长、员工均 403，无行/总数。
+
+#### Scenario: 无审计写入口
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/AuditLogApiTest.java::audtHasNoWriteResource
+- Assertion scope: 只存在 view；无写端点，edit 缺省拦截。

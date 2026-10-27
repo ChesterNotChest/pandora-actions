@@ -278,7 +278,7 @@ class HomeJournalTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${AppDate.day(journal.businessDate)}的日志摘要',
-      hint: '打开日志全文（只读）',
+      hint: '打开日志全文；只有本人今天的日志可修改',
       child: Material(
         color: Colors.transparent,
         child: InkWell(

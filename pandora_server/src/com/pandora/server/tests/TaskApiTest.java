@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -279,7 +280,7 @@ class TaskApiTest {
         Instant start = Instant.parse("2026-09-30T16:00:00Z");
         Instant end = Instant.parse("2026-10-31T15:59:59Z");
         when(taskService.list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
-                eq(0), eq(20)))
+                isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
@@ -291,20 +292,35 @@ class TaskApiTest {
                 .andExpect(status().isOk());
 
         verify(taskService).list(eq(员工), any(), eq(" alpha "), eq(start), eq(end), eq(true),
-                eq(0), eq(20));
+                isNull(), eq(0), eq(20));
     }
 
     @Test
     @DisplayName("集合读取：不传 associatedOnly 时按 false 交给服务层")
     void listDefaultsAssociatedOnlyToFalse() throws Exception {
-        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), eq(0), eq(20)))
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20)))
                 .thenReturn(PageResult.of(List.of(), 0, 20, 0));
 
         mockMvc.perform(get("/api/tasks")
                         .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isOk());
 
-        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), eq(0), eq(20));
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20));
+    }
+
+    @Test
+    @DisplayName("旧调用不传目标人员时行为不变：目标参数为 null")
+    void existingListQueriesWithoutTargetRemainUnchanged() throws Exception {
+        when(taskService.list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20)))
+                .thenReturn(PageResult.of(List.of(), 0, 20, 0));
+
+        mockMvc.perform(get("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .param("associatedOnly", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        verify(taskService).list(eq(员工), any(), any(), any(), any(), eq(false), isNull(), eq(0), eq(20));
     }
 
     @Test

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../features/goal/goal_repository.dart';
 import '../features/goal_archive/goal_archive_repository.dart';
 import '../features/home/admin_home_repository.dart';
+import '../features/audit/audit_repository.dart';
 import '../features/organization/organization_repository.dart';
 import '../features/personnel/personnel_repository.dart';
 
@@ -18,6 +19,7 @@ class AdminPageDependencies {
     required this.personnel,
     required this.goals,
     required this.goalArchive,
+    required this.audit,
   });
 
   final AdminHomeRepository home;
@@ -25,9 +27,12 @@ class AdminPageDependencies {
   final AdminPersonnelRepository personnel;
   final AdminGoalRepository goals;
   final GoalArchiveRepository goalArchive;
+  final AdminAuditRepository audit;
 
   /// 释放由本对象拥有的运行时资源；测试替身默认无操作。
-  void dispose() {}
+  void dispose() {
+    audit.close();
+  }
 }
 
 /// 把真实端口注入管理端组件树。

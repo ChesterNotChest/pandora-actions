@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_date_math.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_day_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
 
 import '../people_entry_support.dart';
@@ -1294,6 +1296,56 @@ void main() {
       // 三级视图在同一页面内切换，不新增底部入口。
       expect(find.byType(NavigationBar), findsNothing);
 
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('selfMonthViewKeepsButterTodayAndNoJournalDecorator', (
+      WidgetTester tester,
+    ) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(),
+        recorder: RecordingPageActions(),
+      );
+
+      expect(find.byType(JournalDayMarker), findsNothing);
+      expect(
+        find.byKey(CalendarKeys.journalDay(defaultBusinessToday)),
+        findsNothing,
+      );
+      // 今天仍由 CalendarMonthView 的 butter 圆点承担；没有目标日志动作。
+      expect(
+        find.byKey(CalendarKeys.dayCell(defaultBusinessToday)),
+        findsOneWidget,
+      );
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('selfWeekViewRemainsReachable', (WidgetTester tester) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(),
+        recorder: RecordingPageActions(),
+      );
+      await tester.tap(find.byKey(CalendarKeys.dayCell(defaultBusinessToday)));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarWeekView), findsOneWidget);
+      await disposeCalendarPage(tester);
+    });
+
+    testWidgets('selfDayViewRemainsReachable', (WidgetTester tester) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(),
+        recorder: RecordingPageActions(),
+      );
+      await tester.tap(find.byKey(CalendarKeys.dayCell(defaultBusinessToday)));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(CalendarKeys.weekDayHeader(defaultBusinessToday)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarDayView), findsOneWidget);
       await disposeCalendarPage(tester);
     });
   });

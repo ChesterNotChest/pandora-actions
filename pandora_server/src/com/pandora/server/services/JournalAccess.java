@@ -24,9 +24,24 @@ public class JournalAccess {
                 permissions.criterion(actor.role(), operation, PermissionResource.jrnl),
                 PermissionEvaluator.ResourceFacts.ownedBy(owner));
     }
-    /** 正文与标签共用同一业务日期窗口：今天及之前两天。 */
-    public static boolean withinEditWindow(LocalDate date, LocalDate today) {
+    /**
+     * 日志正文、引用与普通标签的唯一写窗口：目标业务日就是当前业务日。
+     */
+    public static boolean isToday(LocalDate date, LocalDate today) {
+        return date != null && date.equals(today);
+    }
+    /**
+     * 补写窗口：缺少日志时允许创建 D、D-1、D-2；不授予 D-1/D-2 已有日志的编辑权。
+     */
+    public static boolean withinBackfillWindow(LocalDate date, LocalDate today) {
         return date != null && !date.isAfter(today) && !date.isBefore(today.minusDays(2));
+    }
+    /**
+     * 兼容旧调用名，语义已收紧为“仅今天可编辑”；新代码应使用 {@link #isToday}。
+     */
+    @Deprecated
+    public static boolean withinEditWindow(LocalDate date, LocalDate today) {
+        return isToday(date, today);
     }
     public JournalRepository.Scope scope(UserFact actor) {
         PermissionCriterion criterion = permissions.criterion(actor.role(), PermissionOperation.view, PermissionResource.jrnl);

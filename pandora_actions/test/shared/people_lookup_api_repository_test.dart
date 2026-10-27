@@ -5,6 +5,112 @@ import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.da
 import '../api_field/support.dart';
 
 void main() {
+  test('其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门', () async {
+    bool failDept2 = false;
+    final harness = FieldApiTestHarness((request) async {
+      switch (request.url.path) {
+        case '/api/departments':
+          return jsonResponse({
+            'items': [
+              {'deptId': 1, 'deptName': '研发部'},
+              {'deptId': 2, 'deptName': '市场部'},
+            ],
+            'last': true,
+          });
+        case '/api/users':
+          return jsonResponse({
+            'items': [
+              {
+                'userId': 1,
+                'realName': '管理员',
+                'username': 'admin',
+                'position': 'ADMIN',
+              },
+              {
+                'userId': 2,
+                'realName': '创始人',
+                'username': 'founder',
+                'position': 'FOUNDER',
+              },
+              {
+                'userId': 3,
+                'realName': '无部门人员',
+                'username': 'nodept',
+                'position': 'EMPLOYEE',
+              },
+              {
+                'userId': 4,
+                'realName': '研发成员',
+                'username': 'dev',
+                'position': 'EMPLOYEE',
+              },
+              {
+                'userId': 5,
+                'realName': '市场成员',
+                'username': 'market',
+                'position': 'EMPLOYEE',
+              },
+            ],
+            'last': true,
+          });
+        case '/api/user-departments':
+          final deptId = request.url.queryParameters['deptId'];
+          if (failDept2 && deptId == '2') {
+            return errorResponse(
+              500,
+              code: 'INTERNAL_ERROR',
+              message: '部门关系读取失败',
+            );
+          }
+          return jsonResponse(<Map<String, int>>[
+            if (deptId == '1') ...<Map<String, int>>[
+              {'userId': 1},
+              {'userId': 4},
+            ],
+            if (deptId == '2') {'userId': 5},
+          ]);
+        default:
+          fail('unexpected request: ${request.url}');
+      }
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = PeopleLookupApiRepository(
+      api.invoke,
+      currentUserId: () => api.currentUserId,
+    );
+    const PeopleLookupLocation other = PeopleLookupLocation(
+      level: PeopleLookupLevel.other,
+      id: 'other',
+      label: '其他人员',
+    );
+
+    final rows = await repo.load(
+      other,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(rows.map((row) => row.person!.id), <String>[
+      '1',
+      '2',
+      '3',
+    ], reason: '管理员/创始人即使已归属部门仍应在其他人员；无部门人员也应在；普通部门成员不应混入');
+
+    failDept2 = true;
+    repo.invalidate();
+    await expectLater(
+      repo.load(other, keyword: '', scope: PeopleLookupScope.directory),
+      throwsA(anything),
+      reason: '部门关系读取失败必须报错，不能返回被误判为“无部门”的集合',
+    );
+    failDept2 = false;
+    final retry = await repo.load(
+      other,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(retry.map((row) => row.person!.id), <String>['1', '2', '3']);
+  });
   test('真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重', () async {
     final harness = FieldApiTestHarness((request) async {
       switch (request.url.path) {

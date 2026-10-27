@@ -14,7 +14,7 @@ import 'journal_task_ref.dart';
 ///
 /// 实现方（后续适配器）必须遵守：
 /// * 每人每天至多一条：`saveTodayJournal` 对当天已有记录做**更新**，不新建第二条；
-/// * 近三天已有日志改写通过 [JournalRewriteRepository] 按标识提交；
+/// * 只有今天已有日志通过 [JournalRewriteRepository] 按标识提交；历史只读；
 /// * 业务日期以东八区服务端判据为准，客户端日期不作为写入判据；
 /// * 原文保存成功后报告生成失败，必须通过 [JournalSaveResult.reportState] 返回，
 ///   不得抛异常，也不得把保存结果改成失败；原文保存失败才抛 [JournalFailure]。
@@ -52,9 +52,13 @@ abstract interface class JournalRepository {
 
   /// 保存当天日志：今天没有则新建、已有则更新同一条。
   ///
-  /// 非当前业务日期的写入必须被服务端拒绝，实现方映射为
-  /// [JournalFailureKind.dayChanged]。
-  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft);
+  /// [initialTagIds] 只在本次确为创建时由页面传入；更新时必须省略，服务端
+  /// 对已存在日志收到非空初始标签返回冲突。非当前业务日期的写入必须被服务端
+  /// 拒绝，实现方映射为 [JournalFailureKind.dayChanged]。
+  Future<JournalSaveResult> saveTodayJournal(
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  });
 
   /// 可引用的本人任务：本人有效关联且可查看（分页）。
   ///
@@ -128,8 +132,10 @@ class UnavailableJournalRepository implements JournalRepository {
   );
 
   @override
-  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) =>
-      Future<JournalSaveResult>.error(journalBackendUnavailable);
+  Future<JournalSaveResult> saveTodayJournal(
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  }) => Future<JournalSaveResult>.error(journalBackendUnavailable);
 
   @override
   Future<JournalPage<JournalTaskRef>> listReferenceableTasks({
@@ -143,16 +149,27 @@ abstract interface class JournalRewriteRepository {
   Future<JournalSaveResult> rewriteJournal(String id, JournalDraft draft);
 }
 
-/// 近三天日志按指定业务日期读取与保存。
+/// 按指定业务日期读取与保存（今天编辑与 D-1/D-2 补写共用）。
 abstract interface class JournalDateRepository {
   Future<JournalEntry?> loadJournalForDate(DateTime date);
   Future<JournalSaveResult> saveJournalForDate(
     DateTime date,
-    JournalDraft draft,
-  );
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  });
 }
 
 /// 本人日志月历的集合读取；只返回已保存的日志摘要。
 abstract interface class JournalMonthRepository {
   Future<List<JournalSummary>> loadJournalMonth(DateTime month);
+}
+
+/// 目标人员日志月历读取；`creatorId` 必须是服务端授权的目标人员。
+///
+/// 实现方不得回退读取本人日志。权限拒绝原样传递，由页面做整页无权限处理。
+abstract interface class JournalMonthForPersonRepository {
+  Future<List<JournalSummary>> loadJournalMonthForPerson(
+    DateTime month,
+    String creatorId,
+  );
 }

@@ -254,6 +254,36 @@ class CalendarController extends ChangeNotifier {
 
   // ---- 层级导航 ---------------------------------------------------------
 
+  /// 目标人员详情：把同一 selectedDay 直接落到指定视图，不经过层级栈。
+  ///
+  /// 月/周/日切换只换视图，不改变 selectedDay；正常本人页面沿用原有
+  /// [openMonth]/[openWeekFor]/[openDay] 路径。
+  void showTargetWindow({
+    required CalendarLevel level,
+    required DateTime selectedDay,
+  }) {
+    if (_disposed) return;
+    final DateTime value = CalendarDateMath.dateOnly(selectedDay);
+    _selectedDay = value;
+    _visibleMonth = CalendarDateMath.startOfMonth(value);
+    _weekStart = CalendarDateMath.startOfWeek(value);
+    _level = level;
+    _notify();
+    unawaited(ensureLoaded());
+  }
+
+  /// 目标详情选择某日但不切换视图；日视图会同时读取该日。
+  void selectDay(DateTime day) {
+    if (_disposed) return;
+    final DateTime value = CalendarDateMath.dateOnly(day);
+    if (CalendarDateMath.isSameDay(value, _selectedDay)) return;
+    _selectedDay = value;
+    _notify();
+    if (_level == CalendarLevel.day) {
+      unawaited(ensureLoaded());
+    }
+  }
+
   /// 回到月视图（不改变显示月份，也不改变所选日期）。
   void openMonth() {
     if (_level == CalendarLevel.month) return;

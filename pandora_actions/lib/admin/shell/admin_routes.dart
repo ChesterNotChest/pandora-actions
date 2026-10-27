@@ -26,6 +26,9 @@ class AdminRoutes {
 
   static const String system = '/system';
 
+  /// 管理端系统日志（只读操作审计）。
+  static const String audit = '/audit';
+
   /// 部署前缀（仅供文档与测试断言，应用内路径不带它）。
   static const String deploymentBaseHref = '/admins/';
 
@@ -40,6 +43,7 @@ class AdminRoutes {
     goals,
     goalArchive,
     system,
+    audit,
   ];
 
   /// 归档目标页的父路径（导航高亮与上下文归属）。
@@ -58,6 +62,7 @@ class AdminRoutes {
     goals: 'frontend--admin-goal',
     goalArchive: 'frontend--admin-goal-archive',
     system: 'frontend--admin-system',
+    audit: 'frontend--admin-operation-audit',
   };
 
   /// 是否为工作区路径（含归档子路由）。

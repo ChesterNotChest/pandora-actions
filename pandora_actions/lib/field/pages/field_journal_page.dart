@@ -13,6 +13,7 @@ import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_day.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft_store.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.dart';
 import 'package:pandora_actions/field/features/journal/journal_draft_scope.dart';
@@ -21,8 +22,11 @@ import 'package:pandora_actions/field/features/journal/journal_repository_scope.
 import 'package:pandora_actions/field/features/journal/state/journal_editor_controller.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_date_bar.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_editor_card.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_initial_tags_section.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_layout.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_read_widgets.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_reference_section.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_status_banner.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_task_picker_page.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
@@ -37,6 +41,7 @@ class FieldJournalPage extends StatelessWidget {
     this.businessTime,
     this.draftStore,
     this.businessDate,
+    this.annotationRepository,
   });
   final JournalRepository? repository;
   final JournalNavigator? navigator;
@@ -44,6 +49,9 @@ class FieldJournalPage extends StatelessWidget {
   final BusinessTime? businessTime;
   final JournalDraftStore? draftStore;
   final DateTime? businessDate;
+
+  /// 初始标签目录读取端口；省略时从运行时数据源解析。
+  final AnnotationRepository? annotationRepository;
 
   Widget _editor(BuildContext context, DateTime date) => JournalEditorPage(
     repository: repository,
@@ -53,6 +61,7 @@ class FieldJournalPage extends StatelessWidget {
         businessTime ?? FieldPageDependencies.of(context).businessTime,
     draftStore: draftStore,
     businessDate: date,
+    annotationRepository: annotationRepository,
   );
 
   @override
@@ -79,6 +88,7 @@ class JournalEditorPage extends StatefulWidget {
     this.businessTime,
     this.draftStore,
     this.businessDate,
+    this.annotationRepository,
   });
 
   /// 日志读写数据端口（与历史列表、只读全文共享同一实例）。
@@ -97,6 +107,9 @@ class JournalEditorPage extends StatefulWidget {
   /// 使未保存草稿能在页面被路由销毁重建后恢复（SPEC：从历史列表返回保留草稿）。
   final JournalDraftStore? draftStore;
   final DateTime? businessDate;
+
+  /// 初始标签目录读取端口；省略时从运行时数据源解析。
+  final AnnotationRepository? annotationRepository;
 
   @override
   State<JournalEditorPage> createState() => _JournalEditorPageState();
@@ -211,6 +224,7 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
     JournalEditorController editor,
     BoxConstraints constraints,
   ) {
+    if (editor.isReadOnly) return _buildReadOnlyBody(context, editor);
     final double available =
         constraints.maxHeight.isFinite && constraints.maxHeight > 0
         ? constraints.maxHeight
@@ -249,17 +263,88 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
                 refreshToken: editor.existingEntry,
                 type: AnnotationTarget.journal,
                 targetId: id,
+                repository: _annotationRepository(context),
+                allowEditing: !editor.isReadOnly && editor.openedAsToday,
               ),
               CommentSection(
                 key: ValueKey('editor-journal-comments-$id'),
                 refreshToken: editor.existingEntry,
                 type: AnnotationTarget.journal,
                 targetId: id,
+                repository: _annotationRepository(context),
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  AnnotationRepository? _annotationRepository(BuildContext context) =>
+      widget.annotationRepository ??
+      FieldPageDependencies.of(context).dataSources?.annotationRepository;
+
+  /// 历史已有（含刚刚补写成功）日志的只读全文。
+  ///
+  /// 不渲染编辑卡、保存/取消、引用选择、初始标签选择或普通标签增删入口；
+  /// 评论仍按查看资格独立开放，标签由服务端返回既有关系，只读展示。
+  Widget _buildReadOnlyBody(
+    BuildContext context,
+    JournalEditorController editor,
+  ) {
+    final JournalEntry entry = editor.existingEntry!;
+    return ListView(
+      key: const Key('journal-readonly-body'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.fieldPage,
+        AppSpace.xs,
+        AppSpace.fieldPage,
+        AppSpace.md,
+      ),
+      children: <Widget>[
+        if (editor.statusMessage != null) ...<Widget>[
+          JournalStatusBanner(
+            message: editor.statusMessage!,
+            tone: editor.lastSubmitStatus == JournalSubmitStatus.saved
+                ? JournalBannerTone.success
+                : JournalBannerTone.info,
+          ),
+          const SizedBox(height: AppSpace.xs),
+        ],
+        JournalReadBodyCard(body: entry.body),
+        if (int.tryParse(entry.id) case final int id) ...<Widget>[
+          TargetTagSection(
+            key: ValueKey('editor-journal-tags-$id'),
+            refreshToken: entry,
+            type: AnnotationTarget.journal,
+            targetId: id,
+            repository: _annotationRepository(context),
+            allowEditing: false,
+          ),
+          CommentSection(
+            key: ValueKey('editor-journal-comments-$id'),
+            refreshToken: entry,
+            type: AnnotationTarget.journal,
+            targetId: id,
+            repository: _annotationRepository(context),
+          ),
+        ],
+        if (entry.references.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpace.md),
+          const PaperSectionTitle('引用任务'),
+          ...entry.references.map(
+            (JournalTaskRef reference) => JournalReadReferenceRow(
+              reference: reference,
+              onOpenTask: () =>
+                  _navigator.openTaskDetail(context, reference.taskId),
+            ),
+          ),
+        ],
+        if (entry.hasReportFailure) ...<Widget>[
+          const SizedBox(height: AppSpace.md),
+          JournalReadReportBanner(entry: entry),
+        ],
+      ],
     );
   }
 
@@ -288,9 +373,10 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
             height: cardExtent,
             child: JournalEditorCard(
               controller: editor,
-              onLoadToday: widget.businessDate == null
+              onLoadToday: editor.openedAsToday
                   ? () => _confirmLoadToday(context, editor)
                   : null,
+              onSave: () => _saveWithBackfillConfirmation(context, editor),
             ),
           ),
           const SizedBox(height: AppSpace.md),
@@ -313,6 +399,13 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
                   _navigator.openTaskDetail(context, taskId),
               onPick: () => _pickReferences(context, editor),
             ),
+          if (editor.canChooseInitialTags) ...<Widget>[
+            const SizedBox(height: AppSpace.md),
+            JournalInitialTagsSection(
+              controller: editor,
+              repository: _annotationRepository(context),
+            ),
+          ],
         ],
       ),
     );
@@ -344,6 +437,27 @@ class _JournalEditorPageState extends State<JournalEditorPage> {
     );
     if (selection == null) return;
     editor.setReferences(selection);
+  }
+
+  /// 历史缺失日期提交前必须明确确认“补写成功后不可再编辑”。
+  ///
+  /// 取消不写入，草稿与入口保持原样；今天编辑/已有更新不需要此确认。
+  Future<void> _saveWithBackfillConfirmation(
+    BuildContext context,
+    JournalEditorController editor,
+  ) async {
+    if (editor.isBackfill && editor.canBackfill) {
+      final bool confirmed = await showPaperConfirmDialog(
+        context,
+        title: '确认补写历史日志？',
+        message: '补写成功后，这篇日志将不可再编辑。',
+        confirmLabel: '确认补写',
+      );
+      if (!confirmed || !mounted) return;
+      await editor.submit(backfillConfirmed: true);
+      return;
+    }
+    await editor.submit();
   }
 
   /// 跨业务日界后的恢复：确认后按今天重新读取（旧的未保存内容无法保存）。

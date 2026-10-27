@@ -254,7 +254,7 @@ class DepartmentServiceTest {
         long leaderId = 61L;
         givenUserFact(leaderId, Role.DEPARTMENT_HEAD);
         when(departmentRepository.save(any(Department.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> OrganizationFixtures.savedDepartment(invocation.getArgument(0), 8));
 
         DepartmentDetail detail = departmentService.createDepartment(
                 new CreateDepartmentRequest("研发部", leaderId));
@@ -269,7 +269,7 @@ class DepartmentServiceTest {
         givenOperator(Role.ADMIN);
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         when(departmentRepository.save(any(Department.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> OrganizationFixtures.savedDepartment(invocation.getArgument(0), 8));
 
         DepartmentDetail detail = departmentService.createDepartment(
                 new CreateDepartmentRequest("研发部", null));
@@ -498,7 +498,7 @@ class DepartmentServiceTest {
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.dept, "mng:edit:dept");
         givenUserFact(55L, Role.DEPARTMENT_HEAD);
         when(departmentRepository.save(any(Department.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> OrganizationFixtures.savedDepartment(invocation.getArgument(0), 8));
 
         departmentService.createDepartment(new CreateDepartmentRequest("研发部", 55L));
 

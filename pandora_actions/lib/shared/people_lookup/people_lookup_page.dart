@@ -14,12 +14,17 @@ Future<void> openPeopleLookup(
   required PeopleLookupRepository repository,
   PeopleLookupScope scope = PeopleLookupScope.directory,
   AuthSessionController? sessionController,
+  ValueChanged<LookupPerson>? onPersonTap,
 }) => Navigator.of(context, rootNavigator: true).push<void>(
   MaterialPageRoute(
     builder: (_) => _PeopleSessionBoundary(
       controller: sessionController,
       repository: repository,
-      child: PeopleLookupPage(repository: repository, scope: scope),
+      child: PeopleLookupPage(
+        repository: repository,
+        scope: scope,
+        onPersonTap: onPersonTap,
+      ),
     ),
   ),
 );
@@ -29,9 +34,16 @@ class PeopleLookupPage extends StatefulWidget {
     super.key,
     required this.repository,
     this.scope = PeopleLookupScope.directory,
+    this.onPersonTap,
   });
   final PeopleLookupRepository repository;
   final PeopleLookupScope scope;
+
+  /// 可选的人员点击回调；只在人员行触发，只传最小 [LookupPerson]。
+  ///
+  /// 未提供时人员行保持只读：没有 onTap、选中态或占位提示，也不产生虚假的
+  /// 可点击无障碍文案。回调不是授权范围，目标数据仍由服务端判定。
+  final ValueChanged<LookupPerson>? onPersonTap;
   @override
   State<PeopleLookupPage> createState() => _PeopleLookupPageState();
 }
@@ -278,9 +290,11 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                         trailing: row.destination == null
                             ? null
                             : const PaperIcon(PaperGlyph.chevronRight),
-                        onTap: row.destination == null
-                            ? null
-                            : () => _go(row.destination!),
+                        onTap: row.destination != null
+                            ? () => _go(row.destination!)
+                            : row.person != null && widget.onPersonTap != null
+                            ? () => widget.onPersonTap!(row.person!)
+                            : null,
                       ),
                     ),
                     Divider(height: 1, color: colors.hairline),

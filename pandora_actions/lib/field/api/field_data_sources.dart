@@ -14,6 +14,8 @@ import '../features/home/pending_review_probe.dart';
 import '../features/journal/api/journal_api_repository.dart';
 import '../features/journal/domain/journal_repository.dart';
 import '../features/personal_top_tasks/api/personal_top_tasks_api_repository.dart';
+import '../features/person_calendar/api/person_calendar_overview_api_repository.dart';
+import '../features/person_calendar/person_calendar_overview.dart';
 import '../features/personal_top_tasks/personal_top_tasks_repository.dart';
 import '../features/profile/api/profile_api_repository.dart';
 import '../features/profile/profile_repository.dart';
@@ -35,7 +37,10 @@ class FieldDataSources {
     required this.homeRepository,
     this.taskOverviewRepository,
     required this.calendarRepository,
+    this.personCalendarRepository,
     required this.journalRepository,
+    this.personJournalMonthRepository,
+    this.personCalendarOverviewRepository,
     required this.personalTopTasksRepository,
     required this.taskDetailRepository,
     required this.assigneeDirectory,
@@ -49,7 +54,18 @@ class FieldDataSources {
   final TaskOverviewRepository? taskOverviewRepository;
   final FieldHomeRepository homeRepository;
   final FieldCalendarRepository calendarRepository;
+
+  /// 目标员工的任务读取：按人员 id 构造，强制带 `associatedUserId`。
+  final FieldCalendarRepository Function(String personId)?
+  personCalendarRepository;
+
   final JournalRepository journalRepository;
+
+  /// 目标员工的日志月历读取；仅为同一真实日志适配器的目标月份能力。
+  final JournalMonthForPersonRepository? personJournalMonthRepository;
+
+  /// 目标员工月概览（姓名/电话/邮箱与 completed/executable/applicable）。
+  final PersonCalendarOverviewRepository? personCalendarOverviewRepository;
   final PersonalTopTasksRepository personalTopTasksRepository;
   final TaskDetailRepository taskDetailRepository;
   final TaskAssigneeDirectory assigneeDirectory;
@@ -73,6 +89,11 @@ class FieldDataSources {
       api,
       time: businessTime,
     );
+    final JournalApiRepository journal = JournalApiRepository(
+      api,
+      clock: now,
+      time: businessTime,
+    );
     return FieldDataSources(
       taskOverviewRepository: TaskOverviewApiRepository(api, businessTime),
       homeRepository: HomeApiRepository(
@@ -80,9 +101,15 @@ class FieldDataSources {
         clock: FieldHomeClock.withTime(businessTime),
       ),
       calendarRepository: CalendarApiRepository(api, time: businessTime),
-      journalRepository: JournalApiRepository(
+      personCalendarRepository: (String personId) => CalendarApiRepository(
         api,
-        clock: now,
+        time: businessTime,
+        personScopeId: personId,
+      ),
+      journalRepository: journal,
+      personJournalMonthRepository: journal,
+      personCalendarOverviewRepository: PersonCalendarOverviewApiRepository(
+        api,
         time: businessTime,
       ),
       personalTopTasksRepository: PersonalTopTasksApiRepository(api),

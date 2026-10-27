@@ -5,6 +5,9 @@ import com.pandora.server.repositories.UserDepartmentRepository;
 import com.pandora.server.requests.CreateUserDepartmentRequest;
 import com.pandora.server.requests.UserDepartmentEntry;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.AuditRelatedType;
+import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -14,6 +17,7 @@ import com.pandora.server.schema.UserDepartment;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +55,10 @@ public class UserDepartmentService {
 
     private final UserLifecycleLockPort userLifecycleLock;
 
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public UserDepartmentService(UserDepartmentRepository userDepartmentRepository,
                                  DepartmentService departmentService,
                                  TeamMemberFacts teamMemberFacts,
@@ -58,6 +66,19 @@ public class UserDepartmentService {
                                  PermissionService permissions,
                                  CurrentOperatorProvider currentOperatorProvider,
                                  UserLifecycleLockPort userLifecycleLock) {
+        this(userDepartmentRepository, departmentService, teamMemberFacts, userFacts, permissions,
+                currentOperatorProvider, userLifecycleLock, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public UserDepartmentService(UserDepartmentRepository userDepartmentRepository,
+                                 DepartmentService departmentService,
+                                 TeamMemberFacts teamMemberFacts,
+                                 UserFacts userFacts,
+                                 PermissionService permissions,
+                                 CurrentOperatorProvider currentOperatorProvider,
+                                 UserLifecycleLockPort userLifecycleLock,
+                                 AdminAuditRecorder audit) {
         this.userDepartmentRepository = userDepartmentRepository;
         this.departmentService = departmentService;
         this.teamMemberFacts = teamMemberFacts;
@@ -65,6 +86,7 @@ public class UserDepartmentService {
         this.permissions = permissions;
         this.currentOperatorProvider = currentOperatorProvider;
         this.userLifecycleLock = userLifecycleLock;
+        this.audit = audit;
     }
 
     /**
@@ -105,21 +127,38 @@ public class UserDepartmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserDepartmentEntry add(CreateUserDepartmentRequest request) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        requireBothEnds(request.userId(), request.deptId());
-        boolean unconditional = requireDepartmentEditBase(actor);
-        // 字段与基准授权已完成；先锁目标用户，再锁部门，与离职/职位更新串行。
-        userLifecycleLock.lock(request.userId());
-        Department department = lockDepartmentForWrite(request.deptId(), unconditional);
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
-                ownedBy(department.getLeaderId()));
-        // 用户锁之后才读取职位/状态，取得的是当前事实而非锁前快照。
-        UserFact target = userFacts.findUserFact(request.userId())
-                .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的用户不存在"));
-        if (!OrganizationPositionLimits.allowsDepartmentMember(target.role())) {
-            throw BusinessException.invalid("userId", "目标用户职位高于部门层级");
+        AuditTargetType failureType = AuditTargetType.DEPARTMENT;
+        AuditEvent failure = request.deptId() == null || request.userId() == null
+                ? AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_ADD,
+                        failureType, request.deptId() == null ? null : request.deptId().longValue(),
+                        null, null, AuditDetails.empty())
+                : AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_ADD,
+                        failureType, request.deptId().longValue(),
+                        AuditRelatedType.USER, request.userId(), AuditDetails.empty());
+        try {
+            requireBothEnds(request.userId(), request.deptId());
+            boolean unconditional = requireDepartmentEditBase(actor);
+            // 字段与基准授权已完成；先锁目标用户，再锁部门，与离职/职位更新串行。
+            userLifecycleLock.lock(request.userId());
+            Department department = lockDepartmentForWrite(request.deptId(), unconditional);
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                    ownedBy(department.getLeaderId()));
+            // 用户锁之后才读取职位/状态，取得的是当前事实而非锁前快照。
+            UserFact target = userFacts.findUserFact(request.userId())
+                    .orElseThrow(() -> new BusinessException("NOT_FOUND", 404, "指定的用户不存在"));
+            if (!OrganizationPositionLimits.allowsDepartmentMember(target.role())) {
+                throw BusinessException.invalid("userId", "目标用户职位高于部门层级");
+            }
+            userDepartmentRepository.upsertEnabled(request.userId(), request.deptId());
+            audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_ADD,
+                    request.deptId().longValue(),
+                    AuditRelatedType.USER, request.userId(),
+                    AuditDetails.of("name", department.getDeptName()));
+            return new UserDepartmentEntry(request.userId(), request.deptId());
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        userDepartmentRepository.upsertEnabled(request.userId(), request.deptId());
-        return new UserDepartmentEntry(request.userId(), request.deptId());
     }
 
     /**
@@ -131,25 +170,43 @@ public class UserDepartmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void remove(Long userId, Integer deptId) {
         UserFact actor = currentOperatorProvider.currentOperator();
-        requireBothEnds(userId, deptId);
-        boolean unconditional = requireDepartmentEditBase(actor);
-        Department department = lockDepartmentForWrite(deptId, unconditional);
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
-                ownedBy(department.getLeaderId()));
-        if (!userFacts.exists(userId)) {
-            throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
+        AuditEvent failure = userId == null || deptId == null
+                ? AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
+                        AuditTargetType.DEPARTMENT, deptId == null ? null : deptId.longValue(),
+                        null, null, AuditDetails.empty())
+                : AuditEvent.failure(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
+                        AuditTargetType.DEPARTMENT, deptId.longValue(),
+                        AuditRelatedType.USER, userId, AuditDetails.empty());
+        try {
+            requireBothEnds(userId, deptId);
+            boolean unconditional = requireDepartmentEditBase(actor);
+            Department department = lockDepartmentForWrite(deptId, unconditional);
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.dept,
+                    ownedBy(department.getLeaderId()));
+            if (!userFacts.exists(userId)) {
+                throw new BusinessException("NOT_FOUND", 404, "指定的用户不存在");
+            }
+            if (teamMemberFacts.lockInvolvementInDepartmentTeams(userId, deptId)) {
+                throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
+                        Map.of("deptId", "移除该归属会破坏团队归属一致性"));
+            }
+            Optional<UserDepartment> existing = userDepartmentRepository.findByUserIdAndDeptId(userId, deptId);
+            if (existing.isEmpty() || existing.get().getStatus() == RecordStatus.DISABLED) {
+                audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
+                        deptId.longValue(), AuditRelatedType.USER, userId,
+                        AuditDetails.of("name", department.getDeptName()));
+                return;
+            }
+            UserDepartment relation = existing.get();
+            relation.setStatus(RecordStatus.DISABLED);
+            userDepartmentRepository.save(relation);
+            audit.record(actor.id(), AuditAction.DEPARTMENT_MEMBER_REMOVE,
+                    deptId.longValue(), AuditRelatedType.USER, userId,
+                    AuditDetails.of("name", department.getDeptName()));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        if (teamMemberFacts.lockInvolvementInDepartmentTeams(userId, deptId)) {
-            throw new BusinessException("VALIDATION_FAILED", 400, "请求参数校验失败",
-                    Map.of("deptId", "移除该归属会破坏团队归属一致性"));
-        }
-        Optional<UserDepartment> existing = userDepartmentRepository.findByUserIdAndDeptId(userId, deptId);
-        if (existing.isEmpty() || existing.get().getStatus() == RecordStatus.DISABLED) {
-            return;
-        }
-        UserDepartment relation = existing.get();
-        relation.setStatus(RecordStatus.DISABLED);
-        userDepartmentRepository.save(relation);
     }
 
     /**

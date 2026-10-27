@@ -3,6 +3,7 @@ package com.pandora.server.services;
 import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
@@ -11,7 +12,19 @@ import java.util.*;
 public class TagService {
     private final TagRepository tags;
     private final TargetAccess targets;
-    public TagService(TagRepository tags, TargetAccess targets) { this.tags = tags; this.targets = targets; }
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
+    public TagService(TagRepository tags, TargetAccess targets) {
+        this(tags, targets, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public TagService(TagRepository tags, TargetAccess targets, AdminAuditRecorder audit) {
+        this.tags = tags; this.targets = targets; this.audit = audit;
+    }
+
     @Transactional(readOnly = true)
     public PageResult<TagView> page(int page, int size) {
         CommentService.pagination(page, size);
@@ -19,50 +32,114 @@ public class TagService {
         return new PageResult<>(offset >= count ? List.of() : tags.page(Math.toIntExact(offset), size),
                 page, size, count, offset + size >= count);
     }
+
     @Transactional
     public TagView create(PermissionEvaluator.UserFact actor, TagWrite request) {
-        founder(actor); TagWrite clean = validate(request);
-        try { return TagView.of(tags.save(new Tag(clean.content(), clean.colorTagHex()))); }
-        catch (org.springframework.dao.DataIntegrityViolationException failure) { throw duplicate(failure); }
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_CREATE, null,
+                AuditDetails.of("name", request == null ? null : request.content()));
+        try {
+            founder(actor); TagWrite clean = validate(request);
+            TagView created;
+            try {
+                created = TagView.of(tags.save(new Tag(clean.content(), clean.colorTagHex())));
+            } catch (org.springframework.dao.DataIntegrityViolationException failureEx) {
+                throw duplicate(failureEx);
+            }
+            // 审计不在唯一键捕获范围内：审计失败必须冒泡并回滚业务，不能被误映射成标签重名。
+            audit.record(actor.id(), AuditAction.TAG_CREATE, created.tagId(),
+                    AuditDetails.of("name", clean.content()).add("color", clean.colorTagHex()));
+            return created;
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
+
     @Transactional
     public TagView edit(PermissionEvaluator.UserFact actor, long id, TagWrite request) {
-        founder(actor); TagWrite clean = validate(request);
-        Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
-        tag.edit(clean.content(), clean.colorTagHex());
-        try { tags.flush(); }
-        catch (org.springframework.dao.DataIntegrityViolationException failure) { throw duplicate(failure); }
-        return TagView.of(tag);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_UPDATE, id,
+                AuditDetails.of("name", request == null ? null : request.content()));
+        try {
+            founder(actor); TagWrite clean = validate(request);
+            Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
+            tag.edit(clean.content(), clean.colorTagHex());
+            try { tags.flush(); }
+            catch (org.springframework.dao.DataIntegrityViolationException failureEx) {
+                throw duplicate(failureEx);
+            }
+            audit.record(actor.id(), AuditAction.TAG_UPDATE, id,
+                    AuditDetails.of("name", clean.content()).add("color", clean.colorTagHex()));
+            return TagView.of(tag);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
+
     @Transactional
     public void delete(PermissionEvaluator.UserFact actor, long id) {
-        founder(actor); Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
-        tag.disable(); tags.disableRelations(id);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.TAG_DISABLE, id,
+                AuditDetails.of("status", "DISABLED"));
+        try {
+            founder(actor); Tag tag = tags.lock(id).orElseThrow(BusinessException::notFound);
+            tag.disable(); tags.disableRelations(id);
+            audit.record(actor.id(), AuditAction.TAG_DISABLE, id,
+                    AuditDetails.of("name", tag.getContent()));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
+
     @Transactional(readOnly = true)
     public boolean editable(PermissionEvaluator.UserFact actor, TargetType type, long id) {
         targets.require(actor, type, id, false, false);
         return targets.canEdit(actor, type, id);
     }
+
     @Transactional(readOnly = true)
     public List<TagView> selected(PermissionEvaluator.UserFact actor, TargetType type, long id) {
         targets.require(actor, type, id, false, false);
         return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
     }
+
     @Transactional
-    public List<TagView> mark(PermissionEvaluator.UserFact actor, TargetType type, long id, long tagId, boolean add) {
-        tags.lock(tagId).orElseThrow(BusinessException::notFound);
-        targets.require(actor, type, id, true, true);
-        List<TagTarget> relations = tags.lockRelations(type, id);
-        TagTarget existing = relations.stream().filter(r -> r.getTagId() == tagId).findFirst().orElse(null);
-        if (add && (existing == null || existing.isDisabled())) {
-            long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);
-            if (existing == null) tags.save(new TagTarget(tagId, type, id, order)); else existing.restore(order);
-        } else if (!add && existing != null) existing.disable();
-        // 跨业务日或权限变化时仍按目标修改资格拒绝，事务回滚标记变更。
-        targets.require(actor, type, id, true, false);
-        return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
+    public List<TagView> mark(PermissionEvaluator.UserFact actor, TargetType type, long id,
+                              long tagId, boolean add) {
+        AuditEvent failure = AuditEvent.failure(actor.id(),
+                add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE,
+                auditTarget(type), id, AuditRelatedType.TAG, tagId,
+                AuditDetails.empty());
+        try {
+            Tag tag = tags.lock(tagId).orElseThrow(BusinessException::notFound);
+            targets.require(actor, type, id, true, true);
+            List<TagTarget> relations = tags.lockRelations(type, id);
+            TagTarget existing = relations.stream().filter(r -> r.getTagId() == tagId).findFirst().orElse(null);
+            if (add && (existing == null || existing.isDisabled())) {
+                long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);
+                if (existing == null) tags.save(new TagTarget(tagId, type, id, order)); else existing.restore(order);
+            } else if (!add && existing != null) {
+                existing.disable();
+            }
+            // 跨业务日或权限变化时仍按目标修改资格拒绝，事务回滚标记变更。
+            targets.require(actor, type, id, true, false);
+            AuditAction action = add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE;
+            audit.record(actor.id(), action, auditTarget(type), id, AuditRelatedType.TAG, tagId,
+                    AuditDetails.of("tagName", tag.getContent()));
+            return tags.forTargets(type, List.of(id)).getOrDefault(id, List.of());
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
+
+    private static AuditTargetType auditTarget(TargetType type) {
+        return switch (type) {
+            case TASK -> AuditTargetType.TASK;
+            case JOURNAL -> AuditTargetType.JOURNAL;
+        };
+    }
+
     private static BusinessException duplicate(org.springframework.dao.DataIntegrityViolationException failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof java.sql.SQLException sql && sql.getErrorCode() == 1062
@@ -71,9 +148,11 @@ public class TagService {
         }
         throw failure;
     }
+
     private static void founder(PermissionEvaluator.UserFact actor) {
         if (actor.role() != Role.FOUNDER) throw BusinessException.forbidden();
     }
+
     private static TagWrite validate(TagWrite request) {
         String name = request.content() == null ? "" : request.content().strip();
         if (name.isBlank() || name.length() > 1000000) throw BusinessException.invalid("content", "标签名称须为 1 至 1000000 字符");

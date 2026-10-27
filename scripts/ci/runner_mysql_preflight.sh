@@ -73,6 +73,16 @@ port=$(query 'SELECT @@port')
 [ "$port" = "3306" ] || fail "expected port 3306, got: $port"
 current_user=$(query 'SELECT CURRENT_USER()')
 [[ "$current_user" == "$user"@* ]] || fail "connected as unexpected user: $current_user"
+
+# The backend concurrency tests read InnoDB lock metadata directly from
+# performance_schema.  Fail before the long suite instead of halfway through.
+if [ "$mode" = "backend" ]; then
+    for table in data_lock_waits data_locks; do
+        query "SELECT 1 FROM performance_schema.$table LIMIT 0" >/dev/null \
+            || fail "missing SELECT on performance_schema.$table"
+    done
+fi
+
 table_count=$(query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$database'")
 charset=$(query "SELECT DEFAULT_CHARACTER_SET_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$database'")
 
