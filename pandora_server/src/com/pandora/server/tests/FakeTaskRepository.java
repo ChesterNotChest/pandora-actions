@@ -144,7 +144,9 @@ final class FakeTaskRepository implements TaskRepository {
     @Override
     public Page<TaskListRow> findSummaryRowsWithPeopleFiltered(Collection<TaskStatus> statuses,
             TaskStatus firstStatus, String keyword, Collection<Long> searchUserIds,
-            Instant rangeStart, Instant rangeEnd, boolean unrestricted, Collection<Long> creatorIds,
+            Instant rangeStart, Instant rangeEnd,
+            Instant rangeDayStart, Instant rangeDayEndExclusive,
+            boolean unrestricted, Collection<Long> creatorIds,
             Collection<Long> associatedUserIds, boolean associatedOnly, Long actorId, Pageable pageable) {
         throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
     }
@@ -152,7 +154,9 @@ final class FakeTaskRepository implements TaskRepository {
     @Override
     public Page<TaskListRow> findSummaryRowsWithPeopleForTargetFiltered(Collection<TaskStatus> statuses,
             TaskStatus firstStatus, String keyword, Collection<Long> searchUserIds,
-            Instant rangeStart, Instant rangeEnd, boolean unrestricted, Collection<Long> creatorIds,
+            Instant rangeStart, Instant rangeEnd,
+            Instant rangeDayStart, Instant rangeDayEndExclusive,
+            boolean unrestricted, Collection<Long> creatorIds,
             Collection<Long> associatedUserIds, Long targetUserId, Pageable pageable) {
         throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
     }
@@ -163,6 +167,8 @@ final class FakeTaskRepository implements TaskRepository {
                                             String keyword,
                                             Instant rangeStart,
                                             Instant rangeEnd,
+                                            Instant rangeDayStart,
+                                            Instant rangeDayEndExclusive,
                                             boolean unrestricted,
                                             Collection<Long> creatorIds,
                                             Collection<Long> associatedUserIds,
@@ -192,6 +198,8 @@ final class FakeTaskRepository implements TaskRepository {
                                             String keyword,
                                             Instant rangeStart,
                                             Instant rangeEnd,
+                                            Instant rangeDayStart,
+                                            Instant rangeDayEndExclusive,
                                             boolean unrestricted,
                                             Collection<Long> creatorIds,
                                             Collection<Long> associatedUserIds,
@@ -387,11 +395,23 @@ final class FakeTaskRepository implements TaskRepository {
                 && task.getDetail().toLowerCase(java.util.Locale.ROOT).contains(needle));
     }
 
+    /**
+     * 模拟生产的 {@code ALL_DAY_RANGE_FILTER}：全天任务按业务日覆盖整天，
+     * 非全天任务用原始时刻做闭区间相交。
+     */
     private static boolean intersectsRange(Task task, Instant rangeStart, Instant rangeEnd) {
         if (rangeStart == null) {
             return true;
         }
-        return !task.getStartTime().isAfter(rangeEnd) && !task.getEndTime().isBefore(rangeStart);
+        Instant start = task.getStartTime();
+        Instant end = task.getEndTime();
+        if (task.isAllDay()) {
+            ZoneOffset zone = ZoneOffset.ofHours(8);
+            start = start.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant();
+            end = end.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
+                    .minusMillis(1);
+        }
+        return !start.isAfter(rangeEnd) && !end.isBefore(rangeStart);
     }
 
     /** 创建者一侧与关联人一侧取并集，与生产查询里的 OR 条件对应。 */
@@ -418,7 +438,8 @@ final class FakeTaskRepository implements TaskRepository {
     static Comparator<Task> orderWith(TaskStatus firstStatus) {
         return Comparator
                 .comparingInt((Task task) -> task.getStatus() == firstStatus ? 0 : 1)
-                .thenComparing(Task::getEndTime)
+                // 与 SQL 一致：按对外截止排序，全天任务用业务日末尾。
+                .thenComparing(Task::getEffectiveEndTime)
                 .thenComparing(Task::getCreatedTime, Comparator.reverseOrder())
                 .thenComparing(Task::getId);
     }

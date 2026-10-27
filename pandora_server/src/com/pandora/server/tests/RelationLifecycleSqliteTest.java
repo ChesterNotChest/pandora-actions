@@ -68,6 +68,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "name VARCHAR(200) NOT NULL, detail TEXT, creator_id BIGINT NOT NULL, "
                 + "start_time TIMESTAMP NOT NULL, end_time TIMESTAMP NOT NULL, "
                 + "completed_time TIMESTAMP, status VARCHAR(16) NOT NULL, "
+                + "all_day BOOLEAN NOT NULL DEFAULT 0, "
+                + "effective_end_time TIMESTAMP NOT NULL, "
                 + "created_time TIMESTAMP NOT NULL, disabled BOOLEAN NOT NULL DEFAULT 0)",
         "CREATE TABLE task_user ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT, task_id BIGINT NOT NULL, "

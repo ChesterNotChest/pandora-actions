@@ -37,7 +37,7 @@ class TaskRepositoryQueryContractTest {
         String order = TaskRepository.ORDER_BY;
 
         assertTrue(order.contains("t.status = :firstStatus"), "① 进行中先于已关闭");
-        assertTrue(order.contains("t.endTime ASC"), "② 结束时间近者先");
+        assertTrue(order.contains("t.effectiveEndTime ASC"), "② 结束时间近者先");
         assertTrue(order.contains("t.createdTime DESC"), "③ 创建时间新者先");
         assertTrue(order.contains("t.id ASC"), "④ id 兜底，使两次查询顺序一致");
         assertFalse(order.toLowerCase().contains("priority"), "排序不使用优先级");
@@ -63,7 +63,7 @@ class TaskRepositoryQueryContractTest {
             assertTrue(text.contains("tu.disabled = false"), "只认有效关联：" + text);
             assertTrue(text.contains("OR"), "两侧取并集：" + text);
         }
-        assertTrue(query.value().contains("t.endTime ASC"), "排序仍复用任务口径");
+        assertTrue(query.value().contains("t.effectiveEndTime ASC"), "排序仍复用任务口径");
         assertTrue(query.value().contains("t.createdTime DESC"), "排序仍复用任务口径");
         assertTrue(query.value().contains("t.id ASC"), "排序仍复用任务口径");
     }
@@ -88,7 +88,7 @@ class TaskRepositoryQueryContractTest {
         }
         assertTrue(query.value().contains("t.creatorId IN :creatorIds"), "保留创建者可见范围");
         assertTrue(query.value().contains("tu.userId IN :associatedUserIds"), "保留关联人可见范围");
-        assertTrue(query.value().contains("t.endTime ASC"), "保留既有排序");
+        assertTrue(query.value().contains("t.effectiveEndTime ASC"), "保留既有排序");
         assertTrue(query.value().contains("t.id ASC"), "保留 id 兜底");
     }
 
@@ -97,6 +97,7 @@ class TaskRepositoryQueryContractTest {
     void associatedOnlyFilterNarrowsVisibilityInSql() throws Exception {
         Method method = TaskRepository.class.getMethod("findSummaryRowsFiltered",
                 Collection.class, TaskStatus.class, String.class, Instant.class, Instant.class,
+                Instant.class, Instant.class,
                 boolean.class, Collection.class, Collection.class, boolean.class, Long.class,
                 Pageable.class);
         Query query = method.getAnnotation(Query.class);
@@ -110,8 +111,16 @@ class TaskRepositoryQueryContractTest {
             assertTrue(text.contains("t.creatorId IN :creatorIds"), "保留创建者可见范围：" + text);
             assertTrue(text.contains("tu.userId IN :associatedUserIds"), "保留关联人可见范围：" + text);
         }
-        assertTrue(query.value().contains("t.endTime ASC"), "保留既有排序");
+        assertTrue(query.value().contains("t.effectiveEndTime ASC"), "保留既有排序");
         assertTrue(query.value().contains("t.id ASC"), "保留 id 兜底");
+        for (String text : List.of(query.value(), query.countQuery())) {
+            assertTrue(text.contains("t.allDay = true AND t.startTime < :rangeDayEndExclusive"),
+                    "全天任务按业务日边界过滤：" + text);
+            assertTrue(text.contains("AND t.endTime >= :rangeDayStart"),
+                    "全天任务日界下端与 count 同一谓词：" + text);
+            assertTrue(text.contains("t.allDay = false AND t.startTime <= :rangeEnd"),
+                    "非全天任务仍按原时刻闭区间：" + text);
+        }
     }
 
     @Test

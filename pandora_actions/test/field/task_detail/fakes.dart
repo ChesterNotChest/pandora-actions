@@ -22,6 +22,7 @@ TaskDetailView buildView({
   TaskPerson? creator,
   List<TaskPerson>? assignees,
   TaskViewerRole viewerRole = TaskViewerRole.creator,
+  bool allDay = false,
 }) {
   return TaskDetailView(
     id: id,
@@ -39,6 +40,7 @@ TaskDetailView buildView({
           TaskPerson(id: 'u3', name: '王三'),
         ],
     viewerRole: viewerRole,
+    allDay: allDay,
   );
 }
 
@@ -136,6 +138,7 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
       assignees: partial ? view.assignees : draft.assignees,
       status: resubmitStatus,
       clearCompletedAt: true,
+      allDay: draft.allDay,
     );
     if (partial) throw failure;
     return view;
@@ -155,6 +158,7 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
       startAt: draft.startAt,
       deadline: draft.deadline,
       assignees: draft.assignees,
+      allDay: draft.allDay,
     );
     return view;
   }
@@ -174,6 +178,7 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
       startAt: draft.startAt,
       deadline: draft.deadline,
       assignees: partial ? view.assignees : draft.assignees,
+      allDay: draft.allDay,
     );
     if (partial) throw failure;
     return view;

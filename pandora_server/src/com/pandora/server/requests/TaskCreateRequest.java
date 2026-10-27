@@ -48,6 +48,21 @@ public record TaskCreateRequest(
                 description = "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒")
         OffsetDateTime endTime,
 
-        List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds
+        List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
+
+        @Schema(defaultValue = "false",
+                description = "是否全天任务；true 时前端不展示时分，读取按业务日覆盖整天。缺省为 false")
+        Boolean allDay
 ) {
+    /** 兼容不带全天标记的既有调用：缺省按非全天处理。 */
+    public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
+                             OffsetDateTime endTime,
+                             List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds) {
+        this(name, detail, startTime, endTime, assigneeUserIds, null);
+    }
+
+    /** 全天标记；{@code null} 视为非全天。 */
+    public boolean allDayOrDefault() {
+        return Boolean.TRUE.equals(allDay);
+    }
 }

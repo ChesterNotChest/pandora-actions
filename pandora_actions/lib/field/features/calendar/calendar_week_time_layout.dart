@@ -434,6 +434,11 @@ class CalendarWeekTimeLayout {
       ) {
         final DateTime dayStart = CalendarDateMath.addDays(start, dayIndex);
         final DateTime dayEnd = CalendarDateMath.addDays(dayStart, 1);
+        // 闭区间末日：后端把全天任务归整到 `23:59:59.999`，若仍要求覆盖到次日
+        // `00:00`，真实的全天任务会被判成「不足整日」而落入下方时间轴。
+        final DateTime dayEndInclusive = dayEnd.subtract(
+          const Duration(milliseconds: 1),
+        );
         final DateTime from = taskStart.isAfter(dayStart)
             ? taskStart
             : dayStart;
@@ -441,7 +446,8 @@ class CalendarWeekTimeLayout {
         if (!to.isAfter(from)) continue;
 
         // 完整覆盖自然日：只进入顶部固定全天区，不再进入下方时间轴。
-        final bool fullDay = !from.isAfter(dayStart) && !to.isBefore(dayEnd);
+        final bool fullDay =
+            !from.isAfter(dayStart) && !to.isBefore(dayEndInclusive);
         if (fullDay) {
           fullDays.add(dayIndex);
           continue;

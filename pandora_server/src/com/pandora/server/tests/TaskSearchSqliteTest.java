@@ -55,6 +55,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "start_time TIMESTAMP NOT NULL, end_time TIMESTAMP NOT NULL, "
                 + "completed_time TIMESTAMP, "
                 + "status VARCHAR(16) NOT NULL, "
+                + "all_day BOOLEAN NOT NULL DEFAULT 0, "
+                + "effective_end_time TIMESTAMP NOT NULL, "
                 + "created_time TIMESTAMP NOT NULL, "
                 + "disabled BOOLEAN NOT NULL DEFAULT 0)",
         "CREATE TABLE task_user ("
@@ -90,25 +92,33 @@ class TaskSearchSqliteTest {
                 .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
         assertEquals(List.of(9L), matching);
         var first = repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
-                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3), true, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3),
+                businessDayStart(at(1)), businessDayStart(at(4)),
+                true, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(0, 1));
         var second = repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
-                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3), true, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(1), at(3),
+                businessDayStart(at(1)), businessDayStart(at(4)),
+                true, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(1, 1));
         assertEquals(2, first.getTotalElements());
         assertFalse(first.isLast()); assertTrue(second.isLast());
         assertFalse(first.getContent().get(0).id().equals(second.getContent().get(0).id()));
         assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
-                TaskStatus.IN_PROGRESS, "gy", matching, null, null, false, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "gy", matching, null, null, null, null,
+                false, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(0, 20)).getTotalElements());
         assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
-                TaskStatus.IN_PROGRESS, "gy", matching, at(10), at(11), true, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "gy", matching, at(10), at(11),
+                businessDayStart(at(10)), businessDayStart(at(12)),
+                true, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(0, 20)).getTotalElements());
         jdbc.update("UPDATE app_user SET status='DISABLED'");
         assertTrue(repository.findSearchPeople().isEmpty());
         // Even stale candidate ids cannot bypass the query's active-user predicate.
         assertEquals(0, repository.findSummaryRowsWithPeopleFiltered(List.of(TaskStatus.IN_PROGRESS),
-                TaskStatus.IN_PROGRESS, "gy", matching, null, null, true, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "gy", matching, null, null, null, null,
+                true, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(0, 20)).getTotalElements());
     }
 
@@ -123,13 +133,16 @@ class TaskSearchSqliteTest {
         assertFalse(query("lin_", null, null, 0, 1).isLast());
         assertTrue(query("LIN_", null, null, 1, 1).isLast());
         assertEquals(2, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
-                TaskStatus.IN_PROGRESS, "林", null, null, true, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "林", null, null, null, null,
+                true, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(0, 1)).getTotalElements());
         assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.IN_PROGRESS),
-                TaskStatus.IN_PROGRESS, "林", null, null, false, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "林", null, null, null, null,
+                false, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(0, 1)).getTotalElements(), "姓名命中不可扩大查看权限");
         assertEquals(0, repository.findSummaryRowsFiltered(List.of(TaskStatus.CLOSED),
-                TaskStatus.IN_PROGRESS, "林", null, null, true, List.of(-1L), List.of(-1L),
+                TaskStatus.IN_PROGRESS, "林", null, null, null, null,
+                true, List.of(-1L), List.of(-1L),
                 false, -1L, PageRequest.of(0, 1)).getTotalElements(), "状态与关键词仍取交集");
         jdbc.update("UPDATE task_user SET disabled=1 WHERE task_id=(SELECT id FROM task WHERE name='包装任务')");
         assertEquals(1, query("林", null, null, 0, 10).getTotalElements());
@@ -200,7 +213,7 @@ class TaskSearchSqliteTest {
 
         Page<TaskListRow> page = repository.findSummaryRowsFiltered(
                 List.of(TaskStatus.IN_PROGRESS, TaskStatus.CLOSED),
-                TaskStatus.IN_PROGRESS, null, null, null,
+                TaskStatus.IN_PROGRESS, null, null, null, null, null,
                 true, List.of(-1L), List.of(-1L), true, actor, PageRequest.of(0, 10));
 
         assertEquals(List.of(own.getId(), associated.getId(), closed.getId()),
@@ -218,9 +231,103 @@ class TaskSearchSqliteTest {
                 List.of(TaskStatus.values()), keyword, start, end, PageRequest.of(page, size));
     }
 
+    @Test
+    @DisplayName("全天任务按业务日参与日期过滤：原始时分倒挂也不漏查")
+    void allDayTasksMatchTheirBusinessDay() {
+        // 合法同日全天任务：原始开始 18:00、截止 09:00（时分倒挂），业务日 10-05。
+        Task allDay = repository.save(Task.create("全天", "详情", 1L,
+                LocalDateTime.of(2026, 10, 5, 18, 0).toInstant(ZoneOffset.ofHours(8)),
+                LocalDateTime.of(2026, 10, 5, 9, 0).toInstant(ZoneOffset.ofHours(8)),
+                TaskStatus.IN_PROGRESS, at(1), true));
+        Task normal = save("普通", "详情", TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 6, 0, 30).toInstant(ZoneOffset.ofHours(8)),
+                LocalDateTime.of(2026, 10, 6, 1, 30).toInstant(ZoneOffset.ofHours(8)));
+
+        Page<TaskListRow> noon = rowsTouching(
+                LocalDateTime.of(2026, 10, 5, 12, 0).toInstant(ZoneOffset.ofHours(8)));
+        assertEquals(List.of(allDay.getId()),
+                noon.getContent().stream().map(TaskListRow::id).toList(),
+                "原始时刻 18:00–09:00 与 12:00 不相交，但归整后覆盖整天");
+        assertEquals(1, noon.getTotalElements(), "count 与数据页使用同一谓词");
+
+        Page<TaskListRow> morning = rowsTouching(
+                LocalDateTime.of(2026, 10, 5, 8, 0).toInstant(ZoneOffset.ofHours(8)));
+        assertEquals(List.of(allDay.getId()),
+                morning.getContent().stream().map(TaskListRow::id).toList(),
+                "上午查询同样命中覆盖整天的任务");
+
+        Page<TaskListRow> nextDay = rowsTouching(
+                LocalDateTime.of(2026, 10, 6, 1, 0).toInstant(ZoneOffset.ofHours(8)));
+        assertEquals(List.of(normal.getId()),
+                nextDay.getContent().stream().map(TaskListRow::id).toList(),
+                "全天任务不得越界到次日");
+    }
+
+    @Test
+    @DisplayName("混合全天与普通任务按对外截止排序，跨页顺序一致")
+    void ordersByEffectiveDeadlineAcrossPages() {
+        Task allDay = saveAllDay("全天 A",
+                LocalDateTime.of(2026, 10, 25, 8, 0).toInstant(ZoneOffset.ofHours(8)),
+                LocalDateTime.of(2026, 10, 25, 9, 0).toInstant(ZoneOffset.ofHours(8)),
+                at(1));
+        Task normal = save("普通 B", "详情", TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 25, 8, 0).toInstant(ZoneOffset.ofHours(8)),
+                LocalDateTime.of(2026, 10, 25, 10, 0).toInstant(ZoneOffset.ofHours(8)));
+
+        Page<TaskListRow> first = rowsPage(0, 1);
+        Page<TaskListRow> second = rowsPage(1, 1);
+
+        assertEquals(List.of(normal.getId()), ids(first),
+                "普通任务 10:00 截止早于全天任务当日 23:59:59.999");
+        assertEquals(List.of(allDay.getId()), ids(second), "分页后顺序保持一致");
+        assertEquals(2, first.getTotalElements());
+        assertTrue(first.hasNext(), "首页还有下一页");
+        assertTrue(second.isLast(), "第二页是最后一页");
+    }
+
+    @Test
+    @DisplayName("同日全天任务有效截止相同，按创建时间与 id 兜底而非隐藏时分")
+    void allDayTiesFallBackToCreatedTimeAndId() {
+        Instant start = LocalDateTime.of(2026, 10, 25, 8, 0).toInstant(ZoneOffset.ofHours(8));
+        Instant laterRaw = LocalDateTime.of(2026, 10, 25, 9, 0).toInstant(ZoneOffset.ofHours(8));
+        Instant earlierRaw = LocalDateTime.of(2026, 10, 25, 8, 30).toInstant(ZoneOffset.ofHours(8));
+
+        Task older = saveAllDay("全天旧", start, laterRaw, at(1));
+        Task newer = saveAllDay("全天新", start, earlierRaw, at(2));
+
+        assertEquals(List.of(newer.getId(), older.getId()), ids(rowsPage(0, 10)),
+                "有效截止相同，创建时间新者先");
+
+        Task firstById = saveAllDay("全天同刻一", start, laterRaw, at(3));
+        Task secondById = saveAllDay("全天同刻二", start, earlierRaw, at(3));
+
+        List<Long> sameCreated = ids(rowsPage(0, 10));
+        assertTrue(sameCreated.indexOf(firstById.getId()) < sameCreated.indexOf(secondById.getId()),
+                "创建时间相同则 id 升序，与隐藏的原始时分无关");
+    }
+
     private Task save(String name, String detail, TaskStatus status,
                       Instant start, Instant end) {
         return save(name, detail, status, start, end, 1L);
+    }
+
+    /** 全天任务的排序键取结束业务日 23:59:59.999，与服务层写入保持一致。 */
+    private Task saveAllDay(String name, Instant start, Instant end, Instant createdTime) {
+        Task task = Task.create(name, "详情", 1L, start, end,
+                TaskStatus.IN_PROGRESS, createdTime, true);
+        task.applyEffectiveEndTime(businessDayStart(end).plusSeconds(86_400).minusMillis(1));
+        return repository.save(task);
+    }
+
+    private Page<TaskListRow> rowsPage(int page, int size) {
+        return repository.findSummaryRowsFiltered(
+                List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS, null,
+                null, null, null, null,
+                true, List.of(-1L), List.of(-1L), false, -1L, PageRequest.of(page, size));
+    }
+
+    private static List<Long> ids(Page<TaskListRow> page) {
+        return page.getContent().stream().map(TaskListRow::id).toList();
     }
 
     private Task save(String name, String detail, TaskStatus status,
@@ -234,5 +341,20 @@ class TaskSearchSqliteTest {
 
     private static Instant at(int day) {
         return LocalDateTime.of(2026, 10, day, 9, 0).toInstant(ZoneOffset.ofHours(8));
+    }
+
+    /** 业务时区（+08:00）当日 00:00。 */
+    private static Instant businessDayStart(Instant instant) {
+        return instant.atZone(ZoneOffset.ofHours(8)).toLocalDate()
+                .atStartOfDay(ZoneOffset.ofHours(8)).toInstant();
+    }
+
+    /** 与 TaskService.list 相同的参数形状：以某一时刻作为起止查询当天。 */
+    private Page<TaskListRow> rowsTouching(Instant moment) {
+        return repository.findSummaryRowsFiltered(
+                List.of(TaskStatus.values()), TaskStatus.IN_PROGRESS, null,
+                moment, moment,
+                businessDayStart(moment), businessDayStart(moment).plusSeconds(86_400),
+                true, List.of(-1L), List.of(-1L), false, -1L, PageRequest.of(0, 20));
     }
 }

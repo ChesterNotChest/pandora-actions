@@ -41,6 +41,14 @@ public record TaskEditRequest(
         @NotNull(message = "结束时间不能为空")
         @Schema(type = "string", format = "date-time",
                 description = "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒")
-        OffsetDateTime endTime
+        OffsetDateTime endTime,
+
+        @Schema(description = "是否全天任务；缺省或 null 保持原值，true/false 显式改写")
+        Boolean allDay
 ) {
+    /** 兼容不带全天标记的既有调用：保持任务原有标记。 */
+    public TaskEditRequest(String name, String detail, OffsetDateTime startTime,
+                           OffsetDateTime endTime) {
+        this(name, detail, startTime, endTime, null);
+    }
 }

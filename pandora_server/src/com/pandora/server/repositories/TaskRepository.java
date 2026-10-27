@@ -44,12 +44,13 @@ public interface TaskRepository extends Repository<Task, Long> {
      * <p>写成常量而不是各抄一遍：排序是<b>一条</b>要求（依次比较四项），
      * 抄成两份后必然各自漂移，而漂移只会在两处结果不一致时才被发现。
      *
-     * <p>四项键：① 进行中先于已关闭；② 结束时间近者先；③ 创建时间新者先；
+     * <p>四项键：① 进行中先于已关闭；② 对外截止时刻近者先（全天任务取结束业务日
+     * 末尾，见 V36 的 {@code effective_end_time}）；③ 创建时间新者先；
      * ④ 任务 id 兜底。第 ④ 项只用于让同一输入两次查询得到同一顺序，
      * <b>不是新的业务优先级</b>；排序不含优先级概念（该概念与字段已废除）。
      */
     String ORDER_BY = "ORDER BY CASE WHEN t.status = :firstStatus THEN 0 ELSE 1 END ASC, "
-            + "t.endTime ASC, "
+            + "t.effectiveEndTime ASC, "
             + "t.createdTime DESC, "
             + "t.id ASC";
 
@@ -76,6 +77,24 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " OR (t.startTime <= :rangeEnd AND t.endTime >= :rangeStart))";
 
     String KEYWORD_RANGE_FILTER = KEYWORD_FILTER + RANGE_FILTER;
+
+    /**
+     * 日期相交判据（含全天任务）。
+     *
+     * <p>非全天任务按绝对时刻闭区间相交。全天任务库里存的是原始时刻，对外呈现却按业务日
+     * 覆盖整天：若仍比较原始时刻，原始 {@code 18:00–09:00} 的全天任务查「当天 12:00」会漏掉。
+     * 因此把请求区间外扩成两个业务日边界参数 —— {@code rangeDayStart} 为 rangeStart 当日
+     * {@code 00:00}，{@code rangeDayEndExclusive} 为 rangeEnd 次日 {@code 00:00} ——
+     * 全天任务只要原始起止落在其中，就与归整后的整日区间相交。
+     *
+     * <p>数据页与 {@code countQuery} 复用同一段判据，分页与 {@code total} 不会错位。
+     */
+    String ALL_DAY_RANGE_FILTER = " AND (:rangeStart IS NULL"
+            + " OR (t.allDay = false AND t.startTime <= :rangeEnd AND t.endTime >= :rangeStart)"
+            + " OR (t.allDay = true AND t.startTime < :rangeDayEndExclusive"
+            + " AND t.endTime >= :rangeDayStart))";
+
+    String KEYWORD_ALL_DAY_RANGE_FILTER = KEYWORD_FILTER + ALL_DAY_RANGE_FILTER;
 
     /**
      * `associatedOnly` 为 true 时只保留「我是有效关联人」的任务。
@@ -301,13 +320,13 @@ public interface TaskRepository extends Repository<Task, Long> {
      * {@code associatedUserIds} 由调用方补上不存在的标识，避免发出空集合的 {@code IN}。
      */
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
-            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
-            + KEYWORD_RANGE_FILTER
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
+            + KEYWORD_ALL_DAY_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
             + ASSOCIATED_ONLY_FILTER + ORDER_BY,
-            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
@@ -318,6 +337,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("keyword") String keyword,
             @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
@@ -328,17 +349,17 @@ public interface TaskRepository extends Repository<Task, Long> {
     /**
      * 目标人员视图：查看者范围 AND 目标用户的有效关联，再 AND 关键词/日期。
      *
-     * <p>与 {@link #findSummaryRowsFiltered} 共用同一批过滤片段与排序；目标用户条件
-     * 只收窄集合，不扩大查看者范围。{@code countQuery} 使用同一谓词。
+     * <p>与 {@link #findSummaryRowsFiltered} 共用同一批过滤片段（含全天任务的日期判据）
+     * 与排序；目标用户条件只收窄集合，不扩大查看者范围。{@code countQuery} 使用同一谓词。
      */
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
-            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
-            + KEYWORD_RANGE_FILTER
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
+            + KEYWORD_ALL_DAY_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
             + TARGET_USER_FILTER + ORDER_BY,
-            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_RANGE_FILTER
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
@@ -349,6 +370,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("keyword") String keyword,
             @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
@@ -374,13 +397,13 @@ public interface TaskRepository extends Repository<Task, Long> {
     java.util.List<com.pandora.server.requests.TaskSearchPerson> findSearchPeople();
 
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
-            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
-            + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
+            + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
             + ASSOCIATED_ONLY_FILTER + ORDER_BY,
-            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
@@ -392,6 +415,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("searchUserIds") Collection<Long> searchUserIds,
             @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,
@@ -401,13 +426,13 @@ public interface TaskRepository extends Repository<Task, Long> {
 
     /** 目标人员视图 + 人员关键词过滤；可见范围与目标关联仍在同一条 JPQL 内 AND。 */
     @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
-            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime) " + FILTER
-            + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
+            + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
             + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
             + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
             + "AND tu.disabled = false)) "
             + TARGET_USER_FILTER + ORDER_BY,
-            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + RANGE_FILTER
+            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
                     + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
                     + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
                     + "AND tu.disabled = false)) "
@@ -419,6 +444,8 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("searchUserIds") Collection<Long> searchUserIds,
             @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
             @Param("unrestricted") boolean unrestricted,
             @Param("creatorIds") Collection<Long> creatorIds,
             @Param("associatedUserIds") Collection<Long> associatedUserIds,

@@ -111,7 +111,8 @@ public class TaskService {
             requireCreatableBy(actorId);
             Instant startTime = apiInstant(request.startTime(), "startTime");
             Instant endTime = apiInstant(request.endTime(), "endTime");
-            requireValidRange(startTime, endTime);
+            boolean allDay = request.allDayOrDefault();
+            requireValidRange(startTime, endTime, allDay);
             // 先锁目标用户再落任务：与离职/职位更新串行，避免创建事务在用户刚离职后
             // 仍写入一条指向已停用用户的有效关联。
             taskUserService.lockAssignees(request.assigneeUserIds());
@@ -127,7 +128,9 @@ public class TaskService {
                     startTime,
                     endTime,
                     initialStatus,
-                    time.now());
+                    time.now(),
+                    allDay);
+            created.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
             Task saved = repository.save(created);
             taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
             audit.record(actorId, AuditAction.TASK_CREATE, saved.getId(),
@@ -259,27 +262,36 @@ public class TaskService {
         List<Long> searchUserIds = normalizedKeyword == null ? List.of() : repository.findSearchPeople().stream()
                 .filter(person -> TaskKeywordMatcher.matches(person, normalizedKeyword))
                 .map(com.pandora.server.requests.TaskSearchPerson::id).toList();
+        // 全天任务按业务日覆盖整天：请求区间外扩成两个日界参数，供 SQL 与
+        // 非全天任务的原时刻判据并行使用（见 ALL_DAY_RANGE_FILTER）。
+        Instant rangeDayStart = rangeStart == null ? null : time.startOfDay(time.dateOf(rangeStart));
+        Instant rangeDayEndExclusive = rangeEnd == null
+                ? null : time.startOfDay(time.dateOf(rangeEnd).plusDays(1));
         Page<TaskListRow> found;
         if (associatedUserId == null) {
             found = searchUserIds.isEmpty()
                     ? repository.findSummaryRowsFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                        rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable)
                     : repository.findSummaryRowsWithPeopleFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
+                        rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedOnly, actorId, pageable);
         } else {
             found = searchUserIds.isEmpty()
                     ? repository.findSummaryRowsForTargetFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, rangeStart, rangeEnd,
+                        rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedUserId, pageable)
                     : repository.findSummaryRowsWithPeopleForTargetFiltered(
                         boundary, TaskStatus.IN_PROGRESS, normalizedKeyword, searchUserIds, rangeStart, rangeEnd,
+                        rangeDayStart, rangeDayEndExclusive,
                         scope.unrestricted(), creatorIds, associatedIds, associatedUserId, pageable);
         }
 
         List<TaskSummaryResponse> items = found.getContent().stream()
-                .map(task -> TaskSummaryResponse.of(task, actorId))
+                .map(task -> summary(task, actorId))
                 .toList();
         return PageResult.of(tags.summaries(items), page, size, found.getTotalElements());
     }
@@ -444,13 +456,23 @@ public class TaskService {
             }
             Instant startTime = apiInstant(request.startTime(), "startTime");
             Instant endTime = apiInstant(request.endTime(), "endTime");
-            requireValidRange(startTime, endTime);
+            // 三态：缺省保持原值，避免旧客户端编辑全天任务时静默摘掉标记。
+            boolean allDay = request.allDay() == null ? task.isAllDay() : request.allDay();
+            // 全天任务的时分不可编辑，日期取请求值、时分取库内原值。详情只返回归整边界，
+            // 若把回传值直接写库，库里保存的原始时分就会被清零（design D2）。
+            if (allDay) {
+                startTime = time.withTimeOfDayFrom(startTime, task.getStartTime());
+                endTime = time.withTimeOfDayFrom(endTime, task.getEndTime());
+            }
+            requireValidRange(startTime, endTime, allDay);
 
-            boolean contentChanged = contentChanged(task, request);
+            boolean contentChanged = contentChanged(task, request, startTime, endTime, allDay);
             task.edit(request.name().trim(),
                     normalizeDetail(request.detail()),
                     startTime,
-                    endTime);
+                    endTime,
+                    allDay);
+            task.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
             repository.save(task);
 
             if (contentChanged && task.getStatus() == TaskStatus.IN_PROGRESS) {
@@ -493,12 +515,20 @@ public class TaskService {
             }
             Instant startTime = apiInstant(request.startTime(), "startTime");
             Instant endTime = apiInstant(request.endTime(), "endTime");
-            requireValidRange(startTime, endTime);
+            boolean allDay = request.allDay() == null ? task.isAllDay() : request.allDay();
+            // 同一般编辑：全天任务只允许换日期，时分沿用库内原值。
+            if (allDay) {
+                startTime = time.withTimeOfDayFrom(startTime, task.getStartTime());
+                endTime = time.withTimeOfDayFrom(endTime, task.getEndTime());
+            }
+            requireValidRange(startTime, endTime, allDay);
 
             task.edit(request.name().trim(),
                     normalizeDetail(request.detail()),
                     startTime,
-                    endTime);
+                    endTime,
+                    allDay);
+            task.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
             repository.save(task);
 
             boolean needsReview = reviewPolicy.requiresReview(actorFacts, task.getCreatorId());
@@ -648,6 +678,22 @@ public class TaskService {
     }
 
     /**
+     * 起止校验：全天任务按业务**日**比较，其余按绝对时刻。
+     *
+     * <p>全天任务只表达「哪几天」，同一天内的时分先后不构成逆序；跨日仍要求
+     * 结束日不早于开始日。
+     */
+    private void requireValidRange(Instant startTime, Instant endTime, boolean allDay) {
+        if (!allDay) {
+            requireValidRange(startTime, endTime);
+            return;
+        }
+        if (time.dateOf(endTime).isBefore(time.dateOf(startTime))) {
+            throw ApiException.validation("endTime", "截止日期不能早于开始日期");
+        }
+    }
+
+    /**
      * 查询日期区间：两端成对，且起始不晚于结束。
      *
      * <p>查询区间与任务自身的起止时间约束分开：前者是请求参数，后者是写入校验。
@@ -674,11 +720,14 @@ public class TaskService {
         return trimmed.isEmpty() ? null : trimmed.toLowerCase(Locale.ROOT);
     }
 
-    private boolean contentChanged(Task task, TaskEditRequest request) {
+    /** 比较已归一后的写入值，避免全天任务把「回传的归整边界」误判成内容变更。 */
+    private boolean contentChanged(Task task, TaskEditRequest request,
+                                   Instant startTime, Instant endTime, boolean allDay) {
         return !Objects.equals(task.getName(), request.name().trim())
                 || !Objects.equals(task.getDetail(), normalizeDetail(request.detail()))
-                || !Objects.equals(task.getStartTime(), apiInstant(request.startTime(), "startTime"))
-                || !Objects.equals(task.getEndTime(), apiInstant(request.endTime(), "endTime"));
+                || !Objects.equals(task.getStartTime(), startTime)
+                || !Objects.equals(task.getEndTime(), endTime)
+                || task.isAllDay() != allDay;
     }
 
     /** API 时刻必须是带偏移的 ISO-8601，归一为 UTC 毫秒。 */
@@ -710,6 +759,8 @@ public class TaskService {
     }
 
     private TaskDetailResponse toDetail(Task task, long viewerId) {
+        TaskTimes times = TaskTimes.of(
+                task.getStartTime(), task.getEndTime(), task.isAllDay(), time);
         return tags.detail(new TaskDetailResponse(
                 task.getId(),
                 task.getName(),
@@ -717,10 +768,18 @@ public class TaskService {
                 task.getStatus(),
                 sourceFor(task, viewerId),
                 task.getCreatorId(),
-                task.getStartTime(),
-                task.getEndTime(),
+                times.startTime(),
+                times.endTime(),
                 task.getCompletedTime(),
                 task.getCreatedTime(),
-                taskUserService.listAssigneeIds(task.getId())));
+                taskUserService.listAssigneeIds(task.getId()),
+                java.util.List.of(),
+                task.isAllDay()));
+    }
+
+    /** 摘要装配：全天任务先按业务日归整时刻，再交给共享工厂。 */
+    private TaskSummaryResponse summary(TaskListRow row, long viewerId) {
+        TaskTimes times = TaskTimes.of(row.startTime(), row.endTime(), row.allDay(), time);
+        return TaskSummaryResponse.of(row, viewerId, times.startTime(), times.endTime());
     }
 }

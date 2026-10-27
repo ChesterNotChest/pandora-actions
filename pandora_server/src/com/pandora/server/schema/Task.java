@@ -54,12 +54,31 @@ public class Task {
     @Column(name = "end_time", nullable = false, columnDefinition = "DATETIME(3)")
     private Instant endTime;
 
+    /**
+     * 对外截止时刻的排序键（{@code V36__task_effective_end_time.sql}）。
+     *
+     * <p>全天任务为结束业务日 {@code 23:59:59.999}，其余等于 {@link #endTime}。
+     * 列表、首页与个人关联都在 SQL 内排序与分页，排序发生在读取装配之前，因此
+     * 「对外截止」必须落在可比较的列上，不能取回后再按装配值重排。
+     */
+    @Column(name = "effective_end_time", nullable = false, columnDefinition = "DATETIME(3)")
+    private Instant effectiveEndTime;
+
     @Column(name = "completed_time", columnDefinition = "DATETIME(3)")
     private Instant completedTime;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     private TaskStatus status;
+
+    /**
+     * 全天任务标记（{@code V35__task_all_day.sql}）。
+     *
+     * <p>它只表示「用户把任务标记为全天」，不参与是否已完成的判定。时刻列仍保存
+     * 客户端提交的原始值；按业务日覆盖整天的换算发生在读取装配，不写回这里。
+     */
+    @Column(name = "all_day", nullable = false)
+    private boolean allDay;
 
     /** 不可变生命周期元数据：首次持久化时由服务端时钟写入，此后不因编辑或改状态而变。 */
     @Column(name = "created_time", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
@@ -75,14 +94,17 @@ public class Task {
 
     private Task(String name, String detail, Long creatorId,
                  Instant startTime, Instant endTime,
-                 TaskStatus status, Instant createdTime) {
+                 TaskStatus status, Instant createdTime, boolean allDay) {
         this.name = name;
         this.detail = detail;
         this.creatorId = creatorId;
         this.startTime = startTime;
         this.endTime = endTime;
+        // 默认与原始截止一致；服务层在 allDay 时改写为业务日末尾。
+        this.effectiveEndTime = endTime;
         this.status = status;
         this.createdTime = createdTime;
+        this.allDay = allDay;
         this.completedTime = null;
         this.disabled = false;
     }
@@ -96,15 +118,42 @@ public class Task {
     public static Task create(String name, String detail, Long creatorId,
                               Instant startTime, Instant endTime,
                               TaskStatus status, Instant createdTime) {
-        return new Task(name, detail, creatorId, startTime, endTime, status, createdTime);
+        return create(name, detail, creatorId, startTime, endTime, status, createdTime, false);
     }
 
-    /** 修改名称、详情与起止时间。状态变更不走这里。 */
+    /**
+     * 新建一条任务，并带上全天标记。
+     *
+     * <p>标记只表示用户的选择；时刻仍按调用方给出的原始值保存。
+     */
+    public static Task create(String name, String detail, Long creatorId,
+                              Instant startTime, Instant endTime,
+                              TaskStatus status, Instant createdTime, boolean allDay) {
+        return new Task(name, detail, creatorId, startTime, endTime, status, createdTime, allDay);
+    }
+
+    /** 修改名称、详情与起止时间，保持既有全天标记。状态变更不走这里。 */
     public void edit(String name, String detail, Instant startTime, Instant endTime) {
         this.name = name;
         this.detail = detail;
         this.startTime = startTime;
         this.endTime = endTime;
+        // 先按非全天对齐；服务层随后用业务日末尾覆盖全天任务。
+        this.effectiveEndTime = endTime;
+    }
+
+    /**
+     * 写入对外截止排序键。只应由服务层按业务时区换算后调用，
+     * 避免实体自己去猜时区。
+     */
+    public void applyEffectiveEndTime(Instant value) {
+        this.effectiveEndTime = value;
+    }
+
+    /** 修改名称、详情、起止时间与全天标记。状态变更不走这里。 */
+    public void edit(String name, String detail, Instant startTime, Instant endTime, boolean allDay) {
+        edit(name, detail, startTime, endTime);
+        this.allDay = allDay;
     }
 
     /** 逻辑删除：记录留在存储中，只标记为已停用。 */
@@ -136,12 +185,22 @@ public class Task {
         return endTime;
     }
 
+    /** 排序用的对外截止时刻；读取响应用的起止仍由读取装配换算。 */
+    public Instant getEffectiveEndTime() {
+        return effectiveEndTime;
+    }
+
     public Instant getCompletedTime() {
         return completedTime;
     }
 
     public TaskStatus getStatus() {
         return status;
+    }
+
+    /** 是否全天任务；换算成「覆盖整天」的起止发生在读取装配，不在这里。 */
+    public boolean isAllDay() {
+        return allDay;
     }
 
     public Instant getCreatedTime() {
