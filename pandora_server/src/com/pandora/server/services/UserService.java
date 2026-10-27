@@ -8,6 +8,7 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.requests.UserListRow;
 import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Position;
@@ -18,6 +19,7 @@ import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,12 +105,26 @@ public class UserService {
     private final UserLifecycleLockPort lifecycleLock;
     private final UserDepartureRelationsPort departureRelations;
     private final BusinessDate businessDate;
+    private final AdminAuditRecorder audit;
 
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public UserService(UserRepository userRepository, PermissionService permissions,
                        SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
                        UserLifecycleLockPort lifecycleLock,
                        UserDepartureRelationsPort departureRelations,
                        BusinessDate businessDate) {
+        this(userRepository, permissions, sessions, affiliationFacts, lifecycleLock,
+                departureRelations, businessDate, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public UserService(UserRepository userRepository, PermissionService permissions,
+                       SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
+                       UserLifecycleLockPort lifecycleLock,
+                       UserDepartureRelationsPort departureRelations,
+                       BusinessDate businessDate,
+                       AdminAuditRecorder audit) {
         this.userRepository = userRepository;
         this.permissions = permissions;
         this.sessions = sessions;
@@ -116,6 +132,7 @@ public class UserService {
         this.lifecycleLock = lifecycleLock;
         this.departureRelations = departureRelations;
         this.businessDate = businessDate;
+        this.audit = audit;
     }
 
     /**
@@ -198,37 +215,46 @@ public class UserService {
      */
     @Transactional
     public UserDtos.InitialPasswordDelivered create(UserFact actor, UserDtos.CreateRequest request) {
-        requireAdministrator(actor);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_CREATE, null,
+                AuditDetails.of("username", request == null ? null : request.username()));
+        try {
+            requireAdministrator(actor);
 
-        String username = requireText(request.username(), "username", "登录名不能为空");
-        if (userRepository.existsByUsername(username)) {
-            // 登录名是已明确的唯一键，重复就是写入冲突，不是校验失败。
-            throw BusinessException.conflict();
+            String username = requireText(request.username(), "username", "登录名不能为空");
+            if (userRepository.existsByUsername(username)) {
+                // 登录名是已明确的唯一键，重复就是写入冲突，不是校验失败。
+                throw BusinessException.conflict();
+            }
+
+            Position position = parsePosition(request.position());
+            String realName = requireName(request.realName());
+            String idCard = validateIdCard(request.idCard());
+            if (idCard != null && userRepository.existsByIdCard(idCard)) {
+                // 一号一人：身份证号重复是写入冲突，与登录名同理。
+                throw BusinessException.conflict();
+            }
+            String email = validateEmail(request.email());
+            LocalDate birthday = validateBirthday(request.birthday());
+            String mbti = normalizeMbti(request.mbti());
+            String phone = validatePhone(request.phone());
+
+            User user = new User(username, realName, position);
+            user.setIdCard(idCard);
+            user.setEmail(email);
+            user.setBirthday(birthday);
+            user.setPhone(phone);
+            user.setMbti(mbti);
+
+            String initialPassword = PasswordPolicy.generateInitial();
+            // 明文只交到这里为止：仓储入口负责散列，之后再也读不出来。
+            User saved = userRepository.saveWithPassword(user, initialPassword);
+            audit.record(actor.id(), AuditAction.USER_CREATE, saved.getId(),
+                    AuditDetails.of("username", saved.getUsername()));
+            return new UserDtos.InitialPasswordDelivered(saved.getId(), saved.getUsername(), initialPassword);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-
-        Position position = parsePosition(request.position());
-        String realName = requireName(request.realName());
-        String idCard = validateIdCard(request.idCard());
-        if (idCard != null && userRepository.existsByIdCard(idCard)) {
-            // 一号一人：身份证号重复是写入冲突，与登录名同理。
-            throw BusinessException.conflict();
-        }
-        String email = validateEmail(request.email());
-        LocalDate birthday = validateBirthday(request.birthday());
-        String mbti = normalizeMbti(request.mbti());
-        String phone = validatePhone(request.phone());
-
-        User user = new User(username, realName, position);
-        user.setIdCard(idCard);
-        user.setEmail(email);
-        user.setBirthday(birthday);
-        user.setPhone(phone);
-        user.setMbti(mbti);
-
-        String initialPassword = PasswordPolicy.generateInitial();
-        // 明文只交到这里为止：仓储入口负责散列，之后再也读不出来。
-        User saved = userRepository.saveWithPassword(user, initialPassword);
-        return new UserDtos.InitialPasswordDelivered(saved.getId(), saved.getUsername(), initialPassword);
     }
 
     /**
@@ -249,75 +275,84 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail update(UserFact actor, Long userId, UserDtos.UpdateRequest request) {
-        lockUser(userId);
-        User target = requireExisting(userId);
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
-                ResourceFacts.ownedBy(factOf(target)));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_UPDATE, userId,
+                AuditDetails.of("changedFields", changedFields(request)));
+        try {
+            lockUser(userId);
+            User target = requireExisting(userId);
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
+                    ResourceFacts.ownedBy(factOf(target)));
 
-        // 先完成全部校验，再写实体：字段非法或组织兼容性不满足时，不能留下
-        // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
-        Position wanted = request.position() == null ? null : parsePosition(request.position());
-        boolean positionChanged = wanted != null && wanted != target.getPosition();
-        if (wanted != null) {
-            if (actor.role() != Role.ADMIN && positionChanged) {
+            // 先完成全部校验，再写实体：字段非法或组织兼容性不满足时，不能留下
+            // 任何已改到一半的内存状态（事务回滚在测试替身与托管实体下都不够直观）。
+            Position wanted = request.position() == null ? null : parsePosition(request.position());
+            boolean positionChanged = wanted != null && wanted != target.getPosition();
+            if (wanted != null) {
+                if (actor.role() != Role.ADMIN && positionChanged) {
+                    throw BusinessException.forbidden();
+                }
+                if (positionChanged
+                        && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
+                    throw BusinessException.invalid("position",
+                            "该职位与已有组织归属（成员上限或负责人精确职位）不兼容，"
+                                    + "请先移除不兼容的部门或团队归属");
+                }
+            }
+            String realName = request.realName() == null ? null : requireName(request.realName());
+            String idCard = request.idCard() == null ? null : validateIdCard(request.idCard());
+            String email = request.email() == null ? null : validateEmail(request.email());
+            LocalDate birthday = validateBirthday(request.birthday());
+            String phone = request.phone() == null ? null : validatePhone(request.phone());
+            String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+
+            // 权限矩阵之外的加严：姓名与身份证号只有管理员能改。矩阵里 user 的 edit
+            // 对非管理员是「自己」，若不额外拦一道，本人就能自己改姓名与身份证号。
+            // 必须先判这条再查号码占用：否则非管理员换个号码就能用 409/403 的差别
+            // 反推某个身份证号是否已被登记，等于泄露了他人的身份信息。
+            if (actor.role() != Role.ADMIN && changesIdentity(target, request, realName, idCard)) {
                 throw BusinessException.forbidden();
             }
-            if (positionChanged
-                    && !affiliationFacts.fitsPosition(target.getId(), wanted)) {
-                throw BusinessException.invalid("position",
-                        "该职位与已有组织归属（成员上限或负责人精确职位）不兼容，"
-                                + "请先移除不兼容的部门或团队归属");
+
+            if (idCard != null && !idCard.equals(target.getIdCard())
+                    && userRepository.existsByIdCard(idCard)) {
+                // 一号一人：换成一个已被占用的号码同样是写入冲突。
+                throw BusinessException.conflict();
             }
-        }
-        String realName = request.realName() == null ? null : requireName(request.realName());
-        String idCard = request.idCard() == null ? null : validateIdCard(request.idCard());
-        String email = request.email() == null ? null : validateEmail(request.email());
-        LocalDate birthday = validateBirthday(request.birthday());
-        String phone = request.phone() == null ? null : validatePhone(request.phone());
-        String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
 
-        // 权限矩阵之外的加严：姓名与身份证号只有管理员能改。矩阵里 user 的 edit
-        // 对非管理员是「自己」，若不额外拦一道，本人就能自己改姓名与身份证号。
-        // 必须先判这条再查号码占用：否则非管理员换个号码就能用 409/403 的差别
-        // 反推某个身份证号是否已被登记，等于泄露了他人的身份信息。
-        if (actor.role() != Role.ADMIN && changesIdentity(target, request, realName, idCard)) {
-            throw BusinessException.forbidden();
+            if (wanted != null) {
+                target.setPosition(wanted);
+            }
+            if (request.realName() != null) {
+                target.setRealName(realName);
+            }
+            if (request.idCard() != null) {
+                target.setIdCard(idCard);
+            }
+            if (request.email() != null) {
+                target.setEmail(email);
+            }
+            if (request.birthday() != null) {
+                target.setBirthday(birthday);
+            }
+            if (request.phone() != null) {
+                target.setPhone(phone);
+            }
+            if (request.mbti() != null) {
+                target.setMbti(mbti);
+            }
+            UserDtos.Detail saved = toDetail(userRepository.save(target));
+            if (positionChanged) {
+                // 仍在用户行锁事务内：按当前权限矩阵重算该用户的关系可见性。
+                // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
+                departureRelations.reconcileViewRelationsAfterPositionChange(userId);
+            }
+            audit.record(actor.id(), AuditAction.USER_UPDATE, userId,
+                    AuditDetails.of("changedFields", changedFields(request)));
+            return saved;
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-
-        if (idCard != null && !idCard.equals(target.getIdCard())
-                && userRepository.existsByIdCard(idCard)) {
-            // 一号一人：换成一个已被占用的号码同样是写入冲突。
-            throw BusinessException.conflict();
-        }
-
-        if (wanted != null) {
-            target.setPosition(wanted);
-        }
-        if (request.realName() != null) {
-            target.setRealName(realName);
-        }
-        if (request.idCard() != null) {
-            target.setIdCard(idCard);
-        }
-        if (request.email() != null) {
-            target.setEmail(email);
-        }
-        if (request.birthday() != null) {
-            target.setBirthday(birthday);
-        }
-        if (request.phone() != null) {
-            target.setPhone(phone);
-        }
-        if (request.mbti() != null) {
-            target.setMbti(mbti);
-        }
-        UserDtos.Detail saved = toDetail(userRepository.save(target));
-        if (positionChanged) {
-            // 仍在用户行锁事务内：按当前权限矩阵重算该用户的关系可见性。
-            // 只失效真正失去查看资格的关系，不以组织维护范围代替查看范围。
-            departureRelations.reconcileViewRelationsAfterPositionChange(userId);
-        }
-        return saved;
     }
 
     /**
@@ -332,29 +367,39 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail updateSelf(UserFact actor, UserDtos.SelfUpdateRequest request) {
-        lockUser(actor.id());
-        User target = requireExisting(actor.id());
-        permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
-                ResourceFacts.ownedBy(factOf(target)));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.PROFILE_UPDATE, actor.id(),
+                AuditDetails.of("changedFields", changedFields(request)));
+        try {
+            lockUser(actor.id());
+            User target = requireExisting(actor.id());
+            permissions.require(actor, PermissionOperation.edit, PermissionResource.user,
+                    ResourceFacts.ownedBy(factOf(target)));
 
-        String email = request.email() == null ? null : validateEmail(request.email());
-        LocalDate birthday = validateBirthday(request.birthday());
-        String phone = request.phone() == null ? null : validatePhone(request.phone());
-        String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
+            String email = request.email() == null ? null : validateEmail(request.email());
+            LocalDate birthday = validateBirthday(request.birthday());
+            String phone = request.phone() == null ? null : validatePhone(request.phone());
+            String mbti = request.mbti() == null ? null : normalizeMbti(request.mbti());
 
-        if (request.email() != null) {
-            target.setEmail(email);
+            if (request.email() != null) {
+                target.setEmail(email);
+            }
+            if (request.birthday() != null) {
+                target.setBirthday(birthday);
+            }
+            if (request.phone() != null) {
+                target.setPhone(phone);
+            }
+            if (request.mbti() != null) {
+                target.setMbti(mbti);
+            }
+            UserDtos.Detail saved = toDetail(userRepository.save(target));
+            audit.record(actor.id(), AuditAction.PROFILE_UPDATE, actor.id(),
+                    AuditDetails.of("changedFields", changedFields(request)));
+            return saved;
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        if (request.birthday() != null) {
-            target.setBirthday(birthday);
-        }
-        if (request.phone() != null) {
-            target.setPhone(phone);
-        }
-        if (request.mbti() != null) {
-            target.setMbti(mbti);
-        }
-        return toDetail(userRepository.save(target));
     }
 
     /**
@@ -373,17 +418,26 @@ public class UserService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void disable(UserFact actor, Long userId) {
-        requireAdministrator(actor);
-        lockUser(userId);
-        User target = requireExisting(userId);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_DISABLE, userId,
+                AuditDetails.of("changedFields", "status"));
+        try {
+            requireAdministrator(actor);
+            lockUser(userId);
+            User target = requireExisting(userId);
 
-        if (target.getStatus() != AccountStatus.DISABLED) {
-            target.setStatus(AccountStatus.DISABLED);
-            userRepository.save(target);
+            if (target.getStatus() != AccountStatus.DISABLED) {
+                target.setStatus(AccountStatus.DISABLED);
+                userRepository.save(target);
+            }
+            // 仍在同一事务内，用户行锁由本用例持有到提交/回滚；组织侧只做清理事实。
+            departureRelations.cascadeDeparture(target.getId());
+            sessions.revokeAllOf(target.getId());
+            audit.record(actor.id(), AuditAction.USER_DISABLE, target.getId(),
+                    AuditDetails.of("changedFields", "status"));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        // 仍在同一事务内，用户行锁由本用例持有到提交/回滚；组织侧只做清理事实。
-        departureRelations.cascadeDeparture(target.getId());
-        sessions.revokeAllOf(target.getId());
     }
 
     /**
@@ -417,15 +471,24 @@ public class UserService {
      */
     @Transactional
     public void changeOwnPassword(UserFact actor, String currentPassword, String newPassword) {
-        lockUser(actor.id());
-        User target = requireExisting(actor.id());
-        if (!passwordMatches(target, currentPassword)) {
-            throw ApiErrors.unauthenticated();
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.OWN_PASSWORD_CHANGE,
+                actor.id(), AuditDetails.of("credentialReset", true));
+        try {
+            lockUser(actor.id());
+            User target = requireExisting(actor.id());
+            if (!passwordMatches(target, currentPassword)) {
+                throw ApiErrors.unauthenticated();
+            }
+            PasswordPolicy.requireAcceptable(newPassword);
+            // 不经手散列：明文只交给仓储的入口。
+            userRepository.saveWithPassword(target, newPassword);
+            sessions.revokeAllOf(target.getId());
+            audit.record(actor.id(), AuditAction.OWN_PASSWORD_CHANGE, actor.id(),
+                    AuditDetails.of("credentialReset", true));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        PasswordPolicy.requireAcceptable(newPassword);
-        // 不经手散列：明文只交给仓储的入口。
-        userRepository.saveWithPassword(target, newPassword);
-        sessions.revokeAllOf(target.getId());
     }
 
     /**
@@ -437,15 +500,24 @@ public class UserService {
      */
     @Transactional
     public UserDtos.InitialPasswordDelivered resetPassword(UserFact actor, Long targetUserId) {
-        requireAdministrator(actor);
-        lockUser(targetUserId);
-        User target = requireExisting(targetUserId);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.USER_PASSWORD_RESET,
+                targetUserId, AuditDetails.of("credentialReset", true));
+        try {
+            requireAdministrator(actor);
+            lockUser(targetUserId);
+            User target = requireExisting(targetUserId);
 
-        String newPassword = PasswordPolicy.generateInitial();
-        userRepository.saveWithPassword(target, newPassword);
-        // 管理员接管账号后，旧口令留下的会话没有理由继续通行。
-        sessions.revokeAllOf(target.getId());
-        return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
+            String newPassword = PasswordPolicy.generateInitial();
+            userRepository.saveWithPassword(target, newPassword);
+            // 管理员接管账号后，旧口令留下的会话没有理由继续通行。
+            sessions.revokeAllOf(target.getId());
+            audit.record(actor.id(), AuditAction.USER_PASSWORD_RESET, target.getId(),
+                    AuditDetails.of("credentialReset", true));
+            return new UserDtos.InitialPasswordDelivered(target.getId(), target.getUsername(), newPassword);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
 
     /**
@@ -674,6 +746,35 @@ public class UserService {
             }
         }
         return trimmed;
+    }
+
+    /** 只保存字段名，不保存字段值；避免把电话、邮箱或证件号写进详情。 */
+    private static String changedFields(UserDtos.UpdateRequest request) {
+        if (request == null) {
+            return "";
+        }
+        java.util.List<String> fields = new java.util.ArrayList<>();
+        if (request.realName() != null) fields.add("realName");
+        if (request.idCard() != null) fields.add("idCard");
+        if (request.email() != null) fields.add("email");
+        if (request.birthday() != null) fields.add("birthday");
+        if (request.position() != null) fields.add("position");
+        if (request.phone() != null) fields.add("phone");
+        if (request.mbti() != null) fields.add("mbti");
+        return String.join(",", fields);
+    }
+
+    /** 本人可改字段名集合；同样只记录字段名。 */
+    private static String changedFields(UserDtos.SelfUpdateRequest request) {
+        if (request == null) {
+            return "";
+        }
+        java.util.List<String> fields = new java.util.ArrayList<>();
+        if (request.email() != null) fields.add("email");
+        if (request.birthday() != null) fields.add("birthday");
+        if (request.phone() != null) fields.add("phone");
+        if (request.mbti() != null) fields.add("mbti");
+        return String.join(",", fields);
     }
 
     private static UserDtos.Summary toSummary(UserListRow user) {

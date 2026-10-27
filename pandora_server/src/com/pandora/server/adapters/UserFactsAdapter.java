@@ -7,9 +7,12 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
+import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -30,8 +33,18 @@ public class UserFactsAdapter implements UserFactsPort {
 
     private final UserRepository users;
 
+    private final EntityManager entityManager;
+
+    /** 既有直接构造测试兼容；生产装配使用带 EntityManager 的构造器。 */
+    @Deprecated
     public UserFactsAdapter(UserRepository users) {
+        this(users, null);
+    }
+
+    @Autowired
+    public UserFactsAdapter(UserRepository users, EntityManager entityManager) {
         this.users = users;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -39,6 +52,34 @@ public class UserFactsAdapter implements UserFactsPort {
         return users.findById(id)
                 .filter(user -> user.getStatus() == AccountStatus.ENABLED)
                 .map(UserFactsAdapter::fact);
+    }
+
+    /**
+     * 标量投影当前读，绕过持久化上下文里可能仍存活的旧 User entity。
+     *
+     * <p>JournalWriter 在取得创建人用户锁后调用本方法复核创建人/操作者；不能用
+     * 同一个 {@code UserRepository.findById} 的重复调用代替，因为一级缓存可能
+     * 返回锁前快照。
+     */
+    @Override
+    public Optional<UserFact> findFresh(long id) {
+        if (entityManager == null) {
+            return find(id);
+        }
+        List<Object[]> rows = entityManager.createQuery(
+                        "select u.id, u.position from User u "
+                                + "where u.id = :id and u.status = :status", Object[].class)
+                .setParameter("id", id)
+                .setParameter("status", AccountStatus.ENABLED)
+                .getResultList();
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        Object[] row = rows.get(0);
+        Object position = row[1];
+        Position parsed = position instanceof Position value ? value
+                : Position.ofLabel(String.valueOf(position));
+        return Optional.of(new UserFact((Long) row[0], parsed.role()));
     }
 
     @Override

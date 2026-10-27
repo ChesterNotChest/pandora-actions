@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
+import 'package:pandora_actions/admin/features/audit/audit_repository.dart';
 import 'package:pandora_actions/admin/features/goal/goal_repository.dart';
 import 'package:pandora_actions/admin/features/goal_archive/goal_archive_repository.dart';
 import 'package:pandora_actions/admin/features/home/admin_home_models.dart';
@@ -19,6 +20,7 @@ class _DisposableDependencies extends AdminPageDependencies {
         personnel: const UnavailableAdminPersonnelRepository(),
         goals: const UnavailableAdminGoalRepository(),
         goalArchive: const UnavailableGoalArchiveRepository(),
+        audit: const UnavailableAdminAuditRepository(),
       );
 
   final ValueNotifier<bool> disposed = ValueNotifier<bool>(false);
@@ -57,6 +59,7 @@ void main() {
       personnel: const UnavailableAdminPersonnelRepository(),
       goals: const UnavailableAdminGoalRepository(),
       goalArchive: const UnavailableGoalArchiveRepository(),
+      audit: const UnavailableAdminAuditRepository(),
     );
 
     await tester.pumpWidget(

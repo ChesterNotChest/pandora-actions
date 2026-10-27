@@ -21,13 +21,20 @@ import '../calendar_repository.dart';
 /// - `status=IN_PROGRESS`、`status=CLOSED`：排除审核中与已驳回；
 /// - `associatedOnly=true`：我是有效关联人（包括本人创建）。
 class CalendarApiRepository implements FieldCalendarRepository {
-  CalendarApiRepository(this.api, {BusinessTime? time})
+  CalendarApiRepository(this.api, {BusinessTime? time, this.personScopeId})
     : time = time ?? BusinessTime.fromEnvironment();
 
   final FieldApi api;
 
   /// API 时刻与业务日期的统一编解码。
   final BusinessTime time;
+
+  /// 目标员工视图：只读取与该人员有有效关联的任务。
+  ///
+  /// 非空时经生成客户端请求带 `associatedUserId`，且**不得**再带
+  /// `associatedOnly=true`（后端将两者视为互斥参数并返回 400）。
+  /// 为空时保持本人视图原行为。
+  final String? personScopeId;
 
   /// 后端单页上限；超过时由本适配器拆成连续多页，绝不请求非法 size。
   static const int maxServerPageSize = 100;
@@ -128,7 +135,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
     }
   }
 
-  /// 视图页只读「我参与且已审核通过」的任务：状态边界与关联条件都由服务端过滤。
+  /// 视图页只读「已审核通过」的任务：状态边界由服务端过滤。
   static const List<String> _viewStatuses = <String>['IN_PROGRESS', 'CLOSED'];
 
   Future<Map<String, dynamic>> _readTaskPage({
@@ -137,11 +144,23 @@ class CalendarApiRepository implements FieldCalendarRepository {
     required String rangeStart,
     required String rangeEnd,
   }) async {
+    final String? personId = personScopeId;
+    final int? associatedUserId = personId == null
+        ? null
+        : int.tryParse(personId);
+    if (personId != null &&
+        (associatedUserId == null || associatedUserId <= 0)) {
+      throw AppFailure.malformedResponse(
+        developerDetail: '目标人员 id 不是正整数，不能读取关联任务。',
+      );
+    }
     final Object? raw = await api.invoke(
       (client, authorization) => client.apiTasksGet(
         authorization: authorization,
         status: _viewStatuses,
-        associatedOnly: true,
+        // 目标视图只带 associatedUserId，互斥的 associatedOnly 保持 null。
+        associatedOnly: associatedUserId == null ? true : null,
+        associatedUserId: associatedUserId,
         page: page,
         size: size,
         rangeStart: rangeStart,

@@ -55,7 +55,7 @@ public class Task {
     private Instant endTime;
 
     /**
-     * 对外截止时刻的排序键（{@code V33__task_effective_end_time.sql}）。
+     * 对外截止时刻的排序键（{@code V36__task_effective_end_time.sql}）。
      *
      * <p>全天任务为结束业务日 {@code 23:59:59.999}，其余等于 {@link #endTime}。
      * 列表、首页与个人关联都在 SQL 内排序与分页，排序发生在读取装配之前，因此
@@ -72,7 +72,7 @@ public class Task {
     private TaskStatus status;
 
     /**
-     * 全天任务标记（{@code V32__task_all_day.sql}）。
+     * 全天任务标记（{@code V35__task_all_day.sql}）。
      *
      * <p>它只表示「用户把任务标记为全天」，不参与是否已完成的判定。时刻列仍保存
      * 客户端提交的原始值；按业务日覆盖整天的换算发生在读取装配，不写回这里。

@@ -105,6 +105,8 @@ class TaskMergeCompositionMysqlTest {
     @BeforeEach
     void setUp() {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        TestDatabaseFixtures.upsertUser(jdbc, 9_000_000L, "ci-merge-audit-admin",
+                "合并审计管理员", "管理员");
         when(actors.authenticatedId(any())).thenAnswer(invocation -> {
             String authorization = invocation.getArgument(0);
             if (authorization == null || !authorization.startsWith("Bearer ")) {

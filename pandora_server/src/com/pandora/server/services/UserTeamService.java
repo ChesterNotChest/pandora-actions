@@ -6,6 +6,9 @@ import com.pandora.server.requests.PageResult;
 import com.pandora.server.requests.UserTeamRelationResponse;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
+import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.AuditRelatedType;
+import com.pandora.server.schema.AuditTargetType;
 import com.pandora.server.schema.RecordStatus;
 import com.pandora.server.schema.UserTeam;
 import com.pandora.server.services.PermissionEvaluator.ResourceFacts;
@@ -13,6 +16,7 @@ import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserTeamPermission.BaseAccess;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +60,10 @@ public class UserTeamService {
     private final PermissionService permissions;
     private final UserLifecycleLockPort userLifecycleLock;
 
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public UserTeamService(UserTeamRepository repository,
                            OrganizationFacts organizationFacts,
                            UserTeamPermission permission,
@@ -63,6 +71,19 @@ public class UserTeamService {
                            UserDepartmentService userDepartments,
                            PermissionService permissions,
                            UserLifecycleLockPort userLifecycleLock) {
+        this(repository, organizationFacts, permission, departments, userDepartments, permissions,
+                userLifecycleLock, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public UserTeamService(UserTeamRepository repository,
+                           OrganizationFacts organizationFacts,
+                           UserTeamPermission permission,
+                           DepartmentService departments,
+                           UserDepartmentService userDepartments,
+                           PermissionService permissions,
+                           UserLifecycleLockPort userLifecycleLock,
+                           AdminAuditRecorder audit) {
         this.repository = repository;
         this.organizationFacts = organizationFacts;
         this.permission = permission;
@@ -70,6 +91,7 @@ public class UserTeamService {
         this.userDepartments = userDepartments;
         this.permissions = permissions;
         this.userLifecycleLock = userLifecycleLock;
+        this.audit = audit;
     }
 
     // ── 维护 ─────────────────────────────────────────────────────
@@ -83,38 +105,49 @@ public class UserTeamService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserTeamRelationResponse addMember(long actorId, int teamId, long userId) {
-        BaseAccess access = requireBaseAccess(actorId);
-        // 基准授权不依赖目标；先锁目标用户，再以标量定位团队并锁部门，禁止先部门再用户。
-        // 锁前不能载入 Team 实体：一旦进入一级缓存，等锁期间提交的负责人变更会被旧对象遮住。
-        userLifecycleLock.lock(userId);
-        OrganizationFacts.TeamLocation location = requireTeamForWrite(teamId, access);
-        Integer departmentId = location.departmentId();
-        if (departmentId == null) {
-            throw ApiException.validation("teamId", "团队未归属部门，无法维护成员关系");
-        }
-        departments.lockEnabledDepartment(departmentId);
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TEAM_MEMBER_ADD,
+                AuditTargetType.TEAM, (long) teamId, AuditRelatedType.USER, userId,
+                AuditDetails.empty());
+        try {
+            BaseAccess access = requireBaseAccess(actorId);
+            // 基准授权不依赖目标；先锁目标用户，再以标量定位团队并锁部门，禁止先部门再用户。
+            // 锁前不能载入 Team 实体：一旦进入一级缓存，等锁期间提交的负责人变更会被旧对象遮住。
+            userLifecycleLock.lock(userId);
+            OrganizationFacts.TeamLocation location = requireTeamForWrite(teamId, access);
+            Integer departmentId = location.departmentId();
+            if (departmentId == null) {
+                throw ApiException.validation("teamId", "团队未归属部门，无法维护成员关系");
+            }
+            departments.lockEnabledDepartment(departmentId);
 
-        // 锁后重新读取当前团队，确认它仍有效且仍在刚锁定的部门；这一步仍是标量查询，
-        // 不碰一级缓存。随后 requireMaintainer 才首次载入 Team 实体，按当前负责人授权。
-        OrganizationFacts.TeamLocation locked = organizationFacts.teamLocation(teamId)
-                .orElseThrow(() -> targetDependentNotFound(access));
-        if (!Objects.equals(locked.departmentId(), departmentId)) {
-            throw ApiException.forbidden();
-        }
-        requireMaintainer(actorId, teamId);
-        PermissionEvaluator.UserFact target = organizationFacts.findUserFact(userId)
-                .orElseThrow(ApiException::userNotFound);
-        if (!OrganizationPositionLimits.allowsTeamMember(target.role())) {
-            throw ApiException.validation("userId", "目标用户职位高于团队层级");
-        }
-        if (!userDepartments.lockActiveMembership(userId, departmentId)) {
-            throw ApiException.validation("userId", "用户不归属团队所属部门");
-        }
+            // 锁后重新读取当前团队，确认它仍有效且仍在刚锁定的部门；这一步仍是标量查询，
+            // 不碰一级缓存。随后 requireMaintainer 才首次载入 Team 实体，按当前负责人授权。
+            OrganizationFacts.TeamLocation locked = organizationFacts.teamLocation(teamId)
+                    .orElseThrow(() -> targetDependentNotFound(access));
+            if (!Objects.equals(locked.departmentId(), departmentId)) {
+                throw ApiException.forbidden();
+            }
+            requireMaintainer(actorId, teamId);
+            PermissionEvaluator.UserFact target = organizationFacts.findUserFact(userId)
+                    .orElseThrow(ApiException::userNotFound);
+            if (!OrganizationPositionLimits.allowsTeamMember(target.role())) {
+                throw ApiException.validation("userId", "目标用户职位高于团队层级");
+            }
+            if (!userDepartments.lockActiveMembership(userId, departmentId)) {
+                throw ApiException.validation("userId", "用户不归属团队所属部门");
+            }
 
-        // 一条 upsert 完成新增或复活：并发重复提交不会撞唯一键冒成 500，
-        // 重复提交按规格保持成功幂等。
-        repository.upsert(userId, teamId);
-        return new UserTeamRelationResponse(userId, teamId);
+            // 一条 upsert 完成新增或复活：并发重复提交不会撞唯一键冒成 500，
+            // 重复提交按规格保持成功幂等。
+            repository.upsert(userId, teamId);
+            audit.record(actorId, AuditAction.TEAM_MEMBER_ADD,
+                    (long) teamId, AuditRelatedType.USER, userId,
+                    AuditDetails.empty());
+            return new UserTeamRelationResponse(userId, teamId);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
 
     /**
@@ -127,12 +160,23 @@ public class UserTeamService {
      */
     @Transactional
     public void removeMember(long actorId, int teamId, long userId) {
-        BaseAccess access = requireBaseAccess(actorId);
-        requireTeamForWrite(teamId, access);
-        requireMaintainer(actorId, teamId);
-        int removed = repository.deleteActiveByUserIdAndTeamId(userId, teamId);
-        if (removed == 0) {
-            throw ApiException.userTeamRelationNotFound();
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TEAM_MEMBER_REMOVE,
+                AuditTargetType.TEAM, (long) teamId, AuditRelatedType.USER, userId,
+                AuditDetails.empty());
+        try {
+            BaseAccess access = requireBaseAccess(actorId);
+            requireTeamForWrite(teamId, access);
+            requireMaintainer(actorId, teamId);
+            int removed = repository.deleteActiveByUserIdAndTeamId(userId, teamId);
+            if (removed == 0) {
+                throw ApiException.userTeamRelationNotFound();
+            }
+            audit.record(actorId, AuditAction.TEAM_MEMBER_REMOVE,
+                    (long) teamId, AuditRelatedType.USER, userId,
+                    AuditDetails.empty());
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
     }
 

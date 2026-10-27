@@ -463,6 +463,34 @@ void main() {
       expect(controller.recentJournals.status, HomeSectionStatus.empty);
       expect(controller.companyTasks.items.single.id, 't1');
     });
+
+    test('crossDayAndRefreshReloadNewToday', () async {
+      final _MutableClock clock = _MutableClock(DateTime(2026, 9, 20));
+      final _FakeHomeRepository repo = _FakeHomeRepository()
+        ..journals = <HomeJournalSummary>[
+          _journal('today-20', DateTime(2026, 9, 20)),
+        ];
+      final FieldHomeController controller = FieldHomeController(
+        repository: repo,
+        clock: clock,
+      );
+      await controller.loadAllIfNeeded();
+      expect(controller.recentJournals.items.single.id, 'today-20');
+
+      clock.value = DateTime(2026, 9, 21, 9);
+      repo.journals = <HomeJournalSummary>[
+        _journal('today-21', DateTime(2026, 9, 21)),
+        _journal('old-20', DateTime(2026, 9, 20)),
+      ];
+      await controller.refreshAll();
+      expect(controller.recentJournals.items.single.id, 'today-21');
+      expect(
+        controller.recentJournals.items.any(
+          (HomeJournalSummary row) => row.id == 'old-20',
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('每格数据口径', () {

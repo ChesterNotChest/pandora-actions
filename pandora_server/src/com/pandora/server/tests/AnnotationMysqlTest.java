@@ -34,7 +34,7 @@ class AnnotationMysqlTest {
     @Autowired CommentService comments;
     @Autowired TagService tags;
     @Autowired JournalWriter writer;
-    @Autowired BusinessDate dates;
+    @MockitoSpyBean BusinessDate dates;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager manager;
@@ -155,25 +155,89 @@ class AnnotationMysqlTest {
         code(409, () -> tags.mark(owner, TargetType.TASK, task, tag.tagId(), true));
         assertFalse(tags.editable(owner, TargetType.TASK, task));
     }
-    @Test void recentJournalTagsFollowTheSameEditWindowAsContent() {
+
+    @Test void historicalJournalCommentsRemainAvailable() {
+        var owner = users.create(Role.EMPLOYEE);
+        long id = journal(owner);
+        jdbc.update("update journal set business_date=? where id=?", dates.today().minusDays(3), id);
+        var comment = comments.create(owner, new CommentWrite(TargetType.JOURNAL, id, "历史评论"));
+        assertEquals(comment.commentId(),
+                comments.page(owner, TargetType.JOURNAL, id, 0, 20).items().get(0).commentId());
+        assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+        assertTrue(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
+    }
+
+    @Test void backfilledJournalNormalTagEditsRejected() {
+        backfilledJournalTagScenario();
+    }
+
+    @Test void backfilledJournalTagEditsRejected() {
+        backfilledJournalTagScenario();
+    }
+
+    private void backfilledJournalTagScenario() {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        var tag = tag(founder, "补写后只读");
+        LocalDate target = dates.today().minusDays(1);
+        long id = writer.save(owner, owner.id(), target, "补写原文", List.of(tag.tagId())).id();
+        assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
+        code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false));
+        assertEquals("补写原文", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+        assertEquals(List.of(tag), tags.selected(owner, TargetType.JOURNAL, id));
+    }
+
+    @Test void journalTagWriteRequiresTodayAndViewOnlyCanRead() {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        long id = journal(owner);
+        var tag = tag(founder, "读写边界");
+        assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
+        assertEquals(1, tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true).size());
+
+        assertTrue(tags.selected(founder, TargetType.JOURNAL, id).stream()
+                .anyMatch(selected -> selected.tagId() == tag.tagId()));
+        assertFalse(tags.editable(founder, TargetType.JOURNAL, id));
+        code(403, () -> tags.mark(founder, TargetType.JOURNAL, id, tag.tagId(), true));
+    }
+
+    @Test void tagEligibilityRollsBackAcrossMidnight() {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        long id = journal(owner);
+        var tag = tag(founder, "跨日回滚");
+        LocalDate today = dates.today();
+        org.mockito.Mockito.doReturn(today, today.plusDays(1)).when(dates).today();
+
+        code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
+        assertTrue(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
+        assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
+    }
+    @Test void journalTagEligibilityUsesTodayOnly() {
         var owner = users.create(Role.ADMIN);
         var founder = users.create(Role.FOUNDER);
         long id = journal(owner);
         var tag = tag(founder, "窗口一致");
-        for (int age = 0; age <= 2; age++) {
+        assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
+        assertEquals(1, tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true).size());
+        for (int age = 1; age <= 2; age++) {
             jdbc.update("update journal set business_date=? where id=?", dates.today().minusDays(age), id);
-            assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
-            assertEquals(1, tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true).size());
-            assertTrue(tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false).isEmpty());
+            assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
+            code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false));
+            assertEquals(1, tags.selected(owner, TargetType.JOURNAL, id).size(),
+                    "历史日期的标签关系保持不变");
         }
         for (LocalDate date : List.of(dates.today().minusDays(3), dates.today().plusDays(1))) {
             jdbc.update("update journal set business_date=? where id=?", date, id);
             assertFalse(tags.editable(owner, TargetType.JOURNAL, id));
             code(409, () -> tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), true));
-            assertTrue(tags.selected(owner, TargetType.JOURNAL, id).isEmpty());
+            assertEquals(1, tags.selected(owner, TargetType.JOURNAL, id).size());
         }
+        jdbc.update("update journal set business_date=? where id=?", dates.today(), id);
+        assertTrue(tags.editable(owner, TargetType.JOURNAL, id));
+        assertTrue(tags.mark(owner, TargetType.JOURNAL, id, tag.tagId(), false).isEmpty());
     }
-    @Test void viewPermissionNeverGrantsTagWritesOrBreaksEditableReads() {
+    @Test void viewOnlyUserHasFalseTagEditableAndForbiddenWrite() {
         var owner = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);
         var leader = users.create(Role.TEAM_LEAD);

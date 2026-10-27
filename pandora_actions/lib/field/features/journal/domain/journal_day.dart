@@ -25,17 +25,32 @@ class JournalBusinessDay {
   static DateTime businessDateOf(DateTime instant, {BusinessTime? time}) =>
       (time ?? BusinessTime.fromEnvironment()).dateOfInstant(instant);
 
-  /// 今天及此前两个自然日可修改，未来日期不可修改。
-  static bool isEditable(DateTime date, DateTime today) {
-    final DateTime day = DateTime.utc(date.year, date.month, date.day);
-    final DateTime current = DateTime.utc(today.year, today.month, today.day);
-    final int age = current.difference(day).inDays;
-    return age >= 0 && age <= 2;
-  }
-
   /// 是否同一业务日（只比年月日，不比时刻与时间戳）。
   static bool isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// 目标日是否就是当前业务日（只有今天允许修改已有日志/正文）。
+  static bool isToday(DateTime date, DateTime today) => isSameDay(date, today);
+
+  /// 目标日是否落在补写窗口的 D-1/D-2（只允许创建缺失日志）。
+  static bool canBackfill(DateTime date, DateTime today) {
+    final int age = _ageInBusinessDays(date, today);
+    return age == 1 || age == 2;
+  }
+
+  /// 目标日是否仍在 D-2 至 D 的写入窗口内（用于跨日复核）。
+  ///
+  /// 今天由 [isToday] 单独处理；本方法只表示「不能未来、也不能早于 D-2」。
+  static bool isWithinWriteWindow(DateTime date, DateTime today) {
+    final int age = _ageInBusinessDays(date, today);
+    return age >= 0 && age <= 2;
+  }
+
+  static int _ageInBusinessDays(DateTime date, DateTime today) {
+    final DateTime day = DateTime.utc(date.year, date.month, date.day);
+    final DateTime current = DateTime.utc(today.year, today.month, today.day);
+    return current.difference(day).inDays;
+  }
 }
 
 /// 当前时刻的来源。

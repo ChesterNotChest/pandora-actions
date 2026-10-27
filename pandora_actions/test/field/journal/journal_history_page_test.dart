@@ -4,8 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
 import 'package:pandora_actions/field/features/journal/journal_navigator.dart';
+import 'package:pandora_actions/field/features/journal/state/journal_editor_controller.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_history_page.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
+import 'package:pandora_actions/field/pages/field_journal_page.dart';
 
 import 'support/journal_test_support.dart';
 
@@ -62,7 +65,7 @@ void main() {
       expect(newest.top, lessThan(older.top));
     });
 
-    testWidgets('点条目进入只读全文（复用同一只读视图）', (WidgetTester tester) async {
+    testWidgets('historyOpensReadOnlyFullText', (WidgetTester tester) async {
       final RecordingJournalNavigator navigator = RecordingJournalNavigator();
       final FakeJournalRepository repository = FakeJournalRepository(
         history: sampleHistory(count: 2),
@@ -181,10 +184,39 @@ void main() {
       expect(find.textContaining('第二页失败'), findsNothing);
       expect(find.text('没有更多历史日志了'), findsNothing);
     });
+    testWidgets('historyEmptyFailureAndEndAreDistinct', (
+      WidgetTester tester,
+    ) async {
+      await pumpHistoryPage(tester, repository: FakeJournalRepository());
+      expect(find.text('还没有历史日志'), findsOneWidget);
+      expect(find.text('没有更多历史日志了'), findsNothing);
+      expect(find.textContaining('暂时无法读取'), findsNothing);
+
+      await pumpHistoryPage(
+        tester,
+        repository: FakeJournalRepository(
+          history: sampleHistory(count: 2),
+          historyFailure: journalBackendUnavailable,
+        ),
+      );
+      expect(find.textContaining('暂时无法读取'), findsWidgets);
+      expect(find.text('还没有历史日志'), findsNothing);
+      expect(find.text('没有更多历史日志了'), findsNothing);
+
+      await pumpHistoryPage(
+        tester,
+        repository: FakeJournalRepository(history: sampleHistory(count: 2)),
+      );
+      expect(find.text('没有更多历史日志了'), findsOneWidget);
+      expect(find.text('还没有历史日志'), findsNothing);
+      expect(find.textContaining('暂时无法读取'), findsNothing);
+    });
   });
 
   group('分页与可见性', () {
-    testWidgets('滚动到已加载末尾附近继续加载，可到达全部历史', (WidgetTester tester) async {
+    testWidgets('historyPagesToEndWithoutDuplicates', (
+      WidgetTester tester,
+    ) async {
       final FakeJournalRepository repository = FakeJournalRepository(
         history: sampleHistory(count: 45),
       );
@@ -278,7 +310,7 @@ void main() {
       expect(repository.historyOffsets.last, isNot(0));
     });
 
-    testWidgets('不在可见范围时不请求历史，也不呈现加载态', (WidgetTester tester) async {
+    testWidgets('homeDoesNotPrefetchHistory', (WidgetTester tester) async {
       final FakeJournalRepository repository = FakeJournalRepository(
         history: sampleHistory(count: 3),
       );
@@ -291,6 +323,23 @@ void main() {
         find.byKey(const PageStorageKey<String>('journal-history-list')),
         findsNothing,
       );
+
+      // 首页同样不预取历史；切换月份仍不得触发历史列表读取。
+      await tester.pumpWidget(
+        journalTestHost(
+          FieldJournalPage(
+            repository: repository,
+            clock: TestJournalClock(journalTestInstant),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repository.historyCallCount, 0);
+      expect(find.byKey(const Key('journal-history-button')), findsNothing);
+      await tester.tap(find.byTooltip('上个月'));
+      await tester.pumpAndSettle();
+      expect(find.text('2026年8月'), findsOneWidget);
+      expect(repository.historyCallCount, 0);
     });
 
     testWidgets('切回可见后才读取首批', (WidgetTester tester) async {
@@ -318,5 +367,63 @@ void main() {
       expect(repository.historyCallCount, 1);
       expect(find.text('2026.09.01 周二'), findsOneWidget);
     });
+  });
+
+  testWidgets('newTodayJournalAppearsOnlyTodayEditable', (
+    WidgetTester tester,
+  ) async {
+    final FakeJournalRepository repository = FakeJournalRepository();
+    final JournalEditorController editor = JournalEditorController(
+      repository: repository,
+      clock: TestJournalClock(journalTestInstant),
+    );
+    await editor.load();
+    expect(editor.hasExistingEntry, isFalse);
+    editor.updateBody('新日志正文');
+    expect(editor.canSubmit, isTrue);
+    final JournalSubmitOutcome outcome = await editor.submit();
+    expect(outcome.status, JournalSubmitStatus.saved);
+    expect(editor.canSubmit, isFalse);
+    final saved = repository.todayEntry!;
+    editor.dispose();
+
+    await tester.pumpWidget(
+      journalTestHost(
+        FieldJournalPage(
+          repository: repository,
+          clock: TestJournalClock(journalTestInstant),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final JournalDayMarker monthMarker = tester.widget<JournalDayMarker>(
+      find.byKey(const ValueKey<String>('journal-day-marker-1')),
+    );
+    expect(monthMarker.hasJournal, isTrue);
+    expect(repository.historyCallCount, 0);
+
+    repository.addHistorySummary(
+      sampleSummary(saved.id, saved.businessDate, preview: saved.body),
+    );
+    final RecordingJournalNavigator navigator = RecordingJournalNavigator();
+    await pumpHistoryPage(tester, repository: repository, navigator: navigator);
+    final Finder historyItem = find.byKey(
+      ValueKey<String>('journal-history-item-${saved.id}'),
+    );
+    expect(historyItem, findsOneWidget);
+    await tester.tap(historyItem);
+    await tester.pump();
+    expect(navigator.calls, contains('read:${saved.id}'));
+
+    final JournalEditorController today = JournalEditorController(
+      repository: repository,
+      clock: TestJournalClock(journalTestInstant),
+    );
+    await today.load();
+    expect(today.hasExistingEntry, isTrue);
+    expect(today.canSubmit, isFalse);
+    today.updateBody('今天仍可编辑');
+    expect(today.canSubmit, isTrue);
+    today.dispose();
   });
 }

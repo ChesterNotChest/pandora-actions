@@ -18,6 +18,15 @@ final class FakeActorFacts implements TaskActorFacts {
 
     private final Map<Long, Role> roles = new LinkedHashMap<>();
     private boolean failOnActualAccountCollectionQuery;
+    private boolean unknownUsersAreMissing;
+
+    /**
+     * 未登记的用户按“不存在”处理；默认仍按员工处理，避免改变既有测试身份语义。
+     */
+    FakeActorFacts unknownUsersAreMissing() {
+        this.unknownUsersAreMissing = true;
+        return this;
+    }
 
     FakeActorFacts admin(long userId) {
         return role(userId, Role.ADMIN);
@@ -64,6 +73,14 @@ final class FakeActorFacts implements TaskActorFacts {
     @Override
     public Role roleOf(long userId) {
         return roles.getOrDefault(userId, Role.EMPLOYEE);
+    }
+
+    @Override
+    public java.util.Optional<PermissionEvaluator.UserFact> findUserFact(long userId) {
+        if (unknownUsersAreMissing && !roles.containsKey(userId)) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(new PermissionEvaluator.UserFact(userId, roleOf(userId)));
     }
 
     @Override

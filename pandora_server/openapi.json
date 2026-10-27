@@ -41,6 +41,20 @@
         },
         "type": "object"
       },
+      "ApiResponseAuditStatsResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AuditStatsResponse"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseBoolean": {
         "properties": {
           "data": {
@@ -327,6 +341,20 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultAuditLogItem": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultAuditLogItem"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultCommentView": {
         "properties": {
           "data": {
@@ -467,6 +495,20 @@
         },
         "type": "object"
       },
+      "ApiResponsePersonCalendarOverview": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PersonCalendarOverview"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseReportReadResult": {
         "properties": {
           "data": {
@@ -587,6 +629,193 @@
           },
           "success": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "AuditDayStat": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "future": {
+            "type": "boolean"
+          },
+          "success": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AuditDetail": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "value": {}
+        },
+        "type": "object"
+      },
+      "AuditLogItem": {
+        "properties": {
+          "action": {
+            "enum": [
+              "PROFILE_UPDATE",
+              "OWN_PASSWORD_CHANGE",
+              "USER_CREATE",
+              "USER_UPDATE",
+              "USER_DISABLE",
+              "USER_PASSWORD_RESET",
+              "DEPARTMENT_CREATE",
+              "DEPARTMENT_UPDATE",
+              "DEPARTMENT_DISABLE",
+              "DEPARTMENT_MEMBER_ADD",
+              "DEPARTMENT_MEMBER_REMOVE",
+              "TEAM_CREATE",
+              "TEAM_UPDATE",
+              "TEAM_DISABLE",
+              "TEAM_MEMBER_ADD",
+              "TEAM_MEMBER_REMOVE",
+              "GOAL_CREATE",
+              "GOAL_UPDATE",
+              "GOAL_ARCHIVE",
+              "GOAL_DISABLE",
+              "GOAL_HOME_UPDATE",
+              "TASK_CREATE",
+              "TASK_UPDATE",
+              "TASK_DISABLE",
+              "TASK_REVIEW",
+              "TASK_RESUBMIT",
+              "TASK_TERMINATE",
+              "TASK_ASSIGNEES_REPLACE",
+              "PERSONAL_TOP_TASKS_UPDATE",
+              "JOURNAL_CREATE",
+              "JOURNAL_UPDATE",
+              "JOURNAL_BACKFILL",
+              "TAG_CREATE",
+              "TAG_UPDATE",
+              "TAG_DISABLE",
+              "TAG_TARGET_ADD",
+              "TAG_TARGET_REMOVE",
+              "COMMENT_CREATE",
+              "COMMENT_DELETE"
+            ],
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "actorPosition": {
+            "type": "string"
+          },
+          "actorUserId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/AuditDetail"
+            },
+            "type": "array"
+          },
+          "detailsTruncated": {
+            "type": "boolean"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "errorReason": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "relatedId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "relatedType": {
+            "enum": [
+              "USER",
+              "TAG",
+              "TASK",
+              "JOURNAL"
+            ],
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "targetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetType": {
+            "enum": [
+              "USER",
+              "DEPARTMENT",
+              "TEAM",
+              "GOAL",
+              "GOAL_HOME",
+              "TASK",
+              "JOURNAL",
+              "TAG",
+              "COMMENT"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuditStatsResponse": {
+        "properties": {
+          "asOf": {
+            "format": "date",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AuditDayStat"
+            },
+            "type": "array"
+          },
+          "failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "succeeded": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "windowEnd": {
+            "format": "date",
+            "type": "string"
+          },
+          "windowStart": {
+            "format": "date",
+            "type": "string"
           }
         },
         "type": "object"
@@ -1130,6 +1359,14 @@
           "date": {
             "format": "date",
             "type": "string"
+          },
+          "initialTagIds": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -1164,6 +1401,32 @@
           },
           "user": {
             "$ref": "#/components/schemas/AuthUser"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultAuditLogItem": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditLogItem"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1422,6 +1685,38 @@
             "type": "integer"
           },
           "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PersonCalendarOverview": {
+        "properties": {
+          "applicable": {
+            "type": "boolean"
+          },
+          "completed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "executable": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "month": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "userId": {
             "format": "int64",
             "type": "integer"
           }
@@ -2169,6 +2464,147 @@
         },
         "tags": [
           "ai-report-controller"
+        ]
+      }
+    },
+    "/api/audit-logs": {
+      "get": {
+        "operationId": "auditLogList",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "业务日期起点 YYYY-MM-DD；与 end 成对",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "业务日期终点 YYYY-MM-DD；与 start 成对",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "操作者姓名快照关键词",
+            "in": "query",
+            "name": "actorKeyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "固定动作码",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "目标类型",
+            "in": "query",
+            "name": "targetType",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "结果筛选；true 只看成功，false 只看失败，缺省全部",
+            "in": "query",
+            "name": "success",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "页码从 0 起，默认 0",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数，默认 20，范围 1–100",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultAuditLogItem"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "读取系统日志",
+        "tags": [
+          "系统日志"
+        ]
+      }
+    },
+    "/api/audit-logs/stats": {
+      "get": {
+        "operationId": "auditLogStats",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAuditStatsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "最近52周操作结果统计",
+        "tags": [
+          "系统日志"
         ]
       }
     },
@@ -3398,6 +3834,55 @@
         ]
       }
     },
+    "/api/people/{personId}/calendar-overview": {
+      "get": {
+        "operationId": "personCalendarOverview",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "业务月 YYYY-MM；缺省当前业务月",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePersonCalendarOverview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "目标员工月概览",
+        "tags": [
+          "人员概览"
+        ]
+      }
+    },
     "/api/profile": {
       "get": {
         "operationId": "self",
@@ -3960,6 +4445,15 @@
             "schema": {
               "default": false,
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "associatedUserId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
             }
           },
           {
@@ -5511,6 +6005,10 @@
   },
   "tags": [
     {
+      "description": "目标员工月概览，只读",
+      "name": "人员概览"
+    },
+    {
       "description": "部门组织单元的读取与维护",
       "name": "部门"
     },
@@ -5521,6 +6019,10 @@
     {
       "description": "用户与部门的多对多归属关系",
       "name": "用户—部门关系"
+    },
+    {
+      "description": "已提交业务写操作的技术审计，只读、仅管理员",
+      "name": "系统日志"
     }
   ]
 }

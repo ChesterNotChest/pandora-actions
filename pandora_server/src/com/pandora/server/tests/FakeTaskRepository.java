@@ -152,6 +152,47 @@ final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public Page<TaskListRow> findSummaryRowsWithPeopleForTargetFiltered(Collection<TaskStatus> statuses,
+            TaskStatus firstStatus, String keyword, Collection<Long> searchUserIds,
+            Instant rangeStart, Instant rangeEnd,
+            Instant rangeDayStart, Instant rangeDayEndExclusive,
+            boolean unrestricted, Collection<Long> creatorIds,
+            Collection<Long> associatedUserIds, Long targetUserId, Pageable pageable) {
+        throw new UnsupportedOperationException("扩展人员匹配须使用真实 SQL 集成测试");
+    }
+
+    @Override
+    public Page<TaskListRow> findSummaryRowsForTargetFiltered(Collection<TaskStatus> statuses,
+                                            TaskStatus firstStatus,
+                                            String keyword,
+                                            Instant rangeStart,
+                                            Instant rangeEnd,
+                                            Instant rangeDayStart,
+                                            Instant rangeDayEndExclusive,
+                                            boolean unrestricted,
+                                            Collection<Long> creatorIds,
+                                            Collection<Long> associatedUserIds,
+                                            Long targetUserId,
+                                            Pageable pageable) {
+        Collection<Long> taskIds = associatedUserIds.isEmpty()
+                ? List.of()
+                : associatedTaskIds.apply(associatedUserIds);
+        Collection<Long> targetTaskIds = targetUserId == null
+                ? List.of()
+                : associatedTaskIds.apply(List.of(targetUserId));
+        List<Task> selected = store.values().stream()
+                .filter(task -> !task.isDisabled())
+                .filter(task -> statuses.contains(task.getStatus()))
+                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, taskIds))
+                .filter(task -> targetTaskIds.contains(task.getId()))
+                .filter(task -> matchesKeyword(task, keyword))
+                .filter(task -> intersectsRange(task, rangeStart, rangeEnd))
+                .sorted(orderWith(firstStatus))
+                .toList();
+        return toPage(selected, pageable).map(TaskListRow::of);
+    }
+
+    @Override
     public Page<TaskListRow> findSummaryRowsFiltered(Collection<TaskStatus> statuses,
                                             TaskStatus firstStatus,
                                             String keyword,
@@ -231,6 +272,30 @@ final class FakeTaskRepository implements TaskRepository {
                                         Instant from,
                                         Instant to) {
         return inWindow(from, to).stream().filter(task -> statuses.contains(task.getStatus())).count();
+    }
+
+    @Override
+    public long countTargetTasksInWindow(Collection<TaskStatus> statuses,
+                                         Long targetUserId,
+                                         Instant from,
+                                         Instant to,
+                                         boolean unrestricted,
+                                         Collection<Long> creatorIds,
+                                         Collection<Long> associatedUserIds) {
+        if (targetUserId == null) {
+            return 0;
+        }
+        Collection<Long> targetTaskIds = associatedTaskIds.apply(List.of(targetUserId));
+        Collection<Long> viewerTaskIds = associatedUserIds == null || associatedUserIds.isEmpty()
+                ? List.of()
+                : associatedTaskIds.apply(associatedUserIds);
+        return store.values().stream()
+                .filter(task -> !task.isDisabled())
+                .filter(task -> statuses.contains(task.getStatus()))
+                .filter(task -> !task.getEndTime().isBefore(from) && task.getEndTime().isBefore(to))
+                .filter(task -> targetTaskIds.contains(task.getId()))
+                .filter(task -> unrestricted || visibleByFacts(task, creatorIds, viewerTaskIds))
+                .count();
     }
 
     @Override

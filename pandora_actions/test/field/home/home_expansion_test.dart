@@ -3,13 +3,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/home/home_preview.dart';
 import 'package:pandora_actions/field/features/home/home_expanded_page.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/home/home_tiles.dart';
+import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
 
 import 'home_audit_support.dart';
+import '../journal/support/journal_test_support.dart'
+    show
+        FakeAnnotationRepository,
+        FakeJournalRepository,
+        TestJournalClock,
+        journalTestBusinessDate,
+        journalTestInstant,
+        journalTestHost,
+        sampleEntry;
 
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
@@ -212,4 +224,150 @@ void main() {
     expect(find.byType(HomeExpandedPage), findsNothing);
     expect(find.text('公司十大任务'), findsOneWidget);
   });
+
+  testWidgets('personalTopTasksRemainTenNotAll', (tester) async {
+    final HomeTestRepository repository = HomeTestRepository()
+      ..related = <HomeTaskSummary>[
+        for (int i = 1; i <= 12; i++) testTask('r$i'),
+      ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: HomeExpandedPage(
+          section: HomeSectionId.myRelatedTasks,
+          repository: repository,
+          clock: TestHomeClock(DateTime(2026, 9, 20)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final Finder list = find
+        .descendant(
+          of: find.byType(HomeExpandedPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(find.text('任务 r10'), 120, scrollable: list);
+    await tester.pumpAndSettle();
+    expect(find.text('任务 r10'), findsOneWidget);
+    expect(find.text('任务 r11'), findsNothing);
+    expect(find.text('任务 r12'), findsNothing);
+    expect(find.text('查看全部'), findsNothing);
+  });
+
+  testWidgets('todayLogEditableHistoryReadOnlyInExpanded', (tester) async {
+    final HomeTestRepository homeRepository = HomeTestRepository()
+      ..journals = <HomeJournalSummary>[
+        testJournal('101', DateTime(2026, 9, 1)),
+      ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: HomeExpandedPage(
+          section: HomeSectionId.recentJournals,
+          repository: homeRepository,
+          clock: TestHomeClock(DateTime(2026, 9, 1)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalReadPage), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+
+    final JournalEntry today = sampleEntry(
+      id: '101',
+      businessDate: journalTestBusinessDate,
+      body: '今天全文',
+      isOwn: true,
+    );
+    await pumpExpandedJournal(
+      tester,
+      entry: today,
+      annotations: FakeAnnotationRepository(),
+    );
+    expect(find.text('今天全文'), findsOneWidget);
+    expect(find.text('修改日志'), findsOneWidget);
+    expect(find.textContaining('历史日志'), findsNothing);
+    await tester.tap(find.byKey(const Key('journal-read-edit-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('journal-body-field')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    final JournalEntry history = sampleEntry(
+      id: '102',
+      businessDate: journalTestBusinessDate.subtract(const Duration(days: 1)),
+      body: '历史全文',
+      isOwn: true,
+    );
+    await pumpExpandedJournal(
+      tester,
+      entry: history,
+      annotations: FakeAnnotationRepository(),
+    );
+    expect(find.text('历史全文'), findsOneWidget);
+    expect(find.text('修改日志'), findsNothing);
+    expect(find.byKey(const Key('journal-read-edit-button')), findsNothing);
+    expect(find.textContaining('历史日志'), findsNothing);
+  });
+
+  testWidgets('commentsIndependentAndOnlyTodayTagsEditable', (tester) async {
+    final FakeAnnotationRepository annotations = FakeAnnotationRepository(
+      selected: const <TagLabel>[TagLabel(1, '研发', '#AABBCC')],
+    );
+    final JournalEntry today = sampleEntry(
+      id: '103',
+      businessDate: journalTestBusinessDate,
+      body: '今天全文',
+      isOwn: true,
+    );
+    await pumpExpandedJournal(tester, entry: today, annotations: annotations);
+    expect(find.text('写评论'), findsOneWidget);
+    expect(find.text('发表评论'), findsOneWidget);
+    expect(find.text('选择标签'), findsOneWidget);
+    expect(find.textContaining('研发'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    final JournalEntry history = sampleEntry(
+      id: '104',
+      businessDate: journalTestBusinessDate.subtract(const Duration(days: 1)),
+      body: '历史全文',
+      isOwn: true,
+    );
+    await pumpExpandedJournal(tester, entry: history, annotations: annotations);
+    expect(find.text('写评论'), findsOneWidget);
+    expect(find.text('发表评论'), findsOneWidget);
+    expect(find.text('选择标签'), findsNothing);
+    expect(find.text('修改日志'), findsNothing);
+    expect(find.textContaining('研发'), findsOneWidget);
+  });
+}
+
+Future<void> pumpExpandedJournal(
+  WidgetTester tester, {
+  required JournalEntry entry,
+  required FakeAnnotationRepository annotations,
+}) async {
+  tester.view.physicalSize = const Size(900, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final bool isToday = entry.businessDate == journalTestBusinessDate;
+  final FakeJournalRepository repository = FakeJournalRepository(
+    todayEntry: isToday ? entry : null,
+    entries: <JournalEntry>[entry],
+  );
+  await tester.pumpWidget(
+    journalTestHost(
+      JournalReadPage(
+        journalId: entry.id,
+        repository: repository,
+        clock: TestJournalClock(journalTestInstant),
+        annotationRepository: annotations,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

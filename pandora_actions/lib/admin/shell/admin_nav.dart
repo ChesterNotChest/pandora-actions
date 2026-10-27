@@ -33,6 +33,7 @@ class AdminNavItem {
     required this.group,
     required this.icon,
     this.matchesSubPaths = false,
+    this.requiresAdministrator = false,
   });
 
   /// 稳定标识，用于测试与 key。
@@ -54,6 +55,13 @@ class AdminNavItem {
 
   /// 是否把该路径下的子路由也算作选中（例如 /goals/archive 命中目标管理）。
   final bool matchesSubPaths;
+
+  /// 是否只在管理员会话下展示。
+  ///
+  /// 这只控制导航入口可见性，**不代替授权**：非管理员直接访问路由时，页面
+  /// 仍以服务端 `FORBIDDEN` 为准并呈现无权限态。创始人不是管理员，不能因
+  /// 同为最高层级而自动获得本入口。
+  final bool requiresAdministrator;
 
   /// 当前地址是否应高亮本条目。
   bool matches(String location) {
@@ -94,12 +102,12 @@ class AdminRouteContext {
 
 /// 管理端导航注册表。
 ///
-/// 五个条目固定为 首页 / 人员管理 / 组织架构 / 目标管理 / 系统信息：
+/// 六个条目固定为 首页 / 人员管理 / 组织架构 / 目标管理 / 系统信息 / 系统日志：
 /// - 「目标管理」是目标管理页入口（含公司十大目标展示配置与目标池）；
 /// - Web 不提供任务管理，导航与分组文案不得继续暗示任务闭环；
 /// - 归档目标页**不是**导航项，只由目标管理页进入；
-/// - 导航可见性不承担授权：条目对所有已准入职位一致可见，
-///   业务动作仍按 `backend--role-permission` 由服务端判定。
+/// - “系统日志”与“系统信息”同属“系统与运行时”，其中系统日志只在管理员
+///   会话下展示；导航可见性不承担授权，业务动作仍由服务端判定。
 class AdminNav {
   const AdminNav._();
 
@@ -152,6 +160,19 @@ class AdminNav {
     matchesSubPaths: true,
   );
 
+  /// 系统日志：技术上是已提交业务写操作的操作审计，UI 名称为“系统日志”。
+  ///
+  /// 入口只对管理员展示；服务端 `mng:view:audt` 仍是唯一授权判据。
+  static const AdminNavItem audit = AdminNavItem(
+    id: 'audit',
+    path: AdminRoutes.audit,
+    label: '系统日志',
+    description: '查看系统内已提交的业务操作记录',
+    group: AdminNavGroup.system,
+    icon: Icons.receipt_long_outlined,
+    requiresAdministrator: true,
+  );
+
   /// 导航条目全集，顺序即展示顺序。
   static const List<AdminNavItem> items = <AdminNavItem>[
     home,
@@ -159,6 +180,7 @@ class AdminNav {
     organization,
     goals,
     system,
+    audit,
   ];
 
   /// 分组顺序。
@@ -175,8 +197,34 @@ class AdminNav {
         AdminNavGroup.overview: <AdminNavItem>[home],
         AdminNavGroup.organization: <AdminNavItem>[personnel, organization],
         AdminNavGroup.operation: <AdminNavItem>[goals],
-        AdminNavGroup.system: <AdminNavItem>[system],
+        AdminNavGroup.system: <AdminNavItem>[system, audit],
       };
+
+  /// 指定会话事实下可见的导航条目。
+  ///
+  /// 管理员判定只取既有会话职位事实，不把创始人或其它高层级职位自动当成
+  /// 管理员，也不把导航可见性当成服务端授权。
+  static List<AdminNavItem> visibleItems({required bool isAdministrator}) =>
+      List<AdminNavItem>.unmodifiable(
+        items.where(
+          (AdminNavItem item) => !item.requiresAdministrator || isAdministrator,
+        ),
+      );
+
+  /// 指定会话事实下按分组展示的导航条目。
+  static Map<AdminNavGroup, List<AdminNavItem>> visibleGroupedItems({
+    required bool isAdministrator,
+  }) {
+    return <AdminNavGroup, List<AdminNavItem>>{
+      for (final AdminNavGroup group in groups)
+        group: List<AdminNavItem>.unmodifiable(
+          (groupedItems[group] ?? const <AdminNavItem>[]).where(
+            (AdminNavItem item) =>
+                !item.requiresAdministrator || isAdministrator,
+          ),
+        ),
+    };
+  }
 
   /// 当前地址应高亮的条目。
   static AdminNavItem? selectedFor(String location) {

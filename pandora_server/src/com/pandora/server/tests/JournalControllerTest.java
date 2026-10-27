@@ -54,7 +54,7 @@ class JournalControllerTest {
     @DisplayName("投递成功：HTTP 200，accepted/IN_PROGRESS 不表示已生成")
     void acceptedIsNotGenerated() throws Exception {
         when(permissions.currentActor("Bearer token")).thenReturn(actor);
-        when(journalService.save(actor, 7L, DAY, "已保存原文")).thenReturn(
+        when(journalService.save(actor, 7L, DAY, "已保存原文", null)).thenReturn(
                 new JournalSaveResult(true, journal,
                         new GenerationResult(true, GenerationResult.IN_PROGRESS, null, null)));
 
@@ -74,7 +74,7 @@ class JournalControllerTest {
     @DisplayName("队列拒绝仍是保存成功 200，generation=FAILED")
     void rejectedIsStillSaved() throws Exception {
         when(permissions.currentActor("Bearer token")).thenReturn(actor);
-        when(journalService.save(actor, 7L, DAY, "已保存原文")).thenReturn(
+        when(journalService.save(actor, 7L, DAY, "已保存原文", null)).thenReturn(
                 new JournalSaveResult(true, journal,
                         new GenerationResult(false, GenerationResult.FAILED, "INTERNAL_ERROR", null)));
 

@@ -45,7 +45,7 @@ public interface TaskRepository extends Repository<Task, Long> {
      * 抄成两份后必然各自漂移，而漂移只会在两处结果不一致时才被发现。
      *
      * <p>四项键：① 进行中先于已关闭；② 对外截止时刻近者先（全天任务取结束业务日
-     * 末尾，见 V33 的 {@code effective_end_time}）；③ 创建时间新者先；
+     * 末尾，见 V36 的 {@code effective_end_time}）；③ 创建时间新者先；
      * ④ 任务 id 兜底。第 ④ 项只用于让同一输入两次查询得到同一顺序，
      * <b>不是新的业务优先级</b>；排序不含优先级概念（该概念与字段已废除）。
      */
@@ -107,6 +107,15 @@ public interface TaskRepository extends Repository<Task, Long> {
             + " OR (t.id IN "
             + "(SELECT tu2.taskId FROM TaskUser tu2 WHERE tu2.userId = :actorId"
             + " AND tu2.disabled = false)))";
+
+    /**
+     * 目标人员过滤：只保留该用户存在有效 {@code task_user} 关联的任务。
+     *
+     * <p>它是额外 AND 条件，必须与查看者原有范围、状态、关键词与日期一起落到同一条
+     * JPQL；不能取回后再筛，否则分页与 total 会错位。
+     */
+    String TARGET_USER_FILTER = " AND t.id IN (SELECT tuTarget.taskId FROM TaskUser tuTarget"
+            + " WHERE tuTarget.userId = :targetUserId AND tuTarget.disabled = false)";
 
     Task save(Task task);
 
@@ -337,6 +346,38 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("actorId") Long actorId,
             Pageable pageable);
 
+    /**
+     * 目标人员视图：查看者范围 AND 目标用户的有效关联，再 AND 关键词/日期。
+     *
+     * <p>与 {@link #findSummaryRowsFiltered} 共用同一批过滤片段（含全天任务的日期判据）
+     * 与排序；目标用户条件只收窄集合，不扩大查看者范围。{@code countQuery} 使用同一谓词。
+     */
+    @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
+            + KEYWORD_ALL_DAY_RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) "
+            + TARGET_USER_FILTER + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + KEYWORD_ALL_DAY_RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false)) "
+                    + TARGET_USER_FILTER)
+    Page<TaskListRow> findSummaryRowsForTargetFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("targetUserId") Long targetUserId,
+            Pageable pageable);
+
     String EXPANDED_KEYWORD_FILTER = " AND (:keyword IS NULL"
             + " OR LOCATE(LOWER(:keyword), LOWER(t.name)) > 0"
             + " OR LOCATE(LOWER(:keyword), LOWER(t.detail)) > 0"
@@ -383,6 +424,34 @@ public interface TaskRepository extends Repository<Task, Long> {
             @Param("actorId") Long actorId,
             Pageable pageable);
 
+    /** 目标人员视图 + 人员关键词过滤；可见范围与目标关联仍在同一条 JPQL 内 AND。 */
+    @Query(value = "SELECT new com.pandora.server.requests.TaskListRow("
+            + "t.id, t.name, t.status, t.creatorId, t.startTime, t.endTime, t.createdTime, t.allDay) " + FILTER
+            + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
+            + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+            + "AND tu.disabled = false)) "
+            + TARGET_USER_FILTER + ORDER_BY,
+            countQuery = "SELECT COUNT(t) " + FILTER + EXPANDED_KEYWORD_FILTER + ALL_DAY_RANGE_FILTER
+                    + " AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+                    + "(SELECT tu.taskId FROM TaskUser tu WHERE tu.userId IN :associatedUserIds "
+                    + "AND tu.disabled = false)) "
+                    + TARGET_USER_FILTER)
+    Page<TaskListRow> findSummaryRowsWithPeopleForTargetFiltered(
+            @Param("statuses") Collection<TaskStatus> statuses,
+            @Param("firstStatus") TaskStatus firstStatus,
+            @Param("keyword") String keyword,
+            @Param("searchUserIds") Collection<Long> searchUserIds,
+            @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd,
+            @Param("rangeDayStart") Instant rangeDayStart,
+            @Param("rangeDayEndExclusive") Instant rangeDayEndExclusive,
+            @Param("unrestricted") boolean unrestricted,
+            @Param("creatorIds") Collection<Long> creatorIds,
+            @Param("associatedUserIds") Collection<Long> associatedUserIds,
+            @Param("targetUserId") Long targetUserId,
+            Pageable pageable);
+
     /**
      * 完成率的分子：结束时间落在 {@code [from, to)} 内、且状态为给定值的任务数。
      *
@@ -402,6 +471,28 @@ public interface TaskRepository extends Repository<Task, Long> {
     long countByStatusesInWindow(@Param("statuses") Collection<TaskStatus> statuses,
                                  @Param("from") Instant from,
                                  @Param("to") Instant to);
+
+    /**
+     * 目标员工在指定月份内的任务计数。
+     *
+     * <p>集合必须同时满足三件事：目标人员存在有效 {@code task_user} 关联；查看者
+     * 原有任务可见范围；截止时间落在业务月半开区间内。计数与列表查询使用同一组
+     * 关联/可见范围谓词，不按创建人推断关联，也不使用公司全局完成率。
+     */
+    @Query("SELECT COUNT(t) FROM Task t WHERE t.disabled = false AND t.status IN :statuses "
+            + "AND t.endTime >= :from AND t.endTime < :to "
+            + "AND EXISTS (SELECT tu.id FROM TaskUser tu WHERE tu.taskId = t.id "
+            + "AND tu.userId = :targetUserId AND tu.disabled = false) "
+            + "AND (:unrestricted = true OR t.creatorId IN :creatorIds OR t.id IN "
+            + "(SELECT tu2.taskId FROM TaskUser tu2 WHERE tu2.userId IN :associatedUserIds "
+            + "AND tu2.disabled = false))")
+    long countTargetTasksInWindow(@Param("statuses") Collection<TaskStatus> statuses,
+                                  @Param("targetUserId") Long targetUserId,
+                                  @Param("from") Instant from,
+                                  @Param("to") Instant to,
+                                  @Param("unrestricted") boolean unrestricted,
+                                  @Param("creatorIds") Collection<Long> creatorIds,
+                                  @Param("associatedUserIds") Collection<Long> associatedUserIds);
 
     /**
      * 条件状态转换：<b>仅当任务仍处于 {@code expected} 时才改为 {@code target}</b>，

@@ -10,13 +10,14 @@ import 'support/admin_shell_test_support.dart';
 /// 主规格「导航按业务闭环组织」与「管理端导航提供目标管理入口」的行为验证。
 void main() {
   group('导航按业务闭环分组', () {
-    test('恰好五个条目，顺序与路径固定', () {
+    test('恰好六个条目，顺序与路径固定', () {
       expect(AdminNav.items.map((item) => item.id).toList(), <String>[
         'home',
         'personnel',
         'organization',
         'goals',
         'system',
+        'audit',
       ]);
       expect(AdminNav.items.map((item) => item.path).toList(), <String>[
         '/',
@@ -24,6 +25,7 @@ void main() {
         '/org',
         '/goals',
         '/system',
+        '/audit',
       ]);
     });
 
@@ -85,7 +87,7 @@ void main() {
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.system]!.map((item) => item.id),
-        <String>['system'],
+        <String>['system', 'audit'],
       );
 
       // 分组覆盖全部条目，且没有条目落在多个分组。
@@ -101,6 +103,7 @@ void main() {
       expect(AdminNav.selectedFor('/')!.id, 'home');
       expect(AdminNav.selectedFor('/personnel')!.id, 'personnel');
       expect(AdminNav.selectedFor('/goals')!.id, 'goals');
+      expect(AdminNav.selectedFor(AdminRoutes.audit)!.id, 'audit');
       // 归档目标页不是导航项，高亮仍落在目标管理。
       expect(AdminNav.selectedFor(AdminRoutes.goalArchive)!.id, 'goals');
       expect(AdminNav.selectedFor('/unknown'), isNull);
@@ -232,7 +235,34 @@ void main() {
   });
 
   group('导航与授权分离', () {
-    testWidgets('五个条目对五种已认证职位一致可见（可见性不承担授权）', (tester) async {
+    testWidgets('systemGroupContainsSystemLogAndSystemInfo', (tester) async {
+      await pumpAdminApp(tester, session: admittedSession());
+
+      expect(find.text('系统与运行时'), findsOneWidget);
+      final Finder systemTile = find.byKey(
+        const ValueKey<String>('admin-nav-system'),
+      );
+      final Finder auditTile = find.byKey(
+        const ValueKey<String>('admin-nav-audit'),
+      );
+      expect(systemTile, findsOneWidget);
+      expect(auditTile, findsOneWidget);
+      expect(
+        find.descendant(of: systemTile, matching: find.text('系统信息')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: auditTile, matching: find.text('系统日志')),
+        findsOneWidget,
+      );
+
+      await tester.tap(auditTile);
+      await tester.pumpAndSettle();
+      expect(find.text('测试页面：系统日志'), findsOneWidget);
+      expect(tester.widget<AdminNavTile>(auditTile).selected, isTrue);
+    });
+
+    testWidgets('五个基础条目对五种已认证职位一致可见，系统日志仅管理员可见', (tester) async {
       const positions = <AdminPosition>[
         AdminPosition.administrator,
         AdminPosition.founder,
@@ -245,7 +275,8 @@ void main() {
           tester,
           session: admittedSession(position: position),
         );
-        for (final item in AdminNav.items) {
+        final bool isAdmin = position == AdminPosition.administrator;
+        for (final item in AdminNav.visibleItems(isAdministrator: isAdmin)) {
           expect(
             find.descendant(
               of: find.byKey(ValueKey<String>('admin-nav-${item.id}')),
@@ -255,6 +286,12 @@ void main() {
             reason: '${position.label} 缺少导航项 ${item.label}',
           );
         }
+        // 创始人不是管理员：入口不能按同层级或职位名自动扩权。
+        expect(
+          find.byKey(const ValueKey<String>('admin-nav-audit')),
+          isAdmin ? findsOneWidget : findsNothing,
+          reason: '${position.label} 的系统日志入口可见性不正确',
+        );
       }
     });
 

@@ -169,7 +169,7 @@ class TeamServiceTest {
         givenUserFact(77L, Role.TEAM_LEAD);
         when(userDepartmentService.lockActiveMembership(77L, DEPARTMENT_ID)).thenReturn(true);
         when(teamRepository.save(any(Team.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> OrganizationFixtures.savedTeam(invocation.getArgument(0), 21));
 
         teamService.createTeam(new CreateTeamRequest("研发一队", DEPARTMENT_ID, 77L));
 
@@ -383,7 +383,7 @@ class TeamServiceTest {
         givenCriterion(Role.ADMIN, PermissionOperation.edit, PermissionResource.team, "mng:edit:team");
         Department department = givenDepartmentLedBy(OPERATOR_ID);
         when(teamRepository.save(any(Team.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> OrganizationFixtures.savedTeam(invocation.getArgument(0), 21));
         when(departmentService.findEnabledDepartment(DEPARTMENT_ID)).thenReturn(Optional.of(department));
 
         TeamDetail detail = teamService.createTeam(
@@ -449,7 +449,7 @@ class TeamServiceTest {
         givenUserFact(leaderId, Role.TEAM_LEAD);
         when(userDepartmentService.lockActiveMembership(leaderId, DEPARTMENT_ID)).thenReturn(true);
         when(teamRepository.save(any(Team.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> OrganizationFixtures.savedTeam(invocation.getArgument(0), 21));
 
         TeamDetail detail = teamService.createTeam(
                 new CreateTeamRequest("研发一队", DEPARTMENT_ID, leaderId));

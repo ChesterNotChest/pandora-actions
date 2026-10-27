@@ -4,6 +4,9 @@ import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 
 import '../features/personnel/personnel_models.dart'
     show PersonnelOperator, PositionName;
+import '../features/audit/audit_repository.dart'
+    show UnavailableAdminAuditRepository;
+import '../pages/admin_audit_page.dart' show AdminAuditPage;
 import '../pages/admin_goal_archive_page.dart' show AdminGoalArchivePage;
 import '../pages/admin_goal_page.dart' show AdminGoalPage;
 import '../pages/admin_home_page.dart' show AdminHomePage;
@@ -39,6 +42,7 @@ class AdminPageBindings {
     this.goals,
     this.goalArchive,
     this.system,
+    this.audit,
   });
 
   final AdminPageBuilder? home;
@@ -47,6 +51,7 @@ class AdminPageBindings {
   final AdminPageBuilder? goals;
   final AdminPageBuilder? goalArchive;
   final AdminPageBuilder? system;
+  final AdminPageBuilder? audit;
 
   /// 全部未绑定（测试与集成边界验证使用）。
   static const AdminPageBindings unbound = AdminPageBindings();
@@ -63,6 +68,7 @@ class AdminPageBindings {
     goals: _goalsPage,
     goalArchive: _goalArchivePage,
     system: _systemPage,
+    audit: _auditPage,
   );
 
   /// 该路径的页面构建器；未绑定时为 null。
@@ -73,6 +79,7 @@ class AdminPageBindings {
     if (path == AdminRoutes.goals) return goals;
     if (path == AdminRoutes.goalArchive) return goalArchive;
     if (path == AdminRoutes.system) return system;
+    if (path == AdminRoutes.audit) return audit;
     return null;
   }
 
@@ -331,6 +338,24 @@ void returnFromGoalArchive(BuildContext context) {
 
 Widget _systemPage(BuildContext context, GoRouterState state) =>
     const AdminSystemPage();
+
+Widget _auditPage(BuildContext context, GoRouterState state) {
+  final dependencies = AdminPageDependenciesScope.maybeOf(context);
+  final runtime = RuntimeScope.maybeOf(context);
+  return AdminSessionConsumer(
+    builder: (BuildContext context, AdminSessionSnapshot snapshot) {
+      return AdminAuditPage(
+        key: ValueKey<String>(
+          'admin-audit-${_sessionFactsKey(snapshot) ?? 'checking'}',
+        ),
+        repository:
+            dependencies?.audit ?? const UnavailableAdminAuditRepository(),
+        businessTime: runtime?.businessTime,
+        onBack: () => context.go(AdminRoutes.home),
+      );
+    },
+  );
+}
 
 /// 会话职位 → 人员页的职位事实。仅用于页面呈现写入入口的取舍，不代替服务端授权。
 PositionName? personnelPositionOf(AdminPosition? position) {

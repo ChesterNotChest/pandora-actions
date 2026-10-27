@@ -11,12 +11,14 @@ import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.services.TaskPermission.TaskViewScope;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,13 +69,28 @@ public class TaskUserService {
     private final BusinessTime time;
     private final UserLifecycleLockPort userLifecycleLock;
     private final TagProjection tags;
+    private final AdminAuditRecorder audit;
 
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public TaskUserService(TaskUserRepository repository,
                            TaskRepository taskRepository,
                            TaskPermission taskPermission,
                            OrganizationFacts organizationFacts,
                            BusinessTime time,
                            UserLifecycleLockPort userLifecycleLock, TagProjection tags) {
+        this(repository, taskRepository, taskPermission, organizationFacts, time,
+                userLifecycleLock, tags, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public TaskUserService(TaskUserRepository repository,
+                           TaskRepository taskRepository,
+                           TaskPermission taskPermission,
+                           OrganizationFacts organizationFacts,
+                           BusinessTime time,
+                           UserLifecycleLockPort userLifecycleLock, TagProjection tags,
+                           AdminAuditRecorder audit) {
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.taskPermission = taskPermission;
@@ -81,6 +98,7 @@ public class TaskUserService {
         this.time = time;
         this.userLifecycleLock = userLifecycleLock;
         this.tags = tags;
+        this.audit = audit;
     }
 
     // ── 关联人 ───────────────────────────────────────────────────
@@ -337,37 +355,48 @@ public class TaskUserService {
     @Transactional
     public List<PersonalTopTaskResponse> replacePersonalTop(
             long actorId, List<PersonalTopTasksRequest.Entry> entries) {
-        List<PersonalTopTasksRequest.Entry> requested =
-                entries == null ? List.of() : List.copyOf(entries);
-        validatePersonalTop(requested);
-
-        for (PersonalTopTasksRequest.Entry entry : requested) {
-            TaskUser relation = repository.findByTaskIdAndUserId(entry.taskId(), actorId)
-                    .filter(candidate -> !candidate.isDisabled())
-                    .orElseThrow(ApiException::assignmentNotFound);
-            Task task = taskRepository.findByIdAndDisabledFalse(entry.taskId())
-                    .orElseThrow(ApiException::assignmentNotFound);
-            if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
-                throw ApiException.forbidden();
-            }
-        }
-
+        int requestedCount = entries == null ? 0 : entries.size();
+        AuditEvent failure = AuditEvent.failure(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE,
+                actorId, AuditDetails.of("taskCount", requestedCount));
         try {
-            // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
-            // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
-            repository.clearDisplayOrders(actorId);
+            List<PersonalTopTasksRequest.Entry> requested =
+                    entries == null ? List.of() : List.copyOf(entries);
+            validatePersonalTop(requested);
+
             for (PersonalTopTasksRequest.Entry entry : requested) {
-                int updated = repository.setDisplayOrder(
-                        entry.taskId(), actorId, entry.displayOrder());
-                if (updated == 0) {
-                    // 关系在读取与写入之间失效：整次提交失败，原名单保持。
-                    throw ApiException.stateConflict("名单已被其他操作改动，本次提交未生效");
+                TaskUser relation = repository.findByTaskIdAndUserId(entry.taskId(), actorId)
+                        .filter(candidate -> !candidate.isDisabled())
+                        .orElseThrow(ApiException::assignmentNotFound);
+                Task task = taskRepository.findByIdAndDisabledFalse(entry.taskId())
+                        .orElseThrow(ApiException::assignmentNotFound);
+                if (!taskPermission.canView(actorId, task.getId(), task.getCreatorId())) {
+                    throw ApiException.forbidden();
                 }
             }
-        } catch (DataIntegrityViolationException ex) {
-            throw ApiException.stateConflict("展示顺序冲突，名单未改变");
+
+            try {
+                // 先清空再逐条写入：替换语义下，未列出的条目必须被清掉；
+                // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
+                repository.clearDisplayOrders(actorId);
+                for (PersonalTopTasksRequest.Entry entry : requested) {
+                    int updated = repository.setDisplayOrder(
+                            entry.taskId(), actorId, entry.displayOrder());
+                    if (updated == 0) {
+                        // 关系在读取与写入之间失效：整次提交失败，原名单保持。
+                        throw ApiException.stateConflict("名单已被其他操作改动，本次提交未生效");
+                    }
+                }
+            } catch (DataIntegrityViolationException ex) {
+                throw ApiException.stateConflict("展示顺序冲突，名单未改变");
+            }
+            List<PersonalTopTaskResponse> result = personalTop(actorId);
+            audit.record(actorId, AuditAction.PERSONAL_TOP_TASKS_UPDATE, actorId,
+                    AuditDetails.of("taskCount", requested.size()));
+            return result;
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        return personalTop(actorId);
     }
 
     // ── 内部 ─────────────────────────────────────────────────────

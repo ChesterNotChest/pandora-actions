@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /** 原文独立事务提交后只投递报告后台任务；HTTP 不等待模型。 */
 @Service
@@ -26,6 +27,12 @@ public class JournalService {
 
     public JournalSaveResult save(UserFact actor, long creatorId, LocalDate date, String content) {
         return submit(writer.save(actor, creatorId, date, content));
+    }
+
+    public JournalSaveResult save(UserFact actor, long creatorId, LocalDate date, String content,
+                                  List<Long> initialTagIds) {
+        // 初始标签随创建一起提交；只有 writer 成功返回后才投递报告。
+        return submit(writer.save(actor, creatorId, date, content, initialTagIds));
     }
 
     public JournalSaveResult rewrite(UserFact actor, long id, String content) {

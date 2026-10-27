@@ -219,12 +219,19 @@ class TargetTagSection extends StatefulWidget {
     this.repository,
     this.refreshToken,
     this.onChanged,
+    this.allowEditing = true,
   });
   final AnnotationTarget type;
   final int targetId;
   final AnnotationRepository? repository;
   final Object? refreshToken;
   final VoidCallback? onChanged;
+
+  /// 宿主是否允许按业务日期/归属展示普通标签增删入口。
+  ///
+  /// 服务端返回的编辑资格仍是最终判据；本标记只能再收紧，不能放宽：日志全文
+  /// 对历史或他人的日志传 false，即使旧服务端误报 editable=true 也不出现入口。
+  final bool allowEditing;
   @override
   State<TargetTagSection> createState() => _TargetTagSectionState();
 }
@@ -252,6 +259,7 @@ class _TargetTagSectionState extends State<TargetTagSection> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.targetId != widget.targetId ||
         oldWidget.type != widget.type ||
+        oldWidget.allowEditing != widget.allowEditing ||
         !identical(oldWidget.refreshToken, widget.refreshToken)) {
       _load();
     }
@@ -280,7 +288,7 @@ class _TargetTagSectionState extends State<TargetTagSection> {
       if (mounted && generation == _generation) {
         setState(() {
           _selected = selected;
-          _editable = editable;
+          _editable = editable && widget.allowEditing;
         });
       }
     } catch (error) {

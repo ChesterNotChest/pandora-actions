@@ -4,6 +4,7 @@ import com.pandora.server.repositories.*;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
@@ -17,10 +18,20 @@ public class GoalService {
     private final GoalHomeSlotRepository slots;
     private final PermissionService permissions;
     private final Clock clock;
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public GoalService(GoalRepository goals, GoalHomeRepository homes, GoalHomeSlotRepository slots,
                        PermissionService permissions, Clock clock) {
+        this(goals, homes, slots, permissions, clock, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public GoalService(GoalRepository goals, GoalHomeRepository homes, GoalHomeSlotRepository slots,
+                       PermissionService permissions, Clock clock, AdminAuditRecorder audit) {
         this.goals = goals; this.homes = homes; this.slots = slots;
-        this.permissions = permissions; this.clock = clock;
+        this.permissions = permissions; this.clock = clock; this.audit = audit;
     }
     private void require(PermissionEvaluator.UserFact actor, PermissionOperation operation) {
         permissions.require(actor, operation,
@@ -56,13 +67,33 @@ public class GoalService {
         require(actor, PermissionOperation.view); return goals.countActive(null);
     }
     public GoalView create(PermissionEvaluator.UserFact actor, String content) {
-        require(actor, PermissionOperation.edit); content(content);
-        return view(goals.save(new Goal(content, actor.id(), now())));
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_CREATE, null,
+                AuditDetails.of("title", content));
+        try {
+            require(actor, PermissionOperation.edit); content(content);
+            Goal saved = goals.save(new Goal(content, actor.id(), now()));
+            audit.record(actor.id(), AuditAction.GOAL_CREATE, saved.getId(),
+                    AuditDetails.of("title", saved.getContent()));
+            return view(saved);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
     public GoalView edit(PermissionEvaluator.UserFact actor, long id, String content) {
-        require(actor, PermissionOperation.edit); content(content);
-        Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
-        goal.edit(content, now()); return view(goal);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_UPDATE, id,
+                AuditDetails.of("title", content));
+        try {
+            require(actor, PermissionOperation.edit); content(content);
+            Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+            goal.edit(content, now());
+            audit.record(actor.id(), AuditAction.GOAL_UPDATE, id,
+                    AuditDetails.of("title", goal.getContent()));
+            return view(goal);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
     private GoalHome lock(long revision) {
         GoalHome home = homes.lockRoot();
@@ -71,17 +102,36 @@ public class GoalService {
         return home;
     }
     public GoalView archive(PermissionEvaluator.UserFact actor, long id, long revision) {
-        require(actor, PermissionOperation.edit);
-        GoalHome home = lock(revision);
-        Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
-        if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
-        goal.archive(now()); remove(id); home.advance(); return view(goal);
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_ARCHIVE, id,
+                AuditDetails.of("status", "ARCHIVED"));
+        try {
+            require(actor, PermissionOperation.edit);
+            GoalHome home = lock(revision);
+            Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+            if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
+            goal.archive(now()); remove(id); home.advance();
+            audit.record(actor.id(), AuditAction.GOAL_ARCHIVE, id,
+                    AuditDetails.of("status", "ARCHIVED"));
+            return view(goal);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
     public void disable(PermissionEvaluator.UserFact actor, long id, long revision) {
-        require(actor, PermissionOperation.edit);
-        GoalHome home = lock(revision);
-        Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
-        goal.disable(now()); remove(id); home.advance();
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_DISABLE, id,
+                AuditDetails.of("status", "DISABLED"));
+        try {
+            require(actor, PermissionOperation.edit);
+            GoalHome home = lock(revision);
+            Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+            goal.disable(now()); remove(id); home.advance();
+            audit.record(actor.id(), AuditAction.GOAL_DISABLE, id,
+                    AuditDetails.of("status", "DISABLED"));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
     }
     private void remove(long id) {
         List<GoalHomeSlot> ordered = slots.lockOrdered();
@@ -94,17 +144,26 @@ public class GoalService {
         for (int i = 0; i < ordered.size(); i++) ordered.get(i).assign(i < ids.size() ? ids.get(i) : null);
     }
     public GoalHomeView configure(PermissionEvaluator.UserFact actor, long revision, List<Long> ids) {
-        require(actor, PermissionOperation.edit);
-        if (ids == null || ids.size() > 10 || new HashSet<>(ids).size() != ids.size()
-                || ids.stream().anyMatch(id -> id == null || id <= 0))
-            throw BusinessException.invalid("goalIds", "须选择最多十个互不重复的有效目标");
-        GoalHome home = lock(revision);
-        for (long id : ids) {
-            Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
-            if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
+        AuditEvent failure = AuditEvent.failure(actor.id(), AuditAction.GOAL_HOME_UPDATE, null,
+                AuditDetails.of("itemCount", ids == null ? null : ids.size()));
+        try {
+            require(actor, PermissionOperation.edit);
+            if (ids == null || ids.size() > 10 || new HashSet<>(ids).size() != ids.size()
+                    || ids.stream().anyMatch(id -> id == null || id <= 0))
+                throw BusinessException.invalid("goalIds", "须选择最多十个互不重复的有效目标");
+            GoalHome home = lock(revision);
+            for (long id : ids) {
+                Goal goal = goals.lockActive(id).orElseThrow(BusinessException::notFound);
+                if (goal.getState() != GoalState.IN_PROGRESS) throw BusinessException.conflict();
+            }
+            assign(slots.lockOrdered(), ids); home.advance();
+            audit.record(actor.id(), AuditAction.GOAL_HOME_UPDATE, (Long) null,
+                    AuditDetails.of("itemCount", ids.size()));
+            return homeView(home);
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
         }
-        assign(slots.lockOrdered(), ids); home.advance();
-        return homeView(home);
     }
     public GoalHomeView home(PermissionEvaluator.UserFact actor) {
         require(actor, PermissionOperation.view);

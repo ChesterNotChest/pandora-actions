@@ -119,6 +119,35 @@ public class TaskPermission {
         };
     }
 
+    /**
+     * 目标人员任务视图的人员级授权。
+     *
+     * <p>这是<b>人员</b>判断，不能复用 {@link #canView(long, long, long)}：后者需要
+     * 具体任务标识与创建者，用一条任务的结果冒充目标人员范围会随任务不同而漂移。
+     * 本方法基于当前任务查看准则与职位事实：
+     * <ul>
+     *   <li>目标必须是有效用户；本人目标始终允许；</li>
+     *   <li>准则为完全放行（{@code mng}）时允许他人目标；</li>
+     *   <li>准则为 {@code hie} 时只允许职位严格低于查看者的目标；</li>
+     *   <li>同级、更高或拦截准则拒绝。</li>
+     * </ul>
+     *
+     * <p>调用方还须继续 AND 查看者原有的任务集合范围；人员级放行不扩大任务可见范围。
+     */
+    public boolean canViewPersonCalendar(long actorId, long targetUserId) {
+        if (actorId == targetUserId) {
+            return actorFacts.findUserFact(targetUserId).isPresent();
+        }
+        if (actorFacts.findUserFact(targetUserId).isEmpty()) {
+            return false;
+        }
+        return switch (criterion(actorId, PermissionOperation.view)) {
+            case mng -> true;
+            case hie -> actorFacts.isStrictlyHigher(actorId, targetUserId);
+            case slf, crt, stp -> false;
+        };
+    }
+
     private boolean allows(long actorId,
                            PermissionOperation operation,
                            long taskId,
