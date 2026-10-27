@@ -325,8 +325,8 @@ void main() {
     );
     await pumpExpandedJournal(tester, entry: today, annotations: annotations);
     expect(find.text('写评论'), findsOneWidget);
-    expect(find.text('发表评论'), findsOneWidget);
-    expect(find.text('选择标签'), findsOneWidget);
+    expect(find.text('发表'), findsOneWidget);
+    expect(find.byTooltip('添加标签'), findsOneWidget);
     expect(find.textContaining('研发'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -339,8 +339,8 @@ void main() {
     );
     await pumpExpandedJournal(tester, entry: history, annotations: annotations);
     expect(find.text('写评论'), findsOneWidget);
-    expect(find.text('发表评论'), findsOneWidget);
-    expect(find.text('选择标签'), findsNothing);
+    expect(find.text('发表'), findsOneWidget);
+    expect(find.byTooltip('添加标签'), findsNothing);
     expect(find.text('修改日志'), findsNothing);
     expect(find.textContaining('研发'), findsOneWidget);
   });
