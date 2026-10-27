@@ -26,54 +26,32 @@ concurrency:
 jobs:
   generate:
     name: generate-client-artifact
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, pandora-ci]
     timeout-minutes: 25
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: pandora_ci
-          MYSQL_ROOT_HOST: '%'
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping --silent"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=24
-    env:
-      CI_DB_HOST: 127.0.0.1
-      CI_DB_PORT: '3306'
-      CI_DB_NAME: pandora_ci
-      CI_DB_USER: root
-      CI_DB_PASSWORD: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-          cache-dependency-path: pandora_server/pom.xml
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          flutter-version: '3.47.5'
-          channel: stable
-          cache: true
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.12'
+      - name: Load isolated runner MySQL settings
+        run: bash scripts/ci/runner_mysql_env.sh contract "$GITHUB_ENV"
+      - name: Reset isolated runner contract schema
+        run: bash scripts/ci/runner_mysql_reset.sh contract
+      - name: Verify isolated runner MySQL grants
+        run: bash scripts/ci/runner_mysql_preflight.sh contract
+      - name: Verify preinstalled client-generation toolchain
+        run: |
+          set -eu
+          java -version 2>&1 | awk -F'"' '/version/ {print $2}' | grep -Eq '^17\.'
+          flutter --version | grep -q 'Flutter 3.47.5'
+          python3 --version
       - name: Export from this source and generate the shared client
-        run: python scripts/ci/check_contract.py --refresh
+        run: python3 scripts/ci/check_contract.py --refresh
       - name: Record source, toolchain and output checksums
-        run: python scripts/ci/client_artifact.py
+        run: python3 scripts/ci/client_artifact.py
       - name: Verify a second generation gives identical files
         run: |
           bash scripts/generate-clients.sh
-          python scripts/ci/client_artifact.py --check
+          python3 scripts/ci/client_artifact.py --check
       - name: Upload complete generated files for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

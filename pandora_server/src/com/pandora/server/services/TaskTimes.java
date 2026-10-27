@@ -11,8 +11,9 @@ import java.time.Instant;
  * （见 {@code openspec/changes/feat-work-all-day/design.md} 决策 D2/D3）。
  *
  * <p>闭区间末日取 {@code 23:59:59.999} 而不是次日 {@code 00:00}：既有
- * {@code end_time} 是包含式截止，周视图的整日判定两种取值都成立，但前者不会让
- * 详情出现「次日 00:00 截止」的含混显示。
+ * {@code end_time} 是包含式截止，前者不会让详情出现「次日 00:00 截止」的含混显示。
+ * 周视图的整日判定已对齐这个闭区间（覆盖到当日最后一毫秒即为完整业务日），
+ * 因此两种口径不会互相漏判。
  */
 public record TaskTimes(Instant startTime, Instant endTime) {
 
@@ -29,7 +30,8 @@ public record TaskTimes(Instant startTime, Instant endTime) {
             return new TaskTimes(startTime, endTime);
         }
         Instant start = time.startOfDay(time.dateOf(startTime));
-        Instant end = time.startOfDay(time.dateOf(endTime).plusDays(1)).minusMillis(1);
+        // 与写入排序键共用同一换算，避免展示与排序口径漂移。
+        Instant end = time.effectiveEnd(endTime, true);
         return new TaskTimes(start, end);
     }
 }

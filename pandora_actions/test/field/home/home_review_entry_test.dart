@@ -83,11 +83,11 @@ void main() {
       'associatedOnly',
     }, reason: '首次列表只带待审核，不附带日期、本人、下属或创建人限制');
     expect(list.url.queryParameters['associatedOnly'], 'false');
-    expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
+    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
     for (final TaskStatus other in TaskStatus.values.where(
       (TaskStatus status) => status != TaskStatus.pendingReview,
     )) {
-      expect(_chipSelected(tester, other), isFalse, reason: other.name);
+      expect(_statusSelected(tester, other), isFalse, reason: other.name);
     }
     // 复用既有列表页，不新增审核队列或一键审核控件。
     expect(find.text('一键同意'), findsNothing);
@@ -113,7 +113,7 @@ void main() {
 
     expect(find.byType(TaskOverviewPage), findsOneWidget);
     for (final TaskStatus status in TaskStatus.values) {
-      expect(_chipSelected(tester, status), isTrue, reason: status.name);
+      expect(_statusSelected(tester, status), isTrue, reason: status.name);
     }
     final http.Request list = backend.listRequests.last;
     expect(list.url.queryParameters.containsKey('status'), isFalse);
@@ -140,7 +140,7 @@ void main() {
     await pumpFrames(tester, frames: 4);
 
     for (final TaskStatus status in TaskStatus.values) {
-      expect(_chipSelected(tester, status), isTrue, reason: status.name);
+      expect(_statusSelected(tester, status), isTrue, reason: status.name);
     }
     final http.Request list = backend.listRequests.last;
     expect(list.url.queryParameters.containsKey('status'), isFalse);
@@ -243,11 +243,11 @@ void main() {
     expect(find.byType(TaskOverviewPage), findsOneWidget);
     expect(find.text('待审核任务 71'), findsOneWidget);
     expect(find.text('搜索任务、关联人姓名/账号/拼音/电话'), findsOneWidget);
-    expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
+    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
 
     // 详情返回总表：总表按当前筛选重新读取，再返回首页时首页也重新探针。
-    await tester.ensureVisible(find.text('查看详情 →'));
-    await tester.tap(find.text('查看详情 →'));
+    await tester.ensureVisible(find.byKey(const ValueKey('71')));
+    await tester.tap(find.byKey(const ValueKey('71')));
     await _pumpUntil(
       tester,
       () => find.byType(FieldTaskDetailPage).evaluate().isNotEmpty,
@@ -334,8 +334,8 @@ void main() {
     // 总表复用既有列表和筛选，不因资格探针为正数就新增审核控件。
     expect(find.text('一键同意'), findsNothing);
     expect(find.text('驳回'), findsNothing);
-    await tester.ensureVisible(find.text('查看详情 →'));
-    await tester.tap(find.text('查看详情 →'));
+    await tester.ensureVisible(find.byKey(const ValueKey('71')));
+    await tester.tap(find.byKey(const ValueKey('71')));
     await _pumpUntil(
       tester,
       () => find.text('待审核内容').evaluate().isNotEmpty,
@@ -358,7 +358,7 @@ void main() {
     await _pumpUntil(tester, () => emptyBackend.listCalls >= 1);
     await pumpFrames(tester, frames: 3);
     expect(find.text('暂无符合筛选条件的任务。'), findsOneWidget);
-    expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
+    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
     GoRouter.of(tester.element(find.byType(TaskOverviewPage))).pop();
     await pumpFrames(tester, frames: 3);
 
@@ -374,13 +374,13 @@ void main() {
     await pumpFrames(tester, frames: 3);
     expect(find.text('暂无符合筛选条件的任务。'), findsNothing);
     expect(find.text('重试'), findsOneWidget);
-    expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
+    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
 
     await tester.tap(find.text('重试'));
     await _pumpUntil(tester, () => retryBackend.listCalls >= 2);
     final http.Request retry = retryBackend.listRequests.last;
     expect(retry.url.queryParametersAll['status'], <String>['PENDING_REVIEW']);
-    expect(_chipSelected(tester, TaskStatus.pendingReview), isTrue);
+    expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
   });
 }
 
@@ -610,9 +610,15 @@ String _bellTooltip(WidgetTester tester) {
   return tooltip.message ?? '';
 }
 
-bool _chipSelected(WidgetTester tester, TaskStatus status) => tester
-    .widget<FilterChip>(find.byKey(ValueKey<String>('filter-${status.name}')))
-    .selected;
+bool _statusSelected(WidgetTester tester, TaskStatus status) {
+  final finder = find.byKey(const ValueKey('status-dropdown'));
+  final menu = tester.widget<PopupMenuButton<TaskStatus>>(finder);
+  return menu
+      .itemBuilder(tester.element(finder))
+      .whereType<CheckedPopupMenuItem<TaskStatus>>()
+      .singleWhere((item) => item.value == status)
+      .checked;
+}
 
 Future<void> _pumpUntil(
   WidgetTester tester,

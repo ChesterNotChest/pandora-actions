@@ -11,7 +11,7 @@ class FakeAnnotations implements AnnotationRepository {
   List<TargetComment> rows = [];
   List<TagLabel> chosen = [];
   bool canEdit = true, failRead = false, uncertainPublish = false;
-  int writes = 0, deletions = 0;
+  int writes = 0;
   @override
   Future<AnnotationPage<TargetComment>> comments(
     AnnotationTarget type,
@@ -31,20 +31,13 @@ class FakeAnnotations implements AnnotationRepository {
     writes++;
     if (uncertainPublish) throw AppFailure.network();
     final row = TargetComment(
-      id: 1,
+      id: rows.length + 1,
       body: body,
       author: '本人',
       createdAt: DateTime.utc(2026, 10, 22),
-      canDelete: true,
     );
     rows = [...rows, row];
     return row;
-  }
-
-  @override
-  Future<void> deleteComment(int id) async {
-    deletions++;
-    rows = rows.where((c) => c.id != id).toList();
   }
 
   @override
@@ -161,7 +154,6 @@ void main() {
         body: '只发送一次',
         author: '本人',
         createdAt: DateTime.utc(2026),
-        canDelete: true,
       ),
     );
     await tester.pumpAndSettle();
@@ -216,30 +208,40 @@ void main() {
       '保留草稿',
     );
   });
-  testWidgets('他人评论没有删除入口', (tester) async {
-    final repo = FakeAnnotations()
-      ..rows = [
-        TargetComment(
-          id: 1,
-          body: '他人评论',
-          author: '同事',
-          createdAt: DateTime.utc(2026),
-          canDelete: false,
-        ),
-      ];
-    await tester.pumpWidget(
-      host(
-        CommentSection(
-          type: AnnotationTarget.task,
-          targetId: 12,
-          repository: repo,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('他人评论'), findsOneWidget);
-    expect(find.text('删除评论'), findsNothing);
-  });
+  for (final type in AnnotationTarget.values) {
+    testWidgets('${type.name}本人及他人评论均无删除入口，新发表后仍不可删除', (tester) async {
+      final repo = FakeAnnotations()
+        ..rows = [
+          TargetComment(
+            id: 1,
+            body: '本人已有评论',
+            author: '本人',
+            createdAt: DateTime.utc(2026),
+          ),
+          TargetComment(
+            id: 2,
+            body: '他人评论',
+            author: '同事',
+            createdAt: DateTime.utc(2026),
+          ),
+        ];
+      await tester.pumpWidget(
+        host(CommentSection(type: type, targetId: 12, repository: repo)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('本人已有评论'), findsOneWidget);
+      expect(find.text('他人评论'), findsOneWidget);
+      expect(find.textContaining('删除'), findsNothing);
+      await tester.enterText(find.byType(TextField), '新发表的评论');
+      await tester.ensureVisible(find.text('发表评论'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('发表评论'));
+      await tester.pumpAndSettle();
+      expect(repo.writes, 1);
+      expect(find.text('新发表的评论'), findsWidgets);
+      expect(find.textContaining('删除'), findsNothing);
+    });
+  }
   testWidgets('无编辑资格时仅展示标签，保持服务端顺序', (tester) async {
     final repo = FakeAnnotations()
       ..canEdit = false

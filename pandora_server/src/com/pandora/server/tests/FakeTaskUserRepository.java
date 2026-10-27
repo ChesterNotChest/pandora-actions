@@ -260,8 +260,8 @@ final class FakeTaskUserRepository implements TaskUserRepository {
                                      Instant from,
                                      Pageable pageable) {
         List<Task> sorted = assignedTasks(userId, creatorIds).stream()
-                .filter(task -> !task.getEndTime().isBefore(from))
-                .sorted(Comparator.comparing(Task::getEndTime)
+                .filter(task -> !task.getEffectiveEndTime().isBefore(from))
+                .sorted(Comparator.comparing(Task::getEffectiveEndTime)
                         .thenComparing(Task::getId))
                 .toList();
         return toPage(sorted, pageable).getContent();

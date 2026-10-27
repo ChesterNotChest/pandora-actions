@@ -208,9 +208,9 @@
 
 任务列表 SHALL 支持可选关键字与日期区间。关键字 SHALL 不区分大小写地包含匹配名称或详情；日期 SHALL 按闭区间相交过滤，即任务结束不早于查询开始、任务开始不晚于查询结束。不传新增参数 SHALL 保持既有行为。
 
-排序 SHALL 依次比较：① 进行中先于已关闭；② 结束时间（截止时间）近者先；③ 创建时间新者先；④ 结束时间与创建时间均相同时按任务 id 兜底，使同一输入两次查询得到同一顺序。
+排序 SHALL 依次比较：① 进行中先于已关闭；② 对外截止时刻近者先（全天任务取结束业务日末尾，与读取呈现同一口径）；③ 创建时间新者先；④ 以上各项相同时按任务 id 兜底，使同一输入两次查询得到同一顺序。
 
-排序 SHALL NOT 使用已废除的优先级。任务 id 仅作稳定兜底，不产生业务优先级。创建时刻 SHALL 使用 `standard--backend-data-model-common` 的既有生命周期元数据，SHALL NOT 为排序新增业务列。
+排序 SHALL NOT 使用已废除的优先级。任务 id 仅作稳定兜底，不产生业务优先级。创建时刻 SHALL 使用 `standard--backend-data-model-common` 的既有生命周期元数据。
 
 首页「公司十大任务」专用读取的有效关联、配置业务时区业务日边界与截止时间排序引用 `backend--task-user`；该场景不改变本条既有查询、集合与排序口径。
 
@@ -234,6 +234,15 @@
 - **WHEN** 两项任务同属进行中或同属已关闭
 - **THEN** 结束时间较早者在前；结束时间相同时创建时间较新者在前
 
+#### Scenario: 混合全天与普通任务按对外截止排序
+- **GIVEN** 同日的一条全天任务（原始 08:00–09:00）与一条普通任务（08:00–10:00），状态相同
+- **WHEN** 读取任务列表并按 `limit` 分页
+- **THEN** 普通任务在前：全天任务对外截止为当日 `23:59:59.999`，晚于 `10:00`；两页顺序与整表一致
+
+#### Scenario: 同日全天任务的有效截止相同
+- **WHEN** 两条全天任务属于同一业务日而原始时分不同
+- **THEN** 视为同一有效截止，按创建时间新者先、再按 id 兜底，隐藏的原始时分不参与排序
+
 #### Scenario: 稳定兜底
 - **WHEN** 两项任务的结束时间与创建时间都相同
 - **THEN** 按任务 id 得到确定顺序，两次查询结果一致；该兜底不产生新的业务优先级
@@ -241,6 +250,18 @@
 #### Scenario: 排序不使用优先级
 - **WHEN** 检查任务查询的比较键
 - **THEN** 其中没有优先级，任务也不因任何优先级取值改变次序
+
+### Requirement: 对外截止时刻是写入时物化的排序键
+对外截止时刻 SHALL 在写入时按业务时区物化为非空派生列，只用于排序与首页「未过期」过滤，SHALL NOT 作为业务输入或对外字段。
+
+#### Scenario: 派生列按业务时区物化
+- **GIVEN** 一条全天任务，原始时刻为业务日内的 08:00–09:00
+- **WHEN** 创建或编辑该任务
+- **THEN** 派生列写为结束业务日 `23:59:59.999`，原始结束时刻仍按提交值保存
+
+#### Scenario: 派生列不进入接口契约
+- **WHEN** 检查任务创建、编辑请求与任务详情响应
+- **THEN** 其中没有该派生列，调用方不能用它覆盖排序与「未过期」判定
 
 ### Requirement: 任务集合读取支持关键词过滤
 `GET /api/tasks` SHALL 接受可选 `keyword`，并继续接受重复 `status`、`page`（默认 0）与 `size`（默认 20，1–100）。`keyword` SHALL 先 trim；空串 SHALL 等价于不搜索。非空时 SHALL 作为一个关键词，对任务 name、detail 及有效关联人的 realName、username 做 OR 匹配，并包含「关联人扩展关键词匹配」的拼音、错字及电话结果；字面匹配 SHALL 大小写不敏感、按子串处理，`%` 与 `_` SHALL NOT 作为通配符。关联人匹配 SHALL 仅包含未移除的关联及启用账号，SHALL NOT 导致任务重复或绕过任务可见范围。创建人 SHALL NOT 单独成为搜索字段。
@@ -267,7 +288,7 @@
 
 ### Requirement: 任务集合读取支持时刻交集
 
-`GET /api/tasks` SHALL 接受可选 `rangeStart`、`rangeEnd`，格式为带显式 UTC offset 的 ISO 8601 时刻（`Z` 或 `±HH:MM`），小数秒不超过 3 位；缺失 offset 或超过毫秒精度 SHALL 返回 `VALIDATION_FAILED`。两者 SHALL 成对提供；只给一端、格式无法解析或 `rangeStart` 晚于 `rangeEnd` SHALL 返回 `VALIDATION_FAILED`（HTTP 400）并定位 `rangeStart`/`rangeEnd`。两者都存在时 SHALL 按闭区间交集过滤：`task.startTime <= rangeEnd` 且 `task.endTime >= rangeStart`；边界相等 SHALL 视为相交。
+`GET /api/tasks` SHALL 接受可选 `rangeStart`、`rangeEnd`（带 offset 的 ISO 8601，毫秒精度）。两者 SHALL 成对提供；只给一端、格式非法或 `rangeStart` 晚于 `rangeEnd` SHALL 返回 `VALIDATION_FAILED`（HTTP 400）。都存在时 SHALL 按闭区间交集过滤：`task.startTime <= rangeEnd` 且 `task.endTime >= rangeStart`，边界相等视为相交。全天任务 SHALL 按业务日判断：原始起止落在 `[rangeStart 所在日 00:00, rangeEnd 次日 00:00)` 内即为相交，数据页与 `total` 用同一谓词。
 
 #### Scenario: 时刻闭区间交集
 
@@ -278,6 +299,12 @@
 
 - **WHEN** 只提供 `rangeStart`、只提供 `rangeEnd`、时间格式非法、缺失 offset、超过毫秒精度，或 `rangeStart` 晚于 `rangeEnd`
 - **THEN** 返回 `VALIDATION_FAILED`（HTTP 400）并定位 `rangeStart`/`rangeEnd`，不返回任务集合
+
+#### Scenario: 全天任务按业务日相交
+
+- **GIVEN** 一条全天任务，原始起止为同日 `18:00–09:00`（业务时区 `+08:00`）
+- **WHEN** 请求 `rangeStart=rangeEnd=当天 12:00`
+- **THEN** 该任务仍在集合内且 `total` 为 1：归整后覆盖整天，不因原始时分倒挂而漏查
 
 ### Requirement: 任务筛选、total 与分页使用同一集合
 
@@ -450,7 +477,7 @@
 
 全天任务 SHALL 照常保存提交的原始起止时刻，写入时 SHALL NOT 归整；读取装配 SHALL 按业务时区换算为覆盖整日（开始日 `00:00:00.000`、结束日 `23:59:59.999`），跨日任务覆盖每一天。非全天任务 SHALL 原样返回。
 
-全天任务 SHALL 按业务**日**比较起止：结束日早于开始日返回 `VALIDATION_FAILED` 并定位 `endTime`；同一业务日内的不同时分合法。
+全天任务 SHALL 按业务日比较起止：结束日早于开始日返回 `VALIDATION_FAILED` 并定位 `endTime`，同日不同时分合法。编辑与重提 SHALL 只替换业务日期、时分沿用库内原值，避免回传的归整边界覆盖原始时刻。
 
 详情与提交响应 SHALL 返回 `allDay`；摘要与列表响应 SHALL NOT 新增该字段。
 
@@ -467,6 +494,15 @@
 - **GIVEN** 一条 `all_day=true` 的任务
 - **WHEN** 编辑请求只改名称、不带 `allDay`
 - **THEN** 任务仍为全天任务，读取仍返回覆盖整日的时刻
+
+#### Scenario: 只改文本不覆盖库内原始时分
+- **GIVEN** 业务时区 `+08:00`，全天任务库内起止为 `2026-10-24T14:30`–`15:30`
+- **WHEN** 客户端读取详情后只改名称，并把详情返回的整日边界原样回传
+- **THEN** 库内开始仍为 `2026-10-24T06:30:00Z`、结束仍为 `2026-10-24T07:30:00Z`
+
+#### Scenario: 只改日期时沿用隐藏时分
+- **WHEN** 编辑把日期从 10-24 改到 10-26，仍传当天 `00:00` 与 `23:59:59.999`
+- **THEN** 库内写为业务 10-26 的 `14:30`–`15:30`，时分不变
 
 #### Scenario: 全天任务同日不同时分合法
 - **WHEN** 全天任务以开始 `2026-10-24T18:00:00+08:00`、结束 `2026-10-24T09:00:00+08:00` 创建

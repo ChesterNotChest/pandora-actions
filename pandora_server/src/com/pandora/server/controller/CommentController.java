@@ -25,9 +25,4 @@ public class CommentController {
                                           @Valid @RequestBody CommentWrite request) {
         return ApiResponse.ok(comments.create(permissions.currentActor(token), request));
     }
-    @DeleteMapping("/{commentId}")
-    public ApiResponse<Void> delete(@RequestHeader(value="Authorization", required=false) String token,
-                                    @PathVariable long commentId) {
-        comments.delete(permissions.currentActor(token), commentId); return ApiResponse.ok(null);
-    }
 }

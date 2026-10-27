@@ -3,6 +3,7 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/task_overview/api/task_overview_api_repository.dart';
+import 'package:pandora_actions/field/features/task_overview/task_overview_repository.dart';
 
 import 'support.dart';
 
@@ -18,6 +19,74 @@ Map<String, Object?> task(int id) => {
 };
 
 void main() {
+  test('范围与业务时区日期筛选完整传给服务端，支持跨月周界和重置', () async {
+    final harness = FieldApiTestHarness(
+      (request) async => jsonResponse({'items': [], 'total': 0, 'last': true}),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(
+      api,
+      BusinessTime.defaults,
+      clock: () => DateTime.parse('2026-10-31T17:00:00Z'),
+    );
+    for (final entry in {
+      OverviewPeriod.today: [
+        '2026-10-31T16:00:00.000Z',
+        '2026-11-01T15:59:59.999Z',
+      ],
+      OverviewPeriod.thisWeek: [
+        '2026-10-25T16:00:00.000Z',
+        '2026-11-01T15:59:59.999Z',
+      ],
+      OverviewPeriod.thisMonth: [
+        '2026-10-31T16:00:00.000Z',
+        '2026-11-30T15:59:59.999Z',
+      ],
+    }.entries) {
+      for (final page in [0, 1]) {
+        await repo.loadPage(
+          page,
+          statuses: {TaskStatus.ongoing},
+          keyword: ' 包装 ',
+          associatedOnly: true,
+          period: entry.key,
+        );
+        final query = harness.requests.last.url.queryParameters;
+        expect(query['rangeStart'], entry.value[0]);
+        expect(query['rangeEnd'], entry.value[1]);
+        expect(query['associatedOnly'], 'true');
+        expect(query['page'], '$page');
+        expect(query['keyword'], '包装');
+        expect(query['status'], 'IN_PROGRESS');
+      }
+    }
+    await repo.loadPage(0);
+    final query = harness.requests.last.url.queryParameters;
+    expect(query['associatedOnly'], 'false');
+    expect(query.containsKey('rangeStart'), isFalse);
+    expect(query.containsKey('rangeEnd'), isFalse);
+    expect(query.containsKey('keyword'), isFalse);
+    expect(query.containsKey('status'), isFalse);
+  });
+
+  test('负偏移业务时区与跨年周界按配置换算', () async {
+    final harness = FieldApiTestHarness(
+      (request) async => jsonResponse({'items': [], 'total': 0, 'last': true}),
+    );
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskOverviewApiRepository(
+      api,
+      BusinessTime.parseOffset('-05:00'),
+      clock: () => DateTime.parse('2027-01-01T01:00:00Z'),
+    );
+    await repo.loadPage(0, period: OverviewPeriod.thisWeek);
+    final query = harness.requests.last.url.queryParameters;
+    expect(query['rangeStart'], '2026-12-28T05:00:00.000Z');
+    expect(query['rangeEnd'], '2027-01-04T04:59:59.999Z');
+  });
+
   test('多个状态以并集参数交给服务端分页，全灭不请求', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.url.queryParametersAll['status'], [

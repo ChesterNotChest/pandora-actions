@@ -169,10 +169,10 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
      * 优先级，与本场景「任意状态、只看截止时间」的口径不同；复用会悄悄改变本接口排序。
      */
     @Query("SELECT t FROM Task t WHERE t.disabled = false "
-            + "AND t.endTime >= :from "
+            + "AND t.effectiveEndTime >= :from "
             + "AND t.id IN (SELECT tu.taskId FROM TaskUser tu "
             + "WHERE tu.userId = :userId AND tu.disabled = false) "
-            + "ORDER BY t.endTime ASC, t.id ASC")
+            + "ORDER BY t.effectiveEndTime ASC, t.id ASC")
     List<Task> findUpcomingAssignedTasksOrderedByDeadline(
             @Param("userId") Long userId,
             @Param("from") Instant from,
@@ -186,11 +186,11 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
      * 判断其中哪些可见，不能把「本人创建但未关联本人」的任务带进来。
      */
     @Query("SELECT t FROM Task t WHERE t.disabled = false "
-            + "AND t.endTime >= :from "
+            + "AND t.effectiveEndTime >= :from "
             + "AND t.id IN (SELECT tu.taskId FROM TaskUser tu "
             + "WHERE tu.userId = :userId AND tu.disabled = false) "
             + "AND t.creatorId IN :creatorIds "
-            + "ORDER BY t.endTime ASC, t.id ASC")
+            + "ORDER BY t.effectiveEndTime ASC, t.id ASC")
     List<Task> findUpcomingAssignedTasksForCreatorsOrderedByDeadline(
             @Param("userId") Long userId,
             @Param("creatorIds") Collection<Long> creatorIds,

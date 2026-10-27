@@ -3,7 +3,8 @@
 | 分类 | 数量 |
 |---|---:|
 | 全天任务（feat-work-all-day） | 5 |
-| 合计 | 5 |
+| 实现决策 | 1 |
+| 合计 | 6 |
 
 ## Q-feat-work-all-day-1
 
@@ -44,3 +45,10 @@
 采用默认：创建时缺省按非全天；编辑与重提缺省保持任务原值（三态），因此旧客户端编辑全天任务不会静默摘掉标记；读取时缺字段按非全天处理，不因缺字段失败。
 
 引用：`backend--task`「编辑缺省保持原值」；`design.md` D4、`Risks / Trade-offs`。
+
+feat-better-for-eyes-1/2/3见[任务表格问题归档](openspec/questions/archive/2026-10-24-better-for-eyes.md)；-4/5见[评论删除范围确认](openspec/questions/archive/2026-10-24-comment-deletion.md)。
+
+## feat-better-for-eyes-6：历史已经删除的评论如何保留（实现决策）
+- 两难：直接移除旧 disabled 列会重新显示过去已删除内容；删除这些历史行又会破坏数据保全，均不应擅自执行。
+- 当前决定：保留旧列为不可写的历史过滤标记，实体以私有 legacyDisabled 映射且 updatable=false，并标记不可变；删除所有设置、停用、删除和恢复方法，仅在读取时排除旧记录。
+- 新评论不具备逻辑删除能力；不恢复或清理历史数据，不提供兼容删除回退。此决策不阻塞实现。

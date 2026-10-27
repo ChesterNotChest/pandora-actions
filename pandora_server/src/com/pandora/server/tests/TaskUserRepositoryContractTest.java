@@ -30,7 +30,7 @@ class TaskUserRepositoryContractTest {
         assertFalse(queries.isEmpty(), "本人关联任务的查询应当存在");
         assertEquals(2, queries.size(), "无限制与按创建者收窄两种查询都要有");
         for (String query : queries) {
-            assertTrue(query.contains("t.endTime ASC"), "结束时间近者先：" + query);
+            assertTrue(query.contains("t.effectiveEndTime ASC"), "结束时间近者先：" + query);
             assertTrue(query.contains("t.createdTime DESC"), "创建时间新者先：" + query);
             assertTrue(query.contains("t.id ASC"), "id 兜底：" + query);
             assertTrue(query.contains("t.status = :firstStatus"), "进行中先于其它状态：" + query);
@@ -44,8 +44,9 @@ class TaskUserRepositoryContractTest {
 
         assertEquals(2, queries.size(), "无限制与按创建者收窄两种查询都要有");
         for (String query : queries) {
-            assertTrue(query.contains("t.endTime >= :from"), "今天零点起的日期边界：" + query);
-            assertTrue(query.contains("ORDER BY t.endTime ASC, t.id ASC"),
+            assertTrue(query.contains("t.effectiveEndTime >= :from"),
+                    "今天零点起的日期边界用对外截止，全天任务不被原始时刻提前排除：" + query);
+            assertTrue(query.contains("ORDER BY t.effectiveEndTime ASC, t.id ASC"),
                     "截止时间升序、id 兜底：" + query);
             assertTrue(query.contains("tu.userId = :userId"), "只查本人关联：" + query);
             assertTrue(query.contains("tu.disabled = false"), "只认有效关联：" + query);
@@ -104,7 +105,7 @@ class TaskUserRepositoryContractTest {
                 .filter(query -> query != null)
                 .map(Query::value)
                 .filter(text -> text.contains("SELECT t FROM Task t"))
-                .filter(text -> text.contains("ORDER BY t.endTime ASC, t.id ASC"))
+                .filter(text -> text.contains("ORDER BY t.effectiveEndTime ASC, t.id ASC"))
                 .toList();
     }
 }
