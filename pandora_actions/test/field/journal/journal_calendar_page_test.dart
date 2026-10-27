@@ -175,9 +175,12 @@ void main() {
       );
       expect(repo.monthReads, [DateTime.utc(2026, 11), DateTime.utc(2026, 10)]);
       expect(find.text('十月末的已提交日志'), findsOneWidget);
+      // 昨天已有日志：跨月只读全文（不进入编辑），已提交摘要仍保留。
       await tester.tap(recent(1));
-      await tester.pump();
-      expect(nav.calls, contains('read:oct31'));
+      await tester.pumpAndSettle();
+      expect(nav.calls, <String>['read:oct31']);
+      expect(find.byType(JournalEditorPage), findsNothing);
+      expect(find.text('十月末的已提交日志'), findsOneWidget);
       await tester.tap(find.byTooltip('上个月'));
       await tester.pumpAndSettle();
       // 首次进入 [Nov, Oct]；阅读返回后按 P2 要求刷新一次 [Nov, Oct]；
@@ -185,7 +188,7 @@ void main() {
       expect(repo.monthReads.skip(4), [
         DateTime.utc(2026, 10),
         DateTime.utc(2026, 11),
-      ]);
+      ], reason: 'actual month reads: ${repo.monthReads}');
       expect(find.text('十月末的已提交日志'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -382,15 +385,21 @@ void main() {
       if (month.month != 10) return <JournalSummary>[];
       reads++;
       return <JournalSummary>[
+        JournalSummary(id: 'j1', businessDate: DateTime.utc(2026, 10, 24)),
         JournalSummary(
-          id: 'j1',
-          businessDate: DateTime.utc(2026, 10, 24),
+          id: 'today-preview',
+          businessDate: DateTime.utc(2026, 10, 28),
           preview: reads == 1 ? '旧摘要' : '新摘要',
         ),
       ];
     };
 
-    await pumpCalendar(tester, repo, navigator: nav);
+    await pumpCalendar(
+      tester,
+      repo,
+      navigator: nav,
+      instant: DateTime.utc(2026, 10, 28, 4),
+    );
     expect(find.text('旧摘要'), findsOneWidget);
     expect(repo.monthReads.length, 1);
 

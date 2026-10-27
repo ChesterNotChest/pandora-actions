@@ -21,7 +21,6 @@ export 'state/journal_task_picker_controller.dart';
 export 'ui/journal_date_bar.dart';
 export 'ui/journal_calendar_page.dart';
 export 'ui/journal_editor_card.dart';
-export 'ui/journal_history_entry.dart';
 export 'ui/journal_history_page.dart';
 export 'ui/journal_layout.dart';
 export 'ui/journal_read_page.dart';

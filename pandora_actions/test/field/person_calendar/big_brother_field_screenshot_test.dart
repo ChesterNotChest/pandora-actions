@@ -6,6 +6,7 @@ import 'package:pandora_actions/field/features/annotations/annotation_repository
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_compact_action_button.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
 import 'package:pandora_actions/field/pages/field_journal_page.dart';
@@ -161,11 +162,11 @@ void main() {
       '补写昨天的日志正文。',
     );
     await tester.pump(const Duration(milliseconds: 120));
-    final Finder saveIcon = find.descendant(
-      of: find.byKey(const Key('journal-save-button')),
-      matching: find.byType(PaperIconButton),
+    final Finder saveButton = find.byKey(const Key('journal-save-button'));
+    expect(
+      tester.widget<JournalCompactActionButton>(saveButton).onPressed,
+      isNotNull,
     );
-    expect(tester.widget<PaperIconButton>(saveIcon).onPressed, isNotNull);
     await captureCalendarPngTo(
       tester,
       key,
@@ -176,6 +177,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('journal-save-button')));
     await tester.tap(find.byKey(const Key('journal-save-button')));
     await tester.pumpAndSettle();
+    expect(find.text('确认补写历史日志？'), findsOneWidget);
     await captureCalendarPngTo(
       tester,
       key,
@@ -185,6 +187,7 @@ void main() {
 
     await tester.tap(find.text('确认补写'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('journal-readonly-body')), findsOneWidget);
     await captureCalendarPngTo(
       tester,
       key,

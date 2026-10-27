@@ -61,10 +61,11 @@ void main() {
 
     expect(find.text('历史正文'), findsOneWidget);
     expect(find.text('修改日志'), findsNothing);
+    // feat-find-my-man 新评论界面：输入提示保留，提交按钮文案为「发表」。
     expect(find.text('写评论'), findsOneWidget);
-    expect(find.text('发表评论'), findsOneWidget);
+    expect(find.text('发表'), findsOneWidget);
     // 历史日志标签只读：即使旧服务端 editable=true 也不出现增删。
-    expect(find.text('选择标签'), findsNothing);
+    expect(find.byTooltip('添加标签'), findsNothing);
     expect(find.textContaining('研发'), findsOneWidget);
   });
 
@@ -83,7 +84,7 @@ void main() {
 
     expect(find.byKey(const Key('journal-body-field')), findsOneWidget);
     expect(find.text('写评论'), findsNothing);
-    expect(find.text('发表评论'), findsNothing);
+    expect(find.text('发表'), findsNothing);
   });
 
   testWidgets('todayTagEditDoesNotChangeBodyReferenceOrReport', (tester) async {
@@ -111,7 +112,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('正文保持不变'), findsOneWidget);
-    await tester.tap(find.text('选择标签'));
+    // 新标签界面从「添加标签」图标进入标签选择页。
+    await tester.tap(find.byTooltip('添加标签'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('运营'));
     await tester.pumpAndSettle();
@@ -151,7 +153,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('运营'), findsOneWidget);
-    expect(find.text('选择标签'), findsNothing);
+    expect(find.byTooltip('添加标签'), findsNothing);
     expect(find.text('修改日志'), findsNothing);
   });
 }

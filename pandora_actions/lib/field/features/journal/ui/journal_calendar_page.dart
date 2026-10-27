@@ -241,7 +241,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     final entry = date.year == _month.year && date.month == _month.month
         ? _entries[date.day]
         : _recentEntries[DateTime.utc(date.year, date.month, date.day)];
-    if (entry != null) {
+    if (entry != null && !JournalBusinessDay.isToday(date, _today)) {
       final DateTime openedMonth = _month;
       await _navigator.openJournalRead(context, entry.id);
       if (!mounted ||
@@ -254,8 +254,18 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     }
     if (!JournalBusinessDay.isToday(date, _today) &&
         !JournalBusinessDay.canBackfill(date, _today)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('该日期没有日志，仅可补写今天、昨天和前天。')));
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: const Text('该日期没有日志，仅可补写今天、昨天和前天。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('知道了'),
+            ),
+          ],
+        ),
+      );
       return;
     }
     await _openEditor(date);
@@ -354,7 +364,9 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
           ),
         ],
       ),
-      isVisible: _visible,
+      // 外壳可见性与路由遮挡分开；不能把遮挡回调的 false 再作为
+      // 框架的外部可见性，否则返回时会把页面永久锁在隐藏状态。
+      isVisible: FieldPageVisibilityScope.isPageVisible(context),
       onVisibilityChanged: (visible) {
         final wasVisible = _visible;
         _visible = visible;
@@ -388,7 +400,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
           // 三条摘要始终保留；每张卡按标题、12dp 间距、两行正文与外边距
           // 计算自然最小高度，不再用 Expanded 把它们挤进固定剩余空间。
           final double recentCardHeight =
-              16 + badgeLine + 12 + bodyLine * 2 + 16 + 8;
+              8 + badgeLine + 12 + bodyLine * 2 + 8 + 8;
           final double availableHeight = math.max(
             0.0,
             viewport.maxHeight - AppSpace.fieldPage * 2,
@@ -538,6 +550,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                     },
                   ),
                   const SizedBox(height: AppSpace.sm),
+                  const SizedBox(height: 48),
                   for (var index = 0; index < 3; index++)
                     SizedBox(
                       height: recentCardHeight,
