@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_task_ref.dart';
-import 'package:pandora_actions/field/features/journal/ui/journal_history_entry.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_layout.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_reference_section.dart';
 
@@ -206,8 +205,6 @@ Future<GlobalKey> _pumpReferencePage(
                     onOpenTask: (_) {},
                     onPick: () {},
                   ),
-                  const SizedBox(height: AppSpace.md),
-                  JournalHistoryEntry(onTap: () {}),
                 ],
               );
             },

@@ -147,13 +147,20 @@ void main() {
       ),
       navigator: navigator,
     );
+    // 当天已有日志：直接进入编辑页，不再走只读全文。
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-25')));
     await tester.pumpAndSettle();
-    expect(navigator.calls, contains('read:today'));
+    expect(find.byType(JournalEditorPage), findsOneWidget);
+    expect(navigator.calls, isNot(contains('read:today')));
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+
+    // 昨天已有日志：只读全文。
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-24')));
     await tester.pumpAndSettle();
     expect(navigator.calls, contains('read:yesterday'));
 
+    // 前天为空：可补写。
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-23')));
     await tester.pumpAndSettle();
     expect(find.byType(JournalEditorPage), findsOneWidget);
@@ -220,12 +227,18 @@ void main() {
       ],
     );
     await pumpPolicy(tester, existingRepo, navigator: navigator);
+    // 当天已有日志：直接编辑；返回后刷新月历。
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-25')));
     await tester.pumpAndSettle();
-    expect(navigator.calls, contains('read:today'));
+    expect(find.byType(JournalEditorPage), findsOneWidget);
+    expect(navigator.calls, isNot(contains('read:today')));
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    // 昨天已有日志：只读全文。
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-24')));
     await tester.pumpAndSettle();
     expect(navigator.calls, contains('read:yesterday'));
+    // 前天为空：可补写。
     await tester.tap(find.byKey(const ValueKey('journal-calendar-day-23')));
     await tester.pumpAndSettle();
     expect(find.byType(JournalEditorPage), findsOneWidget);

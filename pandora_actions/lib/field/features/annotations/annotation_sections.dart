@@ -139,6 +139,9 @@ class _CommentSectionState extends State<CommentSection> {
   @override
   Widget build(BuildContext context) {
     if (_repository == null) return const SizedBox.shrink();
+    if (widget.type == AnnotationTarget.journal) {
+      return _buildJournalComments(context);
+    }
     return PaperCard(
       padding: EdgeInsets.zero,
       child: Padding(
@@ -199,6 +202,116 @@ class _CommentSectionState extends State<CommentSection> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildJournalComments(BuildContext context) {
+    final comments = _items;
+    return PaperCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('评论区')),
+              PaperIconButton(
+                glyph: PaperGlyph.refreshHint,
+                semanticLabel: '刷新评论',
+                tooltip: '刷新评论',
+                onPressed: _loading || _writing
+                    ? null
+                    : () => _load(reset: true),
+              ),
+            ],
+          ),
+          if (_posted != null) ...[
+            const Text('已发表'),
+            _comment(_posted!),
+            if (comments.isNotEmpty)
+              const Divider(
+                height: 17,
+                thickness: .5,
+                color: Color(0xFFD0D0D0),
+              ),
+          ],
+          for (var index = 0; index < comments.length; index++) ...[
+            if (index > 0)
+              const Divider(
+                height: 17,
+                thickness: .5,
+                color: Color(0xFFD0D0D0),
+              ),
+            _comment(comments[index]),
+          ],
+          if (comments.isEmpty &&
+              _posted == null &&
+              !_loading &&
+              _error == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('暂无评论'),
+            ),
+          if (_loading) const LinearProgressIndicator(),
+          if (_error != null) Text(_error!),
+          if (!_last && _items.isNotEmpty)
+            TextButton(
+              onPressed: _loading || _writing ? null : _load,
+              child: const Text('更多评论'),
+            ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 0),
+            decoration: BoxDecoration(
+              border: Border.all(color: Theme.of(context).colorScheme.outline),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('journal-comment-input'),
+                  controller: _input,
+                  enabled: !_writing,
+                  minLines: 2,
+                  maxLines: 5,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: '写评论',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                if (_input.text.length > 1000000) const Text('评论最多 1000000 字符'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${_input.text.length}/1000000',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(width: 12),
+                    TextButton(
+                      onPressed:
+                          _writing ||
+                              _input.text.trim().isEmpty ||
+                              _input.text.trim().length > 1000000
+                          ? null
+                          : _publish,
+                      child: Text(_writing ? '提交中…' : '发表'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -357,31 +470,56 @@ class _TargetTagSectionState extends State<TargetTagSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('标签'),
-            if (!_busy && _error == null && _selected.isEmpty)
-              const Text('暂无标签'),
-            Wrap(
-              spacing: 8,
+            Row(
               children: [
-                for (final tag in _selected)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Flexible(child: TagLabels(tags: [tag])),
-                      if (_editable)
-                        IconButton(
-                          tooltip: '移除标签 ${tag.content}',
-                          onPressed: _busy ? null : () => _mark(tag, false),
-                          icon: const Icon(Icons.close, size: 18),
-                        ),
-                    ],
+                const Expanded(child: Text('标签')),
+                if (_editable && widget.type == AnnotationTarget.journal)
+                  PaperIconButton(
+                    glyph: PaperGlyph.plus,
+                    semanticLabel: '添加标签',
+                    tooltip: '添加标签',
+                    onPressed: _busy ? null : _choose,
                   ),
               ],
             ),
+            if (!_busy && _error == null && _selected.isEmpty)
+              const Text('暂无标签'),
+            if (widget.type == AnnotationTarget.journal)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = (constraints.maxWidth - 8) / 2;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in _selected) _journalTagChip(tag, width),
+                    ],
+                  );
+                },
+              )
+            else
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final tag in _selected)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Flexible(child: TagLabels(tags: [tag])),
+                        if (_editable)
+                          IconButton(
+                            tooltip: '移除标签 ${tag.content}',
+                            onPressed: _busy ? null : () => _mark(tag, false),
+                            icon: const Icon(Icons.close, size: 18),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
-            if (_editable)
+            if (_editable && widget.type != AnnotationTarget.journal)
               TextButton(
                 onPressed: _busy ? null : _choose,
                 child: const Text('选择标签'),
@@ -393,6 +531,45 @@ class _TargetTagSectionState extends State<TargetTagSection> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _journalTagChip(TagLabel tag, double width) {
+    final color = tagColor(tag.hex);
+    return Container(
+      key: ValueKey('journal-tag-${tag.id}'),
+      width: width,
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: EdgeInsets.only(left: 12, right: _editable ? 2 : 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        border: Border.all(color: color.withValues(alpha: .5)),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 10, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Tooltip(
+              message: tag.content,
+              child: Text(
+                tag.content,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          if (_editable)
+            IconButton(
+              tooltip: '移除标签 ${tag.content}',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              padding: const EdgeInsets.all(8),
+              onPressed: _busy ? null : () => _mark(tag, false),
+              icon: const Icon(Icons.close, size: 18),
+            ),
+        ],
       ),
     );
   }

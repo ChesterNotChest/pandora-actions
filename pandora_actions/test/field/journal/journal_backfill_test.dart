@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft.dart';
@@ -46,6 +48,32 @@ class DateRepository extends FakeJournalRepository
 }
 
 void main() {
+  testWidgets('补写语义保存先确认再写入', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final date = journalTestBusinessDate.subtract(const Duration(days: 1));
+    final repository = DateRepository();
+    await tester.pumpWidget(
+      journalTestHost(
+        FieldJournalPage(
+          repository: repository,
+          clock: TestJournalClock(journalTestInstant),
+          businessDate: date,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('journal-body-field')), '补写正文');
+    await tester.pump();
+    final node = tester.getSemantics(find.bySemanticsLabel('保存日志'));
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text('确认补写历史日志？'), findsOneWidget);
+    expect(repository.savedDate, isNull);
+    await tester.tap(find.text('确认补写'));
+    await tester.pumpAndSettle();
+    expect(repository.savedDate, date);
+    semantics.dispose();
+  });
   test('补写昨天/前天必须确认一次，成功后立即只读且不覆盖原文', () async {
     for (final age in <int>[1, 2]) {
       final DateTime date = journalTestBusinessDate.subtract(
