@@ -275,7 +275,6 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                   key: const Key('task-create-all-day'),
                   value: _allDay,
                   label: '全天任务',
-                  description: '勾选后起止只选日期；提交的时间戳不变，读取覆盖整天',
                   enabled: !_submitting,
                   onChanged: _toggleAllDay,
                 ),

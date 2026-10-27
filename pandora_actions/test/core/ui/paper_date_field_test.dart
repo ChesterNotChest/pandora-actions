@@ -119,7 +119,7 @@ void main() {
   });
 
   testWidgets('确认后回传所选日历日，并保留既有业务时刻与字段错误语义', (WidgetTester tester) async {
-    final DateTime initial = DateTime(2026, 9, 10, 9, 30);
+    final DateTime initial = DateTime(2026, 9, 10, 9, 30, 25, 123);
     DateTime? changed;
     await pumpField(
       tester,
@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
     await chooseDay(tester, 20);
 
-    expect(changed, DateTime(2026, 9, 20, 9, 30));
+    expect(changed, DateTime(2026, 9, 20, 9, 30, 25, 123));
     expect(find.text('2026.09.10 周四'), findsOneWidget);
   });
 

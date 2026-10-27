@@ -163,6 +163,30 @@ class TaskAllDayTest {
     }
 
     @Test
+    @DisplayName("全天任务改日期保留秒和毫秒，超出毫秒精度的输入被拒绝")
+    void allDayDateEditPreservesMillisecondsAndRejectsMicros() {
+        TaskDetailResponse created = fixture.service.create(
+                TaskFixture.管理员,
+                TaskFixture.createRequest("精度边界",
+                        LocalDateTime.of(2026, 10, 24, 14, 30, 25, 123_000_000),
+                        LocalDateTime.of(2026, 10, 24, 15, 30, 45, 987_000_000),
+                        true)).task();
+        Instant start = utc("2026-10-25T16:00:00Z");
+        Instant end = utc("2026-10-26T15:59:59.999Z");
+        fixture.service.edit(TaskFixture.管理员, created.id(),
+                TaskFixture.editRequest("新日期", start, end, true));
+        Task stored = fixture.repository.findByIdAndDisabledFalse(created.id()).orElseThrow();
+        assertEquals(utc("2026-10-26T06:30:25.123Z"), stored.getStartTime());
+        assertEquals(utc("2026-10-26T07:30:45.987Z"), stored.getEndTime());
+        ApiException failure = assertThrows(ApiException.class, () -> fixture.service.edit(
+                TaskFixture.管理员, created.id(),
+                TaskFixture.editRequest("不能写入", start.plusNanos(1_000), end, true)));
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(failure.getFields().containsKey("startTime"));
+        assertEquals(utc("2026-10-26T06:30:25.123Z"), stored.getStartTime());
+    }
+
+    @Test
     @DisplayName("非全天任务读回时刻与提交一致")
     void leavesNormalTasksUntouched() {
         TaskDetailResponse detail = fixture.service.create(
