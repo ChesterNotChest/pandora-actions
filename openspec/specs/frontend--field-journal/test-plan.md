@@ -199,3 +199,7 @@ Spec: [spec.md](spec.md)
 | 日志支持共享多标签且不写入原文 | 两列胶囊与添加资格 | `annotation_sections_test.dart`::日志标签等宽两列，添加入口仍遵循权限且选择可用；::无编辑资格时仅展示标签，保持服务端顺序 | 两列等宽填满一行、右侧加号与选择入口；无权限时隐藏增删，服务端选择顺序保留。 |
 | 已保存日志提供独立评论区 | 标题、刷新图标、细分隔线和内嵌发表框 | `annotation_sections_test.dart`::日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留 | 空新发表状态不崩溃，列表与输入同卡；字数与发表同行；失败保留草稿，无自动重发；任务目标仍保留原布局。 |
 | 日志首页使用本人月历 | 普通屏保持一屏、窗口外空日期 | `journal_calendar_page_test.dart`::日格最低高度随字号增大，六周小屏滚动且普通屏一屏；::日期单独一行，正文间隔12且最多两行，窗口外空日期不能补写 | 56dp 网格摘要间距下保留三卡，按实际内边距核算高度；空日期提示不允许创建。居中位置另有实际截图。 |
+
+## PR #45 review regression
+- `field_journal_page_test.dart`: semantic save tap performs one write; unchanged, busy and saved states omit tap action.
+- `annotation_sections_test.dart`: pending published marker survives refresh failure, paged results deduplicate and restore server order; task tags retain zero run spacing.

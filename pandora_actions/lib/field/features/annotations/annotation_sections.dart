@@ -207,7 +207,7 @@ class _CommentSectionState extends State<CommentSection> {
   }
 
   Widget _buildJournalComments(BuildContext context) {
-    final comments = <TargetComment>[?_posted, ..._items];
+    final comments = _items;
     return PaperCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -226,6 +226,16 @@ class _CommentSectionState extends State<CommentSection> {
               ),
             ],
           ),
+          if (_posted != null) ...[
+            const Text('已发表'),
+            _comment(_posted!),
+            if (comments.isNotEmpty)
+              const Divider(
+                height: 17,
+                thickness: .5,
+                color: Color(0xFFD0D0D0),
+              ),
+          ],
           for (var index = 0; index < comments.length; index++) ...[
             if (index > 0)
               const Divider(
@@ -235,7 +245,10 @@ class _CommentSectionState extends State<CommentSection> {
               ),
             _comment(comments[index]),
           ],
-          if (comments.isEmpty && !_loading && _error == null)
+          if (comments.isEmpty &&
+              _posted == null &&
+              !_loading &&
+              _error == null)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text('暂无评论'),
@@ -479,7 +492,6 @@ class _TargetTagSectionState extends State<TargetTagSection> {
             else
               Wrap(
                 spacing: 8,
-                runSpacing: 8,
                 children: [
                   for (final tag in _selected)
                     Row(

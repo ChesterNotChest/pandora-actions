@@ -240,6 +240,7 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
       button: true,
       enabled: enabled,
       label: busy ? '正在保存日志' : '保存日志',
+      onTap: enabled ? () => controller.submit() : null,
       child: ExcludeSemantics(
         child: JournalCompactActionButton(
           key: const Key('journal-save-button'),

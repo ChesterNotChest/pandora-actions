@@ -81,11 +81,111 @@ class _PendingAnnotations extends FakeAnnotations {
   }
 }
 
+class _PagedAnnotations extends FakeAnnotations {
+  @override
+  Future<AnnotationPage<TargetComment>> comments(
+    AnnotationTarget type,
+    int id,
+    int page,
+  ) async {
+    if (failRead) throw AppFailure.network();
+    return AnnotationPage(
+      page == 0 ? rows.take(1).toList() : rows.skip(1).toList(),
+      page > 0,
+    );
+  }
+}
+
 Widget host(Widget child) => MaterialApp(
   home: Scaffold(body: SingleChildScrollView(child: child)),
 );
 
 void main() {
+  testWidgets('日志新评论独立标记，刷新失败保留，翻页纳入服务端顺序且去重', (tester) async {
+    final repo = _PagedAnnotations()
+      ..rows = [
+        TargetComment(
+          id: 1,
+          body: '旧评论',
+          author: '甲',
+          createdAt: DateTime.utc(2026),
+        ),
+      ];
+    await tester.pumpWidget(
+      host(
+        CommentSection(
+          type: AnnotationTarget.journal,
+          targetId: 12,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '新评论');
+    await tester.pump();
+    await tester.tap(find.text('发表'));
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(find.text('已发表'), findsOneWidget);
+    expect(find.text('新评论'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('新评论')).dy,
+      lessThan(tester.getTopLeft(find.text('旧评论')).dy),
+    );
+    repo.failRead = true;
+    await tester.tap(find.byTooltip('刷新评论'));
+    await tester.pumpAndSettle();
+    expect(repo.writes, 1);
+    expect(find.text('已发表'), findsOneWidget);
+    expect(find.text('新评论'), findsOneWidget);
+    expect(repo.writes, 1);
+    repo.failRead = false;
+    await tester.tap(find.text('更多评论'));
+    await tester.pumpAndSettle();
+    expect(find.text('已发表'), findsNothing);
+    expect(find.text('新评论'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('旧评论')).dy,
+      lessThan(tester.getTopLeft(find.text('新评论')).dy),
+    );
+    expect(find.byType(Divider), findsOneWidget);
+    expect(repo.writes, 1);
+  });
+
+  testWidgets('任务多行标签保持原有零行间距', (tester) async {
+    final repo = FakeAnnotations()
+      ..chosen = const [
+        TagLabel(1, 'A', '#112233'),
+        TagLabel(2, 'B', '#445566'),
+      ];
+    await tester.pumpWidget(
+      host(
+        SizedBox(
+          width: 150,
+          child: TargetTagSection(
+            type: AnnotationTarget.task,
+            targetId: 12,
+            repository: repo,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final wrap = tester.widget<Wrap>(
+      find
+          .descendant(
+            of: find.byType(TargetTagSection),
+            matching: find.byType(Wrap),
+          )
+          .first,
+    );
+    expect(wrap.runSpacing, 0);
+    expect(
+      tester.getTopLeft(find.byType(TagLabels).last).dy,
+      greaterThan(tester.getTopLeft(find.byType(TagLabels).first).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('日志评论区共用卡片，刷新为图标，输入框内字数及发表且失败保留', (tester) async {
     final repo = FakeAnnotations()..uncertainPublish = true;
     repo.rows = [

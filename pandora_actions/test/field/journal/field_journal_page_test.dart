@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -297,6 +298,66 @@ void main() {
   });
 
   group('保存勾的启用与保存结果', () {
+    testWidgets('保存语义动作遵守禁用及提交互斥，并实际保存正文', (tester) async {
+      final semantics = tester.ensureSemantics();
+
+      final gate = Completer<void>();
+      final repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '原文'),
+        saveGate: gate,
+      );
+      await pumpJournalPage(tester, repository: repository);
+      final save = find.bySemanticsLabel('保存日志');
+      expect(
+        tester.getSemantics(save).getSemanticsData().flagsCollection.isButton,
+        isTrue,
+      );
+      expect(
+        tester
+                .getSemantics(save)
+                .getSemanticsData()
+                .flagsCollection
+                .isEnabled ==
+            Tristate.isTrue,
+        isFalse,
+      );
+      expect(
+        tester
+            .getSemantics(save)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isFalse,
+      );
+      await tester.enterText(bodyField(), '语义保存正文');
+      await tester.pump();
+      final node = tester.getSemantics(save);
+      expect(
+        node.getSemanticsData().flagsCollection.isEnabled == Tristate.isTrue,
+        isTrue,
+      );
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      node.owner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pump();
+      expect(repository.saveCount, 1);
+      final busy = tester.getSemantics(find.bySemanticsLabel('正在保存日志'));
+      expect(
+        busy.getSemanticsData().flagsCollection.isEnabled == Tristate.isTrue,
+        isFalse,
+      );
+      expect(busy.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+      gate.complete();
+      await pumpRouteFrames(tester);
+      expect(repository.todayEntry?.body, '语义保存正文');
+      expect(
+        tester
+            .getSemantics(save)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isFalse,
+      );
+      expect(repository.saveCount, 1);
+      semantics.dispose();
+    });
     testWidgets('初始无改动时保存禁用，输入后启用，改回原文再次禁用', (tester) async {
       final FakeJournalRepository repository = FakeJournalRepository(
         todayEntry: sampleEntry(body: '已保存正文'),
