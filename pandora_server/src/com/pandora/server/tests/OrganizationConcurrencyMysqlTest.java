@@ -64,6 +64,7 @@ class OrganizationConcurrencyMysqlTest {
     @MockitoSpyBean DepartmentService departmentService;
 
     @BeforeEach void facts() {
+        TestDatabaseFixtures.upsertUser(jdbc, 1L, "ci-org-concurrency-1", "并发组织管理员", "管理员");
         when(operator.currentOperator()).thenReturn(new UserFact(1L, Role.ADMIN));
         when(users.exists(any())).thenReturn(true);
         when(users.findUserFact(TARGET))

@@ -27,6 +27,13 @@ import 'calendar_week_time_layout.dart';
 /// * 普通块内只显示任务名称，名称静态换行且末行省略；`+n` 块只显示计数与
 ///   活动任务色标；完整名称/状态/起止在语义、浮窗与详情中；
 /// * 点普通任务块进入任务详情，点 `+n` 打开该段锚定浮窗，点日期列进入日视图。
+typedef CalendarWeekDayDecorator = Widget Function(
+  BuildContext context, {
+  required DateTime day,
+  required bool isToday,
+  required bool isSelected,
+});
+
 class CalendarWeekView extends StatefulWidget {
   const CalendarWeekView({
     super.key,
@@ -40,6 +47,11 @@ class CalendarWeekView extends StatefulWidget {
     required this.onRetry,
     required this.onOpenDay,
     required this.onOpenTask,
+    this.onOpenDayTasks,
+    this.dayDecorator,
+    this.hasJournalDay,
+    this.onOpenJournalDay,
+    this.initialScrollMinute,
   });
 
   /// 周一（本周首日）。
@@ -64,6 +76,20 @@ class CalendarWeekView extends StatefulWidget {
 
   /// 点任务块 → 任务完整详情。
   final ValueChanged<String> onOpenTask;
+
+  /// 全天带 `+n`：目标页打开该日简单任务列表；null 保持进入日视图。
+  final ValueChanged<DateTime>? onOpenDayTasks;
+
+  /// 目标页周日期轴的共享 marker 装饰；null 保持本人 butter 日期轴。
+  final CalendarWeekDayDecorator? dayDecorator;
+
+  final bool Function(DateTime day)? hasJournalDay;
+
+  /// 点有日志的日号：目标页优先打开全文；有动作时不再把日号交给日视图。
+  final ValueChanged<DateTime>? onOpenJournalDay;
+
+  /// 目标详情固定周窗的初始分钟；null 保持本人 07:00/首个任务定位。
+  final int? initialScrollMinute;
 
   @override
   State<CalendarWeekView> createState() => CalendarWeekViewState();
@@ -109,12 +135,17 @@ class CalendarWeekViewState extends State<CalendarWeekView> {
 
       if (!_defaultPositioned) {
         _defaultPositioned = true;
-        _jumpToMinute(WeekTimeLayout.defaultInitialScrollMinute);
+        _jumpToMinute(
+          widget.initialScrollMinute ??
+              WeekTimeLayout.defaultInitialScrollMinute,
+        );
       }
       // 首个“就绪”布局（含空周）才算初始数据；刷新或分页不再跳回。
       if (!_initialApplied && widget.phase == CalendarPagePhase.ready) {
         _initialApplied = true;
-        _jumpToMinute(widget.layout.initialScrollMinute);
+        _jumpToMinute(
+          widget.initialScrollMinute ?? widget.layout.initialScrollMinute,
+        );
       }
     });
   }
@@ -150,6 +181,9 @@ class CalendarWeekViewState extends State<CalendarWeekView> {
           today: widget.today,
           selectedDay: widget.selectedDay,
           onOpenDay: widget.onOpenDay,
+          dayDecorator: widget.dayDecorator,
+          hasJournalDay: widget.hasJournalDay,
+          onOpenJournalDay: widget.onOpenJournalDay,
         ),
         if (widget.layout.allDaySegments.isNotEmpty)
           _WeekAllDayBand(
@@ -157,6 +191,7 @@ class CalendarWeekViewState extends State<CalendarWeekView> {
             layout: widget.layout,
             onOpenDay: widget.onOpenDay,
             onOpenTask: widget.onOpenTask,
+            onOpenDayTasks: widget.onOpenDayTasks,
           ),
         Expanded(
           child: Stack(
@@ -237,12 +272,18 @@ class _WeekAxis extends StatelessWidget {
     required this.today,
     required this.selectedDay,
     required this.onOpenDay,
+    required this.dayDecorator,
+    required this.hasJournalDay,
+    required this.onOpenJournalDay,
   });
 
   final List<DateTime> days;
   final DateTime today;
   final DateTime selectedDay;
   final ValueChanged<DateTime> onOpenDay;
+  final CalendarWeekDayDecorator? dayDecorator;
+  final bool Function(DateTime day)? hasJournalDay;
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   @override
   Widget build(BuildContext context) {
@@ -267,6 +308,9 @@ class _WeekAxis extends StatelessWidget {
                   isToday: AppDate.isSameDay(day, today),
                   isSelected: AppDate.isSameDay(day, selectedDay),
                   onTap: () => onOpenDay(day),
+                  dayDecorator: dayDecorator,
+                  hasJournal: hasJournalDay?.call(day) ?? false,
+                  onOpenJournalDay: onOpenJournalDay,
                 ),
               ),
           ],
@@ -283,12 +327,14 @@ class _WeekAllDayBand extends StatelessWidget {
     required this.layout,
     required this.onOpenDay,
     required this.onOpenTask,
+    required this.onOpenDayTasks,
   });
 
   final List<DateTime> days;
   final WeekTimeLayout layout;
   final ValueChanged<DateTime> onOpenDay;
   final ValueChanged<String> onOpenTask;
+  final ValueChanged<DateTime>? onOpenDayTasks;
 
   @override
   Widget build(BuildContext context) {
@@ -394,7 +440,8 @@ class _WeekAllDayBand extends StatelessWidget {
                         child: GestureDetector(
                           key: CalendarKeys.weekAllDayHiddenCount(days[index]),
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => onOpenDay(days[index]),
+                          onTap: () =>
+                              (onOpenDayTasks ?? onOpenDay)(days[index]),
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: Padding(
@@ -513,23 +560,67 @@ class _WeekDayHeader extends StatelessWidget {
     required this.isToday,
     required this.isSelected,
     required this.onTap,
+    required this.dayDecorator,
+    required this.hasJournal,
+    required this.onOpenJournalDay,
   });
 
   final DateTime day;
   final bool isToday;
   final bool isSelected;
   final VoidCallback onTap;
+  final CalendarWeekDayDecorator? dayDecorator;
+  final bool hasJournal;
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final VoidCallback? journalAction = hasJournal && onOpenJournalDay != null
+        ? () => onOpenJournalDay!(day)
+        : null;
 
     final String label = <String>[
       AppDate.day(day),
       if (isToday) '今天',
       if (isSelected) '所选日期',
+      if (hasJournal) '已写日志',
     ].join('，');
+
+    Widget dayNumber = dayDecorator == null
+        ? Text(
+            '${day.day}',
+            textAlign: TextAlign.center,
+            style: text.section.copyWith(
+              color: isToday || isSelected ? colors.ink : colors.inkMuted,
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            softWrap: false,
+          )
+        : dayDecorator!(
+            context,
+            day: day,
+            isToday: isToday,
+            isSelected: isSelected,
+          );
+
+    if (journalAction != null) {
+      dayNumber = Semantics(
+        container: true,
+        button: true,
+        label: '打开 ${AppDate.day(day)} 的日志全文',
+        onTap: journalAction,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: CalendarKeys.weekDayJournal(day),
+          behavior: HitTestBehavior.opaque,
+          onTap: journalAction,
+          child: dayNumber,
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 2),
@@ -538,39 +629,34 @@ class _WeekDayHeader extends StatelessWidget {
         button: true,
         selected: isSelected,
         label: label,
-        hint: '进入这一天的日视图',
+        hint: journalAction == null ? '进入这一天的日视图' : '进入这一天的日视图；日志数字可打开全文',
         onTap: onTap,
-        excludeSemantics: true,
+        excludeSemantics: journalAction == null,
         child: GestureDetector(
           key: CalendarKeys.weekDayHeader(day),
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              color: isToday ? colors.butter : null,
+              color: dayDecorator == null && isToday ? colors.butter : null,
               borderRadius: AppRadius.fieldBorder,
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Text(
-                  '${day.day}',
-                  textAlign: TextAlign.center,
-                  style: text.section.copyWith(
-                    color: isToday || isSelected ? colors.ink : colors.inkMuted,
-                    fontWeight: FontWeight.w600,
+                dayNumber,
+                ExcludeSemantics(
+                  child: Text(
+                    AppDate.weekdayLabel(day.weekday),
+                    textAlign: TextAlign.center,
+                    style: text.dense.copyWith(
+                      color: isToday || isSelected
+                          ? colors.ink
+                          : colors.inkMuted,
+                    ),
+                    maxLines: 1,
+                    softWrap: false,
                   ),
-                  maxLines: 1,
-                  softWrap: false,
-                ),
-                Text(
-                  AppDate.weekdayLabel(day.weekday),
-                  textAlign: TextAlign.center,
-                  style: text.dense.copyWith(
-                    color: isToday || isSelected ? colors.ink : colors.inkMuted,
-                  ),
-                  maxLines: 1,
-                  softWrap: false,
                 ),
               ],
             ),

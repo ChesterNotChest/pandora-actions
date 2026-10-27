@@ -35,6 +35,26 @@ final class TestDatabaseFixtures {
         }
     }
 
+    /**
+     * 为固定测试身份建立/刷新真实父行。
+     *
+     * <p>审计读取姓名/职位，V26 的 task_user 还需要 app_user 物理父行；内存
+     * {@code UserFactsPort} 替身不能替代这些行。按主键 upsert，避免 CI 测试库上一次
+     * 运行残留造成主键冲突，同时不改变已有用户的 id。
+     */
+    static void upsertUser(JdbcTemplate jdbc,
+                           long userId,
+                           String username,
+                           String realName,
+                           String position) {
+        requireIsolatedDatabase(jdbc);
+        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
+                        + "values (?,?,'placeholder',?,?) "
+                        + "on duplicate key update real_name=values(real_name), "
+                        + "position_name=values(position_name), status='ENABLED'",
+                userId, username, realName, position);
+    }
+
     static int deleteJournalRowsFor(JdbcTemplate jdbc, Collection<Long> creatorIds) {
         if (creatorIds.isEmpty()) return 0;
         requireIsolatedDatabase(jdbc);

@@ -89,6 +89,8 @@ public class TaskController {
      * @param rangeStart 可选日期交集起点，ISO 本地日期时间；须与 rangeEnd 成对
      * @param rangeEnd   可选日期交集终点，ISO 本地日期时间；须与 rangeStart 成对
      * @param associatedOnly 可选；为 true 时只返回我是有效关联人（包括本人创建）的任务
+     * @param associatedUserId 可选；只返回该用户有效关联且查看者本来可见的任务，
+     *                         与 associatedOnly 互斥
      */
     @GetMapping
     public ApiResponse<PageResult<TaskSummaryResponse>> list(
@@ -98,6 +100,7 @@ public class TaskController {
             @RequestParam(required = false) String rangeStart,
             @RequestParam(required = false) String rangeEnd,
             @RequestParam(defaultValue = "false") boolean associatedOnly,
+            @RequestParam(required = false) Long associatedUserId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         long actorId = actorId(token);
@@ -105,7 +108,7 @@ public class TaskController {
         Instant start = parseDateTime(rangeStart, "rangeStart");
         Instant end = parseDateTime(rangeEnd, "rangeEnd");
         return ApiResponse.ok(taskService.list(
-                actorId, status, keyword, start, end, associatedOnly, page, size));
+                actorId, status, keyword, start, end, associatedOnly, associatedUserId, page, size));
     }
 
     /**

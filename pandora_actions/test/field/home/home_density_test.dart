@@ -249,6 +249,101 @@ void main() {
         'long=${tester.getSize(companyTile).height}',
       );
     });
+    testWidgets('longTextShowsPreviewAndExactOverflow', (
+      WidgetTester tester,
+    ) async {
+      const String longTask =
+          '推进跨境履约时效优化、复盘华东华南仓配流程并同步区域负责人和客户成功团队，确保第三季度目标拆解与整改计划按期落地';
+      const String longJournal =
+          '今天完成华东仓储试点验收，和运营、财务确认了验收缺口与补数计划；明天需要把风险清单同步给区域负责人，并约定下一次复盘时间，同时整理客户成功分级服务标准与续约风险清单。';
+      final HomeTestRepository repository = HomeTestRepository()
+        ..companyTasks = <HomeTaskSummary>[
+          HomeTaskSummary(
+            id: 'c1',
+            title: longTask,
+            status: TaskStatus.ongoing,
+            dueAt: DateTime(2026, 9, 22),
+          ),
+        ]
+        ..journals = <HomeJournalSummary>[
+          HomeJournalSummary(
+            id: 'j1',
+            businessDate: DateTime(2026, 9, 20),
+            text: longJournal * 6,
+          ),
+        ];
+
+      await pumpHomeAudit(
+        tester,
+        repository: repository,
+        viewport: const Size(360, 800),
+        brightness: Brightness.light,
+        textScale: 1.0,
+      );
+      expect(tester.takeException(), isNull);
+
+      final Text taskTitle = tester.widget<Text>(find.text(longTask));
+      expect(taskTitle.maxLines, 2);
+      expect(taskTitle.overflow, TextOverflow.ellipsis);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(longTask))
+            .didExceedMaxLines,
+        isTrue,
+      );
+
+      final Finder journalCell = _cellOf(HomeSectionId.recentJournals);
+      expect(
+        find.descendant(of: journalCell, matching: find.text('展开全文')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: journalCell, matching: find.byType(Scrollable)),
+        findsNothing,
+      );
+      expect(find.text('+1'), findsNothing);
+    });
+
+    testWidgets('taskDateFullyVisibleWithoutOverlap', (
+      WidgetTester tester,
+    ) async {
+      const String longTask = '推进跨境履约时效优化并完成华东华南仓配流程复盘、责任人确认与第三季度整改计划同步';
+      final DateTime due = DateTime(2026, 9, 22);
+      final HomeTestRepository repository = HomeTestRepository()
+        ..companyTasks = <HomeTaskSummary>[
+          HomeTaskSummary(
+            id: 'c1',
+            title: longTask,
+            status: TaskStatus.ongoing,
+            dueAt: due,
+          ),
+        ];
+
+      await pumpHomeAudit(
+        tester,
+        repository: repository,
+        viewport: const Size(360, 800),
+        brightness: Brightness.light,
+        textScale: 1.3,
+      );
+      expect(tester.takeException(), isNull);
+
+      final Finder tile = find.ancestor(
+        of: find.text(longTask),
+        matching: find.byType(HomeTaskTile),
+      );
+      final Finder date = find.descendant(
+        of: tile,
+        matching: find.text(AppDate.day(due)),
+      );
+      expect(date, findsOneWidget);
+      final Rect tileRect = tester.getRect(tile);
+      final Rect dateRect = tester.getRect(date);
+      final Rect titleRect = tester.getRect(find.text(longTask));
+      expect(tileRect.contains(dateRect.center), isTrue);
+      expect(dateRect.top, greaterThanOrEqualTo(titleRect.bottom - 0.5));
+      expect(dateRect.bottom, lessThanOrEqualTo(tileRect.bottom + 0.5));
+    });
   });
 
   group('独立滚动与点击可达', () {

@@ -227,6 +227,30 @@ void main() {
       expect(data.task.completionPercent, 33);
     });
 
+    test('oneThirdRoundsTo33AndTwoThirdsTo67', () {
+      AiObjectiveData stats(int closed, int ongoing) => computeAiObjectiveData(
+        now: kNow,
+        tasks: <AiTaskRecord>[
+          for (int i = 0; i < closed; i++)
+            taskRecord(
+              id: 'closed-$i',
+              status: TaskStatus.closed,
+              dueAt: instantOn(const AiDay(2026, 9, 2)),
+            ),
+          for (int i = 0; i < ongoing; i++)
+            taskRecord(
+              id: 'ongoing-$i',
+              status: TaskStatus.ongoing,
+              dueAt: instantOn(const AiDay(2026, 9, 3)),
+            ),
+        ],
+        journals: const <AiJournalRecord>[],
+      );
+
+      expect(stats(1, 2).task.completionPercent, 33);
+      expect(stats(2, 1).task.completionPercent, 67);
+    });
+
     test('最近截止只取所选月份内进行中任务的最早截止时间', () {
       final DateTime earlyAugust = instantOn(const AiDay(2026, 8, 1));
       final DateTime lateSeptember = instantOn(const AiDay(2026, 9, 28));

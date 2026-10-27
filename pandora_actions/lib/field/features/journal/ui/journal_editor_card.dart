@@ -15,13 +15,17 @@ class JournalEditorCard extends StatefulWidget {
     super.key,
     required this.controller,
     this.onLoadToday,
+    this.onSave,
   });
 
-  /// 当天日志编辑控制器（草稿的唯一来源）。
+  /// 日志编辑控制器（草稿的唯一来源）。
   final JournalEditorController controller;
 
   /// 跨业务日界后“载入今天”（页面负责先确认）。
   final VoidCallback? onLoadToday;
+
+  /// 页面接管保存动作（历史补写需先弹出确认框）；省略时直接提交。
+  final Future<void> Function()? onSave;
 
   @override
   State<JournalEditorCard> createState() => _JournalEditorCardState();
@@ -160,8 +164,8 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
       banners.add(
         JournalStatusBanner(
           tone: JournalBannerTone.danger,
-          message: controller.targetDate != null
-              ? '该日期已超出近三天的补写范围，输入内容已保留。'
+          message: controller.isBackfill
+              ? '该日期已超出补写范围（仅限昨天、前天），输入内容已保留。'
               : '已跨过当天零点：当前编辑的仍是 '
                     '${AppDate.day(controller.openBusinessDate)}，现在已是 '
                     '${AppDate.day(controller.currentBusinessDate)}。'
@@ -193,8 +197,11 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
         ),
       );
     }
+    final bool dayRolloverStatus =
+        controller.hasDayRolledOver &&
+        controller.lastSubmitStatus == JournalSubmitStatus.dayRolledOver;
     final String? status = controller.statusMessage;
-    if (status != null) {
+    if (status != null && !dayRolloverStatus) {
       banners.add(
         JournalStatusBanner(
           message: status,
@@ -240,7 +247,7 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
       button: true,
       enabled: enabled,
       label: busy ? '正在保存日志' : '保存日志',
-      onTap: enabled ? () => controller.submit() : null,
+      onTap: enabled ? () => (widget.onSave ?? controller.submit)() : null,
       child: ExcludeSemantics(
         child: JournalCompactActionButton(
           key: const Key('journal-save-button'),
@@ -252,7 +259,9 @@ class _JournalEditorCardState extends State<JournalEditorCard> {
               : controller.hasDayRolledOver
               ? '已跨日，当前不可保存'
               : '没有需要保存的改动',
-          onPressed: enabled ? () => controller.submit() : null,
+          onPressed: enabled
+              ? () => (widget.onSave ?? controller.submit)()
+              : null,
         ),
       ),
     );

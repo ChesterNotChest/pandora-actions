@@ -19,6 +19,7 @@ import '../domain/journal_repository.dart';
 import '../journal_draft_scope.dart';
 import '../journal_navigator.dart';
 import '../journal_repository_scope.dart';
+import 'journal_day_marker.dart';
 
 /// 本人日志月历；已写标记只来自服务端已保存摘要。
 class JournalCalendarPage extends StatefulWidget {
@@ -224,25 +225,35 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     unawaited(_load());
   }
 
+  /// Overlay routes (read/editor) hide the calendar via `TickerMode`; the
+  /// visibility callback can still report `false` on the first frame after the
+  /// route pops. The calendar underneath is current again, so reload it
+  /// directly instead of dropping the return refresh.
+  Future<void> _reloadAfterOverlay() async {
+    if (!mounted) return;
+    if (!_visible) setState(() => _visible = true);
+    await _load();
+  }
+
   Future<void> _openDate(DateTime date) async {
     if (_loading || _error != null) return;
     setState(() => _selected = date);
     final entry = date.year == _month.year && date.month == _month.month
         ? _entries[date.day]
         : _recentEntries[DateTime.utc(date.year, date.month, date.day)];
-    if (entry != null && !JournalBusinessDay.isEditable(date, _today)) {
+    if (entry != null && !JournalBusinessDay.isToday(date, _today)) {
       final DateTime openedMonth = _month;
       await _navigator.openJournalRead(context, entry.id);
       if (!mounted ||
-          !_visible ||
           _month.year != openedMonth.year ||
           _month.month != openedMonth.month) {
         return;
       }
-      await _load();
+      await _reloadAfterOverlay();
       return;
     }
-    if (!JournalBusinessDay.isEditable(date, _today)) {
+    if (!JournalBusinessDay.isToday(date, _today) &&
+        !JournalBusinessDay.canBackfill(date, _today)) {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -262,6 +273,8 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
 
   Future<void> _createToday() async {
     // 按日编辑器会重新读取今天已有记录；保存复用同一 id，不创建重复日志。
+    if (_openingEditor || _repository is! JournalDateRepository) return;
+    setState(() => _selected = _today);
     await _openEditor(_today);
   }
 
@@ -309,7 +322,7 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
     } finally {
       if (mounted) setState(() => _openingEditor = false);
     }
-    if (mounted && _visible) await _load();
+    if (mounted) await _reloadAfterOverlay();
   }
 
   @override
@@ -488,6 +501,10 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                       );
                       final written = _entries.containsKey(number);
                       final isToday = JournalBusinessDay.isSameDay(date, today);
+                      final canBackfill = JournalBusinessDay.canBackfill(
+                        date,
+                        today,
+                      );
                       final selected =
                           _selected != null &&
                           JournalBusinessDay.isSameDay(date, _selected!);
@@ -499,8 +516,10 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                         child: Tooltip(
                           message: written
                               ? '查看当天日志'
-                              : JournalBusinessDay.isEditable(date, today)
-                              ? '填写当天日志'
+                              : isToday
+                              ? '填写今天的日志'
+                              : canBackfill
+                              ? '补写当天日志（确认后不可再编辑）'
                               : '该日期没有日志',
                           child: InkWell(
                             key: ValueKey('journal-calendar-day-$number'),
@@ -517,29 +536,12 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                                     : null,
                               ),
                               alignment: Alignment.center,
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: written ? colors.mint : null,
-                                  border: isToday
-                                      ? Border.all(
-                                          color: colors.ink,
-                                          width: 1.5,
-                                        )
-                                      : null,
-                                ),
-                                child: Text(
-                                  '$number',
-                                  style: TextStyle(
-                                    color: colors.ink,
-                                    fontWeight: written || isToday
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                  ),
-                                ),
+                              child: JournalDayMarker(
+                                key: ValueKey('journal-day-marker-$number'),
+                                day: date,
+                                hasJournal: written,
+                                isToday: isToday,
+                                diameter: 36,
                               ),
                             ),
                           ),

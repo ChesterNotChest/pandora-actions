@@ -7,7 +7,7 @@
 /// 2. **只读**：页面不提供就地编辑，也没有「全部 / 查看全部」入口；
 /// 3. **先展开板块，再读详情**：四格为不可内滚动的预览，点击进入全屏板块；
 ///    展开任务列表再走 `FieldPageActions` 打开详情；日志摘要进入全文，
-///    本人近三天已有日志可在全文页修改，窗口外只读；
+///    只有本人今天的日志可在全文页修改，历史或他人只读；
 /// 4. **四格各自读取**：一格失败不影响其他格，失败给说明与重试，空结果与失败区分。
 ///
 /// 数据来自可注入的 [FieldHomeRepository]。生产入口已接入真实适配器；独立控件未注入时，默认实现
@@ -34,6 +34,7 @@ import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_dependencies.dart';
 import '../navigation/field_page_visibility.dart';
 import '../navigation/journal_face.dart';
+import '../navigation/session_bound_route.dart';
 
 /// 员工端主页。
 ///

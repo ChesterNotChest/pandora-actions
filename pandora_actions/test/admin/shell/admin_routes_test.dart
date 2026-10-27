@@ -160,7 +160,7 @@ void main() {
       for (final path in AdminRoutes.businessPaths) {
         expect(fieldPaths.contains(path), isFalse, reason: '$path 属于员工端');
       }
-      expect(AdminRoutes.businessPaths.length, 6);
+      expect(AdminRoutes.businessPaths.length, 7);
       expect(
         AdminRoutes.capabilities.keys.toSet(),
         AdminRoutes.businessPaths.toSet(),

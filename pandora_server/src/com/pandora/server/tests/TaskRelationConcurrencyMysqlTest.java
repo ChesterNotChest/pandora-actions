@@ -274,6 +274,8 @@ class TaskRelationConcurrencyMysqlTest {
 
     private void seedUsers() {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        TestDatabaseFixtures.upsertUser(jdbc, 9_000_000L, "ci-relation-audit-admin",
+                "关系审计管理员", "管理员");
         admin = users.create(new UserFact(9_000_000L, Role.ADMIN),
                         new UserDtos.CreateRequest("rel_admin_" + suffix, "并发管理员", null, null, null, "管理员", null, null))
                 .userId();

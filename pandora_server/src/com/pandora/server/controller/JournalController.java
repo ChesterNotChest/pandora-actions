@@ -19,7 +19,8 @@ public class JournalController {
     @PutMapping("/daily")
     public ResponseEntity<ApiResponse<JournalSaveResult>> save(
             @RequestHeader(value="Authorization",required=false) String token,@Valid @RequestBody JournalWrite request) {
-        return response(service.save(permissions.currentActor(token),request.creatorId(),request.date(),request.content()));
+        return response(service.save(permissions.currentActor(token), request.creatorId(),
+                request.date(), request.content(), request.initialTagIds()));
     }
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<JournalSaveResult>> rewrite(

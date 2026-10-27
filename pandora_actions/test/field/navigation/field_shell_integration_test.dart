@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
@@ -448,6 +448,23 @@ void main() {
         expect(shell(tester).activeBranch, entry.value);
         expect(FieldRoutes.shellRoots, contains(router(tester).state.uri.path));
       }
+    });
+
+    testWidgets('journalSubroutesDoNotAddSixthTab', (tester) async {
+      await pumpFieldApp(tester);
+      router(tester).go(FieldRoutes.journalHistory);
+      await pumpFrames(tester);
+
+      expect(shell(tester).activeBranch, FieldBranch.journal);
+      final Finder nav = find.byType(NavigationBar);
+      expect(nav, findsOneWidget);
+      expect(tester.widget<NavigationBar>(nav).destinations, hasLength(5));
+      expect(find.text('主页'), findsOneWidget);
+      expect(find.text('视图'), findsOneWidget);
+      expect(find.text('日志'), findsOneWidget);
+      expect(find.text('AI 分析'), findsOneWidget);
+      expect(find.text('我的'), findsOneWidget);
+      expect(find.text('员工'), findsNothing, reason: '目标员工视图不是第六个底栏');
     });
   });
 }

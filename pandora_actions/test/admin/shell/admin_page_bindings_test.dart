@@ -33,6 +33,10 @@ void main() {
         AdminRoutes.capabilities[AdminRoutes.personnel],
         'frontend--admin-personnel',
       );
+      expect(
+        AdminRoutes.capabilities[AdminRoutes.audit],
+        'frontend--admin-operation-audit',
+      );
     });
 
     test('production 绑定覆盖全部业务路径（正式路由不指向占位页）', () {

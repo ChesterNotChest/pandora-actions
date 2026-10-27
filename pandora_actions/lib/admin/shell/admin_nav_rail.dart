@@ -39,6 +39,12 @@ class AdminNavRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    // 仅管理员展示“系统日志”；这只是入口可见性，服务端 audt 授权仍为准。
+    final snapshot = AdminSessionScope.maybeOf(context)?.session.snapshot.value;
+    final bool isAdministrator =
+        snapshot?.principal?.position == AdminPosition.administrator;
+    final Map<AdminNavGroup, List<AdminNavItem>> grouped =
+        AdminNav.visibleGroupedItems(isAdministrator: isAdministrator);
     return Semantics(
       container: true,
       label: '管理端导航',
@@ -70,8 +76,7 @@ class AdminNavRail extends StatelessWidget {
                         ),
                       ),
                       for (final item
-                          in AdminNav.groupedItems[group] ??
-                              const <AdminNavItem>[])
+                          in grouped[group] ?? const <AdminNavItem>[])
                         AdminNavTile(
                           key: ValueKey<String>('admin-nav-${item.id}'),
                           item: item,

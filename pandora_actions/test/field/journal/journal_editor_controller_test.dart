@@ -1012,4 +1012,61 @@ void main() {
       today.dispose();
     });
   });
+
+  test('saveButtonOnlyForLegalDirtyTodayOrConfirmedBackfill', () async {
+    final FakeJournalRepository todayRepo = FakeJournalRepository(
+      todayEntry: sampleEntry(id: 'today', body: '原正文'),
+    );
+    final JournalEditorController today = build(todayRepo);
+    await today.load();
+    expect(today.canSubmit, isFalse);
+    today.updateBody('改过的正文');
+    expect(today.canSubmit, isTrue);
+    today.updateBody('原正文');
+    expect(today.canSubmit, isFalse);
+    today.updateBody('保存后的正文');
+    expect((await today.submit()).status, JournalSubmitStatus.saved);
+    expect(today.canSubmit, isFalse);
+    today.dispose();
+
+    final DateTime backfillDate = journalTestBusinessDate.subtract(
+      const Duration(days: 1),
+    );
+    final FakeJournalRepository backfillRepo = FakeJournalRepository();
+    final JournalEditorController backfill = JournalEditorController(
+      repository: backfillRepo,
+      clock: TestJournalClock(journalTestInstant),
+      targetDate: backfillDate,
+    );
+    await backfill.load();
+    expect(backfill.isBackfill, isTrue);
+    expect(backfill.canSubmit, isFalse);
+    backfill.updateBody('补写正文');
+    expect(backfill.canSubmit, isTrue);
+    final JournalSubmitOutcome unconfirmed = await backfill.submit();
+    expect(unconfirmed.status, JournalSubmitStatus.confirmationRequired);
+    expect(backfillRepo.saveCount, 0);
+    final JournalSubmitOutcome confirmed = await backfill.submit(
+      backfillConfirmed: true,
+    );
+    expect(confirmed.status, JournalSubmitStatus.saved);
+    expect(backfill.canSubmit, isFalse);
+    expect(backfill.isReadOnly, isTrue);
+    backfill.dispose();
+
+    final FakeJournalRepository historyRepo = FakeJournalRepository(
+      entries: <JournalEntry>[
+        sampleEntry(id: 'history', businessDate: backfillDate, body: '历史已有'),
+      ],
+    );
+    final JournalEditorController history = JournalEditorController(
+      repository: historyRepo,
+      clock: TestJournalClock(journalTestInstant),
+      targetDate: backfillDate,
+    );
+    await history.load();
+    expect(history.isReadOnly, isTrue);
+    expect(history.canSubmit, isFalse);
+    history.dispose();
+  });
 }

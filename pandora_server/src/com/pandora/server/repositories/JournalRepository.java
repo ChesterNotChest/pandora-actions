@@ -12,7 +12,7 @@ import java.util.*;
 public class JournalRepository {
     private final EntityManager em;
     public JournalRepository(EntityManager em) { this.em = em; }
-    public Journal save(Journal journal) { em.persist(journal); return journal; }
+    public Journal save(Journal journal) { em.persist(journal); em.flush(); return journal; }
     public Optional<Journal> find(long id) {
         return em.createQuery("select j from Journal j where j.id=:id and j.disabled=false", Journal.class)
                 .setParameter("id", id).getResultStream().findFirst();
@@ -21,21 +21,31 @@ public class JournalRepository {
         return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date", Journal.class)
                 .setParameter("creator", creator).setParameter("date", date).getResultStream().findFirst();
     }
-    /** 唯一约束串行化并发首次提交；改写复用同一日志行。 */
-    public Journal lockOrCreate(long creator, LocalDate date, String content) {
-        em.createNativeQuery("insert into journal(content,creator_id,business_date,disabled) values(:content,:creator,:date,false) "
-                + "on duplicate key update id=id")
-                .setParameter("content",content).setParameter("creator",creator).setParameter("date",date).executeUpdate();
-        Journal journal = lockDaily(creator,date);
-        // rewrite 可能已经加载过该实体。脱离后再次锁定加载，保证使用当前读；
-        // refresh 可能复用已有锁而退化为快照读，看不到并发首次插入的行。
-        em.detach(journal);
-        return lockDaily(creator,date);
+
+    /**
+     * 只取每日日志的稳定身份，不加载正文。
+     *
+     * <p>供写入前的失败审计意图识别使用：已存在时失败应记 UPDATE 和真实 id；
+     * 该查询不加锁、不返回内容，不参与授权，也不改变用户锁/日志锁顺序。
+     */
+    public Optional<Long> findDailyIdentity(long creator, LocalDate date) {
+        return em.createQuery("select j.id from Journal j where j.creatorId=:creator and j.date=:date",
+                        Long.class)
+                .setParameter("creator", creator).setParameter("date", date)
+                .getResultStream().findFirst();
     }
-    private Journal lockDaily(long creator, LocalDate date) {
-        return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date",Journal.class)
-                .setParameter("creator",creator).setParameter("date",date)
-                .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE).getSingleResult();
+    /**
+     * 用数据库当前读锁定某人某业务日的日志行，返回锁后状态。
+     *
+     * <p>调用方必须先通过用户生命周期行锁把同一人的写入串行化。这里不使用
+     * “插入或更新”合并语义：必须能区分本事务是否真的创建了首条记录，否则并发后到
+     * 的补写会把首插误当成自己的更新并覆盖正文/标签。
+     */
+    public Optional<Journal> lockDaily(long creator, LocalDate date) {
+        return em.createQuery("select j from Journal j where j.creatorId=:creator and j.date=:date", Journal.class)
+                .setParameter("creator", creator).setParameter("date", date)
+                .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+                .getResultStream().findFirst();
     }
     public record Scope(long actorId, boolean all, Set<Long> visibleCreatorIds) {
         public Scope { visibleCreatorIds = Set.copyOf(visibleCreatorIds); }

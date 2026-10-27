@@ -30,7 +30,8 @@ class JournalApiRepository
         JournalRepository,
         JournalRewriteRepository,
         JournalDateRepository,
-        JournalMonthRepository {
+        JournalMonthRepository,
+        JournalMonthForPersonRepository {
   JournalApiRepository(
     this.api, {
     DateTime Function()? clock,
@@ -56,10 +57,32 @@ class JournalApiRepository
   Future<JournalEntry?> loadTodayJournal() => loadJournalForDate(_today);
 
   @override
-  Future<List<JournalSummary>> loadJournalMonth(DateTime month) async {
+  Future<List<JournalSummary>> loadJournalMonth(DateTime month) =>
+      _loadMonth(month, creatorId: _creatorId, developerLabel: '本人日志月历');
+
+  /// 目标人员日志月历：显式使用目标 `creatorId`，绝不回退到本人。
+  @override
+  Future<List<JournalSummary>> loadJournalMonthForPerson(
+    DateTime month,
+    String creatorId,
+  ) async {
+    final int? id = int.tryParse(creatorId);
+    if (id == null || id <= 0) {
+      throw AppFailure.malformedResponse(
+        developerDetail: '目标人员 id 不是正整数，不能读取日志月历。',
+      );
+    }
+    return _loadMonth(month, creatorId: id, developerLabel: '目标人员日志月历');
+  }
+
+  Future<List<JournalSummary>> _loadMonth(
+    DateTime month, {
+    required int creatorId,
+    required String developerLabel,
+  }) async {
     try {
       final result = await _page(
-        creatorId: _creatorId,
+        creatorId: creatorId,
         start: time.dateToApi(DateTime.utc(month.year, month.month)),
         end: time.dateToApi(DateTime.utc(month.year, month.month + 1, 0)),
         page: 0,
@@ -67,7 +90,9 @@ class JournalApiRepository
       );
       // 每人每天至多一条，整月最多 31 条；不可静默丢弃异常分页结果。
       if (!FieldApiMapping.lastOf(result.last, 'journals.month.last')) {
-        throw AppFailure.malformedResponse(developerDetail: '本人日志月历响应超过单月容量。');
+        throw AppFailure.malformedResponse(
+          developerDetail: '$developerLabel响应超过单月容量。',
+        );
       }
       return [
         for (final item in result.items ?? <gen.JournalView>[]) _summary(item),
@@ -193,14 +218,17 @@ class JournalApiRepository
   }
 
   @override
-  Future<JournalSaveResult> saveTodayJournal(JournalDraft draft) =>
-      saveJournalForDate(_today, draft);
+  Future<JournalSaveResult> saveTodayJournal(
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  }) => saveJournalForDate(_today, draft, initialTagIds: initialTagIds);
 
   @override
   Future<JournalSaveResult> saveJournalForDate(
     DateTime date,
-    JournalDraft draft,
-  ) async {
+    JournalDraft draft, {
+    List<int>? initialTagIds,
+  }) async {
     try {
       final Object? raw = await api.invoke(
         (client, authorization) => client.apiJournalsDailyPut(
@@ -209,6 +237,9 @@ class JournalApiRepository
             creatorId: _creatorId,
             date: date,
             content: JournalContentCodec.encode(draft),
+            // 初始标签只在上层确认“创建”时传入；更新调用传 null/空，
+            // 由服务端按首次创建语义处理，原样保留，不在这里补写或清空。
+            initialTagIds: initialTagIds,
           ),
         ),
       );
@@ -458,6 +489,8 @@ class JournalApiRepository
         case 'content':
         case 'body':
           fieldMessages[JournalField.body] = entry.value;
+        case 'initialTagIds':
+          fieldMessages[JournalField.initialTags] = entry.value;
       }
     }
     return JournalFailure(

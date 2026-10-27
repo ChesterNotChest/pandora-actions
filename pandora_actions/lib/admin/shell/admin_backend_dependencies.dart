@@ -5,6 +5,7 @@ import '../../core/api/generated/client_index.dart';
 import '../../core/runtime/runtime_scope.dart';
 import '../features/api/admin_api.dart';
 import '../features/api/admin_api_context.dart';
+import '../features/audit/api/backend_audit_repository.dart';
 import '../features/goal/api/backend_goal_repository.dart';
 import '../features/goal_archive/api/backend_goal_archive_repository.dart';
 import '../features/home/api/backend_admin_home_repository.dart';
@@ -22,8 +23,10 @@ class AdminBackendDependencies {
   static AdminPageDependencies? tryCreate(RuntimeHandle runtime) {
     if (runtime.info.apiBaseUrl == null) return null;
     BackendApi? backend;
+    BackendAdminAuditRepository? audit;
     try {
-      backend = BackendApi.fromRuntime(runtime);
+      final activeBackend = BackendApi.fromRuntime(runtime);
+      backend = activeBackend;
       AdminActor currentActor() {
         final user = runtime.session.state.session?.user;
         if (user == null) return const AdminActor.unknown();
@@ -38,21 +41,27 @@ class AdminBackendDependencies {
 
       String? currentUserId() => runtime.session.state.session?.user.id;
       final context = AdminApiContext(
-        api: _BackendAdminApi(backend),
+        api: _BackendAdminApi(activeBackend),
         actorProvider: currentActor,
         cacheKey: currentUserId,
         businessTime: runtime.businessTime,
       );
+      final auditRepository = BackendAdminAuditRepository.shared(
+        api: context.api,
+      );
+      audit = auditRepository;
       return _RuntimeDependencies(
-        backend: backend,
+        backend: activeBackend,
         home: BackendAdminHomeRepository(context),
         organization: BackendOrganizationRepository(context),
         personnel: BackendAdminPersonnelRepository(context),
         goals: BackendAdminGoalRepository(context),
         goalArchive: BackendGoalArchiveRepository(context),
+        audit: auditRepository,
       );
     } on Object {
       // 运行时尚未配置完整时失败关闭：页面走各自的显式不可用实现。
+      audit?.close();
       backend?.close();
       return null;
     }
@@ -67,6 +76,7 @@ class _RuntimeDependencies extends AdminPageDependencies {
     required super.personnel,
     required super.goals,
     required super.goalArchive,
+    required super.audit,
   });
 
   final BackendApi _backend;

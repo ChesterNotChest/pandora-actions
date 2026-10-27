@@ -3,6 +3,7 @@ package com.pandora.server.services;
 import com.pandora.server.repositories.CommentRepository;
 import com.pandora.server.requests.*;
 import com.pandora.server.schema.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
@@ -12,8 +13,18 @@ public class CommentService {
     private final CommentRepository comments;
     private final TargetAccess targets;
     private final BusinessTime time;
+    private final AdminAuditRecorder audit;
+
+    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    @Deprecated
     public CommentService(CommentRepository comments, TargetAccess targets, BusinessTime time) {
-        this.comments = comments; this.targets = targets; this.time = time;
+        this(comments, targets, time, AdminAuditRecorder.NOOP);
+    }
+
+    @Autowired
+    public CommentService(CommentRepository comments, TargetAccess targets, BusinessTime time,
+                          AdminAuditRecorder audit) {
+        this.comments = comments; this.targets = targets; this.time = time; this.audit = audit;
     }
     @Transactional(readOnly = true)
     public PageResult<CommentView> page(PermissionEvaluator.UserFact actor, TargetType type, long id, int page, int size) {
@@ -28,11 +39,34 @@ public class CommentService {
     }
     @Transactional
     public CommentView create(PermissionEvaluator.UserFact actor, CommentWrite request) {
-        String body = request.comment() == null ? "" : request.comment().strip();
-        if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");
-        targets.require(actor, request.targetType(), request.targetId(), false, true);
-        Comment comment = comments.save(new Comment(body, request.targetType(), request.targetId(), actor.id(), time.now()));
-        return view(comment, comments.authorNames(List.of(actor.id())));
+        AuditEvent failure = request == null
+                ? AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
+                        AuditTargetType.COMMENT, null, null, null,
+                        AuditDetails.of("contentSummary", null))
+                : AuditEvent.failure(actor.id(), AuditAction.COMMENT_CREATE,
+                        AuditTargetType.COMMENT, null,
+                        relatedType(request.targetType()), request.targetId(),
+                        AuditDetails.of("contentSummary", request.comment()));
+        try {
+            String body = request.comment() == null ? "" : request.comment().strip();
+            if (body.isBlank() || body.length() > 1000000) throw BusinessException.invalid("comment", "评论须为 1 至 1000000 字符");
+            targets.require(actor, request.targetType(), request.targetId(), false, true);
+            Comment comment = comments.save(new Comment(body, request.targetType(), request.targetId(), actor.id(), time.now()));
+            audit.record(actor.id(), AuditAction.COMMENT_CREATE,
+                    AuditTargetType.COMMENT, comment.getId(),
+                    relatedType(request.targetType()), request.targetId(),
+                    AuditDetails.of("contentSummary", body));
+            return view(comment, comments.authorNames(List.of(actor.id())));
+        } catch (RuntimeException ex) {
+            audit.failure(failure, ex);
+            throw ex;
+        }
+    }
+    private static AuditRelatedType relatedType(TargetType type) {
+        return switch (type) {
+            case TASK -> AuditRelatedType.TASK;
+            case JOURNAL -> AuditRelatedType.JOURNAL;
+        };
     }
     private static CommentView view(Comment c, Map<Long, String> names) {
         return new CommentView(c.getId(), c.getComment(), c.getCreatorId(),

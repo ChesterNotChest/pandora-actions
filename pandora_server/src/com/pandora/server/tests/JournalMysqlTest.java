@@ -87,19 +87,23 @@ class JournalMysqlTest {
         seed(owner,today.minusDays(1),"历史",false);
         long historical=jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",
                 Long.class,owner.id(),today.minusDays(1));
-        assertEquals(historical,writer.rewrite(admin,historical,"允许近三天改写").id());
+        code(409,()->writer.rewrite(admin,historical,"历史补写成功后不可再改"));
         code(403,()->writer.rewrite(peer,historical,"无权"));
         seed(owner,today.minusDays(3),"窗口外",false);
         code(409,()->writer.save(owner,owner.id(),today.minusDays(3),"不得修改"));
         assertEquals(today.minusDays(2),writer.save(admin,owner.id(),today.minusDays(2),"允许补写前天").date());
+        code(409,()->writer.save(admin,owner.id(),today.minusDays(2),"补写后不可再改"));
         code(409,()->writer.save(owner,owner.id(),today.plusDays(1),"不允许未来"));
         code(404,()->writer.rewrite(owner,Long.MAX_VALUE,"不存在"));
         code(404,()->writer.save(admin,Long.MAX_VALUE,today,"用户不存在"));
         code(400,()->writer.save(owner,owner.id(),today," \n"));
-        assertEquals("允许近三天改写",reader.get(admin,historical).content());
+        assertEquals("历史",reader.get(admin,historical).content());
     }
     @org.junit.jupiter.api.RepeatedTest(5) void concurrentFirstSaveKeepsOneIdentity() throws Exception {
         PermissionEvaluator.UserFact owner=user(Role.EMPLOYEE); LocalDate today=dates.today();
+        String username="journal-concurrent-"+owner.id();
+        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name) "
+                + "values (?,?,'placeholder','并发日志','员工')",owner.id(),username);
         ExecutorService pool=Executors.newFixedThreadPool(2);
         CountDownLatch start=new CountDownLatch(1);
         try {
@@ -109,7 +113,10 @@ class JournalMysqlTest {
             assertEquals(a.get(15,TimeUnit.SECONDS).id(),b.get(15,TimeUnit.SECONDS).id());
             assertEquals(1,jdbc.queryForObject("select count(*) from journal where creator_id=? and business_date=?",
                     Integer.class,owner.id(),today));
-        } finally { pool.shutdownNow(); }
+        } finally {
+            pool.shutdownNow();
+            jdbc.update("delete from app_user where user_id=?",owner.id());
+        }
     }
     @Test void queriesUseTenCalendarDaysStablePagesAndHierarchy() {
         PermissionEvaluator.UserFact head=user(Role.DEPARTMENT_HEAD), employee=user(Role.EMPLOYEE), peer=user(Role.DEPARTMENT_HEAD);

@@ -30,7 +30,11 @@ class CalendarDayView extends StatelessWidget {
     required this.onOpenTask,
     required this.onRetry,
     required this.onLoadMore,
+    this.compact = false,
   });
+
+  /// 目标详情固定卡内三行紧凑列表；默认保留本人原列表尺寸。
+  final bool compact;
 
   /// 已加载的该日任务（按 `backend--task` 口径排序）。
   final List<CalendarTask> tasks;
@@ -64,6 +68,7 @@ class CalendarDayView extends StatelessWidget {
       onOpenTask: onOpenTask,
       onRetry: onRetry,
       onLoadMore: onLoadMore,
+      compact: compact,
     );
   }
 
@@ -123,6 +128,7 @@ class _DayTaskList extends StatefulWidget {
     required this.onOpenTask,
     required this.onRetry,
     required this.onLoadMore,
+    required this.compact,
   });
 
   final List<CalendarTask> tasks;
@@ -132,6 +138,7 @@ class _DayTaskList extends StatefulWidget {
   final ValueChanged<String> onOpenTask;
   final VoidCallback onRetry;
   final VoidCallback onLoadMore;
+  final bool compact;
 
   @override
   State<_DayTaskList> createState() => _DayTaskListState();
@@ -186,15 +193,17 @@ class _DayTaskListState extends State<_DayTaskList> {
     return ListView.separated(
       key: CalendarKeys.dayList,
       controller: _controller,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.fieldPage,
-        AppSpace.sm,
-        AppSpace.fieldPage,
-        AppSpace.lg,
-      ),
+      padding: widget.compact
+          ? const EdgeInsets.fromLTRB(8, 6, 8, 8)
+          : const EdgeInsets.fromLTRB(
+              AppSpace.fieldPage,
+              AppSpace.sm,
+              AppSpace.fieldPage,
+              AppSpace.lg,
+            ),
       itemCount: widget.tasks.length + 1,
       separatorBuilder: (BuildContext context, int index) =>
-          const SizedBox(height: CalendarMetrics.dayCardGap),
+          SizedBox(height: widget.compact ? 4 : CalendarMetrics.dayCardGap),
       itemBuilder: (BuildContext context, int index) {
         if (index == widget.tasks.length) {
           return PaperListFooter(
@@ -208,6 +217,7 @@ class _DayTaskListState extends State<_DayTaskList> {
         return _DayTaskCard(
           task: widget.tasks[index],
           onOpenTask: widget.onOpenTask,
+          compact: widget.compact,
         );
       },
     );
@@ -219,10 +229,15 @@ class _DayTaskListState extends State<_DayTaskList> {
 /// 卡片随内容自然增高，标题最多两行静态省略，不压扁；人员信息缺什么就显示
 /// 「未提供」，不用假姓名填充。
 class _DayTaskCard extends StatelessWidget {
-  const _DayTaskCard({required this.task, required this.onOpenTask});
+  const _DayTaskCard({
+    required this.task,
+    required this.onOpenTask,
+    required this.compact,
+  });
 
   final CalendarTask task;
   final ValueChanged<String> onOpenTask;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +245,116 @@ class _DayTaskCard extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final TaskStatus? status = task.status;
     final Color stripe = colors.tagTint(task.tagColorHex);
+
+    if (compact) {
+      String two(int value) => value.toString().padLeft(2, '0');
+      // 后端全天任务用次日 00:00 表示“截止到前一天”；界面按自然日区间
+      // 显示最后一个已覆盖日，完整起止时刻仍保留在语义标签。
+      DateTime displayEnd = task.end;
+      if (task.endDay.isAfter(task.startDay) &&
+          task.end.hour == 0 &&
+          task.end.minute == 0 &&
+          task.end.second == 0 &&
+          task.end.millisecond == 0 &&
+          task.end.microsecond == 0) {
+        displayEnd = task.end.subtract(const Duration(microseconds: 1));
+      }
+      final bool sameDay = AppDate.isSameDay(
+        task.startDay,
+        AppDate.dateOnly(displayEnd),
+      );
+      final String timeLabel = sameDay
+          ? '${two(task.start.hour)}:${two(task.start.minute)}'
+                '–${two(task.end.hour)}:${two(task.end.minute)}'
+          : '${task.startDay.month}.${task.startDay.day}'
+                '–${displayEnd.month}.${displayEnd.day} · 跨天';
+      return PaperCard(
+        key: CalendarKeys.dayTaskItem(task.id),
+        onTap: () => onOpenTask(task.id),
+        padding: EdgeInsets.zero,
+        hairline: false,
+        clip: true,
+        semanticLabel:
+            '${task.title}，状态${task.statusLabel}，'
+            '开始 ${formatBusinessWallClock(task.start)}，'
+            '截止 ${formatBusinessWallClock(task.end)}，打开任务详情',
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Container(
+                width: 3,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: stripe,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            task.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.body.copyWith(
+                              fontSize: 11,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (status != null) ...<Widget>[
+                          const SizedBox(width: 4),
+                          TaskStatusChip(
+                            status: status,
+                            dense: true,
+                            compact: true,
+                          ),
+                        ] else ...<Widget>[
+                          const SizedBox(width: 4),
+                          Text(
+                            task.statusLabel,
+                            style: text.dense.copyWith(
+                              color: colors.danger,
+                              fontSize: 10,
+                              height: 1,
+                            ),
+                          ),
+                        ],
+                        PaperIcon(
+                          PaperGlyph.chevronRight,
+                          size: 16,
+                          color: colors.inkMuted,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      timeLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.dense.copyWith(
+                        fontSize: 10,
+                        height: 1,
+                        color: colors.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return PaperCard(
       key: CalendarKeys.dayTaskItem(task.id),

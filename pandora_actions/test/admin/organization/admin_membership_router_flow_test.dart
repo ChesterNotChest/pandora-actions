@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
+import 'package:pandora_actions/admin/features/audit/audit_repository.dart';
 import 'package:pandora_actions/admin/features/goal/goal_repository.dart';
 import 'package:pandora_actions/admin/features/goal_archive/goal_archive_repository.dart';
 import 'package:pandora_actions/admin/features/home/admin_home_repository.dart';
@@ -63,6 +64,7 @@ void main() {
       personnel: personnel,
       goals: const UnavailableAdminGoalRepository(),
       goalArchive: const UnavailableGoalArchiveRepository(),
+      audit: const UnavailableAdminAuditRepository(),
     );
 
     await tester.pumpWidget(
@@ -133,6 +135,7 @@ void main() {
       personnel: personnel,
       goals: const UnavailableAdminGoalRepository(),
       goalArchive: const UnavailableGoalArchiveRepository(),
+      audit: const UnavailableAdminAuditRepository(),
     );
     final session = admittedSession();
     await tester.pumpWidget(

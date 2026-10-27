@@ -302,6 +302,71 @@ void main() {
     expect(find.text('暂无内容'), findsNWidgets(3));
     expect(find.text(HomeSectionId.recentJournals.emptyTitle), findsOneWidget);
   });
+
+  testWidgets('fourAreasRemainTwoByTwoAcrossStates', (tester) async {
+    Map<HomeSectionId, Rect> rectsOf(WidgetTester tester) =>
+        <HomeSectionId, Rect>{
+          for (final HomeSectionId id in HomeSectionId.values)
+            id: tester.getRect(_cellOf(id)),
+        };
+    void expectTwoByTwo(Map<HomeSectionId, Rect> rects) {
+      final Rect goals = rects[HomeSectionId.companyGoals]!;
+      final Rect tasks = rects[HomeSectionId.companyTasks]!;
+      final Rect related = rects[HomeSectionId.myRelatedTasks]!;
+      final Rect journals = rects[HomeSectionId.recentJournals]!;
+      expect(goals.top, closeTo(tasks.top, 0.5));
+      expect(related.top, closeTo(journals.top, 0.5));
+      expect(goals.left, closeTo(related.left, 0.5));
+      expect(tasks.left, closeTo(journals.left, 0.5));
+      expect(related.top, greaterThan(goals.bottom));
+      expect(journals.top, greaterThan(tasks.bottom));
+      expect(tasks.left, greaterThan(goals.right));
+      expect(journals.left, greaterThan(related.right));
+    }
+
+    final HomeTestRepository ready = readyHomeRepository()
+      ..related = [for (int i = 1; i <= 12; i++) testTask('r$i')];
+    await pumpHomeAudit(
+      tester,
+      repository: ready,
+      viewport: const Size(360, 800),
+      brightness: Brightness.light,
+      textScale: 1.3,
+    );
+    expect(tester.takeException(), isNull);
+    _expectFourEqualCells(tester);
+    final Map<HomeSectionId, Rect> readyRects = rectsOf(tester);
+    expectTwoByTwo(readyRects);
+
+    await pumpHomeAudit(
+      tester,
+      repository: emptyHomeRepository(),
+      viewport: const Size(360, 800),
+      brightness: Brightness.light,
+      textScale: 1.3,
+    );
+    expect(tester.takeException(), isNull);
+    final Map<HomeSectionId, Rect> emptyRects = rectsOf(tester);
+    expectTwoByTwo(emptyRects);
+
+    await pumpHomeAudit(
+      tester,
+      repository: failedHomeRepository(),
+      viewport: const Size(360, 800),
+      brightness: Brightness.light,
+      textScale: 1.3,
+    );
+    expect(tester.takeException(), isNull);
+    final Map<HomeSectionId, Rect> failedRects = rectsOf(tester);
+    expectTwoByTwo(failedRects);
+
+    for (final HomeSectionId id in HomeSectionId.values) {
+      expect(emptyRects[id]!.left, closeTo(readyRects[id]!.left, 0.5));
+      expect(emptyRects[id]!.top, closeTo(readyRects[id]!.top, 0.5));
+      expect(failedRects[id]!.left, closeTo(readyRects[id]!.left, 0.5));
+      expect(failedRects[id]!.top, closeTo(readyRects[id]!.top, 0.5));
+    }
+  });
 }
 
 Finder _cellOf(HomeSectionId id) => find.byKey(HomeSectionCard.keyFor(id));
