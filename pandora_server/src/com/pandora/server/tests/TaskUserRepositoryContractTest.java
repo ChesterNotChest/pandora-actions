@@ -38,12 +38,19 @@ class TaskUserRepositoryContractTest {
     }
 
     @Test
-    @DisplayName("右上公司十大任务按截止时间与 id 排序，不套用左下状态排序")
-    void upcomingHomeQueriesOrderByDeadlineThenId() {
+    @DisplayName("右上公司十大任务只取进行中，按截止时间与 id 排序")
+    void upcomingHomeQueriesFilterStatusBeforeOrderingByDeadline() {
         List<String> queries = upcomingHomeQueries();
 
         assertEquals(2, queries.size(), "无限制与按创建者收窄两种查询都要有");
+        String statusFilter = "t.status = com.pandora.server.schema.TaskStatus.IN_PROGRESS";
         for (String query : queries) {
+            assertTrue(query.contains(statusFilter),
+                    "只取进行中，且在 SQL 内过滤：" + query);
+            int statusAt = query.indexOf(statusFilter);
+            int orderAt = query.indexOf("ORDER BY t.effectiveEndTime ASC, t.id ASC");
+            assertTrue(statusAt >= 0 && statusAt < orderAt,
+                    "状态过滤必须在排序之前：" + query);
             assertTrue(query.contains("t.effectiveEndTime >= :from"),
                     "今天零点起的日期边界用对外截止，全天任务不被原始时刻提前排除：" + query);
             assertTrue(query.contains("ORDER BY t.effectiveEndTime ASC, t.id ASC"),
@@ -51,8 +58,7 @@ class TaskUserRepositoryContractTest {
             assertTrue(query.contains("tu.userId = :userId"), "只查本人关联：" + query);
             assertTrue(query.contains("tu.disabled = false"), "只认有效关联：" + query);
             assertTrue(query.contains("t.disabled = false"), "排除逻辑删除：" + query);
-            assertFalse(query.contains("t.status"), "任意状态均纳入，不用状态过滤或排序：" + query);
-            assertFalse(query.contains("firstStatus"), "不套用左下进行中优先：" + query);
+            assertFalse(query.contains("firstStatus"), "不套用左下进行中优先的四键排序：" + query);
         }
         assertTrue(queries.stream().anyMatch(query -> query.contains("t.creatorId IN :creatorIds")),
                 "按创建者收窄的查看范围仍在同一 SQL 内");

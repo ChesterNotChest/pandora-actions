@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/runtime/runtime_scope.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_day.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_draft.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
+import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_read_page.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
+import 'package:pandora_actions/field/features/person_calendar/person_calendar_launcher.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/session_bound_route.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
@@ -16,6 +21,7 @@ import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.da
 import '../calendar/calendar_test_support.dart';
 import '../journal/support/journal_test_support.dart';
 import '../navigation/support/field_auth_harness.dart';
+import '../people_entry_support.dart';
 import 'support/person_calendar_support.dart';
 
 class PersonOnlyDirectory implements PeopleLookupRepository {
@@ -61,34 +67,31 @@ class ReadWriteJournalRepository extends FakeJournalRepository
 
 void main() {
   testWidgets('personTapOpensTargetRouteAndBackRestoresLookup', (tester) async {
+    final PeopleEntryFixture fixture = await peopleEntryFixture();
     final PersonOnlyDirectory directory = PersonOnlyDirectory();
-    final FakeCalendarRepository tasks = targetTasks();
-    final FakePersonJournalRepository journals = FakePersonJournalRepository();
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder: (BuildContext context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => openPeopleLookup(
-                  context,
-                  repository: directory,
-                  onPersonTap: (LookupPerson person) {
-                    Navigator.of(context, rootNavigator: true).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => FieldPersonCalendarPage(
-                          personId: person.id,
-                          person: person,
-                          calendarRepository: tasks,
-                          journalMonthRepository: journals,
-                          overviewRepository: FakePersonOverviewRepository(),
-                          onOpenTask: (_) {},
-                        ),
+        home: FieldPageDependenciesScope(
+          dependencies: fixture.dependencies,
+          child: Builder(
+            builder: (BuildContext context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => openPeopleLookup(
+                    context,
+                    repository: directory,
+                    sessionController: fixture.session,
+                    onPersonTap: (LookupPerson person) => unawaited(
+                      openPersonCalendarOverlay(
+                        context,
+                        personId: person.id,
+                        person: person,
+                        dependencies: fixture.dependencies,
                       ),
-                    );
-                  },
+                    ),
+                  ),
+                  child: const Text('打开人员查找'),
                 ),
-                child: const Text('打开人员查找'),
               ),
             ),
           ),
@@ -126,6 +129,68 @@ void main() {
           .text,
       '张',
     );
+    expect(find.text('张三'), findsOneWidget);
+  });
+
+  testWidgets('permissionDeniedKeepsLookupStackAndHidesProtectedData', (
+    tester,
+  ) async {
+    final PeopleEntryFixture fixture = await peopleEntryFixture();
+    fixture.personOverview.failure = const CalendarFailure(
+      CalendarFailureKind.denied,
+      '无权查看该员工概览',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FieldPageDependenciesScope(
+          dependencies: fixture.dependencies,
+          child: Builder(
+            builder: (BuildContext context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => openPeopleLookup(
+                    context,
+                    repository: fixture.repository,
+                    sessionController: fixture.session,
+                    onPersonTap: (LookupPerson person) => unawaited(
+                      openPersonCalendarOverlay(
+                        context,
+                        personId: person.id,
+                        person: person,
+                        dependencies: fixture.dependencies,
+                      ),
+                    ),
+                  ),
+                  child: const Text('打开人员查找'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('打开人员查找'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('研发部'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('张三'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('没有访问权限'), findsOneWidget);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('person-detail-identity')), findsNothing);
+    expect(find.byType(JournalDayMarker), findsNothing);
+    // 查找页仍在目标页下面，拒绝访问不得把整个栈弹回首页。
+    expect(find.byType(PeopleLookupPage, skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PeopleLookupPage), findsOneWidget);
+    expect(find.text('人员查找 / 研发部'), findsOneWidget);
     expect(find.text('张三'), findsOneWidget);
   });
 

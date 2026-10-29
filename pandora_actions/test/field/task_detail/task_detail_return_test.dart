@@ -10,9 +10,7 @@ import 'package:pandora_actions/field/navigation/field_branch_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
-import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/navigation/journal_face_header.dart';
-import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 import 'package:pandora_actions/field/pages/field_task_detail_page.dart';
 
 import '../navigation/support/field_auth_harness.dart';
@@ -112,10 +110,6 @@ void main() {
   FieldBranch? activeBranchOf(WidgetTester tester) =>
       FieldBranchVisibilityScope.maybeOf(sourceContext(tester))?.activeBranch;
 
-  /// 日志入口当前呈现的面（读导航 owner 公布的 `FieldJournalFaceScope`）。
-  JournalFace? activeFaceOf(WidgetTester tester) =>
-      FieldJournalFaceScope.maybeFaceOf(sourceContext(tester));
-
   Future<void> openDetail(WidgetTester tester) async {
     await tester.tap(find.text('打开任务详情').hitTestable().first);
     await tester.pumpAndSettle();
@@ -214,18 +208,17 @@ void main() {
         calendarDate: calendarDate,
       );
 
-      await tester.tap(find.text('日志').hitTestable().first);
+      await tester.tap(find.text('视图').hitTestable().first);
       await tester.pumpAndSettle();
-      expect(currentLocation(tester), FieldRoutes.journal);
-      expect(activeBranchOf(tester), FieldBranch.journal);
-      expect(find.text('日志来源').hitTestable(), findsWidgets);
+      expect(currentLocation(tester), FieldRoutes.calendar);
+      expect(activeBranchOf(tester), FieldBranch.calendar);
 
-      // 入口在视图页眉：切栏并改面，不换路由。
-      final BuildContext shellContext = tester.element(find.text('日志来源').first);
+      // 入口在视图页眉：push 视图栏子路由，底部仍选视图。
+      final BuildContext shellContext = tester.element(find.text('日历来源').first);
       FieldPageActions.of(shellContext).openJournalPersonalTopTasks!();
       await tester.pumpAndSettle();
-      expect(currentLocation(tester), FieldRoutes.journal);
-      expect(activeFaceOf(tester), JournalFace.personalTopTasks);
+      expect(currentLocation(tester), FieldRoutes.calendarPersonalTopTasks);
+      expect(activeBranchOf(tester), FieldBranch.calendar);
       expect(find.text('个人名单来源').hitTestable(), findsWidgets);
 
       await openDetail(tester);
@@ -233,14 +226,10 @@ void main() {
 
       expect(
         currentLocation(tester),
-        FieldRoutes.journal,
-        reason: '返回来源页：路由与面都停在进入详情时的那一面',
+        FieldRoutes.calendarPersonalTopTasks,
+        reason: '返回来源页：详情 pop 后仍在进入详情时的视图栏路由',
       );
-      expect(
-        activeFaceOf(tester),
-        JournalFace.personalTopTasks,
-        reason: '回到个人十大任务面，不落回日志面',
-      );
+      expect(activeBranchOf(tester), FieldBranch.calendar);
       expect(find.text('个人名单来源').hitTestable(), findsWidgets);
       expect(find.text('日志来源').hitTestable(), findsNothing);
     });

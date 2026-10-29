@@ -11,16 +11,20 @@ import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_t
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_selection_rules.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/widgets/personal_top_tasks_list.dart';
 import 'package:pandora_actions/field/features/personal_top_tasks/widgets/personal_top_tasks_picker_view.dart';
+import 'package:pandora_actions/field/navigation/field_calendar_branch_host.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/journal_face_header.dart';
+import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 
-/// 日志入口的另一面 —— 个人十大任务。
+/// 视图栏的个人十大任务页。
 ///
-/// 页面仍挂在日志栏的同一个两面宿主里；入口在**视图页眉**，回落动作在
-/// 本面页眉（见 `journal_face_header.dart`）。两者都只切栏/改面、不换路由，
-/// 因此本页编辑中的名单与顺序不会因切换到日志、切底部栏或进详情返回而丢失。
+/// 本页挂在视图栏的 `/calendar/personal-top-tasks`，由视图页眉进入；页眉的
+/// 「返回视图」动作与系统返回都回到 `/calendar`。视图栏的保活宿主同时持有
+/// 日历页与本页，因此返回视图、切到日志栏、再回视图并重新进入时，未保存的
+/// 名单与顺序仍在（不会因页面被 pop 而销毁）。
+///
 /// 本页不渲染悬浮按钮，也不注册路由。
 ///
 /// 本页只做三件事：
@@ -72,15 +76,31 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
 
   bool _requestedInitialLoad = false;
 
+  /// 视图栏子路由的返回守卫；页面本身不在子路由页里，系统返回需要它代管。
+  FieldCalendarFaceBackController? _backController;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _backController = FieldCalendarFaceBackScope.maybeOf(context);
+    _syncBackHandler();
     final bool visible = FieldPageVisibilityScope.isPageVisible(context);
     _controller.setVisible(visible);
     _picker.setVisible(visible && _controller.isPickerOpen);
     if (visible && !_requestedInitialLoad) {
       _requestedInitialLoad = true;
       unawaited(_controller.loadInitialIfNeeded());
+    }
+  }
+
+  /// 选择列表是页内模式：打开时系统返回必须交给页面「取消」，不能 pop 整页。
+  void _syncBackHandler() {
+    final FieldCalendarFaceBackController? controller = _backController;
+    if (controller == null) return;
+    if (_controller.isPickerOpen) {
+      controller.setHandler(canPop: false, onBlocked: _cancelPicker);
+    } else {
+      controller.clearHandler();
     }
   }
 
@@ -124,6 +144,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
     _controller.openPicker();
     _picker.beginSession(_controller.draft);
     _picker.setVisible(_controller.isVisible);
+    _syncBackHandler();
     await _picker.pages.loadInitialIfNeeded();
   }
 
@@ -131,6 +152,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
     _picker.endSession();
     _picker.setVisible(false);
     _controller.closePicker();
+    _syncBackHandler();
     _controller.announce('已取消选择：名单与顺序保持进入选择前的内容。');
   }
 
@@ -141,6 +163,7 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
     _picker.setVisible(false);
     _controller.applySelection(selected);
     _controller.closePicker();
+    _syncBackHandler();
   }
 
   Future<void> _refreshCurrent() {
@@ -148,6 +171,41 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
       return _picker.pages.refresh();
     }
     return _controller.refresh();
+  }
+
+  /// 页眉「返回视图」：有视图栏子路由栈时 pop 回原 `/calendar`；深链直达
+  /// 没有可弹栈时明确回到视图栏根，绝不留在十大任务页或跳到首页。
+  void _returnToView() {
+    final GoRouter? router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go(FieldRoutes.calendar);
+      }
+      return;
+    }
+    Navigator.maybeOf(context)?.maybePop();
+  }
+
+  /// 生产路径使用独立的「返回视图」动作；旧独立控件测试若仍包在日志面
+  /// 作用域里，则保留原来的回落动作。既没有外壳也没有路由时，没有可执行的
+  /// 返回目标，不显示死按钮。
+  List<HeaderAction> _headerActions(BuildContext context) {
+    if (FieldJournalFaceScope.maybeFaceOf(context) != null) {
+      return journalFaceHeaderActions(context);
+    }
+    if (GoRouter.maybeOf(context) == null) {
+      return const <HeaderAction>[];
+    }
+    return <HeaderAction>[
+      HeaderAction(
+        glyph: PaperGlyph.back,
+        semanticLabel: '返回视图',
+        tooltip: '返回视图',
+        onPressed: _returnToView,
+      ),
+    ];
   }
 
   /// 数据区失败重试：与下拉刷新复用同一刷新协调。
@@ -227,8 +285,8 @@ class _FieldPersonalTopTasksPageState extends State<FieldPersonalTopTasksPage> {
           child: FieldPageFrame(
             key: _frameKey,
             // 页眉只保留正常高度的 PageHeader：不放栏目重复标题、分割线或刷新；
-            // 双面切换动作固定在这里，滚动正文不会把它带走。
-            header: PageHeader(actions: journalFaceHeaderActions(context)),
+            // 「返回视图」动作固定在这里，滚动正文不会把它带走。
+            header: PageHeader(actions: _headerActions(context)),
             isVisible: _controller.isVisible,
             padding: const EdgeInsets.all(AppSpace.fieldPage),
             onRefresh: _refreshCurrent,

@@ -14,7 +14,6 @@ import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/navigation/field_tabs.dart';
-import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_ai_page.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
@@ -45,15 +44,30 @@ void main() {
       expect(resolve(FieldRoutes.profile), isA<FieldProfilePage>());
     });
 
-    test('日志入口另一面命中真实个人十大任务页', () {
+    test('个人十大任务归视图栏，旧日志路径仍解析到同一页面', () {
       expect(
-        resolve(FieldRoutes.journalPersonalTopTasks),
+        resolve(FieldRoutes.calendarPersonalTopTasks),
         isA<FieldPersonalTopTasksPage>(),
       );
       expect(
-        FieldRoutes.branchOf(FieldRoutes.journalPersonalTopTasks),
-        FieldBranch.journal,
-        reason: '另一面属于日志栏，不是第二个入口',
+        resolve(FieldRoutes.legacyJournalPersonalTopTasks),
+        isA<FieldPersonalTopTasksPage>(),
+        reason: '旧深链在路由层重定向；静态解析也保持兼容',
+      );
+      expect(
+        FieldRoutes.branchOf(FieldRoutes.calendarPersonalTopTasks),
+        FieldBranch.calendar,
+        reason: '个人十大任务由视图栏承载，不是第二个入口',
+      );
+      expect(
+        FieldRoutes.branchOf(FieldRoutes.legacyJournalPersonalTopTasks),
+        FieldBranch.calendar,
+        reason: '旧链接重定向后底部应选中视图栏',
+      );
+      expect(
+        FieldRoutes.topLevel,
+        isNot(contains(FieldRoutes.calendarPersonalTopTasks)),
+        reason: '个人十大任务不是第六个顶层入口',
       );
     });
 
@@ -145,21 +159,22 @@ void main() {
       );
     });
 
-    test('日志栏切回时保留当前面', () {
+    test('每个栏只回自己的栏根，个人十大任务不再占用日志面', () {
       expect(
-        FieldBranchLocation.ofBranch(
-          branch: FieldBranch.journal,
-          journalFace: JournalFace.personalTopTasks,
-        ),
-        FieldRoutes.journalPersonalTopTasks,
+        FieldBranchLocation.ofBranch(branch: FieldBranch.journal),
+        FieldRoutes.journal,
       );
       expect(
-        FieldBranchLocation.ofBranch(
+        FieldBranchLocation.ofBranch(branch: FieldBranch.calendar),
+        FieldRoutes.calendar,
+        reason: '个人十大任务在视图栏内，切栏目标是日历根',
+      );
+      expect(
+        FieldNavigationTarget.resolve(
           branch: FieldBranch.calendar,
-          journalFace: JournalFace.personalTopTasks,
+          currentLocation: FieldRoutes.calendarPersonalTopTasks,
         ),
         FieldRoutes.calendar,
-        reason: '其它栏不受日志面影响',
       );
     });
   });
@@ -225,35 +240,62 @@ void main() {
       expect(find.byType(FieldHomePage), findsOneWidget);
     });
 
-    testWidgets('日志另一面已接真实页面（不再有未接入说明）', (tester) async {
+    testWidgets('个人十大任务已接真实页面：视图栏子路由、底部仍选视图', (tester) async {
       final runtime = await FieldAuthHarness.signedInRuntime();
       addTearDown(runtime.dispose);
 
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
       await pumpFrames(tester);
 
-      // 先进入日志面让日志页真实构建，再从视图页眉切到另一面。
-      await tester.tap(find.text('日志').hitTestable().first);
-      await pumpFrames(tester);
       await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
+      final calendarState = tester.state<State<FieldCalendarPage>>(
+        find.byType(FieldCalendarPage),
+      );
+
       await tester.tap(find.byTooltip('个人十大任务'));
       await pumpFrames(tester);
 
       expect(find.byType(FieldPersonalTopTasksPage), findsOneWidget);
       expect(find.byType(FieldPageUnavailable), findsNothing);
-      expect(
-        find.byType(FieldJournalPage, skipOffstage: false),
-        findsOneWidget,
-        reason: '入口只切栏改面，日志页仍在同一宿主里保活',
+      final shell = tester.state<FieldShellState>(
+        find.byType(FieldShell, skipOffstage: false),
       );
+      expect(shell.activeBranch, FieldBranch.calendar);
       expect(
         GoRouter.of(tester.element(find.byType(FieldPersonalTopTasksPage)))
             .state
             .uri
             .path,
-        FieldRoutes.journal,
-        reason: '入口不换路由，地址栏留在日志栏当前面根',
+        FieldRoutes.calendarPersonalTopTasks,
+      );
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+        reason: '个人十大任务呈现时底部仍选中视图',
+      );
+      expect(
+        tester.state<State<FieldCalendarPage>>(
+          find.byType(FieldCalendarPage, skipOffstage: false),
+        ),
+        same(calendarState),
+        reason: '视图栏保活宿主不得因进入十大任务而重建日历',
+      );
+
+      await tester.tap(find.byTooltip('返回视图'));
+      await pumpFrames(tester);
+
+      expect(
+        GoRouter.of(tester.element(find.byType(FieldCalendarPage)))
+            .state
+            .uri
+            .path,
+        FieldRoutes.calendar,
+      );
+      expect(
+        tester.state<State<FieldCalendarPage>>(find.byType(FieldCalendarPage)),
+        same(calendarState),
+        reason: '返回视图后仍是同一份日历 State，日期与视图模式不重置',
       );
     });
 

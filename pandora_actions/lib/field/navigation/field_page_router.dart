@@ -4,7 +4,6 @@ import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
-import 'package:pandora_actions/field/navigation/journal_face.dart';
 
 /// 把「当前路由位置」映射到具体页面。
 ///
@@ -28,7 +27,11 @@ class FieldPageRouter {
     if (location == FieldRoutes.journal) {
       return slots.buildJournal(dependencies);
     }
-    if (location == FieldRoutes.journalPersonalTopTasks) {
+    if (location == FieldRoutes.calendarPersonalTopTasks) {
+      return slots.buildPersonalTopTasks(dependencies);
+    }
+    if (location == FieldRoutes.legacyJournalPersonalTopTasks) {
+      // 旧深链路由会重定向；直接解析也兼容旧链接，页面归属视图栏。
       return slots.buildPersonalTopTasks(dependencies);
     }
     if (location == FieldRoutes.journalHistory) {
@@ -105,42 +108,26 @@ class FieldBranchLocation {
     FieldBranch.profile => FieldRoutes.profile,
   };
 
-  /// 切换栏时保留日志入口当前的面，避免用户翻到个人十大任务后切走再回来
-  /// 又跳回日志页。
-  static String ofBranch({
-    required FieldBranch branch,
-    required JournalFace journalFace,
-  }) =>
-      branch == FieldBranch.journal &&
-          journalFace == JournalFace.personalTopTasks
-      ? FieldRoutes.journalPersonalTopTasks
-      : of(branch);
+  /// 切栏时的目标位置。个人十大任务已在视图栏内，不再有第二个日志面；
+  /// 每个栏都只回自己的栏根。
+  static String ofBranch({required FieldBranch branch}) => of(branch);
 }
 
 /// 底部导航点击后应该到达的位置。
 ///
 /// 单独提出来是因为它有两个调用方，且必须给出**同一个**答案：
 /// 生产路由（`FieldApp` 的外壳接线）与集成测试的接线。逻辑重复一份，
-/// 「日志面被重置」这类回归就会悄悄溜过去。
+/// 「某个栏被重置」这类回归就会悄悄溜过去。
 class FieldNavigationTarget {
   const FieldNavigationTarget._();
 
   /// 从 [currentLocation] 出发，点某个底部入口应到达的位置。
   ///
-  /// [visibleJournalFace] 是外壳**当前正在呈现**的面：详情类路由上 URL 不再
-  /// 携带面信息，此时位置推不出面，必须由外壳告知；缺省时按位置判断。
+  /// 个人十大任务不再是日志栏的另一面，因此每个栏都只回栏根。保留
+  /// [currentLocation] 参数是为了让调用方继续显式传入当前位置，便于将来
+  /// 若出现栏内非根落点时集中修改。
   static String resolve({
     required FieldBranch branch,
     required String currentLocation,
-    JournalFace? visibleJournalFace,
-  }) => FieldBranchLocation.ofBranch(
-    branch: branch,
-    journalFace: visibleJournalFace ?? journalFaceOf(currentLocation),
-  );
-
-  /// 位置所表达的日志面。非日志位置保守地按日志页处理。
-  static JournalFace journalFaceOf(String location) =>
-      location == FieldRoutes.journalPersonalTopTasks
-      ? JournalFace.personalTopTasks
-      : JournalFace.journal;
+  }) => FieldBranchLocation.ofBranch(branch: branch);
 }

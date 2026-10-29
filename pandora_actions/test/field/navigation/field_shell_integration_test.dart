@@ -10,7 +10,6 @@ import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
-import 'package:pandora_actions/field/navigation/journal_face.dart';
 import 'package:pandora_actions/field/pages/field_ai_page.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
@@ -29,7 +28,8 @@ import 'support/field_auth_harness.dart';
 ///
 /// 这里的断言都是别的 owner 已经依赖的：
 /// * 每栏独立 Navigator：页面只挂一份、切栏不重建、未访问不构建；
-/// * 日志入口两个面：按路由连栏带面一起切过去，地址栏与呈现一致，草稿可恢复；
+/// * 个人十大任务归视图栏：入口在视图页眉、底部仍选视图、返回与系统返回
+///   落回 `/calendar`、日历与未保存草稿都保活；
 /// * 详情/只读全文压在外壳之上（根 Navigator），返回后来源栏原位；
 /// * 未登录一律停在登录页（没有「无会话即进工作区」的路径）。
 void main() {
@@ -53,6 +53,13 @@ void main() {
 
   GoRouter router(WidgetTester tester) =>
       GoRouter.of(tester.element(shellFinder()));
+
+  Future<void> enterPersonalTopTasks(WidgetTester tester) async {
+    await tester.tap(find.text('视图').hitTestable().first);
+    await pumpFrames(tester);
+    await tester.tap(find.byTooltip('个人十大任务'));
+    await pumpFrames(tester);
+  }
 
   group('会话门（不得绕过）', () {
     testWidgets('未登录启动停在登录页，不构建任何工作区页面', (tester) async {
@@ -166,85 +173,66 @@ void main() {
     });
   });
 
-  group('日志入口两个面：入口在视图页眉、面状态随之切换', () {
-    testWidgets('从视图页眉进入另一面：切栏改面，不换路由销毁宿主', (tester) async {
+  group('个人十大任务：视图栏入口、返回与保活', () {
+    testWidgets('从视图页眉进入后底部仍选视图，地址是视图栏子路由', (tester) async {
       await pumpFieldApp(tester);
-      await tester.tap(find.text('日志').hitTestable().first);
-      await pumpFrames(tester);
-
-      expect(
-        find.byType(FieldJournalPage, skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
-        findsNothing,
-        reason: '还没进去过的那一面不应构建',
-      );
-
       await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
+      final calendarState = tester.state<State<FieldCalendarPage>>(
+        find.byType(FieldCalendarPage),
+      );
+
       await tester.tap(find.byTooltip('个人十大任务'));
       await pumpFrames(tester);
 
-      expect(
-        find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(shell(tester).activeBranch, FieldBranch.journal);
-      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
+      expect(find.byType(FieldPersonalTopTasksPage), findsOneWidget);
+      expect(shell(tester).activeBranch, FieldBranch.calendar);
       expect(
         router(tester).state.uri.path,
-        FieldRoutes.journal,
-        reason: '入口只切栏与面，不换路由；同一宿主里的两面因此都保活',
+        FieldRoutes.calendarPersonalTopTasks,
+      );
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+      expect(
+        tester.state<State<FieldCalendarPage>>(
+          find.byType(FieldCalendarPage, skipOffstage: false),
+        ),
+        same(calendarState),
+        reason: '日历在视图栏保活宿主里，不应因进入十大任务而重建',
       );
     });
 
-    testWidgets('切到另一面再切回：未保存草稿仍在', (tester) async {
-      // 草稿恢复走的是页面自己的数据端口 + 草稿保存点：这里给真实页面注入
-      // 替身，让它能进入可编辑状态并真正写出一份未保存草稿。
-      final InMemoryJournalDraftStore draftStore = InMemoryJournalDraftStore();
-      final FakeJournalRepository repository = FakeJournalRepository(
-        todayEntry: sampleEntry(body: '已有正文'),
-      );
-      await pumpFieldApp(
-        tester,
-        slots: FieldPageSlots(
-          journal: (FieldPageContext context) =>
-              JournalEditorPage(repository: repository, draftStore: draftStore),
-        ),
-      );
-      await tester.tap(find.text('日志').hitTestable().first);
-      await pumpFrames(tester);
-
-      await tester.enterText(
-        find.byKey(const Key('journal-body-field')),
-        '入口切换前的草稿',
-      );
-      await pumpFrames(tester);
-
+    testWidgets('页眉返回视图：回到 /calendar 且日历仍是同一份 State', (tester) async {
+      await pumpFieldApp(tester);
       await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
+      final calendarState = tester.state<State<FieldCalendarPage>>(
+        find.byType(FieldCalendarPage),
+      );
+
       await tester.tap(find.byTooltip('个人十大任务'));
       await pumpFrames(tester);
+      expect(find.byTooltip('返回视图'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('返回视图'));
+      await pumpFrames(tester);
+
+      expect(router(tester).state.uri.path, FieldRoutes.calendar);
+      expect(shell(tester).activeBranch, FieldBranch.calendar);
+      expect(
+        tester.state<State<FieldCalendarPage>>(find.byType(FieldCalendarPage)),
+        same(calendarState),
+      );
       expect(
         find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
         findsOneWidget,
-      );
-
-      // 十大任务面仍保留一条回到日志的页眉动作。
-      await tester.tap(find.byTooltip('切换到日志'));
-      await pumpFrames(tester);
-
-      expect(shell(tester).activeJournalFace, JournalFace.journal);
-      expect(
-        find.text('入口切换前的草稿'),
-        findsOneWidget,
-        reason: '未保存草稿由草稿保存点恢复，不因切换丢失',
+        reason: '返回视图不销毁十大任务页，草稿仍可恢复',
       );
     });
 
-    testWidgets('十大任务编辑名单与顺序后切日志、跨栏、进详情返回，草稿都还在', (tester) async {
+    testWidgets('返回视图后再进入：未保存名单与顺序草稿仍在', (tester) async {
       final FakePersonalTopTasksRepository repository =
           FakePersonalTopTasksRepository(
             saved: <PersonalTopTaskSummary>[
@@ -261,20 +249,15 @@ void main() {
       await pumpFieldApp(
         tester,
         slots: FieldPageSlots(
-          personalTopTasks: (FieldPageContext context) =>
+          personalTopTasks: (context) =>
               FieldPersonalTopTasksPage(repository: repository),
         ),
       );
 
-      // 真实路由：视图页眉 -> 日志栏个人十大任务面。
-      await tester.tap(find.text('视图').hitTestable().first);
-      await pumpFrames(tester);
-      await tester.tap(find.byTooltip('个人十大任务'));
-      await pumpFrames(tester);
-      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
+      await enterPersonalTopTasks(tester);
       expect(find.text('已选 3/10'), findsOneWidget);
 
-      // 编辑：移出 t1，并把 t2 拖到 t3 之后，形成未保存草稿。
+      // 形成未保存草稿：移出 t1，并把 t2 拖到 t3 之后。
       await enterEditMode(tester);
       await tester.tap(find.byKey(const Key('personal-top-tasks-remove-t1')));
       await tester.pump();
@@ -296,56 +279,201 @@ void main() {
         findsOneWidget,
       );
 
-      // 编辑 -> 日志：只改面，不销毁十大任务页。
-      await tester.tap(find.byTooltip('切换到日志'));
+      // 返回视图；页面隐藏但视图栏保活。
+      await tester.tap(find.byTooltip('返回视图'));
       await pumpFrames(tester);
-      expect(shell(tester).activeJournalFace, JournalFace.journal);
+      expect(router(tester).state.uri.path, FieldRoutes.calendar);
       expect(
-        find.byKey(
-          const Key('personal-top-tasks-item-t2'),
-          skipOffstage: false,
-        ),
+        find.byType(FieldPersonalTopTasksPage, skipOffstage: false),
         findsOneWidget,
-        reason: '十大任务页仍在同一宿主里保活',
       );
 
-      // 日志 -> 视图页眉 -> 十大任务：草稿与顺序原样恢复。
+      // 视图 -> 日志 -> 视图：切回视图落在 /calendar，再次从页眉进入。
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
+      expect(find.byType(FieldJournalPage), findsOneWidget);
       await tester.tap(find.text('视图').hitTestable().first);
       await pumpFrames(tester);
+      expect(router(tester).state.uri.path, FieldRoutes.calendar);
       await tester.tap(find.byTooltip('个人十大任务'));
       await pumpFrames(tester);
-      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
+
+      expect(find.byType(FieldPersonalTopTasksPage), findsOneWidget);
       expect(visibleOrder(tester, <String>['t2', 't3']), <String>['t3', 't2']);
       expect(find.byKey(const Key('personal-top-tasks-item-t1')), findsNothing);
       expect(
         find.byKey(const Key('personal-top-tasks-unsaved-hint')),
         findsOneWidget,
       );
+    });
 
-      // 跨底部 tab 再回来，仍是同一份编辑状态。
-      await tester.tap(find.text('我的').hitTestable().first);
-      await pumpFrames(tester);
+    testWidgets('进入十大任务不会丢日志草稿', (tester) async {
+      final InMemoryJournalDraftStore draftStore = InMemoryJournalDraftStore();
+      final FakeJournalRepository repository = FakeJournalRepository(
+        todayEntry: sampleEntry(body: '已有正文'),
+      );
+      await pumpFieldApp(
+        tester,
+        slots: FieldPageSlots(
+          journal: (context) =>
+              JournalEditorPage(repository: repository, draftStore: draftStore),
+        ),
+      );
+
       await tester.tap(find.text('日志').hitTestable().first);
       await pumpFrames(tester);
-      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
-      expect(visibleOrder(tester, <String>['t2', 't3']), <String>['t3', 't2']);
-
-      // 进任务详情再返回：详情是根 Navigator overlay，不得重置草稿。
-      router(tester).push(FieldRoutes.taskDetailPath('t2'));
-      await pumpFrames(tester);
-      expect(
-        find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
-        findsNothing,
-        reason: '详情不是日志面根，不呈现切换动作',
+      await tester.enterText(
+        find.byKey(const Key('journal-body-field')),
+        '进入十大任务前的日志草稿',
       );
-      router(tester).pop();
       await pumpFrames(tester);
-      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
-      expect(visibleOrder(tester, <String>['t2', 't3']), <String>['t3', 't2']);
+
+      await enterPersonalTopTasks(tester);
+      expect(find.byType(FieldPersonalTopTasksPage), findsOneWidget);
+
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
+
+      expect(find.text('进入十大任务前的日志草稿'), findsOneWidget);
+      expect(
+        find.byType(JournalEditorPage, skipOffstage: false),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('任务详情从十大任务 push 后返回，仍在十大任务且草稿不丢', (tester) async {
+      final FakePersonalTopTasksRepository repository =
+          FakePersonalTopTasksRepository(
+            saved: <PersonalTopTaskSummary>[ongoingTask('t1')],
+            candidates: <PersonalTopTaskSummary>[ongoingTask('t1')],
+          );
+      await pumpFieldApp(
+        tester,
+        slots: FieldPageSlots(
+          personalTopTasks: (context) =>
+              FieldPersonalTopTasksPage(repository: repository),
+          taskDetail: (context, id) =>
+              Scaffold(body: Center(child: Text('任务详情 $id'))),
+        ),
+      );
+
+      await enterPersonalTopTasks(tester);
+      await enterEditMode(tester);
+      await tester.tap(find.byKey(const Key('personal-top-tasks-remove-t1')));
+      await tester.pump();
       expect(
         find.byKey(const Key('personal-top-tasks-unsaved-hint')),
         findsOneWidget,
       );
+
+      router(tester).push(FieldRoutes.taskDetailPath('t1'));
+      await pumpFrames(tester);
+      expect(find.text('任务详情 t1'), findsOneWidget);
+      expect(shell(tester).activeBranch, FieldBranch.calendar);
+      expect(
+        find.byTooltip('返回视图'),
+        findsNothing,
+        reason: '详情页不是十大任务路由，不显示返回视图动作',
+      );
+
+      router(tester).pop();
+      await pumpFrames(tester);
+
+      expect(
+        router(tester).state.uri.path,
+        FieldRoutes.calendarPersonalTopTasks,
+      );
+      expect(
+        find.byKey(const Key('personal-top-tasks-unsaved-hint')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('personal-top-tasks-item-t1')),
+        findsNothing,
+        reason: '详情返回后仍是同一份未保存草稿，而不是服务端旧名单',
+      );
+    });
+
+    testWidgets('旧日志深链兼容：重定向到视图栏并返回 /calendar', (tester) async {
+      await pumpFieldApp(tester);
+
+      router(tester).go(FieldRoutes.legacyJournalPersonalTopTasks);
+      await pumpFrames(tester);
+
+      expect(
+        router(tester).state.uri.path,
+        FieldRoutes.calendarPersonalTopTasks,
+      );
+      expect(shell(tester).activeBranch, FieldBranch.calendar);
+      expect(find.byType(FieldPersonalTopTasksPage), findsOneWidget);
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+
+      await tester.tap(find.byTooltip('返回视图'));
+      await pumpFrames(tester);
+
+      expect(router(tester).state.uri.path, FieldRoutes.calendar);
+      expect(find.byType(FieldCalendarPage), findsOneWidget);
+    });
+
+    testWidgets('系统返回：十大任务回原视图，选择列表先关闭并保留草稿', (tester) async {
+      final FakePersonalTopTasksRepository repository =
+          FakePersonalTopTasksRepository(
+            saved: <PersonalTopTaskSummary>[
+              ongoingTask('t1'),
+              ongoingTask('t2'),
+            ],
+            candidates: <PersonalTopTaskSummary>[
+              ongoingTask('t1'),
+              ongoingTask('t2'),
+            ],
+          );
+      await pumpFieldApp(
+        tester,
+        slots: FieldPageSlots(
+          personalTopTasks: (context) =>
+              FieldPersonalTopTasksPage(repository: repository),
+        ),
+      );
+
+      await enterPersonalTopTasks(tester);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await pumpFrames(tester);
+      expect(router(tester).state.uri.path, FieldRoutes.calendar);
+      expect(find.byType(FieldCalendarPage), findsOneWidget);
+
+      // 再次进入，打开选择列表；系统返回应先关闭选择列表，不丢当前草稿。
+      await tester.tap(find.byTooltip('个人十大任务'));
+      await pumpFrames(tester);
+      await enterEditMode(tester);
+      await tester.tap(find.byKey(const Key('personal-top-tasks-remove-t1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('personal-top-tasks-add')));
+      await pumpFrames(tester);
+      expect(find.text('选择任务'), findsOneWidget);
+
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await pumpFrames(tester);
+      expect(find.text('选择任务'), findsNothing);
+      expect(
+        router(tester).state.uri.path,
+        FieldRoutes.calendarPersonalTopTasks,
+      );
+      expect(
+        find.byKey(const Key('personal-top-tasks-unsaved-hint')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('日志页眉不含个人十大任务入口', (tester) async {
+      await pumpFieldApp(tester);
+      await tester.tap(find.text('日志').hitTestable().first);
+      await pumpFrames(tester);
+
+      expect(find.byTooltip('个人十大任务'), findsNothing, reason: '该入口只属于视图页眉');
+      expect(find.byTooltip(RegExp(r'^切换到')), findsNothing);
     });
   });
 
@@ -368,38 +496,28 @@ void main() {
       );
     });
 
-    testWidgets('任务详情压在外壳之上，返回后来源栏与日志面原样保留', (tester) async {
+    testWidgets('任务详情压在外壳之上，返回后来源栏与十大任务原样保留', (tester) async {
       await pumpFieldApp(tester);
-
-      await tester.tap(find.text('视图').hitTestable().first);
-      await pumpFrames(tester);
-      await tester.tap(find.byTooltip('个人十大任务'));
-      await pumpFrames(tester);
-      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
+      await enterPersonalTopTasks(tester);
 
       // push（不是 go）：外壳与五个栏的 Navigator 都留在下面。
       router(tester).push(FieldRoutes.taskDetailPath('t-1'));
       await pumpFrames(tester);
 
       expect(shellFinder(), findsOneWidget, reason: '详情只压在外壳之上，不得把外壳与各栏一起换掉');
-      expect(shell(tester).activeBranch, FieldBranch.journal);
-      expect(shell(tester).activeJournalFace, JournalFace.personalTopTasks);
-      expect(
-        find.byTooltip(RegExp(r'^切换到(个人十大任务|日志)$')),
-        findsNothing,
-        reason: '当前位置是详情，不是日志面根',
-      );
+      expect(shell(tester).activeBranch, FieldBranch.calendar);
+      expect(find.byTooltip('返回视图'), findsNothing, reason: '当前位置是详情，不是十大任务路由');
 
       router(tester).pop();
       await pumpFrames(tester);
 
-      expect(shell(tester).activeBranch, FieldBranch.journal);
+      expect(shell(tester).activeBranch, FieldBranch.calendar);
       expect(
-        shell(tester).activeJournalFace,
-        JournalFace.personalTopTasks,
-        reason: '返回后应仍在离开前的那一面',
+        router(tester).state.uri.path,
+        FieldRoutes.calendarPersonalTopTasks,
+        reason: '返回后仍在离开前的十大任务路由',
       );
-      expect(find.byTooltip('切换到日志'), findsOneWidget);
+      expect(find.byTooltip('返回视图'), findsOneWidget);
     });
 
     testWidgets('任务详情返回后，来源栏页面仍是同一个 State', (tester) async {

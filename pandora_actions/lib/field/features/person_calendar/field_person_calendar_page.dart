@@ -285,7 +285,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
     if (_phase == _PersonPhase.ready && _currentTaskDenied) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _phase == _PersonPhase.ready) {
-          _denyAndPop('没有查看该员工日志、任务或完成率的权限。');
+          _deny('没有查看该员工日志、任务或完成率的权限。');
         }
       });
       return;
@@ -308,10 +308,14 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
     if (current == _observedUserId) return;
     _sessionClosed = true;
     _generation++;
-    _denyAndPop('会话已变化，请重新进入员工视图。');
+    _deny('会话已变化，请重新进入员工视图。', exitToRoot: true);
   }
 
-  void _denyAndPop(String message) {
+  /// 清空目标数据并切换到拒绝态。
+  ///
+  /// 服务端拒绝只关闭目标页自己的数据，**不关闭下面的查找栈**：用户返回时
+  /// 仍应先回到原人员查找层级。只有会话变化才需要退出到根。
+  void _deny(String message, {bool exitToRoot = false}) {
     if (!mounted) return;
     _sessionClosed = true;
     _generation++;
@@ -323,6 +327,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
       _refreshError = null;
       _error = message;
     });
+    if (!exitToRoot) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final NavigatorState navigator = Navigator.of(
@@ -447,7 +452,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
         overviewFailure?.kind == CalendarFailureKind.denied;
 
     if (taskDenied || journalDenied || overviewDenied) {
-      _denyAndPop('没有查看该员工日志、任务或完成率的权限。');
+      _deny('没有查看该员工日志、任务或完成率的权限。');
       return;
     }
 

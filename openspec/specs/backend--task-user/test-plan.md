@@ -1,67 +1,377 @@
-# backend--task-user 测试覆盖
+# backend--task-user Test Plan
 
-规格：[spec.md](spec.md)
+Spec: [spec.md](spec.md)
 
-## 当前场景映射
+## Current Mapping
 
-| Requirement | Scenario | 覆盖状态 | 测试位置与 nodeid | 验证范围或缺口 |
-|---|---|---|---|---|
-| 任务用户关系记录两端标识 | 两端可识别 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务与用户的关联为多对多 | 关联独立存储 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务与用户的关联为多对多 | 一个任务多名关联人 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务用户关系键与查询 | 重复关联 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务用户关系键与查询 | 关联端不存在 | 部分覆盖 | [TaskUserForeignKeyMigrationMysqlTest.java](../../../pandora_server/src/com/pandora/server/tests/TaskUserForeignKeyMigrationMysqlTest.java)::orphanTaskReferenceBlocksMigrationWithoutDeletingData、::orphanUserReferenceBlocksMigrationWithoutDeletingData、::preservesValidRowsAndAddsRestrictForeignKeys | 数据库层外键指向 `task(id)`、`app_user(user_id)` 并拒绝两端孤立引用、非法引用与硬删，迁移前孤立行保留；应用层 `NOT_FOUND` 映射不在本增量断言。 |
-| 任务用户关系键与查询 | 双向查询一致 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 关联上级与跨部门用户不受组织同级限制 | 员工关联跨部门上级 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 关系写入不能绕过任务审核 | 无权限修改关联 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 关系写入不能绕过任务审核 | 关联写入失败 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 关联人替换独立于任务内容写入 | 仅替换关联人不提交内容 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 关联人替换独立于任务内容写入 | 关联人写入不授予审核资格 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 分阶段写入保留已成功阶段 | 内容与关联人分两次写入 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 分阶段写入保留已成功阶段 | 第一步 2xx 后解析失败 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 分阶段写入保留已成功阶段 | 已关闭任务禁止关系编辑 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 本人关联任务查询最多返回十条 | 有效关联少于十条 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 本人关联任务查询最多返回十条 | 待审核任务不被伪装进行中 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 本人关联任务查询最多返回十条 | 已驳回任务不被伪装已关闭 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 本人关联任务查询最多返回十条 | 候选不受十条限制 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 身份只取当前登录用户 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 业务时区跨日边界 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 今天已过的时刻仍属于今天 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 任意状态按截止时间排序 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 超过十条先过滤排序再截断 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 不足十条返回实际条数 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 无效关联、删除任务与无权限均排除 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 首页公司十大任务按业务时区与截止时间读取 | 原左下接口语义不变 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人十大任务候选读取分页返回全量 | 候选超过十条 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人十大任务候选读取分页返回全量 | 候选分页不重不漏 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人十大任务候选读取分页返回全量 | 无权不入候选 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人十大任务展示顺序存于任务—用户关系 | 顺序唯一与最多十条 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人十大任务展示顺序存于任务—用户关系 | 空值不入选 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人十大任务展示顺序存于任务—用户关系 | 换设备一致 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人名单写入只改本人展示顺序 | 普通员工无任务编辑权也能选择 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人名单写入只改本人展示顺序 | 无查看权限不入名单 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人名单写入只改本人展示顺序 | 完整名单替换 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人名单写入只改本人展示顺序 | 冲突原子失败 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人名单写入只改本人展示顺序 | 取消展示保留关联 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 个人名单写入只改本人展示顺序 | 关联失效清偏好 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务删除或查看资格丧失时关系联动失效 | 任务删除联动失效 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务删除或查看资格丧失时关系联动失效 | 用户离职联动失效 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务删除或查看资格丧失时关系联动失效 | 外部权限矩阵直接变更 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务删除或查看资格丧失时关系联动失效 | 权限恢复不自动复活 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务删除或查看资格丧失时关系联动失效 | 显式重新关联可恢复 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务用户关系异常映射区分关联与展示偏好 | 关系失败按操作条件映射 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务用户关系异常映射区分关联与展示偏好 | 重复关联与重复展示顺序不同 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务用户关系异常映射区分关联与展示偏好 | 并发写入冲突 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
-| 任务用户关系异常映射区分关联与展示偏好 | 个人选择不检查任务编辑权 | 待复核 | — | 本次仅落实物理外键增量，未逐条复核该场景断言。 |
+### Requirement: 任务用户关系记录两端标识
 
-## 最近验证
+#### Scenario: 两端可识别
 
-- 时间：2026-10-21 15:56–15:59 +08:00。
-- 版本：`21f1877`；工作区含本次未提交的 V26、迁移测试与本台账。
-- 主 spec SHA256：`619a2bff1629329442153b08a94d9c2796ba912dedee6b5b8ec57313c5e417f8`。
-- 命令与环境：`pandora_server` 下 `.\mvnw.cmd -q -Dtest=TaskUserForeignKeyMigrationMysqlTest test`、`.\mvnw.cmd -q -Dtest=TaskMergeCompositionMysqlTest test`、`.\mvnw.cmd -q -DskipTests compile`；本机 Docker `mysql:8.4`（8.4.10）随机回环端口，隔离 schema `pandora_test_case_migration` 与 `pandora_test`，未连接开发库、CI 或远端。
-- 结果：新增迁移测试 3 项通过（实现前同一测试 3 项失败，确认 V26 缺口）；`TaskMergeCompositionMysqlTest` 5 项通过；主源码编译成功。
-- 限制或尚未运行项：本台账只证明「关联端不存在」在数据库外键层的增量，其余 46 个场景均未逐条复核；未运行全量后端套件、前端或远端 MySQL 验收。
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::queriesFromBothEndsAgree
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
+- Assertion scope: 关系可按任务端和用户端读出同一对标识；任务详情分别返回创建者与关联人标识，创建者不由关联人字段替代。
+
+### Requirement: 任务与用户的关联为多对多
+
+#### Scenario: 关联独立存储
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacesAssigneeSetAsAWhole
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::queriesFromBothEndsAgree
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationWithAssigneesWritesRelations
+- Assertion scope: 一项任务可同时关联多名用户，关系独立按任务—用户对写入；按任一端查询均能取得该关系。
+
+#### Scenario: 一个任务多名关联人
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacesAssigneeSetAsAWhole
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::listingAssigneesRequiresViewPermission
+- Assertion scope: 同一任务写入多名关联人后，关联人读取返回全部有效用户。
+- Coverage note: 现有用例没有让多名关联人分别读取任务列表；单名关联人经关联获得可见性由 `associationGrantsViewOnTaskCreatedByHigherRole` 覆盖。
+
+### Requirement: 任务用户关系键与查询
+
+#### Scenario: 重复关联
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::deduplicatesRepeatedAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::reEnablesTheSameRelationRow
+- Assertion scope: 同一用户重复提交按一条处理且幂等成功；重新关联复活原关系行，不产生第二条同键记录。
+
+#### Scenario: 关联端不存在
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnknownAssignee
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnknownTask
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationWithUnknownAssigneeWritesNothing
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserForeignKeyMigrationMysqlTest.java::orphanTaskReferenceBlocksMigrationWithoutDeletingData
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserForeignKeyMigrationMysqlTest.java::orphanUserReferenceBlocksMigrationWithoutDeletingData
+- Assertion scope: 应用层对未知任务/用户返回 `NOT_FOUND`，创建任务时关联端不存在不会留下半截任务；数据库层拒绝两端孤立引用并在迁移失败时保留原数据。
+
+#### Scenario: 双向查询一致
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::queriesFromBothEndsAgree
+- Assertion scope: 按任务查询与按用户查询得到同一批有效关系，不因查询方向改变归属事实。
+
+### Requirement: 关联上级与跨部门用户不受组织同级限制
+
+#### Scenario: 员工关联跨部门上级
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::associationGrantsViewOnTaskCreatedByHigherRole
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
+- Assertion scope: 员工创建的待审核任务可关联更高职位用户，关联不自动通过审核；关联人按查看权限读取任务。
+- Coverage note: 现有测试验证更高职位关联与审核状态保持，但没有显式构造“跨部门”组织关系；跨部门不复核职位/共同部门的拒绝路径仍缺独立断言。
+
+### Requirement: 关系写入不能绕过任务审核
+
+#### Scenario: 无权限修改关联
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsRelationWriteWithoutEditPermission
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::forbiddenFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
+- Assertion scope: 无任务增改权限时服务层拒绝替换，任务与既有关系不变；HTTP 映射为 403 `FORBIDDEN`；关联人不因关联事实获得编辑或审核资格。
+
+#### Scenario: 关联写入失败
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnknownAssignee
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnknownTask
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationWithUnknownAssigneeWritesNothing
+- Assertion scope: 关联端不存在时本次任务/关系创建整体失败，不留下只创建任务或部分关系的结果。
+
+### Requirement: 关联人替换独立于任务内容写入
+
+#### Scenario: 仅替换关联人不提交内容
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::relationWriteDoesNotChangeTaskStatus
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangePreservesApprovedTaskStatus
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangesDoNotResubmitPendingOrRejectedTasks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::assigneesReadAndWrite
+- Assertion scope: 只走 `PUT /api/tasks/{taskId}/assignees` 替换关联人，不触发内容编辑或重新提交；任务名称、详情、起止时间和状态保持。
+
+#### Scenario: 关联人写入不授予审核资格
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationQualificationCannotBeRaisedByAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associationDoesNotGrantCreatorCriterionActions
+- Assertion scope: 成为关联人后仍按权限矩阵判定；不因关联获得审核、编辑或创建者准则动作，任务状态不变。
+
+### Requirement: 分阶段写入保留已成功阶段
+
+#### Scenario: 内容与关联人分两次写入
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::部分成功如实说明内容已保存、关联人更新未完成
+- Assertion scope: 客户端在内容阶段成功、关联人阶段失败时区分“内容已保存、关联人未完成”，不把整次保存报成未写入或整体成功；关联人保持第二阶段提交前集合。
+- Coverage note: 后端没有单独的分阶段 API 集成测试；现有断言来自客户端真实交互，后端关系写入的原子性与拒绝行为由本文件其他场景覆盖。
+
+#### Scenario: 第一步 2xx 后解析失败
+
+- Test/check:
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::编辑内容 2xx 但响应无法解析：标明写入已发生且不再发写请求
+  - [X] pandora_actions/test/api_field/task_detail_api_test.dart::重新提交 2xx 但响应无法解析：标明写入已发生且不再发关联人请求
+- Assertion scope: 内容或重新提交返回 2xx 后即使响应无法解析，也按写入已发生处理，不报告数据未变更，且不自动重发写请求。
+
+#### Scenario: 已关闭任务禁止关系编辑
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::failedMutationsRollBackWithoutChangingTaskOrRelations
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::closedTaskAssigneePutIsStateConflict
+- Assertion scope: 已关闭任务关联人替换返回 `STATE_CONFLICT`，任务内容、状态与既有关系回滚不变，不触发重新提交或审核。
+
+### Requirement: 本人关联任务查询最多返回十条
+
+#### Scenario: 有效关联少于十条
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::homeReturnsFewerThanTenWhenFewerAreAssigned
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::deduplicatesRepeatedAssignees
+- Assertion scope: 旧 `/assigned/home` 对不足十条的关联任务返回实际条数，不伪造或重复补足十项；重复关联按一条处理。
+- Coverage note: “四项任务且其中一项重复输入”的组合没有在同一用例中构造，去重与不足十条分别断言。
+
+#### Scenario: 待审核任务不被伪装进行中
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::homeKeepsPendingAndRejectedStatusesTruthful
+- Assertion scope: 有关联且有查看权限的待审核任务如实返回 `PENDING_REVIEW`，不显示为进行中。
+
+#### Scenario: 已驳回任务不被伪装已关闭
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::homeKeepsPendingAndRejectedStatusesTruthful
+- Assertion scope: 已驳回任务如实返回 `REJECTED`，不显示为已关闭或已完成。
+
+#### Scenario: 候选不受十条限制
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::candidatesPageThroughEverything
+- Assertion scope: 超过十条的关联任务通过候选分页全部可达，不被旧 `/assigned/home` 的十条上限截断。
+
+### Requirement: 首页公司十大任务按业务时区与截止时间读取
+
+#### Scenario: 身份只取当前登录用户
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::upcomingHomeUsesCurrentActorAndUnifiedEnvelope
+- Assertion scope: 控制器不接收用户标识或分页参数，身份只从共享认证凭据解析；响应为统一 `ApiResponse<List<TaskSummaryResponse>>`。
+
+#### Scenario: 业务时区跨日边界
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeHonorsEastEightMidnightBoundary
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeUsesBusinessDayStartNotCurrentInstant
+- Assertion scope: 按 `+08:00` 业务日零点换算瞬时；前一天 23:59:59 排除，当天 00:00 与未来任务入选。
+
+#### Scenario: 今天已过的时刻仍属于今天
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeUsesBusinessDayStartNotCurrentInstant
+- Assertion scope: 固定当天 10:00 时，当天 08:00 截止的进行中任务仍入选。
+
+#### Scenario: 进行中按截止时间排序
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeOnlyKeepsInProgressAndOrdersByDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeFiltersStatusBeforeLimit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserRepositoryContractTest.java::upcomingHomeQueriesFilterStatusBeforeOrderingByDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUpcomingHomeSqliteTest.java::filtersSortsAndLimitsInRealSql
+- Assertion scope: 只返回 `IN_PROGRESS`，按截止时间升序、同截止时间按 id 升序；状态/权限过滤发生在截取前十条之前，SQL 中状态条件先于 `ORDER BY` 与 `LIMIT`。
+
+#### Scenario: 超过十条先过滤排序再截断
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeFiltersAndSortsBeforeLimit
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUpcomingHomeSqliteTest.java::filtersSortsAndLimitsInRealSql
+- Assertion scope: 先排除昨日、删除、无权限与失效关联等不合格任务，再排序取最早十条；过滤后的结果不受先截断影响。
+
+#### Scenario: 不足十条返回实际条数
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeReturnsActualCountBelowLimit
+- Assertion scope: 过滤后仅剩进行中任务时返回实际条数，不补足十条，也不拿其它状态补位。
+
+#### Scenario: 无效关联、删除任务与无权限均排除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeOnlyKeepsActiveAssignedAndViewableTasks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeNeverIncludesUnassociatedTasks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUpcomingHomeSqliteTest.java::filtersSortsAndLimitsInRealSql
+- Assertion scope: 未关联、关联失效、任务逻辑删除、无查看权限与昨日任务均不出现在右上。
+
+#### Scenario: 原左下接口语义不变
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::upcomingHomeOnlyKeepsInProgressAndOrdersByDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserRepositoryContractTest.java::assignedTaskQueriesReuseTaskOrdering
+- Assertion scope: 旧 `/assigned/home` 仍返回全部状态并按进行中优先的四键排序；右上只返回按截止时间与 id 排序的进行中任务，两者互不改写。首页左下已改为 personal-top 名单。
+
+### Requirement: 个人十大任务候选读取分页返回全量
+
+#### Scenario: 候选超过十条
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::candidatesPageThroughEverything
+- Assertion scope: 十五项可查看关联任务分页返回全部，不因个人名单上限只返回十条。
+
+#### Scenario: 候选分页不重不漏
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::candidatesPageThroughEverything
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
+- Assertion scope: 各页 `total`、`last` 与条目数符合分页合同，页并集无重复、无遗漏，两次请求顺序一致。
+
+#### Scenario: 无权不入候选
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::unviewableAssignedTasksAreExcluded
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
+- Assertion scope: 有有效关联但无任务查看权限时，候选 `total` 不包含该任务；关系失效后候选也移除该任务。
+
+### Requirement: 个人十大任务展示顺序存于任务—用户关系
+
+#### Scenario: 顺序唯一与最多十条
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsMoreThanTenEntries
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::duplicateOrderWithinRequestIsValidationFailure
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsMalformedEntries
+- Assertion scope: 超过十条、同次提交重复顺序、越界顺序与重复任务均被拒绝；超过十条时原名单保持不变。
+
+#### Scenario: 空值不入选
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::cancelingDisplayKeepsTheRelation
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::selectsAndReordersPersonalTop
+- Assertion scope: 只读取 `displayOrder` 非空的关系；取消展示后顺序为空，个人名单不再包含该任务。
+
+#### Scenario: 换设备一致
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::selectsAndReordersPersonalTop
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::personalTopReturnsOrderAndTask
+- Assertion scope: 保存的顺序写回关系行并由后续读取按同一顺序返回；API 响应包含展示顺序与任务摘要。
+- Coverage note: 现有测试在同一持久层实例内读回，未重启 JVM 或用第二台设备验证；跨设备一致性仍依赖关系表持久化。
+
+### Requirement: 个人名单写入只改本人展示顺序
+
+#### Scenario: 普通员工无任务编辑权也能选择
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::writingPersonalTopDoesNotRequireTaskEditPermission
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::replacePersonalTopHandsEntriesToService
+- Assertion scope: 只要本人有效关联且可查看即可入选；不要求任务编辑权，API 将完整条目交给服务层。
+
+#### Scenario: 无查看权限不入名单
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnviewableTask
+- Assertion scope: 有关联但无查看权限时返回 `FORBIDDEN`，原名单与顺序保持不变。
+
+#### Scenario: 完整名单替换
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacementClearsOmittedPreferencesButKeepsAssociations
+- Assertion scope: 新名单只保留乙并将乙置于第一时，甲的展示顺序清空，甲乙关联事实均保留。
+
+#### Scenario: 冲突原子失败
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::duplicateOrderWithinRequestIsValidationFailure
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsMoreThanTenEntries
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::concurrentDisplayOrderConflictMapsToStateConflict
+- Assertion scope: 重复顺序与超过十条均整次失败并保持原名单；并发顺序冲突映射为 `STATE_CONFLICT`，不冒成 500。
+- Coverage note: 并发冲突用例只断言稳定错误码，没有在失败后再次读取并断言原名单逐项不变；原名单保持的强断言由重复顺序与超十条用例覆盖。
+
+#### Scenario: 取消展示保留关联
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::cancelingDisplayKeepsTheRelation
+- Assertion scope: 移出名单只清空展示顺序，关系行仍有效，关联事实保留。
+
+#### Scenario: 关联失效清偏好
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::removingAssigneeClearsItsDisplayOrder
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::disabledRelationDisappearsFromPersonalTop
+- Assertion scope: 移除关联或关系置失效时同一操作清空展示顺序；个人名单不再展示该任务。
+
+### Requirement: 任务删除或查看资格丧失时关系联动失效
+
+#### Scenario: 任务删除联动失效
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskClosedLifecycleSqliteTest.java::taskDeletionInvalidatesRelationsAndClearsDisplayOrder
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::taskDeletionInvalidatesAndClearsOrder
+- Assertion scope: 任务逻辑删除在同一事务停用全部有效关系并清空展示顺序；关系行与任务行保留，不做物理删除。
+
+#### Scenario: 用户离职联动失效
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::replaceAssigneesAndDepartureDoNotDeadlockOrLeaveActiveRelation
+- Assertion scope: 离职与关联替换并发时不死锁，提交后不留下已离职用户的有效 `task_user` 关系。
+- Coverage note: 现有用例覆盖离职并发后的最终状态，没有单独断言离职事务内展示顺序清空；顺序清空由 `disableActiveByUserId` 的同一 SQL 与其他生命周期测试共同约束。
+
+#### Scenario: 外部权限矩阵直接变更
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::reconcileDisablesLostViewAndDoesNotRevive
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::apiReadReconcilesCurrentUserAfterExternalMatrixChange
+- Assertion scope: 应用外修改权限矩阵后，用户下一次业务读取前通过事务性重算真正停用失权关系并清空展示顺序，不只做读取过滤。
+
+#### Scenario: 权限恢复不自动复活
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::reconcileDisablesLostViewAndDoesNotRevive
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::apiReadReconcilesCurrentUserAfterExternalMatrixChange
+- Assertion scope: 恢复查看权限但不显式重新关联时，关系仍失效、展示顺序仍为空、个人名单仍不包含该任务。
+
+#### Scenario: 显式重新关联可恢复
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/RelationLifecycleSqliteTest.java::reconcileDisablesLostViewAndDoesNotRevive
+  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::apiReadReconcilesCurrentUserAfterExternalMatrixChange
+- Assertion scope: 显式重新关联后同一关系行恢复有效，展示顺序初始为空，不恢复旧偏好。
+
+### Requirement: 任务用户关系异常映射区分关联与展示偏好
+
+#### Scenario: 关系失败按操作条件映射
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::notFoundFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::forbiddenFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::stateConflictFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::validationFamily
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::unexpectedIsInternalErrorWithoutLeaks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::moreThanTenEntriesIsRejectedBeforeService
+- Assertion scope: 404、403、409、400、500 使用稳定 code 与统一响应体；缺字段、超十条等在进入服务层前被拦下；500 不泄露堆栈。
+
+#### Scenario: 重复关联与重复展示顺序不同
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::deduplicatesRepeatedAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::duplicateOrderWithinRequestIsValidationFailure
+- Assertion scope: 重复业务关联幂等成功；同次个人名单提交中的重复展示顺序返回 `VALIDATION_FAILED`，原名单保持。
+
+#### Scenario: 并发写入冲突
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::concurrentDisplayOrderConflictMapsToStateConflict
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::stateConflictFamily
+- Assertion scope: 顺序唯一约束冲突或关联在校验后失效时返回 `STATE_CONFLICT`，本次提交整体失败。
+
+#### Scenario: 个人选择不检查任务编辑权
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::writingPersonalTopDoesNotRequireTaskEditPermission
+- Assertion scope: 普通员工选择本人有效关联且可查看的任务时不因缺少任务编辑权返回 `FORBIDDEN`，按个人名单合同保存。
 
 ## 2026-10-29 关闭审批补充验证
 

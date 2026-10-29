@@ -11,6 +11,8 @@ import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
+import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
 
 import '../people_entry_support.dart';
@@ -51,7 +53,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('视图正式入口人员查找打开PeopleLookupPage，返回保留日期视图；退出/换账号关闭且不显示旧数据', (
+  testWidgets('视图正式入口人员查找打开PeopleLookupPage，人员行进入目标视图并保留查找层级；退出/换账号关闭且不显示旧数据', (
     tester,
   ) async {
     final PeopleEntryFixture fixture = await peopleEntryFixture();
@@ -64,6 +66,7 @@ void main() {
 
     final Finder people = find.byTooltip('人员查找');
     final Finder peoplePage = find.byType(PeopleLookupPage);
+    final Finder targetPage = find.byType(FieldPersonCalendarPage);
     expect(people, findsOneWidget);
 
     Future<void> openAndReturn() async {
@@ -82,8 +85,61 @@ void main() {
       expect(peoplePage, findsNothing);
     }
 
-    // 月视图入口。
-    await openAndReturn();
+    // 月视图入口：点人员行进入目标视图，返回先回到原查找层级与搜索词。
+    await tester.tap(people);
+    await tester.pumpAndSettle();
+    expect(peoplePage, findsOneWidget);
+    expect(find.text('研发部'), findsOneWidget);
+
+    await tester.tap(find.text('研发部'));
+    await tester.pumpAndSettle();
+    expect(find.text('人员查找 / 研发部'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('people-lookup-search')), '张');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('张三'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(of: peoplePage, matching: find.text('张三')),
+    );
+    await tester.pumpAndSettle();
+    expect(targetPage, findsOneWidget);
+    final FieldPersonCalendarPage target = tester
+        .widget<FieldPersonCalendarPage>(targetPage);
+    expect(target.personId, '77');
+    expect(target.sessionController, same(fixture.session));
+    expect(
+      FieldPageDependencies.of(tester.element(targetPage)).dataSources,
+      same(fixture.dependencies.dataSources),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('person-detail-name'))).data,
+      '张三',
+    );
+
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    expect(targetPage, findsNothing);
+    expect(peoplePage, findsOneWidget);
+    expect(find.text('人员查找 / 研发部'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('people-lookup-search')))
+          .controller!
+          .text,
+      '张',
+    );
+
+    await tester.tap(
+      find.descendant(of: peoplePage, matching: find.byTooltip('返回上一页')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('研发部'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: peoplePage, matching: find.byTooltip('返回上一页')),
+    );
+    await tester.pumpAndSettle();
+    expect(peoplePage, findsNothing);
     expect(find.text(AppDate.month(monthStart)), findsOneWidget);
 
     // 周视图入口。
@@ -107,6 +163,46 @@ void main() {
     expect(find.text('研发部'), findsNothing);
     expect(fixture.repository.invalidations, greaterThan(0));
     expect(find.byKey(CalendarKeys.dayEmpty), findsOneWidget);
+
+    await disposeCalendarPage(tester);
+  });
+
+  testWidgets('人员视图拒绝访问不显示目标数据且返回仍保留查找层级', (tester) async {
+    final PeopleEntryFixture fixture = await peopleEntryFixture();
+    fixture.personOverview.failure = const CalendarFailure(
+      CalendarFailureKind.denied,
+      '无权查看该员工概览',
+    );
+    await pumpCalendarPage(
+      tester,
+      repository: FakeCalendarRepository(),
+      recorder: RecordingPageActions(),
+      dependencies: fixture.dependencies,
+    );
+
+    await tester.tap(find.byTooltip('人员查找'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('研发部'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('张三'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('没有访问权限'), findsOneWidget);
+    expect(
+      find.byKey(const Key('person-contact-completion-card')),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('person-detail-identity')), findsNothing);
+    expect(find.byKey(const Key('person-calendar-card')), findsNothing);
+    expect(find.byType(JournalDayMarker), findsNothing);
+    // 目标页盖在查找页上；拒绝没有把下面的查找栈一起弹掉。
+    expect(find.byType(PeopleLookupPage, skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.byTooltip('返回上一页'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PeopleLookupPage), findsOneWidget);
+    expect(find.text('人员查找 / 研发部'), findsOneWidget);
+    expect(find.text('张三'), findsOneWidget);
 
     await disposeCalendarPage(tester);
   });

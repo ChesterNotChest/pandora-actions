@@ -13,9 +13,10 @@ import '../home_repository.dart';
 ///
 /// 已连接：
 /// * 公司十大目标：`GET /api/goals/home`（口径不变）
-/// * 右上即将到期任务：`GET /api/tasks/assigned/upcoming-home`（自动关联，
-///   今天或未来，服务端已按截止时间升序、id 兜底）
-/// * 本人关联任务前十：`GET /api/tasks/assigned/home`（左下，口径不变）
+/// * 右上即将到期任务：`GET /api/tasks/assigned/upcoming-home`（本人有效关联、
+///   仅进行中、今天或未来，服务端已按截止时间升序、id 兜底并在取十条前过滤）
+/// * 左下个人十大任务：`GET /api/tasks/assigned/personal-top`（本人保存的手选名单，
+///   按展示顺序返回；页面只保留进行中，不补位）
 /// * 今天的日志：`GET /api/journals?creatorId=self&start=today&end=today`
 ///
 /// 右上不再读取管理端手选配置；不扫描 `/api/tasks` 全量，也不拿左下关联任务
@@ -82,20 +83,32 @@ class HomeApiRepository implements FieldHomeRepository {
     try {
       final Object? raw = await api.invoke(
         (client, authorization) =>
-            client.apiTasksAssignedHomeGet(authorization: authorization),
+            client.apiTasksAssignedPersonalTopGet(authorization: authorization),
       );
-      final List<gen.TaskSummaryResponse> items =
-          FieldApiMapping.decodeList<gen.TaskSummaryResponse>(
+      final List<gen.PersonalTopTaskResponse> entries =
+          FieldApiMapping.decodeList<gen.PersonalTopTaskResponse>(
             raw,
-            gen.TaskSummaryResponse.fromJson,
-            'tasks/assigned/home',
+            gen.PersonalTopTaskResponse.fromJson,
+            'tasks/assigned/personal-top',
           );
+      // 服务端已按 displayOrder 升序返回；这里保持到达顺序，不按任务字段重排。
       return <HomeTaskSummary>[
-        for (final gen.TaskSummaryResponse task in items) _task(task),
+        for (final gen.PersonalTopTaskResponse entry in entries)
+          _task(_requirePersonalTopTask(entry)),
       ];
     } catch (error) {
       throw _failure(error);
     }
+  }
+
+  gen.TaskSummaryResponse _requirePersonalTopTask(
+    gen.PersonalTopTaskResponse entry,
+  ) {
+    final gen.TaskSummaryResponse? task = entry.task;
+    if (task == null) {
+      throw AppFailure.malformedResponse(developerDetail: '个人十大任务条目缺少 task。');
+    }
+    return task;
   }
 
   @override

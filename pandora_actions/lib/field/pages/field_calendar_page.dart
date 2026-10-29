@@ -23,6 +23,7 @@ import '../features/calendar/calendar_period_transition.dart';
 import '../features/calendar/calendar_repository.dart';
 import '../features/calendar/calendar_week_time_layout.dart';
 import '../features/calendar/calendar_week_view.dart';
+import '../features/person_calendar/person_calendar_launcher.dart';
 import '../navigation/field_page_actions.dart';
 import '../navigation/field_page_visibility.dart';
 
@@ -620,6 +621,14 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
               dependencies.dataSources?.peopleLookupRepository ??
               const UnavailablePeopleLookupRepository(),
           sessionController: dependencies.sessionController,
+          onPersonTap: (LookupPerson person) => unawaited(
+            openPersonCalendarOverlay(
+              context,
+              personId: person.id,
+              person: person,
+              dependencies: dependencies,
+            ),
+          ),
         ),
       ),
     );

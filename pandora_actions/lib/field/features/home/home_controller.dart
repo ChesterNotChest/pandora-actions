@@ -19,6 +19,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/ui/task_status.dart';
 
 import 'home_models.dart';
 import 'home_repository.dart';
@@ -165,19 +166,19 @@ class FieldHomeController extends ChangeNotifier {
       _Slot<HomeTaskSummary, HomeTaskSummary>(
         host: host,
         id: HomeSectionId.companyTasks,
-        // 专用 upcoming-home 端点已按截止时间升序、id 兜底返回候选；
-        // 页面只做今天/未来过滤与十条上限，不重排服务端顺序。
+        // 专用 upcoming-home 端点已在同一 SQL 内先过滤进行中/今天或未来，
+        // 再按截止时间升序、id 兜底并 limit 十条；页面只做防御性过滤与截断，
+        // 不重排服务端顺序。
         fetch: (FieldHomeRepository r) => r.loadCompanyTopTasks(),
         build: (List<HomeTaskSummary> raw) => _upcomingTasks(raw),
       ),
       _Slot<HomeTaskSummary, HomeTaskSummary>(
         host: host,
         id: HomeSectionId.myRelatedTasks,
+        // 读取本人保存的 personal-top 手选名单；服务端按 displayOrder 返回，
+        // 页面保持该顺序，仅保留进行中，不补位、不改用自动排序的关联任务。
         fetch: (FieldHomeRepository r) => r.loadMyRelatedTasks(),
-        // **不重排**：比较键（进行中先于已关闭、结束时间近者先、创建时间新者先、
-        // id 兜底）归 `backend--task`，页面只保持服务端顺序并取前十条。
-        build: (List<HomeTaskSummary> raw) =>
-            raw.take(maxItemsPerSection).toList(growable: false),
+        build: (List<HomeTaskSummary> raw) => _personalTopTasks(raw),
       ),
       _Slot<HomeJournalSummary, HomeJournalSummary>(
         host: host,
@@ -227,11 +228,11 @@ class FieldHomeController extends ChangeNotifier {
   /// 左上：公司十大目标（管理端配置）。
   HomeSectionState<HomeGoalSummary> get companyGoals => _goals.state;
 
-  /// 右上：与本人关联、今天或未来到期的最近任务（自动）。
+  /// 右上：本人有效关联、仅进行中、今天或未来到期的最近任务（自动）。
   HomeSectionState<HomeTaskSummary> get companyTasks => _companyTasks.state;
 
-  /// 左下：标题「个人十大任务」；数据仍是系统自动取本人关联任务前十条，
-  /// 不改为个人十大任务面的手选名单，排序口径不变。
+  /// 左下：本人保存的「个人十大任务」手选名单，保持服务端展示顺序；
+  /// 只展示进行中条目，不足十条保留实际条数，不补位。
   HomeSectionState<HomeTaskSummary> get myRelatedTasks => _relatedTasks.state;
 
   /// 右下：本人今天的单条日志。
@@ -282,7 +283,9 @@ class FieldHomeController extends ChangeNotifier {
   /// 页面可见性变化（由 `FieldPageVisibilityScope` 驱动）。
   ///
   /// 不可见：作废在途读取、结束「进行中」，不留常驻加载态；
-  /// 可见：按当前数据决定是否需要重新加载（已有数据的格不重复请求，最多一次）。
+  /// 可见：除左下外，已有数据的格复用，未加载的格最多读取一次。
+  /// 左下个人十大任务可能刚在其他页面被保存，因此每次重新可见都强制重读一次，
+  /// 保证保存后切回首页能看到新名单与顺序。
   void setVisible(bool visible, {HomeSectionId? only}) {
     if (_disposed || _visible == visible) return;
     _visible = visible;
@@ -303,7 +306,7 @@ class FieldHomeController extends ChangeNotifier {
       return;
     }
     // 跨天后切回：右上“今天/未来”与右下“今天”都可能过期，强制重读；
-    // 左上/左下口径不变，仍复用已有内容。手动 refreshAll 同样会重取。
+    // 左上口径不变，仍复用已有内容；左下始终重读，见方法说明。
     final DateTime today = clock.businessToday();
     final bool dayChanged =
         FieldHomeClock.dayIndex(today) !=
@@ -313,6 +316,8 @@ class FieldHomeController extends ChangeNotifier {
       unawaited(_companyTasks.beginRead(force: true));
       unawaited(_journals.beginRead(force: true));
     }
+    // 个人十大任务可能刚在其他页面保存；切回首页必须重新读取，不能继续用旧名单。
+    unawaited(_relatedTasks.beginRead(force: true));
     unawaited(loadAllIfNeeded());
   }
 
@@ -357,14 +362,24 @@ class FieldHomeController extends ChangeNotifier {
     }
   }
 
-  /// 右上：只保留截止日为今天或未来的任务，最多十条；保持服务端顺序。
+  /// 右上：只保留进行中且截止日为今天或未来的任务，最多十条；保持服务端顺序。
+  /// 后端已在取十条前完成同样的过滤；这里的防御性过滤只保证页面不展示其它状态。
   List<HomeTaskSummary> _upcomingTasks(List<HomeTaskSummary> raw) {
     final int today = FieldHomeClock.dayIndex(clock.businessToday());
     return raw
         .where((HomeTaskSummary task) {
+          if (task.status != TaskStatus.ongoing) return false;
           final DateTime? dueAt = task.dueAt;
           return dueAt != null && FieldHomeClock.dayIndex(dueAt) >= today;
         })
+        .take(maxItemsPerSection)
+        .toList(growable: false);
+  }
+
+  /// 左下：保持 personal-top 的服务端展示顺序，仅保留进行中；不补位。
+  List<HomeTaskSummary> _personalTopTasks(List<HomeTaskSummary> raw) {
+    return raw
+        .where((HomeTaskSummary task) => task.status == TaskStatus.ongoing)
         .take(maxItemsPerSection)
         .toList(growable: false);
   }

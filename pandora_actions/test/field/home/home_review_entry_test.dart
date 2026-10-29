@@ -486,6 +486,7 @@ class _ReviewBackend {
       });
     }
     if (path == '/api/tasks/assigned/upcoming-home' ||
+        path == '/api/tasks/assigned/personal-top' ||
         path == '/api/tasks/assigned/home') {
       return jsonResponse(<Object?>[]);
     }

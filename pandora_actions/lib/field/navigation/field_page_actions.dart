@@ -46,14 +46,17 @@ class FieldPageActions {
   /// 打开日志只读全文（`/journal/history/:id`）；首页日志摘要复用同一路径。
   final void Function(String journalId) openJournalDetail;
 
-  /// 切换日志入口的两个面；不重建另一面，保留其未保存内容。
+  /// 切换日志入口的页面状态（兼容首页「写今天的日志」）。
+  ///
+  /// 日志入口现在只有日志页；个人十大任务已归视图栏。该动作保留为
+  /// 「确保日志入口准备就绪」的兼容接口，不再存在可翻转的另一面。
   final void Function(JournalFace face) setJournalFace;
 
-  /// 打开「个人十大任务」面。
+  /// 打开「个人十大任务」页面（视图栏内的子路由）。
   ///
-  /// 该面的**入口**在视图页眉：动作切换到日志栏并显示对应面，**不换路由**。
-  /// 日志栏仍保留同一个 [JournalFacesHost]，因此两面已填的草稿、滚动位置与
-  /// 已加载数据都留在原 State 中；十大任务编辑后切到日志再返回不会丢草稿。
+  /// 该页面的**入口**在视图页眉：动作 push `/calendar/personal-top-tasks`，
+  /// 底部栏保持视图选中。视图栏的保活宿主同时持有日历和十大任务页，返回视图
+  /// 或切走再回来后，十大任务未保存的名单/顺序与日历日期都不会丢。
   /// 仅独立 widget 测试可省略。
   final void Function()? openJournalPersonalTopTasks;
 

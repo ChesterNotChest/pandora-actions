@@ -5,7 +5,7 @@ import 'package:pandora_actions/field/navigation/field_tab.dart';
 /// 员工端底部导航的**唯一权威**栏目表：恰好五个入口。
 ///
 /// 顺序即导航顺序，与 `FieldRoutes` 的栏根一一对应：
-/// 主页 `/`、视图 `/calendar`、日志 `/journal`（含个人十大任务面）、
+/// 主页 `/`、视图 `/calendar`（含个人十大任务子路由）、日志 `/journal`、
 /// AI 分析 `/ai`、我的 `/profile`。
 ///
 /// 图形取自 `core/ui/paper_icon.dart`（同一系列手绘轮廓图标）；

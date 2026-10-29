@@ -26,6 +26,7 @@ Future<void> openPersonCalendarOverlay(
         final page = FieldPersonCalendarPage(
           personId: personId,
           person: person,
+          sessionController: session,
           onBack: onBack ?? () => Navigator.of(routeContext).maybePop(),
         );
         final Widget content = session == null

@@ -59,7 +59,7 @@ void main() {
   });
 
   group('任务状态只保留语义与底色', () {
-    testWidgets('四种状态在两个任务区都无可见标签，原文/底色/语义保留', (WidgetTester tester) async {
+    testWidgets('任务格只展示进行中；不显示可见状态标签', (WidgetTester tester) async {
       for (final status in TaskStatus.values) {
         final task = _statusTask(status);
         await pumpHomeAudit(
@@ -71,14 +71,22 @@ void main() {
           brightness: Brightness.light,
           textScale: 1.3,
         );
-        expect(find.byType(HomeTaskTile), findsNWidgets(2));
-        expect(find.byType(TaskStatusChip), findsNothing);
-        for (final tile in tester.widgetList<HomeTaskTile>(
-          find.byType(HomeTaskTile),
-        )) {
-          expect(tile.task.status, status);
-          expect(tile.preview, isTrue);
+        if (status == TaskStatus.ongoing) {
+          expect(find.byType(HomeTaskTile), findsNWidgets(2));
+          for (final tile in tester.widgetList<HomeTaskTile>(
+            find.byType(HomeTaskTile),
+          )) {
+            expect(tile.task.status, status);
+            expect(tile.preview, isTrue);
+          }
+        } else {
+          expect(
+            find.byType(HomeTaskTile),
+            findsNothing,
+            reason: '${status.label}任务不进入首页任务格',
+          );
         }
+        expect(find.byType(TaskStatusChip), findsNothing);
         expect(find.text(status.label), findsNothing);
       }
     });
@@ -149,12 +157,12 @@ void main() {
           HomeTaskSummary(
             id: 'r1',
             title: shortTitle,
-            status: TaskStatus.closed,
+            status: TaskStatus.ongoing,
           ),
           HomeTaskSummary(
             id: 'r2',
             title: '另一个短任务',
-            status: TaskStatus.pendingReview,
+            status: TaskStatus.ongoing,
           ),
         ]
         ..journals = <HomeJournalSummary>[
@@ -487,9 +495,6 @@ void _expectFourEqualCells(WidgetTester tester) {
   }
 }
 
-TaskStatus _statusFor(int index) =>
-    TaskStatus.values[index % TaskStatus.values.length];
-
 HomeTaskSummary _statusTask(TaskStatus status) {
   final String title = switch (status) {
     TaskStatus.toBeClosed => '验收资料与交接清单核对',
@@ -520,19 +525,19 @@ HomeTestRepository _densityRepository({bool mixed = false}) {
     HomeTaskSummary(
       id: 'c2',
       title: '整理客户成功分级服务标准与续约风险清单',
-      status: TaskStatus.closed,
+      status: TaskStatus.ongoing,
       dueAt: DateTime(2026, 9, 22),
     ),
     HomeTaskSummary(
       id: 'c3',
       title: '供应商准入材料与合规复核',
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       dueAt: DateTime(2026, 9, 23),
     ),
     HomeTaskSummary(
       id: 'c4',
       title: '预算调整申请与费用重排说明',
-      status: TaskStatus.rejected,
+      status: TaskStatus.ongoing,
       dueAt: DateTime(2026, 9, 24),
     ),
   ];
@@ -553,7 +558,7 @@ HomeTestRepository _densityRepository({bool mixed = false}) {
       HomeTaskSummary(
         id: 'r$i',
         title: relatedTitles[i - 1],
-        status: _statusFor(i),
+        status: TaskStatus.ongoing,
         dueAt: i.isEven ? DateTime(2026, 9, 20 + i) : null,
       ),
   ];

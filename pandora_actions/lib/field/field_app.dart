@@ -14,13 +14,12 @@ import 'package:pandora_actions/field/features/person_calendar/field_person_cale
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_branch_visibility.dart';
+import 'package:pandora_actions/field/navigation/field_calendar_branch_host.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_router.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
-import 'package:pandora_actions/field/navigation/journal_face.dart';
-import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
 
 /// 员工端应用根。入口文件为 `lib/main_field.dart`。
@@ -50,12 +49,15 @@ import 'package:pandora_actions/field/pages/field_task_create_page.dart';
 ///   ├─ /journal/history/:id         日志只读全文（push 在外壳之上）
 ///   └─ StatefulShellRoute.indexedStack
 ///        ├─ branch 0  /                     主页
-///        ├─ branch 1  /calendar             视图
-///        ├─ branch 2  /journal              日志（两个面 + /journal/history）
-///        │              /journal/personal-top-tasks
+///        ├─ branch 1  /calendar             视图（含 /calendar/personal-top-tasks）
+///        ├─ branch 2  /journal              日志（+ /journal/history）
 ///        ├─ branch 3  /ai                   AI 分析
 ///        └─ branch 4  /profile              我的（+ /profile/edit、/profile/password）
 /// ```
+///
+/// 个人十大任务由视图栏承载：`/calendar/personal-top-tasks` 是视图栏内的
+/// 子路由，旧日志入口 `/journal/personal-top-tasks` 会重定向到这里。视图栏
+/// 的保活宿主同时持有日历与十大任务页，返回视图或切换底部栏不会销毁草稿。
 ///
 /// 每个 branch 有**自己的 Navigator**（go_router 内部创建），因此：
 /// 未访问过的栏不构建、每栏状态各自保留、同一页面绝不会被挂载多次。
@@ -91,11 +93,6 @@ class _FieldAppState extends State<FieldApp> {
   FieldBackendDependencies? _backendDependencies;
   FieldDataSources? _dataSources;
   RuntimeHandle? _runtime;
-
-  /// 日志栏自己的 Navigator。只用于在视图页眉进入个人十大任务前把该栏
-  /// 从历史/下级日志子路由弹回面根；不替换面根宿主，草稿仍留在原 State。
-  GlobalKey<NavigatorState> _journalBranchNavigatorKey =
-      GlobalKey<NavigatorState>(debugLabel: 'journal-branch');
 
   /// token + identity 的会话作用域。资料名称/职位刷新不改变它，因此普通
   /// 会话校验不会清掉页面草稿；退出、换人、重新登录会改变它。
@@ -214,11 +211,6 @@ class _FieldAppState extends State<FieldApp> {
   }
 
   GoRouter _buildRouter(AuthSessionController session) {
-    // 每次重建路由都换一把 key：旧路由树可能尚未卸载，复用同一把
-    // GlobalKey 会让新旧两个日志 Navigator 在同一帧争用。
-    _journalBranchNavigatorKey = GlobalKey<NavigatorState>(
-      debugLabel: 'journal-branch',
-    );
     final AuthRouteGuard guard = AuthRouteGuard(
       controller: session,
       // 员工端只需要认证；不得打开管理端准入开关（那会让员工端永远回登录页）。
@@ -302,6 +294,15 @@ class _FieldAppState extends State<FieldApp> {
               ),
         ),
 
+        // 旧日志栏深链兼容：/journal/personal-top-tasks 重定向到视图栏的新路径。
+        // 这里必须是根级重定向（早于日志栏匹配），这样地址栏变为新路径、底部
+        // 选中的也是视图栏，而不是被日志栏的 /journal 前缀吞掉。
+        GoRoute(
+          path: FieldRoutes.legacyJournalPersonalTopTasks,
+          redirect: (BuildContext context, GoRouterState state) =>
+              FieldRoutes.calendarPersonalTopTasks,
+        ),
+
         // ---- 五个顶层入口：每个栏一个独立 Navigator ----
         StatefulShellRoute.indexedStack(
           builder:
@@ -312,7 +313,6 @@ class _FieldAppState extends State<FieldApp> {
               ) => FieldShell(
                 navigationShell: navigationShell,
                 location: state.uri.toString(),
-                onResetJournalBranchToRoot: _resetJournalBranchToRoot,
               ),
           branches: <StatefulShellBranch>[
             // branch 0：主页
@@ -325,27 +325,53 @@ class _FieldAppState extends State<FieldApp> {
                 ),
               ],
             ),
-            // branch 1：视图
+            // branch 1：视图（日历 + 个人十大任务）
             StatefulShellBranch(
               routes: <RouteBase>[
-                GoRoute(
-                  path: FieldRoutes.calendar,
-                  builder: (context, state) => _branchPage(
-                    FieldBranch.calendar,
-                    _page(FieldRoutes.calendar),
-                  ),
+                ShellRoute(
+                  builder:
+                      (
+                        BuildContext context,
+                        GoRouterState state,
+                        Widget child,
+                      ) => _branchPage(
+                        FieldBranch.calendar,
+                        FieldCalendarBranchHost(
+                          location: state.uri.path,
+                          child: child,
+                          buildCalendar: () => _page(FieldRoutes.calendar),
+                          buildPersonalTopTasks: () =>
+                              _page(FieldRoutes.calendarPersonalTopTasks),
+                        ),
+                      ),
+                  routes: <RouteBase>[
+                    GoRoute(
+                      path: FieldRoutes.calendar,
+                      // 画面由 FieldCalendarBranchHost 的保活页提供；这里的
+                      // 路由页只负责让 go_router 建立可返回的子路由栈。
+                      builder: (context, state) => const SizedBox.shrink(),
+                      routes: <RouteBase>[
+                        GoRoute(
+                          path: 'personal-top-tasks',
+                          builder: (context, state) =>
+                              const FieldCalendarFaceBackGuard(
+                                child: SizedBox.shrink(),
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),
-            // branch 2：日志入口（两个面 + 历史子路由）
+            // branch 2：日志入口（日志页 + 历史子路由）
             StatefulShellBranch(
-              navigatorKey: _journalBranchNavigatorKey,
               routes: <RouteBase>[
                 GoRoute(
                   path: FieldRoutes.journal,
                   builder: (context, state) => _branchPage(
                     FieldBranch.journal,
-                    _journalFaces(JournalFace.journal),
+                    _page(FieldRoutes.journal),
                   ),
                   routes: <RouteBase>[
                     GoRoute(
@@ -364,16 +390,6 @@ class _FieldAppState extends State<FieldApp> {
                       ),
                     ),
                   ],
-                ),
-                // 同一入口的另一面：保留给深链/刷新。视图页眉入口只切栏与面、
-                // 不换路由，因此不经过这条根路由；两条根路由共用外壳持有的
-                // 面控制器与同一个宿主语义，草稿不会因入口切换被销毁。
-                GoRoute(
-                  path: FieldRoutes.journalPersonalTopTasks,
-                  builder: (context, state) => _branchPage(
-                    FieldBranch.journal,
-                    _journalFaces(JournalFace.personalTopTasks),
-                  ),
                 ),
               ],
             ),
@@ -436,22 +452,6 @@ class _FieldAppState extends State<FieldApp> {
     }
     return parsed.isEmpty ? TaskStatus.values.toSet() : parsed;
   }
-
-  /// 把日志栏弹回面根。只弹该栏 Navigator 的子路由，不动根 Navigator
-  /// 上的详情，也不替换面根宿主；任务详情/日志只读全文因此仍能按原路返回。
-  void _resetJournalBranchToRoot() {
-    final NavigatorState? navigator = _journalBranchNavigatorKey.currentState;
-    if (navigator != null && navigator.canPop()) {
-      navigator.popUntil((Route<dynamic> route) => route.isFirst);
-    }
-  }
-
-  /// 日志入口两个面的宿主：同一入口、两面各自保活。
-  Widget _journalFaces(JournalFace initialFace) => JournalFacesHost(
-    initialFace: initialFace,
-    buildJournal: () => _page(FieldRoutes.journal),
-    buildPersonalTopTasks: () => _page(FieldRoutes.journalPersonalTopTasks),
-  );
 
   /// 把一个栏的页面包进该栏的可见性作用域。
   Widget _branchPage(FieldBranch branch, Widget page) =>
