@@ -55,6 +55,20 @@
         },
         "type": "object"
       },
+      "ApiResponseAvatarUpload": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AvatarUpload"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseBoolean": {
         "properties": {
           "data": {
@@ -838,6 +852,14 @@
         },
         "type": "object"
       },
+      "AvatarUpload": {
+        "properties": {
+          "avatarUrl": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "currentPassword": {
@@ -1063,6 +1085,9 @@
       },
       "Detail": {
         "properties": {
+          "avatarUrl": {
+            "type": "string"
+          },
           "birthday": {
             "format": "date",
             "type": "string"
@@ -1862,6 +1887,9 @@
       },
       "Summary": {
         "properties": {
+          "avatarUrl": {
+            "type": "string"
+          },
           "mbti": {
             "type": "string"
           },
@@ -2402,7 +2430,7 @@
     },
     "/api/ai/reports": {
       "get": {
-        "operationId": "read",
+        "operationId": "read_1",
         "parameters": [
           {
             "in": "header",
@@ -3959,6 +3987,54 @@
         },
         "tags": [
           "profile-controller"
+        ]
+      }
+    },
+    "/api/profile/avatar": {
+      "post": {
+        "operationId": "uploadOwn",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAvatarUpload"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "avatar-controller"
         ]
       }
     },
@@ -5878,6 +5954,54 @@
         },
         "tags": [
           "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/avatar": {
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "avatar-controller"
         ]
       }
     },

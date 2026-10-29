@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/profile/profile_models.dart';
@@ -19,6 +20,7 @@ class FakeProfileRepository implements ProfileRepository {
     this.statsError,
     this.updateError,
     this.passwordError,
+    this.uploadAvatarError,
   }) : _user = user ?? userZhang(),
        _monthlyStats = stats;
 
@@ -29,11 +31,15 @@ class FakeProfileRepository implements ProfileRepository {
   Object? statsError;
   Object? updateError;
   Object? passwordError;
+  Object? uploadAvatarError;
 
   int readProfileCalls = 0;
   int readStatsCalls = 0;
   int updateCalls = 0;
   int passwordCalls = 0;
+  int uploadAvatarCalls = 0;
+  Uint8List? lastAvatarBytes;
+  void Function(Uint8List bytes)? onAvatarUploaded;
 
   ProfileMonth? lastStatsMonth;
   ProfileDraft? lastDraft;
@@ -44,6 +50,7 @@ class FakeProfileRepository implements ProfileRepository {
   Completer<void>? statsGate;
   Completer<void>? updateGate;
   Completer<void>? passwordGate;
+  Completer<void>? uploadAvatarGate;
   bool gateFirstProfileCallOnly = false;
 
   void setUser(ProfileUser user) => _user = user;
@@ -95,6 +102,18 @@ class FakeProfileRepository implements ProfileRepository {
       mbti: draft.normalizedMbti,
     );
     return _user;
+  }
+
+  @override
+  Future<Uint8List> uploadOwnAvatar(Uint8List bytes) async {
+    uploadAvatarCalls++;
+    lastAvatarBytes = bytes;
+    final Completer<void>? gate = uploadAvatarGate;
+    if (gate != null) await gate.future;
+    final Object? error = uploadAvatarError;
+    if (error != null) throw error;
+    onAvatarUploaded?.call(bytes);
+    return bytes;
   }
 
   @override

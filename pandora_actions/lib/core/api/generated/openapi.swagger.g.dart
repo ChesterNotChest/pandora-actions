@@ -64,6 +64,26 @@ Map<String, dynamic> _$ApiResponseAuditStatsResponseToJson(
   'success': instance.success,
 };
 
+ApiResponseAvatarUpload _$ApiResponseAvatarUploadFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseAvatarUpload(
+  data: json['data'] == null
+      ? null
+      : AvatarUpload.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseAvatarUploadToJson(
+  ApiResponseAvatarUpload instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseBoolean _$ApiResponseBooleanFromJson(Map<String, dynamic> json) =>
     ApiResponseBoolean(
       data: json['data'] as bool?,
@@ -994,6 +1014,12 @@ Map<String, dynamic> _$AuthUserToJson(AuthUser instance) => <String, dynamic>{
   'username': instance.username,
 };
 
+AvatarUpload _$AvatarUploadFromJson(Map<String, dynamic> json) =>
+    AvatarUpload(avatarUrl: json['avatarUrl'] as String?);
+
+Map<String, dynamic> _$AvatarUploadToJson(AvatarUpload instance) =>
+    <String, dynamic>{'avatarUrl': instance.avatarUrl};
+
 ChangePasswordRequest _$ChangePasswordRequestFromJson(
   Map<String, dynamic> json,
 ) => ChangePasswordRequest(
@@ -1168,6 +1194,7 @@ Map<String, dynamic> _$DepartmentSummaryToJson(DepartmentSummary instance) =>
     };
 
 Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
+  avatarUrl: json['avatarUrl'] as String?,
   birthday: json['birthday'] == null
       ? null
       : DateTime.parse(json['birthday'] as String),
@@ -1199,6 +1226,7 @@ Detail _$DetailFromJson(Map<String, dynamic> json) => Detail(
 );
 
 Map<String, dynamic> _$DetailToJson(Detail instance) => <String, dynamic>{
+  'avatarUrl': instance.avatarUrl,
   'birthday': _dateToJson(instance.birthday),
   'createdAt': instance.createdAt?.toIso8601String(),
   'departments': instance.departments?.map((e) => e.toJson()).toList(),
@@ -1882,6 +1910,7 @@ Map<String, dynamic> _$SessionInfoToJson(SessionInfo instance) =>
     };
 
 Summary _$SummaryFromJson(Map<String, dynamic> json) => Summary(
+  avatarUrl: json['avatarUrl'] as String?,
   mbti: json['mbti'] as String?,
   phone: json['phone'] as String?,
   position: json['position'] as String?,
@@ -1892,6 +1921,7 @@ Summary _$SummaryFromJson(Map<String, dynamic> json) => Summary(
 );
 
 Map<String, dynamic> _$SummaryToJson(Summary instance) => <String, dynamic>{
+  'avatarUrl': instance.avatarUrl,
   'mbti': instance.mbti,
   'phone': instance.phone,
   'position': instance.position,
@@ -2216,3 +2246,11 @@ UserTeamRelationResponse _$UserTeamRelationResponseFromJson(
 Map<String, dynamic> _$UserTeamRelationResponseToJson(
   UserTeamRelationResponse instance,
 ) => <String, dynamic>{'teamId': instance.teamId, 'userId': instance.userId};
+
+ApiProfileAvatarPost$RequestBody _$ApiProfileAvatarPost$RequestBodyFromJson(
+  Map<String, dynamic> json,
+) => ApiProfileAvatarPost$RequestBody(file: json['file'] as String);
+
+Map<String, dynamic> _$ApiProfileAvatarPost$RequestBodyToJson(
+  ApiProfileAvatarPost$RequestBody instance,
+) => <String, dynamic>{'file': instance.file};

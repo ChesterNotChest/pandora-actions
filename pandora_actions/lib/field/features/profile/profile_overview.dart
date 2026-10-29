@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/shared/avatar/user_avatar.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/paper_ui.dart';
@@ -20,6 +21,8 @@ class ProfileOverviewSection extends StatelessWidget {
     required this.controller,
     required this.onOpenEdit,
     required this.onOpenPassword,
+    required this.onAvatarTap,
+    required this.onRetryAvatar,
     required this.onLogoutPressed,
     required this.onRetryLogout,
     required this.onRetryData,
@@ -29,6 +32,12 @@ class ProfileOverviewSection extends StatelessWidget {
   final FieldProfileController controller;
   final VoidCallback onOpenEdit;
   final VoidCallback onOpenPassword;
+
+  /// 点击「我的」现有头像：选图并立即上传（不是进入资料编辑表单）。
+  final VoidCallback onAvatarTap;
+
+  /// 上传失败后的重试入口（重新打开选图）。
+  final VoidCallback onRetryAvatar;
   final VoidCallback onLogoutPressed;
   final VoidCallback onRetryLogout;
 
@@ -41,6 +50,9 @@ class ProfileOverviewSection extends StatelessWidget {
   static const Key passwordEntryKey = ValueKey<String>(
     'profile-entry-password',
   );
+  static const Key avatarKey = ValueKey<String>('profile-avatar');
+  static const Key avatarErrorKey = ValueKey<String>('profile-avatar-error');
+  static const Key avatarRetryKey = ValueKey<String>('profile-avatar-retry');
   static const Key identityRegionKey = ValueKey<String>(
     'profile-identity-region',
   );
@@ -182,13 +194,17 @@ class ProfileOverviewSection extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                CircleAvatar(
+                UserAvatar(
+                  key: avatarKey,
+                  userId: user?.id ?? '',
+                  name: user?.name ?? '',
                   radius: 28,
-                  backgroundColor: colors.butter,
-                  child: Text(
-                    user?.avatarInitial ?? '?',
-                    key: const ValueKey<String>('profile-avatar-initial'),
-                    style: text.section.copyWith(color: colors.ink),
+                  onTap: controller.isUploadingAvatar ? null : onAvatarTap,
+                  isUploading: controller.isUploadingAvatar,
+                  previewBytes: controller.avatarPreview,
+                  refreshToken: controller.avatarRevision,
+                  fallbackTextKey: const ValueKey<String>(
+                    'profile-avatar-initial',
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
@@ -203,11 +219,30 @@ class ProfileOverviewSection extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpace.xxs),
                       Text(user?.positionLabel ?? '职位未记录', style: text.dense),
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(
+                        '点击头像更换',
+                        key: const ValueKey<String>('profile-avatar-hint'),
+                        style: text.dense.copyWith(color: colors.inkMuted),
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
+            if (controller.avatarError != null) ...<Widget>[
+              const SizedBox(height: AppSpace.sm),
+              ProfileNotice(
+                key: avatarErrorKey,
+                title: '头像未更新',
+                message: describeProfileError(controller.avatarError!),
+                glyph: PaperGlyph.warning,
+                isError: true,
+                actionLabel: '重新选择',
+                actionKey: avatarRetryKey,
+                onAction: controller.isUploadingAvatar ? null : onRetryAvatar,
+              ),
+            ],
             const SizedBox(height: AppSpace.sm),
             Divider(height: AppSpace.md, color: colors.hairline),
             ProfileInfoRow(

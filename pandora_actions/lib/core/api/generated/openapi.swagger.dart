@@ -150,7 +150,7 @@ abstract class Openapi extends ChopperService {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'read',
+      operationId: 'read_1',
       consumes: [],
       produces: [],
       security: [],
@@ -1481,6 +1481,43 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["profile-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseAvatarUpload>> apiProfileAvatarPost({
+    String? authorization,
+    required List<int> file,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseAvatarUpload,
+      () => ApiResponseAvatarUpload.fromJsonFactory,
+    );
+
+    return _apiProfileAvatarPost(
+      authorization: authorization?.toString(),
+      file: file,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/profile/avatar', optionalBody: true)
+  @Multipart()
+  Future<chopper.Response<ApiResponseAvatarUpload>> _apiProfileAvatarPost({
+    @Header('Authorization') String? authorization,
+    @PartFile() required List<int> file,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'uploadOwn',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["avatar-controller"],
       deprecated: false,
     ),
   });
@@ -3202,6 +3239,44 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param If-None-Match
+  ///@param userId
+  Future<chopper.Response<String>> apiUsersUserIdAvatarGet({
+    String? authorization,
+    String? ifNoneMatch,
+    required int? userId,
+  }) {
+    return _apiUsersUserIdAvatarGet(
+      authorization: authorization?.toString(),
+      ifNoneMatch: ifNoneMatch?.toString(),
+      userId: userId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param If-None-Match
+  ///@param userId
+  @GET(path: '/api/users/{userId}/avatar')
+  Future<chopper.Response<String>> _apiUsersUserIdAvatarGet({
+    @Header('Authorization') String? authorization,
+    @Header('If-None-Match') String? ifNoneMatch,
+    @Path('userId') required int? userId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'read',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["avatar-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   ///@param userId
   Future<chopper.Response<ApiResponseVoid>> apiUsersUserIdDisablePost({
     String? authorization,
@@ -3569,6 +3644,73 @@ extension $ApiResponseAuditStatsResponseExtension
     Wrapped<bool?>? success,
   }) {
     return ApiResponseAuditStatsResponse(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseAvatarUpload {
+  const ApiResponseAvatarUpload({this.data, this.error, this.success});
+
+  factory ApiResponseAvatarUpload.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseAvatarUploadFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseAvatarUploadToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseAvatarUploadToJson(this);
+
+  @JsonKey(name: 'data')
+  final AvatarUpload? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseAvatarUploadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseAvatarUpload &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseAvatarUploadExtension on ApiResponseAvatarUpload {
+  ApiResponseAvatarUpload copyWith({
+    AvatarUpload? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseAvatarUpload(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseAvatarUpload copyWithWrapped({
+    Wrapped<AvatarUpload?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseAvatarUpload(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -6961,6 +7103,51 @@ extension $AuthUserExtension on AuthUser {
 }
 
 @JsonSerializable(explicitToJson: true)
+class AvatarUpload {
+  const AvatarUpload({this.avatarUrl});
+
+  factory AvatarUpload.fromJson(Map<String, dynamic> json) =>
+      _$AvatarUploadFromJson(json);
+
+  static const toJsonFactory = _$AvatarUploadToJson;
+  Map<String, dynamic> toJson() => _$AvatarUploadToJson(this);
+
+  @JsonKey(name: 'avatarUrl')
+  final String? avatarUrl;
+  static const fromJsonFactory = _$AvatarUploadFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AvatarUpload &&
+            (identical(other.avatarUrl, avatarUrl) ||
+                const DeepCollectionEquality().equals(
+                  other.avatarUrl,
+                  avatarUrl,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(avatarUrl) ^ runtimeType.hashCode;
+}
+
+extension $AvatarUploadExtension on AvatarUpload {
+  AvatarUpload copyWith({String? avatarUrl}) {
+    return AvatarUpload(avatarUrl: avatarUrl ?? this.avatarUrl);
+  }
+
+  AvatarUpload copyWithWrapped({Wrapped<String?>? avatarUrl}) {
+    return AvatarUpload(
+      avatarUrl: (avatarUrl != null ? avatarUrl.value : this.avatarUrl),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ChangePasswordRequest {
   const ChangePasswordRequest({this.currentPassword, this.newPassword});
 
@@ -7862,6 +8049,7 @@ extension $DepartmentSummaryExtension on DepartmentSummary {
 @JsonSerializable(explicitToJson: true)
 class Detail {
   const Detail({
+    this.avatarUrl,
     this.birthday,
     this.createdAt,
     this.departments,
@@ -7883,6 +8071,8 @@ class Detail {
   static const toJsonFactory = _$DetailToJson;
   Map<String, dynamic> toJson() => _$DetailToJson(this);
 
+  @JsonKey(name: 'avatarUrl')
+  final String? avatarUrl;
   @JsonKey(name: 'birthday', toJson: _dateToJson)
   final DateTime? birthday;
   @JsonKey(name: 'createdAt')
@@ -7917,6 +8107,11 @@ class Detail {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is Detail &&
+            (identical(other.avatarUrl, avatarUrl) ||
+                const DeepCollectionEquality().equals(
+                  other.avatarUrl,
+                  avatarUrl,
+                )) &&
             (identical(other.birthday, birthday) ||
                 const DeepCollectionEquality().equals(
                   other.birthday,
@@ -7973,6 +8168,7 @@ class Detail {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(avatarUrl) ^
       const DeepCollectionEquality().hash(birthday) ^
       const DeepCollectionEquality().hash(createdAt) ^
       const DeepCollectionEquality().hash(departments) ^
@@ -7992,6 +8188,7 @@ class Detail {
 
 extension $DetailExtension on Detail {
   Detail copyWith({
+    String? avatarUrl,
     DateTime? birthday,
     DateTime? createdAt,
     List<DepartmentSummary>? departments,
@@ -8008,6 +8205,7 @@ extension $DetailExtension on Detail {
     String? username,
   }) {
     return Detail(
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       birthday: birthday ?? this.birthday,
       createdAt: createdAt ?? this.createdAt,
       departments: departments ?? this.departments,
@@ -8026,6 +8224,7 @@ extension $DetailExtension on Detail {
   }
 
   Detail copyWithWrapped({
+    Wrapped<String?>? avatarUrl,
     Wrapped<DateTime?>? birthday,
     Wrapped<DateTime?>? createdAt,
     Wrapped<List<DepartmentSummary>?>? departments,
@@ -8042,6 +8241,7 @@ extension $DetailExtension on Detail {
     Wrapped<String?>? username,
   }) {
     return Detail(
+      avatarUrl: (avatarUrl != null ? avatarUrl.value : this.avatarUrl),
       birthday: (birthday != null ? birthday.value : this.birthday),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
       departments: (departments != null ? departments.value : this.departments),
@@ -10907,6 +11107,7 @@ extension $SessionInfoExtension on SessionInfo {
 @JsonSerializable(explicitToJson: true)
 class Summary {
   const Summary({
+    this.avatarUrl,
     this.mbti,
     this.phone,
     this.position,
@@ -10922,6 +11123,8 @@ class Summary {
   static const toJsonFactory = _$SummaryToJson;
   Map<String, dynamic> toJson() => _$SummaryToJson(this);
 
+  @JsonKey(name: 'avatarUrl')
+  final String? avatarUrl;
   @JsonKey(name: 'mbti')
   final String? mbti;
   @JsonKey(name: 'phone')
@@ -10942,6 +11145,11 @@ class Summary {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is Summary &&
+            (identical(other.avatarUrl, avatarUrl) ||
+                const DeepCollectionEquality().equals(
+                  other.avatarUrl,
+                  avatarUrl,
+                )) &&
             (identical(other.mbti, mbti) ||
                 const DeepCollectionEquality().equals(other.mbti, mbti)) &&
             (identical(other.phone, phone) ||
@@ -10972,6 +11180,7 @@ class Summary {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(avatarUrl) ^
       const DeepCollectionEquality().hash(mbti) ^
       const DeepCollectionEquality().hash(phone) ^
       const DeepCollectionEquality().hash(position) ^
@@ -10984,6 +11193,7 @@ class Summary {
 
 extension $SummaryExtension on Summary {
   Summary copyWith({
+    String? avatarUrl,
     String? mbti,
     String? phone,
     String? position,
@@ -10993,6 +11203,7 @@ extension $SummaryExtension on Summary {
     String? username,
   }) {
     return Summary(
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       mbti: mbti ?? this.mbti,
       phone: phone ?? this.phone,
       position: position ?? this.position,
@@ -11004,6 +11215,7 @@ extension $SummaryExtension on Summary {
   }
 
   Summary copyWithWrapped({
+    Wrapped<String?>? avatarUrl,
     Wrapped<String?>? mbti,
     Wrapped<String?>? phone,
     Wrapped<String?>? position,
@@ -11013,6 +11225,7 @@ extension $SummaryExtension on Summary {
     Wrapped<String?>? username,
   }) {
     return Summary(
+      avatarUrl: (avatarUrl != null ? avatarUrl.value : this.avatarUrl),
       mbti: (mbti != null ? mbti.value : this.mbti),
       phone: (phone != null ? phone.value : this.phone),
       position: (position != null ? position.value : this.position),
@@ -12481,6 +12694,51 @@ extension $UserTeamRelationResponseExtension on UserTeamRelationResponse {
     return UserTeamRelationResponse(
       teamId: (teamId != null ? teamId.value : this.teamId),
       userId: (userId != null ? userId.value : this.userId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiProfileAvatarPost$RequestBody {
+  const ApiProfileAvatarPost$RequestBody({required this.file});
+
+  factory ApiProfileAvatarPost$RequestBody.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiProfileAvatarPost$RequestBodyFromJson(json);
+
+  static const toJsonFactory = _$ApiProfileAvatarPost$RequestBodyToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiProfileAvatarPost$RequestBodyToJson(this);
+
+  @JsonKey(name: 'file')
+  final String file;
+  static const fromJsonFactory = _$ApiProfileAvatarPost$RequestBodyFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiProfileAvatarPost$RequestBody &&
+            (identical(other.file, file) ||
+                const DeepCollectionEquality().equals(other.file, file)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(file) ^ runtimeType.hashCode;
+}
+
+extension $ApiProfileAvatarPost$RequestBodyExtension
+    on ApiProfileAvatarPost$RequestBody {
+  ApiProfileAvatarPost$RequestBody copyWith({String? file}) {
+    return ApiProfileAvatarPost$RequestBody(file: file ?? this.file);
+  }
+
+  ApiProfileAvatarPost$RequestBody copyWithWrapped({Wrapped<String>? file}) {
+    return ApiProfileAvatarPost$RequestBody(
+      file: (file != null ? file.value : this.file),
     );
   }
 }

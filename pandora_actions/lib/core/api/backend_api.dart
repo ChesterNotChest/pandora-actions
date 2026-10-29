@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:http/http.dart' as http;
@@ -186,6 +187,121 @@ class BackendApi {
     } on Object catch (error, stackTrace) {
       throw AppFailure.from(error, stackTrace);
     }
+  }
+
+  /// 经同一认证/TLS 客户端读取头像字节。
+  ///
+  /// 头像不是 generated OpenAPI 客户端可表达的统一 JSON 响应，因此这里仍复用
+  /// [BackendApi] 的 baseUrl、token、超时、失败映射与会话失效通知，不新开裸
+  /// HTTP 分支。非 2xx 按统一错误结构解析后抛出 [AppFailure]。
+  Future<Uint8List> fetchAvatar(String userId) async {
+    if (!RegExp(r'^\d+$').hasMatch(userId)) {
+      throw ArgumentError.value(userId, 'userId', '用户标识必须是数字');
+    }
+    final usedAuthorization = authorization;
+    final request = http.Request(
+      'GET',
+      baseUrl.resolve('/api/users/$userId/avatar'),
+    );
+    if (usedAuthorization != null) {
+      request.headers['Authorization'] = usedAuthorization;
+    }
+    try {
+      final response = await _send(request).timeout(requestTimeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (response.bodyBytes.isEmpty) {
+          throw AppFailure.malformedResponse(
+            statusCode: response.statusCode,
+            developerDetail: '头像响应为空。',
+          );
+        }
+        return Uint8List.fromList(response.bodyBytes);
+      }
+      throw _failure(
+        response.statusCode,
+        _jsonEnvelope(response.body),
+        usedAuthorization,
+      );
+    } on TimeoutException catch (error, stackTrace) {
+      throw AppFailure.timeout(
+        message: '头像读取超时，请稍后重试。',
+        cause: error,
+        stackTrace: stackTrace,
+      );
+    } on AppFailure {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      throw AppFailure.from(error, stackTrace);
+    }
+  }
+
+  /// 经同一认证/TLS 客户端上传本人头像，返回服务端受控的 `avatarUrl`。
+  Future<String> uploadOwnAvatar({
+    required Uint8List bytes,
+    required String filename,
+    required String contentType,
+  }) async {
+    final usedAuthorization = authorization;
+    final request = http.MultipartRequest(
+      'POST',
+      baseUrl.resolve('/api/profile/avatar'),
+    );
+    if (usedAuthorization != null) {
+      request.headers['Authorization'] = usedAuthorization;
+    }
+    // 服务端忽略客户端文件名/MIME，只按真实字节识别；这里保留参数是为了
+    // 让传输层语义完整，不在客户端做安全判断。
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
+    try {
+      final response = await _send(request).timeout(requestTimeout);
+      final envelope = _jsonEnvelope(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw _failure(response.statusCode, envelope, usedAuthorization);
+      }
+      if (envelope == null || envelope['success'] != true) {
+        throw _failure(response.statusCode, envelope, usedAuthorization);
+      }
+      final data = envelope['data'];
+      if (data is Map && data['avatarUrl'] is String) {
+        return data['avatarUrl'] as String;
+      }
+      throw AppFailure.malformedResponse(
+        statusCode: response.statusCode,
+        developerDetail: '头像上传响应缺少 avatarUrl。',
+      );
+    } on TimeoutException catch (error, stackTrace) {
+      throw AppFailure.timeout(
+        message: '头像上传超时，请稍后重试。',
+        cause: error,
+        stackTrace: stackTrace,
+      );
+    } on AppFailure {
+      rethrow;
+    } on Object catch (error, stackTrace) {
+      throw AppFailure.from(error, stackTrace);
+    }
+  }
+
+  Future<http.Response> _send(http.BaseRequest request) async =>
+      http.Response.fromStream(await _httpClient.send(request));
+
+  Map<String, dynamic>? _jsonEnvelope(String body) {
+    final text = body.trim();
+    if (text.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        return <String, dynamic>{
+          for (final entry in decoded.entries)
+            entry.key.toString(): _asJson(entry.value),
+        };
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 
   /// 释放本类自行创建的底层 HTTP 客户端；注入的客户端由调用方管理。

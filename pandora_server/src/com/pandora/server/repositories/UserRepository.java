@@ -99,7 +99,7 @@ public interface UserRepository extends LogicalRepository<User, Long> {
     Page<User> findByStatus(AccountStatus status, Pageable pageable);
 
     @Query("select new com.pandora.server.requests.UserListRow("
-            + "u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status) "
+            + "u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath) "
             + "from User u where u.status = :status and ("
             + "locate(lower(:keyword), lower(u.username)) > 0 or "
             + "locate(lower(:keyword), lower(u.realName)) > 0 or "
@@ -130,7 +130,7 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      */
     @Query(value = """
             select distinct new com.pandora.server.requests.UserListRow(
-                u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status)
+                u.id, u.username, u.realName, u.position, u.phone, u.mbti, u.status, u.avatarPath)
             from User u
             where (:allStatuses = true or u.status = :status)
               and (:keyword = '' or

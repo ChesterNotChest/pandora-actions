@@ -44,6 +44,24 @@ class ContractTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Contract drift'):
                 compare({'openapi': '3.1.0', 'paths': {'/added': {}}}, path)
 
+    def test_integrated_contract_keeps_tag_and_avatar_surfaces(self):
+        server = json.loads((ROOT / 'pandora_server/openapi.json').read_text(encoding='utf-8'))
+        client = json.loads((ROOT / 'pandora_actions/openapi/openapi.json').read_text(encoding='utf-8'))
+        self.assertEqual(server, client)
+        paths = server['paths']
+        schemas = server['components']['schemas']
+        self.assertIn('initialTagIds', schemas['TaskCreateRequest']['properties'])
+        self.assertIn('initialTagIds', schemas['JournalWrite']['properties'])
+        self.assertIn('TO_BE_CLOSED', json.dumps(server))
+        self.assertIn('/api/profile/avatar', paths)
+        self.assertIn('multipart/form-data', paths['/api/profile/avatar']['post']['requestBody']['content'])
+        self.assertIn('/api/users/{userId}/avatar', paths)
+        get_avatar = paths['/api/users/{userId}/avatar']['get']
+        self.assertIn('image/png', get_avatar['responses']['200']['content'])
+        self.assertIn('avatarUrl', schemas['Detail']['properties'])
+        self.assertIn('avatarUrl', schemas['Summary']['properties'])
+        self.assertIn('avatarUrl', schemas['AvatarUpload']['properties'])
+
     def test_invalid_contract(self):
         for document in [{}, {'openapi': '3.1.0', 'paths': []}, []]:
             with self.subTest(document=document), self.assertRaises(ValueError):

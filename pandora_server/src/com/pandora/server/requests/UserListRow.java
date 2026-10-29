@@ -12,7 +12,8 @@ public record UserListRow(
         Position position,
         String phone,
         String mbti,
-        AccountStatus status
+        AccountStatus status,
+        String avatarPath
 ) {
     public static UserListRow of(User value) {
         return new UserListRow(
@@ -22,6 +23,7 @@ public record UserListRow(
                 value.getPosition(),
                 value.getPhone(),
                 value.getMbti(),
-                value.getStatus());
+                value.getStatus(),
+                value.getAvatarPath());
     }
 }

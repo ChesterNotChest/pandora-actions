@@ -12,6 +12,7 @@ import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart
 import 'package:pandora_actions/field/features/journal/domain/journal_repository.dart';
 import 'package:pandora_actions/field/features/person_calendar/field_person_calendar_page.dart';
 import 'package:pandora_actions/field/features/person_calendar/person_calendar_overview.dart';
+import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
 import '../../calendar/calendar_test_support.dart';
@@ -133,10 +134,24 @@ Future<void> pumpPersonCalendar(
   Size size = const Size(390, 844),
   double scale = 1,
   Brightness brightness = Brightness.light,
+  AvatarRepository? avatarRepository,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final Widget page = FieldPersonCalendarPage(
+    key: UniqueKey(),
+    personId: personId,
+    person: person,
+    calendarRepository: tasks,
+    journalMonthRepository: journals,
+    overviewRepository: overview ?? FakePersonOverviewRepository(),
+    journalRepository: journalFullText,
+    onOpenJournal: onOpenJournal,
+    onOpenTask: onOpenTask,
+    onBack: onBack,
+    clock: clock ?? fixedClock(targetToday),
+  );
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -149,19 +164,9 @@ Future<void> pumpPersonCalendar(
           viewPadding: const EdgeInsets.only(top: 24),
           textScaler: TextScaler.linear(scale),
         ),
-        child: FieldPersonCalendarPage(
-          key: UniqueKey(),
-          personId: personId,
-          person: person,
-          calendarRepository: tasks,
-          journalMonthRepository: journals,
-          overviewRepository: overview ?? FakePersonOverviewRepository(),
-          journalRepository: journalFullText,
-          onOpenJournal: onOpenJournal,
-          onOpenTask: onOpenTask,
-          onBack: onBack,
-          clock: clock ?? fixedClock(targetToday),
-        ),
+        child: avatarRepository == null
+            ? page
+            : AvatarRepositoryScope(repository: avatarRepository, child: page),
       ),
     ),
   );

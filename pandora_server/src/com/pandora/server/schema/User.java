@@ -74,6 +74,15 @@ public class User {
     @Column(name = "mbti", length = 4)
     private String mbti;
 
+    /**
+     * 头像 storage 相对路径；未设置时为空。
+     *
+     * <p>只由服务端头像服务写入，形如 {@code avatars/{userId}/{uuid}.png}。
+     * 不保存绝对路径、外部 URL 或客户端提供的文件名。
+     */
+    @Column(name = "avatar_path", length = 255)
+    private String avatarPath;
+
     /** 离职 / 停用标记。逻辑删除由它表达，不物理删除。 */
     @Column(name = "status", nullable = false)
     private AccountStatus status = AccountStatus.ENABLED;
@@ -187,6 +196,20 @@ public class User {
 
     public void setMbti(String mbti) {
         this.mbti = mbti;
+    }
+
+    public String getAvatarPath() {
+        return avatarPath;
+    }
+
+    /**
+     * 写入头像 storage 相对路径。
+     *
+     * <p>只由头像服务在完成真实图片校验并生成路径后调用；本类不校验路径，
+     * 读取侧仍会做 root 归属与用户归属复核。
+     */
+    public void setAvatarPath(String avatarPath) {
+        this.avatarPath = avatarPath;
     }
 
     public AccountStatus getStatus() {

@@ -6,6 +6,7 @@ import 'package:pandora_actions/core/auth/session_gate.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/shared/avatar/user_avatar.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
 import '../../navigation/field_page_dependencies.dart';
@@ -818,23 +819,17 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   Widget? _identity(BuildContext context) {
     final String? name = _overview?.name;
     final String? position = widget.person?.position;
-    final String initial = name == null || name.trim().isEmpty
-        ? '·'
-        : String.fromCharCode(name.trim().runes.first);
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     return Row(
       key: const Key('person-detail-identity'),
       children: <Widget>[
-        Semantics(
-          label: '头像',
-          child: CircleAvatar(
-            key: const Key('person-detail-avatar'),
-            radius: 18,
-            backgroundColor: colors.butter,
-            foregroundColor: colors.ink,
-            child: Text(initial, style: text.body.copyWith(color: colors.ink)),
-          ),
+        UserAvatar(
+          key: const Key('person-detail-avatar'),
+          userId: widget.personId,
+          name: name ?? '',
+          radius: 18,
+          fallbackTextKey: const Key('person-detail-avatar-initial'),
         ),
         const SizedBox(width: AppSpace.sm),
         Expanded(

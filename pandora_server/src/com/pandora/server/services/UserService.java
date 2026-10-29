@@ -785,7 +785,8 @@ public class UserService {
                 user.position() == null ? null : user.position().label(),
                 user.phone(),
                 user.mbti(),
-                user.status().name());
+                user.status().name(),
+                AvatarPaths.url(user.id(), user.avatarPath()));
     }
 
     private UserDtos.Detail toDetail(User user) {
@@ -806,6 +807,7 @@ public class UserService {
                 user.getStatus().name(),
                 affiliations.departments(),
                 affiliations.teams(),
+                AvatarPaths.url(user.getId(), user.getAvatarPath()),
                 user.getCreatedAt(),
                 user.getUpdatedAt());
     }
