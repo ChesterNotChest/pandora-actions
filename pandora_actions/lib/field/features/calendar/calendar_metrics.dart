@@ -107,8 +107,14 @@ class CalendarMetrics {
   /// 周视图 `+n` 聚合块中央计数与全天 `+N` 提示字号。
   static const double weekOverlapMarkerFontSize = 12;
 
-  /// `+n` 聚合块左侧单条任务色标宽度。
-  static const double weekOverlapTabWidth = 2;
+  /// 同日重叠的列数上限；1/2/3 条使用实际条数，4 条以上固定三列。
+  static const int weekOverlapColumnCount = 3;
+
+  /// 4 条以上时仍直显的任务列数，第三列留给总数 `+n`。
+  static const int weekOverlapDirectColumnCount = 2;
+
+  /// `+n` 聚合块色标辅助条的厚度。
+  static const double weekOverlapTabThickness = 2;
 
   /// 小时刻度文字与日期列之间的少量间距。
   static double weekHourLabelGap(BuildContext context) => _scaled(context, 3);
@@ -314,6 +320,20 @@ class CalendarKeys {
   /// 重叠段锚定浮窗根节点。
   static const Key weekOverlapPopover = ValueKey<String>(
     'calendar-week-overlap-popover',
+  );
+
+  /// 第三列 `+n` 聚合块底部的多标签色标条。
+  static Key weekOverlapTabs(DateTime day, int startMinute) => ValueKey<String>(
+    'calendar-week-overlap-tabs-${AppDate.dayShort(day)}-$startMinute',
+  );
+
+  /// 聚合块色标条中的单条任务色标。
+  static Key weekOverlapTab(
+    String taskId,
+    DateTime day,
+    int startMinute,
+  ) => ValueKey<String>(
+    'calendar-week-overlap-tab-$taskId-${AppDate.dayShort(day)}-$startMinute',
   );
 
   /// 浮窗中的一条任务入口。

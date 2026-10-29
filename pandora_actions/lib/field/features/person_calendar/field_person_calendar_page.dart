@@ -758,6 +758,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
                   for (final CalendarTask task in tasks)
                     ListTile(
                       key: ValueKey('person-calendar-day-task-${task.id}'),
+                      tileColor: CalendarTaskTint.fill(sheetContext, task),
                       leading: CircleAvatar(
                         backgroundColor: CalendarTaskTint.fill(
                           sheetContext,

@@ -85,115 +85,132 @@ void main() {
   Key popoverItemKey(String taskId) =>
       ValueKey<String>('calendar-week-overlap-item-$taskId');
 
-  testWidgets('部分重叠：10:00 显示 +2，B 无普通条，标记占满泳道宽', (WidgetTester tester) async {
-    await pumpCalendarPage(
-      tester,
-      repository: FakeCalendarRepository(<CalendarTask>[
-        taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-        taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
-      ]),
-      recorder: RecordingPageActions(),
-      size: const Size(390, 844),
-    );
-    await openWeek(tester, day);
+  testWidgets(
+    'weekThreeLane_fourTasks_renderTwoDirectAndThirdPlus4EqualColumns',
+    (WidgetTester tester) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
+          taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+          taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+          taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
 
-    final Finder marker = find.byKey(overlapKey(day, 600));
-    expect(marker, findsOneWidget);
-    expect(
-      find.descendant(of: marker, matching: find.text('+2')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(CalendarKeys.weekSegment('b', day)),
-      findsNothing,
-      reason: 'B 10:00–11:00 完全被覆盖，只出现在 +2 中',
-    );
+      final Finder marker = find.byKey(overlapKey(day, 600));
+      expect(marker, findsOneWidget);
+      expect(
+        find.descendant(of: marker, matching: find.text('+4')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: marker, matching: find.text('+2')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(CalendarKeys.weekSegment('c', day)),
+        findsNothing,
+        reason: 'C 在 10:00–11:00 被第三列聚合隐藏',
+      );
+      expect(find.byKey(CalendarKeys.weekSegment('d', day)), findsNothing);
 
-    final Rect column = tester.getRect(
-      find.byKey(CalendarKeys.weekDayColumn(day)),
-    );
-    final Rect markerRect = tester.getRect(marker);
-    expect(markerRect.width, closeTo(column.width - 1, 2));
-    expect(markerRect.left, greaterThanOrEqualTo(column.left));
-    expect(markerRect.right, lessThanOrEqualTo(column.right + 0.5));
-    final double hourHeight = CalendarMetrics.weekHourHeight(
-      tester.element(find.byKey(CalendarKeys.weekTimeScroll)),
-    );
-    expect(
-      markerRect.height,
-      closeTo(hourHeight, 1.5),
-      reason: '10:00–11:00 的真实分钟高度不得被并排或压缩改写',
-    );
+      final Rect column = tester.getRect(
+        find.byKey(CalendarKeys.weekDayColumn(day)),
+      );
+      final Rect aRect = tester.getRect(find.byKey(pieceKey('a', day, 540)));
+      final Rect bRect = tester.getRect(find.byKey(pieceKey('b', day, 600)));
+      final Rect markerRect = tester.getRect(marker);
+      final double third = column.width / 3;
+      expect(aRect.width, closeTo(third - 1, 2));
+      expect(bRect.width, closeTo(third - 1, 2));
+      expect(markerRect.width, closeTo(third - 1, 2));
+      expect(aRect.left, closeTo(column.left, 2));
+      expect(bRect.left, closeTo(column.left + third, 2));
+      expect(markerRect.left, closeTo(column.left + 2 * third, 2));
+      expect(
+        markerRect.top,
+        closeTo(
+          aRect.top + CalendarMetrics.weekHourHeight(tester.element(marker)),
+          1.5,
+        ),
+        reason: '10:00 聚合块位于真实时刻',
+      );
+      expect(
+        find.byKey(pieceKey('a', day, 660)),
+        findsNothing,
+        reason: 'A 全程直显并合并为一个连续矩形',
+      );
+    },
+  );
 
-    final Finder aBefore = find.byKey(pieceKey('a', day, 540));
-    final Finder aAfter = find.byKey(pieceKey('a', day, 660));
-    expect(aBefore, findsOneWidget);
-    expect(aAfter, findsOneWidget);
-    final Rect beforeRect = tester.getRect(aBefore);
-    final Rect afterRect = tester.getRect(aAfter);
-    expect(beforeRect.width, closeTo(column.width - 1, 2));
-    expect(afterRect.width, closeTo(column.width - 1, 2));
-    expect(
-      beforeRect.left,
-      closeTo(afterRect.left, 0.5),
-      reason: '普通条与冲突标记同列全宽，不能横向错开',
-    );
-    expect(
-      beforeRect.bottom,
-      closeTo(markerRect.top, 0.5),
-      reason: '9–10 普通条在 10:00 与 +2 自然衔接',
-    );
-    expect(
-      afterRect.top,
-      closeTo(markerRect.bottom, 0.5),
-      reason: '11:00 从 +2 自然接回普通条',
-    );
-  });
+  testWidgets(
+    'weekThreeLane_longABC_withLocalD_keepsABContinuous_andCRestores',
+    (WidgetTester tester) async {
+      await pumpCalendarPage(
+        tester,
+        repository: FakeCalendarRepository(<CalendarTask>[
+          taskOn(day, 'a', 'A 长任务', 9, 0, 18, 0),
+          taskOn(day, 'b', 'B 长任务', 10, 0, 18, 0),
+          taskOn(day, 'c', 'C 长任务', 10, 0, 18, 0),
+          taskOn(day, 'd', 'D 局部', 11, 0, 12, 0),
+          taskOn(day, 'e', 'E 局部', 14, 0, 14, 30),
+          taskOn(day, 'f', 'F 局部', 14, 0, 14, 30),
+        ]),
+        recorder: RecordingPageActions(),
+        size: const Size(390, 844),
+      );
+      await openWeek(tester, day);
 
-  testWidgets('多个冲突各自 +n：12:00 +2、12:30 +3，11–12 仍保留 A', (
+      final Finder a = find.byKey(pieceKey('a', day, 540));
+      final Finder b = find.byKey(pieceKey('b', day, 600));
+      expect(a, findsOneWidget);
+      expect(b, findsOneWidget);
+      expect(
+        find.byKey(pieceKey('a', day, 660)),
+        findsNothing,
+        reason: 'A 不被其他任务边界切断',
+      );
+      expect(find.byKey(pieceKey('b', day, 660)), findsNothing);
+      final Rect aRect = tester.getRect(a);
+      final Rect bRect = tester.getRect(b);
+      expect(aRect.left, lessThan(bRect.left));
+      expect(aRect.width, closeTo(bRect.width, 0.5));
+      expect(aRect.height, closeTo(9 * 36, 2), reason: 'A 09:00–18:00 是单个矩形');
+
+      final Finder marker4 = find.byKey(overlapKey(day, 660));
+      final Finder marker5 = find.byKey(overlapKey(day, 840));
+      expect(
+        find.descendant(of: marker4, matching: find.text('+4')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: marker5, matching: find.text('+5')),
+        findsOneWidget,
+      );
+      expect(marker4, findsOneWidget);
+      expect(marker5, findsOneWidget);
+
+      final List<Rect> cPieces = <Rect>[
+        tester.getRect(find.byKey(pieceKey('c', day, 600))),
+        tester.getRect(find.byKey(pieceKey('c', day, 720))),
+        tester.getRect(find.byKey(pieceKey('c', day, 870))),
+      ];
+      expect(cPieces, hasLength(3));
+      expect(
+        cPieces.every((Rect rect) => rect.left == cPieces.first.left),
+        isTrue,
+        reason: 'C 被聚合的前后直显段仍回到第三列',
+      );
+    },
+  );
+
+  testWidgets('weekThreeLane_twoTasks_renderTwoHalfColumns_withoutPlusN', (
     WidgetTester tester,
   ) async {
-    await pumpCalendarPage(
-      tester,
-      repository: FakeCalendarRepository(<CalendarTask>[
-        taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-        taskOn(day, 'b', '冲突 B', 10, 0, 11, 0),
-        taskOn(day, 'c', '冲突 C', 12, 0, 13, 0),
-        taskOn(day, 'd', '冲突 D', 12, 30, 13, 0),
-      ]),
-      recorder: RecordingPageActions(),
-      size: const Size(390, 844),
-    );
-    await openWeek(tester, day);
-
-    for (final (int start, String count) in <(int, String)>[
-      (600, '+2'),
-      (720, '+2'),
-      (750, '+3'),
-    ]) {
-      final Finder marker = find.byKey(overlapKey(day, start));
-      expect(marker, findsOneWidget, reason: '$start 分钟处应有冲突区段');
-      expect(
-        find.descendant(of: marker, matching: find.text(count)),
-        findsOneWidget,
-        reason: '$start 分钟处的聚合计数应为 $count',
-      );
-    }
-    expect(
-      find.byKey(overlapKey(day, 660)),
-      findsNothing,
-      reason: '11:00–12:00 只有 A，不能把两个冲突连通合并',
-    );
-
-    final Finder canvas = find.byKey(CalendarKeys.weekTimeCanvas);
-    expect(
-      find.descendant(of: canvas, matching: find.text('长任务 A')),
-      findsNWidgets(3),
-      reason: '9–10、11–12、13–14 三段普通条都必须保留',
-    );
-  });
-
-  testWidgets('完全相同的时段只有 +2，不画任一任务普通条', (WidgetTester tester) async {
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
@@ -205,30 +222,38 @@ void main() {
     );
     await openWeek(tester, day);
 
-    final Finder marker = find.byKey(overlapKey(day, 540));
-    expect(marker, findsOneWidget);
-    expect(
-      find.descendant(of: marker, matching: find.text('+2')),
-      findsOneWidget,
-    );
-    expect(find.byKey(CalendarKeys.weekSegment('a', day)), findsNothing);
-    expect(find.byKey(CalendarKeys.weekSegment('b', day)), findsNothing);
+    expect(find.byKey(overlapKey(day, 540)), findsNothing);
+    final Rect a = tester.getRect(find.byKey(pieceKey('a', day, 540)));
+    final Rect b = tester.getRect(find.byKey(pieceKey('b', day, 540)));
+    expect(a.width, closeTo(b.width, 0.5));
+    expect(a.left, lessThan(b.left));
     expect(
       find.descendant(
         of: find.byKey(CalendarKeys.weekTimeCanvas),
         matching: find.text('完全重叠 A'),
       ),
-      findsNothing,
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(CalendarKeys.weekTimeCanvas),
+        matching: find.text('完全重叠 B'),
+      ),
+      findsOneWidget,
     );
   });
 
-  testWidgets('点击 +2 打开锚定浮窗，列出两条任务，点击行打开详情', (WidgetTester tester) async {
+  testWidgets('weekThreeLane_popover_listsAllFourIncludingDirectTasks', (
+    WidgetTester tester,
+  ) async {
     final RecordingPageActions recorder = RecordingPageActions();
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
         taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-        taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+        taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+        taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+        taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
       ]),
       recorder: recorder,
       size: const Size(390, 844),
@@ -240,14 +265,23 @@ void main() {
     await settle(tester);
 
     expect(find.byKey(popoverKey), findsOneWidget);
-    expect(find.byKey(popoverItemKey('a')), findsOneWidget);
-    expect(find.byKey(popoverItemKey('b')), findsOneWidget);
+    for (final String id in <String>['a', 'b', 'c', 'd']) {
+      expect(
+        find.byKey(popoverItemKey(id)),
+        findsOneWidget,
+        reason: '浮窗必须包含前两列已直显的 A/B 与隐藏的 C/D：$id',
+      );
+    }
     expect(
       find.descendant(of: find.byKey(popoverKey), matching: find.text('长任务 A')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: find.byKey(popoverKey), matching: find.text('被覆盖 B')),
+      find.descendant(of: find.byKey(popoverKey), matching: find.text('任务 B')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byKey(popoverKey), matching: find.text('任务 C')),
       findsOneWidget,
     );
     final Material card = tester.widget<Material>(find.byKey(popoverKey));
@@ -276,12 +310,85 @@ void main() {
     expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);
   });
 
+  testWidgets('overlapPopover_eachTaskRowUsesFullTagTint', (
+    WidgetTester tester,
+  ) async {
+    await pumpCalendarPage(
+      tester,
+      repository: FakeCalendarRepository(<CalendarTask>[
+        taskOn(day, 'a', '带标签 A', 10, 0, 11, 0, tagColorHex: '#AABBCC'),
+        taskOn(day, 'b', '带标签 B', 10, 0, 11, 0, tagColorHex: '#D98B83'),
+        taskOn(day, 'c', '无标签 C', 10, 0, 11, 0),
+        taskOn(day, 'd', '带标签 D', 10, 0, 11, 0, tagColorHex: '#A9B96C'),
+      ]),
+      recorder: RecordingPageActions(),
+      size: const Size(390, 844),
+    );
+    await openWeek(tester, day);
+    await tester.tap(find.byKey(overlapKey(day, 600)));
+    await settle(tester);
+
+    final Finder popover = find.byKey(popoverKey);
+    final double popoverWidth = tester.getSize(popover).width;
+    final Map<String, Color> expected = <String, Color>{
+      'a': AppColors.light.tagTint('#AABBCC'),
+      'b': AppColors.light.tagTint('#D98B83'),
+      'c': AppColors.light.tagTint(null),
+      'd': AppColors.light.tagTint('#A9B96C'),
+    };
+    for (final MapEntry<String, Color> entry in expected.entries) {
+      final Finder row = find.byKey(popoverItemKey(entry.key));
+      expect(row, findsOneWidget);
+      final Material material = tester.widget<Material>(row);
+      expect(
+        material.color,
+        entry.value,
+        reason: '${entry.key} 整行背景必须取任务标签低饱和色',
+      );
+      expect(
+        tester.getSize(row).width,
+        closeTo(popoverWidth, 2),
+        reason: '标签底色必须铺满整行，而不是只留窄条或 chip',
+      );
+    }
+  });
+
+  testWidgets('weekThreeLane_blockFillUsesTagTint_notOnlyAccent', (
+    WidgetTester tester,
+  ) async {
+    await pumpCalendarPage(
+      tester,
+      repository: FakeCalendarRepository(<CalendarTask>[
+        taskOn(day, 'tagged', '标签任务', 9, 0, 10, 0, tagColorHex: '#AABBCC'),
+      ]),
+      recorder: RecordingPageActions(),
+      size: const Size(390, 844),
+    );
+    await openWeek(tester, day);
+
+    final Finder block = find.byKey(CalendarKeys.weekSegment('tagged', day));
+    expect(block, findsOneWidget);
+    final DecoratedBox decorated = tester.widget<DecoratedBox>(
+      find.descendant(of: block, matching: find.byType(DecoratedBox)).first,
+    );
+    final BoxDecoration decoration = decorated.decoration as BoxDecoration;
+    expect(
+      decoration.color,
+      AppColors.light.tagTint('#AABBCC'),
+      reason: '整条任务背景取标签色，不只画窄色条或 chip',
+    );
+    expect(decoration.border, isNull);
+    expect(decoration.borderRadius, isNull);
+  });
+
   testWidgets('点击浮窗外关闭并回到周视图，不误进日视图', (WidgetTester tester) async {
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
         taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-        taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+        taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+        taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+        taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
       ]),
       recorder: RecordingPageActions(),
       size: const Size(390, 844),
@@ -305,7 +412,9 @@ void main() {
       navigatorKey: navigator,
       repository: FakeCalendarRepository(<CalendarTask>[
         taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-        taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+        taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+        taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+        taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
       ]),
     );
     await openWeek(tester, day);
@@ -461,7 +570,9 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('全天任务不参与 +n 计数：A/B 冲突仍为 +2', (WidgetTester tester) async {
+  testWidgets('weekThreeLane_allDay_doesNotIncreaseIntervalCount', (
+    WidgetTester tester,
+  ) async {
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
@@ -474,6 +585,8 @@ void main() {
         ),
         taskOn(day, 'a', '冲突 A', 9, 0, 10, 0),
         taskOn(day, 'b', '冲突 B', 9, 0, 10, 0),
+        taskOn(day, 'c', '冲突 C', 9, 0, 10, 0),
+        taskOn(day, 'd', '冲突 D', 9, 0, 10, 0),
       ]),
       recorder: RecordingPageActions(),
       size: const Size(390, 844),
@@ -484,13 +597,13 @@ void main() {
     final Finder marker = find.byKey(overlapKey(day, 540));
     expect(marker, findsOneWidget);
     expect(
-      find.descendant(of: marker, matching: find.text('+2')),
+      find.descendant(of: marker, matching: find.text('+4')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: marker, matching: find.text('+3')),
+      find.descendant(of: marker, matching: find.text('+5')),
       findsNothing,
-      reason: '完整全天任务只进顶部全天区，不能计入下方冲突',
+      reason: '完整全天任务只进顶部全天区，不能计入下方 +n',
     );
   });
 
@@ -539,7 +652,7 @@ void main() {
     expect(tester.widget<Text>(allDayTitle).style!.fontSize, 12);
   });
 
-  testWidgets('overlapBlock_narrowScale_showsColorTabs', (
+  testWidgets('weekThreeLane_eightTasks_showPlus8_withEightColorTabs', (
     WidgetTester tester,
   ) async {
     await pumpCalendarPage(
@@ -548,6 +661,11 @@ void main() {
         taskOn(day, 'a', '甲任务', 9, 0, 10, 0, tagColorHex: '#FF0000'),
         taskOn(day, 'b', '乙任务', 9, 0, 10, 0, tagColorHex: '#00FF00'),
         taskOn(day, 'c', '丙任务', 9, 0, 10, 0, tagColorHex: '#0000FF'),
+        taskOn(day, 'd', '丁任务', 9, 0, 10, 0, tagColorHex: '#FFFF00'),
+        taskOn(day, 'e', '戊任务', 9, 0, 10, 0, tagColorHex: '#FF00FF'),
+        taskOn(day, 'f', '己任务', 9, 0, 10, 0, tagColorHex: '#00FFFF'),
+        taskOn(day, 'g', '庚任务', 9, 0, 10, 0, tagColorHex: '#888888'),
+        taskOn(day, 'h', '辛任务', 9, 0, 10, 0, tagColorHex: '#333333'),
       ]),
       recorder: RecordingPageActions(),
       size: const Size(360, 800),
@@ -558,24 +676,27 @@ void main() {
     final Finder marker = find.byKey(overlapKey(day, 540));
     expect(marker, findsOneWidget);
     expect(
-      find.descendant(of: marker, matching: find.text('+3')),
+      find.descendant(of: marker, matching: find.text('+8')),
       findsOneWidget,
     );
-    final List<Color> tabs = tester
-        .widgetList<ColoredBox>(
-          find.descendant(of: marker, matching: find.byType(ColoredBox)),
-        )
-        .map((ColoredBox box) => box.color)
-        .toList();
     expect(
-      tabs,
-      containsAll(<Color>[
-        const Color(0xFFFF0000),
-        const Color(0xFF00FF00),
-        const Color(0xFF0000FF),
-      ]),
+      find.descendant(of: marker, matching: find.text('+6')),
+      findsNothing,
     );
-    expect(tabs, hasLength(3));
+    final Finder tabs = find.byKey(CalendarKeys.weekOverlapTabs(day, 540));
+    expect(tabs, findsOneWidget);
+    expect(
+      find.descendant(of: tabs, matching: find.byType(ColoredBox)),
+      findsNWidgets(8),
+    );
+    expect(
+      find.byKey(CalendarKeys.weekOverlapTab('a', day, 540)),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(CalendarKeys.weekOverlapTab('h', day, 540)),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -586,7 +707,9 @@ void main() {
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
         taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-        taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+        taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+        taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+        taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
       ]),
       recorder: RecordingPageActions(),
       size: const Size(360, 800),
@@ -603,8 +726,9 @@ void main() {
     expect(rect.top, greaterThanOrEqualTo(0));
     expect(rect.right, lessThanOrEqualTo(360 + 0.5));
     expect(rect.bottom, lessThanOrEqualTo(800 + 0.5));
-    expect(find.byKey(popoverItemKey('a')), findsOneWidget);
-    expect(find.byKey(popoverItemKey('b')), findsOneWidget);
+    for (final String id in <String>['a', 'b', 'c', 'd']) {
+      expect(find.byKey(popoverItemKey(id)), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
   });
 
@@ -637,8 +761,48 @@ void main() {
           ),
           taskOn(
             day,
+            'b2',
+            '冲突 B2',
+            10,
+            0,
+            11,
+            0,
+            createdAt: DateTime.utc(2026, 9, 2),
+          ),
+          taskOn(
+            day,
+            'b3',
+            '冲突 B3',
+            10,
+            0,
+            11,
+            0,
+            createdAt: DateTime.utc(2026, 9, 2),
+          ),
+          taskOn(
+            day,
             'c',
             '冲突 C',
+            12,
+            0,
+            13,
+            0,
+            createdAt: DateTime.utc(2026, 9, 1),
+          ),
+          taskOn(
+            day,
+            'c2',
+            '冲突 C2',
+            12,
+            0,
+            13,
+            0,
+            createdAt: DateTime.utc(2026, 9, 1),
+          ),
+          taskOn(
+            day,
+            'c3',
+            '冲突 C3',
             12,
             0,
             13,
@@ -719,6 +883,8 @@ void main() {
       repository: FakeCalendarRepository(<CalendarTask>[
         taskOn(day, 'a', '冲突 A', 10, 0, 11, 0),
         taskOn(day, 'b', '冲突 B', 10, 0, 11, 0),
+        taskOn(day, 'c', '冲突 C', 10, 0, 11, 0),
+        taskOn(day, 'e', '冲突 E', 10, 0, 11, 0),
         taskOn(day, 'd', '段外 D', 12, 0, 13, 0),
       ]),
       recorder: RecordingPageActions(),
@@ -728,8 +894,9 @@ void main() {
     await tester.tap(find.byKey(overlapKey(day, 600)));
     await settle(tester);
 
-    expect(find.byKey(popoverItemKey('a')), findsOneWidget);
-    expect(find.byKey(popoverItemKey('b')), findsOneWidget);
+    for (final String id in <String>['a', 'b', 'c', 'e']) {
+      expect(find.byKey(popoverItemKey(id)), findsOneWidget);
+    }
     expect(find.byKey(popoverItemKey('d')), findsNothing);
     expect(
       find.descendant(of: find.byKey(popoverKey), matching: find.text('段外 D')),
@@ -745,7 +912,9 @@ void main() {
       tester,
       repository: FakeCalendarRepository(<CalendarTask>[
         taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-        taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+        taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+        taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+        taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
       ]),
       recorder: recorder,
       size: const Size(390, 844),
@@ -758,7 +927,7 @@ void main() {
     );
     expect(
       tester.getSemantics(find.byKey(overlapKey(day, 600))).label,
-      contains('2 条任务'),
+      contains('4 条任务'),
     );
 
     await tester.tap(find.byKey(overlapKey(day, 600)));
@@ -766,13 +935,20 @@ void main() {
     final Finder close = find.byKey(CalendarKeys.weekOverlapPopoverClose);
     expect(close, findsOneWidget);
     expect(tester.widget<IconButton>(close).autofocus, isTrue);
-    for (final String id in <String>['a', 'b']) {
+    for (final MapEntry<String, (String, String)> entry
+        in <String, (String, String)>{
+          'a': ('长任务 A', '09:00'),
+          'b': ('任务 B', '10:00'),
+          'c': ('任务 C', '10:00'),
+          'd': ('任务 D', '10:00'),
+        }.entries) {
+      final String id = entry.key;
       final Finder item = find.byKey(popoverItemKey(id));
       expect(item, findsOneWidget);
       expect(tester.getSize(item).height, greaterThanOrEqualTo(48));
       final SemanticsNode semantics = tester.getSemantics(item);
-      expect(semantics.label, contains(id == 'a' ? '长任务 A' : '被覆盖 B'));
-      expect(semantics.label, contains(id == 'a' ? '09:00' : '10:00'));
+      expect(semantics.label, contains(entry.value.$1));
+      expect(semantics.label, contains(entry.value.$2));
       expect(
         semantics.getSemanticsData().hasAction(SemanticsAction.tap),
         isTrue,
@@ -804,7 +980,9 @@ void main() {
             tagColorHex: '#AABBCC',
             tagName: ' 研发 ',
           ),
-          taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+          taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+          taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+          taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
         ]),
         recorder: RecordingPageActions(),
         size: const Size(390, 844),
@@ -1009,7 +1187,9 @@ void main() {
             navigatorKey: navigator,
             repository: FakeCalendarRepository(<CalendarTask>[
               taskOn(day, 'a', '长任务 A', 9, 0, 14, 0),
-              taskOn(day, 'b', '被覆盖 B', 10, 0, 11, 0),
+              taskOn(day, 'b', '任务 B', 10, 0, 11, 0),
+              taskOn(day, 'c', '任务 C', 10, 0, 11, 0),
+              taskOn(day, 'd', '任务 D', 10, 0, 11, 0),
             ]),
           ),
         ),

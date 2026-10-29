@@ -81,6 +81,31 @@ void main() {
     );
   });
 
+  testWidgets('候选任务行整行标签底色 png', (tester) async {
+    final GlobalKey captureKey = await pumpPersonalTopVisual(
+      tester,
+      config: const PersonalTopVisualConfig(
+        size: Size(390, 844),
+        dark: false,
+        textScale: 1.0,
+      ),
+    );
+    await enterEditMode(tester);
+    await openPicker(tester);
+
+    final PaperCard candidate = tester.widget<PaperCard>(
+      find.byKey(
+        const Key('personal-top-tasks-candidate-item-visual-t1'),
+      ),
+    );
+    expect(candidate.color, AppColors.light.tagTint('#7299C4'));
+    await capturePersonalTopPng(
+      tester,
+      captureKey,
+      'personal_top_candidates_390x844_light.png',
+    );
+  });
+
   testWidgets('360×800 深色、1.3 倍字号：标题主行与状态次级行', (tester) async {
     final GlobalKey captureKey = await pumpPersonalTopVisual(
       tester,

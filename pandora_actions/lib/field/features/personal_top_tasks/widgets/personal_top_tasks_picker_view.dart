@@ -70,6 +70,7 @@ class _CandidateRow extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     return PaperCard(
       key: ValueKey<String>('personal-top-tasks-candidate-item-${task.taskId}'),
+      color: AppTheme.colors(context).tagTint(task.tagColorHex),
       // 选中用「重点轮廓」这种形状差异标记，不靠颜色单独表意；
       // 复选框本身的勾形与上方的已选计数同样是非颜色线索。
       emphasized: selected,
