@@ -44,6 +44,47 @@ Map<String, Object?> userJson(int id, String name, String position) =>
     };
 
 void main() {
+  for (final accept in [true, false]) {
+    test('关闭申请通过生成 DTO 解码并审核：$accept', () async {
+      final harness = FieldApiTestHarness((request) async {
+        if (request.url.path == '/api/tasks/55') {
+          return jsonResponse(taskJson(status: 'TO_BE_CLOSED', assignees: []));
+        }
+        if (request.url.path == '/api/tasks/55/review') {
+          expect(
+            jsonDecode(request.body)['decision'],
+            accept ? 'ACCEPT' : 'REJECT',
+          );
+          return jsonResponse(
+            taskJson(status: accept ? 'CLOSED' : 'IN_PROGRESS', assignees: []),
+          );
+        }
+        if (request.url.path == '/api/users/7') {
+          return jsonResponse(userJson(7, '创建者', '员工'));
+        }
+        if (request.url.path == '/api/users/42') {
+          return jsonResponse(userJson(42, '上级', '部门老总'));
+        }
+        return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final repository = TaskDetailApiRepository(api);
+      final pending = await repository.loadTask('55');
+      expect(pending.status.label, '待关闭');
+      expect(pending.completedAt, isNull);
+      expect(pending.availableActions, {
+        TaskDetailAction.accept,
+        TaskDetailAction.reject,
+      });
+      final result = accept
+          ? await repository.acceptTask('55')
+          : await repository.rejectTask('55');
+      expect(result.status.label, accept ? '已关闭' : '进行中');
+      expect(result.completedAt != null, accept);
+    });
+  }
+
   test('任务详情从生成 DTO 解码用户姓名、职位资格并调用审核', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,

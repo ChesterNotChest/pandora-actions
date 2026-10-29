@@ -243,11 +243,11 @@ class TaskDetailController extends ChangeNotifier {
     notAllowedMessage: '只有严格高于创建者职位的上级可以审核该任务。',
   );
 
-  /// 终止（标记完成）：进行中任务由创建者执行。
+  /// 申请关闭：进行中任务由创建者执行，上级审核后才完成。
   Future<bool> terminate() => _perform(
     TaskDetailAction.terminate,
     () => _repository.terminateTask(taskId),
-    notAllowedMessage: '只有任务创建者可以终止进行中的任务。',
+    notAllowedMessage: '只有任务创建者可以申请关闭进行中的任务。',
   );
 
   /// 逻辑删除：从任务读取中移除，记录仍在服务端保留。

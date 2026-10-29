@@ -1,0 +1,87 @@
+package com.pandora.server.tests;
+
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.ApiException;
+import com.pandora.server.services.ErrorCode;
+import org.junit.jupiter.api.Test;
+import java.util.List;
+import static com.pandora.server.tests.TaskFixture.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TaskCloseReviewTest {
+    private final TaskFixture fixture = new TaskFixture();
+
+    private long executingTask() {
+        long id = fixture.service.create(员工, createRequest("关闭申请", at(1), at(5))).task().id();
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+        fixture.service.replaceAssignees(员工, id, List.of(队长));
+        return id;
+    }
+
+    @Test void approvalClosesOnlyAfterReviewAndPreservesRelations() {
+        long id = executingTask();
+        var pending = fixture.service.terminate(员工, id);
+        assertEquals(TaskStatus.TO_BE_CLOSED, pending.status());
+        assertNull(pending.completedTime());
+        assertEquals(0, fixture.service.completionRate(null).completed());
+        assertEquals(1, fixture.service.completionRate(null).executable());
+        var closed = fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+        assertEquals(TaskStatus.CLOSED, closed.status());
+        assertNotNull(closed.completedTime());
+        assertEquals(pending.assigneeIds(), closed.assigneeIds());
+        assertEquals(1, fixture.service.completionRate(null).completed());
+        conflict(() -> fixture.service.review(队长, id, ReviewDecision.REJECT));
+        assertEquals(closed, fixture.service.detail(队长, id));
+    }
+
+    @Test void rejectionRestoresExecutionAndAllowsAnotherRequest() {
+        long id = executingTask();
+        var before = fixture.service.detail(员工, id);
+        fixture.service.terminate(员工, id);
+        var rejected = fixture.service.review(队长, id, ReviewDecision.REJECT);
+        assertEquals(before, fixture.service.detail(员工, id));
+        assertNull(rejected.completedTime());
+        assertEquals(0, fixture.service.completionRate(null).completed());
+        assertEquals(1, fixture.service.completionRate(null).executable());
+        assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.terminate(员工, id).status());
+    }
+
+    @Test void pendingClosureRejectsMutationDeletionAndDuplicateRequest() {
+        long id = executingTask();
+        var pending = fixture.service.terminate(员工, id);
+        conflict(() -> fixture.service.terminate(员工, id));
+        conflict(() -> fixture.service.edit(员工, id, editRequest("改审批内容", at(2), at(6))));
+        conflict(() -> fixture.service.resubmit(员工, id, editRequest("重提", at(2), at(6))));
+        conflict(() -> fixture.service.replaceAssignees(员工, id, List.of()));
+        conflict(() -> fixture.service.disable(员工, id));
+        assertEquals(pending, fixture.service.detail(员工, id));
+        assertFalse(fixture.repository.findByIdAndDisabledFalse(id).orElseThrow().isDisabled());
+        assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.list(
+                员工, List.of(TaskStatus.TO_BE_CLOSED), 0, 20).items().get(0).status());
+    }
+
+    @Test void closureRequiresCreatorAndIndependentStrictSuperior() {
+        long id = executingTask();
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.terminate(队长, id)).getCode());
+        fixture.service.terminate(员工, id);
+        for (var decision : ReviewDecision.values()) {
+            assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                    () -> fixture.service.review(员工, id, decision)).getCode());
+        }
+        assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.detail(员工, id).status());
+    }
+
+    @Test void highestRoleDoesNotBypassReview() {
+        long id = fixture.service.create(管理员, createRequest("最高职位", at(1), at(5))).task().id();
+        assertEquals(TaskStatus.TO_BE_CLOSED, fixture.service.terminate(管理员, id).status());
+        assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
+                () -> fixture.service.review(创始人, id, ReviewDecision.ACCEPT)).getCode());
+        assertNull(fixture.service.detail(管理员, id).completedTime());
+    }
+
+    private void conflict(Runnable action) {
+        assertEquals(ErrorCode.STATE_CONFLICT, assertThrows(ApiException.class, action::run).getCode());
+    }
+}

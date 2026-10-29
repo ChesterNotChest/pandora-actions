@@ -111,6 +111,7 @@ class TaskTargetOverviewMysqlTest {
         long closed = create(employee.id(), "已关闭-" + employee.id(), List.of(employee.id()));
         tasks.review(head.id(), closed, TaskReviewRequest.ReviewDecision.ACCEPT);
         tasks.terminate(employee.id(), closed);
+        tasks.review(head.id(), closed, TaskReviewRequest.ReviewDecision.ACCEPT);
 
         long inProgress = create(employee.id(), "进行中-" + employee.id(), List.of(employee.id()));
         tasks.review(head.id(), inProgress, TaskReviewRequest.ReviewDecision.ACCEPT);

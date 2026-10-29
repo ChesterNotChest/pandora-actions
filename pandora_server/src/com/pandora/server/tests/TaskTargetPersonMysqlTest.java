@@ -106,6 +106,7 @@ class TaskTargetPersonMysqlTest {
         long closed = create(employee.id(), "将关闭-" + employee.id(), List.of(employee.id()));
         tasks.review(head.id(), closed, TaskReviewRequest.ReviewDecision.ACCEPT);
         tasks.terminate(employee.id(), closed);
+        tasks.review(head.id(), closed, TaskReviewRequest.ReviewDecision.ACCEPT);
         create(employee.id(), "无关联-" + employee.id(), List.of());
 
         PageResult<TaskSummaryResponse> first = list(head.id(), employee.id(),

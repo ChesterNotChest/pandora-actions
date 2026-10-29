@@ -105,21 +105,23 @@ class _TaskCard extends StatelessWidget {
 
 /// 本月截止任务的状态计数栅格。
 ///
-/// 窄屏固定按 2×2 等宽单元排列，可用宽度足够时改为单行 4 列；不再让
+/// 窄屏按两列等宽单元排列，末行不足时留空；宽屏显示所有状态单行排列。不再让
 /// [Wrap] 依内容宽度自然折行，避免出现 3+1 的孤立行。
 class _StatusGrid extends StatelessWidget {
   const _StatusGrid({required this.stats});
 
   final AiTaskMonthStats stats;
 
-  /// 卡片内可用宽度达到此值时，四个状态改为一列排开。
+  /// 卡片内可用宽度达到此值时，所有状态改为一行排开。
   static const double _fourColumnMinWidth = 600;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final int columns = constraints.maxWidth >= _fourColumnMinWidth ? 4 : 2;
+        final int columns = constraints.maxWidth >= _fourColumnMinWidth
+            ? TaskStatus.values.length
+            : 2;
         final int rowCount = (TaskStatus.values.length / columns).ceil();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,7 +133,11 @@ class _StatusGrid extends StatelessWidget {
                 children: <Widget>[
                   for (int column = 0; column < columns; column++) ...<Widget>[
                     if (column > 0) const SizedBox(width: AppSpace.md),
-                    Expanded(child: _cell(row * columns + column)),
+                    Expanded(
+                      child: row * columns + column < TaskStatus.values.length
+                          ? _cell(row * columns + column)
+                          : const SizedBox.shrink(),
+                    ),
                   ],
                 ],
               ),

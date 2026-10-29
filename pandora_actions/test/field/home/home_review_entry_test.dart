@@ -48,7 +48,10 @@ void main() {
     final http.Request probe = backend.probeRequests.last;
     expect(probe.method, 'GET');
     expect(probe.url.path, '/api/tasks');
-    expect(probe.url.queryParametersAll['status'], <String>['PENDING_REVIEW']);
+    expect(probe.url.queryParametersAll['status'], <String>[
+      'PENDING_REVIEW',
+      'TO_BE_CLOSED',
+    ]);
     expect(probe.url.queryParameters['page'], '0');
     expect(probe.url.queryParameters['size'], '1');
     expect(probe.url.queryParameters.keys.toSet(), <String>{
@@ -74,7 +77,10 @@ void main() {
 
     expect(find.byType(TaskOverviewPage), findsOneWidget);
     final http.Request list = backend.listRequests.last;
-    expect(list.url.queryParametersAll['status'], <String>['PENDING_REVIEW']);
+    expect(list.url.queryParametersAll['status'], <String>[
+      'PENDING_REVIEW',
+      'TO_BE_CLOSED',
+    ]);
     expect(list.url.queryParameters['page'], '0');
     expect(list.url.queryParameters.keys.toSet(), <String>{
       'status',
@@ -85,7 +91,8 @@ void main() {
     expect(list.url.queryParameters['associatedOnly'], 'false');
     expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
     for (final TaskStatus other in TaskStatus.values.where(
-      (TaskStatus status) => status != TaskStatus.pendingReview,
+      (TaskStatus status) =>
+          status != TaskStatus.pendingReview && status != TaskStatus.toBeClosed,
     )) {
       expect(_statusSelected(tester, other), isFalse, reason: other.name);
     }
@@ -379,7 +386,10 @@ void main() {
     await tester.tap(find.text('重试'));
     await _pumpUntil(tester, () => retryBackend.listCalls >= 2);
     final http.Request retry = retryBackend.listRequests.last;
-    expect(retry.url.queryParametersAll['status'], <String>['PENDING_REVIEW']);
+    expect(retry.url.queryParametersAll['status'], <String>[
+      'PENDING_REVIEW',
+      'TO_BE_CLOSED',
+    ]);
     expect(_statusSelected(tester, TaskStatus.pendingReview), isTrue);
   });
 }

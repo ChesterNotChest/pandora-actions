@@ -156,6 +156,33 @@ class TaskClosedLifecycleSqliteTest {
         assertNull(relation.getDisplayOrder());
     }
 
+    @Test
+    void closureApprovalAndRejectionPersistAcrossTransactions() {
+        long taskId = service.create(EMPLOYEE, TaskFixture.createRequest(
+                "关闭事务", TaskFixture.at(1), TaskFixture.at(5))).task().id();
+        service.review(TEAM_LEAD, taskId, ReviewDecision.ACCEPT);
+        service.replaceAssignees(EMPLOYEE, taskId, List.of(TEAM_LEAD));
+        var pending = service.terminate(EMPLOYEE, taskId);
+        assertEquals(TaskStatus.TO_BE_CLOSED, service.detail(EMPLOYEE, taskId).status());
+        assertNull(pending.completedTime());
+        assertCode(ErrorCode.STATE_CONFLICT, () -> service.edit(EMPLOYEE, taskId,
+                TaskFixture.editRequest("不允许", TaskFixture.at(2), TaskFixture.at(6))));
+        assertCode(ErrorCode.STATE_CONFLICT, () -> service.replaceAssignees(EMPLOYEE, taskId, List.of()));
+        assertCode(ErrorCode.STATE_CONFLICT, () -> service.disable(EMPLOYEE, taskId));
+        assertEquals(pending, service.detail(EMPLOYEE, taskId));
+        service.review(TEAM_LEAD, taskId, ReviewDecision.REJECT);
+        assertEquals(TaskStatus.IN_PROGRESS, service.detail(EMPLOYEE, taskId).status());
+        assertNull(service.detail(EMPLOYEE, taskId).completedTime());
+        service.terminate(EMPLOYEE, taskId);
+        service.review(TEAM_LEAD, taskId, ReviewDecision.ACCEPT);
+        var closed = service.detail(EMPLOYEE, taskId);
+        assertEquals(TaskStatus.CLOSED, closed.status());
+        org.junit.jupiter.api.Assertions.assertNotNull(closed.completedTime());
+        assertEquals(List.of(TEAM_LEAD), relationUserIds(taskId));
+        assertCode(ErrorCode.STATE_CONFLICT, () -> service.review(TEAM_LEAD, taskId, ReviewDecision.REJECT));
+        assertEquals(closed, service.detail(EMPLOYEE, taskId));
+    }
+
     private long seedClosedTask() {
         long[] id = new long[1];
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {

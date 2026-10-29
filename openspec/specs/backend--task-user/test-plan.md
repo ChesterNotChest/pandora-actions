@@ -62,3 +62,10 @@
 - 命令与环境：`pandora_server` 下 `.\mvnw.cmd -q -Dtest=TaskUserForeignKeyMigrationMysqlTest test`、`.\mvnw.cmd -q -Dtest=TaskMergeCompositionMysqlTest test`、`.\mvnw.cmd -q -DskipTests compile`；本机 Docker `mysql:8.4`（8.4.10）随机回环端口，隔离 schema `pandora_test_case_migration` 与 `pandora_test`，未连接开发库、CI 或远端。
 - 结果：新增迁移测试 3 项通过（实现前同一测试 3 项失败，确认 V26 缺口）；`TaskMergeCompositionMysqlTest` 5 项通过；主源码编译成功。
 - 限制或尚未运行项：本台账只证明「关联端不存在」在数据库外键层的增量，其余 46 个场景均未逐条复核；未运行全量后端套件、前端或远端 MySQL 验收。
+
+## 2026-10-29 关闭审批补充验证
+
+- 关闭申请进入 TO_BE_CLOSED，不记录完成时间；上级通过进入 CLOSED，驳回恢复 IN_PROGRESS。
+- 待关闭不可编辑、替换关联人、修改标签、逻辑删除或重复申请；内容、关联和完成率口径保持一致。
+- 首页审核提醒与总表筛选包含待关闭，前端 API 能解析新状态；统计网格支持五状态。
+- 证据与运行限制见 `openspec/changes/add-task-close-review/verification.md`；MySQL 迁移与并发用例须在可用测试库执行，不以本地 SQLite 代替。

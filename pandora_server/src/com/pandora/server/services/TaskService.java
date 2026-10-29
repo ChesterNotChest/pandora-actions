@@ -366,20 +366,23 @@ public class TaskService {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_REVIEW, taskId,
                 AuditDetails.empty());
         try {
-            Task task = requireTask(taskId);
+            Task task = requireTaskForUpdate(taskId);
             if (!permission.canReview(actorId, task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
-            if (task.getStatus() != TaskStatus.PENDING_REVIEW) {
-                throw ApiException.stateConflict("只有待审核的任务可以被审核");
+            if (task.getStatus() != TaskStatus.PENDING_REVIEW
+                    && task.getStatus() != TaskStatus.TO_BE_CLOSED) {
+                throw ApiException.stateConflict("只有待审核或待关闭的任务可以被审核");
             }
 
-            TaskStatus target = decision == ReviewDecision.ACCEPT
-                    ? TaskStatus.IN_PROGRESS
-                    : TaskStatus.REJECTED;
-            // 完成时间传 null：驳回不是完成，写它就等于把驳回算进完成率的分子。
+            TaskStatus current = task.getStatus();
+            boolean closing = current == TaskStatus.TO_BE_CLOSED;
+            TaskStatus target = closing
+                    ? (decision == ReviewDecision.ACCEPT ? TaskStatus.CLOSED : TaskStatus.IN_PROGRESS)
+                    : (decision == ReviewDecision.ACCEPT ? TaskStatus.IN_PROGRESS : TaskStatus.REJECTED);
+            // 仅关闭审批通过记录完成时间；其他审核结果均不是完成。
             int updated = repository.updateStatusIfCurrent(
-                    taskId, TaskStatus.PENDING_REVIEW, target, null);
+                    taskId, current, target, target == TaskStatus.CLOSED ? time.now() : null);
             if (updated == 0) {
                 throw ApiException.stateConflict("任务已被其他审核人处理，未覆盖已完成的决定");
             }
@@ -398,7 +401,7 @@ public class TaskService {
      * <p>已关闭任务是生命周期终点，但仍可逻辑删除；终态约束只禁止内容、关联与
      * 状态被改写，不扩大成禁止删除。
      *
-     * <p><b>状态门槛</b>：待审核与已驳回仍在审核流转中，删除会绕开审核链路，
+     * <p><b>状态门槛</b>：待审核、已驳回与待关闭仍在审核流转中，删除会绕开审核链路，
      * 因此一律拒绝并给出状态冲突。先判权再判状态，避免无权用户借错误码探测任务。
      */
     @Transactional
@@ -411,8 +414,9 @@ public class TaskService {
                 throw ApiException.forbidden();
             }
             if (task.getStatus() == TaskStatus.PENDING_REVIEW
-                    || task.getStatus() == TaskStatus.REJECTED) {
-                throw ApiException.stateConflict("待审核与已驳回的任务不能删除");
+                    || task.getStatus() == TaskStatus.REJECTED
+                    || task.getStatus() == TaskStatus.TO_BE_CLOSED) {
+                throw ApiException.stateConflict("待审核、已驳回与待关闭的任务不能删除");
             }
             task.disable();
             repository.save(task);
@@ -449,10 +453,10 @@ public class TaskService {
             if (!permission.canEdit(actorId, task.getId(), task.getCreatorId())) {
                 throw ApiException.forbidden();
             }
-            if (task.getStatus() == TaskStatus.CLOSED) {
+            if (task.getStatus() == TaskStatus.CLOSED || task.getStatus() == TaskStatus.TO_BE_CLOSED) {
                 // 已关闭是生命周期终点：内容、关联与状态都不能再被改写。
                 // 逻辑删除走独立入口，不受这条编辑限制。
-                throw ApiException.stateConflict("已关闭的任务不可再修改");
+                throw ApiException.stateConflict("已关闭或待关闭的任务不可再修改");
             }
             Instant startTime = apiInstant(request.startTime(), "startTime");
             Instant endTime = apiInstant(request.endTime(), "endTime");
@@ -554,7 +558,7 @@ public class TaskService {
     // ── 终止 ─────────────────────────────────────────────────────
 
     /**
-     * 创建者终止进行中的任务，转为已关闭并记录完成时间。
+     * 创建者申请关闭进行中的任务，进入待关闭；上级通过后才记录完成时间。
      *
      * <p>只认创建者，管理员也不能替他人终止 —— 规格把「非创建者终止进行中任务」
      * 明确列为无权限。待审核、已驳回、已关闭都不经此路径进入完成状态。
@@ -562,21 +566,21 @@ public class TaskService {
     @Transactional
     public TaskDetailResponse terminate(long actorId, long taskId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId,
-                AuditDetails.of("status", "CLOSED"));
+                AuditDetails.of("status", "TO_BE_CLOSED"));
         try {
-            Task task = requireTask(taskId);
+            Task task = requireTaskForUpdate(taskId);
             requireCreator(actorId, task);
             if (task.getStatus() != TaskStatus.IN_PROGRESS) {
-                throw ApiException.stateConflict("只有进行中的任务可以被终止");
+                throw ApiException.stateConflict("只有进行中的任务可以申请关闭");
             }
 
             int updated = repository.updateStatusIfCurrent(
-                    taskId, TaskStatus.IN_PROGRESS, TaskStatus.CLOSED, time.now());
+                    taskId, TaskStatus.IN_PROGRESS, TaskStatus.TO_BE_CLOSED, null);
             if (updated == 0) {
-                throw ApiException.stateConflict("任务状态已变化，终止未生效");
+                throw ApiException.stateConflict("任务状态已变化，关闭申请未生效");
             }
             audit.record(actorId, AuditAction.TASK_TERMINATE, taskId,
-                    AuditDetails.of("status", "CLOSED"));
+                    AuditDetails.of("status", "TO_BE_CLOSED"));
             return detail(actorId, taskId);
         } catch (RuntimeException ex) {
             audit.failure(failure, ex);

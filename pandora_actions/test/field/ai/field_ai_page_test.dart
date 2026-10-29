@@ -445,9 +445,7 @@ void main() {
               '${surface.width.toInt()}x${surface.height.toInt()} '
               '${brightness == Brightness.dark ? '暗' : '亮'} '
               '${textScale.toStringAsFixed(1)}x';
-          testWidgets('$label：2×2 等宽排列，无 3+1 孤行、不截断', (
-            WidgetTester tester,
-          ) async {
+          testWidgets('$label：两列等宽排列，末行留空且不截断', (WidgetTester tester) async {
             await _pumpPage(
               tester,
               repository: StubAiAnalysisRepository.returning(
@@ -471,6 +469,7 @@ void main() {
         TaskStatus.rejected: 64,
         TaskStatus.ongoing: 256,
         TaskStatus.closed: 1024,
+        TaskStatus.toBeClosed: 3,
       };
       await _pumpPage(
         tester,
@@ -486,7 +485,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('可用宽度足够时改为单行 4 列', (WidgetTester tester) async {
+    testWidgets('可用宽度足够时五状态单行排列', (WidgetTester tester) async {
       await _pumpPage(
         tester,
         repository: StubAiAnalysisRepository.returning(
@@ -496,7 +495,11 @@ void main() {
         textScale: 1.3,
       );
 
-      _expectStatusGrid(tester, columns: 4, counts: counts);
+      _expectStatusGrid(
+        tester,
+        columns: TaskStatus.values.length,
+        counts: counts,
+      );
       expect(tester.takeException(), isNull);
     });
   });

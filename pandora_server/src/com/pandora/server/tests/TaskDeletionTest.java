@@ -76,7 +76,8 @@ class TaskDeletionTest {
     @DisplayName("已关闭任务仍可逻辑删除，终态不扩大成禁止删除")
     void closedTaskCanStillBeLogicallyDeleted() {
         long id = fixture.service.create(管理员, createRequest("已关闭待删除", at(1), at(5))).task().id();
-        fixture.service.terminate(管理员, id);
+        fixture.repository.updateStatusIfCurrent(id, TaskStatus.IN_PROGRESS, TaskStatus.CLOSED,
+                at(5).toInstant(java.time.ZoneOffset.ofHours(8)));
         var stored = fixture.repository.findByIdAndDisabledFalse(id).orElseThrow();
         assertEquals(TaskStatus.CLOSED, stored.getStatus());
 

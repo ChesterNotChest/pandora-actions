@@ -191,7 +191,9 @@ enum TaskDetailResponseStatus {
   @JsonValue('IN_PROGRESS')
   inProgress('IN_PROGRESS'),
   @JsonValue('CLOSED')
-  closed('CLOSED');
+  closed('CLOSED'),
+  @JsonValue('TO_BE_CLOSED')
+  toBeClosed('TO_BE_CLOSED');
 
   final String? value;
 
@@ -237,7 +239,9 @@ enum TaskSummaryResponseStatus {
   @JsonValue('IN_PROGRESS')
   inProgress('IN_PROGRESS'),
   @JsonValue('CLOSED')
-  closed('CLOSED');
+  closed('CLOSED'),
+  @JsonValue('TO_BE_CLOSED')
+  toBeClosed('TO_BE_CLOSED');
 
   final String? value;
 
