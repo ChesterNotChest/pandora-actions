@@ -26,7 +26,7 @@
 - git diff --check：通过。
 
 ## 尚未验证及待决策
-- 本机无可用 MySQL 测试服务，Docker daemon 未运行。V37 迁移、MySQL 并发审核及相关 MySQL 回归尚未执行；SQLite 不能代替这些验证。
+- 初次本地验证时无可用 MySQL 测试服务，V37 与并发用例当时未执行；后续已由 CI 真实 MySQL 补齐，证据见下节。
 - 扩大后端测试时，旧 TaskMergeCompositionMysqlTest 因连接被拒而失败；最终本地验证明确排除 MySQL 测试，不将环境失败计为业务通过。
 - 严格上级规则使管理员/创始人创建的任务可能没有审核人。本次不自审、不自动通过；详见 QUESTIONS.md task-close-review-1。
 - 原有进行中/已关闭逻辑删除合同保持，本次只新增关闭审批状态机，不更改月视图。
@@ -36,3 +36,13 @@
 - evidence/pending-creator.png：待关闭创建者界面，无修改、删除或重复申请入口。
 - evidence/pending-reviewer.png：待关闭上级审核界面。
 - evidence/approved-closed.png：审核通过后的已关闭界面。
+
+## PR #47 CI 修复（2026-10-29）
+
+- 原检查：[Regression 40833538673](https://github.com/ChesterNotChest/pandora-actions/actions/runs/40833538673)。前端 2745 项通过、1 项失败；质量门禁因 frontend 失败连带失败。
+- 唯一失败为 `paper_components_test.dart` 中 TaskStatusChip 测试：夹具硬编码原四态，断言却遍历新增后的全部五态，因此找不到“待关闭”。生产组件并未缺少新状态。
+- 修复为按 TaskStatus.values 生成全部状态标签，控件数量及装饰断言也覆盖全部状态，不删除、跳过或弱化名称、底色及圆角断言；更新五态测试名称。不修改 CI 门禁或工作流。
+- 本地先复现相同失败，修复后公共组件文件 35 项测试通过，flutter analyze 无问题。
+- 同轮远端 backend 成功：964 项，0 失败，0 错误，1 跳过；日志确认测试 schema 成功升级 v37，TaskContractMysqlTest 两项均通过且未跳过，包含关闭申请的并发审核用例。contract、specs、pr-format 同轮成功。
+- 首次本地全量覆盖率运行中全部 2746 个测试用例通过，但收集 profile 测试覆盖率时出现 `getSourceReport: (112) Service has disappeared`，故该次覆盖率运行不计为成功；本地 Flutter 为 3.47.4，CI 使用 3.47.5。全量测试另行独立复跑，远端仍保持原覆盖率门禁。
+- 修复后独立全量 `flutter test --no-pub`：2746 项全部通过；公共组件 `--coverage`：35 项通过且覆盖率收集成功。静态检查、65 项 OpenSpec 严格校验、git diff --check 均通过。

@@ -214,16 +214,14 @@ void main() {
     });
   });
 
-  group('TaskStatusChip：四状态 + 完整状态名称', () {
-    testWidgets('四种状态都显示完整名称，底色为低饱和半透明合成色', (tester) async {
+  group('TaskStatusChip：五状态 + 完整状态名称', () {
+    testWidgets('所有状态含待关闭都显示完整名称，底色为低饱和半透明合成色', (tester) async {
       await pumpPaper(
         tester,
-        const Column(
+        Column(
           children: <Widget>[
-            TaskStatusChip(status: TaskStatus.pendingReview),
-            TaskStatusChip(status: TaskStatus.rejected),
-            TaskStatusChip(status: TaskStatus.ongoing),
-            TaskStatusChip(status: TaskStatus.closed),
+            for (final status in TaskStatus.values)
+              TaskStatusChip(status: status),
           ],
         ),
       );
@@ -235,8 +233,8 @@ void main() {
       final List<Container> chips = tester
           .widgetList<Container>(find.byType(Container))
           .toList();
-      expect(chips.length, 4);
-      for (int i = 0; i < 4; i++) {
+      expect(chips.length, TaskStatus.values.length);
+      for (int i = 0; i < TaskStatus.values.length; i++) {
         final BoxDecoration decoration = chips[i].decoration! as BoxDecoration;
         expect(
           decoration.color,
