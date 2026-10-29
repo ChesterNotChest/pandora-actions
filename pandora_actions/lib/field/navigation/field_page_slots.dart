@@ -76,7 +76,7 @@ class FieldPageSlots {
   /// 日志页（当天编辑）。
   final FieldPageBuilder? journal;
 
-  /// 日志入口的另一面：个人十大任务（含页内选择列表）。
+  /// 视图栏的个人十大任务（含页内选择列表）。
   final FieldPageBuilder? personalTopTasks;
 
   /// 日志历史列表子视图。

@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/navigation/field_branch.dart';
 import 'package:pandora_actions/field/navigation/field_branch_visibility.dart';
+import 'package:pandora_actions/field/navigation/field_calendar_branch_host.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
-import 'package:pandora_actions/field/navigation/journal_face.dart';
-import 'package:pandora_actions/field/navigation/journal_face_header.dart';
-import 'package:pandora_actions/field/navigation/journal_faces_host.dart';
 
 import 'pump_support.dart';
 
@@ -94,16 +91,18 @@ class FieldNavigationHarness {
           FieldBranch.journal,
         ),
       ),
+      // 旧日志深链兼容：与生产一致，根级重定向到视图栏。
+      GoRoute(
+        path: FieldRoutes.legacyJournalPersonalTopTasks,
+        redirect: (BuildContext context, GoRouterState state) =>
+            FieldRoutes.calendarPersonalTopTasks,
+      ),
       StatefulShellRoute.indexedStack(
-        builder:
-            (
-              BuildContext context,
-              GoRouterState state,
-              StatefulNavigationShell navigationShell,
-            ) => FieldShell(
-              navigationShell: navigationShell,
-              location: state.uri.toString(),
-            ),
+        builder: (
+          BuildContext context,
+          GoRouterState state,
+          StatefulNavigationShell navigationShell,
+        ) => FieldShell(navigationShell: navigationShell),
         branches: <StatefulShellBranch>[
           _branch(0, <RouteBase>[
             GoRoute(
@@ -113,13 +112,42 @@ class FieldNavigationHarness {
             ),
           ]),
           _branch(1, <RouteBase>[
-            GoRoute(
-              path: FieldRoutes.calendar,
-              builder: (context, state) => _branchPage(
-                context,
-                FieldBranch.calendar,
-                FieldRoutes.calendar,
-              ),
+            ShellRoute(
+              builder:
+                  (BuildContext context, GoRouterState state, Widget child) =>
+                      _branchPage(
+                        context,
+                        FieldBranch.calendar,
+                        state.uri.path,
+                        child: FieldCalendarBranchHost(
+                          location: state.uri.path,
+                          child: child,
+                          buildCalendar: () => _page(
+                            context,
+                            FieldRoutes.calendar,
+                            FieldBranch.calendar,
+                          ),
+                          buildPersonalTopTasks: () => _page(
+                            context,
+                            FieldRoutes.calendarPersonalTopTasks,
+                            FieldBranch.calendar,
+                          ),
+                        ),
+                      ),
+              routes: <RouteBase>[
+                GoRoute(
+                  path: FieldRoutes.calendar,
+                  builder: (_, _) => const SizedBox.shrink(),
+                  routes: <RouteBase>[
+                    GoRoute(
+                      path: 'personal-top-tasks',
+                      builder: (_, _) => const FieldCalendarFaceBackGuard(
+                        child: SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ]),
           _branch(2, <RouteBase>[
@@ -129,16 +157,6 @@ class FieldNavigationHarness {
                 context,
                 FieldBranch.journal,
                 FieldRoutes.journal,
-                child: JournalFacesHost(
-                  initialFace: JournalFace.journal,
-                  buildJournal: () =>
-                      _page(context, FieldRoutes.journal, FieldBranch.journal),
-                  buildPersonalTopTasks: () => _page(
-                    context,
-                    FieldRoutes.journalPersonalTopTasks,
-                    FieldBranch.journal,
-                  ),
-                ),
               ),
               routes: <RouteBase>[
                 GoRoute(
@@ -150,24 +168,6 @@ class FieldNavigationHarness {
                   ),
                 ),
               ],
-            ),
-            GoRoute(
-              path: FieldRoutes.journalPersonalTopTasks,
-              builder: (context, state) => _branchPage(
-                context,
-                FieldBranch.journal,
-                FieldRoutes.journalPersonalTopTasks,
-                child: JournalFacesHost(
-                  initialFace: JournalFace.personalTopTasks,
-                  buildJournal: () =>
-                      _page(context, FieldRoutes.journal, FieldBranch.journal),
-                  buildPersonalTopTasks: () => _page(
-                    context,
-                    FieldRoutes.journalPersonalTopTasks,
-                    FieldBranch.journal,
-                  ),
-                ),
-              ),
             ),
           ]),
           _branch(3, <RouteBase>[
@@ -225,19 +225,8 @@ class FieldNavigationHarness {
 
   Widget _page(BuildContext context, String path, FieldBranch branch) {
     final custom = pageFor?.call(context, path);
-    final Widget page =
-        custom ??
+    return custom ??
         BranchProbe(key: ValueKey<String>('probe:$path'), branch: branch);
-    // 探测页也承担与真实面根相同的页眉职责；带自有页眉的专项页面不重复包裹。
-    if (page is BranchProbe && FieldRoutes.isJournalFaceRoot(path)) {
-      return Builder(
-        builder: (BuildContext context) => FieldPageFrame(
-          header: PageHeader(actions: journalFaceHeaderActions(context)),
-          child: page,
-        ),
-      );
-    }
-    return page;
   }
 
   Future<void> pump(WidgetTester tester, {bool nestedRouter = false}) async {

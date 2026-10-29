@@ -2,12 +2,12 @@
 
 ## Purpose
 
-日志入口的另一面为「个人十大任务」（入口在视图页眉）：本人从与本人有有效关联的任务中自选最多十条并持久保存展示顺序，标题可点击进入既有完整详情页；该面不承接全任务浏览、全任务过滤或任务创建，全任务浏览由视图页的月周日视图承接。
+「个人十大任务」归视图栏，入口在视图页眉：本人从与本人有有效关联的任务中自选最多十条并持久保存展示顺序，标题可点击进入既有完整详情页；该页不承接全任务浏览、全任务过滤或任务创建，全任务浏览由视图页的月周日视图承接。
 
 ## Scope
 
-- 规格类型：单页面（日志入口的另一面，入口在视图页眉）。
-- 对应对象：员工端日志入口的「个人十大任务」面。
+- 规格类型：单页面（视图栏内，入口在视图页眉）。
+- 对应对象：员工端视图栏的「个人十大任务」页面。
 - 实现状态：规格已确认；当前 master 未实现业务页面。
 - 迁移来源：由原 `frontend--field-task`（已随本次迁移退役，主规格不再保留）迁移而来。原能力的全任务列表职责不再保留：全任务浏览由 `frontend--field-calendar` 的月周日视图承接，完整任务详情由 `frontend--field-task-detail` 承接；原能力用过的 CodeArts 需求项由本规格复用，见文末关联区。
 
@@ -15,8 +15,8 @@
 
 ## Requirements
 
-### Requirement: 日志入口另一面为个人十大任务
-日志入口的另一面 SHALL 为「个人十大任务」面，SHALL NOT 恢复全任务列表、全任务过滤或任务创建入口。该面的入口在**视图页眉**，面根页眉只保留一条回到日志页的回落动作；两面关系与入口方向由 `frontend--field-navigation` 承载；全任务浏览 SHALL 由视图页的月周日视图承载。
+### Requirement: 视图栏内个人十大任务
+「个人十大任务」SHALL 归视图栏，SHALL NOT 恢复全任务列表、全任务过滤或任务创建入口。该页入口在**视图页眉**，页眉动作返回视图；导航由 `frontend--field-navigation` 承载；全任务浏览 SHALL 由视图页的月周日视图承载。
 
 #### Scenario: 从视图页眉进入
 - **WHEN** 用户在视图页眉点击「个人十大任务」
@@ -228,11 +228,11 @@
 
 ## 边界与依赖
 
-- 入口方向与两面关系归 `frontend--field-navigation`；日志面内容归 `frontend--field-journal`；全任务浏览归 `frontend--field-calendar` 的月周日视图；完整任务详情归 `frontend--field-task-detail`。
+- 入口方向与视图栏导航归 `frontend--field-navigation`；日志内容归 `frontend--field-journal`；全任务浏览归 `frontend--field-calendar` 的月周日视图；完整任务详情归 `frontend--field-task-detail`。
 - 关联事实、关联资格与查看权限归 `backend--task-user` 与 `backend--task`。名单的入选与展示顺序由 `backend--task-user` 的「个人十大任务展示顺序存于任务—用户关系」与「个人名单写入只改本人展示顺序」承载；候选读取按 `standard--api-read-pattern` 分页。个人选择只改本人关系行的展示顺序，不要求任务编辑权，也不绕过查看权限。
-- 与主页「个人关联任务展示前十条」的区别：主页左下自动按既有顺序取前十条，不由本人维护；本规格的名单由本人自选并持久保存，两者互不替代，也不互为默认值。
+- 主页左下读取本规格由本人自选并持久保存的名单，保留名单顺序，只展示其中进行中的任务；首页本身不提供名单维护操作。
 - 与「公司十大任务」的区别：主页公司十大任务自动展示本人即将到期的任务，归 `frontend--field-home`；本规格的个人名单由本人选择并保存，不读取管理端设置，也不需要管理端权限。
-- `backend--task-user` 的「本人关联任务查询最多返回十条」只约束主页自动前十条，不限制本规格的候选读取；候选按 `standard--api-read-pattern` 分页，本规格的名单顺序为本人个人的展示顺序，两者互不覆盖。
+- 候选按 `standard--api-read-pattern` 分页，不受首页展示上限限制；本规格的名单顺序为本人个人的展示顺序，不改变候选的查询排序。
 
 ## CodeArts 关联
 
@@ -245,8 +245,8 @@
 | 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 标题可进入既有详情页、复用既有列表呈现（任务 段） |
 | 任务 | Feature | [71163512 个人十大任务列表与任务详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 标题可进入既有详情页、复用既有列表呈现 |
 | 任务 | Story | [71163514 展示个人十大任务列表并打开详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163514) | 标题可进入既有详情页、复用既有列表呈现 |
-| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换（任务-用户关系 段） |
-| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换 |
-| 任务-用户关系 | Story | [71163956 手选并排序个人十大任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163956) | 日志入口另一面为个人十大任务、从本人有效关联任务中选择、名单最多十条、名单与顺序持久保存、展示顺序由本人指定、不足十条与空状态、关联移除后不再展示、已关闭任务不自动替换 |
+| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 视图栏个人十大任务、有效关联选择、名单与顺序持久保存 |
+| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 视图栏个人名单、有效关联选择与本人展示顺序 |
+| 任务-用户关系 | Story | [71163956 手选并排序个人十大任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163956) | 手选名单、保存顺序、关联移除与关闭后的显示规则 |
 | 任务-用户关系 | Feature | [71163550 个人任务名单与详情页关联人展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 从本人有效关联任务中选择 |
 | 任务-用户关系 | Story | [71163551 校验个人任务名单的本人关联资格](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163551) | 从本人有效关联任务中选择 |

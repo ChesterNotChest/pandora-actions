@@ -62,8 +62,24 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志正式入口唯一人员查找打开PeopleLookupPage，返回保留月份；退出/换账号关闭，不调用旧下级
-- Assertion scope: 页眉唯一 person 动作为“人员查找”，打开共享 `PeopleLookupPage`，使用注入 repository/当前 SessionController；返回保留月份，不调用旧 `openSubordinates`；logout 关闭并清空旧数据。
-- Coverage note: 只实际覆盖 logout，未单独覆盖 A→B 换账号。
+- Assertion scope: 页眉唯一 person 动作为“人员查找”，不在页眉提供“查看下级日志”；打开共享 `PeopleLookupPage` 并使用注入的只读 repository/当前 SessionController；返回月历后保留原月份，`RecordingJournalNavigator` 未收到旧下级跳转；logout 关闭查找页、清空旧行并 invalidate repository。
+- Coverage note: 未直接断言查找列表滚动位置；只实际覆盖 logout，未单独覆盖 A→B 换账号。该用例还包含人员行进入目标视图与返回查找层级的路径，映射见下一 scenario。
+
+#### Scenario: 从日志人员查找进入人员视图
+
+- Test/check:
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志正式入口唯一人员查找打开PeopleLookupPage，返回保留月份；退出/换账号关闭，不调用旧下级
+  - [X] pandora_actions/test/field/journal/journal_calendar_page_test.dart::日志人员视图拒绝访问不显示目标数据且返回仍保留查找层级
+- Assertion scope: 从日志查找进入部门并搜索后可点击人员，目标 `FieldPersonCalendarPage` 的 personId、会话与依赖正确；目标页返回后保留部门层级与搜索词，继续退出查找后月历仍保留原月份且无旧下级调用。拒绝日志读取时显示“没有访问权限”，资料卡、身份头与日志标记均不出现，查找页仍在目标页下并可返回。
+- Coverage note: 未直接断言查找列表滚动位置，也未单独覆盖 A→B 换账号；拒绝路径在当前 main spec 中无独立 scenario，归入本 requirement 的服务端权限约束。
+
+#### 正文动作约束补充映射（spec 未单列 Scenario）
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::日志页眉不含个人十大任务入口
+  - [X] pandora_actions/test/field/navigation/field_page_router_test.dart::「个人十大任务」入口只在视图页眉，日志页眉不再提供
+- Assertion scope: 日志月历页眉不提供个人十大任务入口，也不显示「切换到个人十大任务」；该入口只在视图页眉。
+- Coverage note: 该约束来自「日志页眉日期与动作」Requirement 正文而非独立 Scenario；本次只核对映射，未重跑这组导航测试。
 
 ### Requirement: 上级查看下级日志列表
 
@@ -247,7 +263,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::savedDateFillTodayBorderSelectedState
-- Assertion scope: 只对已保存日期填充；今天有无日志都有边框；选中与今天可区分。
+  - [X] pandora_actions/test/field/journal/journal_calendar_policy_test.dart::selectedDateKeepsSemanticsWithoutRoundedFrameAndKeepsMarkers
+- Assertion scope: 选中已写日期后保留唯一的 selected 语义；该日期格内只剩圆形 marker，所有 `DecoratedBox` 无圆角（`borderRadius == null`），不再有选中圆角矩形；已写 marker 实际填充为主题 `mint`，今天无日志 marker 实际带边框。旧用例同时断言已写/今天标志以及选中后今天标志仍保留。
+- Coverage note: 未构造“另一日只有草稿”的专门夹具，因此草稿不产生已写填充只由月摘要来源约束，未作为该用例的直接断言；今天有日志时的实际边框 decoration 也未再读取，只由旧用例的 `hasJournal/isToday` 标志覆盖。
 
 #### Scenario: 月份读取失败
 

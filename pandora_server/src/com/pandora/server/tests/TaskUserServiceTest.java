@@ -376,24 +376,52 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("任意状态均按截止时间升序、id 兜底；左下主页排序不被改变")
-    void upcomingHomeOrdersByDeadlineWhileOriginalHomeKeepsTaskOrder() {
+    @DisplayName("只取进行中任务，按截止时间升序、id 兜底；左下主页排序不被改变")
+    void upcomingHomeOnlyKeepsInProgressAndOrdersByDeadline() {
         Task lateInProgress = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 10, 20, 9, 0));
+        Task earlyInProgress = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 18, 9, 0));
         Task earlyPending = seedTask(fixture, TaskFixture.员工, TaskStatus.PENDING_REVIEW,
-                LocalDateTime.of(2026, 10, 18, 9, 0));
+                LocalDateTime.of(2026, 10, 17, 9, 0));
         Task earlyClosed = seedTask(fixture, TaskFixture.员工, TaskStatus.CLOSED,
-                LocalDateTime.of(2026, 10, 18, 9, 0));
-        for (Task task : List.of(lateInProgress, earlyPending, earlyClosed)) {
+                LocalDateTime.of(2026, 10, 17, 9, 0));
+        Task earlyRejected = seedTask(fixture, TaskFixture.员工, TaskStatus.REJECTED,
+                LocalDateTime.of(2026, 10, 17, 8, 0));
+        for (Task task : List.of(
+                lateInProgress, earlyInProgress, earlyPending, earlyClosed, earlyRejected)) {
             assign(fixture, task, TaskFixture.员工);
         }
 
-        assertEquals(List.of(lateInProgress.getId(), earlyPending.getId(), earlyClosed.getId()),
-                ids(fixture.taskUserService.homeTopTen(TaskFixture.员工)),
+        List<Long> home = ids(fixture.taskUserService.homeTopTen(TaskFixture.员工));
+        assertEquals(5, home.size(), "左下仍返回全部状态，不因右上进行中口径而收窄");
+        assertEquals(List.of(earlyInProgress.getId(), lateInProgress.getId()),
+                home.subList(0, 2),
                 "左下仍按进行中优先，再按截止时间、创建时间、id");
-        assertEquals(List.of(earlyPending.getId(), earlyClosed.getId(), lateInProgress.getId()),
+        assertEquals(List.of(earlyInProgress.getId(), lateInProgress.getId()),
                 ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)),
-                "右上只看截止时间，同截止时间按 id；状态不参与优先级");
+                "右上只取进行中，按截止时间升序；待审核/已驳回/已关闭都不进入");
+    }
+
+    @Test
+    @DisplayName("非进行中任务排在前面也不会挤掉进行中任务：先过滤再截断")
+    void upcomingHomeFiltersStatusBeforeLimit() {
+        // 12 条更早到期的关闭任务：若先取十条再筛状态，进行中任务会被全部挤掉。
+        for (int day = 17; day <= 28; day++) {
+            Task closed = seedTask(fixture, TaskFixture.员工, TaskStatus.CLOSED,
+                    LocalDateTime.of(2026, 10, day, 9, 0));
+            assign(fixture, closed, TaskFixture.员工);
+        }
+        Task first = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 20, 9, 0));
+        Task second = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
+                LocalDateTime.of(2026, 10, 21, 9, 0));
+        assign(fixture, first, TaskFixture.员工);
+        assign(fixture, second, TaskFixture.员工);
+
+        assertEquals(List.of(first.getId(), second.getId()),
+                ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)),
+                "状态过滤在 SQL 内先于 limit，不先取十条再筛掉非进行中任务");
     }
 
     @Test
@@ -454,17 +482,21 @@ class TaskUserServiceTest {
     }
 
     @Test
-    @DisplayName("不足十条返回实际条数，不补足、不重复")
+    @DisplayName("不足十条返回实际进行中条数，不补足、不重复，也不拿其它状态补位")
     void upcomingHomeReturnsActualCountBelowLimit() {
         Task first = seedTask(fixture, TaskFixture.员工, TaskStatus.IN_PROGRESS,
                 LocalDateTime.of(2026, 10, 17, 9, 0));
-        Task second = seedTask(fixture, TaskFixture.员工, TaskStatus.CLOSED,
+        Task closed = seedTask(fixture, TaskFixture.员工, TaskStatus.CLOSED,
                 LocalDateTime.of(2026, 10, 18, 9, 0));
+        Task pending = seedTask(fixture, TaskFixture.员工, TaskStatus.PENDING_REVIEW,
+                LocalDateTime.of(2026, 10, 19, 9, 0));
         assign(fixture, first, TaskFixture.员工);
-        assign(fixture, second, TaskFixture.员工);
+        assign(fixture, closed, TaskFixture.员工);
+        assign(fixture, pending, TaskFixture.员工);
 
-        assertEquals(List.of(first.getId(), second.getId()),
-                ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)));
+        assertEquals(List.of(first.getId()),
+                ids(fixture.taskUserService.upcomingHome(TaskFixture.员工)),
+                "只返回唯一进行中任务，不用其它状态补位");
     }
 
     // ── 候选 ─────────────────────────────────────────────────────

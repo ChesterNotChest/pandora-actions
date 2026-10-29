@@ -251,15 +251,16 @@ final class FakeTaskUserRepository implements TaskUserRepository {
     }
 
     /**
-     * 与生产 JPQL 同口径：先按关联、任务未删除、创建者范围与日期边界过滤，
-     * 再按截止时间、id 排序，最后由 pageable 截断。不能复用 {@link #assignedTasks}
-     * 的四键排序作为最终顺序。
+     * 与生产 JPQL 同口径：先按关联、任务未删除、创建者范围、进行中与日期边界过滤，
+     * 再按截止时间、id 排序，最后由 pageable 截断。状态过滤必须在截断之前，
+     * 不能复用 {@link #assignedTasks} 的四键排序作为最终顺序。
      */
     private List<Task> upcomingTasks(Long userId,
                                      Collection<Long> creatorIds,
                                      Instant from,
                                      Pageable pageable) {
         List<Task> sorted = assignedTasks(userId, creatorIds).stream()
+                .filter(task -> task.getStatus() == TaskStatus.IN_PROGRESS)
                 .filter(task -> !task.getEffectiveEndTime().isBefore(from))
                 .sorted(Comparator.comparing(Task::getEffectiveEndTime)
                         .thenComparing(Task::getId))

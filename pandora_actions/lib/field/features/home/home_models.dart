@@ -24,8 +24,8 @@ enum HomeSectionId {
   /// 右上：与本人关联、今天或未来到期的最近任务（自动，非管理端手选）。
   companyTasks('公司十大任务'),
 
-  /// 左下：标题为「个人十大任务」，但仍由系统自动取本人关联任务前十条，
-  /// 不是个人十大任务面保存的手选名单；名称变更不改变数据与排序。
+  /// 左下：本人保存的「个人十大任务」手选名单，保持展示顺序，
+  /// 只展示进行中条目，不足十条不补位。
   myRelatedTasks('个人十大任务'),
 
   /// 右下：本人今天的单条日志（不是历史范围）。
@@ -54,7 +54,7 @@ enum HomeSectionId {
       case HomeSectionId.companyTasks:
         return '今天和未来没有即将到期的任务。';
       case HomeSectionId.myRelatedTasks:
-        return '目前没有与你有关联的任务。';
+        return '暂无进行中的个人十大任务。';
       case HomeSectionId.recentJournals:
         return '写几句今天做了什么，之后可以在这里回看。';
     }

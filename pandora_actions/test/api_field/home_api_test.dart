@@ -7,7 +7,7 @@ import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'support.dart';
 
 void main() {
-  test('home 四格用真实路径/头读取：右上即将到期、左下关联、右下今天', () async {
+  test('home 四格用真实路径/头读取：右上即将到期、左下保存名单、右下今天', () async {
     final FieldApiTestHarness harness = FieldApiTestHarness((
       http.Request request,
     ) async {
@@ -46,16 +46,31 @@ void main() {
               'endTime': '2026-10-18T10:00:00.000Z',
             },
           ]);
-        case '/api/tasks/assigned/home':
+        case '/api/tasks/assigned/personal-top':
           return jsonResponse(<Object?>[
             <String, Object?>{
-              'id': 21,
-              'name': '整理季度计划',
-              'status': 'IN_PROGRESS',
-              'source': 'COMPANY',
-              'creatorId': 7,
-              'startTime': '2026-09-30T16:00:00.000Z',
-              'endTime': '2026-10-08T10:00:00.000Z',
+              'displayOrder': 1,
+              'task': <String, Object?>{
+                'id': 21,
+                'name': '整理季度计划',
+                'status': 'IN_PROGRESS',
+                'source': 'COMPANY',
+                'creatorId': 7,
+                'startTime': '2026-09-30T16:00:00.000Z',
+                'endTime': '2026-10-08T10:00:00.000Z',
+              },
+            },
+            <String, Object?>{
+              'displayOrder': 2,
+              'task': <String, Object?>{
+                'id': 22,
+                'name': '已关闭但仍在保存名单中的任务',
+                'status': 'CLOSED',
+                'source': 'COMPANY',
+                'creatorId': 7,
+                'startTime': '2026-09-30T16:00:00.000Z',
+                'endTime': '2026-10-09T10:00:00.000Z',
+              },
             },
           ]);
         case '/api/journals':
@@ -95,9 +110,13 @@ void main() {
     expect(upcoming.first.dueAt, DateTime.utc(2026, 10, 17));
 
     final List<HomeTaskSummary> related = await repository.loadMyRelatedTasks();
-    expect(related.single.id, '21');
-    expect(related.single.status.label, '进行中');
-    expect(related.single.dueAt, DateTime.utc(2026, 10, 8));
+    expect(related.map((HomeTaskSummary t) => t.id), <String>[
+      '21',
+      '22',
+    ], reason: '保持 personal-top 服务端展示顺序，不按任务字段重排');
+    expect(related.first.status.label, '进行中');
+    expect(related.first.dueAt, DateTime.utc(2026, 10, 8));
+    expect(related.last.status.label, '已关闭');
 
     final List<HomeJournalSummary> journals = await repository
         .loadRecentJournals();
@@ -121,6 +140,17 @@ void main() {
       (http.Request r) => r.url.path == '/api/tasks/assigned/upcoming-home',
     );
     expect(upcomingRequest.method, 'GET');
+    final http.Request personalTopRequest = harness.requests.firstWhere(
+      (http.Request r) => r.url.path == '/api/tasks/assigned/personal-top',
+    );
+    expect(personalTopRequest.method, 'GET');
+    expect(
+      harness.requests.any(
+        (http.Request r) => r.url.path == '/api/tasks/assigned/home',
+      ),
+      isFalse,
+      reason: '左下读取保存的手选名单，不再读取系统自动前十条',
+    );
   });
 
   test('home 403 映射为权限失败且不返回空结果', () async {

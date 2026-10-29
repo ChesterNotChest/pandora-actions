@@ -11,6 +11,7 @@ import 'package:pandora_actions/field/navigation/field_page_visibility.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_page.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
+import '../../person_calendar/person_calendar_launcher.dart';
 import '../domain/journal_day.dart';
 import '../domain/journal_draft_store.dart';
 import '../domain/journal_entry.dart';
@@ -359,6 +360,14 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                     dependencies.dataSources?.peopleLookupRepository ??
                     const UnavailablePeopleLookupRepository(),
                 sessionController: dependencies.sessionController,
+                onPersonTap: (LookupPerson person) => unawaited(
+                  openPersonCalendarOverlay(
+                    context,
+                    personId: person.id,
+                    person: person,
+                    dependencies: dependencies,
+                  ),
+                ),
               ),
             ),
           ),
@@ -527,21 +536,18 @@ class _JournalCalendarPageState extends State<JournalCalendarPage>
                                 ? null
                                 : () => _openDate(date),
                             borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              margin: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                border: selected
-                                    ? Border.all(color: colors.focus, width: 2)
-                                    : null,
-                              ),
-                              alignment: Alignment.center,
-                              child: JournalDayMarker(
-                                key: ValueKey('journal-day-marker-$number'),
-                                day: date,
-                                hasJournal: written,
-                                isToday: isToday,
-                                diameter: 36,
+                            // 选中态只进入 Semantics，不画圆角矩形框；今天边框与
+                            // 已写填充由 JournalDayMarker 自己承担。
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Center(
+                                child: JournalDayMarker(
+                                  key: ValueKey('journal-day-marker-$number'),
+                                  day: date,
+                                  hasJournal: written,
+                                  isToday: isToday,
+                                  diameter: 36,
+                                ),
                               ),
                             ),
                           ),

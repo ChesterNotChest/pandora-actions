@@ -2,9 +2,11 @@
 
 规格：[spec.md](spec.md)
 
-本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与本轮运行结果。
+本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与测试 nodeid；本轮映射修正未重跑测试，执行结果见下文历史记录。
 
 > 当前主 spec 已在本轮更新。下方历史运行记录与 SHA256 仅适用于当时版本；本轮新增/变更场景的真实证据见「本轮实现证据」，未运行的全项目 Flutter/analyze 仍待父侧整合。
+
+> 个人十大任务入口迁移相关两行只做源码映射核对，未在本轮重跑；「已覆盖」不表示执行通过。
 
 ## 当前场景映射
 
@@ -74,6 +76,8 @@
 | 日历视图文本不自动滚动 | 日卡名称最多两行 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_dayCardMaxTwoLines | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 日历视图文本不自动滚动 | 完整名称可由语义与详情取得 | 已覆盖 | [calendar_text_gesture_test.dart](../../../pandora_actions/test/field/calendar/calendar_text_gesture_test.dart)::calendarText_fullTitleInSemanticsAndDetail | 已复核断言并运行；本轮结果与边界见下方验证记录。 |
 | 授权任务总表入口 | 从任一日历层级查看全部任务 | 部分覆盖 | [field_page_slots_api_injection_test.dart](../../../pandora_actions/test/field/navigation/field_page_slots_api_injection_test.dart)::FieldApp 把注入的真实适配器集交给生产路由页面<br>[field_header_followup_v2_visual_test.dart](../../../pandora_actions/test/field/followup/field_header_followup_v2_visual_test.dart)::周视图 360x800-scale-1.3-light：完整周范围在实际 PageHeader，不占正文日期栏 | 月视图已走真实 FieldApp 路由进入总表、返回并断言日历 State 保留；周视图页眉入口存在，且窄屏动作行不再挤压完整周范围。日视图入口与周/日点击进入总表尚未端到端覆盖。 |
+| 视图页眉提供个人十大任务入口 | 从视图页眉进入个人十大任务面 | 已覆盖 | [field_shell_integration_test.dart](../../../pandora_actions/test/field/navigation/field_shell_integration_test.dart)::从视图页眉进入后底部仍选视图，地址是视图栏子路由<br>[field_page_router_test.dart](../../../pandora_actions/test/field/navigation/field_page_router_test.dart)::个人十大任务已接真实页面：视图栏子路由、底部仍选视图 | 生产路由断言点击视图页眉入口后呈现个人十大任务、底部选中视图、地址为 `/calendar/personal-top-tasks`；日历页保活为同一个 State。入口与新建/授权任务总表并列及窄屏/放大字号可达未单独断言；现有窄屏页眉视觉测试只覆盖周范围不截断。 |
+| 视图页眉提供个人十大任务入口 | 日志页眉不再提供同一入口 | 已覆盖 | [field_shell_integration_test.dart](../../../pandora_actions/test/field/navigation/field_shell_integration_test.dart)::日志页眉不含个人十大任务入口<br>[field_page_router_test.dart](../../../pandora_actions/test/field/navigation/field_page_router_test.dart)::「个人十大任务」入口只在视图页眉，日志页眉不再提供 | 日志页眉不显示该入口；视图页眉保留入口。 |
 
 | 月视图跨天任务连续连接 | 同周连续跨天 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::同一周跨天任务只生成一根连续条，不按天拆成多个 pill<br>::跨月任务在月末格里连续，月末后在次月网格续接<br>::跨年任务在 12 月网格尾部与次年 1 月网格头部分别续接<br>::闰年 2 月含 29 日，跨到 3 月的条在最后一周连续 | 新增边界用例断言 weekIndex、起止列、续接方向与闰年天数；纯布局层。 |
 | 月视图跨天任务连续连接 | 跨周与可见上限 | 已覆盖 | [calendar_layout_test.dart](../../../pandora_actions/test/field/calendar/calendar_layout_test.dart)::跨周任务在周边界分成两根条，并标注续接方向<br>::恰好四周的 2 月网格不补相邻月份日期格，跨天条仍落在最后一周<br>::同日四条覆盖时只显示三行，第四条只记为省略号 | 新增 4 周月与每日三条上限边界；未覆盖 6 周网格。 |
@@ -227,13 +231,14 @@
 - `calendar_period_animation_test.dart`：上/下滑中间帧分别断言旧页向上/向下、新页自下方/上方进入，页眉矩形不变；`calendar_period_release_continuity_test.dart` 断言跟手续接与减少动画的纵向落位。
 - 运行：`flutter test test/field/calendar` → 256 通过、0 失败。6 周月格内滚动用例（`calendar_visual_test.dart` 360×800 1.3）保持通过；格内可滚动时纵向手势先给格内（见 QUESTIONS `feat-u-shall-not-DELETE-2`）。
 
-## Current Mapping: 视图页眉提供人员查找入口
+## Current Mapping
 
 ### Requirement: 视图页眉提供人员查找入口
 
 #### Scenario: 从视图查找人员后返回
 
 - Test/check:
-  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::视图正式入口人员查找打开PeopleLookupPage，返回保留日期视图；退出/换账号关闭且不显示旧数据
-- Assertion scope: 月、周、日页眉都能打开共享 `PeopleLookupPage`，返回后保留原日期和视图；页面打开期间 logout 会关闭人员页、旧数据不可见并 invalidate repository；不产生人员选择或写请求。
-- Coverage note: 测试中的“换账号”只实际执行 logout，A→B 换账号分支未单独覆盖；视图页眉入口已由该用例覆盖。
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::视图正式入口人员查找打开PeopleLookupPage，人员行进入目标视图并保留查找层级；退出/换账号关闭且不显示旧数据
+  - [X] pandora_actions/test/field/calendar/field_calendar_page_test.dart::人员视图拒绝访问不显示目标数据且返回仍保留查找层级
+- Assertion scope: 月、周、日页眉均打开共享 `PeopleLookupPage` 并注入同一只读 repository/当前会话；点击人员行进入对应 `FieldPersonCalendarPage`，personId、会话与依赖正确；从目标页返回保留部门层级与搜索词，退出查找保留原日期和视图；logout 关闭查找页、清空旧行并 invalidate repository。拒绝概览时显示“没有访问权限”，资料卡、目标日历与日志标记均不出现，返回仍保留人员查找层级。
+- Coverage note: 未直接断言查找列表滚动位置，也未单独覆盖 A→B 换账号；测试没有可触发“人员维护/选择提交”的写入口，因此该否定行为只有路径层面保障。拒绝路径在当前 main spec 中无独立 scenario，归入本 requirement 的服务端权限约束。

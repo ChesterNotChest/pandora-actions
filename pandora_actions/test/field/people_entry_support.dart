@@ -9,6 +9,8 @@ import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 
 import '../core/auth/fakes.dart';
+import 'calendar/calendar_test_support.dart';
+import 'person_calendar/support/person_calendar_support.dart';
 
 /// 正式人员入口测试用的只读替身；不访问网络，也不提供选择/写入能力。
 class FakePeopleLookupRepository implements PeopleLookupRepository {
@@ -34,6 +36,12 @@ class FakePeopleLookupRepository implements PeopleLookupRepository {
           ),
         ),
       ];
+    }
+    if (location.level == PeopleLookupLevel.department) {
+      final String query = keyword.trim();
+      if (query.isEmpty || targetPerson.name.contains(query)) {
+        return <PeopleLookupRow>[PeopleLookupRow.person(targetPerson)];
+      }
     }
     return const <PeopleLookupRow>[];
   }
@@ -70,11 +78,19 @@ class PeopleEntryFixture {
     required this.runtime,
     required this.dependencies,
     required this.repository,
+    required this.personTasks,
+    required this.personJournals,
+    required this.personOverview,
   });
 
   final RuntimeHandle runtime;
   final FieldPageDependencies dependencies;
   final FakePeopleLookupRepository repository;
+
+  /// 目标人员视图的替身；测试可修改 failure 覆盖拒绝分支。
+  final FakeCalendarRepository personTasks;
+  final FakePersonJournalRepository personJournals;
+  final FakePersonOverviewRepository personOverview;
 
   AuthSessionController get session => runtime.session;
 }
@@ -89,12 +105,20 @@ Future<PeopleEntryFixture> peopleEntryFixture() async {
   await runtime.session.restore();
 
   final FakePeopleLookupRepository people = FakePeopleLookupRepository();
+  final FakeCalendarRepository personTasks = FakeCalendarRepository();
+  final FakePersonJournalRepository personJournals =
+      FakePersonJournalRepository();
+  final FakePersonOverviewRepository personOverview =
+      FakePersonOverviewRepository();
   final FieldDataSources base = FieldDataSources.fromApi(NoCallFieldApi());
   final FieldDataSources sources = FieldDataSources(
     homeRepository: base.homeRepository,
     taskOverviewRepository: base.taskOverviewRepository,
     calendarRepository: base.calendarRepository,
+    personCalendarRepository: (String personId) => personTasks,
     journalRepository: base.journalRepository,
+    personJournalMonthRepository: personJournals,
+    personCalendarOverviewRepository: personOverview,
     personalTopTasksRepository: base.personalTopTasksRepository,
     taskDetailRepository: base.taskDetailRepository,
     assigneeDirectory: base.assigneeDirectory,
@@ -110,5 +134,8 @@ Future<PeopleEntryFixture> peopleEntryFixture() async {
       dataSources: sources,
     ),
     repository: people,
+    personTasks: personTasks,
+    personJournals: personJournals,
+    personOverview: personOverview,
   );
 }

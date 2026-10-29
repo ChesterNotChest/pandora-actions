@@ -408,7 +408,7 @@ void main() {
       }
     });
 
-    testWidgets('已关闭任务保留真实状态：无可见状态字，底色与语义仍是已关闭', (WidgetTester tester) async {
+    testWidgets('已关闭/待审核任务不进入任务格，页面不显示可见状态字', (WidgetTester tester) async {
       final FakeHomeRepository repo = FakeHomeRepository()
         ..companyTasks = <HomeTaskSummary>[
           sampleTask(
@@ -416,37 +416,33 @@ void main() {
             status: TaskStatus.closed,
             dueAt: DateTime(2026, 9, 22),
           ),
+          sampleTask(
+            't10',
+            status: TaskStatus.pendingReview,
+            dueAt: DateTime(2026, 9, 23),
+          ),
+          sampleTask('t11', dueAt: DateTime(2026, 9, 24)),
+        ]
+        ..related = <HomeTaskSummary>[
+          sampleTask('r9', status: TaskStatus.closed),
+          sampleTask('r10', status: TaskStatus.rejected),
+          sampleTask('r11'),
         ];
       await tester.pumpWidget(host(repo));
       await _flush(tester);
 
+      // 任务格只展示进行中；非进行中任务被过滤，不以其它状态补位。
+      expect(find.text('任务 t9'), findsNothing);
+      expect(find.text('任务 t10'), findsNothing);
+      expect(find.text('任务 t11'), findsOneWidget);
+      expect(find.text('任务 r9'), findsNothing);
+      expect(find.text('任务 r10'), findsNothing);
+      expect(find.text('任务 r11'), findsOneWidget);
       // 四种状态的可见标签都已移除，不把状态伪装成进行中。
       expect(find.text('已关闭'), findsNothing);
+      expect(find.text('待审核'), findsNothing);
+      expect(find.text('已驳回'), findsNothing);
       expect(find.text('进行中'), findsNothing);
-      final Finder tile = find.ancestor(
-        of: find.text('任务 t9'),
-        matching: find.byType(HomeTaskTile),
-      );
-      expect(
-        tester
-            .widget<Material>(
-              find.descendant(of: tile, matching: find.byType(Material)).first,
-            )
-            .color,
-        AppTheme.colors(tester.element(tile)).taskTint(TaskStatus.closed),
-        reason: '真实状态仍由任务行底色承载',
-      );
-      expect(
-        find.descendant(
-          of: tile,
-          matching: find.byWidgetPredicate(
-            (Widget widget) =>
-                widget is Semantics && widget.properties.label == '任务 t9，已关闭',
-          ),
-        ),
-        findsOneWidget,
-        reason: '读屏语义仍保留已关闭状态',
-      );
     });
 
     testWidgets('点击日志摘要进入只读全文（复用日志子路由动作）', (WidgetTester tester) async {
@@ -926,7 +922,7 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
-    testWidgets('页面不可见时不发请求，切回后最多加载一次', (WidgetTester tester) async {
+    testWidgets('页面不可见时不发请求，切回后读取一次并刷新左下名单', (WidgetTester tester) async {
       final FakeHomeRepository repo = _readyRepository();
       final FieldPageVisibilityController visibility =
           FieldPageVisibilityController(visible: false);
@@ -946,13 +942,18 @@ void main() {
       expect(repo.relatedCalls, 1);
       expect(repo.journalCalls, 1);
 
-      // 已有数据后再切回：复用，不重复请求。
+      // 左下保存名单后切回首页：personal-top 必须重新读取；其余格复用。
+      repo.related = <HomeTaskSummary>[sampleTask('r9')];
       await tester.pumpWidget(_scopedHost(repo, visibility, visible: false));
       await _flush(tester);
       await tester.pumpWidget(_scopedHost(repo, visibility, visible: true));
       await _flush(tester);
       expect(repo.goalsCalls, 1);
+      expect(repo.companyTaskCalls, 1);
+      expect(repo.relatedCalls, 2);
       expect(repo.journalCalls, 1);
+      expect(find.text('任务 r9'), findsOneWidget);
+      expect(find.text('任务 r1'), findsNothing);
     });
 
     testWidgets('切回可见时重新读取待审核资格', (WidgetTester tester) async {

@@ -79,11 +79,16 @@ void main() {
       }
     });
 
-    test('日志入口的两个面都属于日志栏，不是两个顶层入口', () {
+    test('个人十大任务属于视图栏，不是独立的顶层入口', () {
       expect(FieldRoutes.branchOf(FieldRoutes.journal), FieldBranch.journal);
       expect(
-        FieldRoutes.branchOf(FieldRoutes.journalPersonalTopTasks),
-        FieldBranch.journal,
+        FieldRoutes.branchOf(FieldRoutes.calendarPersonalTopTasks),
+        FieldBranch.calendar,
+      );
+      expect(
+        FieldRoutes.branchOf(FieldRoutes.legacyJournalPersonalTopTasks),
+        FieldBranch.calendar,
+        reason: '旧日志深链重定向后应选中视图栏',
       );
       expect(FieldRoutes.topLevel.length, 5);
     });

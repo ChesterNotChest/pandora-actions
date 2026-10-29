@@ -9,9 +9,9 @@ import 'field_branch.dart';
 /// `openspec/specs/frontend--field-navigation/spec.md`）：
 ///
 /// * 底部顶层入口**恰好五个**：主页、视图、日志、AI 分析、我的。
-/// * 日志入口有两个面：`/journal`（日志页）与 `/journal/personal-top-tasks`
-///   （个人十大任务面）。它们是同一个入口的两面，**不是**两个入口；
-///   该面的任务选择列表是**页内**子流程，没有独立路由。
+/// * 个人十大任务归**视图栏**：`/calendar/personal-top-tasks`。它不是第六个
+///   入口，任务选择列表仍是**页内**子流程，没有独立路由。
+/// * 日志只有日志页与历史子路由，不再承载个人十大任务面。
 /// * 日志历史与只读全文是日志的**子路由**，不占底部导航位。
 /// * 「我的」的修改信息 / 修改密码是同一页面的**页内分区**路由
 ///   （`/profile/edit`、`/profile/password`），同样不是新入口。
@@ -30,6 +30,22 @@ class FieldRoutes {
   static const String calendar = '/calendar';
   static const String taskOverview = '/calendar/tasks';
 
+  /// 个人十大任务，归**视图栏**，由视图页眉进入。
+  ///
+  /// 它是视图栏内的子路由，不是第六个顶层入口；任务选择列表仍是该页的
+  /// **页内**子流程。返回动作与系统返回都落回 [calendar]。
+  static const String calendarPersonalTopTasks = '/calendar/personal-top-tasks';
+
+  /// 旧日志栏深链。保留为兼容入口，路由层把它重定向到
+  /// [calendarPersonalTopTasks]；新代码不得再用它作为目标位置。
+  static const String legacyJournalPersonalTopTasks =
+      '/journal/personal-top-tasks';
+
+  /// 个人十大任务新路径的历史别名，保留给既有调用方。
+  ///
+  /// 语义已改为视图栏；新代码请优先使用 [calendarPersonalTopTasks]。
+  static const String journalPersonalTopTasks = calendarPersonalTopTasks;
+
   /// 首页待审核入口复用既有总表，并预选待审核状态。
   ///
   /// 仍由 [taskOverview] 同一个页面/路由提供，查询参数只作为初始筛选；
@@ -39,12 +55,6 @@ class FieldRoutes {
 
   /// 日志页（底部入口 3）—— 当天编辑归 `frontend--field-journal`。
   static const String journal = '/journal';
-
-  /// 日志入口的另一面 —— 个人十大任务，归 `frontend--field-personal-top-tasks`。
-  ///
-  /// 与 [journal] 互为两面，由视图页眉入口与面根回落动作切栏/改面驱动；
-  /// 两个动作都不换路由，**不是**第六个顶层入口。该路径保留给深链/刷新。
-  static const String journalPersonalTopTasks = '/journal/personal-top-tasks';
 
   /// 日志历史列表子视图（日期倒序、分页）。不预取：只有用户进入才读取。
   static const String journalHistory = '/journal/history';
@@ -90,9 +100,7 @@ class FieldRoutes {
   static String journalDetailPath(String journalId) =>
       '/journal/history/$journalId';
 
-  /// 四个「栏根」：底部导航每一项自身对应的页面。
-  ///
-  /// 日志入口的另一面 [journalPersonalTopTasks] 也属于日志栏，见 [shellRoots]。
+  /// 五个「栏根」：底部导航每一项自身对应的页面。
   static const List<String> topLevel = <String>[
     home,
     calendar,
@@ -101,21 +109,22 @@ class FieldRoutes {
     profile,
   ];
 
-  /// 外壳需要保活的全部栏根（含日志入口的两个面）。
+  /// 外壳需要保活的全部栏根。
+  ///
+  /// 个人十大任务位于视图栏的 Navigator 栈内，不是栏根；它随视图栏一起
+  /// 保活（见 `FieldCalendarBranchHost`）。
   static const List<String> shellRoots = <String>[
     home,
     calendar,
     journal,
-    journalPersonalTopTasks,
     ai,
     profile,
   ];
 
-  /// 该位置是否属于日志入口自身的一个面（面根页眉据此提供切换动作）。
+  /// 该位置是否是日志入口自身的页面根。
   ///
-  /// 日志历史等子路由返回 `false`：子页里不该出现「切换日志入口两面」。
-  static bool isJournalFaceRoot(String location) =>
-      location == journal || location == journalPersonalTopTasks;
+  /// 个人十大任务已迁到视图栏，不再是日志面根。
+  static bool isJournalFaceRoot(String location) => location == journal;
 
   /// 由路径前缀判断它属于哪个栏。
   ///
@@ -126,6 +135,8 @@ class FieldRoutes {
   /// 由 `FieldShell` 记住来源栏并据此返回，不在此处臆测。
   static FieldBranch? branchOf(String location) {
     if (location == home) return FieldBranch.home;
+    // 旧日志深链在路由层会重定向到视图栏；位置判断也按重定向后的归属处理。
+    if (location == legacyJournalPersonalTopTasks) return FieldBranch.calendar;
     if (_isUnder(location, calendar)) return FieldBranch.calendar;
     if (_isUnder(location, journal)) return FieldBranch.journal;
     if (_isUnder(location, ai)) return FieldBranch.ai;

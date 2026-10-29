@@ -2,7 +2,7 @@
 
 规格：[spec.md](spec.md)
 
-本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与本轮运行结果。
+本台账为本轮增量：只记录本 change 涉及或改变的 Requirement/Scenario；未涉及的既有映射未逐条重审。新增/变化行已复核实际断言与测试 nodeid；本次仅修正导航来源映射，未重跑测试，历史运行结果不代表当前工作树。
 
 ## 2026-10-24 评论不可删除增量
 
@@ -32,7 +32,7 @@
 | 任务详情提供独立评论区 | 已关闭任务评论 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::task/journal本人及他人评论均无删除入口，新发表后仍不可删除<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::超过旧2000上限的评论仍可正常发表 | 组件级覆盖分页/所有评论无删除入口/长评论；**未**在 `task_detail_page_test` 中注入 annotation repository 做“已关闭任务仍可评论”的页面集成断言。 |
 | 任务详情提供独立评论区 | 独立失败 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::发布成功但刷新失败仍展示已发表，输入已清除且不自动重发<br>[annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::结果未知保留输入并提示核对，不自动重发 | 评论组件独立失败/保留输入已断言；未在任务详情页同时保留任务草稿并验证评论失败横幅。 |
 | 任务详情支持多标签且独立保存标记 | 多标签保存 | 部分覆盖 | [annotation_sections_test.dart](../../../pandora_actions/test/field/annotations/annotation_sections_test.dart)::连续选择多标签，移除首个再添加时排在末尾<br>[tag_color_test.dart](../../../pandora_actions/test/field/annotations/tag_color_test.dart)::标签决定颜色，任务状态不再决定主体底色，极端HEX仍有文字对比 | 组件级顺序/首标签着色已覆盖；**未**在 task detail 页面断言标记保存不调用任务内容/重提接口（API 测试 `annotation_api_test.dart::标签资格与顺序来自服务端，标记不调用日志或任务保存` 只覆盖日志保存请求计数）。 |
-| 详情返回进入它的来源页面 | 不同来源返回各自原位 | 部分覆盖 | [home_expanded_navigation_test.dart](../../../pandora_actions/test/field/home/home_expanded_navigation_test.dart)::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表<br>[home_expanded_navigation_test.dart](../../../pandora_actions/test/field/home/home_expanded_navigation_test.dart)::HomeSectionId.myRelatedTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表<br>[task_detail_page_test.dart](../../../pandora_actions/test/field/task_detail/task_detail_page_test.dart)::有未保存修改时返回需要确认；取消则留在编辑态 | 生产同构嵌套路由下覆盖公司/个人任务两格：详情为当前路由、返回展开页保持滚动位置、再返回四格；未保存返回确认由任务详情页用例保留；日历/个人名单来源仍未在本轮重跑。 |
+| 详情返回进入它的来源页面 | 不同来源返回各自原位 | 已覆盖 | [home_expanded_navigation_test.dart](../../../pandora_actions/test/field/home/home_expanded_navigation_test.dart)::HomeSectionId.companyTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表<br>[home_expanded_navigation_test.dart](../../../pandora_actions/test/field/home/home_expanded_navigation_test.dart)::HomeSectionId.myRelatedTasks 展开列表打开任务详情时，详情是最上层路由且返回保留列表<br>[task_detail_return_test.dart](../../../pandora_actions/test/field/task_detail/task_detail_return_test.dart)::从首页进入：返回首页栏根<br>::从日历进入：返回日历栏根，所选日期不被重置为今天<br>::从个人十大任务面进入：返回该面而不是日志面或首页<br>::push 进入详情：返回弹出到来源页并保留其未保存输入<br>[task_detail_page_test.dart](../../../pandora_actions/test/field/task_detail/task_detail_page_test.dart)::有未保存修改时返回需要确认；取消则留在编辑态 | 生产 `FieldApp` + 真实会话：首页、日历、个人十大任务三个来源进入同一详情后，pop 回到各自来源；个人名单落点为 `/calendar/personal-top-tasks` 且活动栏为视图，日历来源保留所选日期；展开列表两级返回与未保存修改确认另有覆盖。 |
 
 ## 本轮实现证据（2026-10-23）
 

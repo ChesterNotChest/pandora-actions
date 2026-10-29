@@ -36,7 +36,8 @@ void main() {
       );
       expect(
         controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
-        <String>['t1', 't2'],
+        <String>['t1'],
+        reason: '右上只保留进行中任务，已关闭任务不进入首页',
       );
       expect(controller.myRelatedTasks.items.single.id, 'r1');
       expect(controller.recentJournals.items.single.id, 'j1');
@@ -398,7 +399,7 @@ void main() {
   });
 
   group('可见性', () {
-    test('不可见时不发起请求，切回时最多加载一次', () async {
+    test('不可见时不发起请求，切回后加载其余格并强制刷新左下', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..goals = <HomeGoalSummary>[_goal('g1')]
         ..companyTasks = <HomeTaskSummary>[
@@ -424,15 +425,42 @@ void main() {
       expect(repo.relatedCalls, 1);
       expect(repo.journalCalls, 1);
 
-      // 已有数据的格切回时复用，不重复读取。
+      // 左下每次切回都重读（可能刚保存过 personal-top）；其余已有数据的格复用。
       controller.setVisible(false);
       controller.setVisible(true);
       await controller.settled;
       expect(repo.goalsCalls, 1);
+      expect(repo.companyTaskCalls, 1);
+      expect(repo.relatedCalls, 2);
       expect(repo.journalCalls, 1);
     });
 
-    test('跨天后切回只强制重读右上/右下，左上/左下保持', () async {
+    test('保存名单后切回首页：左下重读并展示新的手选顺序', () async {
+      final _FakeHomeRepository repo = _FakeHomeRepository()
+        ..related = <HomeTaskSummary>[_task('old')];
+      final FieldHomeController controller = _controller(repo);
+      await controller.loadAllIfNeeded();
+      expect(controller.myRelatedTasks.items.single.id, 'old');
+
+      // 模拟在个人十大任务面保存后切走再切回：服务端名单已变成新顺序，
+      // 其中一条已关闭，页面只展示进行中且保持新顺序。
+      repo.related = <HomeTaskSummary>[
+        _task('new-1'),
+        _task('new-closed', status: TaskStatus.closed),
+        _task('new-2'),
+      ];
+      controller.setVisible(false);
+      controller.setVisible(true);
+      await controller.settled;
+
+      expect(repo.relatedCalls, 2);
+      expect(
+        controller.myRelatedTasks.items.map((HomeTaskSummary t) => t.id),
+        <String>['new-1', 'new-2'],
+      );
+    });
+
+    test('跨天后切回强制重读右上/右下，左下也重读，左上保持', () async {
       final _MutableClock clock = _MutableClock(DateTime(2026, 9, 20));
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..goals = <HomeGoalSummary>[_goal('g1')]
@@ -456,7 +484,7 @@ void main() {
       await controller.settled;
 
       expect(repo.goalsCalls, 1);
-      expect(repo.relatedCalls, 1);
+      expect(repo.relatedCalls, 2);
       expect(repo.companyTaskCalls, 2);
       expect(repo.journalCalls, 2);
       // 新的一天按今天重新过滤；昨天的日志不再展示。
@@ -494,22 +522,39 @@ void main() {
   });
 
   group('每格数据口径', () {
-    test('本人关联任务保持服务端顺序并只取前十条（不重排、不补足）', () async {
+    test('本人手选名单保持服务端顺序，只保留进行中，不补位', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
-        // 顺序故意“乱”：页面不得按状态或时间重排。
+        // 顺序故意“乱”：页面不得按状态或时间重排；中间的关闭项被过滤后
+        // 后面的进行中项保持原相对顺序，不从候选或自动列表补位。
         ..related = <HomeTaskSummary>[
-          for (int i = 1; i <= 12; i++)
-            _task(
-              'r$i',
-              status: i.isEven ? TaskStatus.closed : TaskStatus.ongoing,
-              dueAt: DateTime(2026, 9, 30 - i),
-            ),
+          _task('r1', dueAt: DateTime(2026, 9, 30)),
+          _task('closed-1', status: TaskStatus.closed),
+          _task('r2', dueAt: DateTime(2026, 9, 21)),
+          _task('pending-1', status: TaskStatus.pendingReview),
+          _task('r3', dueAt: DateTime(2026, 9, 25)),
         ];
       final FieldHomeController controller = _controller(repo);
 
       await controller.load(HomeSectionId.myRelatedTasks);
 
-      expect(controller.myRelatedTasks.items.length, 10);
+      expect(
+        controller.myRelatedTasks.items.map((HomeTaskSummary t) => t.id),
+        <String>['r1', 'r2', 'r3'],
+        reason: '按保存顺序保留进行中项，过滤出的空位不补足',
+      );
+      expect(controller.myRelatedTasks.items.length, 3);
+    });
+
+    test('本人手选名单超过十条时只取前十条，不补位', () async {
+      final _FakeHomeRepository repo = _FakeHomeRepository()
+        ..related = <HomeTaskSummary>[
+          for (int i = 1; i <= 12; i++)
+            _task('r$i', dueAt: DateTime(2026, 9, 30 - i)),
+        ];
+      final FieldHomeController controller = _controller(repo);
+
+      await controller.load(HomeSectionId.myRelatedTasks);
+
       expect(
         controller.myRelatedTasks.items.map((HomeTaskSummary t) => t.id),
         <String>['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10'],
@@ -527,7 +572,7 @@ void main() {
       expect(controller.myRelatedTasks.status, HomeSectionStatus.ready);
     });
 
-    test('右上只保留截止今天/未来的任务，保持服务端顺序，最多十条且保留关闭态', () async {
+    test('右上只保留进行中且截止今天/未来的任务，保持服务端顺序，最多十条', () async {
       final _FakeHomeRepository repo = _FakeHomeRepository()
         ..companyTasks = <HomeTaskSummary>[
           _task('past', dueAt: DateTime(2026, 9, 19)),
@@ -537,6 +582,11 @@ void main() {
             dueAt: DateTime(2026, 9, 20),
           ),
           _task('no-due'),
+          _task(
+            'pending',
+            status: TaskStatus.pendingReview,
+            dueAt: DateTime(2026, 9, 20),
+          ),
           for (int i = 1; i <= 10; i++)
             _task('future$i', dueAt: DateTime(2026, 9, 20 + i)),
         ];
@@ -548,7 +598,6 @@ void main() {
       expect(
         controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
         <String>[
-          'today-closed',
           'future1',
           'future2',
           'future3',
@@ -558,10 +607,16 @@ void main() {
           'future7',
           'future8',
           'future9',
+          'future10',
         ],
       );
       expect(controller.companyTasks.items.length, 10);
-      expect(controller.companyTasks.items.first.status, TaskStatus.closed);
+      expect(
+        controller.companyTasks.items.every(
+          (HomeTaskSummary t) => t.status == TaskStatus.ongoing,
+        ),
+        isTrue,
+      );
       expect(
         controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
         isNot(contains('past')),
@@ -569,6 +624,14 @@ void main() {
       expect(
         controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
         isNot(contains('no-due')),
+      );
+      expect(
+        controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
+        isNot(contains('today-closed')),
+      );
+      expect(
+        controller.companyTasks.items.map((HomeTaskSummary t) => t.id),
+        isNot(contains('pending')),
       );
     });
 

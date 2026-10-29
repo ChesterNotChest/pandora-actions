@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>本机没有隔离 MySQL 测试库时，这条测试仍会经过 Hibernate 解析 JPQL、生成并执行
  * SQLite SQL，而不是对着 mock 的返回值自证。它验证：只查本人有效关联、未逻辑删除、
- * 东八区业务日零点起、查看范围、截止时间/id 排序，以及 limit 在过滤排序之后。
+ * 只取进行中、东八区业务日零点起、查看范围、截止时间/id 排序，以及 limit 在过滤排序之后。
  *
  * <p>SQLite 只用于测试，不是生产数据库；Flyway 迁移仍是 MySQL。MySQL 上的同一查询
  * 还应在 CI 的隔离测试库重跑。测试库为每次 JVM 独立的内存 SQLite，不连接开发库。
@@ -136,6 +136,14 @@ class TaskUpcomingHomeSqliteTest {
         Task noPermission = task(ADMIN, LocalDateTime.of(2026, 10, 16, 0, 40));
         assign(noPermission, TEAM_LEAD);
 
+        // 更早到期的非进行中任务：状态过滤必须先于 limit，不能先取十条再筛状态。
+        Task closedBefore = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 45),
+                TaskStatus.CLOSED);
+        Task pendingBefore = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 50),
+                TaskStatus.PENDING_REVIEW);
+        assign(closedBefore, TEAM_LEAD);
+        assign(pendingBefore, TEAM_LEAD);
+
         Task midnight = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 0, 0));
         Task todayEarly = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 16, 8, 0));
         Task tomorrow = task(TEAM_LEAD, LocalDateTime.of(2026, 10, 17, 9, 0));
@@ -178,6 +186,7 @@ class TaskUpcomingHomeSqliteTest {
         assertTrue(where >= 0 && where < orderBy && orderBy < limit,
                 "过滤、排序、limit 必须按此顺序出现在同一条 SQL：" + sql);
         String ordering = lower.substring(orderBy);
+        assertTrue(lower.contains("status"), "状态过滤在 SQL 内：" + sql);
         assertTrue(ordering.contains("effective_end_time"), "对外截止时间参与排序：" + sql);
         assertTrue(ordering.contains("id"), "任务 id 稳定兜底：" + sql);
         assertFalse(ordering.contains("effective_end_time desc") || ordering.contains("id desc"),
@@ -231,14 +240,18 @@ class TaskUpcomingHomeSqliteTest {
     }
 
     private Task task(long creatorId, LocalDateTime endTime) {
+        return task(creatorId, endTime, TaskStatus.IN_PROGRESS);
+    }
+
+    private Task task(long creatorId, LocalDateTime endTime, TaskStatus status) {
         ZoneOffset zone = ZoneOffset.ofHours(8);
         return tasks.save(Task.create(
-                "任务-" + endTime,
+                "任务-" + status + "-" + endTime,
                 "详情",
                 creatorId,
                 endTime.minusHours(2).toInstant(zone),
                 endTime.toInstant(zone),
-                TaskStatus.IN_PROGRESS,
+                status,
                 endTime.minusDays(1).toInstant(zone)));
     }
 

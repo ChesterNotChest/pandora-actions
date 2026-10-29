@@ -131,6 +131,71 @@ void main() {
     expect(marker(tester, 23).hasJournal, isTrue);
   });
 
+  testWidgets('selectedDateKeepsSemanticsWithoutRoundedFrameAndKeepsMarkers', (
+    tester,
+  ) async {
+    final RecordingJournalNavigator navigator = RecordingJournalNavigator();
+    await pumpPolicy(
+      tester,
+      FakeJournalRepository(
+        entries: <JournalEntry>[
+          sampleEntry(
+            id: 'written',
+            businessDate: policyDayBefore,
+            body: '已保存',
+          ),
+        ],
+      ),
+      navigator: navigator,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('journal-calendar-day-23')));
+    await tester.pumpAndSettle();
+    expect(navigator.calls, contains('read:written'));
+    expect(selectedCell(), findsOneWidget);
+
+    final Finder selectedDay = find.byKey(
+      const ValueKey('journal-calendar-day-23'),
+    );
+    final Iterable<DecoratedBox> decorated = tester.widgetList<DecoratedBox>(
+      find.descendant(of: selectedDay, matching: find.byType(DecoratedBox)),
+    );
+    expect(decorated, isNotEmpty);
+    for (final DecoratedBox box in decorated) {
+      final BoxDecoration decoration = box.decoration as BoxDecoration;
+      expect(decoration.borderRadius, isNull, reason: '选中日期不得再画圆角矩形框');
+      expect(decoration.shape, BoxShape.circle);
+    }
+
+    final AppColors colors = AppTheme.colors(
+      tester.element(find.byKey(const ValueKey('journal-day-marker-23'))),
+    );
+    final BoxDecoration written =
+        tester
+                .widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byKey(const ValueKey('journal-day-marker-23')),
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+    expect(written.color, colors.mint);
+
+    final BoxDecoration today =
+        tester
+                .widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byKey(const ValueKey('journal-day-marker-25')),
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+    expect(today.border, isNotNull);
+    expect(marker(tester, 25).isToday, isTrue);
+  });
+
   testWidgets('dateTapFollowsTodayBackfillReadOnlyBranches', (tester) async {
     final RecordingJournalNavigator navigator = RecordingJournalNavigator();
     await pumpPolicy(
