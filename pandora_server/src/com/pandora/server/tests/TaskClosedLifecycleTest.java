@@ -89,6 +89,7 @@ class TaskClosedLifecycleTest {
         fixture.service.review(队长, taskId, ReviewDecision.ACCEPT);
         fixture.service.replaceAssignees(员工, taskId, List.of(队长));
         fixture.service.terminate(员工, taskId);
+        fixture.service.review(队长, taskId, ReviewDecision.ACCEPT);
         assertEquals(TaskStatus.CLOSED, fixture.service.detail(员工, taskId).status());
         return taskId;
     }

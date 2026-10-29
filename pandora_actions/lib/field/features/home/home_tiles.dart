@@ -127,6 +127,7 @@ class HomeTaskTile extends StatelessWidget {
                           alignment: Alignment.centerLeft,
                           child: PaperIcon(
                             switch (task.status) {
+                              TaskStatus.toBeClosed => PaperGlyph.warning,
                               TaskStatus.pendingReview => PaperGlyph.warning,
                               TaskStatus.rejected => PaperGlyph.close,
                               TaskStatus.ongoing => PaperGlyph.edit,
@@ -172,6 +173,7 @@ class _ExpandedTaskSummary extends StatelessWidget {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
     final glyph = switch (task.status) {
+      TaskStatus.toBeClosed => PaperGlyph.warning,
       TaskStatus.pendingReview => PaperGlyph.warning,
       TaskStatus.rejected => PaperGlyph.close,
       TaskStatus.ongoing => PaperGlyph.edit,

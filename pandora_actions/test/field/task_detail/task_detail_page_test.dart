@@ -892,31 +892,29 @@ void main() {
   });
 
   group('终止（进行中 + 创建者）', () {
-    testWidgets('确认对话框：取消不产生请求；确认后已关闭并记录完成时间', (WidgetTester tester) async {
+    testWidgets('确认对话框：取消不产生请求；确认后待关闭且不记录完成时间', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.ongoing),
       );
       await pumpPage(tester, repository: repository);
 
-      await tester.tap(find.text('终止（标记完成）'));
+      await tester.tap(find.text('申请关闭'));
       await tester.pumpAndSettle();
-      expect(find.text('终止任务？'), findsOneWidget);
+      expect(find.text('申请关闭任务？'), findsOneWidget);
 
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(repository.calls, <String>['load']);
       expect(find.text('进行中'), findsWidgets);
 
-      await tester.tap(find.text('终止（标记完成）'));
+      await tester.tap(find.text('申请关闭'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('终止'));
+      await tester.tap(find.text('申请关闭').last);
       await tester.pumpAndSettle();
 
       expect(repository.calls, <String>['load', 'terminate']);
-      expect(find.text('已关闭'), findsWidgets);
-      expect(find.text('完成时间'), findsOneWidget);
-      // 完成时间与开始、截止同一格式，精确到时分。
-      expect(find.text('2026.09.20 周日 00:00'), findsOneWidget);
+      expect(find.text('待关闭'), findsWidgets);
+      expect(find.text('完成时间'), findsNothing);
       await drainSnackBar(tester);
     });
 
@@ -929,7 +927,7 @@ void main() {
       );
       await pumpPage(tester, repository: repository);
 
-      expect(find.text('终止（标记完成）'), findsNothing);
+      expect(find.text('申请关闭'), findsNothing);
       expect(find.text('进行中'), findsWidgets);
       expect(find.text('任务正在执行中。'), findsNothing);
       expect(find.text('说明'), findsNothing);
@@ -944,7 +942,7 @@ void main() {
       );
       await pumpPage(tester, repository: repository);
 
-      expect(find.text('终止（标记完成）'), findsNothing);
+      expect(find.text('申请关闭'), findsNothing);
       expect(find.text('修改并重新提交'), findsNothing);
       expect(find.text('接受'), findsNothing);
       expect(find.text('驳回'), findsNothing);

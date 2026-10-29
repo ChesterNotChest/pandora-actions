@@ -24,7 +24,7 @@ class TaskOverviewPage extends StatefulWidget {
 
   /// 首次打开时的状态选择；省略或空集合按既有默认全选。
   ///
-  /// 从首页待审核铃铛进入时只传 `{TaskStatus.pendingReview}`；用户仍可在页面
+  /// 从首页待审核铃铛进入时预选待审核与待关闭；用户仍可在页面
   /// 继续切换标签，初始值不是不可更改的过滤器。
   final Set<TaskStatus>? initialStatuses;
   @override

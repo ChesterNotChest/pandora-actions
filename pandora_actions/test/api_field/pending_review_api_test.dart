@@ -32,6 +32,7 @@ void main() {
       expect(request.url.path, '/api/tasks');
       expect(request.url.queryParametersAll['status'], <String>[
         'PENDING_REVIEW',
+        'TO_BE_CLOSED',
       ]);
       expect(request.url.queryParameters['page'], '0');
       expect(request.url.queryParameters['size'], '1');

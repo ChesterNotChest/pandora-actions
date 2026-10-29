@@ -85,3 +85,10 @@
 
 - 本次新增/修改的条目交互场景全部复用 `field_ai_page_test.dart` 的页面级生产组件测试；额外渲染测试位于 `../../../pandora_actions/test/field/ai/ai_report_item_render_test.dart`，输出到工作树 ignored `.cache/ai-report-item-renders/`，不属于上述场景映射。
 - 未覆盖/待复核项不是把已有测试记录写成“已证明通过”，而是明确指出当前前端测试无法证明的跨规格约束。
+
+## 2026-10-29 关闭审批补充验证
+
+- 关闭申请进入 TO_BE_CLOSED，不记录完成时间；上级通过进入 CLOSED，驳回恢复 IN_PROGRESS。
+- 待关闭不可编辑、替换关联人、修改标签、逻辑删除或重复申请；内容、关联和完成率口径保持一致。
+- 首页审核提醒与总表筛选包含待关闭，前端 API 能解析新状态；统计网格支持五状态。
+- 证据与运行限制见 `openspec/changes/add-task-close-review/verification.md`；MySQL 迁移与并发用例须在可用测试库执行，不以本地 SQLite 代替。

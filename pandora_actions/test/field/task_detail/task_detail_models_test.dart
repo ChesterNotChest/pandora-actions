@@ -29,6 +29,24 @@ void main() {
   });
 
   group('动作矩阵（状态 × 关系事实）', () {
+    test('待关闭只允许严格上级接受或驳回', () {
+      expect(TaskStatus.tryParse('TO_BE_CLOSED'), TaskStatus.toBeClosed);
+      for (final role in TaskViewerRole.values) {
+        expect(
+          buildView(
+            status: TaskStatus.toBeClosed,
+            viewerRole: role,
+          ).availableActions,
+          role == TaskViewerRole.strictSuperior
+              ? <TaskDetailAction>{
+                  TaskDetailAction.accept,
+                  TaskDetailAction.reject,
+                }
+              : <TaskDetailAction>{},
+        );
+      }
+    });
+
     test('待审核只由严格上级审核', () {
       expect(
         buildView(
@@ -130,7 +148,8 @@ void main() {
             status: status,
             viewerRole: role,
           ).availableActions;
-          if (status != TaskStatus.pendingReview) {
+          if (status != TaskStatus.pendingReview &&
+              status != TaskStatus.toBeClosed) {
             expect(
               actions.intersection(<TaskDetailAction>{
                 TaskDetailAction.accept,

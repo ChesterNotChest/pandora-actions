@@ -63,6 +63,7 @@ class TaskOverviewApiRepository implements TaskOverviewRepository {
                         TaskStatus.rejected => 'REJECTED',
                         TaskStatus.ongoing => 'IN_PROGRESS',
                         TaskStatus.closed => 'CLOSED',
+                        TaskStatus.toBeClosed => 'TO_BE_CLOSED',
                       },
                 ],
         ),

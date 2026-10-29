@@ -64,6 +64,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   /// 任务状态底色的原始色板角色。
   Color taskRole(TaskStatus status) {
     switch (status) {
+      case TaskStatus.toBeClosed:
       case TaskStatus.pendingReview:
         return butter;
       case TaskStatus.ongoing:

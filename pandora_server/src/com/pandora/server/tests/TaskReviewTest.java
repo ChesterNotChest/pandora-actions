@@ -123,14 +123,14 @@ class TaskReviewTest {
     }
 
     @Test
-    @DisplayName("创建者终止进行中的任务：转为已关闭并记录完成时间")
+    @DisplayName("创建者申请关闭进行中的任务：进入待关闭且尚未记录完成时间")
     void creatorTerminatesInProgressTask() {
         long id = inProgressTaskOfEmployee();
 
         TaskDetailResponse after = fixture.service.terminate(员工, id);
 
-        assertEquals(TaskStatus.CLOSED, after.status());
-        assertNotNull(after.completedTime(), "完成时间记录为转为已关闭的时刻");
+        assertEquals(TaskStatus.TO_BE_CLOSED, after.status());
+        assertNull(after.completedTime(), "关闭申请不是完成");
     }
 
     @Test
@@ -240,6 +240,7 @@ class TaskReviewTest {
     void closedTaskIsFinal() {
         long id = inProgressTaskOfEmployee();
         fixture.service.terminate(员工, id);
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
 
         ApiException ex = assertThrows(ApiException.class,
                 () -> fixture.service.edit(员工, id, editRequest("改已关闭的", at(1), at(5))));

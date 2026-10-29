@@ -169,13 +169,13 @@ class TaskApiTest {
     @DisplayName("状态冲突：409 且 code 为 STATE_CONFLICT")
     void stateConflictFamily() throws Exception {
         when(taskService.terminate(anyLong(), anyLong()))
-                .thenThrow(ApiException.stateConflict("只有进行中的任务可以被终止"));
+                .thenThrow(ApiException.stateConflict("只有进行中的任务可以申请关闭"));
 
         mockMvc.perform(post("/api/tasks/1/terminate")
                         .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("STATE_CONFLICT"))
-                .andExpect(jsonPath("$.error.message").value("只有进行中的任务可以被终止"));
+                .andExpect(jsonPath("$.error.message").value("只有进行中的任务可以申请关闭"));
     }
 
     @Test
@@ -410,5 +410,17 @@ class TaskApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.rangeStart").exists());
+    }
+    @Test
+    void closureRequestSerializesPendingStateWithoutCompletionTime() throws Exception {
+        var pending = new TaskDetailResponse(1L, "申请关闭", "详情", TaskStatus.TO_BE_CLOSED,
+                TaskSource.PERSONAL, 员工, SAMPLE.startTime(), SAMPLE.endTime(), null,
+                SAMPLE.createdTime(), List.of());
+        when(taskService.terminate(员工, 1L)).thenReturn(pending);
+        mockMvc.perform(post("/api/tasks/1/terminate")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("TO_BE_CLOSED"))
+                .andExpect(jsonPath("$.data.completedTime").isEmpty());
     }
 }

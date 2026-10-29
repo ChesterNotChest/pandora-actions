@@ -150,6 +150,8 @@ public class TaskController {
         return ApiResponse.ok(taskService.edit(actorId(token), taskId, request));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "审核任务或关闭申请",
+            description = "PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。")
     @PostMapping("/{taskId}/review")
     public ApiResponse<TaskDetailResponse> review(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
@@ -166,6 +168,8 @@ public class TaskController {
         return ApiResponse.ok(taskService.resubmit(actorId(token), taskId, request));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "申请关闭任务",
+            description = "仅创建者可将 IN_PROGRESS 转为 TO_BE_CLOSED，不记录完成时间；由严格上级通过 review 审核。")
     @PostMapping("/{taskId}/terminate")
     public ApiResponse<TaskDetailResponse> terminate(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
