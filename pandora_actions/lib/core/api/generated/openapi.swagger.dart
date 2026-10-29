@@ -11200,6 +11200,7 @@ class TaskCreateRequest {
     this.assigneeUserIds,
     this.detail,
     required this.endTime,
+    this.initialTagIds,
     required this.name,
     required this.startTime,
   });
@@ -11218,6 +11219,8 @@ class TaskCreateRequest {
   final String? detail;
   @JsonKey(name: 'endTime')
   final DateTime endTime;
+  @JsonKey(name: 'initialTagIds', defaultValue: <int>[])
+  final List<int>? initialTagIds;
   @JsonKey(name: 'name')
   final String name;
   @JsonKey(name: 'startTime')
@@ -11242,6 +11245,11 @@ class TaskCreateRequest {
                   other.endTime,
                   endTime,
                 )) &&
+            (identical(other.initialTagIds, initialTagIds) ||
+                const DeepCollectionEquality().equals(
+                  other.initialTagIds,
+                  initialTagIds,
+                )) &&
             (identical(other.name, name) ||
                 const DeepCollectionEquality().equals(other.name, name)) &&
             (identical(other.startTime, startTime) ||
@@ -11260,6 +11268,7 @@ class TaskCreateRequest {
       const DeepCollectionEquality().hash(assigneeUserIds) ^
       const DeepCollectionEquality().hash(detail) ^
       const DeepCollectionEquality().hash(endTime) ^
+      const DeepCollectionEquality().hash(initialTagIds) ^
       const DeepCollectionEquality().hash(name) ^
       const DeepCollectionEquality().hash(startTime) ^
       runtimeType.hashCode;
@@ -11271,6 +11280,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
     List<int>? assigneeUserIds,
     String? detail,
     DateTime? endTime,
+    List<int>? initialTagIds,
     String? name,
     DateTime? startTime,
   }) {
@@ -11279,6 +11289,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
       assigneeUserIds: assigneeUserIds ?? this.assigneeUserIds,
       detail: detail ?? this.detail,
       endTime: endTime ?? this.endTime,
+      initialTagIds: initialTagIds ?? this.initialTagIds,
       name: name ?? this.name,
       startTime: startTime ?? this.startTime,
     );
@@ -11289,6 +11300,7 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
     Wrapped<List<int>?>? assigneeUserIds,
     Wrapped<String?>? detail,
     Wrapped<DateTime>? endTime,
+    Wrapped<List<int>?>? initialTagIds,
     Wrapped<String>? name,
     Wrapped<DateTime>? startTime,
   }) {
@@ -11299,6 +11311,9 @@ extension $TaskCreateRequestExtension on TaskCreateRequest {
           : this.assigneeUserIds),
       detail: (detail != null ? detail.value : this.detail),
       endTime: (endTime != null ? endTime.value : this.endTime),
+      initialTagIds: (initialTagIds != null
+          ? initialTagIds.value
+          : this.initialTagIds),
       name: (name != null ? name.value : this.name),
       startTime: (startTime != null ? startTime.value : this.startTime),
     );

@@ -49,7 +49,9 @@ public final class AuditDetailPolicy {
                     keys("title", "status");
             case GOAL_HOME_UPDATE -> keys("sectionKeys", "itemCount");
 
-            case TASK_CREATE, TASK_UPDATE, TASK_DISABLE, TASK_REVIEW,
+            case TASK_CREATE ->
+                    keys("title", "status", "dueDate", "assigneeCount", "initialTagCount");
+            case TASK_UPDATE, TASK_DISABLE, TASK_REVIEW,
                  TASK_RESUBMIT, TASK_TERMINATE, TASK_ASSIGNEES_REPLACE ->
                     keys("title", "status", "dueDate", "assigneeCount",
                             "addedCount", "removedCount");

@@ -70,6 +70,9 @@ class TaskDetailApiRepository
             endTime: time.toInstant(draft.deadline),
             assigneeUserIds: _idsOf(draft.assignees),
             allDay: draft.allDay,
+            initialTagIds: draft.initialTags
+                .map((tag) => tag.id)
+                .toList(growable: false),
           ),
         ),
       );
@@ -577,6 +580,7 @@ class TaskDetailApiRepository
         'startTime' => TaskDraftField.startAt,
         'endTime' => TaskDraftField.deadline,
         'assigneeUserIds' || 'userIds' => TaskDraftField.assignees,
+        'initialTagIds' => TaskDraftField.initialTags,
         _ => null,
       };
       if (field != null) fields[field] = entry.value;

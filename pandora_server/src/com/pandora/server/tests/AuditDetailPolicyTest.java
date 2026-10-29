@@ -25,6 +25,10 @@ class AuditDetailPolicyTest {
                         "targetType", "relatedType")));
         assertTrue(AuditDetailPolicy.allowedKeys(AuditAction.USER_DISABLE)
                 .contains("changedFields"));
+        assertTrue(AuditDetailPolicy.allowedKeys(AuditAction.TASK_CREATE)
+                .contains("initialTagCount"));
+        assertFalse(AuditDetailPolicy.allowedKeys(AuditAction.TASK_UPDATE)
+                .contains("initialTagCount"));
     }
 
     @Test void successRejectsUnknownOrFlaggedStandaloneKeys() {

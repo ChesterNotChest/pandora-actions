@@ -1957,6 +1957,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "initialTagIds": {
+            "description": "初始标签标识；仅创建时生效，缺省或空数组表示不选标签。重复标识按首次出现保序去重，未知或已停用标签使整次创建失败",
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "name": {
             "description": "任务名称；最多 200 个 UTF-16 代码单元（Java String.length）",
             "maxLength": 200,

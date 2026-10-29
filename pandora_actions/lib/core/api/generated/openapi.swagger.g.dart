@@ -1947,6 +1947,11 @@ TaskCreateRequest _$TaskCreateRequestFromJson(Map<String, dynamic> json) =>
           [],
       detail: json['detail'] as String?,
       endTime: DateTime.parse(json['endTime'] as String),
+      initialTagIds:
+          (json['initialTagIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
       name: json['name'] as String,
       startTime: DateTime.parse(json['startTime'] as String),
     );
@@ -1957,6 +1962,7 @@ Map<String, dynamic> _$TaskCreateRequestToJson(TaskCreateRequest instance) =>
       'assigneeUserIds': instance.assigneeUserIds,
       'detail': instance.detail,
       'endTime': instance.endTime.toIso8601String(),
+      'initialTagIds': instance.initialTagIds,
       'name': instance.name,
       'startTime': instance.startTime.toIso8601String(),
     };
