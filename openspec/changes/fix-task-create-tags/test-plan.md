@@ -27,6 +27,8 @@
 | 入口与选中效果 | `pandora_actions/test/field/task_detail/task_create_tags_test.dart::newTask_exposesExistingTagEntryAndShowsSelection`；截图 `date_editor_visual_test.dart::APP 新建任务标签入口与选中效果 390x844 浅色截图` |
 | 只选已有标签且无管理入口 | `task_create_tags_test.dart::newTask_tagPickerOnlySelectsExistingTags` |
 | 目录读取失败仍可无标签创建 | `task_create_tags_test.dart::newTask_tagCatalogFailureCanRetryAndCreateWithoutTags` |
+| 读取所有分页标签（11+ 页） | `task_create_tags_test.dart::newTask_tagCatalogReadsThroughEleventhPage`：请求页为 0–10，第 11 页标签可选 |
+| 空页但 last=false 不无限请求 | `task_create_tags_test.dart::newTask_emptyPageWithMoreStopsAndShowsRetry`：请求停在 0–1，显示分页错误，重试可恢复 |
 | 创建失败保留选择并定位字段 | `task_create_tags_test.dart::newTask_createFailureKeepsSelectedTagsAndFieldError` |
 | 提交中不可修改标签 | `task_create_tags_test.dart::newTask_submittingDisablesTagChanges` |
 | 创建请求一次携带标签 | `task_create_tags_test.dart::newTask_createSendsSelectedInitialTagsOnce`；`pandora_actions/test/api_field/task_detail_api_test.dart::任务创建、编辑关联人、删除全部走生成 DTO 请求体` |

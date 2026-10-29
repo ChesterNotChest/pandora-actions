@@ -244,10 +244,24 @@ class FakeAnnotationRepository implements AnnotationRepository {
   List<TagLabel> catalog = fakeTagCatalog;
   Object? tagsFailure;
 
+  /// 非空时按页返回显式目录，用于分页/异常页测试；缺省按 [catalog] 单页返回。
+  List<AnnotationPage<TagLabel>>? pages;
+
+  /// 实际请求过的页号，用于断言没有静默截断或无限翻页。
+  final List<int> requestedPages = <int>[];
+
   @override
   Future<AnnotationPage<TagLabel>> tags(int page) async {
+    requestedPages.add(page);
     final Object? failure = tagsFailure;
     if (failure != null) throw failure;
+    final List<AnnotationPage<TagLabel>>? explicit = pages;
+    if (explicit != null) {
+      if (page < 0 || page >= explicit.length) {
+        return const AnnotationPage<TagLabel>(<TagLabel>[], true);
+      }
+      return explicit[page];
+    }
     if (page > 0) return const AnnotationPage<TagLabel>(<TagLabel>[], true);
     return AnnotationPage<TagLabel>(catalog, true);
   }
@@ -260,11 +274,8 @@ class FakeAnnotationRepository implements AnnotationRepository {
   ) => throw UnimplementedError();
 
   @override
-  Future<TargetComment> publish(
-    AnnotationTarget type,
-    int id,
-    String body,
-  ) => throw UnimplementedError();
+  Future<TargetComment> publish(AnnotationTarget type, int id, String body) =>
+      throw UnimplementedError();
 
   @override
   Future<List<TagLabel>> selected(AnnotationTarget type, int id) =>

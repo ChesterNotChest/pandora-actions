@@ -20,7 +20,8 @@
 
 - `TaskCreateRequest.initialTagIds`、`TaskService.create` 的校验/去重/保序/同事务写入、`TagRepository.findEnabledByIdsForUpdate` 与 `AuditDetailPolicy` 均已实现。
 - 前端共享 `InitialTagSelector`、创建页接入、`TaskDetailDraft.initialTags`、创建请求一次提交及错误映射均已实现；编辑/重提不发送该字段。
-- 测试证据：后端 9 类 93 项通过；前端 6 个文件 57 项通过；`flutter analyze` 无问题；契约导出与两份快照完全一致；生成客户端仅 `TaskCreateRequest` 两处内容差异。
+- 测试证据：后端 9 类 93 项通过；前端 6 个文件 59 项通过（含 11 页分页与异常空页）；`flutter analyze` 无问题；契约导出与两份快照完全一致；生成客户端仅 `TaskCreateRequest` 两处内容差异。
+- 分页修复：`InitialTagSelector` 持续读取至 `last=true`；空页但 `last=false` 转为可重试错误，不再固定 10 页静默截断或无限请求。本轮未运行生成器，未修改 `generated/` 或 OpenAPI。
 - 未执行：真实 MySQL 行锁/事务（`TaskInitialTagMysqlTest` 3 项按环境跳过）；SQLite 真实事务测试已证明任务与标签关系写入失败时整体回滚。
 
 ### Coherence

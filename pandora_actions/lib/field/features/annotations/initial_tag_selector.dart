@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -79,8 +80,17 @@ class _InitialTagSelectorState extends State<InitialTagSelector> {
     });
     final List<TagLabel> collected = <TagLabel>[];
     try {
-      for (int page = 0; page < 10; page++) {
+      // 一直读到服务端明确标记 last，不能因固定页数上限静默漏掉后续标签。
+      // 空页却仍声称有后续页属于分页契约异常：抛出失败并保留既有错误/重试入口，
+      // 既不无限请求，也不把不完整目录伪装成完整目录。
+      for (int page = 0; ; page++) {
         final AnnotationPage<TagLabel> result = await repository.tags(page);
+        if (result.items.isEmpty && !result.last) {
+          throw AppFailure.malformedResponse(
+            message: '标签目录分页异常，请重试。',
+            developerDetail: '标签目录第 $page 页为空但 last=false。',
+          );
+        }
         collected.addAll(result.items);
         if (result.last) break;
       }
@@ -151,9 +161,7 @@ class _InitialTagSelectorState extends State<InitialTagSelector> {
             children: <Widget>[
               for (final TagLabel tag in widget.selected)
                 InputChip(
-                  key: ValueKey(
-                    '${widget.keyPrefix}-tag-selected-${tag.id}',
-                  ),
+                  key: ValueKey('${widget.keyPrefix}-tag-selected-${tag.id}'),
                   label: Text(tag.content),
                   avatar: CircleAvatar(
                     backgroundColor: tagColor(tag.hex),
@@ -234,9 +242,7 @@ class _InitialTagPickerDialogState extends State<InitialTagPickerDialog> {
               children: <Widget>[
                 for (final TagLabel tag in widget.available)
                   CheckboxListTile(
-                    key: ValueKey(
-                      '${widget.keyPrefix}-tag-choice-${tag.id}',
-                    ),
+                    key: ValueKey('${widget.keyPrefix}-tag-choice-${tag.id}'),
                     value: _isSelected(tag),
                     onChanged: (_) => _toggle(tag),
                     title: Text(tag.content),

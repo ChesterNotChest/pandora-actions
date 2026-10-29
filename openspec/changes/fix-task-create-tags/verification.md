@@ -74,8 +74,15 @@ flutter test test/field/task_detail/task_create_tags_test.dart test/field/task_d
 结果：
 
 - `flutter analyze`：`No issues found!`（`EXIT=0`）。
-- 6 个测试文件共 **57 项通过，0 失败**：新增标签创建 6 项、既有创建页 13 项、日志初始标签 4 项、任务 API 17 项、视觉/截图 4 项、既有任务多标签顺序 13 项。
+- 6 个测试文件共 **59 项通过，0 失败**：新增标签创建 8 项（含 11 页分页与异常空页）、既有创建页 13 项、日志初始标签 4 项、任务 API 17 项、视觉/截图 4 项、既有任务多标签顺序 13 项。
 - `flutter pub get --enforce-lockfile` 首次出现“Building with plugins requires symlink support / Developer Mode”提示并非零退出；重跑同命令 `EXIT=0`，依赖已解析，后续分析与测试均通过。
+
+### Q2 收尾：标签目录分页
+
+- 修复前 `InitialTagSelector._loadTags` 以 `for (page < 10)` 读取，服务端第 11 页仍有数据时会被静默截断；现在持续读取到服务端 `last=true`，不再有固定页数上限。
+- 空页但 `last=false` 被视为分页契约异常，抛出 `AppFailure.malformedResponse('标签目录分页异常，请重试。')`，保留既有失败文案、重试按钮与提交中禁用；不会无限请求，也不会把不完整目录显示成完整目录。
+- `newTask_tagCatalogReadsThroughEleventhPage`：11 页目录请求 [0..10]，第 11 页标签出现在选择弹窗并可选中；`newTask_emptyPageWithMoreStopsAndShowsRetry`：第 1 页空且 `last=false` 时请求停在 [0,1]，显示错误，重试后恢复选择入口。
+- 本轮未运行 `build_runner`、未修改 `generated/` 或任何 OpenAPI 文件。
 
 ## 5. 截图
 

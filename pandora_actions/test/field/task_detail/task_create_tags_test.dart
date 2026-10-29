@@ -68,7 +68,9 @@ Future<void> _submit(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('newTask_exposesExistingTagEntryAndShowsSelection', (tester) async {
+  testWidgets('newTask_exposesExistingTagEntryAndShowsSelection', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     final FakeTaskDetailRepository tasks = FakeTaskDetailRepository(
       view: buildView(status: TaskStatus.ongoing),
@@ -207,6 +209,85 @@ void main() {
     expect(find.text('初始标签不存在或已停用'), findsOneWidget);
     expect(find.byKey(const Key('task-create-error')), findsOneWidget);
     expect(find.text('失败任务'), findsOneWidget);
+  });
+
+  testWidgets('newTask_tagCatalogReadsThroughEleventhPage', (tester) async {
+    _useTallViewport(tester);
+    final FakeTaskDetailRepository tasks = FakeTaskDetailRepository(
+      view: buildView(status: TaskStatus.ongoing),
+    );
+    final FakeAnnotationRepository annotations = FakeAnnotationRepository();
+    annotations.pages = <AnnotationPage<TagLabel>>[
+      for (int index = 0; index < 11; index++)
+        AnnotationPage<TagLabel>(<TagLabel>[
+          TagLabel(100 + index, '第${index + 1}页标签', '#00AA00'),
+        ], index == 10),
+    ];
+    await _pumpPage(tester, tasks: tasks, annotations: annotations);
+
+    expect(
+      annotations.requestedPages,
+      List<int>.generate(11, (int index) => index),
+      reason: '必须读到第 11 页的 last=true，不能停在固定 10 页',
+    );
+
+    await _openPicker(tester);
+    final Finder eleventh = find.byKey(
+      const ValueKey<String>('task-create-tag-choice-110'),
+    );
+    await tester.scrollUntilVisible(
+      eleventh,
+      120,
+      scrollable: find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(eleventh, findsOneWidget);
+    await tester.tap(eleventh);
+    await tester.pumpAndSettle();
+    await _confirmPicker(tester);
+
+    expect(
+      find.byKey(const ValueKey<String>('task-create-tag-selected-110')),
+      findsOneWidget,
+    );
+    expect(find.text('第11页标签'), findsOneWidget);
+  });
+
+  testWidgets('newTask_emptyPageWithMoreStopsAndShowsRetry', (tester) async {
+    _useTallViewport(tester);
+    final FakeAnnotationRepository annotations = FakeAnnotationRepository();
+    annotations.pages = <AnnotationPage<TagLabel>>[
+      const AnnotationPage<TagLabel>(<TagLabel>[
+        TagLabel(1, '第一页标签', '#00AA00'),
+      ], false),
+      const AnnotationPage<TagLabel>(<TagLabel>[], false),
+    ];
+    await _pumpPage(
+      tester,
+      tasks: FakeTaskDetailRepository(view: buildView()),
+      annotations: annotations,
+    );
+
+    expect(annotations.requestedPages, <int>[0, 1]);
+    expect(find.text('标签目录分页异常，请重试。'), findsOneWidget);
+    expect(find.byKey(const Key('task-create-tags-retry')), findsOneWidget);
+    expect(find.byKey(const Key('task-create-tags-choose')), findsNothing);
+
+    annotations.pages = <AnnotationPage<TagLabel>>[
+      const AnnotationPage<TagLabel>(<TagLabel>[
+        TagLabel(2, '重试成功标签', '#00AA00'),
+      ], true),
+    ];
+    annotations.requestedPages.clear();
+    await tester.tap(find.byKey(const Key('task-create-tags-retry')));
+    await tester.pumpAndSettle();
+
+    expect(annotations.requestedPages, <int>[0]);
+    expect(find.byKey(const Key('task-create-tags-choose')), findsOneWidget);
+    expect(find.byKey(const Key('task-create-tags-retry')), findsNothing);
   });
 
   testWidgets('newTask_submittingDisablesTagChanges', (tester) async {
