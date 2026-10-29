@@ -341,6 +341,7 @@ void main() {
     expect(find.byKey(const ValueKey('2')), findsOneWidget);
     await toggleStatus(tester, TaskStatus.pendingReview);
     await toggleStatus(tester, TaskStatus.rejected);
+    await toggleStatus(tester, TaskStatus.toBeClosed);
     final calls = repo.calls.length;
     await toggleStatus(tester, TaskStatus.closed);
     expect(repo.calls.length, calls);

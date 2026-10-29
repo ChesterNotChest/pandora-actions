@@ -70,7 +70,7 @@ enum TaskDetailAction {
   /// 一般编辑保存，任务保持已驳回。
   editAndResubmit,
 
-  /// 终止（既有标记完成动作）：进行中 → 已关闭（创建者）。
+  /// 终止（既有标记完成动作）：进行中 → 待关闭（创建者申请）。
   terminate,
 
   /// 逻辑删除：从任务读取中移除，记录仍在服务端保留（创建者）。
@@ -103,7 +103,7 @@ class TaskDetailView {
   /// 详情时间区只显示日期；完成时间仍是真实时刻，不受影响。
   final bool allDay;
 
-  /// 真实四状态之一 —— 进度区域直接显示它，不换算百分比。
+  /// 真实五状态之一 —— 进度区域直接显示它，不换算百分比。
   final TaskStatus status;
 
   /// 详情原文。空表示确实没有填写，页面显示「未填写」，不编造内容。
@@ -114,7 +114,7 @@ class TaskDetailView {
   /// 结束时间（截止时间）。
   final DateTime deadline;
 
-  /// 完成时间：只有「由进行中终止为已关闭」才记录；驳回不记录完成时间。
+  /// 完成时间：只有关闭审批通过后才记录；驳回不记录完成时间。
   final DateTime? completedAt;
 
   final TaskPerson creator;
@@ -139,11 +139,18 @@ class TaskDetailView {
   /// * 审核只作用于待审核，且只有严格上级有资格；
   /// * 修改并重新提交只属于已驳回任务的创建者；
   /// * 终止只属于进行中任务的创建者；
-  /// * 删除只在任务已离开审核流转时提供：待审核与已驳回都没有删除入口，
+  /// * 删除只在任务已离开审核流转时提供：待审核、已驳回与待关闭都没有删除入口，
   ///   服务端同样以状态冲突拒绝，前端不另开长按或列表滑删之类的旁路。
   /// * 已关闭任务不再编辑、重提、审核或终止，创建者仅保留逻辑删除。
   Set<TaskDetailAction> get availableActions {
     switch (status) {
+      case TaskStatus.toBeClosed:
+        return isStrictSuperior
+            ? const <TaskDetailAction>{
+                TaskDetailAction.accept,
+                TaskDetailAction.reject,
+              }
+            : const <TaskDetailAction>{};
       case TaskStatus.pendingReview:
         if (isStrictSuperior) {
           return const <TaskDetailAction>{

@@ -426,8 +426,8 @@ void main() {
       final bool ok = await controller.terminate();
 
       expect(ok, isTrue);
-      expect(controller.view?.status, TaskStatus.closed);
-      expect(controller.view?.completedAt, repository.completionTime);
+      expect(controller.view?.status, TaskStatus.toBeClosed);
+      expect(controller.view?.completedAt, isNull);
       controller.dispose();
     });
 

@@ -99,7 +99,9 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     if (gate != null) await gate.future;
     final TaskDetailFailure? failure = failAction['accept'];
     if (failure != null) throw failure;
-    view = view.copyWith(status: TaskStatus.ongoing, clearCompletedAt: true);
+    view = view.status == TaskStatus.toBeClosed
+        ? view.copyWith(status: TaskStatus.closed, completedAt: completionTime)
+        : view.copyWith(status: TaskStatus.ongoing, clearCompletedAt: true);
     return view;
   }
 
@@ -111,7 +113,12 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     final TaskDetailFailure? failure = failAction['reject'];
     if (failure != null) throw failure;
     // 驳回不记录完成时间。
-    view = view.copyWith(status: TaskStatus.rejected, clearCompletedAt: true);
+    view = view.copyWith(
+      status: view.status == TaskStatus.toBeClosed
+          ? TaskStatus.ongoing
+          : TaskStatus.rejected,
+      clearCompletedAt: true,
+    );
     return view;
   }
 
@@ -220,10 +227,7 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     if (gate != null) await gate.future;
     final TaskDetailFailure? failure = failAction['terminate'];
     if (failure != null) throw failure;
-    view = view.copyWith(
-      status: TaskStatus.closed,
-      completedAt: completionTime,
-    );
+    view = view.copyWith(status: TaskStatus.toBeClosed, clearCompletedAt: true);
     return view;
   }
 }

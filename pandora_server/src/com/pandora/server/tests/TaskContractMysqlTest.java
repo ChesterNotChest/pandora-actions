@@ -59,4 +59,49 @@ class TaskContractMysqlTest {
         assertThrows(ApiException.class, () -> tasks.list(admin.id(), null, keyword,
                 START_INSTANT.plus(2, ChronoUnit.DAYS), START_INSTANT, 0, 20));
     }
+    @Test
+    void concurrentClosureDecisionsHaveOneWinner() throws Exception {
+        var employee = users.create(Role.EMPLOYEE);
+        var head = users.create(Role.DEPARTMENT_HEAD);
+        var admin = users.create(Role.ADMIN);
+        long id = create(employee.id(), "close-race-" + UUID.randomUUID());
+        tasks.review(head.id(), id, com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
+        tasks.terminate(employee.id(), id);
+        var ready = new java.util.concurrent.CountDownLatch(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var accept = pool.submit(() -> decideClosure(head.id(), id,
+                    com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT, ready, start));
+            var reject = pool.submit(() -> decideClosure(admin.id(), id,
+                    com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT, ready, start));
+            org.junit.jupiter.api.Assertions.assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            start.countDown();
+            assertEquals(1, accept.get(20, java.util.concurrent.TimeUnit.SECONDS)
+                    + reject.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            var result = tasks.detail(employee.id(), id);
+            org.junit.jupiter.api.Assertions.assertTrue(result.status() == com.pandora.server.schema.TaskStatus.CLOSED
+                    || result.status() == com.pandora.server.schema.TaskStatus.IN_PROGRESS);
+            assertEquals(result.status() == com.pandora.server.schema.TaskStatus.CLOSED,
+                    result.completedTime() != null);
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private int decideClosure(long actor, long id,
+            com.pandora.server.requests.TaskReviewRequest.ReviewDecision decision,
+            java.util.concurrent.CountDownLatch ready, java.util.concurrent.CountDownLatch start)
+            throws InterruptedException {
+        ready.countDown();
+        if (!start.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("race start timed out");
+        try {
+            tasks.review(actor, id, decision);
+            return 1;
+        } catch (ApiException conflict) {
+            assertEquals(com.pandora.server.services.ErrorCode.STATE_CONFLICT, conflict.getCode());
+            return 0;
+        }
+    }
 }

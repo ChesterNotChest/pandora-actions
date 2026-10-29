@@ -344,3 +344,10 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页无完整页眉：无动作仍保留 24 高顶部空白，四区从其下开始
   - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口，传入动作也不渲染加号
 - Assertion scope: 四宫格顶部紧接 24px 留白，安全区不挤压四区，入口撤销不改变起点。
+
+## 2026-10-29 关闭审批补充验证
+
+- 关闭申请进入 TO_BE_CLOSED，不记录完成时间；上级通过进入 CLOSED，驳回恢复 IN_PROGRESS。
+- 待关闭不可编辑、替换关联人、修改标签、逻辑删除或重复申请；内容、关联和完成率口径保持一致。
+- 首页审核提醒与总表筛选包含待关闭，前端 API 能解析新状态；统计网格支持五状态。
+- 证据与运行限制见 `openspec/changes/add-task-close-review/verification.md`；MySQL 迁移与并发用例须在可用测试库执行，不以本地 SQLite 代替。

@@ -1,12 +1,12 @@
 import 'package:flutter/painting.dart' show Color;
 
-/// 任务四状态的**显示语义**枚举。
+/// 任务五状态的**显示语义**枚举。
 ///
 /// 这不是 API DTO，也不参与序列化：`backend--task` 是状态的唯一来源，
-/// 这里只给它已定义的四个状态一套统一的显示名称与着色入口，不改写状态、
-/// 来源、排序或审核规则，也不增加第五个状态。
+/// 这里只给后端定义的状态提供统一的显示名称与着色入口，不改写状态、
+/// 来源、排序或审核规则。
 ///
-/// 枚举顺序 = 业务既有顺序（待审核 → 已驳回 → 进行中 → 已关闭），
+/// 状态包含待审核、已驳回、进行中、已关闭与待关闭；
 /// 页面排序仍按后端返回，不按本枚举重排。
 enum TaskStatus {
   /// 待审核 —— 柔和黄。
@@ -19,7 +19,10 @@ enum TaskStatus {
   ongoing('进行中'),
 
   /// 已关闭 —— 淡紫。
-  closed('已关闭');
+  closed('已关闭'),
+
+  /// 待关闭 —— 等待关闭审批，尚未完成。
+  toBeClosed('待关闭');
 
   const TaskStatus(this.label);
 
@@ -63,6 +66,9 @@ enum TaskStatus {
       case 'active':
       case '进行中':
         return TaskStatus.ongoing;
+      case 'tobeclosed':
+      case '待关闭':
+        return TaskStatus.toBeClosed;
       case 'closed':
       case 'close':
       case 'done':

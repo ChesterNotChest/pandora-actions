@@ -497,6 +497,7 @@ void _expectFourEqualCells(WidgetTester tester) {
 
 HomeTaskSummary _statusTask(TaskStatus status) {
   final String title = switch (status) {
+    TaskStatus.toBeClosed => '验收资料与交接清单核对',
     TaskStatus.pendingReview => '供应商准入材料与合规复核',
     TaskStatus.rejected => '预算调整申请与费用重排说明',
     TaskStatus.ongoing => '季度经营复盘与下季度目标拆解',

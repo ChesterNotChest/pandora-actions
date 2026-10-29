@@ -124,8 +124,8 @@ public class TaskUserService {
         if (!taskPermission.canEdit(actorId, snapshot.id(), snapshot.creatorId())) {
             throw ApiException.forbidden();
         }
-        if (snapshot.status() == TaskStatus.CLOSED) {
-            throw ApiException.stateConflict("已关闭的任务不可修改关联人");
+        if (snapshot.status() == TaskStatus.CLOSED || snapshot.status() == TaskStatus.TO_BE_CLOSED) {
+            throw ApiException.stateConflict("已关闭或待关闭的任务不可修改关联人");
         }
         lockAssignees(affectedUserIds(taskId, userIds));
 
@@ -134,8 +134,8 @@ public class TaskUserService {
         if (!taskPermission.canEdit(actorId, locked.id(), locked.creatorId())) {
             throw ApiException.forbidden();
         }
-        if (locked.status() == TaskStatus.CLOSED) {
-            throw ApiException.stateConflict("已关闭的任务不可修改关联人");
+        if (locked.status() == TaskStatus.CLOSED || locked.status() == TaskStatus.TO_BE_CLOSED) {
+            throw ApiException.stateConflict("已关闭或待关闭的任务不可修改关联人");
         }
         writeAssignees(taskId, userIds);
         return listAssigneeIds(taskId);

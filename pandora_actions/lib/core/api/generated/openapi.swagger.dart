@@ -2436,7 +2436,7 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
-  ///
+  ///审核任务或关闭申请
   ///@param Authorization
   ///@param taskId
   Future<chopper.Response<ApiResponseTaskDetailResponse>>
@@ -2457,7 +2457,7 @@ abstract class Openapi extends ChopperService {
     );
   }
 
-  ///
+  ///审核任务或关闭申请
   ///@param Authorization
   ///@param taskId
   @POST(path: '/api/tasks/{taskId}/review', optionalBody: true)
@@ -2468,8 +2468,8 @@ abstract class Openapi extends ChopperService {
     @Body() required TaskReviewRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
+      description: 'PENDING_REVIEW 接受进入 IN_PROGRESS，驳回进入 REJECTED；TO_BE_CLOSED 接受进入 CLOSED 并记录完成时间，驳回恢复 IN_PROGRESS。',
+      summary: '审核任务或关闭申请',
       operationId: 'review',
       consumes: [],
       produces: [],
@@ -2479,7 +2479,7 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
-  ///
+  ///申请关闭任务
   ///@param Authorization
   ///@param taskId
   Future<chopper.Response<ApiResponseTaskDetailResponse>>
@@ -2495,7 +2495,7 @@ abstract class Openapi extends ChopperService {
     );
   }
 
-  ///
+  ///申请关闭任务
   ///@param Authorization
   ///@param taskId
   @POST(path: '/api/tasks/{taskId}/terminate', optionalBody: true)
@@ -2505,8 +2505,9 @@ abstract class Openapi extends ChopperService {
     @Path('taskId') required int? taskId,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
+      description:
+          '仅创建者可将 IN_PROGRESS 转为 TO_BE_CLOSED，不记录完成时间；由严格上级通过 review 审核。',
+      summary: '申请关闭任务',
       operationId: 'terminate',
       consumes: [],
       produces: [],

@@ -17,9 +17,9 @@ import '../annotations/annotation_sections.dart';
 /// 任务详情页主体（`field_task_detail_page.dart` 的实现层）。
 ///
 /// 呈现 SPEC Requirement 1 的可见属性（名称、进度、详情、关联人、截止时间），
-/// 进度区域直接显示真实四状态而**不换算百分比**，且不出现优先级、紧急程度或职称。
+/// 进度区域直接显示真实五状态而**不换算百分比**，且不出现优先级、紧急程度或职称。
 /// 状态与业务动作严格按 `backend--task` 的状态机：
-/// 待审核只由严格上级审核、已驳回只由创建者修改重提、进行中只由创建者终止、
+/// 待审核只由严格上级审核、已驳回只由创建者修改重提、进行中只由创建者申请关闭、待关闭只由严格上级审核、
 /// 已关闭不再编辑、重提、审核或终止，创建者仅保留逻辑删除；一般编辑不改写状态，
 /// 已驳回任务仅改关联人时保存关系而不重新提交。
 class TaskDetailBody extends StatefulWidget {
@@ -181,7 +181,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         .showSnackBar(SnackBar(content: Text(successMessage)));
   }
 
-  /// 终止前先确认。
+  /// 申请关闭前先确认。
   ///
   /// **不要把这个 Future 交给按钮**：`PaperButton` 的 `onPressed` 返回 Future 时
   /// 会一直显示「提交中」，而这里的第一步只是让用户确认 —— 那会让按钮在用户还在
@@ -194,13 +194,13 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
   Future<void> _confirmAndTerminate() async {
     final bool confirmed = await showPaperConfirmDialog(
       context,
-      title: '终止任务？',
-      message: '终止后任务转为已关闭并记录完成时间，该操作不能撤销。',
-      confirmLabel: '终止',
+      title: '申请关闭任务？',
+      message: '申请后任务进入待关闭，由上级审核；通过后关闭，驳回后恢复进行中。',
+      confirmLabel: '申请关闭',
       danger: true,
     );
     if (!confirmed || !mounted) return;
-    await _run(_controller.terminate, '已终止，任务转为已关闭。');
+    await _run(_controller.terminate, '已申请关闭，等待上级审核。');
   }
 
   void _confirmDelete() {
@@ -495,9 +495,14 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           onPressed: busy
               ? null
               : () {
-                  return _run(_controller.accept, '已接受，任务进入进行中。');
+                  return _run(
+                    _controller.accept,
+                    view.status == TaskStatus.toBeClosed
+                        ? '已通过，任务已关闭。'
+                        : '已接受，任务进入进行中。',
+                  );
                 },
-          semanticHint: '审核通过该待审核任务',
+          semanticHint: '审核通过当前申请',
         ),
       );
     }
@@ -509,8 +514,13 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
           icon: PaperGlyph.close,
           onPressed: busy
               ? null
-              : () => _run(_controller.reject, '已驳回，任务回到创建者修改。'),
-          semanticHint: '驳回该待审核任务，不计为完成',
+              : () => _run(
+                  _controller.reject,
+                  view.status == TaskStatus.toBeClosed
+                      ? '关闭申请已驳回，任务恢复进行中。'
+                      : '已驳回，任务回到创建者修改。',
+                ),
+          semanticHint: '驳回当前申请，不计为完成',
         ),
       );
     }
@@ -537,11 +547,11 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
     if (actions.contains(TaskDetailAction.terminate)) {
       buttons.add(
         PaperButton(
-          label: '终止（标记完成）',
+          label: '申请关闭',
           variant: PaperButtonVariant.danger,
           icon: PaperGlyph.check,
           onPressed: busy ? null : _confirmTerminate,
-          semanticHint: '终止进行中的任务并记录完成时间',
+          semanticHint: '申请关闭进行中的任务，等待上级审核',
         ),
       );
     }

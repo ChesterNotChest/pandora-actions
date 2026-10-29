@@ -51,7 +51,7 @@ class FieldRoutes {
   /// 仍由 [taskOverview] 同一个页面/路由提供，查询参数只作为初始筛选；
   /// 不新增审核队列或独立列表页。
   static const String taskOverviewPendingReview =
-      '$taskOverview?status=PENDING_REVIEW';
+      '$taskOverview?status=PENDING_REVIEW&status=TO_BE_CLOSED';
 
   /// 日志页（底部入口 3）—— 当天编辑归 `frontend--field-journal`。
   static const String journal = '/journal';

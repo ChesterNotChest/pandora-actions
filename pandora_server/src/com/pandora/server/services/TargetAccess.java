@@ -25,7 +25,7 @@ public class TargetAccess {
             boolean allowed = edit ? tasks.canEdit(actor.id(), id, task.getCreatorId())
                     : tasks.canView(actor.id(), id, task.getCreatorId());
             if (!allowed) throw BusinessException.forbidden();
-            if (edit && task.getStatus() == TaskStatus.CLOSED) throw BusinessException.conflict();
+            if (edit && (task.getStatus() == TaskStatus.CLOSED || task.getStatus() == TaskStatus.TO_BE_CLOSED)) throw BusinessException.conflict();
         } else {
             Journal journal = load(Journal.class, id, lock);
             if (journal == null || journal.isDisabled()) throw BusinessException.notFound();
@@ -43,6 +43,7 @@ public class TargetAccess {
             Task task = load(Task.class, id, false);
             if (task == null || task.isDisabled()) throw BusinessException.notFound();
             return task.getStatus() != TaskStatus.CLOSED
+                    && task.getStatus() != TaskStatus.TO_BE_CLOSED
                     && tasks.canEdit(actor.id(), id, task.getCreatorId());
         }
         Journal journal = load(Journal.class, id, false);
