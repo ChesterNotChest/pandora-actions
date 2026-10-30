@@ -61,7 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 + "id_card VARCHAR(18), email VARCHAR(128), birthday DATE, "
                 + "position_name VARCHAR(16) NOT NULL, "
                 + "phone VARCHAR(32), "
-                + "mbti VARCHAR(4), "
+                + "mbti VARCHAR(4), avatar_path VARCHAR(255), "
                 + "status VARCHAR(16) NOT NULL DEFAULT 'ENABLED', "
                 + "created_at TIMESTAMP, updated_at TIMESTAMP, "
                 + "UNIQUE (username))"

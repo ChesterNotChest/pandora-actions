@@ -655,7 +655,9 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('重叠任务按真实冲突段显示 +2 全宽块，不与普通块并排', (WidgetTester tester) async {
+    testWidgets('weekThreeLane_fourOverlaps_renderTwoColumnsAndThirdPlus4', (
+      WidgetTester tester,
+    ) async {
       final DateTime day = dayIn(monthStart, 10);
       await pumpCalendarPage(
         tester,
@@ -665,12 +667,28 @@ void main() {
             '长任务',
             DateTime.utc(day.year, day.month, day.day, 9),
             end: DateTime.utc(day.year, day.month, day.day, 10, 30),
+            createdOffset: 3,
           ),
           task(
             'short',
             '短任务',
             DateTime.utc(day.year, day.month, day.day, 9, 30),
             end: DateTime.utc(day.year, day.month, day.day, 11),
+            createdOffset: 2,
+          ),
+          task(
+            'third',
+            '任务 C',
+            DateTime.utc(day.year, day.month, day.day, 9, 30),
+            end: DateTime.utc(day.year, day.month, day.day, 11),
+            createdOffset: 1,
+          ),
+          task(
+            'fourth',
+            '任务 D',
+            DateTime.utc(day.year, day.month, day.day, 9, 30),
+            end: DateTime.utc(day.year, day.month, day.day, 11),
+            createdOffset: 0,
           ),
         ]),
         recorder: RecordingPageActions(),
@@ -684,36 +702,40 @@ void main() {
       );
       expect(marker, findsOneWidget);
       expect(
-        find.descendant(of: marker, matching: find.text('+2')),
+        find.descendant(of: marker, matching: find.text('+4')),
         findsOneWidget,
+      );
+      expect(
+        find.byKey(CalendarKeys.weekTaskPiece('long', day, 9 * 60)),
+        findsOneWidget,
+        reason: '9:00–10:30 的 A 合并为一个矩形，不从 9:30 切断',
       );
       final Rect longBlock = tester.getRect(
         find.byKey(CalendarKeys.weekTaskPiece('long', day, 9 * 60)),
       );
       final Rect shortBlock = tester.getRect(
-        find.byKey(CalendarKeys.weekTaskPiece('short', day, 10 * 60 + 30)),
+        find.byKey(CalendarKeys.weekTaskPiece('short', day, 9 * 60 + 30)),
       );
       final Rect markerRect = tester.getRect(marker);
       final Rect column = tester.getRect(
         find.byKey(CalendarKeys.weekDayColumn(day)),
       );
+      final double third = column.width / 3;
 
-      expect(longBlock.width, closeTo(column.width - 1, 2));
-      expect(shortBlock.width, closeTo(column.width - 1, 2));
-      expect(markerRect.width, closeTo(column.width - 1, 2));
-      expect(longBlock.left, closeTo(markerRect.left, 0.5));
-      expect(shortBlock.left, closeTo(markerRect.left, 0.5));
-      expect(longBlock.height, closeTo(markerRect.height / 2, 0.5));
-      expect(longBlock.bottom, closeTo(markerRect.top, 0.5));
-      expect(markerRect.bottom, closeTo(shortBlock.top, 0.5));
+      expect(longBlock.width, closeTo(third - 1, 2));
+      expect(shortBlock.width, closeTo(third - 1, 2));
+      expect(markerRect.width, closeTo(third - 1, 2));
+      expect(longBlock.left, closeTo(column.left, 2));
+      expect(shortBlock.left, closeTo(column.left + third, 2));
+      expect(markerRect.left, closeTo(column.left + 2 * third, 2));
+      expect(longBlock.bottom, closeTo(markerRect.bottom, 1));
       expect(shortBlock.height, greaterThanOrEqualTo(28));
 
-      // 块内只显示任务名称；状态不进块内文字。
       final Text name = tester.widget<Text>(
         find
             .descendant(
               of: find.byKey(
-                CalendarKeys.weekTaskPiece('short', day, 10 * 60 + 30),
+                CalendarKeys.weekTaskPiece('short', day, 9 * 60 + 30),
               ),
               matching: find.text('短任务'),
             )
@@ -817,7 +839,9 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('weekGrid_overlapUsesPlus2', (WidgetTester tester) async {
+    testWidgets('weekGrid_twoOverlapsUseTwoColumnsWithoutPlusN', (
+      WidgetTester tester,
+    ) async {
       final DateTime day = dayIn(monthStart, 10);
       await pumpCalendarPage(
         tester,
@@ -841,22 +865,18 @@ void main() {
       await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
       await settle(tester);
 
-      final Finder marker = find.byKey(
-        CalendarKeys.weekOverlapBlock(day, 9 * 60 + 30),
-      );
-      expect(marker, findsOneWidget);
       expect(
-        find.descendant(of: marker, matching: find.text('+2')),
-        findsOneWidget,
+        find.byKey(CalendarKeys.weekOverlapBlock(day, 9 * 60 + 30)),
+        findsNothing,
       );
-      expect(
+      final Rect first = tester.getRect(
         find.byKey(CalendarKeys.weekTaskPiece('first', day, 9 * 60)),
-        findsOneWidget,
       );
-      expect(
-        find.byKey(CalendarKeys.weekTaskPiece('second', day, 10 * 60 + 30)),
-        findsOneWidget,
+      final Rect second = tester.getRect(
+        find.byKey(CalendarKeys.weekTaskPiece('second', day, 9 * 60 + 30)),
       );
+      expect(first.left, lessThan(second.left));
+      expect(first.width, closeTo(second.width, 0.5));
 
       await disposeCalendarPage(tester);
     });

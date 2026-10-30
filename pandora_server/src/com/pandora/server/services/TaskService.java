@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 
+import com.pandora.server.repositories.TagRepository;
 import com.pandora.server.repositories.TaskRepository;
 import com.pandora.server.requests.CompletionRateResponse;
 import com.pandora.server.requests.PageResult;
@@ -12,6 +13,9 @@ import com.pandora.server.requests.TaskSource;
 import com.pandora.server.requests.TaskSubmissionResponse;
 import com.pandora.server.requests.TaskSummaryResponse;
 import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.Tag;
+import com.pandora.server.schema.TagTarget;
+import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.TaskPermission.TaskViewScope;
@@ -24,8 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -55,9 +62,10 @@ public class TaskService {
     private final RelationLifecycleService relationLifecycle;
     private final BusinessTime time;
     private final TagProjection tags;
+    private final TagRepository tagStore;
     private final AdminAuditRecorder audit;
 
-    /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
+    /** 既有直接构造测试兼容；生产装配使用带审计与标签仓储的构造器。 */
     @Deprecated
     public TaskService(TaskRepository repository,
                        TaskPermission permission,
@@ -67,7 +75,7 @@ public class TaskService {
                        RelationLifecycleService relationLifecycle,
                        BusinessTime time, TagProjection tags) {
         this(repository, permission, actorFacts, reviewPolicy, taskUserService, relationLifecycle,
-                time, tags, AdminAuditRecorder.NOOP);
+                time, tags, null, AdminAuditRecorder.NOOP);
     }
 
     @Autowired
@@ -78,7 +86,7 @@ public class TaskService {
                        TaskUserService taskUserService,
                        RelationLifecycleService relationLifecycle,
                        BusinessTime time, TagProjection tags,
-                       AdminAuditRecorder audit) {
+                       TagRepository tagStore, AdminAuditRecorder audit) {
         this.repository = repository;
         this.permission = permission;
         this.actorFacts = actorFacts;
@@ -87,6 +95,7 @@ public class TaskService {
         this.relationLifecycle = relationLifecycle;
         this.time = time;
         this.tags = tags;
+        this.tagStore = tagStore;
         this.audit = audit;
     }
 
@@ -98,21 +107,26 @@ public class TaskService {
      * <p>初值由创建者当前职位决定：部门老总、团队长与员工进入待审核，
      * 管理员与创始人没有更高职位，进入进行中。「创建成功」不等于「审核通过」。
      *
-     * <p>可选关联人与任务创建同事务：先校验用户存在、再落任务、再写关联。
-     * 校验放在落库之前，是为了让「关联端不存在则整体失败」不依赖事务回滚也能成立；
-     * 落库之后的写入失败仍由 {@code @Transactional} 整体回滚。
+     * <p>可选关联人、初始标签与任务创建同事务：先校验用户与标签存在、再落任务、
+     * 再写关联与有序标记。校验放在落库之前，是为了让「关联端或标签不可用则整体
+     * 失败」不依赖事务回滚也能成立；落库之后的写入失败仍由
+     * {@code @Transactional} 整体回滚。
      */
     @Transactional
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_CREATE, null,
                 AuditDetails.of("title", request.name())
-                        .add("assigneeCount", size(request.assigneeUserIds())));
+                        .add("assigneeCount", size(request.assigneeUserIds()))
+                        .add("initialTagCount", size(request.initialTagIds())));
         try {
             requireCreatableBy(actorId);
             Instant startTime = apiInstant(request.startTime(), "startTime");
             Instant endTime = apiInstant(request.endTime(), "endTime");
             boolean allDay = request.allDayOrDefault();
             requireValidRange(startTime, endTime, allDay);
+            // 标签先锁读再落任务：与标签删除串行，避免事务提交后留下指向已停用标签
+            // 的有效关系。重复标识在锁读前按首次出现去重。
+            List<Tag> selectedTags = validateInitialTags(request.initialTagIds());
             // 先锁目标用户再落任务：与离职/职位更新串行，避免创建事务在用户刚离职后
             // 仍写入一条指向已停用用户的有效关联。
             taskUserService.lockAssignees(request.assigneeUserIds());
@@ -133,10 +147,12 @@ public class TaskService {
             created.applyEffectiveEndTime(time.effectiveEnd(endTime, allDay));
             Task saved = repository.save(created);
             taskUserService.assignForNewTask(saved.getId(), request.assigneeUserIds());
+            bindInitialTags(saved.getId(), selectedTags);
             audit.record(actorId, AuditAction.TASK_CREATE, saved.getId(),
                     AuditDetails.of("title", saved.getName())
                             .add("status", saved.getStatus().name())
-                            .add("assigneeCount", size(request.assigneeUserIds())));
+                            .add("assigneeCount", size(request.assigneeUserIds()))
+                            .add("initialTagCount", selectedTags.size()));
             // 审核范围只看创建者职位，不查询系统里是否存在更高的实际账号。
             // notice 字段为响应形状保留，该路径不再生成缺审核人提示。
             return new TaskSubmissionResponse(toDetail(saved, actorId), null);
@@ -628,6 +644,52 @@ public class TaskService {
 
     private static int size(Collection<?> values) {
         return values == null ? 0 : values.size();
+    }
+
+    /**
+     * 校验并去重初始标签，保持首次出现顺序。
+     *
+     * <p>标签目录对所有已登录用户开放；这里只校验存在/启用与标识合法性，不授予
+     * 标签管理或任务创建权限，也不创建标签。失败发生在任务行落库之前。
+     */
+    private List<Tag> validateInitialTags(List<Long> initialTagIds) {
+        if (initialTagIds == null || initialTagIds.isEmpty()) {
+            return List.of();
+        }
+        if (tagStore == null) {
+            throw new IllegalStateException("初始标签需要标签仓储");
+        }
+        LinkedHashSet<Long> ordered = new LinkedHashSet<>();
+        for (Long id : initialTagIds) {
+            if (id == null || id <= 0) {
+                throw ApiException.validation("initialTagIds", "初始标签标识必须为正整数");
+            }
+            ordered.add(id);
+        }
+        Map<Long, Tag> found = new LinkedHashMap<>();
+        for (Tag tag : tagStore.findEnabledByIdsForUpdate(ordered)) {
+            found.put(tag.getId(), tag);
+        }
+        if (found.size() != ordered.size()) {
+            throw ApiException.validation("initialTagIds", "初始标签不存在或已停用");
+        }
+        List<Tag> selected = new ArrayList<>(ordered.size());
+        for (Long id : ordered) {
+            selected.add(found.get(id));
+        }
+        return List.copyOf(selected);
+    }
+
+    /** 在同一创建事务内按选择顺序建立任务标签关系；显式 flush 保证响应可读。 */
+    private void bindInitialTags(long taskId, List<Tag> selected) {
+        if (selected.isEmpty()) {
+            return;
+        }
+        for (int index = 0; index < selected.size(); index++) {
+            tagStore.save(new TagTarget(selected.get(index).getId(), TargetType.TASK,
+                    taskId, index + 1L));
+        }
+        tagStore.flush();
     }
 
     // ── 内部 ─────────────────────────────────────────────────────

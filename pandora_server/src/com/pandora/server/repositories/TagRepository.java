@@ -36,6 +36,21 @@ public class TagRepository {
         return em.createQuery("select t from Tag t where t.id in :ids and t.disabled=false", Tag.class)
                 .setParameter("ids", ids).getResultList();
     }
+
+    /**
+     * 按标识升序锁定仍有效的标签，供任务创建时原子绑定初始标签。
+     *
+     * <p>固定加锁顺序避免两个创建事务以不同顺序锁同一批标签而死锁；标签删除也锁
+     * 对应行，因此创建事务要么先提交、删除随后失效关系，要么等删除提交后看到停用
+     * 并整体拒绝，不会留下指向已停用标签的有效关系。
+     */
+    public List<Tag> findEnabledByIdsForUpdate(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        return em.createQuery("select t from Tag t where t.id in :ids and t.disabled=false order by t.id", Tag.class)
+                .setParameter("ids", ids)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+    }
     public List<TagTarget> lockRelations(TargetType type, long targetId) {
         return em.createQuery("select r from TagTarget r where r.targetType=:type and r.targetId=:id order by r.selectionOrder,r.id", TagTarget.class)
                 .setParameter("type", type).setParameter("id", targetId)

@@ -135,9 +135,10 @@ public final class UserDtos {
      * @param username 登录名
      * @param realName 姓名
      * @param position 职位名
-     * @param phone    电话号码
-     * @param mbti     MBTI
-     * @param status   在岗状态（ENABLED / DISABLED）
+     * @param phone     电话号码
+     * @param mbti      MBTI
+     * @param status    在岗状态（ENABLED / DISABLED）
+     * @param avatarUrl 服务端生成的头像读取入口；未设置时为 null，不暴露存储路径
      */
     public record Summary(
             Long userId,
@@ -146,7 +147,8 @@ public final class UserDtos {
             String position,
             String phone,
             String mbti,
-            String status
+            String status,
+            String avatarUrl
     ) {
     }
 
@@ -168,6 +170,7 @@ public final class UserDtos {
      * @param status    在岗状态
      * @param departments 有效部门归属；无归属时为空数组
      * @param teams       有效团队归属；无归属时为空数组
+     * @param avatarUrl 服务端生成的头像读取入口；未设置时为 null，不暴露存储路径
      * @param createdAt 建立时间
      * @param updatedAt 最后变更时间
      */
@@ -184,9 +187,18 @@ public final class UserDtos {
             String status,
             List<DepartmentSummary> departments,
             List<TeamSummary> teams,
+            String avatarUrl,
             Instant createdAt,
             Instant updatedAt
     ) {
+    }
+
+    /**
+     * 本人头像上传成功后的受控读取入口。
+     *
+     * @param avatarUrl 带有服务端版本参数的头像读取入口
+     */
+    public record AvatarUpload(String avatarUrl) {
     }
 
     /**

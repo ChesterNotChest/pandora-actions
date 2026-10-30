@@ -5,6 +5,8 @@ import 'package:pandora_actions/core/auth/auth_session_controller.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/shared/avatar/user_avatar.dart';
 
 import 'people_lookup_repository.dart';
 
@@ -15,29 +17,37 @@ Future<void> openPeopleLookup(
   PeopleLookupScope scope = PeopleLookupScope.directory,
   AuthSessionController? sessionController,
   ValueChanged<LookupPerson>? onPersonTap,
-}) => Navigator.of(context, rootNavigator: true).push<void>(
-  MaterialPageRoute(
-    builder: (_) => _PeopleSessionBoundary(
-      controller: sessionController,
-      repository: repository,
-      child: PeopleLookupPage(
+}) {
+  final AvatarRepository? avatars = AvatarRepositoryScope.maybeOf(context);
+  return Navigator.of(context, rootNavigator: true).push<void>(
+    MaterialPageRoute(
+      builder: (_) => _PeopleSessionBoundary(
+        controller: sessionController,
         repository: repository,
-        scope: scope,
-        onPersonTap: onPersonTap,
+        child: PeopleLookupPage(
+          repository: repository,
+          scope: scope,
+          avatarRepository: avatars,
+          onPersonTap: onPersonTap,
+        ),
       ),
     ),
-  ),
-);
+  );
+}
 
 class PeopleLookupPage extends StatefulWidget {
   const PeopleLookupPage({
     super.key,
     required this.repository,
     this.scope = PeopleLookupScope.directory,
+    this.avatarRepository,
     this.onPersonTap,
   });
   final PeopleLookupRepository repository;
   final PeopleLookupScope scope;
+
+  /// 统一认证头像端口；省略时由路由上方 scope 提供，仍没有则回退文字。
+  final AvatarRepository? avatarRepository;
 
   /// 可选的人员点击回调；只在人员行触发，只传最小 [LookupPerson]。
   ///
@@ -278,11 +288,20 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                         contentPadding: const EdgeInsets.symmetric(
                           vertical: AppSpace.xs,
                         ),
-                        leading: PaperIcon(
-                          row.person == null
-                              ? PaperGlyph.list
-                              : PaperGlyph.person,
-                        ),
+                        leading: row.person == null
+                            ? const PaperIcon(PaperGlyph.list)
+                            : UserAvatar(
+                                key: ValueKey(
+                                  'people-avatar-${row.person!.id}',
+                                ),
+                                userId: row.person!.id,
+                                name: row.label,
+                                radius: 18,
+                                repository: widget.avatarRepository,
+                                fallbackTextKey: ValueKey(
+                                  'people-avatar-initial-${row.person!.id}',
+                                ),
+                              ),
                         title: Text(row.label),
                         subtitle: row.subtitle.isEmpty
                             ? null

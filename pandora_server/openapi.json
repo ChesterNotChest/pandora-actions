@@ -55,6 +55,20 @@
         },
         "type": "object"
       },
+      "ApiResponseAvatarUpload": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AvatarUpload"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseBoolean": {
         "properties": {
           "data": {
@@ -838,6 +852,14 @@
         },
         "type": "object"
       },
+      "AvatarUpload": {
+        "properties": {
+          "avatarUrl": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "currentPassword": {
@@ -1063,6 +1085,9 @@
       },
       "Detail": {
         "properties": {
+          "avatarUrl": {
+            "type": "string"
+          },
           "birthday": {
             "format": "date",
             "type": "string"
@@ -1862,6 +1887,9 @@
       },
       "Summary": {
         "properties": {
+          "avatarUrl": {
+            "type": "string"
+          },
           "mbti": {
             "type": "string"
           },
@@ -1956,6 +1984,15 @@
             "description": "ISO-8601 时刻，必须带 Z 或偏移；服务端归一为 UTC 毫秒",
             "format": "date-time",
             "type": "string"
+          },
+          "initialTagIds": {
+            "description": "初始标签标识；仅创建时生效，缺省或空数组表示不选标签。重复标识按首次出现保序去重，未知或已停用标签使整次创建失败",
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "name": {
             "description": "任务名称；最多 200 个 UTF-16 代码单元（Java String.length）",
@@ -2393,7 +2430,7 @@
     },
     "/api/ai/reports": {
       "get": {
-        "operationId": "read",
+        "operationId": "read_1",
         "parameters": [
           {
             "in": "header",
@@ -3950,6 +3987,54 @@
         },
         "tags": [
           "profile-controller"
+        ]
+      }
+    },
+    "/api/profile/avatar": {
+      "post": {
+        "operationId": "uploadOwn",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAvatarUpload"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "avatar-controller"
         ]
       }
     },
@@ -5869,6 +5954,54 @@
         },
         "tags": [
           "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/avatar": {
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "avatar-controller"
         ]
       }
     },

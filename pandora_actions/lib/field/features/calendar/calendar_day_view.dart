@@ -244,7 +244,7 @@ class _DayTaskCard extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final TaskStatus? status = task.status;
-    final Color stripe = colors.tagTint(task.tagColorHex);
+    final Color tagFill = colors.tagTint(task.tagColorHex);
 
     if (compact) {
       String two(int value) => value.toString().padLeft(2, '0');
@@ -270,6 +270,7 @@ class _DayTaskCard extends StatelessWidget {
                 '–${displayEnd.month}.${displayEnd.day} · 跨天';
       return PaperCard(
         key: CalendarKeys.dayTaskItem(task.id),
+        color: tagFill,
         onTap: () => onOpenTask(task.id),
         padding: EdgeInsets.zero,
         hairline: false,
@@ -287,7 +288,7 @@ class _DayTaskCard extends StatelessWidget {
                 width: 3,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: stripe,
+                  color: tagFill,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -358,6 +359,7 @@ class _DayTaskCard extends StatelessWidget {
 
     return PaperCard(
       key: CalendarKeys.dayTaskItem(task.id),
+      color: tagFill,
       onTap: () => onOpenTask(task.id),
       padding: EdgeInsets.zero,
       hairline: false,
@@ -375,7 +377,7 @@ class _DayTaskCard extends StatelessWidget {
             width: 4,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: stripe,
+                color: tagFill,
                 borderRadius: const BorderRadius.horizontal(
                   left: Radius.circular(AppRadius.card),
                 ),

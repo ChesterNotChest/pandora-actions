@@ -328,9 +328,12 @@ class TaskClosedLifecycleSqliteTest {
                                 TaskUserService taskUserService,
                                 RelationLifecycleService relationLifecycle,
                                 BusinessTime businessTime) {
+            com.pandora.server.repositories.TagRepository tagRepository =
+                    org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class);
             return new TaskService(
                     tasks, permission, actors, reviewPolicy, taskUserService, relationLifecycle, businessTime,
-                    new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
+                    new com.pandora.server.services.TagProjection(tagRepository), tagRepository,
+                    com.pandora.server.services.AdminAuditRecorder.NOOP);
         }
     }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/task/task_text_limits.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 
+import '../annotations/annotation_repository.dart';
+
 // 任务详情页的**应用层视图模型**。
 //
 // 这里不是 API DTO，也不参与序列化：由生产入口注入的真实适配器
@@ -248,7 +250,7 @@ class TaskDetailView {
 }
 
 /// 编辑草稿里可校验的字段。
-enum TaskDraftField { name, detail, startAt, deadline, assignees }
+enum TaskDraftField { name, detail, startAt, deadline, assignees, initialTags }
 
 /// 任务编辑草稿（一般编辑与已驳回重提共用）。
 ///
@@ -264,6 +266,7 @@ class TaskDetailDraft {
     required this.deadline,
     required this.assignees,
     this.allDay = false,
+    this.initialTags = const <TagLabel>[],
   });
 
   factory TaskDetailDraft.fromView(TaskDetailView view) => TaskDetailDraft(
@@ -283,6 +286,9 @@ class TaskDetailDraft {
 
   /// 是否全天任务。编辑与重提始终带回原值，避免旧入口静默摘掉标记。
   final bool allDay;
+
+  /// 仅创建请求使用的初始标签；编辑与重提不读取也不发送。
+  final List<TagLabel> initialTags;
 
   /// 名称、详情或起止时间是否变化 —— 只有这些字段触发已通过任务重审。
   bool hasKeyContentChangesComparedTo(TaskDetailView view) =>
@@ -320,6 +326,7 @@ class TaskDetailDraft {
     DateTime? deadline,
     List<TaskPerson>? assignees,
     bool? allDay,
+    List<TagLabel>? initialTags,
   }) {
     return TaskDetailDraft(
       name: name ?? this.name,
@@ -328,6 +335,7 @@ class TaskDetailDraft {
       deadline: deadline ?? this.deadline,
       assignees: assignees ?? this.assignees,
       allDay: allDay ?? this.allDay,
+      initialTags: initialTags ?? this.initialTags,
     );
   }
 
@@ -400,7 +408,8 @@ class TaskDetailDraft {
           other.startAt == startAt &&
           other.deadline == deadline &&
           listEquals(other.assignees, assignees) &&
-          other.allDay == allDay;
+          other.allDay == allDay &&
+          listEquals(other.initialTags, initialTags);
 
   @override
   int get hashCode => Object.hash(
@@ -410,6 +419,7 @@ class TaskDetailDraft {
     deadline,
     Object.hashAll(assignees),
     allDay,
+    Object.hashAll(initialTags),
   );
 }
 

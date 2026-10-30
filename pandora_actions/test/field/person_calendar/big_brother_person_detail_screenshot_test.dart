@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_day_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
@@ -320,6 +320,10 @@ void main() {
     expect(find.byKey(CalendarKeys.dayTaskItem('release-1')), findsOneWidget);
     expect(find.byKey(CalendarKeys.dayTaskItem('release-2')), findsOneWidget);
     expect(find.byKey(CalendarKeys.dayTaskItem('release-3')), findsOneWidget);
+    final PaperCard compactDayCard = tester.widget<PaperCard>(
+      find.byKey(CalendarKeys.dayTaskItem('release-1')),
+    );
+    expect(compactDayCard.color, AppColors.light.tagTint('#D98B83'));
     expect(
       tester.getSize(find.byKey(const Key('person-calendar-card'))).height,
       396,

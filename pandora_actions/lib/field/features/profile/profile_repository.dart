@@ -22,6 +22,12 @@ abstract interface class ProfileRepository {
   /// 电话号码与 MBTI 留空表示清除；年龄留空表示保留原年龄，不能清空。
   Future<ProfileUser> updateOwnProfile(ProfileDraft draft);
 
+  /// 上传本人头像；成功返回服务端归一化后的图片字节。
+  ///
+  /// 没有目标用户参数，也没有审核/待审状态：本人上传成功即生效。失败必须
+  /// 抛错且不改变旧头像，由调用方保留原图并提示重试。
+  Future<Uint8List> uploadOwnAvatar(Uint8List bytes);
+
   /// 修改本人密码：必须携带当前密码核验。
   ///
   /// 参数里没有目标账号 —— 本页不提供指定他人账号或代他人改密的入口。
@@ -71,6 +77,11 @@ class UnavailableProfileRepository implements ProfileRepository {
   @override
   Future<ProfileUser> updateOwnProfile(ProfileDraft draft) async {
     throw BackendUnavailable('保存本人资料', detail: detail);
+  }
+
+  @override
+  Future<Uint8List> uploadOwnAvatar(Uint8List bytes) async {
+    throw BackendUnavailable('更换头像', detail: detail);
   }
 
   @override

@@ -349,4 +349,39 @@ void main() {
       'employee-overview-dark-360x800-1.3.png',
     );
   });
+
+  testWidgets('employee month plus n task rows use tag tint png', (
+    tester,
+  ) async {
+    final GlobalKey key = await pumpCaptured(
+      tester,
+      FieldPersonCalendarPage(
+        personId: '77',
+        person: targetPerson,
+        calendarRepository: employeeMonthTasks(),
+        journalMonthRepository: FakePersonJournalRepository(),
+        overviewRepository: FakePersonOverviewRepository(
+          overview: sampleOverview(completed: 1, executable: 3),
+        ),
+        onOpenJournal: (_) {},
+        onOpenTask: (_) {},
+        clock: fixedClock(targetToday),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final DateTime manyDay = DateTime.utc(2026, 10, 22);
+    await tester.tap(find.byKey(CalendarKeys.hiddenHint(manyDay)));
+    await tester.pumpAndSettle();
+
+    final ListTile tagged = tester.widget<ListTile>(
+      find.byKey(const ValueKey<String>('person-calendar-day-task-many-1')),
+    );
+    expect(tagged.tileColor, AppColors.light.tagTint('#AABBCC'));
+    await captureCalendarPngTo(
+      tester,
+      key,
+      _outputDir,
+      'employee-month-plus-n-light-390x844.png',
+    );
+  });
 }

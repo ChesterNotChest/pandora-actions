@@ -17,6 +17,8 @@ public class TagTarget {
         this.tagId = tagId; this.targetType = type; this.targetId = targetId; this.selectionOrder = order;
     }
     public long getTagId() { return tagId; }
+    public long getTargetId() { return targetId; }
+    public TargetType getTargetType() { return targetType; }
     public long getSelectionOrder() { return selectionOrder; }
     public boolean isDisabled() { return disabled; }
     public void disable() { disabled = true; }

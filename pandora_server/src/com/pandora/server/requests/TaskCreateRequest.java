@@ -3,6 +3,7 @@ package com.pandora.server.requests;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.OffsetDateTime;
@@ -18,12 +19,18 @@ import java.util.List;
  * 任一用户不存在则整次创建失败，不留下「任务建了、关联没写」的半截结果；
  * 缺省或空数组表示创建时没有关联人。它不是创建者，也不参与审核资格判定。
  *
+ * <p>{@code initialTagIds} 是<b>可选</b>的初始标签：仅引用仍有效的标签，重复标识
+ * 按首次出现保序去重；给出时与任务、关联人在同一事务内写标记关系，任一标签
+ * 不存在或已停用则整次创建失败。缺省或空数组表示创建时没有标签，不先建任务
+ * 再调用普通标记接口。
+ *
  * <p>起止时间必须带 {@code Z} 或偏移，服务端归一为 UTC；不带偏移的本地时间
  * 不再被接受。名称与详情按 Java {@code String.length()}（UTF-16 代码单元）
  * 计量，上限分别为 200 与 20,000。
  *
- * <p>见 openspec/specs/backend--task/spec.md 的「任务具有起止时间」与
- * openspec/specs/backend--task-user/spec.md 的「关系写入不能绕过任务审核」。
+ * <p>见 openspec/specs/backend--task/spec.md 的「任务具有起止时间」「创建任务可
+ * 原子写入初始标签」与 openspec/specs/backend--task-user/spec.md 的
+ * 「关系写入不能绕过任务审核」。
  */
 public record TaskCreateRequest(
 
@@ -52,13 +59,26 @@ public record TaskCreateRequest(
 
         @Schema(defaultValue = "false",
                 description = "是否全天任务；true 时前端不展示时分，读取按业务日覆盖整天。缺省为 false")
-        Boolean allDay
+        Boolean allDay,
+
+        @Schema(description = "初始标签标识；仅创建时生效，缺省或空数组表示不选标签。"
+                + "重复标识按首次出现保序去重，未知或已停用标签使整次创建失败")
+        List<@NotNull(message = "初始标签标识不能为空")
+             @Positive(message = "初始标签标识必须为正整数") Long> initialTagIds
 ) {
-    /** 兼容不带全天标记的既有调用：缺省按非全天处理。 */
+    /** 兼容不带全天标记与初始标签的既有调用。 */
     public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
                              OffsetDateTime endTime,
                              List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds) {
-        this(name, detail, startTime, endTime, assigneeUserIds, null);
+        this(name, detail, startTime, endTime, assigneeUserIds, null, null);
+    }
+
+    /** 兼容不带初始标签的既有调用：缺省表示创建时没有标签。 */
+    public TaskCreateRequest(String name, String detail, OffsetDateTime startTime,
+                             OffsetDateTime endTime,
+                             List<@NotNull(message = "关联人标识不能为空") Long> assigneeUserIds,
+                             Boolean allDay) {
+        this(name, detail, startTime, endTime, assigneeUserIds, allDay, null);
     }
 
     /** 全天标记；{@code null} 视为非全天。 */

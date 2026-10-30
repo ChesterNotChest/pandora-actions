@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:pandora_actions/core/ui/task_status.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
 
@@ -230,6 +231,74 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     view = view.copyWith(status: TaskStatus.toBeClosed, clearCompletedAt: true);
     return view;
   }
+}
+
+/// 任务创建页测试用的共享标签目录。
+const List<TagLabel> fakeTagCatalog = <TagLabel>[
+  TagLabel(1, '重要', '#FF0000'),
+  TagLabel(2, '设计', '#00AA00'),
+];
+
+/// 标签目录替身：只实现读取；创建页不应调用其他标签写入口。
+class FakeAnnotationRepository implements AnnotationRepository {
+  List<TagLabel> catalog = fakeTagCatalog;
+  Object? tagsFailure;
+
+  /// 非空时按页返回显式目录，用于分页/异常页测试；缺省按 [catalog] 单页返回。
+  List<AnnotationPage<TagLabel>>? pages;
+
+  /// 实际请求过的页号，用于断言没有静默截断或无限翻页。
+  final List<int> requestedPages = <int>[];
+
+  @override
+  Future<AnnotationPage<TagLabel>> tags(int page) async {
+    requestedPages.add(page);
+    final Object? failure = tagsFailure;
+    if (failure != null) throw failure;
+    final List<AnnotationPage<TagLabel>>? explicit = pages;
+    if (explicit != null) {
+      if (page < 0 || page >= explicit.length) {
+        return const AnnotationPage<TagLabel>(<TagLabel>[], true);
+      }
+      return explicit[page];
+    }
+    if (page > 0) return const AnnotationPage<TagLabel>(<TagLabel>[], true);
+    return AnnotationPage<TagLabel>(catalog, true);
+  }
+
+  @override
+  Future<AnnotationPage<TargetComment>> comments(
+    AnnotationTarget type,
+    int id,
+    int page,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<TargetComment> publish(AnnotationTarget type, int id, String body) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<TagLabel>> selected(AnnotationTarget type, int id) =>
+      throw UnimplementedError();
+
+  @override
+  Future<bool> editable(AnnotationTarget type, int id) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<TagLabel>> mark(
+    AnnotationTarget type,
+    int id,
+    int tag,
+    bool add,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<TagLabel> saveTag(int? id, String name, String hex) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteTag(int id) => throw UnimplementedError();
 }
 
 /// 人员目录替身。

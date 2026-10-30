@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/api/task_detail_api_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 
@@ -173,6 +174,7 @@ void main() {
         expect(body['name'], '新任务');
         expect(body['detail'], '详情');
         expect(body['assigneeUserIds'], <int>[8]);
+        expect(body['initialTagIds'], <int>[3, 4]);
         expect(body.containsKey('creatorId'), isFalse);
         return jsonResponse(<String, Object?>{
           'task': taskJson(
@@ -194,6 +196,7 @@ void main() {
             jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['name'], '编辑后的任务');
         expect(body.containsKey('status'), isFalse);
+        expect(body.containsKey('initialTagIds'), isFalse);
         return jsonResponse(<String, Object?>{
           'task': taskJson(
             creatorId: 42,
@@ -267,6 +270,10 @@ void main() {
         startAt: DateTime(2026, 10, 1),
         deadline: DateTime(2026, 10, 8),
         assignees: const <TaskPerson>[TaskPerson(id: '8', name: '关联人')],
+        initialTags: const <TagLabel>[
+          TagLabel(3, '重要', '#FF0000'),
+          TagLabel(4, '设计', '#00AA00'),
+        ],
       ),
     );
     expect(created.id, '60');
@@ -448,6 +455,7 @@ void main() {
             jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['startTime'], '2026-10-02T01:15:00.000Z');
         expect(body['endTime'], '2026-10-01T02:29:00.000Z');
+        expect(body.containsKey('initialTagIds'), isFalse);
         return jsonResponse(<String, Object?>{
           'task': taskJson(
             creatorId: 42,
@@ -500,7 +508,11 @@ void main() {
         400,
         code: 'VALIDATION_FAILED',
         message: '提交内容有误',
-        fields: <String, String>{'name': '名称不能为空', 'endTime': '结束时间不能早于开始时间'},
+        fields: <String, String>{
+          'name': '名称不能为空',
+          'endTime': '结束时间不能早于开始时间',
+          'initialTagIds': '初始标签不存在或已停用',
+        },
       ),
     );
     final api = await harness.build();
@@ -528,6 +540,12 @@ void main() {
               (TaskDetailFailure f) => f.fieldErrors[TaskDraftField.deadline],
               'deadline error',
               '结束时间不能早于开始时间',
+            )
+            .having(
+              (TaskDetailFailure f) =>
+                  f.fieldErrors[TaskDraftField.initialTags],
+              'initial tags error',
+              '初始标签不存在或已停用',
             ),
       ),
     );

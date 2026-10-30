@@ -716,7 +716,7 @@ void main() {
       expect(sundayRun.continuesAfter, isTrue);
     });
 
-    test('同日重叠任务按真实边界聚合，不并排', () {
+    test('weekThreeLane_twoOverlaps_renderTwoColumnsWithoutAggregate', () {
       final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
         weekStart: monday,
         tasks: <CalendarTask>[
@@ -737,13 +737,19 @@ void main() {
         ],
       );
 
-      expect(layout.overlapBlocks.single.count, 2);
-      expect(layout.overlapBlocks.single.startMinute, 9 * 60 + 30);
-      expect(layout.overlapBlocks.single.endMinute, 10 * 60 + 30);
+      expect(layout.overlapBlocks, isEmpty);
       final List<WeekTaskBlock> taskBlocks = layout.blocks
           .whereType<WeekTaskBlock>()
           .toList();
       expect(taskBlocks, hasLength(2));
+      expect(
+        taskBlocks.map((WeekTaskBlock block) => block.columnCount),
+        everyElement(2),
+      );
+      expect(taskBlocks.map((WeekTaskBlock block) => block.columnIndex), <int>[
+        0,
+        1,
+      ]);
       expect(
         taskBlocks.every((WeekTaskBlock block) => block.isFirstPiece),
         isTrue,
@@ -785,7 +791,7 @@ void main() {
       expect(late.startMinute - early.startMinute, 60);
     });
 
-    test('同一时段按既有任务顺序稳定排列聚合名单', () {
+    test('weekThreeLane_threeSimultaneous_keepStableColumnOrder', () {
       final WeekTimeLayout layout = CalendarWeekTimeLayout.compute(
         weekStart: monday,
         tasks: <CalendarTask>[
@@ -816,14 +822,19 @@ void main() {
         ],
       );
 
+      expect(layout.overlapBlocks, isEmpty);
       expect(
-        layout.overlapBlocks.single.tasks
-            .map((CalendarTask task) => task.id)
-            .toList(),
+        layout.taskBlocks.map((WeekTaskBlock block) => block.task.id),
         <String>['new', 'mid', 'old'],
       );
-      expect(layout.overlapBlocks.single.count, 3);
-      expect(layout.blocks.whereType<WeekTaskBlock>(), isEmpty);
+      expect(
+        layout.taskBlocks.map((WeekTaskBlock block) => block.columnIndex),
+        <int>[0, 1, 2],
+      );
+      expect(
+        layout.taskBlocks.map((WeekTaskBlock block) => block.columnCount),
+        everyElement(3),
+      );
     });
   });
 }

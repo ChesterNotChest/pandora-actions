@@ -18,7 +18,7 @@ import '../calendar_repository.dart';
 /// 不再全量读取可见任务后在客户端按日期过滤。
 ///
 /// 视图只呈现「我参与且已审核通过」的任务，因此每次请求固定带上：
-/// - `status=IN_PROGRESS`、`status=CLOSED`：排除审核中与已驳回；
+/// - `status=IN_PROGRESS`、`status=TO_BE_CLOSED`、`status=CLOSED`：排除审核中与已驳回；
 /// - `associatedOnly=true`：我是有效关联人（包括本人创建）。
 class CalendarApiRepository implements FieldCalendarRepository {
   CalendarApiRepository(this.api, {BusinessTime? time, this.personScopeId})
@@ -136,7 +136,11 @@ class CalendarApiRepository implements FieldCalendarRepository {
   }
 
   /// 视图页只读「已审核通过」的任务：状态边界由服务端过滤。
-  static const List<String> _viewStatuses = <String>['IN_PROGRESS', 'CLOSED'];
+  static const List<String> _viewStatuses = <String>[
+    'IN_PROGRESS',
+    'TO_BE_CLOSED',
+    'CLOSED',
+  ];
 
   Future<Map<String, dynamic>> _readTaskPage({
     required int page,

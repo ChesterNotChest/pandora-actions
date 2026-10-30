@@ -226,6 +226,20 @@
 - **WHEN** 本人进入编辑并滚动到已选名单末尾，或编辑空名单
 - **THEN** 可见虚线加号入口，点击后进入勾选确认流程，添加入口不被拖入任务排序
 
+### Requirement: 候选任务行整行使用首标签底色
+
+个人十大任务选择列表中的每个候选任务行 SHALL 由最外层卡片承载该任务首个有效标签的 `AppColors.tagTint` 派生底色，SHALL NOT 只在复选框、状态标签或其它局部元素上着色。无有效标签时 SHALL 使用 `AppColors.tagTint(null)` 的中性回退。
+
+#### Scenario: 候选行整行着色
+
+- **WHEN** 个人十大任务选择列表渲染一条带有效首标签的候选任务
+- **THEN** 该候选任务最外层卡片背景等于该标签的 `AppColors.tagTint` 派生色
+
+#### Scenario: 候选行无标签回退
+
+- **WHEN** 个人十大任务选择列表渲染一条没有有效标签的候选任务
+- **THEN** 该候选任务最外层卡片背景等于 `AppColors.tagTint(null)`
+
 ## 边界与依赖
 
 - 入口方向与视图栏导航归 `frontend--field-navigation`；日志内容归 `frontend--field-journal`；全任务浏览归 `frontend--field-calendar` 的月周日视图；完整任务详情归 `frontend--field-task-detail`。

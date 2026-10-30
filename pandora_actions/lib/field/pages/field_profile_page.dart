@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/shared/avatar/avatar_picker.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/ui/paper_ui.dart';
@@ -38,6 +39,7 @@ class FieldProfilePage extends StatefulWidget {
     this.session,
     this.clock,
     this.businessTime,
+    this.avatarPicker,
     this.section = ProfileSection.overview,
     this.onSignedOut,
   });
@@ -64,6 +66,9 @@ class FieldProfilePage extends StatefulWidget {
   /// 业务时区；省略时读取构建配置 `PANDORA_TIME_ZONE`。
   final BusinessTime? businessTime;
 
+  /// 本地选图端口；测试可注入替身，生产默认使用系统相册/文件选择器。
+  final AvatarPicker? avatarPicker;
+
   /// 初始分区：概览 / 修改个人信息 / 修改密码。
   ///
   /// `frontend--field-navigation` 的 `ProfileSectionResolver` 已把 `/profile/edit`、
@@ -80,6 +85,7 @@ class FieldProfilePage extends StatefulWidget {
 
 class _FieldProfilePageState extends State<FieldProfilePage> {
   late final FieldProfileController _controller;
+  late final AvatarPicker _avatarPicker;
   late ProfileSection _section;
   bool? _lastVisible;
 
@@ -96,6 +102,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
   void initState() {
     super.initState();
     _section = widget.section;
+    _avatarPicker = widget.avatarPicker ?? ImagePickerAvatarPicker();
     _controller = FieldProfileController(
       repository: widget.repository,
       session: widget.session,
@@ -187,6 +194,22 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
     }
   }
 
+  /// 点现有头像：选图后立即上传，失败保留旧头像并可重试。
+  Future<void> _pickAvatar() async {
+    if (_controller.isUploadingAvatar) return;
+    try {
+      final PickedAvatar? picked = await _avatarPicker.pick();
+      if (picked == null || !mounted) return;
+      final bool uploaded = await _controller.uploadAvatar(picked.bytes);
+      if (!uploaded || !mounted) return;
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(const SnackBar(content: Text('头像已更新')));
+    } catch (error) {
+      if (!mounted) return;
+      _controller.reportAvatarSelectionError(error);
+    }
+  }
+
   /// 点「退出登录」：先确认，确认前不动任何凭据或个人数据缓存。
   Future<void> _requestLogout() async {
     final bool confirmed = await showPaperConfirmDialog(
@@ -253,6 +276,8 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
                     controller: _controller,
                     onOpenEdit: () => _openSection(ProfileSection.edit),
                     onOpenPassword: () => _openSection(ProfileSection.password),
+                    onAvatarTap: _pickAvatar,
+                    onRetryAvatar: _pickAvatar,
                     onLogoutPressed: () {
                       _requestLogout();
                     },
