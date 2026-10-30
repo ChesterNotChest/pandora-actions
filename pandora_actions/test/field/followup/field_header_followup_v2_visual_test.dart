@@ -233,6 +233,15 @@ void main() {
       );
 
       final Finder monthCell = find.byKey(CalendarKeys.dayCell(today));
+      // 连续月历按周懒加载；先像用户一样滚动，才能找到尚未构建的月末日期。
+      await tester.scrollUntilVisible(
+        monthCell,
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(CalendarKeys.monthGrid),
+          matching: find.byType(Scrollable),
+        ),
+      );
       await tester.ensureVisible(monthCell);
       await tester.tapAt(
         tester.getRect(monthCell).topLeft + const Offset(8, 8),
