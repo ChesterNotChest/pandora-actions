@@ -29,8 +29,11 @@ class AppTheme {
 
   static ThemeData dark() => of(Brightness.dark);
 
-  static ThemeData of(Brightness brightness) {
-    final AppColors colors = AppColors.of(brightness);
+  static ThemeData fieldLight() =>
+      of(Brightness.light, palette: AppColors.fieldLight);
+
+  static ThemeData of(Brightness brightness, {AppColors? palette}) {
+    final AppColors colors = palette ?? AppColors.of(brightness);
     final AppTextStyles text = AppTextStyles.of(colors);
     final ColorScheme scheme = _scheme(colors);
 
@@ -222,9 +225,9 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colors.paper,
+        backgroundColor: colors.isFieldLight ? colors.surface : colors.paper,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: colors.butter,
+        indicatorColor: colors.isFieldLight ? colors.sky : colors.butter,
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {

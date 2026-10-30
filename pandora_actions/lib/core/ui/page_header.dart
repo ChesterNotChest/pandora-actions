@@ -196,7 +196,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
 
     return Material(
       // 页眉与页面共用纸面底色：无底部分割线、独立栏框或投影。
-      color: colors.paper,
+      color: colors.isFieldLight ? Colors.transparent : colors.paper,
       elevation: 0,
       child: SafeArea(
         bottom: false,

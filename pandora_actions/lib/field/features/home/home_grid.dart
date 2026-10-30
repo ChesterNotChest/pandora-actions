@@ -2,7 +2,7 @@
 ///
 /// 硬约束（规格「首页严格保持四宫格」）：
 ///
-/// * 两行两列、四个板块**同时可见**、**等大定高**；
+/// * 两列四区同时可见，浅色按 SVG-2 错层分隔，小屏与深色等分；
 /// * 任何状态下（默认、空态、加载中、失败、权限）都不改格数、不撑高某一格、
 ///   不把其余格挤出屏幕；
 /// * 格内不滚动：按可用高度展示预览，以 +n / 展开全文提示未完整展示内容，
@@ -22,7 +22,7 @@ import 'home_models.dart';
 import 'home_tiles.dart';
 import 'home_preview.dart';
 
-/// 固定四宫格容器：两行两列、等分高度。
+/// 固定四区容器：浅色采用 SVG-2 比例，小屏与深色保留等分。
 ///
 /// 用 `Expanded` + `Row`/`Column` 而不是与内容联动的网格：格高只由可用空间决定，
 /// 与条目数量、状态、交互都无关，所以「内容多不撑高格」是版式本身保证的。
@@ -70,6 +70,73 @@ class HomeFourGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppColors colors = AppTheme.colors(context);
+    if (!colors.isFieldLight) return _legacyGrid(context);
+
+    // 小屏或大字号保留足够的状态、重试与审核触控空间。
+    final bool compact =
+        MediaQuery.sizeOf(context).height < 760 ||
+        MediaQuery.textScalerOf(context).scale(16) > 20.8;
+    final int tallFlex = compact ? 1 : 2;
+
+    // 一个统一内容面 + 细十字分隔：去掉四个独立 PaperCard、卡片间距与重复
+    // 外边距，把可用空间留给标题、任务与日志正文。四区仍由 Expanded 等分，
+    // 任何状态下都是两行两列同时可见。
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: AppRadius.cardBorder,
+        border: Border.all(color: colors.hairline, width: AppStroke.hair),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(child: _cell(context, HomeSectionId.companyGoals)),
+                Container(
+                  key: horizontalDividerKey,
+                  height: AppStroke.hair,
+                  color: colors.hairline,
+                ),
+                Expanded(
+                  flex: tallFlex,
+                  child: _cell(context, HomeSectionId.myRelatedTasks),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            key: topVerticalDividerKey,
+            width: AppStroke.hair,
+            color: colors.hairline,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  flex: tallFlex,
+                  child: _cell(context, HomeSectionId.companyTasks),
+                ),
+                Container(
+                  key: bottomVerticalDividerKey,
+                  height: AppStroke.hair,
+                  color: colors.hairline,
+                ),
+                Expanded(child: _cell(context, HomeSectionId.recentJournals)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legacyGrid(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
 
     // 一个统一内容面 + 细十字分隔：去掉四个独立 PaperCard、卡片间距与重复
@@ -267,7 +334,18 @@ class HomeSectionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpace.xxs),
-              Expanded(child: _body(context)),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom:
+                        AppTheme.colors(context).isFieldLight &&
+                            section == HomeSectionId.recentJournals
+                        ? 68
+                        : 0,
+                  ),
+                  child: _body(context),
+                ),
+              ),
             ],
           ),
         ),

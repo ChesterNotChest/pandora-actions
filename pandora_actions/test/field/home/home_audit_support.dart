@@ -234,6 +234,7 @@ Widget homeAuditApp({
   double textScale = 1.3,
   bool withNavigation = true,
   FieldPageActions? actions,
+  ThemeData? theme,
 }) {
   final Widget page = FieldHomePage(
     repository: repository,
@@ -254,7 +255,7 @@ Widget homeAuditApp({
 
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: AppTheme.light(),
+    theme: theme ?? AppTheme.light(),
     darkTheme: AppTheme.dark(),
     themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
     builder: (BuildContext context, Widget? child) {

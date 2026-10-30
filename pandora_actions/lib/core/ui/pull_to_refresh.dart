@@ -479,7 +479,10 @@ class _PullToRefreshState extends State<PullToRefresh>
       label: widget.semanticsLabel,
       hint: '在内容起点继续下拉并释放可刷新',
       customSemanticsActions: customActions,
-      child: ColoredBox(color: colors.paper, child: observable),
+      child: ColoredBox(
+        color: colors.isFieldLight ? Colors.transparent : colors.paper,
+        child: observable,
+      ),
     );
   }
 }

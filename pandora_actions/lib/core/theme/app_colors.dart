@@ -25,6 +25,31 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
 
   final Brightness brightness;
 
+  /// SVG-2 员工端浅色主题；管理端继续使用共享基线。
+  bool get isFieldLight => paper == const Color(0xFFE5F4FC);
+
+  LinearGradient? get pageGradient => isFieldLight
+      ? LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[paper, Colors.white, Colors.white],
+          stops: const <double>[0, 0.42, 1],
+        )
+      : null;
+
+  static final AppColors fieldLight = light.copyWith(
+    paper: const Color(0xFFE5F4FC),
+    surface: const Color(0xFFFDFEFE),
+    ink: const Color(0xFF3A3C3A),
+    inkMuted: const Color(0xFF616661),
+    butter: const Color(0xFFFFDAA1),
+    coral: const Color(0xFFFFDAA1),
+    mint: const Color(0xFFC8E9BC),
+    sky: const Color(0xFFE5E8E5),
+    lilac: const Color(0xFFE5E8E5),
+    coralAccent: const Color(0xFFE98273),
+  );
+
   /// 纸面底色：页面框架、导航背景、柔和底层。
   final Color paper;
 
@@ -80,14 +105,16 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   @override
   Color taskTint(TaskStatus status) => tagTint(null);
 
-  /// 标签保存原始 HEX；任务背景统一低饱和化，不再用任务状态取色。
+  /// SVG-2 保留首标签准确原色；其他主题沿用低饱和混色，不按状态取色。
   Color tagTint(String? hex) {
     final value = hex != null && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)
         ? int.tryParse(hex.substring(1), radix: 16)
         : null;
     if (value == null) {
+      if (isFieldLight) return const Color(0xFFE5E8E5);
       return Color.alphaBlend(ink.withValues(alpha: 0.06), surface);
     }
+    if (isFieldLight) return Color(0xFF000000 | value);
     final hue = HSLColor.fromColor(Color(0xFF000000 | value));
     final tint = hue
         .withSaturation(hue.saturation.clamp(0.0, 0.25))
@@ -105,7 +132,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   Color get taskBorder => ink;
 
   /// 普通列表分隔、表格网格与日历辅助线的轻视觉重量。
-  Color get hairline => ink.withValues(alpha: 0.18);
+  Color get hairline => ink.withValues(alpha: isFieldLight ? 0.42 : 0.18);
 
   /// 键盘焦点轮廓（`2` 像素重点轮廓）。
   Color get focus =>
