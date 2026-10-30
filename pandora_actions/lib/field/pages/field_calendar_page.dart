@@ -14,7 +14,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/time/business_time.dart';
 import '../../core/ui/paper_ui.dart';
 import '../features/calendar/calendar_clock.dart';
+import '../features/calendar/calendar_continuous_month_view.dart';
 import '../features/calendar/calendar_controller.dart';
+import '../features/calendar/calendar_date_math.dart';
 import '../features/calendar/calendar_day_view.dart';
 import '../features/calendar/calendar_metrics.dart';
 import '../features/calendar/calendar_month_picker.dart';
@@ -79,6 +81,10 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
 
   late final Listenable _deckListenable;
 
+  /// 连续月视图的滚动入口：前后月箭头、年月面板与「回到本月」都定位到真实周。
+  final GlobalKey<CalendarContinuousMonthViewState> _continuousMonthKey =
+      GlobalKey<CalendarContinuousMonthViewState>();
+
   /// 当前仍在轨道上保留的页面。翻页落位后只保留目标页。
   final Map<int, _CalendarPeriodFrame> _frames = <int, _CalendarPeriodFrame>{};
 
@@ -111,7 +117,6 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   double _viewportWidth = 0;
   double _viewportHeight = 0;
   double _horizontalTravel = 0;
-  double _verticalTravel = 0;
   double _dragPixels = 0;
   double _dragReturnFrom = 0;
 
@@ -462,40 +467,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     );
   }
 
-  void _startVerticalDrag(DragStartDetails details) {
-    if (!(_scopeVisible && _frameVisible)) return;
-    _verticalTravel = 0;
-    _dragReturnAnimation.stop();
-    _dragReturnFrom = 0;
-    setState(() {
-      _dragging = true;
-      _dragPixels = 0;
-    });
-  }
-
-  void _updateVerticalDrag(DragUpdateDetails details) {
-    if (!(_scopeVisible && _frameVisible) || !_dragging) return;
-    final double delta = details.primaryDelta ?? 0;
-    _verticalTravel += delta;
-    if (_reduceMotion) return;
-    final double extent = _viewportHeight > 0 ? _viewportHeight : 1;
-    final double limit = extent * CalendarPeriodMotion.maxDragFraction;
-    final double next = _verticalTravel.clamp(-limit, limit);
-    if (next == _dragPixels) return;
-    setState(() => _dragPixels = next);
-  }
-
-  void _finishVerticalDrag(DragEndDetails details) {
-    final double travel = _verticalTravel;
-    _verticalTravel = 0;
-    _finishPagingDrag(
-      travel: travel,
-      velocity: details.primaryVelocity ?? 0,
-      extent: _viewportHeight,
-    );
-  }
-
-  /// 横向与纵向共用的翻页收束：阈值、跟手冻结与落位逻辑只有一份。
+  /// 横向翻页收束：阈值、跟手冻结与落位逻辑只有一份。
   void _finishPagingDrag({
     required double travel,
     required double velocity,
@@ -553,13 +525,6 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     _settleDragBack();
   }
 
-  void _cancelVerticalDrag() {
-    _verticalTravel = 0;
-    if (!_dragging) return;
-    _dragging = false;
-    _settleDragBack();
-  }
-
   void _settleDragBack() {
     final double from = _reduceMotion ? 0 : _dragPixels;
     _dragPixels = 0;
@@ -602,7 +567,21 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
       today: controller.today,
     );
     if (!mounted || selected == null) return;
-    controller.applyMonthSelection(selected.year, selected.month);
+    _scrollToMonth(selected);
+  }
+
+  /// 把连续月视图定位到目标月份首周。
+  ///
+  /// 视图尚未完成首帧布局时由视图自身排队；若当前不在月视图（不应发生），
+  /// 退回控制器的月份跳转，保证业务动作不会静默丢失。
+  void _scrollToMonth(DateTime month, {bool animate = true}) {
+    final CalendarContinuousMonthViewState? view =
+        _continuousMonthKey.currentState;
+    if (view != null) {
+      view.scrollToMonth(month, animate: animate);
+      return;
+    }
+    _controller.showMonth(month);
   }
 
   /// 页眉上下文：月级年月选择/翻月、周级完整起止日期都放在真实 PageHeader；
@@ -687,9 +666,13 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           month: controller.visibleMonth,
           showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
           onPickMonth: () => unawaited(_pickMonth()),
-          onPreviousMonth: controller.showPreviousMonth,
-          onNextMonth: controller.showNextMonth,
-          onBackToCurrentMonth: controller.backToCurrentMonth,
+          onPreviousMonth: () => _scrollToMonth(
+            CalendarDateMath.addMonths(controller.visibleMonth, -1),
+          ),
+          onNextMonth: () => _scrollToMonth(
+            CalendarDateMath.addMonths(controller.visibleMonth, 1),
+          ),
+          onBackToCurrentMonth: () => _scrollToMonth(controller.today),
         ),
         automaticallyImplyLeading: false,
         actions: stackActions ? const [] : actions,
@@ -741,15 +724,66 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     );
   }
 
+  /// 月视图已改为正文自己的连续滚动，不再使用整页轨道。
+  ///
+  /// 离开月视图时丢弃轨道页与动画，避免从周/日返回后复用旧月份页面；
+  /// 下次进入周/日时从当前日期重新建立单页轨道。
+  void _discardDeckForContinuousMonth() {
+    if (!_deckInitialized && _frames.isEmpty) return;
+    _deckAnimation.stop();
+    _dragReturnAnimation.stop();
+    _deckInitialized = false;
+    _deckLevel = null;
+    _activeSignature = null;
+    _activeAnchor = null;
+    _activeSlot = 0;
+    _frames.clear();
+    _positionFrom = 0;
+    _positionTo = 0;
+    _pendingMotionStart = null;
+    _dragging = false;
+    _dragPixels = 0;
+    _dragReturnFrom = 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final CalendarController controller = _controller;
+    final bool continuousMonth = controller.level == CalendarLevel.month;
     // 本帧的实时页面：新日期在读取过程中会继续从加载态更新为就绪态。
     final Widget liveContent = _body(controller);
-    _syncDeck(liveContent);
-    final List<CalendarPeriodFrameView> pages = <CalendarPeriodFrameView>[
-      for (final _CalendarPeriodFrame frame in _frames.values) frame.view,
-    ];
+
+    final Widget content;
+    if (continuousMonth) {
+      _discardDeckForContinuousMonth();
+      content = liveContent;
+    } else {
+      _syncDeck(liveContent);
+      final List<CalendarPeriodFrameView> pages = <CalendarPeriodFrameView>[
+        for (final _CalendarPeriodFrame frame in _frames.values) frame.view,
+      ];
+      content = _periodDeck(pages);
+    }
+
+    final Widget gestureSurface = GestureDetector(
+      key: const Key('calendar-period-swipe'),
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: continuousMonth ? null : _startHorizontalDrag,
+      onHorizontalDragUpdate: continuousMonth ? null : _updateHorizontalDrag,
+      onHorizontalDragEnd: continuousMonth ? null : _finishHorizontalDrag,
+      onHorizontalDragCancel: continuousMonth ? null : _cancelHorizontalDrag,
+      // 月视图不在这里注册纵向拖动：连续月历自己的滚动视图是唯一的纵向
+      // 手势所有者，外层不再与内层抢手势。
+      child: ColoredBox(
+        // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
+        // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
+        // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
+        color: AppTheme.colors(context).isFieldLight
+            ? Colors.transparent
+            : AppTheme.colors(context).paper,
+        child: content,
+      ),
+    );
 
     return PopScope<Object?>(
       // 只有在本页可见且不在月视图时才接管系统返回；被遮挡时不抢外壳的返回。
@@ -768,42 +802,16 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           _frameVisible = visible;
           _syncVisibility();
         },
-        child: Semantics(
-          // 月视图用上下翻月，周与日视图用左右翻页；语义动作与手势同向。
-          onScrollLeft: _monthPaging
-              ? null
-              : () => controller.showAdjacentPeriod(forward: true),
-          onScrollRight: _monthPaging
-              ? null
-              : () => controller.showAdjacentPeriod(forward: false),
-          onScrollUp: _monthPaging
-              ? () => controller.showAdjacentPeriod(forward: true)
-              : null,
-          onScrollDown: _monthPaging
-              ? () => controller.showAdjacentPeriod(forward: false)
-              : null,
-          child: GestureDetector(
-            key: const Key('calendar-period-swipe'),
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: _monthPaging ? null : _startHorizontalDrag,
-            onHorizontalDragUpdate: _monthPaging ? null : _updateHorizontalDrag,
-            onHorizontalDragEnd: _monthPaging ? null : _finishHorizontalDrag,
-            onHorizontalDragCancel: _monthPaging ? null : _cancelHorizontalDrag,
-            onVerticalDragStart: _monthPaging ? _startVerticalDrag : null,
-            onVerticalDragUpdate: _monthPaging ? _updateVerticalDrag : null,
-            onVerticalDragEnd: _monthPaging ? _finishVerticalDrag : null,
-            onVerticalDragCancel: _monthPaging ? _cancelVerticalDrag : null,
-            child: ColoredBox(
-              // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
-              // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
-              // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
-              color: AppTheme.colors(context).isFieldLight
-                  ? Colors.transparent
-                  : AppTheme.colors(context).paper,
-              child: _periodDeck(pages),
-            ),
-          ),
-        ),
+        child: continuousMonth
+            ? gestureSurface
+            : Semantics(
+                // 周与日视图用左右翻页；月视图的上下滚动语义由真实滚动视图提供。
+                onScrollLeft: () =>
+                    controller.showAdjacentPeriod(forward: true),
+                onScrollRight: () =>
+                    controller.showAdjacentPeriod(forward: false),
+                child: gestureSurface,
+              ),
       ),
     );
   }
@@ -820,7 +828,7 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
               position: _visualPosition,
               activeSlot: _activeSlot,
               busy: _motionBusy,
-              axis: _monthPaging ? Axis.vertical : Axis.horizontal,
+              axis: Axis.horizontal,
               pages: pages,
             );
           },
@@ -832,16 +840,19 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   Widget _body(CalendarController controller) {
     switch (controller.level) {
       case CalendarLevel.month:
-        return CalendarMonthView(
-          month: controller.visibleMonth,
+        return CalendarContinuousMonthView(
+          key: _continuousMonthKey,
+          anchorMonth: controller.visibleMonth,
+          visibleMonth: controller.visibleMonth,
           today: controller.today,
           selectedDay: controller.selectedDay,
-          grid: controller.monthGrid,
-          bands: controller.monthBands,
+          weekBands: controller.continuousWeekBands,
           phase: controller.phase,
           failure: controller.failure,
           truncated: controller.rangeTruncated,
           onOpenWeek: controller.openWeekFor,
+          onVisibleMonthChanged: controller.setVisibleMonth,
+          onVisibleRangeChanged: controller.ensureContinuousRange,
           onRetry: () => unawaited(controller.retry()),
         );
 
