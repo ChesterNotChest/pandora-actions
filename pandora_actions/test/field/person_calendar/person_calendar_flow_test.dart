@@ -227,6 +227,7 @@ void main() {
                             child: FieldPersonCalendarPage(
                               personId: '77',
                               person: targetPerson,
+                              clock: fixedClock(targetToday),
                               calendarRepository: tasks,
                               journalMonthRepository: journals,
                               overviewRepository:

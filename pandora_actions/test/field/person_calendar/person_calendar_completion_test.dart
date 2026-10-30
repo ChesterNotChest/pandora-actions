@@ -121,8 +121,10 @@ void main() {
     );
     await tester.tap(find.byKey(CalendarKeys.previousMonth));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 9, 30))),
+    await revealPersonCalendarDay(
+      tester,
+      DateTime.utc(2026, 9, 30),
+      forward: true,
     );
     await tester.tap(
       find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 9, 30))),

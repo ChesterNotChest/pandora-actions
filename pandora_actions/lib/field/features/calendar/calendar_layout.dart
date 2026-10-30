@@ -257,7 +257,12 @@ class CalendarTaskLayout {
     required CalendarMonthGrid grid,
     required Iterable<CalendarTask> tasks,
   }) {
-    final List<CalendarTask> sorted = sortTasks(tasks);
+    // 月条优先保留跨越更久的任务，跨度相同时沿用查询顺序。
+    final List<CalendarTask> sorted = List<CalendarTask>.of(sortTasks(tasks))
+      ..sort((CalendarTask a, CalendarTask b) {
+        final int bySpan = b.spanDays.compareTo(a.spanDays);
+        return bySpan != 0 ? bySpan : compareTasks(a, b);
+      });
     final Map<String, int> orderById = <String, int>{
       for (int index = 0; index < sorted.length; index++)
         sorted[index].id: index,

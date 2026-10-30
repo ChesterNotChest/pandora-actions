@@ -25,7 +25,10 @@ void main() {
       },
     );
     await pumpPersonCalendar(tester, tasks: targetTasks(), journals: journals);
-    expect(journals.calls.single.month, DateTime.utc(2026, 10));
+    expect(
+      journals.calls.map((call) => call.month),
+      contains(DateTime.utc(2026, 10)),
+    );
 
     await switchWeek(tester);
     await tester.tap(find.byKey(CalendarKeys.previousMonth));
@@ -43,8 +46,13 @@ void main() {
       1,
     );
 
+    final int countBeforeReturn = journals.calls.length;
     await tester.tap(find.byKey(CalendarKeys.nextMonth));
     await tester.pumpAndSettle();
-    expect(journals.calls.length, 2, reason: '跨月周两个月都命中缓存，切回不重复请求');
+    expect(
+      journals.calls.length,
+      countBeforeReturn,
+      reason: '跨月周两个月都命中缓存，切回不重复请求',
+    );
   });
 }

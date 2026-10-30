@@ -8,6 +8,7 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_controller.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_day_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
@@ -59,7 +60,7 @@ void main() {
       expect(create, findsOneWidget);
       await tester.tap(create);
       expect(creates, 1);
-      await tester.tap(find.byKey(CalendarKeys.nextMonth));
+      await scrollCalendarToAdjacentMonth(tester, forward: true);
       await tester.pump();
       // 翻月动效落位后再操作新月份正文，避免点在半程页面坐标上。
       await tester.pump(const Duration(milliseconds: 400));
@@ -108,12 +109,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('上下滑动翻月、左右滑动翻周与翻日，保持层级并更新日期查询', (tester) async {
+  testWidgets('上下连续滚动跨月、左右滑动翻周与翻日，保持层级并更新日期查询', (tester) async {
     final repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);
-    await swipeMonth(tester, -160);
+    await swipeMonth(tester, -1400);
     expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsOneWidget);
-    await swipeMonth(tester, 160);
+    await swipeMonth(tester, 1400);
     expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
 
     await tester.tap(
@@ -146,24 +147,33 @@ void main() {
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('连续上滑跨年继续翻月，没有可翻阅上限', (tester) async {
+  testWidgets('连续上滑跨年继续滚动，没有可翻阅上限', (tester) async {
     final repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);
 
-    // 2026-09 起连续上滑 4 次：10、11、12 月，再到 2027-01。
+    // 2026-09 起连续上滑跨年，可访问范围不设月份上限。
     for (int index = 0; index < 4; index++) {
-      await swipeMonth(tester, -160);
+      await swipeMonth(tester, -1400);
     }
 
-    expect(find.text(AppDate.month(DateTime.utc(2027, 1))), findsOneWidget);
-    expect(repository.lastQuery.start, DateTime.utc(2026, 12, 28));
+    expect(find.text(AppDate.month(DateTime.utc(2027, 2))), findsOneWidget);
+    expect(
+      repository.queries.any(
+        (CalendarQuery query) => !query.end.isBefore(DateTime.utc(2027, 1, 1)),
+      ),
+      isTrue,
+    );
     expect(tester.takeException(), isNull);
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('短纵向拖动回弹不翻月，横向滑动也不翻月', (tester) async {
+  testWidgets('短纵向拖动保留落点但不翻月，横向滑动也不翻月', (tester) async {
     final repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);
+    final Finder day = find.byKey(
+      CalendarKeys.dayCell(DateTime.utc(2026, 9, 15)),
+    );
+    final double before = tester.getTopLeft(day).dy;
     final gesture = await tester.startGesture(
       tester.getCenter(find.byKey(swipeKey)),
     );
@@ -173,15 +183,17 @@ void main() {
     );
     await gesture.up(timeStamp: const Duration(milliseconds: 800));
     await tester.pump();
-    expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
+    expect(tester.getTopLeft(day).dy, lessThan(before - 3));
 
-    // 月视图不再用左右滑动翻月。
+    // 月视图不再用左右滑动翻月，也不改变纵向落点。
+    final double afterShortDrag = tester.getTopLeft(day).dy;
     await tester.drag(find.byKey(swipeKey), const Offset(-200, 0));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
     expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsNothing);
+    expect(tester.getTopLeft(day).dy, closeTo(afterShortDrag, 0.5));
     expect(tester.takeException(), isNull);
     await disposeCalendarPage(tester);
   });
