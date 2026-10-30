@@ -511,7 +511,7 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('weekGrid_allDayBand_twoRowsShowPerDayHiddenCount', (
+    testWidgets('weekGrid_allDayBand_singleRowShowsMergedHiddenCount', (
       WidgetTester tester,
     ) async {
       await pumpCalendarPage(
@@ -535,7 +535,7 @@ void main() {
           ),
           0.5,
         ),
-        reason: '全天区固定两行，不因第三条任务再加高',
+        reason: '全天区固定一行横条加一行计数，不因任务数量再加高',
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayBar('a', wednesday)),
@@ -543,30 +543,38 @@ void main() {
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayBar('b', wednesday)),
-        findsOneWidget,
+        findsNothing,
+        reason: '单行上限下第二条即被折叠',
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayBar('c', wednesday)),
         findsNothing,
-        reason: '第三行任务隐藏，不能挤出第三行或虚构连条',
+        reason: '被折叠的任务不能虚构连条',
       );
+      // 三条任务都只覆盖周三：折叠两条，合成一个 +2。
       final Finder overflow = find.byKey(
         CalendarKeys.weekAllDayHiddenCount(wednesday),
       );
       expect(overflow, findsOneWidget);
       expect(
-        find.descendant(of: overflow, matching: find.text('+1')),
+        find.descendant(of: overflow, matching: find.text('+2')),
         findsOneWidget,
+      );
+      expect(
+        find.byKey(CalendarKeys.weekAllDayHiddenCount(thursday)),
+        findsNothing,
+        reason: '周四没有覆盖任务，不得凭空出现 +N',
       );
 
       await tester.tap(overflow);
       await settle(tester);
       expect(find.byKey(CalendarKeys.dayList), findsOneWidget);
       expect(
-        find.byKey(CalendarKeys.dayTaskItem('c')),
+        find.byKey(CalendarKeys.dayTaskItem('b')),
         findsOneWidget,
         reason: '日视图完整列表包含被 +N 隐藏的任务',
       );
+      expect(find.byKey(CalendarKeys.dayTaskItem('c')), findsOneWidget);
 
       await disposeCalendarPage(tester);
     });
@@ -606,46 +614,56 @@ void main() {
       expect(
         find.byKey(CalendarKeys.weekAllDayBar('visible-a', monday)),
         findsOneWidget,
-        reason: '第一行连续全天日期保持一整条',
+        reason: '连续全天日期保持一整条',
       );
       expect(
         find.byKey(
-          CalendarKeys.weekAllDayBar('visible-d', DateTime.utc(2026, 9, 11)),
+          CalendarKeys.weekAllDayBar('visible-d', DateTime.utc(2026, 9, 12)),
         ),
         findsOneWidget,
-        reason: '恢复显示后从可见首日重新起条',
+        reason: '轮到这一行后从可见首日重新起条',
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayBar('visible-d', thursday)),
         findsNothing,
-        reason: '周四没有空位时 D 不绘制',
+        reason: '周四还没轮到 D 时不绘制',
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayBar('hidden-c', wednesday)),
         findsNothing,
-        reason: '周三没有空位时 C 不绘制',
+        reason: '周三还没轮到 C 时不绘制',
       );
       final Finder recoveredBar = find.byKey(
-        CalendarKeys.weekAllDayBar('hidden-c', thursday),
+        CalendarKeys.weekAllDayBar('hidden-c', DateTime.utc(2026, 9, 11)),
       );
-      expect(recoveredBar, findsOneWidget, reason: '周四空位补入后 C 恢复显示');
+      expect(recoveredBar, findsOneWidget, reason: 'B 结束后 C 轮到这一行');
       await tester.tap(recoveredBar);
       await settle(tester);
       expect(recorder.openedTaskIds, <String>['hidden-c']);
 
-      for (final DateTime day in <DateTime>[wednesday, thursday]) {
+      // 周二藏 1 条、周三/周四各藏 2 条（合并成一个）、周五藏 1 条。
+      for (final DateTime day in <DateTime>[
+        tuesday,
+        thursday,
+        DateTime.utc(2026, 9, 11),
+      ]) {
         expect(
           find.byKey(CalendarKeys.weekAllDayHiddenCount(day)),
           findsOneWidget,
-          reason: '各日按实际未显示任务数显示 +N',
+          reason: '各段按实际未显示任务数显示 +N',
         );
       }
       expect(
+        find.byKey(CalendarKeys.weekAllDayHiddenCount(wednesday)),
+        findsNothing,
+        reason: '与周四同数且相邻，合并到该段最后一天',
+      );
+      expect(
         find.byKey(
-          CalendarKeys.weekAllDayHiddenCount(DateTime.utc(2026, 9, 11)),
+          CalendarKeys.weekAllDayHiddenCount(DateTime.utc(2026, 9, 13)),
         ),
         findsNothing,
-        reason: '周五两条都恢复可见，不能再显示 +N',
+        reason: '周日只有一条可见，不能再显示 +N',
       );
       expect(
         find.byKey(
@@ -694,24 +712,34 @@ void main() {
         expect(
           find.byKey(CalendarKeys.weekAllDayHiddenCount(monday)),
           findsOneWidget,
-          reason: '周一三条任务只有两行，显示 +1',
+          reason: '周一三条任务只有一行，折叠两条',
         );
-        for (final DateTime day in <DateTime>[tuesday, wednesday]) {
-          expect(
-            find.byKey(CalendarKeys.weekAllDayHiddenCount(day)),
-            findsNothing,
-            reason: '空位补入后不得继续显示 +N',
-          );
-        }
+        expect(
+          find.descendant(
+            of: find.byKey(CalendarKeys.weekAllDayHiddenCount(monday)),
+            matching: find.text('+2'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(CalendarKeys.weekAllDayHiddenCount(tuesday)),
+          findsOneWidget,
+          reason: '周二轮到 B，C 仍被折叠',
+        );
+        expect(
+          find.byKey(CalendarKeys.weekAllDayHiddenCount(wednesday)),
+          findsNothing,
+          reason: '周三只剩 C 一条，不得继续显示 +N',
+        );
         expect(
           find.byKey(CalendarKeys.weekAllDayBar('c', monday)),
           findsNothing,
-          reason: 'C 周一隐藏，不能画跨过隐藏日的横条',
+          reason: 'C 周一被折叠，不能画跨过折叠日的横条',
         );
         final Finder recovered = find.byKey(
-          CalendarKeys.weekAllDayBar('c', tuesday),
+          CalendarKeys.weekAllDayBar('c', wednesday),
         );
-        expect(recovered, findsOneWidget, reason: 'C 从周二空位恢复显示');
+        expect(recovered, findsOneWidget, reason: 'C 轮到周三这一行才显示');
         await tester.tap(recovered);
         await settle(tester);
         expect(recorder.openedTaskIds, <String>['c']);

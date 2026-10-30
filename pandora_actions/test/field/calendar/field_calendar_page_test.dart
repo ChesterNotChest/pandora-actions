@@ -234,17 +234,17 @@ void main() {
           of: find.byType(PageHeader),
           matching: find.byKey(CalendarKeys.previousMonth),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(
           of: find.byType(PageHeader),
           matching: find.byKey(CalendarKeys.nextMonth),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       for (final String label in <String>['一', '二', '三', '四', '五', '六', '日']) {
-        expect(find.text(label), findsOneWidget);
+        expect(find.text(label), findsWidgets);
       }
       expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
 
@@ -558,7 +558,7 @@ void main() {
     });
   });
 
-  group('前后月箭头与按需出现的「回到本月」', () {
+  group('连续滚动与按需出现的「回到本月」', () {
     testWidgets('当前月不呈现「回到本月」，也不为它保留占位或置灰控件', (WidgetTester tester) async {
       await pumpCalendarPage(
         tester,
@@ -580,7 +580,7 @@ void main() {
         recorder: RecordingPageActions(),
       );
 
-      await tester.tap(find.byKey(CalendarKeys.nextMonth));
+      await scrollCalendarToAdjacentMonth(tester, forward: true);
       await settle(tester);
       final DateTime next = CalendarDateMath.addMonths(monthStart, 1);
       expect(find.text(AppDate.month(next)), findsOneWidget);
@@ -594,21 +594,21 @@ void main() {
       await disposeCalendarPage(tester);
     });
 
-    testWidgets('前后月箭头无需打开面板即可切换相邻月份', (WidgetTester tester) async {
+    testWidgets('连续滚动无需打开面板即可切换相邻月份', (WidgetTester tester) async {
       await pumpCalendarPage(
         tester,
         repository: FakeCalendarRepository(),
         recorder: RecordingPageActions(),
       );
 
-      await tester.tap(find.byKey(CalendarKeys.previousMonth));
+      await scrollCalendarToAdjacentMonth(tester, forward: false);
       await settle(tester);
       expect(
         find.text(AppDate.month(CalendarDateMath.addMonths(monthStart, -1))),
         findsOneWidget,
       );
 
-      await tester.tap(find.byKey(CalendarKeys.nextMonth));
+      await scrollCalendarToAdjacentMonth(tester, forward: true);
       await settle(tester);
       expect(find.text(AppDate.month(monthStart)), findsOneWidget);
 
@@ -1354,8 +1354,20 @@ void main() {
       );
 
       // 切到上个月并进入该日期所在周（历史周）。
-      await tester.tap(find.byKey(CalendarKeys.previousMonth));
+      await scrollCalendarToAdjacentMonth(tester, forward: false);
       await settle(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(CalendarKeys.dayCell(day)),
+        -80,
+        scrollable: find
+            .descendant(
+              of: find.byKey(CalendarKeys.monthGrid),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(find.byKey(CalendarKeys.dayCell(day)));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(CalendarKeys.dayCell(day)));
       await settle(tester);
       expect(find.byKey(CalendarKeys.weekStack), findsOneWidget);

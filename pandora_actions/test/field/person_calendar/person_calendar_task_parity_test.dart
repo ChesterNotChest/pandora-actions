@@ -1,10 +1,10 @@
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_clock.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
-import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 
 import '../calendar/calendar_test_support.dart';
@@ -35,7 +35,7 @@ void main() {
       onOpenTask: (_) {},
     );
 
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expectMonthTaskBarPresent(
       tester,
       task: taskWithId(tasks, 'ongoing-1'),
@@ -81,7 +81,7 @@ void main() {
       find.byKey(CalendarKeys.hiddenHint(DateTime.utc(2026, 10, 22))),
       findsOneWidget,
     );
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
   });
 
   testWidgets('businessWallClockDrivesDayWeekMonthAndToday', (tester) async {
