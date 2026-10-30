@@ -1,6 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 /// 用户选择的本地头像字节。
 class PickedAvatar {
@@ -26,6 +27,12 @@ class ImagePickerAvatarPicker implements AvatarPicker {
 
   @override
   Future<PickedAvatar?> pick() async {
+    // Android 15 及以下默认使用旧 GET_CONTENT；优先使用系统照片选择器，
+    // 不可用时由插件的 ActivityResultContract 提供兼容回退。
+    final implementation = ImagePickerPlatform.instance;
+    if (implementation is ImagePickerAndroid) {
+      implementation.useAndroidPhotoPicker = true;
+    }
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
       maxWidth: 1024,
@@ -36,4 +43,24 @@ class ImagePickerAvatarPicker implements AvatarPicker {
     if (picked == null) return null;
     return PickedAvatar(await picked.readAsBytes());
   }
+}
+
+/// 仅输出可用于恢复操作的文案，平台原话可能含路径或其他内部信息。
+String describeAvatarPickerError(Object error) {
+  if (error is MissingPluginException) {
+    return '相册功能未正确加载，请完全关闭应用后重开；仍无法使用时请安装最新完整版本';
+  }
+  if (error is PlatformException) {
+    return switch (error.code) {
+      'photo_access_denied' ||
+      'photo_access_restricted' ||
+      'permission_denied' => '无法访问照片，请在系统设置中允许照片访问后重新选择',
+      'no_available_picker' ||
+      'no_available_activity' ||
+      'activity_not_found' => '没有可用的图片选择器，请检查系统相册或文件应用是否已启用后重试',
+      'already_active' => '相册已打开，请先完成或关闭当前选择，再重新选择',
+      _ => '无法打开相册，请关闭相册后重试；仍失败时请重启应用',
+    };
+  }
+  return '无法打开相册，请重新选择；仍失败时请重启应用';
 }

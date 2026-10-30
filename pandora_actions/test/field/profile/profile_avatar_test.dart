@@ -1,8 +1,13 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/auth/auth.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/runtime/client_endpoint.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/field/features/profile/profile_edit_section.dart';
 import 'package:pandora_actions/field/features/profile/profile_models.dart';
@@ -13,6 +18,7 @@ import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 
 import '../../support/avatar_test_support.dart';
 import 'profile_test_doubles.dart';
+import '../navigation/support/field_auth_harness.dart';
 
 void main() {
   Future<void> pumpProfile(
@@ -44,6 +50,192 @@ void main() {
     of: find.byKey(ProfileOverviewSection.avatarKey),
     matching: find.byType(Image),
   );
+
+  testWidgets('avatarAndButtonOpenPicker', (tester) async {
+    final repository = FakeProfileRepository();
+    final picker = FakeAvatarPicker();
+    await pumpProfile(tester, repository: repository, picker: picker);
+    final button = find.byKey(ProfileOverviewSection.avatarButtonKey);
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(picker.calls, 1);
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+    await tester.pumpAndSettle();
+    expect(picker.calls, 2);
+    expect(find.byType(ProfileEditSection), findsNothing);
+    expect(repository.uploadAvatarCalls, 0);
+  });
+
+  testWidgets('selectionBusyAndCancel', (tester) async {
+    final repository = FakeProfileRepository();
+    final picker = FakeAvatarPicker()..gate = Completer<void>();
+    await pumpProfile(tester, repository: repository, picker: picker);
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+    // Before a frame too: the guard must be synchronous.
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+    await tester.pump();
+    expect(find.text('正在打开相册'), findsOneWidget);
+    final button = tester.widget<PaperButton>(
+      find.byKey(ProfileOverviewSection.avatarButtonKey),
+    );
+    expect(button.onPressed, isNull);
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarButtonKey));
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+    expect(picker.calls, 1);
+    picker.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('修改头像'), findsOneWidget);
+    expect(repository.uploadAvatarCalls, 0);
+    expect(find.byKey(ProfileOverviewSection.avatarErrorKey), findsNothing);
+    expect(find.byKey(const Key('profile-avatar-initial')), findsOneWidget);
+    picker.gate = null;
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+    await tester.pumpAndSettle();
+    expect(picker.calls, 3);
+  });
+
+  testWidgets('pickerFailureAndRetry', (tester) async {
+    final cases = <Object, String>{
+      PlatformException(code: 'photo_access_denied', message: 'secret/path'):
+          '无法访问照片，请在系统设置中允许照片访问后重新选择',
+      PlatformException(code: 'no_available_activity', message: 'secret/path'):
+          '没有可用的图片选择器，请检查系统相册或文件应用是否已启用后重试',
+      MissingPluginException('secret/path'):
+          '相册功能未正确加载，请完全关闭应用后重开；仍无法使用时请安装最新完整版本',
+      PlatformException(code: 'already_active', message: 'secret/path'):
+          '相册已打开，请先完成或关闭当前选择，再重新选择',
+      PlatformException(code: 'unknown', message: 'secret/path'):
+          '无法打开相册，请关闭相册后重试；仍失败时请重启应用',
+    };
+    for (final entry in cases.entries) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      final repository = FakeProfileRepository();
+      final picker = FakeAvatarPicker()..error = entry.key;
+      await pumpProfile(tester, repository: repository, picker: picker);
+      await tester.tap(find.byKey(ProfileOverviewSection.avatarButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value), findsOneWidget);
+      expect(find.textContaining('secret/path'), findsNothing);
+      expect(find.byKey(const Key('profile-avatar-initial')), findsOneWidget);
+      expect(repository.uploadAvatarCalls, 0);
+      picker.error = null;
+      await tester.tap(find.byKey(ProfileOverviewSection.avatarRetryKey));
+      await tester.pumpAndSettle();
+      expect(picker.calls, 2);
+      expect(
+        tester
+            .widget<PaperButton>(
+              find.byKey(ProfileOverviewSection.avatarButtonKey),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    }
+  });
+
+  testWidgets('staleSelectionIsDiscarded', (tester) async {
+    AuthSession session(String id) => AuthSession(
+      endpoint: ClientEndpoint.field,
+      token: 'test-$id',
+      user: SessionUser(
+        id: id,
+        username: id,
+        displayName: id,
+        positionName: '员工',
+      ),
+      issuedAt: DateTime.utc(2026, 10, 30),
+    );
+    for (final disposed in [false, true]) {
+      for (final failed in [false, true]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        final repository = FakeProfileRepository();
+        final picker = FakeAvatarPicker()
+          ..gate = Completer<void>()
+          ..next = PickedAvatar(testAvatarPng())
+          ..error = failed
+              ? PlatformException(code: 'photo_access_denied')
+              : null;
+        final current = ValueNotifier<AuthSession>(session('a'));
+        final page = FieldProfilePage(
+          repository: repository,
+          avatarPicker: picker,
+          clock: fixedClock(),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: ValueListenableBuilder<AuthSession>(
+              valueListenable: current,
+              child: page,
+              builder: (context, value, child) => FieldPageDependenciesScope(
+                dependencies: FieldPageDependencies(session: value),
+                child: child!,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+        await tester.pump();
+        if (disposed) {
+          await tester.pumpWidget(const SizedBox.shrink());
+        } else {
+          current.value = session('b');
+          await tester.pump();
+        }
+        picker.gate!.complete();
+        await tester.pumpAndSettle();
+        expect(repository.uploadAvatarCalls, 0);
+        expect(find.byKey(ProfileOverviewSection.avatarErrorKey), findsNothing);
+        expect(find.text('头像已更新'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        current.dispose();
+      }
+    }
+    // The session can expire before inherited widgets rebuild. Read the live
+    // session controller too, rather than relying solely on the last frame.
+    for (final failed in [false, true]) {
+      final runtime = await FieldAuthHarness.signedInRuntime();
+      final repository = FakeProfileRepository();
+      final picker = FakeAvatarPicker()
+        ..gate = Completer<void>()
+        ..next = PickedAvatar(testAvatarPng())
+        ..error = failed
+            ? PlatformException(code: 'photo_access_denied')
+            : null;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: FieldPageDependenciesScope(
+            dependencies: FieldPageDependencies(
+              sessionController: runtime.session,
+              session: runtime.session.state.session,
+            ),
+            child: FieldProfilePage(
+              repository: repository,
+              avatarPicker: picker,
+              clock: fixedClock(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ProfileOverviewSection.avatarKey));
+      await tester.pump();
+      await runtime.session.handleFailure(AppFailure.unauthorized());
+      picker.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(repository.uploadAvatarCalls, 0);
+      expect(find.byKey(ProfileOverviewSection.avatarErrorKey), findsNothing);
+      expect(find.text('头像已更新'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      runtime.dispose();
+    }
+  });
 
   testWidgets('概览现有头像直接选图并立即生效，不经过资料编辑表单', (tester) async {
     final FakeProfileRepository repository = FakeProfileRepository();
