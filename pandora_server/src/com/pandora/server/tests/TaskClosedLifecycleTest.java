@@ -86,8 +86,9 @@ class TaskClosedLifecycleTest {
     private long closedTask() {
         long taskId = fixture.service.create(
                 员工, createRequest("已关闭任务", at(1), at(5))).task().id();
-        fixture.service.review(队长, taskId, ReviewDecision.ACCEPT);
+        // 关联人在接受之前设好：接受后再改会按编辑重新判定，任务回到待审核。
         fixture.service.replaceAssignees(员工, taskId, List.of(队长));
+        fixture.service.review(队长, taskId, ReviewDecision.ACCEPT);
         fixture.service.terminate(员工, taskId);
         fixture.service.review(队长, taskId, ReviewDecision.ACCEPT);
         assertEquals(TaskStatus.CLOSED, fixture.service.detail(员工, taskId).status());

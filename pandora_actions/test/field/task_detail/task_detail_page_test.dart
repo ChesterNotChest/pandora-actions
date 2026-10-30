@@ -739,7 +739,7 @@ void main() {
 
       expect(repository.calls, <String>['load', 'assignees']);
       expect(find.text('已驳回'), findsWidgets);
-      expect(find.text('已保存关联人。'), findsOneWidget);
+      expect(find.text('已保存关联人，当前状态：已驳回。'), findsOneWidget);
       await drainSnackBar(tester);
     });
 
