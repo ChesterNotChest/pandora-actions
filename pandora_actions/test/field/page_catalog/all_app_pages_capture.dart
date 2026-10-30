@@ -37,7 +37,7 @@ import '../calendar/calendar_visual_support.dart';
 import '../home/home_audit_support.dart';
 import '../ai/ai_test_support.dart';
 import '../profile/profile_test_doubles.dart' hide fixedClock;
-import '../task_detail/fakes.dart';
+import '../task_detail/fakes.dart' hide FakeAnnotationRepository;
 
 import 'package:pandora_actions/field/features/task_detail/task_detail_models.dart';
 
