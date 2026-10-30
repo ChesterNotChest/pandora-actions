@@ -703,17 +703,18 @@ void main() {
         });
         expect(
           allDayBars,
-          findsNWidgets(3),
-          reason: '两行容量内：周四隐藏一条，周五空位补回后共三条可见横条',
+          findsNWidgets(2),
+          reason: '单行容量下：工作坊占周三周四，合规检查轮到周五，共两条可见横条',
         );
         expect(
           find.byKey(CalendarKeys.weekAllDayHiddenCount(_at(15, 0))),
           findsOneWidget,
+          reason: '周四折叠了两条（合规检查、安全培训）',
         );
         expect(
           find.byKey(CalendarKeys.weekAllDayHiddenCount(_at(16, 0))),
-          findsNothing,
-          reason: '周五空位恢复后不能继续显示 +N',
+          findsOneWidget,
+          reason: '周五仍有一条被折叠',
         );
 
         await captureCalendarPngTo(
@@ -748,27 +749,27 @@ void main() {
       expect(
         find.byKey(CalendarKeys.weekAllDayHiddenCount(_at(12, 0))),
         findsOneWidget,
-        reason: '周一三条只有两行，显示 +1',
+        reason: '周一三条只有一行，折叠两条',
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayHiddenCount(_at(13, 0))),
-        findsNothing,
-        reason: '周二 C 已补入空位，不得继续 +N',
+        findsOneWidget,
+        reason: '周二轮到 B，C 仍被折叠',
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayHiddenCount(_at(14, 0))),
         findsNothing,
-        reason: '周三 C 单独可见，不得出现空行 +N',
+        reason: '周三只剩 C 一条可见，不得出现 +N',
       );
       expect(
         find.byKey(CalendarKeys.weekAllDayBar('recovery-c', _at(12, 0))),
         findsNothing,
-        reason: 'C 周一隐藏时不能画跨隐藏日的连接',
+        reason: 'C 周一被折叠时不能画跨折叠日的连接',
       );
       expect(
-        find.byKey(CalendarKeys.weekAllDayBar('recovery-c', _at(13, 0))),
+        find.byKey(CalendarKeys.weekAllDayBar('recovery-c', _at(14, 0))),
         findsOneWidget,
-        reason: 'C 从周二恢复显示',
+        reason: 'C 轮到周三才显示',
       );
 
       await captureCalendarPngTo(

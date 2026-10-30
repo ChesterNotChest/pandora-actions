@@ -363,6 +363,7 @@ class _WeekAllDayBand extends StatelessWidget {
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final double dayWidth = (constraints.maxWidth - gutter) / 7;
+            // 横条只用一行，计数行在其下方：全天区共两行。
             final double countsTop =
                 padding +
                 CalendarMetrics.weekAllDayVisibleLaneCount *
@@ -423,53 +424,68 @@ class _WeekAllDayBand extends StatelessWidget {
                         onOpenTask: onOpenTask,
                       ),
                     ),
-                // 固定两行之外的隐藏任务按日计数；点击沿用该日期入口。
-                for (int index = 0; index < days.length; index++)
-                  if (layout.allDayHiddenCounts[index] > 0)
-                    Positioned(
-                      left: gutter + index * dayWidth,
-                      top: countsTop,
-                      width: dayWidth,
-                      height: countHeight,
-                      child: Semantics(
-                        button: true,
-                        label:
-                            '还有 ${layout.allDayHiddenCounts[index]} 条全天任务，'
-                            '进入当天日视图',
-                        hint: '打开这一天的完整任务列表',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          key: CalendarKeys.weekAllDayHiddenCount(days[index]),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () =>
-                              (onOpenDayTasks ?? onOpenDay)(days[index]),
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Text(
-                                '+${layout.allDayHiddenCounts[index]}',
-                                maxLines: 1,
-                                softWrap: false,
-                                style: text.dense.copyWith(
-                                  color: colors.ink,
-                                  fontSize:
-                                      CalendarMetrics.weekOverlapMarkerFontSize,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1,
-                                ),
+                // 折叠提示只出现在计数行；连续多天折叠同样多的任务时合并成一个，
+                // 避免跨天任务在每天列下各挂一个看起来重复的 `+N`。
+                for (final (int dayIndex, int hidden)
+                    in _allDayCountBadges(layout.allDayHiddenCounts))
+                  Positioned(
+                    left: gutter + dayIndex * dayWidth,
+                    top: countsTop,
+                    width: dayWidth,
+                    height: countHeight,
+                    child: Semantics(
+                      button: true,
+                      label: '还有 $hidden 条全天任务，进入当天日视图',
+                      hint: '打开这一天的完整任务列表',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        key: CalendarKeys.weekAllDayHiddenCount(days[dayIndex]),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => (onOpenDayTasks ?? onOpenDay)(days[dayIndex]),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Text(
+                              '+$hidden',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: text.dense.copyWith(
+                                color: colors.ink,
+                                fontSize: CalendarMetrics
+                                    .weekOverlapMarkerFontSize,
+                                fontWeight: FontWeight.w600,
+                                height: 1,
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
+                  ),
               ],
             );
           },
         ),
       ),
     );
+  }
+
+  /// 折叠提示的落点：同一段连续日期里隐藏数量相同就只出一个，落在该段末尾
+  /// 那天的列上；数量不同仍按天各出一个，避免把不同天数说成同一个数字。
+  List<(int, int)> _allDayCountBadges(List<int> hiddenCounts) {
+    final List<(int, int)> badges = <(int, int)>[];
+    for (int index = 0; index < hiddenCounts.length; index++) {
+      final int hidden = hiddenCounts[index];
+      if (hidden <= 0) continue;
+      int end = index;
+      while (end + 1 < hiddenCounts.length && hiddenCounts[end + 1] == hidden) {
+        end++;
+      }
+      badges.add((end, hidden));
+      index = end;
+    }
+    return badges;
   }
 }
 

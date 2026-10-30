@@ -316,7 +316,7 @@ class WeekTimeLayout {
   static const int defaultInitialScrollMinute = 7 * 60;
 
   /// 顶部全天区固定展示的行数；更多全天横条隐藏并由 `+N` 提示。
-  static const int allDayVisibleLaneCount = 2;
+  static const int allDayVisibleLaneCount = 1;
 
   /// 周一（业务日历日）。
   final DateTime weekStart;
