@@ -3,7 +3,7 @@
 ///
 /// 规格（`frontend--field-home`）在这个文件里体现为四件事：
 ///
-/// 1. **固定四宫格**：两行两列、四格等大定高，任何状态下都不改格数、不撑高某一格；
+/// 1. **固定四区**：浅色采用 SVG-2 错层比例，小屏/大字号与深色等分，内容不撑高格子；
 /// 2. **只读**：页面不提供就地编辑，也没有「全部 / 查看全部」入口；
 /// 3. **先展开板块，再读详情**：四格为不可内滚动的预览，点击进入全屏板块；
 ///    展开任务列表再走 `FieldPageActions` 打开详情；日志摘要进入全文，
@@ -421,9 +421,11 @@ class _FieldHomePageState extends State<FieldHomePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const SizedBox(
+              SizedBox(
                 key: FieldHomePage.topActionKey,
-                height: _homeTopActionHeight,
+                height: AppTheme.colors(context).isFieldLight
+                    ? 4
+                    : _homeTopActionHeight,
               ),
               Expanded(
                 child: AnimatedBuilder(
@@ -442,8 +444,9 @@ class _FieldHomePageState extends State<FieldHomePage> {
             ],
           ),
           Positioned(
-            top: 0,
-            right: 0,
+            top: AppTheme.colors(context).isFieldLight ? null : 0,
+            bottom: AppTheme.colors(context).isFieldLight ? 12 : null,
+            right: AppTheme.colors(context).isFieldLight ? 12 : 0,
             child: _HomeTaskReviewButton(
               onPressed: taskReviewEnabled ? _openTaskReviews : null,
               tooltip: _taskReviewTooltip,
@@ -461,16 +464,16 @@ class _FieldHomePageState extends State<FieldHomePage> {
 /// 首页不再放新建入口，留白本身仍保留，避免四区起点随动作增减而跳动。
 const double _homeTopActionHeight = 24;
 
-/// 首页顶部动作的触控命中边长（不随顶部留白收缩）。
-const double _homeActionHitSize = 48;
+/// SVG-2 右下审核入口的触控边长。
+const double _homeActionHitSize = 56;
 
-/// 首页顶部动作的可视小圆直径；完整落在 24px 留白内，不压四区内容。
-const double _homeActionVisualSize = 24;
+/// SVG-2 审核圆直径；日志内容区预留独立空间。
+const double _homeActionVisualSize = 56;
 
-/// 24px 可视圆内的图标视觉尺寸。
-const double _homeActionGlyphSize = 16;
+/// SVG-2 审核图标尺寸。
+const double _homeActionGlyphSize = 24;
 
-/// 首页独立的待审核入口：24px 可视圆 + 48px 命中区。
+/// 首页独立待审核入口：浅色 56px 圆，原主题保留 24px 圆与 48px 命中区。
 ///
 /// 只呈现图标与动作，不在入口上加载或展示数量、状态或队列内容。只有外壳注入
 /// `openTaskReviews` 且服务端授权 total > 0 时可点击；加载、失败、暂无与未注入
@@ -490,6 +493,7 @@ class _HomeTaskReviewButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final bool enabled = onPressed != null;
+    final bool svg = colors.isFieldLight;
 
     return Semantics(
       key: FieldHomePage.taskReviewBellKey,
@@ -500,17 +504,17 @@ class _HomeTaskReviewButton extends StatelessWidget {
       child: Tooltip(
         message: tooltip,
         child: SizedBox(
-          width: _homeActionHitSize,
-          height: _homeActionHitSize,
+          width: svg ? _homeActionHitSize : 48,
+          height: svg ? _homeActionHitSize : 48,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onPressed,
               child: Align(
-                alignment: Alignment.topCenter,
+                alignment: svg ? Alignment.center : Alignment.topCenter,
                 child: Material(
-                  color: colors.paper,
+                  color: svg ? colors.surface : colors.paper,
                   elevation: enabled ? 1 : 0,
                   shadowColor: colors.ink.withValues(alpha: 0.12),
                   shape: CircleBorder(
@@ -520,12 +524,12 @@ class _HomeTaskReviewButton extends StatelessWidget {
                     ),
                   ),
                   child: SizedBox(
-                    width: _homeActionVisualSize,
-                    height: _homeActionVisualSize,
+                    width: svg ? _homeActionVisualSize : 24,
+                    height: svg ? _homeActionVisualSize : 24,
                     child: Center(
                       child: PaperIcon(
                         PaperGlyph.bell,
-                        size: _homeActionGlyphSize,
+                        size: svg ? _homeActionGlyphSize : 16,
                         color: enabled
                             ? null
                             : colors.inkMuted.withValues(alpha: 0.55),

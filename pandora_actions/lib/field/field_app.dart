@@ -204,7 +204,7 @@ class _FieldAppState extends State<FieldApp> {
     return MaterialApp(
       title: 'Pandora Actions',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.fieldLight(),
       darkTheme: AppTheme.dark(),
       home: content,
     );

@@ -797,7 +797,9 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
               // 整个正文面都是可接收手势的页面区域：空状态条、任务条下方留白这类
               // 「当前没有子控件」的地方也能起点下拉刷新（触点不必落在网格或卡片上）。
               // 颜色取当前主题纸面角色，与页面框架底色一致，不产生视觉变化。
-              color: AppTheme.colors(context).paper,
+              color: AppTheme.colors(context).isFieldLight
+                  ? Colors.transparent
+                  : AppTheme.colors(context).paper,
               child: _periodDeck(pages),
             ),
           ),

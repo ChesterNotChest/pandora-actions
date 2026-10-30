@@ -206,12 +206,20 @@ class FieldPageFrameState extends State<FieldPageFrame>
         ? (widget.header ?? PageHeader(showBack: widget.showBackWhenNoHeader))
         : null;
 
-    return Scaffold(
-      backgroundColor: widget.backgroundColor ?? colors.paper,
-      resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
-      // 页眉无底部分割线、无投影，与正文自然衔接。
-      appBar: header,
-      body: KeepAlive(keepAlive: widget.keepAlive, child: refreshed),
+    final bool gradient = colors.isFieldLight && widget.backgroundColor == null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: gradient ? colors.pageGradient : null,
+      ),
+      child: Scaffold(
+        backgroundColor: gradient
+            ? Colors.transparent
+            : widget.backgroundColor ?? colors.paper,
+        resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
+        // 页眉无底部分割线、无投影，与正文自然衔接。
+        appBar: header,
+        body: KeepAlive(keepAlive: widget.keepAlive, child: refreshed),
+      ),
     );
   }
 }

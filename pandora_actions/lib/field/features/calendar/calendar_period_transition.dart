@@ -100,7 +100,7 @@ class CalendarPeriodSlideDeck extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color paper = AppTheme.colors(context).paper;
+    final AppColors colors = AppTheme.colors(context);
     final List<CalendarPeriodFrameView> sorted =
         List<CalendarPeriodFrameView>.of(pages)..sort(
           (CalendarPeriodFrameView a, CalendarPeriodFrameView b) =>
@@ -134,7 +134,12 @@ class CalendarPeriodSlideDeck extends StatelessWidget {
                               page.level,
                               page.anchor,
                             ),
-                            child: ColoredBox(color: paper, child: page.child),
+                            child: ColoredBox(
+                              color: colors.isFieldLight
+                                  ? Colors.transparent
+                                  : colors.paper,
+                              child: page.child,
+                            ),
                           ),
                         ),
                       ),

@@ -70,3 +70,7 @@ feat-better-for-eyes-1/2/3见[任务表格问题归档](openspec/questions/archi
 | task-close-review-1 | 最高职位没有严格上级时如何关闭？ | 沿用既有严格上级审核规则，不自审、不自动通过 | 管理员与创始人创建的任务可能缺少审核人，需用户确定例外 |
 | task-close-review-2 | 关闭是否等同于逻辑删除？ | 按用户指定目标 CLOSED，保留可见任务、内容及关联，原逻辑删除独立 | 不将关闭自动隐藏或释放个人名单 |
 | task-close-review-3 | 待关闭是否允许编辑和关联变更？ | 冻结编辑、关联变更及逻辑删除，审核驳回后可继续执行 | 防止待审批内容发生变化 |
+
+## 2026-10-30 App SVG-2 审核归档
+
+feat-app-fronted-1～4 已随用户截图审核通过，见[归档决策](openspec/changes/archive/2026-10-30-app-svg2-frontend/decisions.md)。
