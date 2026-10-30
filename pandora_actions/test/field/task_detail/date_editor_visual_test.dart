@@ -316,9 +316,7 @@ void main() {
     await _capture(tester, 'app-task-resubmit-range-error-390x844-light');
   });
 
-  testWidgets('APP 新建任务标签入口与选中效果 390x844 浅色截图', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('APP 新建任务标签入口与选中效果 390x844 浅色截图', (WidgetTester tester) async {
     await _pump(
       tester,
       home: FieldTaskCreatePage(

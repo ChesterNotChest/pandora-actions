@@ -542,7 +542,8 @@ void main() {
               '结束时间不能早于开始时间',
             )
             .having(
-              (TaskDetailFailure f) => f.fieldErrors[TaskDraftField.initialTags],
+              (TaskDetailFailure f) =>
+                  f.fieldErrors[TaskDraftField.initialTags],
               'initial tags error',
               '初始标签不存在或已停用',
             ),

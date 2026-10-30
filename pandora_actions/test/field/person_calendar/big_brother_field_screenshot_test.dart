@@ -350,7 +350,9 @@ void main() {
     );
   });
 
-  testWidgets('employee month plus n task rows use tag tint png', (tester) async {
+  testWidgets('employee month plus n task rows use tag tint png', (
+    tester,
+  ) async {
     final GlobalKey key = await pumpCaptured(
       tester,
       FieldPersonCalendarPage(
@@ -372,9 +374,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final ListTile tagged = tester.widget<ListTile>(
-      find.byKey(
-        const ValueKey<String>('person-calendar-day-task-many-1'),
-      ),
+      find.byKey(const ValueKey<String>('person-calendar-day-task-many-1')),
     );
     expect(tagged.tileColor, AppColors.light.tagTint('#AABBCC'));
     await captureCalendarPngTo(

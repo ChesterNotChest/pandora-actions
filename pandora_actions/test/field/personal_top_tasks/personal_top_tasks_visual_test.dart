@@ -94,9 +94,7 @@ void main() {
     await openPicker(tester);
 
     final PaperCard candidate = tester.widget<PaperCard>(
-      find.byKey(
-        const Key('personal-top-tasks-candidate-item-visual-t1'),
-      ),
+      find.byKey(const Key('personal-top-tasks-candidate-item-visual-t1')),
     );
     expect(candidate.color, AppColors.light.tagTint('#7299C4'));
     await capturePersonalTopPng(
