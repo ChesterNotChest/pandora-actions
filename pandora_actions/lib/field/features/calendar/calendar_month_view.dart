@@ -119,7 +119,7 @@ class CalendarMonthView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _WeekdayHeader(compact: compact),
+        CalendarWeekdayHeader(compact: compact),
         Expanded(
           child: _MonthBody(
             compact: compact,
@@ -272,8 +272,11 @@ class CalendarMonthHeader extends StatelessWidget {
 }
 
 /// 星期表头 —— 周一起始，使用单字标签与七列严格对齐。
-class _WeekdayHeader extends StatelessWidget {
-  const _WeekdayHeader({required this.compact});
+///
+/// 本人主月视图与目标人员紧凑月视图共用同一表头；主月视图的连续滚动正文
+/// 由 [CalendarWeekdayHeader] 下方的 sliver 承载，表头本身保持固定。
+class CalendarWeekdayHeader extends StatelessWidget {
+  const CalendarWeekdayHeader({super.key, required this.compact});
 
   final bool compact;
 
@@ -543,7 +546,7 @@ class _MonthWeeks extends StatelessWidget {
       key: CalendarKeys.monthGrid,
       children: <Widget>[
         for (int week = 0; week < grid.weekCount; week++)
-          _MonthWeekRow(
+          CalendarMonthWeekRow(
             compact: compact,
             week: week,
             days: grid.days.sublist(
@@ -576,8 +579,14 @@ class _MonthWeeks extends StatelessWidget {
   }
 }
 
-class _MonthWeekRow extends StatelessWidget {
-  const _MonthWeekRow({
+/// 一周七列日期行 —— 整月视图与连续月视图共用。
+///
+/// 连续月视图按真实周序列惰性构造本控件；任务条只依赖该周七天与已载入任务，
+/// 因此跨月边界与月中使用完全相同的排列、样式和点击规则。调用方可用
+/// [rowKey] 提供跨月唯一的行 Key（默认仍是当前月份内的周序号）。
+class CalendarMonthWeekRow extends StatelessWidget {
+  const CalendarMonthWeekRow({
+    super.key,
     required this.compact,
     required this.week,
     required this.days,
@@ -593,6 +602,7 @@ class _MonthWeekRow extends StatelessWidget {
     required this.dayDecorator,
     required this.hasJournalDay,
     required this.onOpenJournalDay,
+    this.rowKey,
   });
 
   final bool compact;
@@ -610,6 +620,9 @@ class _MonthWeekRow extends StatelessWidget {
   final CalendarMonthDayDecorator? dayDecorator;
   final bool Function(DateTime day)? hasJournalDay;
   final ValueChanged<DateTime>? onOpenJournalDay;
+
+  /// 连续月视图的跨月唯一行 Key；为空时沿用月份内周序号。
+  final Key? rowKey;
 
   @override
   Widget build(BuildContext context) {
@@ -639,7 +652,7 @@ class _MonthWeekRow extends StatelessWidget {
     final double inset = CalendarMetrics.monthBarInset(context);
 
     return SizedBox(
-      key: CalendarKeys.monthWeekRow(week),
+      key: rowKey ?? CalendarKeys.monthWeekRow(week),
       height: weekHeight,
       child: DecoratedBox(
         decoration: BoxDecoration(

@@ -252,8 +252,10 @@ void main() {
           .descendant(of: bar, matching: find.byType(Text))
           .first;
       final Rect textBefore = tester.getRect(title);
+      final double titleOffsetInBar = textBefore.top - barRect.top;
 
-      // 未达到 48 的短纵向拖动：不翻页、文字不动。
+      // 短纵向拖动：不翻月，但正文作为连续日历保留真实滚动落点；任务文字
+      // 只随日历整体移动，不在自身坐标系里单独滚动。
       final TestGesture shortDrag = await tester.startGesture(
         Offset(barRect.left + 20, barRect.center.dy),
       );
@@ -261,10 +263,13 @@ void main() {
       await shortDrag.up();
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 9))), findsOneWidget);
-      expect(tester.getRect(title), textBefore);
+      final Rect barAfter = tester.getRect(bar);
+      final Rect textAfter = tester.getRect(title);
+      expect(barAfter.top, lessThan(barRect.top - 5));
+      expect(textAfter.top - barAfter.top, closeTo(titleOffsetInBar, 0.01));
 
-      // 达到阈值的纵向拖动：翻月，文字仍不在自身坐标系里移动。
-      await tester.drag(bar, const Offset(0, -70));
+      // 继续向上滚动跨过月份边界：页眉更新，文字仍不在条内移动。
+      await tester.drag(bar, const Offset(0, -800));
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsOneWidget);
 
@@ -282,10 +287,10 @@ void main() {
       );
       final SemanticsHandle handle = tester.ensureSemantics();
 
-      // 月条上纵向达到阈值 → 翻月。
+      // 月条上纵向拖动 → 由连续月历正文滚动跨月，任务文字不被单独拖动。
       await tester.drag(
         find.byKey(CalendarKeys.monthTaskBar('long', day)),
-        const Offset(0, -70),
+        const Offset(0, -800),
       );
       await settle(tester);
       expect(find.text(AppDate.month(DateTime.utc(2026, 10))), findsOneWidget);
