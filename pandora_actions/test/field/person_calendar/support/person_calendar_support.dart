@@ -134,6 +134,7 @@ Future<void> pumpPersonCalendar(
   Size size = const Size(390, 844),
   double scale = 1,
   Brightness brightness = Brightness.light,
+  bool disableAnimations = false,
   AvatarRepository? avatarRepository,
 }) async {
   tester.view.physicalSize = size;
@@ -163,6 +164,7 @@ Future<void> pumpPersonCalendar(
           padding: const EdgeInsets.only(top: 24),
           viewPadding: const EdgeInsets.only(top: 24),
           textScaler: TextScaler.linear(scale),
+          disableAnimations: disableAnimations,
         ),
         child: avatarRepository == null
             ? page

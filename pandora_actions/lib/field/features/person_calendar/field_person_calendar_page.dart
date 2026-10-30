@@ -18,10 +18,12 @@ import '../calendar/calendar_clock.dart';
 import '../calendar/calendar_controller.dart';
 import '../calendar/calendar_date_math.dart';
 import '../calendar/calendar_day_view.dart';
+import '../calendar/calendar_layout.dart';
 import '../calendar/calendar_metrics.dart';
 import '../calendar/calendar_models.dart';
 import '../calendar/calendar_month_picker.dart';
 import '../calendar/calendar_month_view.dart';
+import '../calendar/calendar_period_transition.dart';
 import '../calendar/calendar_repository.dart';
 import '../calendar/calendar_week_time_layout.dart';
 import '../calendar/calendar_week_view.dart';
@@ -151,16 +153,26 @@ class _PersonCalendarView extends StatefulWidget {
 
 enum _PersonCalendarMode { month, week, day }
 
-class _PersonCalendarViewState extends State<_PersonCalendarView> {
+class _PersonCalendarViewState extends State<_PersonCalendarView>
+    with TickerProviderStateMixin {
   late final CalendarController _controller = CalendarController(
     repository: widget.calendarRepository,
     clock: widget.clock,
   );
 
+  late final AnimationController _swipeSettle;
+  double _swipeOffset = 0;
+  double _swipeTravel = 0;
+  double _swipeSettleFrom = 0;
+  double _swipeExtent = 1;
+  bool _swiping = false;
+  bool _reduceMotion = false;
+
   _PersonPhase _phase = _PersonPhase.loading;
   _PersonCalendarMode _mode = _PersonCalendarMode.month;
   late DateTime _selectedDay;
   PersonCalendarOverview? _overview;
+  DateTime? _overviewLoadedMonth;
   Map<DateTime, List<JournalSummary>> _journalMonths =
       <DateTime, List<JournalSummary>>{};
   String? _error;
@@ -170,6 +182,8 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   bool _visible = true;
   bool _sessionClosed = false;
   bool _started = false;
+  bool _windowReady = false;
+  bool _windowLoading = false;
   AuthSessionController? _observedSession;
   String? _observedUserId;
 
@@ -216,6 +230,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   }
 
   List<JournalSummary> get _selectedMonthLogs {
+    if (!_currentWindowReady) return const <JournalSummary>[];
     final Map<DateTime, JournalSummary> byDate = <DateTime, JournalSummary>{};
     for (final JournalSummary row
         in _journalMonths[_monthKey(_selectedDay)] ??
@@ -229,9 +244,11 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   }
 
   Map<DateTime, String> get _journalIds {
+    if (!_currentWindowReady) return const <DateTime, String>{};
     final Map<DateTime, String> ids = <DateTime, String>{};
-    for (final List<JournalSummary> rows in _journalMonths.values) {
-      for (final JournalSummary row in rows) {
+    for (final DateTime month in _requiredLogMonths) {
+      for (final JournalSummary row
+          in _journalMonths[month] ?? const <JournalSummary>[]) {
         ids[_dateKey(row.businessDate)] = row.id;
       }
     }
@@ -241,10 +258,28 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   bool get _hasJournalAction =>
       widget.onOpenJournal != null || widget.journalRepository != null;
 
+  /// 当前窗口所需的日志月份是否全部已经取到（空结果也算取到）。
+  ///
+  /// 周跨月时两个月都齐备才展示 marker/列表，避免一半新月份、一半旧缓存。
+  bool get _journalsReadyForCurrentWindow =>
+      _requiredLogMonths.every(_journalMonths.containsKey);
+
+  /// 当前窗口的任务、日志与概览是否全部成功。加载中只显示局部占位，
+  /// 不把旧窗口内容带进新日期。
+  bool get _currentWindowReady =>
+      _windowReady && _journalsReadyForCurrentWindow;
+
+  bool get _completionLoading =>
+      _overviewLoadedMonth != _monthKey(_anchorMonth);
+
   @override
   void initState() {
     super.initState();
     _selectedDay = _controller.today;
+    _swipeSettle = AnimationController(
+      vsync: this,
+      duration: CalendarPeriodMotion.dragReturnDuration,
+    );
     _controller.addListener(_onControllerChanged);
     _observeSession();
     scheduleMicrotask(() => _loadWindow());
@@ -253,11 +288,30 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final bool reduceMotion =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduceMotion && !_reduceMotion) {
+      _swipeSettle.stop();
+      _swipeOffset = 0;
+      _swipeTravel = 0;
+      _swipeSettleFrom = 0;
+      _swiping = false;
+    }
+    _reduceMotion = reduceMotion;
     _visible = FieldPageVisibilityScope.isPageVisible(context);
+    if (!_visible) {
+      // 被详情/其他路由遮挡时中止跟手态；回到页面后按当前窗口重新读取。
+      _swipeSettle.stop();
+      _swipeOffset = 0;
+      _swipeTravel = 0;
+      _swipeSettleFrom = 0;
+      _swiping = false;
+      _windowLoading = false;
+    }
     if (_visible && !_started) {
       _started = true;
       scheduleMicrotask(() => _loadWindow());
-    } else if (_visible && _phase != _PersonPhase.ready) {
+    } else if (_visible && (_phase != _PersonPhase.ready || !_windowReady)) {
       scheduleMicrotask(() => _loadWindow());
     }
   }
@@ -265,6 +319,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   @override
   void dispose() {
     _generation++;
+    _swipeSettle.dispose();
     _observedSession?.removeListener(_onSessionControllerChanged);
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
@@ -321,9 +376,12 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
     _sessionClosed = true;
     _generation++;
     _loadingKey = null;
+    _windowLoading = false;
+    _windowReady = false;
     setState(() {
       _phase = _PersonPhase.denied;
       _overview = null;
+      _overviewLoadedMonth = null;
       _journalMonths = <DateTime, List<JournalSummary>>{};
       _refreshError = null;
       _error = message;
@@ -344,26 +402,29 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   Future<void> _loadWindow({bool refresh = false}) async {
     if (!mounted || _sessionClosed || !_visible) return;
     final String key = _windowKey;
-    if (!refresh && _loadingKey == key && _phase == _PersonPhase.loading) {
+    if (!refresh && _windowLoading && _loadingKey == key) {
       return;
     }
     final bool preserve = refresh && _phase == _PersonPhase.ready;
+    // 同一人员已授权页面上的窗口切换不替换整页：保留资料卡/滚动容器，
+    // 只把当前窗口标记为尚未完成，由各数据区域表达加载。
+    final bool warmSwitch = !preserve && _phase == _PersonPhase.ready;
     final PersonCalendarOverview? oldOverview = _overview;
     final Map<DateTime, List<JournalSummary>> oldMonths = _journalMonths;
-    if (!preserve) {
-      _overview = null;
-    }
 
     final int generation = ++_generation;
     _loadingKey = key;
+    _windowLoading = true;
+    if (!preserve) {
+      _windowReady = false;
+    }
     _controller.showTargetWindow(level: _level, selectedDay: _selectedDay);
     final DateTime anchor = _anchorMonth;
     final List<DateTime> months = _requiredLogMonths;
     if (mounted) {
       setState(() {
-        if (!preserve) {
+        if (!preserve && !warmSwitch) {
           _phase = _PersonPhase.loading;
-          _overview = null;
         }
         _error = null;
         _refreshError = null;
@@ -437,6 +498,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
       return;
     }
     _loadingKey = null;
+    _windowLoading = false;
 
     final CalendarFailure? taskFailure = _currentTaskFailure;
     final bool taskDenied = _currentTaskDenied;
@@ -482,7 +544,9 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
       } else {
         setState(() {
           _phase = _PersonPhase.failed;
+          _windowReady = false;
           _overview = null;
+          _overviewLoadedMonth = null;
           _journalMonths = <DateTime, List<JournalSummary>>{};
           _refreshError = null;
           _error = message;
@@ -499,7 +563,9 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
     }
     setState(() {
       _phase = _PersonPhase.ready;
+      _windowReady = true;
       _overview = overview;
+      _overviewLoadedMonth = _monthKey(anchor);
       _journalMonths = nextMonths;
       _error = null;
       _refreshError = null;
@@ -526,6 +592,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
 
   void _setMode(_PersonCalendarMode mode) {
     if (_mode == mode) return;
+    _stopSwipeMotion();
     setState(() {
       _mode = mode;
     });
@@ -535,6 +602,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   void _selectMonthDay(DateTime day) {
     final DateTime value = _dateKey(day);
     if (value == _selectedDay) return;
+    _stopSwipeMotion();
     final bool monthChanged = !CalendarDateMath.isSameMonth(
       value,
       _selectedDay,
@@ -547,6 +615,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   }
 
   void _openDayFromCalendar(DateTime day) {
+    _stopSwipeMotion();
     setState(() {
       _mode = _PersonCalendarMode.day;
       _selectedDay = _dateKey(day);
@@ -554,7 +623,8 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
     unawaited(_loadWindow());
   }
 
-  void _shiftPeriod({required bool forward}) {
+  void _shiftPeriod({required bool forward, bool fromSwipe = false}) {
+    if (!fromSwipe) _stopSwipeMotion();
     final int step = forward ? 1 : -1;
     final DateTime next;
     switch (_mode) {
@@ -586,6 +656,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   void _goToday() {
     final DateTime today = _controller.today;
     if (CalendarDateMath.isSameDay(today, _selectedDay)) return;
+    _stopSwipeMotion();
     setState(() {
       _selectedDay = today;
     });
@@ -600,6 +671,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
       today: _controller.today,
     );
     if (!mounted || selected == null) return;
+    _stopSwipeMotion();
     final int lastDay = DateTime.utc(selected.year, selected.month + 1, 0).day;
     final DateTime day = DateTime.utc(
       selected.year,
@@ -610,6 +682,93 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
       _selectedDay = day;
     });
     unawaited(_loadWindow());
+  }
+
+  // ---- 日历区横向跟手翻阅 ------------------------------------------------
+
+  double get _visualSwipeOffset {
+    if (_swiping) return _swipeOffset;
+    if (!_swipeSettle.isAnimating) return 0;
+    return _swipeSettleFrom *
+        (1 - CalendarPeriodMotion.curve.transform(_swipeSettle.value));
+  }
+
+  void _stopSwipeMotion() {
+    _swipeSettle.stop();
+    _swipeSettleFrom = 0;
+    _swipeOffset = 0;
+    _swipeTravel = 0;
+    _swiping = false;
+  }
+
+  void _startSwipe(DragStartDetails details) {
+    if (_phase != _PersonPhase.ready) return;
+    _swipeSettle.stop();
+    _swipeSettleFrom = 0;
+    setState(() {
+      _swiping = true;
+      _swipeTravel = 0;
+      _swipeOffset = 0;
+    });
+  }
+
+  void _updateSwipe(DragUpdateDetails details) {
+    if (!_swiping) return;
+    final double delta = details.primaryDelta ?? 0;
+    _swipeTravel += delta;
+    if (_reduceMotion) return;
+    final double limit = _swipeExtent * CalendarPeriodMotion.maxDragFraction;
+    final double next = _swipeTravel.clamp(-limit, limit).toDouble();
+    if (next == _swipeOffset) return;
+    setState(() => _swipeOffset = next);
+  }
+
+  void _endSwipe(DragEndDetails details) {
+    if (!_swiping) return;
+    final double travel = _swipeTravel;
+    final double velocity = details.primaryVelocity ?? 0;
+    _swipeTravel = 0;
+    final bool commit =
+        travel.abs() >= CalendarPeriodMotion.swipeCommitDistance ||
+        (travel.abs() >= CalendarPeriodMotion.swipeInertiaDistance &&
+            velocity.abs() >= CalendarPeriodMotion.swipeCommitVelocity);
+    if (!commit) {
+      _settleSwipeBack();
+      return;
+    }
+
+    final double from = _swipeOffset;
+    _swipeOffset = 0;
+    _swiping = false;
+    _swipeSettleFrom = 0;
+    if (!_reduceMotion && from.abs() >= 0.5) {
+      _swipeSettleFrom = from;
+      _swipeSettle.duration = CalendarPeriodMotion.duration;
+      _swipeSettle.forward(from: 0);
+    }
+    // 新窗口内容从抬手附近的局部偏移滑回原位；页面外壳与资料卡不动。
+    _shiftPeriod(forward: travel < 0, fromSwipe: true);
+  }
+
+  void _cancelSwipe() {
+    if (!_swiping) return;
+    _settleSwipeBack();
+  }
+
+  void _settleSwipeBack() {
+    final double from = _swipeOffset;
+    _swipeTravel = 0;
+    _swipeOffset = 0;
+    _swiping = false;
+    _swipeSettleFrom = 0;
+    if (_reduceMotion || from.abs() < 0.5) {
+      if (mounted) setState(() {});
+      return;
+    }
+    _swipeSettleFrom = from;
+    _swipeSettle.duration = CalendarPeriodMotion.dragReturnDuration;
+    _swipeSettle.forward(from: 0);
+    if (mounted) setState(() {});
   }
 
   String get _periodLabel {
@@ -646,11 +805,11 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   bool _hasJournal(DateTime day) => _journalIds.containsKey(_dateKey(day));
 
   JournalSummary? _summaryFor(DateTime day) {
+    if (!_currentWindowReady) return null;
     final DateTime target = _dateKey(day);
-    for (final List<JournalSummary> rows in _journalMonths.values) {
-      for (final JournalSummary row in rows) {
-        if (_dateKey(row.businessDate) == target) return row;
-      }
+    for (final JournalSummary row
+        in _journalMonths[_monthKey(day)] ?? const <JournalSummary>[]) {
+      if (_dateKey(row.businessDate) == target) return row;
     }
     return null;
   }
@@ -940,7 +1099,11 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
                 onRetry: () => unawaited(_loadWindow(refresh: true)),
               ),
             ),
-          PersonContactCompletionCard(overview: _overview, month: _anchorMonth),
+          PersonContactCompletionCard(
+            overview: _overview,
+            month: _anchorMonth,
+            completionLoading: _completionLoading,
+          ),
           const SizedBox(height: AppSpace.sm),
           Align(
             alignment: Alignment.center,
@@ -953,6 +1116,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
           _MonthJournalSection(
             month: _selectedDay,
             rows: _selectedMonthLogs,
+            loading: !_currentWindowReady,
             onOpen: _openJournal,
           ),
         ],
@@ -1002,33 +1166,61 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
             ),
             Divider(height: AppStroke.hair, color: colors.hairline),
             Expanded(
-              child: Stack(
-                children: <Widget>[
-                  Positioned.fill(
-                    child: _phase == _PersonPhase.loading
-                        ? const AsyncRegion(
-                            phase: AsyncPhase.loading,
-                            loadingLabel: '正在读取该员工的日志与任务',
-                          )
-                        : _calendarView(context),
-                  ),
-                  if (_mode == _PersonCalendarMode.month &&
-                      _phase == _PersonPhase.ready)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 1,
-                      child: IgnorePointer(
-                        child: Text(
-                          '上下滑动查看整月',
-                          textAlign: TextAlign.center,
-                          style: AppTheme.text(context).dense.copyWith(
-                            color: colors.inkMuted.withValues(alpha: 0.8),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  _swipeExtent = constraints.maxWidth > 0
+                      ? constraints.maxWidth
+                      : 1;
+                  return GestureDetector(
+                    key: const Key('person-calendar-swipe'),
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: _startSwipe,
+                    onHorizontalDragUpdate: _updateSwipe,
+                    onHorizontalDragEnd: _endSwipe,
+                    onHorizontalDragCancel: _cancelSwipe,
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(
+                          child: ClipRect(
+                            child: AnimatedBuilder(
+                              animation: _swipeSettle,
+                              builder: (BuildContext context, Widget? child) =>
+                                  Transform.translate(
+                                    key: const Key(
+                                      'person-calendar-swipe-offset',
+                                    ),
+                                    offset: Offset(_visualSwipeOffset, 0),
+                                    child: child,
+                                  ),
+                              child: _phase == _PersonPhase.loading
+                                  ? const AsyncRegion(
+                                      phase: AsyncPhase.loading,
+                                      loadingLabel: '正在读取该员工的日志与任务',
+                                    )
+                                  : _calendarView(context),
+                            ),
                           ),
                         ),
-                      ),
+                        if (_mode == _PersonCalendarMode.month &&
+                            _phase == _PersonPhase.ready)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 1,
+                            child: IgnorePointer(
+                              child: Text(
+                                '上下滑动查看整月',
+                                textAlign: TextAlign.center,
+                                style: AppTheme.text(context).dense.copyWith(
+                                  color: colors.inkMuted.withValues(alpha: 0.8),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                  );
+                },
               ),
             ),
           ],
@@ -1038,6 +1230,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
   }
 
   Widget _calendarView(BuildContext context) {
+    final bool ready = _currentWindowReady;
     switch (_mode) {
       case _PersonCalendarMode.month:
         return CalendarMonthView(
@@ -1045,17 +1238,17 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
           today: _controller.today,
           selectedDay: _selectedDay,
           grid: _controller.monthGrid,
-          bands: _controller.monthBands,
-          phase: _controller.phase,
-          failure: _controller.failure,
-          truncated: _controller.rangeTruncated,
+          bands: ready ? _controller.monthBands : MonthBandLayout.empty,
+          phase: ready ? _controller.phase : CalendarPagePhase.loading,
+          failure: ready ? _controller.failure : null,
+          truncated: ready && _controller.rangeTruncated,
           onSelectDay: _selectMonthDay,
           onOpenTask: _openTaskDetail,
           onOpenDayTasks: (DateTime day) => unawaited(_showDayTasks(day)),
           onRetry: () => unawaited(_loadWindow()),
           dayDecorator: _dayDecorator(context),
-          hasJournalDay: _hasJournal,
-          onOpenJournalDay: _hasJournalAction ? _openJournalDay : null,
+          hasJournalDay: ready ? _hasJournal : null,
+          onOpenJournalDay: ready && _hasJournalAction ? _openJournalDay : null,
           focusDay: _selectedDay,
           compact: true,
         );
@@ -1066,19 +1259,19 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
           selectedDay: _selectedDay,
           layout: CalendarWeekTimeLayout.compute(
             weekStart: _controller.weekStart,
-            tasks: _controller.rangeTasks,
+            tasks: ready ? _controller.rangeTasks : const <CalendarTask>[],
             minVisibleMinutes: CalendarMetrics.weekMinBlockMinutes(context),
           ),
-          phase: _controller.phase,
-          failure: _controller.failure,
-          truncated: _controller.rangeTruncated,
+          phase: ready ? _controller.phase : CalendarPagePhase.loading,
+          failure: ready ? _controller.failure : null,
+          truncated: ready && _controller.rangeTruncated,
           onRetry: () => unawaited(_controller.retry()),
           onOpenDay: _openDayFromCalendar,
           onOpenTask: _openTaskDetail,
           onOpenDayTasks: (DateTime day) => unawaited(_showDayTasks(day)),
           dayDecorator: _weekDayDecorator(context),
-          hasJournalDay: _hasJournal,
-          onOpenJournalDay: _hasJournalAction ? _openJournalDay : null,
+          hasJournalDay: ready ? _hasJournal : null,
+          onOpenJournalDay: ready && _hasJournalAction ? _openJournalDay : null,
           initialScrollMinute: 9 * 60,
         );
       case _PersonCalendarMode.day:
@@ -1087,12 +1280,13 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
           children: <Widget>[
             _DayJournalHeader(
               day: _selectedDay,
-              summary: _summaryFor(_selectedDay),
+              summary: ready ? _summaryFor(_selectedDay) : null,
+              loading: !ready,
               isToday: CalendarDateMath.isSameDay(
                 _selectedDay,
                 _controller.today,
               ),
-              onOpen: _hasJournalAction ? _openJournal : null,
+              onOpen: ready && _hasJournalAction ? _openJournal : null,
             ),
             Expanded(
               child: PageStorage(
@@ -1102,12 +1296,14 @@ class _PersonCalendarViewState extends State<_PersonCalendarView> {
                     'person-day-${AppDate.dayShort(_selectedDay)}',
                   ),
                   compact: true,
-                  tasks: _controller.dayTasks,
-                  hasMore: _controller.dayHasMore,
-                  isLoadingMore: _controller.isLoadingMoreDay,
-                  failure: _controller.dayFailure,
-                  phase: _controller.dayPhase,
-                  isEmpty: _controller.dayIsEmpty,
+                  tasks: ready ? _controller.dayTasks : const <CalendarTask>[],
+                  hasMore: ready && _controller.dayHasMore,
+                  isLoadingMore: ready && _controller.isLoadingMoreDay,
+                  failure: ready ? _controller.dayFailure : null,
+                  phase: ready
+                      ? _controller.dayPhase
+                      : CalendarPagePhase.loading,
+                  isEmpty: ready && _controller.dayIsEmpty,
                   onOpenTask: _openTaskDetail,
                   onRetry: () => unawaited(_controller.retryDay()),
                   onLoadMore: () => unawaited(_controller.loadMoreDay()),
@@ -1330,12 +1526,14 @@ class _DayJournalHeader extends StatelessWidget {
   const _DayJournalHeader({
     required this.day,
     required this.summary,
+    required this.loading,
     required this.isToday,
     required this.onOpen,
   });
 
   final DateTime day;
   final JournalSummary? summary;
+  final bool loading;
   final bool isToday;
   final Future<void> Function(String journalId)? onOpen;
 
@@ -1344,7 +1542,9 @@ class _DayJournalHeader extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final JournalSummary? row = summary;
-    final String preview = (row?.preview?.trim().isNotEmpty ?? false)
+    final String preview = loading
+        ? '正在读取当天任务与日志'
+        : (row?.preview?.trim().isNotEmpty ?? false)
         ? row!.preview!.trim()
         : '已保存日志';
     return Container(
@@ -1361,7 +1561,7 @@ class _DayJournalHeader extends StatelessWidget {
           JournalDayMarker(
             key: const Key('person-calendar-day-view-marker'),
             day: day,
-            hasJournal: row != null,
+            hasJournal: !loading && row != null,
             isToday: isToday,
             inMonth: true,
             diameter: CalendarMetrics.monthDateRowHeight(context),
@@ -1372,7 +1572,9 @@ class _DayJournalHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${AppDate.day(day)} · ${row == null ? '未记录' : '已记录'}',
+                  loading
+                      ? '${AppDate.day(day)} · 读取中'
+                      : '${AppDate.day(day)} · ${row == null ? '未记录' : '已记录'}',
                   key: const Key('person-calendar-day-journal-status'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1383,7 +1585,11 @@ class _DayJournalHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  row == null ? '当天暂无已保存的日志' : preview,
+                  loading
+                      ? preview
+                      : row == null
+                      ? '当天暂无已保存的日志'
+                      : preview,
                   key: const Key('person-calendar-day-journal-preview'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1392,7 +1598,7 @@ class _DayJournalHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (row != null && onOpen != null)
+          if (!loading && row != null && onOpen != null)
             TextButton(
               key: const Key('person-calendar-day-journal-open'),
               onPressed: () => onOpen!(row.id),
@@ -1408,11 +1614,13 @@ class _MonthJournalSection extends StatelessWidget {
   const _MonthJournalSection({
     required this.month,
     required this.rows,
+    required this.loading,
     required this.onOpen,
   });
 
   final DateTime month;
   final List<JournalSummary> rows;
+  final bool loading;
   final Future<void> Function(String journalId) onOpen;
 
   @override
@@ -1432,13 +1640,38 @@ class _MonthJournalSection extends StatelessWidget {
               ),
             ),
             Text(
-              '${rows.map((JournalSummary row) => row.businessDate.year * 10000 + row.businessDate.month * 100 + row.businessDate.day).toSet().length} 天',
+              loading
+                  ? '读取中'
+                  : '${rows.map((JournalSummary row) => row.businessDate.year * 10000 + row.businessDate.month * 100 + row.businessDate.day).toSet().length} 天',
               style: text.dense.copyWith(color: colors.inkMuted),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        if (rows.isEmpty)
+        if (loading)
+          Padding(
+            key: const Key('person-calendar-journal-loading'),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colors.inkMuted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '正在读取本月日志',
+                  style: text.dense.copyWith(color: colors.inkMuted),
+                ),
+              ],
+            ),
+          )
+        else if (rows.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
@@ -1509,10 +1742,15 @@ class PersonContactCompletionCard extends StatelessWidget {
     super.key,
     required this.overview,
     required this.month,
+    this.completionLoading = false,
   });
 
   final PersonCalendarOverview? overview;
   final DateTime month;
+
+  /// 当前锚点月的完成率尚未完成时，在完成率位置局部加载；
+  /// 左侧联系方式仍来自同一人员的最近一次已授权概览。
+  final bool completionLoading;
 
   String _value(String? value) {
     final String text = value?.trim() ?? '';
@@ -1529,12 +1767,14 @@ class PersonContactCompletionCard extends StatelessWidget {
   }
 
   String get _count {
+    if (completionLoading) return '—';
     final PersonCalendarOverview? data = overview;
     if (data == null) return '—';
     return '${data.completed}/${data.executable}';
   }
 
   double get _progress {
+    if (completionLoading) return 0;
     final int? percent = overview?.completionPercent;
     return percent == null ? 0 : (percent / 100).clamp(0, 1).toDouble();
   }
@@ -1659,12 +1899,14 @@ class PersonContactCompletionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      _completionValue,
-                      key: const Key('person-contact-rate'),
+                      completionLoading ? '正在读取' : _completionValue,
+                      key: completionLoading
+                          ? const Key('person-contact-completion-loading')
+                          : const Key('person-contact-rate'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.section.copyWith(
-                        color: colors.ink,
+                        color: completionLoading ? colors.inkMuted : colors.ink,
                         fontWeight: FontWeight.w700,
                         height: 1,
                       ),
