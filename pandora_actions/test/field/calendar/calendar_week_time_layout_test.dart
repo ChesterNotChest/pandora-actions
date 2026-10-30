@@ -108,7 +108,10 @@ void main() {
       ]);
 
       // 周六晚到周日结束：周六只进入下方时间轴，周日整日进入全天区。
-      final WeekTimeSegment afterSaturday = afterLayout.segmentOf('after', day(5))!;
+      final WeekTimeSegment afterSaturday = afterLayout.segmentOf(
+        'after',
+        day(5),
+      )!;
       expect(afterSaturday.startMinute, 20 * 60);
       expect(afterSaturday.endMinute, 24 * 60);
       final WeekAllDaySegment afterRun = afterLayout.allDaySegments.single;

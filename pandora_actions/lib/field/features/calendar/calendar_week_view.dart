@@ -426,8 +426,9 @@ class _WeekAllDayBand extends StatelessWidget {
                     ),
                 // 折叠提示只出现在计数行；连续多天折叠同样多的任务时合并成一个，
                 // 避免跨天任务在每天列下各挂一个看起来重复的 `+N`。
-                for (final (int dayIndex, int hidden)
-                    in _allDayCountBadges(layout.allDayHiddenCounts))
+                for (final (int dayIndex, int hidden) in _allDayCountBadges(
+                  layout.allDayHiddenCounts,
+                ))
                   Positioned(
                     left: gutter + dayIndex * dayWidth,
                     top: countsTop,
@@ -441,7 +442,8 @@ class _WeekAllDayBand extends StatelessWidget {
                       child: GestureDetector(
                         key: CalendarKeys.weekAllDayHiddenCount(days[dayIndex]),
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => (onOpenDayTasks ?? onOpenDay)(days[dayIndex]),
+                        onTap: () =>
+                            (onOpenDayTasks ?? onOpenDay)(days[dayIndex]),
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: Padding(
@@ -452,8 +454,8 @@ class _WeekAllDayBand extends StatelessWidget {
                               softWrap: false,
                               style: text.dense.copyWith(
                                 color: colors.ink,
-                                fontSize: CalendarMetrics
-                                    .weekOverlapMarkerFontSize,
+                                fontSize:
+                                    CalendarMetrics.weekOverlapMarkerFontSize,
                                 fontWeight: FontWeight.w600,
                                 height: 1,
                               ),

@@ -659,7 +659,9 @@ void main() {
         reason: '与周四同数且相邻，合并到该段最后一天',
       );
       expect(
-        find.byKey(CalendarKeys.weekAllDayHiddenCount(DateTime.utc(2026, 9, 13))),
+        find.byKey(
+          CalendarKeys.weekAllDayHiddenCount(DateTime.utc(2026, 9, 13)),
+        ),
         findsNothing,
         reason: '周日只有一条可见，不能再显示 +N',
       );
