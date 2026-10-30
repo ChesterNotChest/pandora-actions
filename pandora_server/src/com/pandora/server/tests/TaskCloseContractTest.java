@@ -31,6 +31,12 @@ class TaskCloseContractTest {
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("TO_BE_CLOSED"));
         assertTrue(response.body().contains("/api/tasks/{taskId}/terminate"));
+        assertTrue(response.body().contains("\"initialTagIds\""));
+        assertTrue(response.body().contains("/api/profile/avatar"));
+        assertTrue(response.body().contains("/api/users/{userId}/avatar"));
+        assertTrue(response.body().contains("\"avatarUrl\""));
+        assertTrue(response.body().contains("multipart/form-data"));
+        assertTrue(response.body().contains("image/png"));
         Files.createDirectories(Path.of("target"));
         Files.writeString(Path.of("target/task-close-openapi.json"), response.body());
     }

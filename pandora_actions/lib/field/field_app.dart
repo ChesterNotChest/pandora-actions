@@ -21,6 +21,7 @@ import 'package:pandora_actions/field/navigation/field_page_slots.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
+import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 
 /// 员工端应用根。入口文件为 `lib/main_field.dart`。
 ///
@@ -189,14 +190,17 @@ class _FieldAppState extends State<FieldApp> {
         dataSources: _dataSources,
         businessTime: _runtime?.businessTime,
       );
-      content = FieldPageDependenciesScope(
-        dependencies: _dependencies,
-        // 路由之上再加一层共享会话门：会话恢复期间显示轻量占位（既不闪登录页，
-        // 也不放行工作区），未登录显示共用登录页。与守卫一起保证「没有会话就
-        // 没有工作区」在渲染层也成立，而不是只靠跳转。
-        child: SessionGate(
-          controller: session,
-          child: Router.withConfig(config: router),
+      content = AvatarRepositoryScope(
+        repository: _dataSources?.avatarRepository,
+        child: FieldPageDependenciesScope(
+          dependencies: _dependencies,
+          // 路由之上再加一层共享会话门：会话恢复期间显示轻量占位（既不闪登录页，
+          // 也不放行工作区），未登录显示共用登录页。与守卫一起保证「没有会话就
+          // 没有工作区」在渲染层也成立，而不是只靠跳转。
+          child: SessionGate(
+            controller: session,
+            child: Router.withConfig(config: router),
+          ),
         ),
       );
     }

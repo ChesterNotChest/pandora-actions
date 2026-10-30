@@ -315,4 +315,56 @@ void main() {
     await tester.pumpAndSettle();
     await _capture(tester, 'app-task-resubmit-range-error-390x844-light');
   });
+
+  testWidgets('APP 新建任务标签入口与选中效果 390x844 浅色截图', (WidgetTester tester) async {
+    await _pump(
+      tester,
+      home: FieldTaskCreatePage(
+        repository: FakeTaskDetailRepository(view: buildView()),
+        assigneeDirectory: FakeAssigneeDirectory(),
+        tagRepository: FakeAnnotationRepository(),
+        onBack: () {},
+        onCreated: (_) {},
+        initialDate: DateTime.utc(2026, 9, 10, 14, 30),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const Key('task-create-name')),
+      '整理季度任务台账',
+    );
+    await tester.pumpAndSettle();
+
+    final Finder tags = find.byKey(const Key('task-create-tags'));
+    await tester.ensureVisible(tags);
+    await tester.pumpAndSettle();
+    expect(find.text('标签'), findsOneWidget);
+    expect(find.text('未选择标签'), findsOneWidget);
+    await _capture(tester, 'app-task-create-tags-entry-390x844-light');
+
+    await tester.tap(find.byKey(const Key('task-create-tags-choose')));
+    await tester.pumpAndSettle();
+    expect(find.text('选择标签'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('task-create-tag-choice-1')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey<String>('task-create-tag-choice-2')),
+    );
+    await tester.pumpAndSettle();
+    await _capture(tester, 'app-task-create-tags-picker-390x844-light');
+
+    await tester.tap(find.byKey(const Key('task-create-tags-confirm')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(tags);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('task-create-tag-selected-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('task-create-tag-selected-2')),
+      findsOneWidget,
+    );
+    await _capture(tester, 'app-task-create-tags-selected-390x844-light');
+  });
 }

@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 
 import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
@@ -15,9 +18,11 @@ import '../profile_repository.dart';
 /// 工作量来自本月日志原文中由 [JournalContentCodec] 保存的用户主动引用；
 /// 同一任务去重，不读取也不伪造服务端日志-任务关系。
 class ProfileApiRepository implements ProfileRepository {
-  ProfileApiRepository(this.api);
+  ProfileApiRepository(this.api, {AvatarRepository? avatars})
+    : _avatars = avatars ?? const UnavailableAvatarRepository();
 
   final FieldApi api;
+  final AvatarRepository _avatars;
 
   @override
   Future<ProfileUser> readOwnProfile() async {
@@ -59,6 +64,15 @@ class ProfileApiRepository implements ProfileRepository {
           'profile 更新结果',
         ),
       );
+    } catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<Uint8List> uploadOwnAvatar(Uint8List bytes) async {
+    try {
+      return await _avatars.uploadOwn(bytes);
     } catch (error) {
       throw _failure(error);
     }

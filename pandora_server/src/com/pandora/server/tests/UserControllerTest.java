@@ -231,6 +231,33 @@ class UserControllerTest {
     }
 
     @Test
+    @DisplayName("HTTP 用户详情/列表只暴露受控 avatarUrl，不泄露存储路径")
+    void avatarUrlIsExposedWithoutStoragePath() throws Exception {
+        String version = "00000000-0000-0000-0000-000000000001";
+        target.setAvatarPath("avatars/" + target.getId() + "/" + version + ".png");
+        users.save(target);
+
+        mvc.perform(get("/api/users/" + target.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").value(
+                        "/api/users/" + target.getId() + "/avatar?v=" + version))
+                .andExpect(jsonPath("$.data.avatarUrl").value(
+                        org.hamcrest.Matchers.not(
+                                org.hamcrest.Matchers.containsString("avatars/"))));
+
+        mvc.perform(get("/api/users").param("keyword", "target"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].avatarUrl").value(
+                        "/api/users/" + target.getId() + "/avatar?v=" + version));
+
+        target.setAvatarPath("../outside.png");
+        users.save(target);
+        mvc.perform(get("/api/users/" + target.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl").doesNotExist());
+    }
+
+    @Test
     @DisplayName("HTTP 职位变更：组织上限不满足返回 400 position，且资料与关系不变")
     void positionChangeRejectedOverHttp() throws Exception {
         affiliationFacts

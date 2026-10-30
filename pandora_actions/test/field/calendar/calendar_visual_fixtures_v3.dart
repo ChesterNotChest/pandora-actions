@@ -1,13 +1,12 @@
-/// 与 `approved-layouts-v3` 对齐的视觉测试夹具（仅测试数据）。
+/// 视觉夹具遵守真实视图集合：仅展示进行中、待关闭或已关闭的有效关联任务。
 library;
 
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 
 import 'calendar_test_support.dart';
-import 'calendar_visual_support.dart';
 
-DateTime _d(int month, int day) => visualDate(2026, month, day);
+DateTime _d(int month, int day) => DateTime.utc(2026, month, day);
 DateTime _at(int month, int day, int hour, [int minute = 0]) =>
     DateTime.utc(2026, month, day, hour, minute);
 
@@ -28,7 +27,7 @@ List<CalendarTask> weekTimeV3Tasks() {
       '上午需求评审与方案确认',
       _at(10, 15, 9, 15),
       end: _at(10, 15, 10, 45),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(10, 2),
     ),
     calendarTask(
@@ -36,7 +35,7 @@ List<CalendarTask> weekTimeV3Tasks() {
       '客户方案确认',
       _at(10, 14, 9, 45),
       end: _at(10, 14, 11, 15),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(10, 3),
     ),
     calendarTask(
@@ -44,7 +43,7 @@ List<CalendarTask> weekTimeV3Tasks() {
       '回归测试',
       _at(10, 14, 10),
       end: _at(10, 14, 10, 45),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(10, 4),
     ),
     calendarTask(
@@ -75,7 +74,7 @@ List<CalendarTask> weekCrossDayV3Tasks() => <CalendarTask>[
     '夜间发布值守',
     _at(10, 13, 22),
     end: _at(10, 14, 2, 30),
-    status: TaskStatus.rejected,
+    status: TaskStatus.closed,
     createdAt: _d(10, 6),
   ),
 ];
@@ -123,7 +122,7 @@ List<CalendarTask> monthV3Tasks() {
       '数据看板联调',
       _d(10, 12),
       end: _d(10, 16),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(9, 24),
     ),
     calendarTask(
@@ -138,7 +137,7 @@ List<CalendarTask> monthV3Tasks() {
       'customer',
       '客户现场支持排期确认',
       _d(10, 15),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(9, 26),
     ),
     calendarTask(
@@ -146,7 +145,7 @@ List<CalendarTask> monthV3Tasks() {
       '发布准备',
       _d(10, 16),
       end: _d(10, 18),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(9, 27),
     ),
     calendarTask(
@@ -161,7 +160,7 @@ List<CalendarTask> monthV3Tasks() {
       '下一轮需求梳理',
       _d(10, 19),
       end: _d(10, 23),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(9, 29),
     ),
     calendarTask(
@@ -223,7 +222,7 @@ List<CalendarTask> weekV3Tasks() {
       '发布准备',
       _d(10, 16),
       end: _d(10, 18),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(9, 27),
     ),
     calendarTask(
@@ -231,7 +230,7 @@ List<CalendarTask> weekV3Tasks() {
       '数据看板联调',
       _d(10, 12),
       end: _d(10, 16),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(9, 24),
     ),
     calendarTask(
@@ -253,14 +252,14 @@ List<CalendarTask> weekV3Tasks() {
       'regression',
       '回归测试',
       _d(10, 14),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(9, 29),
     ),
     calendarTask(
       'customer',
       '客户现场支持排期确认',
       _d(10, 15),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(9, 30),
     ),
     calendarTask(
@@ -289,7 +288,7 @@ List<CalendarTask> weekOverlapV3Tasks() {
       '回归测试',
       _d(10, 14),
       end: _d(10, 15),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(9, 21),
     ),
     calendarTask(
@@ -305,7 +304,7 @@ List<CalendarTask> weekOverlapV3Tasks() {
       '方案评审',
       _d(10, 14),
       end: _d(10, 16),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(9, 23),
     ),
   ];
@@ -319,7 +318,7 @@ List<CalendarTask> weekOverflowV3Tasks() => <CalendarTask>[
       '第 $index 条排期',
       _d(10, 12),
       end: _d(10, 18),
-      status: index.isEven ? TaskStatus.ongoing : TaskStatus.pendingReview,
+      status: index.isEven ? TaskStatus.ongoing : TaskStatus.closed,
       createdAt: _d(10, index.clamp(1, 30)),
     ),
 ];
@@ -340,7 +339,7 @@ List<CalendarTask> monthSixWeekV3Tasks() {
       '八月需求梳理',
       _d(8, 3),
       end: _d(8, 7),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(7, 21),
     ),
     calendarTask(
@@ -348,7 +347,7 @@ List<CalendarTask> monthSixWeekV3Tasks() {
       '客户现场支持排期确认',
       _d(8, 5),
       end: _d(8, 6),
-      status: TaskStatus.rejected,
+      status: TaskStatus.closed,
       createdAt: _d(7, 22),
     ),
     calendarTask(
@@ -386,11 +385,12 @@ List<CalendarTask> dayV3Tasks() {
       '需求评审',
       _d(10, 13),
       end: _d(10, 15),
-      status: TaskStatus.pendingReview,
+      status: TaskStatus.ongoing,
       createdAt: _d(9, 20),
       creatorId: '11',
       creatorName: '李维',
       assigneeNames: const <String>['ChesterNotChest'],
+      tagColorHex: '#AABBCC',
     ),
     calendarTask(
       'd-dashboard',
@@ -402,16 +402,18 @@ List<CalendarTask> dayV3Tasks() {
       creatorId: '12',
       creatorName: '苏文岚',
       assigneeNames: const <String>['ChesterNotChest'],
+      tagColorHex: '#D98B83',
     ),
     calendarTask(
       'd-customer',
       '客户现场支持排期确认',
       _d(10, 15),
-      status: TaskStatus.rejected,
+      status: TaskStatus.toBeClosed,
       createdAt: _d(9, 22),
       creatorId: '13',
       creatorName: '陈维',
       assigneeNames: const <String>['ChesterNotChest'],
+      tagColorHex: '#A9B96C',
     ),
     calendarTask(
       'd-training',
@@ -422,6 +424,7 @@ List<CalendarTask> dayV3Tasks() {
       creatorId: '14',
       creatorName: '陈佳',
       assigneeNames: const <String>['ChesterNotChest'],
+      tagColorHex: '#AF8DBC',
     ),
   ];
 }

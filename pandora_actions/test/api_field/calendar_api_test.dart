@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
@@ -43,12 +44,56 @@ int queryInt(http.Request request, String name) =>
 void expectViewFilters(http.Request request) {
   expect(request.url.queryParametersAll['status'], <String>[
     'IN_PROGRESS',
+    'TO_BE_CLOSED',
     'CLOSED',
   ]);
   expect(request.url.queryParameters['associatedOnly'], 'true');
 }
 
 void main() {
+  for (final String? personId in <String?>[null, '77']) {
+    for (final int days in <int>[1, 7, 31]) {
+      test('待关闭保留在${personId == null ? '本人' : '人员详情'}日历 $days 天查询中', () async {
+        final harness = FieldApiTestHarness((request) async {
+          expect(request.url.path, '/api/tasks');
+          expect(request.url.queryParametersAll['status'], <String>[
+            'IN_PROGRESS',
+            'TO_BE_CLOSED',
+            'CLOSED',
+          ]);
+          if (personId == null) {
+            expectViewFilters(request);
+          } else {
+            expect(request.url.queryParameters['associatedUserId'], personId);
+            expect(
+              request.url.queryParameters.containsKey('associatedOnly'),
+              isFalse,
+            );
+          }
+          return jsonResponse({
+            'items': [taskSummary(100)..['status'] = 'TO_BE_CLOSED'],
+            'page': 0,
+            'size': 20,
+            'total': 1,
+            'last': true,
+          });
+        });
+        final api = await harness.build();
+        addTearDown(harness.dispose);
+        final page = await CalendarApiRepository(api, personScopeId: personId)
+            .readTasks(
+              CalendarQuery(
+                start: DateTime.utc(2026, 10, 1),
+                end: DateTime.utc(2026, 10, days),
+                limit: 20,
+              ),
+            );
+        expect(page.tasks.single.status, TaskStatus.toBeClosed);
+        expect(page.total, 1);
+      });
+    }
+  }
+
   test('本人创建且本人关联的任务保留在日历结果中', () async {
     final harness = FieldApiTestHarness((request) async {
       expectViewFilters(request);
@@ -629,6 +674,7 @@ void main() {
       );
       expect(request.url.queryParametersAll['status'], <String>[
         'IN_PROGRESS',
+        'TO_BE_CLOSED',
         'CLOSED',
       ]);
       seen = request.url.queryParameters;

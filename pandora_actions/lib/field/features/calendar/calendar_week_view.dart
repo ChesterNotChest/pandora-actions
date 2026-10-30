@@ -19,8 +19,9 @@ import 'calendar_week_time_layout.dart';
 ///
 /// 契约（`frontend--field-calendar`）：
 /// * 左侧显示 `00–23` 小时刻度，画布覆盖完整 24 小时，与右侧七个日期列及日期轴对齐；
-/// * 任务按业务墙钟分钟定位，跨日按 `00:00` 切段；真实重叠按边界聚合成
-///   全宽 `+n`，不再横向并排；
+/// * 任务按业务墙钟分钟定位，跨日按 `00:00` 切段；每个日期最多三列，
+///   1/2/3 条全部直显，4 条以上前两列直显、第三列显示区间总数 `+n`；
+/// * 同一任务的相邻直显区间合并为一个连续矩形，仅聚合或列位变化时切断；
 /// * 日期轴固定，时间画布是正文唯一的纵向滚动；不横向滚动；
 /// * 首次进入对齐 `07:00`，若本周裁剪后的可见片段更早，则对齐其顶部整点；
 /// * 空 / 加载 / 失败仍铺开七列与 24 小时网格，状态叠加而不替换结构；
@@ -760,13 +761,20 @@ class _WeekTimeCanvas extends StatelessWidget {
         final double dayWidth =
             (constraints.maxWidth - gutter) / CalendarDateMath.daysPerWeek;
 
-        Widget positioned(WeekRenderBlock block, Widget child) => Positioned(
-          left: gutter + block.dayIndex * dayWidth + inset,
-          top: block.visualStartMinute * pixelsPerMinute,
-          width: math.max(1, dayWidth - 2 * inset),
-          height: math.max(1, block.visualMinutes * pixelsPerMinute),
-          child: child,
-        );
+        Widget positioned(WeekRenderBlock block, Widget child) {
+          final double columnWidth = dayWidth / block.columnCount;
+          return Positioned(
+            left:
+                gutter +
+                block.dayIndex * dayWidth +
+                block.columnIndex * columnWidth +
+                inset,
+            top: block.visualStartMinute * pixelsPerMinute,
+            width: math.max(1, columnWidth - 2 * inset),
+            height: math.max(1, block.visualMinutes * pixelsPerMinute),
+            child: child,
+          );
+        }
 
         final List<WeekTaskBlock> taskBlocks = <WeekTaskBlock>[
           for (final WeekRenderBlock block in layout.blocks)
@@ -1089,9 +1097,10 @@ class _WeekTaskBlock extends StatelessWidget {
   }
 }
 
-/// 全宽 `+n` 聚合块：中央计数 + 左侧逐任务标签色窄色标。
+/// 第三列 `+n` 聚合块：中央计数 + 贴底逐任务标签色窄色标。
 ///
-/// 点击打开锚定浮窗；浮窗关闭后焦点回到本块，滚动位置不重建。
+/// 只有 4 条以上活动任务才产生该块；点击打开锚定浮窗，浮窗关闭后焦点回到
+/// 本块，滚动位置不重建。
 class _WeekOverlapMarker extends StatefulWidget {
   const _WeekOverlapMarker({
     super.key,
@@ -1147,8 +1156,7 @@ class _WeekOverlapMarkerState extends State<_WeekOverlapMarker> {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final WeekOverlapBlock block = widget.block;
-    final double tabWidth =
-        block.sources.length * CalendarMetrics.weekOverlapTabWidth;
+    final int startMinute = block.startMinute.round();
     final String label = '重叠任务，${block.timeRangeLabel}，${block.count} 条任务，打开列表';
 
     return FocusableActionDetector(
@@ -1189,29 +1197,8 @@ class _WeekOverlapMarkerState extends State<_WeekOverlapMarker> {
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: tabWidth,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      for (final WeekTimeSegment source in block.sources)
-                        SizedBox(
-                          width: CalendarMetrics.weekOverlapTabWidth,
-                          child: ColoredBox(
-                            color: CalendarTaskTint.accent(
-                              context,
-                              source.task,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
                 Padding(
-                  padding: EdgeInsets.only(left: tabWidth + 2, right: 2),
+                  padding: const EdgeInsets.fromLTRB(1, 1, 1, 4),
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -1227,6 +1214,33 @@ class _WeekOverlapMarkerState extends State<_WeekOverlapMarker> {
                         ),
                       ),
                     ),
+                  ),
+                ),
+                // 色标贴底横排，不再占左侧整列宽度；条目再多也不挤掉 +n。
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: CalendarMetrics.weekOverlapTabThickness,
+                  child: Row(
+                    key: CalendarKeys.weekOverlapTabs(block.day, startMinute),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (final WeekTimeSegment source in block.sources)
+                        Expanded(
+                          child: ColoredBox(
+                            key: CalendarKeys.weekOverlapTab(
+                              source.task.id,
+                              block.day,
+                              startMinute,
+                            ),
+                            color: CalendarTaskTint.accent(
+                              context,
+                              source.task,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -1417,7 +1431,7 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
-    final Color accent = CalendarTaskTint.accent(context, task);
+    final Color fill = CalendarTaskTint.fill(context, task);
     final String range = _taskRange(task);
     final List<String> semanticsParts = <String>[
       task.title,
@@ -1437,54 +1451,50 @@ class _WeekOverlapPopoverItem extends StatelessWidget {
       hint: '打开任务详情',
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
+      child: Material(
         key: CalendarKeys.weekOverlapPopoverItem(task.id),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: 4,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        task.title,
-                        softWrap: true,
-                        style: text.body.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
+        color: fill,
+        surfaceTintColor: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          task.title,
+                          softWrap: true,
+                          style: text.body.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                            color: colors.ink,
+                          ),
                         ),
-                      ),
-                      TagLabels(tags: task.tags),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$range · ${task.statusLabel}',
-                        style: text.dense.copyWith(
-                          fontSize: 12,
-                          color: colors.inkMuted,
+                        TagLabels(tags: task.tags),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$range · ${task.statusLabel}',
+                          style: text.dense.copyWith(
+                            fontSize: 12,
+                            color: colors.inkMuted,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right, size: 20, color: colors.inkMuted),
-              ],
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right, size: 20, color: colors.inkMuted),
+                ],
+              ),
             ),
           ),
         ),

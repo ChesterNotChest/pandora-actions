@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/shared/avatar/avatar_rules.dart';
 
 import 'profile_models.dart';
 import 'profile_repository.dart';
@@ -29,6 +30,9 @@ enum ProfileRegionPhase {
 
 /// 资料保存 / 改密的提交阶段。
 enum ProfileSubmitPhase { idle, submitting, succeeded, failed }
+
+/// 本人头像上传阶段：无审核态，只有空闲/上传中/失败。
+enum ProfileAvatarPhase { idle, uploading, failed }
 
 /// 退出登录阶段。
 enum ProfileLogoutPhase { idle, revoking, clearing, failed, signedOut }
@@ -96,6 +100,11 @@ class FieldProfileController extends ChangeNotifier {
   ProfileSubmitPhase _savePhase = ProfileSubmitPhase.idle;
   Object? _saveError;
 
+  ProfileAvatarPhase _avatarPhase = ProfileAvatarPhase.idle;
+  Object? _avatarError;
+  Uint8List? _avatarPreview;
+  int _avatarRevision = 0;
+
   ProfileSubmitPhase _passwordPhase = ProfileSubmitPhase.idle;
   Object? _passwordError;
   Map<ProfilePasswordField, String> _passwordErrors =
@@ -157,6 +166,16 @@ class FieldProfileController extends ChangeNotifier {
   ProfileSubmitPhase get savePhase => _savePhase;
   Object? get saveError => _saveError;
   bool get isSaving => _savePhase == ProfileSubmitPhase.submitting;
+
+  ProfileAvatarPhase get avatarPhase => _avatarPhase;
+  Object? get avatarError => _avatarError;
+  bool get isUploadingAvatar => _avatarPhase == ProfileAvatarPhase.uploading;
+
+  /// 上传中的本地预览；失败时必须清掉，旧头像继续显示。
+  Uint8List? get avatarPreview => _avatarPreview;
+
+  /// 上传成功或需要强制重读时递增，传给统一头像组件。
+  int get avatarRevision => _avatarRevision;
 
   ProfileSubmitPhase get passwordPhase => _passwordPhase;
   Object? get passwordError => _passwordError;
@@ -417,6 +436,62 @@ class FieldProfileController extends ChangeNotifier {
     }
   }
 
+  // -------------------------------------------------------------- 本人头像
+
+  /// 上传本人头像：先做 2 MiB/PNG/JPEG 预检，再立即上传。
+  ///
+  /// 没有审核阶段；失败时清掉本地预览、保留上传前头像与资料，并暴露可重试
+  /// 的失败状态。成功才递增 [avatarRevision] 让统一头像组件重读。
+  Future<bool> uploadAvatar(Uint8List bytes) async {
+    if (_disposed || _avatarPhase == ProfileAvatarPhase.uploading) {
+      return false;
+    }
+    final String? invalid = AvatarRules.validate(bytes);
+    if (invalid != null) {
+      _avatarPhase = ProfileAvatarPhase.failed;
+      _avatarError = ProfileFailure(
+        ProfileFailureKind.validation,
+        message: invalid,
+      );
+      _avatarPreview = null;
+      _notify();
+      return false;
+    }
+
+    _avatarPreview = Uint8List.fromList(bytes);
+    _avatarPhase = ProfileAvatarPhase.uploading;
+    _avatarError = null;
+    _notify();
+
+    try {
+      await _repository.uploadOwnAvatar(bytes);
+      if (_disposed) return true;
+      _avatarPreview = null;
+      _avatarPhase = ProfileAvatarPhase.idle;
+      _avatarError = null;
+      _avatarRevision++;
+      _notify();
+      return true;
+    } catch (error) {
+      if (_disposed) return false;
+      // 失败保留旧头像：清掉预览，后续由统一头像组件显示上传前的真实值。
+      _avatarPreview = null;
+      _avatarPhase = ProfileAvatarPhase.failed;
+      _avatarError = error;
+      _notify();
+      return false;
+    }
+  }
+
+  /// 选图器失败/用户取消后的错误呈现；取消时不应调用。
+  void reportAvatarSelectionError(Object error) {
+    if (_disposed) return;
+    _avatarPreview = null;
+    _avatarPhase = ProfileAvatarPhase.failed;
+    _avatarError = error;
+    _notify();
+  }
+
   // -------------------------------------------------------------- 本人改密
 
   /// 清掉上一次改密的结果提示（进入改密子页时调用；不动任何密码内容）。
@@ -556,6 +631,10 @@ class FieldProfileController extends ChangeNotifier {
     _draftErrors = const <ProfileField, String>{};
     _savePhase = ProfileSubmitPhase.idle;
     _saveError = null;
+    _avatarPhase = ProfileAvatarPhase.idle;
+    _avatarError = null;
+    _avatarPreview = null;
+    _avatarRevision = 0;
     _passwordPhase = ProfileSubmitPhase.idle;
     _passwordError = null;
     _passwordErrors = const <ProfilePasswordField, String>{};

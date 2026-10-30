@@ -54,11 +54,12 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
-  # 文件上传上限（占位值，随业务需求调整）
+  # 头像上传在业务层限制 2 MiB；传输层留少量 multipart 头余量。
+  # 超过此处的请求由统一异常处理映射为 VALIDATION_FAILED(file)，不再是 500。
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      max-file-size: 3MB
+      max-request-size: 4MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -124,6 +125,13 @@ springdoc:
 # ═══════════════════════════════════════════════════════════════
 pandora:
   business-zone: ${BUSINESS_ZONE:+08:00}
+
+  # ── 头像持久化 ──────────────────────────────────────────────
+  # 本地/裸启动默认仓库根 ./storage；容器镜像通过 Dockerfile ENV 设为
+  # /var/lib/pandora/avatars。生产必须由部署环境挂载持久化目录，且位于
+  # Jenkins 工作区与发布产物目录之外。
+  avatar:
+    storage-root: ${AVATAR_STORAGE_ROOT:./storage}
 
   # ── 认证与登录失败防护 ──────────────────────────────────────
   # session-seconds：会话绝对有效期，签发后不延长。

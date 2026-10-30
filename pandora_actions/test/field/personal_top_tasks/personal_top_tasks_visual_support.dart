@@ -141,12 +141,19 @@ List<PersonalTopTaskSummary> tenVisualTasks() {
     '重点客户回访记录：需求变化、满意度与后续行动项',
     '跨团队协作事项跟进：设计、研发与实施交付的依赖清单',
   ];
+  const List<String> tagHexes = <String>[
+    '#7299C4',
+    '#AF8DBC',
+    '#A9B96C',
+    '#D98B83',
+  ];
   return <PersonalTopTaskSummary>[
     for (int i = 0; i < titles.length; i++)
       PersonalTopTaskSummary(
         taskId: 'visual-t${i + 1}',
         title: titles[i],
         status: TaskStatus.values[i % TaskStatus.values.length],
+        tagColorHex: tagHexes[i % tagHexes.length],
       ),
   ];
 }

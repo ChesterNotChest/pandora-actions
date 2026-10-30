@@ -50,6 +50,7 @@ final class TaskFixture {
             Instant.parse("2026-10-16T02:00:00Z"), ZoneId.of("Asia/Shanghai"));
 
     final FakeTaskRepository repository = new FakeTaskRepository();
+    final FakeTagRepository tagRepository = new FakeTagRepository();
     final FakeActorFacts actors;
     final FakePermissionCriteria criteria = FakePermissionCriteria.authoritativeMatrix();
     final FakeOrganizationFacts organization = new FakeOrganizationFacts();
@@ -89,13 +90,15 @@ final class TaskFixture {
                 org.mockito.Mockito.mock(TeamRepository.class),
                 org.mockito.Mockito.mock(DepartmentRepository.class),
                 taskPermission, criteria, actors);
+        com.pandora.server.services.TagProjection tagProjection =
+                new com.pandora.server.services.TagProjection(tagRepository);
         this.taskUserService = new TaskUserService(
                 taskUsers, repository, taskPermission, organization, businessTime, lifecycleLock,
-                new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
+                tagProjection);
         this.service = new TaskService(
                 repository, taskPermission, actors, reviewPolicy, taskUserService,
-                relationLifecycle, businessTime,
-                new com.pandora.server.services.TagProjection(org.mockito.Mockito.mock(com.pandora.server.repositories.TagRepository.class)));
+                relationLifecycle, businessTime, tagProjection, tagRepository,
+                com.pandora.server.services.AdminAuditRecorder.NOOP);
 
         organization.role(管理员, Role.ADMIN)
                 .role(创始人, Role.FOUNDER)
@@ -170,6 +173,13 @@ final class TaskFixture {
     static TaskEditRequest editRequest(String name, Instant start, Instant end, Boolean allDay) {
         return new TaskEditRequest(name, "详情",
                 start.atOffset(BUSINESS_OFFSET), end.atOffset(BUSINESS_OFFSET), allDay);
+    }
+
+    /** 带初始标签的创建请求；关联人为空，用于隔离标签写入。 */
+    static TaskCreateRequest createRequestWithInitialTags(String name, List<Long> initialTagIds) {
+        return new TaskCreateRequest(name, "详情",
+                at(1).atOffset(BUSINESS_OFFSET), at(2).atOffset(BUSINESS_OFFSET),
+                null, false, initialTagIds);
     }
 
     /** 固定时钟当月内的一天，用于构造确定的起止时间。 */

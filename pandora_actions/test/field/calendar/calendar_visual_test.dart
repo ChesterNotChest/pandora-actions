@@ -447,22 +447,16 @@ void main() {
         final Finder marker = find.byKey(
           CalendarKeys.weekOverlapBlock(overlapDay, 10 * 60),
         );
-        expect(marker, findsOneWidget);
-        expect(
-          find.descendant(of: marker, matching: find.text('+2')),
-          findsOneWidget,
-        );
+        expect(marker, findsNothing, reason: '两条重叠属于峰值 2 组，全部直显');
         expect(
           find.byKey(CalendarKeys.weekSegment('wt-overlap-b', overlapDay)),
-          findsNothing,
-          reason: '被完全覆盖的 B 只出现在 +2 浮窗名单中',
-        );
-        expect(
-          find.byKey(
-            CalendarKeys.weekTaskPiece('wt-overlap-a', overlapDay, 9 * 60 + 45),
-          ),
           findsOneWidget,
+          reason: 'B 不再被全宽聚合隐藏',
         );
+        final Finder aPiece = find.byKey(
+          CalendarKeys.weekTaskPiece('wt-overlap-a', overlapDay, 9 * 60 + 45),
+        );
+        expect(aPiece, findsOneWidget);
         expect(
           find.byKey(
             CalendarKeys.weekTaskPiece(
@@ -471,7 +465,19 @@ void main() {
               10 * 60 + 45,
             ),
           ),
-          findsOneWidget,
+          findsNothing,
+          reason: 'A 的相邻直显区间合并为一个连续矩形',
+        );
+        expect(
+          tester.getRect(aPiece).height,
+          closeTo(
+            90 *
+                CalendarMetrics.weekHourHeight(
+                  tester.element(find.byKey(CalendarKeys.weekTimeScroll)),
+                ) /
+                60,
+            1.5,
+          ),
         );
 
         final Finder long = find.byKey(
@@ -580,7 +586,20 @@ void main() {
       expect(tester.takeException(), isNull);
 
       expect(find.text('需求评审'), findsOneWidget);
-      expect(find.text('待审核'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(CalendarKeys.dayTaskItem('d-review')),
+          matching: find.text('进行中'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('待审核'), findsNothing);
+      expect(find.text('已驳回'), findsNothing);
+      expect(find.text('待关闭'), findsOneWidget);
+      final PaperCard reviewCard = tester.widget<PaperCard>(
+        find.byKey(CalendarKeys.dayTaskItem('d-review')),
+      );
+      expect(reviewCard.color, AppColors.light.tagTint('#AABBCC'));
       expect(find.text('开始 2026.10.13 周二'), findsOneWidget);
       expect(
         find.descendant(

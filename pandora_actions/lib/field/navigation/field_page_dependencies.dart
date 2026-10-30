@@ -11,6 +11,7 @@ import 'package:pandora_actions/field/features/person_calendar/person_calendar_o
 import 'package:pandora_actions/field/features/personal_top_tasks/personal_top_tasks_repository.dart';
 import 'package:pandora_actions/field/features/profile/profile_repository.dart';
 import 'package:pandora_actions/field/features/task_detail/task_detail_repository.dart';
+import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
 import 'package:pandora_actions/field/navigation/auth_session_profile_port.dart';
 
 /// 路由交给页面的依赖包。
@@ -86,6 +87,9 @@ class FieldPageDependencies {
   AiAnalysisRepository? get aiRepository => dataSources?.aiRepository;
 
   ProfileRepository? get profileRepository => dataSources?.profileRepository;
+
+  /// 统一认证头像端口；未连接真实数据源时为 null（组件回退文字）。
+  AvatarRepository? get avatarRepository => dataSources?.avatarRepository;
 
   /// 由运行时会话控制器与鉴权端口组装。
   ///

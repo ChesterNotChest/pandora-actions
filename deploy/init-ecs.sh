@@ -17,6 +17,7 @@
 set -euo pipefail
 
 DEPLOY_DIR=/opt/pandora
+AVATAR_ROOT=/srv/pandora/avatars
 NET=pandora-net
 DB_CONTAINER=pandora-mysql
 DB_NAME=pandora
@@ -61,6 +62,20 @@ echo "═══ ② 部署目录 ═══"
 mkdir -p "${DEPLOY_DIR}"
 chmod 700 "${DEPLOY_DIR}"
 echo "  ${DEPLOY_DIR} 就绪（700）"
+
+# ── 头像持久化目录 ────────────────────────────────────────────
+# 位于发布目录 /opt/pandora 之外，按环境隔离；重复执行只补目录与权限，
+# 绝不删除或覆盖已有头像文件。
+# uid/gid 与 Dockerfile 的 pandora 用户一致（100:101）。
+APP_UID=100
+APP_GID=101
+for avatar_env in dev master; do
+  avatar_dir="${AVATAR_ROOT}/${avatar_env}"
+  mkdir -p "${avatar_dir}"
+  chown "${APP_UID}:${APP_GID}" "${avatar_dir}"
+  chmod 700 "${avatar_dir}"
+  echo "  ${avatar_dir} 就绪（${APP_UID}:${APP_GID} / 700）"
+done
 
 echo "═══ ③ 数据库口令 ═══"
 # 只写入 root-only 文件，不回显到终端或日志
@@ -168,4 +183,7 @@ docker stats --no-stream --format '  数据库实际内存：{{.MemUsage}}' "${D
 echo ""
 echo "═══ 初始化完成 ═══"
 echo "  应用容器由 Jenkins 部署，不在本脚本范围内。"
-echo "  备份命令：docker exec ${DB_CONTAINER} mysqldump -uroot -p\"\$(cat ${DEPLOY_DIR}/.db-password)\" ${DB_NAME} | gzip > ${DEPLOY_DIR}/backup-\$(date +%F).sql.gz"
+echo "  数据库备份：docker exec ${DB_CONTAINER} mysqldump -uroot -p\"\$(cat ${DEPLOY_DIR}/.db-password)\" ${DB_NAME} | gzip > ${DEPLOY_DIR}/backup-\$(date +%F).sql.gz"
+echo "  头像备份：tar -C ${AVATAR_ROOT} -czf ${DEPLOY_DIR}/avatars-backup-\$(date +%F).tar.gz dev master"
+echo "  ⚠️ 数据库与头像目录必须成对备份/恢复；只恢复一侧会造成 avatar_path 与文件不一致。"
+echo "  详见 deploy/avatar-storage.md。"

@@ -142,6 +142,29 @@ class TaskApiTest {
         assertEquals(员工, actor.getValue(), "操作者来自共享认证边界，由服务层判定其权限");
     }
 
+    @Test
+    @DisplayName("创建请求的初始标签按原顺序交给服务层")
+    void createPassesInitialTagsToService() throws Exception {
+        when(taskService.create(anyLong(), any(TaskCreateRequest.class)))
+                .thenReturn(new TaskSubmissionResponse(SAMPLE, null));
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(TaskController.AUTHORIZATION_HEADER, AUTHORIZATION)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"写周报","detail":"本周详情",
+                                 "startTime":"2026-10-01T09:00:00+08:00",
+                                 "endTime":"2026-10-05T09:00:00+08:00",
+                                 "initialTagIds":[9,7,9]}
+                                """))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<TaskCreateRequest> request = ArgumentCaptor.forClass(TaskCreateRequest.class);
+        verify(taskService).create(eq(员工), request.capture());
+        assertEquals(List.of(9L, 7L, 9L), request.getValue().initialTagIds(),
+                "控制器只做接入，去重与校验由服务层负责");
+    }
+
     // ── 错误族 ───────────────────────────────────────────────────
 
     @Test

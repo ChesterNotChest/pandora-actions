@@ -110,6 +110,36 @@ public class GlobalExceptionHandler {
     }
 
     /** 请求体参数校验失败 —— 指明具体是哪些字段。 */
+    /**
+     * multipart 超过传输层上限。头像业务上限是 2 MiB；若请求大到解析器直接拒绝，
+     * 也按可校验的字段失败返回 400，而不是掉进兜底 500。
+     */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUpload(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        log.warn("上传文件超过传输层上限");
+        return ResponseEntity.badRequest().body(ApiResponse.fail(
+                "VALIDATION_FAILED", "请求参数校验失败",
+                Map.of("file", "头像不能超过 2 MiB")));
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingPart(
+            org.springframework.web.multipart.support.MissingServletRequestPartException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.fail(
+                "VALIDATION_FAILED", "请求参数校验失败",
+                Map.of(ex.getRequestPartName(), "请选择图片文件")));
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMultipart(
+            org.springframework.web.multipart.MultipartException ex) {
+        log.warn("multipart 请求格式无效: {}", ex.getMessage());
+        return ResponseEntity.badRequest().body(ApiResponse.fail(
+                "VALIDATION_FAILED", "请求参数校验失败",
+                Map.of("file", "请使用 multipart/form-data 上传图片")));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();

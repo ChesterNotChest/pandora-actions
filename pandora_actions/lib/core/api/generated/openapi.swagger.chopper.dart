@@ -84,7 +84,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'read',
+      operationId: 'read_1',
       consumes: [],
       produces: [],
       security: [],
@@ -1238,6 +1238,42 @@ final class _$Openapi extends Openapi {
       tag: swaggerMetaData,
     );
     return client.send<ApiResponseDetail, ApiResponseDetail>($request);
+  }
+
+  @override
+  Future<Response<ApiResponseAvatarUpload>> _apiProfileAvatarPost({
+    String? authorization,
+    required List<int> file,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'uploadOwn',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["avatar-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/profile/avatar');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final List<PartValue> $parts = <PartValue>[
+      PartValueFile<List<int>>('file', file),
+    ];
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      parts: $parts,
+      multipart: true,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseAvatarUpload, ApiResponseAvatarUpload>(
+      $request,
+    );
   }
 
   @override
@@ -2661,6 +2697,37 @@ final class _$Openapi extends Openapi {
       tag: swaggerMetaData,
     );
     return client.send<ApiResponseDetail, ApiResponseDetail>($request);
+  }
+
+  @override
+  Future<Response<String>> _apiUsersUserIdAvatarGet({
+    String? authorization,
+    String? ifNoneMatch,
+    required int? userId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'read',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["avatar-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/users/${userId}/avatar');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+      if (ifNoneMatch != null) 'If-None-Match': ifNoneMatch,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<String, String>($request);
   }
 
   @override

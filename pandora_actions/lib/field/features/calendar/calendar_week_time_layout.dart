@@ -7,9 +7,11 @@
 /// * 结束恰为某日 `00:00` 时不在该日产生正时长片段；
 /// * `WeekTimeSegment` 是**源片段**（每任务每日最多一条正时长片段），零时长
 ///   任务也保留为源片段；
-/// * 渲染块按真实半开区间边界扫描：活动任务 1 条 → [WeekTaskBlock]，2 条以上
-///   → [WeekOverlapBlock]（全宽 `+n`）；最小可见矩形不参与统计；
+/// * 每个日期列最多三列：活动任务 1/2/3 条全部直显；4 条起前两列直显，
+///   第三列为 [WeekOverlapBlock]（显示该区间活动任务总数的 `+n`）；
+/// * 列分配优先保持相邻区间的列连续性，而不是每段重新洗牌；
 /// * 同一任务可被多个不连续冲突段切开，普通块与聚合块交替；
+/// * 最小可见矩形只避让**同一列**的下一块，不参与统计；
 /// * 最终矩形限制在 `00:00–24:00` 内，靠近日终时以 `24:00` 为底边向上扩展；
 /// * 初始滚动取本周裁剪后**源片段**的最早顶部，缺省 `07:00`。
 library;
@@ -116,6 +118,8 @@ sealed class WeekRenderBlock {
     required this.visualStartMinute,
     required this.visualEndMinute,
     required this.order,
+    required this.columnIndex,
+    required this.columnCount,
   });
 
   final DateTime day;
@@ -127,6 +131,18 @@ sealed class WeekRenderBlock {
 
   /// 既有查询顺序中的稳定序号；聚合块取活动任务中的最小值。
   final int order;
+
+  /// 本块在日期列中的列下标（0 起，最多 2）。
+  final int columnIndex;
+
+  /// 本段在同一日期列中实际分到的列数（1、2 或 3）。
+  final int columnCount;
+
+  /// 日期列内的左侧比例。
+  double get leftFraction => columnCount <= 0 ? 0 : columnIndex / columnCount;
+
+  /// 日期列内的宽度比例。
+  double get widthFraction => columnCount <= 0 ? 1 : 1 / columnCount;
 
   double get durationMinutes => endMinute - startMinute;
   double get visualMinutes => visualEndMinute - visualStartMinute;
@@ -155,6 +171,8 @@ final class WeekTaskBlock extends WeekRenderBlock {
     required super.visualStartMinute,
     required super.visualEndMinute,
     required super.order,
+    required super.columnIndex,
+    required super.columnCount,
     required this.source,
     required this.isFirstPiece,
     required this.isLastPiece,
@@ -168,6 +186,13 @@ final class WeekTaskBlock extends WeekRenderBlock {
 
   bool get zeroDuration => source.zeroDuration;
 
+  /// 兼容旧调用方：重叠列方案已改为 [columnIndex]。
+  @Deprecated('使用 columnIndex / columnCount')
+  int get lane => columnIndex;
+
+  @Deprecated('使用 columnIndex / columnCount')
+  int get laneCount => columnCount;
+
   /// 周边界续接只挂在当天第一/最后一个普通块，内部切段不重复画。
   bool get continuesBefore => source.continuesBefore && isFirstPiece;
   bool get continuesAfter => source.continuesAfter && isLastPiece;
@@ -178,7 +203,7 @@ final class WeekTaskBlock extends WeekRenderBlock {
       '${startMinute.toStringAsFixed(1)}..${endMinute.toStringAsFixed(1)})';
 }
 
-/// 重叠聚合块：真实活动任务至少两条，全宽显示 `+n`。
+/// 第三列重叠聚合块：真实活动任务至少四条，固定第三列显示 `+n`。
 @immutable
 final class WeekOverlapBlock extends WeekRenderBlock {
   const WeekOverlapBlock({
@@ -189,13 +214,21 @@ final class WeekOverlapBlock extends WeekRenderBlock {
     required super.visualStartMinute,
     required super.visualEndMinute,
     required super.order,
+    required super.columnIndex,
+    required super.columnCount,
     required this.sources,
   });
 
   /// 活动任务源片段，按既有查询顺序稳定排列且每个任务只出现一次。
+  ///
+  /// 包含前两列已经直显的任务；`count` 是该区间全部活动任务数，不是
+  /// 隐藏条数。浮窗直接消费该集合。
   final List<WeekTimeSegment> sources;
 
   int get count => sources.length;
+
+  /// 本段被第三列聚合隐藏的任务数（仅用于说明，不用于 `+n` 文案）。
+  int get hiddenCount => math.max(0, count - 2);
 
   List<CalendarTask> get tasks => List<CalendarTask>.unmodifiable(
     sources.map((WeekTimeSegment source) => source.task),
@@ -207,7 +240,7 @@ final class WeekOverlapBlock extends WeekRenderBlock {
   String toString() =>
       'WeekOverlapBlock(day $dayIndex, '
       '${startMinute.toStringAsFixed(1)}..${endMinute.toStringAsFixed(1)}, '
-      '+$count)';
+      '+$count, column $columnIndex/$columnCount)';
 }
 
 /// 周视图顶部固定「全天」区中的一个连续横条。
@@ -320,10 +353,16 @@ class WeekTimeLayout {
       if (block.dayIndex == dayIndex) block,
   ];
 
-  /// 所有 `+n` 聚合块，供测试与无障碍汇总。
+  /// 所有第三列 `+n` 聚合块（活动任务 4 条及以上）。
   List<WeekOverlapBlock> get overlapBlocks => <WeekOverlapBlock>[
     for (final WeekRenderBlock block in blocks)
       if (block is WeekOverlapBlock) block,
+  ];
+
+  /// 所有直显任务块，按列与真实开始时间稳定排列。
+  List<WeekTaskBlock> get taskBlocks => <WeekTaskBlock>[
+    for (final WeekRenderBlock block in blocks)
+      if (block is WeekTaskBlock) block,
   ];
 
   /// 某任务的某个业务日片段；不存在时为 `null`。
@@ -457,6 +496,9 @@ class CalendarWeekTimeLayout {
         final double endMinute = to.isAtSameMomentAs(dayEnd)
             ? WeekTimeLayout.minutesPerDay.toDouble()
             : minuteOfDay(to);
+        // `from/to` 是绝对时刻；业务墙钟换算后仍必须形成正分钟区间。
+        // 不把 local/UTC 混用或异常时刻产生的零长度“正时长”片段交给重叠布局。
+        if (endMinute <= startMinute + 0.0001) continue;
         final _VisualSpan visual = _visualSpan(startMinute, endMinute, minimum);
         raw.add(
           _RawSegment(
@@ -555,7 +597,8 @@ class CalendarWeekTimeLayout {
   /// * 只用真实 `startMinute/endMinute`，最小可见矩形不参与；
   /// * 零时长不进入正时长边界集合，单独保留点标记；
   /// * 相邻区间只有活动任务集合完全相同才合并；不按传递连通组吞并；
-  /// * `+n` 的 n 是该段活动任务数，按既有查询顺序排列。
+  /// * 每日期最多三列；4 条起第三列的 `+n` 使用活动总数；
+  /// * 列分配优先沿用上一段列，空位按既有查询顺序补足。
   static List<WeekRenderBlock> _buildBlocks(
     List<WeekTimeSegment> segments,
     double minimum,
@@ -574,6 +617,8 @@ class CalendarWeekTimeLayout {
             visualStartMinute: segment.visualStartMinute,
             visualEndMinute: segment.visualEndMinute,
             order: segment.order,
+            columnIndex: 0,
+            columnCount: 1,
             source: segment,
             isFirstPiece: true,
             isLastPiece: true,
@@ -596,113 +641,20 @@ class CalendarWeekTimeLayout {
           positiveByDay[dayIndex] ?? const <WeekTimeSegment>[];
       if (daySegments.isEmpty) continue;
 
-      final Map<int, List<WeekTimeSegment>> starts =
-          <int, List<WeekTimeSegment>>{};
-      final Map<int, List<WeekTimeSegment>> ends =
-          <int, List<WeekTimeSegment>>{};
-      final Set<int> boundarySet = <int>{0, _dayMicros};
-      for (final WeekTimeSegment segment in daySegments) {
-        final int start = _microsOfMinute(segment.startMinute);
-        final int end = _microsOfMinute(segment.endMinute);
-        starts.putIfAbsent(start, () => <WeekTimeSegment>[]).add(segment);
-        ends.putIfAbsent(end, () => <WeekTimeSegment>[]).add(segment);
-        boundarySet.add(start);
-        boundarySet.add(end);
-      }
-      final List<int> boundaries = boundarySet.toList()..sort();
-
-      final Map<String, WeekTimeSegment> active = <String, WeekTimeSegment>{};
-      final List<_BlockDraft> drafts = <_BlockDraft>[];
-      for (int index = 0; index < boundaries.length - 1; index++) {
-        final int boundary = boundaries[index];
-        for (final WeekTimeSegment segment
-            in ends[boundary] ?? const <WeekTimeSegment>[]) {
-          active.remove(segment.task.id);
-        }
-        for (final WeekTimeSegment segment
-            in starts[boundary] ?? const <WeekTimeSegment>[]) {
-          active[segment.task.id] = segment;
-        }
-        final int next = boundaries[index + 1];
-        if (next <= boundary || active.isEmpty) continue;
-
-        final List<WeekTimeSegment> members = active.values.toList()
-          ..sort(
-            (WeekTimeSegment a, WeekTimeSegment b) =>
-                a.order.compareTo(b.order),
-          );
-        final bool sameAsLast =
-            drafts.isNotEmpty &&
-            drafts.last.end == boundary &&
-            drafts.last.sameMembers(members);
-        if (sameAsLast) {
-          drafts.last.end = next;
-        } else {
-          drafts.add(_BlockDraft(members: members, start: boundary, end: next));
-        }
-      }
-
-      // 普通块的首/末标记用于周边界续接：只在当天该任务第一个/最后一个
-      // 普通块显示，内部 `+n` 切段不重复画续接。
-      final Map<String, List<_BlockDraft>> normalByTask =
-          <String, List<_BlockDraft>>{};
+      final List<_BlockDraft> drafts = _scanDrafts(daySegments);
+      final List<_DayGroup> groups = _buildGroups(daySegments);
+      final Map<String, _DayGroup> groupByTask = <String, _DayGroup>{
+        for (final _DayGroup group in groups)
+          for (final WeekTimeSegment segment in group.segments)
+            segment.task.id: group,
+      };
       for (final _BlockDraft draft in drafts) {
-        if (!draft.isOverlap) {
-          normalByTask
-              .putIfAbsent(draft.members.single.task.id, () => <_BlockDraft>[])
-              .add(draft);
-        }
+        groupByTask[draft.members.first.task.id]!.drafts.add(draft);
       }
-
-      for (int index = 0; index < drafts.length; index++) {
-        final _BlockDraft draft = drafts[index];
-        final double start = _minutesOfMicros(draft.start);
-        final double end = _minutesOfMicros(draft.end);
-        final double nextStart = index + 1 < drafts.length
-            ? _minutesOfMicros(drafts[index + 1].start)
-            : WeekTimeLayout.minutesPerDay.toDouble();
-        // Keep the drawing and hit region inside the free space before the
-        // next real block. Minimum height must not obscure an adjacent task
-        // or aggregate; semantic time boundaries and +n counts stay intact.
-        final _VisualSpan visual = _VisualSpan(
-          start,
-          math.min(math.max(end, start + minimum), nextStart),
-        );
-        if (draft.isOverlap) {
-          blocks.add(
-            WeekOverlapBlock(
-              day: draft.members.first.day,
-              dayIndex: dayIndex,
-              startMinute: _minutesOfMicros(draft.start),
-              endMinute: _minutesOfMicros(draft.end),
-              visualStartMinute: visual.start,
-              visualEndMinute: visual.end,
-              order: draft.members
-                  .map((WeekTimeSegment s) => s.order)
-                  .reduce((int a, int b) => a < b ? a : b),
-              sources: List<WeekTimeSegment>.unmodifiable(draft.members),
-            ),
-          );
-          continue;
-        }
-        final WeekTimeSegment source = draft.members.single;
-        final List<_BlockDraft> taskPieces =
-            normalByTask[source.task.id] ?? const <_BlockDraft>[];
-        blocks.add(
-          WeekTaskBlock(
-            day: source.day,
-            dayIndex: dayIndex,
-            startMinute: _minutesOfMicros(draft.start),
-            endMinute: _minutesOfMicros(draft.end),
-            visualStartMinute: visual.start,
-            visualEndMinute: visual.end,
-            order: source.order,
-            source: source,
-            isFirstPiece: taskPieces.isNotEmpty && taskPieces.first == draft,
-            isLastPiece: taskPieces.isNotEmpty && taskPieces.last == draft,
-          ),
-        );
+      for (final _DayGroup group in groups) {
+        _assignGroupColumns(group.drafts, group.columnCount);
       }
+      blocks.addAll(_renderDrafts(dayIndex, drafts, minimum));
     }
 
     blocks.addAll(zeroBlocks);
@@ -711,12 +663,445 @@ class CalendarWeekTimeLayout {
       if (byDay != 0) return byDay;
       final int byStart = a.startMinute.compareTo(b.startMinute);
       if (byStart != 0) return byStart;
+      final int byColumn = a.columnIndex.compareTo(b.columnIndex);
+      if (byColumn != 0) return byColumn;
       final int aZero = a is WeekTaskBlock && a.zeroDuration ? 1 : 0;
       final int bZero = b is WeekTaskBlock && b.zeroDuration ? 1 : 0;
       if (aZero != bZero) return aZero.compareTo(bZero);
       return a.order.compareTo(b.order);
     });
     return blocks;
+  }
+
+  /// 用真实半开边界切出活动集合稳定的草稿区间。
+  static List<_BlockDraft> _scanDrafts(List<WeekTimeSegment> daySegments) {
+    final Map<int, List<WeekTimeSegment>> starts =
+        <int, List<WeekTimeSegment>>{};
+    final Map<int, List<WeekTimeSegment>> ends = <int, List<WeekTimeSegment>>{};
+    final Set<int> boundarySet = <int>{0, _dayMicros};
+    for (final WeekTimeSegment segment in daySegments) {
+      final int start = _microsOfMinute(segment.startMinute);
+      final int end = _microsOfMinute(segment.endMinute);
+      starts.putIfAbsent(start, () => <WeekTimeSegment>[]).add(segment);
+      ends.putIfAbsent(end, () => <WeekTimeSegment>[]).add(segment);
+      boundarySet.add(start);
+      boundarySet.add(end);
+    }
+    final List<int> boundaries = boundarySet.toList()..sort();
+
+    final Map<String, WeekTimeSegment> active = <String, WeekTimeSegment>{};
+    final List<_BlockDraft> drafts = <_BlockDraft>[];
+    for (int index = 0; index < boundaries.length - 1; index++) {
+      final int boundary = boundaries[index];
+      // 先移除在该边界结束的任务，再加入该边界开始的任务：半开区间
+      // `[start, end)` 下，端点相接不会落入同一个活动集合。
+      for (final WeekTimeSegment segment
+          in ends[boundary] ?? const <WeekTimeSegment>[]) {
+        active.remove(segment.task.id);
+      }
+      for (final WeekTimeSegment segment
+          in starts[boundary] ?? const <WeekTimeSegment>[]) {
+        active[segment.task.id] = segment;
+      }
+      final int next = boundaries[index + 1];
+      if (next <= boundary || active.isEmpty) continue;
+
+      final List<WeekTimeSegment> members = active.values.toList()
+        ..sort(
+          (WeekTimeSegment a, WeekTimeSegment b) => a.order.compareTo(b.order),
+        );
+      final bool sameAsLast =
+          drafts.isNotEmpty &&
+          drafts.last.end == boundary &&
+          drafts.last.sameMembers(members);
+      if (sameAsLast) {
+        drafts.last.end = next;
+      } else {
+        drafts.add(_BlockDraft(members: members, start: boundary, end: next));
+      }
+    }
+    return drafts;
+  }
+
+  /// 求该日期内正时长任务的真实相交连通组与组峰值列宽。
+  static List<_DayGroup> _buildGroups(List<WeekTimeSegment> daySegments) {
+    final List<WeekTimeSegment> sorted = daySegments.toList()
+      ..sort((WeekTimeSegment a, WeekTimeSegment b) {
+        final int byStart = a.startMinute.compareTo(b.startMinute);
+        if (byStart != 0) return byStart;
+        final int byEnd = a.endMinute.compareTo(b.endMinute);
+        if (byEnd != 0) return byEnd;
+        return a.order.compareTo(b.order);
+      });
+    final List<_DayGroup> groups = <_DayGroup>[];
+    int index = 0;
+    while (index < sorted.length) {
+      final List<WeekTimeSegment> members = <WeekTimeSegment>[sorted[index]];
+      int maxEnd = _microsOfMinute(sorted[index].endMinute);
+      int next = index + 1;
+      while (next < sorted.length &&
+          _microsOfMinute(sorted[next].startMinute) < maxEnd) {
+        members.add(sorted[next]);
+        final int end = _microsOfMinute(sorted[next].endMinute);
+        if (end > maxEnd) maxEnd = end;
+        next++;
+      }
+      final int peak = _peakConcurrency(members);
+      groups.add(
+        _DayGroup(
+          segments: List<WeekTimeSegment>.unmodifiable(members),
+          peak: peak,
+          columnCount: math.min(3, peak),
+        ),
+      );
+      index = next;
+    }
+    return groups;
+  }
+
+  /// 半开区间峰值并发；同一时刻先结束后开始，端点相接不计入同段。
+  static int _peakConcurrency(List<WeekTimeSegment> segments) {
+    final Map<int, int> starts = <int, int>{};
+    final Map<int, int> ends = <int, int>{};
+    for (final WeekTimeSegment segment in segments) {
+      final int start = _microsOfMinute(segment.startMinute);
+      final int end = _microsOfMinute(segment.endMinute);
+      starts[start] = (starts[start] ?? 0) + 1;
+      ends[end] = (ends[end] ?? 0) + 1;
+    }
+    final List<int> boundaries = <int>{...starts.keys, ...ends.keys}.toList()
+      ..sort();
+    int active = 0;
+    int peak = 0;
+    for (final int boundary in boundaries) {
+      active -= ends[boundary] ?? 0;
+      active += starts[boundary] ?? 0;
+      if (active > peak) peak = active;
+    }
+    return peak;
+  }
+
+  /// 给一个连通组分配列；列宽档位由组峰值决定，不随区间活动数变化。
+  static void _assignGroupColumns(List<_BlockDraft> drafts, int columnCount) {
+    final Map<String, int> preferred = <String, int>{};
+    for (final _BlockDraft draft in drafts) {
+      final int count = draft.members.length;
+      // 正常数据 group peak 必大于等于该活动区间条数。此保底只防异常输入
+      // 造成空列排列崩溃；不改变合法数据的分段/峰值统计。
+      final int effectiveColumns = math.max(columnCount, math.min(3, count));
+      draft.columnCount = effectiveColumns;
+      if (count <= 3) {
+        final List<int> columns = _bestColumnSelection(
+          draft.members,
+          preferred,
+          effectiveColumns,
+        );
+        draft
+          ..aggregate = false
+          ..directTasks = <_DirectTask>[
+            for (int index = 0; index < count; index++)
+              _DirectTask(column: columns[index], source: draft.members[index]),
+          ];
+        for (int index = 0; index < count; index++) {
+          preferred[draft.members[index].task.id] = columns[index];
+        }
+        continue;
+      }
+
+      final List<WeekTimeSegment> chosen = _chooseDirectMembers(
+        draft.members,
+        preferred,
+      );
+      final List<String?> slots = <String?>[null, null];
+      for (final WeekTimeSegment member in chosen) {
+        final int? previous = preferred[member.task.id];
+        if ((previous == 0 || previous == 1) && slots[previous!] == null) {
+          slots[previous] = member.task.id;
+        }
+      }
+      for (final WeekTimeSegment member in chosen) {
+        if (slots.contains(member.task.id)) continue;
+        final int slot = slots[0] == null ? 0 : 1;
+        slots[slot] = member.task.id;
+      }
+      draft
+        ..aggregate = true
+        ..directTasks = <_DirectTask>[
+          for (final WeekTimeSegment member in chosen)
+            _DirectTask(column: slots.indexOf(member.task.id), source: member),
+        ];
+      for (final _DirectTask direct in draft.directTasks) {
+        preferred[direct.source.task.id] = direct.column;
+      }
+    }
+  }
+
+  /// 从组列中为活动任务选择互不重复的列，取相对上一段位移最小的部分排列。
+  static List<int> _bestColumnSelection(
+    List<WeekTimeSegment> members,
+    Map<String, int> preferred,
+    int columnCount,
+  ) {
+    final List<List<int>> choices = _columnChoices(members.length, columnCount);
+    List<int> best = choices.first;
+    int bestCost = 1 << 30;
+    for (final List<int> choice in choices) {
+      int cost = 0;
+      for (int index = 0; index < members.length; index++) {
+        final int? previous = preferred[members[index].task.id];
+        if (previous != null) cost += (choice[index] - previous).abs();
+      }
+      if (cost < bestCost ||
+          (cost == bestCost && _comparePermutations(choice, best) < 0)) {
+        best = choice;
+        bestCost = cost;
+      }
+    }
+    return best;
+  }
+
+  static int _comparePermutations(List<int> a, List<int> b) {
+    for (int index = 0; index < a.length; index++) {
+      final int compare = a[index].compareTo(b[index]);
+      if (compare != 0) return compare;
+    }
+    return 0;
+  }
+
+  /// 生成从 `0..columnCount-1` 中取 [count] 个互不重复列的排列。
+  static List<List<int>> _columnChoices(int count, int columnCount) {
+    final List<List<int>> result = <List<int>>[];
+    final List<int> current = <int>[];
+    final List<bool> used = List<bool>.filled(columnCount, false);
+    void walk() {
+      if (current.length == count) {
+        result.add(List<int>.unmodifiable(current));
+        return;
+      }
+      for (int value = 0; value < columnCount; value++) {
+        if (used[value]) continue;
+        used[value] = true;
+        current.add(value);
+        walk();
+        current.removeLast();
+        used[value] = false;
+      }
+    }
+
+    walk();
+    return result;
+  }
+
+  /// 4 条以上时选两条直显任务：优先保留上一段 0/1 列，再按历史和查询顺序补位。
+  static List<WeekTimeSegment> _chooseDirectMembers(
+    List<WeekTimeSegment> members,
+    Map<String, int> preferred,
+  ) {
+    final Set<String> chosenIds = <String>{};
+    for (final int lane in <int>[0, 1]) {
+      for (final WeekTimeSegment member in members) {
+        if (chosenIds.contains(member.task.id)) continue;
+        if (preferred[member.task.id] == lane) {
+          chosenIds.add(member.task.id);
+          break;
+        }
+      }
+    }
+
+    final List<WeekTimeSegment> rest =
+        <WeekTimeSegment>[
+          for (final WeekTimeSegment member in members)
+            if (!chosenIds.contains(member.task.id)) member,
+        ]..sort((WeekTimeSegment a, WeekTimeSegment b) {
+          final int? aPreferred = preferred[a.task.id];
+          final int? bPreferred = preferred[b.task.id];
+          if (aPreferred != null && bPreferred == null) return -1;
+          if (aPreferred == null && bPreferred != null) return 1;
+          if (aPreferred != null && bPreferred != null) {
+            final int byPreferred = aPreferred.compareTo(bPreferred);
+            if (byPreferred != 0) return byPreferred;
+          }
+          return a.order.compareTo(b.order);
+        });
+    for (final WeekTimeSegment member in rest) {
+      if (chosenIds.length >= 2) break;
+      chosenIds.add(member.task.id);
+    }
+
+    return <WeekTimeSegment>[
+      for (final WeekTimeSegment member in members)
+        if (chosenIds.contains(member.task.id)) member,
+    ];
+  }
+
+  /// 把草稿转换为最终渲染块；列内最小高度只避让同一列的下一块。
+  static List<WeekRenderBlock> _renderDrafts(
+    int dayIndex,
+    List<_BlockDraft> drafts,
+    double minimum,
+  ) {
+    final List<_PlannedRender> planned = <_PlannedRender>[];
+    for (final _BlockDraft draft in drafts) {
+      for (final _DirectTask direct in draft.directTasks) {
+        planned.add(
+          _PlannedRender(
+            draft: draft,
+            source: direct.source,
+            column: direct.column,
+          ),
+        );
+      }
+      if (draft.aggregate) {
+        planned.add(_PlannedRender(draft: draft, source: null, column: 2));
+      }
+    }
+    planned.sort((_PlannedRender a, _PlannedRender b) {
+      final int byStart = a.draft.start.compareTo(b.draft.start);
+      if (byStart != 0) return byStart;
+      final int byColumn = a.column.compareTo(b.column);
+      if (byColumn != 0) return byColumn;
+      return (a.source?.order ?? 1 << 30).compareTo(b.source?.order ?? 1 << 30);
+    });
+
+    final List<_RenderSpan> spans = _mergeRenderSpans(planned);
+    final Map<String, List<_RenderSpan>> taskSpans =
+        <String, List<_RenderSpan>>{};
+    for (final _RenderSpan span in spans) {
+      if (span.source == null) continue;
+      taskSpans
+          .putIfAbsent(span.source!.task.id, () => <_RenderSpan>[])
+          .add(span);
+    }
+    for (final List<_RenderSpan> pieces in taskSpans.values) {
+      pieces.sort((_RenderSpan a, _RenderSpan b) => a.start.compareTo(b.start));
+    }
+
+    final Map<int, List<_RenderSpan>> byColumn = <int, List<_RenderSpan>>{};
+    for (final _RenderSpan span in spans) {
+      byColumn.putIfAbsent(span.column, () => <_RenderSpan>[]).add(span);
+    }
+
+    final List<WeekRenderBlock> blocks = <WeekRenderBlock>[];
+    for (final MapEntry<int, List<_RenderSpan>> entry in byColumn.entries) {
+      final List<_RenderSpan> columnSpans = entry.value
+        ..sort((_RenderSpan a, _RenderSpan b) => a.start.compareTo(b.start));
+      for (int index = 0; index < columnSpans.length; index++) {
+        final _RenderSpan span = columnSpans[index];
+        final double start = _minutesOfMicros(span.start);
+        final double end = _minutesOfMicros(span.end);
+        final double? nextStart = index + 1 < columnSpans.length
+            ? _minutesOfMicros(columnSpans[index + 1].start)
+            : null;
+        final _VisualSpan visual = _visualSpan(
+          start,
+          end,
+          minimum,
+          limitEnd: nextStart,
+        );
+
+        if (span.source == null) {
+          final List<WeekTimeSegment> sources = span.sources!;
+          blocks.add(
+            WeekOverlapBlock(
+              day: sources.first.day,
+              dayIndex: dayIndex,
+              startMinute: start,
+              endMinute: end,
+              visualStartMinute: visual.start,
+              visualEndMinute: visual.end,
+              order: sources
+                  .map((WeekTimeSegment s) => s.order)
+                  .reduce((int a, int b) => a < b ? a : b),
+              columnIndex: entry.key,
+              columnCount: span.columnCount,
+              sources: List<WeekTimeSegment>.unmodifiable(sources),
+            ),
+          );
+          continue;
+        }
+
+        final WeekTimeSegment source = span.source!;
+        final List<_RenderSpan> pieces =
+            taskSpans[source.task.id] ?? const <_RenderSpan>[];
+        blocks.add(
+          WeekTaskBlock(
+            day: source.day,
+            dayIndex: dayIndex,
+            startMinute: start,
+            endMinute: end,
+            visualStartMinute: visual.start,
+            visualEndMinute: visual.end,
+            order: source.order,
+            columnIndex: entry.key,
+            columnCount: span.columnCount,
+            source: source,
+            isFirstPiece: pieces.isNotEmpty && pieces.first == span,
+            isLastPiece: pieces.isNotEmpty && pieces.last == span,
+          ),
+        );
+      }
+    }
+    return blocks;
+  }
+
+  /// 同任务、同列、同连通组宽度的相邻直显区间合并为一个矩形。
+  static List<_RenderSpan> _mergeRenderSpans(List<_PlannedRender> planned) {
+    final List<_RenderSpan> spans = <_RenderSpan>[];
+    final Map<String, List<_PlannedRender>> directByKey =
+        <String, List<_PlannedRender>>{};
+    for (final _PlannedRender render in planned) {
+      if (render.source == null) {
+        spans.add(
+          _RenderSpan.aggregate(
+            sources: render.draft.members,
+            start: render.draft.start,
+            end: render.draft.end,
+            column: render.column,
+            columnCount: render.draft.columnCount,
+          ),
+        );
+        continue;
+      }
+      final String key =
+          '${render.source!.task.id}|${render.column}|${render.draft.columnCount}';
+      directByKey.putIfAbsent(key, () => <_PlannedRender>[]).add(render);
+    }
+
+    for (final List<_PlannedRender> pieces in directByKey.values) {
+      pieces.sort((_PlannedRender a, _PlannedRender b) {
+        final int byStart = a.draft.start.compareTo(b.draft.start);
+        if (byStart != 0) return byStart;
+        return a.draft.end.compareTo(b.draft.end);
+      });
+      _RenderSpan? current;
+      for (final _PlannedRender piece in pieces) {
+        if (current != null && current.end == piece.draft.start) {
+          current = current.mergeTo(
+            end: piece.draft.end,
+            columnCount: piece.draft.columnCount,
+          );
+          continue;
+        }
+        if (current != null) spans.add(current);
+        current = _RenderSpan.task(
+          source: piece.source!,
+          start: piece.draft.start,
+          end: piece.draft.end,
+          column: piece.column,
+          columnCount: piece.draft.columnCount,
+        );
+      }
+      if (current != null) spans.add(current);
+    }
+
+    spans.sort((_RenderSpan a, _RenderSpan b) {
+      final int byStart = a.start.compareTo(b.start);
+      if (byStart != 0) return byStart;
+      final int byColumn = a.column.compareTo(b.column);
+      if (byColumn != 0) return byColumn;
+      return (a.source?.order ?? 1 << 30).compareTo(b.source?.order ?? 1 << 30);
+    });
+    return spans;
   }
 
   static const int _dayMicros = 24 * 60 * 60 * 1000000;
@@ -838,14 +1223,22 @@ class CalendarWeekTimeLayout {
   }
 
   /// 最小可见/命中高度例外：正常从真实顶部向下扩展；靠近日终时以 `24:00`
-  /// 为底边向上扩展，最终矩形始终留在当日画布内。
+  /// 为底边向上扩展。传入 [limitEnd] 时只允许延伸到同列下一块之前。
   static _VisualSpan _visualSpan(
     double startMinute,
     double endMinute,
-    double minimum,
-  ) {
+    double minimum, {
+    double? limitEnd,
+  }) {
     if (minimum <= 0 || endMinute - startMinute >= minimum) {
       return _VisualSpan(startMinute, endMinute);
+    }
+    if (limitEnd != null) {
+      final double boundedEnd = math.min(
+        WeekTimeLayout.minutesPerDay.toDouble(),
+        math.max(endMinute, math.min(startMinute + minimum, limitEnd)),
+      );
+      return _VisualSpan(startMinute, boundedEnd);
     }
     if (startMinute + minimum > WeekTimeLayout.minutesPerDay) {
       return _VisualSpan(WeekTimeLayout.minutesPerDay - minimum, 1440);
@@ -887,6 +1280,76 @@ class _VisualSpan {
   final double end;
 }
 
+/// 某日期内一个真实相交连通组；列宽由组峰值决定。
+class _DayGroup {
+  _DayGroup({
+    required this.segments,
+    required this.peak,
+    required this.columnCount,
+  });
+
+  final List<WeekTimeSegment> segments;
+  final int peak;
+  final int columnCount;
+  final List<_BlockDraft> drafts = <_BlockDraft>[];
+}
+
+/// 渲染前的列内区间：直显任务或第三列聚合。
+class _RenderSpan {
+  const _RenderSpan.task({
+    required WeekTimeSegment this.source,
+    required this.start,
+    required this.end,
+    required this.column,
+    required this.columnCount,
+  }) : sources = null;
+
+  const _RenderSpan.aggregate({
+    required List<WeekTimeSegment> this.sources,
+    required this.start,
+    required this.end,
+    required this.column,
+    required this.columnCount,
+  }) : source = null;
+
+  final WeekTimeSegment? source;
+  final List<WeekTimeSegment>? sources;
+  final int start;
+  final int end;
+  final int column;
+  final int columnCount;
+
+  _RenderSpan mergeTo({required int end, required int columnCount}) =>
+      _RenderSpan.task(
+        source: source!,
+        start: start,
+        end: end,
+        column: column,
+        columnCount: columnCount,
+      );
+}
+
+/// 一条直显任务及其列。
+class _DirectTask {
+  const _DirectTask({required this.column, required this.source});
+
+  final int column;
+  final WeekTimeSegment source;
+}
+
+/// 一个待渲染的列内块：直显任务或第三列聚合。
+class _PlannedRender {
+  const _PlannedRender({
+    required this.draft,
+    required this.source,
+    required this.column,
+  });
+
+  final _BlockDraft draft;
+  final WeekTimeSegment? source;
+  final int column;
+}
+
 /// 边界扫描中的可合并块草稿；成员顺序即查询顺序。
 class _BlockDraft {
   _BlockDraft({required this.members, required this.start, required this.end});
@@ -895,7 +1358,9 @@ class _BlockDraft {
   final int start;
   int end;
 
-  bool get isOverlap => members.length > 1;
+  int columnCount = 1;
+  bool aggregate = false;
+  List<_DirectTask> directTasks = const <_DirectTask>[];
 
   bool sameMembers(List<WeekTimeSegment> other) {
     if (members.length != other.length) return false;

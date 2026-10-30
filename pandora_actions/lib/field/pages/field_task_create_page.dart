@@ -6,11 +6,14 @@ import '../../core/task/task_text_limits.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/time/business_time.dart';
 import '../../core/ui/paper_ui.dart';
+import '../features/annotations/annotation_repository.dart';
+import '../features/annotations/initial_tag_selector.dart';
 import '../features/task_detail/task_detail_assignee_picker.dart';
 import '../features/task_detail/task_detail_models.dart';
 import '../features/task_detail/task_detail_repository.dart';
 import '../features/task_detail/task_detail_resubmit_form.dart'
     show TaskPersonChip;
+import '../navigation/field_page_dependencies.dart';
 
 /// 新建任务页（`/task/new`）。
 ///
@@ -22,6 +25,7 @@ class FieldTaskCreatePage extends StatefulWidget {
     super.key,
     required this.repository,
     required this.assigneeDirectory,
+    this.tagRepository,
     this.onCreated,
     this.onBack,
     this.initialDate,
@@ -31,6 +35,10 @@ class FieldTaskCreatePage extends StatefulWidget {
 
   final TaskDetailRepository repository;
   final TaskAssigneeDirectory assigneeDirectory;
+
+  /// 已有标签目录；省略时从页面依赖读取，独立测试可显式注入。
+  final AnnotationRepository? tagRepository;
+
   final ValueChanged<TaskDetailView>? onCreated;
   final VoidCallback? onBack;
 
@@ -56,9 +64,15 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
   late DateTime _startAt;
   late DateTime _deadline;
   final List<TaskPerson> _assignees = <TaskPerson>[];
+  final List<TagLabel> _initialTags = <TagLabel>[];
   Map<TaskDraftField, String> _errors = const <TaskDraftField, String>{};
   String? _failureMessage;
   bool _submitting = false;
+
+  /// 生产路由的依赖包里已有共享标签目录；独立 Widget 测试可直接注入。
+  AnnotationRepository? get _tagRepository =>
+      widget.tagRepository ??
+      FieldPageDependencies.of(context).dataSources?.annotationRepository;
 
   /// 是否全天任务：只切换入口控件与校验口径，不清零草稿中已有的时分。
   bool _allDay = false;
@@ -148,6 +162,17 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
     });
   }
 
+  void _setInitialTags(List<TagLabel> tags) {
+    setState(() {
+      _initialTags
+        ..clear()
+        ..addAll(tags);
+      _errors = Map<TaskDraftField, String>.of(_errors)
+        ..remove(TaskDraftField.initialTags);
+      _failureMessage = null;
+    });
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
     // 日期由选择器保证存在；仍走同一份领域校验（名称必填、截止不得早于开始），
@@ -159,6 +184,7 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
       deadline: _deadline,
       assignees: List<TaskPerson>.unmodifiable(_assignees),
       allDay: _allDay,
+      initialTags: List<TagLabel>.unmodifiable(_initialTags),
     );
     final Map<TaskDraftField, String> errors = draft.validate();
     if (errors.isNotEmpty) {
@@ -320,6 +346,26 @@ class _FieldTaskCreatePageState extends State<FieldTaskCreatePage> {
                         _selectDateTime(start: false, dateTime: dateTime),
                   ),
                 ],
+                const SizedBox(height: AppSpace.md),
+                Column(
+                  key: const Key('task-create-tags'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text('标签', style: text.nav),
+                    const SizedBox(height: AppSpace.xs),
+                    InitialTagSelector(
+                      repository: _tagRepository,
+                      selected: _initialTags,
+                      onChanged: _setInitialTags,
+                      keyPrefix: 'task-create',
+                      enabled: !_submitting,
+                      errorText: _errors[TaskDraftField.initialTags],
+                      emptyHint: '未选择标签',
+                      unavailableHint: '标签目录暂不可用，仍可创建任务。',
+                      dialogTitle: '选择标签',
+                    ),
+                  ],
+                ),
                 const SizedBox(height: AppSpace.md),
                 Text('关联人', style: text.nav),
                 const SizedBox(height: AppSpace.xs),

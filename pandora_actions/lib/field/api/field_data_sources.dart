@@ -1,4 +1,6 @@
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/shared/avatar/avatar_repository.dart';
+import 'package:pandora_actions/shared/avatar/avatar_transport.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repository.dart';
 
@@ -21,6 +23,7 @@ import '../features/profile/api/profile_api_repository.dart';
 import '../features/profile/profile_repository.dart';
 import '../features/task_detail/api/task_detail_api_repository.dart';
 import '../features/task_detail/task_detail_repository.dart';
+import 'avatar_api_repository.dart';
 import 'field_api.dart';
 import '../features/annotations/annotation_repository.dart';
 import '../features/annotations/api/annotation_api_repository.dart';
@@ -46,6 +49,7 @@ class FieldDataSources {
     required this.assigneeDirectory,
     required this.aiRepository,
     required this.profileRepository,
+    this.avatarRepository,
     this.annotationRepository,
     this.peopleLookupRepository,
     this.pendingReviewProbe = const UnavailablePendingReviewProbe(),
@@ -71,6 +75,7 @@ class FieldDataSources {
   final TaskAssigneeDirectory assigneeDirectory;
   final AiAnalysisRepository aiRepository;
   final ProfileRepository profileRepository;
+  final AvatarRepository? avatarRepository;
   final AnnotationRepository? annotationRepository;
   final PeopleLookupRepository? peopleLookupRepository;
   final PendingReviewProbe pendingReviewProbe;
@@ -94,6 +99,9 @@ class FieldDataSources {
       clock: now,
       time: businessTime,
     );
+    final AvatarRepository? avatars = api is AvatarTransport
+        ? AvatarApiRepository(api as AvatarTransport)
+        : null;
     return FieldDataSources(
       taskOverviewRepository: TaskOverviewApiRepository(api, businessTime),
       homeRepository: HomeApiRepository(
@@ -116,7 +124,8 @@ class FieldDataSources {
       taskDetailRepository: taskDetail,
       assigneeDirectory: taskDetail,
       aiRepository: AiAnalysisApiRepository(api, time: businessTime),
-      profileRepository: ProfileApiRepository(api),
+      profileRepository: ProfileApiRepository(api, avatars: avatars),
+      avatarRepository: avatars,
       annotationRepository: AnnotationApiRepository(api),
       peopleLookupRepository: PeopleLookupApiRepository(
         api.invoke,
