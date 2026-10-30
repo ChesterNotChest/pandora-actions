@@ -1,8 +1,9 @@
+import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
-import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
 
 import '../calendar/calendar_test_support.dart';
 import 'support/person_calendar_support.dart';
@@ -24,10 +25,10 @@ void main() {
     expect(tester.getSize(card).width, lessThanOrEqualTo(358));
     expect(tester.getTopLeft(contact).dy, lessThan(tester.getTopLeft(card).dy));
     expect(find.byKey(const Key('person-calendar-frame')), findsOneWidget);
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(CalendarMonthView),
+        of: find.byType(CalendarContinuousMonthView),
         matching: find.byType(Scrollable),
       ),
       findsWidgets,
@@ -147,10 +148,13 @@ void main() {
     );
     final Finder card = find.byKey(const Key('person-calendar-card'));
     expect(tester.getSize(card).height, 396);
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expect(CalendarMetrics.monthLaneCount, 3);
 
-    final Finder row = find.byKey(CalendarKeys.monthWeekRow(2));
+    final Finder row = find.ancestor(
+      of: find.byKey(CalendarKeys.dayCell(targetToday)),
+      matching: find.byType(CalendarMonthWeekRow),
+    );
     expect(row, findsOneWidget);
     expect(tester.getSize(row).height, 88);
 
@@ -161,12 +165,13 @@ void main() {
     expect(text, findsOneWidget);
     expect(tester.widget<Text>(text).style!.fontSize, 11);
 
-    final Rect viewport = tester.getRect(find.byType(CalendarMonthView));
+    final Rect viewport = tester.getRect(
+      find.byType(CalendarContinuousMonthView),
+    );
     int completeWeeks = 0;
-    for (int week = 0; week < 6; week++) {
-      final Finder candidate = find.byKey(CalendarKeys.monthWeekRow(week));
-      if (candidate.evaluate().isEmpty) continue;
-      final Rect rect = tester.getRect(candidate);
+    final Finder rows = find.byType(CalendarMonthWeekRow);
+    for (int week = 0; week < rows.evaluate().length; week++) {
+      final Rect rect = tester.getRect(rows.at(week));
       if (rect.top >= viewport.top - 0.5 &&
           rect.bottom <= viewport.bottom + 0.5) {
         completeWeeks++;
@@ -195,7 +200,12 @@ void main() {
     );
     expect(find.byKey(CalendarKeys.monthGrid), findsOneWidget);
     expect(CalendarMetrics.monthLaneCount, 3);
-    expect(tester.getSize(find.byKey(CalendarKeys.monthWeekRow(0))).height, 88);
+    await revealPersonCalendarDay(tester, sixWeekDay, forward: true);
+    final Finder targetWeek = find.ancestor(
+      of: find.byKey(CalendarKeys.dayCell(sixWeekDay)),
+      matching: find.byType(CalendarMonthWeekRow),
+    );
+    expect(tester.getSize(targetWeek).height, 88);
     final Finder taskText = find.descendant(
       of: find.byKey(CalendarKeys.monthTaskBar('six-week-task', sixWeekDay)),
       matching: find.byType(Text),

@@ -1,10 +1,10 @@
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/ui/task_status.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_day_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
-import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 
 import '../calendar/calendar_test_support.dart';
@@ -87,7 +87,7 @@ void main() {
     );
     await tester.tap(find.text('15').last);
     await tester.pumpAndSettle();
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
     expect(find.byKey(CalendarKeys.weekAxis), findsNothing);
@@ -100,7 +100,7 @@ void main() {
       tasks: targetTasks(),
       journals: FakePersonJournalRepository(),
     );
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
     expect(find.byKey(CalendarKeys.weekAxis), findsNothing);

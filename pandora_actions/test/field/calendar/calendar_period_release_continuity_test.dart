@@ -65,7 +65,7 @@ void main() {
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('减少动画：短拖仍保留中间位置，箭头直接落到目标月份', (WidgetTester tester) async {
+  testWidgets('减少动画：短拖仍保留中间位置，继续滚动可跨月', (WidgetTester tester) async {
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(),
@@ -91,7 +91,7 @@ void main() {
     expect(tester.getTopLeft(day).dy, closeTo(afterDrag, 0.5));
     expect(scrollable.position.pixels, greaterThan(0));
 
-    await tester.tap(find.byKey(CalendarKeys.nextMonth));
+    await scrollCalendarToAdjacentMonth(tester, forward: true);
     await tester.pump();
     expect(find.text('2026.10'), findsOneWidget);
     expect(scrollable.position.pixels, greaterThan(0));

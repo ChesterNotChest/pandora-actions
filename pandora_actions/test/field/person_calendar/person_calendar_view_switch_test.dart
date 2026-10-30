@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_day_view.dart';
-import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 
 import 'support/person_calendar_support.dart';
@@ -25,12 +25,12 @@ void main() {
       onOpenTask: (_) {},
     );
     final Finder card = find.byKey(const Key('person-calendar-card'));
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expect(tester.getSize(card).height, 396);
 
     await switchMode(tester, 'week');
     expect(find.byType(CalendarWeekView), findsOneWidget);
-    expect(find.byType(CalendarMonthView), findsNothing);
+    expect(find.byType(CalendarContinuousMonthView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
     expect(tester.getSize(card).height, 396);
 
@@ -43,7 +43,7 @@ void main() {
     );
 
     await switchMode(tester, 'month');
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expect(
       tester
           .widget<Text>(find.byKey(const Key('person-calendar-period-label')))

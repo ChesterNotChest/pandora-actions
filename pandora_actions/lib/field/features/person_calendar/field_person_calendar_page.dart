@@ -16,6 +16,7 @@ import '../../pages/field_task_detail_page.dart';
 import '../annotations/annotation_repository.dart';
 import '../calendar/calendar_clock.dart';
 import '../calendar/calendar_controller.dart';
+import '../calendar/calendar_continuous_month_view.dart';
 import '../calendar/calendar_date_math.dart';
 import '../calendar/calendar_day_view.dart';
 import '../calendar/calendar_layout.dart';
@@ -155,6 +156,8 @@ enum _PersonCalendarMode { month, week, day }
 
 class _PersonCalendarViewState extends State<_PersonCalendarView>
     with TickerProviderStateMixin {
+  final GlobalKey<CalendarContinuousMonthViewState> _continuousMonthKey =
+      GlobalKey<CalendarContinuousMonthViewState>();
   late final CalendarController _controller = CalendarController(
     repository: widget.calendarRepository,
     clock: widget.clock,
@@ -184,6 +187,8 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
   bool _started = false;
   bool _windowReady = false;
   bool _windowLoading = false;
+  Set<DateTime> _visibleJournalMonths = <DateTime>{};
+  bool _continuousLoadScheduled = false;
   AuthSessionController? _observedSession;
   String? _observedUserId;
 
@@ -212,10 +217,21 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
       _PersonCalendarMode.week => _weekStart,
       _PersonCalendarMode.day => _selectedDay,
     };
-    return '${_mode.name}:${start.toIso8601String()}';
+    final String visible = _mode == _PersonCalendarMode.month
+        ? (_visibleJournalMonths.toList()..sort())
+              .map((m) => m.toIso8601String())
+              .join(',')
+        : '';
+    return '${_mode.name}:${start.toIso8601String()}:$visible';
   }
 
   List<DateTime> get _requiredLogMonths {
+    if (_mode == _PersonCalendarMode.month) {
+      return <DateTime>{
+        _monthKey(_anchorMonth),
+        ..._visibleJournalMonths,
+      }.toList(growable: false)..sort();
+    }
     if (_mode == _PersonCalendarMode.week) {
       final DateTime end = CalendarDateMath.addDays(
         _weekStart,
@@ -472,6 +488,12 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
       }
     }();
     final Future<void> overviewFuture = () async {
+      if (!refresh &&
+          oldOverview != null &&
+          _overviewLoadedMonth == _monthKey(anchor)) {
+        overview = oldOverview;
+        return;
+      }
       final PersonCalendarOverviewRepository? repository =
           widget.overviewRepository;
       if (repository == null) {
@@ -570,6 +592,11 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
       _error = null;
       _refreshError = null;
     });
+    // 滚动可能在同一月份请求进行时扩大了可见范围；完成当前批次后补齐。
+    if (_mode == _PersonCalendarMode.month &&
+        !_requiredLogMonths.every(_journalMonths.containsKey)) {
+      _scheduleContinuousWindowLoad();
+    }
   }
 
   bool _isJournalDenied(Object? error) =>
@@ -597,6 +624,51 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
       _mode = mode;
     });
     unawaited(_loadWindow());
+  }
+
+  void _onContinuousRange(DateTime first, DateTime last) {
+    if (_mode != _PersonCalendarMode.month) return;
+    _controller.ensureContinuousRange(first, last);
+    final Set<DateTime> months = <DateTime>{};
+    DateTime month = _monthKey(first);
+    final DateTime end = _monthKey(last);
+    while (!month.isAfter(end)) {
+      months.add(month);
+      month = CalendarDateMath.addMonths(month, 1);
+    }
+    if (months.length == _visibleJournalMonths.length &&
+        months.containsAll(_visibleJournalMonths)) {
+      return;
+    }
+    _visibleJournalMonths = months;
+    _scheduleContinuousWindowLoad();
+  }
+
+  void _onContinuousMonth(DateTime month) {
+    if (_mode != _PersonCalendarMode.month ||
+        CalendarDateMath.isSameMonth(month, _selectedDay)) {
+      return;
+    }
+    final int lastDay = DateTime.utc(month.year, month.month + 1, 0).day;
+    setState(() {
+      _selectedDay = DateTime.utc(
+        month.year,
+        month.month,
+        _clampDay(_selectedDay.day, lastDay),
+      );
+    });
+    _scheduleContinuousWindowLoad();
+  }
+
+  void _scheduleContinuousWindowLoad() {
+    if (_continuousLoadScheduled) return;
+    _continuousLoadScheduled = true;
+    scheduleMicrotask(() {
+      _continuousLoadScheduled = false;
+      if (mounted && _mode == _PersonCalendarMode.month) {
+        unawaited(_loadWindow());
+      }
+    });
   }
 
   void _selectMonthDay(DateTime day) {
@@ -650,6 +722,9 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
     setState(() {
       _selectedDay = next;
     });
+    if (_mode == _PersonCalendarMode.month) {
+      _continuousMonthKey.currentState?.scrollToMonth(next, focusDay: next);
+    }
     unawaited(_loadWindow());
   }
 
@@ -660,6 +735,9 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
     setState(() {
       _selectedDay = today;
     });
+    if (_mode == _PersonCalendarMode.month) {
+      _continuousMonthKey.currentState?.scrollToMonth(today, focusDay: today);
+    }
     unawaited(_loadWindow());
   }
 
@@ -681,6 +759,7 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
     setState(() {
       _selectedDay = day;
     });
+    _continuousMonthKey.currentState?.scrollToMonth(day, focusDay: day);
     unawaited(_loadWindow());
   }
 
@@ -892,9 +971,12 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
   }
 
   Future<void> _showDayTasks(DateTime day) async {
-    final List<CalendarTask> tasks = _controller.rangeTasks
-        .where((CalendarTask task) => task.covers(day))
-        .toList(growable: false);
+    final List<CalendarTask> tasks =
+        (_mode == _PersonCalendarMode.month
+                ? _controller.continuousTasks
+                : _controller.rangeTasks)
+            .where((CalendarTask task) => task.covers(day))
+            .toList(growable: false);
     if (tasks.isEmpty) return;
     await showModalBottomSheet<void>(
       context: context,
@@ -1201,22 +1283,6 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
                             ),
                           ),
                         ),
-                        if (_mode == _PersonCalendarMode.month &&
-                            _phase == _PersonPhase.ready)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 1,
-                            child: IgnorePointer(
-                              child: Text(
-                                '上下滑动查看整月',
-                                textAlign: TextAlign.center,
-                                style: AppTheme.text(context).dense.copyWith(
-                                  color: colors.inkMuted.withValues(alpha: 0.8),
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   );
@@ -1230,18 +1296,36 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
   }
 
   Widget _calendarView(BuildContext context) {
-    final bool ready = _currentWindowReady;
+    final bool ready =
+        _currentWindowReady &&
+        (_mode != _PersonCalendarMode.month ||
+            (_controller.phase == CalendarPagePhase.ready ||
+                _controller.phase == CalendarPagePhase.refreshing ||
+                (_refreshError != null && !_currentTaskDenied)));
     switch (_mode) {
       case _PersonCalendarMode.month:
-        return CalendarMonthView(
-          month: _anchorMonth,
+        return CalendarContinuousMonthView(
+          key: _continuousMonthKey,
+          anchorMonth: _anchorMonth,
+          visibleMonth: _anchorMonth,
           today: _controller.today,
           selectedDay: _selectedDay,
-          grid: _controller.monthGrid,
-          bands: ready ? _controller.monthBands : MonthBandLayout.empty,
-          phase: ready ? _controller.phase : CalendarPagePhase.loading,
-          failure: ready ? _controller.failure : null,
-          truncated: ready && _controller.rangeTruncated,
+          initialFocusDay: _selectedDay,
+          weekBands: ready
+              ? _controller.continuousWeekBands
+              : (DateTime weekStart) => CalendarTaskLayout.monthBandLayout(
+                  grid: CalendarMonthGrid(
+                    month: CalendarDateMath.startOfMonth(weekStart),
+                    days: CalendarDateMath.weekDays(weekStart),
+                  ),
+                  tasks: const <CalendarTask>[],
+                ).weeks.single,
+          phase: _controller.phase,
+          failure: _controller.failure,
+          truncated: _controller.rangeTruncated,
+          onOpenWeek: null,
+          onVisibleMonthChanged: _onContinuousMonth,
+          onVisibleRangeChanged: _onContinuousRange,
           onSelectDay: _selectMonthDay,
           onOpenTask: _openTaskDetail,
           onOpenDayTasks: (DateTime day) => unawaited(_showDayTasks(day)),
@@ -1249,7 +1333,6 @@ class _PersonCalendarViewState extends State<_PersonCalendarView>
           dayDecorator: _dayDecorator(context),
           hasJournalDay: ready ? _hasJournal : null,
           onOpenJournalDay: ready && _hasJournalAction ? _openJournalDay : null,
-          focusDay: _selectedDay,
           compact: true,
         );
       case _PersonCalendarMode.week:

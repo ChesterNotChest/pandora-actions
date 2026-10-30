@@ -97,7 +97,7 @@ void main() {
       task: tasks.tasks.single,
       firstVisibleDay: targetToday,
     );
-    expect(journals.calls.single.creatorId, '77');
+    expect(journals.calls.every((call) => call.creatorId == '77'), isTrue);
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
   });
@@ -162,9 +162,15 @@ void main() {
     );
     expect(overview.calls.last.month, DateTime.utc(2026, 9));
     expect(journals.calls.last.month, DateTime.utc(2026, 9));
-    final CalendarQuery query = tasks.queries.last;
-    expect(query.start.isAfter(DateTime.utc(2026, 9, 1)), isFalse);
-    expect(query.end.isBefore(DateTime.utc(2026, 9, 30)), isFalse);
+    expect(
+      tasks.queries.any(
+        (CalendarQuery query) =>
+            !query.start.isAfter(DateTime.utc(2026, 9, 1)) &&
+            !query.end.isBefore(DateTime.utc(2026, 9, 30)),
+      ),
+      isTrue,
+      reason: '连续月历会预取相邻月份，最后一笔查询可能不是当前月',
+    );
     expect(find.byKey(CalendarKeys.backToCurrentMonth), findsOneWidget);
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
@@ -406,8 +412,10 @@ void main() {
       onOpenJournal: (_) {},
       onOpenTask: (_) {},
     );
-    await tester.ensureVisible(
-      find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 10, 1))),
+    await revealPersonCalendarDay(
+      tester,
+      DateTime.utc(2026, 10, 1),
+      forward: false,
     );
     await tester.tap(
       find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 10, 1))),

@@ -647,8 +647,55 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     Widget actionRow(List<HeaderAction> items) => SizedBox(
       height: 48,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          const SizedBox(width: 12),
+          for (final (CalendarLevel level, String label)
+              in <(CalendarLevel, String)>[
+                (CalendarLevel.month, '月'),
+                (CalendarLevel.week, '周'),
+                (CalendarLevel.day, '日'),
+              ])
+            Semantics(
+              button: true,
+              selected: controller.level == level,
+              label: '$label视图',
+              child: InkWell(
+                key: ValueKey<String>('calendar-mode-${level.name}'),
+                onTap: () {
+                  if (controller.level == level) return;
+                  final DateTime anchor =
+                      controller.level == CalendarLevel.month &&
+                          !CalendarDateMath.isSameMonth(
+                            controller.selectedDay,
+                            controller.visibleMonth,
+                          )
+                      ? controller.visibleMonth
+                      : controller.selectedDay;
+                  switch (level) {
+                    case CalendarLevel.month:
+                      controller.showMonth(anchor);
+                      controller.openMonth();
+                    case CalendarLevel.week:
+                      controller.openWeekFor(anchor);
+                    case CalendarLevel.day:
+                      controller.openDay(anchor);
+                  }
+                },
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: controller.level == level
+                        ? AppTheme.colors(context).butter
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(label),
+                ),
+              ),
+            ),
+          const Spacer(),
           for (final action in items)
             PaperIconButton(
               glyph: action.glyph,
@@ -666,18 +713,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
           month: controller.visibleMonth,
           showsBackToCurrentMonth: controller.showsBackToCurrentMonth,
           onPickMonth: () => unawaited(_pickMonth()),
-          onPreviousMonth: () => _scrollToMonth(
-            CalendarDateMath.addMonths(controller.visibleMonth, -1),
-          ),
-          onNextMonth: () => _scrollToMonth(
-            CalendarDateMath.addMonths(controller.visibleMonth, 1),
-          ),
           onBackToCurrentMonth: () => _scrollToMonth(controller.today),
         ),
         automaticallyImplyLeading: false,
         actions: stackActions ? const [] : actions,
-        bottomHeight: stackActions ? 48 : 0,
-        bottom: stackActions ? actionRow(actions) : null,
+        bottomHeight: 48,
+        bottom: actionRow(stackActions ? actions : const []),
       );
     }
     if (controller.level == CalendarLevel.week) {
@@ -689,10 +730,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
         showBack: true,
         onBack: () => controller.goBackOneLevel(),
         actions: stackOverview ? <HeaderAction>[?create] : actions,
-        bottomHeight: stackOverview ? 48 : 0,
-        bottom: stackOverview
-            ? actionRow(<HeaderAction>[people, ?personalTop, overview])
-            : null,
+        bottomHeight: 48,
+        bottom: actionRow(
+          stackOverview
+              ? <HeaderAction>[people, ?personalTop, overview]
+              : const [],
+        ),
       );
     }
     final bool stackDayActions = MediaQuery.sizeOf(context).width < 520;
@@ -717,10 +760,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
       showBack: true,
       onBack: () => controller.goBackOneLevel(),
       actions: stackDayActions ? <HeaderAction>[?create] : actions,
-      bottomHeight: stackDayActions ? 48 : 0,
-      bottom: stackDayActions
-          ? actionRow(<HeaderAction>[people, ?personalTop, overview])
-          : null,
+      bottomHeight: 48,
+      bottom: actionRow(
+        stackDayActions
+            ? <HeaderAction>[people, ?personalTop, overview]
+            : const [],
+      ),
     );
   }
 

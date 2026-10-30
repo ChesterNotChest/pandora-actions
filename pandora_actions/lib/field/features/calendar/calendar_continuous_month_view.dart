@@ -39,6 +39,14 @@ class CalendarContinuousMonthView extends StatefulWidget {
     required this.onVisibleMonthChanged,
     required this.onVisibleRangeChanged,
     required this.onRetry,
+    this.compact = false,
+    this.initialFocusDay,
+    this.onSelectDay,
+    this.onOpenTask,
+    this.onOpenDayTasks,
+    this.dayDecorator,
+    this.hasJournalDay,
+    this.onOpenJournalDay,
   });
 
   /// 首次挂载时作为零滚动位置的月份；后续页眉月份变化不改变滚动原点。
@@ -57,11 +65,19 @@ class CalendarContinuousMonthView extends StatefulWidget {
   final CalendarFailure? failure;
   final bool truncated;
 
-  final ValueChanged<DateTime> onOpenWeek;
+  final ValueChanged<DateTime>? onOpenWeek;
   final ValueChanged<DateTime> onVisibleMonthChanged;
   final void Function(DateTime firstVisibleDay, DateTime lastVisibleDay)
   onVisibleRangeChanged;
   final VoidCallback onRetry;
+  final bool compact;
+  final DateTime? initialFocusDay;
+  final ValueChanged<DateTime>? onSelectDay;
+  final ValueChanged<String>? onOpenTask;
+  final ValueChanged<DateTime>? onOpenDayTasks;
+  final CalendarMonthDayDecorator? dayDecorator;
+  final bool Function(DateTime day)? hasJournalDay;
+  final ValueChanged<DateTime>? onOpenJournalDay;
 
   @override
   State<CalendarContinuousMonthView> createState() =>
@@ -91,12 +107,15 @@ class CalendarContinuousMonthViewState
   DateTime? _lastVisibleEnd;
   DateTime? _lastVisibleMonth;
   DateTime? _pendingMonth;
+  DateTime? _pendingFocusDay;
+  bool _pendingAnimate = true;
 
   /// 显式导航（箭头/年月面板/回到本月）正在滑向的目标月份。
   ///
   /// 滑入过程中滚过中间月份时，页眉保持目标月份不变；到达目标或用户接管
   /// 拖动后清除，随后继续由真实滚动位置驱动页眉。
   DateTime? _navigatingMonth;
+  bool _initialFocusApplied = false;
   bool _initialSyncScheduled = false;
   bool _growForwardScheduled = false;
   bool _growBackwardScheduled = false;
@@ -122,12 +141,18 @@ class CalendarContinuousMonthViewState
   }
 
   /// 从当前滚动位置跳到目标月份的首周，供前后月箭头、年月面板与「回到本月」使用。
-  void scrollToMonth(DateTime month, {bool animate = true}) {
+  void scrollToMonth(
+    DateTime month, {
+    bool animate = true,
+    DateTime? focusDay,
+  }) {
     if (!mounted) return;
     final DateTime first = CalendarDateMath.startOfWeek(
       CalendarDateMath.startOfMonth(month),
     );
-    final int targetWeek = _weekIndexForDate(first);
+    final int targetWeek = focusDay == null
+        ? _weekIndexForDate(first)
+        : math.max(_weekIndexForDate(first), _weekIndexForDate(focusDay) - 1);
     // 明确导航（箭头/年月面板/回到本月）立即把页眉指向目标月份；正文仍按
     // 真实滚动位置连续滑入，不产生整月卡扣。连续手势滚动则继续由滚动位置
     // 驱动月份，不在这里改页眉。
@@ -139,6 +164,8 @@ class CalendarContinuousMonthViewState
     }
     if (_weekHeight <= 0 || !_scrollController.hasClients) {
       _pendingMonth = month;
+      _pendingFocusDay = focusDay;
+      _pendingAnimate = animate;
       _scheduleInitialSync();
       return;
     }
@@ -185,11 +212,25 @@ class CalendarContinuousMonthViewState
       final ScrollPosition position = _scrollController.position;
       if (!position.hasContentDimensions) return;
       if (_weekHeight <= 0) return;
+      final DateTime? focus = widget.initialFocusDay;
+      if (!_initialFocusApplied && focus != null) {
+        _initialFocusApplied = true;
+        final int targetWeek = math.max(
+          _centerWeekIndex,
+          _weekIndexForDate(focus) - 1,
+        );
+        final double offset = (targetWeek - _centerWeekIndex) * _weekHeight;
+        position.jumpTo(
+          offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+        );
+      }
       _syncFromPosition(position);
       final DateTime? pending = _pendingMonth;
       if (pending != null) {
         _pendingMonth = null;
-        scrollToMonth(pending);
+        final DateTime? focusDay = _pendingFocusDay;
+        _pendingFocusDay = null;
+        scrollToMonth(pending, focusDay: focusDay, animate: _pendingAnimate);
       }
     });
   }
@@ -339,11 +380,13 @@ class CalendarContinuousMonthViewState
     final DateTime weekStart = _weekStartForIndex(weekIndex);
     final MonthWeekBands bands = widget.weekBands(weekStart);
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: CalendarMetrics.monthPagePadding,
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.compact
+            ? CalendarMetrics.compactMonthPagePadding
+            : CalendarMetrics.monthPagePadding,
       ),
       child: CalendarMonthWeekRow(
-        compact: false,
+        compact: widget.compact,
         week: 0,
         rowKey: ValueKey<String>('calendar-continuous-week-$weekIndex'),
         days: CalendarDateMath.weekDays(weekStart),
@@ -353,12 +396,12 @@ class CalendarContinuousMonthViewState
         selectedDay: widget.selectedDay,
         weekHeight: _weekHeight,
         onOpenWeek: widget.onOpenWeek,
-        onSelectDay: null,
-        onOpenTask: null,
-        onOpenDayTasks: null,
-        dayDecorator: null,
-        hasJournalDay: null,
-        onOpenJournalDay: null,
+        onSelectDay: widget.onSelectDay,
+        onOpenTask: widget.onOpenTask,
+        onOpenDayTasks: widget.onOpenDayTasks,
+        dayDecorator: widget.dayDecorator,
+        hasJournalDay: widget.hasJournalDay,
+        onOpenJournalDay: widget.onOpenJournalDay,
       ),
     );
   }
@@ -368,19 +411,18 @@ class CalendarContinuousMonthViewState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const CalendarWeekdayHeader(compact: false),
+        CalendarWeekdayHeader(compact: widget.compact),
         Expanded(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final double minWeekHeight = CalendarMetrics.monthWeekHeight(
-                context,
-              );
+              final double minWeekHeight = widget.compact
+                  ? CalendarMetrics.compactMonthWeekHeight(context)
+                  : CalendarMetrics.monthWeekHeight(context);
               // 五周月优先铺满正文高度（与原整月视图一致）；不足最小可读高度
               // 时保持最小周高并连续滚动，六周月与放大字号不会把任务行压扁。
-              final double nextWeekHeight = math.max(
-                minWeekHeight,
-                constraints.maxHeight / 5,
-              );
+              final double nextWeekHeight = widget.compact
+                  ? minWeekHeight
+                  : math.max(minWeekHeight, constraints.maxHeight / 5);
               if ((_weekHeight - nextWeekHeight).abs() > 0.5) {
                 _weekHeight = nextWeekHeight;
                 _scheduleInitialSync();

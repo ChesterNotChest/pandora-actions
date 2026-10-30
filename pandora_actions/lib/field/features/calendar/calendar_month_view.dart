@@ -161,16 +161,16 @@ class CalendarMonthHeader extends StatelessWidget {
     required this.month,
     required this.showsBackToCurrentMonth,
     required this.onPickMonth,
-    required this.onPreviousMonth,
-    required this.onNextMonth,
+    this.onPreviousMonth,
+    this.onNextMonth,
     required this.onBackToCurrentMonth,
   });
 
   final DateTime month;
   final bool showsBackToCurrentMonth;
   final VoidCallback onPickMonth;
-  final VoidCallback onPreviousMonth;
-  final VoidCallback onNextMonth;
+  final VoidCallback? onPreviousMonth;
+  final VoidCallback? onNextMonth;
   final VoidCallback onBackToCurrentMonth;
 
   @override
@@ -251,20 +251,22 @@ class CalendarMonthHeader extends StatelessWidget {
               tooltip: '显示当前月份',
               onPressed: onBackToCurrentMonth,
             ),
-          PaperIconButton(
-            key: CalendarKeys.previousMonth,
-            glyph: PaperGlyph.chevronLeft,
-            semanticLabel: '上一个月',
-            tooltip: '显示上一个月',
-            onPressed: onPreviousMonth,
-          ),
-          PaperIconButton(
-            key: CalendarKeys.nextMonth,
-            glyph: PaperGlyph.chevronRight,
-            semanticLabel: '下一个月',
-            tooltip: '显示下一个月',
-            onPressed: onNextMonth,
-          ),
+          if (onPreviousMonth != null)
+            PaperIconButton(
+              key: CalendarKeys.previousMonth,
+              glyph: PaperGlyph.chevronLeft,
+              semanticLabel: '上一个月',
+              tooltip: '显示上一个月',
+              onPressed: onPreviousMonth,
+            ),
+          if (onNextMonth != null)
+            PaperIconButton(
+              key: CalendarKeys.nextMonth,
+              glyph: PaperGlyph.chevronRight,
+              semanticLabel: '下一个月',
+              tooltip: '显示下一个月',
+              onPressed: onNextMonth,
+            ),
         ],
       ),
     );

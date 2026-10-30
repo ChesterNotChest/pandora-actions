@@ -1,8 +1,8 @@
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_day_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
-import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_entry.dart';
 import 'package:pandora_actions/field/features/journal/domain/journal_failure.dart';
@@ -38,8 +38,11 @@ void main() {
       onOpenJournal: opened.add,
     );
 
-    expect(journals.calls.single.creatorId, '77');
-    expect(journals.calls.single.month, DateTime.utc(2026, 10));
+    expect(journals.calls.every((call) => call.creatorId == '77'), isTrue);
+    expect(
+      journals.calls.map((call) => call.month),
+      contains(DateTime.utc(2026, 10)),
+    );
     expect(markerFor(tester, 22).hasJournal, isTrue);
     expect(markerFor(tester, 22).isToday, isFalse);
     expect(
@@ -66,7 +69,7 @@ void main() {
     expect(find.byKey(CalendarKeys.journalDay(targetToday)), findsNothing);
     expect(find.byType(CalendarWeekView), findsNothing);
     expect(find.byType(CalendarDayView), findsNothing);
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
   });
 
   testWidgets('todayWithLogHasFillBorderAndTwoRealActions', (tester) async {

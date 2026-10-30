@@ -96,7 +96,7 @@ void main() {
           of: find.byType(PageHeader),
           matching: find.byKey(CalendarKeys.previousMonth),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       // 五周月自然分配正文高度：最后一行贴近底部导航上方的正文底边，
       // 不在 PageHeader 下方再留一条重复工具栏的空白。
@@ -183,7 +183,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byKey(CalendarKeys.previousMonth));
+      await scrollCalendarToAdjacentMonth(tester, forward: false);
       await settleCalendarVisual(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull);
@@ -289,7 +289,7 @@ void main() {
           );
           expect(find.byType(PageHeader), findsOneWidget);
 
-          await tester.tap(find.byKey(CalendarKeys.previousMonth));
+          await scrollCalendarToAdjacentMonth(tester, forward: false);
           await settleCalendarVisual(tester);
           // 等页眉淡换与正文落位完成后再截图/取段落，证据必须是稳定终帧。
           await tester.pump(const Duration(milliseconds: 400));

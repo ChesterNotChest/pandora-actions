@@ -60,7 +60,7 @@ void main() {
       expect(create, findsOneWidget);
       await tester.tap(create);
       expect(creates, 1);
-      await tester.tap(find.byKey(CalendarKeys.nextMonth));
+      await scrollCalendarToAdjacentMonth(tester, forward: true);
       await tester.pump();
       // 翻月动效落位后再操作新月份正文，避免点在半程页面坐标上。
       await tester.pump(const Duration(milliseconds: 400));

@@ -119,7 +119,7 @@ void main() {
     await disposeCalendarPage(tester);
   });
 
-  testWidgets('系统 reduce motion：月历仍可自由滚动，箭头直接落位', (WidgetTester tester) async {
+  testWidgets('系统 reduce motion：月历仍可自由滚动', (WidgetTester tester) async {
     await pumpCalendarPage(
       tester,
       repository: FakeCalendarRepository(),
@@ -132,7 +132,7 @@ void main() {
     final ScrollableState state = tester.state<ScrollableState>(scrollable);
     expect(state.position.pixels, 0);
 
-    await tester.tap(find.byKey(CalendarKeys.nextMonth));
+    await scrollCalendarToAdjacentMonth(tester, forward: true);
     await tester.pump();
     expect(find.text(AppDate.month(october)), findsOneWidget);
     expect(state.position.pixels, greaterThan(0));
