@@ -443,6 +443,12 @@ void main() {
         findsNothing,
       );
       expect(
+        find.byKey(const ValueKey<String>('person-calendar-journal-row-j-oct')),
+        findsOneWidget,
+        reason: '旧 9 月响应完成后，当前 10 月日志行不能被清空',
+      );
+      expect(find.text('十月日志'), findsOneWidget);
+      expect(
         find.byKey(CalendarKeys.monthTaskBar('t-1', targetToday)),
         findsOneWidget,
       );
