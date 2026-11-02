@@ -58,6 +58,7 @@ String describeAvatarPickerError(Object error) {
       'no_available_picker' ||
       'no_available_activity' ||
       'activity_not_found' => '没有可用的图片选择器，请检查系统相册或文件应用是否已启用后重试',
+      'no_valid_image_uri' => '无法读取所选图片，请重新选择；若图片在云端，请先下载到本机后再试',
       'already_active' => '相册已打开，请先完成或关闭当前选择，再重新选择',
       _ => '无法打开相册，请关闭相册后重试；仍失败时请重启应用',
     };

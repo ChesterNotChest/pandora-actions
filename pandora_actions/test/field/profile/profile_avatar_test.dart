@@ -105,6 +105,8 @@ void main() {
           '没有可用的图片选择器，请检查系统相册或文件应用是否已启用后重试',
       MissingPluginException('secret/path'):
           '相册功能未正确加载，请完全关闭应用后重开；仍无法使用时请安装最新完整版本',
+      PlatformException(code: 'no_valid_image_uri', message: 'secret/path'):
+          '无法读取所选图片，请重新选择；若图片在云端，请先下载到本机后再试',
       PlatformException(code: 'already_active', message: 'secret/path'):
           '相册已打开，请先完成或关闭当前选择，再重新选择',
       PlatformException(code: 'unknown', message: 'secret/path'):
