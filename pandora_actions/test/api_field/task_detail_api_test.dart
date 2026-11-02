@@ -103,6 +103,42 @@ void main() {
     });
   }
 
+  for (final position in ['部门老总', '团队长']) {
+    test('组织范围预判失败不阻断详情且不显示审核：$position', () async {
+      final failingPath = position == '部门老总'
+          ? '/api/departments'
+          : '/api/teams';
+      final harness = FieldApiTestHarness((request) async {
+        if (request.url.path == '/api/departments' ||
+            request.url.path == '/api/teams') {
+          expect(request.url.path, failingPath);
+          return errorResponse(
+            500,
+            code: 'INTERNAL_ERROR',
+            message: '组织范围读取失败',
+          );
+        }
+        switch (request.url.path) {
+          case '/api/tasks/55':
+            return jsonResponse(taskJson(assignees: []));
+          case '/api/users/7':
+            return jsonResponse(userJson(7, '创建者', '员工'));
+          case '/api/users/42':
+            return jsonResponse(userJson(42, '本人', position));
+          default:
+            fail('unexpected request: ${request.url}');
+        }
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final view = await TaskDetailApiRepository(api).loadTask('55');
+      expect(view.name, '待审核任务');
+      expect(view.creator.name, '创建者');
+      expect(view.viewerRole, TaskViewerRole.other);
+      expect(view.availableActions, isEmpty);
+    });
+  }
+
   for (final accept in [true, false]) {
     test('关闭申请通过生成 DTO 解码并审核：$accept', () async {
       final harness = FieldApiTestHarness((request) async {

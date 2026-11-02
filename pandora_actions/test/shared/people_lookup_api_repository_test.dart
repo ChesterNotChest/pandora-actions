@@ -86,6 +86,64 @@ void main() {
     },
   );
 
+  test('日志业务探测发送后端必填的起止日期', () async {
+    final harness = FieldApiTestHarness((request) async {
+      switch (request.url.path) {
+        case '/api/departments':
+          return jsonResponse({'items': [], 'last': true});
+        case '/api/users':
+          return jsonResponse({
+            'items': [
+              {
+                'userId': 7,
+                'realName': '日期契约',
+                'username': 'probe',
+                'position': 'EMPLOYEE',
+              },
+            ],
+            'last': true,
+          });
+        case '/api/tasks':
+          return jsonResponse({'items': [], 'last': true});
+        case '/api/journals':
+          final start = request.url.queryParameters['start'];
+          final end = request.url.queryParameters['end'];
+          expect(start, isNotNull, reason: '日志接口要求 start');
+          expect(end, isNotNull, reason: '日志接口要求 end');
+          expect(start, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+          expect(end, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+          expect(
+            DateTime.parse(start!).isAfter(DateTime.parse(end!)),
+            isFalse,
+            reason: '起点不能晚于终点',
+          );
+          expect(request.url.queryParameters['creatorId'], '7');
+          expect(request.url.queryParameters['page'], '0');
+          expect(request.url.queryParameters['size'], '1');
+          return jsonResponse({'items': [], 'last': true});
+        default:
+          fail('unexpected request: ${request.url}');
+      }
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = PeopleLookupApiRepository(
+      api.invoke,
+      currentUserId: () => api.currentUserId,
+    );
+    const location = PeopleLookupLocation(
+      level: PeopleLookupLevel.other,
+      id: 'other',
+      label: '日期契约',
+    );
+    final rows = await repo.load(
+      location,
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(rows.single.person!.canViewBusiness, isTrue);
+  });
+
   test('其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门', () async {
     bool failDept2 = false;
     final harness = FieldApiTestHarness((request) async {

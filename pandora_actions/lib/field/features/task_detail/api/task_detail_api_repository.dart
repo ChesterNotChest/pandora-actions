@@ -549,6 +549,19 @@ class TaskDetailApiRepository
     int creatorId,
     String? position,
   ) async {
+    try {
+      return await _querySuperiorScope(actorId, creatorId, position);
+    } on AppFailure {
+      // 组织范围只用于预判审核入口；读取失败时按不可审核收窄，详情仍可读。
+      return false;
+    }
+  }
+
+  Future<bool> _querySuperiorScope(
+    int actorId,
+    int creatorId,
+    String? position,
+  ) async {
     if (position == '管理员' || position == '创始人') return true;
     final bool department = position == '部门老总';
     if (!department && position != '团队长') return false;

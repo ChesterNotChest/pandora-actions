@@ -130,6 +130,7 @@ class FieldDataSources {
       peopleLookupRepository: PeopleLookupApiRepository(
         api.invoke,
         currentUserId: () => api.currentUserId,
+        time: businessTime,
       ),
       pendingReviewProbe: PendingReviewApiProbe(api),
     );

@@ -1,6 +1,7 @@
 import 'package:chopper/chopper.dart';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import 'people_lookup_repository.dart';
 
@@ -14,9 +15,14 @@ typedef PeopleLookupInvoke = Future<dynamic> Function(
 
 /// 只使用现有生成客户端，不依赖员工端或管理端 feature。
 class PeopleLookupApiRepository implements PeopleLookupRepository {
-  PeopleLookupApiRepository(this._invoke, {required this.currentUserId});
+  PeopleLookupApiRepository(
+    this._invoke, {
+    required this.currentUserId,
+    BusinessTime? time,
+  }) : time = time ?? BusinessTime.defaults;
   final PeopleLookupInvoke _invoke;
   final String? Function() currentUserId;
+  final BusinessTime time;
   String? _owner;
   Future<List<Map<String, dynamic>>>? _departmentsCache;
   Future<List<Map<String, dynamic>>>? _teamsCache;
@@ -137,6 +143,8 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
   Future<PeopleLookupRow> _withBusinessAccess(PeopleLookupRow row) async {
     final person = row.person!;
     final id = int.parse(person.id);
+    // 后端按创建人和日期区间分页；空日期是 400，不是“无权限”。
+    final today = time.dateToApi(time.today());
     Future<bool> allowed(PeopleLookupRequest request) async {
       try {
         await _invoke(request);
@@ -160,8 +168,8 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
         (client, auth) => client.apiJournalsGet(
           authorization: auth,
           creatorId: id,
-          start: null,
-          end: null,
+          start: today,
+          end: today,
           page: 0,
           size: 1,
         ),
