@@ -8,6 +8,8 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.AuditDetailsCodec;
+import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
@@ -29,6 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 编辑之后是否回到待审核，必须以真实事务与 JPQL 验证：内存替身不看持久化上下文，
@@ -48,12 +51,15 @@ class TaskEditReviewMysqlTest {
 
     @Autowired TaskService tasks;
     @Autowired TagService tags;
+    @Autowired JournalWriter journals;
+    @Autowired BusinessDate dates;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
 
-    /** 以任务/标签标识而不是名称清理：内容编辑会改名，按前缀删会漏掉这些行。 */
+    /** 以任务/标签/日志标识而不是名称清理：内容编辑会改名，按前缀删会漏掉这些行。 */
     private final Set<Long> taskIds = new HashSet<>();
     private final Set<Long> tagIds = new HashSet<>();
+    private final Set<Long> journalIds = new HashSet<>();
     private final Set<Long> userIds = new HashSet<>();
 
     private static LocalDateTime at(int hour) {
@@ -72,6 +78,15 @@ class TaskEditReviewMysqlTest {
                     + in + ")", ids);
             jdbc.update("delete from task where id in (" + in + ")", ids);
         }
+        if (!journalIds.isEmpty()) {
+            Object[] ids = journalIds.toArray();
+            String in = placeholders(ids.length);
+            jdbc.update("delete from tag_target where target_type = 'JOURNAL' and target_id in ("
+                    + in + ")", ids);
+            jdbc.update("delete from business_audit_log where target_type = 'JOURNAL' and target_id in ("
+                    + in + ")", ids);
+            jdbc.update("delete from journal where id in (" + in + ")", ids);
+        }
         if (!tagIds.isEmpty()) {
             Object[] ids = tagIds.toArray();
             String in = placeholders(ids.length);
@@ -89,6 +104,7 @@ class TaskEditReviewMysqlTest {
         }
         taskIds.clear();
         tagIds.clear();
+        journalIds.clear();
         userIds.clear();
     }
 
@@ -177,7 +193,7 @@ class TaskEditReviewMysqlTest {
     }
 
     @Test
-    @DisplayName("真实 MySQL：任务标签变化后回到待审核")
+    @DisplayName("真实 MySQL：任务标签增删触发重审，重复增删不改变状态")
     void editingTagsReopensReview() {
         var employee = fixtureUser(Role.EMPLOYEE);
         var head = fixtureUser(Role.DEPARTMENT_HEAD);
@@ -186,11 +202,53 @@ class TaskEditReviewMysqlTest {
         TagView tag = tags.create(new UserFact(founder.id(), Role.FOUNDER),
                 new TagWrite(PREFIX + "标签-" + UUID.randomUUID(), "#123456"));
         tagIds.add(tag.tagId());
+        UserFact actor = new UserFact(employee.id(), Role.EMPLOYEE);
 
-        tags.mark(new UserFact(employee.id(), Role.EMPLOYEE), TargetType.TASK,
-                id, tag.tagId(), true);
-
+        tags.mark(actor, TargetType.TASK, id, tag.tagId(), true);
         assertEquals(TaskStatus.PENDING_REVIEW, tasks.detail(employee.id(), id).status(),
                 "标签也属于任务编辑，必须重新审核");
+
+        // 重新接受后重复添加已存在的标签：集合没有变化，不应再次送回待审核。
+        tasks.review(head.id(), id, TaskReviewRequest.ReviewDecision.ACCEPT);
+        tags.mark(actor, TargetType.TASK, id, tag.tagId(), true);
+        assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(employee.id(), id).status(),
+                "重复添加已存在的标签不是编辑");
+
+        // 实际移除任务标签仍是编辑：必须重新判定。
+        tags.mark(actor, TargetType.TASK, id, tag.tagId(), false);
+        assertEquals(TaskStatus.PENDING_REVIEW, tasks.detail(employee.id(), id).status(),
+                "实际移除任务标签必须重新审核");
+
+        // 再次接受后重复移除已不存在的标签：集合没有变化，不应再次重审。
+        tasks.review(head.id(), id, TaskReviewRequest.ReviewDecision.ACCEPT);
+        tags.mark(actor, TargetType.TASK, id, tag.tagId(), false);
+        assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(employee.id(), id).status(),
+                "重复移除已不存在的标签不是编辑");
+    }
+
+    @Test
+    @DisplayName("真实 MySQL：日志标签增删不触发任务重审")
+    void editingJournalTagsDoesNotReopenTaskReview() {
+        var employee = fixtureUser(Role.EMPLOYEE);
+        var head = fixtureUser(Role.DEPARTMENT_HEAD);
+        var founder = fixtureUser(Role.FOUNDER);
+        long taskId = approvedTaskOf(employee.id(), head.id());
+        TagView tag = tags.create(new UserFact(founder.id(), Role.FOUNDER),
+                new TagWrite(PREFIX + "日志标签-" + UUID.randomUUID(), "#654321"));
+        tagIds.add(tag.tagId());
+        UserFact actor = new UserFact(employee.id(), Role.EMPLOYEE);
+        long journalId = journals.save(actor, employee.id(), dates.today(),
+                "日志标签隔离-" + UUID.randomUUID()).id();
+        journalIds.add(journalId);
+
+        tags.mark(actor, TargetType.JOURNAL, journalId, tag.tagId(), true);
+        assertEquals(List.of(tag), tags.selected(actor, TargetType.JOURNAL, journalId));
+        assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(employee.id(), taskId).status(),
+                "日志标签不是任务编辑，不得改变任务状态");
+
+        tags.mark(actor, TargetType.JOURNAL, journalId, tag.tagId(), false);
+        assertTrue(tags.selected(actor, TargetType.JOURNAL, journalId).isEmpty());
+        assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(employee.id(), taskId).status(),
+                "移除日志标签同样不得触发任务重审");
     }
 }
