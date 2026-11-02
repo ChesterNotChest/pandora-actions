@@ -9,6 +9,7 @@ import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.AuditDetailsCodec;
 import com.pandora.server.services.BusinessDate;
+import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.JournalWriter;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
@@ -31,6 +32,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -180,10 +182,15 @@ class TaskEditReviewMysqlTest {
         var head = fixtureUser(Role.DEPARTMENT_HEAD);
         long teammate = realEmployee();
         long id = approvedTaskOf(employee.id(), head.id());
+        var before = tasks.detail(employee.id(), id);
 
         var changed = tasks.replaceAssignees(employee.id(), id, List.of(teammate));
         assertEquals(TaskStatus.PENDING_REVIEW, changed.status(),
                 "关联人也是编辑，需要审核的创建者要重新审核");
+        assertEquals(before.name(), changed.name(), "关联人端点不写任务名称");
+        assertEquals(before.detail(), changed.detail(), "关联人端点不写任务详情");
+        assertEquals(before.startTime(), changed.startTime(), "关联人端点不写开始时间");
+        assertEquals(before.endTime(), changed.endTime(), "关联人端点不写截止时间");
 
         // 重新接受后原样重放同一集合：没有实际变化，不应再次送回待审核。
         tasks.review(head.id(), id, TaskReviewRequest.ReviewDecision.ACCEPT);
@@ -203,27 +210,40 @@ class TaskEditReviewMysqlTest {
                 new TagWrite(PREFIX + "标签-" + UUID.randomUUID(), "#123456"));
         tagIds.add(tag.tagId());
         UserFact actor = new UserFact(employee.id(), Role.EMPLOYEE);
+        var before = tasks.detail(employee.id(), id);
 
         tags.mark(actor, TargetType.TASK, id, tag.tagId(), true);
         assertEquals(TaskStatus.PENDING_REVIEW, tasks.detail(employee.id(), id).status(),
                 "标签也属于任务编辑，必须重新审核");
+        assertEquals(List.of(tag), tags.selected(actor, TargetType.TASK, id),
+                "标签关系必须实际写入");
+        assertEquals(before.name(), tasks.detail(employee.id(), id).name());
+        assertEquals(before.detail(), tasks.detail(employee.id(), id).detail());
+        assertEquals(before.startTime(), tasks.detail(employee.id(), id).startTime());
+        assertEquals(before.endTime(), tasks.detail(employee.id(), id).endTime());
 
         // 重新接受后重复添加已存在的标签：集合没有变化，不应再次送回待审核。
         tasks.review(head.id(), id, TaskReviewRequest.ReviewDecision.ACCEPT);
         tags.mark(actor, TargetType.TASK, id, tag.tagId(), true);
         assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(employee.id(), id).status(),
                 "重复添加已存在的标签不是编辑");
+        assertEquals(List.of(tag), tags.selected(actor, TargetType.TASK, id),
+                "重复添加不改变已有标签关系");
 
         // 实际移除任务标签仍是编辑：必须重新判定。
         tags.mark(actor, TargetType.TASK, id, tag.tagId(), false);
         assertEquals(TaskStatus.PENDING_REVIEW, tasks.detail(employee.id(), id).status(),
                 "实际移除任务标签必须重新审核");
+        assertTrue(tags.selected(actor, TargetType.TASK, id).isEmpty(),
+                "实际移除后标签关系必须消失");
 
         // 再次接受后重复移除已不存在的标签：集合没有变化，不应再次重审。
         tasks.review(head.id(), id, TaskReviewRequest.ReviewDecision.ACCEPT);
         tags.mark(actor, TargetType.TASK, id, tag.tagId(), false);
         assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(employee.id(), id).status(),
                 "重复移除已不存在的标签不是编辑");
+        assertTrue(tags.selected(actor, TargetType.TASK, id).isEmpty(),
+                "重复移除不改变空集合");
     }
 
     @Test
@@ -250,5 +270,50 @@ class TaskEditReviewMysqlTest {
         assertTrue(tags.selected(actor, TargetType.JOURNAL, journalId).isEmpty());
         assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(employee.id(), taskId).status(),
                 "移除日志标签同样不得触发任务重审");
+    }
+
+    @Test
+    @DisplayName("真实 MySQL：待关闭任务拒绝标签增删且关系不变")
+    void toBeClosedTagWriteRejected() {
+        var employee = fixtureUser(Role.EMPLOYEE);
+        var head = fixtureUser(Role.DEPARTMENT_HEAD);
+        var founder = fixtureUser(Role.FOUNDER);
+        long id = approvedTaskOf(employee.id(), head.id());
+        TagView tag = tags.create(new UserFact(founder.id(), Role.FOUNDER),
+                new TagWrite(PREFIX + "待关闭标签-" + UUID.randomUUID(), "#123456"));
+        tagIds.add(tag.tagId());
+        UserFact actor = new UserFact(employee.id(), Role.EMPLOYEE);
+
+        assertEquals(TaskStatus.TO_BE_CLOSED, tasks.terminate(employee.id(), id).status());
+
+        BusinessException add = assertThrows(BusinessException.class,
+                () -> tags.mark(actor, TargetType.TASK, id, tag.tagId(), true));
+        assertEquals(409, add.status());
+        assertTrue(tags.selected(actor, TargetType.TASK, id).isEmpty());
+        assertEquals(TaskStatus.TO_BE_CLOSED, tasks.detail(employee.id(), id).status());
+
+        BusinessException remove = assertThrows(BusinessException.class,
+                () -> tags.mark(actor, TargetType.TASK, id, tag.tagId(), false));
+        assertEquals(409, remove.status());
+        assertTrue(tags.selected(actor, TargetType.TASK, id).isEmpty());
+        assertEquals(TaskStatus.TO_BE_CLOSED, tasks.detail(employee.id(), id).status());
+    }
+
+    @Test
+    @DisplayName("真实 MySQL：无需审核创建者的标签编辑保持进行中")
+    void tagEditOnNoReviewCreatorStaysInProgress() {
+        var founder = fixtureUser(Role.FOUNDER);
+        long id = tasks.create(founder.id(), TaskFixture.createRequest(
+                PREFIX + "免审标签-" + UUID.randomUUID(), at(8), at(10), List.of())).task().id();
+        taskIds.add(id);
+        TagView tag = tags.create(new UserFact(founder.id(), Role.FOUNDER),
+                new TagWrite(PREFIX + "免审标签-" + UUID.randomUUID(), "#654321"));
+        tagIds.add(tag.tagId());
+        UserFact actor = new UserFact(founder.id(), Role.FOUNDER);
+
+        tags.mark(actor, TargetType.TASK, id, tag.tagId(), true);
+
+        assertEquals(TaskStatus.IN_PROGRESS, tasks.detail(founder.id(), id).status());
+        assertEquals(List.of(tag), tags.selected(actor, TargetType.TASK, id));
     }
 }

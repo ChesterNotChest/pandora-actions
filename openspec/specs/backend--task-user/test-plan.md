@@ -72,17 +72,39 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsRelationWriteWithoutEditPermission
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::forbiddenFamily
-  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
-- Assertion scope: 无任务增改权限时服务层拒绝替换，任务与既有关系不变；HTTP 映射为 403 `FORBIDDEN`；关联人不因关联事实获得编辑或审核资格。
+- Assertion scope: 无任务增改权限时返回 `FORBIDDEN`，已有有效关联人集合不变。
+- Coverage note: 该用例只断言错误码与关联人集合，未单独比较任务内容或任务状态；不把“关系未变”外推为任务所有字段均未变。
 
 #### Scenario: 关联写入失败
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnknownAssignee
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnknownTask
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationWithUnknownAssigneeWritesNothing
-- Assertion scope: 关联端不存在时本次任务/关系创建整体失败，不留下只创建任务或部分关系的结果。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnknownAssignee
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeRelationWriteFailureRollsBackTask
+- Assertion scope: 创建时关联端不存在返回 `NOT_FOUND` 且任务仓储为空；替换时关联人不存在返回 `NOT_FOUND` 且不写入关系；真实关系保存失败后任务与关系整体回滚尚无断言，计划用例将覆盖。
+- Coverage note: 现有两个用例分别覆盖创建前关联端校验与替换前关联人校验；关系保存中途失败的提交边界标为 `[ ]`，不声称已覆盖。
+
+#### Scenario: 关联人实际变化触发重判
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::taskClosedWhileWaitingForUserLockIsRejected
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::assigneeRejudgeAndRelationCommitAtomically
+- Assertion scope: 集合实际变化后，需要审核的创建者回到待审核，免审创建者保持进行中；并发关闭时关系不被半写。同一事务成功提交的显式断言尚未创建。
+- Coverage note: 同事务成功路径未由单测直接断言；冲突路径只断言关系未变，不证明成功路径原子性，计划用例标为 `[ ]`。
+
+#### Scenario: 关联人原样重放不触发重判
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::unchangedAssigneeSetDoesNotRejudge
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacesAssigneeSetAsAWhole
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::deduplicatesRepeatedAssignees
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeOrderOrDuplicateDoesNotRejudge
+- Assertion scope: 同一集合原样重放保持进行中；关系层换序重放 `changed=false`，重复项被去重；任务层换序/重复的端到端状态断言尚未创建。
+- Coverage note: 关系层换序/去重已覆盖；端到端任务状态断言标为 `[ ]`。
 
 ### Requirement: 关联人替换独立于任务内容写入
 
@@ -90,18 +112,33 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::relationWriteDoesNotChangeTaskStatus
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangePreservesApprovedTaskStatus
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacesAssigneeSetAsAWhole
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangesDoNotResubmitPendingOrRejectedTasks
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::assigneesReadAndWrite
-- Assertion scope: 只走 `PUT /api/tasks/{taskId}/assignees` 替换关联人，不触发内容编辑或重新提交；任务名称、详情、起止时间和状态保持。
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::assigneeEditDoesNotRewriteTaskContent
+- Assertion scope: 关系层断言整组替换的关联人与 `changed`；任务层断言集合变化后的状态去向，待审核/已驳回不被隐式重开；HTTP 层只断言关联人端点与响应字段。所列用例均未比较任务名称、详情、起止时间。
+- Coverage note: `relationWriteDoesNotChangeTaskStatus` 使用免审创建者，只证明最终仍为进行中，不能区分“未执行重判”与“重判后同值”；不能把它当作关系层无审核副作用的证明。内容/起止时间不变尚无断言，标为 `[ ]`。
 
 #### Scenario: 关联人写入不授予审核资格
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
-  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationQualificationCannotBeRaisedByAssignees
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::associationDoesNotGrantCreatorCriterionActions
-- Assertion scope: 成为关联人后仍按权限矩阵判定；不因关联获得审核、编辑或创建者准则动作，任务状态不变。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationQualificationCannotBeRaisedByAssignees
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+- Assertion scope: 成为关联人不产生编辑/审核资格，也不改变无需审核创建者的进行中状态；同一次替换实际改变需要审核创建者的集合时仍按任务规则重判。
+- Coverage note: 权限断言与状态断言由不同 rows 覆盖；不把权限用例外推为状态断言。
+
+#### Scenario: 关联人变化后响应返回重判状态
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
+  - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::assigneesReadAndWrite
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::assigneeEditDoesNotRewriteTaskContent
+- Assertion scope: 进行中任务集合实际变化且创建者需要审核时，服务层用例断言关联人与 `PENDING_REVIEW`；MySQL 用例只断言返回状态与重放状态，不显式断言关联人集合；HTTP 用例使用预设响应，只断言接口形状与状态字段；内容/起止时间不变尚无显式断言。
+- Coverage note: HTTP 用例不能替代服务端重判；MySQL 用例未断言关联人字段与内容/起止时间不变，关联人字段由服务层用例补足，内容/起止时间不变标为 `[ ]`。
 
 ### Requirement: 分阶段写入保留已成功阶段
 
