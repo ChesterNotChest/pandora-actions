@@ -12,6 +12,7 @@ import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
+import com.pandora.server.services.TaskUserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -49,13 +50,19 @@ class TaskUserServiceTest {
     void replacesAssigneeSetAsAWhole() {
         long taskId = createTaskAs(TaskFixture.员工, 5);
 
-        List<Long> first = fixture.taskUserService.replaceAssignees(
+        TaskUserService.AssigneeReplacement first = fixture.taskUserService.replaceAssignees(
                 TaskFixture.员工, taskId, List.of(TaskFixture.创始人, TaskFixture.老总));
-        assertEquals(List.of(TaskFixture.创始人, TaskFixture.老总), first);
+        assertTrue(first.changed(), "从空集合写入两名关联人属于实际变化");
+        assertEquals(List.of(TaskFixture.创始人, TaskFixture.老总), first.assigneeIds());
 
-        List<Long> second = fixture.taskUserService.replaceAssignees(
+        TaskUserService.AssigneeReplacement second = fixture.taskUserService.replaceAssignees(
                 TaskFixture.员工, taskId, List.of(TaskFixture.老总, TaskFixture.队长));
-        assertEquals(List.of(TaskFixture.老总, TaskFixture.队长), second);
+        assertTrue(second.changed(), "成员替换属于实际变化");
+        assertEquals(List.of(TaskFixture.老总, TaskFixture.队长), second.assigneeIds());
+
+        TaskUserService.AssigneeReplacement replay = fixture.taskUserService.replaceAssignees(
+                TaskFixture.员工, taskId, List.of(TaskFixture.队长, TaskFixture.老总));
+        assertFalse(replay.changed(), "同一集合换序重放不构成编辑");
 
         TaskUser removed = fixture.taskUsers.rowOf(taskId, TaskFixture.创始人);
         assertNotNull(removed, "被移除的关联保留关系行，只置失效");
@@ -68,11 +75,12 @@ class TaskUserServiceTest {
     void deduplicatesRepeatedAssignees() {
         long taskId = createTaskAs(TaskFixture.员工, 5);
 
-        List<Long> result = fixture.taskUserService.replaceAssignees(
+        TaskUserService.AssigneeReplacement result = fixture.taskUserService.replaceAssignees(
                 TaskFixture.员工, taskId,
                 List.of(TaskFixture.创始人, TaskFixture.创始人, TaskFixture.老总));
 
-        assertEquals(List.of(TaskFixture.创始人, TaskFixture.老总), result);
+        assertTrue(result.changed());
+        assertEquals(List.of(TaskFixture.创始人, TaskFixture.老总), result.assigneeIds());
         assertEquals(2, fixture.taskUsers.findByTaskIdOrderByIdAsc(taskId).size(),
                 "一对标识只有一条关系");
     }

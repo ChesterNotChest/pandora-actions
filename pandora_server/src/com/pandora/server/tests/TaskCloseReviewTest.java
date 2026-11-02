@@ -14,8 +14,9 @@ class TaskCloseReviewTest {
 
     private long executingTask() {
         long id = fixture.service.create(员工, createRequest("关闭申请", at(1), at(5))).task().id();
-        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
+        // 待审核期间先设好关联人：接受之后再改关联人算编辑，会把任务送回待审核。
         fixture.service.replaceAssignees(员工, id, List.of(队长));
+        fixture.service.review(队长, id, ReviewDecision.ACCEPT);
         return id;
     }
 

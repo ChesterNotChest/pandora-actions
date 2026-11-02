@@ -52,9 +52,8 @@ enum TaskViewerRole {
 
 /// 详情页可执行的任务动作。
 ///
-/// 一般编辑保存内容与关联人，不直接改写状态。已通过任务的关键内容（不含
-/// 关联人）变化后是否回到待审核仍由服务端判定；仅关联人变化只更新关系，
-/// 不重审、不改变状态（Q-89）。关闭后的任务不提供编辑。
+/// 一般编辑保存内容与关联人，不直接改写状态。已通过任务在内容、关联人或标签
+/// 变化后是否回到待审核仍由服务端判定。关闭后的任务不提供编辑。
 enum TaskDetailAction {
   /// 一般编辑：待审核与进行中的创建者；已驳回任务仅改关联人时复用同一
   /// 保存语义（入口仍是 [editAndResubmit]）。
@@ -69,7 +68,7 @@ enum TaskDetailAction {
   /// 修改并重新提交（已驳回创建者的入口）。
   ///
   /// 只有关键内容（名称、详情、起止时间）变化才重新提交；仅关联人变化按
-  /// 一般编辑保存，任务保持已驳回。
+  /// 一般编辑保存，不会隐式重新提交。
   editAndResubmit,
 
   /// 终止（既有标记完成动作）：进行中 → 待关闭（创建者申请）。
@@ -314,7 +313,7 @@ class TaskDetailDraft {
       hasKeyContentChangesComparedTo(view) ||
       hasAssigneeChangesComparedTo(view);
 
-  /// 是否只改了关联人：应保存关系，不重新提交、不改变任务状态。
+  /// 是否只改了关联人：走关联人端点保存；是否改变状态由服务端判定。
   bool hasOnlyAssigneeChangesComparedTo(TaskDetailView view) =>
       !hasKeyContentChangesComparedTo(view) &&
       hasAssigneeChangesComparedTo(view);

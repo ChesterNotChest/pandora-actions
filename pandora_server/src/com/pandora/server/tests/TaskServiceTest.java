@@ -564,8 +564,8 @@ class TaskServiceTest {
 
         fixture.service.edit(员工, taskId, editRequest("并发改名", at(1), at(5)));
 
-        assertEquals(1, fixture.repository.lockedReads,
-                "编辑必须走 SELECT ... FOR UPDATE，而不是普通读取");
+        assertEquals(2, fixture.repository.lockedReads,
+                "内容编辑与随后的重审判定都必须走 SELECT ... FOR UPDATE，而不是普通读取");
     }
 
     @Test
@@ -584,16 +584,16 @@ class TaskServiceTest {
     }
 
     @Test
-    @DisplayName("已通过任务的关联人变化不重新提交，仍保持进行中")
-    void assigneeChangePreservesApprovedTaskStatus() {
-        long taskId = fixture.service.create(老总, createRequest("保持审核结果", at(1), at(5))).task().id();
+    @DisplayName("已通过任务的关联人变化也重新判定：回到待审核")
+    void assigneeChangeReopensReview() {
+        long taskId = fixture.service.create(老总, createRequest("关联人变更重审", at(1), at(5))).task().id();
         fixture.service.review(管理员, taskId,
                 com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
 
         var updated = fixture.service.replaceAssignees(老总, taskId, List.of(员工));
 
-        assertEquals(TaskStatus.IN_PROGRESS, updated.status(),
-                "关联人变化不改变已通过任务的审核结果");
+        assertEquals(TaskStatus.PENDING_REVIEW, updated.status(),
+                "关联人也是编辑，需要审核的创建者要重新审核");
         assertEquals(List.of(员工), updated.assigneeIds());
     }
 

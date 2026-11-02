@@ -20,8 +20,8 @@ enum TaskDetailPhase { idle, loading, ready, failed, denied, notFound }
 /// * 动作矩阵只来自 [TaskDetailView.availableActions]：待审核仅严格上级可审核、
 ///   已驳回仅创建者可重提、进行中仅创建者可终止、已关闭不再编辑或重提，
 ///   创建者仅保留逻辑删除；
-/// * 一般编辑不改写状态；已驳回任务仅改关联人时保存关系，不重新提交；
-///   关键内容变化后的重判与重提后的状态都由服务端判定；
+/// * 一般保存不改写状态；已驳回任务仅改关联人时保存关系，不重新提交；
+///   内容、关联人与标签变化后的重判与重提后的状态都由服务端判定；
 /// * 读取失败、无权限、不存在分别呈现，绝不返回空任务；
 /// * 刷新保留未保存草稿，有旧内容时失败只提示、不丢内容；
 /// * 超时按失败处理，作废响应不回写，页面不可见不留常驻加载态；
@@ -117,7 +117,7 @@ class TaskDetailController extends ChangeNotifier {
 
   /// 本次提交是否会执行「重新提交」。
   ///
-  /// 已驳回任务只有关键内容变化才重提；仅改关联人只保存关系并保持已驳回。
+  /// 已驳回任务只有关键内容变化才重提；仅改关联人只保存关系，不算重提。
   bool get willResubmitOnSubmit =>
       _view?.status == TaskStatus.rejected && !hasOnlyAssigneeChanges;
 
@@ -303,7 +303,7 @@ class TaskDetailController extends ChangeNotifier {
   ///
   /// 已驳回任务只有在关键内容（名称、详情、起止时间）变化时才走「修改并
   /// 重新提交」；其余可编辑状态走一般保存。仅关联人变化只替换关联人，
-  /// 不触发重判、不改变状态，因此不会把已驳回任务隐式重新提交。
+  /// 不会把已驳回任务隐式重新提交；是否回到待审核由服务端按编辑判定。
   /// 本地校验不过或服务端拒绝时保留草稿与字段错误。
   Future<bool> submitEdit() async {
     if (_disposed) return false;
@@ -353,7 +353,7 @@ class TaskDetailController extends ChangeNotifier {
       action,
       () {
         if (assigneeOnly) {
-          // 关系写入独立于任务内容：不重审，状态由服务端保持原值。
+          // 关系写入独立于任务内容：状态由服务端按编辑重新判定。
           return _repository.replaceAssignees(taskId, submitted.assignees);
         }
         return resubmit

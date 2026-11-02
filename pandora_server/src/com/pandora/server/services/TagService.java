@@ -14,15 +14,22 @@ public class TagService {
     private final TargetAccess targets;
     private final AdminAuditRecorder audit;
 
+    /**
+     * 任务标签也是任务编辑：写成功后要重新判定审核。期刊与其它目标不经过这里，
+     * 因此按目标类型分派；兼容构造器不装配它（仅测试替身使用）。
+     */
+    private final TaskReviewReopener taskReview;
+
     /** 既有直接构造测试兼容；生产装配使用带审计的构造器。 */
     @Deprecated
     public TagService(TagRepository tags, TargetAccess targets) {
-        this(tags, targets, AdminAuditRecorder.NOOP);
+        this(tags, targets, AdminAuditRecorder.NOOP, null);
     }
 
     @Autowired
-    public TagService(TagRepository tags, TargetAccess targets, AdminAuditRecorder audit) {
-        this.tags = tags; this.targets = targets; this.audit = audit;
+    public TagService(TagRepository tags, TargetAccess targets, AdminAuditRecorder audit,
+                      TaskReviewReopener taskReview) {
+        this.tags = tags; this.targets = targets; this.audit = audit; this.taskReview = taskReview;
     }
 
     @Transactional(readOnly = true)
@@ -115,14 +122,21 @@ public class TagService {
             targets.require(actor, type, id, true, true);
             List<TagTarget> relations = tags.lockRelations(type, id);
             TagTarget existing = relations.stream().filter(r -> r.getTagId() == tagId).findFirst().orElse(null);
+            boolean changed = false;
             if (add && (existing == null || existing.isDisabled())) {
                 long order = Math.addExact(relations.stream().mapToLong(TagTarget::getSelectionOrder).max().orElse(0), 1);
                 if (existing == null) tags.save(new TagTarget(tagId, type, id, order)); else existing.restore(order);
-            } else if (!add && existing != null) {
+                changed = true;
+            } else if (!add && existing != null && !existing.isDisabled()) {
                 existing.disable();
+                changed = true;
             }
             // 跨业务日或权限变化时仍按目标修改资格拒绝，事务回滚标记变更。
             targets.require(actor, type, id, true, false);
+            // 任务标签属于编辑：集合真的变了就重新判定；原样重放不改变状态。
+            if (changed && type == TargetType.TASK && taskReview != null) {
+                taskReview.afterEdit(id);
+            }
             AuditAction action = add ? AuditAction.TAG_TARGET_ADD : AuditAction.TAG_TARGET_REMOVE;
             audit.record(actor.id(), action, auditTarget(type), id, AuditRelatedType.TAG, tagId,
                     AuditDetails.of("tagName", tag.getContent()));

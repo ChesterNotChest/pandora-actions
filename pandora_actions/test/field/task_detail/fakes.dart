@@ -71,6 +71,9 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
   /// 设为 [TaskStatus.ongoing] 可模拟创建者当前为管理员或创始人的免审核结果。
   TaskStatus resubmitStatus = TaskStatus.pendingReview;
 
+  /// 仅改关联人保存时服务端给出的新状态；null 表示保持当前状态。
+  TaskStatus? assigneeStatus;
+
   /// 终止时记录的完成时间。
   DateTime completionTime = DateTime(2026, 9, 20);
 
@@ -204,7 +207,10 @@ class FakeTaskDetailRepository implements TaskDetailRepository {
     final bool partial =
         failure != null && partialAfterWrite.contains('assignees');
     if (failure != null && !partial) throw failure;
-    view = view.copyWith(assignees: assignees);
+    view = view.copyWith(
+      assignees: assignees,
+      status: assigneeStatus ?? view.status,
+    );
     if (partial) throw failure;
     return view;
   }

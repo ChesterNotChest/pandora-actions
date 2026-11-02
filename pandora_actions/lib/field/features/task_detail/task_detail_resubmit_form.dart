@@ -128,7 +128,8 @@ class TaskDetailResubmitFormState extends State<TaskDetailResubmitForm> {
     final TaskDetailView? view = controller.view;
     final String message;
     if (assigneeOnly) {
-      message = '已保存关联人。';
+      // 关联人也算编辑：服务端可能已把进行中的任务送回待审核，不能只说「已保存」。
+      message = view == null ? '已保存关联人。' : '已保存关联人，当前状态：${view.status.label}。';
     } else {
       message = view == null ? '已提交。' : '已提交，当前状态：${view.status.label}。';
     }
