@@ -102,6 +102,7 @@ class TaskTargetPersonMysqlTest {
     @Test void supervisorReadsTargetMonthlyTasks() {
         var employee = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
+        users.subordinate(head.id(), employee.id());
         inProgress(employee.id(), head.id(), "进行中-" + employee.id());
         long closed = create(employee.id(), "将关闭-" + employee.id(), List.of(employee.id()));
         tasks.review(head.id(), closed, TaskReviewRequest.ReviewDecision.ACCEPT);
@@ -127,6 +128,7 @@ class TaskTargetPersonMysqlTest {
     @Test void creatorWithoutAssignmentIsExcluded() {
         var employee = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
+        users.subordinate(head.id(), employee.id());
         create(employee.id(), "仅创建-" + employee.id(), List.of());
         long assigned = create(employee.id(), "有效关联-" + employee.id(), List.of(employee.id()));
 
@@ -138,6 +140,7 @@ class TaskTargetPersonMysqlTest {
     @Test void targetWithNoTasksReturnsEmptyPage() {
         var employee = user(Role.EMPLOYEE);
         var head = user(Role.DEPARTMENT_HEAD);
+        users.subordinate(head.id(), employee.id());
         PageResult<TaskSummaryResponse> result = list(head.id(), employee.id(), null, 0, 20);
         assertTrue(result.items().isEmpty());
         assertEquals(0, result.total());

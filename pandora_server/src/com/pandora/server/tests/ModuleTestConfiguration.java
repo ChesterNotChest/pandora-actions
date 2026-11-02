@@ -4,6 +4,7 @@ import com.pandora.server.ports.*;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.BusinessException;
 import com.pandora.server.services.CurrentOperatorProvider;
+import com.pandora.server.services.PermissionEvaluator;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
@@ -60,6 +61,7 @@ public class ModuleTestConfiguration {
                 LEGACY_ID_LIMIT + 1, 1L << 49);
         private static final AtomicLong sequence = new AtomicLong();
         private final Map<Long,UserFact> facts = new ConcurrentHashMap<>();
+        private final Map<Long,Set<Long>> organizationSubordinates = new ConcurrentHashMap<>();
         private final Map<String,Long> tokens = new ConcurrentHashMap<>();
         private final ThreadLocal<UserFact> operator = new ThreadLocal<>();
         public UserFact create(Role role) {
@@ -68,6 +70,15 @@ public class ModuleTestConfiguration {
         }
         public void role(long id, Role role) { facts.put(id,new UserFact(id,role)); }
         public void remove(long id) { facts.remove(id); }
+        /**
+         * 显式登记测试组织范围内的下级。生产查询由真实组织关系给出；
+         * 身份替身没有部门/团队表，只能由用例声明范围。
+         */
+        public void subordinate(long actorId, long targetId) {
+            organizationSubordinates
+                    .computeIfAbsent(actorId, ignored -> ConcurrentHashMap.newKeySet())
+                    .add(targetId);
+        }
         /** 直接调用服务层时显式指定当前操作者；HTTP 调用仍按 Authorization 解析。 */
         public void actAs(UserFact user) { operator.set(user); }
         public void clearActor() { operator.remove(); }
@@ -84,6 +95,22 @@ public class ModuleTestConfiguration {
         public Set<Long> idsWithRoles(Set<Role> roles) {
             return facts.values().stream().filter(u -> roles.contains(u.role()))
                     .map(UserFact::id).collect(Collectors.toSet());
+        }
+        @Override
+        public Set<Long> subordinateIds(long actorId) {
+            Set<Long> visible = new HashSet<>(UserFactsPort.super.subordinateIds(actorId));
+            UserFact actor = facts.get(actorId);
+            Set<Long> declared = organizationSubordinates.get(actorId);
+            if (actor != null && declared != null) {
+                for (Long targetId : declared) {
+                    UserFact target = facts.get(targetId);
+                    if (target != null && targetId != actorId
+                            && PermissionEvaluator.strictlyHigher(actor.role(), target.role())) {
+                        visible.add(targetId);
+                    }
+                }
+            }
+            return Set.copyOf(visible);
         }
         @Override
         public UserFact currentOperator() {

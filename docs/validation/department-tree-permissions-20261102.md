@@ -51,3 +51,46 @@
 - `TaskMergeCompositionMysqlTest`
 
 没有更改连接配置或跳过断言来宣称全量通过。MySQL 方言、并发锁和真实身份数据联调尚未验证；SQLite 结果不能替代这些检查。远程 CI 状态另行核对，本报告不宣称 CI 或生产验证通过。
+
+## CI 失败修复与复验（2026-11-03）
+
+远端 PR #53 的 Actions 运行 `41469420260` 在 backend/frontend 两个 job 失败；quality-gate 仅汇总这两个 job。修复在隔离工作树完成，未推送、未合并。
+
+### 后端：4 个断言失败 + 12 个错误
+
+全量结果 `Tests run: 1012, Failures: 4, Errors: 12, Skipped: 1`。失败集中在 `JournalMysqlTest`、`TaskMergeCompositionMysqlTest`、`AnnotationMysqlTest`、`AuditTrailMysqlTest`、`TaskContractMysqlTest`、`TaskRelationConcurrencyMysqlTest`、`TaskTargetOverviewMysqlTest`、`TaskTargetPersonMysqlTest`，均表现为新的组织范围拒绝（403 / 无权限）。
+
+根因不是生产查询，而是测试身份替身 `ModuleTestConfiguration.TestUsers` 只保存职位，没有组织下级事实；旧用例因此默认“部门老总/团队长可按职位看所有低职位人员”。修复：
+
+- `TestUsers` 增加显式 `subordinate(actorId, targetId)` 声明，并在计算 `subordinateIds` 时继续要求职位严格更低；角色被提升后声明立即失效。生产组织查询仍由 `UserFactsAdapter` 的执行路径覆盖。
+- 8 个受影响测试声明当前部门/团队下级；`TaskMergeCompositionMysqlTest` 的关联可见性用例补建真实部门，并在团队关系与任务关联都清空后断言 403，验证撤权而非保留旧职位特权。
+
+本地使用隔离 MySQL 8.4.10 容器（非 CI runner）复验：
+
+- 定向失败类：`Tests run: 71, Failures: 0, Errors: 0, Skipped: 0`。
+- 全量 `python scripts/ci/check_backend.py`（即 `mvnw -B -ntp clean verify`）：`Tests run: 1012, Failures: 0, Errors: 0, Skipped: 1`；`BUILD SUCCESS`；行覆盖率 92.21%、分支覆盖率 78.13%；生成唯一 `server-1.0.0.jar` 与 manifest。
+- 说明：后台 PowerShell 管道回传的进程码为 1，但 Maven 与 checker 均已打印 `BUILD SUCCESS`、覆盖率及 artifact manifest；这是 PowerShell 将 stderr 计入管道状态导致的包装层现象，不是测试失败。
+
+### 前端：测试全通过，仅报告上传失败
+
+job `125358761635` 的步骤结论：checkout、工具链、`run_checks.py frontend`、`frontend-build` 均为 `success`；唯一 `failure` 是 `actions/upload-artifact` 的 `Upload progress stalled`（5 分钟后报错，16 分钟后才补传 82,074 字节）。远端日志同时记录 `🎉 2854 tests passed.`。这不是前端代码失败。
+
+修复：`ci.yml` 中 backend/frontend/contract 的诊断报告上传步骤增加 `continue-on-error: true`。测试、分析、构建等必需步骤仍会失败并阻断 quality-gate；只有报告上传的网络/服务停滞不再否定已通过的检查。该处理与正式规格“检查报告与必需检查分离”一致。
+
+本地复验：
+
+- `flutter test --no-pub`：2854 项全部通过（`All tests passed!`）。
+- `dart format --output=none --set-exit-if-changed lib test tool`：606 个文件，0 变更，退出 0。
+- `flutter analyze --no-pub`：`No issues found!`，退出 0。
+- 定向人员查找/任务详情用例 33 项通过。
+
+### 规格与基础设施
+
+- `python scripts/ci/run_checks.py specs`：`Totals: 69 passed, 0 failed (69 items)`，退出 0；归档目录保持原状。
+- `python scripts/ci/run_checks.py infrastructure`：`Ran 105 tests ... OK (skipped=5)`，退出 0。
+
+### 仍未验证
+
+- 未推送，因此没有新的远端 Actions 运行；上述 job 结论是修复前的失败证据，不是修复后的 CI 通过证据。
+- 本地 MySQL 为 Docker 8.4.10，不能替代 CI 自托管 runner 的 MySQL 方言、并发锁与真实账号数据联调。
+- 未在本地复现 artifact 上传停滞；`continue-on-error` 只保证该基础设施失败不再使检查变红，不保证报告一定上传成功。
