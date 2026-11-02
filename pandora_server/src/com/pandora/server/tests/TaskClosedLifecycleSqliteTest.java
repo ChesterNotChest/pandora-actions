@@ -160,8 +160,9 @@ class TaskClosedLifecycleSqliteTest {
     void closureApprovalAndRejectionPersistAcrossTransactions() {
         long taskId = service.create(EMPLOYEE, TaskFixture.createRequest(
                 "关闭事务", TaskFixture.at(1), TaskFixture.at(5))).task().id();
-        service.review(TEAM_LEAD, taskId, ReviewDecision.ACCEPT);
+        // 关联人在接受之前设好：接受后再改会按编辑重新判定，任务回到待审核。
         service.replaceAssignees(EMPLOYEE, taskId, List.of(TEAM_LEAD));
+        service.review(TEAM_LEAD, taskId, ReviewDecision.ACCEPT);
         var pending = service.terminate(EMPLOYEE, taskId);
         assertEquals(TaskStatus.TO_BE_CLOSED, service.detail(EMPLOYEE, taskId).status());
         assertNull(pending.completedTime());

@@ -4,7 +4,13 @@
 
 ## 当前活动记录
 
-当前无活动 change。本轮五项已核对并归档；其中任务关联物理外键已追加 V26，并通过 3 项迁移、5 项组合 MySQL 测试及后端编译。
+当前仍有其他活跃 change（如 `add-task-close-review`），见 `openspec list`。
+
+## 2026-11-03 归档
+
+| 归档 | 范围与确认 |
+|---|---|
+| [fix-edit-task-review](archive/2026-11-03-fix-edit-task-review/verification.md) | 独立 review APPROVE；4 个 capability 的主规格与 sidecar 已同步；后端定向测试与 `dart analyze` 通过；MySQL/Flutter 执行受本地环境限制，缺口见 verification；归档使用 `--skip-specs` 保留已同步主规格 |
 
 ## 2026-10-30 归档
 

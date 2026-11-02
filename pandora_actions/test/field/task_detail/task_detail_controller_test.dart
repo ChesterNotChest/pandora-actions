@@ -592,7 +592,7 @@ void main() {
       controller.dispose();
     });
 
-    test('已驳回任务仅改关联人：只保存关系，不重新提交且状态保持已驳回', () async {
+    test('已驳回任务仅改关联人：只保存关系，不重新提交', () async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(status: TaskStatus.rejected),
       );
