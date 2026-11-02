@@ -61,7 +61,8 @@ class OrganizationSubordinateSqliteTest {
         }
         sql("insert into department values (1,'A',3,'ENABLED'),(2,'B',10,'ENABLED')");
         sql("insert into team values (11,'A1',1,4,'ENABLED'),(12,'A2',1,6,'ENABLED'),(21,'B1',2,6,'ENABLED')");
-        sql("insert into user_department values (1,4,1,'ENABLED'),(2,5,1,'ENABLED'),(3,6,1,'ENABLED'),(4,7,1,'ENABLED'),(5,8,1,'ENABLED'),(6,9,2,'ENABLED')");
+        // 团队 21 的负责人 6 必须同时属于部门 2；补上这条有效关系，避免构造生产路径不可产生的负责人缺部门状态。
+        sql("insert into user_department values (1,4,1,'ENABLED'),(2,5,1,'ENABLED'),(3,6,1,'ENABLED'),(4,7,1,'ENABLED'),(5,8,1,'ENABLED'),(6,9,2,'ENABLED'),(7,6,2,'ENABLED')");
         sql("insert into user_team values (1,5,11,false),(2,7,12,false),(3,9,21,false)");
         facts = new UserFactsAdapter(users,em);
         var matrix = org.mockito.Mockito.mock(com.pandora.server.repositories.RolePermissionRepository.class);
@@ -130,6 +131,7 @@ class OrganizationSubordinateSqliteTest {
         sql("update app_user set status='DISABLED' where user_id=8");
         assertFalse(facts.subordinateIds(3).contains(8L));
         sql("update department set leader_id=10 where dept_id=1");
+        sql("update department set leader_id=10 where dept_id=2");
         assertTrue(facts.subordinateIds(3).isEmpty());
     }
     @Test void commentsAndTagsInheritCurrentTargetViewScope() {
