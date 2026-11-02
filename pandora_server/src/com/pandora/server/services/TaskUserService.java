@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -61,6 +62,16 @@ public class TaskUserService {
 
     /** 展示顺序的取值上限，与 {@code V17__task_user.sql} 的 CHECK 一致。 */
     private static final int MAX_DISPLAY_ORDER = 10;
+
+    /**
+     * 一次整组替换的结果。
+     *
+     * <p>{@code changed} 是<b>任务行锁内</b>比较替换前后有效集合的结论，调用方只能
+     * 据此决定是否重新判定审核；不能在锁外再补一次「替换前」读取，那会在等锁期间
+     * 漏掉其它事务已提交的关联变化。
+     */
+    public record AssigneeReplacement(List<Long> assigneeIds, boolean changed) {
+    }
 
     private final TaskUserRepository repository;
     private final TaskRepository taskRepository;
@@ -104,7 +115,7 @@ public class TaskUserService {
     // ── 关联人 ───────────────────────────────────────────────────
 
     /**
-     * 整组替换任务的关联人。
+     * 整组替换任务的关联人，并在任务行锁内判断集合是否真的变化。
      *
      * <p><b>锁序</b>：先按标识升序锁住本次涉及的输入用户与既有关联用户，再锁任务行，
      * 最后写 {@code task_user}。这与离职/职位变更的「用户 → task_user」同向；不允许
@@ -114,11 +125,15 @@ public class TaskUserService {
      * 再用带行锁的同一投影复核，防止等锁期间任务被关闭或删除。既有关联用户一并锁定，
      * 是为了让“本次要移除的旧关联”也参与同一锁序，而不是只锁请求里的新用户。
      *
+     * <p><b>比较也在任务行锁内完成</b>：替换前集合来自加锁读取，替换后集合来自同一批
+     * 被改写的行。若在调用本方法前先读集合，等锁期间别的编辑者可能已提交新的关联，
+     * 重放就会把真实变化误判成原样、或把原样误判成变化。
+     *
      * <p>移除的关联<b>同时清空展示顺序</b>，个人名单不会残留已失效任务的顺序。
      * 重复提交同一用户按一条处理（幂等成功），不映射成唯一性冲突。
      */
     @Transactional
-    public List<Long> replaceAssignees(long actorId, long taskId, List<Long> userIds) {
+    public AssigneeReplacement replaceAssignees(long actorId, long taskId, List<Long> userIds) {
         TaskAccessSnapshot snapshot = taskRepository.findAccessSnapshotById(taskId)
                 .orElseThrow(ApiException::taskNotFound);
         if (!taskPermission.canEdit(actorId, snapshot.id(), snapshot.creatorId())) {
@@ -137,8 +152,10 @@ public class TaskUserService {
         if (locked.status() == TaskStatus.CLOSED || locked.status() == TaskStatus.TO_BE_CLOSED) {
             throw ApiException.stateConflict("已关闭或待关闭的任务不可修改关联人");
         }
-        writeAssignees(taskId, userIds);
-        return listAssigneeIds(taskId);
+        List<TaskUser> current = repository.findByTaskIdOrderByIdAscForUpdate(taskId);
+        List<Long> before = activeIds(current);
+        List<Long> after = writeAssignees(taskId, userIds, current);
+        return new AssigneeReplacement(after, !sameIds(before, after));
     }
 
     /**
@@ -164,8 +181,7 @@ public class TaskUserService {
         if (userIds != null) {
             userIds.stream().filter(java.util.Objects::nonNull).forEach(affected::add);
         }
-        repository.findByTaskIdOrderByIdAsc(taskId)
-                .forEach(relation -> affected.add(relation.getUserId()));
+        affected.addAll(repository.findUserIdsByTaskId(taskId));
         return List.copyOf(affected);
     }
 
@@ -403,20 +419,33 @@ public class TaskUserService {
     // ── 内部 ─────────────────────────────────────────────────────
 
     private void writeAssignees(long taskId, List<Long> userIds) {
+        writeAssignees(taskId, userIds, repository.findByTaskIdOrderByIdAsc(taskId));
+    }
+
+    /**
+     * 在同一批关系行上完成写入并返回替换后的有效集合。
+     *
+     * <p>调用方传入的 {@code existingRows} 必须是任务行锁内取得的当前行：写入与
+     * 前后比较共用同一份数据，不能再按锁前快照或另一次普通读取判断「原来是谁」。
+     */
+    private List<Long> writeAssignees(long taskId, List<Long> userIds,
+                                      List<TaskUser> existingRows) {
         // 先校验原始输入再拼接目标集合：空标识必须报 VALIDATION_FAILED，
         // 不能等到不可变集合复制时以 NullPointerException 冒成 500。
         requireUsersExist(userIds);
         List<Long> desired = distinct(userIds);
 
         Map<Long, TaskUser> existing = new LinkedHashMap<>();
-        for (TaskUser relation : repository.findByTaskIdOrderByIdAsc(taskId)) {
+        for (TaskUser relation : existingRows) {
             existing.put(relation.getUserId(), relation);
         }
 
         for (Long userId : desired) {
             TaskUser relation = existing.get(userId);
             if (relation == null) {
-                repository.save(TaskUser.create(taskId, userId));
+                relation = TaskUser.create(taskId, userId);
+                repository.save(relation);
+                existing.put(userId, relation);
             } else if (relation.isDisabled()) {
                 // 重新关联复活同一行，不插入第二条同键记录。
                 relation.enable();
@@ -431,6 +460,19 @@ public class TaskUserService {
                 repository.save(relation);
             }
         }
+        return activeIds(existing.values());
+    }
+
+    private static List<Long> activeIds(Collection<TaskUser> relations) {
+        return relations.stream()
+                .filter(relation -> !relation.isDisabled())
+                .map(TaskUser::getUserId)
+                .toList();
+    }
+
+    /** 关联人集合是否一致：顺序与重复不构成变化，只有成员变化才算编辑。 */
+    private static boolean sameIds(List<Long> before, List<Long> after) {
+        return new HashSet<>(before).equals(new HashSet<>(after));
     }
 
     /**

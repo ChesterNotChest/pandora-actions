@@ -96,6 +96,18 @@ final class FakeTaskUserRepository implements TaskUserRepository {
     }
 
     @Override
+    public List<Long> findUserIdsByTaskId(Long taskId) {
+        return findByTaskIdOrderByIdAsc(taskId).stream()
+                .map(TaskUser::getUserId)
+                .toList();
+    }
+
+    @Override
+    public List<TaskUser> findByTaskIdOrderByIdAscForUpdate(Long taskId) {
+        return findByTaskIdOrderByIdAsc(taskId);
+    }
+
+    @Override
     public List<TaskUser> findByTaskIdAndDisabledFalseOrderByIdAsc(Long taskId) {
         return findByTaskIdOrderByIdAsc(taskId).stream()
                 .filter(relation -> !relation.isDisabled())

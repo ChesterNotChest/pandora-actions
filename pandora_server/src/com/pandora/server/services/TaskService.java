@@ -31,7 +31,6 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -336,6 +335,9 @@ public class TaskService {
      * 表单提交都会把已通过的任务送回审核。待审核、已驳回与不需要审核的创建者
      * 由 {@link TaskReviewReopener} 各自保持不变。
      *
+     * <p>集合是否变化由 {@link TaskUserService#replaceAssignees} 在任务行锁内比较：
+     * 如果在调用前先读「替换前」集合，等锁期间提交的关联变化会被漏判，重审可能不触发。
+     *
      * <p>已关闭与待关闭任务的关联写入由 {@link TaskUserService#replaceAssignees}
      * 拒绝；逻辑删除仍走独立的禁用入口，不经过这里。
      */
@@ -344,9 +346,9 @@ public class TaskService {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                 AuditDetails.of("assigneeCount", size(userIds)));
         try {
-            List<Long> before = taskUserService.listAssigneeIds(taskId);
-            List<Long> after = taskUserService.replaceAssignees(actorId, taskId, userIds);
-            if (!sameIds(before, after)) {
+            TaskUserService.AssigneeReplacement replacement =
+                    taskUserService.replaceAssignees(actorId, taskId, userIds);
+            if (replacement.changed()) {
                 reviewReopener.afterEdit(taskId);
             }
             // 返回本次变更结果，而不是再走一次查看判定：增改权限已在写入前核验。
@@ -496,7 +498,7 @@ public class TaskService {
             TaskDetailResponse savedDetail = detail(actorId, taskId);
             audit.record(actorId, AuditAction.TASK_UPDATE, taskId,
                     AuditDetails.of("title", task.getName())
-                            .add("status", task.getStatus().name())
+                            .add("status", savedDetail.status().name())
                             .add("dueDate", task.getEndTime().toString()));
             return new TaskSubmissionResponse(savedDetail, null);
         } catch (RuntimeException ex) {
@@ -777,11 +779,6 @@ public class TaskService {
         }
         String trimmed = keyword.trim();
         return trimmed.isEmpty() ? null : trimmed.toLowerCase(Locale.ROOT);
-    }
-
-    /** 关联人集合是否一致：顺序与重复不构成变化，只有成员变化才算编辑。 */
-    private static boolean sameIds(List<Long> before, List<Long> after) {
-        return new HashSet<>(before).equals(new HashSet<>(after));
     }
 
     /** 比较已归一后的写入值，避免全天任务把「回传的归整边界」误判成内容变更。 */

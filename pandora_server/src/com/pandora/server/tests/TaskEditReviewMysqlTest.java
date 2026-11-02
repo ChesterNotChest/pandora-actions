@@ -1,11 +1,13 @@
 package com.pandora.server.tests;
 
+import com.pandora.server.requests.AuditDetail;
 import com.pandora.server.requests.TagView;
 import com.pandora.server.requests.TagWrite;
 import com.pandora.server.requests.TaskReviewRequest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.schema.TargetType;
 import com.pandora.server.schema.TaskStatus;
+import com.pandora.server.services.AuditDetailsCodec;
 import com.pandora.server.services.PermissionEvaluator.UserFact;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
@@ -20,7 +22,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,7 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * 也无法证明「条件更新 + 同事务回滚」。
  *
  * <p>覆盖三条编辑路径：内容、关联人、标签。三者在本轮统一到同一份判定，
- * 任何一条漏掉都会留下绕过审核的旁路。
+ * 任何一条漏掉都会留下绕过审核的旁路；内容编辑另验审计详情记录的是重审后的
+ * 真实状态，而不是持久化上下文里尚未刷新的旧状态。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -45,6 +51,11 @@ class TaskEditReviewMysqlTest {
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
 
+    /** 以任务/标签标识而不是名称清理：内容编辑会改名，按前缀删会漏掉这些行。 */
+    private final Set<Long> taskIds = new HashSet<>();
+    private final Set<Long> tagIds = new HashSet<>();
+    private final Set<Long> userIds = new HashSet<>();
+
     private static LocalDateTime at(int hour) {
         return LocalDateTime.of(2026, 10, 5, hour, 0);
     }
@@ -52,19 +63,51 @@ class TaskEditReviewMysqlTest {
     @AfterEach
     void cleanup() {
         TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
-        jdbc.update("delete from tag_target where target_type = 'TASK' and target_id in "
-                + "(select id from task where name like ?)", PREFIX + "%");
-        jdbc.update("delete from task_user where task_id in "
-                + "(select id from task where name like ?)", PREFIX + "%");
-        jdbc.update("delete from task where name like ?", PREFIX + "%");
-        jdbc.update("delete from tag where content like ?", PREFIX + "%");
-        jdbc.update("delete from app_user where username like ?", "edit_review_%");
+        if (!taskIds.isEmpty()) {
+            Object[] ids = taskIds.toArray();
+            String in = placeholders(ids.length);
+            jdbc.update("delete from tag_target where target_type = 'TASK' and target_id in (" + in + ")", ids);
+            jdbc.update("delete from task_user where task_id in (" + in + ")", ids);
+            jdbc.update("delete from business_audit_log where target_type = 'TASK' and target_id in ("
+                    + in + ")", ids);
+            jdbc.update("delete from task where id in (" + in + ")", ids);
+        }
+        if (!tagIds.isEmpty()) {
+            Object[] ids = tagIds.toArray();
+            String in = placeholders(ids.length);
+            jdbc.update("delete from tag_target where tag_id in (" + in + ")", ids);
+            jdbc.update("delete from business_audit_log where target_type = 'TAG' and target_id in ("
+                    + in + ")", ids);
+            jdbc.update("delete from tag where tag_id in (" + in + ")", ids);
+        }
+        if (!userIds.isEmpty()) {
+            Object[] ids = userIds.toArray();
+            String in = placeholders(ids.length);
+            jdbc.update("delete from task_user where user_id in (" + in + ")", ids);
+            jdbc.update("delete from business_audit_log where actor_user_id in (" + in + ")", ids);
+            jdbc.update("delete from app_user where user_id in (" + in + ")", ids);
+        }
+        taskIds.clear();
+        tagIds.clear();
+        userIds.clear();
+    }
+
+    private static String placeholders(int count) {
+        return String.join(",", Collections.nCopies(count, "?"));
+    }
+
+    /** 内存职位事实与审计快照都会读到这里登记过的用户。 */
+    private UserFact fixtureUser(Role role) {
+        UserFact user = users.create(role);
+        userIds.add(user.id());
+        return user;
     }
 
     /** 员工创建任务并被上级接受，得到一个进行中的任务。 */
     private long approvedTaskOf(long creatorId, long reviewerId) {
         long id = tasks.create(creatorId, TaskFixture.createRequest(
                 PREFIX + UUID.randomUUID(), at(8), at(10), List.of())).task().id();
+        taskIds.add(id);
         tasks.review(reviewerId, id, TaskReviewRequest.ReviewDecision.ACCEPT);
         return id;
     }
@@ -72,6 +115,7 @@ class TaskEditReviewMysqlTest {
     /** 关联人需要真实 {@code app_user} 行：{@code task_user.user_id} 有外键。 */
     private long realEmployee() {
         long id = 8_200_000_000L + Math.floorMod(UUID.randomUUID().hashCode(), 1_000_000);
+        userIds.add(id);
         TestDatabaseFixtures.upsertUser(jdbc, id, "edit_review_" + UUID.randomUUID(),
                 "编辑重审员工", "员工");
         users.role(id, Role.EMPLOYEE);
@@ -81,8 +125,8 @@ class TaskEditReviewMysqlTest {
     @Test
     @DisplayName("真实 MySQL：员工编辑任务内容后回到待审核")
     void editingContentReopensReview() {
-        var employee = users.create(Role.EMPLOYEE);
-        var head = users.create(Role.DEPARTMENT_HEAD);
+        var employee = fixtureUser(Role.EMPLOYEE);
+        var head = fixtureUser(Role.DEPARTMENT_HEAD);
         long id = approvedTaskOf(employee.id(), head.id());
 
         var after = tasks.edit(employee.id(), id,
@@ -93,10 +137,31 @@ class TaskEditReviewMysqlTest {
     }
 
     @Test
+    @DisplayName("真实 MySQL：内容编辑的审计详情记录重审后的真实状态")
+    void contentEditAuditUsesReopenedStatus() {
+        var employee = fixtureUser(Role.EMPLOYEE);
+        var head = fixtureUser(Role.DEPARTMENT_HEAD);
+        long id = approvedTaskOf(employee.id(), head.id());
+
+        var after = tasks.edit(employee.id(), id,
+                TaskFixture.editRequest(PREFIX + "审计改名-" + UUID.randomUUID(), at(9), at(11)));
+
+        assertEquals(TaskStatus.PENDING_REVIEW, after.task().status());
+        String details = jdbc.queryForObject(
+                "select details from business_audit_log where action_code = 'TASK_UPDATE' "
+                        + "and target_id = ? order by id desc limit 1", String.class, id);
+        AuditDetail status = AuditDetailsCodec.decode(details).stream()
+                .filter(detail -> detail.key().equals("status"))
+                .findFirst().orElseThrow();
+        assertEquals("PENDING_REVIEW", status.value(),
+                "审计详情必须读取条件更新后的真实状态，而不是编辑前的进行中");
+    }
+
+    @Test
     @DisplayName("真实 MySQL：关联人集合变化后回到待审核，原样重放不改变状态")
     void editingAssigneesReopensReview() {
-        var employee = users.create(Role.EMPLOYEE);
-        var head = users.create(Role.DEPARTMENT_HEAD);
+        var employee = fixtureUser(Role.EMPLOYEE);
+        var head = fixtureUser(Role.DEPARTMENT_HEAD);
         long teammate = realEmployee();
         long id = approvedTaskOf(employee.id(), head.id());
 
@@ -114,12 +179,13 @@ class TaskEditReviewMysqlTest {
     @Test
     @DisplayName("真实 MySQL：任务标签变化后回到待审核")
     void editingTagsReopensReview() {
-        var employee = users.create(Role.EMPLOYEE);
-        var head = users.create(Role.DEPARTMENT_HEAD);
-        var founder = users.create(Role.FOUNDER);
+        var employee = fixtureUser(Role.EMPLOYEE);
+        var head = fixtureUser(Role.DEPARTMENT_HEAD);
+        var founder = fixtureUser(Role.FOUNDER);
         long id = approvedTaskOf(employee.id(), head.id());
         TagView tag = tags.create(new UserFact(founder.id(), Role.FOUNDER),
                 new TagWrite(PREFIX + "标签-" + UUID.randomUUID(), "#123456"));
+        tagIds.add(tag.tagId());
 
         tags.mark(new UserFact(employee.id(), Role.EMPLOYEE), TargetType.TASK,
                 id, tag.tagId(), true);

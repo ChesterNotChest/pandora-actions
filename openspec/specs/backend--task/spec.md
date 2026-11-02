@@ -8,7 +8,7 @@
 
 - 规格类型：单表。
 - 对应对象：任务。
-- 实现状态：后端已实现迁移脚本、实体与枚举、仓储、服务层、接口与测试；前端任务页面已接入共享接口。任务权限读 `role_permission` 表，操作者身份由共享会话认证经 `CurrentActorPort` 与 `UserFactsPort` 解析，组织事实读取真实用户、团队与用户—部门模块；凭据缺失或失效统一返回 401。集合读取使用从 0 起的共享 `PageResult`（items/page/size/total/last）。`backend--task-user` 已接入创建与详情，关联人变化只更新关系，不触发任务重新提交或改变任务状态；已关闭任务不允许关联人变更。
+- 实现状态：后端已实现迁移脚本、实体与枚举、仓储、服务层、接口与测试；前端任务页面已接入共享接口。任务权限读 `role_permission` 表，操作者身份由共享会话认证经 `CurrentActorPort` 与 `UserFactsPort` 解析，组织事实读取真实用户、团队与用户—部门模块；凭据缺失或失效统一返回 401。集合读取使用从 0 起的共享 `PageResult`（items/page/size/total/last）。`backend--task-user` 已接入创建与详情，关联人与标签变化按任务编辑重新判定审核；已关闭与待关闭任务不允许关联人变更。
 
 ## Requirements
 

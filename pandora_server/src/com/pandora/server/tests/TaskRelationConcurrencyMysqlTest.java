@@ -3,9 +3,11 @@ package com.pandora.server.tests;
 import com.pandora.server.adapters.UserLifecycleLockAdapter;
 import com.pandora.server.ports.UserLifecycleLockPort;
 import com.pandora.server.requests.TaskCreateRequest;
+import com.pandora.server.requests.TaskDetailResponse;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
+import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.ApiException;
 import com.pandora.server.services.ErrorCode;
 import com.pandora.server.services.TaskService;
@@ -266,6 +268,44 @@ class TaskRelationConcurrencyMysqlTest {
             assertEquals(0, disabledOf(taskId, employee),
                     "拒绝写入时 task_user 不得被改动");
             assertEquals("CLOSED", taskStatus(taskId));
+        } finally {
+            userLifecycleLock.release();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("真实 MySQL：关联人比较在任务锁内，等用户锁期间提交的变化仍会触发重审")
+    void assigneeReplayComparesCurrentSetInsideTaskLock() throws Exception {
+        seedUsers();
+        long taskId = createTask(employee, List.of(employee));
+        tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
+
+        userLifecycleLock.block(employee);
+        CountDownLatch atUserLock = userLifecycleLock.at();
+        CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        Future<TaskDetailResponse> replay = pool.submit(
+                () -> tasks.replaceAssignees(employee, taskId, List.of(employee)));
+        try {
+            assertTrue(atUserLock.await(20, TimeUnit.SECONDS),
+                    "关联替换应先读旧集合，再停在用户锁");
+            // 另一个编辑者已提交：关联人从员工改为团队长，任务仍为进行中。
+            // 替换事务若不把比较放到任务行锁内，就会拿等锁前的旧集合当作现状。
+            jdbc.update("update task_user set disabled = true, display_order = null "
+                    + "where task_id = ? and user_id = ? and disabled = false", taskId, employee);
+            jdbc.update("insert into task_user(task_id, user_id, display_order, disabled) "
+                    + "values (?, ?, null, false) "
+                    + "on duplicate key update disabled = false, display_order = null",
+                    taskId, teamLead);
+            releaseUserLock.countDown();
+
+            TaskDetailResponse result = replay.get(20, TimeUnit.SECONDS);
+            assertEquals(TaskStatus.PENDING_REVIEW, result.status(),
+                    "实际集合已从团队长改回员工，锁内比较必须识别为编辑并重审");
+            assertEquals(List.of(employee), result.assigneeIds());
+            assertEquals("PENDING_REVIEW", taskStatus(taskId));
         } finally {
             userLifecycleLock.release();
             pool.shutdownNow();
