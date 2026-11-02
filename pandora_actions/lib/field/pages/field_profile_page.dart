@@ -88,6 +88,10 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
   late final AvatarPicker _avatarPicker;
   late ProfileSection _section;
   bool? _lastVisible;
+  bool _isSelectingAvatar = false;
+  Object? _avatarSession;
+  Object? Function() _readAvatarSession = () => null;
+  int _avatarSessionGeneration = 0;
 
   /// 当前页面是否在可见范围（同时喂给控制器与页面框架）。
   bool _visible = true;
@@ -124,6 +128,14 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
       context,
     );
     _runtimeSession = dependencies.profileSession;
+    final sessionController = dependencies.sessionController;
+    _readAvatarSession = sessionController == null
+        ? () => _avatarSession
+        : () => sessionController.state.session;
+    if (!identical(_avatarSession, dependencies.session)) {
+      _avatarSession = dependencies.session;
+      _avatarSessionGeneration++;
+    }
 
     final bool visible = FieldPageVisibilityScope.isPageVisible(context);
     _visible = visible;
@@ -196,19 +208,46 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
 
   /// 点现有头像：选图后立即上传，失败保留旧头像并可重试。
   Future<void> _pickAvatar() async {
-    if (_controller.isUploadingAvatar) return;
+    if (_isSelectingAvatar ||
+        _controller.isUploadingAvatar ||
+        _controller.isSignedOut) {
+      return;
+    }
+    final int generation = _avatarSessionGeneration;
+    final Object? session = _readAvatarSession();
+    setState(() => _isSelectingAvatar = true);
     try {
       final PickedAvatar? picked = await _avatarPicker.pick();
-      if (picked == null || !mounted) return;
+      if (picked == null || !_isCurrentAvatarSelection(generation, session)) {
+        return;
+      }
+      setState(() => _isSelectingAvatar = false);
       final bool uploaded = await _controller.uploadAvatar(picked.bytes);
-      if (!uploaded || !mounted) return;
+      if (!mounted ||
+          !uploaded ||
+          !_isCurrentAvatarSelection(generation, session)) {
+        return;
+      }
       ScaffoldMessenger.maybeOf(context)
           ?.showSnackBar(const SnackBar(content: Text('头像已更新')));
     } catch (error) {
-      if (!mounted) return;
-      _controller.reportAvatarSelectionError(error);
+      if (!_isCurrentAvatarSelection(generation, session)) return;
+      _controller.reportAvatarSelectionError(
+        ProfileFailure(
+          ProfileFailureKind.unknown,
+          message: describeAvatarPickerError(error),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSelectingAvatar = false);
     }
   }
+
+  bool _isCurrentAvatarSelection(int generation, Object? session) =>
+      mounted &&
+      generation == _avatarSessionGeneration &&
+      identical(session, _readAvatarSession()) &&
+      !_controller.isSignedOut;
 
   /// 点「退出登录」：先确认，确认前不动任何凭据或个人数据缓存。
   Future<void> _requestLogout() async {
@@ -278,6 +317,7 @@ class _FieldProfilePageState extends State<FieldProfilePage> {
                     onOpenPassword: () => _openSection(ProfileSection.password),
                     onAvatarTap: _pickAvatar,
                     onRetryAvatar: _pickAvatar,
+                    isSelectingAvatar: _isSelectingAvatar,
                     onLogoutPressed: () {
                       _requestLogout();
                     },

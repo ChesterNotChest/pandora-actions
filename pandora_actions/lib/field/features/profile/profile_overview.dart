@@ -23,6 +23,7 @@ class ProfileOverviewSection extends StatelessWidget {
     required this.onOpenPassword,
     required this.onAvatarTap,
     required this.onRetryAvatar,
+    this.isSelectingAvatar = false,
     required this.onLogoutPressed,
     required this.onRetryLogout,
     required this.onRetryData,
@@ -38,6 +39,7 @@ class ProfileOverviewSection extends StatelessWidget {
 
   /// 上传失败后的重试入口（重新打开选图）。
   final VoidCallback onRetryAvatar;
+  final bool isSelectingAvatar;
   final VoidCallback onLogoutPressed;
   final VoidCallback onRetryLogout;
 
@@ -51,6 +53,7 @@ class ProfileOverviewSection extends StatelessWidget {
     'profile-entry-password',
   );
   static const Key avatarKey = ValueKey<String>('profile-avatar');
+  static const Key avatarButtonKey = ValueKey<String>('profile-avatar-change');
   static const Key avatarErrorKey = ValueKey<String>('profile-avatar-error');
   static const Key avatarRetryKey = ValueKey<String>('profile-avatar-retry');
   static const Key identityRegionKey = ValueKey<String>(
@@ -199,8 +202,11 @@ class ProfileOverviewSection extends StatelessWidget {
                   userId: user?.id ?? '',
                   name: user?.name ?? '',
                   radius: 28,
-                  onTap: controller.isUploadingAvatar ? null : onAvatarTap,
-                  isUploading: controller.isUploadingAvatar,
+                  onTap: controller.isUploadingAvatar || isSelectingAvatar
+                      ? null
+                      : onAvatarTap,
+                  isUploading:
+                      controller.isUploadingAvatar || isSelectingAvatar,
                   previewBytes: controller.avatarPreview,
                   refreshToken: controller.avatarRevision,
                   fallbackTextKey: const ValueKey<String>(
@@ -230,6 +236,27 @@ class ProfileOverviewSection extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: AppSpace.sm),
+            PaperButton(
+              key: avatarButtonKey,
+              label: '修改头像',
+              expand: true,
+              variant: PaperButtonVariant.secondary,
+              onPressed: controller.isUploadingAvatar || isSelectingAvatar
+                  ? null
+                  : onAvatarTap,
+              semanticHint: '从系统相册选择图片作为头像',
+            ),
+            if (isSelectingAvatar || controller.isUploadingAvatar) ...<Widget>[
+              const SizedBox(height: AppSpace.xs),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  isSelectingAvatar ? '正在打开相册' : '正在上传头像',
+                  style: text.dense,
+                ),
+              ),
+            ],
             if (controller.avatarError != null) ...<Widget>[
               const SizedBox(height: AppSpace.sm),
               ProfileNotice(
@@ -240,7 +267,9 @@ class ProfileOverviewSection extends StatelessWidget {
                 isError: true,
                 actionLabel: '重新选择',
                 actionKey: avatarRetryKey,
-                onAction: controller.isUploadingAvatar ? null : onRetryAvatar,
+                onAction: controller.isUploadingAvatar || isSelectingAvatar
+                    ? null
+                    : onRetryAvatar,
               ),
             ],
             const SizedBox(height: AppSpace.sm),
