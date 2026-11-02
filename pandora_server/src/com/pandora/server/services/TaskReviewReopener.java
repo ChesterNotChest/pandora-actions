@@ -1,7 +1,7 @@
 package com.pandora.server.services;
 
 import com.pandora.server.repositories.TaskRepository;
-import com.pandora.server.schema.Task;
+import com.pandora.server.requests.TaskAccessSnapshot;
 import com.pandora.server.schema.TaskStatus;
 import org.springframework.stereotype.Component;
 
@@ -44,17 +44,23 @@ public class TaskReviewReopener {
      * <p>调用方必须已在自己的写事务里完成内容／关联／标签写入；本方法只做状态判定，
      * 不改动其它列，也不写完成时间。
      *
+     * <p><b>读取用加锁投影</b>：MySQL 默认 REPEATABLE READ，调用方在锁前做过的普通
+     * 读取已经建立事务快照；此时再用普通读取任务，可能仍看到等锁前的旧状态。
+     * 例如关联人替换在等锁期间任务被审核通过（待审核 → 进行中），普通读仍返回待审核，
+     * 重判会误以为无需重审而直接跳过。加锁读是当前读，绕过旧快照；投影也避免复用
+     * 持久化上下文中的旧实体。
+     *
      * @param taskId 被编辑的任务
      * @throws ApiException 任务不存在（{@code TASK_NOT_FOUND}）或状态已被并发改变
      *                      （{@code STATE_CONFLICT}）
      */
     public void afterEdit(long taskId) {
-        Task task = repository.findByIdAndDisabledFalse(taskId)
+        TaskAccessSnapshot task = repository.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
-        if (task.getStatus() != TaskStatus.IN_PROGRESS) {
+        if (task.status() != TaskStatus.IN_PROGRESS) {
             return;
         }
-        if (!reviewPolicy.requiresReview(actorFacts, task.getCreatorId())) {
+        if (!reviewPolicy.requiresReview(actorFacts, task.creatorId())) {
             return;
         }
         int updated = repository.updateStatusIfCurrent(

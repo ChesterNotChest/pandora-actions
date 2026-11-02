@@ -564,8 +564,8 @@ class TaskServiceTest {
 
         fixture.service.edit(员工, taskId, editRequest("并发改名", at(1), at(5)));
 
-        assertEquals(1, fixture.repository.lockedReads,
-                "编辑必须走 SELECT ... FOR UPDATE，而不是普通读取");
+        assertEquals(2, fixture.repository.lockedReads,
+                "内容编辑与随后的重审判定都必须走 SELECT ... FOR UPDATE，而不是普通读取");
     }
 
     @Test

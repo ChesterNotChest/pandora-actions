@@ -36,6 +36,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -43,6 +44,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -51,6 +53,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>锁序约定：用户行（按标识升序）→ 任务行 → {@code task_user}。离职与职位变更
  * 也先取用户行再清 {@code task_user}，因此不允许关联替换先锁任务再锁用户。测试用
  * 两个独立事务与闩锁同时发起，验证不出现死锁且不留下已离职用户的有效关系。
+ *
+ * <p>另覆盖 REPEATABLE READ 下锁前普通读快照与锁后当前读的差异：审核状态、
+ * 关联人集合都必须以锁内读取为准；锁后新出现的未加生命周期锁用户则以状态冲突拒绝。
  */
 @SpringBootTest(properties = {
         "spring.config.import=",
@@ -275,11 +280,76 @@ class TaskRelationConcurrencyMysqlTest {
     }
 
     @Test
-    @DisplayName("真实 MySQL：关联人比较在任务锁内，等用户锁期间提交的变化仍会触发重审")
-    void assigneeReplayComparesCurrentSetInsideTaskLock() throws Exception {
+    @DisplayName("真实 MySQL：等锁期间审核通过后，重审判定读取锁内真实状态")
+    void assigneeEditAfterConcurrentApprovalReadsCurrentStatus() throws Exception {
         seedUsers();
         long taskId = createTask(employee, List.of(employee));
-        tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
+
+        userLifecycleLock.block(employee);
+        CountDownLatch atUserLock = userLifecycleLock.at();
+        CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        Future<TaskDetailResponse> replacement = pool.submit(
+                () -> tasks.replaceAssignees(employee, taskId, List.of(teamLead)));
+        try {
+            assertTrue(atUserLock.await(20, TimeUnit.SECONDS),
+                    "关联替换应先读状态与旧集合，再停在用户锁");
+            // 任务最初是待审核；等用户锁期间审核通过，真实状态变成进行中。
+            tasks.review(admin, taskId, ReviewDecision.ACCEPT);
+            releaseUserLock.countDown();
+
+            TaskDetailResponse result = replacement.get(20, TimeUnit.SECONDS);
+            assertEquals(TaskStatus.PENDING_REVIEW, result.status(),
+                    "锁后读到进行中且关联人真实变化，必须重新审核，不能沿用锁前待审核快照");
+            assertEquals(List.of(teamLead), result.assigneeIds());
+            assertEquals("PENDING_REVIEW", taskStatus(taskId));
+        } finally {
+            userLifecycleLock.release();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("真实 MySQL：关联人比较读取锁内当前集合，不被锁前快照掩盖")
+    void assigneeReplayComparesCurrentSetInsideTaskLock() throws Exception {
+        seedUsers();
+        long taskId = createTask(employee, List.of(employee, teamLead));
+        tasks.review(admin, taskId, ReviewDecision.ACCEPT);
+
+        userLifecycleLock.block(employee);
+        CountDownLatch atUserLock = userLifecycleLock.at();
+        CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        Future<TaskDetailResponse> replay = pool.submit(
+                () -> tasks.replaceAssignees(employee, taskId, List.of(employee, teamLead)));
+        try {
+            assertTrue(atUserLock.await(20, TimeUnit.SECONDS),
+                    "关联替换应先读旧集合，再停在用户锁");
+            // 两名用户都在锁前 affected 集合里，生命周期锁已覆盖；只改变有效集合。
+            // 替换事务若按锁前快照比较，会误以为这次重放没有变化。
+            jdbc.update("update task_user set disabled = true, display_order = null "
+                    + "where task_id = ? and user_id = ? and disabled = false", taskId, teamLead);
+            releaseUserLock.countDown();
+
+            TaskDetailResponse result = replay.get(20, TimeUnit.SECONDS);
+            assertEquals(TaskStatus.PENDING_REVIEW, result.status(),
+                    "实际集合被等锁期间的事务改变，锁内比较必须识别为编辑并重审");
+            assertEquals(List.of(employee, teamLead), result.assigneeIds());
+            assertEquals("PENDING_REVIEW", taskStatus(taskId));
+        } finally {
+            userLifecycleLock.release();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("真实 MySQL：锁后出现未加生命周期锁的新关联人时拒绝写入")
+    void newActiveAssigneeAfterPreLockReadIsRejected() throws Exception {
+        seedUsers();
+        long taskId = createTask(employee, List.of(employee));
+        tasks.review(admin, taskId, ReviewDecision.ACCEPT);
 
         userLifecycleLock.block(employee);
         CountDownLatch atUserLock = userLifecycleLock.at();
@@ -290,9 +360,8 @@ class TaskRelationConcurrencyMysqlTest {
                 () -> tasks.replaceAssignees(employee, taskId, List.of(employee)));
         try {
             assertTrue(atUserLock.await(20, TimeUnit.SECONDS),
-                    "关联替换应先读旧集合，再停在用户锁");
-            // 另一个编辑者已提交：关联人从员工改为团队长，任务仍为进行中。
-            // 替换事务若不把比较放到任务行锁内，就会拿等锁前的旧集合当作现状。
+                    "关联替换应先读旧集合并锁定用户，再停在用户锁");
+            // teamLead 不在锁前 affectedUserIds 里，生命周期锁没有覆盖；另一事务把它加了进来。
             jdbc.update("update task_user set disabled = true, display_order = null "
                     + "where task_id = ? and user_id = ? and disabled = false", taskId, employee);
             jdbc.update("insert into task_user(task_id, user_id, display_order, disabled) "
@@ -301,11 +370,15 @@ class TaskRelationConcurrencyMysqlTest {
                     taskId, teamLead);
             releaseUserLock.countDown();
 
-            TaskDetailResponse result = replay.get(20, TimeUnit.SECONDS);
-            assertEquals(TaskStatus.PENDING_REVIEW, result.status(),
-                    "实际集合已从团队长改回员工，锁内比较必须识别为编辑并重审");
-            assertEquals(List.of(employee), result.assigneeIds());
-            assertEquals("PENDING_REVIEW", taskStatus(taskId));
+            ExecutionException failure = assertThrows(ExecutionException.class,
+                    () -> replay.get(20, TimeUnit.SECONDS));
+            assertInstanceOf(ApiException.class, failure.getCause());
+            assertEquals(ErrorCode.STATE_CONFLICT, ((ApiException) failure.getCause()).getCode(),
+                    "锁后新出现且未加锁的关联人必须整次拒绝，而不是绕过生命周期锁写入");
+            assertEquals("IN_PROGRESS", taskStatus(taskId));
+            assertNoActiveAssignee(taskId, employee);
+            assertEquals(1, activeAssigneeCount(taskId, teamLead),
+                    "拒绝写入时并发编辑者提交的关联保持不变");
         } finally {
             userLifecycleLock.release();
             pool.shutdownNow();
@@ -348,6 +421,12 @@ class TaskRelationConcurrencyMysqlTest {
                 "select disabled from task_user where task_id = ? and user_id = ?",
                 Integer.class, taskId, userId);
         return disabled == null ? -1 : disabled;
+    }
+
+    private int activeAssigneeCount(long taskId, long userId) {
+        return jdbc.queryForObject(
+                "select count(*) from task_user where task_id = ? and user_id = ? and disabled = false",
+                Integer.class, taskId, userId);
     }
 
     private void assertNoActiveAssignee(long taskId, long userId) {
