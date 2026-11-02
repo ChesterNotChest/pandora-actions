@@ -16,6 +16,7 @@ Map<String, Object?> taskJson({
   List<int> assignees = const <int>[8],
   String startTime = '2026-10-01T01:00:00.000Z',
   String endTime = '2026-10-08T10:00:00.000Z',
+  bool? reviewEligible,
 }) => <String, Object?>{
   'id': id,
   'name': '待审核任务',
@@ -28,6 +29,7 @@ Map<String, Object?> taskJson({
   'completedTime': status == 'CLOSED' ? '2026-10-09T02:00:00.000Z' : null,
   'createdTime': '2026-09-30T02:00:00.000Z',
   'assigneeIds': assignees,
+  'reviewEligible': ?reviewEligible,
 };
 
 Map<String, Object?> userJson(int id, String name, String position) =>
@@ -45,11 +47,152 @@ Map<String, Object?> userJson(int id, String name, String position) =>
     };
 
 void main() {
+  test('审核资格只消费服务端投影且不扫描组织目录', () async {
+    for (final eligible in [true, false]) {
+      final harness = FieldApiTestHarness((request) async {
+        switch (request.url.path) {
+          case '/api/tasks/55':
+            return jsonResponse(
+              taskJson(assignees: [], reviewEligible: eligible),
+            );
+          case '/api/users/7':
+            return jsonResponse(userJson(7, '创建者', '员工'));
+          default:
+            fail('unexpected request: ${request.url}');
+        }
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final view = await TaskDetailApiRepository(api).loadTask('55');
+
+      expect(
+        view.viewerRole,
+        eligible ? TaskViewerRole.strictSuperior : TaskViewerRole.other,
+      );
+      if (eligible) {
+        expect(
+          view.availableActions,
+          containsAll(<TaskDetailAction>{
+            TaskDetailAction.accept,
+            TaskDetailAction.reject,
+          }),
+        );
+      } else {
+        expect(view.availableActions, isEmpty);
+      }
+      expect(
+        harness.requests.where((r) => r.url.path == '/api/users'),
+        isEmpty,
+        reason: '任务详情不得扫描人员目录',
+      );
+      for (final path in <String>[
+        '/api/departments',
+        '/api/teams',
+        '/api/user-departments',
+      ]) {
+        expect(
+          harness.requests.where((r) => r.url.path == path),
+          isEmpty,
+          reason: '任务详情不得扫描 $path',
+        );
+      }
+      expect(
+        harness.requests.where(
+          (r) =>
+              r.url.path.startsWith('/api/teams/') &&
+              r.url.path.endsWith('/members'),
+        ),
+        isEmpty,
+        reason: '任务详情不得扫描团队成员',
+      );
+    }
+  });
+
+  test('审核投影为 false 或缺失时详情可读且无审核动作', () async {
+    Map<String, Object?> response = taskJson(
+      assignees: [],
+      reviewEligible: false,
+    );
+    final harness = FieldApiTestHarness((request) async {
+      switch (request.url.path) {
+        case '/api/tasks/55':
+          return jsonResponse(response);
+        case '/api/users/7':
+          return jsonResponse(userJson(7, '创建者', '员工'));
+        default:
+          fail('unexpected request: ${request.url}');
+      }
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskDetailApiRepository(api);
+
+    final withoutEligibility = await repo.loadTask('55');
+    expect(withoutEligibility.name, '待审核任务');
+    expect(withoutEligibility.status.label, '待审核');
+    expect(withoutEligibility.detail, '任务详情');
+    expect(withoutEligibility.viewerRole, TaskViewerRole.other);
+    expect(withoutEligibility.availableActions, isEmpty);
+
+    response = taskJson(assignees: []);
+    final missing = await repo.loadTask('55');
+    expect(missing.name, '待审核任务');
+    expect(missing.status.label, '待审核');
+    expect(missing.detail, '任务详情');
+    expect(missing.viewerRole, TaskViewerRole.other);
+    expect(missing.availableActions, isEmpty);
+  });
+
+  test('本人和不可审核状态不显示审核动作', () async {
+    late Map<String, Object?> response;
+    final harness = FieldApiTestHarness((request) async {
+      switch (request.url.path) {
+        case '/api/tasks/55':
+          return jsonResponse(response);
+        case '/api/users/7':
+          return jsonResponse(userJson(7, '创建者', '员工'));
+        case '/api/users/42':
+          return jsonResponse(userJson(42, '本人', '部门老总'));
+        default:
+          fail('unexpected request: ${request.url}');
+      }
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = TaskDetailApiRepository(api);
+
+    response = taskJson(creatorId: 42, assignees: [], reviewEligible: true);
+    final self = await repo.loadTask('55');
+    expect(self.viewerRole, TaskViewerRole.creator);
+    expect(self.availableActions, <TaskDetailAction>{TaskDetailAction.edit});
+
+    for (final status in ['IN_PROGRESS', 'REJECTED', 'CLOSED']) {
+      response = taskJson(status: status, assignees: [], reviewEligible: true);
+      final view = await repo.loadTask('55');
+      expect(
+        view.availableActions,
+        isNot(contains(TaskDetailAction.accept)),
+        reason: '$status 不可审核',
+      );
+      expect(
+        view.availableActions,
+        isNot(contains(TaskDetailAction.reject)),
+        reason: '$status 不可审核',
+      );
+    }
+  });
+
   for (final accept in [true, false]) {
     test('关闭申请通过生成 DTO 解码并审核：$accept', () async {
       final harness = FieldApiTestHarness((request) async {
         if (request.url.path == '/api/tasks/55') {
-          return jsonResponse(taskJson(status: 'TO_BE_CLOSED', assignees: []));
+          return jsonResponse(
+            taskJson(
+              status: 'TO_BE_CLOSED',
+              assignees: [],
+              reviewEligible: true,
+            ),
+          );
         }
         if (request.url.path == '/api/tasks/55/review') {
           expect(
@@ -63,10 +206,7 @@ void main() {
         if (request.url.path == '/api/users/7') {
           return jsonResponse(userJson(7, '创建者', '员工'));
         }
-        if (request.url.path == '/api/users/42') {
-          return jsonResponse(userJson(42, '上级', '部门老总'));
-        }
-        return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+        fail('unexpected request: ${request.url}');
       });
       final api = await harness.build();
       addTearDown(harness.dispose);
@@ -91,40 +231,13 @@ void main() {
       http.Request request,
     ) async {
       if (request.url.path == '/api/tasks/55' && request.method == 'GET') {
-        return jsonResponse(taskJson());
+        return jsonResponse(taskJson(reviewEligible: true));
       }
       if (request.url.path == '/api/users/7') {
         return jsonResponse(userJson(7, '创建者', '员工'));
       }
       if (request.url.path == '/api/users/8') {
         return jsonResponse(userJson(8, '关联人', '员工'));
-      }
-      if (request.url.path == '/api/users/42') {
-        return jsonResponse(userJson(42, '本人', '部门老总'));
-      }
-      if (request.url.path == '/api/users') {
-        return jsonResponse(<String, Object?>{
-          'items': <Object?>[
-            <String, Object?>{
-              'userId': 7,
-              'username': 'u7',
-              'realName': '创建者',
-              'position': '员工',
-              'status': 'ENABLED',
-            },
-            <String, Object?>{
-              'userId': 42,
-              'username': 'me',
-              'realName': '本人',
-              'position': '部门老总',
-              'status': 'ENABLED',
-            },
-          ],
-          'page': 0,
-          'size': 100,
-          'total': 2,
-          'last': true,
-        });
       }
       if (request.url.path == '/api/tasks/55/review') {
         expect(request.method, 'POST');
@@ -135,7 +248,7 @@ void main() {
           taskJson(status: 'IN_PROGRESS', assignees: <int>[8]),
         );
       }
-      return errorResponse(404, code: 'NOT_FOUND', message: 'unexpected');
+      fail('unexpected request: ${request.url}');
     });
     final api = await harness.build();
     addTearDown(harness.dispose);
@@ -624,6 +737,19 @@ void main() {
           'notice': null,
         });
       }
+      if (request.url.path == '/api/departments') {
+        return jsonResponse({
+          'items': [
+            {'deptId': 1, 'leaderId': 42},
+          ],
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/user-departments') {
+        return jsonResponse([
+          {'deptId': 1, 'userId': 7},
+        ]);
+      }
       if (request.url.path == '/api/users/42') {
         return jsonResponse(userJson(42, '本人', '部门老总'));
       }
@@ -854,6 +980,19 @@ void main() {
         return jsonResponse(
           taskJson(creatorId: 42, status: 'IN_PROGRESS', assignees: <int>[9]),
         );
+      }
+      if (request.url.path == '/api/departments') {
+        return jsonResponse({
+          'items': [
+            {'deptId': 1, 'leaderId': 42},
+          ],
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/user-departments') {
+        return jsonResponse([
+          {'deptId': 1, 'userId': 7},
+        ]);
       }
       if (request.url.path == '/api/users/42') {
         return jsonResponse(userJson(42, '本人', '部门老总'));

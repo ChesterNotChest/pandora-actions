@@ -19,4 +19,16 @@ public interface UserFactsPort {
     }
 
     Set<Long> idsWithRoles(Set<Role> roles);
+
+    /** 当前有效下级；组织范围缺失时不按职位猜测放行。 */
+    default Set<Long> subordinateIds(long actorId) {
+        return find(actorId).map(actor -> switch (actor.role()) {
+            case ADMIN, FOUNDER -> idsWithRoles(Set.of(Role.DEPARTMENT_HEAD, Role.TEAM_LEAD, Role.EMPLOYEE));
+            case DEPARTMENT_HEAD, TEAM_LEAD, EMPLOYEE -> Set.<Long>of();
+        }).orElse(Set.of());
+    }
+
+    default boolean isSubordinate(long actorId, long targetId) {
+        return actorId != targetId && subordinateIds(actorId).contains(targetId);
+    }
 }

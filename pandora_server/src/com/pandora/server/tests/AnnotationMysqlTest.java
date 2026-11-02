@@ -241,6 +241,7 @@ class AnnotationMysqlTest {
         var owner = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);
         var leader = users.create(Role.TEAM_LEAD);
+        users.subordinate(leader.id(), owner.id());
         long journal = journal(owner);
         var tag = tag(founder, "只读权限");
         assertTrue(tags.selected(founder, TargetType.JOURNAL, journal).isEmpty());

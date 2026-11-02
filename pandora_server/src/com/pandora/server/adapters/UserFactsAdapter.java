@@ -103,4 +103,39 @@ public class UserFactsAdapter implements UserFactsPort {
     private static UserFact fact(User user) {
         return new UserFact(user.getId(), user.getPosition().role());
     }
+
+    @Override
+    public Set<Long> subordinateIds(long actorId) {
+        Optional<UserFact> actor = findFresh(actorId);
+        if (actor.isEmpty()) return Set.of();
+        if (actor.get().role() == Role.ADMIN || actor.get().role() == Role.FOUNDER) {
+            return idsWithRoles(Set.of(Role.DEPARTMENT_HEAD, Role.TEAM_LEAD, Role.EMPLOYEE));
+        }
+        if (entityManager == null) return Set.of();
+        // 标量查询不保留负责人/归属缓存；两个范围均只包含当前有效组织、关系与在职人员。
+        String query;
+        List<Position> positions;
+        switch (actor.get().role()) {
+            case TEAM_LEAD -> {
+                query = "select distinct u.id from User u, UserTeam r, Team t, Department d "
+                        + "where r.userId = u.id and r.teamId = t.teamId and t.deptId = d.deptId "
+                        + "and r.disabled = false and t.status = :active and d.status = :active "
+                        + "and t.leaderId = :actor and u.status = :enabled and u.position in :positions";
+                positions = List.of(Position.STAFF);
+            }
+            case DEPARTMENT_HEAD -> {
+                query = "select distinct u.id from User u, UserDepartment r, Department d "
+                        + "where r.userId = u.id and r.deptId = d.deptId "
+                        + "and r.status = :active and d.status = :active and d.leaderId = :actor "
+                        + "and u.status = :enabled and u.position in :positions";
+                positions = List.of(Position.TEAM_LEAD, Position.STAFF);
+            }
+            default -> { return Set.of(); }
+        }
+        return Set.copyOf(entityManager.createQuery(query, Long.class)
+                .setParameter("actor", actorId)
+                .setParameter("active", com.pandora.server.schema.RecordStatus.ENABLED)
+                .setParameter("enabled", AccountStatus.ENABLED)
+                .setParameter("positions", positions).getResultList());
+    }
 }

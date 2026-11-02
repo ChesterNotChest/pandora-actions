@@ -126,6 +126,9 @@ class TaskEditReviewMysqlTest {
         long id = tasks.create(creatorId, TaskFixture.createRequest(
                 PREFIX + UUID.randomUUID(), at(8), at(10), List.of())).task().id();
         taskIds.add(id);
+        // #53 审核资格要求职位严格更高且创建者在审核者的有效组织范围内。
+        // 测试身份替身没有组织表，必须显式登记这条合法的下级事实。
+        users.subordinate(reviewerId, creatorId);
         tasks.review(reviewerId, id, TaskReviewRequest.ReviewDecision.ACCEPT);
         return id;
     }

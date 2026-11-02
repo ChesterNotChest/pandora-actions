@@ -20,8 +20,7 @@ public class JournalAccess {
                 PermissionEvaluator.ResourceFacts.ownedBy(owner));
     }
     public boolean can(UserFact actor, UserFact owner, PermissionOperation operation) {
-        return PermissionEvaluator.allows(actor,
-                permissions.criterion(actor.role(), operation, PermissionResource.jrnl),
+        return permissions.can(actor, operation, PermissionResource.jrnl,
                 PermissionEvaluator.ResourceFacts.ownedBy(owner));
     }
     /**
@@ -46,11 +45,7 @@ public class JournalAccess {
     public JournalRepository.Scope scope(UserFact actor) {
         PermissionCriterion criterion = permissions.criterion(actor.role(), PermissionOperation.view, PermissionResource.jrnl);
         if (criterion == PermissionCriterion.stp) throw BusinessException.forbidden();
-        Set<Role> lower = EnumSet.noneOf(Role.class);
-        if (criterion == PermissionCriterion.hie) for (Role role : Role.values()) {
-            if (PermissionEvaluator.strictlyHigher(actor.role(), role)) lower.add(role);
-        }
-        Set<Long> visible = lower.isEmpty() ? Set.of() : users.idsWithRoles(lower);
+        Set<Long> visible = criterion == PermissionCriterion.hie ? users.subordinateIds(actor.id()) : Set.of();
         return new JournalRepository.Scope(actor.id(), criterion == PermissionCriterion.mng, visible);
     }
 }

@@ -835,7 +835,25 @@ public class TaskService {
                 task.getCreatedTime(),
                 taskUserService.listAssigneeIds(task.getId()),
                 java.util.List.of(),
-                task.isAllDay()));
+                task.isAllDay(),
+                reviewEligible(task, viewerId)));
+    }
+
+    /**
+     * 审核入口投影：只对待审核/待关闭、非本人且当前组织范围内合格的查看者返回 true。
+     *
+     * <p>它只收窄界面动作，不是审核授权；审核写入仍由 {@link TaskPermission#canReview}
+     * 在写事务中重新判定。本人和不可审核状态短路，避免无意义的组织查询。
+     */
+    private boolean reviewEligible(Task task, long viewerId) {
+        TaskStatus status = task.getStatus();
+        if (status != TaskStatus.PENDING_REVIEW && status != TaskStatus.TO_BE_CLOSED) {
+            return false;
+        }
+        if (task.getCreatorId() == viewerId) {
+            return false;
+        }
+        return permission.canReview(viewerId, task.getCreatorId());
     }
 
     /** 摘要装配：全天任务先按业务日归整时刻，再交给共享工厂。 */

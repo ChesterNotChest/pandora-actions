@@ -1,6 +1,7 @@
 import 'package:chopper/chopper.dart';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 import 'people_lookup_repository.dart';
 
@@ -14,9 +15,14 @@ typedef PeopleLookupInvoke = Future<dynamic> Function(
 
 /// 只使用现有生成客户端，不依赖员工端或管理端 feature。
 class PeopleLookupApiRepository implements PeopleLookupRepository {
-  PeopleLookupApiRepository(this._invoke, {required this.currentUserId});
+  PeopleLookupApiRepository(
+    this._invoke, {
+    required this.currentUserId,
+    BusinessTime? time,
+  }) : time = time ?? BusinessTime.defaults;
   final PeopleLookupInvoke _invoke;
   final String? Function() currentUserId;
+  final BusinessTime time;
   String? _owner;
   Future<List<Map<String, dynamic>>>? _departmentsCache;
   Future<List<Map<String, dynamic>>>? _teamsCache;
@@ -118,7 +124,66 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
       }
       unique[person.id] = PeopleLookupRow.person(person);
     }
-    return List.unmodifiable(unique.values);
+    // 每次进入人员层或刷新均复核，不缓存授权结果。最多两个候选并发，
+    // 每人两种资源各读一条；不以职位/目录可见性猜测业务权限。
+    final candidates = unique.values.toList();
+    final checked = <PeopleLookupRow>[];
+    for (var start = 0; start < candidates.length; start += 2) {
+      final end = start + 2 < candidates.length ? start + 2 : candidates.length;
+      checked.addAll(
+        await Future.wait([
+          for (final row in candidates.sublist(start, end))
+            _withBusinessAccess(row),
+        ]),
+      );
+    }
+    return List.unmodifiable(checked);
+  }
+
+  Future<PeopleLookupRow> _withBusinessAccess(PeopleLookupRow row) async {
+    final person = row.person!;
+    final id = int.parse(person.id);
+    // 后端按创建人和日期区间分页；空日期是 400，不是“无权限”。
+    final today = time.dateToApi(time.today());
+    Future<bool> allowed(PeopleLookupRequest request) async {
+      try {
+        await _invoke(request);
+        return true;
+      } on AppFailure catch (failure) {
+        if (failure.kind == FailureKind.forbidden) return false;
+        rethrow;
+      }
+    }
+
+    final access = await Future.wait([
+      allowed(
+        (client, auth) => client.apiTasksGet(
+          authorization: auth,
+          associatedUserId: id,
+          page: 0,
+          size: 1,
+        ),
+      ),
+      allowed(
+        (client, auth) => client.apiJournalsGet(
+          authorization: auth,
+          creatorId: id,
+          start: today,
+          end: today,
+          page: 0,
+          size: 1,
+        ),
+      ),
+    ]);
+    return PeopleLookupRow.person(
+      LookupPerson(
+        id: person.id,
+        name: person.name,
+        username: person.username,
+        position: person.position,
+        canViewBusiness: access.every((value) => value),
+      ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> _departments() => _departmentsCache ??=

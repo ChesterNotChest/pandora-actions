@@ -201,6 +201,6 @@ public class RelationLifecycleService {
                 ? null
                 : actorFacts.findUserFact(team.getLeaderId()).orElse(null);
         return PermissionEvaluator.allows(
-                user, criterion, new ResourceFacts(leader, List.of()));
+                user, criterion, new ResourceFacts(leader, List.of()), actorFacts::isStrictlyHigher);
     }
 }

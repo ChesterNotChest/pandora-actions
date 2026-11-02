@@ -23,4 +23,3 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
-

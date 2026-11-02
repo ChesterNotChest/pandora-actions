@@ -43,7 +43,7 @@ enum TaskViewerRole {
   /// 查看者就是任务创建者。
   creator,
 
-  /// 查看者职位**严格高于**创建者（同级、下级都不算）。
+  /// 服务端 `reviewEligible` 投影为 true；只用于审核动作入口，不是授权。
   strictSuperior,
 
   /// 其他（含同级、下级、无关人员）。

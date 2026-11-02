@@ -1358,4 +1358,21 @@ void main() {
       );
     });
   });
+
+  testWidgets('投影不可审核时仍展示详情且不显示无权限提示', (WidgetTester tester) async {
+    final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
+      view: buildView(
+        status: TaskStatus.pendingReview,
+        viewerRole: TaskViewerRole.other,
+      ),
+    );
+    await pumpPage(tester, repository: repository);
+
+    expect(find.text('整理季度任务台账'), findsOneWidget);
+    expect(find.text('待审核'), findsWidgets);
+    expect(find.text('接受'), findsNothing);
+    expect(find.text('驳回'), findsNothing);
+    expect(find.text('没有查看权限'), findsNothing);
+    expect(find.textContaining('无权限'), findsNothing);
+  });
 }

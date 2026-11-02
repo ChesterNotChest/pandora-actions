@@ -48,11 +48,16 @@ class PermissionEvaluatorTest {
     }
 
     @Test
-    void hierarchyDoesNotRequireOrganizationAndDoesNotIncludePeers() {
+    void hierarchyRequiresScopedFactsAndDoesNotIncludePeers() {
         assertThat(PermissionEvaluator.allows(lead, PermissionCriterion.hie,
-                ResourceFacts.ownedBy(employee))).isTrue();
+                ResourceFacts.ownedBy(employee), (actor, target) -> target == employee.id())).isTrue();
         assertThat(PermissionEvaluator.allows(lead, PermissionCriterion.hie,
-                new ResourceFacts(new UserFact(4, Role.ADMIN), List.of(employee)))).isTrue();
+                new ResourceFacts(new UserFact(4, Role.ADMIN), List.of(employee)),
+                (actor, target) -> target == employee.id())).isTrue();
+        assertThat(PermissionEvaluator.allows(lead, PermissionCriterion.hie,
+                ResourceFacts.ownedBy(employee))).isFalse();
+        assertThat(PermissionEvaluator.allows(lead, PermissionCriterion.hie,
+                ResourceFacts.ownedBy(employee), (actor, target) -> false)).isFalse();
         assertThat(PermissionEvaluator.allows(employee, PermissionCriterion.hie,
                 ResourceFacts.ownedBy(peer))).isFalse();
         for (Role actor : Role.values()) {
@@ -80,7 +85,9 @@ class PermissionEvaluatorTest {
 
     @Test
     void auditRequiresStrictlyHigherCreatorAndNeverSelf() {
-        assertThat(PermissionEvaluator.canAudit(lead, employee)).isTrue();
+        assertThat(PermissionEvaluator.canAudit(lead, employee, (actor, target) -> true)).isTrue();
+        assertThat(PermissionEvaluator.canAudit(lead, employee)).isFalse();
+        assertThat(PermissionEvaluator.canAudit(lead, employee, (actor, target) -> false)).isFalse();
         assertThat(PermissionEvaluator.allows(lead, PermissionCriterion.crt,
                 ResourceFacts.ownedBy(employee))).isFalse();
         assertThat(PermissionEvaluator.canAudit(employee, employee)).isFalse();
