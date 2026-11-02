@@ -83,6 +83,12 @@ void main() {
       await expectLater(allowed(), throwsA(anything));
       journalStatus = 401;
       await expectLater(allowed(), throwsA(anything));
+      journalStatus = 400;
+      await expectLater(
+        allowed(),
+        throwsA(anything),
+        reason: '请求契约错误是读取失败，不是无权限灰显',
+      );
     },
   );
 

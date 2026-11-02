@@ -20,6 +20,10 @@ import java.util.List;
  * <p>{@code assigneeIds} 只含用户标识，不含姓名：姓名由用户模块的读取接口提供，
  * 不在关系模块里复制一份可能过期的副本。关联人不等于创建者，也不自动成为审核人。
  *
+ * <p>{@code reviewEligible} 是相对<b>当前查看者</b>实时计算的审核入口投影：只有
+ * 待审核/待关闭、非本人且通过统一下级审核资格判定时为 true。它只用于收窄界面动作，
+ * 不是审核授权；审核写入仍会重新校验。已关闭、进行中、已驳回与本人一律 false。
+ *
  * <p>见 openspec/specs/backend--task/spec.md、openspec/specs/backend--task-user/spec.md
  * 与 openspec/specs/frontend--field-task-detail/spec.md。
  */
@@ -44,13 +48,14 @@ public record TaskDetailResponse(
          * 归整为覆盖整天的值（开始日 00:00:00.000、结束日 23:59:59.999）；
          * 客户端据此隐藏时分。存储中的原始时刻不受影响。
          */
-        boolean allDay
+        boolean allDay,
+        boolean reviewEligible
 ) {
     public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
                               long creatorId, Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds) {
         this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
-                createdTime, assigneeIds, List.of(), false);
+                createdTime, assigneeIds, List.of(), false, false);
     }
 
     /** 兼容已有测试与装配：不带全天标记、但已带标签。 */
@@ -58,6 +63,14 @@ public record TaskDetailResponse(
                               long creatorId, Instant startTime, Instant endTime, Instant completedTime,
                               Instant createdTime, List<Long> assigneeIds, List<TagView> tags) {
         this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
-                createdTime, assigneeIds, tags, false);
+                createdTime, assigneeIds, tags, false, false);
+    }
+
+    /** 兼容已有测试与装配：带全天标记、不带审核投影。 */
+    public TaskDetailResponse(long id, String name, String detail, TaskStatus status, TaskSource source,
+                              long creatorId, Instant startTime, Instant endTime, Instant completedTime,
+                              Instant createdTime, List<Long> assigneeIds, List<TagView> tags, boolean allDay) {
+        this(id, name, detail, status, source, creatorId, startTime, endTime, completedTime,
+                createdTime, assigneeIds, tags, allDay, false);
     }
 }

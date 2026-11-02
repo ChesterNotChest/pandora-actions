@@ -528,6 +528,7 @@
 #### Scenario: 非全天任务原样返回
 - **WHEN** 创建非全天任务并以 `09:00–10:00` 读回
 - **THEN** 返回时刻与提交瞬时一致，不归整到整日
+
 ### Requirement: 任务集合按目标人员有效关联过滤
 `GET /api/tasks` SHALL 接受可选正整数 `associatedUserId`。提供时，集合 SHALL 只包含该用户存在有效 `task_user` 关联的任务，并继续与查看者权限范围、逻辑删除、`status`、`keyword` 及日期交集全部 AND；`count` 与取页 SHALL 使用同一谓词，排序仍使用既有四键。该参数 SHALL NOT 与 `associatedOnly=true` 同时使用。不提供参数时既有行为不变。
 
@@ -668,6 +669,39 @@
 - **GIVEN** 任务行已写入，但标记关系持久化失败
 - **WHEN** 创建事务提交
 - **THEN** 整次创建回滚，任务、关联人与标记关系都不留下，客户端得到真实失败而不是创建成功
+
+### Requirement: 任务详情提供审核资格投影
+任务详情响应 SHALL 包含布尔字段 `reviewEligible`，由服务端按当前查看者、创建者、任务状态以及当前有效职位和组织关系实时计算。仅当任务为待审核或待关闭、查看者不是创建者且通过统一下级审核资格判定时 SHALL 为 true；本人、已关闭、进行中、已驳回、创建者与查看者同级或高于查看者、组织范围外 SHALL 为 false。该字段 SHALL NOT 作为审核授权，审核写入仍须重新校验；每次详情读取 SHALL 重新计算，不复用旧响应或组织缓存。
+
+#### Scenario: 待审核任务对合格上级可审核
+- **GIVEN** 员工创建了一项待审核任务，团队长是其在当前有效组织内的严格上级
+- **WHEN** 团队长读取该任务详情
+- **THEN** `reviewEligible` 为 true，且不需要客户端扫描部门、团队或成员目录
+
+#### Scenario: 本人不能审核自己的任务
+- **WHEN** 创建者读取自己创建的待审核任务详情
+- **THEN** `reviewEligible` 为 false，不显示或授予自审资格
+
+#### Scenario: 不可审核状态一律为 false
+- **WHEN** 合格上级读取进行中、已驳回或已关闭任务详情
+- **THEN** `reviewEligible` 为 false，不因职位或历史审核关系放行
+
+#### Scenario: 待关闭任务对合格上级可审核
+- **GIVEN** 员工已申请关闭进行中任务，团队长是其在当前有效组织内的严格上级
+- **WHEN** 团队长读取待关闭任务详情
+- **THEN** `reviewEligible` 为 true
+
+#### Scenario: 组织范围外或创建者同级更高不授予审核
+- **WHEN** 查看者职位更高但不在创建者当前有效组织范围，或创建者与查看者同级/更高
+- **THEN** `reviewEligible` 为 false，投影不扩大审核范围
+
+#### Scenario: 权限变化后实时重算
+- **WHEN** 负责人、成员关系、职位或账号状态发生变化后再次读取同一任务
+- **THEN** `reviewEligible` 反映新的当前权限，不复用上次响应或组织缓存
+
+#### Scenario: 投影不是审核授权
+- **WHEN** 客户端在 `reviewEligible` 为 false 时直接调用审核接口
+- **THEN** 服务端仍按既有审核合同拒绝，投影不改变实际授权
 
 ## Related Specifications
 

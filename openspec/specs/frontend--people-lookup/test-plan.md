@@ -2,7 +2,50 @@
 
 Spec: [spec.md](spec.md)
 
+Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]` means the named test/check exists and its declared assertions were checked from test code; `[ ]` means the test, mapping, or assertions are planned or unconfirmed. A checkbox never means the test ran or passed. Run results stay in test logs/CI.
+
 ## Current Mapping
+
+### Requirement: 共享人员层级查找
+
+#### Scenario: 部门直属成员
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
+- Assertion scope: 部门“全部人员”仍包含未加入团队的直属成员，层级和同页去重不变。
+
+#### Scenario: 其他人员
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
+- Assertion scope: 根层其他人员只出现管理员、创始人及无有效部门关系人员；部门关系读取失败显示可重试错误，不返回错误的无部门集合。
+
+#### Scenario: 多组织与同页去重
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::逐级进入返回、限定候选去重、最底层点击人员不执行操作
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重
+- Assertion scope: 页面测试确认同一列表重复 id 只显示一行、候选范围过滤、人员行点击不新增请求；API 测试确认成员摘要重复 `userId` 合并、`allowedPersonIds` 收窄候选。
+- Coverage note: 同一人跨组织/团队的真实归属展示仍缺直接用例；同页去重和候选过滤已覆盖。
+
+#### Scenario: 未提供人员点击回调
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::withoutOnPersonTapPersonRowsRemainReadOnlyNoFakeSemantics
+- Assertion scope: 人员行无 onTap、选中态、占位提示或虚假可点击语义；部门/团队导航正常。
+
+#### Scenario: 提供人员点击回调
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::onPersonTapFiresOnceWithLookupPerson
+- Assertion scope: 点击人员行只回调一次，参数 id/姓名/账号/职位正确；不弹选择结果、不改组织、页面位置保留。
+
+#### Scenario: 回调不是授权范围
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::allowedPersonIdsOnlyNarrowsCandidatesNotAuthorizes
+  - [X] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::callbackPayloadAloneCannotAuthorizeTargetData
+- Assertion scope: 组件只把 `allowedPersonIds` 当候选过滤且回调不带授权；目标页在服务端 403 时整页拒绝，两个断言合起来覆盖“候选收窄不授予数据权限”。
 
 ### Requirement: 搜索与范围遵循来源权限
 
@@ -25,56 +68,61 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 两个正式入口都确认打开共享 `PeopleLookupPage`、使用注入的只读 repository 和当前 SessionController；logout 后页面关闭、旧行不可见、repository 被 invalidate。
 - Coverage note: 两用例只实际覆盖 logout，未单独构造 A→B 换账号；测试名中的“换账号”不能当作已执行分支。当前 view 入口传 controller，`FieldApp` 按会话重建；token 正常刷新不强制关闭。
 
-## frontend--field-calendar
+### Requirement: 人员列表复用认证头像与文字回退
 
-## Current Mapping
-
-### Requirement: 共享人员层级查找
-
-#### Scenario: 部门直属成员
+#### Scenario: 可见人员显示真实头像
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::departmentDirectMembersRemainVisible
-- Assertion scope: 部门“全部人员”仍含未加入团队直属成员，层级和去重不变。
+  - [X] pandora_actions/test/shared/people_lookup_avatar_test.dart::人员行复用认证头像；无图回退姓名首字
+- Assertion scope: 有认证头像数据时人员行实际渲染 `UserAvatar` 图片，不使用姓名首字占位。
 
-#### Scenario: 其他人员
-
-- Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门
-- Assertion scope: 计划断言根层其他人员只出现管理员、创始人及无有效部门关系人员；部门关系读取失败显示可重试错误，不返回错误的无部门集合。
-
-#### Scenario: 多组织与同页去重
+#### Scenario: 无头像或读取失败
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::逐级进入返回、限定候选去重、最底层点击人员不执行操作
-  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重
-- Assertion scope: 页面测试确认同一列表重复 id 只显示一行、候选范围过滤、人员行点击不新增请求；API 测试确认成员摘要重复 `userId` 合并、`allowedPersonIds` 收窄候选。
-- Coverage note: 同一人跨组织/团队的真实归属展示仍缺用例；同页去重已覆盖。
+  - [X] pandora_actions/test/shared/people_lookup_avatar_test.dart::人员行复用认证头像；无图回退姓名首字
+- Assertion scope: 清除头像数据后人员行渲染姓名首字回退，不显示破图或通用人物图标。
+- Coverage note: 用例覆盖“无图”回退；“读取失败”与无图共用同一回退路径，但未单独模拟失败异常。
 
-#### Scenario: 未提供人员点击回调
-
-- Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::withoutOnPersonTapPersonRowsRemainReadOnlyNoFakeSemantics
-- Assertion scope: 人员行无 onTap/选中态/占位提示/虚假可点击语义；部门/团队导航正常。
-
-#### Scenario: 提供人员点击回调
+#### Scenario: 分组行不伪造头像
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::onPersonTapFiresOnceWithLookupPerson
-- Assertion scope: 点击人员行只回调一次，参数 id/姓名/账号/职位正确；不弹选择结果、不改组织、页面位置保留。
+  - [ ] pandora_actions/test/shared/people_lookup_page_test.dart::分组行不伪造头像
+- Assertion scope: 计划断言部门、团队或“其他人员”分组行继续使用分组图标，不构造人员头像。
+- Coverage note: 该计划用例尚未创建；现有 `people_lookup_page_test.dart` 未直接断言分组行头像选择。不能把人员行回退用例当成该场景已覆盖。
 
-#### Scenario: 回调不是授权范围
+### Requirement: 人员业务查询权限灰显且不扩大授权
+
+#### Scenario: 同部门其他团队员工不可查询
 
 - Test/check:
-  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::allowedPersonIdsOnlyNarrowsCandidatesNotAuthorizes
-  - [X] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::callbackPayloadAloneCannotAuthorizeTargetData
-- Assertion scope: 组件只把 allowedPersonIds 当候选过滤且回调不带授权；目标页在服务端 403 时整页拒绝，两个断言合起来覆盖“候选收窄不授予数据权限”。
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors
+- Assertion scope: 页面测试断言无权人员文字、头像和背景置灰，不显示锁或“无权限”文字，点击无回调、无弹窗；API 测试断言任一种查询明确 403 时 `canViewBusiness=false`。
+- Coverage note: 页面用假 repository 的 `canViewBusiness=false` 视图，不经过真实 403 响应；API 测试覆盖 403 判定，两者分工覆盖页面与请求层。
 
+#### Scenario: 目标无日志或任务仍有权限
 
-## 人员业务权限灰显（2026-11-02）
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors
+- Assertion scope: 任务与日志均返回 200 空集合时 `canViewBusiness=true`，不把无数据当无权限。
 
-- `pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog`：无权人员文字、头像和背景置灰，不显示锁或“无权限”文字；点击无回调、无弹窗，有权人员仍正常回调。
-- `pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors`：空任务/日志集合仍允许，任一种明确 403 灰显，重复加载重新核验，401/服务错误不冒充无权。
-- `pandora_actions/test/api_field/task_detail_api_test.dart::审核资格遵循当前组织范围且刷新不缓存`：部门老总和团队长按当前负责组织显示审核资格，创始人不受组织限制。
+#### Scenario: 刷新失败与权限撤销
 
-个人资料仍按 `user.view` 完全放行，灰色仅表达日志/任务查询受限。相关测试与样例截图已通过，实际后端身份联调限制见 `docs/validation/department-tree-permissions-20261102.md`。
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors
+- Assertion scope: 重复加载重新核验；403 后变为 false；500、401、400 等读取失败抛出错误，不返回 false 灰显。
+- Coverage note: 页面层错误展示/重试未在该 API 用例中断言；`people_lookup_page_test.dart::迟到搜索响应不能覆盖新查询，失败不冒充空结果并可重试` 覆盖组件错误/重试路径，但不是业务访问探测的 400。
+
+#### Scenario: 日志探测使用必填日期
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::日志业务探测发送后端必填的起止日期
+  - [X] pandora_server/src/com/pandora/server/tests/JournalControllerTest.java::pageRequiresStartAndEnd
+- Assertion scope: 前端请求带非空、可解析、起点不晚于终点的 `start`/`end` 与 `creatorId/page/size`；后端 MockMvc 证明缺少 `start`/`end` 时真实返回 400。
+
+#### Scenario: 日志探测的请求错误不灰显
+
+- Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors
+- Assertion scope: 日志探测收到 400 时抛出读取错误，`canViewBusiness` 不会变成 false；500/401 同样抛出。
+- Coverage note: API 层断言错误不被当作无权；人员页对 400 的具体错误文案/重试未直接断言。

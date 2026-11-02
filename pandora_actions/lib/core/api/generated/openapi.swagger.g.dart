@@ -2018,6 +2018,7 @@ TaskDetailResponse _$TaskDetailResponseFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['endTime'] as String),
       id: (json['id'] as num?)?.toInt(),
       name: json['name'] as String?,
+      reviewEligible: json['reviewEligible'] as bool?,
       source: taskDetailResponseSourceNullableFromJson(json['source']),
       startTime: json['startTime'] == null
           ? null
@@ -2041,6 +2042,7 @@ Map<String, dynamic> _$TaskDetailResponseToJson(TaskDetailResponse instance) =>
       'endTime': instance.endTime?.toIso8601String(),
       'id': instance.id,
       'name': instance.name,
+      'reviewEligible': instance.reviewEligible,
       'source': taskDetailResponseSourceNullableToJson(instance.source),
       'startTime': instance.startTime?.toIso8601String(),
       'status': taskDetailResponseStatusNullableToJson(instance.status),
