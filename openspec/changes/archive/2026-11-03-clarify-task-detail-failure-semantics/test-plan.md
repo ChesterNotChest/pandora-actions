@@ -1,4 +1,4 @@
-﻿# Test Plan
+# Test Plan
 
 Mapping only. `[X]` means the named test/check exists and its declared assertions were checked from test code; it does not mean the test ran or passed. Run results stay in test logs/CI.
 
@@ -47,5 +47,5 @@ Mapping only. `[X]` means the named test/check exists and its declared assertion
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::投影不可审核时仍展示详情且不显示无权限提示
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::associationWithoutReviewScopeKeepsDetailButHidesReview
   - [X] pandora_server/src/com/pandora/server/tests/OrganizationAccessEndToEndMysqlTest.java::taskReadsAndReviewsUseProductionOrganizationScope
-- Assertion scope: 前端 API 用例在 false/缺失投影时保留名称、状态“待审核”和详情正文，动作集合为空；页面用例断言详情可见、无接受/驳回、无“无权限”提示且状态保持待审核。MySQL E2E 计划断言：组织外团队/部门关联或撤销团队成员关系后，真实详情仍可读但 `reviewEligible=false`；可见的待审核非本人任务为 true；本人、进行中/免审任务为 false；审核前详情为 true、审核后为 false。
-- Coverage note: MySQL 两个方法在断言补齐前保持未勾选。数据库/查询异常没有注入模拟，也不在“详情仍可用”的保证内；本场景覆盖组织事实缺失（撤销团队关系）、范围拒绝（同部门其他团队/其他部门）与投影 true/false，不覆盖数据库故障降级。既有归档 delta/test-plan 的“不可用”措辞保留为历史记录，本 change 不修改其 review 结论。
+- Assertion scope: 前端 API 用例在 false/缺失投影时保留名称、状态“待审核”和详情正文，动作集合为空；页面用例断言详情可见、无接受/驳回、无“无权限”提示且状态保持待审核。MySQL E2E 断言：组织外团队/部门关联或撤销团队成员关系后，真实详情仍可读但 `reviewEligible=false`；可见的待审核非本人任务为 true；本人、进行中/免审任务为 false；审核前详情为 true、审核后为 false。
+- Coverage note: MySQL 两个方法在补齐断言并核对后标记为 `[X]`；checkbox 只表示映射/断言核对，不表示运行或通过。数据库/查询异常没有注入模拟，也不在“详情仍可用”的保证内；本场景覆盖组织事实缺失（撤销团队关系）、范围拒绝（同部门其他团队/其他部门）与投影 true/false，不覆盖数据库故障降级。既有归档 delta/test-plan 的“不可用”措辞保留为历史记录，本 change 不修改其 review 结论。
