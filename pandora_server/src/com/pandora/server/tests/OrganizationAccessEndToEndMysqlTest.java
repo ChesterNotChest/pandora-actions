@@ -86,6 +86,7 @@ class OrganizationAccessEndToEndMysqlTest {
     private long employee12;
     private long employee21;
     private long direct1;
+    private int team1;
 
     private String suffix;
     private String scopeToken;
@@ -133,7 +134,7 @@ class OrganizationAccessEndToEndMysqlTest {
 
         int dept1 = insertDepartment("E2E-D1-" + suffix, deptHead1);
         int dept2 = insertDepartment("E2E-D2-" + suffix, deptHead2);
-        int team1 = insertTeam("E2E-T1-" + suffix, dept1, teamLead1);
+        team1 = insertTeam("E2E-T1-" + suffix, dept1, teamLead1);
         int team2 = insertTeam("E2E-T2-" + suffix, dept1, teamLead2);
         int team3 = insertTeam("E2E-T3-" + suffix, dept2, teamLead3);
 
@@ -229,6 +230,32 @@ class OrganizationAccessEndToEndMysqlTest {
     }
 
     @Test
+    @DisplayName("真实 MySQL：组织外关联或撤销关系时详情可读但 reviewEligible=false")
+    void associationWithoutReviewScopeKeepsDetailButHidesReview() throws Exception {
+        long otherTeam = createTask(employee11, reviewToken + "-same-dept-" + suffix,
+                List.of(teamLead2));
+        JsonNode otherTeamDetail = getJson(get("/api/tasks/" + otherTeam), teamLead2);
+        assertThat(otherTeamDetail.path("creatorId").asLong()).isEqualTo(employee11);
+        assertThat(otherTeamDetail.path("reviewEligible").asBoolean()).isFalse();
+
+        long otherDepartment = createTask(employee11, reviewToken + "-other-dept-" + suffix,
+                List.of(deptHead2));
+        JsonNode otherDepartmentDetail = getJson(get("/api/tasks/" + otherDepartment), deptHead2);
+        assertThat(otherDepartmentDetail.path("creatorId").asLong()).isEqualTo(employee11);
+        assertThat(otherDepartmentDetail.path("reviewEligible").asBoolean()).isFalse();
+
+        long revokedRelation = createTask(employee11, reviewToken + "-revoked-" + suffix,
+                List.of(teamLead1));
+        jdbc.update("update user_team set disabled=true where user_id=? and team_id=?",
+                employee11, team1);
+        JsonNode revokedDetail = getJson(get("/api/tasks/" + revokedRelation), teamLead1);
+        assertThat(revokedDetail.path("creatorId").asLong()).isEqualTo(employee11);
+        assertThat(revokedDetail.path("reviewEligible").asBoolean())
+                .as("撤销团队成员关系后，关联人仍可读详情但不获得审核资格")
+                .isFalse();
+    }
+
+    @Test
     @DisplayName("真实 MySQL：日志单条、列表和下级列表按组织范围放行或拒绝")
     void journalReadsUseProductionOrganizationScope() throws Exception {
         assertJournalReads(founder, allowedCreators.get(founder));
@@ -256,6 +283,10 @@ class OrganizationAccessEndToEndMysqlTest {
             if (creators.contains(creator)) {
                 JsonNode data = getJson(request, actor);
                 assertThat(data.path("creatorId").asLong()).isEqualTo(creator);
+                boolean pending = creator != founder && creator != admin;
+                assertThat(data.path("reviewEligible").asBoolean())
+                        .as("actor=%s creator=%s reviewEligible", actor, creator)
+                        .isEqualTo(pending && actor != creator);
             } else {
                 assertForbidden(request, actor);
             }
@@ -264,8 +295,16 @@ class OrganizationAccessEndToEndMysqlTest {
 
     private void assertReviewAllowed(long actor, String label) throws Exception {
         long taskId = createReviewTask(employee11, "allow-" + label);
+        JsonNode before = getJson(get("/api/tasks/" + taskId), actor);
+        assertThat(before.path("reviewEligible").asBoolean())
+                .as("actor=%s must see reviewEligible before review", actor)
+                .isTrue();
+
         JsonNode data = postJson(reviewRequest(taskId), actor);
         assertThat(data.path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(data.path("reviewEligible").asBoolean())
+                .as("after review the task is IN_PROGRESS")
+                .isFalse();
     }
 
     private void assertReviewForbidden(long actor, long taskId) throws Exception {
@@ -344,12 +383,16 @@ class OrganizationAccessEndToEndMysqlTest {
     }
 
     private long createTask(long creator, String name) {
+        return createTask(creator, name, List.of());
+    }
+
+    private long createTask(long creator, String name, List<Long> assignees) {
         TaskCreateRequest request = new TaskCreateRequest(
                 name,
                 "真实组织范围回归",
                 OffsetDateTime.of(2026, 12, 1, 9, 0, 0, 0, ZoneOffset.ofHours(8)),
                 OffsetDateTime.of(2026, 12, 2, 18, 0, 0, 0, ZoneOffset.ofHours(8)),
-                List.of());
+                assignees);
         return tasks.create(creator, request).task().id();
     }
 
