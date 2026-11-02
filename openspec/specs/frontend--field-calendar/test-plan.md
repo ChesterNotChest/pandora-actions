@@ -223,13 +223,12 @@
 - `TaskServiceTest::associatedOnlyKeepsMyApprovedAssociations` 与 `TaskSearchSqliteTest::associatedOnlyFiltersCreatorStatusAndDisabledRelations` 验证本人创建且关联的任务被包含，取页与总数一致；仅创建未关联、失效关联与未通过状态仍被排除。
 - `calendar_api_test.dart` 新增本人创建且关联任务的客户端保留断言，继续检查请求中的状态与关联过滤参数。
 
-## 2026-10-24 月视图改纵向卡扣翻月
+## 主月视图连续滚动
 
-- `calendar_period_swipe_test.dart::上下滑动翻月、左右滑动翻周与翻日，保持层级并更新日期查询`：月视图纵向翻月、周与日仍横向。
-- `calendar_period_swipe_test.dart::连续上滑跨年继续翻月，没有可翻阅上限`：连续 4 次上滑从 2026-09 到 2027-01，查询范围随月份更新。
-- `calendar_period_swipe_test.dart::短纵向拖动回弹不翻月，横向滑动也不翻月`：未达阈值回弹，横向手势不再翻月。
-- `calendar_period_animation_test.dart`：上/下滑中间帧分别断言旧页向上/向下、新页自下方/上方进入，页眉矩形不变；`calendar_period_release_continuity_test.dart` 断言跟手续接与减少动画的纵向落位。
-- 运行：`flutter test test/field/calendar` → 256 通过、0 失败。6 周月格内滚动用例（`calendar_visual_test.dart` 360×800 1.3）保持通过；格内可滚动时纵向手势先给格内（见 QUESTIONS `feat-u-shall-not-DELETE-2`）。
+- `calendar_continuous_scroll_acceptance_test.dart`：小屏、大字号双向跨月，短拖停留、跨一年返回、两端扩展、部分可见周预取及迟到响应隔离。
+- `calendar_continuous_month_test.dart`：跨月、跨年和闰日任务条连续展示、相邻月份预取及滚动和刷新交互。
+- `calendar_period_animation_test.dart`、`calendar_period_release_continuity_test.dart`：月视图跟手连续滚动；周、日视图保留横向翻页和减少动画行为。
+- `calendar_period_animation_visual_test.dart`：记录滚动起点、中间位置与松手后的截图，供人工检查。
 
 ## Current Mapping
 

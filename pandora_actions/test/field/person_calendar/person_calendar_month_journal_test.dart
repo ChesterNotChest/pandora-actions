@@ -25,8 +25,10 @@ void main() {
       },
     );
     await pumpPersonCalendar(tester, tasks: targetTasks(), journals: journals);
-    await tester.ensureVisible(
-      find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 10, 1))),
+    await revealPersonCalendarDay(
+      tester,
+      DateTime.utc(2026, 10, 1),
+      forward: false,
     );
     await tester.tap(
       find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 10, 1))),
@@ -41,10 +43,10 @@ void main() {
     );
     expect(find.text('2026年10月 · 日志'), findsOneWidget);
     expect(find.text('2026年9月 · 日志'), findsNothing);
-    expect(journals.calls.map((call) => call.month).toSet(), <DateTime>{
-      DateTime.utc(2026, 9),
-      DateTime.utc(2026, 10),
-    });
+    expect(
+      journals.calls.map((call) => call.month).toSet(),
+      containsAll(<DateTime>{DateTime.utc(2026, 9), DateTime.utc(2026, 10)}),
+    );
   });
 
   testWidgets('monthJournalListOpensReadOnlyFullTextAndUsesCachedSummaries', (
@@ -66,12 +68,13 @@ void main() {
     );
     expect(find.text('1 天'), findsOneWidget);
     expect(find.text('今天已完成。'), findsOneWidget);
+    final int initialCalls = journals.calls.length;
     await tester.tap(
       find.byKey(const ValueKey<String>('person-calendar-journal-row-j-15')),
     );
     await tester.pumpAndSettle();
     expect(opened, <String>['j-15']);
-    expect(journals.calls, hasLength(1));
+    expect(journals.calls, hasLength(initialCalls));
     expect(find.text('修改日志'), findsNothing);
   });
 
@@ -85,7 +88,10 @@ void main() {
     expect(find.text('2026年10月 · 日志'), findsOneWidget);
     expect(find.text('0 天'), findsOneWidget);
     expect(find.text('本月暂无已保存日志'), findsOneWidget);
-    expect(journals.calls, hasLength(1));
+    expect(
+      journals.calls.map((call) => call.month),
+      contains(DateTime.utc(2026, 10)),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -110,12 +116,16 @@ void main() {
       expect(find.text('2 天'), findsOneWidget);
       expect(find.text('同一天 A'), findsOneWidget);
       expect(find.text('同一天 B'), findsNothing);
-      expect(journals.calls, hasLength(1));
+      final int initialCalls = journals.calls.length;
+      expect(
+        journals.calls.map((call) => call.month),
+        contains(DateTime.utc(2026, 10)),
+      );
 
       await switchMode(tester, 'week');
       await switchMode(tester, 'day');
       await switchMode(tester, 'month');
-      expect(journals.calls, hasLength(1));
+      expect(journals.calls, hasLength(initialCalls));
       expect(find.text('2 天'), findsOneWidget);
     },
   );

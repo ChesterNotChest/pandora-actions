@@ -83,6 +83,24 @@ class CalendarController extends ChangeNotifier {
   /// 已经发起过读取的月/周范围 key（首屏仅一次、切回复用；被作废后允许重取）。
   Object? _rangeLoadedKey;
 
+  // ---- 连续月视图的数据窗口 ---------------------------------------------
+  //
+  // 月视图不再按月整页读取后丢弃，而是围绕可见周序列缓存前后月份：
+  // 可见范围与相邻月份提前读取，滚远后回收；每个月份使用独立的加载 key，
+  // 迟到响应只写入自己的月份，不会覆盖当前可见日期的任务。
+  static const int continuousMonthBuffer = 2;
+  static const int continuousPrefetchConcurrency = 3;
+
+  final Set<DateTime> _continuousAttemptedMonths = <DateTime>{};
+  final Set<DateTime> _continuousQueuedMonths = <DateTime>{};
+  final List<DateTime> _continuousLoadQueue = <DateTime>[];
+  Set<DateTime> _visibleContinuousMonths = <DateTime>{};
+  Set<DateTime> _activeContinuousMonths = <DateTime>{};
+  int _continuousInFlight = 0;
+  int _nextRangeRequestOrder = 0;
+  DateTime? _continuousVisibleStart;
+  DateTime? _continuousVisibleEnd;
+
   // ---- 日视图分页状态 ---------------------------------------------------
 
   final List<CalendarTask> _dayTasks = <CalendarTask>[];
@@ -141,9 +159,7 @@ class CalendarController extends ChangeNotifier {
     if (_level == CalendarLevel.week) {
       return 'calendar:week:${AppDate.dayShort(_weekStart)}';
     }
-    final CalendarMonthGrid grid = monthGrid;
-    return 'calendar:month:'
-        '${AppDate.dayShort(grid.start)}..${AppDate.dayShort(grid.end)}';
+    return _monthLoadKey(_visibleMonth);
   }
 
   /// 当前层级的读取范围（月视图取**网格范围**，因此网格里相邻月份的日期格也真实有数据）。
@@ -155,23 +171,28 @@ class CalendarController extends ChangeNotifier {
         limit: rangePageSize,
       );
     }
-    final CalendarMonthGrid grid = monthGrid;
-    return CalendarQuery(
-      start: grid.start,
-      end: grid.end,
-      limit: rangePageSize,
-    );
+    return _monthLoadQuery(_visibleMonth);
   }
 
-  CalendarRangeData get rangeData =>
-      (_coordinator.dataOf(rangeKey) as CalendarRangeData?) ??
-      CalendarRangeData.empty;
+  CalendarRangeData get rangeData {
+    if (_level != CalendarLevel.month) {
+      return (_coordinator.dataOf(rangeKey) as CalendarRangeData?) ??
+          CalendarRangeData.empty;
+    }
+    return _monthData(_visibleMonth);
+  }
 
   /// 当前月/周范围内已载入的任务（已按 `backend--task` 口径排序）。
   List<CalendarTask> get rangeTasks => rangeData.tasks;
 
   /// 达到取数上限仍未到末页 —— 界面如实说明「未全部载入」。
-  bool get rangeTruncated => rangeData.truncated;
+  bool get rangeTruncated {
+    if (_level != CalendarLevel.month) return rangeData.truncated;
+    for (final DateTime month in _visibleMonthSet) {
+      if (_monthData(month).truncated) return true;
+    }
+    return false;
+  }
 
   /// 月格摘要（按日期取）。
   Map<DateTime, MonthCellSummary> get monthSummaries =>
@@ -180,6 +201,54 @@ class CalendarController extends ChangeNotifier {
   /// 月视图连续跨天条布局：每天前 3 可见任务合并为连续 segment。
   MonthBandLayout get monthBands =>
       CalendarTaskLayout.monthBandLayout(grid: monthGrid, tasks: rangeTasks);
+
+  /// 连续月视图的已载入任务并集（按任务 id 去重）。
+  ///
+  /// 同一跨月任务会同时出现在相邻月份的读取结果里；合并时按加载世代取更新的
+  /// 一份，避免较早月份的迟到响应把较新的任务内容覆盖回旧值。排序仍完全复用
+  /// `backend--task` 的既有口径。
+  List<CalendarTask> get continuousTasks {
+    final Map<String, CalendarTask> byId = <String, CalendarTask>{};
+    final Map<String, int> epochById = <String, int>{};
+    final Set<DateTime> months = _activeContinuousMonths.isNotEmpty
+        ? _activeContinuousMonths
+        : _visibleMonthSet;
+    for (final DateTime month in months) {
+      final Object key = _monthLoadKey(month);
+      final Object? data = _coordinator.dataOf(key);
+      if (data is! CalendarRangeData) continue;
+      final int epoch = data.requestOrder;
+      for (final CalendarTask task in data.tasks) {
+        final int? previousEpoch = epochById[task.id];
+        if (previousEpoch != null && previousEpoch > epoch) continue;
+        byId[task.id] = task;
+        epochById[task.id] = epoch;
+      }
+    }
+    return CalendarTaskLayout.sortTasks(byId.values);
+  }
+
+  /// 连续月视图某一周的连续跨天条布局。
+  ///
+  /// 只按真实周序列计算，不读取「当前显示月份」边界；跨月周与月中的周使用
+  /// 同一算法、同一任务顺序，因此任务条不会在月份边界断开或改变样式。
+  MonthWeekBands continuousWeekBands(DateTime weekStart) {
+    final DateTime start = CalendarDateMath.startOfWeek(weekStart);
+    final List<DateTime> days = CalendarDateMath.weekDays(start);
+    final List<CalendarTask> tasks = CalendarTaskLayout.tasksInRange(
+      continuousTasks,
+      days.first,
+      days.last,
+    );
+    final CalendarMonthGrid grid = CalendarMonthGrid(
+      month: CalendarDateMath.startOfMonth(start),
+      days: days,
+    );
+    return CalendarTaskLayout.monthBandLayout(
+      grid: grid,
+      tasks: tasks,
+    ).weeks.single;
+  }
 
   /// 当前层级的读取阶段。
   CalendarPagePhase get phase {
@@ -190,6 +259,7 @@ class CalendarController extends ChangeNotifier {
   CalendarPagePhase get _rangePhase {
     // 不可见时不呈现加载态（外壳把未选中栏留在树里，但仍不显示进行中）。
     if (!_visible) return CalendarPagePhase.idle;
+    if (_level == CalendarLevel.month) return _continuousPhase;
     switch (_coordinator.phaseOf(rangeKey)) {
       case LoadPhase.idle:
         return _rangeLoadedKey == rangeKey
@@ -210,14 +280,93 @@ class CalendarController extends ChangeNotifier {
     }
   }
 
+  /// 连续月视图的可见月份读取阶段：失败优先，其次进行中；只要有已载入内容
+  /// 就不把整个日历盖成加载态。
+  CalendarPagePhase get _continuousPhase {
+    bool loading = false;
+    bool refreshing = false;
+    bool ready = false;
+    for (final DateTime month in _visibleMonthSet) {
+      final Object key = _monthLoadKey(month);
+      final LoadPhase loadPhase = _coordinator.phaseOf(key);
+      final bool hasData = _coordinator.dataOf(key) is CalendarRangeData;
+      switch (loadPhase) {
+        case LoadPhase.failed:
+          return failure?.kind == CalendarFailureKind.denied
+              ? CalendarPagePhase.denied
+              : CalendarPagePhase.failed;
+        case LoadPhase.loading:
+          loading = true;
+        case LoadPhase.refreshing:
+          refreshing = true;
+          ready = true;
+        case LoadPhase.ready:
+          ready = true;
+        case LoadPhase.stale:
+          if (hasData) {
+            ready = true;
+          } else {
+            loading = true;
+          }
+        case LoadPhase.idle:
+          if (hasData) {
+            ready = true;
+          } else {
+            loading = true;
+          }
+      }
+    }
+    if (loading) {
+      return ready ? CalendarPagePhase.refreshing : CalendarPagePhase.loading;
+    }
+    if (refreshing) return CalendarPagePhase.refreshing;
+    if (ready) return CalendarPagePhase.ready;
+    return CalendarPagePhase.loading;
+  }
+
   /// 刷新进行中的轻量提示（有旧内容时不遮挡旧内容）。
-  bool get isRefreshing =>
-      _coordinator.phaseOf(rangeKey) == LoadPhase.refreshing;
+  bool get isRefreshing {
+    if (_level == CalendarLevel.month) {
+      for (final DateTime month in _visibleMonthSet) {
+        if (_coordinator.phaseOf(_monthLoadKey(month)) ==
+            LoadPhase.refreshing) {
+          return true;
+        }
+      }
+      return false;
+    }
+    return _coordinator.phaseOf(rangeKey) == LoadPhase.refreshing;
+  }
 
   /// 当前层级的失败（含权限不足）；未失败时为 null。
   CalendarFailure? get failure {
+    if (_level == CalendarLevel.month) return _continuousFailure;
     final Object? error = _coordinator.errorOf(rangeKey);
     return error == null ? null : CalendarFailure.from(error);
+  }
+
+  CalendarFailure? get _continuousFailure {
+    final List<DateTime> months = _visibleMonthSet.toList(growable: false)
+      ..sort((DateTime a, DateTime b) {
+        // 当前显示月份优先，便于状态说明对准用户正在看的范围。
+        final int aRank = a == _visibleMonth ? 0 : 1;
+        final int bRank = b == _visibleMonth ? 0 : 1;
+        return aRank.compareTo(bRank);
+      });
+    for (final DateTime month in months) {
+      final Object key = _monthLoadKey(month);
+      if (_coordinator.phaseOf(key) != LoadPhase.failed) continue;
+      final Object? error = _coordinator.errorOf(key);
+      if (error != null) return CalendarFailure.from(error);
+    }
+    return null;
+  }
+
+  Set<DateTime> get _visibleMonthSet {
+    if (_visibleContinuousMonths.isNotEmpty) {
+      return _visibleContinuousMonths;
+    }
+    return <DateTime>{CalendarDateMath.startOfMonth(_visibleMonth)};
   }
 
   // ---- 日视图分页 -------------------------------------------------------
@@ -300,6 +449,7 @@ class CalendarController extends ChangeNotifier {
     // 从日返回周时也仍能标出同一日期。
     _selectedDay = value;
     _level = CalendarLevel.week;
+    _cancelContinuousLoads();
     _notify();
     unawaited(ensureLoaded());
   }
@@ -365,6 +515,18 @@ class CalendarController extends ChangeNotifier {
     unawaited(ensureLoaded());
   }
 
+  /// 连续月视图滚动时同步页眉月份。
+  ///
+  /// 与 [showMonth] 不同，本方法不主动读取单个月份：连续视图会在可见周范围
+  /// 回调里按前后缓冲读取，避免每跨一个月就单独发起一次「当前月」请求。
+  void setVisibleMonth(DateTime month) {
+    if (_disposed) return;
+    final DateTime value = CalendarDateMath.startOfMonth(month);
+    if (CalendarDateMath.isSameMonth(value, _visibleMonth)) return;
+    _visibleMonth = value;
+    _notify();
+  }
+
   /// 前一个月。
   void showPreviousMonth() =>
       showMonth(CalendarDateMath.addMonths(_visibleMonth, -1));
@@ -395,15 +557,44 @@ class CalendarController extends ChangeNotifier {
   /// 下拉刷新 / 数据区重试：复用同一加载协调，重新读取当前上下文。
   ///
   /// 保留层级、所选日期、显示月份；同一查询的在途读取会被合并，不叠加请求。
+  /// 月视图刷新可见月份及其前后缓冲，已载入的旧内容在刷新期间继续可见。
   Future<void> refresh() async {
     if (_disposed || !_visible) return;
     if (_level == CalendarLevel.day) {
       await _loadDayFirstPage();
       return;
     }
+    if (_level == CalendarLevel.month) {
+      await _refreshContinuousMonths();
+      return;
+    }
     final Object key = rangeKey;
     _rangeLoadedKey = key;
     await _coordinator.refresh(_rangeRequest(key, rangeQuery));
+  }
+
+  Future<void> _refreshContinuousMonths() async {
+    final Set<DateTime> months = _activeContinuousMonths.isNotEmpty
+        ? _activeContinuousMonths
+        : _visibleMonthSet;
+    if (months.isEmpty) return;
+    _rangeLoadedKey = rangeKey;
+    _continuousAttemptedMonths.addAll(months);
+    _continuousLoadQueue.removeWhere(months.contains);
+    for (final DateTime month in months) {
+      _continuousQueuedMonths.remove(month);
+    }
+    await Future.wait(<Future<void>>[
+      for (final DateTime month in months)
+        _coordinator
+            .refresh(
+              LoadRequest(
+                key: _monthLoadKey(month),
+                load: () => _readRange(_monthLoadQuery(month)),
+              ),
+            )
+            .then<void>((_) {}),
+    ]);
   }
 
   /// 数据区重试（失败恢复）：与下拉刷新复用同一协调，不叠加请求。
@@ -423,6 +614,50 @@ class CalendarController extends ChangeNotifier {
     await _loadDayFirstPage();
   }
 
+  /// 连续月视图报告当前可见日期范围（含首尾）。
+  ///
+  /// 以真实可见周为准提前读取可见月份与前后缓冲，滚动远离后回收更早的月份。
+  /// 只更新数据窗口，不改变所选日期、层级或滚动位置；同一查询不会重复并发。
+  void ensureContinuousRange(
+    DateTime firstVisibleDay,
+    DateTime lastVisibleDay,
+  ) {
+    if (_disposed) return;
+    DateTime from = CalendarDateMath.dateOnly(firstVisibleDay);
+    DateTime to = CalendarDateMath.dateOnly(lastVisibleDay);
+    if (to.isBefore(from)) {
+      final DateTime swap = from;
+      from = to;
+      to = swap;
+    }
+    final bool rangeChanged =
+        _continuousVisibleStart != from || _continuousVisibleEnd != to;
+    if (rangeChanged) {
+      _continuousVisibleStart = from;
+      _continuousVisibleEnd = to;
+    }
+
+    final Set<DateTime> visibleMonths = _monthsBetween(from, to);
+    final bool monthsChanged = !setEquals(
+      visibleMonths,
+      _visibleContinuousMonths,
+    );
+    if (monthsChanged) {
+      _visibleContinuousMonths = visibleMonths;
+      _notify();
+    }
+
+    if (!_visible) return;
+    final Set<DateTime> loadMonths = _monthsBetween(
+      CalendarDateMath.addMonths(from, -continuousMonthBuffer),
+      CalendarDateMath.addMonths(to, continuousMonthBuffer),
+    );
+    final bool activeChanged = !setEquals(loadMonths, _activeContinuousMonths);
+    _activeContinuousMonths = loadMonths;
+    _scheduleContinuousMonths(loadMonths);
+    if (activeChanged) _evictContinuousMonths();
+  }
+
   /// 重新读取「业务今天」，供跨零点后回到页面时校正「回到本月」。
   void syncToday() {
     final DateTime value = _clock.businessToday();
@@ -437,6 +672,12 @@ class CalendarController extends ChangeNotifier {
     _visible = visible;
     if (!visible) {
       _coordinator.cancel(rangeKey);
+      for (final DateTime month in _activeContinuousMonths) {
+        _coordinator.cancel(_monthLoadKey(month));
+      }
+      _continuousLoadQueue.clear();
+      _continuousQueuedMonths.clear();
+      _continuousAttemptedMonths.clear();
       if (_dayLoading || _dayLoadingMore) {
         _dayEpoch += 1;
         _dayLoadedKey = null;
@@ -450,6 +691,11 @@ class CalendarController extends ChangeNotifier {
     syncToday();
     _notify();
     unawaited(ensureLoaded());
+    if (_level == CalendarLevel.month &&
+        _continuousVisibleStart != null &&
+        _continuousVisibleEnd != null) {
+      ensureContinuousRange(_continuousVisibleStart!, _continuousVisibleEnd!);
+    }
   }
 
   /// 日视图滚到已加载末尾附近时加载下一页。
@@ -462,6 +708,122 @@ class CalendarController extends ChangeNotifier {
   }
 
   // ---- 内部实现 ---------------------------------------------------------
+
+  Object _monthLoadKey(DateTime month) {
+    final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
+      CalendarDateMath.startOfMonth(month),
+    );
+    return 'calendar:month:'
+        '${AppDate.dayShort(grid.start)}..${AppDate.dayShort(grid.end)}';
+  }
+
+  CalendarQuery _monthLoadQuery(DateTime month) {
+    final CalendarMonthGrid grid = CalendarDateMath.monthGrid(
+      CalendarDateMath.startOfMonth(month),
+    );
+    return CalendarQuery(
+      start: grid.start,
+      end: grid.end,
+      limit: rangePageSize,
+    );
+  }
+
+  CalendarRangeData _monthData(DateTime month) =>
+      (_coordinator.dataOf(_monthLoadKey(month)) as CalendarRangeData?) ??
+      CalendarRangeData.empty;
+
+  Set<DateTime> _monthsBetween(DateTime from, DateTime to) {
+    DateTime current = CalendarDateMath.startOfMonth(from);
+    final DateTime end = CalendarDateMath.startOfMonth(to);
+    final Set<DateTime> months = <DateTime>{};
+    while (!current.isAfter(end)) {
+      months.add(current);
+      current = CalendarDateMath.addMonths(current, 1);
+    }
+    return months;
+  }
+
+  void _scheduleContinuousMonths(Set<DateTime> months) {
+    for (final DateTime month in months) {
+      final Object key = _monthLoadKey(month);
+      if (_coordinator.dataOf(key) is CalendarRangeData ||
+          _coordinator.isInFlight(key) ||
+          _coordinator.phaseOf(key) == LoadPhase.failed) {
+        _continuousAttemptedMonths.add(month);
+        continue;
+      }
+      if (_continuousAttemptedMonths.contains(month)) continue;
+      _continuousAttemptedMonths.add(month);
+      if (_continuousQueuedMonths.add(month)) {
+        _continuousLoadQueue.add(month);
+      }
+    }
+    _pumpContinuousQueue();
+  }
+
+  /// 离开月视图时停止月窗口预取：旧月份响应不得在周/日视图里继续回写，
+  /// 否则会与当前周/日查询竞争页面状态。
+  void _cancelContinuousLoads() {
+    _continuousLoadQueue.clear();
+    _continuousQueuedMonths.clear();
+    for (final DateTime month in _activeContinuousMonths) {
+      final Object key = _monthLoadKey(month);
+      _coordinator.cancel(key);
+      if (_coordinator.dataOf(key) == null) {
+        _continuousAttemptedMonths.remove(month);
+      }
+    }
+  }
+
+  void _pumpContinuousQueue() {
+    if (_disposed || !_visible) {
+      _continuousLoadQueue.clear();
+      _continuousQueuedMonths.clear();
+      return;
+    }
+    while (_continuousInFlight < continuousPrefetchConcurrency &&
+        _continuousLoadQueue.isNotEmpty) {
+      final DateTime month = _continuousLoadQueue.removeAt(0);
+      _continuousQueuedMonths.remove(month);
+      if (!_continuousAttemptedMonths.contains(month)) continue;
+      final Object key = _monthLoadKey(month);
+      if (_coordinator.dataOf(key) is CalendarRangeData ||
+          _coordinator.isInFlight(key) ||
+          _coordinator.phaseOf(key) == LoadPhase.failed) {
+        continue;
+      }
+      _continuousInFlight += 1;
+      final LoadRequest request = LoadRequest(
+        key: key,
+        load: () => _readRange(_monthLoadQuery(month)),
+      );
+      unawaited(
+        _coordinator.read(request).whenComplete(() {
+          if (_continuousInFlight > 0) _continuousInFlight -= 1;
+          if (!_disposed) _pumpContinuousQueue();
+        }),
+      );
+    }
+  }
+
+  /// 回收远离可见窗口的月份，避免长时间翻阅导致缓存无限增长。
+  void _evictContinuousMonths() {
+    if (_activeContinuousMonths.isEmpty) return;
+    final List<DateTime> active = _activeContinuousMonths.toList(
+      growable: false,
+    )..sort();
+    final Set<DateTime> keep = _monthsBetween(
+      CalendarDateMath.addMonths(active.first, -continuousMonthBuffer),
+      CalendarDateMath.addMonths(active.last, continuousMonthBuffer),
+    );
+    for (final DateTime month in _continuousAttemptedMonths.toList()) {
+      if (keep.contains(month)) continue;
+      _continuousAttemptedMonths.remove(month);
+      _continuousQueuedMonths.remove(month);
+      _continuousLoadQueue.remove(month);
+      _coordinator.reset(_monthLoadKey(month));
+    }
+  }
 
   Future<void> _ensureRangeLoaded() async {
     final Object key = rangeKey;
@@ -481,6 +843,7 @@ class CalendarController extends ChangeNotifier {
 
   /// 分页取到末页后合并：月/周需要**完整**范围才能算月格条数与周条跨度。
   Future<CalendarRangeData> _readRange(CalendarQuery query) async {
+    final int requestOrder = ++_nextRangeRequestOrder;
     final List<CalendarTask> collected = <CalendarTask>[];
     CalendarQuery current = query;
     for (int page = 0; page < maxRangePages; page++) {
@@ -489,6 +852,7 @@ class CalendarController extends ChangeNotifier {
       if (!result.hasMore) {
         return CalendarRangeData(
           tasks: CalendarTaskLayout.sortTasks(collected),
+          requestOrder: requestOrder,
         );
       }
       current = current.nextPage();
@@ -497,6 +861,7 @@ class CalendarController extends ChangeNotifier {
     return CalendarRangeData(
       tasks: CalendarTaskLayout.sortTasks(collected),
       truncated: true,
+      requestOrder: requestOrder,
     );
   }
 

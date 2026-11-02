@@ -36,7 +36,10 @@ void main() {
     );
 
     expect(overview.calls.last.month, DateTime.utc(2026, 10));
-    expect(journals.calls.single.month, DateTime.utc(2026, 10));
+    expect(
+      journals.calls.map((call) => call.month),
+      contains(DateTime.utc(2026, 10)),
+    );
 
     await switchMode(tester, 'week');
     expect(find.byType(CalendarWeekView), findsOneWidget);

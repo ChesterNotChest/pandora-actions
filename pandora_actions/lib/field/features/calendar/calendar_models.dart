@@ -267,13 +267,20 @@ class CalendarQuery {
 /// 月/周范围读取的完整结果（分页取到末页后合并）。
 @immutable
 class CalendarRangeData {
-  const CalendarRangeData({required this.tasks, this.truncated = false});
+  const CalendarRangeData({
+    required this.tasks,
+    this.truncated = false,
+    this.requestOrder = 0,
+  });
 
   /// 已按 `backend--task` 口径排序的任务。
   final List<CalendarTask> tasks;
 
   /// 达到取数上限仍未到末页 —— 界面如实说明「未全部载入」，不假装完整。
   final bool truncated;
+
+  /// 同一控制器内的请求发起顺序，用于比较重叠范围里的同一任务。
+  final int requestOrder;
 
   static const CalendarRangeData empty = CalendarRangeData(
     tasks: <CalendarTask>[],

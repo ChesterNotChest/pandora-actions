@@ -1,7 +1,7 @@
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
-import 'package:pandora_actions/field/features/calendar/calendar_month_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_week_view.dart';
 import 'package:pandora_actions/field/features/journal/ui/journal_day_marker.dart';
 
@@ -23,7 +23,7 @@ void main() {
       tasks: targetTasks(),
       journals: FakePersonJournalRepository(),
     );
-    expect(find.byType(CalendarMonthView), findsOneWidget);
+    expect(find.byType(CalendarContinuousMonthView), findsOneWidget);
     expect(periodLabel(tester), '2026.10');
     expect(
       tester
@@ -41,7 +41,11 @@ void main() {
     final Finder monthEnd = find.byKey(
       CalendarKeys.dayCell(DateTime.utc(2026, 10, 31)),
     );
-    await tester.ensureVisible(monthEnd);
+    await revealPersonCalendarDay(
+      tester,
+      DateTime.utc(2026, 10, 31),
+      forward: true,
+    );
     await tester.tap(monthEnd);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(CalendarKeys.nextMonth));
@@ -76,8 +80,10 @@ void main() {
       await tester.tap(find.byKey(CalendarKeys.previousMonth));
       await tester.pumpAndSettle();
       expect(periodLabel(tester), '2026.09');
-      await tester.ensureVisible(
-        find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 9, 30))),
+      await revealPersonCalendarDay(
+        tester,
+        DateTime.utc(2026, 9, 30),
+        forward: true,
       );
       await tester.tap(
         find.byKey(CalendarKeys.dayCell(DateTime.utc(2026, 9, 30))),

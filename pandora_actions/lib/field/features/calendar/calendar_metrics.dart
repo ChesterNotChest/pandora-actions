@@ -173,7 +173,7 @@ class CalendarMetrics {
   static double weekBarInset(BuildContext context) => _scaled(context, 0.5);
 
   /// 顶部全天区固定展示的行数。
-  static const int weekAllDayVisibleLaneCount = 2;
+  static const int weekAllDayVisibleLaneCount = 1;
 
   /// 顶部全天区的单行横条高度。
   static double weekAllDayRowHeight(BuildContext context) =>
@@ -190,7 +190,7 @@ class CalendarMetrics {
   static double weekAllDayCountHeight(BuildContext context) =>
       _scaled(context, 14);
 
-  /// 顶部全天区总高度：固定两行 + 底部计数行；无横条时由调用方不渲染。
+  /// 顶部全天区总高度：横条行 + 底部计数行。
   static double weekAllDayBandHeight(BuildContext context) =>
       weekAllDayBandPadding(context) * 2 +
       weekAllDayVisibleLaneCount * weekAllDayRowHeight(context) +

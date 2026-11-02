@@ -16,7 +16,9 @@ void main() {
       tasks: dayV3Tasks(),
       minVisibleMinutes: 50,
     );
-    expect(layout.allDaySegments, hasLength(2));
+    // 全天区只有一行：两条重叠的整日任务里后到者被挤出，按天计入 +N。
+    expect(layout.allDaySegments, hasLength(1));
+    expect(layout.allDayHiddenCounts.any((int hidden) => hidden > 0), isTrue);
     expect(layout.segments, hasLength(2));
     expect(
       layout.segments.every((WeekTimeSegment segment) => segment.zeroDuration),

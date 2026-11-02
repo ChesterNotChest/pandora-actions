@@ -29,13 +29,6 @@ void main() {
     await tester.pump();
   }
 
-  /// 月视图按纵向手势翻月；周与日视图仍用 [swipe] 的横向拖动。
-  Future<void> swipeMonth(WidgetTester tester, double dy) async {
-    final double y = tester.getBottomLeft(find.byType(PageHeader)).dy + 4;
-    await tester.dragFrom(Offset(size.width / 2, y), Offset(0, dy));
-    await tester.pump();
-  }
-
   Future<void> captureMid(
     WidgetTester tester,
     GlobalKey shotKey,
@@ -161,7 +154,7 @@ void main() {
     ),
   ];
 
-  testWidgets('390×844 月视图向前/向后翻页中间帧与终帧', (WidgetTester tester) async {
+  testWidgets('390×844 月视图连续滚动起点/中间帧/松手落点', (WidgetTester tester) async {
     final GlobalKey shotKey = await pumpCalendarVisual(
       tester,
       config: CalendarVisualConfig(
@@ -172,20 +165,44 @@ void main() {
       ),
       repository: FakeCalendarRepository(monthTasks()),
     );
+    await captureCalendarPngTo(
+      tester,
+      shotKey,
+      outputDir,
+      'month-continuous-start-390x844.png',
+    );
 
-    await swipeMonth(tester, -170);
-    await captureMid(tester, shotKey, 'month-forward-mid-390x844.png');
+    final Finder body = find.byKey(const Key('calendar-period-swipe'));
+    final TestGesture gesture = await tester.startGesture(
+      tester.getCenter(body),
+    );
+    await gesture.moveBy(const Offset(0, -700));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    // 月视图不再有整页纵向轨道；跨月内容在同一正文里连续出现。
     expect(
       find.byKey(
         CalendarPeriodKeys.page(CalendarLevel.month, visualDate(2026, 11, 1)),
       ),
-      findsOneWidget,
+      findsNothing,
     );
-    await captureEnd(tester, shotKey, 'month-forward-end-390x844.png');
+    expect(find.text('2026.11'), findsOneWidget);
+    await captureCalendarPngTo(
+      tester,
+      shotKey,
+      outputDir,
+      'month-continuous-mid-390x844.png',
+    );
 
-    await swipeMonth(tester, 170);
-    await captureMid(tester, shotKey, 'month-backward-mid-390x844.png');
-    await captureEnd(tester, shotKey, 'month-backward-end-390x844.png');
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    await captureCalendarPngTo(
+      tester,
+      shotKey,
+      outputDir,
+      'month-continuous-end-390x844.png',
+    );
     await disposeCalendarPage(tester);
   });
 
