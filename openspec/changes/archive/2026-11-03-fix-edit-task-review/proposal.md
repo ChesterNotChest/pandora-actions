@@ -14,7 +14,7 @@ PR51 已在代码中把内容、关联人和任务标签三条编辑路径统一
 - 修正 `backend--task` 业务异常表：把“关键内容变更”改为实际编辑，补齐编辑重判并发、待关闭/已关闭编辑类动作与标签写入冲突的 `STATE_CONFLICT` 触发条件，避免错误族合同与状态规则不自洽。
 - 补齐前端合同：仅改关联人保存后，页面按服务端返回的任务状态呈现，不预设状态不变；任务详情多标签保存同样只独立保存标签，任务内容不变、状态按服务端返回呈现。
 - 保留所有原有场景（除与新合同直接冲突、必须就地改写的旧表述外），并新增原样重放、并发冲突回滚、标签实际变化、日志标签负路径等场景。
-- 本 change 不修改 Java/Dart、不直接改主规格、不归档、不触碰 `add-task-close-review`；实现、验证、同步和归档按后续 tasks/apply/verify/sync/archive 流程执行。
+- 本 change 不修改 Java/Dart 实现、不直接改主规格草稿；实现、验证、同步和归档按 tasks/apply/verify/sync/archive 流程执行。收口时为保持主规格与全局校验一致，同步了两个并行活跃 change 的 delta MODIFIED block，详见 verification。
 
 ## Capabilities
 
@@ -33,5 +33,5 @@ PR51 已在代码中把内容、关联人和任务标签三条编辑路径统一
 
 - 规格：上述 4 个 capability 的 delta；主规格仅在后续官方 sync/archive 时更新。
 - 测试：新增/调整真实 MySQL、服务层、HTTP 与前端页面映射；缺失测试在 test-plan 中明确标为 `[ ]`。
-- 流程：本 change 与 `add-task-close-review` 存在同一 `backend--task` 需求的 delta 交叠；后者不归本 change 修改，归档时必须由该 change 的维护者使用 `--skip-specs` 或先完成范围清理，避免旧 delta 覆盖本次合同。
-- 非目标：不改变审核资格、不改变日志标签资格、不增加新错误码、不引入新的状态、不做代码实现或归档。
+- 流程：本 change 与 `add-task-close-review`、`fix-task-create-tags` 存在同一需求的 delta 交叠；收口时已将冲突的 MODIFIED block 同步为当前主规格完整块，避免旧 delta 未来归档覆盖新合同；旧 change 归档仍建议 `--skip-specs`。
+- 非目标：不改变审核资格、不改变日志标签资格、不增加新错误码、不引入新的状态、不新增业务实现代码。

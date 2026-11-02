@@ -91,9 +91,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
   - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::taskClosedWhileWaitingForUserLockIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::assigneeReplayComparesCurrentSetInsideTaskLock
+  - [X] pandora_server/src/com/pandora/server/tests/TaskRelationConcurrencyMysqlTest.java::newActiveAssigneeAfterPreLockReadIsRejected
   - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::assigneeRejudgeAndRelationCommitAtomically
-- Assertion scope: 集合实际变化后，需要审核的创建者回到待审核，免审创建者保持进行中；并发关闭时关系不被半写。同一事务成功提交的显式断言尚未创建。
-- Coverage note: 同事务成功路径未由单测直接断言；冲突路径只断言关系未变，不证明成功路径原子性，计划用例标为 `[ ]`。
+- Assertion scope: 集合实际变化后，需要审核的创建者回到待审核，免审创建者保持进行中；并发关闭时关系不被半写；`assigneeReplayComparesCurrentSetInsideTaskLock` 断言等锁期间集合被改变后，锁内比较识别为编辑并触发重判；`newActiveAssigneeAfterPreLockReadIsRejected` 断言锁后出现未加生命周期锁的新关联人时整次拒绝并保持并发关系。
+- Coverage note: 集合变化、锁内比较与新关联人拒绝已覆盖；同一事务成功提交的显式断言仍未创建，标为 `[ ]`。
 
 #### Scenario: 关联人原样重放不触发重判
 
@@ -115,10 +117,11 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::replacesAssigneeSetAsAWhole
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangesDoNotResubmitPendingOrRejectedTasks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::departmentHeadCanReplaceAssigneesThroughAssociation
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::assigneesReadAndWrite
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::assigneeEditDoesNotRewriteTaskContent
-- Assertion scope: 关系层断言整组替换的关联人与 `changed`；任务层断言集合变化后的状态去向，待审核/已驳回不被隐式重开；HTTP 层只断言关联人端点与响应字段。所列用例均未比较任务名称、详情、起止时间。
-- Coverage note: `relationWriteDoesNotChangeTaskStatus` 使用免审创建者，只证明最终仍为进行中，不能区分“未执行重判”与“重判后同值”；不能把它当作关系层无审核副作用的证明。内容/起止时间不变尚无断言，标为 `[ ]`。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
+- Assertion scope: 关系层断言整组替换的关联人与 `changed`；任务层断言集合变化后的状态去向，待审核/已驳回不被隐式重开；`editingAssigneesReopensReview` 断言关联人端点不改写名称、详情、开始/截止时间；`departmentHeadCanReplaceAssigneesThroughAssociation` 断言有增改权限的关联人可整组替换；HTTP 层只断言关联人端点与响应字段。
+- Coverage note: `relationWriteDoesNotChangeTaskStatus` 使用免审创建者，只证明最终仍为进行中，不能区分“未执行重判”与“重判后同值”；不能把它当作关系层无审核副作用的证明。内容/起止时间不变已由 `editingAssigneesReopensReview` 覆盖。
 
 #### Scenario: 关联人写入不授予审核资格
 
@@ -127,8 +130,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::creationQualificationCannotBeRaisedByAssignees
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::topLevelTaskStaysInProgressWhenAssigneesChange
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
-- Assertion scope: 成为关联人不产生编辑/审核资格，也不改变无需审核创建者的进行中状态；同一次替换实际改变需要审核创建者的集合时仍按任务规则重判。
-- Coverage note: 权限断言与状态断言由不同 rows 覆盖；不把权限用例外推为状态断言。
+- Assertion scope: 成为关联人不能获得超出权限矩阵的编辑/审核资格：团队长在创建者准则下不能越权；部门老总经关联可获得增改权（见 `departmentHeadCanReplaceAssigneesThroughAssociation`）；同一次替换实际改变需要审核创建者的集合时仍按任务规则重判。
+- Coverage note: 权限断言覆盖特定角色与准则，不把团队长负例外推为所有角色均不能获得编辑资格；状态断言由其他 rows 覆盖。
 
 #### Scenario: 关联人变化后响应返回重判状态
 
@@ -136,9 +139,8 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::assigneeChangeReopensReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::assigneesReadAndWrite
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingAssigneesReopensReview
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::assigneeEditDoesNotRewriteTaskContent
-- Assertion scope: 进行中任务集合实际变化且创建者需要审核时，服务层用例断言关联人与 `PENDING_REVIEW`；MySQL 用例只断言返回状态与重放状态，不显式断言关联人集合；HTTP 用例使用预设响应，只断言接口形状与状态字段；内容/起止时间不变尚无显式断言。
-- Coverage note: HTTP 用例不能替代服务端重判；MySQL 用例未断言关联人字段与内容/起止时间不变，关联人字段由服务层用例补足，内容/起止时间不变标为 `[ ]`。
+- Assertion scope: 进行中任务集合实际变化且创建者需要审核时，服务层用例断言关联人与 `PENDING_REVIEW`；MySQL 用例断言返回状态、重放状态及关联人端点不改写名称/详情/起止时间；HTTP 用例使用预设响应，只断言接口形状与状态字段。
+- Coverage note: HTTP 用例不能替代服务端重判；MySQL 用例未显式断言关联人集合，关联人字段由服务层用例补足；内容/起止时间不变已由 MySQL 用例断言。
 
 ### Requirement: 分阶段写入保留已成功阶段
 
@@ -146,8 +148,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::部分成功如实说明内容已保存、关联人更新未完成
-- Assertion scope: 客户端在内容阶段成功、关联人阶段失败时区分“内容已保存、关联人未完成”，不把整次保存报成未写入或整体成功；关联人保持第二阶段提交前集合。
-- Coverage note: 后端没有单独的分阶段 API 集成测试；现有断言来自客户端真实交互，后端关系写入的原子性与拒绝行为由本文件其他场景覆盖。
+- Assertion scope: 客户端在内容阶段成功、关联人阶段失败时区分“内容已保存、关联人未完成”，不把整次保存报成未写入或整体成功；页面用例只检查提示、草稿入口与调用序列，未比较保存前后的关联人集合。
+- Coverage note: 关联人保持第二阶段提交前集合尚未断言（fake 保留旧集合不能替代测试断言）；后端也没有单独的分阶段 API 集成测试。
 
 #### Scenario: 第一步 2xx 后解析失败
 
@@ -263,7 +265,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::candidatesPageThroughEverything
   - [X] pandora_server/src/com/pandora/server/tests/TaskMergeCompositionMysqlTest.java::realModulesComposeAcrossOrganizationAndTasks
-- Assertion scope: 各页 `total`、`last` 与条目数符合分页合同，页并集无重复、无遗漏，两次请求顺序一致。
+- Assertion scope: 各页 `total`、`last` 与条目数符合分页合同，页并集无重复、无遗漏；未重复读取同一页并比较有序结果，重复请求顺序稳定性未断言。
+- Coverage note: 分页集合完整性已覆盖；重复请求顺序稳定性仍为缺口。
 
 #### Scenario: 无权不入候选
 
@@ -310,7 +313,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::rejectsUnviewableTask
-- Assertion scope: 有关联但无查看权限时返回 `FORBIDDEN`，原名单与顺序保持不变。
+- Assertion scope: 有关联但无查看权限时返回 `FORBIDDEN`；该用例未比较失败后的原名单与顺序。
+- Coverage note: 拒绝错误码已覆盖；失败后名单与顺序保持仍为缺口。
 
 #### Scenario: 完整名单替换
 
@@ -402,7 +406,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserServiceTest.java::concurrentDisplayOrderConflictMapsToStateConflict
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserApiTest.java::stateConflictFamily
-- Assertion scope: 顺序唯一约束冲突或关联在校验后失效时返回 `STATE_CONFLICT`，本次提交整体失败。
+- Assertion scope: `concurrentDisplayOrderConflictMapsToStateConflict` 注入顺序唯一约束冲突并断言 `STATE_CONFLICT`；HTTP 用例只验证预设异常映射。二者均未构造“关联在校验后失效”的交错，也未比较本次提交失败后的名单状态。
+- Coverage note: 顺序冲突错误码与 HTTP 映射已覆盖；关联在校验后失效的交错及失败后名单保持仍为缺口。
 
 #### Scenario: 个人选择不检查任务编辑权
 

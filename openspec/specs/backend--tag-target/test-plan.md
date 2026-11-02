@@ -30,16 +30,17 @@
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::historicalAndClosedTargetsAllowCommentsButNotTags
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagWriteRequiresTodayAndViewOnlyCanRead
   - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::journalTagEligibilityUsesTodayOnly
+  - [X] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::viewOnlyUserHasFalseTagEditableAndForbiddenWrite
   - [ ] pandora_server/src/com/pandora/server/tests/AnnotationMysqlTest.java::closedTaskTagRejectionKeepsRelations
-- Assertion scope: `historicalAndClosed...` 断言历史日志与已关闭任务的 `editable=false` 且写入返回 409；`journalTagWrite...` 断言仅有查看资格时写接口 403；`journalTagEligibilityUsesTodayOnly` 断言历史日期失败后日志标签关系数量不变。已关闭任务失败后标签关系不变尚无显式断言。
+- Assertion scope: `historicalAndClosed...` 断言历史日志与已关闭任务的 `editable=false` 且写入返回 409；`journalTagWrite...` 断言仅有查看资格时写接口 403；`journalTagEligibilityUsesTodayOnly` 断言历史日期失败后日志标签关系数量不变；`viewOnlyUser...` 断言任务/日志只读用户 `tag-editable=false` 且写接口 403。已关闭任务失败后标签关系不变尚无显式断言。
 - Coverage note: 403 由查看资格用例覆盖，409 由历史/已关闭用例覆盖；已关闭任务的关系保持不变标为 `[ ]`，不把 `editable=false` 外推为关系未变。
 
 #### Scenario: 待关闭任务不可修改标签
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
-- Assertion scope: 对待关闭任务添加或移除标签返回 `STATE_CONFLICT`，标签关系、任务内容、关联人与状态不变。
-- Coverage note: 该测试尚未创建，标为 `[ ]`；现有 `TaskCloseReviewTest::pendingClosureRejects...` 覆盖编辑/关联人/删除，不覆盖标签。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::toBeClosedTagWriteRejected
+- Assertion scope: 对待关闭任务添加或移除标签返回 409，标签集合为空、任务状态仍为待关闭；该用例未比较标签请求前后的任务内容、关联人、完成时间，也未验证非空已有标签被保留。
+- Coverage note: 标签增删拒绝、空集合与状态保持已覆盖；内容/关联人/完成时间不变及非空已有标签保留仍为缺口。
 
 #### Scenario: 日志正文与标签使用相同修改窗口
 
@@ -91,19 +92,17 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingTagsReopensReview
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditingPersistsAndReplaysRelations
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
+  - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditOnNoReviewCreatorStaysInProgress
   - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditDoesNotRewriteTaskContentRelationsOrReport
-- Assertion scope: `editingTagsReopensReview` 断言标签新增和移除后的任务状态；未断言返回或持久化的任务标签集合，也未断言免审创建者、原文/关联/AI 报告不变。计划用例将补关系持久化/重放、免审分支与字段保留。
-- Coverage note: 任务状态去向已覆盖；“标签关系写入成功”这一 THEN 子句、免审分支与内容/关联/AI 报告不变标为 `[ ]`。
+- Assertion scope: `editingTagsReopensReview` 断言标签新增/移除后的任务状态、标签关系实际写入与移除、重复增删不重判，并断言名称/详情/起止时间不变；`tagEditOnNoReviewCreatorStaysInProgress` 断言免审创建者标签编辑保持进行中。关联人与 AI 报告不变尚无显式断言。
+- Coverage note: 任务状态、标签关系持久化/重放、免审分支与任务文本字段已覆盖；关联人与 AI 报告不变标为 `[ ]`。
 
 #### Scenario: 任务标签原样重放不触发重判
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::editingTagsReopensReview
-  - [ ] pandora_server/src/com/pandora/server/tests/TaskEditReviewMysqlTest.java::tagEditingPersistsAndReplaysRelations
-- Assertion scope: `editingTagsReopensReview` 断言重复添加已有效标签、重复移除已不存在的标签保持进行中，只有实际增删才重判；未断言重放前后标签关系集合不变。计划用例将补该关系断言。
-- Coverage note: 任务状态未变已覆盖；关系集合未变标为 `[ ]`。
+- Assertion scope: `editingTagsReopensReview` 断言重复添加已有效标签、重复移除已不存在的标签保持进行中，重放前后标签关系集合不变。
+- Coverage note: 任务状态与标签关系集合未变均已覆盖。
 
 #### Scenario: 日志标签不触发任务状态
 

@@ -758,6 +758,8 @@ void main() {
 
       expect(repository.calls, <String>['load', 'assignees']);
       expect(find.text('已保存关联人，当前状态：待审核。'), findsOneWidget);
+      expect(find.text(TaskStatus.pendingReview.label), findsWidgets);
+      expect(find.text(TaskStatus.ongoing.label), findsNothing);
       await drainSnackBar(tester);
     });
 
@@ -776,6 +778,8 @@ void main() {
 
       expect(repository.calls, <String>['load', 'assignees']);
       expect(find.text('已保存关联人，当前状态：进行中。'), findsOneWidget);
+      expect(find.text(TaskStatus.ongoing.label), findsWidgets);
+      expect(find.text(TaskStatus.pendingReview.label), findsNothing);
       await drainSnackBar(tester);
     });
 

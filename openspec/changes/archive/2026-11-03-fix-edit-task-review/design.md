@@ -9,7 +9,7 @@ PR51 的实现已经存在：内容编辑、关联人整组替换、任务标签
 - `backend--tag-target` 仍要求标记写入“不改写……任务状态”，且未把待关闭任务明确纳入“不可修改标签”。
 - `backend--task` 的“任务业务异常”表仍写“关键内容变更”和“一般编辑改写状态”，没有列编辑重判并发、待关闭/已关闭编辑类动作与标签写入冲突的 `STATE_CONFLICT`，与新的状态合同不自洽。
 - `frontend--field-task-detail` 的写入端点需求已要求按服务端返回状态呈现，但“任务详情支持多标签且独立保存标记”仍写“多标签保存……任务内容与状态不变”，与任务标签重审直接冲突；同时缺少“进行中保存后返回待审核”和标签保存后状态更新的测试映射。
-- 他人的 `add-task-close-review` 是 `spec-driven` change，仍为 7/8 且待用户截图审核；其 `backend--task` delta 目前也含有编辑重审内容。本 change 不修改它。
+- 他人的 `add-task-close-review` 是 `spec-driven` change，仍为 7/8 且待用户截图审核；其 `backend--task` delta 目前也含有编辑重审内容。本 change 收口时把该 delta 的冲突 MODIFIED block 同步为当前主规格完整块，使其未来归档不会覆盖新合同；不改变其 ADDED 范围或归档决策。
 
 本设计只决定规格边界和测试计划，不实现代码，不直接更新主规格，不归档。
 
@@ -24,9 +24,9 @@ PR51 的实现已经存在：内容编辑、关联人整组替换、任务标签
 
 **Non-Goals:**
 
-- 不修改 Java/Dart，不实现新逻辑。
-- 不直接改 `openspec/specs/**`，不执行 sync 或 archive。
-- 不修改 `openspec/changes/add-task-close-review/**`，不替该 change 决定归档范围。
+- 不修改 Java/Dart 实现；只新增/调整测试断言。
+- 不直接改主规格草稿；主规格由官方 sync 流程写入。
+- 不替 `add-task-close-review` 决定归档范围；收口时仅把其冲突 MODIFIED block 同步为当前主规格，防止未来归档覆盖新合同。
 - 不改变审核资格、标签定义权限、日志标签资格、任务状态集合或错误码族。
 - 不把 `backend--tag` 的“标签定义独立”改成“任务标签也独立”：定义与赋值是两个层次，本次只改赋值侧。
 
@@ -70,11 +70,12 @@ Delta 的每个 MODIFIED requirement 都复制当前主规格的完整 requireme
 
 ### 6. 与 `add-task-close-review` 的边界
 
-本 change 不修改该目录，也不依赖它归档。两者都会修改 `backend--task` 的“任务状态”需求，存在 delta 交叠：
+本 change 不依赖该 change 归档；两者都会修改 `backend--task` 的“任务状态”需求，存在 delta 交叠：
 
 - 本 change 同步后，主规格以本 change 的完整 delta 为准。
-- `add-task-close-review` 归档时必须使用 `--skip-specs`，或由其维护者移除整个已无独立变更的交叠 MODIFIED requirement，或基于最新主规格重新整理完整 requirement block；仅删除该 delta 中的编辑重审场景不足以消除覆盖风险，因为残留的完整 MODIFIED block 仍可能在后续同步时覆盖本 change 的矩阵与场景。
-- 该风险记录在 proposal/design，不通过修改他人 change 来解决。
+- 收口时把 `add-task-close-review` 的“任务状态”“任务业务异常” MODIFIED block 替换为当前主规格完整块，旧 delta 未来归档不会再覆盖本 change 的矩阵与异常表。
+- 该 change 仍包含自己的 ADDED close-review requirement，归档仍建议使用 `--skip-specs`；归档决策仍归其维护者。
+- 相同处理应用于 `fix-task-create-tags` 的 `backend--tag-target` MODIFIED block，避免其未来归档覆盖标签重审合同。
 
 ### 7. 非需求文本的同步处置
 
@@ -92,6 +93,6 @@ Select-String -Path openspec/specs/backend--task-user/spec.md -Pattern '仅改�
 
 - **产品合同反转**：关联人和任务标签变化从“状态不变”改为“可能重审”，与旧主规格相反。本 change 按用户明确的 PR 既定行为执行，但必须在 review 中重点确认，避免把产品决策误写成实现细节。
 - **两个活跃 change 同改一个 requirement**：OpenSpec 只检查文件存在，不阻止语义交叠；归档顺序和 `--skip-specs` 需要人工把关。
-- **测试缺口**：任务标签的关系持久化/重放断言、免审标签与内容分支、前端“进行中 → 待审核”与多标签保存后的状态更新、内容/关联字段不变、并发成功审计回滚与失败审计独立追加、已提交状态动作保留尚无测试；标签增删/重放的任务状态与日志标签负路径已有测试。test-plan 以 `[ ]` 标出剩余缺口，不冒充已覆盖。
+- **测试缺口**：标签关系持久化/重放、免审标签、前端“进行中 → 待审核”、关联人端点内容字段不变、待关闭标签拒绝已有测试；内容免审分支、标签编辑后关联人/AI 报告保留、首标签主体色、标签保存失败保留草稿、进入详情/不补发普通标记、初始标签失败不重复创建、MySQL 写入后失败、成功审计回滚/失败审计独立追加/已提交状态动作保留、双请求并发审核胜负等仍标 `[ ]`。test-plan 不冒充已覆盖。
 - **代码仍在演进**：另一 agent 刚提交并发修复；本 test-plan 以当前 HEAD 的测试名为准，代码继续变化时需重新核对 locator，任何 locator 变化都会使 review 失效。
 - **错误表已在本 change 的 delta 中修改**：新增触发条件只复用既有错误码，不新增错误码族；实现阶段若发现需要新的错误码或触发条件，必须更新计划并重新 review，不能只靠 `任务状态` 场景承担错误族合同。

@@ -108,16 +108,16 @@
 #### Scenario: 仅修改关联人后回到待审核
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：进行中保存返回待审核时按返回状态提示
-- Assertion scope: 保存后页面与提示更新为待审核，不再显示进行中，仍只调用关联人端点。
-- Coverage note: 测试尚未创建；现有 fake 的 `replaceAssignees` 只复制关联人、不改变状态，需扩展 fake 返回 `PENDING_REVIEW`。
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：进行中保存返回待审核时按返回状态提示
+- Assertion scope: 保存后页面主状态区显示待审核、不再显示进行中，提示文案为“已保存关联人，当前状态：待审核。”，且只调用关联人端点。
+- Coverage note: 页面状态与提示由同一条用例断言，fake 已支持注入 `assigneeStatus`。
 
 #### Scenario: 仅修改关联人后保持进行中
 
 - Test/check:
-  - [ ] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：原样保存返回进行中时按返回状态提示
-- Assertion scope: 服务端返回进行中时页面保持进行中，提示状态取自响应，不自行推断为待审核。
-- Coverage note: 测试尚未创建，标为 `[ ]`。
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::仅改关联人：原样保存返回进行中时按返回状态提示
+- Assertion scope: 服务端返回进行中时页面主状态区仍显示进行中、不显示待审核，提示状态取自响应。
+- Coverage note: 页面状态与提示由同一条用例断言，fake 已支持注入 `assigneeStatus`。
 
 ### Requirement: 任务详情支持多标签且独立保存标记
 
