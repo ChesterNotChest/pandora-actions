@@ -74,3 +74,11 @@ feat-better-for-eyes-1/2/3见[任务表格问题归档](openspec/questions/archi
 ## 2026-10-30 App SVG-2 审核归档
 
 feat-app-fronted-1～4 已随用户截图审核通过，见[归档决策](openspec/changes/archive/2026-10-30-app-svg2-frontend/decisions.md)。
+
+
+## feat-better-for-eyes-7：手机头像点击无选图窗口的修复边界
+
+- 用户已确认症状为点击头像后没有选图界面，排查以同步后的 origin/dev@bb13a724 为准；旧分支缺少头像链路的初判已撤回。
+- 默认选择：保留现有上传与2 MiB PNG/JPEG合同，增加明确按钮、选图防重及安全错误提示；Android显式启用已锁定插件支持的Photo Picker，由插件处理系统兼容回退，不新增整库读取权限。
+- Android进程回收后的retrieveLostData属于另一条恢复路径，当前普通点击问题不擅自扩大为恢复上传或新增后端能力。
+- 原生弹窗仍需受影响设备验收；没有ADB连接设备时不以widget截图或替身测试宣称手机实测成功。Anvil变更：fix-mobile-avatar。
