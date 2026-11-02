@@ -98,11 +98,11 @@ flutter test test/field/task_detail/task_detail_page_test.dart test/field/task_d
 - `openspec validate --all --strict` 归档前为 70/70；归档后为 69/69。
 - `openspec/changes/add-task-close-review` 仍为独立的活跃 change（7/8），未由本 change 归档；其冲突 MODIFIED block 已同步为当前主规格完整块，归档仍应由该 change 维护者决定是否使用 `--skip-specs`。
 - `openspec/changes/fix-task-create-tags` 的 tag-target MODIFIED block 已同步为当前主规格完整块并通过校验。
-- 本 change 尚未 commit/push；归档与提交在 verification 之后执行。
+- 本 change 已归档；最终修正已本地提交（见当前分支 HEAD），未 push。
 
 ## Post-archive
 
 - `openspec archive fix-edit-task-review --skip-specs -y` 成功，归档为 `openspec/changes/archive/2026-11-03-fix-edit-task-review`。
 - 归档后 `openspec validate --all --strict`：69 passed / 0 failed（本 change 已移出活跃列表）。
 - 最终独立 review（`review.md`）为 `VERDICT: APPROVE`，无 Blocking；唯一 non-blocking 是矩阵 Coverage note 引用的 `tagEditOnNoReviewCreatorStaysInProgress` 未列入矩阵 Test/check 行，记录为后续可追溯性小项，不改变本轮结论。
-- 本轮收尾提交将包含主规格、4 个 sidecar、测试、两个并行 delta MODIFIED block 同步、归档目录与本记录；不 push。
+- 本轮收尾提交包含主规格、4 个 sidecar、测试、两个并行 delta MODIFIED block 同步、归档目录与本记录；最终修正已本地提交、未 push，origin 仍为 `cf6662b`。
