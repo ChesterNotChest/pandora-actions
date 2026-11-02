@@ -5,6 +5,7 @@ import com.pandora.server.schema.Role;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 
 /** 仅判定配置准则；日期、组织维护范围和状态由资源所属模块继续核验。 */
 public final class PermissionEvaluator {
@@ -30,6 +31,11 @@ public final class PermissionEvaluator {
     }
 
     public static boolean allows(UserFact actor, PermissionCriterion criterion, ResourceFacts facts) {
+        return allows(actor, criterion, facts, (actorId, targetId) -> false);
+    }
+
+    public static boolean allows(UserFact actor, PermissionCriterion criterion, ResourceFacts facts,
+                                 BiPredicate<Long, Long> subordinate) {
         Objects.requireNonNull(actor);
         Objects.requireNonNull(criterion);
         Objects.requireNonNull(facts);
@@ -39,13 +45,18 @@ public final class PermissionEvaluator {
             case crt -> isSelf(actor, facts.direct());
             case slf -> isSelf(actor, facts.direct())
                     || facts.associated().stream().anyMatch(user -> isSelf(actor, user));
-            case hie -> selfOrLower(actor, facts.direct())
-                    || facts.associated().stream().anyMatch(user -> selfOrLower(actor, user));
+            case hie -> selfOrLower(actor, facts.direct(), subordinate)
+                    || facts.associated().stream().anyMatch(user -> selfOrLower(actor, user, subordinate));
         };
     }
 
     public static boolean canAudit(UserFact actor, UserFact creator) {
-        return actor.id() != creator.id() && strictlyHigher(actor.role(), creator.role());
+        return canAudit(actor, creator, (actorId, creatorId) -> false);
+    }
+
+    public static boolean canAudit(UserFact actor, UserFact creator, BiPredicate<Long, Long> subordinate) {
+        return actor.id() != creator.id() && strictlyHigher(actor.role(), creator.role())
+                && subordinate.test(actor.id(), creator.id());
     }
 
     public static boolean canEnterAdmin(Role currentRole) {
@@ -65,8 +76,9 @@ public final class PermissionEvaluator {
         return other != null && actor.id() == other.id();
     }
 
-    private static boolean selfOrLower(UserFact actor, UserFact other) {
-        return other != null && (isSelf(actor, other) || strictlyHigher(actor.role(), other.role()));
+    private static boolean selfOrLower(UserFact actor, UserFact other, BiPredicate<Long, Long> subordinate) {
+        return other != null && (isSelf(actor, other) ||
+                (strictlyHigher(actor.role(), other.role()) && subordinate.test(actor.id(), other.id())));
     }
 
     private static int rank(Role role) {

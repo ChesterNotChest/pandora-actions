@@ -5,10 +5,94 @@ import 'package:pandora_actions/shared/people_lookup/people_lookup_repository.da
 import '../api_field/support.dart';
 
 void main() {
+  test(
+    'Business access empty success, forbidden, revocation and errors',
+    () async {
+      int journalStatus = 200;
+      int taskStatus = 200;
+      final harness = FieldApiTestHarness((request) async {
+        switch (request.url.path) {
+          case '/api/departments':
+            return jsonResponse({'items': [], 'last': true});
+          case '/api/users':
+            return jsonResponse({
+              'items': [
+                {
+                  'userId': 7,
+                  'realName': 'Business access revalidation and failures',
+                  'username': 'scope',
+                  'position': 'EMPLOYEE',
+                },
+              ],
+              'last': true,
+            });
+          case '/api/journals':
+          case '/api/tasks':
+            final status = request.url.path == '/api/tasks'
+                ? taskStatus
+                : journalStatus;
+            if (status != 200) {
+              return errorResponse(
+                status,
+                code: status == 403
+                    ? 'FORBIDDEN'
+                    : status == 401
+                    ? 'UNAUTHENTICATED'
+                    : 'INTERNAL_ERROR',
+                message: 'Business access revalidation and failures',
+              );
+            }
+            return jsonResponse({'items': [], 'last': true});
+          default:
+            fail('unexpected request: ${request.url}');
+        }
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final repo = PeopleLookupApiRepository(
+        api.invoke,
+        currentUserId: () => api.currentUserId,
+      );
+      const location = PeopleLookupLocation(
+        level: PeopleLookupLevel.other,
+        id: 'other',
+        label: 'Business access revalidation and failures',
+      );
+      Future<bool> allowed() async => (await repo.load(
+        location,
+        keyword: '',
+        scope: PeopleLookupScope.directory,
+      )).single.person!.canViewBusiness;
+      expect(
+        await allowed(),
+        isTrue,
+        reason: 'Business access revalidation and failures',
+      );
+      journalStatus = 403;
+      expect(
+        await allowed(),
+        isFalse,
+        reason: 'Business access revalidation and failures',
+      );
+      journalStatus = 200;
+      taskStatus = 403;
+      expect(await allowed(), isFalse);
+      taskStatus = 200;
+      expect(await allowed(), isTrue);
+      journalStatus = 500;
+      await expectLater(allowed(), throwsA(anything));
+      journalStatus = 401;
+      await expectLater(allowed(), throwsA(anything));
+    },
+  );
+
   test('其他人员只包含管理员创始人及无有效部门人员，部门关系失败不冒充无部门', () async {
     bool failDept2 = false;
     final harness = FieldApiTestHarness((request) async {
       switch (request.url.path) {
+        case '/api/tasks':
+        case '/api/journals':
+          return jsonResponse({'items': [], 'last': true});
         case '/api/departments':
           return jsonResponse({
             'items': [
@@ -114,6 +198,9 @@ void main() {
   test('真实请求逐级加载部门团队成员，按业务候选范围过滤并按id去重', () async {
     final harness = FieldApiTestHarness((request) async {
       switch (request.url.path) {
+        case '/api/tasks':
+        case '/api/journals':
+          return jsonResponse({'items': [], 'last': true});
         case '/api/departments':
           final page = request.url.queryParameters['page'];
           return jsonResponse({
@@ -204,14 +291,14 @@ void main() {
       keyword: '张',
       scope: PeopleLookupScope.directory,
     );
-    expect(harness.requests.length, requests);
+    expect(harness.requests.length, requests + 2);
     repo.invalidate();
     await repo.load(
       const PeopleLookupLocation.root(),
       keyword: '',
       scope: PeopleLookupScope.directory,
     );
-    expect(harness.requests.length, requests + 2);
+    expect(harness.requests.length, requests + 4);
   });
   test('分页缺少last或请求失败显式报错，并允许重新读取', () async {
     var malformed = true;

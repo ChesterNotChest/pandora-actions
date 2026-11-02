@@ -104,7 +104,9 @@ class UserTaskActorFactsTest {
                 .role(创始人, Role.FOUNDER)
                 .role(老总, Role.DEPARTMENT_HEAD)
                 .role(队长, Role.TEAM_LEAD)
-                .role(员工, Role.EMPLOYEE);
+                .role(员工, Role.EMPLOYEE)
+                .scope(老总, Set.of(队长, 员工))
+                .scope(队长, Set.of(员工));
     }
 
     @Test
@@ -130,6 +132,17 @@ class UserTaskActorFactsTest {
 
     /** 共享用户事实的最小替身：只回答有效用户的职位与按职位的账号集合。 */
     private static final class Facts implements UserFactsPort {
+
+        private final Map<Long, Set<Long>> scopes = new LinkedHashMap<>();
+
+        Facts scope(long actor, Set<Long> ids) { scopes.put(actor, ids); return this; }
+
+        @Override
+        public Set<Long> subordinateIds(long actor) {
+            if (scopes.containsKey(actor)) return scopes.get(actor).stream()
+                    .filter(id -> find(id).isPresent()).collect(Collectors.toSet());
+            return UserFactsPort.super.subordinateIds(actor);
+        }
 
         private final Map<Long, Role> roles = new LinkedHashMap<>();
         private final Set<Long> disabled = new java.util.LinkedHashSet<>();

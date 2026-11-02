@@ -23,7 +23,7 @@ import '../task_detail_repository.dart';
 ///
 /// 共享 `BackendApi` 返回普通 JSON；这里用生成 DTO 的 `fromJson` 转换。详情
 /// 响应只给用户 id，页面要姓名，因此按用户详情读取一次并缓存。审核按钮资格
-/// 按服务端公开的职位层级做 UI 预判，最终仍由服务端 `review` 权限判定。
+/// 按职位和当前有效组织关系做 UI 预判，最终仍由服务端 `review` 权限判定。
 class TaskDetailApiRepository
     implements TaskDetailRepository, TaskAssigneeDirectory {
   TaskDetailApiRepository(this.api, {BusinessTime? time})
@@ -371,6 +371,9 @@ class TaskDetailApiRepository
       );
     }
     final int? currentId = int.tryParse(api.currentUserId ?? '');
+    // 审核预判不能沿用上次打开详情时的职位缓存。
+    _userCache.remove(creatorId);
+    if (currentId != null) _userCache.remove(currentId);
     final List<int> assigneeIds = raw.assigneeIds ?? const <int>[];
     final List<gen.Detail> people = await Future.wait<gen.Detail>(
       <Future<gen.Detail>>[
@@ -384,7 +387,9 @@ class TaskDetailApiRepository
       role = TaskViewerRole.creator;
     } else if (currentId != null) {
       final gen.Detail? me = await _userOrNull(currentId);
-      if (me != null && _strictlyHigher(me.position, creator.position)) {
+      if (me != null &&
+          _strictlyHigher(me.position, creator.position) &&
+          await _withinSuperiorScope(currentId, creatorId, me.position)) {
         role = TaskViewerRole.strictSuperior;
       }
     }
@@ -536,6 +541,80 @@ class TaskDetailApiRepository
     final int a = _level(actor);
     final int c = _level(creator);
     return a >= 0 && c >= 0 && a > c;
+  }
+
+  /// UI 只收窄审核动作；不凭任务可见性或本人关联推导审核资格。
+  Future<bool> _withinSuperiorScope(
+    int actorId,
+    int creatorId,
+    String? position,
+  ) async {
+    if (position == '管理员' || position == '创始人') return true;
+    final bool department = position == '部门老总';
+    if (!department && position != '团队长') return false;
+    final owned = <int>{};
+    for (var page = 0; ; page++) {
+      final raw = await api.invoke(
+        (client, auth) => department
+            ? client.apiDepartmentsGet(
+                authorization: auth,
+                page: page,
+                size: 100,
+              )
+            : client.apiTeamsGet(authorization: auth, page: page, size: 100),
+      );
+      final data = FieldApiMapping.mapOf(raw, 'organizations');
+      final rows = data['items'];
+      if (rows is! List) throw AppFailure.malformedResponse();
+      for (final item in rows) {
+        final row = FieldApiMapping.mapOf(item, 'organization');
+        if (row['leaderId'] == actorId) {
+          final id = row[department ? 'deptId' : 'teamId'];
+          if (id is! int || id <= 0) throw AppFailure.malformedResponse();
+          owned.add(id);
+        }
+      }
+      if (FieldApiMapping.lastOf(data['last'], 'organizations.last')) break;
+      if (rows.isEmpty) throw AppFailure.malformedResponse();
+    }
+    if (owned.isEmpty) return false;
+    if (department) {
+      final raw = await api.invoke(
+        (client, auth) => client.apiUserDepartmentsGet(
+          authorization: auth,
+          userId: creatorId,
+        ),
+      );
+      if (raw is! List) throw AppFailure.malformedResponse();
+      return raw.any(
+        (item) =>
+            owned.contains(FieldApiMapping.mapOf(item, 'membership')['deptId']),
+      );
+    }
+    for (final teamId in owned) {
+      for (var page = 0; ; page++) {
+        final raw = await api.invoke(
+          (client, auth) => client.apiTeamsTeamIdMembersGet(
+            authorization: auth,
+            teamId: teamId,
+            page: page,
+            size: 100,
+          ),
+        );
+        final data = FieldApiMapping.mapOf(raw, 'team-members');
+        final rows = data['items'];
+        if (rows is! List) throw AppFailure.malformedResponse();
+        if (rows.any(
+          (item) =>
+              FieldApiMapping.mapOf(item, 'membership')['userId'] == creatorId,
+        )) {
+          return true;
+        }
+        if (FieldApiMapping.lastOf(data['last'], 'team-members.last')) break;
+        if (rows.isEmpty) throw AppFailure.malformedResponse();
+      }
+    }
+    return false;
   }
 
   TaskDetailFailure _writeFailure(

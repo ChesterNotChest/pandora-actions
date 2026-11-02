@@ -118,7 +118,64 @@ class PeopleLookupApiRepository implements PeopleLookupRepository {
       }
       unique[person.id] = PeopleLookupRow.person(person);
     }
-    return List.unmodifiable(unique.values);
+    // 每次进入人员层或刷新均复核，不缓存授权结果。最多两个候选并发，
+    // 每人两种资源各读一条；不以职位/目录可见性猜测业务权限。
+    final candidates = unique.values.toList();
+    final checked = <PeopleLookupRow>[];
+    for (var start = 0; start < candidates.length; start += 2) {
+      final end = start + 2 < candidates.length ? start + 2 : candidates.length;
+      checked.addAll(
+        await Future.wait([
+          for (final row in candidates.sublist(start, end))
+            _withBusinessAccess(row),
+        ]),
+      );
+    }
+    return List.unmodifiable(checked);
+  }
+
+  Future<PeopleLookupRow> _withBusinessAccess(PeopleLookupRow row) async {
+    final person = row.person!;
+    final id = int.parse(person.id);
+    Future<bool> allowed(PeopleLookupRequest request) async {
+      try {
+        await _invoke(request);
+        return true;
+      } on AppFailure catch (failure) {
+        if (failure.kind == FailureKind.forbidden) return false;
+        rethrow;
+      }
+    }
+
+    final access = await Future.wait([
+      allowed(
+        (client, auth) => client.apiTasksGet(
+          authorization: auth,
+          associatedUserId: id,
+          page: 0,
+          size: 1,
+        ),
+      ),
+      allowed(
+        (client, auth) => client.apiJournalsGet(
+          authorization: auth,
+          creatorId: id,
+          start: null,
+          end: null,
+          page: 0,
+          size: 1,
+        ),
+      ),
+    ]);
+    return PeopleLookupRow.person(
+      LookupPerson(
+        id: person.id,
+        name: person.name,
+        username: person.username,
+        position: person.position,
+        canViewBusiness: access.every((value) => value),
+      ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> _departments() => _departmentsCache ??=

@@ -69,3 +69,12 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/shared/people_lookup_page_test.dart::allowedPersonIdsOnlyNarrowsCandidatesNotAuthorizes
   - [X] pandora_actions/test/field/person_calendar/person_calendar_permission_test.dart::callbackPayloadAloneCannotAuthorizeTargetData
 - Assertion scope: 组件只把 allowedPersonIds 当候选过滤且回调不带授权；目标页在服务端 403 时整页拒绝，两个断言合起来覆盖“候选收窄不授予数据权限”。
+
+
+## 人员业务权限灰显（2026-11-02）
+
+- `pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog`：无权人员文字、头像和背景置灰，不显示锁或“无权限”文字；点击无回调、无弹窗，有权人员仍正常回调。
+- `pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors`：空任务/日志集合仍允许，任一种明确 403 灰显，重复加载重新核验，401/服务错误不冒充无权。
+- `pandora_actions/test/api_field/task_detail_api_test.dart::审核资格遵循当前组织范围且刷新不缓存`：部门老总和团队长按当前负责组织显示审核资格，创始人不受组织限制。
+
+个人资料仍按 `user.view` 完全放行，灰色仅表达日志/任务查询受限。相关测试与样例截图已通过，实际后端身份联调限制见 `docs/validation/department-tree-permissions-20261102.md`。

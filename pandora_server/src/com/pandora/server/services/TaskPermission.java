@@ -77,16 +77,17 @@ public class TaskPermission {
     }
 
     /**
-     * 审核资格：操作者职位严格高于创建者职位。
+     * 审核资格：创建者为操作者当前有效组织范围内的严格下级。
      *
      * <p>刻意<b>不</b>复用 {@link #canEdit}：管理员与创始人同级，因而管理员审不了创始人
      * 创建的任务 —— 若复用完全放行的增改准则，这条资格就被绕过了。
      *
-     * <p>关联事实也不参与：成为关联人不授予审核资格。
+     * <p>关联事实也不参与：成为关联人不授予审核资格，较高职位也不绕过组织范围。
      */
     public boolean canReview(long actorId, long creatorId) {
         return actorFacts.findUserFact(creatorId)
-                .map(creator -> PermissionEvaluator.canAudit(fact(actorId), creator))
+                .map(creator -> PermissionEvaluator.canAudit(fact(actorId), creator,
+                        actorFacts::isStrictlyHigher))
                 .orElse(false);
     }
 
@@ -159,7 +160,13 @@ public class TaskPermission {
             case hie, slf -> new ResourceFacts(direct, associatedFacts(taskId));
             default -> new ResourceFacts(direct, List.of());
         };
-        return PermissionEvaluator.allows(fact(actorId), criterion, facts);
+        if (PermissionEvaluator.allows(fact(actorId), criterion, facts)) {
+            return true;
+        }
+        java.util.Set<Long> lower = criterion == PermissionCriterion.hie
+                ? java.util.Set.copyOf(actorFacts.userIdsStrictlyBelow(actorId)) : java.util.Set.of();
+        return PermissionEvaluator.allows(fact(actorId), criterion, facts,
+                (owner, target) -> lower.contains(target));
     }
 
     /** 任务的有效关联人；失效关系不参与任何判定。 */

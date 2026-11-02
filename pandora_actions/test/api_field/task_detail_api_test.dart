@@ -45,6 +45,64 @@ Map<String, Object?> userJson(int id, String name, String position) =>
     };
 
 void main() {
+  for (final position in ['部门老总', '团队长', '创始人']) {
+    test('审核资格遵循当前组织范围且刷新不缓存：$position', () async {
+      bool inside = true;
+      final harness = FieldApiTestHarness((request) async {
+        switch (request.url.path) {
+          case '/api/tasks/55':
+            return jsonResponse(taskJson(assignees: []));
+          case '/api/users/7':
+            return jsonResponse(userJson(7, '创建者', '员工'));
+          case '/api/users/42':
+            return jsonResponse(userJson(42, '本人', position));
+          case '/api/departments':
+            return jsonResponse({
+              'items': [
+                {'deptId': 1, 'leaderId': 42},
+              ],
+              'last': true,
+            });
+          case '/api/user-departments':
+            return jsonResponse([
+              {'deptId': inside ? 1 : 2, 'userId': 7},
+            ]);
+          case '/api/teams':
+            return jsonResponse({
+              'items': [
+                {'teamId': 1, 'leaderId': 42},
+              ],
+              'last': true,
+            });
+          case '/api/teams/1/members':
+            return jsonResponse({
+              'items': inside
+                  ? [
+                      {'userId': 7},
+                    ]
+                  : [],
+              'last': true,
+            });
+          default:
+            fail('unexpected request: ${request.url}');
+        }
+      });
+      final api = await harness.build();
+      addTearDown(harness.dispose);
+      final repo = TaskDetailApiRepository(api);
+      expect(
+        (await repo.loadTask('55')).availableActions,
+        contains(TaskDetailAction.accept),
+      );
+      inside = false;
+      final refreshed = await repo.loadTask('55');
+      expect(
+        refreshed.availableActions.contains(TaskDetailAction.accept),
+        position == '创始人',
+      );
+    });
+  }
+
   for (final accept in [true, false]) {
     test('关闭申请通过生成 DTO 解码并审核：$accept', () async {
       final harness = FieldApiTestHarness((request) async {
@@ -62,6 +120,19 @@ void main() {
         }
         if (request.url.path == '/api/users/7') {
           return jsonResponse(userJson(7, '创建者', '员工'));
+        }
+        if (request.url.path == '/api/departments') {
+          return jsonResponse({
+            'items': [
+              {'deptId': 1, 'leaderId': 42},
+            ],
+            'last': true,
+          });
+        }
+        if (request.url.path == '/api/user-departments') {
+          return jsonResponse([
+            {'deptId': 1, 'userId': 7},
+          ]);
         }
         if (request.url.path == '/api/users/42') {
           return jsonResponse(userJson(42, '上级', '部门老总'));
@@ -98,6 +169,19 @@ void main() {
       }
       if (request.url.path == '/api/users/8') {
         return jsonResponse(userJson(8, '关联人', '员工'));
+      }
+      if (request.url.path == '/api/departments') {
+        return jsonResponse({
+          'items': [
+            {'deptId': 1, 'leaderId': 42},
+          ],
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/user-departments') {
+        return jsonResponse([
+          {'deptId': 1, 'userId': 7},
+        ]);
       }
       if (request.url.path == '/api/users/42') {
         return jsonResponse(userJson(42, '本人', '部门老总'));
@@ -624,6 +708,19 @@ void main() {
           'notice': null,
         });
       }
+      if (request.url.path == '/api/departments') {
+        return jsonResponse({
+          'items': [
+            {'deptId': 1, 'leaderId': 42},
+          ],
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/user-departments') {
+        return jsonResponse([
+          {'deptId': 1, 'userId': 7},
+        ]);
+      }
       if (request.url.path == '/api/users/42') {
         return jsonResponse(userJson(42, '本人', '部门老总'));
       }
@@ -854,6 +951,19 @@ void main() {
         return jsonResponse(
           taskJson(creatorId: 42, status: 'IN_PROGRESS', assignees: <int>[9]),
         );
+      }
+      if (request.url.path == '/api/departments') {
+        return jsonResponse({
+          'items': [
+            {'deptId': 1, 'leaderId': 42},
+          ],
+          'last': true,
+        });
+      }
+      if (request.url.path == '/api/user-departments') {
+        return jsonResponse([
+          {'deptId': 1, 'userId': 7},
+        ]);
       }
       if (request.url.path == '/api/users/42') {
         return jsonResponse(userJson(42, '本人', '部门老总'));
