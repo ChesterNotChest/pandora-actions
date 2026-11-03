@@ -5,8 +5,11 @@
 --
 -- 历史行没有创建时刻，按业务日 00:00（部署业务时区，默认 +08:00）反推：
 -- 业务日 D 的 00:00 等于 UTC 前一日 16:00。历史日志的写入发生在该业务日或之后，
--- 用业务日零点反推只会让它们比真实创建时刻更早，即历史日志在升级后一律不可编辑，
--- 不会因为默认值 CURRENT_TIMESTAMP 被误判为「刚创建、仍可编辑」。
+-- 用业务日零点反推只会让它们比真实创建时刻更早，即历史日志在升级后一律不可编辑。
+--
+-- 回填完成后保留 `DEFAULT CURRENT_TIMESTAMP(3)`：服务端写入路径由实体显式赋值，
+-- 默认值只兜底不经过实体的直接 SQL 写入（迁移脚本、数据修复与测试夹具），
+-- 避免这些写入因缺少 NOT NULL 列而失败。
 
 ALTER TABLE journal
     ADD COLUMN created_at DATETIME(3) NULL COMMENT 'UTC 创建时刻：服务端时钟写入，此后不再改变';
@@ -15,4 +18,5 @@ UPDATE journal
 SET created_at = TIMESTAMP(business_date) - INTERVAL 16 HOUR;
 
 ALTER TABLE journal
-    MODIFY COLUMN created_at DATETIME(3) NOT NULL COMMENT 'UTC 创建时刻：服务端时钟写入，此后不再改变';
+    MODIFY COLUMN created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+        COMMENT 'UTC 创建时刻：服务端时钟写入，此后不再改变';

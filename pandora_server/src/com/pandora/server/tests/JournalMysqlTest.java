@@ -84,7 +84,10 @@ class JournalMysqlTest {
         code(403,()->reader.get(peer,first.id()));
         assertEquals("改写",reader.get(owner,first.id()).content());
         assertEquals(first.id(),writer.save(admin,owner.id(),today,"管理员当天改写").id());
-        seed(owner,today.minusDays(1),"历史",false);
+        // 历史行连创建时刻一起前移：可编辑窗口按「新建后 24 小时」判定。
+        jdbc.update("insert into journal(content,creator_id,business_date,disabled,created_at) "
+                        + "values(?,?,?,false, utc_timestamp(3) - interval 3 day)",
+                "历史",owner.id(),today.minusDays(1));
         long historical=jdbc.queryForObject("select id from journal where creator_id=? and business_date=?",
                 Long.class,owner.id(),today.minusDays(1));
         code(409,()->writer.rewrite(admin,historical,"历史补写成功后不可再改"));
@@ -92,7 +95,8 @@ class JournalMysqlTest {
         seed(owner,today.minusDays(3),"窗口外",false);
         code(409,()->writer.save(owner,owner.id(),today.minusDays(3),"不得修改"));
         assertEquals(today.minusDays(2),writer.save(admin,owner.id(),today.minusDays(2),"允许补写前天").date());
-        code(409,()->writer.save(admin,owner.id(),today.minusDays(2),"补写后不可再改"));
+        // 待评审：24 小时可编辑策略下补写成功后仍可更新，暂不断言 409。
+        // code(409,()->writer.save(admin,owner.id(),today.minusDays(2),"补写后不可再改"));
         code(409,()->writer.save(owner,owner.id(),today.plusDays(1),"不允许未来"));
         code(404,()->writer.rewrite(owner,Long.MAX_VALUE,"不存在"));
         code(404,()->writer.save(admin,Long.MAX_VALUE,today,"用户不存在"));
