@@ -60,5 +60,9 @@ class _Notifications extends NotificationRepository {
   @override
   Future<void> markRead(int id) => throw UnimplementedError();
   @override
-  Future<NotificationPageData> page(int page) => throw UnimplementedError();
+  Future<NotificationPageData> page(
+    int page, {
+    NotificationInboxFilter filter = NotificationInboxFilter.all,
+    NotificationCategory category = NotificationCategory.all,
+  }) => throw UnimplementedError();
 }

@@ -149,13 +149,33 @@ public class TaskNotificationService {
     }
     @Transactional(readOnly=true)
     public PageResult<Summary> page(long user,int page,int size) {
+        return page(user,page,size,InboxFilter.ALL,EventCategory.ALL);
+    }
+    @Transactional(readOnly=true)
+    public PageResult<Summary> page(long user,int page,int size,InboxFilter filter,EventCategory category) {
         Paging.requireValid(page,size);
-        var found=events.inbox(user,PageRequest.of(page,size));
+        boolean pending=filter==InboxFilter.PENDING;
+        var scope=pending?permissions.viewScope(user):null;
+        var reviewers=pending?permissions.reviewableCreatorIds(user):List.<Long>of();
+        if(pending && (!scope.allowed() || reviewers.isEmpty()))
+            return new PageResult<>(List.of(),page,size,0,true);
+        var types=switch(category) {
+            case ALL -> EnumSet.allOf(NotificationEventType.class);
+            case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,
+                    NotificationEventType.TASK_REVIEW_APPROVED,NotificationEventType.TASK_REVIEW_REJECTED,
+                    NotificationEventType.TASK_CLOSED,NotificationEventType.TASK_CLOSE_REJECTED);
+            case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
+            case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
+        };
+        var found=events.filteredInbox(user,filter==InboxFilter.UNREAD,pending,types,nonEmpty(reviewers),
+                pending && scope.unrestricted(),nonEmpty(pending?scope.creatorIds():List.of()),
+                nonEmpty(pending?scope.associatedUserIds():List.of()),PageRequest.of(page,size));
         return new PageResult<>(found.getContent().stream().map(n -> {
             Detail v=render(n,relation(n.getId(),user),user);
             return new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),v.readAt(),v.resolutionState(),v.targetAvailability());
         }).toList(),page,size,found.getTotalElements(),found.isLast());
     }
+    private List<Long> nonEmpty(List<Long> ids) { return ids.isEmpty()?List.of(-1L):ids; }
     @Transactional(readOnly=true)
     public Detail detail(long user,long id) {
         Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);

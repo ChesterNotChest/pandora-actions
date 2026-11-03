@@ -186,3 +186,11 @@ DTO detail 增加可空 commentId；既有 targetType/targetId 决定白名单�
 查看型/结果投递及历史脱敏统一调用 TargetAccess.canView。该无异常读投影沿用 TaskPermission.canView 与 JournalAccess.can、当前创建人事实及目标有效性；通知服务不再拼装日志权限规则。当前在职事实仍由 UserFactsPort.findFresh 提供，不在通知中判断职位或部门。
 
 远程 CI 的并发标读失败源于 MySQL REPEATABLE READ：竞争失败的 UPDATE 未改变行，之后普通 SELECT 可能仍使用首次关系查询建立的未读快照。仅把显式标读事务设为 READ_COMMITTED，继续调用既有 NotificationUserRepository.markRead 的 read_at IS NULL 原子更新及 clearAutomatically，保证后续读取首次时间与未读数能看到赢家提交；不改变全局隔离级别、不覆盖首次时间。用屏障强制竞争者先读关系、另一请求先提交后再更新，验证返回时间、计数及他人独立未读。
+
+## 已确认的收件箱排版与服务端筛选
+
+顶部状态胶囊全部/未读/待处理与类型下拉组合为交集，默认全部，按 occurredAt/id 倒序。filter=ALL|UNREAD|PENDING，category=ALL|REVIEW|COMMENT|UPDATE；旧参数缺省不变。REVIEW 包含原六类审核/关闭事件，COMMENT 为任务/日志评论，UPDATE 为新增关联和内容变更。待处理必须为当前开放请求、对应任务当前指针/状态且查看者当前有审核及查看权；复用 TaskPermission 提供的可审核创建者集合和 viewScope，仓储以事实集合过滤再分页，不在前端或取页后剔除。无当前处理权、已失效或脱敏历史仍在全部/未读中保留，未读数独立且不受筛选影响。
+
+列表采用单一纸面分隔行，左侧类型图标和独立红点，上方小字类别与右侧距今时间，中间较大标题、下方两行摘要与处理状态。小于一分钟刚刚、分钟/小时/天/月/年前显示相对时间；详情继续精确业务时间。顶部筛选固定，窄屏胶囊横向滚动，字号放大不裁剪。筛选切换重置分页及滚动并隔离旧响应；刷新/详情返回保留当前筛选。未读只由后端 read_at 决定；GET 与切换筛选不标读。
+
+本轮先实现并提供真实 Flutter 页面浅深截图审阅，再按用户授权运行正式测试；不自动提交/推送。

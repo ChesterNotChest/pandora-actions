@@ -1151,6 +1151,8 @@ final class _$Openapi extends Openapi {
     String? authorization,
     int? page,
     int? size,
+    String? filter,
+    String? category,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -1166,6 +1168,8 @@ final class _$Openapi extends Openapi {
     final Map<String, dynamic> $params = <String, dynamic>{
       'page': page,
       'size': size,
+      'filter': filter,
+      'category': category,
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,

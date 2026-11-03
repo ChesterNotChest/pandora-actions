@@ -4156,6 +4156,35 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "default": "ALL",
+              "enum": [
+                "ALL",
+                "UNREAD",
+                "PENDING"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "default": "ALL",
+              "enum": [
+                "ALL",
+                "REVIEW",
+                "COMMENT",
+                "UPDATE"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {

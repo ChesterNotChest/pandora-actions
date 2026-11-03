@@ -3,6 +3,8 @@ import java.time.Instant;
 import com.pandora.server.schema.*;
 public final class NotificationDtos {
     private NotificationDtos() {}
+    public enum InboxFilter { ALL, UNREAD, PENDING }
+    public enum EventCategory { ALL, REVIEW, COMMENT, UPDATE }
     @io.swagger.v3.oas.annotations.media.Schema(name="NotificationSummary")
     public record Summary(long id, NotificationEventType eventType,String title,String summary,Instant occurredAt,
         Instant readAt,NotificationResolution resolutionState,String targetAvailability) {}

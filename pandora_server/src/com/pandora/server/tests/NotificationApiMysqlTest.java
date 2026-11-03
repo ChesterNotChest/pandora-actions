@@ -37,6 +37,44 @@ class NotificationApiMysqlTest {
     long request(long task) {
         return jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
     }
+    @Autowired CommentService comments;
+    @Test void filtersIntersectBeforePagingAndPendingUsesCurrentRights() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var reviewer=users.create(Role.ADMIN);
+        long first=task(owner.id()), second=task(owner.id()), third=task(owner.id());
+        long readRequest=request(first);
+        notices.read(reviewer.id(),readRequest);
+        tasks.review(reviewer.id(),second,ReviewDecision.ACCEPT);
+        comments.create(reviewer,new com.pandora.server.requests.CommentWrite(
+                com.pandora.server.schema.TargetType.TASK,third,"participate"));
+        comments.create(owner,new com.pandora.server.requests.CommentWrite(
+                com.pandora.server.schema.TargetType.TASK,third,"reply"));
+        var all=com.pandora.server.requests.NotificationDtos.InboxFilter.ALL;
+        var unread=com.pandora.server.requests.NotificationDtos.InboxFilter.UNREAD;
+        var pending=com.pandora.server.requests.NotificationDtos.InboxFilter.PENDING;
+        var any=com.pandora.server.requests.NotificationDtos.EventCategory.ALL;
+        var review=com.pandora.server.requests.NotificationDtos.EventCategory.REVIEW;
+        var comment=com.pandora.server.requests.NotificationDtos.EventCategory.COMMENT;
+        assertEquals(4,notices.page(reviewer.id(),0,1,all,any).total());
+        assertEquals(3,notices.page(reviewer.id(),0,1,unread,any).total());
+        assertEquals(3,notices.page(reviewer.id(),0,1,all,review).total());
+        var onlyComment=notices.page(reviewer.id(),0,1,unread,comment);
+        assertEquals(1,onlyComment.total());assertTrue(onlyComment.last());
+        var firstPage=notices.page(reviewer.id(),0,1,pending,review);
+        var secondPage=notices.page(reviewer.id(),1,1,pending,review);
+        assertEquals(2,firstPage.total());assertFalse(firstPage.last());assertTrue(secondPage.last());
+        assertNotEquals(firstPage.items().get(0).id(),secondPage.items().get(0).id());
+        assertEquals(0,notices.page(reviewer.id(),0,1,pending,comment).total());
+        assertEquals(3,notices.unread(reviewer.id()).unreadCount());
+        var newcomer=users.create(Role.ADMIN);
+        assertEquals(0,notices.page(newcomer.id(),0,1,all,any).total());
+        users.role(reviewer.id(),Role.EMPLOYEE);
+        assertEquals(0,notices.page(reviewer.id(),0,1,pending,any).total());
+        assertEquals(4,notices.page(reviewer.id(),0,1,all,any).total());
+        String auth=users.authorization(reviewer);
+        http.perform(get("/api/notifications?filter=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
+        http.perform(get("/api/notifications?category=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
+    }
     @Test void authenticationMembershipAndNotFoundAreDistinct() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
         var reviewer=users.create(Role.ADMIN);

@@ -376,6 +376,40 @@ enum ApiGoalsGetState {
   const ApiGoalsGetState(this.value);
 }
 
+enum ApiNotificationsGetFilter {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ALL')
+  all('ALL'),
+  @JsonValue('UNREAD')
+  unread('UNREAD'),
+  @JsonValue('PENDING')
+  pending('PENDING');
+
+  final String? value;
+
+  const ApiNotificationsGetFilter(this.value);
+}
+
+enum ApiNotificationsGetCategory {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ALL')
+  all('ALL'),
+  @JsonValue('REVIEW')
+  review('REVIEW'),
+  @JsonValue('COMMENT')
+  comment('COMMENT'),
+  @JsonValue('UPDATE')
+  update('UPDATE');
+
+  final String? value;
+
+  const ApiNotificationsGetCategory(this.value);
+}
+
 enum ApiTargetsTargetTypeTargetIdTagEditableGetTargetType {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),

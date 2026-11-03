@@ -21,6 +21,26 @@ Map<String, Object?> notice({bool masked = false}) => {
   'canProcess': false,
 };
 void main() {
+  test('combined filters are sent to server before pagination', () async {
+    final h = FieldApiTestHarness((r) async {
+      expect(r.url.queryParameters['page'], '2');
+      expect(r.url.queryParameters['filter'], 'UNREAD');
+      expect(r.url.queryParameters['category'], 'COMMENT');
+      expect(r.method, 'GET');
+      return jsonResponse({'items': <Object>[], 'last': true});
+    });
+    addTearDown(h.dispose);
+    final repository = NotificationApiRepository(await h.build());
+    addTearDown(repository.dispose);
+    final result = await repository.page(
+      2,
+      filter: NotificationInboxFilter.unread,
+      category: NotificationCategory.comment,
+    );
+    expect(result.items, isEmpty);
+    expect(result.last, isTrue);
+  });
+
   for (final event in [
     'TASK_COMMENT_CREATED',
     'JOURNAL_COMMENT_CREATED',

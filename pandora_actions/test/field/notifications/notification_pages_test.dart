@@ -21,6 +21,45 @@ NotificationItem item({
 );
 
 void main() {
+  test('relative notification time boundaries', () {
+    final now = DateTime.utc(2026, 11, 3, 12);
+    for (final entry in <Duration, String>{
+      const Duration(seconds: 59): '刚刚',
+      const Duration(minutes: 1): '1分钟前',
+      const Duration(hours: 1): '1小时前',
+      const Duration(days: 1): '1天前',
+      const Duration(days: 30): '1个月前',
+      const Duration(days: 365): '1年前',
+    }.entries) {
+      expect(
+        notificationRelativeTime(now.subtract(entry.key), now: now),
+        entry.value,
+      );
+    }
+    expect(
+      notificationRelativeTime(now.add(const Duration(minutes: 1)), now: now),
+      '刚刚',
+    );
+  });
+  testWidgets('filters go to repository and do not mark read', (tester) async {
+    final repo = _Repository(item());
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: NotificationListPage(repository: repo)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('notification-filter-unread')));
+    await tester.pumpAndSettle();
+    expect(repo.lastFilter, NotificationInboxFilter.unread);
+    await tester.tap(find.byTooltip('通知类型'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('评论').last);
+    await tester.pumpAndSettle();
+    expect(repo.lastCategory, NotificationCategory.comment);
+    expect(repo.lastFilter, NotificationInboxFilter.unread);
+    expect(repo.reads, 0);
+  });
+
   testWidgets(
     'processed unread request stays gray with red dot at large text size',
     (tester) async {
@@ -150,6 +189,8 @@ class _Repository extends NotificationRepository {
   _Repository(this.value);
   NotificationItem value;
   int reads = 0;
+  NotificationInboxFilter? lastFilter;
+  NotificationCategory? lastCategory;
   bool failRead = false, failPage = false;
   @override
   Future<int> unreadCount() async => 1;
@@ -162,7 +203,13 @@ class _Repository extends NotificationRepository {
   }
 
   @override
-  Future<NotificationPageData> page(int page) async {
+  Future<NotificationPageData> page(
+    int page, {
+    NotificationInboxFilter filter = NotificationInboxFilter.all,
+    NotificationCategory category = NotificationCategory.all,
+  }) async {
+    lastFilter = filter;
+    lastCategory = category;
     if (failPage) throw AppFailure.malformedResponse();
     return NotificationPageData([value], true);
   }

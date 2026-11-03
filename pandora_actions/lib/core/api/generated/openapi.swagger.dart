@@ -1380,8 +1380,16 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param page
   ///@param size
+  ///@param filter
+  ///@param category
   Future<chopper.Response<ApiResponsePageResultNotificationSummary>>
-  apiNotificationsGet({String? authorization, int? page, int? size}) {
+  apiNotificationsGet({
+    String? authorization,
+    int? page,
+    int? size,
+    enums.ApiNotificationsGetFilter? filter,
+    enums.ApiNotificationsGetCategory? category,
+  }) {
     generatedMapping.putIfAbsent(
       ApiResponsePageResultNotificationSummary,
       () => ApiResponsePageResultNotificationSummary.fromJsonFactory,
@@ -1391,6 +1399,8 @@ abstract class Openapi extends ChopperService {
       authorization: authorization?.toString(),
       page: page,
       size: size,
+      filter: filter?.value?.toString(),
+      category: category?.value?.toString(),
     );
   }
 
@@ -1398,12 +1408,16 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param page
   ///@param size
+  ///@param filter
+  ///@param category
   @GET(path: '/api/notifications')
   Future<chopper.Response<ApiResponsePageResultNotificationSummary>>
   _apiNotificationsGet({
     @Header('Authorization') String? authorization,
     @Query('page') int? page,
     @Query('size') int? size,
+    @Query('filter') String? filter,
+    @Query('category') String? category,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -15103,6 +15117,164 @@ List<enums.ApiGoalsGetState>? apiGoalsGetStateNullableListFromJson(
 
   return apiGoalsGetState
       .map((e) => apiGoalsGetStateFromJson(e.toString()))
+      .toList();
+}
+
+String? apiNotificationsGetFilterNullableToJson(
+  enums.ApiNotificationsGetFilter? apiNotificationsGetFilter,
+) {
+  return apiNotificationsGetFilter?.value;
+}
+
+String? apiNotificationsGetFilterToJson(
+  enums.ApiNotificationsGetFilter apiNotificationsGetFilter,
+) {
+  return apiNotificationsGetFilter.value;
+}
+
+enums.ApiNotificationsGetFilter apiNotificationsGetFilterFromJson(
+  Object? apiNotificationsGetFilter, [
+  enums.ApiNotificationsGetFilter? defaultValue,
+]) {
+  return enums.ApiNotificationsGetFilter.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetFilter,
+      ) ??
+      defaultValue ??
+      enums.ApiNotificationsGetFilter.swaggerGeneratedUnknown;
+}
+
+enums.ApiNotificationsGetFilter? apiNotificationsGetFilterNullableFromJson(
+  Object? apiNotificationsGetFilter, [
+  enums.ApiNotificationsGetFilter? defaultValue,
+]) {
+  if (apiNotificationsGetFilter == null) {
+    return null;
+  }
+  return enums.ApiNotificationsGetFilter.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetFilter,
+      ) ??
+      defaultValue;
+}
+
+String apiNotificationsGetFilterExplodedListToJson(
+  List<enums.ApiNotificationsGetFilter>? apiNotificationsGetFilter,
+) {
+  return apiNotificationsGetFilter?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> apiNotificationsGetFilterListToJson(
+  List<enums.ApiNotificationsGetFilter>? apiNotificationsGetFilter,
+) {
+  if (apiNotificationsGetFilter == null) {
+    return [];
+  }
+
+  return apiNotificationsGetFilter.map((e) => e.value!).toList();
+}
+
+List<enums.ApiNotificationsGetFilter> apiNotificationsGetFilterListFromJson(
+  List? apiNotificationsGetFilter, [
+  List<enums.ApiNotificationsGetFilter>? defaultValue,
+]) {
+  if (apiNotificationsGetFilter == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiNotificationsGetFilter
+      .map((e) => apiNotificationsGetFilterFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.ApiNotificationsGetFilter>?
+apiNotificationsGetFilterNullableListFromJson(
+  List? apiNotificationsGetFilter, [
+  List<enums.ApiNotificationsGetFilter>? defaultValue,
+]) {
+  if (apiNotificationsGetFilter == null) {
+    return defaultValue;
+  }
+
+  return apiNotificationsGetFilter
+      .map((e) => apiNotificationsGetFilterFromJson(e.toString()))
+      .toList();
+}
+
+String? apiNotificationsGetCategoryNullableToJson(
+  enums.ApiNotificationsGetCategory? apiNotificationsGetCategory,
+) {
+  return apiNotificationsGetCategory?.value;
+}
+
+String? apiNotificationsGetCategoryToJson(
+  enums.ApiNotificationsGetCategory apiNotificationsGetCategory,
+) {
+  return apiNotificationsGetCategory.value;
+}
+
+enums.ApiNotificationsGetCategory apiNotificationsGetCategoryFromJson(
+  Object? apiNotificationsGetCategory, [
+  enums.ApiNotificationsGetCategory? defaultValue,
+]) {
+  return enums.ApiNotificationsGetCategory.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetCategory,
+      ) ??
+      defaultValue ??
+      enums.ApiNotificationsGetCategory.swaggerGeneratedUnknown;
+}
+
+enums.ApiNotificationsGetCategory? apiNotificationsGetCategoryNullableFromJson(
+  Object? apiNotificationsGetCategory, [
+  enums.ApiNotificationsGetCategory? defaultValue,
+]) {
+  if (apiNotificationsGetCategory == null) {
+    return null;
+  }
+  return enums.ApiNotificationsGetCategory.values.firstWhereOrNull(
+        (e) => e.value == apiNotificationsGetCategory,
+      ) ??
+      defaultValue;
+}
+
+String apiNotificationsGetCategoryExplodedListToJson(
+  List<enums.ApiNotificationsGetCategory>? apiNotificationsGetCategory,
+) {
+  return apiNotificationsGetCategory?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> apiNotificationsGetCategoryListToJson(
+  List<enums.ApiNotificationsGetCategory>? apiNotificationsGetCategory,
+) {
+  if (apiNotificationsGetCategory == null) {
+    return [];
+  }
+
+  return apiNotificationsGetCategory.map((e) => e.value!).toList();
+}
+
+List<enums.ApiNotificationsGetCategory> apiNotificationsGetCategoryListFromJson(
+  List? apiNotificationsGetCategory, [
+  List<enums.ApiNotificationsGetCategory>? defaultValue,
+]) {
+  if (apiNotificationsGetCategory == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiNotificationsGetCategory
+      .map((e) => apiNotificationsGetCategoryFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.ApiNotificationsGetCategory>?
+apiNotificationsGetCategoryNullableListFromJson(
+  List? apiNotificationsGetCategory, [
+  List<enums.ApiNotificationsGetCategory>? defaultValue,
+]) {
+  if (apiNotificationsGetCategory == null) {
+    return defaultValue;
+  }
+
+  return apiNotificationsGetCategory
+      .map((e) => apiNotificationsGetCategoryFromJson(e.toString()))
       .toList();
 }
 

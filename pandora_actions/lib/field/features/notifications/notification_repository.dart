@@ -1,8 +1,29 @@
 import 'package:flutter/foundation.dart';
+import 'package:pandora_actions/core/api/generated/openapi.enums.swagger.dart'
+    as enums;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
 import '../../api/field_api.dart';
 import '../../api/field_api_mapping.dart';
+
+enum NotificationInboxFilter {
+  all('ALL', '全部'),
+  unread('UNREAD', '未读'),
+  pending('PENDING', '待处理');
+
+  const NotificationInboxFilter(this.apiValue, this.label);
+  final String apiValue, label;
+}
+
+enum NotificationCategory {
+  all('ALL', '全部类型'),
+  review('REVIEW', '审核与关闭'),
+  comment('COMMENT', '评论'),
+  update('UPDATE', '任务变更');
+
+  const NotificationCategory(this.apiValue, this.label);
+  final String apiValue, label;
+}
 
 class NotificationItem {
   const NotificationItem({
@@ -102,7 +123,11 @@ class NotificationPageData {
 }
 
 abstract class NotificationRepository extends ChangeNotifier {
-  Future<NotificationPageData> page(int page);
+  Future<NotificationPageData> page(
+    int page, {
+    NotificationInboxFilter filter = NotificationInboxFilter.all,
+    NotificationCategory category = NotificationCategory.all,
+  });
   Future<NotificationItem> detail(int id);
   Future<int> unreadCount();
   Future<void> markRead(int id);
@@ -117,10 +142,24 @@ class NotificationApiRepository extends NotificationRepository {
 
   final FieldApi api;
   @override
-  Future<NotificationPageData> page(int page) async {
+  Future<NotificationPageData> page(
+    int page, {
+    NotificationInboxFilter filter = NotificationInboxFilter.all,
+    NotificationCategory category = NotificationCategory.all,
+  }) async {
     _requireSession();
     final raw = await api.invoke(
-      (c, a) => c.apiNotificationsGet(authorization: a, page: page, size: 20),
+      (c, a) => c.apiNotificationsGet(
+        authorization: a,
+        page: page,
+        size: 20,
+        filter: enums.ApiNotificationsGetFilter.values.firstWhere(
+          (v) => v.value == filter.apiValue,
+        ),
+        category: enums.ApiNotificationsGetCategory.values.firstWhere(
+          (v) => v.value == category.apiValue,
+        ),
+      ),
     );
     _requireSession();
     final d = FieldApiMapping.mapOf(raw, '通知列表');
@@ -170,7 +209,11 @@ class NotificationApiRepository extends NotificationRepository {
 class UnavailableNotificationRepository extends NotificationRepository {
   Never _fail() => throw StateError('通知服务暂不可用');
   @override
-  Future<NotificationPageData> page(int page) async => _fail();
+  Future<NotificationPageData> page(
+    int page, {
+    NotificationInboxFilter filter = NotificationInboxFilter.all,
+    NotificationCategory category = NotificationCategory.all,
+  }) async => _fail();
   @override
   Future<NotificationItem> detail(int id) async => _fail();
   @override

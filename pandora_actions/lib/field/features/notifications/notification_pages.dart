@@ -14,6 +14,16 @@ String notificationTime(DateTime value) {
   return '${t.year}-${n(t.month)}-${n(t.day)} ${n(t.hour)}:${n(t.minute)}';
 }
 
+String notificationRelativeTime(DateTime value, {DateTime? now}) {
+  final age = (now ?? DateTime.now()).difference(value);
+  if (age.inMinutes < 1) return '刚刚';
+  if (age.inHours < 1) return '${age.inMinutes}分钟前';
+  if (age.inDays < 1) return '${age.inHours}小时前';
+  if (age.inDays < 30) return '${age.inDays}天前';
+  if (age.inDays < 365) return '${age.inDays ~/ 30}个月前';
+  return '${age.inDays ~/ 365}年前';
+}
+
 String notificationError(Object e) =>
     e is AppFailure ? e.userMessage : '读取失败，请重试。';
 void notificationBack(BuildContext context, String fallback) {
@@ -65,6 +75,8 @@ class _ListState extends State<NotificationListPage> {
   bool _loading = false, _last = false;
   int _page = 0, _generation = 0;
   String? _error;
+  NotificationInboxFilter _filter = NotificationInboxFilter.all;
+  NotificationCategory _category = NotificationCategory.all;
   @override
   void initState() {
     super.initState();
@@ -77,11 +89,13 @@ class _ListState extends State<NotificationListPage> {
     if (old.repository != widget.repository) _load(reset: true);
   }
 
-  Future<void> _load({bool reset = false}) async {
+  Future<void> _load({bool reset = false, bool clear = false}) async {
     if (_loading && !reset) return;
     if (!mounted) return;
-    final offset = _scroll.hasClients ? _scroll.offset : 0.0;
-    final pages = reset ? (_page < 1 ? 1 : _page) : 1;
+    final offset = !clear && _scroll.hasClients ? _scroll.offset : 0.0;
+    final pages = reset && !clear ? (_page < 1 ? 1 : _page) : 1;
+    final filter = _filter;
+    final category = _category;
     final startPage = reset ? 0 : _page;
     final gen = reset ? ++_generation : _generation;
     setState(() {
@@ -98,7 +112,11 @@ class _ListState extends State<NotificationListPage> {
       var nextPage = startPage;
       var last = false;
       for (var i = 0; i < pages && !last; i++) {
-        final result = await widget.repository.page(nextPage);
+        final result = await widget.repository.page(
+          nextPage,
+          filter: filter,
+          category: category,
+        );
         if (!mounted || gen != _generation) return;
         loaded.addAll(result.items);
         last = result.last;
@@ -133,114 +151,270 @@ class _ListState extends State<NotificationListPage> {
     super.dispose();
   }
 
+  void _select({
+    NotificationInboxFilter? filter,
+    NotificationCategory? category,
+  }) {
+    if ((filter == null || filter == _filter) &&
+        (category == null || category == _category)) {
+      return;
+    }
+    setState(() {
+      _filter = filter ?? _filter;
+      _category = category ?? _category;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _load(reset: true, clear: true);
+  }
+
   @override
   Widget build(BuildContext context) => FieldPageFrame(
+    backgroundColor: Theme.of(context).colorScheme.surface,
     header: PageHeader(
       showBack: true,
       onBack: () => notificationBack(context, FieldRoutes.home),
     ),
     onRefresh: () => _load(reset: true),
-    child: ListView(
-      key: const PageStorageKey('notification-list'),
-      controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null)
-          Column(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          child: Text(
+            '通知',
+            style: Theme.of(context).textTheme.headlineLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final filter in NotificationInboxFilter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      key: ValueKey('notification-filter-${filter.name}'),
+                      label: Text(filter.label),
+                      selected: _filter == filter,
+                      showCheckmark: false,
+                      onSelected: (_) => _select(filter: filter),
+                    ),
+                  ),
+                PopupMenuButton<NotificationCategory>(
+                  tooltip: '通知类型',
+                  initialValue: _category,
+                  onSelected: (value) => _select(category: value),
+                  itemBuilder: (_) => [
+                    for (final category in NotificationCategory.values)
+                      PopupMenuItem(
+                        value: category,
+                        child: Text(category.label),
+                      ),
+                  ],
+                  child: Chip(
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_category.label),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.expand_more_rounded, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(height: 1, thickness: 0.5),
+        Expanded(
+          child: ListView(
+            key: const PageStorageKey('notification-list'),
+            controller: _scroll,
+            padding: const EdgeInsets.only(bottom: 24),
             children: [
-              Text(_error!),
-              TextButton(
-                onPressed: () => _load(reset: true),
-                child: const Text('重试'),
-              ),
-            ],
-          ),
-        if (!_loading && _error == null && _items.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(40),
-            child: Center(child: Text('暂无通知')),
-          ),
-        for (final item in _items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
-              child: InkWell(
-                key: ValueKey('notification-${item.id}'),
-                borderRadius: BorderRadius.circular(16),
-                onTap: () async {
-                  await context.push('${FieldRoutes.notifications}/${item.id}');
-                  if (mounted) await _load(reset: true);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (item.unread)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8, right: 8),
-                              child: Semantics(
-                                label: '未读',
-                                child: const CircleAvatar(
-                                  radius: 4,
-                                  backgroundColor: Colors.red,
-                                ),
-                              ),
-                            ),
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: item.settled ? Colors.grey : null,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        item.summary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: item.settled ? Colors.grey : null,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          Text(
-                            item.stateLabel,
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                          Text(
-                            notificationTime(item.occurredAt),
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        ],
+                      Text(_error!),
+                      TextButton(
+                        onPressed: () => _load(reset: true),
+                        child: const Text('重试'),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ),
+              if (!_loading && _error == null && _items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(40),
+                  child: Center(
+                    child: Text(
+                      _filter == NotificationInboxFilter.all &&
+                              _category == NotificationCategory.all
+                          ? '暂无通知'
+                          : '暂无符合条件的通知',
+                    ),
+                  ),
+                ),
+              for (final item in _items) ...[
+                _NotificationRow(
+                  item: item,
+                  onTap: () async {
+                    await context.push(
+                      '${FieldRoutes.notifications}/${item.id}',
+                    );
+                    if (mounted) await _load(reset: true);
+                  },
+                ),
+                const Divider(height: 1, thickness: 0.5, indent: 64),
+              ],
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (!_last && !_loading && _error == null)
+                TextButton(onPressed: () => _load(), child: const Text('加载更多')),
+            ],
           ),
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        if (!_last && !_loading && _error == null)
-          TextButton(onPressed: () => _load(), child: const Text('加载更多')),
+        ),
       ],
     ),
   );
+}
+
+class _NotificationRow extends StatelessWidget {
+  const _NotificationRow({required this.item, required this.onTap});
+  final NotificationItem item;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final color = item.settled ? Colors.grey : theme.colorScheme.onSurface;
+    final category = item.comment
+        ? '评论'
+        : item.informational
+        ? '任务变更'
+        : '审核与关闭';
+    final icon = item.comment
+        ? Icons.chat_bubble_outline_rounded
+        : item.informational
+        ? Icons.assignment_outlined
+        : Icons.fact_check_outlined;
+    return InkWell(
+      key: ValueKey('notification-${item.id}'),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 20, 20),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 36,
+              height: 36,
+              child: Stack(
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Icon(
+                      icon,
+                      size: 25,
+                      color: item.settled
+                          ? Colors.grey
+                          : theme.colorScheme.primary,
+                    ),
+                  ),
+                  if (item.unread)
+                    Positioned(
+                      right: 2,
+                      top: 0,
+                      child: Semantics(
+                        label: '未读',
+                        child: Container(
+                          key: ValueKey('notification-unread-${item.id}'),
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          category,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: notificationTime(item.occurredAt),
+                        child: Text(
+                          notificationRelativeTime(item.occurredAt),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: item.settled ? Colors.grey : muted,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    item.stateLabel,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: item.settled
+                          ? Colors.grey
+                          : item.request
+                          ? theme.colorScheme.primary
+                          : muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class NotificationDetailPage extends StatefulWidget {
