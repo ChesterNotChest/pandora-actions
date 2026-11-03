@@ -41,6 +41,45 @@ void main() {
       '刚刚',
     );
   });
+  testWidgets(
+    'left swipe reveals actions; failure preserves row; deletion removes it',
+    (tester) async {
+      final repo = _Repository(item());
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: NotificationListPage(repository: repo)),
+      );
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('notification-101'));
+      expect(find.text('删除'), findsNothing);
+      await tester.drag(row, const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('删除'), findsNothing);
+      await tester.drag(row, const Offset(-220, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('设为未读'), findsOneWidget);
+      expect(find.text('删除'), findsOneWidget);
+      expect(repo.deletes, 0);
+      await tester.tap(find.text('设为未读'));
+      await tester.pumpAndSettle();
+      expect(repo.unreads, 1);
+      expect(repo.reads, 0);
+      await tester.drag(row, const Offset(-220, 0));
+      await tester.pumpAndSettle();
+      repo.failMutation = true;
+      await tester.tap(find.text('删除'));
+      await tester.pumpAndSettle();
+      expect(row, findsOneWidget);
+      expect(repo.hidden, isFalse);
+      repo.failMutation = false;
+      await tester.tap(find.text('删除'));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
+      expect(find.text('暂无通知'), findsOneWidget);
+      expect(repo.deletes, 2);
+    },
+  );
+
   testWidgets('filters go to repository and do not mark read', (tester) async {
     final repo = _Repository(item());
     addTearDown(repo.dispose);
@@ -188,7 +227,8 @@ void main() {
 class _Repository extends NotificationRepository {
   _Repository(this.value);
   NotificationItem value;
-  int reads = 0;
+  int reads = 0, unreads = 0, deletes = 0;
+  bool hidden = false, failMutation = false;
   NotificationInboxFilter? lastFilter;
   NotificationCategory? lastCategory;
   bool failRead = false, failPage = false;
@@ -196,6 +236,19 @@ class _Repository extends NotificationRepository {
   Future<int> unreadCount() async => 1;
   @override
   Future<NotificationItem> detail(int id) async => value;
+  @override
+  Future<void> markUnread(int id) async {
+    unreads++;
+    if (failMutation) throw AppFailure.malformedResponse();
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    deletes++;
+    if (failMutation) throw AppFailure.malformedResponse();
+    hidden = true;
+  }
+
   @override
   Future<void> markRead(int id) async {
     reads++;
@@ -211,6 +264,6 @@ class _Repository extends NotificationRepository {
     lastFilter = filter;
     lastCategory = category;
     if (failPage) throw AppFailure.malformedResponse();
-    return NotificationPageData([value], true);
+    return NotificationPageData(hidden ? [] : [value], true);
   }
 }

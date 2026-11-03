@@ -1467,6 +1467,43 @@ abstract class Openapi extends ChopperService {
   ///
   ///@param Authorization
   ///@param id
+  Future<chopper.Response<ApiResponseNotificationUnread>>
+  apiNotificationsIdDelete({String? authorization, required int? id}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseNotificationUnread,
+      () => ApiResponseNotificationUnread.fromJsonFactory,
+    );
+
+    return _apiNotificationsIdDelete(
+      authorization: authorization?.toString(),
+      id: id,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @DELETE(path: '/api/notifications/{id}')
+  Future<chopper.Response<ApiResponseNotificationUnread>>
+  _apiNotificationsIdDelete({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'delete_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
   Future<chopper.Response<ApiResponseNotificationDetail>>
   apiNotificationsIdGet({String? authorization, required int? id}) {
     generatedMapping.putIfAbsent(
@@ -1530,6 +1567,43 @@ abstract class Openapi extends ChopperService {
       description: '',
       summary: '',
       operationId: 'read',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  Future<chopper.Response<ApiResponseNotificationRead>>
+  apiNotificationsIdUnreadPut({String? authorization, required int? id}) {
+    generatedMapping.putIfAbsent(
+      ApiResponseNotificationRead,
+      () => ApiResponseNotificationRead.fromJsonFactory,
+    );
+
+    return _apiNotificationsIdUnreadPut(
+      authorization: authorization?.toString(),
+      id: id,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @PUT(path: '/api/notifications/{id}/unread', optionalBody: true)
+  Future<chopper.Response<ApiResponseNotificationRead>>
+  _apiNotificationsIdUnreadPut({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'markUnread',
       consumes: [],
       produces: [],
       security: [],

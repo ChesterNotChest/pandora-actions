@@ -16,4 +16,6 @@ public class NotificationController {
     @GetMapping("/unread-count") public ApiResponse<Unread> unread(@RequestHeader(value="Authorization",required=false) String token) { return ApiResponse.ok(service.unread(actor(token))); }
     @GetMapping("/{id}") public ApiResponse<Detail> detail(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) { return ApiResponse.ok(service.detail(actor(token),id)); }
     @PutMapping("/{id}/read") public ApiResponse<Read> read(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) { return ApiResponse.ok(service.read(actor(token),id)); }
+    @PutMapping("/{id}/unread") public ApiResponse<Read> markUnread(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) { return ApiResponse.ok(service.markUnread(actor(token),id)); }
+    @DeleteMapping("/{id}") public ApiResponse<Unread> delete(@RequestHeader(value="Authorization",required=false) String token,@PathVariable long id) { return ApiResponse.ok(service.delete(actor(token),id)); }
 }

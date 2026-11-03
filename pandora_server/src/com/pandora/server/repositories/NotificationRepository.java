@@ -14,7 +14,7 @@ public interface NotificationRepository extends Repository<Notification,Long> {
         select n from Notification n
         where n.eventType in :types
         and exists (select u.id from NotificationUser u where u.notificationId=n.id
-                    and u.userId=:user and (:unreadOnly=false or u.readAt is null))
+                    and u.userId=:user and u.deletedAt is null and (:unreadOnly=false or u.readAt is null))
         and (:pending=false or (n.targetType='TASK' and n.resolutionState=OPEN and exists
             (select t.id from Task t where t.id=n.targetId and t.disabled=false
              and t.activeRequestNotificationId=n.id and t.creatorId in :reviewCreators

@@ -58,6 +58,10 @@ class _Notifications extends NotificationRepository {
   @override
   Future<NotificationItem> detail(int id) => throw UnimplementedError();
   @override
+  Future<void> markUnread(int id) async {}
+  @override
+  Future<void> delete(int id) async {}
+  @override
   Future<void> markRead(int id) => throw UnimplementedError();
   @override
   Future<NotificationPageData> page(

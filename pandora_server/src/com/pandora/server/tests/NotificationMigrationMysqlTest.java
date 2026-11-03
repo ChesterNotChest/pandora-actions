@@ -35,7 +35,9 @@ class NotificationMigrationMysqlTest {
                             +"values ('TASK_REVIEW_REQUESTED',1,'TASK',now(3),7,'actor','title','body','task',1,'OPEN',now(3))");
                     rows.executeUpdate("insert into notification_user(notification_id,user_id,delivered_at,read_at) values(1,9,now(3),'2026-11-03 00:00:00.123')");
                     migrate(url,user,password,"40");
+                    migrate(url,user,password,"41");
                     assertEquals(before,snapshot(rows));
+                    assertEquals(1,count(rows,"select count(*) from notification_user where deleted_at is null"));
                     assertEquals(1,count(rows,"select count(*) from notification where id=1 and resolution_state='OPEN' and comment_id is null"));
                     assertEquals(1,count(rows,"select count(*) from notification_user where notification_id=1 and user_id=9 and read_at='2026-11-03 00:00:00.123'"));
                     assertEquals(1062,assertThrows(SQLException.class,()->rows.executeUpdate("insert into notification_user(notification_id,user_id,delivered_at) values(1,9,now(3))")).getErrorCode());

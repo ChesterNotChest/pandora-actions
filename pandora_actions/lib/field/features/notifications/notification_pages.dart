@@ -75,6 +75,8 @@ class _ListState extends State<NotificationListPage> {
   bool _loading = false, _last = false;
   int _page = 0, _generation = 0;
   String? _error;
+  int? _openId;
+  final _mutating = <int>{};
   NotificationInboxFilter _filter = NotificationInboxFilter.all;
   NotificationCategory _category = NotificationCategory.all;
   @override
@@ -160,11 +162,38 @@ class _ListState extends State<NotificationListPage> {
       return;
     }
     setState(() {
+      _openId = null;
       _filter = filter ?? _filter;
       _category = category ?? _category;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     _load(reset: true, clear: true);
+  }
+
+  Future<void> _mutate(NotificationItem item, {required bool delete}) async {
+    if (_mutating.contains(item.id)) return;
+    final repository = widget.repository;
+    setState(() => _mutating.add(item.id));
+    try {
+      if (delete) {
+        await repository.delete(item.id);
+      } else {
+        await repository.markUnread(item.id);
+      }
+      if (!mounted || repository != widget.repository) return;
+      setState(() => _openId = null);
+      await _load(reset: true);
+    } catch (e) {
+      if (mounted && repository == widget.repository) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e is AppFailure ? e.userMessage : '操作失败，请重试。'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _mutating.remove(item.id));
+    }
   }
 
   @override
@@ -262,14 +291,27 @@ class _ListState extends State<NotificationListPage> {
                   ),
                 ),
               for (final item in _items) ...[
-                _NotificationRow(
-                  item: item,
-                  onTap: () async {
-                    await context.push(
-                      '${FieldRoutes.notifications}/${item.id}',
-                    );
-                    if (mounted) await _load(reset: true);
-                  },
+                _SwipeNotificationActions(
+                  key: ValueKey('notification-actions-${item.id}'),
+                  open: _openId == item.id,
+                  busy: _mutating.contains(item.id),
+                  onOpen: (open) =>
+                      setState(() => _openId = open ? item.id : null),
+                  onUnread: () => _mutate(item, delete: false),
+                  onDelete: () => _mutate(item, delete: true),
+                  child: _NotificationRow(
+                    item: item,
+                    onTap: () async {
+                      if (_openId != null) {
+                        setState(() => _openId = null);
+                        return;
+                      }
+                      await context.push(
+                        '${FieldRoutes.notifications}/${item.id}',
+                      );
+                      if (mounted) await _load(reset: true);
+                    },
+                  ),
                 ),
                 const Divider(height: 1, thickness: 0.5, indent: 64),
               ],
@@ -288,6 +330,128 @@ class _ListState extends State<NotificationListPage> {
   );
 }
 
+/// A reveal gesture, never a swipe-to-delete: only explicit buttons mutate state.
+class _SwipeNotificationActions extends StatelessWidget {
+  const _SwipeNotificationActions({
+    super.key,
+    required this.open,
+    required this.busy,
+    required this.onOpen,
+    required this.onUnread,
+    required this.onDelete,
+    required this.child,
+  });
+  final bool open, busy;
+  final ValueChanged<bool> onOpen;
+  final VoidCallback onUnread, onDelete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final width = (184 * MediaQuery.textScalerOf(context).scale(1)).clamp(
+      184.0,
+      MediaQuery.sizeOf(context).width * .8,
+    );
+    Widget action(
+      String label,
+      IconData icon,
+      Color background,
+      Color foreground,
+      VoidCallback onPressed,
+    ) => Expanded(
+      child: SizedBox.expand(
+        child: TextButton(
+          style: TextButton.styleFrom(
+            backgroundColor: background,
+            foregroundColor: foreground,
+            shape: const RoundedRectangleBorder(),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          ),
+          onPressed: busy ? null : onPressed,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 21),
+              const SizedBox(height: 4),
+              Text(label, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
+    var dragDistance = 0.0;
+    return ClipRect(
+      child: Stack(
+        children: [
+          if (open)
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: width,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  border: Border(
+                    left: BorderSide(color: theme.dividerColor, width: .5),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    action(
+                      '设为未读',
+                      Icons.mark_email_unread_outlined,
+                      theme.colorScheme.surface,
+                      theme.colorScheme.onSurface,
+                      onUnread,
+                    ),
+                    VerticalDivider(
+                      width: .5,
+                      thickness: .5,
+                      color: theme.dividerColor,
+                    ),
+                    action(
+                      '删除',
+                      Icons.delete_outline_rounded,
+                      theme.colorScheme.surface,
+                      theme.colorScheme.error,
+                      onDelete,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          GestureDetector(
+            onHorizontalDragStart: (_) => dragDistance = 0,
+            onHorizontalDragEnd: busy
+                ? null
+                : (details) {
+                    final velocity = details.primaryVelocity ?? 0;
+                    if (velocity.abs() > 30) onOpen(velocity < 0);
+                  },
+            onHorizontalDragUpdate: busy
+                ? null
+                : (details) {
+                    dragDistance += details.delta.dx;
+                    if (dragDistance < -24 && !open) onOpen(true);
+                    if (dragDistance > 24 && open) onOpen(false);
+                  },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              transform: Matrix4.translationValues(open ? -width : 0, 0, 0),
+              color: theme.colorScheme.surface,
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NotificationRow extends StatelessWidget {
   const _NotificationRow({required this.item, required this.onTap});
   final NotificationItem item;
@@ -297,11 +461,6 @@ class _NotificationRow extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final color = item.settled ? Colors.grey : theme.colorScheme.onSurface;
-    final category = item.comment
-        ? '评论'
-        : item.informational
-        ? '任务变更'
-        : '审核与关闭';
     final icon = item.comment
         ? Icons.chat_bubble_outline_rounded
         : item.informational
@@ -311,7 +470,7 @@ class _NotificationRow extends StatelessWidget {
       key: ValueKey('notification-${item.id}'),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 20, 20),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -356,47 +515,44 @@ class _NotificationRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
-                          category,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: muted,
+                          item.title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: color,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Tooltip(
-                        message: notificationTime(item.occurredAt),
-                        child: Text(
-                          notificationRelativeTime(item.occurredAt),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: muted,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Tooltip(
+                          message: notificationTime(item.occurredAt),
+                          child: Text(
+                            notificationRelativeTime(item.occurredAt),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 3),
                   Text(
                     item.summary,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: item.settled ? Colors.grey : muted,
-                      height: 1.5,
+                      height: 1.3,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 5),
                   Text(
                     item.stateLabel,
                     style: theme.textTheme.labelSmall?.copyWith(

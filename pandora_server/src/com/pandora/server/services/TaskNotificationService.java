@@ -182,7 +182,8 @@ public class TaskNotificationService {
         return render(n,relation(id,user),user);
     }
     private NotificationUser relation(long id,long user) {
-        return inbox.findByNotificationIdAndUserId(id,user).orElseThrow(ApiException::forbidden);
+        return inbox.findByNotificationIdAndUserId(id,user)
+                .filter(r -> r.getDeletedAt()==null).orElseThrow(ApiException::forbidden);
     }
     @Transactional(readOnly=true)
     public Unread unread(long user) { return new Unread(inbox.countByUserIdAndReadAtIsNull(user)); }
@@ -195,6 +196,22 @@ public class TaskNotificationService {
         // instead of the pre-update snapshot established by the membership check.
         inbox.markRead(id,user,clock.now());
         return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+    }
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Read markUnread(long user,long id) {
+        if(!events.existsById(id)) throw ApiException.taskNotFound();
+        relation(id,user);
+        inbox.markUnread(id,user);
+        return new Read(relation(id,user).getReadAt(),inbox.countByUserIdAndReadAtIsNull(user));
+    }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Unread delete(long user,long id) {
+        if(!events.existsById(id)) throw ApiException.taskNotFound();
+        // Deleted membership is retained for idempotency, but never grants read access.
+        inbox.findByNotificationIdAndUserId(id,user).orElseThrow(ApiException::forbidden);
+        inbox.hide(id,user,clock.now());
+        return unread(user);
     }
 
     private Detail render(Notification n,NotificationUser relation,long user) {

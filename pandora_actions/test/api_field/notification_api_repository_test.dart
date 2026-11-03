@@ -1,3 +1,5 @@
+import 'package:pandora_actions/field/features/notifications/api/notification_api_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +23,26 @@ Map<String, Object?> notice({bool masked = false}) => {
   'canProcess': false,
 };
 void main() {
+  test('personal unread and delete use authenticated writes and notify only on success', () async {
+    final calls = <String>[];
+    final h = FieldApiTestHarness((r) async {
+      calls.add('${r.method} ${r.url.path}');
+      return jsonResponse({'readAt': null, 'unreadCount': 0});
+    });
+    addTearDown(h.dispose);
+    final repo = NotificationApiRepository(await h.build());
+    addTearDown(repo.dispose);
+    var notifications = 0;
+    repo.addListener(() => notifications++);
+    await repo.markUnread(101);
+    await repo.delete(101);
+    expect(calls, [
+      'PUT /api/notifications/101/unread',
+      'DELETE /api/notifications/101',
+    ]);
+    expect(notifications, 2);
+  });
+
   test('combined filters are sent to server before pagination', () async {
     final h = FieldApiTestHarness((r) async {
       expect(r.url.queryParameters['page'], '2');
@@ -100,7 +122,12 @@ void main() {
     final page = await repository.page(2);
     expect(page.items.single.unread, isTrue);
     expect(page.items.single.settled, isTrue);
-    expect(h.requests.single.url.queryParameters, {'page': '2', 'size': '20'});
+    expect(h.requests.single.url.queryParameters, {
+      'page': '2',
+      'size': '20',
+      'filter': 'ALL',
+      'category': 'ALL',
+    });
     await repository.detail(101);
     expect(h.requests.every((r) => r.method == 'GET'), isTrue);
     expect(await repository.unreadCount(), 128);

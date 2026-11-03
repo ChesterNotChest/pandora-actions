@@ -2,8 +2,6 @@
 
 Spec: [spec.md](spec.md)
 
-> Mapping-only. `[X]` 表示已从测试源码核对 nodeid 与断言范围，**不是**本轮执行结果；本次只修正映射，未重跑耗时测试。
-
 ## Current Mapping
 
 ### Requirement: 员工端底部导航
@@ -109,3 +107,44 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/navigation/field_shell_visibility_test.dart::加载过程中离开可见范围：不再呈现进行中，切回按当前数据决定
 - Assertion scope: 加载中离开可见范围后不再呈现进行中；切回按当前数据决定是否加载。
+
+### Requirement: 通知中心为首页进入的独立覆盖层
+
+#### Scenario: 从首页逐级进入
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
+- Assertion scope: 真实页面/路由/适配器链为首页→列表→详情→任务→详情→列表→首页，并更新个人已读数。
+- Coverage note: 现有用例采用查看型事件；审核提交后的处理人刷新、原滚动位置及全部深链缺栈组合待补核。
+
+#### Scenario: 深链与认证
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知未知目标类型无跳转入口；退出清除详情
+- Assertion scope: 未知目标类型禁用跳转且退出后清除通知详情。
+- Coverage note: 登录恢复、403和换账号列表迟到结果的组合另需核对；不能用未知类型用例替代全部认证场景。
+
+### Requirement: 通知来源目标访问保留轮次和返回上下文
+
+#### Scenario: 完成审核后返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
+- Assertion scope: 真实页面/路由/适配器链为首页→列表→详情→任务→详情→列表→首页，并更新个人已读数。
+- Coverage note: 现有用例采用查看型事件；审核提交后的处理人刷新、原滚动位置及全部深链缺栈组合待补核。
+
+#### Scenario: 刷新深链后没有原返回栈
+
+- Test/check:
+  - [ ] python scripts/ci/run_checks.py frontend
+- Assertion scope: 待核对该场景的具体定位与断言；对应合同为：- WHEN 用户直接打开或刷新通知详情/带通知来源的任务详情 - THEN 仍核验本人通知与目标权限，缺失来源时安全回到通知列表；页面不假造上一次的任务、处理轮次或阅读状态
+- Coverage note: 仅列现有套件入口，尚未确认具名场景映射；该条不表示已有完整覆盖或运行通过。
+
+### Requirement: 评论通知保留评论目标与只读来源
+
+#### Scenario: 直接构造不同目标的链接
+
+- Test/check:
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知来源深链目标不匹配不能降级为普通详情
+- Assertion scope: 通知来源目标不匹配时不读目标详情，不回退普通入口。
+- Coverage note: commentId不匹配和日志来源的相同组合仍待补核。

@@ -1221,6 +1221,38 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseNotificationUnread>> _apiNotificationsIdDelete({
+    String? authorization,
+    required int? id,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'delete_1',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/notifications/${id}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseNotificationUnread, ApiResponseNotificationUnread>(
+          $request,
+        );
+  }
+
+  @override
   Future<Response<ApiResponseNotificationDetail>> _apiNotificationsIdGet({
     String? authorization,
     required int? id,
@@ -1268,6 +1300,38 @@ final class _$Openapi extends Openapi {
     ),
   }) {
     final Uri $url = Uri.parse('/api/notifications/${id}/read');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseNotificationRead, ApiResponseNotificationRead>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseNotificationRead>> _apiNotificationsIdUnreadPut({
+    String? authorization,
+    required int? id,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'markUnread',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["notification-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/notifications/${id}/unread');
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
     };

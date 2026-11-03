@@ -4,8 +4,13 @@
 |---|---:|
 | 全天任务（feat-work-all-day） | 5 |
 | 删除与翻月（feat-u-shall-not-DELETE） | 4 |
-| 实现决策 | 1 |
-| 合计 | 10 |
+| 实现决策（feat-better-for-eyes-6） | 1 |
+| 关闭审核（task-close-review） | 3 |
+| App 截图归档（feat-app-fronted） | 1 |
+| 头像入口（feat-better-for-eyes-7） | 1 |
+| 旧测试映射（fix-upload） | 1 |
+| 通知归档（feat-announcement-system-backend） | 1 |
+| 合计 | 17 |
 
 ## Q-feat-work-all-day-1
 
@@ -134,3 +139,11 @@ App SVG-2 截图审核相关问题的处理结果在哪里？
 待处理，不阻塞本轮头像修复与文档归档。部分旧测试定位、断言范围和覆盖缺口尚未逐条核实，已在对应 `test-plan.md` 标记 `[ ]`；部分旧定位在当前源码中未匹配到。后续以当前主规格场景和测试源码为准，逐条确认定位符与实际断言，修正失效定位并补充确有必要的测试；未覆盖的行为保留 Coverage note。映射勾选不表示测试运行通过。
 
 引用：`backend--journal`、`backend--role-permission`、`backend--task`、`frontend--field-journal`、`frontend--field-task-detail` 的本轮迁移条目。
+
+## Q-feat-announcement-system-backend-1
+
+通知归档后哪些验收与测试映射仍需核对？
+
+用户确认保留缺口并归档，不将未核对项写成已通过。归档 tasks.md 保留 14 项未勾选任务；六项主规格的 test-plan.md 均按 Requirement / Scenario 对齐，新增的 127 项映射仅定位到套件入口、尚待核对具名测试与断言，其中包含历史主规格的映射欠账，不等于新增功能存在 127 个缺陷。既有未确认映射也继续保留。映射勾选不表示本轮运行通过。
+
+引用：[通知归档任务](openspec/changes/archive/2026-11-03-add-task-notification-center/tasks.md)、[归档整理报告](openspec/changes/archive/2026-11-03-add-task-notification-center/evidence/archive-cleanup-20261103.md)。

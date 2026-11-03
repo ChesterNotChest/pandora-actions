@@ -75,6 +75,42 @@ class NotificationApiMysqlTest {
         http.perform(get("/api/notifications?filter=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
         http.perform(get("/api/notifications?category=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
     }
+    @Test void personalUnreadAndDeletionPersistWithoutChangingOtherRecipients() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var first=users.create(Role.ADMIN);
+        var second=users.create(Role.ADMIN);
+        long id=request(task(owner.id()));
+        String auth=users.authorization(first);
+        notices.read(first.id(),id);
+        assertEquals(0,notices.unread(first.id()).unreadCount());
+        http.perform(put("/api/notifications/"+id+"/unread").header("Authorization",auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(1));
+        assertNull(notices.detail(first.id(),id).readAt());
+        notices.markUnread(first.id(),id);
+        assertEquals(1,notices.unread(first.id()).unreadCount());
+        http.perform(delete("/api/notifications/"+id).header("Authorization",auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.unreadCount").value(0));
+        var deletedAt=jdbc.queryForObject("select deleted_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class,id,first.id());
+        assertNotNull(deletedAt);
+        notices.delete(first.id(),id);
+        assertEquals(deletedAt,jdbc.queryForObject("select deleted_at from notification_user where notification_id=? and user_id=?",
+                java.sql.Timestamp.class,id,first.id()));
+        for(var filter:com.pandora.server.requests.NotificationDtos.InboxFilter.values())
+            assertEquals(0,notices.page(first.id(),0,1,filter,com.pandora.server.requests.NotificationDtos.EventCategory.ALL).total());
+        http.perform(get("/api/notifications/"+id).header("Authorization",auth)).andExpect(status().isForbidden());
+        http.perform(put("/api/notifications/"+id+"/read").header("Authorization",auth)).andExpect(status().isForbidden());
+        http.perform(put("/api/notifications/"+id+"/unread").header("Authorization",auth)).andExpect(status().isForbidden());
+        assertEquals(1,notices.unread(second.id()).unreadCount());
+        assertEquals("OPEN",notices.detail(second.id(),id).resolutionState().name());
+        assertEquals(1,jdbc.queryForObject("select count(*) from notification where id=?",Integer.class,id));
+        var outsider=users.create(Role.ADMIN);
+        http.perform(delete("/api/notifications/"+id).header("Authorization",users.authorization(outsider))).andExpect(status().isForbidden());
+        http.perform(put("/api/notifications/"+id+"/unread").header("Authorization",users.authorization(outsider))).andExpect(status().isForbidden());
+        http.perform(delete("/api/notifications/"+id)).andExpect(status().isUnauthorized());
+        http.perform(delete("/api/notifications/"+Long.MAX_VALUE).header("Authorization",auth)).andExpect(status().isNotFound());
+    }
+
     @Test void authenticationMembershipAndNotFoundAreDistinct() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
         var reviewer=users.create(Role.ADMIN);
@@ -150,6 +186,34 @@ class NotificationApiMysqlTest {
             assertNull(notices.detail(second.id(),request).readAt());
         } finally {start.countDown();pool.shutdownNow();}
     }
+    @Test void delayedReadCannotRestoreDeletedMembership() throws Exception {
+        var owner=users.create(Role.EMPLOYEE);
+        var reader=users.create(Role.ADMIN);
+        long id=request(task(owner.id()));
+        var beforeUpdate=new CountDownLatch(1);
+        var deleted=new CountDownLatch(1);
+        var first=new java.util.concurrent.atomic.AtomicBoolean(true);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            if(first.compareAndSet(true,false)) {
+                beforeUpdate.countDown();
+                assertTrue(deleted.await(20,TimeUnit.SECONDS));
+            }
+            return invocation.callRealMethod();
+        }).when(businessTime).now();
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            var read=pool.submit(()->notices.read(reader.id(),id));
+            assertTrue(beforeUpdate.await(20,TimeUnit.SECONDS));
+            notices.delete(reader.id(),id);
+            deleted.countDown();
+            var failure=assertThrows(ExecutionException.class,()->read.get(20,TimeUnit.SECONDS));
+            assertEquals(ErrorCode.FORBIDDEN,((ApiException)failure.getCause()).getCode());
+            assertEquals(0,notices.page(reader.id(),0,20).total());
+            assertEquals(0,notices.unread(reader.id()).unreadCount());
+            assertEquals(1,jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=? and deleted_at is not null and read_at is null",Integer.class,id,reader.id()));
+        } finally {deleted.countDown();pool.shutdownNow();}
+    }
+
     @Test void losingReadSeesCommittedFirstTimeAndCountAfterEarlierSnapshot() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
         var reader=users.create(Role.ADMIN);
