@@ -17,7 +17,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 详情修改后返回
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
 - Assertion scope: 点击任务名把该任务 id 交给详情回调，返回后再次以第 0 页读取，且仍带进入前的范围、事件类型、状态与关键词。
 
 ### Requirement: 状态标签并集筛选
@@ -41,13 +41,20 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::pendingPreset_knownAndUnknown_keepsKnownOnly
 - Assertion scope: 只有未知状态时首次读取不带 status 查询且五个状态全选；已知与未知混合时只保留已知状态、请求只带该状态，不发送空状态请求。
 
+#### Scenario: 详情状态在读取后变化
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::详情状态与摘要不一致时按已选状态复核，不显示在错误筛选结果中
+  - [X] pandora_actions/test/api_field/task_overview_api_test.dart::详情状态与摘要不一致时按所选状态复核，不放回错误筛选结果
+- Assertion scope: 页面在仓储返回与已选状态不符的条目时不渲染该条，并在末页显示真实空态；适配层在摘要为待审核、详情为进行中时只返回仍为待审核的条目，`total`/`last` 保持服务端口径，未选择状态时不丢弃任务。
+
 ### Requirement: 任务列表精简呈现
 
 #### Scenario: 打开任务列表
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::筛选行保持同一行，可横向滑动访问事件类型、时间与重置
-- Assertion scope: 页眉为「任务列表」；正文有搜索、状态/范围/事件类型/时间下拉、重置与五列数据表；四个下拉 top 与 bottom 两两相等；滑到最右后重置进入可视范围；不显示已加载计数、冗余总数或左右滑动提示文案。
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::筛选行保持同一行，普通列表不提供扩大范围，可横滑访问时间与重置
+- Assertion scope: 页眉为「任务列表」；普通入口正文有搜索、状态/事件类型/时间下拉、重置与五列数据表，没有范围下拉或「全部可见」文案；三个下拉 top 与 bottom 两两相等；滑到最右后重置进入可视范围；不显示已加载计数、冗余总数或左右滑动提示文案。
 
 ### Requirement: 任务列表关键词搜索
 
@@ -70,14 +77,14 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::授权总数>0：轻量探针启用铃铛，进入总表预选审核队列
-- Assertion scope: 铃铛进入后列表请求只带「待审核」与「待关闭」两个状态、`mineOnly=false`，不携带 `associatedOnly`、关键词、日期与事件类型；页面上只有这两项状态被选中。
+- Assertion scope: 铃铛进入后列表请求只带「待审核」与「待关闭」两个状态、`mineOnly=false`，不携带 `associatedOnly`、关键词、日期与事件类型；页面上只有这两项状态被选中，并保留范围下拉（默认全部可见）。
 - Coverage note: 场景名沿用主规格「只预选待审核」，实际按 `frontend--field-home` 的审核队列口径同时预选待关闭。
 
 #### Scenario: 日历入口仍默认全选
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::普通打开任务总表仍默认全选，不携带 status 查询
-- Assertion scope: 普通打开时五个状态全选，请求带 `mineOnly=true`、不含 status 与 eventType 查询。
+- Assertion scope: 普通打开时五个状态全选，请求带 `mineOnly=true`、不含 status 与 eventType 查询，页面没有范围下拉或「全部可见」文案。
 - Coverage note: 同场景 THEN 的「返回保留进入前的日历层级与日期」由 `field_page_slots_api_injection_test.dart::FieldApp 把注入的真实适配器集交给生产路由页面` 覆盖。
 
 #### Scenario: 预选状态不授予审核动作
@@ -121,8 +128,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 组合条件与分页
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
-- Assertion scope: 全部可见 + 公司事件 + 部分状态 + 关键词时，后续页与详情返回仍传同一组条件，不在已加载页上伪筛选。
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
+- Assertion scope: 审核上下文选择全部可见 + 公司事件 + 部分状态 + 关键词时，后续页与详情返回仍传同一组条件，不在已加载页上伪筛选。
+
+#### Scenario: 普通入口不能扩大范围
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，事件类型从第一页读取且不提供扩大范围
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::筛选行保持同一行，普通列表不提供扩大范围，可横滑访问时间与重置
+- Assertion scope: 普通入口每次仓储调用都以 `OverviewScope.mine` 发起，页面没有范围下拉或「全部可见」选项；事件类型切换仍从第 0 页读取，服务端仍按 `mineOnly=true` 收窄。
 
 #### Scenario: 业务时区与周月边界
 
@@ -134,18 +148,18 @@ Spec: [spec.md](spec.md)
 #### Scenario: 重置条件
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
-- Assertion scope: 重置后状态全选、范围我的任务、事件类型全部、时间不限、关键词为空，取消待触发防抖并从第 0 页读取一次。
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
+- Assertion scope: 审核上下文重置后状态全选、范围恢复全部可见、事件类型全部、时间不限、关键词为空，取消待触发防抖并从第 0 页读取一次；普通入口重置后范围仍为我的任务、事件类型恢复全部类型。
 
 ### Requirement: 我的任务分页
 
 #### Scenario: 默认只读我的任务
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::默认我的任务，切换范围与事件类型从第一页读取
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，事件类型从第一页读取且不提供扩大范围
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::我的任务与事件类型参数交给服务端，默认 mineOnly=true
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
-- Assertion scope: 首次加载范围为我、事件类型为全部；请求带 `mineOnly=true` 且不带 `eventType`；服务端 SQL 不返回下级创建且我未参与的任务。
+- Assertion scope: 首次加载范围为我、事件类型为全部；请求带 `mineOnly=true` 且不带 `eventType`；页面不提供范围放宽入口；服务端 SQL 不返回下级创建且我未参与的任务。
 
 #### Scenario: 多页任务
 
@@ -201,7 +215,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 只看个人事件
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::默认我的任务，切换范围与事件类型从第一页读取
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，事件类型从第一页读取且不提供扩大范围
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::我的任务与事件类型参数交给服务端，默认 mineOnly=true
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
 - Assertion scope: 选择个人事件后仓储收到 `personal`、请求带 `eventType=PERSONAL` 且从第 0 页读取；服务端集合只含我创建的任务。
@@ -209,7 +223,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 只看公司事件
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::默认我的任务，切换范围与事件类型从第一页读取
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::普通列表固定我的任务，事件类型从第一页读取且不提供扩大范围
   - [X] pandora_actions/test/api_field/task_overview_api_test.dart::我的任务与事件类型参数交给服务端，默认 mineOnly=true
   - [X] pandora_server/src/com/pandora/server/tests/TaskSearchSqliteTest.java::mineOnlyAndEventTypeFilterInSql
 - Assertion scope: 请求带 `eventType=COMPANY`；服务端在全部可见下含他人创建但未关联我的任务，在我的任务下只剩他人创建并关联我的任务。
@@ -217,14 +231,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 与范围、状态、关键词组合
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
   - [X] pandora_server/src/com/pandora/server/tests/TaskServiceTest.java::mineOnlyComposesWithOtherFiltersWithoutWideningScope
 - Assertion scope: 页面每次仓储调用与后续页、详情返回都传同一组条件；服务端状态与我的任务在同一谓词内取交集。
 
 #### Scenario: 重置恢复全部类型
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::组合筛选保持到后续页与详情返回，重置恢复默认条件
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::审核上下文组合筛选保持到后续页与详情返回，重置恢复初始范围
 - Assertion scope: 重置后事件类型恢复全部，并从第一页读取，不触发遗留防抖或接受旧响应。
 
 ### Requirement: 任务数据表视觉令牌

@@ -21,9 +21,9 @@
 - [X] 3.3 重新生成 `17-task-overview-light.png`、`18-pending-reviews-light.png` 及宽屏/表格截图并人工查看。
 - [X] 3.4 更新根 `QUESTIONS.md`：修正 `feat-task-list-apperence-4`，新增 `-9`、`-10`。
 - [X] 3.5 `openspec validate fix-task-list-scope-and-status-recheck --strict` 通过。
-- [ ] 3.6 用户截图审核确认后同步主规格、更新 `frontend--field-task-overview` 测试台账并归档；确认前本变更保持活动，不宣称截图已通过。
+- [X] 3.6 2026-11-03 用户要求归档本变更；完成官方 archive 同步主规格、`frontend--field-task-overview` 测试台账更新与归档。
 
 ## Workflow follow-up
 
-- 本轮只提交代码、测试与活动变更记录，不归档、不修改上一轮已归档记录的正文。
-- 用户确认截图后按官方 verify/sync 与 `anvil-test-plan` 流程收口。
+- 本轮按用户 2026-11-03 的归档指令收口；归档后由 `anvil-test-plan` 维护主规格测试台账。
+- 上一轮已归档变更的验证记录不追改。

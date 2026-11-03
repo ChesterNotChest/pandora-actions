@@ -391,6 +391,14 @@ void main() {
     await selectMenu(tester, 'event-type-dropdown', '公司事件');
     expect(repo.eventTypeCalls.last, OverviewEventType.company);
     expect(repo.scopeCalls.last, OverviewScope.mine);
+
+    // 普通入口重置仍回到我的任务与全部事件类型，不因重置扩大范围。
+    await tester.ensureVisible(find.text('重置筛选'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重置筛选'));
+    await tester.pumpAndSettle();
+    expect(repo.scopeCalls.last, OverviewScope.mine);
+    expect(repo.eventTypeCalls.last, OverviewEventType.all);
     expect(tester.takeException(), isNull);
   });
 
